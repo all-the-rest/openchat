@@ -5,6 +5,7 @@ import {
   compactRequestSchema,
   createSessionRequestSchema,
   renameSessionRequestSchema,
+  setSessionFlagsRequestSchema,
 } from "@openchat/contracts"
 import type { InboxResponse, SessionInfo } from "@openchat/contracts"
 import type { AppEnv } from "./app"
@@ -83,13 +84,41 @@ export function registerSessionRoutes(app: Hono<AppEnv>, deps: SessionRouteDeps)
     return c.json(session satisfies SessionInfo)
   })
 
-  // Rename. The title is validated here; the host stores it as given and the
-  // route answers the refreshed row so the sidebar and heading update at once.
+  // Partial update of one chat: either a rename (`title`) or a pin/archive
+  // flag update (`pinned`/`archived`), never both in one call — a mixed body
+  // is rejected instead of silently dropping one half. Which update was
+  // asked for is decided by the keys present; the matching schema then
+  // validates the values (unknown keys are stripped, as in every schema).
+  // Both answers carry the refreshed row so the sidebar and heading update
+  // at once.
   app.patch("/api/sessions/:id", async (c) => {
     const body = await readJson(c)
     if (body === BODY_TOO_LARGE) return payloadTooLarge(c)
     if (body === INVALID_JSON) {
       return jsonError(c, 400, "invalid_request", "Invalid JSON body")
+    }
+    const record =
+      body !== null && typeof body === "object" && !Array.isArray(body)
+        ? (body as Record<string, unknown>)
+        : undefined
+    if (record && ("pinned" in record || "archived" in record)) {
+      if ("title" in record) {
+        return jsonError(
+          c,
+          400,
+          "invalid_request",
+          "Provide either title or pinned/archived, not both",
+        )
+      }
+      const parsedFlags = setSessionFlagsRequestSchema.safeParse(body)
+      if (!parsedFlags.success) {
+        return jsonError(c, 400, "invalid_request", invalidMessage(parsedFlags.error))
+      }
+      const flagged = await backend.setSessionFlags(c.req.param("id"), {
+        pinned: parsedFlags.data.pinned,
+        archived: parsedFlags.data.archived,
+      })
+      return c.json(flagged satisfies SessionInfo)
     }
     const parsed = renameSessionRequestSchema.safeParse(body ?? {})
     if (!parsed.success) {

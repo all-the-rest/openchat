@@ -28,6 +28,13 @@ export interface SessionInfo {
   branchOf?: string
   /** Message the branch was forked before; present together with `branchOf`. */
   branchBefore?: string
+  /**
+   * Pinned chats sort into the sidebar's Pinned section. Hosts without a pin
+   * concept report `false`; adapters must default it rather than omit it.
+   */
+  pinned: boolean
+  /** Archived chats are hidden from the active lists. Defaults to `false`. */
+  archived: boolean
   /** Absent until the host reports a run; zero-token reports are omitted. */
   usage?: TokenUsage
 }
@@ -41,3 +48,18 @@ export const renameSessionRequestSchema = z.object({
   /** Trimmed by the route; the host stores the title as given. */
   title: z.string().trim().min(1).max(120),
 })
+
+/**
+ * Partial pin/archive update of one chat. At least one flag must be present;
+ * absent flags keep their current host value.
+ */
+export const setSessionFlagsRequestSchema = z
+  .object({
+    pinned: z.boolean().optional(),
+    archived: z.boolean().optional(),
+  })
+  .refine((value) => value.pinned !== undefined || value.archived !== undefined, {
+    message: "Provide at least one of pinned or archived",
+  })
+
+export type SetSessionFlagsRequest = z.infer<typeof setSessionFlagsRequestSchema>

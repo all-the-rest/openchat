@@ -36,6 +36,8 @@ export function subagentSeedSessions(workspace: string, created: number): Sessio
     directory: workspace,
     created,
     updated: created + 2,
+    pinned: false,
+    archived: false,
   }
   const child: SessionInfo = {
     id: FAKE_SUBAGENT_CHILD_ID,
@@ -43,6 +45,8 @@ export function subagentSeedSessions(workspace: string, created: number): Sessio
     directory: workspace,
     created: created + 1,
     updated: created + 3,
+    pinned: false,
+    archived: false,
     parentID: parent.id,
   }
 

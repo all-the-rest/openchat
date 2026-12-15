@@ -18,6 +18,8 @@ describe("contract fixture", () => {
       directory: "/workspace",
       created: 1_700_000_000_000,
       updated: 1_700_000_001_000,
+      pinned: false,
+      archived: false,
     })
   })
 

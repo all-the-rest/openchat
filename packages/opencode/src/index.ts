@@ -1,6 +1,7 @@
 import type {
   AgentInfo,
   AppSkill,
+  AutomationRun,
   AppServer,
   BackgroundJob,
   CompactionOutcome,
@@ -95,6 +96,17 @@ export interface ProviderAttemptInput {
   code?: string
 }
 
+/**
+ * Partial pin/archive update of one session. At least one flag must be set;
+ * an absent flag keeps the host's current value. A host without a flag throws
+ * `unsupported` when the caller sets it to `true` instead of silently
+ * dropping the write; clearing such a flag is a no-write success.
+ */
+export interface SessionFlags {
+  pinned?: boolean
+  archived?: boolean
+}
+
 export interface CreateScheduleInput {
   sessionID: string
   /** 1–4000 characters, validated by the route. */
@@ -163,6 +175,17 @@ export interface ChatBackend {
   createSession(input: CreateSessionInput): Promise<SessionInfo>
   /** Renames one chat; throws `not_found` for an unknown session. */
   renameSession(sessionID: string, title: string): Promise<SessionInfo>
+  /**
+   * Sets the pin/archive flags of one chat and answers the refreshed row.
+   * Throws `not_found` for an unknown session. A host lacking a flag throws
+   * `unsupported` when the caller sets it to `true`; clearing a flag the host
+   * invariantly reports as false (live OpenCode's absent `pinned`) is a
+   * no-write success, not an error. Error precedence diverges by adapter:
+   * live checks flag support before the session exists (`pinned: true`
+   * answers `unsupported` even for a missing id), while fake/hans answer
+   * `not_found` first.
+   */
+  setSessionFlags(sessionID: string, flags: SessionFlags): Promise<SessionInfo>
   /** Deletes one chat; throws `not_found` for an unknown session. */
   deleteSession(sessionID: string): Promise<void>
   /** Stores one instruction entry for a session, replacing any previous value. */
@@ -242,6 +265,14 @@ export interface ChatBackend {
   pauseSchedule(id: string): Promise<Schedule>
   resumeSchedule(id: string): Promise<Schedule>
   deleteSchedule(id: string): Promise<void>
+  /**
+   * Recorded runs of one schedule, newest first. `limit` defaults to 20 and
+   * is clamped by the adapter (Hans caps at 100). Throws `unsupported` on
+   * hosts that keep no run history and `not_found` for an unknown schedule.
+   * Precedence diverges: live answers `unsupported` without checking the
+   * schedule exists, while fake/hans answer `not_found` first.
+   */
+  listAutomationRuns(scheduleID: string, limit?: number): Promise<AutomationRun[]>
   /** Running and finished shell, subagent and image jobs, flat. */
   listJobs(): Promise<BackgroundJob[]>
   /** Git worktrees of the workspace project; the host needs a project id. */

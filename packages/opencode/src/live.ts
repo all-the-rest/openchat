@@ -22,6 +22,7 @@ import type {
   PromptResult,
   SearchInput,
   SearchOutcome,
+  SessionFlags,
 } from "./index"
 import type { CompactionOutcome, SessionContext } from "@openchat/contracts"
 import { EventQueue } from "./events"
@@ -37,6 +38,7 @@ import { liveSearch } from "./live-search"
 import { LiveWorktreeApi } from "./live-worktrees"
 import { normalizeMessage, normalizeSession } from "./live-normalize"
 import { requireSession } from "./live-session-read"
+import { setSessionFlagsOnHost } from "./live-session-flags"
 
 // The normalizers stay importable from this module; the BFF only needs the
 // adapter, but tests exercise them next to it.
@@ -137,6 +139,10 @@ export class LiveBackend extends LiveWorktreeApi implements ChatBackend {
     } catch {
       throw new BackendError("unavailable", "The host did not rename the chat")
     }
+  }
+
+  async setSessionFlags(sessionID: string, flags: SessionFlags): Promise<SessionInfo> {
+    return setSessionFlagsOnHost(this.client, this.workspace, sessionID, flags)
   }
 
   async deleteSession(sessionID: string): Promise<void> {

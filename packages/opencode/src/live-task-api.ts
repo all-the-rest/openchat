@@ -1,5 +1,6 @@
-import type { BackgroundJob, Schedule } from "@openchat/contracts"
+import type { AutomationRun, BackgroundJob, Schedule } from "@openchat/contracts"
 import type { CreateScheduleInput } from "./index"
+import { BackendError } from "./errors"
 import { mapScheduleError, normalizeJob, normalizeSchedule, scheduleWhen } from "./live-tasks"
 import { LiveProviderApi } from "./live-provider-api"
 
@@ -47,6 +48,18 @@ export class LiveTaskApi extends LiveProviderApi {
     } catch (error) {
       throw mapScheduleError(error, "The schedule could not be resumed")
     }
+  }
+
+  async listAutomationRuns(
+    _scheduleID: string,
+    _limit?: number,
+  ): Promise<AutomationRun[]> {
+    // OpenCode schedules keep only the latest fire (`runCount`, `lastFiredAt`,
+    // `lastOutcome`); the experimental schedule API exposes no run history.
+    throw new BackendError(
+      "unsupported",
+      "The OpenCode host keeps no schedule run history",
+    )
   }
 
   async deleteSchedule(id: string): Promise<void> {

@@ -136,6 +136,8 @@ beforeEach(() => {
     directory: "",
     created: 0,
     updated: 0,
+    pinned: false,
+    archived: false,
   })
 })
 

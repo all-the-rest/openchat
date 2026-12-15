@@ -1,5 +1,6 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import type { BackgroundJob, Schedule } from "@openchat/contracts"
+import { BackendError } from "@openchat/opencode"
 import { json, login, makeServer } from "./helpers"
 import type { TestServer } from "./helpers"
 
@@ -155,5 +156,67 @@ describe("task routes", () => {
       "job_run",
       "job_done",
     ])
+  })
+
+  it("lists a schedule's runs (empty on the fake, which tracks none)", async () => {
+    const server = makeServer()
+    const { cookie, id } = await seeded(server)
+    const created = await post(server, `/api/sessions/${id}/schedules`, cookie, {
+      prompt: "Summarise the notes",
+      ends: { after: "1 hour" },
+    })
+    expect(created.status).toBe(201)
+    const schedule = await json<Schedule>(created)
+
+    const runs = await server.app.request(`/api/schedules/${schedule.id}/runs`, {
+      headers: { cookie },
+    })
+    expect(runs.status).toBe(200)
+    expect(await json<unknown[]>(runs)).toEqual([])
+
+    const limited = await server.app.request(`/api/schedules/${schedule.id}/runs?limit=5`, {
+      headers: { cookie },
+    })
+    expect(limited.status).toBe(200)
+    expect(await json<unknown[]>(limited)).toEqual([])
+  })
+
+  it("rejects invalid run limits and unknown schedules", async () => {
+    const server = makeServer()
+    const { cookie, id } = await seeded(server)
+    const created = await post(server, `/api/sessions/${id}/schedules`, cookie, {
+      prompt: "Summarise the notes",
+      ends: { after: "1 hour" },
+    })
+    const schedule = await json<Schedule>(created)
+
+    for (const limit of ["abc", "0", "-1", "2.5"]) {
+      const response = await server.app.request(
+        `/api/schedules/${schedule.id}/runs?limit=${limit}`,
+        { headers: { cookie } },
+      )
+      expect(response.status).toBe(400)
+      expect(await json(response)).toMatchObject({ error: { code: "invalid_request" } })
+    }
+
+    const missing = await server.app.request("/api/schedules/sch_unknown/runs", {
+      headers: { cookie },
+    })
+    expect(missing.status).toBe(404)
+    expect(await json(missing)).toMatchObject({ error: { code: "not_found" } })
+  })
+
+  it("maps a host without run history to 501", async () => {
+    const server = makeServer()
+    const { cookie } = await seeded(server)
+    vi.spyOn(server.backend, "listAutomationRuns").mockRejectedValue(
+      new BackendError("unsupported", "The host keeps no schedule run history"),
+    )
+
+    const response = await server.app.request("/api/schedules/sch_1/runs", {
+      headers: { cookie },
+    })
+    expect(response.status).toBe(501)
+    expect(await json(response)).toMatchObject({ error: { code: "unsupported" } })
   })
 })

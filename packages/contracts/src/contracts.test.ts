@@ -8,6 +8,7 @@ import {
   offeredVariant,
   partSchema,
   promptRequestSchema,
+  setSessionFlagsRequestSchema,
 } from "../src/index"
 
 describe("contracts", () => {
@@ -94,6 +95,16 @@ describe("contracts", () => {
         .success,
     ).toBe(true)
     expect(eventEnvelopeSchema.safeParse({ id: "evt_1", created: 1 }).success).toBe(false)
+  })
+
+  it("requires at least one session flag and boolean values only", () => {
+    expect(setSessionFlagsRequestSchema.safeParse({ pinned: true }).success).toBe(true)
+    expect(setSessionFlagsRequestSchema.safeParse({ archived: false }).success).toBe(true)
+    expect(
+      setSessionFlagsRequestSchema.safeParse({ pinned: true, archived: true }).success,
+    ).toBe(true)
+    expect(setSessionFlagsRequestSchema.safeParse({}).success).toBe(false)
+    expect(setSessionFlagsRequestSchema.safeParse({ pinned: "yes" }).success).toBe(false)
   })
 
   it("keeps a variant only while the catalogue still offers it", () => {

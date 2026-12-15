@@ -46,6 +46,21 @@ export function registerTasksRoutes(app: Hono<AppEnv>, deps: TasksRouteDeps): vo
     return c.json(schedule, 201)
   })
 
+  // Run history of one schedule, newest first. `limit` is validated here;
+  // the upper clamp (Hans: 100) is the adapter's contract. Hosts without
+  // history answer the adapter's `unsupported` (501 via `app.onError`).
+  app.get("/api/schedules/:id/runs", async (c) => {
+    const rawLimit = c.req.query("limit")
+    let limit: number | undefined
+    if (rawLimit !== undefined) {
+      limit = Number(rawLimit)
+      if (!Number.isInteger(limit) || limit < 1) {
+        return jsonError(c, 400, "invalid_request", "limit must be a positive integer")
+      }
+    }
+    return c.json(await backend.listAutomationRuns(c.req.param("id"), limit))
+  })
+
   app.post("/api/schedules/:id/pause", async (c) => {
     return c.json(await backend.pauseSchedule(c.req.param("id")))
   })

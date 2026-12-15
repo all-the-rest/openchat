@@ -14,6 +14,8 @@ function session(id: string, parentID?: string): SessionInfo {
     directory: "/workspace",
     created: 1,
     updated: 1,
+    pinned: false,
+    archived: false,
     parentID,
   }
 }

@@ -95,7 +95,10 @@ function sessionInfo(
   title: string,
   branch?: { branchOf: string; branchBefore: string },
 ): SessionInfo {
-  return { id, title, directory: "/workspace", created: 1, updated: 1, ...branch }
+  return {
+    id, title, directory: "/workspace", created: 1, updated: 1,
+    pinned: false, archived: false, ...branch,
+  }
 }
 
 function renderChat(sessionID = "ses_1") {

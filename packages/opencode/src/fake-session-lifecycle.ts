@@ -1,9 +1,10 @@
 import type { FormAnswer, FormField, FormRequest, SessionInfo } from "@openchat/contracts"
 import { EVENT } from "@openchat/contracts"
-import type { CreateSessionInput } from "./index"
+import type { CreateSessionInput, SessionFlags } from "./index"
 import type { FakeCompaction } from "./fake-compaction"
 import type { FakeEvents } from "./fake-events"
 import type { FakeForms } from "./fake-forms"
+import { BackendError } from "./errors"
 import { clone } from "./fake-parts"
 import type { FakeSessionStore } from "./fake-sessions"
 import type { SessionState } from "./fake-state"
@@ -38,6 +39,7 @@ export abstract class FakeSessionLifecycle extends FakeTaskStore {
     const info: SessionInfo = {
       id: this.events.nextID("ses"), title: input.title?.trim() ?? "",
       directory: input.directory, created, updated: created,
+      pinned: false, archived: false,
     }
     this.store.create(info, input.model, input.agent)
     this.events.emit(EVENT.sessionCreated, info.id, {
@@ -54,6 +56,13 @@ export abstract class FakeSessionLifecycle extends FakeTaskStore {
 
   async renameSession(sessionID: string, title: string): Promise<SessionInfo> {
     return this.store.rename(sessionID, title, this.clock())
+  }
+
+  async setSessionFlags(sessionID: string, flags: SessionFlags): Promise<SessionInfo> {
+    if (flags.pinned === undefined && flags.archived === undefined) {
+      throw new BackendError("invalid", "At least one of pinned or archived is required")
+    }
+    return this.store.setFlags(sessionID, flags, this.clock())
   }
 
   async listForms(sessionID: string): Promise<FormRequest[]> {

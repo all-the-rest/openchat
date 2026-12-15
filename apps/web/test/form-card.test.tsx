@@ -259,7 +259,10 @@ beforeEach(() => {
   vi.stubGlobal("EventSource", FakeEventSource)
   for (const mock of Object.values(mocks)) mock.mockReset()
   mocks.listSessions.mockResolvedValue([
-    { id: "ses_1", title: "Chat", directory: "/workspace", created: 1, updated: 1 },
+    {
+      id: "ses_1", title: "Chat", directory: "/workspace", created: 1, updated: 1,
+      pinned: false, archived: false,
+    },
   ])
   mocks.listMessages.mockResolvedValue([])
   mocks.listInbox.mockResolvedValue([])

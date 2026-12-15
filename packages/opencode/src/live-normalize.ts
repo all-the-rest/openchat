@@ -136,6 +136,10 @@ export function normalizeSession(info: OpenCodeSessionInfo, workspace?: string):
     directory: info.location?.directory ?? workspace ?? "",
     created: info.time.created,
     updated: info.time.updated,
+    // OpenCode has no pin concept, so it always reports false; archive is
+    // the `time.archived` instant the host sets on archive.
+    pinned: false,
+    archived: info.time.archived !== undefined,
   }
   // A fork and a subagent chat both report a host parent, but they mean
   // different things. The fork marker wins, so a branch is never grouped or

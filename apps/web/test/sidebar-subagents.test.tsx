@@ -33,7 +33,10 @@ vi.mock("../src/chat/sessions", () => ({
 }))
 
 function session(id: string, title: string, parentID?: string): SessionInfo {
-  return { id, title, directory: "/workspace", created: 1, updated: 1, parentID }
+  return {
+    id, title, directory: "/workspace", created: 1, updated: 1,
+    pinned: false, archived: false, parentID,
+  }
 }
 
 function renderSidebar() {

@@ -46,6 +46,22 @@ export class FakeSessionStore {
     return clone(session.info)
   }
 
+  /**
+   * Sets the pin/archive flags a caller provided and returns the new info;
+   * absent flags keep their stored value. Unknown ids throw `not_found`.
+   */
+  setFlags(
+    sessionID: string,
+    flags: { pinned?: boolean; archived?: boolean },
+    now: number,
+  ): SessionInfo {
+    const session = this.require(sessionID)
+    if (flags.pinned !== undefined) session.info.pinned = flags.pinned
+    if (flags.archived !== undefined) session.info.archived = flags.archived
+    session.info.updated = now
+    return clone(session.info)
+  }
+
   /** Removes one chat; unknown ids throw `not_found` before anything changes. */
   remove(sessionID: string): SessionState {
     const session = this.require(sessionID)

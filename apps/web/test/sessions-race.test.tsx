@@ -22,7 +22,10 @@ beforeEach(() => {
 })
 
 function session(id: string): SessionInfo {
-  return { id, title: id, directory: "/workspace", created: 1, updated: 1 }
+  return {
+    id, title: id, directory: "/workspace", created: 1, updated: 1,
+    pinned: false, archived: false,
+  }
 }
 
 function Probe() {

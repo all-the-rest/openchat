@@ -164,7 +164,10 @@ function renderChat(sessionID = "ses_1") {
 }
 
 function sessionInfo(id: string, title: string, parentID?: string): SessionInfo {
-  return { id, title, directory: "/workspace", created: 1, updated: 1, parentID }
+  return {
+    id, title, directory: "/workspace", created: 1, updated: 1,
+    pinned: false, archived: false, parentID,
+  }
 }
 
 function source(): FakeEventSource {

@@ -19,6 +19,7 @@ import type {
   PromptResult,
   SearchInput,
   SearchOutcome,
+  SessionFlags,
 } from "./index"
 
 /**
@@ -82,6 +83,14 @@ export class FakeHostSwitch implements ChatBackend {
   ): ReturnType<ChatBackend["renameSession"]> {
     this.guard()
     return this.backend.renameSession(sessionID, title)
+  }
+
+  async setSessionFlags(
+    sessionID: string,
+    flags: SessionFlags,
+  ): ReturnType<ChatBackend["setSessionFlags"]> {
+    this.guard()
+    return this.backend.setSessionFlags(sessionID, flags)
   }
 
   async deleteSession(sessionID: string): Promise<void> {
@@ -256,6 +265,14 @@ export class FakeHostSwitch implements ChatBackend {
   async resumeSchedule(id: string): Promise<Schedule> {
     this.guard()
     return this.backend.resumeSchedule(id)
+  }
+
+  async listAutomationRuns(
+    scheduleID: string,
+    limit?: number,
+  ): ReturnType<ChatBackend["listAutomationRuns"]> {
+    this.guard()
+    return this.backend.listAutomationRuns(scheduleID, limit)
   }
 
   async deleteSchedule(id: string): Promise<void> {

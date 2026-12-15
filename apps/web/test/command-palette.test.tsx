@@ -18,6 +18,8 @@ const mocks = vi.hoisted(() => ({
     directory: string
     created: number
     updated: number
+    pinned: boolean
+    archived: boolean
   }>,
 }))
 
@@ -183,8 +185,14 @@ describe("command palette", () => {
 
   it("lists recent chats for an empty query", async () => {
     mocks.sessions = [
-      { id: "ses_a", title: "Alpha", directory: "/w", created: 1, updated: 2 },
-      { id: "ses_b", title: "Beta", directory: "/w", created: 2, updated: 1 },
+      {
+        id: "ses_a", title: "Alpha", directory: "/w", created: 1, updated: 2,
+        pinned: false, archived: false,
+      },
+      {
+        id: "ses_b", title: "Beta", directory: "/w", created: 2, updated: 1,
+        pinned: false, archived: false,
+      },
     ]
     const user = userEvent.setup()
     renderShell()

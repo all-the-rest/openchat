@@ -39,7 +39,12 @@ vi.mock("../src/auth/provider", () => ({
 
 vi.mock("../src/chat/sessions", () => ({
   useSessions: () => ({
-    sessions: [{ id: "ses_1", title: "Alpha", directory: "/work", created: 0, updated: 0 }],
+    sessions: [
+      {
+        id: "ses_1", title: "Alpha", directory: "/work", created: 0, updated: 0,
+        pinned: false, archived: false,
+      },
+    ],
     loading: false,
     failed: false,
     refresh: vi.fn(),

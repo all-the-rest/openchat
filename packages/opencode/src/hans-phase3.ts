@@ -1,12 +1,16 @@
 import type {
+  AutomationRun,
   CompactionOutcome,
   InboxEntry,
   SessionContext,
+  SessionInfo,
 } from "@openchat/contracts"
-import type { CompactOptions, PromptResult } from "./index"
+import type { CompactOptions, PromptResult, SessionFlags } from "./index"
 import { BackendError } from "./errors"
-import { asRecord, idText, normalizeTokenUsage } from "./hans-normalize"
+import { HansHttpError } from "./hans-client"
+import { asRecord, idText, normalizeSession, normalizeTokenUsage } from "./hans-normalize"
 import type { Sanitize } from "./hans-sanitize"
+import { clampAutomationRunLimit, normalizeAutomationRuns } from "./hans-schedules"
 import { HansPhase2Surface } from "./hans-phase2"
 
 /** Contract ids stay bounded; malformed overlong ids are skipped fail-closed. */
@@ -20,8 +24,10 @@ const MAX_INBOX_TEXT = 128 * 1024
 
 /**
  * Phase-3 session surfaces wired to the landed Hans routes: context read and
- * manual compaction (#54), inbox list/cancel (#57) and the queued-prompt reply.
- * Pin/archive mutation has no contract method/fields and stays documented only.
+ * manual compaction (#54), inbox list/cancel (#57), the queued-prompt reply,
+ * pin/archive flags (#80) and automation run history (#77). The last two live
+ * here (not on `HansBackend`) so the facade stays within its file budget;
+ * both ride the same protected client/workspace as every other surface.
  */
 export class HansPhase3Surface extends HansPhase2Surface {
   async compact(
@@ -49,6 +55,54 @@ export class HansPhase3Surface extends HansPhase2Surface {
       "DELETE",
       `/api/sessions/${encodeURIComponent(sessionID)}/inbox/${encodeURIComponent(messageID)}`,
     )
+  }
+
+  /**
+   * PATCHes only the flags the caller set; Hans rejects unknown fields and
+   * non-boolean values with its fixed 400, which the client maps to
+   * `invalid`. The response row is normalized like every session read. Agent
+   * tracking stays with the prompt/list paths: a flags write cannot change
+   * the session's agent, so there is nothing new to learn from its response.
+   */
+  async setSessionFlags(sessionID: string, flags: SessionFlags): Promise<SessionInfo> {
+    const body: Record<string, unknown> = {}
+    if (flags.pinned !== undefined) body.pinned = flags.pinned
+    if (flags.archived !== undefined) body.archived = flags.archived
+    if (Object.keys(body).length === 0) {
+      throw new BackendError("invalid", "At least one of pinned or archived is required")
+    }
+    const raw = await this.client.requestJson<unknown>(
+      "PATCH",
+      `/api/sessions/${encodeURIComponent(sessionID)}`,
+      body,
+    )
+    const session = normalizeSession(raw, this.workspace, this.client.sanitize)
+    if (!session) {
+      throw new BackendError("unavailable", "Hans backend returned an invalid session")
+    }
+    return session
+  }
+
+  /**
+   * Automation run history. The 403-disabled mapping mirrors `HansBackend`'s
+   * schedule calls (a private there, unreachable from this parent surface);
+   * unknown automations stay the client's mapped `not_found`.
+   */
+  async listAutomationRuns(scheduleID: string, limit?: number): Promise<AutomationRun[]> {
+    const clamped = clampAutomationRunLimit(limit)
+    let body: unknown
+    try {
+      body = await this.client.requestJson<unknown>(
+        "GET",
+        `/api/automations/${encodeURIComponent(scheduleID)}/runs?limit=${clamped}`,
+      )
+    } catch (error) {
+      if (error instanceof HansHttpError && error.status === 403) {
+        throw new BackendError("unsupported", "Hans automations are disabled")
+      }
+      throw error
+    }
+    return normalizeAutomationRuns(asRecord(body)?.data, this.client.sanitize)
   }
 }
 

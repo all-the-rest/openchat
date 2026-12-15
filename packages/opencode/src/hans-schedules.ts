@@ -1,4 +1,4 @@
-import type { Schedule, ScheduleStatus } from "@openchat/contracts"
+import type { AutomationRun, Schedule, ScheduleStatus } from "@openchat/contracts"
 import { identitySanitize, type Sanitize } from "./hans-sanitize"
 
 type UnknownRecord = Record<string, unknown>
@@ -141,4 +141,90 @@ export function normalizeAutomation(
     if (error !== undefined) schedule.lastError = error
   }
   return schedule
+}
+
+/**
+ * Run previews arrive already capped (32 KiB) and owner-decrypted on the Hans
+ * side; the adapter still bounds what crosses the BFF so one history page
+ * stays small: at most 2000 UTF-16 code units in total, ellipsis included.
+ * Whitespace is collapsed by the sanitizer (the same treatment schedule
+ * error text gets), so a preview is a diagnostic excerpt, not verbatim
+ * run output.
+ */
+const MAX_RUN_PREVIEW = 2000
+const MAX_RUN_ID = 200
+const DEFAULT_RUN_LIMIT = 20
+const MAX_RUN_LIMIT = 100
+
+/** Hans' `?limit=` contract: default 20, values above 100 clamp (never sent). */
+export function clampAutomationRunLimit(limit?: number): number {
+  if (limit === undefined || !Number.isFinite(limit)) return DEFAULT_RUN_LIMIT
+  return Math.min(MAX_RUN_LIMIT, Math.max(1, Math.floor(limit)))
+}
+
+function runPreview(value: unknown, sanitize: Sanitize): string | null {
+  if (typeof value !== "string") return null
+  const clean = sanitize(value).replace(/\s+/g, " ").trim()
+  if (clean.length === 0) return null
+  return clean.length > MAX_RUN_PREVIEW
+    ? `${clean.slice(0, MAX_RUN_PREVIEW - 1)}…`
+    : clean
+}
+
+/**
+ * Maps one Hans run row (`GET /api/automations/:id/runs`) onto the contract.
+ * Every host string is sanitized and bounded; an absent preview stays `null`.
+ * Rows without a usable id or automationId are skipped (returns `null`),
+ * like the schedule normalizer's required ids.
+ */
+export function normalizeAutomationRun(
+  raw: unknown,
+  sanitize: Sanitize = identitySanitize,
+): AutomationRun | null {
+  const record = asRecord(raw)
+  if (!record) return null
+  const rawId = idText(record.id)
+  if (!rawId) return null
+  const id = sanitize(rawId)
+  if (!id || id.length > MAX_RUN_ID) return null
+  const automationId = sanitize(
+    stringValue(record.automationId) ?? stringValue(record.automation_id) ?? "",
+  )
+  if (!automationId || automationId.length > MAX_RUN_ID) return null
+  const startedAt = finiteNumber(record.startedAt) ?? finiteNumber(record.started_at) ?? 0
+  const finishedAt =
+    finiteNumber(record.finishedAt) ?? finiteNumber(record.finished_at) ?? startedAt
+  const rawMessageId = idText(record.messageId) ?? idText(record.message_id)
+  const messageId = rawMessageId ? sanitize(rawMessageId) : ""
+  return {
+    id,
+    automationId,
+    run: finiteNumber(record.run) ?? finiteNumber(record.runIndex) ?? 0,
+    trigger: cleanText(record.trigger, 40, sanitize) ?? "",
+    action: cleanText(record.action, 40, sanitize) ?? "",
+    startedAt,
+    finishedAt,
+    durationMs:
+      finiteNumber(record.durationMs) ??
+      finiteNumber(record.duration_ms) ??
+      Math.max(0, finishedAt - startedAt),
+    outcome: cleanText(record.outcome, 40, sanitize) ?? "",
+    output: runPreview(record.output, sanitize),
+    error: runPreview(record.error, sanitize),
+    messageId: messageId.length > 0 && messageId.length <= MAX_RUN_ID ? messageId : null,
+  }
+}
+
+/** Maps a Hans runs payload; non-array payloads and bad rows yield nothing. */
+export function normalizeAutomationRuns(
+  raw: unknown,
+  sanitize: Sanitize = identitySanitize,
+): AutomationRun[] {
+  if (!Array.isArray(raw)) return []
+  const runs: AutomationRun[] = []
+  for (const item of raw) {
+    const run = normalizeAutomationRun(item, sanitize)
+    if (run) runs.push(run)
+  }
+  return runs
 }

@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
     directory: string
     created: number
     updated: number
+    pinned: boolean
+    archived: boolean
   }>,
 }))
 
@@ -68,8 +70,14 @@ describe("sidebar search entry", () => {
 describe("sidebar title filter", () => {
   it("filters the loaded chats without leaving the sidebar", async () => {
     mocks.sessions = [
-      { id: "ses_a", title: "Alpha notes", directory: "/w", created: 1, updated: 2 },
-      { id: "ses_b", title: "Beta plan", directory: "/w", created: 2, updated: 1 },
+      {
+        id: "ses_a", title: "Alpha notes", directory: "/w", created: 1, updated: 2,
+        pinned: false, archived: false,
+      },
+      {
+        id: "ses_b", title: "Beta plan", directory: "/w", created: 2, updated: 1,
+        pinned: false, archived: false,
+      },
     ]
     const user = userEvent.setup()
     renderSidebar()

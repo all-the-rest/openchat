@@ -15,6 +15,8 @@ const session: SessionInfo = {
   directory: "/workspace",
   created: 1_000,
   updated: 1_000,
+  pinned: false,
+  archived: false,
 }
 
 const schedule: Schedule = {

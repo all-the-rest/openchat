@@ -36,6 +36,33 @@ export interface Schedule {
   updated: number
 }
 
+/**
+ * One recorded run of a schedule (Hans automation run history). Timestamps
+ * are epoch ms. `output` and `error` are bounded previews the host already
+ * capped before sealing; adapters may additionally collapse their whitespace,
+ * so treat them as diagnostic excerpts rather than verbatim run output.
+ * `null` means the host stored no preview for the run. `messageId` is the
+ * chat message the run delivered, when it delivered one.
+ */
+export interface AutomationRun {
+  id: string
+  automationId: string
+  /** Monotonic run index of the schedule, starting at 1. */
+  run: number
+  /** How the run was triggered, e.g. `at`, `every`, `cron`, `manual`. */
+  trigger: string
+  /** What the run did, e.g. `prompt`. */
+  action: string
+  startedAt: number
+  finishedAt: number
+  durationMs: number
+  /** Host outcome of the run, e.g. `ok` or `error`. */
+  outcome: string
+  output: string | null
+  error: string | null
+  messageId: string | null
+}
+
 export type BackgroundJobKind = "shell" | "subagent" | "image"
 export type BackgroundJobStatus = "running" | "completed" | "error" | "cancelled"
 

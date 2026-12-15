@@ -101,9 +101,11 @@ function sessionIDOf(data: Record<string, unknown>, sanitize: Sanitize) {
 
 /**
  * Fields of `session.updated` the adapter cannot synthesize itself: the
- * contract has no `model`/`pinned`/`archived`/`paused` session fields and no
- * patch method for them, while a `title` rename returns the full `SessionInfo`
- * to the initiating caller. Title-only updates are therefore dropped.
+ * contract has no `model`/`paused` session fields (pin/archive landed with
+ * #80, but a broadcast field list still cannot carry their new values),
+ * while a `title` rename returns the full `SessionInfo` to the initiating
+ * caller. Title-only updates are therefore dropped; a flags-only broadcast
+ * forwards the field names so other clients re-read the row.
  */
 const UNSYNTHESIZABLE_SESSION_FIELDS = new Set([
   "model",

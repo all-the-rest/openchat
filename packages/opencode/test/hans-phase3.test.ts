@@ -289,11 +289,11 @@ describe("Hans phase-3 fork and session normalization", () => {
       directory: "/workspace",
       created: 100,
       updated: 200,
+      pinned: false,
+      archived: false,
       branchOf: "s1",
       branchBefore: "42",
     })
-    expect("pinned" in fork).toBe(false)
-    expect("archived" in fork).toBe(false)
     expect("parentID" in fork).toBe(false)
   })
 
@@ -322,7 +322,7 @@ describe("Hans phase-3 fork and session normalization", () => {
     }
   })
 
-  it("normalizes branch aliases and usage while dropping unmapped pin/archive flags", async () => {
+  it("normalizes branch aliases, usage and pin/archive flags (#80)", async () => {
     const { backend } = hansBackend((call) => {
       if (call.method === "GET" && call.url.endsWith("/api/sessions")) {
         return jsonResponse({
@@ -353,14 +353,19 @@ describe("Hans phase-3 fork and session normalization", () => {
       directory: "/workspace",
       created: 1_000,
       updated: 2_000,
+      pinned: true,
+      archived: true,
       branchOf: "parent",
       branchBefore: "9",
       usage: COMPLETE_USAGE,
     })
     expect("parentID" in sessions[0]!).toBe(false)
-    expect("pinned" in sessions[0]!).toBe(false)
-    expect("archived" in sessions[0]!).toBe(false)
-    expect(sessions[1]).toMatchObject({ id: "s2", parentID: "parent-2" })
+    expect(sessions[1]).toMatchObject({
+      id: "s2",
+      parentID: "parent-2",
+      pinned: false,
+      archived: false,
+    })
     expect(sessions[1]?.usage).toBeUndefined()
   })
 })

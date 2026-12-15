@@ -1,4 +1,9 @@
-import type { BackgroundJob, Schedule, ScheduleEnds } from "@openchat/contracts"
+import type {
+  AutomationRun,
+  BackgroundJob,
+  Schedule,
+  ScheduleEnds,
+} from "@openchat/contracts"
 import { scheduleEndsMillis } from "@openchat/contracts"
 import { BackendError } from "./errors"
 import type { CreateScheduleInput } from "./index"
@@ -62,6 +67,13 @@ export class FakeTaskStore {
     }
     this.schedules.set(id, stored)
     return this.public(stored)
+  }
+
+  async listAutomationRuns(scheduleID: string): Promise<AutomationRun[]> {
+    // The fake schedules never fire, so they track no runs: an unknown id is
+    // still `not_found`, a known one honestly has an empty history.
+    this.require(scheduleID)
+    return []
   }
 
   async pauseSchedule(id: string): Promise<Schedule> {

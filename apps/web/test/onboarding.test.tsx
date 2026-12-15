@@ -102,6 +102,8 @@ const mocks = vi.hoisted(() => ({
     directory: "/workspace",
     created: 1,
     updated: 1,
+    pinned: false,
+    archived: false,
   })),
 }))
 

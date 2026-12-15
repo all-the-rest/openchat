@@ -112,6 +112,99 @@ describe("PATCH /api/sessions/:id", () => {
     expect(response.status).toBe(501)
     expect(await json(response)).toMatchObject({ error: { code: "unsupported" } })
   })
+
+  it("sets pin/archive flags and answers the refreshed row", async () => {
+    const server = makeServer()
+    const cookie = await login(server)
+    const session = await createChat(server, cookie)
+    expect(session.pinned).toBe(false)
+    expect(session.archived).toBe(false)
+
+    const patch = (body: unknown) =>
+      server.app.request(`/api/sessions/${session.id}`, {
+        method: "PATCH",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify(body),
+      })
+
+    const pinned = await patch({ pinned: true })
+    expect(pinned.status).toBe(200)
+    expect(await json<SessionInfo>(pinned)).toMatchObject({ pinned: true, archived: false })
+
+    const archived = await patch({ archived: true })
+    expect(archived.status).toBe(200)
+    expect(await json<SessionInfo>(archived)).toMatchObject({ pinned: true, archived: true })
+
+    const listed = await json<SessionInfo[]>(
+      await server.app.request("/api/sessions", { headers: { cookie } }),
+    )
+    expect(listed[0]).toMatchObject({ pinned: true, archived: true })
+  })
+
+  it("rejects flag updates without a boolean flag and unknown chats", async () => {
+    const server = makeServer()
+    const cookie = await login(server)
+    const session = await createChat(server, cookie)
+
+    for (const body of [{ pinned: "yes" }, { archived: 1 }]) {
+      const response = await server.app.request(`/api/sessions/${session.id}`, {
+        method: "PATCH",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify(body),
+      })
+      expect(response.status).toBe(400)
+      expect(await json(response)).toMatchObject({ error: { code: "invalid_request" } })
+    }
+
+    const missing = await server.app.request("/api/sessions/ses_missing", {
+      method: "PATCH",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ pinned: true }),
+    })
+    expect(missing.status).toBe(404)
+    expect(await json(missing)).toMatchObject({ error: { code: "not_found" } })
+  })
+
+  it("rejects a mixed title+flags body without applying either half", async () => {
+    const server = makeServer()
+    const cookie = await login(server)
+    const session = await createChat(server, cookie, "Original")
+
+    for (const body of [
+      { title: "New title", pinned: true },
+      { title: "New title", archived: true },
+    ]) {
+      const response = await server.app.request(`/api/sessions/${session.id}`, {
+        method: "PATCH",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify(body),
+      })
+      expect(response.status).toBe(400)
+      expect(await json(response)).toMatchObject({ error: { code: "invalid_request" } })
+    }
+
+    const listed = await json<SessionInfo[]>(
+      await server.app.request("/api/sessions", { headers: { cookie } }),
+    )
+    expect(listed[0]).toMatchObject({ title: "Original", pinned: false, archived: false })
+  })
+
+  it("maps a host without pin support to 501", async () => {
+    const server = makeServer()
+    const cookie = await login(server)
+    const session = await createChat(server, cookie)
+    vi.spyOn(server.backend, "setSessionFlags").mockRejectedValue(
+      new BackendError("unsupported", "The host has no pinned session flag"),
+    )
+
+    const response = await server.app.request(`/api/sessions/${session.id}`, {
+      method: "PATCH",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ pinned: true }),
+    })
+    expect(response.status).toBe(501)
+    expect(await json(response)).toMatchObject({ error: { code: "unsupported" } })
+  })
 })
 
 describe("DELETE /api/sessions/:id", () => {

@@ -73,7 +73,10 @@ class FakeEventSource {
 }
 
 function session(title: string): SessionInfo {
-  return { id: "ses_1", title, directory: "/workspace", created: 1, updated: 1 }
+  return {
+    id: "ses_1", title, directory: "/workspace", created: 1, updated: 1,
+    pinned: false, archived: false,
+  }
 }
 
 function LocationProbe() {
