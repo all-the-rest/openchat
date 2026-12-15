@@ -97,6 +97,74 @@ implementation.
   `docs/architecture/**`, `docs/decisions/**` and `features/**`, never
   `docs/research/**` or the raw logs. History is not rewritten.
 
+### C-008 — Live always-on-agent ("dots") observation session
+
+- **Date:** 2026-12-15
+- **Kind:** authenticated live UI inspection with the owner's own account,
+  in a dedicated browser tab group
+- **Scope:** OBS-051 … OBS-059 — the persistent-agent entry and conversation,
+  profile popover, pet selection dialog and pet management page, activity
+  drawer, plugins catalogue and custom-MCP dialog, plugin permission menus,
+  personalisation/memory-summary/storage/browser/cloud-computer settings,
+  the agent browser pane with control takeover, and the scheduled-tasks
+  page and create form. All findings are recorded paraphrased in
+  [`../reference/dots-always-on-agent.md`](../reference/dots-always-on-agent.md);
+  no chat or task titles, plugin or pet names/descriptions, message content,
+  storage figures, markup, class names or assets were written down. One tool
+  error during the session surfaced DOM class names in the error text; they
+  were not recorded and must not be used.
+- **Actions taken in the account:** none persisted. Dialogs were cancelled,
+  a pet-selection change was discarded by closing unsaved, the seeded
+  pet-creation prompt in the composer was cleared unsent and verified empty,
+  the custom-MCP dialog was cancelled without entering a server, the
+  scheduled-task dialog was cancelled without creating a task, and browser
+  control was taken over briefly and returned before the pane was closed.
+  No message was sent, nothing was installed, connected, scheduled or
+  deleted.
+- **Risk:** medium — the same exposure class as C-004 (visible DOM structure
+  and generated account-personalised content), plus personalised surfaces
+  (memory summary, recommendations, own-pet artwork) that must not leak
+  names, artwork or generated text into the repository.
+- **Countermeasure:** only paraphrased anatomy, states and measurements are
+  recorded (OBS-051–OBS-059); screenshots were viewed inline and not saved
+  into the repository; the builder reads only `docs/spec/**` after the
+  observer-authored spec slice (#68), never `docs/reference/**`,
+  `docs/clean-room/**` or raw logs. Pet artwork, preset characters and seed
+  prompt copy must be re-derived in our own assets/strings.
+- **Affected sections:** spec 02 (entry/profile/pets), 04 (composer seeding
+  and attach menu), 06 (activity, scheduled, browser takeover, memory
+  summary), 07 (plugins/MCP, personalisation, storage, computer grants),
+  08 (tile/drawer geometry), 09 (accessible names), 12 (i18n).
+
+### C-009 — Android APK manifest metadata (owner-supplied XAPK)
+
+- **Date:** 2026-12-15
+- **Kind:** public metadata, owner-requested inspection
+- **Scope:** `ChatGPT_1.2026.342_APKPure.xapk` and the misnamed UptoDown
+  store APK (OBS-062) in the owner's Downloads folder.
+  Read only: XAPK `manifest.json` (package/version/permissions names) and
+  `aapt dump badging` / `dump xmltree` on the base APK (activity, service,
+  receiver, provider *names* and intent-filter scheme/host/path/mime data).
+  OBS-060 … OBS-062; notes in
+  [`../research/chatgpt-android-views.md`](../research/chatgpt-android-views.md).
+- **Not done:** no DEX decompilation, no string/layout/resource dumping, no
+  asset, icon, font or code extraction; the APK was never installed, run or
+  copied into the repository. The earlier misnamed UptoDown store APK
+  (OBS-062) was identified by the same badging dump and discarded.
+- **Risk:** low–medium. Class names (e.g. feature-module names) and the
+  deep-link path list were visible; they name *capabilities*, not
+  implementation. The path list could tempt route-for-route copying.
+- **Countermeasure:** manifest identifiers (activity, service and
+  permission names) and the route vocabulary were recorded as E4 metadata
+  only; no class hierarchy, code structure, UI text or assets entered the
+  repo. Route vocabulary is treated as E4 metadata, not
+  as a specification — layout requirements still need E2/E3 observation
+  (00-method). The extracted temp copy outside the repo was deleted after
+  the notes were written; reproduction is the owner's file plus the `aapt`
+  commands in OBS-060.
+- **Affected sections:** research/chatgpt-android-views.md; spec 02/09 inputs
+  via R-MOB-01…12 (existing requirements, no new layout copied).
+
 ## Rules for new entries
 
 Record:

@@ -30,3 +30,4 @@ not read `docs/reference/**` or the observation logs.
 | `12-i18n.md` | internationalization rules and copy conventions |
 | `13-code-surface.md` | V2 Chat/Code switch and embedded OpenCode UI |
 | `14-interactive-patterns.md` | Catalogue of interactive chat patterns (cards, charts, drafts, artifacts) |
+| `15-missing-views.md` | Views the spec promises but the app does not render yet (MV-01…MV-09) with layout and acceptance |

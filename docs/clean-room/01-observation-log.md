@@ -368,6 +368,76 @@ Details in [`../research/plan-mode.md`](../research/plan-mode.md):
 chip and a prompt-based composer; do not adopt the duplicated names, emoji
 artwork or personalization.
 
+### OBS-051 — Always-on agent entry and conversation
+
+`OBS-051 | E1/E2 | 2026-12-15 | Agent | The primary navigation lists one persistent-agent entry directly below new chat (pet glyph, display name, selected background while active). It opens a dedicated two-part-identifier route with a centred profile trigger, four equal header icon buttons (call, activity, customise, more) and the standard composer anatomy. The more menu offers open-browser, pause, and an advanced submenu (restart, delete). | live authenticated session, accessibility snapshot`
+
+Details in [`../reference/dots-always-on-agent.md`](../reference/dots-always-on-agent.md) (OBS-051–OBS-059).
+
+**Applicability:** M5 (`spec/02`, `spec/06`). Adopt entry placement, header anatomy and menu grouping; our own name, glyph artwork and copy via i18n.
+
+### OBS-052 — Agent profile popover
+
+`OBS-052 | E1/E2 | 2026-12-15 | Agent | The header profile trigger opens a compact popover (pet tile with edit affordance, name button, relative last-active time, call button, a disabled channel button, a browser row). Pet tile and name both open the single customisation dialog. | live authenticated session`
+
+**Applicability:** M5 (`spec/02`, `spec/09`). One customisation surface, several triggers; keep accessible names short.
+
+### OBS-053 — Pet selection dialog
+
+`OBS-053 | E1/E2 | 2026-12-15 | Agent | Customisation dialog: large non-interactive preview, nickname text box, preset-pet grid (selection previews immediately; save appears only after a change) and own-pet grid (active pet distinctly bordered). Closing without saving discards the change. "Create pet" seeds the composer with a pre-written, owner-editable prompt instead of opening a form. | live authenticated session, selection changed and discarded`
+
+**Applicability:** M5 (`spec/02`, `spec/04`, `spec/08`). Parity contract is tile/preview/selected-state/unsaved-discard and composer seeding; artwork and seed copy are ours.
+
+### OBS-054 — Pet management in settings
+
+`OBS-054 | E1/E2 | 2026-12-15 | Agent | Settings pets page: upload and create actions plus a radio group; own pets carry an actions menu (edit in assistant, edit manually, download sprite sheet, share, delete). Manual edit is name + optional description (500-character counter) only. | live authenticated session, dialog opened and cancelled`
+
+**Applicability:** M5 (`spec/07`). Management home stays separate from the selection dialog (OBS-053).
+
+### OBS-055 — Activity drawer and task detail
+
+`OBS-055 | E1/E2 | 2026-12-15 | Agent | Right drawer (~300 px) listing agent tasks grouped by relative day (icon tile, one-line title, muted status line), a state-filter menu plus hide-scheduled option. Task detail in the same drawer shows back/replies/options, status, summary and a timeline-style progress section. | live authenticated session`
+
+**Applicability:** M5 (`spec/06`). Adopt drawer anatomy, grouping and timeline; no account titles/contents recorded.
+
+### OBS-056 — Plugins, custom MCP dialog, permission steps
+
+`OBS-056 | E1/E2 | 2026-12-15 | Apps | Plugins page (search-as-you-type, add menu, plugins/skills tabs, manage link, owner filter, category rails, personal area). Add menu leads to a custom-MCP dialog (icon, name, optional description, URL-or-tunnel switch, URL field, authentication choice defaulting to OAuth-style, advanced-auth button, mandatory acknowledgement, cancel, disabled-until-valid create). Manage page holds installed plugins and a global stepped default permission (always ask / allow read-only / allow low-risk); plugin detail repeats the stepped permission per plugin beside edit, refresh-tools, uninstall and delete. Dialog cancelled; nothing created. | live authenticated session`
+
+**Applicability:** M5 (`spec/07`, `spec/02`, `spec/06`). Adopt dialog anatomy and stepped permissions; secrets stay server-side in our adaptation.
+
+### OBS-057 — Personalisation, memory summary, browser/computer settings
+
+`OBS-057 | E1/E2 | 2026-12-15 | Settings | Personalisation: memory master switch and links, reference photos, per-surface custom-instruction editors (chat, coding surface, always-on agent) — the agent editor is a full-page text editor with save disabled until changed and helper text noting the agent may update its own instruction from chats; no separate custom-rules editor found in this account. Memory manage opens a generated summary document (generating state, chapters, dig-deeper prompts, correction box) — a summary surface, not an archive. Storage page manages attachments by category; browser page has a CAPTCHA-solving switch; cloud-computer page has clear-all, website-sharing and verification-code dropdowns and per-site overrides. | live authenticated session, editors opened and cancelled`
+
+**Applicability:** M5 (`spec/07`, `spec/06`, `architecture/08`). Keep summary, archive (#49) and attachment storage as three distinct concepts; re-justify or drop "custom rules" (#73).
+
+### OBS-058 — Agent browser pane and takeover
+
+`OBS-058 | E1/E2 | 2026-12-15 | Computer | Split browser pane (full-view and close controls) with pet-plus-ellipsis loading states, then a floating control pill: agent-has-control with a take-over button; after takeover a coloured viewport frame and an owner-has-control pill with return-control. Control returned, pane closed; no page content recorded. | live authenticated session`
+
+**Applicability:** M5 (`spec/06`, `spec/07`). Parity contract is exclusive, always-visible control state (pill + frame), not the remote technology.
+
+### OBS-059 — Scheduled table, create form, composer attach
+
+`OBS-059 | E1/E2 | 2026-12-15 | Tasks | Scheduling page is a table (task, next execution, kind: one-off/daily/weekly/custom/monitoring/event-based) with status radios (all/active/paused/completed), sort options, search and add. Create dialog: instructions, repeat switch, repeat-plan menu (interval phrasings incl. weekdays/monthly/custom), time, end-of-repetition, and advanced (timezone, new-chat-per-run switch, model, reasoning); create disabled until instructions exist. Task actions: run now, share, pause, delete. The agent composer "+" menu attaches photos/files or an installed plugin to the next message. Dialog cancelled; nothing scheduled. | live authenticated session`
+
+**Applicability:** M5 (`spec/06`, `spec/04`). Adopt table/form anatomy; our create flow confirms saved values before the row counts as created.
+
+### OBS-060 — Android manifest: one host activity, deep-link route vocabulary
+
+`OBS-060 | E4 | 2026-12-15 | Android app (owner-supplied XAPK 1.2026.342) | Package com.openai.chatgpt; MainActivity is the single launcher/host (singleTop, PiP, adjustResize, shortcuts metadata); ChatGptDeeplinkActivity is a UI-less trampoline for 112 path patterns across chatgpt.com/chat.openai.com/chat.com/app.chatgpt.com and chatgpt/com.openai.chat/codex schemes; 26 own activities, 49 SDK (mostly Stripe). | unzip manifest.json; aapt dump badging + dump xmltree AndroidManifest.xml on the base APK (metadata only, no DEX decompile)`
+
+Full inventory and grouping: [`../research/chatgpt-android-views.md`](../research/chatgpt-android-views.md) §2–3. Path existence is E4 only — layout of path-only destinations stays `open`.
+
+### OBS-061 — Entry surfaces implied by intent filters and services
+
+`OBS-061 | E4 | 2026-12-15 | Android app | SEND/SEND_MULTIPLE (image/text/application/audio/video) and PROCESS_TEXT and EDIT-image aliases target MainActivity; FilePreview alias targets the deep-link trampoline for VIEW of image/text/JSON/XML/JS/YAML/PDF; services imply background streaming notifications, read-aloud playback, voice mode, Codex-remote sessions, system-assistant (voice-interaction) role, widgets/pinned shortcuts and file sharing. | aapt dump xmltree (activity/service/receiver/provider names and intent-filter mime/scheme data only)`
+
+### OBS-062 — Wrong-file control: UptoDown store APK misnamed as ChatGPT
+
+`OBS-062 | E4 | 2026-12-15 | File identification | uptodown-com.openai.chatgpt.apk.zip is package com.uptodown 7.48 ("Uptodown App Store", REQUEST_INSTALL_PACKAGES/QUERY_ALL_PACKAGES), not ChatGPT; ChatGPT_1.2026.342_APKPure.xapk is package com.openai.chatgpt 1.2026.342 (2634224). | aapt dump badging on both files`
+
 ## Pending observations
 
 | ID | What | Why it matters | Status |

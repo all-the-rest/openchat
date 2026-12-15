@@ -18,6 +18,7 @@
 | [`clean-room/03-rendering-matrix.md`](clean-room/03-rendering-matrix.md) | What the reference can render |
 | [`clean-room/04-design-tokens.md`](clean-room/04-design-tokens.md) | Measured layout and design values |
 | [`clean-room/05-contamination-log.md`](clean-room/05-contamination-log.md) | Contamination and countermeasures |
+| [`clean-room/06-missing-views.md`](clean-room/06-missing-views.md) | Views the spec promises but the app does not render (gap analysis) |
 | [`spec/11-implementation-brief.md`](spec/11-implementation-brief.md) | Builder onboarding |
 
 ## Specification
@@ -40,6 +41,7 @@ folder (plus architecture and features).
 | [`spec/10-acceptance.md`](spec/10-acceptance.md) | Acceptance criteria |
 | [`spec/12-i18n.md`](spec/12-i18n.md) | Internationalization (en/de) |
 | [`spec/14-interactive-patterns.md`](spec/14-interactive-patterns.md) | Reusable interactive chat patterns (P-01 … P-11) |
+| [`spec/15-missing-views.md`](spec/15-missing-views.md) | Missing views MV-01 … MV-09 with layout and acceptance |
 
 ## Architecture
 
@@ -63,6 +65,7 @@ folder (plus architecture and features).
 | [`research/interactive-chat-elements.md`](research/interactive-chat-elements.md) | Inline interactive elements in a normal chat (OBS-040) |
 | [`research/codex-luna-low.md`](research/codex-luna-low.md) | Codex mode run: timeline, file output, timing |
 | [`research/plan-mode.md`](research/plan-mode.md) | Scheduled-tasks surface (OBS-042) |
+| [`research/chatgpt-android-views.md`](research/chatgpt-android-views.md) | Android app views and mobile completeness (OBS-060 … OBS-062) |
 | [`implementation/01-m1-m2.md`](implementation/01-m1-m2.md) | What runs today: API, scenarios, renderers, tests, limits |
 | [`implementation/02-ui-review.md`](implementation/02-ui-review.md) | First visual pass at four breakpoints; findings and coverage |
 | [`implementation/14-deployment.md`](implementation/14-deployment.md) | Compose stack, tool runtime, guards, cutover |

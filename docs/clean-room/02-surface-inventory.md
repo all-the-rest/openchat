@@ -101,3 +101,17 @@ product must not personalize by default.
 | 768–1023 px | sidebar stays 340 px; thread shrinks with ~32 px insets | OBS-035 | observed |
 | 640–767 px | sidebar becomes a drawer; composer still one row | OBS-035 | observed |
 | < 640 px | two-row composer, 16 px inset, full-width suggestion rows | OBS-028, OBS-035 | observed |
+
+## Missing in OpenChat (2026-12-15)
+
+Gap analysis against the built app (`App.tsx` routes + components):
+[`06-missing-views.md`](./06-missing-views.md). Summary of classes:
+**GAP** (spec requires it, app does not render it) — settings sub-views,
+composer add-menu panel/sheet, sidebar Pinned section, title-menu
+pin/archive, landing suggestions, not-found view, `/library` + `/images`
+named views, prompt-based schedule creation, session side panel.
+**DEFERRED** — projects, temporary chat (conditional). **DESCOPED** —
+voice call, public share, GPT/catalogue store, Codex bubble, consumer
+verticals, account/billing settings. Buildable requirements for the GAP
+rows live in [`../spec/15-missing-views.md`](../spec/15-missing-views.md)
+(MV-01 … MV-09); layouts without an OBS measurement stay `open` there.
