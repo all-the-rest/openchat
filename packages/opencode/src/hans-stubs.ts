@@ -1,59 +1,42 @@
 import type {
-  BackgroundJob,
   CompactionOutcome,
-  CreateWorktreeRequest,
-  FormAnswer,
   FormRequest,
   InboxEntry,
-  PermissionDecision,
-  PermissionRequest,
-  ProviderInfo,
   ProviderOAuthAttempt,
-  WorktreeInfo,
 } from "@openchat/contracts"
 import type {
-  AppsSnapshot,
   CompactOptions,
   ProviderAttemptInput,
-  ProviderKeyInput,
   ProviderOAuthInput,
   ProviderOAuthStatus,
-  SearchInput,
-  SearchOutcome,
 } from "./index"
 
 import { BackendError } from "./errors"
 
 /**
- * ChatBackend surface that Hans does not provide in phase 1. Each gap cites
- * the tracking issue on all-the-rest/hans, or documents the absent surface.
+ * ChatBackend surface this adapter still stubs: gaps Hans does not implement
+ * yet, plus endpoints Hans recently shipped that are deferred to phase 2b.
+ * Each stub cites the tracking issue on all-the-rest/hans, or documents the
+ * absent surface. Phase-2 wired surfaces live in `HansPhase2Surface`.
  */
 export class HansStubSurface {
   async putInstruction(_sessionID: string, _key: string, _value: string): Promise<void> {
-    // Hans has no per-session instruction entries surface.
+    // Hans now has per-agent instructions and rules (hans#64), but this
+    // contract method is per-session instruction entries and does not map.
     throw new BackendError(
       "unsupported",
-      "Hans has no per-session instruction entries endpoint",
+      "Hans instructions are per-agent, not per-session entries (hans#64)",
     )
   }
 
   async forkSession(_sessionID: string, _beforeMessageID: string): Promise<never> {
-    // Hans has no session fork endpoint yet.
-    throw new BackendError("unsupported", "Hans does not support session forking yet (hans#55)")
-  }
-
-  async listProviders(): Promise<ProviderInfo[]> {
-    return []
-  }
-
-  async connectProviderKey(_input: ProviderKeyInput): Promise<void> {
-    throw new BackendError(
-      "unsupported",
-      "Hans does not expose provider configuration yet (hans#60)",
-    )
+    // Hans ships `POST /api/sessions/:id/fork` (hans#55); adapter wiring is
+    // deferred to phase 2b.
+    throw new BackendError("unsupported", "Hans session forking is not wired yet (hans#55)")
   }
 
   async startProviderOAuth(_input: ProviderOAuthInput): Promise<ProviderOAuthAttempt> {
+    // Hans onboarding is API-key-only; there are no OAuth routes (hans#60).
     throw new BackendError(
       "unsupported",
       "Hans does not expose provider OAuth yet (hans#60)",
@@ -84,70 +67,27 @@ export class HansStubSurface {
     )
   }
 
-  async listPermissions(_sessionID: string): Promise<PermissionRequest[]> {
-    // Hans enforces tool permissions in server policy; there is no interactive
-    // permission request surface yet (hans#56).
-    return []
-  }
-
-  async replyPermission(
-    _sessionID: string,
-    requestID: string,
-    _decision: PermissionDecision,
-  ): Promise<void> {
-    throw new BackendError("not_found", `Unknown permission request: ${requestID}`)
-  }
-
   async listForms(_sessionID: string): Promise<FormRequest[]> {
-    // Hans has no interactive form surface yet (hans#56).
+    // Hans exposes only `POST .../forms/:id/reply`; there is no form list route
+    // (forms arrive as transient turn frames / global events, Hans #51/#56).
     return []
-  }
-
-  async replyForm(_sessionID: string, formID: string, _answer: FormAnswer): Promise<void> {
-    throw new BackendError("not_found", `Unknown form: ${formID}`)
-  }
-
-  async listApps(): Promise<AppsSnapshot> {
-    throw new BackendError("unsupported", "Hans does not expose MCP apps and skills yet (hans#58)")
-  }
-
-  async connectApp(_name: string): Promise<void> {
-    throw new BackendError("unsupported", "Hans does not expose MCP apps and skills yet (hans#58)")
-  }
-
-  async disconnectApp(_name: string): Promise<void> {
-    throw new BackendError("unsupported", "Hans does not expose MCP apps and skills yet (hans#58)")
-  }
-
-  async search(_input: SearchInput): Promise<SearchOutcome> {
-    throw new BackendError("unsupported", "Hans does not expose search yet (hans#59)")
   }
 
   async compact(_sessionID: string, _options?: CompactOptions): Promise<CompactionOutcome> {
-    throw new BackendError("unsupported", "Hans does not expose compaction yet (hans#54)")
-  }
-
-  async listJobs(): Promise<BackgroundJob[]> {
-    throw new BackendError("unsupported", "Hans does not expose background jobs yet (hans#59)")
-  }
-
-  async listWorktrees(): Promise<WorktreeInfo[]> {
-    throw new BackendError("unsupported", "Hans does not expose worktrees yet (hans#59)")
-  }
-
-  async createWorktree(_input: CreateWorktreeRequest): Promise<WorktreeInfo> {
-    throw new BackendError("unsupported", "Hans does not expose worktrees yet (hans#59)")
-  }
-
-  async removeWorktree(_directory: string, _force: boolean): Promise<void> {
-    throw new BackendError("unsupported", "Hans does not expose worktrees yet (hans#59)")
+    // Hans ships `POST /api/sessions/:id/compact` (hans#54); adapter wiring is
+    // deferred to phase 2b.
+    throw new BackendError("unsupported", "Hans manual compaction is not wired yet (hans#54)")
   }
 
   async listInbox(_sessionID: string): Promise<InboxEntry[]> {
+    // Hans ships `GET /api/sessions/:id/inbox` (hans#57); adapter wiring is
+    // deferred to phase 2b.
     return []
   }
 
   async cancelQueued(_sessionID: string, messageID: string): Promise<void> {
+    // Hans ships `DELETE /api/sessions/:id/inbox/:entryId` (hans#57) but the
+    // adapter does not surface inbox entries yet.
     throw new BackendError("not_found", `Unknown queued message: ${messageID}`)
   }
 }

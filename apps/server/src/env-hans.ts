@@ -12,7 +12,11 @@ export interface HansEnv {
   HANS_USERNAME: string
   /** Basic-auth password for that Hans service user; server-side only. */
   HANS_PASSWORD: string
-  /** Must mirror hans.json provider.model until Hans #53 (model selection). */
+  /**
+   * Legacy model fallback/default preference; deprecated in favour of Hans'
+   * `/api/models` catalogue. Synthesized only when that catalogue is empty; it
+   * never locks prompt validation when catalogue entries exist.
+   */
   HANS_MODEL: string
 }
 

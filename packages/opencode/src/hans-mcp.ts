@@ -1,0 +1,119 @@
+import type { AppServer, AppSkill, AppStatus } from "@openchat/contracts"
+import { BackendError } from "./errors"
+import { HansHttpError, type HansClient } from "./hans-client"
+import { asRecord, idText } from "./hans-normalize"
+import type { Sanitize } from "./hans-sanitize"
+import type { AppsSnapshot } from "./index"
+
+/**
+ * Hans MCP statuses: `ready` (connected), `starting`/`backing-off` (pending),
+ * `failed`, `disabled` and `permission` (caller lacks the server permission and
+ * receives no tools/agents). The contract has no permission state; those
+ * entries are kept as `disabled` so they stay visible without offering a
+ * connect action the service user cannot perform.
+ */
+function appStatus(rawStatus: unknown, disabled: boolean): AppStatus | undefined {
+  if (disabled) return "disabled"
+  switch (rawStatus) {
+    case "ready":
+    case "connected":
+      return "connected"
+    case "starting":
+    case "backing-off":
+    case "pending":
+      return "pending"
+    case "failed":
+      return "failed"
+    case "disabled":
+      return "disabled"
+    case "permission":
+      return "disabled"
+    case "needs_auth":
+      return "needs_auth"
+    default:
+      return undefined
+  }
+}
+
+const MAX_ERROR = 300
+
+function cleanText(value: unknown, max: number, sanitize: Sanitize): string | undefined {
+  if (typeof value !== "string") return undefined
+  const clean = sanitize(value).replace(/\s+/g, " ").trim()
+  if (clean.length === 0) return undefined
+  return clean.length > max ? `${clean.slice(0, max)}…` : clean
+}
+
+/** Maps `GET /api/mcp/servers` onto the apps contract. */
+export function normalizeApps(raw: unknown, sanitize: Sanitize): AppsSnapshot {
+  const body = asRecord(raw)
+  const rows = body?.data
+  const servers: AppServer[] = []
+  if (Array.isArray(rows)) {
+    for (const item of rows) {
+      const record = asRecord(item)
+      if (!record) continue
+      const rawName = typeof record.name === "string" ? sanitize(record.name).trim() : ""
+      if (rawName.length === 0) continue
+      const status = appStatus(record.status, record.disabled === true)
+      if (!status) continue
+      const server: AppServer = { name: rawName, status }
+      const title = cleanText(record.title, 120, sanitize)
+      if (title !== undefined) server.title = title
+      // `tools` and `agents` have no contract fields and stay upstream; the
+      // permission entries expose none of either and are still kept above.
+      if (status === "failed" || status === "needs_auth") {
+        const error = cleanText(record.error, MAX_ERROR, sanitize)
+        if (error !== undefined) server.error = error
+      }
+      servers.push(server)
+    }
+  }
+  const skills: AppSkill[] = []
+  const rawSkills = body?.skills
+  if (Array.isArray(rawSkills)) {
+    for (const item of rawSkills) {
+      const record = asRecord(item)
+      if (!record) continue
+      const rawId = idText(record.id)
+      if (!rawId) continue
+      const id = sanitize(rawId)
+      if (!id) continue
+      const name = cleanText(record.name, 120, sanitize) ?? id
+      const skill: AppSkill = { id, name }
+      const description = cleanText(record.description, 300, sanitize)
+      if (description !== undefined) skill.description = description
+      if (typeof record.autoinvoke === "boolean") skill.autoinvoke = record.autoinvoke
+      skills.push(skill)
+    }
+  }
+  return { servers, skills }
+}
+
+export function requireAppName(name: string): string {
+  const server = name.trim()
+  if (server.length === 0) throw new BackendError("invalid", "An app name is required")
+  return server
+}
+
+export async function toggleHansApp(
+  client: HansClient,
+  action: "connect" | "disconnect",
+  name: string,
+): Promise<void> {
+  const server = requireAppName(name)
+  try {
+    await client.requestJson<unknown>(
+      "POST",
+      `/api/mcp/servers/${encodeURIComponent(server)}/${action}`,
+    )
+  } catch (error) {
+    if (error instanceof HansHttpError && error.status === 403) {
+      throw new BackendError(
+        "unsupported",
+        "Hans MCP toggles require an admin service user (hans#58)",
+      )
+    }
+    throw error
+  }
+}

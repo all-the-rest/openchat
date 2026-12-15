@@ -97,7 +97,7 @@ BACKEND_MODE=live            # fake | live | hans
 HANS_URL=http://127.0.0.1:8787 # Hans base URL when BACKEND_MODE=hans
 HANS_USERNAME=hans           # Hans service user for Basic auth
 HANS_PASSWORD=...            # Hans service password; BFF-side only
-HANS_MODEL=                  # mirrored hans.json provider.model (optional)
+HANS_MODEL=                  # legacy model fallback/default preference (optional; prefer catalogue)
 ```
 
 OpenCode 2.3.2 has **no HTTP authentication**. Measured against the pinned

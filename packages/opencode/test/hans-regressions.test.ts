@@ -306,7 +306,11 @@ describe("Hans terminal and interrupt behavior", () => {
   })
 
   it("treats prompt variants as unsupported and model mismatch as invalid", async () => {
-    const { backend } = hansBackend(() => sseResponse([]))
+    const { backend } = hansBackend((call) =>
+      call.url.endsWith("/api/models")
+        ? jsonResponse({ data: [{ id: "fake-model" }], default: "fake-model" })
+        : sseResponse([]),
+    )
     const variant = await rejectsWith(
       backend.prompt("s1", { text: "x", variant: "high" }),
       "unsupported",
@@ -324,7 +328,7 @@ describe("Hans terminal and interrupt behavior", () => {
       backend.prompt("s1", { text: "x", model: "other" }),
       "invalid",
     )
-    expect(mismatch.message).toContain("fake-model")
+    expect(mismatch.message).toContain("other")
   })
 
   it("redacts JSON-escaped passwords in live and transcript tool arguments", async () => {

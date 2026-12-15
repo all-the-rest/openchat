@@ -4,6 +4,17 @@ import { useCallback, useEffect, useState } from "react"
 import { api } from "../api/client"
 import { useEventStreamOrNull } from "../api/events"
 
+/**
+ * Whether a `permission.replied` event represents a real user denial. Hans
+ * emits `expired`/`cancelled` outcomes without `decision`, and even a host that
+ * includes `decision: "deny"` alongside `outcome: "expired"|"cancelled"` clears
+ * the card without rendering a user-denial notice.
+ */
+export function isPermissionDenial(data: Record<string, unknown>): boolean {
+  if (data.decision !== "deny") return false
+  return data.outcome !== "expired" && data.outcome !== "cancelled"
+}
+
 export interface PermissionValue {
   requests: PermissionRequest[]
   pending: boolean

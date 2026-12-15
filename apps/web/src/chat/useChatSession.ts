@@ -20,6 +20,7 @@ import { applyCompactionEvent, dropCompaction } from "./compaction"
 import { lastMessageUsage, readTokenUsage } from "./context-fill"
 import { applyInboxEvent } from "./inbox"
 import { noticeMessages } from "./notices"
+import { isPermissionDenial } from "./permissions"
 
 export type ChatError = "load" | "send" | "stop" | "cancel" | "compact" | null
 
@@ -75,7 +76,7 @@ export function useChatSession(sessionID: string): ChatSessionValue {
   const completion = useCompletionOrNull()
   const locale = useI18nOrNull()?.locale ?? SOURCE_LOCALE
   const askedTools = useRef(new Map<string, string>())
-  const notedEvents = useRef(new Set<string>())
+  const notedRequests = useRef(new Set<string>())
 
   const activeSession = useRef(sessionID)
   activeSession.current = sessionID
@@ -183,11 +184,14 @@ export function useChatSession(sessionID: string): ChatSessionValue {
         const requestID = typeof data.requestID === "string" ? data.requestID : ""
         const tool = askedTools.current.get(requestID)
         askedTools.current.delete(requestID)
+        // One notice per request id, even when two transports deliver the
+        // same reply; expiry/cancellation clear the card without a denial.
         if (
-          data.decision === "deny" &&
-          !notedEvents.current.has(event.id)
+          requestID.length > 0 &&
+          isPermissionDenial(data) &&
+          !notedRequests.current.has(requestID)
         ) {
-          notedEvents.current.add(event.id)
+          notedRequests.current.add(requestID)
           const key: MessageKey = tool ? "chat.permissionDenied" : "chat.permissionDeniedGeneric"
           const note: Message = {
             id: createID("msg"),

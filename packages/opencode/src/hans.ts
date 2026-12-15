@@ -21,10 +21,11 @@ import { BackendError } from "./errors"
 import { HansClient, HansHttpError } from "./hans-client"
 import type { FetchLike } from "./hans-client"
 import { HansEvents } from "./hans-events"
+import { HansModelCatalogue } from "./hans-models"
+import { HansPhase2Surface } from "./hans-phase2"
 import { HansRun } from "./hans-run"
 import {
   asRecord,
-  hansModelInfo,
   idText,
   normalizeAgents,
   normalizeMessages,
@@ -37,7 +38,6 @@ import {
   isPromptAutomation,
   normalizeAutomation,
 } from "./hans-schedules"
-import { HansStubSurface } from "./hans-stubs"
 import { runHansPrompt } from "./hans-turn"
 
 export interface HansBackendOptions {
@@ -46,8 +46,9 @@ export interface HansBackendOptions {
   password: string
   workspace: string
   /**
-   * Operator-mirrored single Hans provider model id (hans.json provider.model)
-   * used to synthesize the model catalogue until Hans exposes model selection.
+   * Legacy model value (hans.json provider.model). Deprecated once
+   * `GET /api/models` has entries: it remains only as the empty-catalogue
+   * fallback and as a default preference, never as a validation lock.
    */
   model?: string
   /** Total deadline for non-stream requests incl. body reads. Default 30 s. */
@@ -71,15 +72,14 @@ function requiredSession(
 }
 
 /**
- * Adapter for a Hans server behind the existing ChatBackend port. Hans API
- * parity gaps throw `unsupported` and cite the matching all-the-rest/hans
- * issue; phase 1 is the core adapter only (#64).
+ * Adapter for a Hans server behind the existing ChatBackend port. Phase-2
+ * wired surfaces live in `HansPhase2Surface`; remaining parity gaps throw
+ * `unsupported` and cite the matching all-the-rest/hans issue (#64).
  */
-export class HansBackend extends HansStubSurface implements ChatBackend {
-  private readonly client: HansClient
-  private readonly workspace: string
+export class HansBackend extends HansPhase2Surface implements ChatBackend {
   private readonly now: () => number
   private readonly model?: string
+  private readonly catalogue: HansModelCatalogue
   private readonly events: HansEvents
   private readonly activeRuns = new Map<string, HansRun>()
   private readonly sessionAgents = new Map<string, string>()
@@ -87,8 +87,7 @@ export class HansBackend extends HansStubSurface implements ChatBackend {
   private commandCounter = 0
 
   constructor(options: HansBackendOptions) {
-    super()
-    this.client = new HansClient({
+    const client = new HansClient({
       baseUrl: options.baseUrl,
       username: options.username,
       password: options.password,
@@ -96,11 +95,14 @@ export class HansBackend extends HansStubSurface implements ChatBackend {
       streamIdleTimeoutMs: options.streamIdleTimeoutMs,
       fetchImpl: options.fetchImpl,
     })
-    this.workspace = options.workspace
-    this.now = options.now ?? (() => Date.now())
+    const now = options.now ?? (() => Date.now())
+    const events = new HansEvents(now)
+    super(client, options.workspace, (type, data) => events.emit(type, data))
+    this.now = now
     const model = options.model?.trim()
     this.model = model && model.length > 0 ? model : undefined
-    this.events = new HansEvents(this.now)
+    this.catalogue = new HansModelCatalogue(this.client, this.model)
+    this.events = events
   }
 
   private trackSession(
@@ -136,11 +138,12 @@ export class HansBackend extends HansStubSurface implements ChatBackend {
   }
 
   async createSession(input: CreateSessionInput): Promise<SessionInfo> {
-    // Hans owns its workspace per service user; `directory` and `model` have no
-    // API fields and are not forwarded (models: Hans #53).
+    // Hans owns its workspace per service user, so `directory` has no API
+    // field; `model` is validated by Hans against its catalogue.
     const body: Record<string, unknown> = {}
     if (input.title !== undefined) body.title = input.title
     if (input.agent !== undefined) body.agent = input.agent
+    if (input.model !== undefined) body.model = input.model
     const raw = await this.client.requestJson<unknown>("POST", "/api/sessions", body)
     this.trackSession(raw, undefined, input.agent)
     return requiredSession(raw, this.workspace, this.client.sanitize)
@@ -182,11 +185,13 @@ export class HansBackend extends HansStubSurface implements ChatBackend {
         client: this.client,
         events: this.events,
         model: this.model,
+        catalogueIDs: (requestedModel) => this.catalogue.ids(requestedModel),
         activeRuns: this.activeRuns,
         sessionAgents: this.sessionAgents,
         nextCommandID: () => `hans-command-${(this.commandCounter += 1)}`,
         now: this.now,
         onSessionRead: (raw, fallbackID) => this.trackSession(raw, fallbackID),
+        claimGateReply: (type, id) => this.gateReplies.claim(type, id),
       },
       sessionID,
       input,
@@ -209,11 +214,16 @@ export class HansBackend extends HansStubSurface implements ChatBackend {
   }
 
   async listModels(): Promise<ModelInfo[]> {
-    return this.model ? [hansModelInfo(this.model)] : []
+    return this.catalogue.load(true)
   }
 
   async hostDefaultModel(): Promise<ModelInfo | null> {
-    return this.model ? hansModelInfo(this.model) : null
+    const models = await this.catalogue.load(false)
+    return (
+      models.find((model) => model.default === true) ??
+      (this.model ? models.find((model) => model.id === this.model) : undefined) ??
+      null
+    )
   }
 
   async listAgents(): Promise<AgentInfo[]> {
@@ -231,8 +241,8 @@ export class HansBackend extends HansStubSurface implements ChatBackend {
       throw new BackendError("not_found", "Session not found on Hans backend")
     }
     this.trackSession(found, sessionID)
-    // Cheap list probe: Hans reports no token usage yet (hans#54); activity
-    // is adapter-local run state rather than a session detail read.
+    // Phase-1 cheap list probe: Hans `/context` usage streaming (hans#54) is
+    // not wired yet, so activity stays adapter-local run state.
     return { usage: null, streaming: this.activeRuns.has(sessionID) }
   }
 

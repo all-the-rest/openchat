@@ -1,6 +1,6 @@
 import { BackendError } from "./errors"
 import type { BackendErrorCode } from "./errors"
-import { createSanitizer, type Sanitize } from "./hans-sanitize"
+import { createSanitizer, type HansSanitizer, type Sanitize } from "./hans-sanitize"
 import {
   DEFAULT_STREAM_IDLE_TIMEOUT_MS,
   readHansSse,
@@ -166,12 +166,19 @@ export class HansClient {
   private readonly requestTimeoutMs: number
   readonly streamIdleTimeoutMs: number
   readonly sanitize: Sanitize
+  readonly sanitizeStream: Sanitize
+  readonly splitStream: HansSanitizer["splitStream"]
+  readonly maxSecretLength: number
 
   constructor(options: HansClientOptions) {
     this.baseUrl = normalizeHansBaseUrl(options.baseUrl)
     const token = base64(`${options.username}:${options.password}`)
     this.authorization = `Basic ${token}`
-    this.sanitize = createSanitizer([this.authorization, token, options.password])
+    const sanitizer = createSanitizer([this.authorization, token, options.password])
+    this.sanitize = sanitizer
+    this.sanitizeStream = sanitizer.sanitizeStream
+    this.splitStream = sanitizer.splitStream
+    this.maxSecretLength = sanitizer.maxSecretLength
     this.requestTimeoutMs = options.requestTimeoutMs ?? DEFAULT_REQUEST_TIMEOUT_MS
     this.streamIdleTimeoutMs =
       options.streamIdleTimeoutMs ?? DEFAULT_STREAM_IDLE_TIMEOUT_MS

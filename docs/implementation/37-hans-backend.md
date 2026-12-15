@@ -1,8 +1,17 @@
-# 37 — Hans backend adapter (phase 1)
+# 37 — Hans backend adapter (phases 1–2)
 
-**Status:** 2026-12-15. Implements phase 1 of issue #64: `BACKEND_MODE=hans`
-selects `HansBackend` behind the existing `ChatBackend` port, so the custom UI
-and BFF stay unchanged while the host swaps from OpenCode to Hans.
+**Status:** 2026-12-15. Implements phase 1 and the phase-2 wiring of issue #64:
+`BACKEND_MODE=hans` selects `HansBackend` behind the existing `ChatBackend`
+port, so the custom UI and BFF stay unchanged while the host swaps from OpenCode
+to Hans. Phase 2 wires the Hans endpoints that landed for models and streaming
+deltas (#52/#53), gates (#56) including gate turn-frame events, MCP
+inventory/toggles (#58), jobs, worktrees and search (#59), and provider
+status/key updates (#60). Surfaces Hans has since landed (#51 global events,
+#54 context/compaction, #55 fork/pin/archive, #57 queue/inbox, #61 automation
+run history, #62 MCP server CRUD/test, #64 per-agent instructions/rules, #65
+session pause/resume) are not wired in this adapter yet; #63 per-tool MCP
+controls and #66 browser surface remain unavailable/deferred. The readiness
+matrix below records the current Hans evidence for each issue.
 
 ## Configuration
 
@@ -12,7 +21,7 @@ and BFF stay unchanged while the host swaps from OpenCode to Hans.
 | `HANS_URL` | `http://127.0.0.1:8787` | Internal Hans HTTP base URL; absolute http(s), no embedded credentials |
 | `HANS_USERNAME` | `hans` | Hans service user the BFF authenticates as |
 | `HANS_PASSWORD` | empty | Basic-auth password for that service user, BFF-side only |
-| `HANS_MODEL` | empty | Model id mirrored from `hans.json` `provider.model` until Hans #53 |
+| `HANS_MODEL` | empty | Legacy model fallback/default preference (deprecated). Prefer empty so `listModels` and prompt validation use Hans' `GET /api/models` catalogue; when the catalogue has entries, validation accepts any catalogue model and `HANS_MODEL` never rejects other ids. Only when the catalogue is empty is a synthesized `HANS_MODEL` entry emitted and validated. |
 
 The BFF holds one Hans service user's credential server-side. The Basic header
 is built once at adapter construction; the password never enters a URL, an
@@ -20,7 +29,12 @@ event, an error message or a log line, and upstream error text is stripped of
 control characters and any echoed credential. The sanitizer replaces the full
 Authorization header value, the base64 token and the raw password (each filtered
 non-empty) with `[redacted]`; it replaces raw secrets first, collapses
-whitespace, then replaces whitespace-collapsed secret variants too. That
+whitespace, then replaces whitespace-collapsed secret variants too. A
+streaming-safe variant redacts the same raw, JSON-escaped and
+whitespace-collapsed secret set without collapsing or trimming content
+whitespace and strips control characters other than `\n`/`\t`; streamed delta
+buffers hold back at least the longest secret length minus one raw characters
+and flush on the final assistant frame, done/error/interrupt and run end. That
 sanitizer is applied to HTTP error text, emitted deltas and tool
 inputs/outputs/errors, `executionFailed` messages, bounded-depth subagent
 passthrough, transcript parts, session titles and schedule fields. The secret
@@ -32,8 +46,12 @@ emitted redacted and fails closed instead of leaking. A `hans` boot
 without `HANS_PASSWORD` warns because Hans answers 401.
 
 Hans owns its workspace per service user. `WORKSPACE_DIR` is still the BFF's
-display directory and chat-files root, but `directory` on session create and
-`model` are not forwarded: Hans' session API has neither field.
+display directory and chat-files root, but `directory` on session create is
+not forwarded: Hans' session API has no directory field. `model` is forwarded
+on `createSession` and on normal prompt turns (Hans validates it against its
+catalogue and answers `400` for unknown ids). Hans reports `model` in session
+payloads, but `SessionInfo` has no `model` contract field, so it is not
+normalized.
 
 ## Timeouts and size caps
 
@@ -63,31 +81,32 @@ Every method either maps to a Hans endpoint, returns an explicit empty list or
 | --- | --- | --- |
 | `info` | `GET /api/health` | Returns `mode: "hans"`, Hans `version`, BFF workspace |
 | `listSessions` | `GET /api/sessions` | Includes subagent children; `parentID` from `parentId`; timestamps are epoch ms; records agent per session |
-| `createSession` | `POST /api/sessions` `{title?, agent?}` | Unknown agent (400) becomes `invalid`; `directory`/`model` ignored; records agent per session |
+| `createSession` | `POST /api/sessions` `{title?, agent?, model?}` | Unknown agent/model (400) becomes `invalid`; `directory` ignored; records agent per session |
 | `renameSession` | `PATCH /api/sessions/:id` `{title}` | Foreign/unknown id is `not_found` |
 | `deleteSession` | `DELETE /api/sessions/:id` | 204 |
-| `putInstruction` | none | `unsupported` (no per-session instruction surface) |
+| `putInstruction` | not wired | `unsupported`: Hans now has per-agent instructions and rules (hans#64), but `putInstruction(sessionID,key,value)` is per-session entries and does not map; wiring needs a contract decision (hans#64) |
 | `listMessages` | `GET /api/sessions/:id` (`messages[]`) | Normalization below; records agent from the detail row; skips roles the transcript cannot render |
-| `forkSession` | none | `unsupported` (Hans #55) |
+| `forkSession` | not wired | `unsupported` ("Hans session forking is not wired yet", hans#55); Hans has `POST /api/sessions/:id/fork`, pin/archive and archive filter, landed but deferred to phase 2b |
 | `prompt` | `POST /api/sessions/:id/messages` or `/command` | Per-turn SSE consumed in the background; see below |
 | `interrupt` | `POST /api/sessions/:id/interrupt` | Captures the active run, marks it interrupted before the POST, aborts the stream after success; a failed POST calls `clearInterrupted()` and rethrows the mapped error |
-| `listModels` / `hostDefaultModel` | none | Synthesizes the single `HANS_MODEL` entry; empty when unset (Hans #53) |
+| `listModels` / `hostDefaultModel` | `GET /api/models` | Maps `{data:[{id,label,providerId,providerName,default,contextLimit?}], default}`; `listModels` refreshes a cached catalogue, prompt validation reuses it, a missing model triggers one forced refresh and an empty cached catalogue is treated as a miss; default row flagged; `HANS_MODEL` is only an empty-catalogue fallback/default preference and never rejects other catalogue models (variant remains `unsupported`, hans#53) |
 | `listAgents` | `GET /api/agents` | Maps `{id,name:id,description}` and drops `prompt`, `tools`, `canSpawn` |
-| `listProviders` | none | Empty list; provider onboarding is `unsupported` (Hans #60) |
-| `listPermissions` / `replyPermission` | none | Empty list; reply is `not_found` (Hans #56) |
-| `listForms` / `replyForm` | none | Empty list; reply is `not_found` (Hans #56) |
-| `listApps` / `connectApp` / `disconnectApp` | none | `unsupported` (Hans #58); `/api/apps` reports unavailable |
-| `search` | none | `unsupported` (Hans #59) |
-| `sessionContext` | `GET /api/sessions` | Cheap list probe finds the id (else `not_found`), updates the tracked agent, returns `usage: null` (Hans #54) and `streaming` from adapter-local `activeRuns`; no session detail read |
-| `compact` | none | `unsupported` (Hans #54) |
+| `listProviders` | `GET /api/admin/providers/status` | Maps `models[]` rows to provider entries (`connected = configured`), one `key` method with an `apiKey` secret field, `connections: []`; 403 returns `[]`; OAuth stays `unsupported` (hans#60) |
+| `connectProviderKey` | `PUT /api/admin/providers/:modelId/key` `{apiKey}` | `answer`/`label` are not in Hans' strict body; 403 becomes `unsupported` (hans#60), 409 env-managed stays `conflict`; OAuth remains `unsupported` |
+| `listPermissions` / `replyPermission` | `GET /api/sessions/:id/permissions`; `POST /api/sessions/:id/permissions/:id/reply` | List maps `data[]` with sanitized `detail` to `action`, `resources: []`; decision `once`/`always` -> `allow`, `deny` -> `deny`; 404/409 map to `not_found`/`conflict`; turn `permission_asked`/`permission_replied` frames emit `permission.asked`/`permission.replied` with sanitized ids/tool/detail and a successful reply emits `permission.replied` locally (the frame and local paths share an at-most-once tracker, last 256 ids); `expired`/`cancelled` frames omit `decision` and carry `outcome` |
+| `listForms` / `replyForm` | `POST /api/sessions/:id/forms/:id/reply` `{answers}` | List stays `[]` (Hans has no form list route); reply forwards `answers`; 404/409 map normally; turn `form_asked`/`form_replied` frames emit `form.created`/`form.replied` (mapped fields sanitized) and a successful reply emits `form.replied` locally (at most once per form id across frame and local paths) |
+| `listApps` / `connectApp` / `disconnectApp` | `GET /api/mcp/servers`; `POST /api/mcp/servers/:name/connect\|disconnect` | Maps statuses (`ready`->connected, `starting`/`backing-off`->pending, `failed`, `disabled`, `permission`->disabled, `needs_auth`->needs_auth) and skills; tools/agents are dropped (not in `AppServer`); toggle 403 becomes `unsupported` (hans#58) |
+| `search` | `POST /api/search` `{query,limit,sources}` | Filters requested sources to `chats`/`workspace`, returns `available:["chats","workspace"]`, `failed:[]`; maps workspace and chat hits (all strings sanitized/truncated) (hans#59) |
+| `sessionContext` | `GET /api/sessions` | Phase-1 cheap list probe finds the id (else `not_found`), updates the tracked agent, returns `usage: null` and `streaming` from adapter-local `activeRuns`; Hans `/api/sessions/:id/context` (hans#54) landed but is not wired yet (phase 2b) |
+| `compact` | not wired | `unsupported` ("Hans manual compaction is not wired yet", hans#54); Hans ships `POST /api/sessions/:id/compact`, landed but deferred to phase 2b |
 | `listSchedules` | `GET /api/automations` | Prompt automations whose `automationSessionLinks` include the requested session (`sessionId` or `action.to.session`); returned `sessionID` is the requested session; concurrent list reads share one in-flight request until settled |
 | `createSchedule` | `POST /api/automations` | `ends` resolved with `scheduleEndsMillis` into `trigger: {type:"at", at}` plus prompt action |
 | `pauseSchedule` / `resumeSchedule` | `POST /api/automations/:id/pause\|resume` | Mapped automation; 403 "automations are disabled" becomes `unsupported` |
 | `deleteSchedule` | `DELETE /api/automations/:id` | 200 `{ok:true}` |
-| `listJobs` | none | `unsupported` (Hans #59) |
-| `listWorktrees` / `createWorktree` / `removeWorktree` | none | `unsupported` (Hans #59) |
-| `listInbox` / `cancelQueued` | none | Empty list; cancel is `not_found` (Hans #57) |
-| `subscribe` | per-turn SSE | Adapter fan-out of synthesized `EventEnvelope`s; no global stream yet (Hans #51) |
+| `listJobs` | `GET /api/jobs?limit=200` | Maps `shell`/`subagent`/`image` kinds and `running`/`finished`->completed/`failed`->error; `turn`/`automation` rows skipped (contract has no matching kind); `sessionId:null` becomes `""` |
+| `listWorktrees` / `createWorktree` / `removeWorktree` | `GET/POST/DELETE /api/worktrees` | Hans relative paths become absolute contract `directory` and are converted back for delete; create forwards `branch`/`from` and rejects `name` as `unsupported` (hans#59); dirty 409 without `force` maps to `WorktreeDirtyError` |
+| `listInbox` / `cancelQueued` | not wired | Empty list and `not_found`; Hans ships `GET .../inbox` and `DELETE .../inbox/:entryId` (hans#57), landed but deferred to phase 2b |
+| `subscribe` | per-turn SSE | Adapter fan-out of synthesized `EventEnvelope`s (including gate frames); Hans global `/api/events` (hans#51) is not consumed yet |
 
 ## Session transcripts
 
@@ -129,8 +148,8 @@ sent as a normal `/messages` prompt.
 
 - `delivery: "queue"` with no active run starts immediately (an empty queue's
   queued outcome), which keeps the BFF prompt route's queue default working.
-  Queueing *behind* an active run is `conflict` until Hans ships a prompt
-  inbox (Hans #57).
+  Queueing *behind* an active run is still `conflict`; Hans shipped queued
+  prompts and the inbox (hans#57), but adapter wiring is deferred to phase 2b.
 - Agent handling: session reads (`listSessions`, `createSession`,
   `listMessages` detail, the `sessionContext` list probe and the slash-command
   detail read) track `sessionID -> agent`. If `prompt()` has an `agent` and the
@@ -139,21 +158,50 @@ sent as a normal `/messages` prompt.
   session proceeds. The untracked case is a limitation: the BFF's session list
   populates the map before a normal prompt, but a direct caller that never read
   the session cannot be checked.
-- A model or `modelRef` must match the configured `HANS_MODEL`; a model
-  selection without a configured model or with a mismatched model is `invalid`
-  (request validation against the synthesized model catalogue, Hans #53). A
-  prompt variant (including `modelRef.variant`) is `unsupported` with hans#53,
-  because Hans has no variant capability rather than a bad request. A second
-  prompt in an active session is `conflict`.
+- Model handling: a model or `modelRef` must be in the Hans `/api/models`
+  catalogue (fetched on demand; a missing id forces one refresh, and an empty
+  cached catalogue is refetched as a miss); unknown ids are `invalid`. When the
+  deprecated `HANS_MODEL` is set and the catalogue has entries, validation
+  derives from the catalogue too (other catalogue ids proceed; `HANS_MODEL` is
+  only a fallback/default preference). When the catalogue is empty, a
+  synthesized `HANS_MODEL` entry is validated as before. A valid requested
+  model is forwarded as `model` on normal `/messages` turns (slash commands
+  have no model field). A prompt variant (including `modelRef.variant`) is
+  `unsupported` with hans#53, because Hans has no variant capability rather
+  than a bad request. A second prompt in an active session is `conflict`.
 - A normal turn resolves `PromptResult.messageID` on the first SSE `user`
   frame, which also emits `session.execution.started`. A slash command stream
   has no `user` frame: it adopts the first `note` message id, or after `done`
   reads the session detail for the latest stored `command` row id (updating the
   tracked agent), falling back to a synthetic id so the call never hangs.
-- `assistant` frames emit one `session.text.delta` with the whole message text
-  (Hans has no token deltas yet, Hans #52) and `session.tool.updated` for each
-  call. `tool_call` and `tool_result` frames update the same tool part shape;
-  results carry `endedAt` and `output` or `error` by `ok`.
+- Incremental provider deltas (`text_delta`, `reasoning_delta`) emit
+  `session.text.delta` and `session.reasoning.delta` with a stable per-message
+  `partID` (`<messageId>_text_0` / `<messageId>_reasoning_0`; ordinals are
+  fragment order, not part indexes) and streaming-safe sanitized deltas. Raw
+  fragments accumulate per `(messageId, kind)` with holdback so secrets split
+  across frames are redacted, while content whitespace is preserved; buffers
+  flush on the final `assistant` frame, done/error/interrupt and run end before
+  suppression decisions. Hans still sends the final whole `assistant` frame
+  after those deltas: its text is suppressed only when non-empty raw text
+  fragments were seen for that message id (whitespace-only fragments count;
+  empty raw fragments do not), while tool calls are still processed. If no
+  deltas arrived (older/synthetic streams), an `assistant` frame still emits
+  one `session.text.delta` with the whole message text.
+- `tool_args_delta` fragments are accumulated per raw tool-call id; the final
+  input is stream-safe sanitized (no whitespace collapse inside JSON strings):
+  parsed JSON is deep-sanitized and re-serialized, otherwise the raw string is
+  stream-sanitized. The final `tool_call`/assistant tool call uses the frame's
+  full `arguments` when present, otherwise the accumulated fragments.
+  `tool_call` and `tool_result` frames update the same tool part shape; results
+  carry `endedAt` and `output` or `error` by `ok`.
+- Gate frames `permission_asked`, `form_asked`, `permission_replied` and
+  `form_replied` translate to `permission.asked`, `form.created`,
+  `permission.replied` and `form.replied` with sanitized ids, tool, detail and
+  form fields; the reaction is emitted before the turn continues. Replied
+  events (`permission.replied`/`form.replied`) pass through the bounded
+  at-most-once tracker shared with local replies, so frame plus local paths
+  emit one event per request/form id (local reply remains the fallback when
+  no frame arrives).
 - A `subagent` frame updates the tracked `task` tool call when one is pending;
   otherwise it is forwarded as the extension envelope `session.subagent`, with
   string values deep-sanitized at bounded depth. `ui`, `step`, `goal` frames
@@ -171,7 +219,60 @@ sent as a normal `/messages` prompt.
   rejecting, in both `finish()` and `reject()`.
 
 Only one turn per session runs through the adapter at a time; there is no
-global event stream, polling loop or history re-sync yet (Hans #51).
+global event stream, polling loop or history re-sync yet. Hans ships
+`GET /api/events` (hans#51) but the adapter does not consume it yet (phase 2b).
+
+## Phase-2 mapping choices and limits
+
+- Every Hans-controlled id and text field passes the sanitizer; sanitized ids
+  fail closed if empty, while internal dedup/accumulation maps keep raw ids.
+- Streaming deltas: the streaming-safe sanitizer redacts raw, JSON-escaped and
+  whitespace-collapsed secret variants without collapsing layout whitespace and
+  strips controls except `\n`/`\t`; `splitStream` holds back at least
+  `maxSecretLength - 1` raw characters and stops at a partial secret, so a
+  secret split across text, reasoning or double-spaced fragments never reaches
+  an emitted delta. Final whole-assistant text is suppressed only after the
+  buffered deltas for that raw message id were flushed and raw non-empty text
+  was seen; whitespace-only fragments count and empty raw fragments do not.
+  Tool args preserve whitespace inside JSON string values; parsed JSON is
+  deep-sanitized, malformed raw input is stream-sanitized.
+- Permissions: `detail` becomes sanitized `action` (string or JSON string of the
+  bounded detail); `resources` is empty because Hans has no structured resource
+  list; `createdAt`/`expiresAt` have no contract fields. Hans's
+  `permission_asked` turn frame carries only `sessionId`/`requestId`/`tool`, so
+  `permission.asked` uses a frame `detail` when present and otherwise falls
+  back to the sanitized tool as `action`; the missing detail is not invented.
+  `permission_replied` maps `allow` to contract `once` and `deny` to `deny`;
+  Hans `expired`/`cancelled` close a gate without a user denial, so they omit
+  `decision` and carry the sanitized Hans `outcome` while still clearing the
+  card. Successful replies emit `permission.replied` locally too (decision is
+  the requested `once`/`always`/`deny`). Frame and local paths share a bounded
+  last-256-id tracker so each request id emits `permission.replied` at most
+  once; the web records the denial notice once per request id and only for a
+  real `decision: "deny"`, never for `expired`/`cancelled`.
+- Forms: Hans has only `POST /api/sessions/:id/forms/:id/reply` and no form
+  list route, so `listForms` stays `[]`. `form_asked` maps `formId` -> `id`,
+  `question` -> `title`, field `id` -> `key`, `label` -> `title`,
+  `text` -> `string`, `select` -> `string` with options, `multi` ->
+  `multiselect` with options (option value and label both the sanitized Hans
+  string), and `required` when true; unknown field types and fields without a
+  contract slot are dropped. `form_replied` and successful replies emit
+  `form.replied` at most once per form id through the same bounded tracker.
+- MCP: `permission` server rows are kept as `disabled` because the contract has
+  no permission state; `needs_auth` maps directly; statuses without a contract
+  equivalent are skipped. Toggles are admin-only in Hans and map 403 to
+  `unsupported` (hans#58).
+- Jobs: kinds `turn` and `automation` are skipped rather than relabelled because
+  `BackgroundJobKind` only allows `shell`/`subagent`/`image`; unknown statuses
+  are skipped. Worktrees: `head`/`detached` have no contract fields; `name` on
+  create is rejected as `unsupported` because Hans accepts only `branch`/`from`.
+  Search: Hans has no `/apps` or web search; only requested chats/workspace
+  sources are sent, and a chat hit's `title` is the sanitized session id because
+  Hans returns no session title. `role`/`truncated` are dropped.
+- Providers: each Hans model row maps to one provider entry keyed by model id;
+  Hans has no connection records, so `connections` is `[]` and `connected`
+  mirrors `configured`. Admin 403 on list returns `[]`; on key PUT it becomes
+  `unsupported` (hans#60). OAuth methods are not advertised or implemented.
 
 ## HTTP error mapping
 
@@ -181,8 +282,38 @@ global event stream, polling loop or history re-sync yet (Hans #51).
 | oversized JSON or error body | `unavailable` with "oversized" |
 | 404 | `not_found` |
 | 400 | `invalid` with sanitized Hans message |
-| 409 | `conflict` |
+| 409 | `conflict` (dirty worktree remove becomes `WorktreeDirtyError`) |
 | automations 403 (disabled) | `unsupported` |
+| admin providers GET 403 (`listProviders`) | `[]` (surface hidden) |
+| admin providers key PUT 403 / MCP toggle 403 | `unsupported` (admin service user required) |
+
+## Phase 2 readiness matrix (hans#51–#66)
+
+Truthful state against the local, unpushed `/projects/hans` working tree on
+2026-12-15 (HEAD `e6df1fd`, with pause/resume landed later in `abdf65b`, after
+#54/#55/#57/#61/#62/#64/#65 landed and the #66 deferral documented), with Hans
+file evidence. "Landed in Hans, not wired" means Hans has the
+route/store/tests and the adapter deliberately stubs or defers it to phase 2b;
+the stub message does not claim Hans lacks the endpoint.
+
+| Hans issue | Hans evidence | Adapter status | Notes / unwired remainder |
+| --- | --- | --- | --- |
+| #51 global SSE events | `src/events.rs`, `src/events_http.rs`, `src/http.rs` `/api/events`, `docs/events.md`; `tests/decide_events.rs`, `tests/wave0_http.rs` | Landed in Hans, not wired in adapter (phase 2b) | `subscribe` remains per-turn synthesized fan-out; global event consumption, replay and `resync_required` are not consumed yet |
+| #52 streaming deltas | `src/agent_stream.rs`, `src/provider_stream.rs`, `src/provider.rs`; `tests/streaming_models.rs` | Wired | `hans-deltas.ts`, `hans-sanitize.ts`, `hans-run.ts`; streaming-safe holdback redacts split secrets without collapsing whitespace; final whole-assistant text suppressed only when streamed text was accounted for; tool args stream-safe |
+| #53 models catalogue/selection | `src/models.rs`, `src/models_http.rs`, `src/session_http.rs`, `src/http.rs`; `tests/streaming_models.rs`, `tests/wave0_http.rs` | Wired | `hans-models.ts`, `hans.ts`, `hans-turn.ts`; cache invalidates on miss and empty result; `HANS_MODEL` is legacy empty-catalogue fallback/default preference only; variants unsupported; session `model` not in `SessionInfo` |
+| #54 usage/context/compaction | `src/compact_http.rs`, `src/compaction_store.rs`, `src/agent_helpers.rs`, `src/provider.rs`; `tests/compact_context.rs` | Landed in Hans, not wired in adapter (phase 2b) | `compact` throws `unsupported` ("not wired yet", hans#54); `sessionContext` keeps list probe with `usage:null`; `/context` and `/compact` are not wired yet |
+| #55 fork/pin/archive | `src/fork_store.rs`, `src/session_http.rs`, `src/models_http.rs`, `src/http.rs`; `tests/fork_pin.rs` | Landed in Hans, not wired in adapter (phase 2b) | `forkSession` throws `unsupported` ("not wired yet", hans#55); pin/archive PATCH and archive filter are not mapped |
+| #56 permission/question gates | `src/gates.rs`, `src/gate_store.rs`, `src/gate_http.rs`, `src/http.rs`, `docs/tool-gates.md`; `tests/gates.rs` | Wired | `hans-gates.ts`, `hans-gate-frames.ts`, `hans-gate-replies.ts`, `hans-phase2.ts`; `listPermissions`/`replyPermission`/`replyForm`; turn `permission_asked`/`permission_replied`/`form_asked`/`form_replied` frames map to normalized sanitized events; frame and local reply paths share a bounded last-256-id tracker so `permission.replied`/`form.replied` fire at most once per id (local remains fallback without a frame); `expired`/`cancelled` omit `decision` and carry `outcome`, and the web shows a denial notice once per request id only for a real deny; `listForms` stays `[]` because current Hans has no form list route; `resources:[]` and action fallback documented |
+| #57 queued prompts/inbox | `src/queue_store.rs`, `src/queue_http.rs`, `src/agent_helpers.rs`, `src/agent.rs`, `docs/events.md`; `tests/queue_prompts.rs` | Landed in Hans, not wired in adapter (phase 2b) | queue-behind-active stays `conflict` ("not wired yet", hans#57); `listInbox` returns `[]` and `cancelQueued` `not_found` |
+| #58 MCP inventory/toggles | `src/mcp_http.rs`, `src/mcp.rs`, `src/mcp_events.rs`, `src/mcp_schema.rs`, `src/http.rs`; `tests/mcp_inventory.rs` | Wired | `hans-mcp.ts`, `hans-phase2.ts`; toggle 403 -> `unsupported`; `AppServer` has no tools/agents fields (skills mapped if present); `needs_auth` mapped |
+| #59 jobs/worktrees/search | `src/jobs_http.rs`, `src/jobs.rs`, `src/workspaces_http.rs`, `src/search_http.rs`, `src/http.rs`; `tests/workspaces.rs` | Wired | `hans-jobs.ts`, `hans-worktrees.ts`, `hans-search.ts`, `hans-phase2.ts`; limited to contract shapes (no `turn`/`automation` job kind, no worktree name, `chats`/`workspace` search only) |
+| #60 provider status/admin keys | `src/admin_providers.rs`, `src/provider_status.rs`, `src/provider_config.rs`, `src/provider_opencode.rs`, `docs/providers.md`; `tests/admin_providers.rs` | Wired | `hans-providers.ts`, `hans-phase2.ts`; list 403 -> `[]`, key PUT 403 -> `unsupported`; OAuth and key DELETE remain unsupported/not in contract |
+| #61 automation run history | `src/automation_history.rs`, `src/automation_store.rs`, `src/automation_http.rs` (`GET /api/automations/:id/runs`), `docs/events.md`; `tests/automation_history.rs`, `tests/automations_http.rs` | Landed in Hans; no `ChatBackend` consumer | Endpoint exists; the contract has no runs consumer/view method yet (OpenChat #77 is the view); no contract method invented and nothing wired |
+| #62 user MCP server CRUD/test | `src/mcp_admin.rs`, `src/mcp_config_write.rs`, `src/http.rs`, `docs/mcp-admin.md`; `tests/mcp_admin.rs` | Landed in Hans; no `ChatBackend` method | `/apps` remains read/toggle inventory; create/test/reconnect/delete are not represented in the contract, so no method was invented or wired |
+| #63 per-tool MCP controls | `src/mcp_http.rs` lists tool names/descriptions only; no per-tool mutation routes; issue open | Not available | Contract `AppServer` has no tools field; controls not mapped |
+| #64 custom instructions/rules | `src/policy_store.rs`, `src/policy_http.rs` (`GET/PUT /api/agents/:agentId/instructions`, `/api/rules`), `src/gates.rs`, `docs/policy.md`; `tests/custom_policy.rs` | Landed in Hans; contract mismatch (honest stub) | Hans instructions/rules are per-agent/per-rule plus handoffs; contract `putInstruction(sessionID,key,value)` is per-session entries and does not map, so `putInstruction` throws `unsupported` citing hans#64; wiring needs a contract decision and is not done |
+| #65 session pause/resume gate | `src/pause_http.rs`, `src/session_http.rs` (`paused`/`pausedAt` payload fields), `docs/session-pause.md`; `tests/session_pause.rs` | Landed in Hans, not wired in adapter (phase 2b) | No `ChatBackend` pause/resume method and `SessionInfo` has no paused field; not mapped |
+| #66 browser/computer surface | `docs/browser-surface.md` documents deferral; no browser tool or endpoint in code; issue open | Deferred by Hans design; not available | No adapter or artifact-host change |
 
 ## Tests
 
@@ -196,9 +327,26 @@ redaction in errors, events, transcripts and schedules.
 `hans-regressions.test.ts` covers agent tracking, the cheap session probe,
 schedule link filtering, schedule read coalescing, once-only terminal events
 for started-unaccepted runs, the interrupt race/rollback, and variant rejection.
-`hans-surface.test.ts` covers agents, model synthesis, schedules, unsupported
-methods and subscriber fan-out. `hans-tear.test.ts` holds tear properties over
+`hans-surface.test.ts` covers agents, schedule surfaces, remaining unsupported
+methods and subscriber fan-out. `hans-phase2.test.ts` covers the model
+catalogue/refresh/validation/empty-catalogue fallback, provider deltas
+(including reasoning and tool-arg accumulation) and whole-assistant fallback;
+`hans-phase2-stream.test.ts` covers layout-whitespace preservation,
+whitespace-only/empty fragments, split-secret redaction across text and
+reasoning (including double-spaced passwords) and stream-safe tool arguments;
+`hans-models-cache.test.ts` covers cached-empty recovery, refresh-on-miss for a
+newly added model, and `HANS_MODEL` with a non-empty catalogue accepting other
+catalogue ids while rejecting unknown ids; `hans-phase2-gates.test.ts` covers
+permissions/forms, MCP inventory/toggles, sanitized gate turn-frame
+translation and local replied events; `hans-gate-replies.test.ts` covers
+at-most-once frame/local replied events, `expired`/`cancelled`/deny frame
+encoding and the bounded tracker; `hans-phase2-data.test.ts` covers jobs,
+worktrees, search, provider status/key updates, dirty-worktree mapping and
+cross-surface sanitization. `hans-tear.test.ts` holds tear properties over
 malformed/variant payloads: deterministic normalizers, non-`BackendError`
 isolation and the invariant that every `tool_calls` entry maps to exactly one
-stable `ToolPart` with preserved ids. `apps/server/test/env-hans.test.ts`
-covers Hans env parsing and warnings.
+stable `ToolPart` with preserved ids.
+`apps/server/test/env-hans.test.ts` covers Hans env parsing and warnings.
+`apps/web/test/permission-card.test.tsx` covers request-id denial dedup,
+expired/cancelled card clearing without a denial notice and the
+`isPermissionDenial` predicate.

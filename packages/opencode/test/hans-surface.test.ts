@@ -61,6 +61,9 @@ describe("HansBackend agents, models and context", () => {
       if (call.url.endsWith("/api/sessions")) {
         return jsonResponse({ data: [SESSION_ROW] })
       }
+      if (call.url.endsWith("/api/models")) {
+        return jsonResponse({ data: [], default: null })
+      }
       if (call.url.endsWith("/s1")) return jsonResponse({ ...SESSION_ROW, messages: [] })
       return jsonResponse({}, 404)
     })
@@ -96,31 +99,18 @@ describe("HansBackend agents, models and context", () => {
 describe("HansBackend unsupported surface", () => {
   it("answers unsupported or empty for every unported capability", async () => {
     const { backend } = hansBackend(() => jsonResponse({}))
-    expect(await backend.listProviders()).toEqual([])
-    expect(await backend.listPermissions("s1")).toEqual([])
     expect(await backend.listForms("s1")).toEqual([])
     expect(await backend.listInbox("s1")).toEqual([])
-    await rejectsWith(backend.replyPermission("s1", "r1", "once"), "not_found")
-    await rejectsWith(backend.replyForm("s1", "f1", {}), "not_found")
     await rejectsWith(backend.cancelQueued("s1", "q1"), "not_found")
 
     const unsupported: Array<[string, () => Promise<unknown>]> = [
-      ["Hans has no per-session instruction", () => backend.putInstruction("s1", "k", "v")],
+      ["hans#64", () => backend.putInstruction("s1", "k", "v")],
       ["hans#55", () => backend.forkSession("s1", "m1")],
-      ["hans#60", () => backend.connectProviderKey({ providerID: "p", key: "k" })],
       ["hans#60", () => backend.startProviderOAuth({ providerID: "p", methodID: "m" })],
       ["hans#60", () => backend.providerOAuthStatus({ providerID: "p", attemptID: "a" })],
       ["hans#60", () => backend.completeProviderOAuth({ providerID: "p", attemptID: "a" })],
       ["hans#60", () => backend.cancelProviderOAuth({ providerID: "p", attemptID: "a" })],
-      ["hans#58", () => backend.listApps()],
-      ["hans#58", () => backend.connectApp("github")],
-      ["hans#58", () => backend.disconnectApp("github")],
-      ["hans#59", () => backend.search({ query: "q", sources: ["chats"], limit: 5 })],
       ["hans#54", () => backend.compact("s1")],
-      ["hans#59", () => backend.listJobs()],
-      ["hans#59", () => backend.listWorktrees()],
-      ["hans#59", () => backend.createWorktree({ branch: "feature/x" })],
-      ["hans#59", () => backend.removeWorktree("/tmp/wt", false)],
     ]
     for (const [needle, call] of unsupported) {
       const error = await rejectsWith(call(), "unsupported")

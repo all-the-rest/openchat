@@ -1,0 +1,133 @@
+import { describe, expect, it } from "vitest"
+import {
+  hansBackend,
+  jsonResponse,
+  rejectsWith,
+  sseResponse,
+  waitUntil,
+} from "./hans-helpers"
+
+function turnFrames(): Response {
+  return sseResponse([
+    { type: "user", message: { id: 1, role: "user", content: "hi" } },
+    { type: "done" },
+  ])
+}
+
+async function settle(backend: ReturnType<typeof hansBackend>["backend"]): Promise<void> {
+  await waitUntil(
+    async () => (await backend.sessionContext("s1")).streaming === false,
+    "catalogue turn to finish",
+  )
+}
+
+describe("Hans model catalogue cache", () => {
+  it("recovers from a cached empty catalogue by refetching", async () => {
+    let reads = 0
+    const { backend, calls } = hansBackend(
+      (call) => {
+        if (call.url.endsWith("/api/models")) {
+          reads += 1
+          if (reads === 1) return jsonResponse({ data: [], default: null })
+          return jsonResponse({
+            data: [{ id: "m1", label: "Model One", default: true }],
+            default: "m1",
+          })
+        }
+        if (call.url.endsWith("/messages")) return turnFrames()
+        if (call.method === "GET" && call.url.endsWith("/api/sessions")) {
+          return jsonResponse({ data: [{ id: "s1" }] })
+        }
+        return jsonResponse({}, 404)
+      },
+      { model: undefined },
+    )
+    expect(await backend.listModels()).toEqual([])
+    expect(reads).toBe(1)
+
+    expect(await backend.prompt("s1", { text: "hi", model: "m1" })).toEqual({
+      messageID: "1",
+    })
+    expect(reads).toBe(2)
+    expect(calls.find((call) => call.url.endsWith("/messages"))?.body).toEqual({
+      content: "hi",
+      model: "m1",
+    })
+    await settle(backend)
+  })
+
+  it("refreshes once on a miss and accepts a newly added model", async () => {
+    let reads = 0
+    let released = [{ id: "m1", label: "Model One", default: true }]
+    const { backend, calls } = hansBackend(
+      (call) => {
+        if (call.url.endsWith("/api/models")) {
+          reads += 1
+          return jsonResponse({ data: released, default: "m1" })
+        }
+        if (call.url.endsWith("/messages")) return turnFrames()
+        if (call.method === "GET" && call.url.endsWith("/api/sessions")) {
+          return jsonResponse({ data: [{ id: "s1" }] })
+        }
+        return jsonResponse({}, 404)
+      },
+      { model: undefined },
+    )
+    expect((await backend.listModels()).map((model) => model.id)).toEqual(["m1"])
+    expect(reads).toBe(1)
+
+    released = [
+      { id: "m1", label: "Model One", default: true },
+      { id: "m2", label: "Model Two", default: false },
+    ]
+    expect(await backend.prompt("s1", { text: "hi", model: "m2" })).toEqual({
+      messageID: "1",
+    })
+    expect(reads).toBe(2)
+    expect(calls.find((call) => call.url.endsWith("/messages"))?.body).toEqual({
+      content: "hi",
+      model: "m2",
+    })
+    await settle(backend)
+
+    const missing = await rejectsWith(
+      backend.prompt("s1", { text: "hi", model: "nope" }),
+      "invalid",
+    )
+    expect(missing.message).toContain("nope")
+    expect(reads).toBe(3)
+  })
+
+  it("accepts catalogue models when HANS_MODEL is set but rejects unknown ids", async () => {
+    const { backend, calls } = hansBackend(
+      (call) => {
+        if (call.url.endsWith("/api/models")) {
+          return jsonResponse({
+            data: [{ id: "m-other", label: "Other", default: true }],
+            default: "m-other",
+          })
+        }
+        if (call.url.endsWith("/messages")) return turnFrames()
+        if (call.method === "GET" && call.url.endsWith("/api/sessions")) {
+          return jsonResponse({ data: [{ id: "s1" }] })
+        }
+        return jsonResponse({}, 404)
+      },
+      { model: "fake-model" },
+    )
+    expect(await backend.prompt("s1", { text: "hi", model: "m-other" })).toEqual({
+      messageID: "1",
+    })
+    expect(calls.find((call) => call.url.endsWith("/messages"))?.body).toEqual({
+      content: "hi",
+      model: "m-other",
+    })
+    await settle(backend)
+
+    const missing = await rejectsWith(
+      backend.prompt("s1", { text: "hi", model: "nope" }),
+      "invalid",
+    )
+    expect(missing.message).toContain("nope")
+  })
+})

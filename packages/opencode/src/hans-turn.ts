@@ -1,3 +1,4 @@
+import { EVENT } from "@openchat/contracts"
 import type { PromptInput, PromptResult } from "./index"
 import { BackendError } from "./errors"
 import type { HansClient } from "./hans-client"
@@ -10,11 +11,15 @@ export interface HansPromptDeps {
   client: HansClient
   events: HansEvents
   model?: string
+  /** Read model ids from the catalogue; a missing id triggers one refresh. */
+  catalogueIDs?: (requestedModel: string) => Promise<string[]>
   activeRuns: Map<string, HansRun>
   sessionAgents: Map<string, string>
   nextCommandID(): string
   now(): number
   onSessionRead(raw: unknown, fallbackID?: string): void
+  /** At-most-once guard shared with the local reply path. */
+  claimGateReply?: (type: string, id: string) => boolean
 }
 
 function splitCommand(
@@ -36,60 +41,59 @@ function splitCommand(
  * per-run controller aborts on interrupt, and both headers and every SSE
  * chunk/frame are bounded by the idle timeout.
  */
-export function runHansPrompt(
+export async function runHansPrompt(
   deps: HansPromptDeps,
   sessionID: string,
   input: PromptInput,
 ): Promise<PromptResult> {
   if (input.variant !== undefined || input.modelRef?.variant !== undefined) {
-    return Promise.reject(
-      new BackendError(
-        "unsupported",
-        "Hans does not support prompt variants yet (hans#53)",
-      ),
+    throw new BackendError(
+      "unsupported",
+      "Hans does not support prompt variants yet (hans#53)",
     )
   }
   const requestedModel = input.modelRef?.modelID ?? input.model
   if (requestedModel !== undefined) {
-    if (!deps.model) {
-      return Promise.reject(
-        new BackendError(
+    if (deps.catalogueIDs) {
+      const ids = await deps.catalogueIDs(requestedModel)
+      if (!ids.includes(requestedModel)) {
+        throw new BackendError(
           "invalid",
-          "Hans has no configured model to select against (hans#53)",
-        ),
-      )
-    }
-    if (requestedModel !== deps.model) {
-      return Promise.reject(
-        new BackendError(
+          `Hans model catalogue does not include ${deps.client.sanitize(requestedModel)} (hans#53)`,
+        )
+      }
+    } else if (deps.model) {
+      if (requestedModel !== deps.model) {
+        throw new BackendError(
           "invalid",
           `Hans only serves the configured model ${deps.model} (hans#53)`,
-        ),
+        )
+      }
+    } else {
+      throw new BackendError(
+        "invalid",
+        "Hans has no configured model to select against (hans#53)",
       )
     }
   }
   if (input.agent !== undefined) {
     const tracked = deps.sessionAgents.get(sessionID)
     if (tracked !== undefined && tracked !== input.agent) {
-      return Promise.reject(
-        new BackendError(
-          "unsupported",
-          "Hans cannot switch the agent mid-session; start a new chat (hans#53)",
-        ),
+      throw new BackendError(
+        "unsupported",
+        "Hans cannot switch the agent mid-session; start a new chat (hans#53)",
       )
     }
   }
   if (deps.activeRuns.has(sessionID)) {
-    // Queueing behind an active run needs Hans #57; the BFF defaults every
-    // prompt to `delivery: "queue"`, so with no active run the queued
-    // outcome is simply starting now (handled by falling through).
-    return Promise.reject(
-      new BackendError(
-        "conflict",
-        input.delivery === "queue"
-          ? "Hans backend does not queue prompts yet (hans#57)"
-          : "A turn is already running in this session",
-      ),
+    // Hans supports `delivery: "queue"` (hans#57); adapter queueing is
+    // deferred to phase 2b. With no active run the BFF's default request is
+    // simply started now (handled by falling through).
+    throw new BackendError(
+      "conflict",
+      input.delivery === "queue"
+        ? "Hans prompt queueing is not wired in this adapter yet (hans#57)"
+        : "A turn is already running in this session",
     )
   }
 
@@ -103,7 +107,10 @@ export function runHansPrompt(
   const content = trimmed.startsWith("//") ? trimmed.slice(1) : trimmed
   const body = command
     ? { command: command.command, arguments: command.arguments }
-    : { content }
+    : {
+        content,
+        ...(requestedModel !== undefined ? { model: requestedModel } : {}),
+      }
 
   let resolvePrompt!: (result: PromptResult) => void
   let rejectPrompt!: (error: Error) => void
@@ -118,10 +125,24 @@ export function runHansPrompt(
     abortStream: () => controller.abort(),
     callbacks: {
       emit: (type, data) => {
+        if (type === EVENT.permissionReplied || type === EVENT.formReplied) {
+          const id =
+            type === EVENT.permissionReplied
+              ? (typeof data.requestID === "string" ? data.requestID : "")
+              : (typeof data.id === "string" ? data.id : "")
+          if (
+            id.length === 0 ||
+            (deps.claimGateReply !== undefined && !deps.claimGateReply(type, id))
+          ) {
+            return
+          }
+        }
         deps.events.emit(type, data)
       },
       now: () => deps.now(),
       sanitize: (text) => deps.client.sanitize(text),
+      sanitizeStream: (text) => deps.client.sanitizeStream(text),
+      splitStream: (text) => deps.client.splitStream(text),
       onAccepted: (messageID) => resolvePrompt({ messageID }),
       onPreError: (message, code) => {
         rejectPrompt(

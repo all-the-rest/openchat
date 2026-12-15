@@ -108,7 +108,13 @@ describe("HansBackend prompt turns", () => {
   })
 
   it("rejects model mismatch, variants and concurrent runs; queue starts when idle", async () => {
-    const { backend, calls } = hansBackend(() => sseResponse([]), { model: "fake-model" })
+    const { backend, calls } = hansBackend(
+      (call) =>
+        call.url.endsWith("/api/models")
+          ? jsonResponse({ data: [{ id: "fake-model" }], default: "fake-model" })
+          : sseResponse([]),
+      { model: "fake-model" },
+    )
     // The BFF defaults delivery to "queue": with no active run that is an
     // immediate prompt, not a rejection (Hans #57 covers queueing behind a run).
     const queued = hansBackend(() =>
@@ -127,9 +133,15 @@ describe("HansBackend prompt turns", () => {
     expect((await rejection(backend.prompt("s1", { text: "x", variant: "high" }))).code).toBe(
       "unsupported",
     )
-    expect(calls).toHaveLength(0)
+    expect(calls.some((call) => call.url.endsWith("/messages"))).toBe(false)
 
-    const noModel = hansBackend(() => sseResponse([]), { model: undefined })
+    const noModel = hansBackend(
+      (call) =>
+        call.url.endsWith("/api/models")
+          ? jsonResponse({ data: [], default: null })
+          : sseResponse([]),
+      { model: undefined },
+    )
     expect((await rejection(noModel.backend.prompt("s1", { text: "x", model: "m" }))).code).toBe(
       "invalid",
     )

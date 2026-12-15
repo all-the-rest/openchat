@@ -2,44 +2,23 @@ import { EVENT } from "@openchat/contracts"
 import type { ToolPart } from "@openchat/contracts"
 import type { BackendErrorCode } from "./errors"
 import { textPartID } from "./part-ids"
+import { HansDeltas } from "./hans-deltas"
 import type { HansFrame } from "./hans-sse"
 import { asRecord, idText, serializeArguments } from "./hans-normalize"
 import { sanitizeDeep } from "./hans-sanitize"
-
-function toolName(value: unknown, fallback: string): string {
-  return typeof value === "string" && value.length > 0 ? value : fallback
-}
-
-interface ToolRunState {
-  name: string
-  input: string
-  startedAt: number
-  messageID: string
-}
-
-export interface HansRunCallbacks {
-  emit(type: string, data: Record<string, unknown>): void
-  now(): number
-  sanitize(text: string): string
-  onAccepted(messageID: string): void
-  onPreError(message: string, code: BackendErrorCode): void
-}
-
-export interface HansRunOptions {
-  sessionID: string
-  slash: boolean
-  callbacks: HansRunCallbacks
-  /** Aborts this turn's HTTP stream when interrupted. */
-  abortStream?: () => void
-}
+import { emitHansGateFrame } from "./hans-gate-frames"
+import { emitSubagentFrame, toolName, type ToolRunState } from "./hans-subagent"
+import type { HansRunOptions } from "./hans-run-types"
 
 /**
- * Translates one Hans SSE turn into normalized event envelopes. Assistant
- * messages arrive whole per step (no token deltas, Hans #52), so each becomes
- * one `session.text.delta` with the full text. Ids leaving toward the browser
+ * Translates one Hans SSE turn into normalized event envelopes. Provider
+ * deltas (`text_delta`, `reasoning_delta`) stream text as it arrives; the
+ * final whole `assistant` frame is still emitted by Hans, so its text is
+ * suppressed for any message that already streamed text deltas. `tool_args_delta`
+ * fragments accumulate per tool call and seed the final tool input when the
+ * `tool_call` frame carries no full arguments. Ids leaving toward the browser
  * are sanitized fail-closed while internal maps keep raw frame ids. A run ends
- * exactly once: `executionFailed`, `interrupted`, or
- * `messageCompleted` + `executionSucceeded`.
+ * once: `executionFailed`, `interrupted`, or `messageCompleted` + `executionSucceeded`.
  */
 export class HansRun {
   private started = false
@@ -51,10 +30,18 @@ export class HansRun {
   private lastAssistant?: string
   private pendingTask?: string
   private readonly tools = new Map<string, ToolRunState>()
+  private readonly deltas: HansDeltas
   private readonly options: HansRunOptions
 
   constructor(options: HansRunOptions) {
     this.options = options
+    this.deltas = new HansDeltas({
+      sanitize: (text) => this.options.callbacks.sanitize(text),
+      sanitizeStream: (text) => this.options.callbacks.sanitizeStream(text),
+      splitStream: (text) => this.options.callbacks.splitStream(text),
+      emit: (type, data) => this.options.callbacks.emit(type, data),
+      sessionID: () => this.cleanSessionID(),
+    })
   }
 
   /** True when a slash command stream ended without a stored message id. */
@@ -103,12 +90,14 @@ export class HansRun {
   private interruptTerminal(): void {
     if (this.terminal) return
     this.ensureStarted()
+    this.deltas.flushAll()
     this.terminal = true
     this.emit(EVENT.interrupted, { sessionID: this.cleanSessionID(), reason: "interrupt" })
   }
 
   private failTerminal(message: string): void {
     if (this.terminal) return
+    this.deltas.flushAll()
     this.failed = true
     this.terminal = true
     this.emit(EVENT.executionFailed, {
@@ -155,6 +144,15 @@ export class HansRun {
         this.ensureStarted()
         this.onAssistant(frame)
         return true
+      case "text_delta":
+      case "reasoning_delta":
+      case "tool_args_delta": {
+        this.ensureStarted()
+        if (type === "text_delta") this.deltas.onTextDelta(frame)
+        else if (type === "reasoning_delta") this.deltas.onReasoningDelta(frame)
+        else this.deltas.onToolArgsDelta(frame)
+        return true
+      }
       case "tool_call":
         this.ensureStarted()
         this.onToolCall(frame)
@@ -167,6 +165,19 @@ export class HansRun {
         this.ensureStarted()
         this.onSubagent(frame)
         return true
+      case "permission_asked":
+      case "form_asked":
+      case "permission_replied":
+      case "form_replied": {
+        this.ensureStarted()
+        emitHansGateFrame(
+          frame,
+          this.options.sessionID,
+          (text) => this.clean(text),
+          (type, data) => this.emit(type, data),
+        )
+        return true
+      }
       case "ui":
       case "step":
       case "goal":
@@ -200,10 +211,13 @@ export class HansRun {
     if (!message) return
     const rawId = idText(message.id)
     if (!rawId) return
+    this.deltas.flushMessage(rawId)
     const id = this.clean(rawId)
     this.lastAssistant = id
     const content = this.clean(typeof message.content === "string" ? message.content : "")
-    if (content.length > 0) {
+    // Deltas win: Hans still sends the final whole assistant frame after the
+    // draft text streamed, so suppress its text for a message that streamed.
+    if (content.length > 0 && !this.deltas.hasText(rawId)) {
       this.emit(EVENT.textDelta, {
         sessionID: this.cleanSessionID(),
         messageID: id,
@@ -220,12 +234,19 @@ export class HansRun {
       const call = asRecord(rawCall)
       const rawCallID = (call ? idText(call.id) : undefined) ?? `call_${rawId}_${index}`
       const rawName = toolName(call?.name, "tool")
+      const hasArguments =
+        call !== undefined &&
+        Object.prototype.hasOwnProperty.call(call, "arguments") &&
+        call.arguments !== undefined &&
+        call.arguments !== null
+      const accumulated = hasArguments ? undefined : this.deltas.streamedInput(rawCallID)
       const entry: ToolRunState = {
         name: this.clean(rawName),
-        input: this.cleanInput(call?.arguments),
+        input: hasArguments ? this.cleanInput(call.arguments) : (accumulated ?? ""),
         startedAt: this.options.callbacks.now(),
         messageID: id,
       }
+      this.deltas.dropArgs(rawCallID)
       this.tools.set(rawCallID, entry)
       if (entry.name === "task") this.pendingTask = rawCallID
       this.emit(EVENT.toolUpdated, {
@@ -242,10 +263,13 @@ export class HansRun {
     const existing = this.tools.get(rawCallID)
     const rawName = toolName(frame.name, existing?.name ?? "tool")
     const name = this.clean(rawName)
-    const input =
-      "arguments" in frame
-        ? this.cleanInput(frame.arguments)
-        : (existing?.input ?? "")
+    const hasArguments =
+      "arguments" in frame && frame.arguments !== undefined && frame.arguments !== null
+    const accumulated = hasArguments ? undefined : this.deltas.streamedInput(rawCallID)
+    const input = hasArguments
+      ? this.cleanInput(frame.arguments)
+      : (existing?.input ?? accumulated ?? "")
+    this.deltas.dropArgs(rawCallID)
     const entry: ToolRunState = {
       name,
       input,
@@ -289,44 +313,21 @@ export class HansRun {
       part,
     })
     if (this.pendingTask === rawCallID) this.pendingTask = undefined
+    this.deltas.dropArgs(rawCallID)
     this.tools.delete(rawCallID)
   }
 
   private onSubagent(frame: HansFrame): void {
-    const action = typeof frame.action === "string" ? frame.action : ""
-    const subSession = typeof frame.sessionId === "string" ? frame.sessionId : ""
-    const pendingID = this.pendingTask
-    const tracked = pendingID ? this.tools.get(pendingID) : undefined
-    if (pendingID && tracked) {
-      const id = this.clean(pendingID)
-      const part: ToolPart = {
-        type: "tool",
-        id,
-        callID: id,
-        name: tracked.name.length > 0 ? tracked.name : "task",
-        status: "running",
-        startedAt: tracked.startedAt,
-      }
-      if (tracked.input.length > 0) part.input = tracked.input
-      if (action === "finish") {
-        const ok = frame.ok === true
-        part.status = ok ? "success" : "error"
-        part.endedAt = this.options.callbacks.now()
-        if (!ok) part.error = this.clean(`Subagent ${subSession || "task"} failed`)
-      }
-      this.emit(EVENT.toolUpdated, {
-        sessionID: this.cleanSessionID(),
-        messageID: tracked.messageID || this.lastAssistant || "",
-        part,
-      })
-      return
-    }
-    const data = { sessionID: this.cleanSessionID() } as Record<string, unknown>
-    const sanitize = this.options.callbacks.sanitize
-    for (const [key, value] of Object.entries(frame)) {
-      if (key !== "type") data[this.clean(key)] = sanitizeDeep(value, sanitize)
-    }
-    this.emit("session.subagent", data)
+    emitSubagentFrame({
+      frame,
+      sessionID: this.options.sessionID,
+      pendingID: this.pendingTask,
+      tracked: this.pendingTask ? this.tools.get(this.pendingTask) : undefined,
+      lastAssistant: this.lastAssistant,
+      clean: (text) => this.clean(text),
+      now: () => this.options.callbacks.now(),
+      emit: (type, data) => this.emit(type, data),
+    })
   }
 
   private onError(frame: HansFrame): boolean {
@@ -359,6 +360,7 @@ export class HansRun {
   /** Stream end: resolves slash adoption, otherwise finishes the run once. */
   finish(): void {
     if (this.terminal) return
+    this.deltas.flushAll()
     if (!this.started) {
       if (this.options.slash && !this.accepted && !this.interruptedFlag) {
         this.terminal = true

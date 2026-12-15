@@ -1,13 +1,12 @@
 import type { PermissionRequest } from "@openchat/contracts"
-import { render, screen, waitFor } from "@testing-library/react"
+import { act, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { EventStreamProvider } from "../src/api/events"
 import { PermissionCard } from "../src/chat/PermissionCard"
-import type { PermissionValue } from "../src/chat/permissions"
-import { usePermissions } from "../src/chat/permissions"
+import { isPermissionDenial, usePermissions, type PermissionValue } from "../src/chat/permissions"
 import { SessionsProvider } from "../src/chat/sessions"
 import { I18nProvider } from "../src/i18n/provider"
 import { ChatPage } from "../src/pages/ChatPage"
@@ -53,8 +52,8 @@ class FakeEventSource {
     this.listeners.get(type)?.delete(listener)
   }
   close(): void {}
-  emit(type: string, data: Record<string, unknown>): void {
-    const envelope = { id: `evt_${type}`, created: 1, type, data }
+  emit(type: string, data: Record<string, unknown>, id = `evt_${type}`): void {
+    const envelope = { id, created: 1, type, data }
     for (const listener of this.listeners.get(type) ?? []) {
       listener({ data: JSON.stringify(envelope) } as MessageEvent)
     }
@@ -215,5 +214,99 @@ describe("permission and sending", () => {
     await waitFor(() => expect(screen.queryByTestId("permission-card")).not.toBeInTheDocument())
     expect(screen.getByTestId("send")).toBeEnabled()
     expect(await screen.findByText("Denied bash")).toBeInTheDocument()
+  })
+})
+
+
+describe("permission denial notices", () => {
+  it("renders exactly one denial notice per request id across duplicate replies", async () => {
+    renderChat()
+    await waitFor(() => expect(source()).toBeDefined())
+    act(() =>
+      source().emit("permission.asked", {
+        sessionID: "ses_1",
+        id: "per_1",
+        tool: "bash",
+        action: "Run pnpm test",
+        resources: ["pnpm test"],
+      }),
+    )
+    await screen.findByTestId("permission-card")
+    act(() =>
+      source().emit(
+        "permission.replied",
+        { sessionID: "ses_1", requestID: "per_1", decision: "deny" },
+        "evt_reply_1",
+      ),
+    )
+    await waitFor(() =>
+      expect(screen.queryByTestId("permission-card")).not.toBeInTheDocument(),
+    )
+    await screen.findByText("Denied bash")
+    act(() =>
+      source().emit(
+        "permission.replied",
+        { sessionID: "ses_1", requestID: "per_1", decision: "deny" },
+        "evt_reply_2",
+      ),
+    )
+    expect(screen.getAllByText("Denied bash")).toHaveLength(1)
+  })
+
+  it("clears cards for expired or cancelled replies without a denial notice", async () => {
+    renderChat()
+    await waitFor(() => expect(source()).toBeDefined())
+    act(() =>
+      source().emit("permission.asked", {
+        sessionID: "ses_1",
+        id: "per_expired",
+        tool: "bash",
+        action: "Run pnpm test",
+        resources: ["pnpm test"],
+      }),
+    )
+    await screen.findByTestId("permission-card")
+    act(() =>
+      source().emit("permission.replied", {
+        sessionID: "ses_1",
+        requestID: "per_expired",
+        outcome: "expired",
+      }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByTestId("permission-card")).not.toBeInTheDocument(),
+    )
+    expect(screen.queryByText("Denied bash")).not.toBeInTheDocument()
+
+    act(() =>
+      source().emit("permission.asked", {
+        sessionID: "ses_1",
+        id: "per_cancelled",
+        tool: "bash",
+        action: "Run pnpm test",
+        resources: ["pnpm test"],
+      }),
+    )
+    await screen.findByTestId("permission-card")
+    act(() =>
+      source().emit("permission.replied", {
+        sessionID: "ses_1",
+        requestID: "per_cancelled",
+        decision: "deny",
+        outcome: "cancelled",
+      }),
+    )
+    await waitFor(() =>
+      expect(screen.queryByTestId("permission-card")).not.toBeInTheDocument(),
+    )
+    expect(screen.queryByText("Denied bash")).not.toBeInTheDocument()
+  })
+
+  it("only treats a real deny decision as a denial notice", () => {
+    expect(isPermissionDenial({ decision: "deny" })).toBe(true)
+    expect(isPermissionDenial({ decision: "deny", outcome: "expired" })).toBe(false)
+    expect(isPermissionDenial({ decision: "deny", outcome: "cancelled" })).toBe(false)
+    expect(isPermissionDenial({ decision: "once" })).toBe(false)
+    expect(isPermissionDenial({ outcome: "expired" })).toBe(false)
   })
 })

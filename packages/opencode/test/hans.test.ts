@@ -131,7 +131,11 @@ describe("HansBackend sessions and messages", () => {
     expect(created.id).toBe("s1")
     const createCall = calls.find((call) => call.method === "POST")
     expect(createCall?.url).toBe("http://hans.internal:8787/api/sessions")
-    expect(createCall?.body).toEqual({ title: "New", agent: "build" })
+    expect(createCall?.body).toEqual({
+      title: "New",
+      agent: "build",
+      model: "other-model",
+    })
 
     expect((await backend.renameSession("s1", "Renamed")).title).toBe("Renamed")
     const patch = calls.find((call) => call.method === "PATCH")
