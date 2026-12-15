@@ -40,14 +40,34 @@ describe("Hans backend env", () => {
     expect(warnings.some((warning) => warning.includes("HANS_PASSWORD"))).toBe(false)
   })
 
+  it("throws for an unknown BACKEND_MODE instead of coercing fake", () => {
+    let message = ""
+    try {
+      loadEnv({ source: { ...CREDENTIALS, BACKEND_MODE: "hans-not-real" }, warn: () => {} })
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error)
+    }
+    expect(message).toContain("BACKEND_MODE must be fake, live or hans")
+    expect(message).not.toContain("hans-not-real")
+  })
+
   it("does not warn about HANS_PASSWORD outside mode hans", () => {
     const warnings: string[] = []
     const config = loadEnv({
-      source: { ...CREDENTIALS, BACKEND_MODE: "hans-not-real" },
+      source: { ...CREDENTIALS, BACKEND_MODE: "fake" },
       warn: (message) => warnings.push(message),
     })
     expect(config.BACKEND_MODE).toBe("fake")
     expect(warnings.some((warning) => warning.includes("HANS_PASSWORD"))).toBe(false)
+  })
+
+  it("refuses a production hans boot without HANS_PASSWORD", () => {
+    expect(() =>
+      loadEnv({
+        source: { ...CREDENTIALS, NODE_ENV: "production", BACKEND_MODE: "hans" },
+        warn: () => {},
+      }),
+    ).toThrow(/HANS_PASSWORD must be set/)
   })
 
   it("fails the boot for a malformed or credential-bearing HANS_URL", () => {

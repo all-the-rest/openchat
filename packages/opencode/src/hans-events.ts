@@ -8,6 +8,11 @@ export class HansEvents {
 
   constructor(private readonly now: () => number) {}
 
+  /** Live subscriber count; exposed for tests and leak checks. */
+  get subscriberCount(): number {
+    return this.subscribers.size
+  }
+
   nextID(): string {
     this.counter += 1
     return `hans-${this.counter}`
@@ -20,7 +25,16 @@ export class HansEvents {
       type,
       data,
     }
-    for (const subscriber of this.subscribers) subscriber.push(envelope)
+    for (const subscriber of this.subscribers) {
+      // A sealed queue (overflow) will never be read again once drained;
+      // prune it here so dead queues cannot accumulate across resubscribes.
+      if (subscriber.isClosed) {
+        this.subscribers.delete(subscriber)
+        continue
+      }
+      subscriber.push(envelope)
+      if (subscriber.isClosed) this.subscribers.delete(subscriber)
+    }
     return envelope
   }
 
@@ -40,7 +54,17 @@ export class HansEvents {
     const iterator = queue[Symbol.asyncIterator]()
     return {
       [Symbol.asyncIterator]: () => ({
-        next: () => iterator.next(),
+        next: async () => {
+          const result = await iterator.next()
+          // Normal completion (sealed queue drained) must clean up too: a
+          // for-await consumer that simply ends never calls `return()`, and
+          // the fallback observer resubscribes with a fresh controller.
+          if (result.done) {
+            this.subscribers.delete(queue)
+            signal?.removeEventListener("abort", cleanup)
+          }
+          return result
+        },
         return: async () => {
           cleanup()
           signal?.removeEventListener("abort", cleanup)

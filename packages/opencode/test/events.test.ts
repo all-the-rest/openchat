@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { EventQueue, SUBSCRIBER_BUFFER_LIMIT } from "../src/events"
+import { HansEvents } from "../src/hans-events"
+import { FakeEvents } from "../src/fake-events"
 
 describe("EventQueue", () => {
   it("buffers at most its capacity and then ends the subscriber", async () => {
@@ -40,5 +42,72 @@ describe("EventQueue", () => {
   it("refuses a capacity below one", () => {
     expect(() => new EventQueue<number>(0)).toThrow()
     expect(() => new EventQueue<number>(1.5)).toThrow()
+  })
+})
+
+describe("HansEvents subscriber cleanup", () => {
+  it("does not grow subscribers across seal-and-resubscribe cycles", async () => {
+    const events = new HansEvents(() => 1_000)
+    for (let cycle = 0; cycle < 3; cycle += 1) {
+      const seen: number[] = []
+      const stream = events.subscribe()
+      // Overflow the 256-event queue without consuming, then drain it to
+      // normal completion (no abort, no explicit iterator.return()).
+      for (let index = 0; index < SUBSCRIBER_BUFFER_LIMIT + 50; index += 1) {
+        events.emit("session.created", { index })
+      }
+      for await (const envelope of stream) seen.push(Number(envelope.data.index))
+      expect(seen).toHaveLength(SUBSCRIBER_BUFFER_LIMIT)
+      expect(events.subscriberCount).toBe(0)
+    }
+    // A fresh subscription after the seals is the only live subscriber.
+    const stream = events.subscribe()
+    events.emit("session.created", { index: 7 })
+    expect(events.subscriberCount).toBe(1)
+    const iterator = stream[Symbol.asyncIterator]()
+    expect((await iterator.next()).value?.data.index).toBe(7)
+    await iterator.return?.()
+    expect(events.subscriberCount).toBe(0)
+  })
+
+  it("removes the subscriber when its signal aborts", async () => {
+    const events = new HansEvents(() => 1_000)
+    const controller = new AbortController()
+    void events.subscribe(controller.signal)
+    expect(events.subscriberCount).toBe(1)
+    controller.abort()
+    expect(events.subscriberCount).toBe(0)
+  })
+})
+
+describe("FakeEvents subscriber cleanup", () => {
+  it("does not grow subscribers across seal-and-resubscribe cycles", async () => {
+    const events = new FakeEvents(() => 1_000)
+    for (let cycle = 0; cycle < 3; cycle += 1) {
+      const seen: number[] = []
+      const stream = events.subscribe()
+      for (let index = 0; index < SUBSCRIBER_BUFFER_LIMIT + 50; index += 1) {
+        events.emit("session.created", "ses_1", { index }, false)
+      }
+      for await (const envelope of stream) seen.push(Number(envelope.data.index))
+      expect(seen).toHaveLength(SUBSCRIBER_BUFFER_LIMIT)
+      expect(events.subscriberCount).toBe(0)
+    }
+    const stream = events.subscribe()
+    events.emit("session.created", "ses_1", { index: 7 }, false)
+    expect(events.subscriberCount).toBe(1)
+    const iterator = stream[Symbol.asyncIterator]()
+    expect((await iterator.next()).value?.data.index).toBe(7)
+    await iterator.return?.()
+    expect(events.subscriberCount).toBe(0)
+  })
+
+  it("removes the subscriber when its signal aborts", async () => {
+    const events = new FakeEvents(() => 1_000)
+    const controller = new AbortController()
+    void events.subscribe(controller.signal)
+    expect(events.subscriberCount).toBe(1)
+    controller.abort()
+    expect(events.subscriberCount).toBe(0)
   })
 })

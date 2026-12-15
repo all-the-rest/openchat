@@ -194,8 +194,10 @@ export function normalizeAutomationRun(
   const startedAt = finiteNumber(record.startedAt) ?? finiteNumber(record.started_at) ?? 0
   const finishedAt =
     finiteNumber(record.finishedAt) ?? finiteNumber(record.finished_at) ?? startedAt
-  const rawMessageId = idText(record.messageId) ?? idText(record.message_id)
-  const messageId = rawMessageId ? sanitize(rawMessageId) : ""
+  // The host wire field is `messageId`; the contract field is `messageID`.
+  const rawMessageID =
+    idText(record.messageId) ?? idText(record.messageID) ?? idText(record.message_id)
+  const messageID = rawMessageID ? sanitize(rawMessageID) : ""
   return {
     id,
     automationId,
@@ -211,18 +213,24 @@ export function normalizeAutomationRun(
     outcome: cleanText(record.outcome, 40, sanitize) ?? "",
     output: runPreview(record.output, sanitize),
     error: runPreview(record.error, sanitize),
-    messageId: messageId.length > 0 && messageId.length <= MAX_RUN_ID ? messageId : null,
+    messageID: messageID.length > 0 && messageID.length <= MAX_RUN_ID ? messageID : null,
   }
 }
 
-/** Maps a Hans runs payload; non-array payloads and bad rows yield nothing. */
+/**
+ * Maps a Hans runs payload; non-array payloads and bad rows yield nothing.
+ * Rows are sliced at the entry to the clamped limit (100 without an explicit
+ * limit) so an upstream payload cannot outgrow the page the route asked for.
+ */
 export function normalizeAutomationRuns(
   raw: unknown,
   sanitize: Sanitize = identitySanitize,
+  limit?: number,
 ): AutomationRun[] {
   if (!Array.isArray(raw)) return []
+  const cap = limit === undefined ? MAX_RUN_LIMIT : clampAutomationRunLimit(limit)
   const runs: AutomationRun[] = []
-  for (const item of raw) {
+  for (const item of raw.slice(0, cap)) {
     const run = normalizeAutomationRun(item, sanitize)
     if (run) runs.push(run)
   }

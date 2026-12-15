@@ -4,7 +4,9 @@ export const MAX_SSE_FRAME_BYTES = 16 * 1024 * 1024
 export const DEFAULT_STREAM_IDLE_TIMEOUT_MS = 300_000
 
 export type HansFrame = Record<string, unknown>
-export type HansFrameHandler = (frame: HansFrame) => boolean | void
+export type HansFrameHandler = (
+  frame: HansFrame,
+) => boolean | void | Promise<boolean | void>
 
 export interface HansSseOptions {
   /** Max wait for the next chunk/frame; resets on every chunk. Default 300 s. */
@@ -44,11 +46,25 @@ function oversizedError(): BackendError {
   return new BackendError("unavailable", "Hans backend stream frame oversized")
 }
 
+/** Yields one event-loop turn so subscribers can drain mid-chunk; falls back
+ * to a microtask where `setImmediate` is unavailable (non-Node runtimes). */
+export function yieldTurn(): Promise<boolean> {
+  return new Promise((resolve) => {
+    if (typeof setImmediate === "function") setImmediate(() => resolve(true))
+    else queueMicrotask(() => resolve(true))
+  })
+}
+
 /**
  * Reads Hans' SSE framing (`data: {json}` frames separated by blank lines).
  * Malformed JSON or frames without a string `type` are skipped; returning
  * `false` from the handler stops the stream and cancels the body. The idle
  * deadline resets on every chunk and frame, and frames over 16 MiB abort.
+ *
+ * Scanning is linear: a cursor resumes after the last scanned position (the
+ * buffer is sliced once per chunk, never rescanned per frame), and the
+ * pending frame's byte length is tracked from chunk sizes minus the exact
+ * byte length of each consumed frame (one encode per frame).
  */
 export async function readHansSse(
   response: Response,
@@ -63,19 +79,27 @@ export async function readHansSse(
   const signal = options.signal
   const idleTimeoutMs = options.idleTimeoutMs ?? DEFAULT_STREAM_IDLE_TIMEOUT_MS
   let buffer = ""
-  let bufferBytes = 0
+  // Raw bytes not yet consumed, counted from chunk sizes; the decoder may
+  // hold back a split multi-byte character (<4 bytes), so this is exact for
+  // consumed frames and within a few bytes while a character is split.
+  let pendingBytes = 0
+  let scan = 0
   let stopped = false
   let finished = false
   let timedOut = false
 
-  const dispatch = (frame: string): boolean => {
-    if (encoder.encode(frame).length > MAX_SSE_FRAME_BYTES) {
+  const dispatch = (
+    frame: string,
+    frameBytes: number,
+  ): boolean | Promise<boolean> => {
+    if (frameBytes > MAX_SSE_FRAME_BYTES) {
       options.abort?.()
       throw oversizedError()
     }
     const parsed = parseFrame(frame)
     if (!parsed) return true
-    return onFrame(parsed) !== false
+    const result = onFrame(parsed)
+    return result instanceof Promise ? result.then((value) => value !== false) : result !== false
   }
 
   const readNext = (): Promise<ReadableStreamReadResult<Uint8Array> | "aborted"> => {
@@ -133,28 +157,59 @@ export async function readHansSse(
         break
       }
       buffer += decoder.decode(next.value, { stream: true })
-      bufferBytes += next.value.byteLength
-      let match = /\r?\n\r?\n/.exec(buffer)
-      while (match) {
-        const frame = buffer.slice(0, match.index)
-        const consumed = buffer.slice(0, match.index + match[0].length)
-        buffer = buffer.slice(match.index + match[0].length)
-        bufferBytes = Math.max(0, bufferBytes - encoder.encode(consumed).length)
-        if (frame.trim().length > 0 && !dispatch(frame)) {
-          stopped = true
+      pendingBytes += next.value.byteLength
+      // Consume every complete frame in this chunk from `start`, resuming
+      // the scan where the previous chunk left off, then slice once.
+      let start = 0
+      for (;;) {
+        const newline = buffer.indexOf("\n", scan)
+        if (newline === -1) {
+          scan = buffer.length
           break
         }
-        match = /\r?\n\r?\n/.exec(buffer)
+        // A blank line ends the frame: optional CR, then LF (LF/LF, LF/CRLF,
+        // CRLF/LF and CRLF/CRLF all count, as the old regex did).
+        let after = newline + 1
+        if (buffer[after] === "\r") after += 1
+        if (buffer[after] !== "\n") {
+          if (after >= buffer.length) break
+          scan = newline + 1
+          continue
+        }
+        const frameEnd =
+          newline > start && buffer[newline - 1] === "\r" ? newline - 1 : newline
+        const frame = buffer.slice(start, frameEnd)
+        // The blank-line terminator is ASCII, so its byte length is its
+        // character count; one encode per frame covers the frame itself.
+        const frameBytes = encoder.encode(frame).length
+        pendingBytes = Math.max(0, pendingBytes - frameBytes - (after + 1 - frameEnd))
+        scan = after + 1
+        if (frame.trim().length > 0) {
+          const cont = dispatch(frame, frameBytes)
+          const keepGoing = cont instanceof Promise ? await cont : cont
+          if (!keepGoing) {
+            stopped = true
+            break
+          }
+        }
+        start = scan
+      }
+      if (start > 0) {
+        buffer = buffer.slice(start)
+        scan -= start
       }
       if (stopped) break
-      if (bufferBytes > MAX_SSE_FRAME_BYTES) {
+      if (pendingBytes > MAX_SSE_FRAME_BYTES) {
         options.abort?.()
         throw oversizedError()
       }
     }
     if (!stopped) {
       buffer += decoder.decode()
-      if (buffer.trim().length > 0) dispatch(buffer)
+      if (buffer.trim().length > 0) {
+        const cont = dispatch(buffer, encoder.encode(buffer).length)
+        if (cont instanceof Promise) await cont
+      }
     }
   } catch (error) {
     if (timedOut) throw timedOutError()

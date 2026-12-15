@@ -91,7 +91,7 @@ services:
       # First boot only: the entrypoint creates /data/hans.json with the
       # `admin` account from this value and never rotates it afterwards.
       # Generate it on the host; it is never committed.
-      HANS_ADMIN_PASSWORD: ${HANS_ADMIN_PASSWORD:-}
+      HANS_ADMIN_PASSWORD: ${HANS_ADMIN_PASSWORD:?set the Hans admin password in .env (first boot only; clear it afterwards, see runbook)}
       # Provider/model are configured in /data/hans.json (seeded by the
       # owner), not env: an empty HANS_PROVIDER would override the config
       # with an invalid empty type in Hans' env handling.

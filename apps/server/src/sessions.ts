@@ -73,17 +73,25 @@ export function registerSessionRoutes(app: Hono<AppEnv>, deps: SessionRouteDeps)
       model: parsed.data.model,
       agent: parsed.data.agent,
     })
-    memory.invalidator.noteSession(session.id)
     try {
       // The injected index is a convenience, never a reason to fail a create:
       // store and host errors are both ignored here.
       const value = memory.store.index().index
       await backend.putInstruction(session.id, MEMORY_INDEX_KEY, value)
+      memory.invalidator.noteSession(session.id)
       // Discovery must not plant a second copy into this session.
       memory.invalidator.markInjected(session.id)
-    } catch {
+    } catch (error) {
       // Session creation succeeds even when the host has no instruction port.
-      // Without the mark, the next discovery pass retries the index.
+      // An unsupported put is terminal (e.g. Hans): mark injected so neither
+      // discovery nor invalidation retries it, and do not note the session
+      // active-as-planted. Other failures stay noted for a later retry;
+      // without the injected mark, discovery also retries the index.
+      if ((error as { code?: unknown })?.code === "unsupported") {
+        memory.invalidator.markInjected(session.id)
+      } else {
+        memory.invalidator.noteSession(session.id)
+      }
     }
     return c.json(session satisfies SessionInfo)
   })

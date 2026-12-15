@@ -68,11 +68,7 @@ export interface PromptInput {
   variant?: string
   /** Persisted agent id; the live adapter applies it before the prompt. */
   agent?: string
-  /**
-   * Full switch target used by the fallback engine: providerID + modelID +
-   * variant. When present it takes precedence over the persisted `model` and
-   * `variant` fields.
-   */
+  /** Fallback-engine switch target; takes precedence over `model`/`variant`. */
   modelRef?: ModelRef
 }
 
@@ -111,10 +107,8 @@ export interface ProviderAttemptInput {
 }
 
 /**
- * Partial pin/archive update of one session. At least one flag must be set;
- * an absent flag keeps the host's current value. A host without a flag throws
- * `unsupported` when the caller sets it to `true` instead of silently
- * dropping the write; clearing such a flag is a no-write success.
+ * Partial pin/archive update (at least one flag set; absent keeps host value).
+ * `unsupported` for `true` on flag-less hosts; clearing one is a no-write success.
  */
 export interface SessionFlags {
   pinned?: boolean
@@ -148,14 +142,13 @@ export interface SearchOutcome {
 
 /** One compaction call; the caller decides whether to wait for its end. */
 export interface CompactOptions {
-  /**
-   * Idempotency key. A repeated id must not compact the session twice, so a
-   * retried request and a racing one resolve to the first outcome.
-   */
+  /** Idempotency key: a repeated id must not compact the session twice. */
   id?: string
   /**
-   * How long to wait for `session.compaction.ended` or `.failed`. Omitted or
-   * zero returns as soon as the host accepted the request.
+   * Wait bound for `session.compaction.ended`/`.failed`; omitted or zero
+   * returns on acceptance. Divergence: Hans drops `waitMs` (it compacts
+   * synchronously and already answers `ended`); fake accepts and waits;
+   * live waits up to the bound.
    */
   waitMs?: number
   /** Why the caller asked. The host decides its own reason in live mode. */
@@ -191,13 +184,11 @@ export interface ChatBackend {
   renameSession(sessionID: string, title: string): Promise<SessionInfo>
   /**
    * Sets the pin/archive flags of one chat and answers the refreshed row.
-   * Throws `not_found` for an unknown session. A host lacking a flag throws
-   * `unsupported` when the caller sets it to `true`; clearing a flag the host
-   * invariantly reports as false (live OpenCode's absent `pinned`) is a
-   * no-write success, not an error. Error precedence diverges by adapter:
-   * live checks flag support before the session exists (`pinned: true`
-   * answers `unsupported` even for a missing id), while fake/hans answer
-   * `not_found` first.
+   * Throws `not_found` for an unknown session — existence comes first on
+   * every adapter, uniformly for `pinned: true/false`. A host lacking a flag
+   * then throws `unsupported` when the caller sets it to `true`; clearing a
+   * flag the host invariantly reports as false (live OpenCode's absent
+   * `pinned`) is a no-write success, not an error.
    */
   setSessionFlags(sessionID: string, flags: SessionFlags): Promise<SessionInfo>
   /**
@@ -219,6 +210,12 @@ export interface ChatBackend {
    * `branchBefore`, never with `parentID`.
    */
   forkSession(sessionID: string, beforeMessageID: string): Promise<SessionInfo>
+  /**
+   * Runs one prompt turn. Divergences: Hans rejects `variant`/`modelRef.variant` as
+   * `unsupported` (live drops an unoffered variant only in its `model` branch and
+   * forwards `modelRef.variant` unchecked; fake accepts both), and Hans refuses an
+   * agent switch only against its adapter-locally tracked agent; untracked proceed.
+   */
   prompt(sessionID: string, input: PromptInput): Promise<PromptResult>
   /** Pending turns of a session, oldest first. */
   listInbox(sessionID: string): Promise<InboxEntry[]>
@@ -253,7 +250,10 @@ export interface ChatBackend {
     requestID: string,
     decision: PermissionDecision,
   ): Promise<void>
-  /** Open question forms of a session, oldest first. */
+  /**
+   * Open question forms of a session, oldest first. Hans has no form list
+   * route and silently answers `[]` (forms arrive as turn frames).
+   */
   listForms(sessionID: string): Promise<FormRequest[]>
   /**
    * Answers one form. Throws `not_found` for an unknown id and `conflict` for
@@ -270,13 +270,11 @@ export interface ChatBackend {
   connectApp(name: string): Promise<void>
   disconnectApp(name: string): Promise<void>
   /**
-   * Creates one user MCP server from the validated request and answers the
-   * stored row (it starts disabled until connected). The credential in
-   * `input.auth` is written host-side only and never read back. Throws
-   * `conflict` when the name exists, `invalid` for a rejected config, and
-   * `unsupported` where the host cannot administer servers (or, on Hans, when
-   * the service user is not an admin). Live/OpenCode diverges: its add endpoint
-   * reports no detail, so failures stay generic `unavailable`, never proven.
+   * Creates one user MCP server and answers the stored row (starts disabled).
+   * `input.auth` is written host-side only, never read back. Throws `conflict`
+   * (name exists), `invalid` (rejected config), `unsupported` where the host
+   * cannot administer servers (or Hans non-admin). Live diverges: its add
+   * endpoint reports no detail, so failures stay generic `unavailable`.
    */
   createMcpServer(input: CreateMcpServerRequest): Promise<CreatedMcpServer>
   /** Probes one server without changing its stored config; on Hans/fake a failed probe
@@ -328,8 +326,9 @@ export interface ChatBackend {
    */
   sessionContext(sessionID: string): Promise<SessionContext>
   /**
-   * Requests compaction. Throws `conflict` while the session is streaming or a
-   * compaction is already pending, and `not_found` for an unknown session.
+   * Requests compaction. Throws `conflict` while streaming or already pending,
+   * and `not_found` for an unknown session. `waitMs` diverges by adapter (see
+   * `CompactOptions`): Hans drops it, fake/live wait for the terminal event.
    */
   compact(sessionID: string, options?: CompactOptions): Promise<CompactionOutcome>
   /** Schedules of one session; the host API requires a session id. */

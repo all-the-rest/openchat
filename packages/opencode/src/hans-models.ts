@@ -23,7 +23,8 @@ export function normalizeModelCatalogue(
   if (!Array.isArray(rows)) return []
   const defaultId = idText(body?.default)
   const models: ModelInfo[] = []
-  for (const item of rows) {
+  // Hans sends no catalogue cap; 1000 rows is a generous picker bound.
+  for (const item of rows.slice(0, 1000)) {
     const record = asRecord(item)
     if (!record) continue
     const rawId = idText(record.id)

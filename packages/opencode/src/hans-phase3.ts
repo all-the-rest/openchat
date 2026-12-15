@@ -145,7 +145,7 @@ export class HansPhase3Surface extends HansPhase2Surface {
       }
       throw error
     }
-    return normalizeAutomationRuns(asRecord(body)?.data, this.client.sanitize)
+    return normalizeAutomationRuns(asRecord(body)?.data, this.client.sanitize, clamped)
   }
 }
 

@@ -189,6 +189,21 @@ describe("loadEnv", () => {
       loadEnv({ source: { NODE_ENV: "production", BACKEND_MODE: "fake" }, warn: () => {} }),
     ).toThrow(/BACKEND_MODE=fake/)
   })
+
+  it("refuses an unknown BACKEND_MODE instead of coercing fake", () => {
+    expect(() =>
+      loadEnv({ source: { ...CREDENTIALS, BACKEND_MODE: "hanz" }, warn: () => {} }),
+    ).toThrow(/BACKEND_MODE must be fake, live or hans/)
+  })
+
+  it("refuses a production live boot without OPENCODE_PASSWORD", () => {
+    expect(() =>
+      loadEnv({
+        source: { ...CREDENTIALS, NODE_ENV: "production", BACKEND_MODE: "live" },
+        warn: () => {},
+      }),
+    ).toThrow(/OPENCODE_PASSWORD must be set/)
+  })
 })
 
 

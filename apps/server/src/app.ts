@@ -1,5 +1,5 @@
 import { Hono } from "hono"
-import { BackendError } from "@openchat/opencode"
+import { BackendError, HansBackend } from "@openchat/opencode"
 import type { ChatBackend } from "@openchat/opencode"
 import type { CredentialVerifier } from "./auth"
 import { APPS_ACTION_LIMIT, APPS_ACTION_WINDOW_MS } from "./apps"
@@ -249,5 +249,13 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
     events: observer,
   })
 
-  return Object.assign(app, { stop: () => observer.stop() })
+  return Object.assign(app, {
+    stop: () => {
+      observer.stop()
+      // The Hans adapter owns a background global-events loop outside the
+      // port; shutting the app down must dispose it too (instanceof keeps
+      // this composition-root choice out of the ChatBackend port).
+      if (backend instanceof HansBackend) backend.dispose()
+    },
+  })
 }

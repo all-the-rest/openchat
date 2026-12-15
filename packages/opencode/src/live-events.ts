@@ -1,4 +1,4 @@
-import type { EventEnvelope, ToolPart } from "@openchat/contracts"
+import { EVENT, type EventEnvelope, type ToolPart } from "@openchat/contracts"
 import type { V2Event } from "@opencode/client"
 import { normalizeForm } from "./live-forms"
 import { textPartID } from "./live-normalize"
@@ -95,13 +95,13 @@ export function normalizeEvent(
         retryable: event.data.error.retryAfterMs !== undefined,
       })
     case "session.execution.interrupted":
-      return envelope(event, "session.interrupted", {
+      return envelope(event, EVENT.interrupted, {
         sessionID: event.data.sessionID,
         reason: event.data.reason,
       })
     case "session.inbox.enqueued": {
       const item = event.data.item
-      return envelope(event, "session.inbox.enqueued", {
+      return envelope(event, EVENT.inboxEnqueued, {
         sessionID: event.data.sessionID,
         messageID: event.data.inboxID,
         kind: item.type,
@@ -120,7 +120,7 @@ export function normalizeEvent(
         messageID: event.data.inboxID,
       })
     case "session.inbox.delivery.changed":
-      return envelope(event, "session.inbox.delivery.changed", {
+      return envelope(event, EVENT.inboxDeliveryChanged, {
         sessionID: event.data.sessionID,
         messageID: event.data.inboxID,
         delivery: event.data.delivery,
@@ -130,7 +130,7 @@ export function normalizeEvent(
       const resources = Array.isArray(body.resources)
         ? body.resources.filter((item): item is string => typeof item === "string")
         : []
-      return envelope(event, "permission.asked", {
+      return envelope(event, EVENT.permissionAsked, {
         sessionID: body.sessionID,
         id: body.id,
         tool: body.action,
@@ -139,7 +139,7 @@ export function normalizeEvent(
       })
     }
     case "permission.replied":
-      return envelope(event, "permission.replied", {
+      return envelope(event, EVENT.permissionReplied, {
         sessionID: event.data.sessionID,
         requestID: event.data.requestID,
         decision: event.data.reply === "reject" ? "deny" : event.data.reply,
@@ -166,7 +166,7 @@ export function normalizeEvent(
         return envelope(event, "session.idle", { sessionID: event.data.sessionID })
       }
       state.assistants.delete(event.data.sessionID)
-      return envelope(event, "session.message.completed", {
+      return envelope(event, EVENT.messageCompleted, {
         sessionID: event.data.sessionID,
         messageID,
       })
@@ -178,7 +178,7 @@ export function normalizeEvent(
         input: "",
       }
       state.tools.set(event.data.id, entry)
-      return envelope(event, "session.tool.updated", {
+      return envelope(event, EVENT.toolUpdated, {
         sessionID: event.data.sessionID,
         messageID: event.data.assistantMessageID,
         part: {
@@ -204,7 +204,7 @@ export function normalizeEvent(
         input: entry?.input ?? event.data.delta,
       }
       if (entry) part.startedAt = entry.startedAt
-      return envelope(event, "session.tool.updated", {
+      return envelope(event, EVENT.toolUpdated, {
         sessionID: event.data.sessionID,
         messageID: event.data.assistantMessageID,
         part,
@@ -222,7 +222,7 @@ export function normalizeEvent(
         input: entry?.input ?? event.data.text,
       }
       if (entry) part.startedAt = entry.startedAt
-      return envelope(event, "session.tool.updated", {
+      return envelope(event, EVENT.toolUpdated, {
         sessionID: event.data.sessionID,
         messageID: event.data.assistantMessageID,
         part,
@@ -241,7 +241,7 @@ export function normalizeEvent(
         input: entry && entry.input.length > 0 ? entry.input : JSON.stringify(event.data.input),
         startedAt: entry?.startedAt ?? event.created,
       }
-      return envelope(event, "session.tool.updated", {
+      return envelope(event, EVENT.toolUpdated, {
         sessionID: event.data.sessionID,
         messageID: event.data.assistantMessageID,
         part,
@@ -263,7 +263,7 @@ export function normalizeEvent(
         endedAt: event.created,
       }
       if (entry && entry.input.length > 0) part.input = entry.input
-      return envelope(event, "session.tool.updated", {
+      return envelope(event, EVENT.toolUpdated, {
         sessionID: event.data.sessionID,
         messageID: event.data.assistantMessageID,
         part,
@@ -285,7 +285,7 @@ export function normalizeEvent(
         endedAt: event.created,
       }
       if (entry && entry.input.length > 0) part.input = entry.input
-      return envelope(event, "session.tool.updated", {
+      return envelope(event, EVENT.toolUpdated, {
         sessionID: event.data.sessionID,
         messageID: event.data.assistantMessageID,
         part,

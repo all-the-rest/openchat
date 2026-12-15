@@ -247,9 +247,17 @@ export interface CreateSessionRequest {
   agent?: string
 }
 
-/** Event names the fake backend and the live adapter normalize to. */
+/**
+ * Contract event names. Fake/live normalize the core set; the
+ * updated/deleted/subagent and automation extensions are Hans-emitted.
+ */
 export const EVENT = {
   sessionCreated: "session.created",
+  sessionUpdated: "session.updated",
+  sessionDeleted: "session.deleted",
+  sessionSubagent: "session.subagent",
+  automationDelivered: "automation.delivered",
+  automationRunFinished: "automation.run.finished",
   executionStarted: "session.execution.started",
   executionSucceeded: "session.execution.succeeded",
   executionFailed: "session.execution.failed",

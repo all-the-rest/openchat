@@ -137,13 +137,13 @@ describe("Hans phase-3 context and compaction", () => {
     })
   })
 
-  it("probes the session list once for an untracked session's agent", async () => {
+  it("probes the single session once for an untracked session's agent", async () => {
     const { backend, calls } = hansBackend((call) => {
       if (call.url.endsWith("/api/sessions/s1/context")) {
         return jsonResponse({ sessionId: "s1", usage: null, streaming: false })
       }
-      if (call.method === "GET" && call.url.endsWith("/api/sessions")) {
-        return jsonResponse({ data: [SESSION_ROW] })
+      if (call.method === "GET" && call.url.endsWith("/api/sessions/s1")) {
+        return jsonResponse({ ...SESSION_ROW, messages: [] })
       }
       return jsonResponse({})
     })
@@ -153,7 +153,7 @@ describe("Hans phase-3 context and compaction", () => {
     })
     expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
       "GET http://hans.internal:8787/api/sessions/s1/context",
-      "GET http://hans.internal:8787/api/sessions",
+      "GET http://hans.internal:8787/api/sessions/s1",
     ])
     const mismatch = await rejectsWith(
       backend.prompt("s1", { text: "hi", agent: "plan" }),
@@ -171,7 +171,7 @@ describe("Hans phase-3 context and compaction", () => {
       "GET http://hans.internal:8787/api/sessions/s1/context",
     ])
     expect(
-      calls.filter((call) => call.url.endsWith("/api/sessions")),
+      calls.filter((call) => call.url.endsWith("/api/sessions/s1")),
     ).toHaveLength(1)
   })
 

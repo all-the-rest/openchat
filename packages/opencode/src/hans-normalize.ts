@@ -139,6 +139,9 @@ export function normalizeSession(
   return session
 }
 
+/** Hans lists sessions without a cap; 1000 rows is a generous page bound. */
+export const MAX_SESSION_LIST = 1000
+
 export function normalizeSessionList(
   raw: unknown,
   workspace: string,
@@ -146,7 +149,7 @@ export function normalizeSessionList(
 ): SessionInfo[] {
   if (!Array.isArray(raw)) return []
   const sessions: SessionInfo[] = []
-  for (const item of raw) {
+  for (const item of raw.slice(0, MAX_SESSION_LIST)) {
     const session = normalizeSession(item, workspace, sanitize)
     if (session) sessions.push(session)
   }
@@ -333,7 +336,8 @@ export function normalizeAgents(
 ): AgentInfo[] {
   if (!Array.isArray(raw)) return []
   const agents: AgentInfo[] = []
-  for (const entry of raw) {
+  // Same generous 1000-row entry cap as the session list.
+  for (const entry of raw.slice(0, MAX_SESSION_LIST)) {
     const record = asRecord(entry)
     if (!record) continue
     const rawId = idText(record.id)

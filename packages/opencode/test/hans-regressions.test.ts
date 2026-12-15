@@ -64,7 +64,7 @@ describe("Hans session agent tracking and context probe", () => {
     expect(await backend.prompt("s1", { text: "hi" })).toEqual({ messageID: "11" })
   })
 
-  it("reads context from its endpoint and probes the list once for agent tracking", async () => {
+  it("reads context from its endpoint and probes the session once for agent tracking", async () => {
     const { backend, calls } = hansBackend((call) => {
       if (call.method === "GET" && call.url.endsWith("/api/sessions/s1/context")) {
         return jsonResponse({ sessionId: "s1", usage: null, streaming: false })
@@ -80,7 +80,7 @@ describe("Hans session agent tracking and context probe", () => {
     expect(await backend.sessionContext("s1")).toEqual({ usage: null, streaming: false })
     expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
       "GET http://hans.internal:8787/api/sessions/s1/context",
-      "GET http://hans.internal:8787/api/sessions",
+      "GET http://hans.internal:8787/api/sessions/s1",
     ])
     await rejectsWith(backend.sessionContext("gone"), "not_found")
     const before = calls.length

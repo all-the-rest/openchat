@@ -1,3 +1,4 @@
+import { EVENT } from "@openchat/contracts"
 import type { ToolPart } from "@openchat/contracts"
 import type { HansFrame } from "./hans-sse"
 import { sanitizeDeep } from "./hans-sanitize"
@@ -50,7 +51,7 @@ export function emitSubagentFrame(context: SubagentFrameContext): void {
       part.endedAt = now()
       if (!ok) part.error = clean(`Subagent ${subSession || "task"} failed`)
     }
-    emit("session.tool.updated", {
+    emit(EVENT.toolUpdated, {
       sessionID,
       messageID: tracked.messageID || lastAssistant || "",
       part,
@@ -62,5 +63,5 @@ export function emitSubagentFrame(context: SubagentFrameContext): void {
   for (const [key, value] of Object.entries(frame)) {
     if (key !== "type") data[clean(key)] = sanitizeDeep(value, sanitize)
   }
-  emit("session.subagent", data)
+  emit(EVENT.sessionSubagent, data)
 }

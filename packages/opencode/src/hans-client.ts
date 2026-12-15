@@ -1,6 +1,11 @@
 import { BackendError } from "./errors"
 import type { BackendErrorCode } from "./errors"
-import { createSanitizer, type HansSanitizer, type Sanitize } from "./hans-sanitize"
+import {
+  createSanitizer,
+  truncateChars,
+  type HansSanitizer,
+  type Sanitize,
+} from "./hans-sanitize"
 import {
   DEFAULT_STREAM_IDLE_TIMEOUT_MS,
   readHansSse,
@@ -20,6 +25,10 @@ export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
 export const DEFAULT_REQUEST_TIMEOUT_MS = 30_000
 export const MAX_JSON_RESPONSE_BYTES = 32 * 1024 * 1024
+/** Error bodies carry one short message; anything past this is oversized. */
+export const MAX_ERROR_RESPONSE_BYTES = 64 * 1024
+/** Upstream error messages surface at most this many characters (post-sanitize). */
+export const MAX_UPSTREAM_MESSAGE_CHARS = 300
 
 export interface HansClientOptions {
   baseUrl: string
@@ -122,13 +131,9 @@ async function readCappedText(
   signal?: AbortSignal,
 ): Promise<string> {
   const body = response.body
-  if (!body) {
-    const text = await response.text()
-    if (new TextEncoder().encode(text).byteLength > maxBytes) {
-      throw oversizedError(label)
-    }
-    return text
-  }
+  // No streaming body: never fall back to an unbounded `response.text()`
+  // read. A body-less response (204-style) is an empty text by definition.
+  if (!body) return ""
   const reader = body.getReader()
   const decoder = new TextDecoder()
   let bytes = 0
@@ -257,7 +262,7 @@ export class HansClient {
     try {
       text = await readCappedText(
         response,
-        MAX_JSON_RESPONSE_BYTES,
+        MAX_ERROR_RESPONSE_BYTES,
         "error response",
         signal,
       )
@@ -271,7 +276,9 @@ export class HansClient {
         if (parsed !== null && typeof parsed === "object") {
           const value = (parsed as Record<string, unknown>).message
           if (typeof value === "string" && value.trim().length > 0) {
-            message = this.sanitize(value)
+            // Sanitize first (secret forms collapse before truncation), then
+            // bound codepoints so an astral character is never split.
+            message = truncateChars(this.sanitize(value), MAX_UPSTREAM_MESSAGE_CHARS)
           }
         }
       } catch {

@@ -113,18 +113,13 @@ const MIN_CODE_STATUS_TIMEOUT_MS = 100
 const MAX_CODE_STATUS_TIMEOUT_MS = 10_000
 /** Matches `MAX_TICKET_TTL_SECONDS` in `@openchat/code-ticket`. */
 const MAX_CODE_TICKET_TTL_SECONDS = 60
-/**
- * Upper bound for a single upload. The route buffers the audio in memory, so a
- * misconfigured gigabyte cap must not become an OOM. 100 MiB leaves ample room
- * above the 25 MiB default.
- */
+/** Upper bound for a single upload (route buffers audio in memory): 100 MiB. */
 const DICTATION_MAX_BYTES_CEILING = 104_857_600
 
 /**
- * Validates the upstream Code host. A typo must fail the boot, not silently
- * fall back to localhost: the app would otherwise talk to the wrong host.
- * Embedded credentials are rejected because the Basic header comes from
- * `OPENCODE_USERNAME`/`OPENCODE_PASSWORD` and must never sit in a URL.
+ * Validates the upstream host URL. A typo fails the boot instead of silently
+ * falling back to localhost; embedded credentials are rejected (the Basic
+ * header comes from `OPENCODE_USERNAME`/`OPENCODE_PASSWORD`, never a URL).
  */
 function readOpencodeUrl(source: Record<string, string | undefined>): string {
   const raw = read(source, "OPENCODE_URL")
@@ -150,10 +145,8 @@ function readOpencodeUrl(source: Record<string, string | undefined>): string {
 }
 
 /**
- * The Code host origin is optional: an empty value means the surface is not
- * configured and the UI hides its switch. When set it must be a bare origin,
- * because it is both the ticket audience and the base of the entry URL. The
- * rules mirror `apps/code-host/src/env.ts`; the value is never echoed.
+ * The Code host origin is optional (empty = surface off); when set it must be
+ * a bare origin (ticket audience + entry URL base). The value is never echoed.
  */
 function readCodeHostOrigin(source: Record<string, string | undefined>): string {
   const raw = read(source, "CODE_HOST_ORIGIN")
@@ -179,25 +172,33 @@ function readCodeHostOrigin(source: Record<string, string | undefined>): string 
   return url.origin
 }
 
-/**
- * Reads and validates process configuration. Warnings are printed once at
- * boot and never contain credentials.
- */
+/** Reads/validates configuration; boot warnings never contain credentials. */
 export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
   const source = options.source ?? process.env
   const warn = options.warn ?? ((message: string) => console.warn(`[openchat] ${message}`))
 
   const modeValue = read(source, "BACKEND_MODE")
+  // Fail closed on a typo: an unknown mode must never silently boot the fake
+  // backend (which production already refuses). The value is never echoed.
+  if (modeValue !== undefined && modeValue !== "fake" && modeValue !== "live" && modeValue !== "hans") {
+    throw new Error("BACKEND_MODE must be fake, live or hans")
+  }
   const backendMode: BackendMode = modeValue === "live" ? "live" : modeValue === "hans" ? "hans" : "fake"
   const authMode: AuthMode = read(source, "AUTH_MODE") === "basic" ? "basic" : "session"
+  const productionBoot = source.NODE_ENV === "production"
 
-  if (backendMode === "fake" && source.NODE_ENV === "production") {
+  if (backendMode === "fake" && productionBoot) {
     throw new Error("BACKEND_MODE=fake is not allowed with NODE_ENV=production")
   }
   if (backendMode === "live" && !readSecret(source, "OPENCODE_PASSWORD")) {
+    if (productionBoot) {
+      throw new Error(
+        "OPENCODE_PASSWORD must be set when BACKEND_MODE=live and NODE_ENV=production",
+      )
+    }
     warn("BACKEND_MODE=live without OPENCODE_PASSWORD; OpenCode will answer 401")
   }
-  const hans = loadHansEnv(source, { backendMode, warn })
+  const hans = loadHansEnv(source, { backendMode, warn, production: productionBoot })
 
   const scenarioValue = read(source, "FAKE_SCENARIO") ?? "default"
   if (!isFakeScenario(scenarioValue)) {

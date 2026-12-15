@@ -115,13 +115,13 @@ Every method either maps to a Hans endpoint, returns an explicit empty list or
 | `listRules` / `createRule` / `updateRule` / `deleteRule` | `GET/POST /api/rules`; `PATCH/DELETE /api/rules/:id` | Rules map to the contract (`actionPattern{tool?,server?,resource?}`, mode auto/explicit-only/ask/handoff, optional note, epoch-ms stamps); update is partial (`note:null` clears, absent keeps); foreign/unknown id 404 → `not_found` (owner decided host-side) (OpenChat #73) |
 | `listSessionHandoffs` / `markHandoffHandled` | `GET /api/sessions/:id/handoffs`; `PATCH .../handoffs/:handoffId` `{status:"handled"}` | Handoff rows map with deep-sanitized `detail`; handled is the only mark the host accepts; unknown session/handoff follow Hans 404 → `not_found` (OpenChat #73) |
 | `search` | `POST /api/search` `{query,limit,sources}` | Filters requested sources to `chats`/`workspace`, returns `available:["chats","workspace"]`, `failed:[]`; maps workspace and chat hits (all strings sanitized/truncated) (hans#59) |
-| `sessionContext` | `GET /api/sessions/:id/context` | Reads `{usage, streaming,...}` once; 404 → `not_found`; `usage` maps only a complete `TokenUsage` (all five finite non-negative integer counters, not all zero), otherwise `null` (never invents zeroes for Hans' omitted fields); `streaming` is host boolean `streaming` (Hans `agent.is_busy`, non-boolean = false) OR adapter-local active run; additive `model`/`contextLimit`/`compaction` are ignored (no contract fields); `/context` has no agent field, so an untracked session triggers one `GET /api/sessions` probe to cache its agent, and tracked sessions skip the probe (hans#54) |
+| `sessionContext` | `GET /api/sessions/:id/context` | Reads `{usage, streaming,...}` once; 404 → `not_found`; `usage` maps only a complete `TokenUsage` (all five finite non-negative integer counters, not all zero), otherwise `null` (never invents zeroes for Hans' omitted fields); `streaming` is host boolean `streaming` (Hans `agent.is_busy`, non-boolean = false) OR adapter-local active run; additive `model`/`contextLimit`/`compaction` are ignored (no contract fields); `/context` has no agent field, so an untracked session triggers one single-session detail fetch (`GET /api/sessions/:id`) to cache its agent, and tracked sessions skip the probe (hans#54); Hans' session list itself still has no pagination (upstream issue candidate — the adapter caps normalized list rows at 1000) |
 | `compact` | `POST /api/sessions/:id/compact` | Body maps `id` → `idempotencyKey` and forwards `reason`; `waitMs` is dropped because Hans compacts synchronously and returns the terminal outcome; 200/201 `{status:"compacted",id,summary}` → `{status:"ended",id,summary?}` (id/summary sanitized); 409 → `conflict`, 404 → `not_found`, 400 (including `nothing to compact`) → `invalid`; malformed success → `unavailable` (hans#54) |
 | `listSchedules` | `GET /api/automations` | Prompt automations whose `automationSessionLinks` include the requested session (`sessionId` or `action.to.session`); returned `sessionID` is the requested session; concurrent list reads share one in-flight request until settled |
 | `createSchedule` | `POST /api/automations` | `ends` resolved with `scheduleEndsMillis` into `trigger: {type:"at", at}` plus prompt action |
 | `pauseSchedule` / `resumeSchedule` | `POST /api/automations/:id/pause\|resume` | Mapped automation; 403 "automations are disabled" becomes `unsupported` |
 | `deleteSchedule` | `DELETE /api/automations/:id` | 200 `{ok:true}` |
-| `listAutomationRuns` | `GET /api/automations/:id/runs?limit=` | Newest first; `limit` defaults to 20 and is clamped to 1–100 before sending (above-cap clamps, invalid never sent); maps each row (`id` stringified, sanitized/bounded strings, absent `output`/`error`/`messageId` previews stay `null`, rows without a usable `id`/`automationId` skipped); 403 disabled → `unsupported`, unknown automation → `not_found`; implemented on `HansPhase3Surface` with normalizers in `hans-schedules.ts` (OpenChat #77 backend; the history view is a later UI wave) |
+| `listAutomationRuns` | `GET /api/automations/:id/runs?limit=` | Newest first; `limit` defaults to 20 and is clamped to 1–100 before sending (above-cap clamps, invalid never sent); maps each row (`id` stringified, sanitized/bounded strings, absent `output`/`error`/`messageID` previews stay `null`, rows without a usable `id`/`automationId` skipped); 403 disabled → `unsupported`, unknown automation → `not_found`; implemented on `HansPhase3Surface` with normalizers in `hans-schedules.ts` (OpenChat #77 backend; the history view is a later UI wave) |
 | `listJobs` | `GET /api/jobs?limit=200` | Maps `shell`/`subagent`/`image` kinds and `running`/`finished`->completed/`failed`->error; `turn`/`automation` rows skipped (contract has no matching kind); `sessionId:null` becomes `""` |
 | `listWorktrees` / `createWorktree` / `removeWorktree` | `GET/POST/DELETE /api/worktrees` | Hans relative paths become absolute contract `directory` and are converted back for delete; create forwards `branch`/`from` and rejects `name` as `unsupported` (hans#59); dirty 409 without `force` maps to `WorktreeDirtyError` |
 | `listInbox` / `cancelQueued` | `GET /api/sessions/:id/inbox`; `DELETE /api/sessions/:id/inbox/:entryId` | List maps `data[]` (`id`,`text`,`model`,`createdAt`) to `InboxEntry` (`kind:"user"`, `delivery:"queue"`, sanitized bounded text/ids, model dropped, malformed rows skipped); cancel maps 200 `{cancelled:true}` to `void`, 404 → `not_found`; entry ids are the ids returned by queued prompts (hans#57) |
@@ -221,9 +221,10 @@ sent as a normal `/messages` prompt.
 - Agent handling: session reads (`listSessions`, `createSession`,
   `listMessages` detail, `forkSession` response and the slash-command detail
   read) track `sessionID -> agent`. `/context` carries no agent field, so
-  `sessionContext` probes `GET /api/sessions` once when the session is not yet
-  tracked and caches the agent in the tracked map; tracked sessions skip the
-  probe. If `prompt()` has an `agent` and the tracked agent differs, it throws
+  `sessionContext` fetches the single session detail (`GET /api/sessions/:id`)
+  once when the session is not yet tracked and caches the agent in the tracked
+  map; tracked sessions skip the probe. If `prompt()` has an `agent` and the
+  tracked agent differs, it throws
   `unsupported` ("Hans cannot switch the agent mid-session; start a new chat
   (hans#53)"); an equal agent or an untracked session proceeds. The untracked
   case remains a limitation for direct callers that never read the session or
@@ -420,16 +421,23 @@ gate frames, or local gate replies already synthesize.
 and starts lazily on the first live `subscribe()` — construction fetches
 nothing, so booting with Hans down cannot fail or hot-loop, and local per-turn
 synthesis keeps working while the consumer retries in the background. One
-stream serves every subscriber; `HansBackend.dispose()` aborts it (production
-lifetime is the process). The first connect is live-only (no `since=`): events
+stream serves every subscriber; `HansBackend.dispose()` aborts it and the
+server shutdown path (`app.stop()` in `apps/server/src/app.ts`) calls it. The
+first connect is live-only (no `since=`): events
 published before the first subscribe are not replayed, and the web snapshot on
 load covers that gap. Reconnects pass `?since=<lastSeq>` (safe-integer seqs
 only — poisoned values like 1e21 or overflowed `evt_` ids never advance it);
 frames with `seq <= lastSeq` are dropped (at-least-once replay dedup); `: ping` comments
 and SSE `id:` lines are ignored by the shared SSE parser, and the idle timeout
-is the client's stream idle deadline (Hans pings every 15 s). Backoff starts
-at 250 ms, doubles to a 30 s cap, and resets after any successfully parsed
-frame; the wait is injectable via `globalEventsDelay` for tests. Transport and
+is the client's stream idle deadline (Hans pings every 15 s), and the same
+deadline bounds the header phase (a socket that never answers headers is
+aborted and treated as a disconnect, mirroring the turn path). Backoff starts
+at 250 ms, doubles to a 30 s cap with jitter (0.5–1.0× the base, capped), and
+resets only after a sustained connection established within that attempt
+(30 s uptime of that connection or 100 frames on it; the counters reset per
+attempt, so an outage following a healthy connection doubles again instead
+of pinning at the floor); the
+wait is injectable via `globalEventsDelay` for tests. Transport and
 401/403 failures stay internal — backoff only, never thrown into `subscribe()`
 and never logged with credentials. Forwarded envelopes keep the HansEvents
 `hans-N` counter ids; Hans' `evt_<seq>` is used only for `since` resume.
@@ -438,17 +446,40 @@ and seq tracking resets to its seq. Swallowing does not reconnect the browser
 EventSource — the BFF queue stays open — so recovery is via the next
 snapshot/reload, as with any missed push.
 
+### Global-events guarantees
+
+- **Backpressure.** Each subscriber queue holds 256 events; overflow seals the
+  queue (buffered events drain, then the iterator ends), the
+  `FallbackObserver` resubscribes after its reconnect delay (dropping browser
+  queues), and the browser reconnects and refetches its snapshot. Sealed
+  queues are pruned from the fan-out when they drain or next emit, and the
+  global dispatch yields every 64 frames so a healthy consumer drains inside
+  one coalesced chunk instead of sealing.
+- **Ordering.** Sequence order holds only within the global stream itself
+  (`seq <= lastSeq` replays are deduped; unsequenced frames bypass dedup).
+  There is no ordering guarantee against per-turn synthesized events — the two
+  streams race into the same fan-out, so a consumer that needs consistency
+  refetches the snapshot.
+- **Resync.** `resync_required` is swallowed (no contract event) and seq
+  tracking resets to its seq. The browser stream stays open, so the gap
+  heals only on the next snapshot/reload; state may be stale until then.
+- **Permanent auth failure.** 401/403 are treated as ordinary disconnects:
+  the loop backs off and retries indefinitely with nothing surfaced to
+  subscribers, the UI or the log (no log line is emitted). The failure is
+  observable only as missing push events plus repeated `/api/events`
+  attempts upstream; per-turn local events keep working.
+
 | Hans type | Forwarded as | Data (sanitized, bounded) | Justification |
 | --- | --- | --- | --- |
 | `session.created` | `session.created` (`EVENT.sessionCreated`) | `{sessionID, agent?}` | No local emitter: `createSession`/`forkSession` return the row but emit nothing, so forwarding cannot duplicate; seq dedup covers replay |
-| `session.deleted` | `session.deleted` (extension; no EVENT constant/web consumer yet) | `{sessionID}` | `deleteSession` emits nothing locally |
-| `session.updated` | `session.updated` (extension) only when `fields` intersects `{model,pinned,archived,paused}` | `{sessionID, fields}` (filtered, deduped, capped at 4) | The broadcast carries field names only, never new values, so the adapter forwards the names for clients to re-read (pin/archive have contract fields/#80 and `paused` has one since #73 backend; `model` still has none; none can be synthesized from the payload alone); `title` is dropped because `renameSession` returns the full `SessionInfo` to its caller (external title-only changes surface on next list/reload) |
+| `session.deleted` | `session.deleted` (`EVENT.sessionDeleted`; no web consumer yet) | `{sessionID}` | `deleteSession` emits nothing locally |
+| `session.updated` | `session.updated` (`EVENT.sessionUpdated`) only when `fields` intersects `{model,pinned,archived,paused}` | `{sessionID, fields}` (filtered, deduped, capped at 4) | The broadcast carries field names only, never new values, so the adapter forwards the names for clients to re-read (pin/archive have contract fields/#80 and `paused` has one since #73 backend; `model` still has none; none can be synthesized from the payload alone); `title` is dropped because `renameSession` returns the full `SessionInfo` to its caller (external title-only changes surface on next list/reload) |
 | `session.compacted` | `session.compaction.ended` | `{sessionID, compactionId}` | `compact()` emits nothing; Hans publishes only for a newly stored compaction; no summary/reason rides the payload, so none is invented |
 | `queue.enqueued` | `session.inbox.enqueued` | `{sessionID, messageID: entryId, kind:"user", delivery:"queue", created?}` | The adapter emits no inbox events; Hans payloads carry no text, so entries announce ids only (web renders its pending placeholder, reload fills text) |
 | `queue.delivered` | `session.inbox.delivered` | `{sessionID, messageID: entryId}` | Clears the web inbox marker; the per-turn user frame covers transcript content separately |
 | `queue.cancelled` | `session.inbox.cancelled` | `{sessionID, messageID: entryId}` | `cancelQueued` emits nothing locally |
-| `automation.delivered` | `automation.delivered` (extension) | `{sessionID, automationId}` | Automation lifecycle push; no local synthesis exists |
-| `automation.run.finished` | `automation.run.finished` (extension) | `{automationId, run?, outcome?, trigger?, action?, durationMs?}` | Automation lifecycle push (ids/metadata only); full detail is available from the run-history API wired for OpenChat #77 (view UI later) |
+| `automation.delivered` | `automation.delivered` (`EVENT.automationDelivered`) | `{sessionID, automationId}` | Automation lifecycle push; no local synthesis exists |
+| `automation.run.finished` | `automation.run.finished` (`EVENT.automationRunFinished`) | `{automationId, run?, outcome?, trigger?, action?, durationMs?}` | Automation lifecycle push (ids/metadata only); full detail is available from the run-history API wired for OpenChat #77 (view UI later) |
 | `resync_required` | — swallowed, seq reset | — | No contract resync type/web handler; see above |
 | `message.added`, `run.started/finished/failed/interrupted` | dropped | — | Synthesized per turn by `HansRun` (execution/text/tool events from turn SSE); global payloads carry no delta content |
 | `permission.asked/replied`, `form.asked/replied` | dropped | — | Synthesized from gate turn frames and local replies behind the bounded at-most-once gate tracker (frame + local paths) |
@@ -461,7 +492,7 @@ snapshot/reload, as with any missed push.
 | fetch rejection, timeout, invalid JSON, 5xx, 401, 403, 429 | `unavailable` (auth failures use fixed wording; timeouts use `Hans backend timed out`; 429 mentions rate limit) |
 | oversized JSON or error body | `unavailable` with "oversized" |
 | 404 | `not_found` |
-| 400 | `invalid` with sanitized Hans message |
+| 400 | `invalid` with sanitized Hans message (capped at 300 characters after sanitizing; error bodies are read under a 64 KiB cap) |
 | 409 | `conflict` (dirty worktree remove becomes `WorktreeDirtyError`) |
 | automations 403 (disabled) | `unsupported` |
 | admin providers GET 403 (`listProviders`) | `[]` (surface hidden) |
@@ -478,10 +509,10 @@ or field; the stub message does not claim Hans lacks the endpoint.
 
 | Hans issue | Hans evidence | Adapter status | Notes / unwired remainder |
 | --- | --- | --- | --- |
-| #51 global SSE events | `src/events.rs`, `src/events_http.rs`, `src/http.rs` `/api/events`, `docs/events.md`; `tests/decide_events.rs`, `tests/wave0_http.rs` | Wired (phase 4) | `hans-global-events.ts`: lazy single consumer on first `subscribe`, `?since=` reconnect, seq dedup, `resync_required` swallowed with seq reset, 250 ms→30 s backoff reset on frame, sanitized allowlisted forwarding only (session created/deleted, filtered session.updated, compacted→compaction.ended, queue→inbox, automation delivered/run-finished); run/message/permission/form types dropped as locally synthesized; no contract resync type, browsable consumers for deleted/updated/automation extensions pending |
+| #51 global SSE events | `src/events.rs`, `src/events_http.rs`, `src/http.rs` `/api/events`, `docs/events.md`; `tests/decide_events.rs`, `tests/wave0_http.rs` | Wired (phase 4) | `hans-global-events.ts`: lazy single consumer on first `subscribe`, `?since=` reconnect, seq dedup, `resync_required` swallowed with seq reset, 250 ms→30 s backoff with jitter resetting only after a sustained connection established within that attempt (30 s/100 frames, counters reset per attempt), header-phase deadline, sanitized allowlisted forwarding only (session created/deleted, filtered session.updated, compacted→compaction.ended, queue→inbox, automation delivered/run-finished); run/message/permission/form types dropped as locally synthesized; no contract resync type, browsable consumers for deleted/updated/automation extensions pending |
 | #52 streaming deltas | `src/agent_stream.rs`, `src/provider_stream.rs`, `src/provider.rs`; `tests/streaming_models.rs` | Wired | `hans-deltas.ts`, `hans-sanitize.ts`, `hans-run.ts`; streaming-safe holdback redacts split secrets without collapsing whitespace; final whole-assistant text suppressed only when streamed text was accounted for; tool args stream-safe |
 | #53 models catalogue/selection | `src/models.rs`, `src/models_http.rs`, `src/session_http.rs`, `src/http.rs`; `tests/streaming_models.rs`, `tests/wave0_http.rs` | Wired | `hans-models.ts`, `hans.ts`, `hans-turn.ts`; cache invalidates on miss and empty result; `HANS_MODEL` is legacy empty-catalogue fallback/default preference only; variants unsupported; session `model` not in `SessionInfo` |
-| #54 usage/context/compaction | `src/compact_http.rs`, `src/compaction_store.rs`, `src/agent_helpers.rs`, `src/provider.rs`; `tests/compact_context.rs` | Wired | `hans-phase3.ts`, `hans-normalize.ts`, `hans.ts`; `sessionContext` reads `/context` (complete `TokenUsage` only, else `null`; host `streaming` OR local active run), one list probe caches an untracked session's agent; `compact` maps `id`→`idempotencyKey`, forwards `reason`, drops `waitMs`, maps synchronous `compacted` to `ended`; additive `/context` fields ignored (no contract fields) |
+| #54 usage/context/compaction | `src/compact_http.rs`, `src/compaction_store.rs`, `src/agent_helpers.rs`, `src/provider.rs`; `tests/compact_context.rs` | Wired | `hans-phase3.ts`, `hans-normalize.ts`, `hans.ts`; `sessionContext` reads `/context` (complete `TokenUsage` only, else `null`; host `streaming` OR local active run), one single-session detail fetch caches an untracked session's agent; `compact` maps `id`→`idempotencyKey`, forwards `reason`, drops `waitMs`, maps synchronous `compacted` to `ended`; additive `/context` fields ignored (no contract fields) |
 | #55 fork/pin/archive | `src/fork_store.rs`, `src/session_http.rs`, `src/models_http.rs`, `src/http.rs`; `tests/fork_pin.rs` | Wired (fork; pin/archive backend) | `forkSession` posts integer `beforeMessageId` and maps `branchOf`/`branchBefore` (`hans.ts`, `hans-normalize.ts`); session normalization maps branch aliases, complete usage, and `pinned`/`archived` row booleans. Pin/archive wired for OpenChat #80: contract fields + `setSessionFlags` port (`hans-phase3.ts` PATCHes only the set flags, answers the normalized row) + BFF `PATCH /api/sessions/:id`; the `?archived=` list filter is not forwarded and the Pinned-section/menu UI is a later wave |
 | #56 permission/question gates | `src/gates.rs`, `src/gate_store.rs`, `src/gate_http.rs`, `src/http.rs`, `docs/tool-gates.md`; `tests/gates.rs` | Wired | `hans-gates.ts`, `hans-gate-frames.ts`, `hans-gate-replies.ts`, `hans-phase2.ts`; `listPermissions`/`replyPermission`/`replyForm`; turn `permission_asked`/`permission_replied`/`form_asked`/`form_replied` frames map to normalized sanitized events; frame and local reply paths share a bounded last-256-id tracker so `permission.replied`/`form.replied` fire at most once per id (local remains fallback without a frame); `expired`/`cancelled` omit `decision` and carry `outcome`, and the web shows a denial notice once per request id only for a real deny; `listForms` stays `[]` because current Hans has no form list route; `resources:[]` and action fallback documented |
 | #57 queued prompts/inbox | `src/queue_store.rs`, `src/queue_http.rs`, `src/agent_helpers.rs`, `src/agent.rs`, `docs/events.md`; `tests/queue_prompts.rs` | Wired | `hans-phase3.ts`, `hans-turn.ts`; queue-behind-active forwards `delivery:"queue"` only after Hans accepted the active run and maps 202 to `{messageID,queued:true}` (pre-acceptance/queue-full 409 stay `conflict`); `listInbox`/`cancelQueued` map the real routes with sanitized/bounded entries (model dropped); slash commands cannot queue |
@@ -507,7 +538,11 @@ forwarding, `since=` reconnect, seq dedup, `resync_required` swallow/reset,
 dropped locally-synthesized types, Hans-down backoff with local subscribe
 still working, dispose abort, and poisoned-input regressions (5000-entry
 `fields` flood forwards deduped; 400-digit `evt_` id and `seq` 1e21 never
-advance `since`). `hans-hardening.test.ts` covers request and
+advance `since`). `hans-global-events-hardening.test.ts` covers the
+>256-frame burst drain, sustained-connection backoff (frames and uptime),
+jitter, and the global header deadline; `hans-sse.test.ts` covers tiny-chunk
+and many-frame chunking; `hans-list-caps.test.ts` covers the normalizer
+entry caps and upstream error bounds. `hans-hardening.test.ts` covers request and
 stream idle timeouts, chunk deadline reset, response size caps, credential
 redaction in errors, events, transcripts and schedules, and the
 deep-sanitize bounds (4096-code-point values, 512-code-point object keys,

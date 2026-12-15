@@ -106,7 +106,8 @@ Compose refuses to interpolate a missing one:
 - BFF stack secrets as today (`SESSION_SECRET`, `ARTIFACT_SIGNING_KEY`,
   `ARTIFACT_INTERNAL_TOKEN`, `MEMORY_INTERNAL_TOKEN`, `DOCUMENTS_TOKEN`,
   `CODE_TICKET_SECRET`, origins, ports).
-- `HANS_ADMIN_PASSWORD` — Hans `admin` password, first boot only (step 3).
+- `HANS_ADMIN_PASSWORD` — Hans `admin` password, first boot only (step 3;
+  clear it from `.env` right after that first boot).
 - `HANS_PASSWORD` — password of the dedicated Hans service user the BFF
   authenticates as (step 4 creates that user with the same value).
 - `ARTIFACT_MCP_TOKEN`, `MEMORY_MCP_TOKEN` — bearer tokens Hans presents to
@@ -144,6 +145,34 @@ server with `sandbox.runtime = "landlock"` (the image default, fail-closed).
 
 Expected: the probe prints JSON with `"ok": true` and `"abi" >= 1`.
 
+**Clear the admin password now.** The entrypoint consumed
+`HANS_ADMIN_PASSWORD` to create `/data/hans.json`; it is never read again
+while that config exists. Remove the value from `.env` so the secret does not
+sit in a second file. Because `compose.hans.yaml` requires the variable at
+interpolation (`:?`, fail-closed), every later compose command in this
+runbook refuses to run while it is empty. Generate a fresh random throwaway
+once per shell session and export it before the first compose command of
+each block below:
+
+```sh
+export HANS_ADMIN_PASSWORD=$(openssl rand -hex 16)  # throwaway only, never the real admin password
+```
+
+Hans ignores the value while the config exists. **Never use the throwaway
+for a first-boot `up`** (fresh or recreated `hans-data` volume): the
+entrypoint would seed the `admin` account with a random value the next
+shell then discards, locking you out of the account you just created.
+
+> **Warning — the throwaway becomes a real password if the volume is wiped.**
+> The entrypoint creates the `admin` account from `HANS_ADMIN_PASSWORD`
+> whenever `/data/hans.json` does not exist. If the `hans-data` volume is
+> ever deleted/recreated while a shell still exports the throwaway above,
+> that throwaway silently becomes the real admin password. Therefore:
+> generate a strong random throwaway per shell session (never a memorable
+> fixed string, and never reuse one across a volume rebuild), and if the
+> volume is ever recreated, rotate the admin password immediately as part
+> of that rebuild before anything else uses Hans.
+
 **If the probe reports `ok: false`: stop.** Do not "fix" it by setting
 `HANS_SANDBOX_RUNTIME=auto` or `local` in production — `local` is a
 filesystem-only development mode with no kernel boundary, and `auto` falls
@@ -155,6 +184,7 @@ option this overlay offers.
 ### 4. Service user, encryption key, provider — edit `hans.json` while stopped
 
 ```sh
+export HANS_ADMIN_PASSWORD=$(openssl rand -hex 16)  # throwaway only, see step 3
 docker compose --profile hans -f compose.yaml -f compose.hans.yaml stop hans
 docker volume inspect openchat_hans-data --format '{{.Mountpoint}}'   # <MP>
 ```
@@ -166,6 +196,7 @@ Edit `<MP>/hans.json` (keep mode 0600; Hans refuses a readable config):
   exists):
 
   ```sh
+  export HANS_ADMIN_PASSWORD=$(openssl rand -hex 16)  # throwaway only, see step 3
   read -rs HANS_PW_INPUT
    docker compose --profile hans -f compose.yaml -f compose.hans.yaml run --rm hans hans hash "$HANS_PW_INPUT"
   unset HANS_PW_INPUT
@@ -188,6 +219,7 @@ Edit `<MP>/hans.json` (keep mode 0600; Hans refuses a readable config):
 - **Encryption key (recommended).** Same one-off form — `keys generate`
   takes no arguments and prints a fresh 32-byte key:
   `docker compose --profile hans -f compose.yaml -f compose.hans.yaml run --rm hans hans keys generate`
+  (same shell: the throwaway exported above satisfies interpolation)
   Put the printed base64 into `encryption.key`. Without it the master key
   derives from `config.secret`; rotating `secret` later makes existing rows
   unreadable.
@@ -246,6 +278,7 @@ diagnose on the live host, in that order.
 ### 5. Render the plan, then start the stack
 
 ```sh
+export HANS_ADMIN_PASSWORD=$(openssl rand -hex 16)  # throwaway only, see step 3
 docker compose --profile hans -f compose.yaml -f compose.hans.yaml config --services
 # expected: artifact-host, artifact-tool, bff, documents, hans, memory-tool
 docker compose --profile hans -f compose.yaml -f compose.hans.yaml up -d
@@ -280,11 +313,12 @@ Then, in order:
    shell variable, pass only the base64 header, then unset it:
 
    ```sh
-   export HANS_ADMIN_PASSWORD=$(sed -n 's/^HANS_ADMIN_PASSWORD=//p' .env)
+   read -rs HANS_ADMIN_PASSWORD   # the admin password from step 1 (.env was cleared in step 3)
    ADMIN_B64=$(printf 'admin:%s' "$HANS_ADMIN_PASSWORD" | base64 -w0); unset HANS_ADMIN_PASSWORD
+   export HANS_ADMIN_PASSWORD=$(openssl rand -hex 16)  # throwaway only, see step 3
    docker compose --profile hans -f compose.yaml -f compose.hans.yaml exec hans \
      curl -s -H "Authorization: Basic $ADMIN_B64" http://127.0.0.1:8787/api/mcp/servers
-   unset ADMIN_B64
+   unset ADMIN_B64 HANS_ADMIN_PASSWORD
    ```
 
    Tradeoff: the base64 value is briefly visible in the host and container
@@ -296,7 +330,8 @@ Then, in order:
    opens via its signed URL; the fact appears on the next memory read).
 5. Artifact signed-URL write/read verifies end to end (issue #66
    acceptance), including after
-   `docker compose --profile hans -f compose.yaml -f compose.hans.yaml restart artifact-tool`.
+   `docker compose --profile hans -f compose.yaml -f compose.hans.yaml restart artifact-tool`
+   (with the throwaway exported in that shell; see step 3).
 
 ## Caddy / TLS
 
@@ -351,6 +386,7 @@ for `chat.`/`artifacts.` only.
 Hans state is fresh-start data; rolling back never needs a data migration:
 
 ```sh
+export HANS_ADMIN_PASSWORD=$(openssl rand -hex 16)  # throwaway only, see step 3
 docker compose --profile hans -f compose.yaml -f compose.hans.yaml down
 # previous stack, unchanged:
 docker compose --profile opencode -f compose.yaml up -d
@@ -386,7 +422,7 @@ docker compose --profile opencode -f compose.yaml up -d
 | --- | --- |
 | Compose: `service "bff" depends on undefined service "hans"` | `--profile hans` missing (deliberate fail-closed). |
 | Chat/turns fail, BFF logs warn `Hans will answer 401` | `HANS_PASSWORD` ≠ the service user's password, or `HANS_USERNAME` mismatch. Re-check the `users[]` hash (step 4) and `.env`. |
-| `hans` container exits on boot | `docker compose --profile hans -f compose.yaml -f compose.hans.yaml logs hans`: config mode ≠ 0600, missing config without `HANS_ADMIN_PASSWORD`, service user naming the undefined `openchat` role (run the seed), or Landlock probe failure (step 3 — fix the host, do not downgrade the runtime). |
+| `hans` container exits on boot | `docker compose --profile hans -f compose.yaml -f compose.hans.yaml logs hans` (throwaway exported, see step 3): config mode ≠ 0600, missing config without `HANS_ADMIN_PASSWORD`, service user naming the undefined `openchat` role (run the seed), or Landlock probe failure (step 3 — fix the host, do not downgrade the runtime). |
 | `GET /api/mcp/servers` shows a sidecar disconnected/`needs_auth` | Sidecar unhealthy, or bearer mismatch: `ARTIFACT_MCP_TOKEN`/`MEMORY_MCP_TOKEN` in `.env` vs the `auth` values the seed wrote into `hans.json` (re-run the seed with the current `.env`). |
 | Agent has no artifact/memory tools | Server not allowlisted for the session's agent (`plan` never gets MCP), tools pending-review after a change (admin approves in the Hans inventory/`…/tools/:tool/approve`), or the service user's role lacks the `mcp:openchat-*` permissions (seed not run / role edited away). |
 | Artifact write answers 401/403 from the BFF | Sidecar's `ARTIFACT_INTERNAL_TOKEN` ≠ BFF's. Memory twin: `MEMORY_INTERNAL_TOKEN`. |

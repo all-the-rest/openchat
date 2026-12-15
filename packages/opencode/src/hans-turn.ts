@@ -4,7 +4,7 @@ import { BackendError } from "./errors"
 import type { HansClient } from "./hans-client"
 import type { HansEvents } from "./hans-events"
 import { HansRun } from "./hans-run"
-import { readHansSse } from "./hans-sse"
+import { readHansSse, yieldTurn } from "./hans-sse"
 import { asRecord, idText } from "./hans-normalize"
 import { normalizeQueuedPrompt } from "./hans-phase3"
 
@@ -207,11 +207,25 @@ export async function runHansPrompt(
             },
           )
       })
-      await readHansSse(response, (frame) => run.onFrame(frame), {
-        idleTimeoutMs: deps.client.streamIdleTimeoutMs,
-        signal: controller.signal,
-        abort: () => controller.abort(),
-      })
+      let framesSinceYield = 0
+      await readHansSse(
+        response,
+        (frame) => {
+          const keepGoing = run.onFrame(frame)
+          if (!keepGoing) return false
+          framesSinceYield += 1
+          if (framesSinceYield < 64) return true
+          framesSinceYield = 0
+          // Yield like the global path so subscribers drain inside one
+          // coalesced chunk instead of sealing at the 256-event buffer.
+          return yieldTurn()
+        },
+        {
+          idleTimeoutMs: deps.client.streamIdleTimeoutMs,
+          signal: controller.signal,
+          abort: () => controller.abort(),
+        },
+      )
       run.finish()
       if (run.needsCommandID) {
         // `/command` streams emit no `user` frame and may skip `note`; the

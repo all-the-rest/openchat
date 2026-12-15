@@ -155,3 +155,36 @@ export const SESSION_ROW = {
 }
 
 export const AUTH_HEADER = `Basic ${btoa("svc:s3cret-pw")}`
+
+export function envelope(seq: number, type: string, data: Record<string, unknown>) {
+  return { id: `evt_${seq}`, seq, created: seq * 1_000, type, data }
+}
+
+export function controlledGlobal(): {
+  response: Response
+  push: (frame: unknown) => void
+  pushRaw: (text: string) => void
+  close: () => void
+} {
+  const encoder = new TextEncoder()
+  let controller!: ReadableStreamDefaultController<Uint8Array>
+  const stream = new ReadableStream<Uint8Array>({
+    start(value) {
+      controller = value
+    },
+  })
+  return {
+    response: new Response(stream, {
+      status: 200,
+      headers: { "content-type": "text/event-stream" },
+    }),
+    push: (frame) =>
+      controller.enqueue(encoder.encode(`data: ${JSON.stringify(frame)}\n\n`)),
+    pushRaw: (text) => controller.enqueue(encoder.encode(text)),
+    close: () => controller.close(),
+  }
+}
+
+export function globalEventCalls(calls: { url: string; signal?: AbortSignal | null }[]) {
+  return calls.filter((call) => call.url.includes("/api/events"))
+}

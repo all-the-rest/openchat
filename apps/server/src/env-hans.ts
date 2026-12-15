@@ -43,10 +43,17 @@ function readHansUrl(source: Record<string, string | undefined>): string {
 
 export function loadHansEnv(
   source: Record<string, string | undefined>,
-  options: { backendMode: string; warn: (message: string) => void },
+  options: { backendMode: string; warn: (message: string) => void; production?: boolean },
 ): HansEnv {
   const password = readSecret(source, "HANS_PASSWORD") ?? ""
   if (options.backendMode === "hans" && !password) {
+    // Production refuses to boot credential-less (Compose also requires it);
+    // development keeps the warn-only behavior so a local Hans can be probed.
+    if (options.production) {
+      throw new Error(
+        "HANS_PASSWORD must be set when BACKEND_MODE=hans and NODE_ENV=production",
+      )
+    }
     options.warn("BACKEND_MODE=hans without HANS_PASSWORD; Hans will answer 401")
   }
   return {

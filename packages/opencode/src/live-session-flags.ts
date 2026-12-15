@@ -11,6 +11,10 @@ import { requireSession } from "./live-session-read"
  * pinning must fail honestly before anything mutates, never half-apply a
  * combined update. Clearing a pin needs no write — the host already reports
  * `pinned: false`. Archive maps onto the host's own `archived` flag.
+ *
+ * Error precedence matches fake/hans: an unknown session answers `not_found`
+ * first, uniformly for `pinned: true` and `pinned: false`; the unsupported
+ * pin check runs only once the session exists.
  */
 export async function setSessionFlagsOnHost(
   client: OpenCodeClient,
@@ -18,17 +22,17 @@ export async function setSessionFlagsOnHost(
   sessionID: string,
   flags: SessionFlags,
 ): Promise<SessionInfo> {
+  if (flags.pinned === undefined && flags.archived === undefined) {
+    throw new BackendError("invalid", "At least one of pinned or archived is required")
+  }
+  await requireSession(client, sessionID)
   if (flags.pinned === true) {
     throw new BackendError("unsupported", "The OpenCode host has no pinned session flag")
   }
   if (flags.archived === undefined) {
-    if (flags.pinned === false) {
-      await requireSession(client, sessionID)
-      return normalizeSession(await client.session.get({ sessionID }), workspace)
-    }
-    throw new BackendError("invalid", "At least one of pinned or archived is required")
+    // Only `pinned: false` reaches here: it already matches the host row.
+    return normalizeSession(await client.session.get({ sessionID }), workspace)
   }
-  await requireSession(client, sessionID)
   try {
     await client.session.update({ sessionID, archived: flags.archived })
     return normalizeSession(await client.session.get({ sessionID }), workspace)

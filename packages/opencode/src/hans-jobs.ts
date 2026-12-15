@@ -50,10 +50,13 @@ function cleanTitle(value: unknown, sanitize: Sanitize): string | undefined {
  * skipped rather than relabelled; `sessionId: null` becomes an empty string as
  * the contract requires. Unknown statuses are skipped too.
  */
+/** Mirrors the `?limit=200` the adapter sends upstream. */
+const MAX_JOBS = 200
+
 export function normalizeJobs(raw: unknown, sanitize: Sanitize): BackgroundJob[] {
   if (!Array.isArray(raw)) return []
   const jobs: BackgroundJob[] = []
-  for (const item of raw) {
+  for (const item of raw.slice(0, MAX_JOBS)) {
     const record = asRecord(item)
     if (!record) continue
     const rawId = idText(record.id)

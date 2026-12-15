@@ -99,6 +99,17 @@ describe("live session flags (#80)", () => {
     expect(flagged.pinned).toBe(false)
   })
 
+  it("answers not_found before unsupported for an unknown session", async () => {
+    const update = vi.fn()
+    const live = liveBackend({
+      session: { get: async () => null, update },
+    })
+    await rejectsWith(live.setSessionFlags("ses_missing", { pinned: true }), "not_found")
+    await rejectsWith(live.setSessionFlags("ses_missing", { pinned: false }), "not_found")
+    await rejectsWith(live.setSessionFlags("ses_missing", { archived: true }), "not_found")
+    expect(update).not.toHaveBeenCalled()
+  })
+
   it("treats clearing a pin as the already-reported state, without a write", async () => {
     const update = vi.fn()
     const live = liveBackend({
@@ -209,10 +220,10 @@ describe("hans automation runs (#77)", () => {
       outcome: "ok",
       output: "done [redacted] end",
       error: null,
-      messageId: "m-9",
+      messageID: "m-9",
     })
     expect(runs[1]?.output).toBeNull()
-    expect(runs[1]?.messageId).toBeNull()
+    expect(runs[1]?.messageID).toBeNull()
     // The preview bound is exact: 2000 code units including the ellipsis.
     expect(runs[1]?.error?.length).toBe(2_000)
     expect(runs[1]?.error?.endsWith("…")).toBe(true)

@@ -44,13 +44,16 @@ function cleanText(value: unknown, max: number, sanitize: Sanitize): string | un
   return clean.length > max ? `${clean.slice(0, max)}…` : clean
 }
 
+/** Hans configures no list cap for servers/skills; 1000 is a generous bound. */
+const MAX_APP_ROWS = 1000
+
 /** Maps `GET /api/mcp/servers` onto the apps contract. */
 export function normalizeApps(raw: unknown, sanitize: Sanitize): AppsSnapshot {
   const body = asRecord(raw)
   const rows = body?.data
   const servers: AppServer[] = []
   if (Array.isArray(rows)) {
-    for (const item of rows) {
+    for (const item of rows.slice(0, MAX_APP_ROWS)) {
       const record = asRecord(item)
       if (!record) continue
       const rawName = typeof record.name === "string" ? sanitize(record.name).trim() : ""
@@ -72,7 +75,7 @@ export function normalizeApps(raw: unknown, sanitize: Sanitize): AppsSnapshot {
   const skills: AppSkill[] = []
   const rawSkills = body?.skills
   if (Array.isArray(rawSkills)) {
-    for (const item of rawSkills) {
+    for (const item of rawSkills.slice(0, MAX_APP_ROWS)) {
       const record = asRecord(item)
       if (!record) continue
       const rawId = idText(record.id)

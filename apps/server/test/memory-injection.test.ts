@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { Hono } from "hono"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { MEMORY_INDEX_KEY } from "@openchat/contracts"
+import { BackendError } from "@openchat/opencode"
 import type { MemoryOp, MemoryOpResult, SessionInfo } from "@openchat/contracts"
 import type { AppEnv } from "../src/app"
 import { json, login, makeConfig, makeServer } from "./helpers"
@@ -137,6 +138,65 @@ describe("memory invalidation", () => {
     )
   })
 
+  it("treats an unsupported putInstruction as terminal for the session", async () => {
+    const dir = await tempDir()
+    const store = createMemoryStore({ dir })
+    const sessionID = `session-unsupported-${dir}`
+    const backend = {
+      putInstruction: vi.fn(async () => {
+        throw new BackendError("unsupported", "Hans instructions are per-agent (hans#64)")
+      }),
+      listSessions: vi.fn(async () => [{ id: sessionID }]),
+    }
+    const invalidator = createMemoryInvalidator(backend, store)
+    await invalidator.discover([{ id: sessionID }])
+    await invalidator.discover([{ id: sessionID }])
+    // The Hans stub can never accept the put: discovery must not retry it on
+    // every later session list.
+    expect(backend.putInstruction).toHaveBeenCalledTimes(1)
+  })
+
+  it("retries discovery after a transient putInstruction failure", async () => {
+    const dir = await tempDir()
+    const store = createMemoryStore({ dir })
+    const sessionID = `session-transient-${dir}`
+    const backend = {
+      putInstruction: vi.fn(async () => {
+        throw new Error("host down")
+      }),
+    }
+    const invalidator = createMemoryInvalidator(backend, store)
+    await invalidator.discover([{ id: sessionID }])
+    await invalidator.discover([{ id: sessionID }])
+    expect(backend.putInstruction).toHaveBeenCalledTimes(2)
+  })
+
+  it("stops re-putting into a session whose refresh put is unsupported", async () => {
+    const dir = await tempDir()
+    const store = createMemoryStore({ dir })
+    const sessionID = `session-refresh-unsupported-${dir}`
+    let putsForSession = 0
+    const backend = {
+      putInstruction: vi.fn(async (id: string) => {
+        if (id !== sessionID) return
+        putsForSession += 1
+        if (putsForSession > 1) {
+          throw new BackendError("unsupported", "Hans instructions are per-agent (hans#64)")
+        }
+      }),
+    }
+    const invalidator = createMemoryInvalidator(backend, store)
+    // First pass plants the index (session becomes active + injected).
+    await invalidator.discover([{ id: sessionID }])
+    expect(putsForSession).toBe(1)
+    // The refresh put now fails unsupported: terminal-marked, removed from
+    // the active set, so later invalidations make no further puts.
+    await invalidator.invalidate()
+    await invalidator.invalidate()
+    await invalidator.discover([{ id: sessionID }])
+    expect(putsForSession).toBe(2)
+  })
+
   it("ignores host errors on a re-put", async () => {
     const dir = await tempDir()
     const store = createMemoryStore({ dir })
@@ -172,6 +232,31 @@ describe("memory discovery beyond the chat route", () => {
     expect(server.backend.getInstruction(external.id, MEMORY_INDEX_KEY)).toContain(
       "# Memory Index",
     )
+  })
+
+  it("does not retry an unsupported plant for a route-created session", async () => {
+    const server = serverFor(await tempDir())
+    const cookie = await login(server)
+    // Hans stub: instruction puts are unsupported (per-agent instructions).
+    const put = vi
+      .spyOn(server.backend, "putInstruction")
+      .mockRejectedValue(new BackendError("unsupported", "Hans per-agent instructions"))
+    const created = await server.app.request("/api/sessions", {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ title: "Hans chat" }),
+    })
+    // Creation still succeeds; only the convenience plant is skipped.
+    expect(created.status).toBe(200)
+    const session = await json<SessionInfo>(created)
+    const putsForSession = () =>
+      put.mock.calls.filter(([sessionID]) => sessionID === session.id)
+    expect(putsForSession()).toHaveLength(1)
+    // Not noted active-as-planted and terminal-marked: listing (discovery)
+    // must not retry the futile put into this session.
+    await server.app.request("/api/sessions", { headers: { cookie } })
+    await server.app.request("/api/sessions", { headers: { cookie } })
+    expect(putsForSession()).toHaveLength(1)
   })
 
   it("never injects the index into a session twice", async () => {

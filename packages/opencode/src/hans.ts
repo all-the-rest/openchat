@@ -16,7 +16,7 @@ import type {
   PromptInput,
   PromptResult,
 } from "./index"
-import type { Sanitize } from "./hans-sanitize"
+import { truncateChars, type Sanitize } from "./hans-sanitize"
 import { BackendError } from "./errors"
 import { HansClient, HansHttpError } from "./hans-client"
 import type { FetchLike } from "./hans-client"
@@ -37,6 +37,7 @@ import {
   normalizeMessages,
   normalizeSession,
   normalizeSessionList,
+  MAX_SESSION_LIST,
 } from "./hans-normalize"
 import {
   automationName,
@@ -51,11 +52,7 @@ export interface HansBackendOptions {
   username: string
   password: string
   workspace: string
-  /**
-   * Legacy model value (hans.json provider.model). Deprecated once
-   * `GET /api/models` has entries: it remains only as the empty-catalogue
-   * fallback and as a default preference, never as a validation lock.
-   */
+  /** Legacy `HANS_MODEL`: empty-catalogue fallback + default preference, never a lock. */
   model?: string
   /** Total deadline for non-stream requests incl. body reads. Default 30 s. */
   requestTimeoutMs?: number
@@ -64,13 +61,14 @@ export interface HansBackendOptions {
   fetchImpl?: FetchLike
   now?: () => number
   globalEventsDelay?: HansGlobalEventsDelay // injectable reconnect wait (tests)
+  globalEventsRandom?: () => number // injectable jitter source (tests)
+  globalEventsNow?: () => number // injectable sustained-check clock (tests)
 }
 
-function requiredSession(
-  raw: unknown,
-  workspace: string,
-  sanitize: Sanitize,
-): SessionInfo {
+const MAX_SESSION_AGENTS = 512 // evict least-recently tracked beyond the cap
+const MAX_TRACKED_AGENT = 200 // sanitized+bounded cap for retained agent strings
+
+function requiredSession(raw: unknown, workspace: string, sanitize: Sanitize): SessionInfo {
   const session = normalizeSession(raw, workspace, sanitize)
   if (!session) {
     throw new BackendError("unavailable", "Hans backend returned an invalid session")
@@ -78,12 +76,8 @@ function requiredSession(
   return session
 }
 
-/**
- * Adapter for a Hans server behind the existing ChatBackend port. Phase-2
- * wired surfaces live in `HansPhase2Surface`, phase-3 session surfaces in
- * `HansPhase3Surface`; remaining parity gaps throw `unsupported` and cite the
- * matching all-the-rest/hans issue (#64).
- */
+/** Hans adapter behind the ChatBackend port; phase-2/3 surfaces live in
+ * `HansPhase2Surface`/`HansPhase3Surface`; parity gaps throw `unsupported` (#64). */
 export class HansBackend extends HansPhase3Surface implements ChatBackend {
   private readonly now: () => number
   private readonly model?: string
@@ -116,12 +110,15 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
     this.globalEvents = new HansGlobalEventsConsumer(
       client,
       (type, data) => events.emit(type, data),
-      { delay: options.globalEventsDelay },
+      {
+        delay: options.globalEventsDelay,
+        random: options.globalEventsRandom,
+        now: options.globalEventsNow,
+      },
     )
   }
 
-  /** Stops the global-events consumer (tests/process shutdown). */
-  dispose(): void { this.globalEvents.dispose() }
+  dispose(): void { this.globalEvents.dispose() } // server shutdown (app.stop) calls this
 
   private trackSession(
     raw: unknown,
@@ -131,8 +128,16 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
     const record = asRecord(raw)
     const id = idText(record?.id) ?? fallbackID
     const rawAgent = typeof record?.agent === "string" ? record.agent : undefined
-    const agent = rawAgent ?? fallbackAgent
-    if (id && agent && agent.length > 0) this.sessionAgents.set(id, agent)
+    const cleanAgent = this.client.sanitize(rawAgent ?? fallbackAgent ?? "")
+    const agent = truncateChars(cleanAgent, MAX_TRACKED_AGENT)
+    if (id && agent.length > 0) {
+      this.sessionAgents.delete(id) // re-tracking refreshes LRU position
+      this.sessionAgents.set(id, agent)
+    }
+    while (this.sessionAgents.size > MAX_SESSION_AGENTS) {
+      const oldest = this.sessionAgents.keys().next().value
+      if (oldest !== undefined) this.sessionAgents.delete(oldest)
+    }
   }
 
   async info(): Promise<ServerInfo> {
@@ -150,14 +155,13 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
     const body = await this.client.requestJson<unknown>("GET", "/api/sessions")
     const data = asRecord(body)?.data
     if (Array.isArray(data)) {
-      for (const item of data) this.trackSession(item)
+      for (const item of data.slice(0, MAX_SESSION_LIST)) this.trackSession(item)
     }
     return normalizeSessionList(data, this.workspace, this.client.sanitize)
   }
 
   async createSession(input: CreateSessionInput): Promise<SessionInfo> {
-    // Hans owns its workspace per service user, so `directory` has no API
-    // field; `model` is validated by Hans against its catalogue.
+    // Hans owns its workspace, so `directory` has no API field (model is Hans-validated).
     const body: Record<string, unknown> = {}
     if (input.title !== undefined) body.title = input.title
     if (input.agent !== undefined) body.agent = input.agent
@@ -182,6 +186,7 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
       "DELETE",
       `/api/sessions/${encodeURIComponent(sessionID)}`,
     )
+    this.sessionAgents.delete(sessionID)
   }
 
   async listMessages(sessionID: string): Promise<Message[]> {
@@ -267,23 +272,18 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
       "GET",
       `/api/sessions/${encodeURIComponent(sessionID)}/context`,
     )
-    // `/context` has no agent field. If this session has not been tracked yet,
-    // do one list probe to learn its agent (the prompt route calls
-    // sessionContext before prompt); subsequent calls skip the probe. Probe
-    // failures stay best-effort so a successful context read is not lost.
+    // `/context` has no agent; probe the single detail row once when untracked.
     if (!this.sessionAgents.has(sessionID)) {
       try {
-        const list = await this.client.requestJson<unknown>("GET", "/api/sessions")
-        const rows = asRecord(list)?.data
-        if (Array.isArray(rows)) {
-          const found = rows.find(
-            (item) => idText(asRecord(item)?.id) === sessionID,
-          )
-          if (found) this.trackSession(found, sessionID)
+        const detail = await this.client.requestJson<unknown>(
+          "GET",
+          `/api/sessions/${encodeURIComponent(sessionID)}`,
+        )
+        const detailID = idText(asRecord(detail)?.id)
+        if (detailID === undefined || detailID === sessionID) {
+          this.trackSession(detail, sessionID)
         }
-      } catch {
-        // Tracking is best-effort; keep the context response.
-      }
+      } catch { /* best-effort tracking; keep the context response */ }
     }
     return normalizeSessionContext(body, this.activeRuns.has(sessionID))
   }

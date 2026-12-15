@@ -129,7 +129,15 @@ export function createMemoryInvalidator(
           await target.putInstruction(sessionID, MEMORY_INDEX_KEY, index)
           note(sessionID)
           rememberInjected(sessionID)
-        } catch { /* host */ }
+        } catch (error) {
+          // A host without per-session instructions (Hans) will never accept
+          // this put, so the session is terminal: remember it as injected and
+          // never retry on every later list. Other failures retry next pass.
+          if ((error as { code?: unknown })?.code === "unsupported") {
+            rememberInjected(sessionID)
+            activeSessions.delete(sessionID)
+          }
+        }
       })))
   }
   return {
@@ -153,7 +161,17 @@ export function createMemoryInvalidator(
       const { index } = store.renderIndex()
       await Promise.all(targets.flatMap((target) =>
         refresh.map(async (sessionID) => {
-          try { await target.putInstruction(sessionID, MEMORY_INDEX_KEY, index) } catch { /* host */ }
+          try {
+            await target.putInstruction(sessionID, MEMORY_INDEX_KEY, index)
+          } catch (error) {
+            // Like discover(): a host without per-session instructions will
+            // never accept the put, so terminal-mark it instead of retrying
+            // on every later invalidation. Other failures stay active.
+            if ((error as { code?: unknown })?.code === "unsupported") {
+              rememberInjected(sessionID)
+              activeSessions.delete(sessionID)
+            }
+          }
         })))
     },
     get active() { return activeSessions.size },

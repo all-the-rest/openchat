@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { ToolPart } from "@openchat/contracts"
 import { BackendError } from "../src/errors"
+import { SUBSCRIBER_BUFFER_LIMIT } from "../src/events"
 import { waitFor } from "./live-helpers"
 import {
   SESSION_ROW,
@@ -265,5 +266,41 @@ describe("HansBackend prompt turns", () => {
     })
     expect(await backend.prompt("s1", { text: "/status" })).toEqual({ messageID: "5" })
     expect(calls.some((call) => call.method === "GET")).toBe(true)
+  })
+
+  it("drains a >256-frame coalesced turn burst without sealing the watcher", async () => {
+    const deltas = Array.from({ length: 300 }, () => ({
+      type: "text_delta",
+      sessionId: "s1",
+      messageId: 2,
+      delta: "x",
+    }))
+    const { backend } = hansBackend(() =>
+      sseResponse([
+        { type: "user", message: { id: 1, role: "user", content: "hi" } },
+        ...deltas,
+        { type: "assistant", message: { id: 2, role: "assistant", content: "x".repeat(300) } },
+        { type: "done" },
+      ]),
+    )
+    const watcher = watchEvents(backend)
+    try {
+      expect(await backend.prompt("s1", { text: "hi" })).toEqual({ messageID: "1" })
+      await waitUntil(
+        () => watcher.events.some((event) => event.type === "session.execution.succeeded"),
+        "burst turn succeeded",
+      )
+      const textDeltas = watcher.events.filter(
+        (event) => event.type === "session.text.delta",
+      )
+      // The sanitizer's streaming holdback merges the tail into the flush
+      // event, so delta events are slightly fewer than frames — but every
+      // character arrives and the watcher was never sealed (succeeded came
+      // through), which is what the turn-path yield guarantees.
+      expect(textDeltas.length).toBeGreaterThan(SUBSCRIBER_BUFFER_LIMIT)
+      expect(textDeltas.map((event) => event.data.delta).join("")).toBe("x".repeat(300))
+    } finally {
+      watcher.stop()
+    }
   })
 })

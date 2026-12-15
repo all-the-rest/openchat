@@ -1,25 +1,31 @@
 import { EVENT } from "@openchat/contracts"
+import { BackendError } from "./errors"
 import type { HansClient } from "./hans-client"
 import { asRecord, idText } from "./hans-normalize"
 import type { Sanitize } from "./hans-sanitize"
-import { readHansSse, type HansFrame } from "./hans-sse"
+import { readHansSse, yieldTurn, type HansFrame } from "./hans-sse"
 
-/**
- * Consumer for Hans' global SSE stream (`GET /api/events`, hans#51).
- *
- * One lazily-started background loop per adapter feeds `HansEvents` with only
- * the event types the contract can represent truthfully and the adapter does
- * not already synthesize from per-turn SSE or local replies. Envelope ids
- * stay the HansEvents `hans-N` counter ids; Hans' `evt_<seq>` id is used only
- * for `?since=` resume. Everything else is dropped at the translate step.
- */
+/** Consumer for Hans' global SSE stream (`GET /api/events`, hans#51): one lazy
+ * loop feeds `HansEvents` only non-synthesized types; ids stay `hans-N`. */
 export const HANS_GLOBAL_EVENTS_INITIAL_DELAY_MS = 250
 export const HANS_GLOBAL_EVENTS_MAX_DELAY_MS = 30_000
+export const HANS_GLOBAL_EVENTS_SUSTAINED_MS = 30_000 // sustained-connection uptime reset
+export const HANS_GLOBAL_EVENTS_SUSTAINED_FRAMES = 100 // …or this many frames, whichever first
+/** Frames between yields so subscribers drain inside one coalesced chunk. */
+const FRAMES_BETWEEN_YIELDS = 64
 
-/** Contract ids stay bounded; malformed overlong ids fail closed. */
-const MAX_ID = 200
-/** Bounded passthrough metadata (outcomes, field names, automation labels). */
-const MAX_TEXT = 200
+const MAX_ID = 200 // contract ids stay bounded; malformed overlong ids fail closed
+const MAX_TEXT = 200 // bounded passthrough metadata (outcomes, field names, labels)
+
+/** Injected seams must never kill the loop: fall back when they throw. */
+function guardedCall(fn: () => number, fallback: () => number): number {
+  try {
+    const value = fn()
+    return Number.isFinite(value) ? value : fallback()
+  } catch {
+    return fallback()
+  }
+}
 
 export type HansGlobalEventsDelay = (
   delayMs: number,
@@ -31,6 +37,8 @@ export interface HansGlobalEventsOptions {
   delay?: HansGlobalEventsDelay
   initialDelayMs?: number
   maxDelayMs?: number
+  random?: () => number // jitter source in [0,1] (tests pin it); default Math.random
+  now?: () => number // sustained-check clock (tests advance it); default Date.now
 }
 
 export interface HansGlobalEvent {
@@ -56,11 +64,7 @@ function defaultDelay(delayMs: number, signal: AbortSignal): Promise<void> {
   })
 }
 
-/**
- * Per-owner sequence from the envelope (or its `evt_<seq>` id). Only safe
- * integers count on either path: a finite-but-unsafe `seq` (e.g. 1e21) or an
- * `evt_` id whose digits overflow to Infinity must never poison `lastSeq`.
- */
+/** Per-owner sequence from the envelope/`evt_<seq>` id; only safe integers count. */
 export function hansGlobalSeq(frame: HansFrame): number | undefined {
   const seq = frame.seq
   if (typeof seq === "number" && Number.isSafeInteger(seq) && seq >= 0) {
@@ -99,14 +103,8 @@ function sessionIDOf(data: Record<string, unknown>, sanitize: Sanitize) {
   return boundedId(data.sessionId ?? data.sessionID, sanitize)
 }
 
-/**
- * Fields of `session.updated` the adapter cannot synthesize itself: the
- * contract has no `model`/`paused` session fields (pin/archive landed with
- * #80, but a broadcast field list still cannot carry their new values),
- * while a `title` rename returns the full `SessionInfo` to the initiating
- * caller. Title-only updates are therefore dropped; a flags-only broadcast
- * forwards the field names so other clients re-read the row.
- */
+/** `session.updated` fields the adapter cannot synthesize: broadcasts carry
+ * names only (never values); title-only updates drop, others forward names. */
 const UNSYNTHESIZABLE_SESSION_FIELDS = new Set([
   "model",
   "pinned",
@@ -114,22 +112,9 @@ const UNSYNTHESIZABLE_SESSION_FIELDS = new Set([
   "paused",
 ])
 
-/**
- * Maps one Hans global envelope onto a contract (or extension) event, or
- * returns `undefined` to drop it. Dropped types and their local coverage:
- *
- * - `message.added`, `run.started|finished|failed|interrupted`: synthesized
- *   per turn by `HansRun` (execution/text/tool events); the global payloads
- *   carry no delta content, so mapping them would invent transcript state.
- * - `permission.asked|replied`, `form.asked|replied`: synthesized from gate
- *   turn frames and local replies behind the at-most-once gate tracker.
- * - `queue.*` is mapped to the contract inbox types below (the adapter emits
- *   no inbox events of its own), except this mapping note: text is not in the
- *   Hans payload, so enqueued entries announce ids only.
- * - `handoff.requested`: no contract type; the denial reaches the transcript
- *   as turn text.
- * - `resync_required`: handled by the consumer loop (seq reset), never emitted.
- */
+/** Maps one envelope onto a contract event or `undefined` to drop: locally
+ * synthesized types drop; `queue.*` maps to inbox (ids only); resync is
+ * loop-handled, never emitted. */
 export function translateHansGlobalEvent(
   frame: HansFrame,
   sanitize: Sanitize,
@@ -139,8 +124,7 @@ export function translateHansGlobalEvent(
 
   switch (type) {
     case "session.created": {
-      // No local emitter: createSession/forkSession return the row but emit
-      // nothing, so forwarding cannot duplicate an adapter event.
+      // No local emitter, so forwarding cannot duplicate an adapter event.
       const sessionID = sessionIDOf(data, sanitize)
       if (!sessionID) return undefined
       const out: Record<string, unknown> = { sessionID }
@@ -149,17 +133,15 @@ export function translateHansGlobalEvent(
       return { type: EVENT.sessionCreated, data: out }
     }
     case "session.deleted": {
-      // Extension type (no EVENT constant, no web consumer yet); the adapter
-      // deletes without emitting, so this is the only push signal.
+      // The adapter deletes without emitting, so this is the only push signal.
       const sessionID = sessionIDOf(data, sanitize)
       if (!sessionID) return undefined
-      return { type: "session.deleted", data: { sessionID } }
+      return { type: EVENT.sessionDeleted, data: { sessionID } }
     }
     case "session.updated": {
       const sessionID = sessionIDOf(data, sanitize)
       if (!sessionID || !Array.isArray(data.fields)) return undefined
-      // Dedup (first-seen order) and cap at the allowlist size: the payload
-      // array is untrusted and must not balloon the forwarded envelope.
+      // Dedup (first-seen) and cap: the payload array is untrusted.
       const fields = [
         ...new Set(
           data.fields
@@ -168,12 +150,10 @@ export function translateHansGlobalEvent(
         ),
       ].slice(0, UNSYNTHESIZABLE_SESSION_FIELDS.size)
       if (fields.length === 0) return undefined
-      return { type: "session.updated", data: { sessionID, fields } }
+      return { type: EVENT.sessionUpdated, data: { sessionID, fields } }
     }
     case "session.compacted": {
-      // The adapter's compact() emits nothing; Hans publishes only for a newly
-      // stored compaction. No summary/reason rides the payload, so none is
-      // invented (the web defaults the reason to manual).
+      // `compact()` emits nothing; no summary/reason rides the payload.
       const sessionID = sessionIDOf(data, sanitize)
       const compactionId = boundedId(data.compactionId, sanitize)
       if (!sessionID || !compactionId) return undefined
@@ -213,13 +193,12 @@ export function translateHansGlobalEvent(
       const automationId = boundedId(data.automationId, sanitize)
       if (!sessionID || !automationId) return undefined
       return {
-        type: "automation.delivered",
+        type: EVENT.automationDelivered,
         data: { sessionID, automationId },
       }
     }
     case "automation.run.finished": {
-      // Extension type: ids/metadata only; detail lives in the run-history
-      // API (OpenChat #77), never in this payload.
+      // Ids/metadata only; detail lives in the run-history API, never here.
       const automationId = boundedId(data.automationId, sanitize)
       if (!automationId) return undefined
       const out: Record<string, unknown> = { automationId }
@@ -231,7 +210,7 @@ export function translateHansGlobalEvent(
       }
       const durationMs = finiteCount(data.durationMs)
       if (durationMs !== undefined) out.durationMs = durationMs
-      return { type: "automation.run.finished", data: out }
+      return { type: EVENT.automationRunFinished, data: out }
     }
     default:
       // message.added / run.* / permission.* / form.* / handoff.requested /
@@ -241,23 +220,23 @@ export function translateHansGlobalEvent(
   }
 }
 
-/**
- * Lazily-started, single-flight consumer loop. Construction fetches nothing;
- * `ensureStarted` (called from `HansBackend.subscribe`) opens the one stream.
- * Failures — including 401/403 misconfiguration — stay internal: the loop
- * backs off and retries, never throwing into `subscribe()` and never logging
- * credentials. Production lifetime is the process; tests call `dispose()`.
- */
+/** Lazily-started single-flight loop; failures stay internal (backoff/retry). */
 export class HansGlobalEventsConsumer {
   private readonly delay: HansGlobalEventsDelay
   private readonly initialDelayMs: number
   private readonly maxDelayMs: number
+  private readonly random: () => number
+  private readonly now: () => number
   private readonly stopSignal = new AbortController()
   private started = false
   private disposed = false
   private controller?: AbortController
   private lastSeq?: number
   private nextDelayMs: number
+  private framesThisConnection = 0
+  private connectedAtMs: number
+  private connectedThisAttempt = false
+  private loopPromise?: Promise<void>
 
   constructor(
     private readonly client: HansClient,
@@ -274,13 +253,21 @@ export class HansGlobalEventsConsumer {
       options.maxDelayMs ?? HANS_GLOBAL_EVENTS_MAX_DELAY_MS,
     )
     this.nextDelayMs = this.initialDelayMs
+    this.random = options.random ?? Math.random
+    this.now = options.now ?? (() => Date.now())
+    this.connectedAtMs = guardedCall(() => this.now(), Date.now)
+  }
+
+  /** Resolves once the loop has exited (dispose during hanging headers). */
+  whenStopped(): Promise<void> {
+    return this.loopPromise ?? Promise.resolve()
   }
 
   /** Opens the single background stream; later calls are no-ops. */
   ensureStarted(): void {
     if (this.started || this.disposed) return
     this.started = true
-    void this.run()
+    this.loopPromise = this.run()
   }
 
   /** Stops the loop and aborts any in-flight fetch/sleep. Idempotent. */
@@ -291,14 +278,24 @@ export class HansGlobalEventsConsumer {
     this.controller?.abort()
   }
 
+  /** Sustained reset only for a connection established this attempt. */
+  private noteSustained(): void {
+    if (
+      this.framesThisConnection >= HANS_GLOBAL_EVENTS_SUSTAINED_FRAMES ||
+      (this.connectedThisAttempt &&
+        guardedCall(() => this.now(), Date.now) - this.connectedAtMs >=
+          HANS_GLOBAL_EVENTS_SUSTAINED_MS)
+    ) {
+      this.nextDelayMs = this.initialDelayMs
+    }
+  }
+
   private handleFrame(frame: HansFrame): void {
-    // Any successfully parsed frame proves the stream is healthy again.
-    this.nextDelayMs = this.initialDelayMs
+    this.framesThisConnection += 1
+    this.noteSustained()
     const seq = hansGlobalSeq(frame)
     if (frame.type === "resync_required") {
-      // Replay gap: reset seq tracking and swallow (no contract resync type).
-      // Swallowing does not reconnect the browser EventSource — the BFF queue
-      // stays open — so recovery is the next snapshot/reload.
+      // Replay gap: reset seq tracking and swallow (see doc37 guarantees).
       this.lastSeq = seq
       return
     }
@@ -314,6 +311,8 @@ export class HansGlobalEventsConsumer {
     while (!this.disposed) {
       const controller = new AbortController()
       this.controller = controller
+      this.connectedThisAttempt = false
+      this.framesThisConnection = 0 // per-attempt counters: no stale sustained
       const stop = () => controller.abort()
       this.stopSignal.signal.addEventListener("abort", stop, { once: true })
       try {
@@ -321,17 +320,19 @@ export class HansGlobalEventsConsumer {
           this.lastSeq === undefined
             ? "/api/events"
             : `/api/events?since=${this.lastSeq}`
-        const response = await this.client.openStream(
-          "GET",
-          path,
-          undefined,
-          controller.signal,
-        )
+        const response = await this.openWithHeaderDeadline(path, controller)
+        this.connectedAtMs = guardedCall(() => this.now(), Date.now)
+        this.connectedThisAttempt = true
+        let framesSinceYield = 0
         await readHansSse(
           response,
           (frame) => {
             this.handleFrame(frame)
-            return true
+            framesSinceYield += 1
+            if (framesSinceYield < FRAMES_BETWEEN_YIELDS) return true
+            framesSinceYield = 0
+            // Yield so subscribers drain instead of sealing on one burst.
+            return yieldTurn()
           },
           {
             idleTimeoutMs: this.client.streamIdleTimeoutMs,
@@ -340,20 +341,60 @@ export class HansGlobalEventsConsumer {
           },
         )
       } catch {
-        // Internal only: Hans down, auth misconfigured, idle timeout or a
-        // malformed stream all retry with backoff below.
+        // Internal only: Hans down/auth/header/idle/malformed all retry below.
       } finally {
         this.stopSignal.signal.removeEventListener("abort", stop)
         if (this.controller === controller) this.controller = undefined
       }
       if (this.disposed) return
-      const waitMs = this.nextDelayMs
-      this.nextDelayMs = Math.min(this.maxDelayMs, this.nextDelayMs * 2 || this.initialDelayMs)
+      this.noteSustained()
+      const baseMs = this.nextDelayMs
+      const waitMs = Math.min(
+        this.maxDelayMs,
+        Math.round(baseMs * (0.5 + (guardedCall(() => this.random(), () => 0) || 0) * 0.5)),
+      )
+      this.nextDelayMs = Math.min(this.maxDelayMs, baseMs * 2 || this.initialDelayMs)
       try {
         await this.delay(waitMs, this.stopSignal.signal)
       } catch {
         // An injected delay may reject on abort; the loop check decides.
       }
     }
+  }
+
+  /** Header-phase deadline as on the turn path: never-answering sockets abort. */
+  private openWithHeaderDeadline(
+    path: string,
+    controller: AbortController,
+  ): Promise<Response> {
+    return new Promise<Response>((resolve, reject) => {
+      let headerTimer: ReturnType<typeof setTimeout> | undefined
+      const cleanup = () => {
+        if (headerTimer !== undefined) clearTimeout(headerTimer)
+        controller.signal.removeEventListener("abort", onAbort)
+      }
+      // Abort must settle promptly even if fetch ignores the signal.
+      const onAbort = () => {
+        cleanup()
+        reject(new BackendError("unavailable", "Hans backend timed out"))
+      }
+      controller.signal.addEventListener("abort", onAbort, { once: true })
+      if (this.client.streamIdleTimeoutMs > 0) {
+        headerTimer = setTimeout(() => {
+          controller.abort()
+          reject(new BackendError("unavailable", "Hans backend timed out"))
+        }, this.client.streamIdleTimeoutMs)
+      }
+      this.client.openStream("GET", path, undefined, controller.signal).then(
+        (value) => {
+          cleanup()
+          resolve(value)
+        },
+        (error) => {
+          cleanup()
+          reject(error)
+        },
+      )
+    })
   }
 }

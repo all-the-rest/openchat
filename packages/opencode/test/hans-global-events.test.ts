@@ -1,45 +1,15 @@
 import { describe, expect, it } from "vitest"
 import { EVENT } from "@openchat/contracts"
 import {
+  controlledGlobal,
+  envelope,
+  globalEventCalls as eventsCalls,
   hansBackend,
   jsonResponse,
   sseResponse,
   waitUntil,
   watchEvents,
 } from "./hans-helpers"
-
-function envelope(seq: number, type: string, data: Record<string, unknown>) {
-  return { id: `evt_${seq}`, seq, created: seq * 1_000, type, data }
-}
-
-function controlledGlobal(): {
-  response: Response
-  push: (frame: unknown) => void
-  pushRaw: (text: string) => void
-  close: () => void
-} {
-  const encoder = new TextEncoder()
-  let controller!: ReadableStreamDefaultController<Uint8Array>
-  const stream = new ReadableStream<Uint8Array>({
-    start(value) {
-      controller = value
-    },
-  })
-  return {
-    response: new Response(stream, {
-      status: 200,
-      headers: { "content-type": "text/event-stream" },
-    }),
-    push: (frame) =>
-      controller.enqueue(encoder.encode(`data: ${JSON.stringify(frame)}\n\n`)),
-    pushRaw: (text) => controller.enqueue(encoder.encode(text)),
-    close: () => controller.close(),
-  }
-}
-
-function eventsCalls(calls: { url: string; signal?: AbortSignal | null }[]) {
-  return calls.filter((call) => call.url.includes("/api/events"))
-}
 
 describe("Hans global events consumer", () => {
   it("starts lazily on first subscribe, opens one stream, and sanitizes session.created", async () => {
@@ -122,8 +92,8 @@ describe("Hans global events consumer", () => {
       await waitUntil(() => watcher.events.length === 3, "mapped events")
       expect(watcher.events.map((event) => event.type)).toEqual([
         EVENT.sessionCreated,
-        "session.updated",
-        "automation.run.finished",
+        EVENT.sessionUpdated,
+        EVENT.automationRunFinished,
       ])
       expect(watcher.events[2]?.data).toEqual({
         automationId: "aut_1",
@@ -138,7 +108,7 @@ describe("Hans global events consumer", () => {
       first.push(envelope(7, "session.deleted", { sessionId: "s1" }))
       await waitUntil(() => watcher.events.length === 4, "deleted forwarded")
       expect(
-        watcher.events.filter((event) => event.type === "automation.run.finished"),
+        watcher.events.filter((event) => event.type === EVENT.automationRunFinished),
       ).toHaveLength(1)
 
       first.close()
@@ -191,8 +161,8 @@ describe("Hans global events consumer", () => {
         EVENT.inboxDelivered,
         EVENT.inboxCancelled,
         EVENT.compactionEnded,
-        "automation.delivered",
-        "session.deleted",
+        EVENT.automationDelivered,
+        EVENT.sessionDeleted,
       ])
       expect(watcher.events[0]?.data).toEqual({
         sessionID: "s1",
@@ -236,6 +206,8 @@ describe("Hans global events consumer", () => {
         globalEventsDelay: async (delayMs) => {
           delays.push(delayMs)
         },
+        // Pin jitter at the top of its range so delays stay exact.
+        globalEventsRandom: () => 1,
       },
     )
     const watcher = watchEvents(backend)
@@ -254,8 +226,9 @@ describe("Hans global events consumer", () => {
       )
       streams[0]!.close()
       await waitUntil(() => streams.length === 2, "reconnect after frame")
-      // A successful frame reset the backoff to the initial delay.
-      expect(delays[3]).toBe(250)
+      // One frame is not a sustained connection, so the backoff keeps
+      // doubling (the 1000 ms wait advanced the base to 2000 ms).
+      expect(delays[3]).toBe(2000)
       expect(eventsCalls(calls).length).toBeGreaterThanOrEqual(5)
     } finally {
       watcher.stop()
@@ -357,4 +330,5 @@ describe("Hans global events consumer", () => {
       backend.dispose()
     }
   })
+
 })
