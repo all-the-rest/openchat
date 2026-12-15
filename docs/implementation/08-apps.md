@@ -37,6 +37,13 @@ Consequences, chosen deliberately:
 - a search hit can still carry `appKind: "tool"` if a future host sends one;
   the UI renders the existing kind label and nothing else.
 
+Backend wave note (OpenChat #70/#71, UI still later): the Hans and fake
+adapters now expose create/test/reconnect/delete and per-tool
+list/refresh/approve/patch/run behind contracts, port methods and BFF
+routes (`docs/implementation/37-hans-backend.md`); the pinned live client
+still has no tool API, so live answers `unsupported` there. This page still
+renders no tools section until its own UI wave consumes those endpoints.
+
 Closing this needs an upstream API (a newer `@opencode/client`, its own spike,
 and a re-pin). It is tracked on #15, not silently dropped.
 

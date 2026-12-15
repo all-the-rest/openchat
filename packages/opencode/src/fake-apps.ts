@@ -11,12 +11,15 @@ import { BackendError } from "./errors"
  * `summary` is search text only: the contract has no description for a server
  * and `/api/apps` must not invent one.
  */
-interface FakeServerRow {
+export interface FakeServerRow {
   name: string
   title: string
   summary: string
   status: AppStatus
   error?: string
+  /** Set only for servers created through the fake admin surface; the
+   * seeded rows are operator-managed and refuse deletion like Hans. */
+  managedBy?: string
 }
 
 interface FakeSkillRow {
@@ -91,7 +94,7 @@ export interface FakeAppInventoryOptions {
 }
 
 export class FakeAppInventory {
-  private readonly servers: FakeServerRow[]
+  protected readonly servers: FakeServerRow[]
   private readonly available: boolean
 
   constructor(options: FakeAppInventoryOptions = {}) {
@@ -186,13 +189,13 @@ export class FakeAppInventory {
     delete server.error
   }
 
-  private requireAvailable(): void {
+  protected requireAvailable(): void {
     if (!this.available) {
       throw new BackendError("unsupported", "The host has no app surface")
     }
   }
 
-  private find(raw: string): FakeServerRow {
+  protected find(raw: string): FakeServerRow {
     const name = raw.trim()
     if (name.length === 0) throw new BackendError("invalid", "An app name is required")
     const server = this.servers.find((row) => row.name === name)

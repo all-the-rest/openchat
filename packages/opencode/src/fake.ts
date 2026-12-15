@@ -28,7 +28,6 @@ import type {
   SearchInput,
   SearchOutcome,
 } from "./index"
-import { FakeAppInventory } from "./fake-apps"
 import { recordPrompt } from "./fake-completion"
 import { FakeIntegrations } from "./fake-integrations"
 import type { FakeProviderRecord } from "./fake-integrations"
@@ -66,7 +65,6 @@ export class FakeBackend extends FakeSessionLifecycle implements ChatBackend {
   private readonly version: string
   private readonly disabledSources: readonly SearchSource[]
   private readonly failingSources: readonly SearchSource[]
-  private readonly apps: FakeAppInventory
   private readonly integrations: FakeIntegrations
   private readonly onAppAction?: (action: "connect" | "disconnect", name: string) => void
   protected readonly events: FakeEvents
@@ -80,13 +78,12 @@ export class FakeBackend extends FakeSessionLifecycle implements ChatBackend {
   private readonly parts: PartWriter
 
   constructor(options: FakeBackendOptions = {}) {
-    super({ now: options.now, jobs: options.seedJobs })
+    super({ now: options.now, jobs: options.seedJobs, appsAvailable: options.appsAvailable })
     this.clock = options.now ?? (() => Date.now())
     this.workspace = options.workspace ?? "/workspace"
     this.version = options.version ?? "0.1.0-fake"
     this.disabledSources = options.disabledSources ?? []
     this.failingSources = options.failingSources ?? []
-    this.apps = new FakeAppInventory({ available: options.appsAvailable })
     this.integrations = new FakeIntegrations({
       now: this.clock,
       seedModels: options.seedModels,
@@ -173,6 +170,9 @@ export class FakeBackend extends FakeSessionLifecycle implements ChatBackend {
 
   async prompt(sessionID: string, input: PromptInput): Promise<PromptResult> {
     const session = this.requireSession(sessionID)
+    if (session.info.paused) {
+      throw new BackendError("conflict", "session is paused")
+    }
     recordPrompt(this.recorded, sessionID, input)
     if (input.modelRef !== undefined) {
       const entry = this.recorded.get(sessionID)

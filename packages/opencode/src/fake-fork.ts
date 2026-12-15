@@ -29,9 +29,10 @@ export function forkSessionState(
     directory: parent.info.directory,
     created: context.now,
     updated: context.now,
-    // A fork is a new chat: it starts unpinned and unarchived like any other.
+    // A fork is a new chat: it starts unpinned, unarchived and unpaused.
     pinned: false,
     archived: false,
+    paused: false,
     branchOf: parent.info.id,
     branchBefore: beforeMessageID,
   }

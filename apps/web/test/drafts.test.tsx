@@ -54,6 +54,7 @@ beforeEach(() => {
     updated: 0,
     pinned: false,
     archived: false,
+    paused: false,
   })
 })
 

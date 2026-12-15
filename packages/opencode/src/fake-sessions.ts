@@ -62,6 +62,14 @@ export class FakeSessionStore {
     return clone(session.info)
   }
 
+  /** Sets the paused flag (idempotent) and returns the new info. */
+  setPaused(sessionID: string, paused: boolean, now: number): SessionInfo {
+    const session = this.require(sessionID)
+    session.info.paused = paused
+    session.info.updated = now
+    return clone(session.info)
+  }
+
   /** Removes one chat; unknown ids throw `not_found` before anything changes. */
   remove(sessionID: string): SessionState {
     const session = this.require(sessionID)

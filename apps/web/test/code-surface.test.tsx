@@ -42,7 +42,7 @@ vi.mock("../src/chat/sessions", () => ({
     sessions: [
       {
         id: "ses_1", title: "Alpha", directory: "/work", created: 0, updated: 0,
-        pinned: false, archived: false,
+        pinned: false, archived: false, paused: false,
       },
     ],
     loading: false,

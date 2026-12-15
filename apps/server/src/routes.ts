@@ -31,6 +31,8 @@ import { registerCatalogRoutes, registerFormRoutes, registerPermissionRoutes } f
 import { registerSessionRoutes } from "./sessions"
 import { registerPromptRoute } from "./prompt-route"
 import { registerAppsRoutes } from "./apps"
+import { registerMcpRoutes } from "./mcp-routes"
+import { registerPolicyRoutes } from "./policy-routes"
 import { AppsCache, probeApps } from "./apps-cache"
 import type { AppsProbe } from "./apps-cache"
 import { registerProviderRoutes } from "./providers"
@@ -258,6 +260,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     backend: deps.backend,
     memory: { store: memoryStore, invalidator: memoryInvalidator },
     forget: (id) => deps.fallback?.forget(id),
+    actionThrottle: deps.appsActionThrottle,
   })
   registerBranchRoute(app, { backend: deps.backend, noteSession: (id) => memoryInvalidator.noteSession(id) })
   registerPromptRoute(app, deps)
@@ -279,6 +282,17 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
   registerAppsRoutes(app, {
     backend: deps.backend,
     cache: appsCache,
+    config: deps.config,
+    actionThrottle: deps.appsActionThrottle,
+  })
+  registerMcpRoutes(app, {
+    backend: deps.backend,
+    cache: appsCache,
+    config: deps.config,
+    actionThrottle: deps.appsActionThrottle,
+  })
+  registerPolicyRoutes(app, {
+    backend: deps.backend,
     config: deps.config,
     actionThrottle: deps.appsActionThrottle,
   })

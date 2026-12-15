@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({
     updated: number
     pinned: boolean
     archived: boolean
+    paused: boolean
   }>,
 }))
 
@@ -187,11 +188,11 @@ describe("command palette", () => {
     mocks.sessions = [
       {
         id: "ses_a", title: "Alpha", directory: "/w", created: 1, updated: 2,
-        pinned: false, archived: false,
+        pinned: false, archived: false, paused: false,
       },
       {
         id: "ses_b", title: "Beta", directory: "/w", created: 2, updated: 1,
-        pinned: false, archived: false,
+        pinned: false, archived: false, paused: false,
       },
     ]
     const user = userEvent.setup()

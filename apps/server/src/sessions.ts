@@ -1,4 +1,4 @@
-import type { Hono } from "hono"
+import type { Context, Hono } from "hono"
 import { MEMORY_INDEX_KEY } from "@openchat/contracts"
 import type { ChatBackend } from "@openchat/opencode"
 import {
@@ -18,7 +18,9 @@ import {
   payloadTooLarge,
   readJson,
 } from "./http"
+import { clientAddress } from "./middleware"
 import type { MemoryInvalidator } from "./memory-instructions"
+import type { FixedWindowThrottle } from "./throttle"
 import type { createMemoryStore } from "./memory-store"
 
 export interface SessionMemory {
@@ -32,6 +34,8 @@ export interface SessionRouteDeps {
   memory: SessionMemory
   /** Drops server-owned turn state once the chat no longer exists. */
   forget?: (sessionID: string) => void
+  /** Shared apps-action budget (10/60 s per address) for pause/resume. */
+  actionThrottle: FixedWindowThrottle
 }
 
 /**
@@ -158,6 +162,39 @@ export function registerSessionRoutes(app: Hono<AppEnv>, deps: SessionRouteDeps)
   app.post("/api/sessions/:id/interrupt", async (c) => {
     await backend.interrupt(c.req.param("id"))
     return c.json({ ok: true })
+  })
+
+  // Pause/resume (#73): no body — the port carries no fields and the Hans
+  // adapter sends the empty object its strict route requires. Both are
+  // idempotent and answer the refreshed row; hosts without a pause concept
+  // answer the adapter's `unsupported` (501 via `app.onError`).
+  // Pause/resume share the apps-action budget, counted before the host
+  // call: ten attempts per minute per address, like every other mutation
+  // surface added in the #70/#71/#73 backend wave.
+  const pauseGuard = (c: Context<AppEnv>): number | undefined => {
+    const address = clientAddress(c, config.TRUST_PROXY)
+    const throttle = deps.actionThrottle.check(address)
+    if (throttle.limited) return throttle.retryAfterSeconds
+    deps.actionThrottle.record(address)
+    return undefined
+  }
+
+  app.post("/api/sessions/:id/pause", async (c) => {
+    const retryAfter = pauseGuard(c)
+    if (retryAfter !== undefined) {
+      c.header("Retry-After", String(retryAfter))
+      return jsonError(c, 429, "too_many_requests", "Too many app actions")
+    }
+    return c.json(await backend.pauseSession(c.req.param("id")) satisfies SessionInfo)
+  })
+
+  app.post("/api/sessions/:id/resume", async (c) => {
+    const retryAfter = pauseGuard(c)
+    if (retryAfter !== undefined) {
+      c.header("Retry-After", String(retryAfter))
+      return jsonError(c, 429, "too_many_requests", "Too many app actions")
+    }
+    return c.json(await backend.resumeSession(c.req.param("id")) satisfies SessionInfo)
   })
 
   // Manual compaction. The host rejects a streaming session with `conflict`,

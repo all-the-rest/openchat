@@ -24,7 +24,7 @@ beforeEach(() => {
 function session(id: string): SessionInfo {
   return {
     id, title: id, directory: "/workspace", created: 1, updated: 1,
-    pinned: false, archived: false,
+    pinned: false, archived: false, paused: false,
   }
 }
 

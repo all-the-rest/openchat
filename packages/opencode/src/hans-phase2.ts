@@ -1,11 +1,24 @@
 import { EVENT } from "@openchat/contracts"
 import type {
+  AgentInstructions,
+  ApproveMcpToolsRequest,
   BackgroundJob,
+  CreateCustomRuleRequest,
+  CreateMcpServerRequest,
+  CreatedMcpServer,
+  CustomRule,
   CreateWorktreeRequest,
   FormAnswer,
+  McpServerTestResult,
+  McpServerTools,
+  McpToolPolicy,
+  McpToolRunResult,
   PermissionDecision,
   PermissionRequest,
   ProviderInfo,
+  RunMcpToolRequest,
+  SetMcpToolPolicyRequest,
+  UpdateCustomRuleRequest,
   WorktreeInfo,
 } from "@openchat/contracts"
 import type {
@@ -15,7 +28,28 @@ import type {
   SearchOutcome,
 } from "./index"
 import type { HansClient } from "./hans-client"
+import {
+  createHansMcpServer,
+  deleteHansMcpServer,
+  reconnectHansMcpServer,
+  testHansMcpServer,
+} from "./hans-mcp-admin"
 import { normalizeApps, toggleHansApp } from "./hans-mcp"
+import {
+  approveHansMcpTools,
+  listHansMcpTools,
+  refreshHansMcpTools,
+  runHansMcpTool,
+  setHansMcpToolPolicy,
+} from "./hans-mcp-tools"
+import {
+  createHansRule,
+  deleteHansRule,
+  getHansAgentInstructions,
+  listHansRules,
+  putHansAgentInstructions,
+  updateHansRule,
+} from "./hans-policy"
 import { hansPermissionDecision, normalizePermissions } from "./hans-gates"
 import { asRecord } from "./hans-normalize"
 import { normalizeJobs } from "./hans-jobs"
@@ -123,6 +157,77 @@ export class HansPhase2Surface extends HansStubSurface {
 
   async disconnectApp(name: string): Promise<void> {
     await toggleHansApp(this.client, "disconnect", name)
+  }
+
+  async createMcpServer(input: CreateMcpServerRequest): Promise<CreatedMcpServer> {
+    return createHansMcpServer(this.client, input)
+  }
+
+  async testMcpServer(name: string): Promise<McpServerTestResult> {
+    return testHansMcpServer(this.client, name)
+  }
+
+  async reconnectMcpServer(name: string): Promise<McpServerTestResult> {
+    return reconnectHansMcpServer(this.client, name)
+  }
+
+  async deleteMcpServer(name: string): Promise<void> {
+    await deleteHansMcpServer(this.client, name)
+  }
+
+  async listMcpTools(name: string): Promise<McpServerTools> {
+    return listHansMcpTools(this.client, name)
+  }
+
+  async refreshMcpTools(name: string): Promise<McpServerTools> {
+    return refreshHansMcpTools(this.client, name)
+  }
+
+  async approveMcpTools(
+    name: string,
+    input: ApproveMcpToolsRequest,
+  ): Promise<McpServerTools> {
+    return approveHansMcpTools(this.client, name, input)
+  }
+
+  async setMcpToolPolicy(
+    name: string,
+    tool: string,
+    patch: SetMcpToolPolicyRequest,
+  ): Promise<McpToolPolicy> {
+    return setHansMcpToolPolicy(this.client, name, tool, patch)
+  }
+
+  async runMcpTool(
+    name: string,
+    tool: string,
+    input: RunMcpToolRequest,
+  ): Promise<McpToolRunResult> {
+    return runHansMcpTool(this.client, name, tool, input)
+  }
+
+  async getAgentInstructions(agentID: string): Promise<AgentInstructions> {
+    return getHansAgentInstructions(this.client, agentID)
+  }
+
+  async putAgentInstructions(agentID: string, text: string): Promise<AgentInstructions> {
+    return putHansAgentInstructions(this.client, agentID, text)
+  }
+
+  async listRules(): Promise<CustomRule[]> {
+    return listHansRules(this.client)
+  }
+
+  async createRule(input: CreateCustomRuleRequest): Promise<CustomRule> {
+    return createHansRule(this.client, input)
+  }
+
+  async updateRule(id: string, patch: UpdateCustomRuleRequest): Promise<CustomRule> {
+    return updateHansRule(this.client, id, patch)
+  }
+
+  async deleteRule(id: string): Promise<void> {
+    await deleteHansRule(this.client, id)
   }
 
   async search(input: SearchInput): Promise<SearchOutcome> {

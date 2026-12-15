@@ -17,6 +17,7 @@ const session: SessionInfo = {
   updated: 1_000,
   pinned: false,
   archived: false,
+  paused: false,
 }
 
 const schedule: Schedule = {

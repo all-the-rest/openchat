@@ -1,5 +1,11 @@
 import { APP_STATUSES } from "@openchat/contracts"
-import type { AppServer, AppSkill, AppStatus } from "@openchat/contracts"
+import type {
+  AppServer,
+  AppSkill,
+  AppStatus,
+  CreateMcpServerRequest,
+  CreatedMcpServer,
+} from "@openchat/contracts"
 import type { McpServer, OpenCodeClient, SkillInfo } from "@opencode/client"
 import { BackendError } from "./errors"
 import type { AppsSnapshot } from "./index"
@@ -99,11 +105,95 @@ export async function liveApps(
 
 export type AppAction = "connect" | "disconnect"
 
-/** Rejects an empty name before it can reach the host. */
+/** Rejects an empty/dot-segment name before it can reach the host. */
 export function requireAppName(name: string): string {
   const server = name.trim()
   if (server.length === 0) throw new BackendError("invalid", "An app name is required")
+  // Mirrors the Hans adapter: a bare "." or ".." must never be handed to a
+  // host (or a URL path) as a server name.
+  if (server === "." || server === "..") {
+    throw new BackendError("invalid", "An app name is required")
+  }
   return server
+}
+
+/**
+ * Maps the contract auth onto remote-config headers. OAuth is disabled
+ * explicitly: the contract has no OAuth create kind, so header/bearer (or
+ * none) is the whole credential story, exactly as on Hans.
+ */
+function liveHeaders(
+  auth: CreateMcpServerRequest["auth"],
+): Record<string, string> | undefined {
+  if (!auth || auth.kind === "none" || !auth.value) return undefined
+  if (auth.kind === "bearer") return { Authorization: `Bearer ${auth.value}` }
+  return { [auth.name ?? "Authorization"]: auth.value }
+}
+
+/**
+ * Adds one remote MCP server through the host's experimental add endpoint.
+ * The host reports no status in the add answer, so the row is re-read from
+ * the list afterwards; a server the list cannot show yet reports `pending`
+ * (configured, not yet connected) rather than an invented state. The remote
+ * config has no description field, so none is claimed as stored. Rejections
+ * never carry upstream text on (the request held a credential).
+ */
+export async function createLiveMcpServer(
+  client: OpenCodeClient,
+  workspace: string,
+  input: CreateMcpServerRequest,
+): Promise<CreatedMcpServer> {
+  const server = requireAppName(input.name)
+  const headers = liveHeaders(input.auth)
+  try {
+    await client.experimental.mcp.add({
+      server,
+      location: { directory: workspace },
+      config: {
+        type: "remote",
+        url: input.url,
+        ...(headers ? { headers } : {}),
+        oauth: false,
+      },
+    })
+  } catch {
+    throw new BackendError("unavailable", "The host did not add the MCP server")
+  }
+  let status: AppStatus = "pending"
+  try {
+    const listed = await client.mcp.list({ location: { directory: workspace } })
+    const row = listed.data
+      .map(normalizeServer)
+      .find((entry) => entry?.name === server)
+    if (row) status = row.status
+  } catch {
+    // The add already succeeded host-side; a failed re-read must not turn
+    // it into a failure the caller retries as a second create.
+  }
+  return {
+    name: server,
+    description: null,
+    transport: "url",
+    status,
+    managedBy: "api",
+  }
+}
+
+/** Removes one MCP server through the host's experimental remove endpoint. */
+export async function deleteLiveMcpServer(
+  client: OpenCodeClient,
+  workspace: string,
+  name: string,
+): Promise<void> {
+  const server = requireAppName(name)
+  try {
+    await client.experimental.mcp.remove({
+      server,
+      location: { directory: workspace },
+    })
+  } catch {
+    throw new BackendError("unavailable", "The host did not remove the MCP server")
+  }
 }
 
 /** One connect/disconnect call; a rejection never carries upstream text on. */

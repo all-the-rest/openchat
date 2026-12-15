@@ -1,16 +1,26 @@
 import type {
   AgentInfo,
+  AgentInstructions,
   AppSkill,
+  ApproveMcpToolsRequest,
   AutomationRun,
   AppServer,
   BackgroundJob,
   CompactionOutcome,
   CompactionReason,
+  CreateCustomRuleRequest,
+  CreateMcpServerRequest,
+  CreatedMcpServer,
   CreateWorktreeRequest,
+  CustomRule,
   EventEnvelope,
   FormAnswer,
   FormRequest,
   InboxEntry,
+  McpServerTestResult,
+  McpServerTools,
+  McpToolPolicy,
+  McpToolRunResult,
   Message,
   ModelInfo,
   ModelRef,
@@ -19,13 +29,17 @@ import type {
   ProviderFormAnswer,
   ProviderInfo,
   ProviderOAuthAttempt,
+  RunMcpToolRequest,
   Schedule,
   ScheduleEnds,
   SearchHit,
   SearchSource,
   ServerInfo,
   SessionContext,
+  SessionHandoff,
   SessionInfo,
+  SetMcpToolPolicyRequest,
+  UpdateCustomRuleRequest,
   WorktreeInfo,
 } from "@openchat/contracts"
 
@@ -186,6 +200,14 @@ export interface ChatBackend {
    * `not_found` first.
    */
   setSessionFlags(sessionID: string, flags: SessionFlags): Promise<SessionInfo>
+  /**
+   * Pauses/resumes one chat and answers the refreshed row (idempotent).
+   * While paused the host refuses new turns; the adapter maps that refusal
+   * to `conflict`. Throws `not_found` for an unknown session and
+   * `unsupported` on hosts with no pause concept (live OpenCode).
+   */
+  pauseSession(sessionID: string): Promise<SessionInfo>
+  resumeSession(sessionID: string): Promise<SessionInfo>
   /** Deletes one chat; throws `not_found` for an unknown session. */
   deleteSession(sessionID: string): Promise<void>
   /** Stores one instruction entry for a session, replacing any previous value. */
@@ -247,6 +269,57 @@ export interface ChatBackend {
   /** Connects one MCP server by its host-side name. */
   connectApp(name: string): Promise<void>
   disconnectApp(name: string): Promise<void>
+  /**
+   * Creates one user MCP server from the validated request and answers the
+   * stored row (it starts disabled until connected). The credential in
+   * `input.auth` is written host-side only and never read back. Throws
+   * `conflict` when the name exists, `invalid` for a rejected config, and
+   * `unsupported` where the host cannot administer servers (or, on Hans, when
+   * the service user is not an admin). Live/OpenCode diverges: its add endpoint
+   * reports no detail, so failures stay generic `unavailable`, never proven.
+   */
+  createMcpServer(input: CreateMcpServerRequest): Promise<CreatedMcpServer>
+  /** Probes one server without changing its stored config; on Hans/fake a failed probe
+   * answers a result (`needs_auth`/`unavailable`), never a throw, but live throws `unsupported`. */
+  testMcpServer(name: string): Promise<McpServerTestResult>
+  /** Reconnects one server (re-probe + runtime reconnect) and answers the
+   * same result shape as `testMcpServer`. */
+  reconnectMcpServer(name: string): Promise<McpServerTestResult>
+  /** Removes one user-created server. Operator-owned host servers answer `conflict` (Hans/fake);
+   * live removal failures are generic `unavailable` — no conflict can be proven there. */
+  deleteMcpServer(name: string): Promise<void>
+  /** Tool inventory with policy state of one server. Throws `unsupported`
+   * on hosts with no per-tool surface (live OpenCode). */
+  listMcpTools(name: string): Promise<McpServerTools>
+  /** Re-discovers one server's tools; changed/new tools come back pending
+   * review, never silently enabled. Answers the refreshed detail. */
+  refreshMcpTools(name: string): Promise<McpServerTools>
+  /** Approves pending tools (one list, or every pending tool with `all`). */
+  approveMcpTools(name: string, input: ApproveMcpToolsRequest): Promise<McpServerTools>
+  /** Patches one tool's enabled/mode (`conflict` when enabling a pending
+   * tool before approval) and answers its refreshed policy row. */
+  setMcpToolPolicy(name: string, tool: string, patch: SetMcpToolPolicyRequest): Promise<McpToolPolicy>
+  /** Runs one tool under its policy: `conflict` when unavailable, blocked,
+   * or `ask`-mode without `approved: true`. */
+  runMcpTool(name: string, tool: string, input: RunMcpToolRequest): Promise<McpToolRunResult>
+  /**
+   * Standing instructions of one agent; empty text when none were set.
+   * Per-agent by design — unlike `putInstruction`, which is per-session.
+   */
+  getAgentInstructions(agentID: string): Promise<AgentInstructions>
+  /** Stores one agent's instructions (blank clears); the host caps the text
+   * at 8000 characters (`invalid` beyond it). Answers the stored text. */
+  putAgentInstructions(agentID: string, text: string): Promise<AgentInstructions>
+  /** All custom rules of the owner, oldest first. */
+  listRules(): Promise<CustomRule[]>
+  createRule(input: CreateCustomRuleRequest): Promise<CustomRule>
+  /** Partial update; `note: null` clears the note. `not_found` when unknown. */
+  updateRule(id: string, patch: UpdateCustomRuleRequest): Promise<CustomRule>
+  deleteRule(id: string): Promise<void>
+  /** Items handed off to the owner in one session, oldest first. */
+  listSessionHandoffs(sessionID: string): Promise<SessionHandoff[]>
+  /** Marks one handoff handled (the only mark the host accepts). */
+  markHandoffHandled(sessionID: string, handoffID: string): Promise<void>
   /** Grouped multi-source search; only `input.sources` are queried. */
   search(input: SearchInput): Promise<SearchOutcome>
   /**

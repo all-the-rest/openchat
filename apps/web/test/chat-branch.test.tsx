@@ -97,7 +97,7 @@ function sessionInfo(
 ): SessionInfo {
   return {
     id, title, directory: "/workspace", created: 1, updated: 1,
-    pinned: false, archived: false, ...branch,
+    pinned: false, archived: false, paused: false, ...branch,
   }
 }
 

@@ -104,6 +104,7 @@ const mocks = vi.hoisted(() => ({
     updated: 1,
     pinned: false,
     archived: false,
+    paused: false,
   })),
 }))
 

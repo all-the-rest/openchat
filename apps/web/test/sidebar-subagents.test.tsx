@@ -35,7 +35,7 @@ vi.mock("../src/chat/sessions", () => ({
 function session(id: string, title: string, parentID?: string): SessionInfo {
   return {
     id, title, directory: "/workspace", created: 1, updated: 1,
-    pinned: false, archived: false, parentID,
+    pinned: false, archived: false, paused: false, parentID,
   }
 }
 

@@ -93,6 +93,11 @@ export function normalizeApps(raw: unknown, sanitize: Sanitize): AppsSnapshot {
 export function requireAppName(name: string): string {
   const server = name.trim()
   if (server.length === 0) throw new BackendError("invalid", "An app name is required")
+  // Dot segments must never reach URL interpolation: a bare "." or ".."
+  // path segment could be normalised by intermediaries into a parent path.
+  if (server === "." || server === "..") {
+    throw new BackendError("invalid", "An app name is required")
+  }
   return server
 }
 

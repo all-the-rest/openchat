@@ -16,6 +16,7 @@ function session(id: string, parentID?: string): SessionInfo {
     updated: 1,
     pinned: false,
     archived: false,
+    paused: false,
     parentID,
   }
 }

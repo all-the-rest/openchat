@@ -111,10 +111,11 @@ export function normalizeSession(
     directory: workspace,
     created,
     updated,
-    // Hans session rows always carry both flags as booleans; anything else
+    // Hans session rows always carry the flags as booleans; anything else
     // (older rows, malformed payloads) reads as not set.
     pinned: record.pinned === true,
     archived: record.archived === true,
+    paused: record.paused === true,
   }
   // A fork carries branch markers instead of a subagent parent; the fork
   // marker wins so a branch is never grouped or labelled as a subagent chat.

@@ -35,6 +35,11 @@ export interface SessionInfo {
   pinned: boolean
   /** Archived chats are hidden from the active lists. Defaults to `false`. */
   archived: boolean
+  /**
+   * Paused chats refuse new turns until resumed. Hosts without a pause
+   * concept report `false`; adapters must default it rather than omit it.
+   */
+  paused: boolean
   /** Absent until the host reports a run; zero-token reports are omitted. */
   usage?: TokenUsage
 }

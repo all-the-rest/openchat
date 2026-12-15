@@ -13,6 +13,22 @@ export interface HansSanitizer extends Sanitize {
 const REDACTED = "[redacted]"
 const MAX_DEPTH = 4
 const MAX_ITEMS = 100
+/** Deep-sanitized strings are truncated past this length (ellipsis form). */
+export const MAX_DEEP_STRING_CHARS = 4096
+/** Deep-sanitized object keys are truncated past this length (ellipsis form). */
+export const MAX_DEEP_KEY_CHARS = 512
+
+/**
+ * Truncates to `max` code points (max - 1 plus the ellipsis), never splitting
+ * a surrogate pair. Character caps on text must go through here: a UTF-16
+ * `.length`/`slice` cap can sever an astral character at the boundary and
+ * emit a lone surrogate. (Byte/serialized-size gates are not text caps and
+ * do not belong here.)
+ */
+export function truncateChars(text: string, max: number): string {
+  const chars = Array.from(text)
+  return chars.length > max ? `${chars.slice(0, max - 1).join("")}…` : text
+}
 const CONTROL_STREAM = /[\u0000-\u0008\u000b-\u001f\u007f]+/g
 
 function cleanOrdered(secrets: readonly string[]): string[] {
@@ -193,13 +209,23 @@ export function createSanitizer(secrets: readonly string[]): HansSanitizer {
   return sanitize
 }
 
-/** Deep-sanitizes passthrough payloads with bounded depth and item counts. */
+/**
+ * Deep-sanitizes passthrough payloads with bounded depth, item counts and
+ * string lengths: a sanitized string past `MAX_DEEP_STRING_CHARS` is cut to
+ * the cap minus one plus the shared ellipsis, so one huge upstream string
+ * cannot balloon a detail/transcript payload. Object keys get the same
+ * treatment at `MAX_DEEP_KEY_CHARS`, so a hostile key is no worse than a
+ * hostile value.
+ */
 export function sanitizeDeep(
   value: unknown,
   sanitize: Sanitize,
   depth = 0,
 ): unknown {
-  if (typeof value === "string") return sanitize(value)
+  if (typeof value === "string") {
+    const clean = sanitize(value)
+    return truncateChars(clean, MAX_DEEP_STRING_CHARS)
+  }
   if (depth >= MAX_DEPTH) {
     return value !== null && typeof value === "object" ? "[truncated]" : value
   }
@@ -214,7 +240,9 @@ export function sanitizeDeep(
       0,
       MAX_ITEMS,
     )) {
-      clean[sanitize(key)] = sanitizeDeep(entry, sanitize, depth + 1)
+      const cleanKey = sanitize(key)
+      const boundedKey = truncateChars(cleanKey, MAX_DEEP_KEY_CHARS)
+      clean[boundedKey] = sanitizeDeep(entry, sanitize, depth + 1)
     }
     return clean
   }

@@ -10,12 +10,14 @@ status/key updates (#60). Phase 3 wires context/compaction (#54), fork and
 session branch normalization (#55), queued prompts/inbox (#57), and the global
 events consumer (#51, phase 4). Pin/archive (#55 → OpenChat #80) and
 automation run history (#61 → OpenChat #77) are wired backend-side (contract
-fields/method, port and BFF routes); their UI views are later waves. Surfaces
-without a contract method/field stay honest gaps: MCP server CRUD/test
-(#62 → OpenChat #70), per-tool MCP controls (#63 → OpenChat #71), per-agent
-instructions/rules (#64 → OpenChat #73), session pause/resume (#65 →
-OpenChat #73), and the deferred browser surface (#66). The readiness matrix
-below records the current Hans evidence for each issue.
+fields/method, port and BFF routes); their UI views are later waves. The same
+backend-only pattern now covers MCP server CRUD/test (#62 → OpenChat #70),
+per-tool MCP controls (#63 → OpenChat #71), per-agent instructions/rules and
+handoffs (#64 → OpenChat #73) and session pause/resume (#65 → OpenChat #73):
+contracts, port methods, Hans/fake/live adapters and BFF routes are wired,
+and every UI view is a later wave. The deferred browser surface (#66) stays
+an honest gap. The readiness matrix below records the current Hans evidence
+for each issue.
 
 ## Configuration
 
@@ -84,12 +86,13 @@ Every method either maps to a Hans endpoint, returns an explicit empty list or
 | `ChatBackend` | Hans source | Notes |
 | --- | --- | --- |
 | `info` | `GET /api/health` | Returns `mode: "hans"`, Hans `version`, BFF workspace |
-| `listSessions` | `GET /api/sessions` | Includes subagent children; `parentID` from `parentId`; `branchOf`/`branchBefore` from `branch*`/`fork*` when present (fork marker wins over parent); complete `usage` mapped when present; `pinned`/`archived` mapped from the row booleans (non-boolean reads as false); timestamps are epoch ms; records agent per session (OpenChat #80) |
+| `listSessions` | `GET /api/sessions` | Includes subagent children; `parentID` from `parentId`; `branchOf`/`branchBefore` from `branch*`/`fork*` when present (fork marker wins over parent); complete `usage` mapped when present; `pinned`/`archived`/`paused` mapped from the row booleans (non-boolean reads as false); timestamps are epoch ms; records agent per session (OpenChat #80, pause #73) |
 | `createSession` | `POST /api/sessions` `{title?, agent?, model?}` | Unknown agent/model (400) becomes `invalid`; `directory` ignored; records agent per session |
 | `renameSession` | `PATCH /api/sessions/:id` `{title}` | Sends only `{title}`; foreign/unknown id is `not_found`; records agent from the response row. Hans PATCH also accepts `model`/`pinned`/`archived`; pin/archive go through `setSessionFlags` below, `model` stays unmapped (no contract field) |
 | `setSessionFlags` | `PATCH /api/sessions/:id` `{pinned?, archived?}` | Sends only the flags the caller set (both absent fails locally as `invalid`, no request); answers the normalized row; Hans 400 (unknown field/non-boolean) maps to `invalid`, unknown id to `not_found`; implemented on `HansPhase3Surface` (`hans-phase3.ts`) so `hans.ts` stays in budget, and agent tracking is untouched (a flags write cannot change the agent) (OpenChat #80) |
+| `pauseSession` / `resumeSession` | `POST /api/sessions/:id/pause\|resume` `{}` | Empty-object body only (Hans rejects any field with a strict 400); both idempotent, answering the normalized row with `paused` from the row boolean; unknown id `not_found`, foreign session is Hans 403 → `unavailable` via the client (owner decided host-side); implemented on `HansPhase3Surface` (OpenChat #73 backend; Pause menu UI later) |
 | `deleteSession` | `DELETE /api/sessions/:id` | 204 |
-| `putInstruction` | not wired | `unsupported`: Hans has per-agent instructions and rules (hans#64), but `putInstruction(sessionID,key,value)` is per-session entries and does not map; wiring needs a contract decision (OpenChat #73, hans#64) |
+| `putInstruction` | not wired | `unsupported`: Hans has per-agent instructions and rules (hans#64), but `putInstruction(sessionID,key,value)` is per-session entries and does not map; per-agent instructions have their own port methods below (OpenChat #73, hans#64) |
 | `listMessages` | `GET /api/sessions/:id` (`messages[]`) | Normalization below; records agent from the detail row; skips roles the transcript cannot render |
 | `forkSession` | `POST /api/sessions/:id/fork` `{beforeMessageId}` | Boundary must be a positive integer message id (contract string validated into a number, else `invalid` without a request); maps 201 session row to `SessionInfo` with `branchOf`/`branchBefore` and no `parentID`; unknown/foreign parent 404 → `not_found`; unknown boundary/message 400 → `invalid`; records agent (falling back to the source session's tracked agent) |
 | `prompt` | `POST /api/sessions/:id/messages` or `/command` | Per-turn SSE consumed in the background; `delivery:"queue"` behind a Hans-accepted active local run forwards `delivery:"queue"` to `/messages` and maps Hans' 202 `{id,status:"queued",position}` to `{messageID:id,queued:true}`; before acceptance it stays `conflict`; see below |
@@ -100,7 +103,17 @@ Every method either maps to a Hans endpoint, returns an explicit empty list or
 | `connectProviderKey` | `PUT /api/admin/providers/:modelId/key` `{apiKey}` | `answer`/`label` are not in Hans' strict body; 403 becomes `unsupported` (hans#60), 409 env-managed stays `conflict`; OAuth remains `unsupported` |
 | `listPermissions` / `replyPermission` | `GET /api/sessions/:id/permissions`; `POST /api/sessions/:id/permissions/:id/reply` | List maps `data[]` with sanitized `detail` to `action`, `resources: []`; decision `once`/`always` -> `allow`, `deny` -> `deny`; 404/409 map to `not_found`/`conflict`; turn `permission_asked`/`permission_replied` frames emit `permission.asked`/`permission.replied` with sanitized ids/tool/detail and a successful reply emits `permission.replied` locally (the frame and local paths share an at-most-once tracker, last 256 ids); `expired`/`cancelled` frames omit `decision` and carry `outcome` |
 | `listForms` / `replyForm` | `POST /api/sessions/:id/forms/:id/reply` `{answers}` | List stays `[]` (Hans has no form list route); reply forwards `answers`; 404/409 map normally; turn `form_asked`/`form_replied` frames emit `form.created`/`form.replied` (mapped fields sanitized) and a successful reply emits `form.replied` locally (at most once per form id across frame and local paths) |
-| `listApps` / `connectApp` / `disconnectApp` | `GET /api/mcp/servers`; `POST /api/mcp/servers/:name/connect\|disconnect` | Maps statuses (`ready`->connected, `starting`/`backing-off`->pending, `failed`, `disabled`, `permission`->disabled, `needs_auth`->needs_auth) and skills; tools/agents are dropped (not in `AppServer`); toggle 403 becomes `unsupported` (hans#58) |
+| `listApps` / `connectApp` / `disconnectApp` | `GET /api/mcp/servers`; `POST /api/mcp/servers/:name/connect\|disconnect` | Maps statuses (`ready`->connected, `starting`/`backing-off`->pending, `failed`, `disabled`, `permission`->disabled, `needs_auth`->needs_auth) and skills; tools/agents are dropped from the list rows (not in `AppServer`; per-tool detail has its own methods below); toggle 403 becomes `unsupported` (hans#58) |
+| `createMcpServer` | `POST /api/mcp/servers` | Sends only validated contract fields (`name`, `description?`, `transport:"url"`, `url` (https anywhere, http to loopback/LAN only with link-local 169.254.0.0/16 + fe80::/10 excluded, mirroring Hans' cloud-metadata guard), `auth?` none/header/bearer — Hans has no OAuth create kind; the header name is an RFC 7230 token and the auth value rejects control characters, mirroring Hans); 201 maps to `CreatedMcpServer` (starts `disabled`, `managedBy:"api"`); every failure is genericized to a fixed message by status (400 `invalid` "Hans rejected the MCP server configuration", 409 `conflict` "An MCP server with this name already exists", other HTTP `unavailable`) because Hans wording could echo the submitted credential — only the admin-only 403 keeps its `unsupported` mapping citing the admin requirement (`hans-mcp-admin.ts`, OpenChat #70 backend; Add-server dialog UI later) |
+| `testMcpServer` / `reconnectMcpServer` | `POST /api/mcp/servers/:name/test\|reconnect` | Answers `McpServerTestResult` (`ready`/`needs_auth`/`unavailable`; `error` keeps only Hans' fixed probe code words `authentication_failed`/`timeout`/`unavailable`, anything else becomes the fixed generic "Hans could not connect to the MCP server" because stored credentials are unknown to the adapter; sanitized tool names only, `toolCount` counts returned names; reconnect adds `disabled` when present); a failed probe is a result, never a throw; 403 → `unsupported`, unknown server 404 → `not_found` (OpenChat #70) |
+| `deleteMcpServer` | `DELETE /api/mcp/servers/:name` | Operator-managed servers answer Hans 409 → `conflict`; unknown 404 → `not_found`; 403 → `unsupported` (OpenChat #70) |
+| `listMcpTools` | `GET /api/mcp/servers/:name` | Detail maps field-by-field (`status`/`protocolVersion`/`eventsCapable`/`disabled`/`description` + sanitized tool rows: classification as reported, never upgraded; `inputSchema` deep-sanitized and replaced by the truncated marker past 16 KiB serialized); visibility is Hans' uniform 404 → `not_found` (`hans-mcp-tools.ts`, OpenChat #71 backend; drill-in UI later) |
+| `refreshMcpTools` / `approveMcpTools` | `POST .../refresh`; `POST .../approve` `{tools[]}` xor `{all:true}` | Both answer the refreshed detail; changed/new tools come back `pending-review`, never silently enabled; mutations are admin-only (403 → `unsupported`) (OpenChat #71) |
+| `setMcpToolPolicy` | `PATCH .../tools/:tool` `{enabled?, mode?}` | Non-empty patch enforced locally (`invalid`); enabling a pending tool is Hans 409 → `conflict`; answers the refreshed policy row (OpenChat #71) |
+| `runMcpTool` | `POST .../tools/:tool/run` `{arguments, approved?}` | Success answers the sanitized result; disabled/pending/block and ask-without-approval stay Hans 409 → `conflict`, with the approval-required variant pinned to the adapter's fixed wording; 403 → `unsupported` (OpenChat #71) |
+| `getAgentInstructions` / `putAgentInstructions` | `GET/PUT /api/agents/:id/instructions` `{instructions}` | Per-agent standing text (distinct from per-session `putInstruction`); the 8000-character cap is enforced locally before any request (`invalid` past it, blank clears) and by the BFF schema; unknown agent is Hans' fixed 400 → `invalid`; reads pass the redaction-only stream sanitizer (secrets replaced, multi-line layout preserved with CR/CRLF normalized to LF first, unlike the display sanitizer's flattening) and are capped at 8000 code points, the same codepoint count the write cap enforces (`hans-policy.ts`, OpenChat #73 backend; editor UI later) |
+| `listRules` / `createRule` / `updateRule` / `deleteRule` | `GET/POST /api/rules`; `PATCH/DELETE /api/rules/:id` | Rules map to the contract (`actionPattern{tool?,server?,resource?}`, mode auto/explicit-only/ask/handoff, optional note, epoch-ms stamps); update is partial (`note:null` clears, absent keeps); foreign/unknown id 404 → `not_found` (owner decided host-side) (OpenChat #73) |
+| `listSessionHandoffs` / `markHandoffHandled` | `GET /api/sessions/:id/handoffs`; `PATCH .../handoffs/:handoffId` `{status:"handled"}` | Handoff rows map with deep-sanitized `detail`; handled is the only mark the host accepts; unknown session/handoff follow Hans 404 → `not_found` (OpenChat #73) |
 | `search` | `POST /api/search` `{query,limit,sources}` | Filters requested sources to `chats`/`workspace`, returns `available:["chats","workspace"]`, `failed:[]`; maps workspace and chat hits (all strings sanitized/truncated) (hans#59) |
 | `sessionContext` | `GET /api/sessions/:id/context` | Reads `{usage, streaming,...}` once; 404 → `not_found`; `usage` maps only a complete `TokenUsage` (all five finite non-negative integer counters, not all zero), otherwise `null` (never invents zeroes for Hans' omitted fields); `streaming` is host boolean `streaming` (Hans `agent.is_busy`, non-boolean = false) OR adapter-local active run; additive `model`/`contextLimit`/`compaction` are ignored (no contract fields); `/context` has no agent field, so an untracked session triggers one `GET /api/sessions` probe to cache its agent, and tracked sessions skip the probe (hans#54) |
 | `compact` | `POST /api/sessions/:id/compact` | Body maps `id` → `idempotencyKey` and forwards `reason`; `waitMs` is dropped because Hans compacts synchronously and returns the terminal outcome; 200/201 `{status:"compacted",id,summary}` → `{status:"ended",id,summary?}` (id/summary sanitized); 409 → `conflict`, 404 → `not_found`, 400 (including `nothing to compact`) → `invalid`; malformed success → `unavailable` (hans#54) |
@@ -121,6 +134,38 @@ is rejected). Session normalization maps the row booleans (anything
 non-boolean reads as false). Hans' `GET /api/sessions?archived=` filter is
 not forwarded — `listSessions` stays unfiltered; archived filtering is left
 to the later UI wave, as are the Pinned section and title-menu actions.
+
+MCP admin/tool and owner-policy surfaces are wired backend-side the same way
+(OpenChat #70/#71/#73): contracts carry `paused` on `SessionInfo` plus the
+create/test/tool-policy/instructions/rule/handoff types, the port has the
+methods in the table above, and the BFF answers `POST /api/apps` (create,
+201), `POST /api/apps/:name/test|reconnect`, `DELETE /api/apps/:name`,
+`GET /api/apps/:name/tools`, `POST .../tools/refresh|approve`,
+`PATCH .../tools/:tool`, `POST .../tools/:tool/run`,
+`POST /api/sessions/:id/pause|resume`, `GET|PUT /api/agents/:id/instructions`,
+rules CRUD under `/api/rules` (201 on create) and
+`GET|PATCH /api/sessions/:id/handoffs[/:handoffID]`. Every mutation on
+these surfaces — plus the `GET /api/apps/:name/tools` read — shares the
+apps-action throttle (10 per 60 s per address, counted before any body is
+read); plain reads (`/api/apps`, instructions/rules/handoff GETs) stay
+unthrottled. Successful create/delete/reconnect invalidate the apps snapshot;
+create is the one deliberate exception to the connect/disconnect
+snapshot-authorisation because the server must not exist yet. Adapter errors
+keep the global BFF status mapping (400/404/409/501/502) with fixed,
+sanitized messages only — the create credential never comes back. The fake
+backend mirrors the semantics in memory (operator-managed seeded rows refuse
+deletion, created rows start disabled with a pending probe tool, refresh is
+a deterministic re-read, runs echo their arguments behind the same policy
+gates, paused sessions refuse prompts with `conflict`). The live adapter
+implements only MCP create/delete through the pinned client's experimental
+add/remove endpoints (remote config, OAuth explicitly disabled, bearer/header
+mapped to headers, status re-read from the list); probe/reconnect, per-tool
+surface, pause, instructions, rules and handoffs all answer `unsupported`
+with the accurate reason because the pinned client/Host agents are
+config-defined and expose no such APIs. Reset-to-pending-review and
+approve-one routes are deliberately not ported: bulk approve covers one tool,
+and reset has no consumer in the waves so far. All UI (Add dialog, tool
+drill-in, instructions/rules editors, Pause menu) is later waves.
 
 ## Session transcripts
 
@@ -338,11 +383,14 @@ gate frames, or local gate replies already synthesize.
   is sliced to the cap minus one unit plus an ellipsis), ids bounded at 200
   characters (malformed/overlong ids skipped), and `model` dropped because
   `InboxEntry` has no field for it.
-- MCP #63: Hans now ships per-tool detail/approve/patch/reset/run routes
-  (`docs/mcp-tools.md`), but the contract's `AppServer` has no `tools` field
-  and `ChatBackend` has no detail/approve/patch/reset/run methods; the adapter
-  drops additive per-tool fields on `GET /api/mcp/servers` and invents no
-  method (OpenChat #71 tracks the UI/consumer).
+- MCP #63: Hans ships per-tool detail/approve/patch/reset/run routes
+  (`docs/mcp-tools.md`). Since OpenChat #71 (backend wave) the contract and
+  port carry the detail surface (`listMcpTools`/`refreshMcpTools`/
+  `approveMcpTools`/`setMcpToolPolicy`/`runMcpTool`), so the adapter maps
+  those routes field-by-field in `hans-mcp-tools.ts` instead of dropping
+  the additive fields; `AppServer` list rows still carry no tools, and the
+  reset route stays unported (no consumer yet). The drill-in UI is a later
+  wave.
 - Pin/archive (#80) and automation run history (#77): `setSessionFlags`
   PATCHes only the set flags and answers the normalized row; Hans' fixed 400
   (unknown field/non-boolean) maps to `invalid` and an empty flag set fails
@@ -357,12 +405,14 @@ gate frames, or local gate replies already synthesize.
   at its file budget); the BFF routes are `PATCH /api/sessions/:id` (flags)
   and `GET /api/schedules/:id/runs`. The Pinned section/menu (#80 UI) and
   the run-history view (#77 UI) are later waves.
-- Contract gaps documented without inventing port methods: session pause/resume
-  (#65, routes exist, no port method or `SessionInfo` paused field; OpenChat
-  #73); MCP create/test/reconnect/delete (#62 exists, no port method; OpenChat
-  #70); per-agent instructions/rules (#64 exists as per-agent/per-rule plus
-  handoffs, while `putInstruction` is per-session entries; OpenChat #73); and
-  the browser/computer surface (#66 deferred by Hans design, docs only).
+- Session pause/resume (#65), MCP create/test/reconnect/delete (#62) and
+  per-agent instructions/rules/handoffs (#64) are wired backend-side since
+  the OpenChat #70/#71/#73 wave (see the method map): pause answers the
+  normalized row and a prompt against a paused session surfaces Hans' fixed
+  409 as `conflict` with the pinned wording `session is paused`; per-agent
+  instructions keep their own port methods because `putInstruction` is
+  per-session entries and must not be overloaded. The browser/computer
+  surface (#66) stays deferred by Hans design, docs only.
 
 ## Phase-4 mapping choices and limits (global events, hans#51)
 
@@ -392,7 +442,7 @@ snapshot/reload, as with any missed push.
 | --- | --- | --- | --- |
 | `session.created` | `session.created` (`EVENT.sessionCreated`) | `{sessionID, agent?}` | No local emitter: `createSession`/`forkSession` return the row but emit nothing, so forwarding cannot duplicate; seq dedup covers replay |
 | `session.deleted` | `session.deleted` (extension; no EVENT constant/web consumer yet) | `{sessionID}` | `deleteSession` emits nothing locally |
-| `session.updated` | `session.updated` (extension) only when `fields` intersects `{model,pinned,archived,paused}` | `{sessionID, fields}` (filtered, deduped, capped at 4) | The broadcast carries field names only, never new values, so the adapter forwards the names for clients to re-read (pin/archive have contract fields/#80 and `model`/`paused` still have none; none can be synthesized from the payload alone); `title` is dropped because `renameSession` returns the full `SessionInfo` to its caller (external title-only changes surface on next list/reload) |
+| `session.updated` | `session.updated` (extension) only when `fields` intersects `{model,pinned,archived,paused}` | `{sessionID, fields}` (filtered, deduped, capped at 4) | The broadcast carries field names only, never new values, so the adapter forwards the names for clients to re-read (pin/archive have contract fields/#80 and `paused` has one since #73 backend; `model` still has none; none can be synthesized from the payload alone); `title` is dropped because `renameSession` returns the full `SessionInfo` to its caller (external title-only changes surface on next list/reload) |
 | `session.compacted` | `session.compaction.ended` | `{sessionID, compactionId}` | `compact()` emits nothing; Hans publishes only for a newly stored compaction; no summary/reason rides the payload, so none is invented |
 | `queue.enqueued` | `session.inbox.enqueued` | `{sessionID, messageID: entryId, kind:"user", delivery:"queue", created?}` | The adapter emits no inbox events; Hans payloads carry no text, so entries announce ids only (web renders its pending placeholder, reload fills text) |
 | `queue.delivered` | `session.inbox.delivered` | `{sessionID, messageID: entryId}` | Clears the web inbox marker; the per-turn user frame covers transcript content separately |
@@ -415,7 +465,7 @@ snapshot/reload, as with any missed push.
 | 409 | `conflict` (dirty worktree remove becomes `WorktreeDirtyError`) |
 | automations 403 (disabled) | `unsupported` |
 | admin providers GET 403 (`listProviders`) | `[]` (surface hidden) |
-| admin providers key PUT 403 / MCP toggle 403 | `unsupported` (admin service user required) |
+| admin providers key PUT 403 / MCP toggle, create/test/reconnect/delete and per-tool mutation/run 403 | `unsupported` (admin service user required) |
 
 ## Phase 2/3/4 readiness matrix (hans#51–#66)
 
@@ -439,10 +489,10 @@ or field; the stub message does not claim Hans lacks the endpoint.
 | #59 jobs/worktrees/search | `src/jobs_http.rs`, `src/jobs.rs`, `src/workspaces_http.rs`, `src/search_http.rs`, `src/http.rs`; `tests/workspaces.rs` | Wired | `hans-jobs.ts`, `hans-worktrees.ts`, `hans-search.ts`, `hans-phase2.ts`; limited to contract shapes (no `turn`/`automation` job kind, no worktree name, `chats`/`workspace` search only) |
 | #60 provider status/admin keys | `src/admin_providers.rs`, `src/provider_status.rs`, `src/provider_config.rs`, `src/provider_opencode.rs`, `docs/providers.md`; `tests/admin_providers.rs` | Wired | `hans-providers.ts`, `hans-phase2.ts`; list 403 -> `[]`, key PUT 403 -> `unsupported`; OAuth and key DELETE remain unsupported/not in contract |
 | #61 automation run history | `src/automation_history.rs`, `src/automation_store.rs`, `src/automation_http.rs` (`GET /api/automations/:id/runs`), `docs/events.md`; `tests/automation_history.rs`, `tests/automations_http.rs` | Wired backend (view UI later wave) | `listAutomationRuns` port + `hans-phase3.ts`/`hans-schedules.ts` mapping (limit clamped 1–100 default 20, sanitized/bounded rows, absent previews `null`) + BFF `GET /api/schedules/:id/runs` for OpenChat #77; the run-history view itself is a later UI wave |
-| #62 user MCP server CRUD/test | `src/mcp_admin.rs`, `src/mcp_config_write.rs`, `src/http.rs`, `docs/mcp-admin.md`; `tests/mcp_admin.rs` | Landed in Hans; no `ChatBackend` method | `/apps` remains read/toggle inventory; create/test/reconnect/delete are not represented in the contract, so no method was invented or wired (OpenChat #70) |
-| #63 per-tool MCP controls | `src/mcp_policy_http.rs`, `src/mcp_policy_store.rs`, `src/mcp_policy_gate.rs`, `src/mcp_http.rs`, `src/http.rs`, `docs/mcp-tools.md`; `tests/mcp_tools.rs` | Landed in Hans; no `ChatBackend` method/contract fields | Detail/approve/patch/reset/run routes exist (admin-only), and list entries gain additive per-tool fields; contract `AppServer` has no `tools` field and no detail/approve/patch/reset/run methods exist, so the adapter drops those fields and invents no method (OpenChat #71 is the UI/consumer) |
-| #64 custom instructions/rules | `src/policy_store.rs`, `src/policy_http.rs` (`GET/PUT /api/agents/:agentId/instructions`, `/api/rules`), `src/gates.rs`, `docs/policy.md`; `tests/custom_policy.rs` | Landed in Hans; contract mismatch (honest stub) | Hans instructions/rules are per-agent/per-rule plus handoffs; contract `putInstruction(sessionID,key,value)` is per-session entries and does not map, so `putInstruction` throws `unsupported` citing hans#64; wiring needs a contract decision (OpenChat #73) and is not done |
-| #65 session pause/resume gate | `src/pause_http.rs`, `src/session_http.rs` (`paused`/`pausedAt` payload fields), `docs/session-pause.md`; `tests/session_pause.rs` | Landed in Hans; no `ChatBackend` method/SessionInfo field | Pause/resume routes exist; no `ChatBackend` pause/resume method and `SessionInfo` has no paused field, so nothing is mapped (OpenChat #73 is the UI/consumer) |
+| #62 user MCP server CRUD/test | `src/mcp_admin.rs`, `src/mcp_config_write.rs`, `src/http.rs`, `docs/mcp-admin.md`; `tests/mcp_admin.rs` | Wired backend (Add dialog UI later wave) | `createMcpServer`/`testMcpServer`/`reconnectMcpServer`/`deleteMcpServer` port + `hans-mcp-admin.ts` mapping (403 admin → `unsupported`, duplicate/operator-managed 409 → `conflict`, validation 400 → `invalid`) + BFF `/api/apps` create/test/reconnect/delete for OpenChat #70; fake mirrors in memory (operator rows refuse delete), live create/delete use the pinned client's experimental add/remove and test/reconnect answer `unsupported` |
+| #63 per-tool MCP controls | `src/mcp_policy_http.rs`, `src/mcp_policy_store.rs`, `src/mcp_policy_gate.rs`, `src/mcp_http.rs`, `src/http.rs`, `docs/mcp-tools.md`; `tests/mcp_tools.rs` | Wired backend (drill-in UI later wave) | `listMcpTools`/`refreshMcpTools`/`approveMcpTools`/`setMcpToolPolicy`/`runMcpTool` port + `hans-mcp-tools.ts` field-by-field mapping (classification as reported, schema bounded at 16 KiB, approval-required pinned wording) + BFF tool routes for OpenChat #71; reset and approve-one stay unported (bulk approve covers one tool; no reset consumer yet); live answers `unsupported` (no pinned-client tool API) |
+| #64 custom instructions/rules | `src/policy_store.rs`, `src/policy_http.rs` (`GET/PUT /api/agents/:agentId/instructions`, `/api/rules`), `src/gates.rs`, `docs/policy.md`; `tests/custom_policy.rs` | Wired backend (editors UI later wave) | Per-agent `getAgentInstructions`/`putAgentInstructions` (8000-char cap enforced locally and at the BFF) and rules CRUD + handoffs port + `hans-policy.ts` mapping + BFF `/api/agents/:id/instructions`, `/api/rules`, session handoffs for OpenChat #73; per-session `putInstruction` stays `unsupported` on Hans (different concept); live answers `unsupported` (OpenCode agents are config-defined) |
+| #65 session pause/resume gate | `src/pause_http.rs`, `src/session_http.rs` (`paused`/`pausedAt` payload fields), `docs/session-pause.md`; `tests/session_pause.rs` | Wired backend (Pause menu UI later wave) | `SessionInfo.paused` + `pauseSession`/`resumeSession` port + `hans-phase3.ts` empty-body calls + BFF `POST /api/sessions/:id/pause|resume` for OpenChat #73; paused prompts surface Hans' 409 as `conflict` (`session is paused`); fake mirrors the refusal, live answers `unsupported` |
 | #66 browser/computer surface | `docs/browser-surface.md` documents deferral; no browser tool or endpoint in code; issue open | Deferred by Hans design; not available | No adapter or artifact-host change |
 
 ## Tests
@@ -458,8 +508,10 @@ dropped locally-synthesized types, Hans-down backoff with local subscribe
 still working, dispose abort, and poisoned-input regressions (5000-entry
 `fields` flood forwards deduped; 400-digit `evt_` id and `seq` 1e21 never
 advance `since`). `hans-hardening.test.ts` covers request and
-stream idle timeouts, chunk deadline reset, response size caps, and credential
-redaction in errors, events, transcripts and schedules.
+stream idle timeouts, chunk deadline reset, response size caps, credential
+redaction in errors, events, transcripts and schedules, and the
+deep-sanitize bounds (4096-code-point values, 512-code-point object keys,
+never splitting a surrogate pair; `hans-sanitize.test.ts`).
 `hans-regressions.test.ts` covers agent tracking, the cheap session probe,
 schedule link filtering, schedule read coalescing, once-only terminal events
 for started-unaccepted runs, the interrupt race/rollback, and variant rejection.
@@ -495,6 +547,41 @@ normalizers, non-`BackendError` isolation, context/inbox/compaction contract
 invariants, session branch/usage invariants and the invariant that every
 `tool_calls` entry maps to exactly one stable `ToolPart` with preserved ids.
 `apps/server/test/env-hans.test.ts` covers Hans env parsing and warnings.
+`hans-mcp-admin.test.ts` covers the #62/#63 Hans mappings: create field
+forwarding without credential echo, fixed-message create failures (a Hans
+400 echoing the submitted bearer keyword yields neither the fixture nor
+"Bearer"), admin 403 → `unsupported`, test/reconnect result recounting with
+free-text probe errors replaced by the fixed generic wording, dot-segment
+names rejected before any request, operator-managed delete conflict, detail
+field-picking with the 16 KiB schema bound and the 256-tool cap, refresh/
+approve/patch bodies, pending-enable conflict and run gating (approval
+wording pinned case-insensitively, block wins, result deep-sanitized with
+strings bounded at 4096 characters).
+`hans-policy-pause.test.ts` covers #65/#64 on Hans: pause/resume `{}` bodies
+and refreshed `paused` rows, missing-field default, paused-prompt 409 →
+`conflict` with pinned wording, per-agent instructions (8000 code-point cap enforced
+locally with no request past it and on reads back, astral text intact with
+no split surrogate, multi-line text round-tripping through the redaction-only
+stream sanitizer), rules CRUD bodies
+(`note: null` clears, an explicit `note: ""` round-trips as `""`), handoffs
+with deep-sanitized detail, empty/dot-segment ids rejected before any
+request on every interpolated path (pause/resume included), and
+rules/handoffs reads capped at 1000 entries. `fake-live-mcp-policy.test.ts`
+covers the fake round-trips (created server lifecycle, operator-managed
+refusal, policy-gated runs, paused prompt refusal, instructions cap, rules,
+seeded handoffs, rule lists in allocation order on timestamp ties);
+`live-mcp-policy.test.ts` covers the live adapter
+(experimental add/remove wiring with OAuth disabled, generic failures,
+dot-segment names rejected before any client call; every method without a
+pinned-client equivalent answering `unsupported` with its reason).
+`packages/contracts/src/contracts.test.ts` covers the new schemas (server
+names/auth combinations incl. RFC 7230 header-token names and
+control-free auth values,
+name/value, approve xor, run bodies, pattern rules and caps).
+`apps/server/test/mcp-policy-routes.test.ts` and `policy-routes.test.ts`
+cover the BFF surface: 201 creates without credential echo, schema 400s,
+409/404 mapping, the shared mutation throttle, tool gating over HTTP,
+pause/resume plus the paused-prompt 409, instructions/rules/handoff routes.
 `apps/web/test/permission-card.test.tsx` covers request-id denial dedup,
 expired/cancelled card clearing without a denial notice and the
 `isPermissionDenial` predicate.

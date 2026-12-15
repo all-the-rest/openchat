@@ -3,6 +3,7 @@ import type {
   CompactionOutcome,
   InboxEntry,
   SessionContext,
+  SessionHandoff,
   SessionInfo,
 } from "@openchat/contracts"
 import type { CompactOptions, PromptResult, SessionFlags } from "./index"
@@ -10,6 +11,7 @@ import { BackendError } from "./errors"
 import { HansHttpError } from "./hans-client"
 import { asRecord, idText, normalizeSession, normalizeTokenUsage } from "./hans-normalize"
 import type { Sanitize } from "./hans-sanitize"
+import { listHansSessionHandoffs, markHansHandoffHandled, requirePathID } from "./hans-policy"
 import { clampAutomationRunLimit, normalizeAutomationRuns } from "./hans-schedules"
 import { HansPhase2Surface } from "./hans-phase2"
 
@@ -81,6 +83,47 @@ export class HansPhase3Surface extends HansPhase2Surface {
       throw new BackendError("unavailable", "Hans backend returned an invalid session")
     }
     return session
+  }
+
+  /**
+   * Pause/resume (#65): Hans takes an empty object body (any field is a
+   * strict 400) and answers the session row; both directions are idempotent
+   * on the host. While paused, Hans refuses new turns with its fixed 409,
+   * which the client already maps to `conflict` ("session is paused").
+   */
+  async pauseSession(sessionID: string): Promise<SessionInfo> {
+    return this.sessionPausedCall(sessionID, "pause")
+  }
+
+  async resumeSession(sessionID: string): Promise<SessionInfo> {
+    return this.sessionPausedCall(sessionID, "resume")
+  }
+
+  private async sessionPausedCall(
+    sessionID: string,
+    action: "pause" | "resume",
+  ): Promise<SessionInfo> {
+    // Dot-segment/empty ids are rejected before interpolation: `".."` would
+    // collapse the path onto `/api/pause` instead of one session's pause.
+    const sessionPath = requirePathID(sessionID, "A session id is required")
+    const raw = await this.client.requestJson<unknown>(
+      "POST",
+      `/api/sessions/${encodeURIComponent(sessionPath)}/${action}`,
+      {},
+    )
+    const session = normalizeSession(raw, this.workspace, this.client.sanitize)
+    if (!session) {
+      throw new BackendError("unavailable", "Hans backend returned an invalid session")
+    }
+    return session
+  }
+
+  async listSessionHandoffs(sessionID: string): Promise<SessionHandoff[]> {
+    return listHansSessionHandoffs(this.client, sessionID)
+  }
+
+  async markHandoffHandled(sessionID: string, handoffID: string): Promise<void> {
+    await markHansHandoffHandled(this.client, sessionID, handoffID)
   }
 
   /**

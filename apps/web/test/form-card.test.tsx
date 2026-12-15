@@ -261,7 +261,7 @@ beforeEach(() => {
   mocks.listSessions.mockResolvedValue([
     {
       id: "ses_1", title: "Chat", directory: "/workspace", created: 1, updated: 1,
-      pinned: false, archived: false,
+      pinned: false, archived: false, paused: false,
     },
   ])
   mocks.listMessages.mockResolvedValue([])

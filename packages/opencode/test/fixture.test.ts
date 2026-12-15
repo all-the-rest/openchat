@@ -20,6 +20,7 @@ describe("contract fixture", () => {
       updated: 1_700_000_001_000,
       pinned: false,
       archived: false,
+      paused: false,
     })
   })
 

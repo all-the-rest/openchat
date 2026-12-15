@@ -291,6 +291,7 @@ describe("Hans phase-3 fork and session normalization", () => {
       updated: 200,
       pinned: false,
       archived: false,
+      paused: false,
       branchOf: "s1",
       branchBefore: "42",
     })
@@ -355,6 +356,7 @@ describe("Hans phase-3 fork and session normalization", () => {
       updated: 2_000,
       pinned: true,
       archived: true,
+      paused: false,
       branchOf: "parent",
       branchBefore: "9",
       usage: COMPLETE_USAGE,

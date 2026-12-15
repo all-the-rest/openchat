@@ -1,4 +1,10 @@
-import type { FormAnswer, FormField, FormRequest, SessionInfo } from "@openchat/contracts"
+import type {
+  FormAnswer,
+  FormField,
+  FormRequest,
+  SessionHandoff,
+  SessionInfo,
+} from "@openchat/contracts"
 import { EVENT } from "@openchat/contracts"
 import type { CreateSessionInput, SessionFlags } from "./index"
 import type { FakeCompaction } from "./fake-compaction"
@@ -6,16 +12,16 @@ import type { FakeEvents } from "./fake-events"
 import type { FakeForms } from "./fake-forms"
 import { BackendError } from "./errors"
 import { clone } from "./fake-parts"
+import { FakePolicyStore } from "./fake-policy"
 import type { FakeSessionStore } from "./fake-sessions"
 import type { SessionState } from "./fake-state"
-import { FakeTaskStore } from "./fake-tasks"
 
 /**
  * Session lifecycle and interactive forms of the fake backend. Split from the
  * facade so `fake.ts` stays within the file-length budget; everything here
  * works against the injected store, the event fan-out and the form store.
  */
-export abstract class FakeSessionLifecycle extends FakeTaskStore {
+export abstract class FakeSessionLifecycle extends FakePolicyStore {
   protected abstract readonly store: FakeSessionStore
   protected abstract readonly events: FakeEvents
   protected abstract readonly clock: () => number
@@ -39,7 +45,7 @@ export abstract class FakeSessionLifecycle extends FakeTaskStore {
     const info: SessionInfo = {
       id: this.events.nextID("ses"), title: input.title?.trim() ?? "",
       directory: input.directory, created, updated: created,
-      pinned: false, archived: false,
+      pinned: false, archived: false, paused: false,
     }
     this.store.create(info, input.model, input.agent)
     this.events.emit(EVENT.sessionCreated, info.id, {
@@ -63,6 +69,26 @@ export abstract class FakeSessionLifecycle extends FakeTaskStore {
       throw new BackendError("invalid", "At least one of pinned or archived is required")
     }
     return this.store.setFlags(sessionID, flags, this.clock())
+  }
+
+  async pauseSession(sessionID: string): Promise<SessionInfo> {
+    return this.store.setPaused(sessionID, true, this.clock())
+  }
+
+  async resumeSession(sessionID: string): Promise<SessionInfo> {
+    return this.store.setPaused(sessionID, false, this.clock())
+  }
+
+  async listSessionHandoffs(sessionID: string): Promise<SessionHandoff[]> {
+    this.requireSession(sessionID)
+    return this.listHandoffsOf(sessionID)
+  }
+
+  async markHandoffHandled(sessionID: string, handoffID: string): Promise<void> {
+    this.requireSession(sessionID)
+    if (!this.markHandoffOf(sessionID, handoffID)) {
+      throw new BackendError("not_found", `Unknown handoff: ${handoffID}`)
+    }
   }
 
   async listForms(sessionID: string): Promise<FormRequest[]> {

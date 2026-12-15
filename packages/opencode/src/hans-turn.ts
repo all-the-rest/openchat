@@ -238,10 +238,15 @@ export async function runHansPrompt(
         run.adoptCommand(adopted ?? deps.nextCommandID())
       }
     } catch (error) {
-      const mapped =
+      let mapped =
         error instanceof BackendError
           ? error
           : new BackendError("unavailable", "Hans backend stream failed")
+      // Hans refuses turns on a paused session with a fixed 409; pin the
+      // wording so no upstream text crosses beyond the sanitized check.
+      if (mapped.code === "conflict" && /paused/i.test(mapped.message)) {
+        mapped = new BackendError("conflict", "session is paused")
+      }
       run.reject(mapped.message, mapped.code)
     } finally {
       if (deps.activeRuns.get(sessionID) === run) {

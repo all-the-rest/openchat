@@ -3,7 +3,7 @@ import type { OpenCodeClient } from "@opencode/client"
 import { declaredErrorTag, declaredStatus } from "./declared-errors"
 import { BackendError } from "./errors"
 import { WorktreeDirtyError } from "./worktree-errors"
-import { LiveTaskApi } from "./live-task-api"
+import { LiveAdminApi } from "./live-admin-api"
 
 const UNSAFE_CHARACTERS = /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u2028-\u202e\u2066-\u2069\ufeff]+/g
 const CREATE_FAILED = "The worktree could not be created"
@@ -130,12 +130,12 @@ function createError(error: unknown): BackendError {
  * `live.ts` stays within the file-length budget; the host client and the
  * workspace come from the shared adapter base.
  */
-export class LiveWorktreeApi extends LiveTaskApi {
+export class LiveWorktreeApi extends LiveAdminApi {
   constructor(
     client: OpenCodeClient,
     private readonly worktreeWorkspace: string,
   ) {
-    super(client)
+    super(client, worktreeWorkspace)
   }
 
   async listWorktrees(): Promise<WorktreeInfo[]> {
