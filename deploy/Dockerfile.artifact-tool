@@ -1,0 +1,45 @@
+# syntax=docker/dockerfile:1.7
+#
+# Artifact MCP tool as an HTTP sidecar for the Hans backend (issue #65).
+#
+# The same `packages/artifact-tool` entry Hans-era deployments run: with
+# OPENCHAT_MCP_HTTP_PORT set (the image default below) it serves the stateless
+# JSON-RPC HTTP endpoint Hans' `url` transport calls, instead of stdio inside
+# OpenCode. Writes still go through the BFF's `/internal/artifacts` route with
+# the shared bearer token; no tool code runs inside the Hans process.
+#
+# Build from the repository root:
+#   docker build -f deploy/Dockerfile.artifact-tool -t openchat-artifact-tool .
+
+ARG NODE_IMAGE=node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+
+FROM ${NODE_IMAGE}
+WORKDIR /repo
+ENV CI=true \
+    NODE_ENV=production \
+    OPENCHAT_MCP_HTTP_PORT=8801
+# The version matches `packageManager` in package.json; corepack is deprecated
+# in Node 24 and its download is not reproducible inside a build.
+RUN npm install --global pnpm@11.23.0
+
+COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
+COPY apps/server/package.json ./apps/server/package.json
+COPY apps/web/package.json ./apps/web/package.json
+COPY apps/code-host/package.json ./apps/code-host/package.json
+COPY apps/artifact-host/package.json ./apps/artifact-host/package.json
+COPY packages/code-ticket/package.json ./packages/code-ticket/package.json
+COPY packages/contracts/package.json ./packages/contracts/package.json
+COPY packages/opencode/package.json ./packages/opencode/package.json
+COPY packages/artifact-tool/package.json ./packages/artifact-tool/package.json
+COPY packages/python-tool/package.json ./packages/python-tool/package.json
+COPY packages/memory-tool/package.json ./packages/memory-tool/package.json
+
+RUN pnpm install --frozen-lockfile --prod --filter @openchat/artifact-tool...
+
+COPY tsconfig.base.json ./
+COPY packages/artifact-tool ./packages/artifact-tool
+COPY packages/contracts ./packages/contracts
+
+USER node
+EXPOSE 8801
+CMD ["packages/artifact-tool/node_modules/.bin/tsx", "packages/artifact-tool/src/index.ts"]

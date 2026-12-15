@@ -1,4 +1,5 @@
 import { loadToolEnv } from "./env"
+import { requireMcpHttpToken, serveMcpHttp } from "./http"
 import { serveStdio } from "./mcp"
 import type { ToolCallResult } from "./mcp"
 import { writeApp } from "./tool"
@@ -37,6 +38,23 @@ function call(deps: ToolDeps) {
 
 export async function main(): Promise<void> {
   const env = loadToolEnv()
+  // Hans sidecar mode (issue #65): OPENCHAT_MCP_HTTP_PORT switches the same
+  // handler from stdio to the stateless HTTP endpoint; unset keeps stdio.
+  const httpPort = Number(process.env.OPENCHAT_MCP_HTTP_PORT)
+  if (Number.isInteger(httpPort) && httpPort > 0) {
+    // Fail closed: HTTP mode without a real bearer token refuses to start.
+    let httpToken: string
+    try {
+      httpToken = requireMcpHttpToken(process.env.OPENCHAT_MCP_HTTP_TOKEN)
+    } catch (error) {
+      console.error(error instanceof Error ? error.message : "invalid OPENCHAT_MCP_HTTP_TOKEN")
+      process.exit(1)
+    }
+    await serveMcpHttp(call({ bffUrl: env.bffUrl, token: env.token }), httpPort, {
+      token: httpToken,
+    })
+    return
+  }
   await serveStdio({
     input: process.stdin,
     output: process.stdout,

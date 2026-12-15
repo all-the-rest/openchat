@@ -98,6 +98,9 @@ HANS_URL=http://127.0.0.1:8787 # Hans base URL when BACKEND_MODE=hans
 HANS_USERNAME=hans           # Hans service user for Basic auth
 HANS_PASSWORD=...            # Hans service password; BFF-side only
 HANS_MODEL=                  # legacy model fallback/default preference (optional; prefer catalogue)
+HANS_ADMIN_PASSWORD=...      # compose overlay only: Hans first-boot admin (never a BFF var)
+ARTIFACT_MCP_TOKEN=...       # compose overlay only: Hans-to-artifact-sidecar bearer (#65)
+MEMORY_MCP_TOKEN=...         # compose overlay only: Hans-to-memory-sidecar bearer (#65)
 ```
 
 OpenCode 2.3.2 has **no HTTP authentication**. Measured against the pinned

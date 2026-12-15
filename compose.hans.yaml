@@ -1,0 +1,221 @@
+# Hans overlay (issues #65/#66): run the committed stack on the Hans backend
+# instead of OpenCode. Apply on top of compose.yaml, never instead of it:
+#
+#   docker compose --profile hans -f compose.yaml -f compose.hans.yaml up -d
+#
+# The profile is mandatory: without it Compose refuses the merged project
+# (`bff` depends on the profiled `hans` service), which is deliberate — a
+# hans-mode BFF must never start against a missing backend.
+#
+# What it changes:
+#   1. `bff` switches to BACKEND_MODE=hans against the in-stack `hans` service
+#      (Basic-auth service user from .env; no secret value lives here).
+#   2. `hans` (profile `hans`) replaces the profiled `opencode` service: leave
+#      the `opencode` profile off. Hans is reached only on `backend` — no
+#      published port, no edge membership.
+#   3. The artifact and memory MCP tools run as HTTP sidecars on `backend`
+#      (issue #65), keeping their BFF internal-route tokens. The python tool
+#      is deliberately absent: Hans MCP servers run outside its sandbox, so
+#      registering it there would be unsandboxed code execution. The
+#      headless `documents` service from the base file keeps running, but no
+#      MCP entry reaches it on Hans yet (see docs/implementation/38).
+#   4. `code-host` is parked behind a never-enabled profile: there is no code
+#      surface on the Hans backend.
+#
+# Hans image: built from the sibling Hans checkout (`../hans`, override with
+# HANS_BUILD_CONTEXT) and tagged locally, because the current Hans tree
+# (0.9.0 in development) has no published image yet — the release workflow
+# publishes ghcr.io/all-the-rest/hans only on a version tag, and 0.8.0
+# predates the endpoints this adapter needs. With both `build:` and
+# `image:`, Compose builds from the context whenever the named image is
+# absent locally; the build is skipped only when that image already exists
+# (built earlier or pulled). So once Hans tags 0.9.0, the published-image
+# flow is: pull it first (`docker pull ghcr.io/all-the-rest/hans:0.9.0`,
+# owner to confirm the tag exists), then set HANS_IMAGE to the same
+# reference. Never invent a registry tag.
+#
+# The supervisor runs as root inside the container so sandbox commands get
+# dedicated per-user UIDs (the Hans image contract); Landlock still applies.
+# Prefer rootless Docker or user-namespace remapping on the host so container
+# root is not host root — an owner decision, see the runbook.
+#
+# Runbook: docs/implementation/38-hans-deployment.md.
+
+name: openchat
+
+services:
+  bff:
+    depends_on:
+      hans:
+        condition: service_healthy
+    environment:
+      BACKEND_MODE: hans
+      HANS_URL: http://hans:8787
+      HANS_USERNAME: ${HANS_USERNAME:-hans}
+      HANS_PASSWORD: ${HANS_PASSWORD:?set the Hans service-user password in .env}
+      HANS_MODEL: ${HANS_MODEL:-}
+      # The base file requires OPENCODE_PASSWORD at interpolation time; in
+      # hans mode the server never reads it, so it may stay empty here. The
+      # parked code-host below would still demand it if its profile were on.
+      OPENCODE_PASSWORD: ${OPENCODE_PASSWORD:-}
+
+  code-host:
+    profiles:
+      - never
+
+  hans:
+    profiles:
+      - hans
+    build:
+      context: ${HANS_BUILD_CONTEXT:-../hans}
+      dockerfile: Dockerfile
+    image: ${HANS_IMAGE:-openchat-hans:local}
+    # Explicit default: build when absent, never pull over a local build.
+    pull_policy: missing
+    restart: unless-stopped
+    mem_limit: 2g
+    mem_reservation: 512m
+    cpus: 1.5
+    pids_limit: 1024
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      HANS_CONFIG: /data/hans.json
+      HANS_DB: /data/hans.db
+      HANS_HOST: 0.0.0.0
+      HANS_PORT: "8787"
+      # Fail-closed production default (also the image default): the server
+      # refuses to start without a working Landlock sandbox. Do not downgrade
+      # to `auto`/`local` to make a kernel pass — see the runbook probe step.
+      HANS_SANDBOX_RUNTIME: landlock
+      # First boot only: the entrypoint creates /data/hans.json with the
+      # `admin` account from this value and never rotates it afterwards.
+      # Generate it on the host; it is never committed.
+      HANS_ADMIN_PASSWORD: ${HANS_ADMIN_PASSWORD:-}
+      # Provider/model are configured in /data/hans.json (seeded by the
+      # owner), not env: an empty HANS_PROVIDER would override the config
+      # with an invalid empty type in Hans' env handling.
+    volumes:
+      - hans-data:/data
+      # Chat files, nested exactly as in the base stack (bff/opencode/toolbox):
+      # the agent must see the files the BFF wrote at the same path.
+      - chat-files:/workspace/chats
+      # Shared with the BFF at the same path. The agent reaches it only where
+      # hans.json lists it under sandbox.sharedFolders (the seed script's
+      # --shared-folder); shared folders are readable/writable by every Hans
+      # user — acceptable only because this deployment is single-user.
+      - workspace:/workspace
+    # No `ports`: reachable only from the BFF and the MCP sidecars' clients
+    # (Hans itself) on `backend`.
+    expose:
+      - "8787"
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -fsS
+        - http://127.0.0.1:8787/api/health
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    networks:
+      - backend
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "3"
+
+  artifact-tool:
+    profiles:
+      - hans
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.artifact-tool
+    image: openchat-artifact-tool:${OPENCHAT_TAG:-local}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    mem_reservation: 64m
+    cpus: 0.5
+    pids_limit: 128
+    expose:
+      - "8801"
+    environment:
+      OPENCHAT_BFF_URL: http://bff:8787
+      ARTIFACT_INTERNAL_TOKEN: ${ARTIFACT_INTERNAL_TOKEN:?set 32+ random characters in .env}
+      # Hans authenticates to the sidecar with this bearer (its config
+      # `auth`); the seed script writes the same value into hans.json.
+      OPENCHAT_MCP_HTTP_TOKEN: ${ARTIFACT_MCP_TOKEN:?set 32+ random characters in .env}
+    depends_on:
+      bff:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8801/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    networks:
+      - backend
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  memory-tool:
+    profiles:
+      - hans
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.memory-tool
+    image: openchat-memory-tool:${OPENCHAT_TAG:-local}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    mem_reservation: 64m
+    cpus: 0.5
+    pids_limit: 128
+    expose:
+      - "8802"
+    environment:
+      OPENCHAT_BFF_URL: http://bff:8787
+      MEMORY_INTERNAL_TOKEN: ${MEMORY_INTERNAL_TOKEN:?set 32+ random characters in .env}
+      OPENCHAT_MCP_HTTP_TOKEN: ${MEMORY_MCP_TOKEN:?set 32+ random characters in .env}
+    depends_on:
+      bff:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8802/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    networks:
+      - backend
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  hans-data:

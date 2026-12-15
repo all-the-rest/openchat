@@ -1,0 +1,424 @@
+# 38 — Hans deployment: compose overlay, MCP sidecars, VPS runbook (issues #65/#66)
+
+**Status:** 2026-12-15. Artifacts for switching a deployment to
+`BACKEND_MODE=hans` (the adapter is documented in
+[`37-hans-backend.md`](37-hans-backend.md)): the `compose.hans.yaml` overlay,
+HTTP MCP sidecars for the artifact and memory tools, a Hans config seed
+script, and this owner-run runbook.
+
+**Execution boundary.** No production access exists from agent or CI
+environments, and none is needed: every command below is run by the owner
+(`root@reisinger.pictures`) from a machine with SSH access. Secret values are
+generated and entered only on the host; nothing secret is committed.
+**Fresh start:** Hans state is new — there is no OpenCode data migration, and
+the rollback path does not need one either.
+
+## What ships
+
+| Piece | Path | What it is |
+| --- | --- | --- |
+| Hans overlay | `compose.hans.yaml` | `hans` service + artifact/memory sidecars (profile `hans`), `bff` switched to `BACKEND_MODE=hans`, `code-host` parked |
+| Artifact sidecar image | `deploy/Dockerfile.artifact-tool`, `packages/artifact-tool/src/http.ts` | the artifact MCP tool over stateless HTTP JSON-RPC |
+| Memory sidecar image | `deploy/Dockerfile.memory-tool`, `packages/memory-tool/src/http.ts` | the memory MCP tool over the same transport |
+| Hans MCP seed | `deploy/hans/seed-hans-mcp.py` | upserts the two `url` servers + `openchat` role into `hans.json`, once/refresh, mode 0600, tokens never printed |
+| Stack env template | `deploy/env.example` (Hans section) | every overlay variable; the root `.env.example` only documents the BFF-read subset |
+
+## The overlay in one page
+
+- Apply on top of the base file, always with the profile:
+  `docker compose --profile hans -f compose.yaml -f compose.hans.yaml …`.
+  Without `--profile hans` Compose refuses the merged project (`bff` depends
+  on the profiled `hans` service) — deliberate fail-closed behaviour.
+- `hans` has **no published port** and no `edge` membership: only the BFF
+  (and Hans' own outbound MCP calls to the sidecars) reach it on `backend`.
+  Its healthcheck is the image's own probe (`GET /api/health`); the BFF
+  waits for `service_healthy`.
+- Tool code never runs inside the Hans process. The sidecars keep calling
+  the BFF's `/internal/artifacts` and `/internal/memory` routes with their
+  existing shared tokens, exactly as the in-OpenCode stdio tools did.
+- The **python tool is not registered** on Hans (issue #65 decision): Hans
+  MCP servers run outside the per-user sandbox with the server process
+  environment, so a stdio python entry would execute model-supplied Python
+  unsandboxed. The agent's own sandboxed `shell` remains the only Python
+  path on this backend. The `documents` service from the base file still
+  runs, but no MCP entry reaches it on Hans yet — document generation that
+  needs template filling is a known gap (below), not silent behaviour.
+- The memory caps follow the sibling pattern (`hans` 2g/512m reservation —
+  owner-adjustable; the single binary plus its sandboxed commands share the
+  container cgroup).
+
+### Hans image: local build, not a registry guess
+
+Hans' release workflow publishes `ghcr.io/all-the-rest/hans:<version>` only
+on a version tag. The current Hans tree is 0.9.0 in development with no
+`v0.9.0` tag, and the published 0.8.0 predates endpoints this adapter needs
+(MCP admin/inventory, pause, inbox). The overlay therefore **builds from the
+sibling Hans checkout** by default:
+
+```
+image: ${HANS_IMAGE:-openchat-hans:local}
+build:
+  context: ${HANS_BUILD_CONTEXT:-../hans}
+```
+
+With both `build:` and `image:` present, Compose builds from the context
+whenever the named image is **absent locally**; the build is skipped only
+when that image already exists (the overlay pins `pull_policy: missing`).
+So once Hans tags 0.9.0, the published-image flow is: pull it first
+(`docker pull ghcr.io/all-the-rest/hans:0.9.0` — owner to confirm the tag
+exists and was built from the tree the adapter was verified against), then
+set `HANS_IMAGE` to the same reference. Never point this at `latest` or an
+invented registry URL. Record the Hans commit you built in your deploy
+notes; the adapter/overlay pair is only verified as a pair.
+
+## Prerequisites (owner to confirm on the host)
+
+- Docker with Compose v2 (`docker compose version`), and enough RAM/disk for
+  the stack plus the Hans image build (cargo build in a throwaway stage —
+  the Hans Dockerfile caps itself at `CARGO_BUILD_JOBS=2`).
+- This repo and a Hans checkout as siblings (`../hans` or set
+  `HANS_BUILD_CONTEXT`), at the commits you intend to run.
+- Landlock available to containers on the host kernel — verified by the
+  probe in step 3, not assumed.
+- The host facts measured for the previous deployment (48 GiB free,
+  `MemAvailable` ≈ 3.6 GiB beside the predecessor stack) are history, not a
+  promise: re-measure before sizing the `hans` caps or its disk.
+
+## Runbook (owner-run, in order)
+
+Paths below assume the stack directory is the OpenChat checkout with `.env`
+beside `compose.yaml`, Hans checked out beside it. Adjust once, then keep
+the commands verbatim.
+
+### 1. Create the `.env` (host only, mode 0600) — before any Compose command
+
+Every `docker compose` invocation interpolates the whole merged project and
+refuses missing `:?` secrets, so the `.env` exists **before** the first
+`config`/`build`/`up` below.
+
+```sh
+install -m 600 deploy/env.example .env
+```
+
+Fill every secret on the host — placeholders are empty on purpose and
+Compose refuses to interpolate a missing one:
+
+- BFF stack secrets as today (`SESSION_SECRET`, `ARTIFACT_SIGNING_KEY`,
+  `ARTIFACT_INTERNAL_TOKEN`, `MEMORY_INTERNAL_TOKEN`, `DOCUMENTS_TOKEN`,
+  `CODE_TICKET_SECRET`, origins, ports).
+- `HANS_ADMIN_PASSWORD` — Hans `admin` password, first boot only (step 3).
+- `HANS_PASSWORD` — password of the dedicated Hans service user the BFF
+  authenticates as (step 4 creates that user with the same value).
+- `ARTIFACT_MCP_TOKEN`, `MEMORY_MCP_TOKEN` — bearer tokens Hans presents to
+  the sidecars; generate with `openssl rand -hex 32`. These are distinct
+  from the sidecars' BFF internal tokens.
+- `OPENCHAT_PASSWORD` xor `OPENCHAT_PASSWORD_HASH` as today. Remember the
+  `$$` escaping rule for values containing `$`
+  ([`20-remote-deploy.md`](20-remote-deploy.md)): a generated password with
+  `$` must be written doubled, or login silently never succeeds.
+
+Provider/model for Hans are **not** env vars in this overlay (an empty
+`HANS_PROVIDER` would override the config with an invalid empty type). They
+live in `/data/hans.json` — step 4.
+
+### 2. Pull and build
+
+```sh
+git pull            # in each checkout; record both HEADs
+docker compose --profile hans -f compose.yaml -f compose.hans.yaml build hans artifact-tool memory-tool bff artifact-host
+```
+
+Building `hans` compiles the sibling tree; building the sidecars builds
+only their two tool packages.
+
+### 3. First boot: create the Hans config, then prove the sandbox
+
+```sh
+docker compose --profile hans -f compose.yaml -f compose.hans.yaml up -d hans
+docker compose --profile hans -f compose.yaml -f compose.hans.yaml exec hans hans sandbox probe
+```
+
+The entrypoint creates `/data/hans.json` (mode 0600) with the `admin`
+account from `HANS_ADMIN_PASSWORD` when no config exists, then starts the
+server with `sandbox.runtime = "landlock"` (the image default, fail-closed).
+
+Expected: the probe prints JSON with `"ok": true` and `"abi" >= 1`.
+
+**If the probe reports `ok: false`: stop.** Do not "fix" it by setting
+`HANS_SANDBOX_RUNTIME=auto` or `local` in production — `local` is a
+filesystem-only development mode with no kernel boundary, and `auto` falls
+back silently-ish to it. The fallback decision is: fix the host/kernel/
+Docker configuration (Landlock-capable kernel, no seccomp profile blocking
+it), or do not deploy Hans on this host. Running unsandboxed is not an
+option this overlay offers.
+
+### 4. Service user, encryption key, provider — edit `hans.json` while stopped
+
+```sh
+docker compose --profile hans -f compose.yaml -f compose.hans.yaml stop hans
+docker volume inspect openchat_hans-data --format '{{.Mountpoint}}'   # <MP>
+```
+
+Edit `<MP>/hans.json` (keep mode 0600; Hans refuses a readable config):
+
+- **Service user.** Create the hash with a one-off container (works while
+  `hans` is stopped; the entrypoint passes through because the config now
+  exists):
+
+  ```sh
+  read -rs HANS_PW_INPUT
+   docker compose --profile hans -f compose.yaml -f compose.hans.yaml run --rm hans hans hash "$HANS_PW_INPUT"
+  unset HANS_PW_INPUT
+  ```
+
+  Secret-handling tradeoff, verified against the Hans CLI source: `hans hash`
+  takes the password **only as argv** — no stdin or environment form exists.
+  The leading space keeps the compose line out of shell history, `read -rs`
+  keeps the typed password off the terminal and out of history, and the
+  variable is unset afterwards; the value is still briefly visible in the
+  host/container process list for the one-off container's lifetime. If that
+  is unacceptable on your host, generate the hash on a trusted workstation
+  instead and paste only the printed hash (hashes are safe to copy). Owner
+  to confirm which side they run it on.
+  Add to `users[]`:
+  `{"username": "hans", "passwordHash": "<printed hash>", "role": "openchat"}`
+  (`HANS_USERNAME` in `.env` must match). The `openchat` role is created by
+  the seed script in the next step; a user naming an undefined role will not
+  start cleanly — run the seed before the next start.
+- **Encryption key (recommended).** Same one-off form — `keys generate`
+  takes no arguments and prints a fresh 32-byte key:
+  `docker compose --profile hans -f compose.yaml -f compose.hans.yaml run --rm hans hans keys generate`
+  Put the printed base64 into `encryption.key`. Without it the master key
+  derives from `config.secret`; rotating `secret` later makes existing rows
+  unreadable.
+- **Provider.** Set `provider` (`type`: `openai` | `anthropic` |
+  `system-one`/`jev` | `none` | `fake`; plus `baseUrl`, `model`, `apiKey`
+  as the type requires — see Hans' `docs/provider-formats.md`). A fresh
+  config has `"type": "none"`: the UI works, no model replies. The
+  `apiKey` sits in this 0600 file only; admins can later rotate it live via
+  `PUT /api/admin/providers/<modelId>/key` without a restart.
+
+Then seed the MCP entries (dry run first). Export **only** the two MCP
+token variables out of `.env` — never source the whole file into your shell
+(it would leave every stack secret in that shell's environment):
+
+```sh
+python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json --dry-run --shared-folder /workspace
+export ARTIFACT_MCP_TOKEN=$(sed -n 's/^ARTIFACT_MCP_TOKEN=//p' .env)
+export MEMORY_MCP_TOKEN=$(sed -n 's/^MEMORY_MCP_TOKEN=//p' .env)
+python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json --shared-folder /workspace
+unset ARTIFACT_MCP_TOKEN MEMORY_MCP_TOKEN
+```
+
+(The `sed` extraction is exact for the `openssl rand -hex 32` values step 1
+tells you to generate — hex only, no quoting or `$` to unescape.)
+
+This upserts `openchat-artifacts` and `openchat-memory` as `url` servers
+with bearer `auth` and `mcp:openchat-*` permissions, allows them for the
+`general` and `build` agents (never `plan`), creates the `openchat` role,
+and — with `--shared-folder /workspace` — lists the shared workspace volume
+under `sandbox.sharedFolders`. There is no python server entry, by design.
+
+**Workspace decision and residual risk.** Hans' per-user workspace lives
+under `/data/sandboxes/<user>/workspace`. Chat files live in the OpenChat
+`workspace`/`chat-files` volumes the BFF writes, and the overlay mounts
+`chat-files:/workspace/chats` into `hans` nested exactly as the base stack
+mounts it into `bff`/`opencode`/`toolbox`, so the agent sees the BFF's chat
+files at the same path. Listing `/workspace` as a shared folder is what
+lets agent `shell` commands reach those files — and shared folders are
+readable/writable by **every** Hans user, with no per-user mapping. That is
+acceptable only because this deployment is single-user; never point it at
+secrets, the database, or `hans.json` itself (Hans rejects those paths;
+the seed script also refuses the config file and its directory).
+
+**Live check the owner must run (cannot be proven from source):** whether
+the Landlock helper actually honours the nested `chat-files` mount when
+`/workspace` is the shared folder — i.e. whether a sandboxed command can
+traverse into `/workspace/chats` and read/write a BFF-written file. The
+helper receives the shared-folder paths from config, but nested-mount
+traversal under Landlock depends on the running kernel/container, so
+verify on the host with a real agent write into a chat's files before
+trusting the flow. If traversal fails, candidate causes include the
+Landlock ruleset not covering the nested mount point and the usual
+permission/ACL mismatch between the BFF's uid and Hans' per-user UIDs —
+diagnose on the live host, in that order.
+
+### 5. Render the plan, then start the stack
+
+```sh
+docker compose --profile hans -f compose.yaml -f compose.hans.yaml config --services
+# expected: artifact-host, artifact-tool, bff, documents, hans, memory-tool
+docker compose --profile hans -f compose.yaml -f compose.hans.yaml up -d
+docker compose --profile hans -f compose.yaml -f compose.hans.yaml ps
+```
+
+Expected: `hans`, both sidecars, `bff` and `artifact-host` healthy;
+`documents` running; **no `opencode` and no `code-host`** container (the
+`opencode` profile is off; `code-host` is parked by the overlay).
+
+### 6. Smoke test and acceptance checks
+
+The server smoke accepts a hans deployment (`mode: "hans"`):
+
+```sh
+OPENCHAT_SMOKE_URL=https://chat.example.com OPENCHAT_PASSWORD=... \
+  pnpm --filter @openchat/server run smoke:remote -- --heartbeat-ms 20000
+```
+
+(Substitute the real chat origin; `OPENCHAT_PASSWORD` via environment only,
+never the `--password` flag. Expected last line: `smoke: PASS`.)
+
+Then, in order:
+
+1. `curl -sI https://chat.example.com/healthz` → `200` (through your edge;
+   locally, `curl http://127.0.0.1:8787/healthz` on the BFF loopback port).
+2. Browser login at the chat origin with the OpenChat password.
+3. One chat round-trip against the configured provider (a `none` provider
+   answering with UI-only behaviour means step 4's provider block is wrong).
+4. MCP sidecars: query the inventory as `admin` without ever putting the
+   password in argv — build the Basic value from the `.env` variable in a
+   shell variable, pass only the base64 header, then unset it:
+
+   ```sh
+   export HANS_ADMIN_PASSWORD=$(sed -n 's/^HANS_ADMIN_PASSWORD=//p' .env)
+   ADMIN_B64=$(printf 'admin:%s' "$HANS_ADMIN_PASSWORD" | base64 -w0); unset HANS_ADMIN_PASSWORD
+   docker compose --profile hans -f compose.yaml -f compose.hans.yaml exec hans \
+     curl -s -H "Authorization: Basic $ADMIN_B64" http://127.0.0.1:8787/api/mcp/servers
+   unset ADMIN_B64
+   ```
+
+   Tradeoff: the base64 value is briefly visible in the host and container
+   process lists while the command runs (it is not the plaintext password);
+   rotate the admin password afterwards if that matters on your host.
+
+   Both servers should show connected with their tools; then ask the agent
+   to write an artifact and a memory fact and confirm both land (artifact
+   opens via its signed URL; the fact appears on the next memory read).
+5. Artifact signed-URL write/read verifies end to end (issue #66
+   acceptance), including after
+   `docker compose --profile hans -f compose.yaml -f compose.hans.yaml restart artifact-tool`.
+
+## Caddy / TLS
+
+Unchanged from [`20-remote-deploy.md`](20-remote-deploy.md): the host Caddy
+container on the external `webnet` network terminates TLS and is the only
+public listener; nothing in this stack publishes beyond loopback. The
+existing fragment proxies `chat.` and `artifacts.` to the BFF/artifact-host
+and refuses `/internal/*` at the edge — keep that refusal: the sidecars
+call the BFF directly on `backend`, never through Caddy.
+
+**Gap:** the committed Caddy fragment also has a `code.` block. On Hans
+there is no code surface (the overlay parks `code-host`), so a Hans
+reactivation should drop or leave dark the `code.` block — owner decision
+at fragment install time; do not proxy `code.` to a parked/absent service.
+
+## VPS reality check: what the remote overlay does not do yet
+
+`deploy/remote/compose.yaml` + `deploy.sh` remain OpenCode-shaped. This
+overlay is the committed-stack shape (named volumes, loopback ports). To
+reactivate `reisinger.pictures` on Hans, the following remote-side rework
+is still required (issue #66) — it is **not** silently handled by running
+`deploy/remote/deploy.sh` with `--profile hans`:
+
+- `deploy.sh` exports `COMPOSE_PROFILES=opencode`; a Hans deploy needs
+  `hans` (plus `artifacts/memory` sidecar builds) and must not enable
+  `opencode`.
+- `mount-disks.sh` creates five loopback disks
+  (artifacts/workspace/dind/memory/opencode-data) with the `disks-ready`
+  gate. Hans needs its own capped disk for `/data` (config, SQLite,
+  sandboxes) instead of, or beside, `opencode-data.img`; the gate and
+  `openchat-guard` markers must learn the new disk. Sizes are an owner
+  sizing decision against current free space/ RAM, re-measured in step 0.
+- `env-bootstrap.sh` copies the predecessor bcrypt and OpenCode secrets;
+  a Hans deploy bootstraps `HANS_*` (admin password, service-user
+  password, sidecar tokens) instead — generated on the host, never
+  committed, with the same `$$` escaping rule.
+- `seed-config.sh` writes OpenCode's `opencode.json`; the Hans equivalent
+  is `deploy/hans/seed-hans-mcp.py` against the Hans disk's `hans.json`
+  (step 4), run while `hans` is stopped.
+- `backup.sh` archives OpenCode paths; add the Hans disk (its `hans.json`
+  is a secret-bearing file — treat the archive as `.env`-grade).
+- Memory budget: follow the remote pattern (per-service `mem_limit` that
+  fits beside whatever else runs on the box); the overlay's local caps are
+  starting points, not the VPS budget.
+
+Until that rework lands, the honest VPS path is: run this overlay by hand
+per the runbook on a fresh stack directory, with the host Caddy fragment
+for `chat.`/`artifacts.` only.
+
+## Rollback
+
+Hans state is fresh-start data; rolling back never needs a data migration:
+
+```sh
+docker compose --profile hans -f compose.yaml -f compose.hans.yaml down
+# previous stack, unchanged:
+docker compose --profile opencode -f compose.yaml up -d
+```
+
+- Stop the Hans stack (profile + overlay files) and start the previous
+  release the normal way. The `hans-data` volume is left untouched — delete
+  it only when you are sure the Hans deployment is abandoned.
+- The BFF's `artifacts`, `workspace` and `chat-files` volumes are shared
+  with the previous stack and were never written by Hans itself; only
+  agent shell commands in the shared workspace folder could have added
+  files there — inspect before resuming on OpenCode if that matters.
+- If you installed a Caddy fragment for the Hans deployment, remove it the
+  staged way (`deploy/remote/caddy.sh --remove` validates before moving).
+
+## Backup and upgrade
+
+- **Backup:** the Hans disk/volume (`hans.json` + `hans.db` + sandboxes) is
+  the whole Hans state. Back it up at the same privilege as `.env`
+  (the config carries provider keys and MCP bearer tokens). The exact
+  volume-archive command is owner-to-confirm for the chosen docker root;
+  `backup.sh` does not cover it yet (gap above).
+- **Upgrade:** pull both repos (record both HEADs — the pair is the unit),
+  rebuild (`build hans artifact-tool memory-tool bff`), re-render
+  (`config --services`), then `up -d`. Re-run the seed script after a Hans
+  upgrade before starting (idempotent; refreshes entries if the URL/auth
+  shape changed). Re-run `hans sandbox probe` after any kernel/Docker
+  upgrade.
+
+## Troubleshooting
+
+| Symptom | Likely cause → check |
+| --- | --- |
+| Compose: `service "bff" depends on undefined service "hans"` | `--profile hans` missing (deliberate fail-closed). |
+| Chat/turns fail, BFF logs warn `Hans will answer 401` | `HANS_PASSWORD` ≠ the service user's password, or `HANS_USERNAME` mismatch. Re-check the `users[]` hash (step 4) and `.env`. |
+| `hans` container exits on boot | `docker compose --profile hans -f compose.yaml -f compose.hans.yaml logs hans`: config mode ≠ 0600, missing config without `HANS_ADMIN_PASSWORD`, service user naming the undefined `openchat` role (run the seed), or Landlock probe failure (step 3 — fix the host, do not downgrade the runtime). |
+| `GET /api/mcp/servers` shows a sidecar disconnected/`needs_auth` | Sidecar unhealthy, or bearer mismatch: `ARTIFACT_MCP_TOKEN`/`MEMORY_MCP_TOKEN` in `.env` vs the `auth` values the seed wrote into `hans.json` (re-run the seed with the current `.env`). |
+| Agent has no artifact/memory tools | Server not allowlisted for the session's agent (`plan` never gets MCP), tools pending-review after a change (admin approves in the Hans inventory/`…/tools/:tool/approve`), or the service user's role lacks the `mcp:openchat-*` permissions (seed not run / role edited away). |
+| Artifact write answers 401/403 from the BFF | Sidecar's `ARTIFACT_INTERNAL_TOKEN` ≠ BFF's. Memory twin: `MEMORY_INTERNAL_TOKEN`. |
+| Agent cannot write chat files in `/workspace/chats` | Live-check item from step 4 first: verify on the host whether the Landlock helper's ruleset covers the nested `chat-files` mount under the `/workspace` shared folder (not provable from source). Then check the mundane causes: BFF uid vs Hans per-user UID permissions/ACLs on the mounted volume. Do not `chmod 777` the tree. |
+| Chat UI works, model never replies | Provider is `none` (fresh config) or `provider` block is wrong — check `GET /api/me` provider status as admin and the `provider` keys in `hans.json`. |
+| `hans sandbox probe` → `"ok": false` | Kernel/Docker profile blocks Landlock. Stop; fix the host. Production must not fall back to `local` (see step 3). |
+
+## Known gaps (honest list)
+
+1. **Documents on Hans.** The `documents` REST service runs, but the
+   document/archive MCP tools belong to the python tool, which is not
+   registered on Hans by design. Template filling on this backend needs a
+   future documents MCP entry (issue #65 follow-up) — until then, say so
+   rather than implying the flow works.
+2. **Python tool.** Dropped on Hans (above). Sandboxed `shell` python is
+   the agent's only path; whether the Hans image even ships a Python
+   interpreter for it is owner-to-confirm on the built image.
+3. **Remote overlay rework.** `deploy/remote/*` (driver, disks, env
+   bootstrap, backup, Caddy `code.` block) is still OpenCode-shaped — see
+   the VPS reality check. The local overlay + this runbook are the
+   verified-shaped path today.
+4. **Published Hans image.** 0.9.0 is untagged in the tree this was written
+   against. Once the tag exists: `docker pull ghcr.io/all-the-rest/hans:0.9.0`
+   first (build is skipped only because the named image is then present
+   locally), then set `HANS_IMAGE` to that reference (owner to confirm).
+5. **Rootless Docker / user namespaces** (container-root ≠ host-root) are
+   recommended by Hans and remain an owner/host decision not made here.
+6. **Tests:** the sidecar HTTP transports (incl. the fail-closed token
+   guard) are unit-tested (`packages/artifact-tool/test/http.test.ts`,
+   `packages/memory-tool/test/http.test.ts`) and the seed script's shape is
+   pinned by spawning it on fixtures (`apps/server/test/hans-seed-config.test.ts`:
+   url-only entries, bearer auth, allowlists with `plan` stripped, role
+   permissions, 0600 mode, idempotent rerun, unknown-key preservation,
+   duplicate/shared-folder refusals); a live Hans handshake against the
+   sidecars is an owner-run step-6 check, not CI.

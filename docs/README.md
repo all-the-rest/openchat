@@ -71,5 +71,6 @@ folder (plus architecture and features).
 | [`implementation/14-deployment.md`](implementation/14-deployment.md) | Compose stack, tool runtime, guards, cutover |
 | [`implementation/16-release.md`](implementation/16-release.md) | Version source, changelog, images, release and rollback |
 | [`implementation/37-hans-backend.md`](implementation/37-hans-backend.md) | Hans backend behind `ChatBackend`: endpoint map, normalized events, tracked gaps |
+| [`implementation/38-hans-deployment.md`](implementation/38-hans-deployment.md) | Hans deploy artifacts: compose overlay, MCP sidecars, owner-run VPS runbook, gaps |
 | [`roadmap.md`](roadmap.md) | Phases and milestones |
 | [`decisions/`](decisions/) | Architecture Decision Records |
