@@ -7,11 +7,11 @@ import { BackendError } from "../src/errors"
 import {
   hansToolOutputIsError,
   normalizeAgents,
-  normalizeAutomation,
   normalizeMessages,
   normalizeSessionList,
   serializeArguments,
 } from "../src/hans-normalize"
+import { normalizeAutomation } from "../src/hans-schedules"
 import { hansBackend, jsonResponse } from "./hans-helpers"
 
 type Json = null | boolean | number | string | Json[] | { [key: string]: Json }

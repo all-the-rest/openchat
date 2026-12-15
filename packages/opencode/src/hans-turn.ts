@@ -5,8 +5,8 @@ import type { HansClient } from "./hans-client"
 import type { HansEvents } from "./hans-events"
 import { HansRun } from "./hans-run"
 import { readHansSse, yieldTurn } from "./hans-sse"
-import { asRecord, idText } from "./hans-normalize"
-import { normalizeQueuedPrompt } from "./hans-phase3"
+import { asRecord, boundedId, idText } from "./hans-records"
+import type { Sanitize } from "./hans-sanitize"
 
 export interface HansPromptDeps {
   client: HansClient
@@ -271,4 +271,21 @@ export async function runHansPrompt(
   })()
   void consume
   return result
+}
+
+function normalizeQueuedPrompt(
+  raw: unknown,
+  sanitize: Sanitize,
+): PromptResult {
+  const record = asRecord(raw)
+  const rawId =
+    record && record.status === "queued" ? idText(record.id) : undefined
+  const id = rawId ? boundedId(sanitize(rawId)) : undefined
+  if (!id) {
+    throw new BackendError(
+      "unavailable",
+      "Hans backend returned an invalid queue response",
+    )
+  }
+  return { messageID: id, queued: true }
 }

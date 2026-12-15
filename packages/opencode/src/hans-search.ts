@@ -1,14 +1,10 @@
 import type { SearchHit, SearchSource } from "@openchat/contracts"
-import { asRecord, idText } from "./hans-normalize"
+import { asRecord, finiteNumber, idText } from "./hans-records"
 import { truncateChars, type Sanitize } from "./hans-sanitize"
 import type { SearchOutcome } from "./index"
 
 /** Hans searches only workspace files and chat rows; web/apps stay absent. */
 export const HANS_SEARCH_SOURCES: readonly SearchSource[] = ["chats", "workspace"]
-
-function finiteNumber(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined
-}
 
 function cleanText(value: unknown, sanitize: Sanitize): string | undefined {
   if (typeof value !== "string") return undefined

@@ -18,9 +18,9 @@ the rollback path does not need one either.
 | Piece | Path | What it is |
 | --- | --- | --- |
 | Hans overlay | `compose.hans.yaml` | `hans` service + artifact/memory sidecars (profile `hans`), `bff` switched to `BACKEND_MODE=hans`, `code-host` parked |
-| Artifact sidecar image | `deploy/Dockerfile.artifact-tool`, `packages/artifact-tool/src/http.ts` | the artifact MCP tool over stateless HTTP JSON-RPC |
-| Memory sidecar image | `deploy/Dockerfile.memory-tool`, `packages/memory-tool/src/http.ts` | the memory MCP tool over the same transport |
-| Hans MCP seed | `deploy/hans/seed-hans-mcp.py` | upserts the two `url` servers + `openchat` role into `hans.json`, once/refresh, mode 0600, tokens never printed |
+| Artifact sidecar image | `deploy/Dockerfile.artifact-tool`, `packages/artifact-tool/src/http.ts` | the artifact MCP tool over stateless HTTP JSON-RPC (shared transport in `packages/mcp-http`) |
+| Memory sidecar image | `deploy/Dockerfile.memory-tool`, `packages/memory-tool/src/http.ts` | the memory MCP tool over the same shared transport |
+| Hans MCP seed | `deploy/hans/seed-hans-mcp.py` | upserts the two `url` servers + `openchat` role into `hans.json`, once/refresh, mode 0600, tokens never printed; `--check` verifies drift read-only |
 | Stack env template | `deploy/env.example` (Hans section) | every overlay variable; the root `.env.example` only documents the BFF-read subset |
 
 ## The overlay in one page
@@ -29,10 +29,13 @@ the rollback path does not need one either.
   `docker compose --profile hans -f compose.yaml -f compose.hans.yaml …`.
   Without `--profile hans` Compose refuses the merged project (`bff` depends
   on the profiled `hans` service) — deliberate fail-closed behaviour.
-- `hans` has **no published port** and no `edge` membership: only the BFF
-  (and Hans' own outbound MCP calls to the sidecars) reach it on `backend`.
-  Its healthcheck is the image's own probe (`GET /api/health`); the BFF
-  waits for `service_healthy`.
+- `hans` has **no published port** and no `edge` membership: the BFF reaches
+  it on `backend`, Hans' own outbound MCP calls reach the sidecars on the
+  internal `sidecars` network, and Hans keeps provider egress on `backend`.
+  The sidecars sit **only** on that internal network (no `backend`, no
+  egress): Hans and the BFF are its other members, and the sidecars call
+  only the BFF's `/internal/*` routes. Its healthcheck is the image's own
+  probe (`GET /api/health`); the BFF waits for `service_healthy`.
 - Tool code never runs inside the Hans process. The sidecars keep calling
   the BFF's `/internal/artifacts` and `/internal/memory` routes with their
   existing shared tokens, exactly as the in-OpenCode stdio tools did.
@@ -47,37 +50,33 @@ the rollback path does not need one either.
   owner-adjustable; the single binary plus its sandboxed commands share the
   container cgroup).
 
-### Hans image: local build, not a registry guess
+### Hans image: pinned published image, no local build
 
-Hans' release workflow publishes `ghcr.io/all-the-rest/hans:<version>` only
-on a version tag. The current Hans tree is 0.9.0 in development with no
-`v0.9.0` tag, and the published 0.8.0 predates endpoints this adapter needs
-(MCP admin/inventory, pause, inbox). The overlay therefore **builds from the
-sibling Hans checkout** by default:
+Hans v0.9.0 is published at `ghcr.io/all-the-rest/hans:0.9.0` (the first
+release carrying the endpoints this adapter needs); the overlay defaults
+`HANS_IMAGE` to that pinned reference and deliberately has **no `build:`**
+context, so a deploy cannot silently diverge from the pinned release:
 
 ```
-image: ${HANS_IMAGE:-openchat-hans:local}
-build:
-  context: ${HANS_BUILD_CONTEXT:-../hans}
+image: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.9.0}
+pull_policy: missing
 ```
 
-With both `build:` and `image:` present, Compose builds from the context
-whenever the named image is **absent locally**; the build is skipped only
-when that image already exists (the overlay pins `pull_policy: missing`).
-So once Hans tags 0.9.0, the published-image flow is: pull it first
-(`docker pull ghcr.io/all-the-rest/hans:0.9.0` — owner to confirm the tag
-exists and was built from the tree the adapter was verified against), then
-set `HANS_IMAGE` to the same reference. Never point this at `latest` or an
-invented registry URL. Record the Hans commit you built in your deploy
-notes; the adapter/overlay pair is only verified as a pair.
+`pull_policy: missing` pulls the image only when it is absent locally and
+never pulls over a locally present one. **Local-build override:** to run a
+Hans you built yourself, build your own tag from a Hans checkout
+(`docker build -t <tag> ../hans`), set `HANS_IMAGE` to that tag in `.env`,
+and record the Hans commit in your deploy notes. Never point this at
+`latest` or an invented registry URL; the adapter/overlay pair is only
+verified against the pinned release.
 
 ## Prerequisites (owner to confirm on the host)
 
-- Docker with Compose v2 (`docker compose version`), and enough RAM/disk for
-  the stack plus the Hans image build (cargo build in a throwaway stage —
-  the Hans Dockerfile caps itself at `CARGO_BUILD_JOBS=2`).
-- This repo and a Hans checkout as siblings (`../hans` or set
-  `HANS_BUILD_CONTEXT`), at the commits you intend to run.
+- Docker with Compose v2 (`docker compose version`), network access to pull
+  the pinned Hans image, and enough RAM/disk for the stack (a local-build
+  override additionally needs the Hans build's own headroom).
+- This repo at the commit you intend to run. (A sibling Hans checkout is
+  only needed for the local-build override above.)
 - Landlock available to containers on the host kernel — verified by the
   probe in step 3, not assumed.
 - The host facts measured for the previous deployment (48 GiB free,
@@ -87,8 +86,7 @@ notes; the adapter/overlay pair is only verified as a pair.
 ## Runbook (owner-run, in order)
 
 Paths below assume the stack directory is the OpenChat checkout with `.env`
-beside `compose.yaml`, Hans checked out beside it. Adjust once, then keep
-the commands verbatim.
+beside `compose.yaml`. Adjust once, then keep the commands verbatim.
 
 ### 1. Create the `.env` (host only, mode 0600) — before any Compose command
 
@@ -125,12 +123,14 @@ live in `/data/hans.json` — step 4.
 ### 2. Pull and build
 
 ```sh
-git pull            # in each checkout; record both HEADs
-docker compose --profile hans -f compose.yaml -f compose.hans.yaml build hans artifact-tool memory-tool bff artifact-host
+git pull            # record the HEAD you deploy
+docker pull ghcr.io/all-the-rest/hans:0.9.0   # pinned default; skip only under the HANS_IMAGE local-build override
+docker compose --profile hans -f compose.yaml -f compose.hans.yaml build artifact-tool memory-tool bff artifact-host
 ```
 
-Building `hans` compiles the sibling tree; building the sidecars builds
-only their two tool packages.
+Hans is pulled, never built by this overlay (`pull_policy: missing` also
+pulls it on `up` when absent); building the sidecars builds only their two
+tool packages plus the shared MCP transport package.
 
 ### 3. First boot: create the Hans config, then prove the sandbox
 
@@ -239,8 +239,20 @@ python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json --dry-run --shared-
 export ARTIFACT_MCP_TOKEN=$(sed -n 's/^ARTIFACT_MCP_TOKEN=//p' .env)
 export MEMORY_MCP_TOKEN=$(sed -n 's/^MEMORY_MCP_TOKEN=//p' .env)
 python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json --shared-folder /workspace
+python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json --check --shared-folder /workspace
 unset ARTIFACT_MCP_TOKEN MEMORY_MCP_TOKEN
 ```
+
+The `--check` run is the post-seed verification step: read-only, it compares
+the exported `.env` tokens and the seed expectations (both `url` servers with
+matching bearer `auth`, `general`/`build` allowlists with `plan` clean, the
+`openchat` role's grants, the shared folder, and config mode 0600) against
+`hans.json` and exits non-zero naming each drift — the token values themselves
+are never printed. Re-run it after any manual `hans.json` edit or token
+rotation in `.env` instead of trusting the file by eye. Note `--check` is
+deliberately stricter than the seeder: extra role grants (which seeding
+preserves with a warning) count as drift here — review and remove them
+rather than re-seeding them back in.
 
 (The `sed` extraction is exact for the `openssl rand -hex 32` values step 1
 tells you to generate — hex only, no quoting or `$` to unescape.)
@@ -340,7 +352,7 @@ container on the external `webnet` network terminates TLS and is the only
 public listener; nothing in this stack publishes beyond loopback. The
 existing fragment proxies `chat.` and `artifacts.` to the BFF/artifact-host
 and refuses `/internal/*` at the edge — keep that refusal: the sidecars
-call the BFF directly on `backend`, never through Caddy.
+call the BFF directly on the internal `sidecars` network, never through Caddy.
 
 **Gap:** the committed Caddy fragment also has a `code.` block. On Hans
 there is no code surface (the overlay parks `code-host`), so a Hans
@@ -409,12 +421,15 @@ docker compose --profile opencode -f compose.yaml up -d
   (the config carries provider keys and MCP bearer tokens). The exact
   volume-archive command is owner-to-confirm for the chosen docker root;
   `backup.sh` does not cover it yet (gap above).
-- **Upgrade:** pull both repos (record both HEADs — the pair is the unit),
-  rebuild (`build hans artifact-tool memory-tool bff`), re-render
-  (`config --services`), then `up -d`. Re-run the seed script after a Hans
-  upgrade before starting (idempotent; refreshes entries if the URL/auth
-  shape changed). Re-run `hans sandbox probe` after any kernel/Docker
-  upgrade.
+- **Upgrade:** pull this repo (record the HEAD), pull the pinned Hans image
+  (`docker pull ghcr.io/all-the-rest/hans:0.9.0`, or the tag your
+  `HANS_IMAGE` override names — a Hans version bump is an overlay edit to
+  the pin, reviewed like code), rebuild the OpenChat images (`build
+  artifact-tool memory-tool bff`), re-render (`config --services`), then
+  `up -d`. Re-run the seed script after a Hans upgrade before starting
+  (idempotent; refreshes entries if the URL/auth shape changed), followed
+  by its `--check` verification. Re-run `hans sandbox probe` after any
+  kernel/Docker upgrade.
 
 ## Troubleshooting
 
@@ -444,17 +459,22 @@ docker compose --profile opencode -f compose.yaml up -d
    bootstrap, backup, Caddy `code.` block) is still OpenCode-shaped — see
    the VPS reality check. The local overlay + this runbook are the
    verified-shaped path today.
-4. **Published Hans image.** 0.9.0 is untagged in the tree this was written
-   against. Once the tag exists: `docker pull ghcr.io/all-the-rest/hans:0.9.0`
-   first (build is skipped only because the named image is then present
-   locally), then set `HANS_IMAGE` to that reference (owner to confirm).
+4. **Published Hans image.** Resolved: the overlay pins
+   `ghcr.io/all-the-rest/hans:0.9.0` by default with no local build context
+   (see "Hans image" above). A future Hans release lands by editing that
+   pin deliberately, then re-verifying the adapter pair on the host.
 5. **Rootless Docker / user namespaces** (container-root ≠ host-root) are
    recommended by Hans and remain an owner/host decision not made here.
-6. **Tests:** the sidecar HTTP transports (incl. the fail-closed token
-   guard) are unit-tested (`packages/artifact-tool/test/http.test.ts`,
-   `packages/memory-tool/test/http.test.ts`) and the seed script's shape is
-   pinned by spawning it on fixtures (`apps/server/test/hans-seed-config.test.ts`:
-   url-only entries, bearer auth, allowlists with `plan` stripped, role
-   permissions, 0600 mode, idempotent rerun, unknown-key preservation,
-   duplicate/shared-folder refusals); a live Hans handshake against the
+6. **Tests:** the shared MCP HTTP transport (incl. token-required
+   construction and the fail-closed entrypoint guard) is unit-tested in
+   `packages/mcp-http/test/http.test.ts`, with per-sidecar integration kept
+   in `packages/artifact-tool/test/http.test.ts` and
+   `packages/memory-tool/test/http.test.ts`; the seed script's shape and its
+   `--check` drift detection are pinned by spawning it on fixtures
+   (`apps/server/test/hans-seed-config.test.ts`: url-only entries, bearer
+   auth, allowlists with `plan` stripped, role permissions, 0600 mode,
+   idempotent rerun, unknown-key preservation, duplicate/shared-folder
+   refusals, token-free drift failures); the overlay's pinned image and
+   internal sidecar network are pinned in
+   `apps/server/test/hans-compose.test.ts`; a live Hans handshake against the
    sidecars is an owner-run step-6 check, not CI.

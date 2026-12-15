@@ -1,0 +1,122 @@
+import type { SessionContext, SessionInfo } from "@openchat/contracts"
+import { BackendError } from "./errors"
+import type { HansClient } from "./hans-client"
+import type { SessionFlags } from "./index"
+import { normalizeSession, normalizeTokenUsage } from "./hans-normalize"
+import { requirePathID } from "./hans-policy"
+import { asRecord } from "./hans-records"
+
+/**
+ * Session-domain Hans operations the facade delegates to: pin/archive flags,
+ * pause/resume, plus the fork-boundary and context-read normalizers the
+ * facade's own session methods use. Bodies live here so lifecycle writes sit
+ * with the session domain instead of a phase surface.
+ */
+
+/**
+ * PATCHes only the flags the caller set; Hans rejects unknown fields and
+ * non-boolean values with its fixed 400, which the client maps to
+ * `invalid`. The response row is normalized like every session read. Agent
+ * tracking stays with the prompt/list paths: a flags write cannot change
+ * the session's agent, so there is nothing new to learn from its response.
+ */
+export async function setHansSessionFlags(
+  client: HansClient,
+  workspace: string,
+  sessionID: string,
+  flags: SessionFlags,
+): Promise<SessionInfo> {
+  // Dot-segment/empty ids are rejected before interpolation, as in pause:
+  // `".."` would collapse the path onto `/api/sessions` itself.
+  const sessionPath = requirePathID(sessionID, "A session id is required")
+  const body: Record<string, unknown> = {}
+  if (flags.pinned !== undefined) body.pinned = flags.pinned
+  if (flags.archived !== undefined) body.archived = flags.archived
+  if (Object.keys(body).length === 0) {
+    throw new BackendError("invalid", "At least one of pinned or archived is required")
+  }
+  const raw = await client.requestJson<unknown>(
+    "PATCH",
+    `/api/sessions/${encodeURIComponent(sessionPath)}`,
+    body,
+  )
+  const session = normalizeSession(raw, workspace, client.sanitize)
+  if (!session) {
+    throw new BackendError("unavailable", "Hans backend returned an invalid session")
+  }
+  return session
+}
+
+async function sessionPausedCall(
+  client: HansClient,
+  workspace: string,
+  sessionID: string,
+  action: "pause" | "resume",
+): Promise<SessionInfo> {
+  // Dot-segment/empty ids are rejected before interpolation: `".."` would
+  // collapse the path onto `/api/pause` instead of one session's pause.
+  const sessionPath = requirePathID(sessionID, "A session id is required")
+  const raw = await client.requestJson<unknown>(
+    "POST",
+    `/api/sessions/${encodeURIComponent(sessionPath)}/${action}`,
+    {},
+  )
+  const session = normalizeSession(raw, workspace, client.sanitize)
+  if (!session) {
+    throw new BackendError("unavailable", "Hans backend returned an invalid session")
+  }
+  return session
+}
+
+/**
+ * Pause/resume (#65): Hans takes an empty object body (any field is a
+ * strict 400) and answers the session row; both directions are idempotent
+ * on the host. While paused, Hans refuses new turns with its fixed 409,
+ * which the client already maps to `conflict` ("session is paused").
+ */
+export async function pauseHansSession(
+  client: HansClient,
+  workspace: string,
+  sessionID: string,
+): Promise<SessionInfo> {
+  return sessionPausedCall(client, workspace, sessionID, "pause")
+}
+
+export async function resumeHansSession(
+  client: HansClient,
+  workspace: string,
+  sessionID: string,
+): Promise<SessionInfo> {
+  return sessionPausedCall(client, workspace, sessionID, "resume")
+}
+
+/**
+ * Hans context read mapped to the two-field contract. The host's `streaming`
+ * flag (Hans `agent.is_busy`) or the adapter's local active run marks the
+ * session busy; non-boolean host values are treated as false.
+ */
+export function normalizeSessionContext(
+  raw: unknown,
+  localStreaming: boolean,
+): SessionContext {
+  const record = asRecord(raw)
+  const hostStreaming =
+    typeof record?.streaming === "boolean" ? record.streaming : false
+  return {
+    usage: normalizeTokenUsage(record?.usage),
+    streaming: hostStreaming || localStreaming,
+  }
+}
+
+/** Validates the contract's string boundary into Hans' positive integer id. */
+export function forkBeforeMessageId(beforeMessageID: string): number {
+  const trimmed = beforeMessageID.trim()
+  const parsed = /^\d+$/.test(trimmed) ? Number(trimmed) : Number.NaN
+  if (!Number.isSafeInteger(parsed) || parsed <= 0) {
+    throw new BackendError(
+      "invalid",
+      "Hans fork boundaries must be positive integer message ids",
+    )
+  }
+  return parsed
+}

@@ -21,6 +21,16 @@ this script only prepares the role it must carry.
 Usage:
   seed-hans-mcp.py --config /path/to/hans.json [--dry-run]
                    [--shared-folder /workspace]...
+  seed-hans-mcp.py --config /path/to/hans.json --check
+                   [--shared-folder /workspace]...
+
+`--check` is read-only verification: it compares the environment tokens
+and the seed expectations (servers, allowlists, role grants, shared
+folders, config mode) against the config and exits non-zero on any drift.
+Messages name servers/keys/env vars only — token values are never printed.
+`--check` is deliberately stricter than seeding: role grants beyond the
+two intended permissions — which the seeder preserves with a warning —
+count as drift here, forcing review/removal instead of silent carry-over.
 """
 
 import argparse
@@ -193,10 +203,113 @@ def seed(config: dict, tokens: dict[str, str], shared_folders: list[str]) -> boo
     return changed
 
 
+def check(config: dict, tokens: dict[str, str], shared_folders: list[str], config_path: str) -> list[str]:
+    """Compare config against env tokens + seed expectations. Token-free problems."""
+    problems: list[str] = []
+    mode = stat.S_IMODE(os.stat(config_path).st_mode)
+    if mode & 0o077:
+        problems.append(f"config mode {mode:04o} is group/other accessible; expected 0600")
+
+    mcp = config.get("mcp")
+    servers = mcp.get("servers") if isinstance(mcp, dict) else None
+    by_name: dict[str, dict] = {}
+    if not isinstance(servers, list):
+        problems.append("config key 'mcp.servers' is missing or not a list")
+        servers = []
+    for existing in servers:
+        if isinstance(existing, dict) and isinstance(existing.get("name"), str):
+            name = existing["name"]
+            if name in by_name:
+                problems.append(f"duplicate mcp server name in config: {name}")
+            else:
+                by_name[name] = existing
+
+    for spec in SERVERS:
+        entry = by_name.get(spec["name"])
+        if entry is None:
+            problems.append(f"mcp server {spec['name']} is missing")
+            continue
+        if entry.get("url") != spec["url"]:
+            problems.append(f"mcp server {spec['name']} url does not match expected {spec['url']}")
+        if entry.get("permission") != spec["permission"]:
+            problems.append(f"mcp server {spec['name']} permission does not match expected {spec['permission']}")
+        if entry.get("description") != spec["description"]:
+            problems.append(f"mcp server {spec['name']} description does not match the seeded value")
+        for key in ("command", "args", "env"):
+            if key in entry:
+                problems.append(f"mcp server {spec['name']} carries stdio {key}; expected url-only")
+        auth = entry.get("auth")
+        if isinstance(auth, dict):
+            # Seed writes exactly {"kind", "value"}; anything else is drift
+            # (a stray key could shadow how Hans reads the credential).
+            extra = sorted(set(auth) - {"kind", "value"})
+            if extra:
+                problems.append(
+                    f"mcp server {spec['name']} auth carries unexpected key(s): " + ", ".join(extra)
+                )
+        if not isinstance(auth, dict) or auth.get("kind") != "bearer":
+            problems.append(f"mcp server {spec['name']} auth is not bearer")
+        elif not tokens[spec["token_env"]]:
+            problems.append(f"{spec['token_env']} is not set in the environment")
+        elif auth.get("value") != tokens[spec["token_env"]]:
+            problems.append(f"mcp server {spec['name']} auth token does not match {spec['token_env']}")
+
+    agents = mcp.get("agents") if isinstance(mcp, dict) else None
+    if not isinstance(agents, dict):
+        problems.append("config key 'mcp.agents' is missing or not an object")
+        agents = {}
+    names = [spec["name"] for spec in SERVERS]
+    for agent in AGENTS:
+        allowlist = agents.get(agent)
+        if not isinstance(allowlist, list):
+            problems.append(f"agent {agent} allowlist is missing")
+            continue
+        for name in names:
+            if name not in allowlist:
+                problems.append(f"agent {agent} allowlist is missing {name}")
+    plan = agents.get("plan")
+    if isinstance(plan, list):
+        for name in names:
+            if name in plan:
+                problems.append(f"agent plan allowlist must not contain {name}")
+
+    roles = config.get("roles")
+    palette = roles.get(ROLE) if isinstance(roles, dict) else None
+    if not isinstance(palette, list):
+        problems.append(f"role {ROLE!r} is missing")
+    else:
+        intended = [spec["agent_permission"] for spec in SERVERS]
+        for grant in intended:
+            if grant not in palette:
+                problems.append(f"role {ROLE!r} is missing grant {grant}")
+        unexpected = sorted(
+            {item for item in palette if isinstance(item, str) and item not in intended}
+        )
+        if unexpected:
+            problems.append(
+                f"role {ROLE!r} grants unmanaged permission(s): " + ", ".join(unexpected)
+            )
+
+    if shared_folders:
+        sandbox = config.get("sandbox")
+        listed = sandbox.get("sharedFolders") if isinstance(sandbox, dict) else None
+        if not isinstance(listed, list):
+            listed = []
+        for folder in shared_folders:
+            if folder not in listed:
+                problems.append(f"shared folder {folder} is not listed in sandbox.sharedFolders")
+    return problems
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", required=True, help="path to hans.json")
     parser.add_argument("--dry-run", action="store_true", help="print the plan, write nothing")
+    parser.add_argument(
+        "--check",
+        action="store_true",
+        help="verify only: exit non-zero on drift between env/expectations and config (writes nothing; stricter than seeding: extra role grants are drift)",
+    )
     parser.add_argument(
         "--shared-folder",
         action="append",
@@ -227,7 +340,7 @@ def main() -> None:
     tokens: dict[str, str] = {}
     for spec in SERVERS:
         value = os.environ.get(spec["token_env"], "").strip()
-        if not value and not args.dry_run:
+        if not value and not args.dry_run and not args.check:
             die(f"{spec['token_env']} is not set in the environment")
         tokens[spec["token_env"]] = value
 
@@ -237,6 +350,15 @@ def main() -> None:
         die("config root is not a JSON object; refusing to guess")
 
     names = ", ".join(spec["name"] for spec in SERVERS)
+    if args.check:
+        problems = check(config, tokens, args.shared_folder, args.config)
+        if problems:
+            for problem in problems:
+                print(f"seed-hans-mcp: drift: {problem}", file=sys.stderr)
+            raise SystemExit(1)
+        print(f"config: ok {args.config}; servers verified [{names}]; token not shown")
+        return
+
     if args.dry_run:
         print(f"would: upsert url MCP servers [{names}] with bearer auth + role {ROLE!r}")
         print(f"would: allowlist [{names}] for agents {AGENTS} (never plan)")

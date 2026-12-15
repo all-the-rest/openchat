@@ -1,6 +1,7 @@
 import { EVENT } from "@openchat/contracts"
 import type { FormField, FormFieldOption, FormRequest } from "@openchat/contracts"
-import { asRecord, idText, serializeArguments } from "./hans-normalize"
+import { serializeArguments } from "./hans-normalize"
+import { asRecord, idText } from "./hans-records"
 import { sanitizeDeep, type Sanitize } from "./hans-sanitize"
 import type { HansFrame } from "./hans-sse"
 

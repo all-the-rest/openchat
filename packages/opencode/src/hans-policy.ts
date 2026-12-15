@@ -9,7 +9,7 @@ import type {
 import { CUSTOM_RULE_MODES } from "@openchat/contracts"
 import { BackendError } from "./errors"
 import type { HansClient } from "./hans-client"
-import { asRecord, idText } from "./hans-normalize"
+import { asRecord, finiteNumber, idText } from "./hans-records"
 import { identitySanitize, sanitizeDeep, truncateChars, type Sanitize } from "./hans-sanitize"
 
 /**
@@ -37,10 +37,6 @@ function cleanBounded(value: unknown, max: number, sanitize: Sanitize): string |
   return truncateChars(clean, max)
 }
 
-function finiteNumber(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined
-}
-
 function requireAgentID(agentID: string): string {
   const agent = agentID.trim()
   if (agent.length === 0) throw new BackendError("invalid", "An agent id is required")
@@ -53,8 +49,9 @@ function requireAgentID(agentID: string): string {
 
 /**
  * Trims one path id and rejects empty/dot-segment values before interpolation.
- * Exported for `hans-phase3`'s pause/resume call, which interpolates a
- * session id the same way: `.`/`..`/`""` must never become a path segment
+ * Exported for the session-domain pause/resume call (`hans-sessions.ts`),
+ * which interpolates a session id the same way: `.`/`..`/`""` must never
+ * become a path segment
  * (they would collapse `/api/sessions/../pause` onto `/api/pause`).
  */
 export function requirePathID(value: string, label: string): string {

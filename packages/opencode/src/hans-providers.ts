@@ -1,7 +1,7 @@
 import type { ProviderInfo } from "@openchat/contracts"
 import { BackendError } from "./errors"
-import { HansHttpError, type HansClient } from "./hans-client"
-import { asRecord, idText } from "./hans-normalize"
+import { isHansForbidden403, mapHans403, type HansClient } from "./hans-client"
+import { asRecord, idText } from "./hans-records"
 import type { Sanitize } from "./hans-sanitize"
 import type { ProviderKeyInput } from "./index"
 
@@ -62,7 +62,7 @@ export async function listHansProviders(client: HansClient): Promise<ProviderInf
   } catch (error) {
     // The BFF service user is normally not a Hans admin: hide the surface
     // instead of failing the first-run page.
-    if (error instanceof HansHttpError && error.status === 403) return []
+    if (isHansForbidden403(error)) return []
     throw error
   }
 }
@@ -85,12 +85,12 @@ export async function connectHansProviderKey(
       { apiKey: input.key },
     )
   } catch (error) {
-    if (error instanceof HansHttpError && error.status === 403) {
-      throw new BackendError(
-        "unsupported",
-        "Hans provider key updates require an admin service user (hans#60)",
-      )
-    }
+    const mapped = mapHans403(
+      error,
+      "unsupported",
+      "Hans provider key updates require an admin service user (hans#60)",
+    )
+    if (mapped) throw mapped
     throw error
   }
 }

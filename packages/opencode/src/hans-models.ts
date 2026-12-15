@@ -1,11 +1,8 @@
 import type { ModelInfo } from "@openchat/contracts"
 import type { HansClient } from "./hans-client"
-import { asRecord, hansModelInfo, idText } from "./hans-normalize"
+import { hansModelInfo } from "./hans-normalize"
+import { asRecord, finiteNumber, idText } from "./hans-records"
 import type { Sanitize } from "./hans-sanitize"
-
-function finiteNumber(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined
-}
 
 /**
  * Maps `GET /api/models` onto the picker contract. Hans rows are

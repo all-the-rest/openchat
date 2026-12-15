@@ -4,21 +4,21 @@ import type { BackendErrorCode } from "./errors"
 import { textPartID } from "./part-ids"
 import { HansDeltas } from "./hans-deltas"
 import type { HansFrame } from "./hans-sse"
-import { asRecord, idText, serializeArguments } from "./hans-normalize"
+import { serializeArguments } from "./hans-normalize"
+import { asRecord, idText } from "./hans-records"
 import { sanitizeDeep } from "./hans-sanitize"
 import { emitHansGateFrame } from "./hans-gate-frames"
 import { emitSubagentFrame, toolName, type ToolRunState } from "./hans-subagent"
 import type { HansRunOptions } from "./hans-run-types"
 
 /**
- * Translates one Hans SSE turn into normalized event envelopes. Provider
- * deltas (`text_delta`, `reasoning_delta`) stream text as it arrives; the
- * final whole `assistant` frame is still emitted by Hans, so its text is
- * suppressed for any message that already streamed text deltas. `tool_args_delta`
- * fragments accumulate per tool call and seed the final tool input when the
- * `tool_call` frame carries no full arguments. Ids leaving toward the browser
- * are sanitized fail-closed while internal maps keep raw frame ids. A run ends
- * once: `executionFailed`, `interrupted`, or `messageCompleted` + `executionSucceeded`.
+ * Translates one Hans SSE turn into normalized event envelopes. Provider deltas (`text_delta`,
+ * `reasoning_delta`) stream text as it arrives; the final `assistant` frame is still emitted
+ * by Hans, so its text is suppressed for any message that already streamed text deltas.
+ * `tool_args_delta` fragments accumulate per tool call and seed the final tool input when
+ * the `tool_call` frame carries no arguments. Ids leaving toward the browser are sanitized
+ * fail-closed while internal maps keep raw frame ids. A run ends once:
+ * `executionFailed`, `interrupted`, or `messageCompleted` + `executionSucceeded`.
  */
 export class HansRun {
   private started = false

@@ -1,7 +1,7 @@
 import type { AppServer, AppSkill, AppStatus } from "@openchat/contracts"
 import { BackendError } from "./errors"
-import { HansHttpError, type HansClient } from "./hans-client"
-import { asRecord, idText } from "./hans-normalize"
+import { mapHans403, type HansClient } from "./hans-client"
+import { asRecord, idText } from "./hans-records"
 import type { Sanitize } from "./hans-sanitize"
 import type { AppsSnapshot } from "./index"
 
@@ -116,12 +116,12 @@ export async function toggleHansApp(
       `/api/mcp/servers/${encodeURIComponent(server)}/${action}`,
     )
   } catch (error) {
-    if (error instanceof HansHttpError && error.status === 403) {
-      throw new BackendError(
-        "unsupported",
-        "Hans MCP toggles require an admin service user (hans#58)",
-      )
-    }
+    const mapped = mapHans403(
+      error,
+      "unsupported",
+      "Hans MCP toggles require an admin service user (hans#58)",
+    )
+    if (mapped) throw mapped
     throw error
   }
 }

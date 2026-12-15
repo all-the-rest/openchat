@@ -33,11 +33,13 @@ COPY packages/opencode/package.json ./packages/opencode/package.json
 COPY packages/artifact-tool/package.json ./packages/artifact-tool/package.json
 COPY packages/python-tool/package.json ./packages/python-tool/package.json
 COPY packages/memory-tool/package.json ./packages/memory-tool/package.json
+COPY packages/mcp-http/package.json ./packages/mcp-http/package.json
 
 RUN pnpm install --frozen-lockfile --prod --filter @openchat/artifact-tool...
 
 COPY tsconfig.base.json ./
 COPY packages/artifact-tool ./packages/artifact-tool
+COPY packages/mcp-http ./packages/mcp-http
 COPY packages/contracts ./packages/contracts
 
 USER node

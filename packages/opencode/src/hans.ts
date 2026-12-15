@@ -1,6 +1,6 @@
-import { scheduleEndsMillis } from "@openchat/contracts"
 import type {
   AgentInfo,
+  AutomationRun,
   EventEnvelope,
   Message,
   ModelInfo,
@@ -15,10 +15,11 @@ import type {
   CreateSessionInput,
   PromptInput,
   PromptResult,
+  SessionFlags,
 } from "./index"
 import { truncateChars, type Sanitize } from "./hans-sanitize"
 import { BackendError } from "./errors"
-import { HansClient, HansHttpError } from "./hans-client"
+import { HansClient } from "./hans-client"
 import type { FetchLike } from "./hans-client"
 import { HansEvents } from "./hans-events"
 import { HansGlobalEventsConsumer } from "./hans-global-events"
@@ -29,21 +30,25 @@ import { HansRun } from "./hans-run"
 import {
   forkBeforeMessageId,
   normalizeSessionContext,
-} from "./hans-phase3"
+  pauseHansSession,
+  resumeHansSession,
+  setHansSessionFlags,
+} from "./hans-sessions"
 import {
-  asRecord,
-  idText,
   normalizeAgents,
   normalizeMessages,
   normalizeSession,
   normalizeSessionList,
   MAX_SESSION_LIST,
 } from "./hans-normalize"
+import { asRecord, idText } from "./hans-records"
 import {
-  automationName,
-  automationSessionLinks,
-  isPromptAutomation,
-  normalizeAutomation,
+  createHansSchedule,
+  deleteHansSchedule,
+  listHansAutomationRuns,
+  listHansSchedules,
+  pauseHansSchedule,
+  resumeHansSchedule,
 } from "./hans-schedules"
 import { runHansPrompt } from "./hans-turn"
 
@@ -181,6 +186,18 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
     return requiredSession(raw, this.workspace, this.client.sanitize)
   }
 
+  async setSessionFlags(sessionID: string, flags: SessionFlags): Promise<SessionInfo> {
+    return setHansSessionFlags(this.client, this.workspace, sessionID, flags)
+  }
+
+  async pauseSession(sessionID: string): Promise<SessionInfo> {
+    return pauseHansSession(this.client, this.workspace, sessionID)
+  }
+
+  async resumeSession(sessionID: string): Promise<SessionInfo> {
+    return resumeHansSession(this.client, this.workspace, sessionID)
+  }
+
   async deleteSession(sessionID: string): Promise<void> {
     await this.client.requestJson<unknown>(
       "DELETE",
@@ -289,72 +306,27 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
   }
 
   async listSchedules(sessionID: string): Promise<Schedule[]> {
-    const body = await this.automationCall(() => this.fetchAutomations())
-    const data = asRecord(body)?.data
-    if (!Array.isArray(data)) return []
-    const schedules: Schedule[] = []
-    for (const item of data) {
-      const row = asRecord(item)
-      if (
-        !row ||
-        !automationSessionLinks(row).includes(sessionID) ||
-        !isPromptAutomation(item)
-      ) {
-        continue
-      }
-      const schedule = normalizeAutomation(item, sessionID, this.client.sanitize)
-      if (schedule) {
-        schedule.sessionID = this.client.sanitize(sessionID)
-        schedules.push(schedule)
-      }
-    }
-    return schedules
+    return listHansSchedules(this.client, sessionID, () => this.fetchAutomations())
   }
 
   async createSchedule(input: CreateScheduleInput): Promise<Schedule> {
-    const endsMs = scheduleEndsMillis(input.ends, this.now())
-    if (endsMs === undefined) {
-      throw new BackendError("invalid", "A schedule needs a resolvable end condition")
-    }
-    const name = automationName(input.prompt)
-    const raw = await this.automationCall(() =>
-      this.client.requestJson<unknown>("POST", "/api/automations", {
-        name,
-        sessionId: input.sessionID,
-        trigger: { type: "at", at: new Date(endsMs).toISOString() },
-        action: { type: "prompt", prompt: input.prompt },
-      }),
-    )
-    return this.requiredSchedule(raw, input.sessionID)
+    return createHansSchedule(this.client, input, this.now)
   }
 
   async pauseSchedule(id: string): Promise<Schedule> {
-    const raw = await this.automationCall(() =>
-      this.client.requestJson<unknown>(
-        "POST",
-        `/api/automations/${encodeURIComponent(id)}/pause`,
-      ),
-    )
-    return this.requiredSchedule(raw)
+    return pauseHansSchedule(this.client, id)
   }
 
   async resumeSchedule(id: string): Promise<Schedule> {
-    const raw = await this.automationCall(() =>
-      this.client.requestJson<unknown>(
-        "POST",
-        `/api/automations/${encodeURIComponent(id)}/resume`,
-      ),
-    )
-    return this.requiredSchedule(raw)
+    return resumeHansSchedule(this.client, id)
   }
 
   async deleteSchedule(id: string): Promise<void> {
-    await this.automationCall(() =>
-      this.client.requestJson<unknown>(
-        "DELETE",
-        `/api/automations/${encodeURIComponent(id)}`,
-      ),
-    )
+    await deleteHansSchedule(this.client, id)
+  }
+
+  async listAutomationRuns(scheduleID: string, limit?: number): Promise<AutomationRun[]> {
+    return listHansAutomationRuns(this.client, scheduleID, limit)
   }
 
   subscribe(signal?: AbortSignal): AsyncIterable<EventEnvelope> {
@@ -373,28 +345,5 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
     }
     request.then(clear, clear)
     return request
-  }
-
-  private async automationCall<T>(run: () => Promise<T>): Promise<T> {
-    try {
-      return await run()
-    } catch (error) {
-      if (error instanceof HansHttpError && error.status === 403) {
-        throw new BackendError("unsupported", "Hans automations are disabled")
-      }
-      throw error
-    }
-  }
-
-  private requiredSchedule(raw: unknown, fallbackSessionID = ""): Schedule {
-    const schedule = normalizeAutomation(
-      raw,
-      fallbackSessionID,
-      this.client.sanitize,
-    )
-    if (!schedule) {
-      throw new BackendError("unavailable", "Hans backend returned an invalid schedule")
-    }
-    return schedule
   }
 }

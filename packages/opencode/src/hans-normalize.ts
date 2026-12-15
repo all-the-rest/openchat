@@ -8,30 +8,8 @@ import type {
   ToolPart,
 } from "@openchat/contracts"
 import { textPartID } from "./part-ids"
+import { asRecord, finiteNumber, idText, stringValue } from "./hans-records"
 import { identitySanitize, sanitizeDeep, type Sanitize } from "./hans-sanitize"
-
-type UnknownRecord = Record<string, unknown>
-
-export function asRecord(value: unknown): UnknownRecord | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as UnknownRecord)
-    : undefined
-}
-
-/** Hans ids are strings for sessions and int64 numbers for messages. */
-export function idText(value: unknown): string | undefined {
-  if (typeof value === "string") return value.length > 0 ? value : undefined
-  if (typeof value === "number" && Number.isFinite(value)) return String(value)
-  return undefined
-}
-
-function finiteNumber(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined
-}
-
-function stringValue(value: unknown): string | undefined {
-  return typeof value === "string" ? value : undefined
-}
 
 /**
  * Maps a Hans `TokenUsage` payload only when every counter the contract
@@ -367,10 +345,3 @@ export function hansModelInfo(model: string): ModelInfo {
     default: true,
   }
 }
-
-export {
-  automationSessionLinks,
-  automationName,
-  isPromptAutomation,
-  normalizeAutomation,
-} from "./hans-schedules"

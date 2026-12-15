@@ -3,7 +3,7 @@ import type {
   BackgroundJobKind,
   BackgroundJobStatus,
 } from "@openchat/contracts"
-import { asRecord, idText } from "./hans-normalize"
+import { asRecord, finiteNumber, idText } from "./hans-records"
 import type { Sanitize } from "./hans-sanitize"
 
 const JOB_KINDS: readonly BackgroundJobKind[] = ["shell", "subagent", "image"]
@@ -31,10 +31,6 @@ function jobStatus(value: unknown): BackgroundJobStatus | undefined {
     default:
       return undefined
   }
-}
-
-function finiteNumber(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined
 }
 
 function cleanTitle(value: unknown, sanitize: Sanitize): string | undefined {

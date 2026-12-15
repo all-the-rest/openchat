@@ -192,4 +192,103 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
     mkdirSync(sibling)
     expect(seed(["--config", file, "--shared-folder", sibling]).status).toBe(0)
   })
+
+  it("--check verifies a seeded config read-only and token-free", () => {
+    const dir = temp("openchat-hans-seed-check-")
+    const file = writeConfig(dir, { users: [{ username: "admin", role: "admin" }] })
+    expect(seed(["--config", file, "--shared-folder", "/workspace"]).status).toBe(0)
+    const seeded = readFileSync(file, "utf8")
+
+    const result = seed(["--config", file, "--check", "--shared-folder", "/workspace"])
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain("ok")
+    expect(result.stdout).not.toContain(ARTIFACT_TOKEN)
+    expect(result.stdout).not.toContain(MEMORY_TOKEN)
+    expect(result.stderr).not.toContain(ARTIFACT_TOKEN)
+    expect(result.stderr).not.toContain(MEMORY_TOKEN)
+    // Read-only: the file is byte-identical after verification.
+    expect(readFileSync(file, "utf8")).toBe(seeded)
+  })
+
+  it("--check exits non-zero with token-free messages on every drift class", () => {
+    const dir = temp("openchat-hans-seed-drift-")
+    const file = writeConfig(dir, { users: [{ username: "admin", role: "admin" }] })
+    expect(seed(["--config", file, "--shared-folder", "/workspace"]).status).toBe(0)
+    const good = readFileSync(file, "utf8")
+    const PLANTED = "planted-wrong-token-value"
+    const restore = () => writeFileSync(file, good)
+    const driftCheck = (env: Record<string, string> = TOKENS) =>
+      seed(["--config", file, "--check", "--shared-folder", "/workspace"], env)
+
+    // Bearer token in hans.json no longer matches the environment.
+    const tokenDrift = JSON.parse(good) as SeededConfig
+    const artifacts = tokenDrift.mcp.servers.find((s) => s.name === "openchat-artifacts")!
+    ;(artifacts.auth as { value: string }).value = PLANTED
+    writeFileSync(file, `${JSON.stringify(tokenDrift, null, 2)}\n`)
+    const tokenResult = driftCheck()
+    expect(tokenResult.status).not.toBe(0)
+    expect(tokenResult.stderr).toContain("auth token does not match ARTIFACT_MCP_TOKEN")
+    expect(tokenResult.stderr).not.toContain(PLANTED)
+    expect(tokenResult.stderr).not.toContain(ARTIFACT_TOKEN)
+    expect(tokenResult.stderr).not.toContain(MEMORY_TOKEN)
+    restore()
+
+    // Role grant removed.
+    const roleDrift = JSON.parse(good) as SeededConfig
+    roleDrift.roles!.openchat = roleDrift.roles!.openchat!.filter(
+      (grant) => grant !== "mcp:openchat-memory",
+    )
+    writeFileSync(file, `${JSON.stringify(roleDrift, null, 2)}\n`)
+    const roleResult = driftCheck()
+    expect(roleResult.status).not.toBe(0)
+    expect(roleResult.stderr).toContain("missing grant mcp:openchat-memory")
+    restore()
+
+    // A sidecar re-added to the plan allowlist.
+    const planDrift = JSON.parse(good) as SeededConfig
+    planDrift.mcp.agents.plan = ["openchat-artifacts"]
+    writeFileSync(file, `${JSON.stringify(planDrift, null, 2)}\n`)
+    const planResult = driftCheck()
+    expect(planResult.status).not.toBe(0)
+    expect(planResult.stderr).toContain("plan allowlist must not contain openchat-artifacts")
+    restore()
+
+    // Shared folder dropped from the sandbox block.
+    const folderDrift = JSON.parse(good) as SeededConfig
+    folderDrift.sandbox!.sharedFolders = []
+    writeFileSync(file, `${JSON.stringify(folderDrift, null, 2)}\n`)
+    const folderResult = driftCheck()
+    expect(folderResult.status).not.toBe(0)
+    expect(folderResult.stderr).toContain("not listed in sandbox.sharedFolders")
+    restore()
+
+    // Seeded description edited away.
+    const descDrift = JSON.parse(good) as SeededConfig
+    const descServer = descDrift.mcp.servers.find((s) => s.name === "openchat-memory")!
+    descServer.description = "something else entirely"
+    writeFileSync(file, `${JSON.stringify(descDrift, null, 2)}\n`)
+    const descResult = driftCheck()
+    expect(descResult.status).not.toBe(0)
+    expect(descResult.stderr).toContain(
+      "mcp server openchat-memory description does not match the seeded value",
+    )
+    restore()
+
+    // Extra key smuggled into the auth object (seed writes exactly kind+value).
+    const authDrift = JSON.parse(good) as SeededConfig
+    const authServer = authDrift.mcp.servers.find((s) => s.name === "openchat-artifacts")!
+    ;(authServer.auth as Record<string, unknown>).type = "bearer"
+    writeFileSync(file, `${JSON.stringify(authDrift, null, 2)}\n`)
+    const authResult = driftCheck()
+    expect(authResult.status).not.toBe(0)
+    expect(authResult.stderr).toContain(
+      "mcp server openchat-artifacts auth carries unexpected key(s): type",
+    )
+    restore()
+
+    // Environment token missing entirely.
+    const envResult = driftCheck({ ARTIFACT_MCP_TOKEN: "" })
+    expect(envResult.status).not.toBe(0)
+    expect(envResult.stderr).toContain("ARTIFACT_MCP_TOKEN is not set")
+  })
 })

@@ -158,6 +158,15 @@ describe("hans session flags (#80)", () => {
     expect(calls[0]?.body).toEqual({ pinned: true })
   })
 
+  it("rejects dot-segment and empty session ids before any request", async () => {
+    const { backend, calls } = hansBackend(() => jsonResponse(SESSION_ROW))
+    for (const bad of ["..", ".", ""]) {
+      const error = await rejectsWith(backend.setSessionFlags(bad, { pinned: true }), "invalid")
+      expect(error.message).toContain("session id")
+    }
+    expect(calls).toHaveLength(0)
+  })
+
   it("rejects an empty update locally and maps the host 400 for unknown fields", async () => {
     const { backend, calls } = hansBackend(() =>
       jsonResponse({ message: "unknown field: pinned" }, 400),
@@ -240,6 +249,15 @@ describe("hans automation runs (#77)", () => {
       "http://hans.internal:8787/api/automations/aut-1/runs?limit=1",
       "http://hans.internal:8787/api/automations/aut-1/runs?limit=7",
     ])
+  })
+
+  it("rejects dot-segment and empty schedule ids before any request", async () => {
+    const { backend, calls } = hansBackend(() => jsonResponse({ data: [] }))
+    for (const bad of ["..", ".", ""]) {
+      const error = await rejectsWith(backend.listAutomationRuns(bad), "invalid")
+      expect(error.message).toContain("schedule id")
+    }
+    expect(calls).toHaveLength(0)
   })
 
   it("maps disabled automations to unsupported and unknown ones to not_found", async () => {

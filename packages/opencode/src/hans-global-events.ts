@@ -1,7 +1,7 @@
 import { EVENT } from "@openchat/contracts"
 import { BackendError } from "./errors"
 import type { HansClient } from "./hans-client"
-import { asRecord, idText } from "./hans-normalize"
+import { asRecord, idText } from "./hans-records"
 import type { Sanitize } from "./hans-sanitize"
 import { readHansSse, yieldTurn, type HansFrame } from "./hans-sse"
 

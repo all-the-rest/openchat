@@ -1,9 +1,10 @@
 import type { Server } from "node:http"
 import { afterEach, describe, expect, it } from "vitest"
-import { createMcpHttpServer, requireMcpHttpToken } from "../src/http"
+import { createMcpHttpServer, requireMcpHttpToken, type McpHttpOptions } from "../src/http"
 import { SERVER_NAME, type ToolHandler } from "../src/mcp"
 
 const call: ToolHandler = async () => ({ text: "ok", isError: false })
+const TOKEN = "artifact-sidecar-token-0123456789abcdef"
 
 const servers: Server[] = []
 
@@ -14,7 +15,7 @@ afterEach(async () => {
 })
 
 async function start(options: { token?: string } = {}): Promise<string> {
-  const server = createMcpHttpServer(call, options)
+  const server = createMcpHttpServer(call, { token: options.token ?? TOKEN })
   servers.push(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
@@ -34,7 +35,7 @@ function rpc(method: string, params?: unknown, ...rest: [unknown?]) {
 async function post(base: string, body: unknown, headers: Record<string, string> = {}) {
   return fetch(`${base}/mcp`, {
     method: "POST",
-    headers: { "content-type": "application/json", ...headers },
+    headers: { "content-type": "application/json", authorization: `Bearer ${TOKEN}`, ...headers },
     body: typeof body === "string" ? body : JSON.stringify(body),
   })
 }
@@ -85,6 +86,15 @@ describe("artifact MCP HTTP transport (issue #65)", () => {
     }
     expect(requireMcpHttpToken("x".repeat(32))).toBe("x".repeat(32))
     expect(requireMcpHttpToken(`  ${"y".repeat(32)}  `)).toBe("y".repeat(32))
+  })
+
+  it("cannot be constructed tokenless", () => {
+    for (const bad of [undefined, "", "   "]) {
+      const options = { token: bad } as unknown as McpHttpOptions
+      expect(() => createMcpHttpServer(call, options)).toThrow(
+        "MCP HTTP bearer token is required",
+      )
+    }
   })
 
   it("requires the configured bearer token when one is set", async () => {

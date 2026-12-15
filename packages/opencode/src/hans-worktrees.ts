@@ -1,7 +1,7 @@
 import type { CreateWorktreeRequest, WorktreeInfo } from "@openchat/contracts"
 import { BackendError } from "./errors"
 import { HansHttpError, type HansClient } from "./hans-client"
-import { asRecord } from "./hans-normalize"
+import { asRecord } from "./hans-records"
 import type { Sanitize } from "./hans-sanitize"
 import { WorktreeDirtyError } from "./worktree-errors"
 

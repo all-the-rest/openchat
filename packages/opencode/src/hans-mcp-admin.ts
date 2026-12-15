@@ -6,8 +6,8 @@ import type {
 } from "@openchat/contracts"
 import { APP_STATUSES } from "@openchat/contracts"
 import { BackendError } from "./errors"
-import { HansHttpError, type HansClient } from "./hans-client"
-import { asRecord, idText } from "./hans-normalize"
+import { HansHttpError, mapHans403, type HansClient } from "./hans-client"
+import { asRecord, idText } from "./hans-records"
 import { requireAppName } from "./hans-mcp"
 import { truncateChars, type Sanitize } from "./hans-sanitize"
 
@@ -26,12 +26,12 @@ async function adminCall<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run()
   } catch (error) {
-    if (error instanceof HansHttpError && error.status === 403) {
-      throw new BackendError(
-        "unsupported",
-        "Hans MCP server administration requires an admin service user (hans#62)",
-      )
-    }
+    const mapped = mapHans403(
+      error,
+      "unsupported",
+      "Hans MCP server administration requires an admin service user (hans#62)",
+    )
+    if (mapped) throw mapped
     throw error
   }
 }

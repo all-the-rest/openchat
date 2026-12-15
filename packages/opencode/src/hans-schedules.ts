@@ -1,27 +1,17 @@
 import type { AutomationRun, Schedule, ScheduleStatus } from "@openchat/contracts"
+import { scheduleEndsMillis } from "@openchat/contracts"
+import { BackendError } from "./errors"
+import { callHansAutomation, type HansClient } from "./hans-client"
+import type { CreateScheduleInput } from "./index"
+import { requirePathID } from "./hans-policy"
+import {
+  asRecord,
+  finiteNumber,
+  idText,
+  stringValue,
+  type UnknownRecord,
+} from "./hans-records"
 import { identitySanitize, type Sanitize } from "./hans-sanitize"
-
-type UnknownRecord = Record<string, unknown>
-
-function asRecord(value: unknown): UnknownRecord | undefined {
-  return value !== null && typeof value === "object" && !Array.isArray(value)
-    ? (value as UnknownRecord)
-    : undefined
-}
-
-function idText(value: unknown): string | undefined {
-  if (typeof value === "string") return value.length > 0 ? value : undefined
-  if (typeof value === "number" && Number.isFinite(value)) return String(value)
-  return undefined
-}
-
-function finiteNumber(value: unknown): number | undefined {
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined
-}
-
-function stringValue(value: unknown): string | undefined {
-  return typeof value === "string" ? value : undefined
-}
 
 const MAX_TITLE = 120
 const MAX_ERROR = 300
@@ -235,4 +225,130 @@ export function normalizeAutomationRuns(
     if (run) runs.push(run)
   }
   return runs
+}
+
+function requiredSchedule(
+  raw: unknown,
+  sanitize: Sanitize,
+  fallbackSessionID = "",
+): Schedule {
+  const schedule = normalizeAutomation(raw, fallbackSessionID, sanitize)
+  if (!schedule) {
+    throw new BackendError("unavailable", "Hans backend returned an invalid schedule")
+  }
+  return schedule
+}
+
+/**
+ * Automation transport (schedules and runs share the disabled-403 mapping
+ * via `callHansAutomation`). `fetchAutomations` is the facade's single-flight
+ * list read, injected so concurrent list calls still share one request.
+ */
+export async function listHansSchedules(
+  client: HansClient,
+  sessionID: string,
+  fetchAutomations: () => Promise<unknown>,
+): Promise<Schedule[]> {
+  const body = await callHansAutomation(() => fetchAutomations())
+  const data = asRecord(body)?.data
+  if (!Array.isArray(data)) return []
+  const schedules: Schedule[] = []
+  for (const item of data) {
+    const row = asRecord(item)
+    if (
+      !row ||
+      !automationSessionLinks(row).includes(sessionID) ||
+      !isPromptAutomation(item)
+    ) {
+      continue
+    }
+    const schedule = normalizeAutomation(item, sessionID, client.sanitize)
+    if (schedule) {
+      schedule.sessionID = client.sanitize(sessionID)
+      schedules.push(schedule)
+    }
+  }
+  return schedules
+}
+
+export async function createHansSchedule(
+  client: HansClient,
+  input: CreateScheduleInput,
+  now: () => number,
+): Promise<Schedule> {
+  const endsMs = scheduleEndsMillis(input.ends, now())
+  if (endsMs === undefined) {
+    throw new BackendError("invalid", "A schedule needs a resolvable end condition")
+  }
+  const name = automationName(input.prompt)
+  const raw = await callHansAutomation(() =>
+    client.requestJson<unknown>("POST", "/api/automations", {
+      name,
+      sessionId: input.sessionID,
+      trigger: { type: "at", at: new Date(endsMs).toISOString() },
+      action: { type: "prompt", prompt: input.prompt },
+    }),
+  )
+  return requiredSchedule(raw, client.sanitize, input.sessionID)
+}
+
+export async function pauseHansSchedule(
+  client: HansClient,
+  id: string,
+): Promise<Schedule> {
+  const raw = await callHansAutomation(() =>
+    client.requestJson<unknown>(
+      "POST",
+      `/api/automations/${encodeURIComponent(id)}/pause`,
+    ),
+  )
+  return requiredSchedule(raw, client.sanitize)
+}
+
+export async function resumeHansSchedule(
+  client: HansClient,
+  id: string,
+): Promise<Schedule> {
+  const raw = await callHansAutomation(() =>
+    client.requestJson<unknown>(
+      "POST",
+      `/api/automations/${encodeURIComponent(id)}/resume`,
+    ),
+  )
+  return requiredSchedule(raw, client.sanitize)
+}
+
+export async function deleteHansSchedule(
+  client: HansClient,
+  id: string,
+): Promise<void> {
+  await callHansAutomation(() =>
+    client.requestJson<unknown>(
+      "DELETE",
+      `/api/automations/${encodeURIComponent(id)}`,
+    ),
+  )
+}
+
+/**
+ * Automation run history. The 403-disabled mapping is the shared
+ * `callHansAutomation`; unknown automations stay the client's mapped
+ * `not_found`.
+ */
+export async function listHansAutomationRuns(
+  client: HansClient,
+  scheduleID: string,
+  limit?: number,
+): Promise<AutomationRun[]> {
+  // Dot-segment/empty ids are rejected before interpolation: `".."` would
+  // collapse the path onto `/api/automations/runs` instead of one schedule.
+  const schedulePath = requirePathID(scheduleID, "A schedule id is required")
+  const clamped = clampAutomationRunLimit(limit)
+  const body = await callHansAutomation(() =>
+    client.requestJson<unknown>(
+      "GET",
+      `/api/automations/${encodeURIComponent(schedulePath)}/runs?limit=${clamped}`,
+    ),
+  )
+  return normalizeAutomationRuns(asRecord(body)?.data, client.sanitize, clamped)
 }

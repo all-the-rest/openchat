@@ -11,10 +11,14 @@
 #   1. `bff` switches to BACKEND_MODE=hans against the in-stack `hans` service
 #      (Basic-auth service user from .env; no secret value lives here).
 #   2. `hans` (profile `hans`) replaces the profiled `opencode` service: leave
-#      the `opencode` profile off. Hans is reached only on `backend` — no
+#      the `opencode` profile off. Topology: the BFF reaches Hans on
+#      `backend`, Hans keeps provider egress on `backend`, and Hans reaches
+#      the sidecars over the internal `sidecars` network (point 3) — no
 #      published port, no edge membership.
-#   3. The artifact and memory MCP tools run as HTTP sidecars on `backend`
-#      (issue #65), keeping their BFF internal-route tokens. The python tool
+#   3. The artifact and memory MCP tools run as HTTP sidecars on the
+#      internal `sidecars` network only (issue #65; members: hans, bff and
+#      the two sidecars — Hans keeps provider egress via `backend`), keeping
+#      their BFF internal-route tokens. The python tool
 #      is deliberately absent: Hans MCP servers run outside its sandbox, so
 #      registering it there would be unsandboxed code execution. The
 #      headless `documents` service from the base file keeps running, but no
@@ -22,17 +26,16 @@
 #   4. `code-host` is parked behind a never-enabled profile: there is no code
 #      surface on the Hans backend.
 #
-# Hans image: built from the sibling Hans checkout (`../hans`, override with
-# HANS_BUILD_CONTEXT) and tagged locally, because the current Hans tree
-# (0.9.0 in development) has no published image yet — the release workflow
-# publishes ghcr.io/all-the-rest/hans only on a version tag, and 0.8.0
-# predates the endpoints this adapter needs. With both `build:` and
-# `image:`, Compose builds from the context whenever the named image is
-# absent locally; the build is skipped only when that image already exists
-# (built earlier or pulled). So once Hans tags 0.9.0, the published-image
-# flow is: pull it first (`docker pull ghcr.io/all-the-rest/hans:0.9.0`,
-# owner to confirm the tag exists), then set HANS_IMAGE to the same
-# reference. Never invent a registry tag.
+# Hans image: the pinned published image `ghcr.io/all-the-rest/hans:0.9.0`
+# is the default (the first release carrying the endpoints this adapter
+# needs), with `pull_policy: missing` so Compose pulls it only when absent
+# locally and never over a local image. There is deliberately no `build:`
+# context: deploys cannot silently diverge from the pinned release. To run
+# a locally built Hans instead, build your own tag from a Hans checkout
+# (`docker build -t <tag> ../hans`) and set HANS_IMAGE to that tag. Never
+# point this at `latest`, an invented registry tag, or a floating local
+# build you have not recorded; the adapter/overlay pair is verified
+# against the pinned release.
 #
 # The supervisor runs as root inside the container so sandbox commands get
 # dedicated per-user UIDs (the Hans image contract); Landlock still applies.
@@ -58,6 +61,11 @@ services:
       # hans mode the server never reads it, so it may stay empty here. The
       # parked code-host below would still demand it if its profile were on.
       OPENCODE_PASSWORD: ${OPENCODE_PASSWORD:-}
+    # Unions with the base networks: the BFF also joins the internal
+    # `sidecars` network so the sidecars' /internal/* calls reach it
+    # without the sidecars sitting on `backend`.
+    networks:
+      - sidecars
 
   code-host:
     profiles:
@@ -66,11 +74,8 @@ services:
   hans:
     profiles:
       - hans
-    build:
-      context: ${HANS_BUILD_CONTEXT:-../hans}
-      dockerfile: Dockerfile
-    image: ${HANS_IMAGE:-openchat-hans:local}
-    # Explicit default: build when absent, never pull over a local build.
+    image: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.9.0}
+    # Explicit: pull only when absent locally, never over a local override.
     pull_policy: missing
     restart: unless-stopped
     mem_limit: 2g
@@ -105,8 +110,9 @@ services:
       # --shared-folder); shared folders are readable/writable by every Hans
       # user — acceptable only because this deployment is single-user.
       - workspace:/workspace
-    # No `ports`: reachable only from the BFF and the MCP sidecars' clients
-    # (Hans itself) on `backend`.
+    # No `ports`: reachable from the BFF on `backend` and from Hans itself
+    # (its outbound MCP calls) on both `backend` and `sidecars`; provider
+    # egress stays on `backend`.
     expose:
       - "8787"
     healthcheck:
@@ -121,6 +127,7 @@ services:
       retries: 3
     networks:
       - backend
+      - sidecars
     logging:
       driver: json-file
       options:
@@ -165,8 +172,9 @@ services:
       timeout: 5s
       start_period: 15s
       retries: 3
+    # Internal sidecars network only: no `backend` membership, no egress.
     networks:
-      - backend
+      - sidecars
     logging:
       driver: json-file
       options:
@@ -209,8 +217,9 @@ services:
       timeout: 5s
       start_period: 15s
       retries: 3
+    # Internal sidecars network only: no `backend` membership, no egress.
     networks:
-      - backend
+      - sidecars
     logging:
       driver: json-file
       options:
@@ -219,3 +228,10 @@ services:
 
 volumes:
   hans-data:
+
+networks:
+  # Internal: no default route, so neither sidecar can egress (its only
+  # peer call is the BFF's /internal/* routes) and no `backend`/`edge`
+  # member except hans+bff can reach them. Hans keeps egress via `backend`.
+  sidecars:
+    internal: true

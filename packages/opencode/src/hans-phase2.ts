@@ -51,7 +51,7 @@ import {
   updateHansRule,
 } from "./hans-policy"
 import { hansPermissionDecision, normalizePermissions } from "./hans-gates"
-import { asRecord } from "./hans-normalize"
+import { asRecord } from "./hans-records"
 import { normalizeJobs } from "./hans-jobs"
 import { connectHansProviderKey, listHansProviders } from "./hans-providers"
 import { normalizeSearchOutcome } from "./hans-search"

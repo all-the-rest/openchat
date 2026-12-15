@@ -1,7 +1,8 @@
 import { EVENT } from "@openchat/contracts"
 import { textPartID } from "./part-ids"
 import type { HansFrame } from "./hans-sse"
-import { idText, serializeArguments } from "./hans-normalize"
+import { serializeArguments } from "./hans-normalize"
+import { idText } from "./hans-records"
 import { sanitizeDeep, type Sanitize } from "./hans-sanitize"
 
 export interface HansDeltaCallbacks {

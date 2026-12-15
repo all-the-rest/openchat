@@ -21,6 +21,41 @@ export class HansHttpError extends BackendError {
   }
 }
 
+/**
+ * The one central Hans 403 policy. Hans answers 403 both for disabled
+ * surfaces and for a non-admin service user, and carries no machine-readable
+ * error code yet, so every call site remaps through here instead of matching
+ * `status === 403` locally: `mapHans403` returns the site's mapped
+ * `BackendError`, or `null` when the failure is not a Hans 403 and the
+ * original error must propagate unchanged.
+ */
+export function isHansForbidden403(error: unknown): error is HansHttpError {
+  return error instanceof HansHttpError && error.status === 403
+}
+
+export function mapHans403(
+  error: unknown,
+  code: BackendErrorCode,
+  message: string,
+): BackendError | null {
+  return isHansForbidden403(error) ? new BackendError(code, message) : null
+}
+
+/**
+ * Runs one automations call, remapping a Hans 403 to the shared
+ * `unsupported` "automations are disabled" error every schedule/run surface
+ * has always answered. Any other failure propagates unchanged.
+ */
+export async function callHansAutomation<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run()
+  } catch (error) {
+    const mapped = mapHans403(error, "unsupported", "Hans automations are disabled")
+    if (mapped) throw mapped
+    throw error
+  }
+}
+
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
 export const DEFAULT_REQUEST_TIMEOUT_MS = 30_000

@@ -17,6 +17,7 @@
   },
   "dependencies": {
     "@openchat/contracts": "workspace:*",
+    "@openchat/mcp-http": "workspace:*",
     "esbuild": "^0.28.2",
     "preact": "^10.29.8",
     "tsx": "^4.23.15"

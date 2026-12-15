@@ -1,0 +1,20 @@
+{
+  "name": "@openchat/mcp-http",
+  "version": "2.5.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/http.ts"
+  },
+  "scripts": {
+    "build": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}

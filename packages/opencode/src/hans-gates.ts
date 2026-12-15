@@ -1,6 +1,7 @@
 import type { PermissionDecision, PermissionRequest } from "@openchat/contracts"
 import { BackendError } from "./errors"
-import { asRecord, idText, serializeArguments } from "./hans-normalize"
+import { serializeArguments } from "./hans-normalize"
+import { asRecord, idText } from "./hans-records"
 import { sanitizeDeep, type Sanitize } from "./hans-sanitize"
 
 /**
