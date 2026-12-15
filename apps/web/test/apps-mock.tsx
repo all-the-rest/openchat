@@ -1,4 +1,4 @@
-import type { AppServer, AppsResponse, ServerInfo } from "@openchat/contracts"
+import type { AppServer, AppsResponse, McpToolPolicy, ServerInfo } from "@openchat/contracts"
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
@@ -29,6 +29,24 @@ export const mock = {
   deleteHold: null as Promise<void> | null,
   /** When set, the next tools GET waits for it, then clears (sequencing). */
   toolsHold: null as Promise<void> | null,
+  /** Per-server tool rows of the detail panel (#71); seeded per test. */
+  toolStore: {} as Record<string, McpToolPolicy[]>,
+  /** Every per-tool request (refresh/approve/patch/run), in order. */
+  toolRequests: [] as Array<{ method: string; url: string; body: unknown }>,
+  /** One-shot failures for the per-tool endpoints. */
+  toolsFailure: null as Response | null,
+  patchFailure: null as Response | null,
+  approveFailure: null as Response | null,
+  refreshFailure: null as Response | null,
+  runFailure: null as Response | null,
+  /** Queued refresh answers (detail objects), consumed one per refresh. */
+  refreshQueue: [] as unknown[],
+  /** When set, runs answer this result payload instead of echoing arguments. */
+  runResult: null as unknown,
+  /** When set, the next PATCH waits for it, then clears (focus tests). */
+  patchHold: null as Promise<void> | null,
+  /** When set, the next run POST waits for it, then clears. */
+  runHold: null as Promise<void> | null,
 }
 
 export function resetMock(): void {
@@ -45,6 +63,49 @@ export function resetMock(): void {
   mock.testHold = null
   mock.deleteHold = null
   mock.toolsHold = null
+  mock.toolStore = {}
+  mock.toolRequests = []
+  mock.toolsFailure = null
+  mock.patchFailure = null
+  mock.approveFailure = null
+  mock.refreshFailure = null
+  mock.runFailure = null
+  mock.refreshQueue = []
+  mock.runResult = null
+  mock.patchHold = null
+  mock.runHold = null
+}
+
+/** One seeded tool row of the detail panel; defaults are an approved row. */
+export function toolRowData(
+  overrides: Partial<McpToolPolicy> & { name: string },
+): McpToolPolicy {
+  const row: McpToolPolicy = {
+    server: "filesystem",
+    description: "",
+    classification: "unknown",
+    enabled: false,
+    mode: "ask",
+    pending: false,
+    approved: true,
+    status: "approved",
+    ...overrides,
+  }
+  if (row.pending && overrides.status === undefined) row.status = "pending-review"
+  return row
+}
+
+/** The detail envelope the tools endpoints answer with. */
+export function toolDetailData(name: string, tools: McpToolPolicy[]) {
+  return {
+    name,
+    status: "ready",
+    protocolVersion: "fake-1",
+    eventsCapable: false,
+    disabled: false,
+    description: null,
+    tools,
+  }
 }
 
 export function mockJson(body: unknown, status = 200, headers: HeadersInit = {}): Response {
@@ -90,13 +151,110 @@ export function installFetchMock(): void {
       }
       return mockJson({ name, description: body.description ?? null, transport: "url", status: "disabled", managedBy: "api" }, 201)
     }
+    const storeOf = (name: string): McpToolPolicy[] => {
+      if (!mock.toolStore[name]) {
+        mock.toolStore[name] = [
+          {
+            server: name,
+            name: "ping",
+            description: "Fake connectivity probe tool.",
+            classification: "read",
+            enabled: false,
+            mode: "ask",
+            pending: true,
+            approved: false,
+            status: "pending-review",
+            inputSchema: { type: "object", properties: {} },
+          },
+        ]
+      }
+      return mock.toolStore[name] as McpToolPolicy[]
+    }
+    const detailOf = (name: string) => toolDetailData(name, storeOf(name).map((t) => ({ ...t })))
+    const recordTool = (body: unknown) => {
+      mock.toolRequests.push({ method, url, body })
+    }
+    const jsonBody = () => JSON.parse(String(init?.body ?? "{}")) as Record<string, unknown>
+
     const tools = /^\/api\/apps\/([^/]+)\/tools$/.exec(url)
     if (tools && method === "GET") {
       if (mock.toolsHold !== null) { const hold = mock.toolsHold; mock.toolsHold = null; await hold }
       if (mock.toolsQueue.length > 0) { const next = mock.toolsQueue.shift(); return next instanceof Response ? next : mockJson(next) }
-      const name = decodeURIComponent(tools[1] ?? "")
-      const tool = { server: name, name: "ping", description: "Fake connectivity probe tool.", classification: "read", enabled: false, mode: "ask", pending: true, approved: false, status: "pending-review" }
-      return mockJson({ name, status: "ready", protocolVersion: "fake-1", eventsCapable: false, disabled: false, description: null, tools: [tool] })
+      if (mock.toolsFailure) return mock.toolsFailure
+      return mockJson(detailOf(decodeURIComponent(tools[1] ?? "")))
+    }
+    const refresh = /^\/api\/apps\/([^/]+)\/tools\/refresh$/.exec(url)
+    if (refresh && method === "POST") {
+      recordTool(null)
+      if (mock.refreshFailure) return mock.refreshFailure
+      const name = decodeURIComponent(refresh[1] ?? "")
+      if (mock.refreshQueue.length > 0) {
+        const next = mock.refreshQueue.shift()
+        if (next instanceof Response) return next
+        const detail = next as { tools?: McpToolPolicy[] }
+        mock.toolStore[name] = (detail.tools ?? []).map((t) => ({ ...t }))
+        return mockJson(next)
+      }
+      return mockJson(detailOf(name))
+    }
+    const approve = /^\/api\/apps\/([^/]+)\/tools\/approve$/.exec(url)
+    if (approve && method === "POST") {
+      const body = jsonBody()
+      recordTool(body)
+      if (mock.approveFailure) return mock.approveFailure
+      const name = decodeURIComponent(approve[1] ?? "")
+      const tools = storeOf(name)
+      const mark = (row: McpToolPolicy) => {
+        row.pending = false
+        row.approved = true
+        row.status = "approved"
+      }
+      if (body.all === true) {
+        tools.forEach(mark)
+      } else if (Array.isArray(body.tools)) {
+        for (const wanted of body.tools as string[]) {
+          const row = tools.find((t) => t.name === wanted)
+          if (!row) return mockError(404, "not_found")
+          mark(row)
+        }
+      } else {
+        return mockError(400, "invalid_request")
+      }
+      return mockJson(detailOf(name))
+    }
+    const run = /^\/api\/apps\/([^/]+)\/tools\/([^/]+)\/run$/.exec(url)
+    if (run && method === "POST") {
+      const body = jsonBody()
+      recordTool(body)
+      if (mock.runHold !== null) { const hold = mock.runHold; mock.runHold = null; await hold }
+      if (mock.runFailure) return mock.runFailure
+      const name = decodeURIComponent(run[1] ?? "")
+      const toolName = decodeURIComponent(run[2] ?? "")
+      const row = storeOf(name).find((t) => t.name === toolName)
+      if (!row) return mockError(404, "not_found")
+      if (row.pending || !row.enabled || row.mode === "block") return mockError(409, "conflict")
+      if (row.mode === "ask" && body.approved !== true) return mockError(409, "conflict")
+      return mockJson({
+        server: name,
+        tool: toolName,
+        ok: true,
+        result: mock.runResult !== null ? mock.runResult : { arguments: body.arguments },
+      })
+    }
+    const patch = /^\/api\/apps\/([^/]+)\/tools\/([^/]+)$/.exec(url)
+    if (patch && method === "PATCH") {
+      const body = jsonBody()
+      recordTool(body)
+      if (mock.patchHold !== null) { const hold = mock.patchHold; mock.patchHold = null; await hold }
+      if (mock.patchFailure) return mock.patchFailure
+      const name = decodeURIComponent(patch[1] ?? "")
+      const toolName = decodeURIComponent(patch[2] ?? "")
+      const row = storeOf(name).find((t) => t.name === toolName)
+      if (!row) return mockError(404, "not_found")
+      if (row.pending && body.enabled === true) return mockError(409, "conflict")
+      if (typeof body.enabled === "boolean") row.enabled = body.enabled
+      if (body.mode === "allow" || body.mode === "ask" || body.mode === "block") row.mode = body.mode
+      return mockJson({ ...row })
     }
     const probe = /^\/api\/apps\/([^/]+)\/(test|reconnect)$/.exec(url)
     if (probe && method === "POST") {

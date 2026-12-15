@@ -153,7 +153,9 @@ describe("apps page", () => {
     expect(within(servers).getByRole("button", { name: "Connect epsilon" })).toBeEnabled()
 
     const disabled = rowOf("gamma")
-    expect(within(disabled).queryByRole("button")).toBeNull()
+    // No connect/disconnect affordance for a host-disabled row; the tools
+    // toggle (#71) is inventory, not a lifecycle action.
+    expect(within(disabled).queryByRole("button", { name: /Connect|Disconnect/ })).toBeNull()
     expect(within(disabled).getByText("Disabled in the host configuration.")).toBeInTheDocument()
 
     expect(within(servers).getByText("Handshake refused")).toBeInTheDocument()

@@ -18,9 +18,9 @@ error instead of disappearing.
 | Connect / disconnect one server | yes — `experimental.mcp.connect` / `disconnect` |
 | Hide the surface when the host cannot answer | yes — `/api/info` carries `apps.available` |
 | App hits in search link to `/apps` | yes |
-| Tools per server, running a tool | **no — the pinned client has no such API** |
+| Tools per server, enable/mode, refresh+approve, running a tool | yes — Hans/fake detail routes; the pinned live client has none, so live renders no toggle |
 
-### Why there is no tools section
+### Why the live host has no tools section
 
 `@opencode/client@2.3.0` exposes `mcp.list`, `mcp.resource.catalog`,
 `skill.list` and `experimental.mcp.{add,remove,connect,disconnect,client.token}`
@@ -31,11 +31,14 @@ commented as reserved because the pinned client cannot list a server's tools.
 
 Consequences, chosen deliberately:
 
-- the page renders **no** tools section, no placeholder and no "coming soon";
-- no endpoint exists that could run a tool, so nothing can be permission-gated
-  because nothing can be invoked;
+- on a live host the page renders **no** tools toggle, no placeholder and
+  no "coming soon" (the F2 capability map); a runtime `501` learned on
+  Hans withdraws the toggle for the rest of the session;
 - a search hit can still carry `appKind: "tool"` if a future host sends one;
-  the UI renders the existing kind label and nothing else.
+  the UI renders the existing kind label and nothing else. Running a tool
+  from a search hit or a composer `@`-mention is **not** wired (#71 scope
+  decision): the reserved hit is a label only today, and the run surface
+  lives in the server detail until the search/composer wave.
 
 Backend wave note (OpenChat #70/#71): the Hans and fake adapters expose
 create/test/reconnect/delete and per-tool list/refresh/approve/patch/run
@@ -60,12 +63,56 @@ dialog are the mitigations. Browser-marked rows say
 "Added from this browser."; everything else — operator rows, the internal
 sidecar entries — shows the host-owner note and no Remove. The page
 re-reads after every action.
-Per-tool enable/approve/run and Refresh stay with #71: no inventory
-controls are rendered here yet. Capability honesty follows the chat pin
+Capability honesty follows the chat pin
 precedent: the live host (`serverMode` from `/api/info`) keeps create/
 delete but loses Test/Reconnect/tools preview, and any capability that
 answers `unsupported` at call time (e.g. a non-admin Hans service user)
 is un-offered for the rest of the session.
+
+UI wave (#71, this page): every server row gains a **Tools** toggle
+(`aria-expanded`/`aria-controls`, ScheduleRuns precedent) when the
+capability map offers the inventory. The panel loads lazily on first
+expand and stays cached per row; loading, failed-with-Retry and
+genuinely-empty states are distinct, and a learned `501` withdraws the
+toggle session-wide (focus parks on the row badge first). Each tool row
+shows the name, the host description as clamped plain text, the
+classification exactly as reported (`read`/`write`, otherwise the
+localised "unknown" — never guessed or upgraded), an enable toggle and
+the permission mode (`allow`/`ask`/`block`, the backend vocabulary
+unrenamed) with its exact effective rule sentence, e.g. "write_file ·
+write · asks before acting"; write rows carry the ask-by-default note
+and read rows set to ask carry the still-gated note. No action is
+optimistic: local state is replaced only by the host's refreshed detail
+(refresh/approve) or policy row (patch) — which is also what keeps the
+panel inside the shared 10-per-minute BFF action budget that the GET
+tools route counts against. Disabled and pending tools offer no Run.
+**Refresh** re-discovers and diffs against the held snapshot
+(`toolDiff.ts`: added/changed/removed, changed including a new
+pending-review flag, a description/classification/schema change, or a
+fingerprint change); the diff renders as an inline review region (no
+modal) beside the inventory, and every pending tool carries an explicit
+owner approval (`approveMcpTools`, per tool or all pending). Approving
+clears pending only — it never enables; the copy says so and the
+toggle stays separate. **Run** generates its form from the tool's
+input schema for the shapes the page can honestly enter (flat
+string/number/boolean/string-enum properties); anything else — nested
+objects, arrays, a host-truncated schema marker — gets an honest
+"cannot be entered here" note and no fake form. Results render as
+bounded plain text, errors by fixed code only. The run itself is
+permission-gated host-side and the page never sends `approved`: an
+`allow` tool executes, an `ask` tool is refused and the copy says
+approval happens through the permissions area (#73), a `block` write
+tool is refused with the blocked wording — the `409`s are told apart
+by the tool's mode in the last host read, never by upstream text; any
+refusal (or `404`) then re-reads the inventory and the wording follows
+the refreshed row when that re-read succeeds, with the local mode only
+as fallback. A failed re-read says so in the panel status with an
+inline retry, and a tool that vanished host-side is named there. The
+fake's deterministic
+refresh fixture (`fake-mcp-refresh.ts`) makes the first `filesystem`
+refresh add `list_directory`, change `write_file` (pending, disabled,
+approved description retained) and drop `stat_file`; later refreshes
+are plain re-reads.
 
 Closing this needs an upstream API (a newer `@opencode/client`, its own spike,
 and a re-pin). It is tracked on #15, not silently dropped.
@@ -74,15 +121,22 @@ and a re-pin). It is tracked on #15, not silently dropped.
 
 ```
 packages/contracts/src/apps.ts         AppStatus, AppServer, AppSkill,
-                                       AppsResponse, AppsSurfaceInfo
+                                       AppsResponse, AppsSurfaceInfo,
+                                       McpServerTools/McpToolPolicy (#71)
                                        (re-exported from index.ts)
 packages/opencode/src/index.ts         AppsSnapshot + three port methods
 packages/opencode/src/live-apps.ts     mcp.list + skill.list, one round
 packages/opencode/src/fake-apps.ts     the fake's inventory + transitions
+packages/opencode/src/fake-mcp-inventory.ts  fake admin/tool state (#70/#71)
+packages/opencode/src/fake-mcp-refresh.ts    deterministic refresh change
 apps/server/src/apps-cache.ts          one 10 s snapshot for routes and /api/info
 apps/server/src/apps.ts                /api/apps, connect, disconnect
-apps/web/src/apps/*                    the /apps page
+apps/server/src/mcp-routes.ts          admin + per-tool BFF routes (#70/#71)
+apps/web/src/apps/*                    the /apps page, incl. ServerTools,
+                                       ToolPolicyRow, ToolRunForm, ToolReview,
+                                       toolDiff.ts, toolRunForm.ts (#71)
 apps/web/src/api/client.ts             apps(), connectApp(), disconnectApp()
+apps/web/src/api/mcpApps.ts            MCP admin + per-tool endpoints
 ```
 
 ## Data
@@ -209,6 +263,13 @@ text.
   shortly), unavailable (the host did not answer).
 - Skills show name, description and an `Auto` badge for `autoinvoke`; there is
   nothing to connect.
+- Where the capability map offers it, each server row carries a **Tools**
+  toggle (see UI wave #71 above): inventory with classification and
+  enable state, per-tool enable toggle and permission mode with its
+  exact rule, Refresh with the inline added/changed/removed review and
+  owner approval, and a schema-generated run form for enabled tools.
+  The toggle is absent on hosts that cannot list tools — never a
+  placeholder row claiming an empty inventory.
 - States: loading, failed with Retry, and independent empty states for servers
   and skills. An unavailable answer that appears after `/api/info` already said
   yes renders the unavailable notice instead of an empty page.
@@ -249,9 +310,15 @@ End-to-end coverage).
 
 ## Known limitations
 
-- **No tool runs yet** — the add flow previews discovered tools read-only;
-  approving, enabling and running them is #71. The pinned live client
-  cannot list tools at all, so there the preview says so instead.
+- **Ask-mode runs stop at the approval surface (#73).** The detail page
+  submits runs without `approved`, so an `ask` tool is refused and the
+  refusal copy points at the permissions area; completing such a run
+  needs the #73 approval queue, not a claim of approval typed here.
+- **No run from search hits or the composer.** `appKind: "tool"` hits
+  remain reserved labels; running a tool is only offered in the server
+  detail until a search/composer wave wires it.
+- **The pinned live client cannot list tools at all**, so there the
+  detail toggle is absent and the add-flow preview says so instead.
 - **`available` follows the probe.** A host outage makes `/api/info` report
   `apps.available: false`, so the navigation entry disappears until the host
   answers again. That is the honest state (the page would otherwise show an
@@ -292,6 +359,18 @@ End-to-end coverage).
   code-specific failures, skills with the Auto badge, empty states, loading,
   failed list with Retry, unavailable redirect, nav gating, search hit link,
   accessible action names.
+- `apps/web` tools (#71): inventory render with known/unknown
+  classification and the pending-review gate, toggle persisted from the
+  host answer with focus restored after settle (no optimistic flip while
+  held), refresh diff groups + approve-without-enable, mode change with
+  the exact rule text, run forms for string/number/boolean/enum schemas,
+  ask/block run refusals pinned to the backend 409 contract, plain-text
+  results (host HTML never parsed), sanitised run errors, unsupported
+  inventory learned away, live toggle absent, unsupported schema note.
+- fake refresh (#71): the first `filesystem` refresh adds `list_directory`,
+  changes `write_file` to pending/disabled with its approved description
+  retained, drops `stat_file`; approval clears pending without enabling
+  and a second refresh is stable.
 
 ## End-to-end coverage
 
@@ -314,6 +393,14 @@ browser:
 - a deep link to `/apps` lands on the page inside the app shell, with the
   sidebar present and the entry marked `aria-current="page"`.
 
+- the #71 detail flow, in two serial tests so each stays inside the shared
+  10-per-minute action budget: expand `filesystem` → tools listed →
+  toggle `read_file` off/on → Refresh shows the added/changed/removed
+  review → approve all pending (still disabled) → enable `write_file`;
+  then permission `read_file` to ask and back, run the read tool with its
+  schema argument and see the plain result, set `write_file` to block
+  and confirm its run is refused with no result.
+
 The inventory is the fake's fixture (`packages/opencode/src/fake-apps.ts`): no
 real MCP server is contacted and no credential is involved. That inventory is
 process-wide while Playwright runs four workers, so the two tests that read or
@@ -331,6 +418,7 @@ list and Retry, which the browser suite does not make wait on a stalled read.
 
 ## Not in scope
 
-Running tools, tool permissions, OAuth for `needs_auth` servers (that stays in
+Completing `ask`-mode runs (the #73 approval queue), running tools from
+search hits or composer mentions, OAuth for `needs_auth` servers (that stays in
 OpenCode's own UI / the Code surface), editing server configuration, and
 multiple workspaces.

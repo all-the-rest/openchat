@@ -168,6 +168,8 @@ describe("server lifecycle", () => {
     expect(within(row).getByRole("button", { name: "Connect pg" })).toBeInTheDocument()
     expect(within(row).queryByRole("button", { name: /Test pg/ })).toBeNull()
     expect(within(row).queryByRole("button", { name: /Reconnect pg/ })).toBeNull()
+    // No per-tool inventory on the pinned live host either (#71).
+    expect(within(row).queryByRole("button", { name: /Tools for pg/ })).toBeNull()
   })
 
   it("learns an unsupported create, stops offering Add, and parks focus on the heading", async () => {

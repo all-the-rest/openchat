@@ -1,7 +1,8 @@
 import type { AppServer, AppStatus } from "@openchat/contracts"
 import { useT } from "../i18n/provider"
 import { STATUS_LABEL } from "../search/sources"
-import type { McpAdminCapabilities } from "./capabilities"
+import type { McpAdminCapability, McpAdminCapabilities } from "./capabilities"
+import { ServerTools } from "./ServerTools"
 import type { AppAction } from "./types"
 
 /**
@@ -41,6 +42,7 @@ function ServerRow({
   userMarked,
   onAction,
   onRemove,
+  onUnsupported,
 }: {
   server: AppServer
   busy: boolean
@@ -48,6 +50,7 @@ function ServerRow({
   userMarked: ReadonlySet<string>
   onAction(server: AppServer, action: AppAction): void
   onRemove(server: AppServer, opener: HTMLElement): void
+  onUnsupported(capability: McpAdminCapability): void
 }) {
   const t = useT()
   const statusKey = STATUS_LABEL[server.status]
@@ -145,6 +148,9 @@ function ServerRow({
           {t("apps.hostOwnedNote")}
         </p>
       )}
+      {capabilities.listTools ? (
+        <ServerTools server={server} serverLabel={name} onUnsupported={onUnsupported} />
+      ) : null}
     </li>
   )
 }
@@ -156,6 +162,7 @@ export function ServerList({
   userMarked,
   onAction,
   onRemove,
+  onUnsupported,
 }: {
   servers: AppServer[]
   /** The server whose request runs; every row's button waits for it. */
@@ -166,6 +173,7 @@ export function ServerList({
   userMarked: ReadonlySet<string>
   onAction(server: AppServer, action: AppAction): void
   onRemove(server: AppServer, opener: HTMLElement): void
+  onUnsupported(capability: McpAdminCapability): void
 }) {
   const t = useT()
 
@@ -187,6 +195,7 @@ export function ServerList({
               userMarked={userMarked}
               onAction={onAction}
               onRemove={onRemove}
+              onUnsupported={onUnsupported}
             />
           ))}
         </ul>

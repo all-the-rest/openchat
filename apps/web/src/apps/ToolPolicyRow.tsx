@@ -1,0 +1,166 @@
+import { useId, useRef, useState } from "react"
+import type { McpToolMode, McpToolPolicy } from "@openchat/contracts"
+import { useT } from "../i18n/provider"
+import type { MessageKey } from "../i18n"
+import type { AppNotice } from "./errors"
+import { ToolRunForm, type ToolRunOutcome } from "./ToolRunForm"
+
+/** Fixed mode vocabulary; the host's words map exactly, never renamed. */
+const MODE_LABELS: Record<McpToolMode, MessageKey> = {
+  allow: "apps.toolMode.allow",
+  ask: "apps.toolMode.ask",
+  block: "apps.toolMode.block",
+}
+
+const RULE_KEYS: Record<McpToolMode, MessageKey> = {
+  allow: "apps.toolRule.allow",
+  ask: "apps.toolRule.ask",
+  block: "apps.toolRule.block",
+}
+
+/** Known classification vocabulary only; anything else reads as unknown. */
+function classificationKey(classification: string): MessageKey {
+  if (classification === "read") return "apps.toolClass.read"
+  if (classification === "write") return "apps.toolClass.write"
+  return "apps.toolClass.unknown"
+}
+
+/**
+ * One tool row of the server detail (#71): name, host description as plain
+ * clamped text, the classification exactly as reported (read/write, or
+ * unknown when the host supplied neither — never guessed), the enable
+ * toggle, the permission mode with its exact effective rule, and the run
+ * affordance for enabled, approved tools only.
+ */
+export function ToolPolicyRow({
+  tool,
+  busyAny,
+  runOutcome,
+  runError,
+  onToggle,
+  onMode,
+  onRun,
+}: {
+  tool: McpToolPolicy
+  /** Any detail action is running; every control in the panel waits. */
+  busyAny: boolean
+  runOutcome: ToolRunOutcome | null
+  runError: AppNotice | null
+  onToggle(tool: McpToolPolicy, enabled: boolean): void
+  onMode(tool: McpToolPolicy, mode: McpToolMode): void
+  onRun(tool: McpToolPolicy, args: Record<string, unknown>): void
+}) {
+  const t = useT()
+  const modeID = useId()
+  const ruleID = `${modeID}-rule`
+  const runPanelID = useId()
+  const runOpenerRef = useRef<HTMLButtonElement>(null)
+  const [runOpen, setRunOpen] = useState(false)
+  // Closing unmounts the form (and its Close button); hand focus back to
+  // the Run opener instead of dropping it to <body> (spec 09).
+  const closeRunForm = () => {
+    setRunOpen(false)
+    if (runOpenerRef.current !== null) runOpenerRef.current.focus()
+    else document.querySelector<HTMLElement>('[data-testid="apps-tools-panel"]')?.focus()
+  }
+  const classificationLabel = t(classificationKey(tool.classification))
+  const runnable = tool.enabled && !tool.pending
+
+  return (
+    <li
+      data-testid="apps-tool"
+      data-tool-name={tool.name}
+      className="flex flex-col gap-1 rounded-row border border-subtle bg-surface px-3 py-2"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="min-w-0 font-medium break-all">{tool.name}</span>
+        <span className="badge badge-sm badge-outline">{classificationLabel}</span>
+        {tool.pending ? (
+          <span data-testid="apps-tool-pending" className="badge badge-sm badge-warning">
+            {t("apps.tools.pending")}
+          </span>
+        ) : null}
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            className="toggle toggle-sm"
+            data-tool-control={`toggle:${tool.name}`}
+            checked={tool.enabled}
+            disabled={busyAny || tool.pending}
+            onChange={(event) => onToggle(tool, event.target.checked)}
+          />
+          <span>
+            {tool.name} {t(tool.enabled ? "apps.toolEnabled" : "apps.toolDisabled")}
+          </span>
+        </label>
+        <span className="flex items-center gap-2">
+          <label htmlFor={modeID} className="text-sm text-muted">
+            {t("apps.toolPermissionLabel")}
+          </label>
+          <select
+            id={modeID}
+            className="select select-sm"
+            data-tool-control={`mode:${tool.name}`}
+            value={tool.mode}
+            disabled={busyAny || tool.pending}
+            aria-label={t("apps.toolPermission", { tool: tool.name })}
+            aria-describedby={ruleID}
+            onChange={(event) => onMode(tool, event.target.value as McpToolMode)}
+          >
+            {(Object.keys(MODE_LABELS) as McpToolMode[]).map((mode) => (
+              <option key={mode} value={mode}>
+                {t(MODE_LABELS[mode])}
+              </option>
+            ))}
+          </select>
+        </span>
+      </div>
+      {tool.description ? (
+        <p className="line-clamp-3 text-sm break-words whitespace-pre-wrap text-secondary">
+          {tool.description}
+        </p>
+      ) : null}
+      <p id={ruleID} data-testid="apps-tool-rule" className="text-xs text-muted">
+        {tool.pending
+          ? t("apps.toolRule.pending", { tool: tool.name, classification: classificationLabel })
+          : t(RULE_KEYS[tool.mode], { tool: tool.name, classification: classificationLabel })}
+      </p>
+      {!tool.pending && tool.classification === "write" && tool.mode === "ask" ? (
+        <p className="text-xs text-muted">{t("apps.toolWriteDefault")}</p>
+      ) : null}
+      {!tool.pending && tool.classification === "read" && tool.mode === "ask" ? (
+        <p className="text-xs text-muted">{t("apps.toolReadAskNote")}</p>
+      ) : null}
+      {runnable ? (
+        <div className="flex flex-col gap-2">
+          <div>
+            <button
+              ref={runOpenerRef}
+              type="button"
+              data-testid="apps-tool-run-open"
+              aria-expanded={runOpen}
+              aria-controls={runPanelID}
+              disabled={busyAny}
+              aria-label={t("apps.toolRun.openFor", { tool: tool.name })}
+              onClick={() => setRunOpen((open) => !open)}
+              className="btn btn-sm"
+            >
+              {t("apps.toolRun.open")}
+            </button>
+          </div>
+          {runOpen ? (
+            <ToolRunForm
+              id={runPanelID}
+              tool={tool}
+              busy={busyAny}
+              outcome={runOutcome}
+              error={runError}
+              onSubmit={(args) => onRun(tool, args)}
+              onClose={closeRunForm}
+            />
+          ) : null}
+        </div>
+      ) : null}
+    </li>
+  )
+}

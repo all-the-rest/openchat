@@ -3789,6 +3789,291 @@ msgstr "unknown"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
+msgid "apps.tools.toggle"
+msgstr "Tools"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.toggleFor"
+msgstr "Tools for {server}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.loading"
+msgstr "Loading tools…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.loadFailed"
+msgstr "The tool list could not be loaded."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.empty"
+msgstr "No tools are available for this server."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.refresh"
+msgstr "Refresh tools"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.refreshSame"
+msgstr "Tool list refreshed. Nothing changed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.refreshChanged"
+msgstr "{count, plural, one {# tool changed} other {# tools changed}}. Review the changes below."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.reviewTitle"
+msgstr "Review tool changes"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.reviewBody"
+msgstr "New and changed tools stay disabled until you approve them. Approving a tool does not turn it on — enable it separately."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.added"
+msgstr "Added"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.changed"
+msgstr "Changed"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.removed"
+msgstr "Removed"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.pending"
+msgstr "Pending review"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.approve"
+msgstr "Approve"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.approveFor"
+msgstr "Approve {tool}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.approveAll"
+msgstr "Approve all pending"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.approved"
+msgstr "Pending tools approved. They are still disabled until enabled."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.working"
+msgstr "Working…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.syncFailed"
+msgstr "The tool list could not be re-read. Showing the last known state."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.toolGone"
+msgstr "The tool {tool} is no longer available."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.modeSaved"
+msgstr "Permission saved."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.removedBody"
+msgstr "Removed tools are no longer available and cannot be approved."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolEnabled"
+msgstr "Enabled"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolDisabled"
+msgstr "Disabled"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolPermissionLabel"
+msgstr "Permission"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolPermission"
+msgstr "Permission for {tool}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolMode.allow"
+msgstr "Allow"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolMode.ask"
+msgstr "Ask first"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolMode.block"
+msgstr "Block"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRule.allow"
+msgstr "{tool} · {classification} · runs without asking"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRule.ask"
+msgstr "{tool} · {classification} · asks before acting"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRule.block"
+msgstr "{tool} · {classification} · never runs"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRule.pending"
+msgstr "{tool} · {classification} · pending review"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolWriteDefault"
+msgstr "Write tools ask before acting by default."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolReadAskNote"
+msgstr "A read tool set to ask still needs approval before it runs."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolError.pendingEnable"
+msgstr "Approve this tool before enabling it."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolError.approveConflict"
+msgstr "The tools could not be approved."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolError.toolGone"
+msgstr "This tool is no longer available on the server."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolError.toolRejected"
+msgstr "The server rejected this change."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolError.policyConflict"
+msgstr "The permission could not be changed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.open"
+msgstr "Run"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.openFor"
+msgstr "Run {tool}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.close"
+msgstr "Close"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.closeFor"
+msgstr "Close run form for {tool}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.running"
+msgstr "Running…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.unsupportedSchema"
+msgstr "This tool's parameters cannot be entered here."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.missingRequired"
+msgstr "Enter a value for {field}."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.invalidNumber"
+msgstr "Enter a number for {field}."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.invalidEnum"
+msgstr "Choose a valid value for {field}."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.resultTitle"
+msgstr "Result"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.resultTruncated"
+msgstr "Result was truncated."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.needsApproval"
+msgstr "This tool asks before acting. Nothing was run: approval happens through the permissions area, which is not part of this page yet."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.blocked"
+msgstr "This tool is blocked by its permission. Nothing was run."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.unavailable"
+msgstr "This tool could not be run. Nothing was run."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.unknown"
+msgstr "This tool is no longer available."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.invalidArgs"
+msgstr "The tool rejected these values. Nothing was run."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
 msgid "apps.add.toolsLoading"
 msgstr "Loading tools…"
 

@@ -60,7 +60,7 @@ describe("FakeBackend MCP admin (#70)", () => {
   it("probes from stored status and heals needs_auth on reconnect", async () => {
     const backend = fake()
     const ready = await backend.testMcpServer("filesystem")
-    expect(ready).toMatchObject({ status: "ready", error: null, toolCount: 2 })
+    expect(ready).toMatchObject({ status: "ready", error: null, toolCount: 3 })
     expect(ready.tools).toContain("read_file")
 
     const needsAuth = await backend.testMcpServer("github")
@@ -215,6 +215,69 @@ describe("FakeBackend per-tool controls (#71)", () => {
       backend.runMcpTool("github", "gone_tool", { arguments: {} }),
       "not_found",
     )
+  })
+
+  it("refreshes filesystem once with an added, changed and removed tool (#71)", async () => {
+    const backend = fake()
+    const before = await backend.listMcpTools("filesystem")
+    expect(before.tools.map((tool) => tool.name)).toEqual([
+      "read_file",
+      "write_file",
+      "stat_file",
+    ])
+
+    const refreshed = await backend.refreshMcpTools("filesystem")
+    expect(refreshed.tools.map((tool) => tool.name)).toEqual([
+      "read_file",
+      "write_file",
+      "list_directory",
+    ])
+    expect(refreshed.tools.find((tool) => tool.name === "write_file")).toMatchObject({
+      description: "Overwrite a workspace file.",
+      approvedDescription: "Write a workspace file.",
+      approvedClassification: "write",
+      fingerprint: "fake-write_file-2",
+      pending: true,
+      approved: false,
+      enabled: false,
+    })
+    expect(refreshed.tools.find((tool) => tool.name === "list_directory")).toMatchObject({
+      classification: "read",
+      pending: true,
+      approved: false,
+      enabled: false,
+      approvedDescription: null,
+    })
+    // A changed tool cannot be enabled or run before approval.
+    await rejectsWith(
+      backend.setMcpToolPolicy("filesystem", "write_file", { enabled: true }),
+      "conflict",
+    )
+    await rejectsWith(
+      backend.runMcpTool("filesystem", "write_file", { arguments: { path: "a" } }),
+      "conflict",
+    )
+
+    // Approval clears pending but does not enable; a second refresh is stable.
+    const approved = await backend.approveMcpTools("filesystem", { all: true })
+    expect(approved.tools.filter((tool) => tool.pending)).toEqual([])
+    expect(approved.tools.find((tool) => tool.name === "write_file")?.enabled).toBe(false)
+    const again = await backend.refreshMcpTools("filesystem")
+    expect(again.tools.map((tool) => tool.name)).toEqual([
+      "read_file",
+      "write_file",
+      "list_directory",
+    ])
+    expect(again.tools.every((tool) => !tool.pending)).toBe(true)
+    // Approval advances the approved snapshot to the live text/class.
+    for (const tool of approved.tools) {
+      expect(tool.approvedDescription).toBe(tool.description)
+      expect(tool.approvedClassification).toBe(tool.classification)
+    }
+    expect(approved.tools.find((tool) => tool.name === "list_directory")).toMatchObject({
+      approvedDescription: "List a workspace directory.",
+      approvedClassification: "read",
+    })
   })
 })
 

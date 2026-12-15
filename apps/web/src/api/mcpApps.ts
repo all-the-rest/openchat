@@ -1,8 +1,13 @@
 import type {
+  ApproveMcpToolsRequest,
   CreateMcpServerRequest,
   CreatedMcpServer,
   McpServerTestResult,
   McpServerTools,
+  McpToolPolicy,
+  McpToolRunResult,
+  RunMcpToolRequest,
+  SetMcpToolPolicyRequest,
 } from "@openchat/contracts"
 
 /** The shared JSON transport from `client.ts`; injected like the other splits. */
@@ -12,11 +17,12 @@ type Request = <T>(path: string, init?: RequestInit) => Promise<T>
 const appPath = (name: string) => `/api/apps/${encodeURIComponent(name)}`
 
 /**
- * MCP server administration endpoints (#70): create, probe, reconnect,
- * remove and the read-only tool inventory the add flow previews. The create
- * credential rides this one request to the BFF and is never read back; the
- * refresh/approve/run controls belong to the per-tool wave (#71) and are
- * deliberately not wired here.
+ * MCP server administration endpoints (#70) and per-tool controls (#71):
+ * create, probe, reconnect, remove, the tool inventory, refresh/approve,
+ * per-tool enable/mode patches and permission-gated runs. The create
+ * credential rides this one request to the BFF and is never read back.
+ * Mutation answers carry the host's refreshed row/detail, so callers can
+ * replace local state from the host answer instead of guessing.
  */
 export function mcpAppEndpoints(request: Request) {
   return {
@@ -53,9 +59,49 @@ export function mcpAppEndpoints(request: Request) {
       })
     },
 
-    /** The discovered tool inventory of one server, read-only here. */
+    /** The discovered tool inventory of one server with its policy state. */
     listMcpTools(name: string): Promise<McpServerTools> {
       return request<McpServerTools>(`${appPath(name)}/tools`)
+    },
+
+    /** Re-discovers one server's tools; answers the refreshed detail. */
+    refreshMcpTools(name: string): Promise<McpServerTools> {
+      return request<McpServerTools>(`${appPath(name)}/tools/refresh`, {
+        method: "POST",
+        body: JSON.stringify({}),
+      })
+    },
+
+    /** Approves pending tools (one list, or every pending tool with `all`). */
+    approveMcpTools(name: string, input: ApproveMcpToolsRequest): Promise<McpServerTools> {
+      return request<McpServerTools>(`${appPath(name)}/tools/approve`, {
+        method: "POST",
+        body: JSON.stringify(input),
+      })
+    },
+
+    /** Patches one tool's enabled/mode; answers its refreshed policy row. */
+    setMcpToolPolicy(
+      name: string,
+      tool: string,
+      patch: SetMcpToolPolicyRequest,
+    ): Promise<McpToolPolicy> {
+      return request<McpToolPolicy>(
+        `${appPath(name)}/tools/${encodeURIComponent(tool)}`,
+        { method: "PATCH", body: JSON.stringify(patch) },
+      )
+    },
+
+    /** Runs one tool under its policy (`approved` answers an ask-mode tool). */
+    runMcpTool(
+      name: string,
+      tool: string,
+      input: RunMcpToolRequest,
+    ): Promise<McpToolRunResult> {
+      return request<McpToolRunResult>(
+        `${appPath(name)}/tools/${encodeURIComponent(tool)}/run`,
+        { method: "POST", body: JSON.stringify(input) },
+      )
     },
   }
 }

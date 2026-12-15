@@ -3789,6 +3789,291 @@ msgstr "unbekannt"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
+msgid "apps.tools.toggle"
+msgstr "Werkzeuge"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.toggleFor"
+msgstr "Werkzeuge für {server}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.loading"
+msgstr "Werkzeuge werden geladen…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.loadFailed"
+msgstr "Die Werkzeugliste konnte nicht geladen werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.empty"
+msgstr "Für diesen Server sind keine Werkzeuge verfügbar."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.refresh"
+msgstr "Werkzeuge aktualisieren"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.refreshSame"
+msgstr "Werkzeugliste aktualisiert. Nichts hat sich geändert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.refreshChanged"
+msgstr "{count, plural, one {# Werkzeug geändert} other {# Werkzeuge geändert}}. Prüfe die Änderungen unten."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.reviewTitle"
+msgstr "Werkzeugänderungen prüfen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.reviewBody"
+msgstr "Neue und geänderte Werkzeuge bleiben deaktiviert, bis du sie freigibst. Die Freigabe schaltet ein Werkzeug nicht ein — aktiviere es separat."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.added"
+msgstr "Hinzugefügt"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.changed"
+msgstr "Geändert"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.removed"
+msgstr "Entfernt"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.pending"
+msgstr "Freigabe ausstehend"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.approve"
+msgstr "Freigeben"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.approveFor"
+msgstr "{tool} freigeben"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.approveAll"
+msgstr "Alle ausstehenden freigeben"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.approved"
+msgstr "Ausstehende Werkzeuge freigegeben. Sie bleiben deaktiviert, bis sie aktiviert werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.working"
+msgstr "Wird ausgeführt…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.syncFailed"
+msgstr "Die Werkzeugliste konnte nicht erneut gelesen werden. Es wird der zuletzt bekannte Stand gezeigt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.toolGone"
+msgstr "Das Werkzeug {tool} ist nicht mehr verfügbar."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.modeSaved"
+msgstr "Berechtigung gespeichert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.removedBody"
+msgstr "Entfernte Werkzeuge sind nicht mehr verfügbar und können nicht freigegeben werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolEnabled"
+msgstr "Aktiviert"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolDisabled"
+msgstr "Deaktiviert"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolPermissionLabel"
+msgstr "Berechtigung"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolPermission"
+msgstr "Berechtigung für {tool}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolMode.allow"
+msgstr "Erlauben"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolMode.ask"
+msgstr "Erst fragen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolMode.block"
+msgstr "Blockieren"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRule.allow"
+msgstr "{tool} · {classification} · läuft ohne Rückfrage"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRule.ask"
+msgstr "{tool} · {classification} · fragt vor jeder Ausführung"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRule.block"
+msgstr "{tool} · {classification} · läuft nie"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRule.pending"
+msgstr "{tool} · {classification} · Freigabe ausstehend"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolWriteDefault"
+msgstr "Schreibende Werkzeuge fragen standardmäßig vor jeder Ausführung."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolReadAskNote"
+msgstr "Ein lesendes Werkzeug mit „Erst fragen“ braucht vor jeder Ausführung eine Freigabe."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolError.pendingEnable"
+msgstr "Gib dieses Werkzeug zuerst frei, bevor du es aktivierst."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolError.policyConflict"
+msgstr "Die Berechtigung konnte nicht geändert werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolError.approveConflict"
+msgstr "Die Werkzeuge konnten nicht freigegeben werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolError.toolGone"
+msgstr "Dieses Werkzeug ist auf dem Server nicht mehr verfügbar."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolError.toolRejected"
+msgstr "Der Server hat diese Änderung abgelehnt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.open"
+msgstr "Ausführen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.openFor"
+msgstr "{tool} ausführen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.close"
+msgstr "Schließen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.closeFor"
+msgstr "Ausführungsformular für {tool} schließen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.running"
+msgstr "Wird ausgeführt…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.unsupportedSchema"
+msgstr "Die Parameter dieses Werkzeugs können hier nicht eingegeben werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.missingRequired"
+msgstr "Gib einen Wert für {field} ein."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.invalidNumber"
+msgstr "Gib eine Zahl für {field} ein."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.invalidEnum"
+msgstr "Wähle einen gültigen Wert für {field}."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.resultTitle"
+msgstr "Ergebnis"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.resultTruncated"
+msgstr "Das Ergebnis wurde gekürzt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.needsApproval"
+msgstr "Dieses Werkzeug fragt vor jeder Ausführung. Es wurde nichts ausgeführt: Die Freigabe erfolgt über den Berechtigungsbereich, der noch nicht Teil dieser Seite ist."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.blocked"
+msgstr "Dieses Werkzeug ist durch seine Berechtigung blockiert. Es wurde nichts ausgeführt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.unavailable"
+msgstr "Dieses Werkzeug konnte nicht ausgeführt werden. Es wurde nichts ausgeführt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.unknown"
+msgstr "Dieses Werkzeug ist nicht mehr verfügbar."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.invalidArgs"
+msgstr "Das Werkzeug hat diese Werte abgelehnt. Es wurde nichts ausgeführt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
 msgid "apps.add.toolsLoading"
 msgstr "Werkzeuge werden geladen…"
 

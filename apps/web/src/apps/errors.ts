@@ -80,6 +80,96 @@ export function probeActionError(error: unknown): AppNotice {
   return adminError(error, "apps.error.failed")
 }
 
+/** True for the fixed 409 `conflict` vocabulary (pending/blocked/ask gates). */
+export function isConflict(error: unknown): boolean {
+  return (
+    error instanceof ApiError && (error.status === 409 || error.code === "conflict")
+  )
+}
+
+/** Tool-list load failures inside the detail panel (501 is learned separately). */
+export function toolLoadError(error: unknown): AppNotice {
+  return adminError(error, "apps.error.failed")
+}
+
+/**
+ * Dedicated per-tool action failures: a 404 names the tool (not the
+ * server), a 400 says the change was rejected, and only the 409 wording
+ * differs per action. Fixed codes only — never upstream text.
+ */
+function toolActionError(error: unknown, conflictKey: MessageKey): AppNotice {
+  if (!(error instanceof ApiError)) return { key: "apps.error.failed" }
+  if (error.status === 401) return { key: "apps.error.sessionExpired" }
+  if (error.status === 429 || error.code === "too_many_requests") {
+    return error.retryAfter === undefined
+      ? { key: "apps.error.throttled" }
+      : { key: "apps.error.throttledAfter", vars: { seconds: error.retryAfter } }
+  }
+  if (isUnsupported(error)) return { key: "apps.error.unsupported" }
+  if (error.status === 404 || error.code === "not_found") {
+    return { key: "apps.toolError.toolGone" }
+  }
+  if (error.status === 400 || error.code === "invalid" || error.code === "invalid_request") {
+    return { key: "apps.toolError.toolRejected" }
+  }
+  if (error.status === 409 || error.code === "conflict") return { key: conflictKey }
+  if (error.status === 502 || error.code === "unavailable") return { key: "apps.error.host" }
+  return { key: "apps.error.failed" }
+}
+
+/** Enable/disable failures: a 409 here means the tool still awaits approval. */
+export function toolToggleError(error: unknown): AppNotice {
+  return toolActionError(error, "apps.toolError.pendingEnable")
+}
+
+/** Permission-mode patch failures. */
+export function toolModeError(error: unknown): AppNotice {
+  return toolActionError(error, "apps.toolError.policyConflict")
+}
+
+/** Approve failures. */
+export function toolApproveError(error: unknown): AppNotice {
+  return toolActionError(error, "apps.toolError.approveConflict")
+}
+
+/** Refresh failures. */
+export function toolRefreshError(error: unknown): AppNotice {
+  return toolActionError(error, "apps.error.failed")
+}
+
+/**
+ * Run failures, keyed by fixed code only. The policy gates all answer 409
+ * `conflict` (the BFF forwards the adapter's code, and the approval-required
+ * wording is the adapter's, not the browser's to trust), so the blocked /
+ * needs-approval wording comes from the tool's mode in the last host read —
+ * never from upstream text, which is never shown.
+ */
+export function toolRunError(error: unknown, mode: string): AppNotice {
+  if (!(error instanceof ApiError)) return { key: "apps.error.failed" }
+  if (error.status === 401) return { key: "apps.error.sessionExpired" }
+  if (error.status === 429 || error.code === "too_many_requests") {
+    return error.retryAfter === undefined
+      ? { key: "apps.error.throttled" }
+      : { key: "apps.error.throttledAfter", vars: { seconds: error.retryAfter } }
+  }
+  if (isUnsupported(error)) return { key: "apps.error.unsupported" }
+  if (error.status === 404 || error.code === "not_found") {
+    return { key: "apps.toolRun.unknown" }
+  }
+  if (isConflict(error)) {
+    if (mode === "ask") return { key: "apps.toolRun.needsApproval" }
+    if (mode === "block") return { key: "apps.toolRun.blocked" }
+    return { key: "apps.toolRun.unavailable" }
+  }
+  if (error.status === 400 || error.code === "invalid" || error.code === "invalid_request") {
+    return { key: "apps.toolRun.invalidArgs" }
+  }
+  if (error.status === 502 || error.code === "unavailable") {
+    return { key: "apps.error.host" }
+  }
+  return { key: "apps.error.failed" }
+}
+
 /**
  * Maps a test-reply error word to a fixed local message. The host's word is a
  * code (`authentication_failed`, `timeout`, `unavailable`) or, on Hans, a

@@ -5,7 +5,6 @@ import type {
   CreatedMcpServer,
   McpServerTestResult,
   McpServerTools,
-  McpToolMode,
   McpToolPolicy,
   McpToolRunResult,
   RunMcpToolRequest,
@@ -14,6 +13,7 @@ import type {
 import { BackendError } from "./errors"
 import { clone } from "./fake-parts"
 import { FakeAppInventory, type FakeAppInventoryOptions, type FakeServerRow } from "./fake-apps"
+import { applyFakeFilesystemRefresh, type FakeToolRow } from "./fake-mcp-refresh"
 
 /**
  * MCP admin/tool state of the fake inventory (#70/#71): user-created servers
@@ -21,18 +21,6 @@ import { FakeAppInventory, type FakeAppInventoryOptions, type FakeServerRow } fr
  * breaches the length budget; this subclass owns the tool rows while the
  * base owns the server rows and the connect/disconnect lifecycle.
  */
-
-/** One fake tool row; the detail view derives the contract policy from it. */
-interface FakeToolRow {
-  name: string
-  description: string
-  classification: string
-  enabled: boolean
-  mode: McpToolMode
-  pending: boolean
-  approved: boolean
-  inputSchema?: unknown
-}
 
 const CREATED_SERVER_TOOLS: readonly FakeToolRow[] = [
   {
@@ -72,6 +60,16 @@ const DEFAULT_TOOLS: Readonly<Record<string, readonly FakeToolRow[]>> = {
         properties: { path: { type: "string" }, content: { type: "string" } },
       },
     },
+    {
+      name: "stat_file",
+      description: "Show metadata for a workspace file.",
+      classification: "read",
+      enabled: true,
+      mode: "allow",
+      pending: false,
+      approved: true,
+      inputSchema: { type: "object", properties: { path: { type: "string" } } },
+    },
   ],
   github: [
     {
@@ -92,6 +90,7 @@ const DEFAULT_TOOLS: Readonly<Record<string, readonly FakeToolRow[]>> = {
 
 export class FakeMcpInventory extends FakeAppInventory {
   private readonly toolsByServer = new Map<string, FakeToolRow[]>()
+  private readonly refreshedServers = new Set<string>()
 
   constructor(options: FakeAppInventoryOptions = {}) {
     super(options)
@@ -205,10 +204,19 @@ export class FakeMcpInventory extends FakeAppInventory {
     return this.detail(this.find(raw))
   }
 
-  /** Refresh is a deterministic re-read on the fake: nothing is discovered. */
+  /**
+   * Refresh re-reads the fake's tool rows; the first `filesystem` refresh
+   * applies the deterministic discovered change (see `fake-mcp-refresh.ts`)
+   * and every later one is a plain re-read.
+   */
   async refreshTools(raw: string): Promise<McpServerTools> {
     this.requireAvailable()
-    return this.detail(this.find(raw))
+    const server = this.find(raw)
+    if (server.name === "filesystem" && !this.refreshedServers.has(server.name)) {
+      this.refreshedServers.add(server.name)
+      applyFakeFilesystemRefresh(this.toolsOf(server.name))
+    }
+    return this.detail(server)
   }
 
   async approveTools(
@@ -222,6 +230,8 @@ export class FakeMcpInventory extends FakeAppInventory {
       for (const tool of tools) {
         tool.pending = false
         tool.approved = true
+        tool.approvedDescription = tool.description
+        tool.approvedClassification = tool.classification
       }
       return this.detail(server)
     }
@@ -241,6 +251,8 @@ export class FakeMcpInventory extends FakeAppInventory {
       if (wanted.includes(tool.name)) {
         tool.pending = false
         tool.approved = true
+        tool.approvedDescription = tool.description
+        tool.approvedClassification = tool.classification
       }
     }
     return this.detail(server)
@@ -359,9 +371,14 @@ export class FakeMcpInventory extends FakeAppInventory {
       pending: tool.pending,
       approved: tool.approved,
       status: tool.pending ? "pending-review" : "approved",
-      ...(tool.inputSchema !== undefined
-        ? { inputSchema: clone(tool.inputSchema) }
+      ...(tool.fingerprint ? { fingerprint: tool.fingerprint } : {}),
+      ...("approvedDescription" in tool
+        ? { approvedDescription: tool.approvedDescription ?? null }
         : {}),
+      ...("approvedClassification" in tool
+        ? { approvedClassification: tool.approvedClassification ?? null }
+        : {}),
+      ...(tool.inputSchema !== undefined ? { inputSchema: clone(tool.inputSchema) } : {}),
     }
   }
 

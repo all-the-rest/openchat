@@ -150,9 +150,7 @@ export function AppsPage() {
   }, [load])
 
   // Never restore focus behind an open modal (explicit state, settle-time).
-  useRowFocusRestore(busy, pendingFocusRef, serversRef, headingRef, () =>
-    addOpen === false && removeTarget === null,
-  )
+  useRowFocusRestore(busy, pendingFocusRef, serversRef, headingRef, () => addOpen === false && removeTarget === null)
 
   const runAction = async (server: AppServer, action: AppAction) => {
     if (busy) return
@@ -367,6 +365,7 @@ export function AppsPage() {
               userMarked={userMarked}
               onAction={(server, action) => void runAction(server, action)}
               onRemove={openRemove}
+              onUnsupported={learnUnsupported}
             />
             <SkillList skills={data.skills} />
           </div>
