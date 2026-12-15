@@ -30,6 +30,12 @@ export interface AppServer {
   /** Only for `failed` and `needs_auth`; already truncated by the adapter. */
   error?: string
   integrationID?: string
+  /**
+   * Who owns the stored configuration: `api` for a server created through the
+   * admin surface, anything else (or absent) for a host/operator-configured
+   * server the UI must not offer to remove.
+   */
+  managedBy?: string
 }
 
 /**

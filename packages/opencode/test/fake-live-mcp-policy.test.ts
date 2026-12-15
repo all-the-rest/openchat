@@ -76,6 +76,51 @@ describe("FakeBackend MCP admin (#70)", () => {
     expect(disabled).toMatchObject({ status: "unavailable", disabled: true })
     await rejectsWith(backend.testMcpServer("gone"), "not_found")
   })
+
+  it("probes a created server end to end: probe is side-effect-free, reconnect/connect connect it", async () => {
+    const backend = fake()
+    await backend.createMcpServer({
+      name: "reachable-docs",
+      transport: "url",
+      url: "https://example.test/mcp",
+    })
+    // Like Hans, a probe answers ready without changing the stored status:
+    // the row stays disabled until an explicit connect/reconnect.
+    const tested = await backend.testMcpServer("reachable-docs")
+    expect(tested).toMatchObject({ status: "ready", error: null, toolCount: 1 })
+    expect(tested.tools).toEqual(["ping"])
+    expect(
+      (await backend.listApps()).servers.find((server) => server.name === "reachable-docs"),
+    ).toMatchObject({ status: "disabled", managedBy: "api" })
+    await backend.reconnectMcpServer("reachable-docs")
+    const listed = await backend.listApps()
+    const reachable = listed.servers.find((server) => server.name === "reachable-docs")
+    expect(reachable).toMatchObject({ status: "connected", managedBy: "api" })
+    // Seeded operator rows carry no owner marker and stay unmarked.
+    expect(
+      listed.servers.find((server) => server.name === "filesystem")?.managedBy,
+    ).toBeUndefined()
+
+    await backend.createMcpServer({
+      name: "unreachable-docs",
+      transport: "url",
+      url: "https://unreachable.test/mcp",
+    })
+    const failed = await backend.testMcpServer("unreachable-docs")
+    expect(failed).toMatchObject({ status: "unavailable", error: "unavailable", tools: [] })
+    const reconnected = await backend.reconnectMcpServer("unreachable-docs")
+    expect(reconnected).toMatchObject({ status: "unavailable", disabled: true })
+    expect(
+      (await backend.listApps()).servers.find((server) => server.name === "unreachable-docs"),
+    ).toMatchObject({ status: "disabled", managedBy: "api" })
+    // A created row may also connect directly; an operator-disabled row may not.
+    await backend.connectApp("unreachable-docs")
+    expect(
+      (await backend.listApps()).servers.find((server) => server.name === "unreachable-docs")
+        ?.status,
+    ).toBe("connected")
+    await rejectsWith(backend.connectApp("notes"), "conflict")
+  })
 })
 
 describe("FakeBackend per-tool controls (#71)", () => {

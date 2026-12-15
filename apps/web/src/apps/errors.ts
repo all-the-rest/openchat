@@ -7,6 +7,13 @@ export interface AppNotice {
   vars?: MessageVars
 }
 
+/** True when the BFF answered the fixed 501 `unsupported` vocabulary. */
+export function isUnsupported(error: unknown): boolean {
+  return (
+    error instanceof ApiError && (error.status === 501 || error.code === "unsupported")
+  )
+}
+
 /**
  * Maps a failed connect/disconnect to a local message. The BFF's error text is
  * never shown: only the HTTP status and the stable `code` pick the wording.
@@ -14,19 +21,74 @@ export interface AppNotice {
 export function appActionError(error: unknown): AppNotice {
   if (!(error instanceof ApiError)) return { key: "apps.error.failed" }
 
+  if (error.status === 401) return { key: "apps.error.sessionExpired" }
   if (error.status === 429 || error.code === "too_many_requests") {
     return error.retryAfter === undefined
       ? { key: "apps.error.throttled" }
       : { key: "apps.error.throttledAfter", vars: { seconds: error.retryAfter } }
   }
-  if (error.status === 404 || error.code === "apps_unknown_server") {
+  if (isUnsupported(error)) {
+    return { key: "apps.error.unsupported" }
+  }
+  if (error.status === 404 || error.code === "apps_unknown_server" || error.code === "not_found") {
     return { key: "apps.error.unknownServer" }
   }
   if (error.status === 409 || error.code === "apps_disabled") {
     return { key: "apps.disabledNote" }
   }
-  if (error.status === 502 || error.code === "apps_unavailable") {
+  if (error.status === 502 || error.code === "apps_unavailable" || error.code === "unavailable") {
     return { key: "apps.error.host" }
   }
   return { key: "apps.error.failed" }
+}
+
+/** Shared fixed-code mapping for the MCP admin actions (create/test/reconnect/remove). */
+function adminError(error: unknown, conflictKey: MessageKey): AppNotice {
+  if (!(error instanceof ApiError)) return { key: "apps.error.failed" }
+  if (error.status === 401) return { key: "apps.error.sessionExpired" }
+  if (error.status === 429 || error.code === "too_many_requests") {
+    return error.retryAfter === undefined
+      ? { key: "apps.error.throttled" }
+      : { key: "apps.error.throttledAfter", vars: { seconds: error.retryAfter } }
+  }
+  if (isUnsupported(error)) return { key: "apps.error.unsupported" }
+  if (error.status === 404 || error.code === "not_found") {
+    return { key: "apps.error.unknownServer" }
+  }
+  if (error.status === 409 || error.code === "conflict") return { key: conflictKey }
+  if (error.status === 400 || error.code === "invalid" || error.code === "invalid_request") {
+    return { key: "apps.error.invalidServer" }
+  }
+  if (error.status === 502 || error.code === "unavailable") {
+    return { key: "apps.error.host" }
+  }
+  return { key: "apps.error.failed" }
+}
+
+/** Create failures: a 409 is a name that is already taken. */
+export function createServerError(error: unknown): AppNotice {
+  return adminError(error, "apps.error.nameExists")
+}
+
+/** Remove failures: a 409 means the host operator owns the configuration. */
+export function removeServerError(error: unknown): AppNotice {
+  return adminError(error, "apps.error.operatorManaged")
+}
+
+/** Probe/reconnect transport failures; a failed probe answer is a result, not this. */
+export function probeActionError(error: unknown): AppNotice {
+  return adminError(error, "apps.error.failed")
+}
+
+/**
+ * Maps a test-reply error word to a fixed local message. The host's word is a
+ * code (`authentication_failed`, `timeout`, `unavailable`) or, on Hans, a
+ * fixed generic sentence; anything else stays the generic local wording, so
+ * no upstream text reaches the dialog.
+ */
+export function probeResultError(code: string | null): MessageKey {
+  if (code === "authentication_failed") return "apps.add.testFailedAuth"
+  if (code === "timeout") return "apps.add.testFailedTimeout"
+  if (code === "unavailable") return "apps.add.testFailedUnavailable"
+  return "apps.add.testFailed"
 }

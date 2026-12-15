@@ -106,6 +106,29 @@ describe("Hans list entry caps", () => {
     const catalogue = hansBackend(() => jsonResponse({ data: models }))
     expect(await catalogue.backend.listModels()).toHaveLength(1_000)
   })
+
+  // Unit-only pass-through: real Hans inventory entries do not emit
+  // `managedBy` yet (hans#80); this pins the bounded adapter
+  // behaviour for when they do, not a live Hans payload.
+  it("passes the owner marker through bounded, and only when present", async () => {
+    const apps = hansBackend((call) =>
+      call.url.includes("/api/mcp/servers")
+        ? jsonResponse({
+            data: [
+              { name: "mine", status: "ready", managedBy: "api" },
+              { name: "theirs", status: "ready" },
+              { name: "loud", status: "ready", managedBy: "x".repeat(80) },
+            ],
+          })
+        : jsonResponse({}),
+    )
+    const snapshot = await apps.backend.listApps()
+    expect(snapshot.servers).toEqual([
+      { name: "mine", status: "connected", managedBy: "api" },
+      { name: "theirs", status: "connected" },
+      { name: "loud", status: "connected", managedBy: `${"x".repeat(40)}…` },
+    ])
+  })
 })
 
 describe("Hans upstream error bounds", () => {

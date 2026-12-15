@@ -8,10 +8,11 @@ import { guardExternalRequests, login } from "./helpers"
  * skills.
  *
  * The fake's inventory is process-wide and Playwright runs four workers, so the
- * two tests that look at the *pristine* inventory run in `describe.serial`:
- * the read-only walk comes first, the mutating connect/disconnect second. No
- * other test touches a server's status, so they cannot upset that pair. Tests
- * three and four never change the host and stay parallel.
+ * tests that look at the *pristine* inventory run in `describe.serial`:
+ * the read-only walk comes first, the mutating connect/disconnect second,
+ * then the #70 add/test/remove setup flows, which clean up after themselves
+ * and leave the inventory at its five seeded rows. Tests after the serial
+ * block never change the host and stay parallel.
  *
  * Every test presents its own forwarded client address: the BFF throttles
  * connect/disconnect at 10 per address per minute, and without it the parallel
@@ -20,9 +21,12 @@ import { guardExternalRequests, login } from "./helpers"
  * reason only (see `e2e/code.spec.ts`).
  */
 async function asSeparateClient(page: Page, address: string): Promise<void> {
-  await page.route("**/api/apps/**", (route) =>
-    route.continue({ headers: { ...route.request().headers(), "x-forwarded-for": address } }),
-  )
+  const headers = (route: { request(): { headers(): Record<string, string> } }) => ({
+    ...route.request().headers(),
+    "x-forwarded-for": address,
+  })
+  await page.route("**/api/apps", (route) => route.continue({ headers: headers(route) }))
+  await page.route("**/api/apps/**", (route) => route.continue({ headers: headers(route) }))
 }
 
 /** One server row, identified by its display title. */
@@ -63,7 +67,7 @@ test.describe.serial("the fake inventory and its actions", () => {
       "The OAuth token is missing or expired.",
     )
     await expect(serverRow(page, "Postgres")).toContainText("Connection refused after 3 attempts.")
-    await expect(page.getByRole("button", { name: "Connect Postgres" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "Connect Postgres", exact: true })).toBeVisible()
 
     // `disabled` is host configuration: no action, and the note says so.
     const notes = serverRow(page, "Notes")
@@ -99,17 +103,17 @@ test.describe.serial("the fake inventory and its actions", () => {
     const github = serverRow(page, "GitHub")
     await expect(github.getByTestId("apps-server-status")).toHaveText("Needs auth")
     await expect(github).toContainText("The OAuth token is missing or expired.")
-    const connect = github.getByRole("button", { name: "Connect GitHub" })
+    const connect = github.getByRole("button", { name: "Connect GitHub", exact: true })
     await expect(connect).toBeVisible()
 
     await connect.click()
     // The row shows the host's answer, not an optimistic client guess.
     await expect(github.getByTestId("apps-server-status")).toHaveText("Connected")
-    await expect(github.getByRole("button", { name: "Disconnect GitHub" })).toBeVisible()
+    await expect(github.getByRole("button", { name: "Disconnect GitHub", exact: true })).toBeVisible()
     await expect(page.getByTestId("apps-notice")).toHaveText("GitHub connected.")
     await expect(page.getByRole("alert")).toHaveCount(0)
 
-    await github.getByRole("button", { name: "Disconnect GitHub" }).click()
+    await github.getByRole("button", { name: "Disconnect GitHub", exact: true }).click()
     await expect(github.getByTestId("apps-server-status")).toHaveText("Pending")
     await expect(page.getByTestId("apps-notice")).toHaveText("GitHub disconnected.")
     // A disconnect never removes the row or the other servers.
@@ -117,6 +121,107 @@ test.describe.serial("the fake inventory and its actions", () => {
 
     expect(external).toEqual([])
   })
+
+  test("add a server, preview its tools, test to connected, then remove it", async ({ page }) => {
+    const external = guardExternalRequests(page)
+    await asSeparateClient(page, "203.0.113.35")
+
+    await page.goto("/")
+    await login(page)
+    await page.goto("/apps")
+
+    await page.getByRole("button", { name: "Add server" }).click()
+    const dialog = page.getByRole("dialog", { name: "Add MCP server" })
+    await expect(dialog).toBeVisible()
+    await dialog.getByLabel("Name").fill("e2e-docs")
+    await dialog.getByLabel("Endpoint URL").fill("https://example.test/mcp")
+    await dialog.getByLabel("Authentication").selectOption("bearer")
+    await dialog.getByLabel("Token or header value").fill("e2e-secret-token")
+    await dialog.getByTestId("apps-add-ack").check()
+    await dialog.getByTestId("apps-add-submit").click()
+
+    // The discovered tool is previewed read-only; the secret is gone already.
+    await expect(dialog.getByTestId("apps-add-tool")).toContainText("ping")
+    await expect(page.locator("body")).not.toContainText("e2e-secret-token")
+
+    await dialog.getByTestId("apps-add-test").click()
+    await expect(dialog.getByTestId("apps-add-test-ready")).toContainText(
+      "The server answered. It is now connected.",
+    )
+    await dialog.getByTestId("apps-add-done").click()
+    await expect(dialog).toBeHidden()
+
+    // The row shows the host's connected status, not an optimistic guess.
+    await expect(statusOf(page, "e2e-docs")).toHaveText("Connected")
+    await expect(page.locator('[data-testid="apps-server"]')).toHaveCount(6)
+
+    // Removal is confirmation-gated and returns the inventory to five rows.
+    await serverRow(page, "e2e-docs").getByRole("button", { name: "Remove e2e-docs" }).click()
+    const confirm = page.getByRole("alertdialog")
+    await expect(confirm).toBeVisible()
+    await expect(serverRow(page, "e2e-docs")).toBeVisible()
+    await confirm.getByTestId("apps-remove-confirm").click()
+    await expect(serverRow(page, "e2e-docs")).toHaveCount(0)
+    await expect(page.locator('[data-testid="apps-server"]')).toHaveCount(5)
+    await expect(page.getByTestId("apps-notice")).toHaveText("e2e-docs removed.")
+
+    expect(external).toEqual([])
+  })
+
+  test("a failed test keeps the added row with only the fixed wording", async ({ page }) => {
+    const external = guardExternalRequests(page)
+    await asSeparateClient(page, "203.0.113.36")
+
+    await page.goto("/")
+    await login(page)
+    await page.goto("/apps")
+
+    await page.getByRole("button", { name: "Add server" }).click()
+    const dialog = page.getByRole("dialog", { name: "Add MCP server" })
+    await dialog.getByLabel("Name").fill("e2e-broken")
+    // The fake probe fails deterministically for an `unreachable` hostname.
+    await dialog.getByLabel("Endpoint URL").fill("https://unreachable.test/mcp")
+    await dialog.getByTestId("apps-add-ack").check()
+    await dialog.getByTestId("apps-add-submit").click()
+    await expect(dialog.getByTestId("apps-add-tool")).toContainText("ping")
+
+    await dialog.getByTestId("apps-add-test").click()
+    await expect(dialog).toContainText("The test failed: the server is unavailable.")
+    await dialog.getByTestId("apps-add-done").click()
+
+    // The failed server stays in the list, disabled, with no upstream text.
+    await expect(statusOf(page, "e2e-broken")).toHaveText("Disabled")
+    await expect(page.locator("body")).not.toContainText("unreachable.test")
+
+    await serverRow(page, "e2e-broken").getByRole("button", { name: "Remove e2e-broken" }).click()
+    await page.getByTestId("apps-remove-confirm").click()
+    await expect(serverRow(page, "e2e-broken")).toHaveCount(0)
+    await expect(page.locator('[data-testid="apps-server"]')).toHaveCount(5)
+
+    expect(external).toEqual([])
+  })
+})
+
+test("the add dialog fits a 390px viewport", async ({ page }) => {
+  const external = guardExternalRequests(page)
+  await asSeparateClient(page, "203.0.113.37")
+  await page.setViewportSize({ width: 390, height: 844 })
+
+  await page.goto("/")
+  await login(page)
+  await page.goto("/apps")
+
+  await page.getByRole("button", { name: "Add server" }).click()
+  const panel = page.getByTestId("apps-add-dialog").locator("div").first()
+  const box = await panel.boundingBox()
+  expect(box).not.toBeNull()
+  expect(box?.x).toBeGreaterThanOrEqual(0)
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390)
+
+  await page.keyboard.press("Escape")
+  await expect(page.getByTestId("apps-add-dialog")).toHaveCount(0)
+
+  expect(external).toEqual([])
 })
 
 test("a failing action keeps the row and never prints the upstream text", async ({ page }) => {
@@ -141,7 +246,7 @@ test("a failing action keeps the row and never prints the upstream text", async 
 
   const postgres = serverRow(page, "Postgres")
   await expect(postgres.getByTestId("apps-server-status")).toHaveText("Failed")
-  await postgres.getByRole("button", { name: "Connect Postgres" }).click()
+  await postgres.getByRole("button", { name: "Connect Postgres", exact: true }).click()
 
   // The banner is the localised "host did not answer", keyed by the 502 code.
   const banner = page.getByRole("alert")
@@ -151,8 +256,9 @@ test("a failing action keeps the row and never prints the upstream text", async 
 
   // The row survives the failure with its status and a usable action.
   await expect(postgres.getByTestId("apps-server-status")).toHaveText("Failed")
-  await expect(postgres.getByRole("button", { name: "Connect Postgres" })).toBeEnabled()
-  await expect(page.locator('[data-testid="apps-server"]')).toHaveCount(5)
+  await expect(postgres.getByRole("button", { name: "Connect Postgres", exact: true })).toBeEnabled()
+  // No global row count here: this test runs parallel to the serial block,
+  // which temporarily holds a sixth (user-added) row.
 
   // The upstream message is in the intercepted response body and nowhere else.
   await expect(page.getByText(upstreamText)).toHaveCount(0)

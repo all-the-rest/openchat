@@ -37,12 +37,35 @@ Consequences, chosen deliberately:
 - a search hit can still carry `appKind: "tool"` if a future host sends one;
   the UI renders the existing kind label and nothing else.
 
-Backend wave note (OpenChat #70/#71, UI still later): the Hans and fake
-adapters now expose create/test/reconnect/delete and per-tool
-list/refresh/approve/patch/run behind contracts, port methods and BFF
-routes (`docs/implementation/37-hans-backend.md`); the pinned live client
-still has no tool API, so live answers `unsupported` there. This page still
-renders no tools section until its own UI wave consumes those endpoints.
+Backend wave note (OpenChat #70/#71): the Hans and fake adapters expose
+create/test/reconnect/delete and per-tool list/refresh/approve/patch/run
+behind contracts, port methods and BFF routes
+(`docs/implementation/37-hans-backend.md`); the pinned live client still
+has no tool API, so live answers `unsupported` there.
+
+UI wave (#70, this page): the Add-server dialog creates a user server
+(name/description/URL, none/bearer/header auth — the credential is sent
+once to the BFF, stored host-side, and never rendered back), previews the
+discovered tools read-only, and runs the probe test; a ready answer then
+connects, a failed one keeps the row with a fixed-code message. Rows gain
+Test/Reconnect for `failed`/`needs_auth`, Remove behind a confirmation for
+user-managed rows only (`managedBy: "api"` as reported by the host, or a
+mark for having been added from this browser — server **names only**,
+persisted in `localStorage`, added on a successful create and dropped on
+remove; Hans' inventory does not emit `managedBy` yet (hans#80), so on Hans
+the browser mark is what survives a reload. Hans and the fake also refuse
+operator-managed deletion with `409`; the live adapter deletes by name
+without an owner check, where the single-user model and the confirmation
+dialog are the mitigations. Browser-marked rows say
+"Added from this browser."; everything else — operator rows, the internal
+sidecar entries — shows the host-owner note and no Remove. The page
+re-reads after every action.
+Per-tool enable/approve/run and Refresh stay with #71: no inventory
+controls are rendered here yet. Capability honesty follows the chat pin
+precedent: the live host (`serverMode` from `/api/info`) keeps create/
+delete but loses Test/Reconnect/tools preview, and any capability that
+answers `unsupported` at call time (e.g. a non-admin Hans service user)
+is un-offered for the rest of the session.
 
 Closing this needs an upstream API (a newer `@opencode/client`, its own spike,
 and a re-pin). It is tracked on #15, not silently dropped.
@@ -162,10 +185,20 @@ text.
 - The navigation entry appears only when `/api/info` says `apps.available`. A
   direct visit to `/apps` on a host without the surface redirects to `/`, the
   same rule `/code` follows for an unconfigured Code host.
-- Two `section`s: **Servers** and **Skills**.
+- Two `section`s: **Servers** and **Skills**, with an **Add server** button
+  in the header when the deployment can create servers.
   - `connected` / `pending` → Disconnect.
-  - `failed` / `needs_auth` → Connect (a reconnect is what the user wants).
-  - `disabled` → no action, with the note that the host configuration owns it.
+  - `failed` / `needs_auth` → Connect, plus Test and Reconnect where the
+    host offers them; the notice after Test/Reconnect follows the probe
+    answer (`ready`/`needs_auth`/failed), never a client guess.
+  - `disabled` → no action for an operator row, with the note that the host
+    configuration owns it; a user-added row may Connect/Test/Reconnect.
+  - User-managed rows (`managedBy: "api"` from the host, or marked as added
+    from this browser — the interim for Hans, whose inventory emits no
+    `managedBy` yet; hans#80) also offer Remove behind the
+    spec-09 confirmation. Browser-marked rows carry the "Added from this
+    browser." note instead of an owner claim; every other row shows
+    "Configured by the host operator." and no Remove.
   - Every action's accessible name carries the server name; the button is
     disabled while its request runs.
 - After an action the page re-reads `GET /api/apps` — the action endpoint
@@ -216,7 +249,9 @@ End-to-end coverage).
 
 ## Known limitations
 
-- **No tools** — see above; the pinned client cannot list or run them.
+- **No tool runs yet** — the add flow previews discovered tools read-only;
+  approving, enabling and running them is #71. The pinned live client
+  cannot list tools at all, so there the preview says so instead.
 - **`available` follows the probe.** A host outage makes `/api/info` report
   `apps.available: false`, so the navigation entry disappears until the host
   answers again. That is the honest state (the page would otherwise show an

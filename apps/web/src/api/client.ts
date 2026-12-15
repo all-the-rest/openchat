@@ -1,3 +1,4 @@
+import { mcpAppEndpoints } from "./mcpApps"
 import { providerEndpoints } from "./providers"
 import { worktreeEndpoints } from "./worktrees"
 import type {
@@ -59,6 +60,7 @@ const schedulePath = (id: string) => `/api/schedules/${encodeURIComponent(id)}`
 export const api = {
   ...providerEndpoints(request),
   ...worktreeEndpoints(request),
+  ...mcpAppEndpoints(request),
 
   me(): Promise<LoginResponse> {
     return request<LoginResponse>("/api/auth/me")

@@ -134,6 +134,7 @@ export class FakeMcpInventory extends FakeAppInventory {
       summary: description,
       status: "disabled",
       managedBy: "api",
+      url: input.url,
     })
     this.toolsByServer.set(name, CREATED_SERVER_TOOLS.map((tool) => ({ ...tool })))
     return {
@@ -145,10 +146,25 @@ export class FakeMcpInventory extends FakeAppInventory {
     }
   }
 
-  /** Probes one server: the fake answer follows its stored status. */
+  /**
+   * Probes one server without changing its stored status, like Hans: a
+   * created row that is reachable answers ready while staying `disabled`
+   * until connected; every other row follows its stored status.
+   */
   async testServer(raw: string): Promise<McpServerTestResult> {
     this.requireAvailable()
     const server = this.find(raw)
+    if (this.probeCreatedReachable(server)) {
+      const tools = this.toolsOf(server.name)
+      return {
+        name: server.name,
+        status: "ready",
+        error: null,
+        protocolVersion: "fake-1",
+        tools: tools.map((tool) => tool.name),
+        toolCount: tools.length,
+      }
+    }
     return this.testResult(server)
   }
 
@@ -156,8 +172,14 @@ export class FakeMcpInventory extends FakeAppInventory {
   async reconnectServer(raw: string): Promise<McpServerTestResult> {
     this.requireAvailable()
     const server = this.find(raw)
-    // A disabled server does not reconnect; like Hans the answer carries
-    // `disabled: true` with an unavailable probe instead of throwing.
+    // An operator-disabled server does not reconnect; like Hans the answer
+    // carries `disabled: true` with an unavailable probe instead of throwing.
+    // A reachable user-created row reconnects (sync + connect); an
+    // unreachable one stays disabled, mirroring Hans' disabled answer.
+    if (this.probeCreatedReachable(server)) {
+      server.status = "connected"
+      delete server.error
+    }
     if (server.status === "needs_auth" || server.status === "pending") {
       server.status = "connected"
       delete server.error
@@ -266,6 +288,22 @@ export class FakeMcpInventory extends FakeAppInventory {
       tool: tool.name,
       ok: true,
       result: { arguments: clone(input.arguments) },
+    }
+  }
+
+  /**
+   * Whether a user-created row's endpoint probes reachable, decided
+   * deterministically from its hostname (`unreachable` never answers), so
+   * the add -> discover -> test flow is reachable end to end on the fake.
+   * Pure: the caller decides what a reachable answer may change (the probe
+   * nothing, reconnect the runtime status), mirroring Hans.
+   */
+  private probeCreatedReachable(server: FakeServerRow): boolean {
+    if (server.managedBy !== "api" || server.status !== "disabled") return false
+    try {
+      return !new URL(server.url ?? "").hostname.includes("unreachable")
+    } catch {
+      return false
     }
   }
 

@@ -3421,3 +3421,403 @@ msgstr "Deine Nachricht konnte nicht gesendet werden."
 #: src/i18n/messages/chat.ts
 msgid "chat.queuedHint"
 msgstr "Deine Nachricht wartet, bis der aktuelle Lauf abgeschlossen ist."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.addServer"
+msgstr "Server hinzufügen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.addUnsupported"
+msgstr "Server hinzufügen ist auf diesem Host nicht verfügbar."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.hostOwnedNote"
+msgstr "Vom Host-Betreiber konfiguriert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.test"
+msgstr "Testen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.testServer"
+msgstr "{server} testen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.reconnect"
+msgstr "Erneut verbinden"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.reconnectServer"
+msgstr "{server} erneut verbinden"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.remove"
+msgstr "Entfernen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.removeServer"
+msgstr "{server} entfernen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.action.testReady"
+msgstr "{server} hat auf den Test geantwortet."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.action.testNeedsAuth"
+msgstr "{server} benötigt weiterhin eine Authentifizierung."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.action.testFailed"
+msgstr "{server} hat auf den Test nicht geantwortet."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.action.reconnectDone"
+msgstr "{server} wurde erneut verbunden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.action.reconnectNeedsAuth"
+msgstr "{server} benötigt weiterhin eine Authentifizierung auf dem Host."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.action.reconnectFailed"
+msgstr "{server} konnte nicht erneut verbunden werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.action.removeDone"
+msgstr "{server} wurde entfernt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.error.nameExists"
+msgstr "Ein Server mit diesem Namen existiert bereits."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.error.invalidServer"
+msgstr "Die Serverdaten wurden abgelehnt. Prüfe die Felder und versuche es erneut."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.error.operatorManaged"
+msgstr "Dieser Server wird vom Host-Betreiber verwaltet und kann hier nicht entfernt werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.error.unsupported"
+msgstr "Diese Aktion ist auf diesem Host nicht verfügbar."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.remove.title"
+msgstr "{server} entfernen?"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.remove.body"
+msgstr "Die auf dem Host gespeicherte Serverkonfiguration wird gelöscht. Das kann nicht rückgängig gemacht werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.remove.cancel"
+msgstr "Abbrechen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.remove.removing"
+msgstr "Wird entfernt…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.title"
+msgstr "MCP-Server hinzufügen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.name"
+msgstr "Name"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.nameHint"
+msgstr "Nur Buchstaben, Ziffern, '-' und '_'; bis zu 64 Zeichen."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.description"
+msgstr "Beschreibung (optional)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.url"
+msgstr "Endpunkt-URL"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.urlHint"
+msgstr "HTTPS überall, oder HTTP an eine Loopback- oder Privatnetz-Adresse."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.privateNetworkHint"
+msgstr "Verwende nur eine interne Adresse oder einen Tunnel. MCP-Server niemals öffentlich im Internet bereitstellen."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.auth"
+msgstr "Authentifizierung"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.authNone"
+msgstr "Keine"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.authBearer"
+msgstr "Bearer-Token"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.authHeader"
+msgstr "Header"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.authHeaderName"
+msgstr "Header-Name"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.authHeaderNameHint"
+msgstr "Zum Beispiel X-Api-Key."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.authValue"
+msgstr "Token- oder Header-Wert"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.authValueHint"
+msgstr "Wird nur auf dem Host gespeichert und nie wieder angezeigt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.oauthNote"
+msgstr "Server mit OAuth-Anmeldung werden auf dem Host konfiguriert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.riskAck"
+msgstr "Ich verstehe, dass der Host diesen Server und seine Zugangsdaten speichert und die Werkzeuge des Servers auf Workspace-Daten zugreifen können."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.submit"
+msgstr "Server hinzufügen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.submitting"
+msgstr "Wird hinzugefügt…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.cancel"
+msgstr "Abbrechen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.nameRequired"
+msgstr "Gib einen Namen ein."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.nameInvalid"
+msgstr "Nur Buchstaben, Ziffern, '-' und '_' verwenden (bis zu 64 Zeichen)."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.nameDoubleUnderscore"
+msgstr "Der Name darf kein '__' enthalten."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.descriptionTooLong"
+msgstr "Die Beschreibung ist zu lang (max. 512 Zeichen)."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.urlRequired"
+msgstr "Gib die Endpunkt-URL ein."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.urlInvalid"
+msgstr "Gib eine gültige http(s)-URL ohne Zugangsdaten oder Fragment ein; HTTP nur an Loopback- oder Privatnetz-Adressen."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.headerNameRequired"
+msgstr "Gib einen Header-Namen ein."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.headerNameInvalid"
+msgstr "Der Header-Name muss ein gültiges HTTP-Header-Token sein."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.authValueRequired"
+msgstr "Gib den Token- oder Header-Wert ein."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.authValueInvalid"
+msgstr "Der Wert darf keine Steuerzeichen enthalten."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.created"
+msgstr "Server hinzugefügt. Er bleibt deaktiviert, bis er sich verbindet."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.toolsTitle"
+msgstr "Erkannte Werkzeuge"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.toolsNone"
+msgstr "Es wurden keine Werkzeuge erkannt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.toolsUnavailable"
+msgstr "Die Werkzeugliste ist auf diesem Host nicht verfügbar."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.toolsLoadFailed"
+msgstr "Die Werkzeugliste konnte nicht geladen werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.testTitle"
+msgstr "Verbindung testen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.testBody"
+msgstr "Sendet eine schreibgeschützte Probe an den Server. Der Server bleibt in der Liste, auch wenn der Test fehlschlägt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.testSubmit"
+msgstr "Server testen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.testing"
+msgstr "Wird getestet…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.testReady"
+msgstr "Der Server hat geantwortet. Er ist jetzt verbunden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.testFailed"
+msgstr "Der Test ist fehlgeschlagen. Der Server bleibt in der Liste."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.testFailedAuth"
+msgstr "Der Test ist fehlgeschlagen: Die Authentifizierung wurde abgelehnt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.testFailedTimeout"
+msgstr "Der Test ist fehlgeschlagen: Der Server hat das Zeitlimit überschritten."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.testFailedUnavailable"
+msgstr "Der Test ist fehlgeschlagen: Der Server ist nicht verfügbar."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.done"
+msgstr "Fertig"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.testUnsupported"
+msgstr "Testen ist auf diesem Host nicht verfügbar."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolClass.read"
+msgstr "lesen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolClass.write"
+msgstr "schreiben"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolClass.unknown"
+msgstr "unbekannt"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.toolsLoading"
+msgstr "Werkzeuge werden geladen…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.browserMarkedNote"
+msgstr "Aus diesem Browser hinzugefügt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.error.sessionExpired"
+msgstr "Deine Sitzung ist abgelaufen. Melde dich erneut an."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.authValueTooLong"
+msgstr "Der Wert ist zu lang (max. 4096 Zeichen)."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.required"
+msgstr "(erforderlich)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.createdActive"
+msgstr "Server hinzugefügt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.toolsLoaded"
+msgstr "Erkannte Werkzeuge: {count}."

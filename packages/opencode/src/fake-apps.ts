@@ -20,6 +20,9 @@ export interface FakeServerRow {
   /** Set only for servers created through the fake admin surface; the
    * seeded rows are operator-managed and refuse deletion like Hans. */
   managedBy?: string
+  /** Endpoint of a created server, kept only so the fake probe can decide
+   * deterministically; never listed (`/api/apps` must not invent a URL). */
+  url?: string
 }
 
 interface FakeSkillRow {
@@ -108,6 +111,9 @@ export class FakeAppInventory {
       servers: this.servers.map((server): AppServer => {
         const row: AppServer = { name: server.name, title: server.title, status: server.status }
         if (server.error) row.error = server.error
+        // Only created rows carry the marker; a seeded (operator) row stays
+        // unmarked, which the UI reads as host-owned and never removable.
+        if (server.managedBy) row.managedBy = server.managedBy
         return row
       }),
       skills: DEFAULT_SKILLS.map((skill): AppSkill => {
@@ -162,14 +168,15 @@ export class FakeAppInventory {
   }
 
   /**
-   * Connect moves any known, enabled server to `connected`. A disabled server
-   * is off in the host configuration, so connecting it is a conflict rather
-   * than a fake success.
+   * Connect moves any known, enabled server to `connected`. An operator
+   * `disabled` server is off in the host configuration, so connecting it is a
+   * conflict rather than a fake success; a user-created row also starts
+   * `disabled` (stored but not yet connected) and may connect.
    */
   async connect(raw: string): Promise<void> {
     this.requireAvailable()
     const server = this.find(raw)
-    if (server.status === "disabled") {
+    if (server.status === "disabled" && server.managedBy !== "api") {
       throw new BackendError("conflict", "The server is disabled in the host configuration")
     }
     server.status = "connected"

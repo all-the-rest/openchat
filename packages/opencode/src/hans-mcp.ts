@@ -63,6 +63,10 @@ export function normalizeApps(raw: unknown, sanitize: Sanitize): AppsSnapshot {
       const server: AppServer = { name: rawName, status }
       const title = cleanText(record.title, 120, sanitize)
       if (title !== undefined) server.title = title
+      // Owner marking (`api` for a server created through the admin surface)
+      // when the host record carries it; absent stays host-owned in the UI.
+      const managedBy = cleanText(record.managedBy, 40, sanitize)
+      if (managedBy !== undefined) server.managedBy = managedBy
       // `tools` and `agents` have no contract fields and stay upstream; the
       // permission entries expose none of either and are still kept above.
       if (status === "failed" || status === "needs_auth") {
