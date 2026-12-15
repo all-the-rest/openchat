@@ -1,7 +1,7 @@
 import { Hono } from "hono"
 import { BackendError, HansBackend } from "@openchat/opencode"
 import type { ChatBackend } from "@openchat/opencode"
-import type { CredentialVerifier } from "./auth"
+import type { AuthSettings, CredentialVerifier } from "./auth"
 import { APPS_ACTION_LIMIT, APPS_ACTION_WINDOW_MS } from "./apps"
 import { AppsCache } from "./apps-cache"
 import type { AppsProbe } from "./apps-cache"
@@ -72,6 +72,10 @@ export interface AppOptions {
   artifactsStatfs?: ArtifactStatFsFn
   /** Capacity threshold for the artifact write guard; injectable in tests. */
   artifactsFullThreshold?: number
+  /** Shared auth settings; the node adapter injects the instance it pre-authenticates with. */
+  authSettings?: AuthSettings
+  /** Login throttle; injected so the node adapter shares the middleware bucket. */
+  loginThrottle?: FixedWindowThrottle
   /** Credential verifier; tests inject one they can hold open. */
   verify?: CredentialVerifier
   /** Login concurrency gate; tests shrink it to one permit. */
@@ -108,8 +112,8 @@ export type AppEnv = { Bindings: AppBindings; Variables: AppVariables }
 export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } {
   const { config, backend } = options
   const version = options.version ?? SERVER_VERSION
-  const settings = authSettings(config)
-  const loginThrottle = new FixedWindowThrottle()
+  const settings = options.authSettings ?? authSettings(config)
+  const loginThrottle = options.loginThrottle ?? new FixedWindowThrottle()
   const verificationGate = options.verificationGate ?? new VerificationGate()
   const promptThrottle = new FixedWindowThrottle({
     limit: PROMPT_LIMIT,

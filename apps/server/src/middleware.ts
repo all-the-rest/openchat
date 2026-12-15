@@ -12,7 +12,7 @@ import type { FixedWindowThrottle } from "./throttle"
 import { TRANSCRIBE_PATH } from "./transcribe"
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"])
-const LOGIN_PATH = "/api/auth/login"
+export const LOGIN_PATH = "/api/auth/login"
 const LOGOUT_PATH = "/api/auth/logout"
 const ARTIFACTS_PATH = "/api/artifacts"
 
@@ -122,15 +122,27 @@ function bodyCap(pathname: string): number {
  * for a proxy that sets only that header. See
  * `docs/implementation/11-proxy-addressing.md`.
  */
-export function clientAddress(c: Context<AppEnv>, trustProxy: boolean): string {
+export function clientAddressFromHeaders(
+  header: (name: string) => string | undefined,
+  remoteAddress: string | undefined,
+  trustProxy: boolean,
+): string {
   let address: string | undefined
   if (trustProxy) {
     address =
-      lastForwardedEntry(c.req.header("x-forwarded-for")) ??
-      trimmedHeader(c.req.header("x-real-ip"))
+      lastForwardedEntry(header("x-forwarded-for")) ??
+      trimmedHeader(header("x-real-ip"))
   }
   // Never return an empty string, and never let a header grow the throttle map.
-  return (address ?? c.env?.remoteAddress ?? "").slice(0, MAX_ADDRESS_LENGTH) || "local"
+  return (address ?? remoteAddress ?? "").slice(0, MAX_ADDRESS_LENGTH) || "local"
+}
+
+export function clientAddress(c: Context<AppEnv>, trustProxy: boolean): string {
+  return clientAddressFromHeaders(
+    (name) => c.req.header(name),
+    c.env?.remoteAddress,
+    trustProxy,
+  )
 }
 
 export function authSettings(config: EnvConfig): AuthSettings {
@@ -172,6 +184,47 @@ export interface AuthGuardDeps {
   loginThrottle: FixedWindowThrottle
 }
 
+export type AuthenticationCheck =
+  | { authenticated: true; user: string }
+  | { authenticated: false; status: 401 }
+  | { authenticated: false; status: 429; retryAfterSeconds: number }
+
+/**
+ * The one authentication predicate, shared by the Hono middleware and the
+ * node adapter's pre-buffering gate. Basic mode shares the login budget:
+ * check the throttle first, record a failure, reset on success — exactly one
+ * of those outcomes per call, whichever caller runs it. Callers that run this
+ * before buffering a body must not call it again for the same failure: the
+ * adapter answers 401/429 itself and never reaches the middleware.
+ */
+export function checkAuthentication(
+  request: Request,
+  settings: AuthSettings,
+  deps: AuthGuardDeps,
+  remoteAddress?: string,
+): AuthenticationCheck {
+  let address: string | undefined
+  if (settings.mode === "basic") {
+    address = clientAddressFromHeaders(
+      (name) => request.headers.get(name) ?? undefined,
+      remoteAddress,
+      deps.config.TRUST_PROXY,
+    )
+    const throttle = deps.loginThrottle.check(address)
+    if (throttle.limited) {
+      return { authenticated: false, status: 429, retryAfterSeconds: throttle.retryAfterSeconds }
+    }
+  }
+
+  const user = authenticate(request, settings)
+  if (!user) {
+    if (address !== undefined) deps.loginThrottle.record(address)
+    return { authenticated: false, status: 401 }
+  }
+  if (address !== undefined) deps.loginThrottle.reset(address)
+  return { authenticated: true, user }
+}
+
 /**
  * `AUTH_MODE=basic` is kept for scripted deployments (a cron job or a health
  * probe that can send an `Authorization` header); production runs session mode.
@@ -183,33 +236,24 @@ export function registerAuthentication(
   settings: AuthSettings,
   deps: AuthGuardDeps,
 ): void {
-  const { config, loginThrottle } = deps
   app.use("/api/*", async (c, next) => {
     if (c.req.path === LOGIN_PATH) {
       await next()
       return
     }
 
-    let address: string | undefined
-    if (settings.mode === "basic") {
-      address = clientAddress(c, config.TRUST_PROXY)
-      const throttle = loginThrottle.check(address)
-      if (throttle.limited) {
-        c.header("Retry-After", String(throttle.retryAfterSeconds))
+    const result = checkAuthentication(c.req.raw, settings, deps, c.env?.remoteAddress)
+    if (!result.authenticated) {
+      if (result.status === 429) {
+        c.header("Retry-After", String(result.retryAfterSeconds))
         return jsonError(c, 429, "too_many_requests", "Too many failed login attempts")
       }
-    }
-
-    const user = authenticate(c.req.raw, settings)
-    if (!user) {
-      if (address !== undefined) loginThrottle.record(address)
       if (settings.mode === "basic") {
         c.header("WWW-Authenticate", 'Basic realm="OpenChat"')
       }
       return jsonError(c, 401, "unauthorized", "Authentication required")
     }
-    if (address !== undefined) loginThrottle.reset(address)
-    c.set("user", user)
+    c.set("user", result.user)
     await next()
   })
 }
