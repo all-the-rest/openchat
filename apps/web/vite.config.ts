@@ -45,7 +45,13 @@ function serviceWorkerVersion(): Plugin {
         .filter((name) => name.endsWith(".png"))
         .map((name) => `/icons/${name}`)
         .sort()
-      const precache = [...new Set(["/", "/index.html", "/manifest.webmanifest", ...icons, ...assets])]
+      // Pet sprite sheets are full-resolution PNGs fetched once at SW install
+      // and served from the cache afterwards (#89).
+      const pets = readdirSync(join(WEB_DIR, "public", "pets"))
+        .filter((name) => name.endsWith(".png"))
+        .map((name) => `/pets/${name}`)
+        .sort()
+      const precache = [...new Set(["/", "/index.html", "/manifest.webmanifest", ...icons, ...pets, ...assets])]
       const version = createHash("sha256").update(JSON.stringify(manifest)).digest("hex").slice(0, 12)
 
       let source = readFileSync(SW_SOURCE, "utf8")
