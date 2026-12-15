@@ -100,7 +100,9 @@ export interface ChatBackend {
 }
 ```
 
-Both adapters implement it. The UI depends only on the normalized contract.
+`LiveBackend`, `FakeBackend` and `HansBackend` implement it. The UI depends only
+on the normalized contract; Hans's endpoint map is in
+[`37-hans-backend.md`](../implementation/37-hans-backend.md).
 
 ## Endpoint map
 

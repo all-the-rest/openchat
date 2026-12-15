@@ -93,7 +93,11 @@ STT_URL=                     # empty: dictation hidden
 STT_API_KEY=                 # optional bearer token; never logged
 DICTATION_MAX_SECONDS=120    # recording limit advertised to the composer
 DICTATION_MAX_BYTES=26214400 # 25 MiB upload cap; clamped to 100 MiB
-BACKEND_MODE=live            # live | fake
+BACKEND_MODE=live            # fake | live | hans
+HANS_URL=http://127.0.0.1:8787 # Hans base URL when BACKEND_MODE=hans
+HANS_USERNAME=hans           # Hans service user for Basic auth
+HANS_PASSWORD=...            # Hans service password; BFF-side only
+HANS_MODEL=                  # mirrored hans.json provider.model (optional)
 ```
 
 OpenCode 2.3.2 has **no HTTP authentication**. Measured against the pinned
@@ -237,8 +241,9 @@ It logs in (session cookie with `HttpOnly`, `SameSite` and — over https —
 `--user`/`OPENCHAT_USER` default to `owner`), checks
 `/healthz`, `/api/info` and the event stream (retry frame, keepalive and
 headers), prints the measured time for each step, and fails if `mode` is not
-`live`. It scans the four response bodies it reads for `OPENCODE_PASSWORD` and
-`OPENCODE_URL`; add more with `--forbid <string>`. It warns when the URL is
+`live` or `hans`. It scans the four response bodies it reads for
+`OPENCODE_PASSWORD`, `OPENCODE_URL`, `HANS_PASSWORD` and `HANS_URL`; add more
+with `--forbid <string>`. It warns when the URL is
 plain `http` to a non-loopback host. Exit codes: `0` pass, `1` a check failed,
 `2` a usage error. Against a local deployment the same command takes
 `--url http://127.0.0.1:8787`; `--allow-fake` skips the live-mode requirement.
@@ -429,7 +434,10 @@ file means a crash or a full disk cannot leave a recording behind.
 `BACKEND_MODE=fake` swaps the `ChatBackend` port for a deterministic in-process
 fake: scripted event sequences, fixed text, no OpenCode and no provider. It is
 how the E2E suite runs and how the owner can exercise the UI without spending
-quota. See [`05-testing.md`](05-testing.md).
+quota. See [`05-testing.md`](05-testing.md). `BACKEND_MODE=hans` uses
+`HansBackend` against `HANS_URL` (see
+[`37-hans-backend.md`](../implementation/37-hans-backend.md)); `BACKEND_MODE=live`
+is the OpenCode adapter.
 
 ## Deployment sketch
 
@@ -468,6 +476,11 @@ services:
       DICTATION_MAX_SECONDS: ${DICTATION_MAX_SECONDS:-120}
       DICTATION_MAX_BYTES: ${DICTATION_MAX_BYTES:-26214400}
       BACKEND_MODE: ${BACKEND_MODE:-live}
+      # only used when BACKEND_MODE=hans
+      HANS_URL: ${HANS_URL:-http://127.0.0.1:8787}
+      HANS_USERNAME: ${HANS_USERNAME:-hans}
+      HANS_PASSWORD: ${HANS_PASSWORD:-}
+      HANS_MODEL: ${HANS_MODEL:-}
       CODE_SURFACE: ${CODE_SURFACE:-off}
       CODE_HOST_URL: ${CODE_HOST_URL:-}
       CODE_TICKET_SECRET: ${CODE_TICKET_SECRET:-}

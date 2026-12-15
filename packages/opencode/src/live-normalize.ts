@@ -14,9 +14,9 @@ import type {
   SessionMessageInfo,
 } from "@opencode/client"
 
-export function textPartID(messageID: string, kind: "text" | "reasoning", index: number): string {
-  return `${messageID}_${kind}_${index}`
-}
+import { textPartID } from "./part-ids"
+
+export { textPartID } from "./part-ids"
 
 function toolStatus(tool: SessionMessageAssistantTool): ToolStatus {
   switch (tool.state.status) {

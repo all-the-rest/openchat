@@ -30,7 +30,7 @@ export interface SmokeOptions {
   heartbeatMs?: number
   /** Strings that must not appear in the responses this tool reads. */
   forbidden?: string[]
-  /** Require `mode: "live"`; the default. A fake deployment is not a remote host. */
+  /** Require `mode: "live"` or `"hans"`; default. A fake deployment is not a remote host. */
   requireLive?: boolean
   /** Deadline for one request (headers and body). Default 10 s. */
   requestTimeoutMs?: number
@@ -48,6 +48,10 @@ export const DEFAULT_USER = "owner"
 
 function check(name: string, ok: boolean, detail: string): SmokeCheck {
   return { name, ok, detail }
+}
+
+function modeAccepted(mode: string, requireLive: boolean | undefined): boolean {
+  return requireLive === false || mode === "live" || mode === "hans"
 }
 
 function originOf(baseUrl: string): string {
@@ -118,13 +122,13 @@ export async function runSmoke(options: SmokeOptions): Promise<SmokeResult> {
     } catch {
       ok = false
     }
-    const modeOk = options.requireLive === false || mode === "live"
+    const modeOk = modeAccepted(mode, options.requireLive)
     checks.push(
       check(
         "health",
         response.status === 200 && ok && modeOk,
         `HTTP ${response.status}, ok=${ok}, mode=${mode}, version=${version}, ${ms} ms` +
-          (modeOk ? "" : " (a remote host must run BACKEND_MODE=live)"),
+          (modeOk ? "" : " (a remote host must run BACKEND_MODE=live or hans)"),
       ),
     )
   } catch (failure) {
@@ -189,14 +193,14 @@ export async function runSmoke(options: SmokeOptions): Promise<SmokeResult> {
     } catch {
       // The status check below reports the failure.
     }
-    const modeOk = options.requireLive === false || mode === "live"
+    const modeOk = modeAccepted(mode, options.requireLive)
     checks.push(
       check(
         "info",
         response.status === 200 && modeOk,
         `HTTP ${response.status}, mode=${mode}, workspace=${workspace},` +
           ` dictation=${dictation}, ${ms} ms` +
-          (modeOk ? "" : " (expected a live backend)"),
+          (modeOk ? "" : " (expected a live or hans backend)"),
       ),
     )
   } catch (failure) {

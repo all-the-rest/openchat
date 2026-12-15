@@ -22,6 +22,7 @@ apps/web/public/models/
 test-results
 playwright-report
 coverage
+.tear-failures/
 
 # Derived CodeGraph index (rebuild with `codegraph init`), not source.
 .codegraph/

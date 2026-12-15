@@ -263,6 +263,8 @@ export type { CompactionRecord } from "./fake-compaction"
 export { FakeHostSwitch } from "./fake-host"
 export { LiveBackend } from "./live"
 export type { LiveBackendOptions } from "./live"
+export { HansBackend } from "./hans"
+export type { HansBackendOptions } from "./hans"
 
 /**
  * The `@opencode/client` range this BFF builds against: the major is pinned,

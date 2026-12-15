@@ -198,6 +198,22 @@ describe("runSmoke", () => {
     expect(result.checks.find((entry) => entry.name === "info")?.ok).toBe(false)
   })
 
+  it("accepts a hans deployment under the remote-host requirement", async () => {
+    const baseUrl = await startStub({ mode: "hans" })
+    const result = await runSmoke({
+      baseUrl,
+      password: "secret",
+      streamMs: 300,
+      heartbeatMs: 500,
+    })
+
+    expect(result.failed).toBe(0)
+    expect(result.checks.find((entry) => entry.name === "health")?.detail).toContain(
+      "mode=hans",
+    )
+    expect(result.checks.find((entry) => entry.name === "info")?.ok).toBe(true)
+  })
+
   it("accepts a fake deployment when the caller allows it", async () => {
     const baseUrl = await startStub({ mode: "fake" })
     const result = await runSmoke({
@@ -333,6 +349,29 @@ describe("runCli", () => {
       await runCli(["--url", failing, "--password", "secret", "--stream-ms", "50"], {}, { log }),
     ).toBe(1)
     expect(lines.at(-1)).toContain("smoke: FAIL")
+  })
+
+  it("scans HANS_PASSWORD and normalized HANS_URL for leaks", async () => {
+    const baseUrl = await startStub({
+      mode: "hans",
+      infoBody: JSON.stringify({
+        server: { mode: "hans", workspace: "/workspace" },
+        leaked: "hans-secret http://hans.internal:8787",
+      }),
+    })
+    const lines: string[] = []
+    const code = await runCli(
+      ["--url", baseUrl, "--password", "secret", "--stream-ms", "300"],
+      {
+        HANS_PASSWORD: "hans-secret",
+        HANS_URL: "http://hans.internal:8787/",
+      },
+      { log: (line) => lines.push(line) },
+    )
+    expect(code).toBe(1)
+    expect(lines.find((line) => line.startsWith("FAIL no-secrets"))).toContain(
+      "2 forbidden string(s)",
+    )
   })
 
   it("warns about cleartext http to a non-loopback host", async () => {

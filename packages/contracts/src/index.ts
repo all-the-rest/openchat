@@ -57,7 +57,7 @@ export interface AgentInfo {
 
 export interface ServerInfo {
   version: string
-  mode: "fake" | "live"
+  mode: "fake" | "live" | "hans"
   workspace: string
 }
 

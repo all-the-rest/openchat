@@ -6,15 +6,16 @@ import { ARTIFACT_DIR_NAME, loadArtifactEnv } from "./env-artifacts"
 import { loadMemoryEnv } from "./env-memory"
 import { loadWorkspaceEnv, type WorkspaceFileEnv } from "./env-workspace"
 import { loadCredentialEnv } from "./env-auth"
+import { loadHansEnv, type HansEnv } from "./env-hans"
 import { readFallbackPaidTurns } from "./env-fallback"
 import { read, readBoolean, readNumber, readPort, readSecret, readTokenCap } from "./env-parse"
 import { sttModelDir } from "./models"
 import { webDistDir } from "./static"
 
-export type BackendMode = "fake" | "live"
+export type BackendMode = "fake" | "live" | "hans"
 export type AuthMode = "session" | "basic"
 
-export interface EnvConfig extends WorkspaceFileEnv {
+export interface EnvConfig extends WorkspaceFileEnv, HansEnv {
   HOST: string
   PORT: number
   WORKSPACE_DIR: string
@@ -186,7 +187,8 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
   const source = options.source ?? process.env
   const warn = options.warn ?? ((message: string) => console.warn(`[openchat] ${message}`))
 
-  const backendMode: BackendMode = read(source, "BACKEND_MODE") === "live" ? "live" : "fake"
+  const modeValue = read(source, "BACKEND_MODE")
+  const backendMode: BackendMode = modeValue === "live" ? "live" : modeValue === "hans" ? "hans" : "fake"
   const authMode: AuthMode = read(source, "AUTH_MODE") === "basic" ? "basic" : "session"
 
   if (backendMode === "fake" && source.NODE_ENV === "production") {
@@ -195,6 +197,7 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
   if (backendMode === "live" && !readSecret(source, "OPENCODE_PASSWORD")) {
     warn("BACKEND_MODE=live without OPENCODE_PASSWORD; OpenCode will answer 401")
   }
+  const hans = loadHansEnv(source, { backendMode, warn })
 
   const scenarioValue = read(source, "FAKE_SCENARIO") ?? "default"
   if (!isFakeScenario(scenarioValue)) {
@@ -345,6 +348,7 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     WORKSPACE_DIR: workspaceDir,
     ...workspaceFiles,
     BACKEND_MODE: backendMode,
+    ...hans,
     FAKE_SCENARIO: isFakeScenario(scenarioValue) ? scenarioValue : "default",
     FAKE_APPS: fakeAppsValue !== "off",
     FAKE_MODELS: fakeModelsValue !== "off",

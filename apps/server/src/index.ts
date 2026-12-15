@@ -2,7 +2,7 @@ import { createServer } from "node:http"
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { Readable } from "node:stream"
 import { CHAT_FILE_BODY_CEILING_BYTES } from "@openchat/contracts"
-import { FakeBackend, FakeHostSwitch, LiveBackend } from "@openchat/opencode"
+import { FakeBackend, FakeHostSwitch, HansBackend, LiveBackend } from "@openchat/opencode"
 import type { ChatBackend } from "@openchat/opencode"
 import { createApp } from "./app"
 import { INTERNAL_ARTIFACTS_PATH } from "./artifacts-internal"
@@ -32,7 +32,15 @@ const backend: ChatBackend =
         password: config.OPENCODE_PASSWORD,
         workspace: config.WORKSPACE_DIR,
       })
-    : new FakeHostSwitch(
+    : config.BACKEND_MODE === "hans"
+      ? new HansBackend({
+          baseUrl: config.HANS_URL,
+          username: config.HANS_USERNAME,
+          password: config.HANS_PASSWORD,
+          workspace: config.WORKSPACE_DIR,
+          model: config.HANS_MODEL || undefined,
+        })
+      : new FakeHostSwitch(
         new FakeBackend({
           scenario: config.FAKE_SCENARIO,
           workspace: config.WORKSPACE_DIR,

@@ -52,6 +52,7 @@ See [`docs/architecture/01-system.md`](docs/architecture/01-system.md).
 | Artifact sandbox | [`docs/architecture/04-artifact-sandbox.md`](docs/architecture/04-artifact-sandbox.md) |
 | Testing & fake backend | [`docs/architecture/05-testing.md`](docs/architecture/05-testing.md) |
 | Code surface (V2) | [`docs/architecture/06-code-surface.md`](docs/architecture/06-code-surface.md) |
+| Hans backend | [`docs/implementation/37-hans-backend.md`](docs/implementation/37-hans-backend.md) |
 | Roadmap | [`docs/roadmap.md`](docs/roadmap.md) |
 
 ## Boundaries

@@ -210,7 +210,7 @@ function registerInfoRoutes(app: Hono<AppEnv>, deps: RouteDeps, appsCache: AppsC
       server: info.status === "fulfilled" ? info.value : null,
       models: models.status === "fulfilled" ? models.value : [],
       agents: agents.status === "fulfilled" ? agents.value : [],
-      scenario: config.BACKEND_MODE === "fake" ? config.FAKE_SCENARIO : "live",
+      scenario: config.BACKEND_MODE === "fake" ? config.FAKE_SCENARIO : config.BACKEND_MODE,
       dictation: {
         enabled: serverAvailable || localAvailable,
         maxSeconds: config.DICTATION_MAX_SECONDS,
