@@ -4,6 +4,7 @@ import type {
   ModelInfo,
   Part,
   SessionInfo,
+  TokenUsage,
   ToolPart,
 } from "@openchat/contracts"
 import { textPartID } from "./part-ids"
@@ -30,6 +31,41 @@ function finiteNumber(value: unknown): number | undefined {
 
 function stringValue(value: unknown): string | undefined {
   return typeof value === "string" ? value : undefined
+}
+
+/**
+ * Maps a Hans `TokenUsage` payload only when every counter the contract
+ * requires was reported. Hans' consumer shape omits unreported fields; the
+ * contract has no optional counters, so an incomplete or malformed report is
+ * `null` (not reported) instead of invented zeroes. An all-zero report is also
+ * omitted, matching the live adapter's "zero tokens is no report" rule.
+ */
+export function normalizeTokenUsage(value: unknown): TokenUsage | null {
+  const record = asRecord(value)
+  if (!record) return null
+  const cache = asRecord(record.cache)
+  if (!cache) return null
+  const read = finiteNumber(cache.read)
+  const write = finiteNumber(cache.write)
+  const input = finiteNumber(record.input)
+  const output = finiteNumber(record.output)
+  const reasoning = finiteNumber(record.reasoning)
+  const counters = [input, output, reasoning, read, write]
+  if (
+    counters.some(
+      (count) => count === undefined || count < 0 || !Number.isInteger(count),
+    )
+  ) {
+    return null
+  }
+  const total = (input ?? 0) + (output ?? 0) + (reasoning ?? 0) + (read ?? 0) + (write ?? 0)
+  if (total === 0) return null
+  return {
+    input: input!,
+    output: output!,
+    reasoning: reasoning!,
+    cache: { read: read!, write: write! },
+  }
 }
 
 /** Mirrors `JSON.stringify(arguments)` without throwing on unexpected values. */
@@ -76,9 +112,25 @@ export function normalizeSession(
     created,
     updated,
   }
-  const rawParent = idText(record.parentId) ?? idText(record.parent_id)
-  const parent = rawParent ? sanitize(rawParent) : undefined
-  if (parent) session.parentID = parent
+  // A fork carries branch markers instead of a subagent parent; the fork
+  // marker wins so a branch is never grouped or labelled as a subagent chat.
+  const rawBranch = idText(record.branchOf) ?? idText(record.forkOf)
+  const branch = rawBranch ? sanitize(rawBranch) : undefined
+  if (branch) {
+    session.branchOf = branch
+    const rawBefore =
+      idText(record.branchBefore) ?? idText(record.forkBeforeMessageId)
+    const before = rawBefore ? sanitize(rawBefore) : undefined
+    if (before) session.branchBefore = before
+  } else {
+    const rawParent = idText(record.parentId) ?? idText(record.parent_id)
+    const parent = rawParent ? sanitize(rawParent) : undefined
+    if (parent) session.parentID = parent
+  }
+  // Hans session payloads currently carry no usage, but a complete report is
+  // mapped truthfully when present; incomplete reports stay absent.
+  const usage = normalizeTokenUsage(record.usage)
+  if (usage) session.usage = usage
   return session
 }
 

@@ -64,8 +64,11 @@ describe("Hans session agent tracking and context probe", () => {
     expect(await backend.prompt("s1", { text: "hi" })).toEqual({ messageID: "11" })
   })
 
-  it("probes the session list cheaply and updates the tracked agent", async () => {
+  it("reads context from its endpoint and probes the list once for agent tracking", async () => {
     const { backend, calls } = hansBackend((call) => {
+      if (call.method === "GET" && call.url.endsWith("/api/sessions/s1/context")) {
+        return jsonResponse({ sessionId: "s1", usage: null, streaming: false })
+      }
       if (call.method === "GET" && call.url.endsWith("/api/sessions")) {
         return jsonResponse({ data: [SESSION_ROW] })
       }
@@ -75,17 +78,17 @@ describe("Hans session agent tracking and context probe", () => {
       return jsonResponse({}, 404)
     })
     expect(await backend.sessionContext("s1")).toEqual({ usage: null, streaming: false })
-    expect(
-      calls.some(
-        (call) =>
-          call.method === "GET" && call.url.endsWith("/api/sessions/s1"),
-      ),
-    ).toBe(false)
+    expect(calls.map((call) => `${call.method} ${call.url}`)).toEqual([
+      "GET http://hans.internal:8787/api/sessions/s1/context",
+      "GET http://hans.internal:8787/api/sessions",
+    ])
     await rejectsWith(backend.sessionContext("gone"), "not_found")
-    const switched = await rejectsWith(
-      backend.prompt("s1", { text: "hi", agent: "plan" }),
-      "unsupported",
-    )
+    const before = calls.length
+    expect(await backend.sessionContext("s1")).toEqual({ usage: null, streaming: false })
+    expect(calls.slice(before).map((call) => `${call.method} ${call.url}`)).toEqual([
+      "GET http://hans.internal:8787/api/sessions/s1/context",
+    ])
+    const switched = await rejectsWith(backend.prompt("s1", { text: "hi", agent: "plan" }), "unsupported")
     expect(switched.message).toContain("hans#53")
     expect(calls.every((call) => !call.url.endsWith("/messages"))).toBe(true)
   })

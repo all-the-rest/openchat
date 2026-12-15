@@ -22,8 +22,12 @@ import { HansClient, HansHttpError } from "./hans-client"
 import type { FetchLike } from "./hans-client"
 import { HansEvents } from "./hans-events"
 import { HansModelCatalogue } from "./hans-models"
-import { HansPhase2Surface } from "./hans-phase2"
+import { HansPhase3Surface } from "./hans-phase3"
 import { HansRun } from "./hans-run"
+import {
+  forkBeforeMessageId,
+  normalizeSessionContext,
+} from "./hans-phase3"
 import {
   asRecord,
   idText,
@@ -73,15 +77,17 @@ function requiredSession(
 
 /**
  * Adapter for a Hans server behind the existing ChatBackend port. Phase-2
- * wired surfaces live in `HansPhase2Surface`; remaining parity gaps throw
- * `unsupported` and cite the matching all-the-rest/hans issue (#64).
+ * wired surfaces live in `HansPhase2Surface`, phase-3 session surfaces in
+ * `HansPhase3Surface`; remaining parity gaps throw `unsupported` and cite the
+ * matching all-the-rest/hans issue (#64).
  */
-export class HansBackend extends HansPhase2Surface implements ChatBackend {
+export class HansBackend extends HansPhase3Surface implements ChatBackend {
   private readonly now: () => number
   private readonly model?: string
   private readonly catalogue: HansModelCatalogue
   private readonly events: HansEvents
   private readonly activeRuns = new Map<string, HansRun>()
+  private readonly acceptedRuns = new Set<string>()
   private readonly sessionAgents = new Map<string, string>()
   private automationsInFlight?: Promise<unknown>
   private commandCounter = 0
@@ -179,6 +185,18 @@ export class HansBackend extends HansPhase2Surface implements ChatBackend {
     )
   }
 
+  async forkSession(sessionID: string, beforeMessageID: string): Promise<SessionInfo> {
+    const boundary = forkBeforeMessageId(beforeMessageID)
+    const raw = await this.client.requestJson<unknown>(
+      "POST",
+      `/api/sessions/${encodeURIComponent(sessionID)}/fork`,
+      { beforeMessageId: boundary },
+    )
+    const session = requiredSession(raw, this.workspace, this.client.sanitize)
+    this.trackSession(raw, session.id, this.sessionAgents.get(sessionID))
+    return session
+  }
+
   async prompt(sessionID: string, input: PromptInput): Promise<PromptResult> {
     return runHansPrompt(
       {
@@ -187,6 +205,7 @@ export class HansBackend extends HansPhase2Surface implements ChatBackend {
         model: this.model,
         catalogueIDs: (requestedModel) => this.catalogue.ids(requestedModel),
         activeRuns: this.activeRuns,
+        acceptedRuns: this.acceptedRuns,
         sessionAgents: this.sessionAgents,
         nextCommandID: () => `hans-command-${(this.commandCounter += 1)}`,
         now: this.now,
@@ -232,18 +251,29 @@ export class HansBackend extends HansPhase2Surface implements ChatBackend {
   }
 
   async sessionContext(sessionID: string): Promise<SessionContext> {
-    const body = await this.client.requestJson<unknown>("GET", "/api/sessions")
-    const rows = asRecord(body)?.data
-    const found = Array.isArray(rows)
-      ? rows.find((item) => idText(asRecord(item)?.id) === sessionID)
-      : undefined
-    if (!found) {
-      throw new BackendError("not_found", "Session not found on Hans backend")
+    const body = await this.client.requestJson<unknown>(
+      "GET",
+      `/api/sessions/${encodeURIComponent(sessionID)}/context`,
+    )
+    // `/context` has no agent field. If this session has not been tracked yet,
+    // do one list probe to learn its agent (the prompt route calls
+    // sessionContext before prompt); subsequent calls skip the probe. Probe
+    // failures stay best-effort so a successful context read is not lost.
+    if (!this.sessionAgents.has(sessionID)) {
+      try {
+        const list = await this.client.requestJson<unknown>("GET", "/api/sessions")
+        const rows = asRecord(list)?.data
+        if (Array.isArray(rows)) {
+          const found = rows.find(
+            (item) => idText(asRecord(item)?.id) === sessionID,
+          )
+          if (found) this.trackSession(found, sessionID)
+        }
+      } catch {
+        // Tracking is best-effort; keep the context response.
+      }
     }
-    this.trackSession(found, sessionID)
-    // Phase-1 cheap list probe: Hans `/context` usage streaming (hans#54) is
-    // not wired yet, so activity stays adapter-local run state.
-    return { usage: null, streaming: this.activeRuns.has(sessionID) }
+    return normalizeSessionContext(body, this.activeRuns.has(sessionID))
   }
 
   async listSchedules(sessionID: string): Promise<Schedule[]> {

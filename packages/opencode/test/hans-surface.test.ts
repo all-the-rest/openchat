@@ -61,6 +61,9 @@ describe("HansBackend agents, models and context", () => {
       if (call.url.endsWith("/api/sessions")) {
         return jsonResponse({ data: [SESSION_ROW] })
       }
+      if (call.url.endsWith("/api/sessions/s1/context")) {
+        return jsonResponse({ sessionId: "s1", usage: null, streaming: false })
+      }
       if (call.url.endsWith("/api/models")) {
         return jsonResponse({ data: [], default: null })
       }
@@ -100,17 +103,13 @@ describe("HansBackend unsupported surface", () => {
   it("answers unsupported or empty for every unported capability", async () => {
     const { backend } = hansBackend(() => jsonResponse({}))
     expect(await backend.listForms("s1")).toEqual([])
-    expect(await backend.listInbox("s1")).toEqual([])
-    await rejectsWith(backend.cancelQueued("s1", "q1"), "not_found")
 
     const unsupported: Array<[string, () => Promise<unknown>]> = [
       ["hans#64", () => backend.putInstruction("s1", "k", "v")],
-      ["hans#55", () => backend.forkSession("s1", "m1")],
       ["hans#60", () => backend.startProviderOAuth({ providerID: "p", methodID: "m" })],
       ["hans#60", () => backend.providerOAuthStatus({ providerID: "p", attemptID: "a" })],
       ["hans#60", () => backend.completeProviderOAuth({ providerID: "p", attemptID: "a" })],
       ["hans#60", () => backend.cancelProviderOAuth({ providerID: "p", attemptID: "a" })],
-      ["hans#54", () => backend.compact("s1")],
     ]
     for (const [needle, call] of unsupported) {
       const error = await rejectsWith(call(), "unsupported")

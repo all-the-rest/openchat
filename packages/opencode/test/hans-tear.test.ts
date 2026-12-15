@@ -53,6 +53,26 @@ propTest(
       if (!Number.isFinite(session.created) || !Number.isFinite(session.updated)) {
         throw new Error("session timestamps must stay finite")
       }
+      if (session.branchOf !== undefined && session.branchOf.length === 0) {
+        throw new Error("branchOf must be non-empty when present")
+      }
+      if (
+        session.branchBefore !== undefined &&
+        (!session.branchOf || session.branchBefore.length === 0)
+      ) {
+        throw new Error("branchBefore must accompany branchOf and be non-empty")
+      }
+      if (session.usage !== undefined) {
+        if (
+          !Number.isFinite(session.usage.input) ||
+          !Number.isFinite(session.usage.output) ||
+          !Number.isFinite(session.usage.reasoning) ||
+          !Number.isFinite(session.usage.cache.read) ||
+          !Number.isFinite(session.usage.cache.write)
+        ) {
+          throw new Error("usage counters must stay finite when reported")
+        }
+      }
     }
 
     const agents = normalizeAgents(payload)
@@ -213,7 +233,7 @@ propTest(
 propTest(
   "Hans backend methods surface malformed responses only as BackendError",
   { maxRuns: 60 },
-  property(gen.int({ min: 0, max: 5 }), genJson, async (operation, payload) => {
+  property(gen.int({ min: 0, max: 8 }), genJson, async (operation, payload) => {
     const { backend } = hansBackend(() => jsonResponse(payload))
     try {
       if (operation === 0) {
@@ -241,8 +261,25 @@ propTest(
         await backend.listSchedules("s1")
       } else if (operation === 4) {
         await backend.info()
-      } else {
+      } else if (operation === 5) {
         await backend.createSession({ title: "x", directory: "/workspace" })
+      } else if (operation === 6) {
+        const context = await backend.sessionContext("s1")
+        if (typeof context.streaming !== "boolean") {
+          throw new Error("sessionContext must carry a boolean streaming flag")
+        }
+      } else if (operation === 7) {
+        const entries = await backend.listInbox("s1")
+        for (const entry of entries) {
+          if (!entry.id || entry.sessionID !== "s1" || entry.kind !== "user") {
+            throw new Error("listInbox returned an invalid entry")
+          }
+        }
+      } else {
+        const outcome = await backend.compact("s1")
+        if (outcome.status !== "ended" || !outcome.id) {
+          throw new Error("compact returned an invalid outcome")
+        }
       }
     } catch (error) {
       if (!(error instanceof BackendError)) {

@@ -60,6 +60,9 @@ describe("Hans phase-2 models and streaming", () => {
             { type: "done" },
           ])
         }
+        if (call.url.endsWith("/api/sessions/s1/context")) {
+          return jsonResponse({ usage: null })
+        }
         if (call.method === "GET" && call.url.endsWith("/api/sessions")) {
           return jsonResponse({ data: [{ id: "s1" }] })
         }

@@ -35,6 +35,9 @@ describe("Hans model catalogue cache", () => {
           })
         }
         if (call.url.endsWith("/messages")) return turnFrames()
+        if (call.url.endsWith("/api/sessions/s1/context")) {
+          return jsonResponse({ usage: null })
+        }
         if (call.method === "GET" && call.url.endsWith("/api/sessions")) {
           return jsonResponse({ data: [{ id: "s1" }] })
         }
@@ -66,6 +69,9 @@ describe("Hans model catalogue cache", () => {
           return jsonResponse({ data: released, default: "m1" })
         }
         if (call.url.endsWith("/messages")) return turnFrames()
+        if (call.url.endsWith("/api/sessions/s1/context")) {
+          return jsonResponse({ usage: null })
+        }
         if (call.method === "GET" && call.url.endsWith("/api/sessions")) {
           return jsonResponse({ data: [{ id: "s1" }] })
         }
@@ -108,6 +114,9 @@ describe("Hans model catalogue cache", () => {
           })
         }
         if (call.url.endsWith("/messages")) return turnFrames()
+        if (call.url.endsWith("/api/sessions/s1/context")) {
+          return jsonResponse({ usage: null })
+        }
         if (call.method === "GET" && call.url.endsWith("/api/sessions")) {
           return jsonResponse({ data: [{ id: "s1" }] })
         }

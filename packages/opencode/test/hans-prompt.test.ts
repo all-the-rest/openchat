@@ -148,7 +148,13 @@ describe("HansBackend prompt turns", () => {
 
     const controlled = controlledSse()
     const running = hansBackend((call) => {
-      if (call.url.endsWith("/messages")) return controlled.response
+      if (call.url.endsWith("/messages")) {
+        const body = call.body as Record<string, unknown> | undefined
+        if (body?.delivery === "queue") {
+          return jsonResponse({ id: "que_7", status: "queued", position: 1 }, 202)
+        }
+        return controlled.response
+      }
       if (call.url.endsWith("/api/sessions")) {
         return jsonResponse({ data: [SESSION_ROW] })
       }
@@ -158,11 +164,14 @@ describe("HansBackend prompt turns", () => {
     expect(await running.backend.prompt("s1", { text: "first" })).toEqual({ messageID: "1" })
     const second = await rejection(running.backend.prompt("s1", { text: "second" }))
     expect(second.code).toBe("conflict")
-    const queuedSecond = await rejection(
-      running.backend.prompt("s1", { text: "second", delivery: "queue" }),
-    )
-    expect(queuedSecond.code).toBe("conflict")
-    expect(queuedSecond.message).toContain("hans#57")
+    const queuedSecond = await running.backend.prompt("s1", {
+      text: "second",
+      delivery: "queue",
+    })
+    expect(queuedSecond).toEqual({ messageID: "que_7", queued: true })
+    expect(
+      running.calls.filter((call) => call.url.endsWith("/messages")).at(-1)?.body,
+    ).toEqual({ content: "second", delivery: "queue" })
     controlled.push({ type: "done" })
     controlled.close()
     await waitUntil(

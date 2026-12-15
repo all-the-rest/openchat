@@ -6,6 +6,7 @@ import type { HansEvents } from "./hans-events"
 import { HansRun } from "./hans-run"
 import { readHansSse } from "./hans-sse"
 import { asRecord, idText } from "./hans-normalize"
+import { normalizeQueuedPrompt } from "./hans-phase3"
 
 export interface HansPromptDeps {
   client: HansClient
@@ -14,6 +15,8 @@ export interface HansPromptDeps {
   /** Read model ids from the catalogue; a missing id triggers one refresh. */
   catalogueIDs?: (requestedModel: string) => Promise<string[]>
   activeRuns: Map<string, HansRun>
+  /** Sessions whose active run Hans accepted; cleared with activeRuns. */
+  acceptedRuns: Set<string>
   sessionAgents: Map<string, string>
   nextCommandID(): string
   now(): number
@@ -85,26 +88,48 @@ export async function runHansPrompt(
       )
     }
   }
-  if (deps.activeRuns.has(sessionID)) {
-    // Hans supports `delivery: "queue"` (hans#57); adapter queueing is
-    // deferred to phase 2b. With no active run the BFF's default request is
-    // simply started now (handled by falling through).
-    throw new BackendError(
-      "conflict",
-      input.delivery === "queue"
-        ? "Hans prompt queueing is not wired in this adapter yet (hans#57)"
-        : "A turn is already running in this session",
-    )
-  }
-
   const trimmed = input.text.trim()
   const command = splitCommand(trimmed)
-  const path = `/api/sessions/${encodeURIComponent(sessionID)}/${
-    command ? "command" : "messages"
-  }`
   // Hans clients escape a literal leading slash as `//text` and strip one
   // slash before sending it as a normal message.
   const content = trimmed.startsWith("//") ? trimmed.slice(1) : trimmed
+
+  if (deps.activeRuns.has(sessionID)) {
+    if (input.delivery !== "queue") {
+      throw new BackendError("conflict", "A turn is already running in this session")
+    }
+    if (command) {
+      // Hans' command route has no queue flag; only normal messages queue.
+      throw new BackendError(
+        "conflict",
+        "Hans cannot queue slash commands in a running session (hans#57)",
+      )
+    }
+    if (!deps.acceptedRuns.has(sessionID)) {
+      // activeRuns is set before Hans accepts the turn; forwarding a queue
+      // request now would race a not-yet-busy host into opening a turn SSE.
+      throw new BackendError(
+        "conflict",
+        "A turn is still starting in this session",
+      )
+    }
+    // Forward the queue intent to Hans instead of inventing a local queue;
+    // the handler answers 202 {id,status:"queued",position} for a busy run.
+    const raw = await deps.client.requestJson<unknown>(
+      "POST",
+      `/api/sessions/${encodeURIComponent(sessionID)}/messages`,
+      {
+        content,
+        ...(requestedModel !== undefined ? { model: requestedModel } : {}),
+        delivery: "queue",
+      },
+    )
+    return normalizeQueuedPrompt(raw, deps.client.sanitize)
+  }
+
+  const path = `/api/sessions/${encodeURIComponent(sessionID)}/${
+    command ? "command" : "messages"
+  }`
   const body = command
     ? { command: command.command, arguments: command.arguments }
     : {
@@ -143,7 +168,10 @@ export async function runHansPrompt(
       sanitize: (text) => deps.client.sanitize(text),
       sanitizeStream: (text) => deps.client.sanitizeStream(text),
       splitStream: (text) => deps.client.splitStream(text),
-      onAccepted: (messageID) => resolvePrompt({ messageID }),
+      onAccepted: (messageID) => {
+        deps.acceptedRuns.add(sessionID)
+        resolvePrompt({ messageID })
+      },
       onPreError: (message, code) => {
         rejectPrompt(
           new BackendError(
@@ -216,7 +244,10 @@ export async function runHansPrompt(
           : new BackendError("unavailable", "Hans backend stream failed")
       run.reject(mapped.message, mapped.code)
     } finally {
-      if (deps.activeRuns.get(sessionID) === run) deps.activeRuns.delete(sessionID)
+      if (deps.activeRuns.get(sessionID) === run) {
+        deps.activeRuns.delete(sessionID)
+        deps.acceptedRuns.delete(sessionID)
+      }
     }
   })()
   void consume
