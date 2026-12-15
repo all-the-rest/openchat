@@ -183,6 +183,7 @@ describe("HansBackend prompt turns", () => {
   it("interrupts an active run with one interrupted event", async () => {
     const controlled = controlledSse()
     const { backend, calls } = hansBackend((call) => {
+      if (call.url.includes("/api/events")) return jsonResponse({})
       if (call.url.endsWith("/interrupt")) return jsonResponse({ interrupted: true })
       if (call.url.endsWith("/s1")) return jsonResponse({ ...SESSION_ROW, messages: [] })
       return controlled.response
@@ -204,6 +205,7 @@ describe("HansBackend prompt turns", () => {
       expect(types).not.toContain("session.execution.failed")
     } finally {
       watcher.stop()
+      backend.dispose()
     }
   })
 

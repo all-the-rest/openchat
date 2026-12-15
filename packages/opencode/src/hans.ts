@@ -21,6 +21,8 @@ import { BackendError } from "./errors"
 import { HansClient, HansHttpError } from "./hans-client"
 import type { FetchLike } from "./hans-client"
 import { HansEvents } from "./hans-events"
+import { HansGlobalEventsConsumer } from "./hans-global-events"
+import type { HansGlobalEventsDelay } from "./hans-global-events"
 import { HansModelCatalogue } from "./hans-models"
 import { HansPhase3Surface } from "./hans-phase3"
 import { HansRun } from "./hans-run"
@@ -61,6 +63,7 @@ export interface HansBackendOptions {
   streamIdleTimeoutMs?: number
   fetchImpl?: FetchLike
   now?: () => number
+  globalEventsDelay?: HansGlobalEventsDelay // injectable reconnect wait (tests)
 }
 
 function requiredSession(
@@ -86,6 +89,7 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
   private readonly model?: string
   private readonly catalogue: HansModelCatalogue
   private readonly events: HansEvents
+  private readonly globalEvents: HansGlobalEventsConsumer
   private readonly activeRuns = new Map<string, HansRun>()
   private readonly acceptedRuns = new Set<string>()
   private readonly sessionAgents = new Map<string, string>()
@@ -109,7 +113,15 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
     this.model = model && model.length > 0 ? model : undefined
     this.catalogue = new HansModelCatalogue(this.client, this.model)
     this.events = events
+    this.globalEvents = new HansGlobalEventsConsumer(
+      client,
+      (type, data) => events.emit(type, data),
+      { delay: options.globalEventsDelay },
+    )
   }
+
+  /** Stops the global-events consumer (tests/process shutdown). */
+  dispose(): void { this.globalEvents.dispose() }
 
   private trackSession(
     raw: unknown,
@@ -346,6 +358,8 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
   }
 
   subscribe(signal?: AbortSignal): AsyncIterable<EventEnvelope> {
+    // First live subscriber starts the one global stream (lazy, resilient).
+    if (!signal?.aborted) this.globalEvents.ensureStarted()
     return this.events.subscribe(signal)
   }
 
