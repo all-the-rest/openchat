@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { deferred, renderSearch, response } from "./search-helpers"
 
 const mocks = vi.hoisted(() => ({
-  search: vi.fn(),
+  search: vi.fn(), listSessions: vi.fn(async () => []), setSessionFlags: vi.fn(async () => undefined),
 }))
 
 vi.mock("../src/api/client", () => ({ api: mocks }))

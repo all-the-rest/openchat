@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from "react"
 import { Navigate, useLocation, useNavigate } from "react-router-dom"
+import type { ServerInfo } from "@openchat/contracts"
 import { api } from "../api/client"
 import {
   readSurface,
@@ -42,6 +43,12 @@ export interface SurfaceValue {
    * the app is up but the OpenCode host behind it did not answer.
    */
   hostReachable: boolean | null
+  /**
+   * `server.mode` (`fake` | `live` | `hans`) from the same `/api/info`
+   * response; `null` until it answered. Capability honesty reads it: the live
+   * host has no pin flag, so the pin item is omitted there.
+   */
+  serverMode: ServerInfo["mode"] | null
   /** The surface the current route belongs to. */
   surface: Surface
   /** The persisted choice, used only to restore `/` on a fresh load. */
@@ -74,6 +81,7 @@ export function SurfaceProvider({ children }: { children: ReactNode }) {
   const [artifactsAvailable, setArtifactsAvailable] = useState<boolean | null>(null)
   const [modelsAvailable, setModelsAvailable] = useState<boolean | null>(null)
   const [hostReachable, setHostReachable] = useState<boolean | null>(null)
+  const [serverMode, setServerMode] = useState<ServerInfo["mode"] | null>(null)
   const [stored, setStored] = useState<Surface>(() => readSurface())
   // StrictMode runs the mount effect twice and retries can overlap; only the
   // newest answer may update the state.
@@ -89,6 +97,7 @@ export function SurfaceProvider({ children }: { children: ReactNode }) {
       setArtifactsAvailable(info?.artifacts?.available === true)
       setModelsAvailable(Array.isArray(info?.models) && info.models.length > 0)
       setHostReachable(info?.host?.reachable !== false)
+      setServerMode(info?.server?.mode ?? null)
     } catch {
       if (current !== request.current) return
       // A failed read proves nothing about the deployment, so it must not hide
@@ -102,6 +111,7 @@ export function SurfaceProvider({ children }: { children: ReactNode }) {
       setArtifactsAvailable(false)
       setModelsAvailable(false)
       setHostReachable(false)
+      setServerMode(null)
     }
   }, [])
 
@@ -164,6 +174,7 @@ export function SurfaceProvider({ children }: { children: ReactNode }) {
       artifactsAvailable,
       modelsAvailable,
       hostReachable,
+      serverMode,
       surface,
       stored,
       setSurface,
@@ -177,6 +188,7 @@ export function SurfaceProvider({ children }: { children: ReactNode }) {
       artifactsAvailable,
       modelsAvailable,
       hostReachable,
+      serverMode,
       surface,
       stored,
       setSurface,

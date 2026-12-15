@@ -180,7 +180,7 @@ describe("narrow chat header", () => {
 
       expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument()
       // The session menu stays inline; only secondary controls overflow.
-      expect(screen.getByTestId("chat-menu")).toBeInTheDocument()
+      expect(await screen.findByTestId("chat-menu")).toBeInTheDocument()
 
       const container = screen.getByTestId("chat-header-actions")
       expect(container).toBeInTheDocument()

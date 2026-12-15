@@ -118,14 +118,14 @@ msgid "worktrees.create.exists"
 msgstr "A worktree for this branch already exists."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/worktrees.ts
-msgid "worktrees.create.limit"
-msgstr "This project already has the maximum number of worktrees. Remove one before creating another."
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.audit.action"
 msgstr "Action"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.action"
+msgstr "Action: {text}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -263,9 +263,34 @@ msgid "apps.loadFailed"
 msgstr "Apps could not be loaded."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.archiveConfirm"
+msgstr "Archive"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/files.ts
 msgid "files.kind.archive"
 msgstr "Archive"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.archiveBody"
+msgstr "Archive {title}? It will leave the sidebar and stay reachable through search, where you can unarchive it."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.archive"
+msgstr "Archive chat"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.archiveTitle"
+msgstr "Archive this chat?"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.archivedBadge"
+msgstr "Archived"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -424,6 +449,11 @@ msgstr "Cached tokens"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "chat.archiveCancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "chat.inboxCancel"
 msgstr "Cancel"
 
@@ -479,6 +509,11 @@ msgstr "Cancel sign-in"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
+msgid "tasks.runs.outcomeCancelled"
+msgstr "Cancelled"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
 msgid "tasks.status.cancelled"
 msgstr "Cancelled"
 
@@ -514,6 +549,11 @@ msgstr "Chat files"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "chat.pinDone"
+msgstr "Chat pinned."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "chat.renameDone"
 msgstr "Chat renamed."
 
@@ -541,6 +581,16 @@ msgstr "Chat title"
 #: src/i18n/messages/chat.ts
 msgid "chat.transcript"
 msgstr "Chat transcript"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.unarchiveDone"
+msgstr "Chat unarchived."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.unpinDone"
+msgstr "Chat unpinned."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/palette.ts
@@ -656,6 +706,11 @@ msgstr "Compaction started"
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.oauth.completeCode"
 msgstr "Complete sign-in"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.outcomeOk"
+msgstr "Completed"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -1078,6 +1133,11 @@ msgid "tasks.create.duration"
 msgstr "Duration (for example, 30 minutes)"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.duration"
+msgstr "Duration: {duration}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.edit"
 msgstr "Edit"
@@ -1121,6 +1181,11 @@ msgstr "Enter sends, Shift+Enter adds a line"
 #: src/i18n/messages/chat.ts
 msgid "auth.loginDescription"
 msgstr "Enter your username and password to open the workspace."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.errorLabel"
+msgstr "Error"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/render.ts
@@ -1181,6 +1246,11 @@ msgstr "Facts"
 #: src/i18n/messages/memory.ts
 msgid "memory.description"
 msgstr "Facts the agent remembers about you. You have the final say."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.outcomeFailed"
+msgstr "Failed"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -1291,6 +1361,11 @@ msgstr "HTML documents your agent has written. Each one runs sandboxed on a sepa
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.oauth.complete"
 msgstr "I have approved access"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.archiveAck"
+msgstr "I understand this chat will be archived"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -1436,6 +1511,11 @@ msgstr "Loading messages…"
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.loading"
 msgstr "Loading providers…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.loading"
+msgstr "Loading run history…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -1613,6 +1693,11 @@ msgid "session.empty"
 msgstr "No chats yet."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.emptyAllArchived"
+msgstr "No active chats. Archived chats are in search."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/code.ts
 msgid "code.ticketTitle"
 msgstr "No Code sign-in ticket"
@@ -1651,6 +1736,11 @@ msgstr "No model is available yet. Connect a provider to start chatting."
 #: src/i18n/messages/search.ts
 msgid "search.noResults"
 msgstr "No results for “{query}”."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.empty"
+msgstr "No runs yet."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -1768,6 +1858,16 @@ msgid "menu.trigger"
 msgstr "Open menu"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.openResult"
+msgstr "Open run result"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.openResultFrom"
+msgstr "Open run result from {when}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.oauth.open"
 msgstr "Open sign-in page"
@@ -1826,6 +1926,11 @@ msgstr "opens in a new tab"
 #: src/i18n/messages/search.ts
 msgid "search.opensInNewTab"
 msgstr "opens in a new tab"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.outputLabel"
+msgstr "Output"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/render.ts
@@ -1903,6 +2008,16 @@ msgid "tasks.create.sessionHint"
 msgstr "Pick a session first. Create a chat to add one here."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.pin"
+msgstr "Pin chat"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.pinned"
+msgstr "Pinned"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.present"
 msgstr "Present"
@@ -1946,6 +2061,11 @@ msgstr "Queued"
 #: src/i18n/messages/chat.ts
 msgid "chat.inboxLabel"
 msgstr "Queued messages"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.outcomeFired"
+msgstr "Ran"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -2189,8 +2309,28 @@ msgstr "Retry transcription"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
+msgid "tasks.runs.history"
+msgstr "Run history"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.failed"
+msgstr "Run history could not be loaded."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.toggle"
+msgstr "Run history of {title}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
 msgid "tasks.create.ends"
 msgstr "Run once"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.outcomeRunning"
+msgstr "Running"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/render.ts
@@ -2479,6 +2619,11 @@ msgstr "Start sign-in"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
+msgid "tasks.runs.started"
+msgstr "Started: {when}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
 msgid "tasks.jobs.started"
 msgstr "Started: {when}"
 
@@ -2679,6 +2824,11 @@ msgstr "The chain setting is not valid JSON."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "chat.archiveFailed"
+msgstr "The chat could not be archived."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "chat.deleteFailed"
 msgstr "The chat could not be deleted."
 
@@ -2689,8 +2839,23 @@ msgstr "The chat could not be exported."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "chat.pinFailed"
+msgstr "The chat could not be pinned."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "chat.renameFailed"
 msgstr "The chat could not be renamed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.unarchiveFailed"
+msgstr "The chat could not be unarchived."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.unpinFailed"
+msgstr "The chat could not be unpinned."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/code.ts
@@ -2953,6 +3118,11 @@ msgid "chat.formExpired"
 msgstr "This form is no longer open."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.unsupported"
+msgstr "This host does not keep run history."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.error.unsupported"
 msgstr "This method is not available in the app. Use the host-side option."
@@ -2961,6 +3131,11 @@ msgstr "This method is not available in the app. Use the host-side option."
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.hostOnly"
 msgstr "This method runs on the host. Run opencode auth login in a terminal on the server, then check again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/worktrees.ts
+msgid "worktrees.create.limit"
+msgstr "This project already has the maximum number of worktrees. Remove one before creating another."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -3063,6 +3238,11 @@ msgid "dictation.transcribing"
 msgstr "Transcribing…"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.trigger"
+msgstr "Trigger: {text}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.col.trust"
 msgstr "Trust"
@@ -3083,9 +3263,24 @@ msgid "search.prompt"
 msgstr "Type a search term."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.unarchive"
+msgstr "Unarchive"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.unarchiveTitle"
+msgstr "Unarchive {title}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.unavailable"
 msgstr "Unavailable"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.unpin"
+msgstr "Unpin chat"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/render.ts

@@ -236,7 +236,7 @@ describe("compact now", () => {
     renderChat()
     await screen.findByText("still answering")
 
-    await user.click(screen.getByTestId("chat-menu"))
+    await user.click(await screen.findByTestId("chat-menu"))
     expect(screen.getByTestId("compact-now")).toBeDisabled()
   })
 
@@ -246,7 +246,7 @@ describe("compact now", () => {
     renderChat()
     await screen.findByText("done")
 
-    await user.click(screen.getByTestId("chat-menu"))
+    await user.click(await screen.findByTestId("chat-menu"))
     await user.click(screen.getByTestId("compact-now"))
     await waitFor(() => expect(mocks.compact).toHaveBeenCalledWith("ses_1"))
   })

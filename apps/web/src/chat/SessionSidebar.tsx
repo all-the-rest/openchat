@@ -13,13 +13,15 @@ import {
 } from "../components/icons"
 import { LocaleSelect, ThemeToggle } from "../components/controls"
 import { ErrorBanner } from "../components/ErrorBanner"
-import { useI18n, useT } from "../i18n/provider"
-import { relativeTime } from "../lib/format"
+import { useT } from "../i18n/provider"
 import {
   groupSessions,
   readExpandedSessions,
+  readPinnedCollapsed,
   writeExpandedSessions,
+  writePinnedCollapsed,
 } from "./session-groups"
+import { SessionGroupRow, SessionSearchRow } from "./SessionRows"
 import { useSessions } from "./sessions"
 
 export function SessionSidebar({
@@ -37,15 +39,53 @@ export function SessionSidebar({
   codeConfigured?: boolean
 }) {
   const t = useT()
-  const { locale } = useI18n()
   const auth = useAuth()
   const navigate = useNavigate()
-  const { sessions, loading, failed, create } = useSessions()
+  const { sessions, loading, failed, create, setFlags } = useSessions()
   const [filter, setFilter] = useState("")
   const [creating, setCreating] = useState(false)
   const [createFailed, setCreateFailed] = useState(false)
-  const groups = useMemo(() => groupSessions(sessions), [sessions])
+  const [pinnedCollapsed, setPinnedCollapsed] = useState<boolean>(() => readPinnedCollapsed())
+  const [unarchiving, setUnarchiving] = useState(false)
+  const [flagFailed, setFlagFailed] = useState(false)
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => readExpandedSessions())
+
+  // Archived chats leave both sidebar sections (MV-04) but stay in the loaded
+  // list, where the title filter below still finds them with their marker.
+  // Pinned roots move to the Pinned section (MV-03); a pinned child stays
+  // grouped under its parent, so nothing is ever duplicated.
+  const visibleSessions = useMemo(() => sessions.filter((session) => !session.archived), [sessions])
+  const hasArchived = sessions.some((session) => session.archived)
+  const groups = useMemo(() => groupSessions(visibleSessions), [visibleSessions])
+  const pinnedGroups = useMemo(
+    () =>
+      groups
+        .filter((group) => group.session.pinned)
+        .sort((left, right) => right.session.updated - left.session.updated),
+    [groups],
+  )
+  const mainGroups = useMemo(() => groups.filter((group) => !group.session.pinned), [groups])
+
+  const togglePinned = () => {
+    setPinnedCollapsed((current) => {
+      const next = !current
+      writePinnedCollapsed(next)
+      return next
+    })
+  }
+
+  const unarchive = async (sessionID: string) => {
+    if (unarchiving || !setFlags) return
+    setUnarchiving(true)
+    setFlagFailed(false)
+    try {
+      await setFlags(sessionID, { archived: false })
+    } catch {
+      setFlagFailed(true)
+    } finally {
+      setUnarchiving(false)
+    }
+  }
 
   const toggleGroup = (sessionID: string) => {
     setExpanded((current) => {
@@ -58,15 +98,18 @@ export function SessionSidebar({
   }
 
   // The sidebar stays the title surface: the palette is the global entry, this
-  // filters the already loaded list locally and never queries the host. A
-  // group stays visible when the parent or one of its children matches, so a
-  // matching subagent chat is reachable through its parent.
+  // filters the already loaded list locally and never queries the host, so a
+  // matching subagent chat appears as its own flat hit below.
   const needle = filter.trim().toLowerCase()
   const matchesTitle = (session: { title: string }) =>
     (session.title || t("session.untitled")).toLowerCase().includes(needle)
-  const visibleGroups = groups.filter(
-    (group) => matchesTitle(group.session) || group.children.some(matchesTitle),
-  )
+  // While filtering, the flat hit list owns the area: archived chats (already
+  // excluded from the sections above) appear here with their marker, pinned
+  // ones lose their section, and grouping is replaced by recency order.
+  const searching = needle.length > 0
+  const searchHits = searching
+    ? sessions.filter(matchesTitle).sort((left, right) => right.updated - left.updated)
+    : []
 
   const startNewChat = async () => {
     if (creating) return
@@ -225,114 +268,91 @@ export function SessionSidebar({
             className="w-full rounded-row border border-subtle bg-surface px-2 py-1 text-sm placeholder:text-muted"
           />
         </div>
+        {flagFailed ? (
+          <div className="px-2 pb-2">
+            <ErrorBanner
+              message={t("session.unarchiveFailed")}
+              onDismiss={() => setFlagFailed(false)}
+            />
+          </div>
+        ) : null}
         <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
           {loading ? (
             <p className="px-2 py-1 text-xs text-muted">{t("session.loading")}</p>
           ) : failed ? (
             <p className="px-2 py-1 text-xs text-error">{t("session.loadFailed")}</p>
-          ) : sessions.length === 0 ? (
-            <p className="px-2 py-1 text-xs text-muted">{t("session.empty")}</p>
-          ) : visibleGroups.length === 0 ? (
-            <p className="px-2 py-1 text-xs text-muted">{t("session.noMatch")}</p>
+          ) : searching ? (
+            searchHits.length === 0 ? (
+              <p className="px-2 py-1 text-xs text-muted">{t("session.noMatch")}</p>
+            ) : (
+              <ul aria-label={t("session.listLabel")} className="flex flex-col gap-0.5">
+                {searchHits.map((session) => (
+                  <SessionSearchRow
+                    key={session.id}
+                    session={session}
+                    onNavigate={onNavigate}
+                    onUnarchive={(id) => void unarchive(id)}
+                    unarchiving={unarchiving}
+                  />
+                ))}
+              </ul>
+            )
+          ) : visibleSessions.length === 0 ? (
+            <p className="px-2 py-1 text-xs text-muted">
+              {t(hasArchived ? "session.emptyAllArchived" : "session.empty")}
+            </p>
           ) : (
-            <ul aria-label={t("session.listLabel")} className="flex flex-col gap-0.5">
-              {visibleGroups.map(({ session, children, orphan }) => {
-                const isExpanded = expanded.has(session.id)
-                const listID = `session-children-${session.id}`
-                const title = session.title || t("session.untitled")
-                const linkClass = ({ isActive }: { isActive: boolean }) =>
-                  `flex min-w-0 flex-1 flex-col rounded-row px-2 py-1.5 text-sm ${
-                    isActive ? "bg-selected text-base-content" : "text-secondary hover:bg-hover"
-                  }`
-
-                return (
-                  <li key={session.id} data-testid="session-group">
-                    <div className="flex items-stretch gap-0.5">
-                      <NavLink
-                        to={`/c/${session.id}`}
-                        data-testid="session-item"
-                        data-session-id={session.id}
-                        onClick={() => onNavigate?.()}
-                        className={linkClass}
-                      >
-                        <span className="flex min-w-0 items-center gap-1.5">
-                          {orphan ? (
-                            <span
-                              data-testid="session-orphan-badge"
-                              className="badge badge-ghost badge-xs shrink-0"
-                            >
-                              {t("session.agentBadge")}
-                            </span>
-                          ) : null}
-                          <span className="truncate">{title}</span>
-                        </span>
-                        <span className="text-xs text-muted">
-                          {relativeTime(session.updated, locale)}
-                        </span>
-                      </NavLink>
-                      {children.length > 0 ? (
-                        <button
-                          type="button"
-                          data-testid="session-children-toggle"
-                          data-session-id={session.id}
-                          aria-expanded={isExpanded}
-                          aria-controls={listID}
-                          aria-label={t("session.toggleChildren", { count: children.length })}
-                          title={t("session.toggleChildren", { count: children.length })}
-                          onClick={() => toggleGroup(session.id)}
-                          className="btn btn-ghost btn-xs my-0.5 shrink-0 gap-0.5 px-1.5"
-                        >
-                          <span aria-hidden="true" className="text-xs tabular-nums">
-                            {children.length}
-                          </span>
-                          <ChevronDownIcon
-                            className={`size-3.5 transition-transform ${
-                              isExpanded ? "rotate-180" : ""
-                            }`}
-                          />
-                        </button>
-                      ) : null}
-                    </div>
-                    {children.length > 0 ? (
-                      <ul
-                        id={listID}
-                        aria-label={t("session.childrenLabel")}
-                        data-testid="session-children"
-                        hidden={!isExpanded}
-                        className={isExpanded ? "mt-0.5 flex flex-col gap-0.5 ps-4" : undefined}
-                      >
-                        {children.map((child) => (
-                          <li key={child.id}>
-                            <NavLink
-                              to={`/c/${child.id}`}
-                              data-testid="session-child"
-                              data-session-id={child.id}
-                              onClick={() => onNavigate?.()}
-                              className={linkClass}
-                            >
-                              <span className="flex min-w-0 items-center gap-1.5">
-                                <span className="badge badge-soft badge-xs shrink-0">
-                                  {t("session.agentBadge")}
-                                </span>
-                                <span className="truncate">
-                                  {child.title || t("session.untitled")}
-                                </span>
-                              </span>
-                              <span className="truncate text-xs text-muted">
-                                {`${t("session.childOf", { title })} · ${relativeTime(
-                                  child.updated,
-                                  locale,
-                                )}`}
-                              </span>
-                            </NavLink>
-                          </li>
-                        ))}
-                      </ul>
-                    ) : null}
-                  </li>
-                )
-              })}
-            </ul>
+            <>
+              {pinnedGroups.length > 0 ? (
+                <section aria-labelledby="sidebar-pinned-heading" className="pb-2">
+                  <h2 id="sidebar-pinned-heading">
+                    <button
+                      type="button"
+                      data-testid="sidebar-pinned-toggle"
+                      aria-expanded={!pinnedCollapsed}
+                      aria-controls="sidebar-pinned-list"
+                      onClick={togglePinned}
+                      className="flex w-full items-center gap-1 px-2 pb-1 text-start text-sm font-medium text-muted hover:text-base-content"
+                    >
+                      <ChevronDownIcon
+                        className={`size-3.5 transition-transform ${pinnedCollapsed ? "-rotate-90" : ""}`}
+                      />
+                      {t("session.pinned")}
+                    </button>
+                  </h2>
+                  <ul
+                    id="sidebar-pinned-list"
+                    data-testid="sidebar-pinned-list"
+                    aria-label={t("session.pinned")}
+                    hidden={pinnedCollapsed}
+                    className="flex flex-col gap-0.5"
+                  >
+                    {pinnedGroups.map((group) => (
+                      <SessionGroupRow
+                        key={group.session.id}
+                        group={group}
+                        expanded={expanded.has(group.session.id)}
+                        onToggle={toggleGroup}
+                        onNavigate={onNavigate}
+                      />
+                    ))}
+                  </ul>
+                </section>
+              ) : null}
+              {mainGroups.length > 0 ? (
+                <ul aria-label={t("session.listLabel")} className="flex flex-col gap-0.5">
+                  {mainGroups.map((group) => (
+                    <SessionGroupRow
+                      key={group.session.id}
+                      group={group}
+                      expanded={expanded.has(group.session.id)}
+                      onToggle={toggleGroup}
+                      onNavigate={onNavigate}
+                    />
+                  ))}
+                </ul>
+              ) : null}
+            </>
           )}
         </div>
       </nav>

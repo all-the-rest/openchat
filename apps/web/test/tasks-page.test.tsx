@@ -1,5 +1,5 @@
-import type { BackgroundJob, Schedule, SessionInfo } from "@openchat/contracts"
-import { render, screen, waitFor, within } from "@testing-library/react"
+import type { AutomationRun, BackgroundJob, Schedule, SessionInfo } from "@openchat/contracts"
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
@@ -28,9 +28,7 @@ const schedule: Schedule = {
   status: "active",
   nextRunAt: Date.parse("2026-11-20T09:30:00Z"),
   endsAt: Date.parse("2026-11-20T09:30:00Z"),
-  runCount: 1,
-  created: 1_000,
-  updated: 1_000,
+  runCount: 1, created: 1_000, updated: 1_000,
 }
 
 const jobs: BackgroundJob[] = [
@@ -39,8 +37,7 @@ const jobs: BackgroundJob[] = [
     sessionID: session.id,
     kind: "shell",
     status: "completed",
-    started: 2_000,
-    finished: 3_000,
+    started: 2_000, finished: 3_000,
   },
   {
     id: "job_run",
@@ -57,6 +54,51 @@ let schedules: Schedule[]
 let jobRows: BackgroundJob[]
 let failLoad: boolean
 let failAction: boolean
+let runRows: AutomationRun[]
+let runsHttpStatus: number
+let runsFailuresLeft: number
+
+const seededRuns: AutomationRun[] = [
+  {
+    id: "sch_1_run_3",
+    automationId: "sch_1",
+    run: 3,
+    trigger: "at",
+    action: "prompt",
+    startedAt: Date.parse("2026-11-18T09:30:00Z"),
+    finishedAt: Date.parse("2026-11-18T09:30:00Z") + 4_200,
+    durationMs: 4_200,
+    outcome: "ok",
+    output: "Summary ready.\nThree notes were reviewed.", error: null,
+    messageID: "msg_sch_1_run_3",
+  },
+  {
+    id: "sch_1_run_2",
+    automationId: "sch_1",
+    run: 2,
+    trigger: "at",
+    action: "prompt",
+    startedAt: Date.parse("2026-11-17T09:30:00Z"),
+    finishedAt: Date.parse("2026-11-17T09:30:00Z") + 1_800,
+    durationMs: 1_800,
+    outcome: "error",
+    output: null, error: "The host did not answer in time.",
+    messageID: null,
+  },
+  {
+    id: "sch_1_run_1",
+    automationId: "sch_1",
+    run: 1,
+    trigger: "manual",
+    action: "prompt",
+    startedAt: Date.parse("2026-11-16T09:30:00Z"),
+    finishedAt: Date.parse("2026-11-16T09:30:00Z") + 95_000,
+    durationMs: 95_000, outcome: "mystery",
+    output: "First run completed.",
+    error: null,
+    messageID: "msg_sch_1_run_1",
+  },
+]
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -71,6 +113,9 @@ beforeEach(() => {
   jobRows = []
   failLoad = false
   failAction = false
+  runRows = seededRuns
+  runsHttpStatus = 200
+  runsFailuresLeft = 0
 
   fetchMock.mockReset()
   fetchMock.mockImplementation(async (input: unknown, init?: RequestInit) => {
@@ -109,6 +154,17 @@ beforeEach(() => {
           : row,
       )
       return json(schedules.find((row) => row.id === actionMatch[1]))
+    }
+    const runsMatch = /^\/api\/schedules\/[^/]+\/runs(?:\?.*)?$/.exec(url)
+    if (runsMatch && method === "GET") {
+      if (runsFailuresLeft > 0) {
+        runsFailuresLeft -= 1
+        return json({ error: { code: "unavailable", message: "boom" } }, 500)
+      }
+      if (runsHttpStatus !== 200) {
+        return json({ error: { code: "unsupported", message: "no history" } }, runsHttpStatus)
+      }
+      return json(runRows)
     }
     const deleteMatch = /^\/api\/schedules\/([^/]+)$/.exec(url)
     if (deleteMatch && method === "DELETE") {
@@ -236,5 +292,108 @@ describe("/tasks page", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "The action failed. The schedule did not change.",
     )
+  })
+})
+
+describe("schedule run history", () => {
+  function runsFetchCount(): number {
+    return fetchMock.mock.calls.filter((call: unknown[]) =>
+      String(call[0]).includes("/runs"),
+    ).length
+  }
+
+  it("expands lazily, renders runs newest-first once and caches them", async () => {
+    const user = userEvent.setup()
+    sessions = [session]
+    schedules = [{ ...schedule }]
+    renderPage()
+    const row = await screen.findByTestId("tasks-schedule")
+
+    const toggle = within(row).getByTestId("tasks-runs-toggle")
+    expect(toggle).toHaveAttribute("aria-expanded", "false")
+    expect(runsFetchCount()).toBe(0)
+
+    await user.click(toggle)
+    expect(toggle).toHaveAttribute("aria-expanded", "true")
+    const list = await within(row).findByTestId("tasks-runs-list")
+    const items = within(list).getAllByTestId("tasks-run")
+    expect(items).toHaveLength(3)
+
+    const [newest, failed, oldest] = items
+    if (!newest || !failed || !oldest) throw new Error("Expected three runs")
+    expect(within(newest).getByTestId("tasks-run-outcome")).toHaveTextContent("Completed")
+    expect(within(newest).getByTestId("tasks-run-started")).toHaveTextContent("Started:")
+    expect(within(newest).getByTestId("tasks-run-duration")).toHaveTextContent("Duration:")
+    expect(within(newest).getByTestId("tasks-run-output")).toHaveTextContent("Summary ready.")
+    expect(within(newest).getByTestId("tasks-run-session")).toHaveAttribute(
+      "href",
+      "/c/ses_1/msg_sch_1_run_3",
+    )
+    // Every run link carries its own start date, never one shared name.
+    const names = within(list).getAllByTestId("tasks-run-session").map((link) => link.getAttribute("aria-label"))
+    expect(names).toHaveLength(2)
+    expect(names[0]).toMatch(/^Open run result from /)
+    expect(new Set(names).size).toBe(2)
+    expect(within(failed).getByTestId("tasks-run-outcome")).toHaveTextContent("Failed")
+    expect(within(failed).getByTestId("tasks-run-error-preview")).toHaveTextContent(
+      "The host did not answer in time.",
+    )
+    // Unknown host outcomes render their raw value, never a guessed label.
+    expect(within(oldest).getByTestId("tasks-run-outcome")).toHaveTextContent("mystery")
+
+    // Collapsing and reopening serves the cache: still one network read.
+    await user.click(toggle)
+    expect(within(row).queryByTestId("tasks-runs-list")).toBeNull()
+    await user.click(toggle)
+    await within(row).findByTestId("tasks-runs-list")
+    expect(runsFetchCount()).toBe(1)
+  })
+
+  it("shows the documented empty state for a host with no runs", async () => {
+    const user = userEvent.setup()
+    sessions = [session]
+    schedules = [{ ...schedule }]
+    runRows = []
+    renderPage()
+    const row = await screen.findByTestId("tasks-schedule")
+
+    await user.click(within(row).getByTestId("tasks-runs-toggle"))
+    expect(await within(row).findByTestId("tasks-runs-empty")).toHaveTextContent("No runs yet.")
+    expect(within(row).getByTestId("tasks-runs-empty")).toHaveAttribute("role", "status")
+  })
+
+  it("distinguishes an unsupported host (501) from an empty history", async () => {
+    const user = userEvent.setup()
+    sessions = [session]
+    schedules = [{ ...schedule }]
+    runsHttpStatus = 501
+    renderPage()
+    const row = await screen.findByTestId("tasks-schedule")
+
+    await user.click(within(row).getByTestId("tasks-runs-toggle"))
+    expect(await within(row).findByTestId("tasks-runs-unsupported")).toHaveTextContent(
+      "This host does not keep run history.",
+    )
+    expect(within(row).getByTestId("tasks-runs-unsupported")).toHaveAttribute("role", "status")
+    expect(within(row).queryByTestId("tasks-runs-empty")).toBeNull()
+  })
+
+  it("shows a retryable error when the runs read fails", async () => {
+    const user = userEvent.setup()
+    sessions = [session]
+    schedules = [{ ...schedule }]
+    runsFailuresLeft = 1
+    renderPage()
+    const row = await screen.findByTestId("tasks-schedule")
+
+    await user.click(within(row).getByTestId("tasks-runs-toggle"))
+    expect(await within(row).findByTestId("tasks-runs-error")).toHaveTextContent(
+      "Run history could not be loaded.",
+    )
+    // Synchronous dispatch: the reload is still in flight, so focus must sit
+    // on the loading status instead of having dropped to <body>.
+    fireEvent.click(within(row).getByTestId("tasks-runs-retry"))
+    expect(within(row).getByTestId("tasks-runs-loading")).toHaveFocus()
+    expect(await within(row).findByTestId("tasks-runs-list")).toBeVisible()
   })
 })

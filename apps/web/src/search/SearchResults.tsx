@@ -13,10 +13,31 @@ function hostOf(url: string): string {
   }
 }
 
-function HitRow({ hit }: { hit: SearchHit }) {
+function HitRow({
+  hit,
+  onUnarchive,
+  unarchiving,
+  unarchivedIDs,
+}: {
+  hit: SearchHit
+  onUnarchive?: (sessionID: string) => void
+  unarchiving?: boolean
+  unarchivedIDs?: ReadonlySet<string>
+}) {
   const t = useT()
   const statusLabel = hit.status ? STATUS_LABEL[hit.status] : undefined
   const title = <span className="truncate text-sm font-medium">{hit.title}</span>
+  // A hit unarchived through this page loses its marker at once, before the
+  // next search refresh would answer without it.
+  const archived = hit.archived === true && !(hit.sessionID && unarchivedIDs?.has(hit.sessionID))
+  const archivedBadge = archived ? (
+    <span
+      data-testid="search-archived-badge"
+      className="badge badge-ghost badge-xs w-fit shrink-0"
+    >
+      {t("session.archivedBadge")}
+    </span>
+  ) : null
   const snippet = hit.snippet ? (
     <span className="line-clamp-2 text-xs text-secondary">{hit.snippet}</span>
   ) : null
@@ -39,14 +60,31 @@ function HitRow({ hit }: { hit: SearchHit }) {
       ? `/c/${session}/${encodeURIComponent(hit.messageID)}`
       : `/c/${session}`
     return (
-      <Link
-        to={to}
-        data-search-result
-        className="flex flex-col gap-0.5 rounded-row border border-subtle bg-surface px-3 py-2 hover:bg-hover"
-      >
-        {title}
-        {snippet}
-      </Link>
+      <div className="flex items-stretch gap-1">
+        <Link
+          to={to}
+          data-search-result
+          data-session-id={hit.sessionID}
+          className="flex flex-1 flex-col gap-0.5 rounded-row border border-subtle bg-surface px-3 py-2 hover:bg-hover"
+        >
+          {title}
+          {archivedBadge}
+          {snippet}
+        </Link>
+        {archived && onUnarchive ? (
+          <button
+            type="button"
+            data-testid="search-unarchive"
+            data-session-id={hit.sessionID}
+            aria-label={t("session.unarchiveTitle", { title: hit.title })}
+            disabled={unarchiving}
+            onClick={() => onUnarchive(hit.sessionID ?? "")}
+            className="btn btn-ghost btn-sm shrink-0"
+          >
+            {t("session.unarchive")}
+          </button>
+        ) : null}
+      </div>
     )
   }
 
@@ -102,7 +140,17 @@ function HitRow({ hit }: { hit: SearchHit }) {
   )
 }
 
-function GroupSection({ group }: { group: SearchGroup }) {
+function GroupSection({
+  group,
+  onUnarchive,
+  unarchiving,
+  unarchivedIDs,
+}: {
+  group: SearchGroup
+  onUnarchive?: (sessionID: string) => void
+  unarchiving?: boolean
+  unarchivedIDs?: ReadonlySet<string>
+}) {
   const t = useT()
   return (
     <section aria-label={t(SOURCE_LABEL[group.source])} className="flex flex-col gap-2">
@@ -125,7 +173,12 @@ function GroupSection({ group }: { group: SearchGroup }) {
         <ul className="flex flex-col gap-1.5">
           {group.hits.map((hit) => (
             <li key={`${hit.source}:${hit.id}`}>
-              <HitRow hit={hit} />
+              <HitRow
+                hit={hit}
+                onUnarchive={onUnarchive}
+                unarchiving={unarchiving}
+                unarchivedIDs={unarchivedIDs}
+              />
             </li>
           ))}
         </ul>
@@ -140,6 +193,11 @@ export interface SearchResultsProps {
   query: string
   onRetry: () => void
   resultsRef?: RefObject<HTMLDivElement | null>
+  /** Unarchives a chat hit (MV-04); absent hides the action, not the marker. */
+  onUnarchive?: (sessionID: string) => void
+  unarchiving?: boolean
+  /** Sessions unarchived through this page; their hits drop the marker. */
+  unarchivedIDs?: ReadonlySet<string>
 }
 
 export function SearchResults({
@@ -148,6 +206,9 @@ export function SearchResults({
   query,
   onRetry,
   resultsRef,
+  onUnarchive,
+  unarchiving,
+  unarchivedIDs,
 }: SearchResultsProps) {
   const t = useT()
 
@@ -214,7 +275,15 @@ export function SearchResults({
           : t("search.resultCount", { count: total, query: response.query })}
       </p>
       {showGroups
-        ? response.groups.map((group) => <GroupSection key={group.source} group={group} />)
+        ? response.groups.map((group) => (
+            <GroupSection
+              key={group.source}
+              group={group}
+              onUnarchive={onUnarchive}
+              unarchiving={unarchiving}
+              unarchivedIDs={unarchivedIDs}
+            />
+          ))
         : null}
     </div>
   )

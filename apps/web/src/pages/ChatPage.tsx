@@ -2,9 +2,9 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
 import { messageText, type Message } from "@openchat/contracts"
 import { api } from "../api/client"
+import { useSurfaceOrNull } from "../code/SurfaceProvider"
 import { ChatFiles } from "../chat/ChatFiles"
 import { ChatHeaderActions } from "../chat/ChatHeaderActions"
-import { ChatMenu } from "../chat/ChatMenu"
 import { CompletionPickers } from "../chat/CompletionPicker"
 import { Composer } from "../chat/Composer"
 import { ConnectionNotice } from "../chat/ConnectionNotice"
@@ -42,13 +42,23 @@ const FormCard = lazy(() =>
   import("../chat/FormCard").then((module) => ({ default: module.FormCard })),
 )
 
+/**
+ * The session menu (rename/pin/archive/delete/export) is only needed after a
+ * click on its trigger, so it rides its own chunk like `FormCard` above; the
+ * trigger renders once it resolves.
+ */
+const ChatMenu = lazy(() =>
+  import("../chat/ChatMenu").then((module) => ({ default: module.ChatMenu })),
+)
+
 export function ChatPage() {
   const t = useT()
   const wide = useMediaQuery(WIDE_QUERY)
   const { sessionId = "", messageId } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
-  const { sessions, refresh: refreshSessions, rename, remove } = useSessions()
+  const { sessions, refresh: refreshSessions, rename, remove, setFlags } = useSessions()
+  const surface = useSurfaceOrNull()
   const chat = useChatSession(sessionId)
   const permission = usePermissions(sessionId)
   const forms = useForms(sessionId)
@@ -164,6 +174,26 @@ export function ChatPage() {
     [rename, sessionId],
   )
 
+  // Flag writes go through the sessions provider so the sidebar sections
+  // follow at once. Pin/unarchive keep this page open; archiving the open
+  // chat leaves the sidebar, so it goes home like delete. The live host has
+  // no pin flag, so the menu hides the item there (capability honesty, MV-04).
+  const applyFlags = useCallback(
+    async (flags: { pinned?: boolean; archived?: boolean }, goHome = false) => {
+      try {
+        await setFlags(sessionId, flags)
+        if (goHome) navigate("/")
+        return true
+      } catch {
+        return false
+      }
+    },
+    [setFlags, sessionId, navigate],
+  )
+  const setPinned = useCallback((pinned: boolean) => applyFlags({ pinned }), [applyFlags])
+  const unarchiveChat = useCallback(() => applyFlags({ archived: false }), [applyFlags])
+  const archiveChat = useCallback(() => applyFlags({ archived: true }, true), [applyFlags])
+
   const deleteChat = useCallback(async () => {
     try {
       await remove(sessionId)
@@ -269,15 +299,23 @@ export function ChatPage() {
           <h1 className="truncate text-lg font-semibold">{title}</h1>
         </div>
         {wide ? secondaryControls : <ChatHeaderActions>{secondaryControls}</ChatHeaderActions>}
-        <ChatMenu
-          title={title}
-          created={session?.created}
-          messages={chat.messages}
-          onCompact={() => void chat.compactNow()}
-          compactDisabled={chat.running || chat.streaming}
-          onRename={renameChat}
-          onDelete={deleteChat}
-        />
+        <Suspense fallback={null}>
+          <ChatMenu
+            title={title}
+            created={session?.created}
+            messages={chat.messages}
+            onCompact={() => void chat.compactNow()}
+            compactDisabled={chat.running || chat.streaming}
+            onRename={renameChat}
+            onDelete={deleteChat}
+            pinned={session?.pinned ?? false}
+            pinSupported={surface?.serverMode !== "live"}
+            archived={session?.archived ?? false}
+            onSetPinned={setPinned}
+            onArchive={archiveChat}
+            onUnarchive={unarchiveChat}
+          />
+        </Suspense>
       </header>
 
       <ChatFiles sessionID={sessionId} version={filesVersion} />

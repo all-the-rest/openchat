@@ -259,6 +259,40 @@ export function WorktreeIcon(props: IconProps) {
   )
 }
 
+/** Thumbtack: pin a chat to the sidebar's Pinned section. */
+export function PinIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M9 4h6l-1 6 3 3H7l3-3L9 4Z" />
+      <path d="M12 13v7" />
+    </Icon>
+  )
+}
+
+/** Box with a slot: archive a chat out of the sidebar. */
+export function ArchiveIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="3" y="4" width="18" height="5" rx="1.5" />
+      <path d="M5 9v10a1.5 1.5 0 0 0 1.5 1.5h11A1.5 1.5 0 0 0 19 19V9" />
+      <path d="M10 13h4" />
+    </Icon>
+  )
+}
+
+/** Trash bin: the destructive delete action. */
+export function TrashIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 7h16" />
+      <path d="M9 7V5a1.5 1.5 0 0 1 1.5-1.5h3A1.5 1.5 0 0 1 15 5v2" />
+      <path d="M6 7l1 12a2 2 0 0 0 2 1.8h6a2 2 0 0 0 2-1.8l1-12" />
+      <path d="M10 11v5" />
+      <path d="M14 11v5" />
+    </Icon>
+  )
+}
+
 /** Tray with a downward arrow: the transcript download action. */
 export function DownloadIcon(props: IconProps) {
   return (

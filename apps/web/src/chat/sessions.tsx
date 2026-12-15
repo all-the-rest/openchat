@@ -23,6 +23,11 @@ export interface SessionsValue {
   rename(sessionID: string, title: string): Promise<SessionInfo>
   /** Deletes one chat and drops it from the list. */
   remove(sessionID: string): Promise<void>
+  /** Pin/unpin or archive/unarchive one chat; updates the list with the BFF row. */
+  setFlags(
+    sessionID: string,
+    flags: { pinned?: boolean; archived?: boolean },
+  ): Promise<SessionInfo>
 }
 
 const SessionsContext = createContext<SessionsValue | null>(null)
@@ -109,9 +114,20 @@ export function SessionsProvider({ children }: { children: ReactNode }) {
     setSessions((current) => current.filter((session) => session.id !== sessionID))
   }, [])
 
+  const setFlags = useCallback(
+    async (sessionID: string, flags: { pinned?: boolean; archived?: boolean }) => {
+      const updated = await api.setSessionFlags(sessionID, flags)
+      setSessions((current) =>
+        current.map((session) => (session.id === updated.id ? updated : session)),
+      )
+      return updated
+    },
+    [],
+  )
+
   const value = useMemo<SessionsValue>(
-    () => ({ sessions, loading, failed, refresh, create, rename, remove }),
-    [sessions, loading, failed, refresh, create, rename, remove],
+    () => ({ sessions, loading, failed, refresh, create, rename, remove, setFlags }),
+    [sessions, loading, failed, refresh, create, rename, remove, setFlags],
   )
 
   return <SessionsContext.Provider value={value}>{children}</SessionsContext.Provider>

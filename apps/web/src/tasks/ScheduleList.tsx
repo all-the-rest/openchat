@@ -6,6 +6,7 @@ import { ErrorBanner } from "../components/ErrorBanner"
 import type { MessageKey } from "../i18n"
 import { useI18n, useT } from "../i18n/provider"
 import { formatWhen } from "./format"
+import { ScheduleRunHistory } from "./ScheduleRuns"
 
 const STATUS_KEYS: Record<ScheduleStatus, MessageKey> = {
   active: "tasks.status.active",
@@ -148,6 +149,7 @@ export function ScheduleList({ sessions, schedules, onChanged }: ScheduleListPro
                     {t("tasks.schedules.noSession")}
                   </span>
                 )}
+                <ScheduleRunHistory schedule={schedule} />
                 <div className="mt-2 flex flex-wrap gap-2">
                   {schedule.status === "paused" ? (
                     <button

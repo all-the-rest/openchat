@@ -158,7 +158,7 @@ describe("task routes", () => {
     ])
   })
 
-  it("lists a schedule's runs (empty on the fake, which tracks none)", async () => {
+  it("lists a schedule's runs (seeded synthetic history on the fake)", async () => {
     const server = makeServer()
     const { cookie, id } = await seeded(server)
     const created = await post(server, `/api/sessions/${id}/schedules`, cookie, {
@@ -172,13 +172,15 @@ describe("task routes", () => {
       headers: { cookie },
     })
     expect(runs.status).toBe(200)
-    expect(await json<unknown[]>(runs)).toEqual([])
+    const rows = await json<Array<{ run: number; outcome: string }>>(runs)
+    expect(rows.map((row) => row.run)).toEqual([3, 2, 1])
+    expect(rows.map((row) => row.outcome)).toEqual(["ok", "error", "ok"])
 
-    const limited = await server.app.request(`/api/schedules/${schedule.id}/runs?limit=5`, {
+    const limited = await server.app.request(`/api/schedules/${schedule.id}/runs?limit=2`, {
       headers: { cookie },
     })
     expect(limited.status).toBe(200)
-    expect(await json<unknown[]>(limited)).toEqual([])
+    expect((await json<Array<{ run: number }>>(limited)).map((row) => row.run)).toEqual([3, 2])
   })
 
   it("rejects invalid run limits and unknown schedules", async () => {

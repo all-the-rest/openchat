@@ -3,6 +3,9 @@ import type { SessionInfo } from "@openchat/contracts"
 /** Per-browser expansion of the subagent groups in the sidebar. */
 export const EXPANDED_SESSIONS_STORAGE_KEY = "openchat.sidebar.expanded"
 
+/** Per-browser collapsed state of the sidebar's Pinned section (MV-03). */
+export const PINNED_COLLAPSED_STORAGE_KEY = "openchat.sidebar.pinnedCollapsed"
+
 export interface SessionGroup {
   /** The chat rendered at the top level; children hang below it. */
   session: SessionInfo
@@ -61,6 +64,24 @@ export function readExpandedSessions(): Set<string> {
     return new Set(value.filter((entry): entry is string => typeof entry === "string"))
   } catch {
     return new Set()
+  }
+}
+
+export function readPinnedCollapsed(): boolean {
+  if (typeof window === "undefined") return false
+  try {
+    return window.localStorage.getItem(PINNED_COLLAPSED_STORAGE_KEY) === "1"
+  } catch {
+    return false
+  }
+}
+
+/** Best effort: private browsing may refuse storage without failing the UI. */
+export function writePinnedCollapsed(collapsed: boolean): void {
+  try {
+    window.localStorage.setItem(PINNED_COLLAPSED_STORAGE_KEY, collapsed ? "1" : "0")
+  } catch {
+    // The in-memory collapse still applies to this tab.
   }
 }
 

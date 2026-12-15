@@ -2,6 +2,7 @@ import type { SearchResponse } from "@openchat/contracts"
 import { render } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
+import { SessionsProvider } from "../src/chat/sessions"
 import { I18nProvider } from "../src/i18n/provider"
 import { SearchPage } from "../src/search/SearchPage"
 import { ThemeProvider } from "../src/theme/provider"
@@ -60,12 +61,14 @@ export function renderSearch(entry = "/search?scope=all", extra?: ReactNode) {
     <ThemeProvider initialTheme="dark">
       <I18nProvider initialLocale="en">
         <MemoryRouter initialEntries={[entry]}>
-          <LocationProbe />
-          {extra}
-          <Routes>
-            <Route path="/search" element={<SearchPage />} />
-            <Route path="/c/:sessionId/:messageId" element={<p>chat target</p>} />
-          </Routes>
+          <SessionsProvider>
+            <LocationProbe />
+            {extra}
+            <Routes>
+              <Route path="/search" element={<SearchPage />} />
+              <Route path="/c/:sessionId/:messageId" element={<p>chat target</p>} />
+            </Routes>
+          </SessionsProvider>
         </MemoryRouter>
       </I18nProvider>
     </ThemeProvider>,

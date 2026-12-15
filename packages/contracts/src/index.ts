@@ -160,6 +160,8 @@ export interface SearchHit {
   /** `chats`: the session and, when the match is in a message, that message. */
   sessionID?: string
   messageID?: string
+  /** `chats`: true when the matched session is archived (MV-04 search marker). */
+  archived?: boolean
   /** `workspace`: path relative to the workspace root. */
   path?: string
   /** `web`: citation and the provider that answered. */

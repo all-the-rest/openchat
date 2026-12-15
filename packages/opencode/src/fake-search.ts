@@ -92,6 +92,7 @@ function chatHits(
         id: `chat-${session.info.id}`,
         title,
         sessionID: session.info.id,
+        ...(session.info.archived ? { archived: true } : {}),
       })
     }
     for (const message of session.messages) {
@@ -105,6 +106,7 @@ function chatHits(
         snippet: excerpt(text, query),
         sessionID: session.info.id,
         messageID: message.id,
+        ...(session.info.archived ? { archived: true } : {}),
       })
     }
   }

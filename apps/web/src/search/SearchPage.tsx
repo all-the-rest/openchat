@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from "react"
 import { useSearchParams } from "react-router-dom"
 import { SEARCH_SOURCES } from "@openchat/contracts"
 import type { SearchSource } from "@openchat/contracts"
+import { useSessions } from "../chat/sessions"
 import { SearchIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
 import { SearchResults } from "./SearchResults"
@@ -30,6 +31,32 @@ export function SearchPage() {
   )
   const search = useSearch(query, selected)
   const resultsRef = useRef<HTMLDivElement>(null)
+  const { setFlags } = useSessions()
+  const [unarchiving, setUnarchiving] = useState(false)
+  const [unarchivedIDs, setUnarchivedIDs] = useState<ReadonlySet<string>>(new Set())
+  const [unarchiveFailed, setUnarchiveFailed] = useState(false)
+
+  // Unarchiving from a hit updates the shared session list (and with it the
+  // sidebar sections); the hit drops its marker here at once, and a failure
+  // says so instead of failing silently.
+  const unarchive = async (sessionID: string) => {
+    if (unarchiving || sessionID.length === 0) return
+    setUnarchiving(true)
+    setUnarchiveFailed(false)
+    try {
+      await setFlags(sessionID, { archived: false })
+      setUnarchivedIDs((current) => new Set(current).add(sessionID))
+      // Success unmounts the focused Unarchive button with the marker; park
+      // focus on the hit's title link (it stays) instead of dropping to <body>.
+      Array.from(resultsRef.current?.querySelectorAll<HTMLElement>("a[data-session-id]") ?? [])
+        .find((link) => link.dataset.sessionId === sessionID)
+        ?.focus()
+    } catch {
+      setUnarchiveFailed(true)
+    } finally {
+      setUnarchiving(false)
+    }
+  }
 
   // `scope` is part of the URL, so a same-route change (sidebar entry,
   // address bar) applies the new preset. Toggling never rewrites `scope`.
@@ -146,6 +173,11 @@ export function SearchPage() {
           </div>
         </fieldset>
 
+        {unarchiveFailed ? (
+          <p role="alert" className="text-sm text-error">
+            {t("session.unarchiveFailed")}
+          </p>
+        ) : null}
         {query.trim().length > 0 && requestable.length === 0 ? (
           <p className="text-sm text-muted">{t("search.noSources")}</p>
         ) : (
@@ -155,6 +187,9 @@ export function SearchPage() {
             response={search.response}
             query={query}
             onRetry={search.retry}
+            onUnarchive={(sessionID) => void unarchive(sessionID)}
+            unarchiving={unarchiving}
+            unarchivedIDs={unarchivedIDs}
           />
         )}
       </div>

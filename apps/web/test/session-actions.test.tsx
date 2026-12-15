@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { EventStreamProvider } from "../src/api/events"
+import { ChatMenu } from "../src/chat/ChatMenu"
 import { SessionSidebar } from "../src/chat/SessionSidebar"
 import { SessionsProvider } from "../src/chat/sessions"
 import { I18nProvider } from "../src/i18n/provider"
@@ -21,6 +22,7 @@ const mocks = vi.hoisted(() => ({
   createSession: vi.fn(),
   renameSession: vi.fn(),
   deleteSession: vi.fn(),
+  setSessionFlags: vi.fn(),
   prompt: vi.fn(),
   interrupt: vi.fn(),
   listPermissions: vi.fn(async () => []),
@@ -110,6 +112,7 @@ beforeEach(() => {
   vi.stubGlobal("EventSource", FakeEventSource)
   for (const mock of Object.values(mocks)) mock.mockReset()
   mocks.listSessions.mockResolvedValue([session("Old title")])
+  mocks.setSessionFlags.mockResolvedValue(session("Old title"))
   mocks.listMessages.mockResolvedValue([])
   mocks.listInbox.mockResolvedValue([])
   mocks.listPermissions.mockResolvedValue([])
@@ -137,7 +140,7 @@ describe("chat rename", () => {
     expect(within(sidebar).getByText("Old title")).toBeInTheDocument()
     expect(await screen.findByRole("heading", { level: 1, name: "Old title" })).toBeInTheDocument()
 
-    await user.click(screen.getByTestId("chat-menu"))
+    await user.click(await screen.findByTestId("chat-menu"))
     await user.click(screen.getByTestId("chat-rename"))
     const input = screen.getByLabelText("Chat title")
     expect(input).toHaveValue("Old title")
@@ -161,7 +164,7 @@ describe("chat rename", () => {
     renderApp()
     await screen.findByRole("heading", { level: 1, name: "Old title" })
 
-    await user.click(screen.getByTestId("chat-menu"))
+    await user.click(await screen.findByTestId("chat-menu"))
     await user.click(screen.getByTestId("chat-rename"))
     await user.type(screen.getByLabelText("Chat title"), " ignored")
     await user.click(screen.getByTestId("chat-rename-cancel"))
@@ -180,7 +183,7 @@ describe("chat delete", () => {
     const sidebar = await screen.findByRole("complementary")
     await within(sidebar).findByText("Old title")
 
-    await user.click(screen.getByTestId("chat-menu"))
+    await user.click(await screen.findByTestId("chat-menu"))
     await user.click(screen.getByTestId("chat-delete"))
     expect(screen.getByTestId("chat-delete-confirm")).toBeInTheDocument()
     expect(screen.getByText("Delete this chat? This cannot be undone.")).toBeInTheDocument()
@@ -197,5 +200,140 @@ describe("chat delete", () => {
     await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/))
     expect(within(sidebar).queryByText("Old title")).toBeNull()
     expect(screen.getByText("home")).toBeInTheDocument()
+  })
+})
+
+describe("chat pin", () => {
+  it("pins from the menu into the sidebar Pinned section without a reload", async () => {
+    const user = userEvent.setup()
+    mocks.setSessionFlags.mockResolvedValue({ ...session("Old title"), pinned: true })
+    renderApp()
+
+    const sidebar = await screen.findByRole("complementary")
+    await within(sidebar).findByText("Old title")
+
+    await user.click(await screen.findByTestId("chat-menu"))
+    await user.click(screen.getByTestId("chat-pin"))
+
+    await waitFor(() => expect(mocks.setSessionFlags).toHaveBeenCalledWith("ses_1", { pinned: true }))
+    await waitFor(() =>
+      expect(screen.getByTestId("chat-menu-status")).toHaveTextContent("Chat pinned."),
+    )
+    const pinnedList = within(sidebar).getByTestId("sidebar-pinned-list")
+    expect(within(pinnedList).getByText("Old title")).toBeVisible()
+    expect(within(sidebar).getAllByTestId("session-item")).toHaveLength(1)
+    expect(within(sidebar).queryByLabelText("Chat sessions")).toBeNull()
+
+    // The menu label switches with the stored state.
+    await user.click(await screen.findByTestId("chat-menu"))
+    expect(screen.getByTestId("chat-pin")).toHaveTextContent("Unpin chat")
+  })
+
+  it("shows the failure in the menu when pinning is refused", async () => {
+    const user = userEvent.setup()
+    mocks.setSessionFlags.mockRejectedValue(new Error("unsupported"))
+    renderApp()
+    await screen.findByRole("heading", { level: 1, name: "Old title" })
+
+    await user.click(await screen.findByTestId("chat-menu"))
+    await user.click(screen.getByTestId("chat-pin"))
+
+    expect(await screen.findByRole("alert")).toHaveTextContent("The chat could not be pinned.")
+  })
+
+  it("omits the pin item when the host cannot pin (live mode)", async () => {
+    const user = userEvent.setup()
+    render(
+      <ThemeProvider initialTheme="dark">
+        <I18nProvider initialLocale="en">
+          <MemoryRouter>
+            <ChatMenu
+              title="Live chat"
+              messages={[]}
+              pinSupported={false}
+              onSetPinned={() => Promise.resolve(true)}
+            />
+          </MemoryRouter>
+        </I18nProvider>
+      </ThemeProvider>,
+    )
+
+    await user.click(await screen.findByTestId("chat-menu"))
+    expect(screen.queryByTestId("chat-pin")).toBeNull()
+    expect(screen.getByTestId("chat-download")).toBeVisible()
+  })
+})
+
+
+describe("chat archive", () => {
+  it("gates the confirm on the acknowledgement and cancels with focus restored", async () => {
+    const user = userEvent.setup()
+    renderApp()
+    await screen.findByRole("heading", { level: 1, name: "Old title" })
+    const trigger = await screen.findByTestId("chat-menu")
+
+    await user.click(trigger)
+    await user.click(await screen.findByTestId("chat-archive"))
+
+    const dialog = await screen.findByTestId("chat-archive-dialog")
+    expect(within(dialog).getByText(/Archive Old title\?/)).toBeVisible()
+    expect(document.activeElement).toBe(screen.getByTestId("chat-archive-ack"))
+    expect(screen.getByTestId("chat-archive-confirm")).toBeDisabled()
+    expect(mocks.setSessionFlags).not.toHaveBeenCalled()
+
+    await user.click(screen.getByTestId("chat-archive-ack"))
+    expect(screen.getByTestId("chat-archive-confirm")).toBeEnabled()
+    expect(screen.getByTestId("chat-archive-confirm")).toHaveAttribute("aria-describedby", "chat-archive-ack-label")
+    expect(document.getElementById("chat-archive-ack-label")).toHaveTextContent("I understand this chat will be archived")
+
+    await user.click(screen.getByTestId("chat-archive-cancel"))
+    expect(screen.queryByTestId("chat-archive-dialog")).toBeNull()
+    expect(screen.queryByTestId("chat-menu-panel")).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+    expect(mocks.setSessionFlags).not.toHaveBeenCalled()
+
+    // Escape cancels too and focus lands back on the menu trigger.
+    await user.click(trigger)
+    await user.click(screen.getByTestId("chat-archive"))
+    expect(await screen.findByTestId("chat-archive-dialog")).toBeVisible()
+    await user.keyboard("{Escape}")
+    expect(screen.queryByTestId("chat-archive-dialog")).toBeNull()
+    expect(document.activeElement).toBe(trigger)
+  })
+
+  it("ignores Escape while the archive write is in flight", async () => {
+    const user = userEvent.setup()
+    let finish!: (value: SessionInfo) => void
+    mocks.setSessionFlags.mockImplementation(() => new Promise<SessionInfo>((resolve) => { finish = resolve }))
+    renderApp()
+    await screen.findByRole("heading", { level: 1, name: "Old title" })
+    await user.click(await screen.findByTestId("chat-menu"))
+    await user.click(await screen.findByTestId("chat-archive"))
+    await user.click(screen.getByTestId("chat-archive-ack"))
+    await user.click(screen.getByTestId("chat-archive-confirm"))
+    expect(screen.getByTestId("chat-archive-confirm")).toBeDisabled()
+    await user.keyboard("{Escape}")
+    expect(screen.getByTestId("chat-archive-dialog")).toBeVisible()
+    finish({ ...session("Old title"), archived: true })
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/))
+  })
+
+  it("archives after acknowledgement, leaves the sidebar and goes home", async () => {
+    const user = userEvent.setup()
+    mocks.setSessionFlags.mockResolvedValue({ ...session("Old title"), archived: true })
+    renderApp()
+    const sidebar = await screen.findByRole("complementary")
+    await within(sidebar).findByText("Old title")
+
+    await user.click(await screen.findByTestId("chat-menu"))
+    await user.click(await screen.findByTestId("chat-archive"))
+    await user.click(screen.getByTestId("chat-archive-ack"))
+    await user.click(screen.getByTestId("chat-archive-confirm"))
+
+    await waitFor(() =>
+      expect(mocks.setSessionFlags).toHaveBeenCalledWith("ses_1", { archived: true }),
+    )
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/))
+    expect(within(sidebar).queryByText("Old title")).toBeNull()
   })
 })

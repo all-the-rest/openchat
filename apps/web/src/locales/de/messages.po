@@ -118,14 +118,14 @@ msgid "worktrees.create.exists"
 msgstr "Für diesen Branch existiert bereits ein Worktree."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/worktrees.ts
-msgid "worktrees.create.limit"
-msgstr "Dieses Projekt hat bereits die maximale Anzahl an Worktrees. Entferne einen, bevor du einen neuen erstellst."
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.audit.action"
 msgstr "Aktion"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.action"
+msgstr "Aktion: {text}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -263,9 +263,34 @@ msgid "apps.loadFailed"
 msgstr "Apps konnten nicht geladen werden."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.archiveConfirm"
+msgstr "Archivieren"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/files.ts
 msgid "files.kind.archive"
 msgstr "Archiv"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.archiveBody"
+msgstr "Chat {title} archivieren? Er verschwindet aus der Seitenleiste und bleibt über die Suche erreichbar, wo du ihn wiederherstellen kannst."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.archive"
+msgstr "Chat archivieren"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.archiveTitle"
+msgstr "Diesen Chat archivieren?"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.archivedBadge"
+msgstr "Archiviert"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -424,6 +449,11 @@ msgstr "Cache-Token"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "chat.archiveCancel"
+msgstr "Abbrechen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "chat.inboxCancel"
 msgstr "Abbrechen"
 
@@ -479,6 +509,11 @@ msgstr "Anmeldung abbrechen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
+msgid "tasks.runs.outcomeCancelled"
+msgstr "Abgebrochen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
 msgid "tasks.status.cancelled"
 msgstr "Abgebrochen"
 
@@ -514,6 +549,11 @@ msgstr "Dateien im Chat"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "chat.pinDone"
+msgstr "Chat angeheftet."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "chat.renameDone"
 msgstr "Chat umbenannt."
 
@@ -541,6 +581,16 @@ msgstr "Chat-Titel"
 #: src/i18n/messages/chat.ts
 msgid "chat.transcript"
 msgstr "Chat-Verlauf"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.unarchiveDone"
+msgstr "Chat wurde wiederhergestellt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.unpinDone"
+msgstr "Chat gelöst."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/palette.ts
@@ -656,6 +706,11 @@ msgstr "Komprimierung gestartet"
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.oauth.completeCode"
 msgstr "Anmeldung abschließen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.outcomeOk"
+msgstr "Abgeschlossen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -1078,6 +1133,11 @@ msgid "tasks.create.duration"
 msgstr "Dauer (zum Beispiel 30 Minuten)"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.duration"
+msgstr "Dauer: {duration}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.edit"
 msgstr "Bearbeiten"
@@ -1121,6 +1181,11 @@ msgstr "Enter sendet, Umschalt+Enter fügt eine Zeile ein"
 #: src/i18n/messages/chat.ts
 msgid "auth.loginDescription"
 msgstr "Gib deinen Benutzernamen und dein Passwort ein, um den Arbeitsplatz zu öffnen."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.errorLabel"
+msgstr "Fehler"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/render.ts
@@ -1181,6 +1246,11 @@ msgstr "Fakten"
 #: src/i18n/messages/memory.ts
 msgid "memory.description"
 msgstr "Fakten, die sich der Agent über dich merkt. Du hast das letzte Wort."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.outcomeFailed"
+msgstr "Fehlgeschlagen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -1291,6 +1361,11 @@ msgstr "HTML-Dokumente, die dein Agent geschrieben hat. Jedes läuft in einer Sa
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.oauth.complete"
 msgstr "Ich habe den Zugriff bestätigt"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.archiveAck"
+msgstr "Ich verstehe, dass dieser Chat archiviert wird"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -1436,6 +1511,11 @@ msgstr "Nachrichten werden geladen…"
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.loading"
 msgstr "Provider werden geladen…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.loading"
+msgstr "Laufverlauf wird geladen…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -1613,6 +1693,11 @@ msgid "session.empty"
 msgstr "Noch keine Chats."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.emptyAllArchived"
+msgstr "Keine aktiven Chats. Archivierte Chats findest du in der Suche."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/code.ts
 msgid "code.ticketTitle"
 msgstr "Kein Anmelde-Ticket für Code"
@@ -1651,6 +1736,11 @@ msgstr "Es ist noch kein Modell verfügbar. Verbinde einen Provider, um zu chatt
 #: src/i18n/messages/search.ts
 msgid "search.noResults"
 msgstr "Keine Treffer für „{query}“."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.empty"
+msgstr "Noch keine Läufe."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -1768,6 +1858,16 @@ msgid "menu.trigger"
 msgstr "Menü öffnen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.openResult"
+msgstr "Laufergebnis öffnen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.openResultFrom"
+msgstr "Laufergebnis vom {when} öffnen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.oauth.open"
 msgstr "Anmeldeseite öffnen"
@@ -1826,6 +1926,11 @@ msgstr "öffnet in einem neuen Tab"
 #: src/i18n/messages/search.ts
 msgid "search.opensInNewTab"
 msgstr "öffnet in einem neuen Tab"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.outputLabel"
+msgstr "Ausgabe"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/render.ts
@@ -1903,6 +2008,16 @@ msgid "tasks.create.sessionHint"
 msgstr "Wähle zuerst einen Chat. Erstelle einen, um hier einen auszuwählen."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.pin"
+msgstr "Chat anheften"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.pinned"
+msgstr "Angeheftet"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.present"
 msgstr "Präsentieren"
@@ -1946,6 +2061,11 @@ msgstr "Warteschlange"
 #: src/i18n/messages/chat.ts
 msgid "chat.inboxLabel"
 msgstr "Wartende Nachrichten"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.outcomeFired"
+msgstr "Ausgeführt"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -2189,8 +2309,28 @@ msgstr "Transkription erneut versuchen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
+msgid "tasks.runs.history"
+msgstr "Laufverlauf"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.failed"
+msgstr "Laufverlauf konnte nicht geladen werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.toggle"
+msgstr "Laufverlauf von {title}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
 msgid "tasks.create.ends"
 msgstr "Einmal ausführen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.outcomeRunning"
+msgstr "Läuft"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/render.ts
@@ -2479,6 +2619,11 @@ msgstr "Anmeldung starten"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
+msgid "tasks.runs.started"
+msgstr "Gestartet: {when}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
 msgid "tasks.jobs.started"
 msgstr "Gestartet: {when}"
 
@@ -2679,6 +2824,11 @@ msgstr "Die Ketten-Einstellung ist kein gültiges JSON."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "chat.archiveFailed"
+msgstr "Der Chat konnte nicht archiviert werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "chat.deleteFailed"
 msgstr "Der Chat konnte nicht gelöscht werden."
 
@@ -2689,8 +2839,23 @@ msgstr "Der Chat konnte nicht exportiert werden."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "chat.pinFailed"
+msgstr "Der Chat konnte nicht angeheftet werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "chat.renameFailed"
 msgstr "Der Chat konnte nicht umbenannt werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.unarchiveFailed"
+msgstr "Der Chat konnte nicht wiederhergestellt werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.unpinFailed"
+msgstr "Der Chat konnte nicht gelöst werden."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/code.ts
@@ -2953,6 +3118,11 @@ msgid "chat.formExpired"
 msgstr "Dieses Formular ist nicht mehr offen."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.unsupported"
+msgstr "Dieser Host speichert keinen Laufverlauf."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.error.unsupported"
 msgstr "Diese Methode ist in der App nicht verfügbar. Nutze die Option auf dem Host."
@@ -2961,6 +3131,11 @@ msgstr "Diese Methode ist in der App nicht verfügbar. Nutze die Option auf dem 
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.hostOnly"
 msgstr "Diese Methode läuft auf dem Host. Führe opencode auth login in einem Terminal auf dem Server aus und prüfe danach erneut."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/worktrees.ts
+msgid "worktrees.create.limit"
+msgstr "Dieses Projekt hat bereits die maximale Anzahl an Worktrees. Entferne einen, bevor du einen neuen erstellst."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -3063,6 +3238,11 @@ msgid "dictation.transcribing"
 msgstr "Wird transkribiert…"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.trigger"
+msgstr "Auslöser: {text}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.col.trust"
 msgstr "Vertrauen"
@@ -3083,9 +3263,24 @@ msgid "search.prompt"
 msgstr "Gib einen Suchbegriff ein."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.unarchive"
+msgstr "Archivierung aufheben"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.unarchiveTitle"
+msgstr "Archivierung von {title} aufheben"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.unavailable"
 msgstr "Nicht verfügbar"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.unpin"
+msgstr "Chat lösen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/render.ts

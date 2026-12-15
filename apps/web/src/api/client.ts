@@ -22,6 +22,7 @@ import type {
   PermissionRequest,
   PromptRequest,
   PromptResponse,
+  AutomationRun,
   Schedule,
   ScheduleEnds,
   SearchResponse,
@@ -199,6 +200,20 @@ export const api = {
     })
   },
 
+  /**
+   * Pins/unpins or archives/unarchives one chat. Flags only: the BFF rejects a
+   * body mixing `title` with flags, and answers the refreshed row.
+   */
+  setSessionFlags(
+    sessionID: string,
+    flags: { pinned?: boolean; archived?: boolean },
+  ): Promise<SessionInfo> {
+    return request<SessionInfo>(sessionPath(sessionID), {
+      method: "PATCH",
+      body: JSON.stringify(flags),
+    })
+  },
+
   /** Deletes one chat; the BFF answers `{ ok: true }`. */
   deleteSession(sessionID: string): Promise<void> {
     return request<void>(sessionPath(sessionID), {
@@ -338,6 +353,13 @@ export const api = {
       method: "POST",
       body: JSON.stringify({}),
     })
+  },
+
+  /** Run history of one schedule, newest first; hosts without history answer 501. */
+  async listScheduleRuns(id: string, limit?: number): Promise<AutomationRun[]> {
+    const query = limit === undefined ? "" : `?limit=${limit}`
+    const body = await request<unknown>(`${schedulePath(id)}/runs${query}`)
+    return unwrapList<AutomationRun>(body, "runs")
   },
 
   deleteSchedule(id: string): Promise<void> {

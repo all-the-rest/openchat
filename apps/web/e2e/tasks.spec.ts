@@ -44,3 +44,44 @@ test("create, pause, reload and delete a schedule", async ({ page }) => {
 
   expect(external).toEqual([])
 })
+
+test("expands the seeded run history and follows a run link", async ({ page }) => {
+  const external = guardExternalRequests(page)
+  await page.goto("/")
+  await login(page)
+  const sessionID = await startChat(page)
+
+  await page.getByTestId("nav-tasks").click()
+  const form = page.getByTestId("tasks-create-form")
+  await form.getByTestId("tasks-create-session").selectOption(sessionID)
+  await form.getByTestId("tasks-create-prompt").fill("Run history check")
+  await form.getByTestId("tasks-create-submit").click()
+  await expect(page.getByTestId("tasks-create-notice")).toHaveText("Schedule created.")
+
+  const row = page.locator('[data-testid="tasks-schedule"]', { hasText: "Run history check" })
+  await expect(row).toBeVisible()
+
+  // The fake backend seeds a deterministic history: newest run first.
+  const toggle = row.getByTestId("tasks-runs-toggle")
+  await expect(toggle).toHaveAttribute("aria-expanded", "false")
+  await toggle.click()
+  await expect(toggle).toHaveAttribute("aria-expanded", "true")
+
+  const runs = row.getByTestId("tasks-runs-list")
+  await expect(runs).toBeVisible()
+  const items = runs.getByTestId("tasks-run")
+  await expect(items).toHaveCount(3)
+  await expect(items.first().getByTestId("tasks-run-outcome")).toHaveText("Completed")
+  await expect(items.first().getByTestId("tasks-run-output")).toContainText("Summary ready.")
+  await expect(items.nth(1).getByTestId("tasks-run-outcome")).toHaveText("Failed")
+  await expect(items.nth(1).getByTestId("tasks-run-error-preview")).toContainText("did not answer")
+
+  // The newest run links into its session message.
+  const link = items.first().getByTestId("tasks-run-session")
+  const href = await link.getAttribute("href")
+  expect(href).toMatch(new RegExp(`^/c/${sessionID}/msg_sch_\\d+_run_3$`))
+  await link.click()
+  await expect(page).toHaveURL(new RegExp(`/c/${sessionID}/msg_sch_\\d+_run_3$`))
+
+  expect(external).toEqual([])
+})

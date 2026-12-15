@@ -50,7 +50,7 @@ describe("fake session flags (#80)", () => {
     await rejectsWith(backend.setSessionFlags("ses_missing", { pinned: true }), "not_found")
   })
 
-  it("answers an honest empty run history for its schedules (#77)", async () => {
+  it("seeds deterministic synthetic runs for its schedules (#77)", async () => {
     const backend = new FakeBackend()
     const created = await backend.createSession({ title: "Chat", directory: "/workspace" })
     const schedule = await backend.createSchedule({
@@ -58,7 +58,27 @@ describe("fake session flags (#80)", () => {
       prompt: "Summarise",
       ends: { after: "1 hour" },
     })
-    expect(await backend.listAutomationRuns(schedule.id)).toEqual([])
+    const runs = await backend.listAutomationRuns(schedule.id)
+    // Newest first; run 2 failed, run 3 carries an output preview and a
+    // message link. Timestamps derive from the schedule's creation instant.
+    expect(runs.map((run) => run.run)).toEqual([3, 2, 1])
+    expect(runs[0]).toMatchObject({
+      automationId: schedule.id,
+      outcome: "ok",
+      error: null,
+      messageID: `msg_${schedule.id}_run_3`,
+      startedAt: schedule.created + 7_200_000,
+      durationMs: 4_200,
+    })
+    expect(runs[0]?.output).toContain("Summary ready.")
+    expect(runs[1]).toMatchObject({ outcome: "error", output: null, messageID: null })
+    expect(runs[1]?.error).toContain("did not answer")
+    expect(runs[2]).toMatchObject({ outcome: "ok", durationMs: 95_000 })
+
+    // Deterministic: a second read answers the same rows, and limit slices
+    // the newest first.
+    expect(await backend.listAutomationRuns(schedule.id)).toEqual(runs)
+    expect((await backend.listAutomationRuns(schedule.id, 2)).map((run) => run.run)).toEqual([3, 2])
     await rejectsWith(backend.listAutomationRuns("sch_missing"), "not_found")
   })
 })

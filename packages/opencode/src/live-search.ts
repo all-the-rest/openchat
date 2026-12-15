@@ -28,6 +28,7 @@ async function chatHits(
     id: `chat-${session.id}`,
     title: session.title?.trim() || "Untitled chat",
     sessionID: session.id,
+    ...(session.time?.archived === undefined ? {} : { archived: true }),
   }))
 }
 
