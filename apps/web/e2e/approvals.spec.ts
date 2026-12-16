@@ -127,14 +127,19 @@ test.describe.serial("approvals queue, personalization and pause (#73)", () => {
     const created = await page.request.post(`${BFF}/api/sessions`, { data: {} })
     expect(created.ok()).toBeTruthy()
     const sessionID = ((await created.json()) as { id: string }).id
+    const longAction = "x".repeat(240)
     const asked = await page.request.post(`${BFF}/api/__fake/permission`, {
-      data: { sessionID, tool: "bash", action: "x".repeat(240) },
+      data: { sessionID, tool: "bash", action: longAction },
     })
     expect(asked.ok()).toBeTruthy()
 
     await page.goto("/approvals")
     await expect(page).toHaveURL(/\/approvals$/)
-    await expect(page.getByTestId("approval-request")).toBeVisible()
+    // Scope to this test's own seed: the queue aggregates across all
+    // sessions on the shared fake BFF, so parallel specs (e.g. activity)
+    // can leave other pending rows on the page.
+    const row = page.getByTestId("approval-request").filter({ hasText: longAction })
+    await expect(row).toBeVisible()
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
     )
