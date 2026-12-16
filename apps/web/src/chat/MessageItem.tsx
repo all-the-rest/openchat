@@ -1,5 +1,5 @@
 import { messageText, type Message } from "@openchat/contracts"
-import { useEffect, useId, useRef, useState } from "react"
+import { memo, useEffect, useId, useRef, useState } from "react"
 import { CopyIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
 import { copyText } from "../lib/clipboard"
@@ -18,8 +18,8 @@ function MessageActions({
   align: "start" | "end"
   onContinue?: () => void
   onRetry?: () => void
-  onEdit?: () => void
-  onBranch?: () => void
+  onEdit?: (message: Message) => void
+  onBranch?: (message: Message) => void
   branchCount?: number
 }) {
   const t = useT()
@@ -65,7 +65,7 @@ function MessageActions({
         <button
           type="button"
           data-testid="message-edit"
-          onClick={onEdit}
+          onClick={() => onEdit(message)}
           className="btn btn-ghost btn-xs"
         >
           {t("chat.editMessage")}
@@ -75,7 +75,7 @@ function MessageActions({
         <button
           type="button"
           data-testid="message-branch"
-          onClick={onBranch}
+          onClick={() => onBranch(message)}
           className="btn btn-ghost btn-xs"
         >
           {t("chat.branchMessage")}
@@ -93,7 +93,7 @@ function MessageActions({
   )
 }
 
-export function MessageItem({
+export const MessageItem = memo(function MessageItem({
   message,
   onContinue,
   onRetry,
@@ -101,18 +101,23 @@ export function MessageItem({
   onBranch,
   branchCount = 0,
   highlighted = false,
+  position,
+  setSize,
 }: {
   message: Message
   onContinue?: () => void
   onRetry?: () => void
   /** Edit this user message; submitting creates a branch from it. */
-  onEdit?: () => void
+  onEdit?: (message: Message) => void
   /** Create a branch before this user message without editing it. */
-  onBranch?: () => void
+  onBranch?: (message: Message) => void
   /** Branches other chats made before this message. */
   branchCount?: number
   /** A search result or deep link points at this message. */
   highlighted?: boolean
+  /** Position in the full transcript (#92 windowing keeps screen-reader order). */
+  position?: number
+  setSize?: number
 }) {
   const t = useT()
   const headingID = useId()
@@ -139,6 +144,8 @@ export function MessageItem({
       id={`message-${message.id}`}
       data-testid={`message-${message.role}`}
       aria-labelledby={headingID}
+      aria-posinset={position}
+      aria-setsize={setSize}
       data-highlighted={highlighted ? "true" : undefined}
       tabIndex={highlighted ? -1 : undefined}
       className={`flex flex-col gap-1 rounded-row ${
@@ -188,4 +195,4 @@ export function MessageItem({
       />
     </article>
   )
-}
+})

@@ -49,7 +49,7 @@ import type {
   RecordedPrompt,
   RunState,
 } from "./fake-state"
-import { subagentSeedSessions } from "./fake-seed"
+import { longTranscriptMessages, subagentSeedSessions } from "./fake-seed"
 
 export type { FakeBackendOptions, RecordedPrompt } from "./fake-state"
 
@@ -323,6 +323,15 @@ export class FakeBackend extends FakeSessionLifecycle implements ChatBackend {
   /** Fake-mode control: appends one deterministic background job row. */
   seedJob(job: BackgroundJob): BackgroundJob {
     return this.addJob(job)
+  }
+
+  /** Fake-mode fixture control (#92): append the deterministic rich transcript. */
+  seedTranscript(sessionID: string, count: number): number {
+    const session = this.requireSession(sessionID)
+    const messages = longTranscriptMessages(sessionID, count, this.clock(), this.events.nextID("msg"))
+    session.messages.push(...messages)
+    session.info.updated = this.clock()
+    return messages.length
   }
 
   async listApps(): Promise<AppsSnapshot> {

@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3012,
-      "reason": "#102 adds 16 declared tests: 4 server full-store archive search tests, 4 server owner-confirmed prune apply tests (including applying beyond the 200-row preview cap), 3 web full-archive search page tests, and 5 web prune apply/weekly reminder page tests (including the truncated-preview warning). Base value 2996 is #93's reason."
+      "value": 3020,
+      "reason": "#92 adds 8 declared tests: 3 pure transcript window math tests, 2 web transcript windowing component tests, 2 server fake long-transcript fixture tests, and 1 long-transcript E2E test. Base value 3012 is #102's reason."
     },
     "ui-review-blockers": {
       "value": 0

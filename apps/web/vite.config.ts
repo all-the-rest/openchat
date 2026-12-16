@@ -20,6 +20,16 @@ const BFF_TARGET = process.env.OPENCHAT_BFF_TARGET ?? "http://localhost:8787"
 const HIGHLIGHT_MODULES =
   /[\\/]node_modules[\\/](?:\.pnpm[\\/])?(?:highlight\.js|lowlight)(?:@|[\\/])/
 
+/**
+ * The Markdown math renderer (`rehype-katex` and its KaTeX dependency) is
+ * chat-only. A named group keeps the statically imported `ChatPage` chunk below
+ * the 500 kB gate without wrapping the transcript in a lazy Suspense boundary
+ * (#92). Matching the wrapper package (not `katex` generically) keeps Mermaid's
+ * separately bundled KaTeX copy in its lazy graph.
+ */
+const MARKDOWN_MODULES =
+  /[\\/]node_modules[\\/](?:\.pnpm[\\/])?rehype-katex(?:@|[\\/])/
+
 const WEB_DIR = dirname(fileURLToPath(import.meta.url))
 const DIST_DIR = join(WEB_DIR, "dist")
 const SW_SOURCE = join(WEB_DIR, "public", "sw.js")
@@ -79,7 +89,10 @@ export default defineConfig({
     rolldownOptions: {
       output: {
         codeSplitting: {
-          groups: [{ name: "renderer-highlight", test: HIGHLIGHT_MODULES }],
+          groups: [
+            { name: "renderer-highlight", test: HIGHLIGHT_MODULES },
+            { name: "renderer-markdown", test: MARKDOWN_MODULES },
+          ],
         },
       },
     },

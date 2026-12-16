@@ -5,6 +5,8 @@ import { ArrowDownIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
 import { CompactionSections } from "./CompactionSections"
 import { MessageItem } from "./MessageItem"
+import { TranscriptRow } from "./TranscriptRow"
+import { useTranscriptWindow } from "./useTranscriptWindow"
 
 export interface TranscriptProps {
   messages: Message[]
@@ -50,10 +52,16 @@ export function Transcript({
 }: TranscriptProps) {
   const t = useT()
   const scrollRef = useRef<HTMLDivElement>(null)
-  const pinnedRef = useRef(true)
-  const [pinned, setPinned] = useState(true)
+  const pinnedRef = useRef(!highlightMessageID)
+  const [pinned, setPinned] = useState(!highlightMessageID)
   const [completed, setCompleted] = useState(false)
   const previousStreaming = useRef<Set<string>>(new Set())
+  const windowed = useTranscriptWindow(
+    messages,
+    scrollRef,
+    !loading && !failed,
+    highlightMessageID,
+  )
 
   const anyStreaming = messages.some((message) => message.status === "streaming")
 
@@ -69,11 +77,12 @@ export function Transcript({
   const scrollToBottom = useCallback(() => {
     const element = scrollRef.current
     if (!element) return
+    windowed.syncScroll(true)
     // Instant scroll; reduced motion is the default for a chat transcript.
     element.scrollTop = element.scrollHeight
     pinnedRef.current = true
     setPinned(true)
-  }, [])
+  }, [windowed.syncScroll])
 
   const handleScroll = useCallback(() => {
     const element = scrollRef.current
@@ -84,11 +93,26 @@ export function Transcript({
       pinnedRef.current = next
       setPinned(next)
     }
-  }, [])
+    windowed.syncScroll(next)
+  }, [windowed.syncScroll])
 
+  // Windowing layout settle (#92): pinned stays at the bottom; an unpinned
+  // reader is anchored to the first visible row across measurement and window
+  // changes so streaming/measurement never move their place.
   useLayoutEffect(() => {
-    if (pinnedRef.current) scrollToBottom()
-  }, [messages, scrollToBottom])
+    if (loading || failed) return
+    if (pinnedRef.current) windowed.syncScroll(true)
+    windowed.settleLayout(pinnedRef.current)
+  }, [
+    messages,
+    loading,
+    failed,
+    windowed.start,
+    windowed.end,
+    windowed.layoutTick,
+    windowed.syncScroll,
+    windowed.settleLayout,
+  ])
 
   const scrolledHighlight = useRef<string | null>(null)
 
@@ -97,6 +121,9 @@ export function Transcript({
   // rest of the session keeps streaming.
   useEffect(() => {
     if (!highlightMessageID || scrolledHighlight.current === highlightMessageID) return
+    if (!messages.some((message) => message.id === highlightMessageID)) return
+    // A highlight far outside the window first reveals its slice (#92).
+    if (!windowed.reveal(highlightMessageID)) return
     const element = document.getElementById(`message-${highlightMessageID}`)
     if (!element) return
     scrolledHighlight.current = highlightMessageID
@@ -106,7 +133,15 @@ export function Transcript({
     element.focus({ preventScroll: true })
     pinnedRef.current = false
     setPinned(false)
-  }, [highlightMessageID, messages])
+    windowed.syncScroll(false)
+  }, [
+    highlightMessageID,
+    messages,
+    windowed.start,
+    windowed.end,
+    windowed.reveal,
+    windowed.syncScroll,
+  ])
 
   // An empty session gets the same centred start as the landing page, so the
   // first impression does not depend on whether the chat already exists.
@@ -166,34 +201,56 @@ export function Transcript({
           ) : messages.length === 0 ? (
             <ChatHero level="h2" />
           ) : (
-            messages.map((message) => (
-              <MessageItem
-                key={message.id}
-                message={message}
-                highlighted={message.id === highlightMessageID}
-                onContinue={
-                  !anyStreaming && message.role === "assistant" && message.id === lastAssistantID
-                    ? onContinue
-                    : undefined
-                }
-                onRetry={
-                  !anyStreaming && message.role === "assistant" && message.id === lastAssistantID
-                    ? onRetryLast
-                    : undefined
-                }
-                onEdit={
-                  message.role === "user" && onEditMessage
-                    ? () => onEditMessage(message)
-                    : undefined
-                }
-                onBranch={
-                  message.role === "user" && onBranchMessage
-                    ? () => onBranchMessage(message)
-                    : undefined
-                }
-                branchCount={branchCounts?.get(message.id) ?? 0}
-              />
-            ))
+            <div data-testid="transcript-messages" className="flex flex-col gap-6">
+              {windowed.start > 0 ? (
+                <div
+                  aria-hidden="true"
+                  data-transcript-spacer="top"
+                  style={{ height: windowed.topHeight }}
+                />
+              ) : null}
+              {messages.slice(windowed.start, windowed.end).map((message, offset) => {
+                const position = windowed.start + offset + 1
+                return (
+                  <TranscriptRow
+                    key={message.id}
+                    id={message.id}
+                    onHeight={windowed.recordHeight}
+                  >
+                    <MessageItem
+                      message={message}
+                      highlighted={message.id === highlightMessageID}
+                      position={position}
+                      setSize={messages.length}
+                      onContinue={
+                        !anyStreaming &&
+                        message.role === "assistant" &&
+                        message.id === lastAssistantID
+                          ? onContinue
+                          : undefined
+                      }
+                      onRetry={
+                        !anyStreaming &&
+                        message.role === "assistant" &&
+                        message.id === lastAssistantID
+                          ? onRetryLast
+                          : undefined
+                      }
+                      onEdit={message.role === "user" ? onEditMessage : undefined}
+                      onBranch={message.role === "user" ? onBranchMessage : undefined}
+                      branchCount={branchCounts?.get(message.id) ?? 0}
+                    />
+                  </TranscriptRow>
+                )
+              })}
+              {windowed.end < messages.length ? (
+                <div
+                  aria-hidden="true"
+                  data-transcript-spacer="bottom"
+                  style={{ height: windowed.bottomHeight }}
+                />
+              ) : null}
+            </div>
           )}
           {!loading && !failed ? subagentRuns : null}
           {!loading && !failed ? (

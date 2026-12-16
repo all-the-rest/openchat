@@ -93,3 +93,68 @@ export function subagentSeedSessions(workspace: string, created: number): Sessio
     },
   ]
 }
+
+
+/** Upper bound for the fake long-transcript fixture (#92). */
+export const LONG_TRANSCRIPT_MAX = 500
+
+/**
+ * Deterministic long-transcript fixture for the #92 performance measurements
+ * and windowing E2E: alternating user/assistant messages reusing the `rich:`
+ * Markdown shapes (headings, list, table, code, math, and an occasional
+ * mermaid diagram). All messages are complete and carry stable ids under
+ * `prefix`.
+ */
+export function longTranscriptMessages(
+  sessionID: string,
+  count: number,
+  start: number,
+  prefix: string,
+): Message[] {
+  const messages: Message[] = []
+  const bounded = Math.min(Math.max(0, Math.trunc(count)), LONG_TRANSCRIPT_MAX)
+  for (let index = 0; index < bounded; index += 1) {
+    const turn = Math.floor(index / 2) + 1
+    const user = index % 2 === 0
+    const text = user
+      ? `Fixture request ${turn}: explain the deterministic rich response.`
+      : [
+          `## Fixture answer ${turn}`,
+          "",
+          `This response exercises **bold text**, \`inline code\` and math $e^{i\\pi} + 1 = 0$ for turn ${turn}.`,
+          "",
+          "- Deterministic list item one",
+          "- Deterministic list item two",
+          "",
+          "| Field | Value |",
+          "| --- | --- |",
+          `| Turn | ${turn} |`,
+          "| Mode | fixture |",
+          "",
+          "```ts",
+          `export function fixtureTurn${turn}(): number {`,
+          `  return ${turn}`,
+          "}",
+          "```",
+          ...(turn % 10 === 0
+            ? [
+                "",
+                "```mermaid",
+                "flowchart LR",
+                `  Request${turn} --> Answer${turn}`,
+                `  Answer${turn} --> Next${turn + 1}`,
+                "```",
+              ]
+            : []),
+        ].join("\n")
+    messages.push({
+      id: `${prefix}_${index}`,
+      sessionID,
+      role: user ? "user" : "assistant",
+      parts: [{ type: "text", id: `${prefix}_part_${index}`, text }],
+      created: start + index,
+      status: "complete",
+    })
+  }
+  return messages
+}

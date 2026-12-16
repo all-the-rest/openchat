@@ -116,6 +116,35 @@ export function registerFakeControlsRoutes(
     return c.json(state === undefined ? await fake.googleStatus() : fake.setGoogleStateForTest(state))
   })
 
+  // Deterministic long transcript for #92 measurement/windowing E2E: appends
+  // complete fixture messages to one existing chat (fake mode only).
+  app.post("/api/__fake/transcript", async (c) => {
+    c.header("Cache-Control", "no-store")
+    const body = await readJson(c)
+    if (body === BODY_TOO_LARGE) return payloadTooLarge(c)
+    if (body === INVALID_JSON) {
+      return jsonError(c, 400, "invalid_request", "Invalid JSON body")
+    }
+    const record = body !== null && typeof body === "object"
+      ? (body as Record<string, unknown>)
+      : {}
+    const sessionID = text(record.sessionID)
+    const count = record.count
+    if (
+      !sessionID || sessionID.length > 256 ||
+      typeof count !== "number" || !Number.isInteger(count) || count < 1 || count > 500
+    ) {
+      return jsonError(c, 400, "invalid_request", "sessionID and count (1-500) are required")
+    }
+    const fake = probe(backend)
+    if (!fake) return jsonError(c, 404, "not_found", "No fake backend is attached")
+    try {
+      return c.json({ ok: true, count: fake.seedTranscript(sessionID, count) })
+    } catch {
+      return jsonError(c, 404, "not_found", "Unknown session")
+    }
+  })
+
   // Deterministic job row for Activity E2E (fake mode only): the body is one
   // contract job; unknown shapes are rejected before touching the store.
   app.post("/api/__fake/job", async (c) => {
