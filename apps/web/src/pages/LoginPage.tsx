@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
-import { useLocation, useNavigate } from "react-router-dom"
+import { Navigate, useLocation, useNavigate } from "react-router-dom"
 import { ApiError } from "../api/client"
 import { useAuth } from "../auth/provider"
 import { LocaleSelect, ThemeToggle } from "../components/controls"
@@ -41,6 +41,70 @@ export function safeLoginReturnPath(state: unknown, search: string): string | nu
   return isSafeSameOriginPath(fromQuery) ? fromQuery : null
 }
 
+/**
+ * The one return target that must NOT go through the SPA router: the
+ * Google OAuth callback is a BFF endpoint, not an SPA route, so a
+ * client-side navigate to it would land on the catch-all not-found view
+ * at the callback URL and the code+state would never reach the server
+ * (F1 re-review: the post-login re-hit never fired). When — and only
+ * when — an already-validated return target's pathname is exactly this
+ * path, the return is a full document navigation (`location.assign`),
+ * which reaches the BFF handler that exchanges the pair and
+ * fixed-redirects to `/apps`. Every other validated target keeps the
+ * router navigate, so a crafted `from` gains no full-navigation surface
+ * beyond this endpoint.
+ */
+export const GOOGLE_CALLBACK_PATH = "/api/auth/google/callback"
+
+/** Exact pathname check on a validated target: segment before `?`/`#`. */
+export function isGoogleCallbackReturnTarget(target: string): boolean {
+  const queryStart = target.search(/[?#]/)
+  const pathname = queryStart === -1 ? target : target.slice(0, queryStart)
+  return pathname === GOOGLE_CALLBACK_PATH
+}
+
+/**
+ * Full-navigation targets already started in this page realm. The login
+ * submit and the `LoginReturnRedirect` effect can both fire for one
+ * sign-in (the auth status flips during submit), and a duplicate
+ * `assign` races the exchange — the second handler hit answers
+ * `invalid` after the first consumed the pair. The realm dies on the
+ * full navigation itself, so this set only ever dedupes that one
+ * handshake (it also makes the effect StrictMode-safe).
+ */
+const startedCallbackNavigations = new Set<string>()
+
+/**
+ * Hands a validated Google-callback return target to a full document
+ * navigation. Returns `false` for every other target (and for `null`),
+ * leaving the caller to router-navigate as before.
+ */
+export function assignGoogleCallbackReturn(target: string | null): boolean {
+  if (target === null || !isGoogleCallbackReturnTarget(target)) return false
+  if (!startedCallbackNavigations.has(target)) {
+    startedCallbackNavigations.add(target)
+    window.location.assign(target)
+  }
+  return true
+}
+
+/**
+ * The already-authenticated `/login` return (`App.tsx`): the same
+ * validated target the login submit consumes, with the same scoped
+ * full-navigation exception for the Google callback. Rendered instead
+ * of a router `<Navigate>` only in that one case; the brief `null`
+ * render is the full navigation leaving the page.
+ */
+export function LoginReturnRedirect() {
+  const location = useLocation()
+  const target = safeLoginReturnPath(location.state, location.search)
+  useEffect(() => {
+    assignGoogleCallbackReturn(target)
+  }, [target])
+  if (target !== null && isGoogleCallbackReturnTarget(target)) return null
+  return <Navigate to={target ?? "/"} replace />
+}
+
 export function LoginPage() {
   const t = useT()
   const auth = useAuth()
@@ -70,7 +134,13 @@ export function LoginPage() {
     setError(null)
     try {
       await auth.signIn(user, password)
-      navigate(safeLoginReturnPath(location.state, location.search) ?? "/", { replace: true })
+      const target = safeLoginReturnPath(location.state, location.search)
+      // F1: an exact Google-callback target full-navigates to the BFF
+      // handler (no SPA route exists for it); all other targets keep
+      // the router navigate below.
+      if (!assignGoogleCallbackReturn(target)) {
+        navigate(target ?? "/", { replace: true })
+      }
     } catch (failure) {
       const unauthorized =
         failure instanceof ApiError &&

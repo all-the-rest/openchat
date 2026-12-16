@@ -18,7 +18,7 @@ import { SessionsProvider } from "./chat/sessions"
 import { SurfaceHome, SurfaceProvider, useSurface } from "./code/SurfaceProvider"
 import { I18nProvider, useT } from "./i18n/provider"
 import { LandingPage } from "./pages/LandingPage"
-import { LoginPage, safeLoginReturnPath } from "./pages/LoginPage"
+import { LoginPage, LoginReturnRedirect } from "./pages/LoginPage"
 import { NotFoundPage } from "./pages/NotFoundPage"
 import { SharePage } from "./pages/SharePage"
 import { MotionProvider } from "./theme/motion"
@@ -192,7 +192,6 @@ function RouteFallback() {
 
 function AppRoutes() {
   const auth = useAuth()
-  const location = useLocation()
 
   if (auth.status === "loading") return <BootScreen />
   if (auth.status === "error") return <BootError onRetry={auth.retry} />
@@ -206,12 +205,11 @@ function AppRoutes() {
           // of the two navigations commits first, the destination is the
           // originally requested route — never a race to `/`. The `from`
           // query form covers the server bounce (expired-session Google
-          // callback), which cannot carry router state.
-          auth.status === "authenticated" ? (
-            <Navigate to={safeLoginReturnPath(location.state, location.search) ?? "/"} replace />
-          ) : (
-            <LoginPage />
-          )
+          // callback), which cannot carry router state. `LoginReturnRedirect`
+          // owns the one scoped exception (F1): an exact callback pathname
+          // full-navigates to the BFF instead of router-navigating onto the
+          // not-found catch-all (the SPA has no callback route).
+          auth.status === "authenticated" ? <LoginReturnRedirect /> : <LoginPage />
         }
       />
       <Route element={<ProtectedShell />}>

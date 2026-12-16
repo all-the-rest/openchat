@@ -2,7 +2,9 @@ import { expect, test } from "@playwright/test"
 import {
   asSeparateClient,
   guardExternalRequests,
+  issueExpiredSessionGoogleCallback,
   login,
+  resetFakeGoogle,
   serverRow,
   statusOf,
 } from "./helpers"
@@ -270,6 +272,39 @@ test.describe.serial("the fake inventory and its actions", () => {
       await seed({ state: "disconnected", sidecars: false })
     }
 
+    expect(external).toEqual([])
+  })
+
+  // F1 re-review: expired-session bounce → sign-in full-navigates to the
+  // callback (no SPA route exists for it) → exchange → connected, pair
+  // scrubbed from the final URL. Serial block only (one fake pending
+  // pair); restores disconnected for later readers.
+  test("google callback bounce re-hits through the full-navigation return (F1)", async ({ page }) => {
+    const external = guardExternalRequests(page)
+    await asSeparateClient(page, "203.0.113.43")
+    try {
+      await page.goto("/")
+      await login(page)
+      const { callbackUrl, code, state } = await issueExpiredSessionGoogleCallback(page)
+      await page.goto(callbackUrl)
+      await expect(page).toHaveURL(/\/login\?from=/)
+      expect(new URL(page.url()).searchParams.get("from")).toBe(callbackUrl)
+      await expect(page.getByTestId("login-user")).toBeVisible()
+      await page.getByTestId("login-user").fill("owner")
+      await page.getByTestId("login-password").fill("test-password")
+      await page.getByTestId("login-submit").click()
+      await expect(page).toHaveURL(/\/apps\?google=connected$/)
+      await expect(page.getByTestId("apps-notice")).toHaveText("Google connected.")
+      const card = page.getByTestId("apps-google-card")
+      await expect(card.getByTestId("apps-google-disconnect")).toBeVisible()
+      await expect(card).toContainText("Account: owner@example.com")
+      const status = await page.request.get("/api/auth/google/status")
+      expect(await status.json()).toMatchObject({ state: "connected", account: "owner@example.com" })
+      expect(page.url()).not.toContain(code)
+      expect(page.url()).not.toContain(state)
+    } finally {
+      await resetFakeGoogle(page)
+    }
     expect(external).toEqual([])
   })
 })

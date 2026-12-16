@@ -69,11 +69,17 @@ Security shape, in short:
   refused before anything is forwarded. One pre-handler path deliberately
   does **not** clear it: in session mode an unauthenticated `GET` callback
   (session expired mid-flow) bounces `302` to
-  `/login?from=<callback path+query>` before the handler runs, so signing
-  back in re-hits the callback and can still exchange while code/state
-  and the hash-only cookie (600 s) are valid; the node adapter exempts
-  that body-less GET from its pre-buffer gate so this middleware bounce
-  is the single bounce site. In basic mode the `401` challenge is kept
+  `/login?from=<callback path+query>` before the handler runs. Signing
+  back in then returns by **full document navigation** (`location.assign`)
+  when — and only when — the validated `from` pathname is exactly
+  `/api/auth/google/callback`: the callback is a BFF endpoint with no SPA
+  route, so a client-side router navigate would land on the not-found
+  view and the exchange would never fire. The full navigation reaches the
+  handler, which exchanges while code/state and the hash-only cookie
+  (600 s) are valid and clears the cookie; every other validated return
+  target keeps the router navigate. The node adapter exempts that
+  body-less GET from its pre-buffer gate so this middleware bounce is
+  the single bounce site. In basic mode the `401` challenge is kept
   instead — the browser prompt re-presents the same URL with
   credentials. `SameSite=Lax` sends the session cookie on Google's
   top-level redirect.
@@ -306,7 +312,7 @@ With MCP Inspector or curl against the sidecars/Hans internal routes
 | Card says status could not be loaded + Retry | Transient host failure (502). Retry; the server list is unaffected. |
 | Redirect lands with `code=denied` | Consent declined/cancelled at Google, or the `error` param was tampered — reconnect. |
 | Redirect lands with `code=state_mismatch` | The binding cookie was cleared/expired (10 min), or a different browser finished the flow. Reconnect from `/apps` in the same browser. |
-| Session bounces to `/login` on the callback (or raw `401` in basic mode) | The OpenChat session expired mid-flow. Session mode: the auth middleware answers the unauthenticated `GET` callback with a `302` to `/login?from=<callback path+query>` before the handler runs, and deliberately leaves the hash-only binding cookie (600 s) in place — after signing in, the preserved `from` re-hits the callback and the exchange can still complete while code/state/cookie remain valid; past those windows the re-hit lands on the `state_mismatch`/`invalid` rows above, so reconnect from `/apps`. Basic mode: no bounce — the `401` challenge re-presents the same URL after credentials. Either way nothing is forwarded before authentication. |
+| Session bounces to `/login` on the callback (or raw `401` in basic mode) | The OpenChat session expired mid-flow. Session mode: the auth middleware answers the unauthenticated `GET` callback with a `302` to `/login?from=<callback path+query>` before the handler runs, and deliberately leaves the hash-only binding cookie (600 s) in place — after signing in, the app returns by full document navigation (`location.assign` — exact callback pathname only, since the SPA has no callback route) to the preserved `from`, so the handler exchange can still complete while code/state/cookie remain valid; past those windows the re-hit lands on the `state_mismatch`/`invalid` rows above, so reconnect from `/apps`. Basic mode: no bounce — the `401` challenge re-presents the same URL after credentials. Either way nothing is forwarded before authentication. |
 | Redirect lands with `code=invalid` | Code/state rejected single-use (replay, expired login URL). Reconnect; never reuse a callback URL. |
 | **Reconnect needed** soon after connecting | Consent still in *Testing* mode (7-day refresh-token expiry) — publish the app (Console step 3). Or the grant was revoked at Google; reconnect re-runs consent. |
 | Sidecar rows absent in `/apps` | Hans inventory does not report them yet (sidecars not seeded/running); rows appear only from host inventory, never from a browser guess. |
@@ -341,9 +347,13 @@ With MCP Inspector or curl against the sidecars/Hans internal routes
 8. **Callback URL retention.** `code`+`state` ride the callback query (and
    the login bounce's `from` value): they persist in browser history and
    may appear in reverse-proxy access logs (owner-only in this
-   deployment). Single-use consumption within minutes bounds the
-   exposure; BFF audit lines never log them and redirects carry
-   `Referrer-Policy: no-referrer`.
+   deployment). Automatic single-use consumption bounds the *usable*
+   exposure: the bounce flow's post-login full navigation re-hits the
+   callback at once and the handler consumes the pair then (an abandoned
+   flow's pair dies with the host-side expiry), and a replayed pair is
+   refused `invalid` host-side — but the URLs themselves stay in history
+   and any access log regardless. BFF audit lines never log them and
+   redirects carry `Referrer-Policy: no-referrer`.
 
 ## Tests (OpenChat half)
 
@@ -358,9 +368,12 @@ With MCP Inspector or curl against the sidecars/Hans internal routes
   Max-Age/Secure-when-configured pins), callback forwards only
   `{code, state}` (spy-asserted key set), denied (incl. error+code)/
   invalid (incl. oversize code)/state_mismatch/replay redirects,
-  unauthenticated bounce to `/login?from=…` with the cookie kept and a
+  unauthenticated bounce to `/login?from=…` with the cookie kept, its
+  `Cache-Control: no-store`/`Referrer-Policy: no-referrer` headers and a
   successful post-login re-hit exchange (middleware and node-adapter
-  pins; basic mode keeps its 401 challenge), throttle, disconnect round
+  pins; basic mode keeps its 401 challenge; an unauthenticated POST
+  callback answers the JSON 401, never the bounce), `redirect_uri`
+  duplicate/query/fragment/trailing-slash refusals, throttle, disconnect round
   trip, audit lines carry outcome words only (`google.test.ts`,
   `google-security.test.ts`, `node-adapter.test.ts`).
 - `apps/web`: five card states incl. connecting and post-revoke
@@ -368,9 +381,14 @@ With MCP Inspector or curl against the sidecars/Hans internal routes
   capability-off absence incl. no card DOM while the first status is
   pending, host-owned sidecar rows (owner note, no Remove,
   stale browser mark inert), callback outcome notices, login `from`
-  return target (router state and query bounce forms), German copy spot
+  return target (router state and query bounce forms; exact-callback
+  full navigation via `location.assign` vs router navigate for every
+  other target, at both the login submit and the authenticated
+  `/login` return), German copy spot
   check (`apps-google.test.tsx`, `apps-google-pending.test.tsx`,
   `apps-setup.test.tsx` reserved-name create, `login.test.tsx`).
 - E2E (`apps.spec.ts`, fake): connect → connected → disconnect walk
   through the real callback, needs_auth reconnect entry + sidecar rows
-  via the fake-control seed, one-time pair absent from settled page/URL.
+  via the fake-control seed, expired-session bounce → sign-in →
+  full-navigation re-hit → connected with the pair scrubbed from the
+  final URL, one-time pair absent from settled page/URL.

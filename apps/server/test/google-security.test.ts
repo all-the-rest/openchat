@@ -76,6 +76,54 @@ describe("POST /api/auth/google/login-url (security pins)", () => {
     expect(response.status).toBe(200)
   })
 
+  it("accepts a default-port spelling of the expected origin (N2)", async () => {
+    const server = makeServer()
+    const cookie = await login(server)
+    const url = googleAuthUrl({ redirectUri: "http://localhost:80/api/auth/google/callback" })
+    vi.spyOn(server.backend, "googleLoginUrl").mockResolvedValue({ url })
+    const response = await post(server, cookie, "/api/auth/google/login-url")
+    expect(response.status).toBe(200)
+    expect(await json<{ url: string }>(response)).toEqual({ url })
+  })
+
+  it("accepts an X-Forwarded-Host origin under TRUST_PROXY (N2)", async () => {
+    const server = makeServer({ env: { TRUST_PROXY: "1" } })
+    const cookie = await login(server)
+    const url = googleAuthUrl({ redirectUri: "http://app.example.test/api/auth/google/callback" })
+    vi.spyOn(server.backend, "googleLoginUrl").mockResolvedValue({ url })
+    const response = await server.app.request("/api/auth/google/login-url", {
+      method: "POST",
+      headers: {
+        cookie,
+        "content-type": "application/json",
+        "x-forwarded-host": "app.example.test",
+      },
+      body: "{}",
+    })
+    expect(response.status).toBe(200)
+    expect(await json<{ url: string }>(response)).toEqual({ url })
+  })
+
+  it("ignores spoofed forwarded headers when TRUST_PROXY is off (N2)", async () => {
+    const server = makeServer()
+    const cookie = await login(server)
+    vi.spyOn(server.backend, "googleLoginUrl").mockResolvedValue({
+      url: googleAuthUrl({ redirectUri: "https://evil.example/api/auth/google/callback" }),
+    })
+    const response = await server.app.request("/api/auth/google/login-url", {
+      method: "POST",
+      headers: {
+        cookie,
+        "content-type": "application/json",
+        "x-forwarded-host": "evil.example",
+        "x-forwarded-proto": "https",
+      },
+      body: "{}",
+    })
+    expect(response.status).toBe(502)
+    expect(response.headers.get("set-cookie") ?? "").not.toContain("oc_google_state")
+  })
+
   it.each([
     ["an evil redirect_uri host", googleAuthUrl({ redirectUri: "https://evil.example/api/auth/google/callback" })],
     ["an absent redirect_uri", googleAuthUrl({ redirectUri: null })],
@@ -85,6 +133,22 @@ describe("POST /api/auth/google/login-url (security pins)", () => {
     [
       "a state carrying an encoded newline",
       `https://accounts.google.com/o/oauth2/v2/auth?state=abc%0adef-state&redirect_uri=${encodeURIComponent("http://localhost/api/auth/google/callback")}`,
+    ],
+    [
+      "a duplicate redirect_uri parameter",
+      `https://accounts.google.com/o/oauth2/v2/auth?client_id=test-client&response_type=code&scope=openid&state=state-state-1234&redirect_uri=${encodeURIComponent("http://localhost/api/auth/google/callback")}&redirect_uri=${encodeURIComponent("http://localhost/api/auth/google/callback")}`,
+    ],
+    [
+      "a redirect_uri carrying a query",
+      googleAuthUrl({ redirectUri: "http://localhost/api/auth/google/callback?next=/apps" }),
+    ],
+    [
+      "a redirect_uri carrying a fragment",
+      googleAuthUrl({ redirectUri: "http://localhost/api/auth/google/callback#frag" }),
+    ],
+    [
+      "a trailing-slash redirect_uri pathname",
+      googleAuthUrl({ redirectUri: "http://localhost/api/auth/google/callback/" }),
     ],
   ])("refuses a Google URL with %s (fixed 502, no cookie)", async (_label, url) => {
     const server = makeServer()
@@ -143,6 +207,10 @@ describe("GET /api/auth/google/callback (security pins)", () => {
     expect(bounced.headers.get("location")).toBe(
       `/login?from=${encodeURIComponent(callbackPath)}`,
     )
+    // The bounce carries the pair in its Location: never cache it, never
+    // leak it via Referer to the next request (N2).
+    expect(bounced.headers.get("cache-control")).toBe("no-store")
+    expect(bounced.headers.get("referrer-policy")).toBe("no-referrer")
     expect(bounced.headers.get("set-cookie") ?? "").not.toContain("oc_google_state=;")
     expect(exchange).not.toHaveBeenCalled()
     expect(await getStatus(server, cookie)).toMatchObject({ state: "disconnected" })
@@ -154,6 +222,23 @@ describe("GET /api/auth/google/callback (security pins)", () => {
     expect(rehit.headers.get("location")).toBe("/apps?google=connected")
     expect(rehit.headers.get("set-cookie") ?? "").toContain("oc_google_state=;")
     expect(exchange).toHaveBeenCalledTimes(1)
+  })
+
+  it("answers an unauthenticated POST callback with the JSON 401, never the bounce (N2)", async () => {
+    const server = makeServer()
+    const response = await server.app.request(
+      "/api/auth/google/callback?code=fake-code-1&state=fake-state-1",
+      {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      },
+    )
+    expect(response.status).toBe(401)
+    expect(response.headers.get("location")).toBeNull()
+    expect(await json<{ error: { code: string } }>(response)).toMatchObject({
+      error: { code: "unauthorized" },
+    })
   })
 
   it("keeps the 401 Basic challenge for an unauthenticated callback in basic mode", async () => {

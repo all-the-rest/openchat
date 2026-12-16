@@ -31,7 +31,9 @@ import { FixedWindowThrottle } from "./throttle"
  * pre-handler paths never reach the callback: in session mode an
  * unauthenticated GET bounces to /login with `from` preserved and the
  * cookie deliberately left in place (hash-only, 600 s) so the post-login
- * re-hit can still exchange; in basic mode the 401 challenge re-presents
+ * full-navigation re-hit (exact callback pathname only, see the web
+ * `LoginPage` helpers) can still exchange; in basic mode the 401
+ * challenge re-presents
  * the same URL. (`SameSite=Lax` sends the cookie on Google's top-level
  * redirect.)
  */

@@ -269,9 +269,11 @@ export function registerAuthentication(
       // Google callback bounce (F1): an expired session must not dead-end
       // Google's top-level redirect on a raw 401 with the binding cookie
       // left behind. In session mode a GET callback bounces to /login with
-      // the callback path+query preserved in `from`, so signing in re-hits
-      // it while code/state and the hash-only, 600 s cookie are still
-      // valid. The state cookie is deliberately NOT cleared here —
+      // the callback path+query preserved in `from`, so signing in
+      // full-navigates back to it (exact callback pathname only — the SPA
+      // has no callback route) while code/state and the hash-only, 600 s
+      // cookie are still valid. The state cookie is deliberately NOT
+      // cleared here —
       // clearing would break the re-hit. Basic mode keeps the 401
       // challenge: the browser prompt re-presents the same URL. Every
       // other gated path keeps the JSON 401/429 below.

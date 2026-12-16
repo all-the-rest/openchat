@@ -1,10 +1,10 @@
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
-import { beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ApiError } from "../src/api/client"
 import { I18nProvider } from "../src/i18n/provider"
-import { LoginPage } from "../src/pages/LoginPage"
+import { LoginPage, LoginReturnRedirect } from "../src/pages/LoginPage"
 import { ThemeProvider } from "../src/theme/provider"
 
 const auth = vi.hoisted(() => ({ signIn: vi.fn() }))
@@ -45,7 +45,10 @@ function renderLogin(state?: unknown, search = "") {
               }
             />
             <Route path="/settings/models" element={<ModelsProbe />} />
-            <Route path="/api/auth/google/callback" element={<ModelsProbe />} />
+            {/* No callback route on purpose (F1): the real App has none, so
+                a router navigate to the callback renders nothing here (the
+                not-found catch-all in App) — the full-navigation pins below
+                distinguish assign from router navigate by that absence. */}
           </Routes>
         </MemoryRouter>
       </I18nProvider>
@@ -59,6 +62,32 @@ async function signIn(user: ReturnType<typeof userEvent.setup>) {
   await user.click(screen.getByTestId("login-submit"))
   await waitFor(() => expect(auth.signIn).toHaveBeenCalledWith("owner", "secret"))
 }
+
+let restoreLocation: (() => void) | null = null
+
+/**
+ * jsdom's `Location.assign` cannot be spied on (non-configurable), so swap
+ * the whole `window.location` for a recording stand-in (the apps-google
+ * pattern); MemoryRouter never reads the real location. Restored in
+ * `afterEach` so a failing assertion cannot leak the stub.
+ */
+function stubLocationAssign(): ReturnType<typeof vi.fn> {
+  const original = window.location
+  const assign = vi.fn()
+  Object.defineProperty(window, "location", {
+    configurable: true,
+    value: { ...original, href: original.href, assign },
+  })
+  restoreLocation = () => {
+    Object.defineProperty(window, "location", { configurable: true, value: original })
+  }
+  return assign
+}
+
+afterEach(() => {
+  restoreLocation?.()
+  restoreLocation = null
+})
 
 beforeEach(() => {
   auth.signIn.mockReset()
@@ -167,23 +196,76 @@ describe("login redirect", () => {
   it("preserves search and hash through the login round trip (#78 fix round)", async () => {
     const user = userEvent.setup()
     auth.signIn.mockResolvedValue(undefined)
+    const assign = stubLocationAssign()
 
     renderLogin({ from: "/settings/models?tab=all#top" })
     await signIn(user)
 
     expect(await screen.findByText("models page?tab=all#top")).toBeInTheDocument()
+    // A non-callback target keeps the router navigate: no full navigation.
+    expect(assign).not.toHaveBeenCalled()
   })
 
-  it("returns to the Google callback preserved in the `from` query (F1 bounce)", async () => {
-    const user = userEvent.setup()
-    auth.signIn.mockResolvedValue(undefined)
+  // Distinct callback target per variant: the helper single-flights per
+  // exact target within a page realm, and this file's realm persists
+  // across its (a real flow's realm dies on the navigation itself).
+  it.each([
+    [
+      "query",
+      undefined,
+      `?from=${encodeURIComponent("/api/auth/google/callback?code=fake-code-query&state=fake-state-query")}`,
+      "/api/auth/google/callback?code=fake-code-query&state=fake-state-query",
+    ],
+    [
+      "router state",
+      { from: "/api/auth/google/callback?code=fake-code-state&state=fake-state-state" },
+      "",
+      "/api/auth/google/callback?code=fake-code-state&state=fake-state-state",
+    ],
+  ])(
+    "full-navigates to the Google callback preserved in the %s form, never router-navigates (F1)",
+    async (_label, state, search, callback) => {
+      const user = userEvent.setup()
+      auth.signIn.mockResolvedValue(undefined)
+      const assign = stubLocationAssign()
 
-    const callback = "/api/auth/google/callback?code=fake-code-1&state=fake-state-1"
-    renderLogin(undefined, `?from=${encodeURIComponent(callback)}`)
-    await signIn(user)
+      renderLogin(state, search)
+      await signIn(user)
 
-    expect(await screen.findByText(`models page?code=fake-code-1&state=fake-state-1`)).toBeInTheDocument()
-  })
+      await waitFor(() => expect(assign).toHaveBeenCalledWith(callback))
+      expect(assign).toHaveBeenCalledTimes(1)
+      // The stubbed full navigation does not unmount the SPA: the login
+      // form still standing proves the router never navigated (the real
+      // App has no callback route, so a router navigate would have
+      // unmounted it onto the not-found catch-all and stranded the pair).
+      expect(screen.getByTestId("login-user")).toBeInTheDocument()
+    },
+  )
+
+  it.each([
+    [
+      "a callback-prefixed path",
+      "/api/auth/google/callback-evil?code=fake-code-1&state=fake-state-1",
+    ],
+    [
+      "a callback sub-path",
+      "/api/auth/google/callback/extra?code=fake-code-1&state=fake-state-1",
+    ],
+  ])(
+    "router-navigates (no full navigation) for %s — exact pathname only (F1)",
+    async (_label, from) => {
+      const user = userEvent.setup()
+      auth.signIn.mockResolvedValue(undefined)
+      const assign = stubLocationAssign()
+
+      renderLogin({ from })
+      await signIn(user)
+
+      // Router navigate unmounts the login form onto the unmatched path.
+      await waitFor(() => expect(screen.queryByTestId("login-user")).toBeNull())
+      expect(assign).not.toHaveBeenCalled()
+    },
+  )
 
   it.each([
     ["a protocol-relative query", `?from=${encodeURIComponent("//evil.example/phish")}`],
@@ -222,5 +304,43 @@ describe("login redirect", () => {
 
     expect(await screen.findByText("landing page")).toBeInTheDocument()
     expect(screen.queryByText("settings page")).toBeNull()
+  })
+})
+
+describe("authenticated login return (App site, F1)", () => {
+  // The exact element `App.tsx` renders for an authenticated `/login`
+  // visit, in a router with no callback route (as in App): a router
+  // navigate to the callback would render nothing here — the not-found
+  // catch-all in the real shell — and the exchange would never fire.
+  function renderReturnRedirect(state?: unknown, search = "") {
+    return render(
+      <MemoryRouter initialEntries={[{ pathname: "/login", search, state }]}>
+        <Routes>
+          <Route path="/login" element={<LoginReturnRedirect />} />
+          <Route path="/" element={<p>landing page</p>} />
+          <Route path="/settings/models" element={<ModelsProbe />} />
+        </Routes>
+      </MemoryRouter>,
+    )
+  }
+
+  it("full-navigates an authenticated /login?from=callback visit to the BFF callback", async () => {
+    const assign = stubLocationAssign()
+    const callback = "/api/auth/google/callback?code=fake-code-app&state=fake-state-app"
+
+    renderReturnRedirect(undefined, `?from=${encodeURIComponent(callback)}`)
+
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(callback))
+    expect(assign).toHaveBeenCalledTimes(1)
+    expect(screen.queryByText("landing page")).not.toBeInTheDocument()
+  })
+
+  it("router-navigates an authenticated non-callback return as before", async () => {
+    const assign = stubLocationAssign()
+
+    renderReturnRedirect({ from: "/settings/models?tab=all#top" })
+
+    expect(await screen.findByText("models page?tab=all#top")).toBeInTheDocument()
+    expect(assign).not.toHaveBeenCalled()
   })
 })

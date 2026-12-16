@@ -64,3 +64,38 @@ export function serverRow(page: Page, title: string) {
 export function statusOf(page: Page, title: string) {
   return serverRow(page, title).getByTestId("apps-server-status")
 }
+
+/**
+ * Mints a fake Google pair + binding cookie through the real BFF (the
+ * browser jar keeps `oc_google_state`), then expires only the session
+ * cookie — the mid-flow expiry the callback bounce exists for. Returns
+ * the callback path and the issued pair (counter values vary per run).
+ */
+export async function issueExpiredSessionGoogleCallback(page: Page): Promise<{
+  callbackUrl: string
+  code: string
+  state: string
+}> {
+  const issued = await page.request.post("/api/auth/google/login-url", { data: {} })
+  expect(issued.ok()).toBe(true)
+  const { url: callbackUrl } = (await issued.json()) as { url: string }
+  const pair = new URL(callbackUrl, "http://localhost").searchParams
+  const code = pair.get("code") ?? ""
+  const state = pair.get("state") ?? ""
+  expect(code).toBeTruthy()
+  expect(state).toBeTruthy()
+  const cookies = await page.context().cookies()
+  expect(cookies.some((cookie) => cookie.name === "oc_google_state")).toBe(true)
+  await page.context().clearCookies({ name: "oc_session" })
+  const afterClear = await page.context().cookies()
+  expect(afterClear.some((cookie) => cookie.name === "oc_session")).toBe(false)
+  expect(afterClear.some((cookie) => cookie.name === "oc_google_state")).toBe(true)
+  return { callbackUrl, code, state }
+}
+
+/** Restores the shared fake Google status to disconnected (best effort). */
+export async function resetFakeGoogle(page: Page): Promise<void> {
+  await page.request
+    .post("/api/__fake/google", { data: { state: "disconnected", sidecars: false } })
+    .catch(() => undefined)
+}
