@@ -63,7 +63,7 @@ test("unauthenticated unknown deep link returns to the not-found view after logi
 }) => {
   const external = guardExternalRequests(page)
   await page.setViewportSize({ width: 390, height: 844 })
-  await page.goto("/no-such-page")
+  await page.goto("/no-such-page?from=roundtrip#part")
 
   // Logged out: diverted to the login form, original path preserved.
   await expect(page).toHaveURL(/\/login$/)
@@ -72,8 +72,29 @@ test("unauthenticated unknown deep link returns to the not-found view after logi
   await page.getByTestId("login-submit").click()
 
   await expect(page.getByRole("heading", { name: "Page not found", level: 1 })).toBeVisible()
-  await expect(page).toHaveURL(/\/no-such-page$/)
+  // Final URL retains pathname, search and hash — not just the pathname.
+  await expect(page).toHaveURL(/\/no-such-page\?from=roundtrip#part$/)
   await expect(page).toHaveTitle("Page not found")
+  await expectNoHorizontalOverflow(page)
+  expect(external).toEqual([])
+})
+
+test("a very long unknown path at 390px is bounded in the echo and cannot overflow", async ({
+  page,
+}) => {
+  const external = guardExternalRequests(page)
+  await page.goto("/")
+  await login(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+
+  const longPath = `/${"x".repeat(200)}`
+  await page.goto(longPath)
+
+  await expect(page.getByRole("heading", { name: "Page not found", level: 1 })).toBeVisible()
+  const description = await page.getByText(/does not exist or has moved/).textContent()
+  expect(description).toContain("…")
+  expect(description).not.toContain("x".repeat(81))
+  await expect(page).toHaveURL(new RegExp(`${longPath}$`))
   await expectNoHorizontalOverflow(page)
   expect(external).toEqual([])
 })

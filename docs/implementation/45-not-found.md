@@ -67,8 +67,9 @@ Code: `apps/web/src/pages/NotFoundPage.tsx` (new),
   with `from = protectedFrom(pathname, search, hash)` (F7 mechanism,
   unchanged), and after login `safeRedirectPath` returns the original
   unknown path, which now matches the in-shell catch-all and renders
-  the view at its URL (with search+hash intact in the URL; only the
-  pathname is echoed). The one residual edge is F7's security rule,
+  the view at its URL (with search+hash intact in the final URL after
+  login — pinned by the unauthenticated E2E below; only the pathname
+  is echoed). The one residual edge is F7's security rule,
   deliberately not weakened: a preserved `from` containing a literal
   space/control/backslash character is rejected by
   `safeRedirectPath` and lands on `/` instead.
@@ -120,17 +121,21 @@ more than the ~1.6 KB saved).
   submit. Neighbour suites pass unmodified
   (`settings-subviews`, `login`, `landing-suggestions`, `app-shell`,
   `i18n.test`: 53 tests).
-- E2E (`e2e/not-found.spec.ts`, 3 tests, fake backend): at 390 px the
+- E2E (`e2e/not-found.spec.ts`, 4 tests, fake backend): at 390 px the
   unknown deep link shows the view at its unchanged URL, heading
   focused, `document.title` "Page not found", shell visible, no
   horizontal overflow, and the primary lands on `/` (composer visible,
   title restored to "OpenChat"); at 1280 px the same with the
-  secondary landing on `/search`; logged-out deep link diverts to
-  `/login` and returns to the not-found view after login.
+  secondary landing on `/search`; logged-out deep link
+  (`/no-such-page?from=roundtrip#part`) diverts to `/login` and returns
+  to the not-found view after login with pathname+search+hash intact
+  in the final URL; a 200-character unknown path at 390 px shows the
+  bounded echo (ellipsis, no 81st character) with no horizontal
+  overflow and no redirect.
 - Gates run: web typecheck (`tsc --noEmit`), `lint-i18n` ("2 catalogs
   in parity (1116 messages)", "no literal UI strings" — was 1112,
   +4 keys), full web build + bundle check (entry delta above),
-  long-file count 0. Ratchet test-count baseline 2690 → 2702
-  (+9 unit, +3 E2E; the 2690 base already included a one-test sync
+  long-file count 0. Ratchet test-count baseline 2690 → 2703
+  (+9 unit, +4 E2E; the 2690 base already included a one-test sync
   the tool applied for F9's last fix, whose committed baseline had
   lagged at 2689).
