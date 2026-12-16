@@ -313,6 +313,11 @@ export class FakeBackend extends FakeSessionLifecycle implements ChatBackend {
     return this.permissions.ask(sessionID, tool, action, resources)
   }
 
+  /** Fake-mode control: appends one deterministic background job row. */
+  seedJob(job: BackgroundJob): BackgroundJob {
+    return this.addJob(job)
+  }
+
   async listApps(): Promise<AppsSnapshot> {
     return this.apps.list()
   }

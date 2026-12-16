@@ -106,6 +106,12 @@ export function registerMcpRoutes(app: Hono<AppEnv>, deps: McpRouteDeps): void {
     return c.json(await backend.listMcpTools(c.req.param("name")))
   })
 
+  app.get("/api/apps/:name/events", async (c) => {
+    const limited = throttleGuard(c, deps)
+    if (limited) return limited
+    return c.json(await backend.listMcpServerEvents(c.req.param("name")))
+  })
+
   app.post("/api/apps/:name/tools/refresh", async (c) => {
     const limited = throttleGuard(c, deps)
     if (limited) return limited

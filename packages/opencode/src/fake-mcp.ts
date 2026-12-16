@@ -3,6 +3,7 @@ import type {
   BackgroundJob,
   CreateMcpServerRequest,
   CreatedMcpServer,
+  McpServerEvents,
   McpServerTestResult,
   McpServerTools,
   McpToolPolicy,
@@ -66,6 +67,10 @@ export class FakeMcpSurface extends FakeTaskStore {
 
   async listMcpTools(name: string): Promise<McpServerTools> {
     return this.apps.listTools(name)
+  }
+
+  async listMcpServerEvents(name: string): Promise<McpServerEvents> {
+    return this.apps.listEvents(name)
   }
 
   async refreshMcpTools(name: string): Promise<McpServerTools> {

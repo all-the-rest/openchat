@@ -20,11 +20,20 @@ export class LiveTaskApi extends LiveProviderApi {
   }
 
   async createSchedule(input: CreateScheduleInput): Promise<Schedule> {
+    // The pinned host has no event trigger: refuse instead of dropping the
+    // timing onto an unrelated fire rule.
+    if (input.event !== undefined) {
+      throw new BackendError(
+        "unsupported",
+        "The OpenCode host cannot trigger schedules from MCP events",
+      )
+    }
     try {
       const created = await this.client.experimental.schedule.create({
         sessionID: input.sessionID,
         prompt: input.prompt,
-        when: scheduleWhen(input.ends),
+        when: scheduleWhen(input),
+        ...(input.endDate === undefined ? {} : { ends: { at: input.endDate } }),
       })
       return normalizeSchedule(created)
     } catch (error) {

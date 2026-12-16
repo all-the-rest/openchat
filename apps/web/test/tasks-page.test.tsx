@@ -6,48 +6,9 @@ import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { I18nProvider } from "../src/i18n/provider"
 import { TasksPage } from "../src/tasks/TasksPage"
+import { jobs, schedule, seededRuns, session } from "./tasks-fixtures"
 
 const fetchMock = vi.fn()
-
-const session: SessionInfo = {
-  id: "ses_1",
-  title: "Notes",
-  directory: "/workspace",
-  created: 1_000,
-  updated: 1_000,
-  pinned: false,
-  archived: false,
-  paused: false,
-}
-
-const schedule: Schedule = {
-  id: "sch_1",
-  sessionID: session.id,
-  title: "Weekly summary",
-  prompt: "Summarise the notes",
-  status: "active",
-  nextRunAt: Date.parse("2026-11-20T09:30:00Z"),
-  endsAt: Date.parse("2026-11-20T09:30:00Z"),
-  runCount: 1, created: 1_000, updated: 1_000,
-}
-
-const jobs: BackgroundJob[] = [
-  {
-    id: "job_done",
-    sessionID: session.id,
-    kind: "shell",
-    status: "completed",
-    started: 2_000, finished: 3_000,
-  },
-  {
-    id: "job_run",
-    sessionID: session.id,
-    kind: "subagent",
-    status: "running",
-    started: 1_000,
-    title: "Review the diff",
-  },
-]
 
 let sessions: SessionInfo[]
 let schedules: Schedule[]
@@ -57,48 +18,6 @@ let failAction: boolean
 let runRows: AutomationRun[]
 let runsHttpStatus: number
 let runsFailuresLeft: number
-
-const seededRuns: AutomationRun[] = [
-  {
-    id: "sch_1_run_3",
-    automationId: "sch_1",
-    run: 3,
-    trigger: "at",
-    action: "prompt",
-    startedAt: Date.parse("2026-11-18T09:30:00Z"),
-    finishedAt: Date.parse("2026-11-18T09:30:00Z") + 4_200,
-    durationMs: 4_200,
-    outcome: "ok",
-    output: "Summary ready.\nThree notes were reviewed.", error: null,
-    messageID: "msg_sch_1_run_3",
-  },
-  {
-    id: "sch_1_run_2",
-    automationId: "sch_1",
-    run: 2,
-    trigger: "at",
-    action: "prompt",
-    startedAt: Date.parse("2026-11-17T09:30:00Z"),
-    finishedAt: Date.parse("2026-11-17T09:30:00Z") + 1_800,
-    durationMs: 1_800,
-    outcome: "error",
-    output: null, error: "The host did not answer in time.",
-    messageID: null,
-  },
-  {
-    id: "sch_1_run_1",
-    automationId: "sch_1",
-    run: 1,
-    trigger: "manual",
-    action: "prompt",
-    startedAt: Date.parse("2026-11-16T09:30:00Z"),
-    finishedAt: Date.parse("2026-11-16T09:30:00Z") + 95_000,
-    durationMs: 95_000, outcome: "mystery",
-    output: "First run completed.",
-    error: null,
-    messageID: "msg_sch_1_run_1",
-  },
-]
 
 function json(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -125,6 +44,15 @@ beforeEach(() => {
 
     if (url === "/api/sessions" && method === "GET") return json(sessions)
     if (url === "/api/jobs" && method === "GET") return json(jobRows)
+    if (url === "/api/permissions" && method === "GET") {
+      return json({
+        requests: [], handoffs: [], sessionsChecked: 0, sessionsFailed: 0,
+        truncated: false, handoffsSupported: true,
+      })
+    }
+    if (url === "/api/apps" && method === "GET") {
+      return json({ available: true, servers: [], skills: [] })
+    }
     const scheduleMatch = /^\/api\/sessions\/([^/]+)\/schedules$/.exec(url)
     if (scheduleMatch && method === "GET") {
       return json(schedules.filter((row) => row.sessionID === scheduleMatch[1]))
@@ -223,13 +151,16 @@ describe("/tasks page", () => {
     expect(within(row).getByText(/Next run:/)).toBeVisible()
     expect(within(row).getByText(/Ends:/)).toBeVisible()
 
-    const jobList = await screen.findByTestId("tasks-job-list")
-    const jobItems = within(jobList).getAllByTestId("tasks-job")
-    const first = jobItems[0]
-    if (!first) throw new Error("Expected a first job")
-    expect(first).toHaveTextContent("Subagent")
-    expect(first).toHaveTextContent("Review the diff")
-    expect(jobItems).toHaveLength(2)
+    // Activity groups: the running subagent leads its group, the completed
+    // shell job sits in Done.
+    const runningGroup = await screen.findByTestId("tasks-activity-group-running")
+    const runningItems = within(runningGroup).getAllByTestId("tasks-job")
+    expect(runningItems).toHaveLength(1)
+    expect(runningGroup).toHaveTextContent("Subagent")
+    expect(runningGroup).toHaveTextContent("Review the diff")
+    const doneGroup = screen.getByTestId("tasks-activity-group-done")
+    expect(within(doneGroup).getAllByTestId("tasks-job")).toHaveLength(1)
+    expect(screen.getAllByTestId("tasks-job")).toHaveLength(2)
   })
 
   it("pauses, resumes and deletes only after confirmation", async () => {
@@ -241,8 +172,11 @@ describe("/tasks page", () => {
 
     await user.click(within(row).getByTestId("tasks-pause"))
     await waitFor(() => expect(within(row).getByTestId("tasks-schedule-status")).toHaveTextContent("Paused"))
+    // Pause<->resume swap restores focus to the swapped button in the row.
+    await waitFor(() => expect(within(row).getByTestId("tasks-resume")).toHaveFocus())
     await user.click(within(row).getByTestId("tasks-resume"))
     await waitFor(() => expect(within(row).getByTestId("tasks-schedule-status")).toHaveTextContent("Active"))
+    await waitFor(() => expect(within(row).getByTestId("tasks-pause")).toHaveFocus())
 
     await user.click(within(row).getByTestId("tasks-delete"))
     expect(within(row).getByTestId("tasks-delete-confirm")).toBeVisible()
@@ -252,6 +186,37 @@ describe("/tasks page", () => {
     await user.click(within(row).getByTestId("tasks-delete"))
     await user.click(within(row).getByTestId("tasks-delete-confirm"))
     await waitFor(() => expect(screen.queryByTestId("tasks-schedule")).toBeNull())
+  })
+
+  it("parks delete-confirm focus on Cancel (title-labelled) and settles on the next row", async () => {
+    const user = userEvent.setup()
+    sessions = [session]
+    schedules = [
+      { ...schedule },
+      { ...schedule, id: "sch_2", title: "Second schedule" },
+    ]
+    renderPage()
+    const rows = await screen.findAllByTestId("tasks-schedule")
+    const first = rows[0] as HTMLElement
+    const second = rows[1] as HTMLElement
+
+    await user.click(within(first).getByTestId("tasks-delete"))
+    const cancel = within(first).getByTestId("tasks-delete-cancel")
+    expect(
+      within(first).getByRole("button", { name: "Cancel deletion of Weekly summary" }),
+    ).toBe(cancel)
+    await waitFor(() => expect(cancel).toHaveFocus())
+
+    await user.click(cancel)
+    await waitFor(() => expect(within(first).getByTestId("tasks-delete")).toHaveFocus())
+
+    await user.click(within(first).getByTestId("tasks-delete"))
+    await user.click(within(first).getByTestId("tasks-delete-confirm"))
+    expect(await screen.findByTestId("tasks-create-notice")).toHaveTextContent(
+      "Deleted: Weekly summary.",
+    )
+    expect(screen.queryAllByTestId("tasks-schedule")).toHaveLength(1)
+    await waitFor(() => expect(within(second).getByTestId("tasks-delete")).toHaveFocus())
   })
 
   it("creates a schedule from the form", async () => {

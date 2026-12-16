@@ -71,6 +71,12 @@ export function normalizeJobs(raw: unknown, sanitize: Sanitize): BackgroundJob[]
       status,
       started: finiteNumber(record.startedAt) ?? finiteNumber(record.started_at) ?? 0,
     }
+    // Hans records a subagent job against the child session itself
+    // (`agent.rs::job_begin`), so the positive child identification rides
+    // along explicitly — the UI steers only rows that carry it.
+    if (kind === "subagent" && job.sessionID.length > 0) {
+      job.childSessionID = job.sessionID
+    }
     const title = cleanTitle(record.label, sanitize)
     if (title !== undefined) job.title = title
     const finished = finiteNumber(record.endedAt) ?? finiteNumber(record.ended_at)

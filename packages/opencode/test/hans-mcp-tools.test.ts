@@ -271,4 +271,57 @@ describe("Hans per-tool MCP controls (#63)", () => {
       "unsupported",
     )
   })
+
+  it("discovers push events field-by-field, dropping schemas", async () => {
+    const { backend, calls } = hansBackend((call) => {
+      expect(call.url).toBe("http://hans.internal:8787/api/mcp/servers/docs/events")
+      return jsonResponse({
+        server: "docs",
+        protocolVersion: "2026-07-28",
+        eventsCapable: true,
+        status: "ready",
+        events: [
+          {
+            name: "ping",
+            description: "A ping arrived",
+            delivery: ["push"],
+            inputSchema: { type: "object" },
+            payloadSchema: { type: "object" },
+          },
+          {
+            name: "needs-id",
+            description: "Needs an id argument",
+            delivery: ["push"],
+            inputSchema: {
+              type: "object",
+              properties: { id: { type: "string", description: "SECRET_SCHEMA_TEXT" } },
+              required: ["id"],
+            },
+          },
+          { description: "nameless rows are skipped" },
+        ],
+      })
+    })
+    const discovery = await backend.listMcpServerEvents("docs")
+    expect(calls).toHaveLength(1)
+    expect(discovery).toEqual({
+      name: "docs",
+      status: "ready",
+      eventsCapable: true,
+      events: [
+        { name: "ping", description: "A ping arrived", delivery: ["push"], requiresArgs: false },
+        { name: "needs-id", description: "Needs an id argument", delivery: ["push"], requiresArgs: true },
+      ],
+    })
+    expect(JSON.stringify(discovery)).not.toContain("payloadSchema")
+    // Only the required-props presence crosses, never the schema itself.
+    expect(JSON.stringify(discovery)).not.toContain("SECRET_SCHEMA_TEXT")
+  })
+
+  it("maps disabled automations on event discovery to unsupported", async () => {
+    const { backend } = hansBackend(() =>
+      jsonResponse({ _tag: "AutomationsDisabled", message: "automations are disabled" }, 403),
+    )
+    await rejectsWith(backend.listMcpServerEvents("docs"), "unsupported")
+  })
 })

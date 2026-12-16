@@ -30,23 +30,30 @@ The rest of this section describes the target once the spike succeeds.
 
 ## Task board
 
-The global `/tasks` route combines:
+The global `/tasks` route combines (shipped shape:
+`docs/implementation/40-activity-scheduled.md`):
 
-1. **Scheduled tasks** — OpenCode schedules (`experimental.schedule.*`).
-2. **Background jobs** — long-running sessions/subagents.
-3. **Todo summaries** — sessions with open todos.
-
-Each task shows:
-
-- title, source (schedule/session), status, next run, last run,
-- link to the session,
-- pause/resume/cancel actions where supported.
+1. **Scheduled tasks** — server schedules (Hans automations; OpenCode
+   `experimental.schedule.*` on the live host).
+2. **Activity** — background jobs grouped by the states the backend supplies
+   (running, waiting for approval by cross-reference to the approvals queue,
+   done, failed), each expandable to its conversation link, parent link,
+   times and — for running subagent tasks only — stop (session interrupt,
+   distinct from pausing the agent and from cancelling a schedule) and
+   redirect (queued follow-up into the task conversation). Completed rows
+   are labelled unverified: no result is attached to a job row on any host.
+3. **Todo summaries** — sessions with open todos (still spike-gated above).
 
 ## Scheduling
 
-- Create: title, prompt, location/project, agent/model, schedule (once,
-  interval, cron if supported).
-- Pause and resume without deleting history.
+- Create: prompt/instructions, destination conversation, timing (once,
+  interval, cron, or a named MCP push event where the host supports event
+  triggers). Timezone accepts `UTC` or a fixed offset (named zones are not
+  accepted; Hans rejects them host-side); notification rules and schedule
+  editing have no host surface today and are deferred in
+  `docs/implementation/40-activity-scheduled.md`, never faked.
+- Pause and resume without deleting history; deleting is a separate,
+  confirmed act.
 - The UI must state clearly that scheduled tasks run on the server even when the
   browser is closed.
 - A failed run keeps its error and does not silently retry forever.

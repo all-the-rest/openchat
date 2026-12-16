@@ -115,7 +115,7 @@ describe("task routes", () => {
 
     const created = await post(server, `/api/sessions/${id}/schedules`, cookie, {
       prompt: "Weekly summary",
-      ends: { at: "2026-11-20T09:30" },
+      ends: { at: "2027-11-20T09:30" },
     })
     expect(created.status).toBe(201)
     const row = await json<Schedule>(created)
@@ -141,6 +141,118 @@ describe("task routes", () => {
     expect(await json<{ error: { code: string } }>(response)).toMatchObject({
       error: { code: "not_found" },
     })
+  })
+
+  it("creates recurring and event schedules through the shared schema", async () => {
+    const server = makeServer()
+    const { cookie, id } = await seeded(server)
+
+    const recurring = await post(server, `/api/sessions/${id}/schedules`, cookie, {
+      prompt: "Hourly check",
+      every: "1 hour",
+      timezone: "+02:00",
+      endDate: "2027-01-01T00:00",
+    })
+    expect(recurring.status).toBe(201)
+    expect(await json<Schedule>(recurring)).toMatchObject({
+      triggerKind: "every",
+      triggerDetail: "1 hour",
+      timezone: "+02:00",
+      status: "active",
+    })
+
+    const event = await post(server, `/api/sessions/${id}/schedules`, cookie, {
+      prompt: "On change",
+      event: { server: "filesystem", event: "file-changed" },
+    })
+    expect(event.status).toBe(201)
+    expect(await json<Schedule>(event)).toMatchObject({
+      triggerKind: "event",
+      triggerDetail: "filesystem:file-changed",
+    })
+
+    for (const body of [
+      { prompt: "x", every: "1 hour", cron: "0 9 * * 1" },
+      { prompt: "x", every: "1 hour", timezone: "Europe/Berlin" },
+      { prompt: "x", ends: { after: "5 minutes" }, endDate: "2027-01-01T00:00" },
+    ]) {
+      const rejected = await post(server, `/api/sessions/${id}/schedules`, cookie, body)
+      expect(rejected.status).toBe(400)
+    }
+    expect(await schedulesOf(server, cookie, id)).toHaveLength(2)
+  })
+
+  it("discovers MCP server events and requires auth", async () => {
+    const server = makeServer()
+    const { cookie } = await seeded(server)
+    const anonymous = await server.app.request("/api/apps/filesystem/events")
+    expect(anonymous.status).toBe(401)
+
+    const response = await server.app.request("/api/apps/filesystem/events", {
+      headers: { cookie },
+    })
+    expect(response.status).toBe(200)
+    expect(await json<{ eventsCapable: boolean; events: Array<{ name: string; requiresArgs: boolean }> }>(response))
+      .toMatchObject({
+        eventsCapable: true,
+        events: [
+          { name: "file-changed", requiresArgs: false },
+          { name: "file-deleted", requiresArgs: false },
+          { name: "file-indexed", requiresArgs: true },
+        ],
+      })
+
+    const missing = await server.app.request("/api/apps/nope/events", { headers: { cookie } })
+    expect(missing.status).toBe(404)
+  })
+
+  it("seeds a job through the fake-mode control and rejects malformed rows", async () => {
+    const server = makeServer()
+    const { cookie, id } = await seeded(server)
+
+    const anonymous = await post(server, "/api/__fake/job", "", {
+      id: "job_anon", sessionID: id, kind: "shell", status: "running", started: 1,
+    })
+    expect(anonymous.status).toBe(401)
+
+    for (const body of [
+      { id: "j1", sessionID: id, kind: "bogus", status: "running", started: 1 },
+      { id: "j1", sessionID: id, kind: "shell", status: "weird", started: 1 },
+      { id: "j1", sessionID: id, kind: "shell", status: "running", started: -5 },
+      { sessionID: id, kind: "shell", status: "running", started: 1 },
+      { id: "j1", sessionID: id, kind: "shell", status: "completed", started: 10, finished: 5 },
+      { id: "j1", sessionID: id, kind: "shell", status: "completed", started: 10, finished: -1 },
+      { id: "x".repeat(257), sessionID: id, kind: "shell", status: "running", started: 1 },
+      { id: "j1", sessionID: "x".repeat(257), kind: "shell", status: "running", started: 1 },
+      { id: "j1", sessionID: id, kind: "shell", status: "running", started: 1, title: "x".repeat(257) },
+      { id: "j1", sessionID: id, kind: "subagent", status: "running", started: 1, childSessionID: "x".repeat(257) },
+    ]) {
+      const rejected = await post(server, "/api/__fake/job", cookie, body)
+      expect(rejected.status).toBe(400)
+    }
+
+    const seededJob = await post(server, "/api/__fake/job", cookie, {
+      id: "job_seeded",
+      sessionID: id,
+      kind: "subagent",
+      status: "running",
+      started: 123,
+      title: "Seeded via control",
+    })
+    expect(seededJob.status).toBe(201)
+    // Duplicate ids are rejected by the fake store (documented semantics).
+    const duplicate = await post(server, "/api/__fake/job", cookie, {
+      id: "job_seeded",
+      sessionID: id,
+      kind: "subagent",
+      status: "running",
+      started: 124,
+    })
+    expect(duplicate.status).toBe(400)
+    const jobs = await json<BackgroundJob[]>(
+      await server.app.request("/api/jobs", { headers: { cookie } }),
+    )
+    expect(jobs).toMatchObject([{ id: "job_seeded", title: "Seeded via control" }])
   })
 
   it("lists running jobs first", async () => {

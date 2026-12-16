@@ -1,9 +1,9 @@
 import type { AutomationRun, Schedule, ScheduleStatus } from "@openchat/contracts"
-import { scheduleEndsMillis } from "@openchat/contracts"
 import { BackendError } from "./errors"
 import { callHansAutomation, type HansClient } from "./hans-client"
 import type { CreateScheduleInput } from "./index"
 import { requirePathID } from "./hans-policy"
+import { buildHansTrigger, scheduleTriggerFields } from "./hans-schedule-trigger"
 import {
   asRecord,
   finiteNumber,
@@ -119,6 +119,9 @@ export function normalizeAutomation(
     created: finiteNumber(record.createdAt) ?? finiteNumber(record.created_at) ?? 0,
     updated: finiteNumber(record.updatedAt) ?? finiteNumber(record.updated_at) ?? 0,
   }
+  // Trigger/tz ride the row verbatim (sanitized, bounded): the contract
+  // surfaces how the schedule fires without inventing a recurrence model.
+  Object.assign(schedule, scheduleTriggerFields(record, sanitize))
   const nextRunAt = finiteNumber(record.nextDueAt) ?? finiteNumber(record.next_due_at)
   if (nextRunAt !== undefined) schedule.nextRunAt = nextRunAt
   const endsAt = finiteNumber(record.expiresAt) ?? finiteNumber(record.expires_at)
@@ -276,18 +279,25 @@ export async function createHansSchedule(
   input: CreateScheduleInput,
   now: () => number,
 ): Promise<Schedule> {
-  const endsMs = scheduleEndsMillis(input.ends, now())
-  if (endsMs === undefined) {
-    throw new BackendError("invalid", "A schedule needs a resolvable end condition")
+  const trigger = buildHansTrigger(input, now)
+  const body: Record<string, unknown> = {
+    name: automationName(input.prompt),
+    sessionId: input.sessionID,
+    trigger,
+    action: { type: "prompt", prompt: input.prompt },
   }
-  const name = automationName(input.prompt)
+  // Hans stores `tz` (UTC or fixed offset only — IANA names are rejected
+  // host-side) and `expires` for recurring schedules; forward verbatim.
+  if (input.timezone !== undefined) body.tz = input.timezone
+  if (input.endDate !== undefined) {
+    const expiresMs = Date.parse(input.endDate)
+    if (!Number.isFinite(expiresMs)) {
+      throw new BackendError("invalid", "A schedule end date must be a valid date and time")
+    }
+    body.expires = new Date(expiresMs).toISOString()
+  }
   const raw = await callHansAutomation(() =>
-    client.requestJson<unknown>("POST", "/api/automations", {
-      name,
-      sessionId: input.sessionID,
-      trigger: { type: "at", at: new Date(endsMs).toISOString() },
-      action: { type: "prompt", prompt: input.prompt },
-    }),
+    client.requestJson<unknown>("POST", "/api/automations", body),
   )
   return requiredSchedule(raw, client.sanitize, input.sessionID)
 }

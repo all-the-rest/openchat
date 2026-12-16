@@ -42,6 +42,11 @@ export function registerTasksRoutes(app: Hono<AppEnv>, deps: TasksRouteDeps): vo
       sessionID: c.req.param("id"),
       prompt: parsed.data.prompt,
       ends: parsed.data.ends,
+      every: parsed.data.every,
+      cron: parsed.data.cron,
+      event: parsed.data.event,
+      timezone: parsed.data.timezone,
+      endDate: parsed.data.endDate,
     })
     return c.json(schedule, 201)
   })

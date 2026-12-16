@@ -6,6 +6,7 @@ import type {
   CreateMcpServerRequest,
   CreatedMcpServer,
   CustomRule,
+  McpServerEvents,
   McpServerTestResult,
   McpServerTools,
   McpToolPolicy,
@@ -63,6 +64,13 @@ export class LiveAdminApi extends LiveTaskApi {
     throw new BackendError(
       "unsupported",
       "The OpenCode host exposes no per-tool MCP inventory API",
+    )
+  }
+
+  async listMcpServerEvents(_name: string): Promise<McpServerEvents> {
+    throw new BackendError(
+      "unsupported",
+      "The OpenCode host exposes no MCP event discovery API",
     )
   }
 

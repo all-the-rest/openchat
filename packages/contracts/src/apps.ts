@@ -290,6 +290,32 @@ export interface McpServerTools {
   tools: McpToolPolicy[]
 }
 
+/** One push-event type a server offers (Hans `events/list` discovery). */
+export interface McpServerEvent {
+  name: string
+  description: string | null
+  /** Delivery modes the server declares for this event, e.g. `push`. */
+  delivery: string[]
+  /**
+   * True when the event's input schema declares required properties, so a
+   * trigger needs supplied `args` (derived adapter-side from the schema's
+   * `required` list only — the schema itself never crosses).
+   */
+  requiresArgs: boolean
+}
+
+/**
+ * Event discovery of one MCP server: which push events exist before an
+ * event-triggered schedule names one. `eventsCapable: false` with an empty
+ * list is the honest answer for servers without the events extension.
+ */
+export interface McpServerEvents {
+  name: string
+  status: string
+  eventsCapable: boolean
+  events: McpServerEvent[]
+}
+
 export const setMcpToolPolicyRequestSchema = z
   .object({
     enabled: z.boolean().optional(),

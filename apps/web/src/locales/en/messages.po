@@ -28,6 +28,11 @@ msgid "chat.branchCount"
 msgstr "{count, plural, one {# branch} other {# branches}}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.eventsReady"
+msgstr "{count, plural, one {# event available} other {# events available}}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
 msgid "approvals.badge"
 msgstr "{count, plural, one {# request waiting for approval} other {# requests waiting for approval}}"
@@ -41,6 +46,26 @@ msgstr "{count, plural, one {# run} other {# runs}}"
 #: src/i18n/messages/chat.ts
 msgid "session.toggleChildren"
 msgstr "{count, plural, one {# subagent chat} other {# subagent chats}}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.done"
+msgstr "{count, plural, one {# task done} other {# tasks done}}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.failed"
+msgstr "{count, plural, one {# task failed} other {# tasks failed}}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.runningGroup"
+msgstr "{count, plural, one {# task running} other {# tasks running}}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.waiting"
+msgstr "{count, plural, one {# task waiting} other {# tasks waiting}}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -66,6 +91,11 @@ msgstr "{count} found for “{query}”."
 #: src/i18n/messages/tasks.ts
 msgid "tasks.jobs.kind"
 msgstr "{kind}: {title}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.jobs.kindWithSession"
+msgstr "{kind}: {title} ({session})"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/files.ts
@@ -163,6 +193,11 @@ msgid "palette.hint"
 msgstr "↑↓ to move · Enter to open · Esc to close"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.cronPlaceholder"
+msgstr "0 9 * * 1"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.stepProvider"
 msgstr "1. Choose a provider and connection method"
@@ -251,6 +286,11 @@ msgstr "Active"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.status.active"
 msgstr "Active"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.title"
+msgstr "Activity"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -643,6 +683,11 @@ msgid "tasks.jobs"
 msgstr "Background jobs"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.description"
+msgstr "Background tasks of this workspace, grouped by state."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.create.from"
 msgstr "Base (optional)"
@@ -765,7 +810,7 @@ msgstr "Cancel"
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.action.cancel"
-msgstr "Cancel deletion"
+msgstr "Cancel deletion of {title}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
@@ -776,6 +821,11 @@ msgstr "Cancel recording"
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.oauth.cancel"
 msgstr "Cancel sign-in"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.stopCancel"
+msgstr "Cancel stopping {title}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -908,6 +958,16 @@ msgid "firstRun.verifying"
 msgstr "Checking…"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.errorAt"
+msgstr "Choose a future date and time."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.errorEndDate"
+msgstr "Choose a future end date."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.toolRun.invalidEnum"
 msgstr "Choose a valid value for {field}."
@@ -1018,6 +1078,11 @@ msgid "tasks.runs.outcomeOk"
 msgstr "Completed"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.unverified"
+msgstr "Completed here only means the run finished. No result is attached to this row — open the conversation to check what was delivered."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.hostOwnedNote"
 msgstr "Configured by the host operator."
@@ -1031,6 +1096,11 @@ msgstr "Configured on the server. This page only reads the effective settings."
 #: src/i18n/messages/tasks.ts
 msgid "tasks.action.confirm"
 msgstr "Confirm deletion of {title}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.stopConfirm"
+msgstr "Confirm stop of {title}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -1203,6 +1273,26 @@ msgid "worktrees.create.creating"
 msgstr "Creating…"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.savedCron"
+msgstr "Cron {text}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.cronField"
+msgstr "Cron expression"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.cron"
+msgstr "Cron expression (recurring)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.schedules.cron"
+msgstr "Cron: {text}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/shortcuts.ts
 msgid "shortcuts.keys.palette"
 msgstr "Ctrl/Cmd + K"
@@ -1261,6 +1351,11 @@ msgstr "Default"
 #: src/i18n/messages/settings.ts
 msgid "settings.defaults"
 msgstr "Defaults for new chats"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.parent"
+msgstr "Delegated from {title}."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -1333,6 +1428,21 @@ msgid "memory.status.deleted"
 msgstr "Deleted"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.action.deleted"
+msgstr "Deleted: {title}."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.action.deleteNote"
+msgstr "Deleting removes this schedule for good. Pausing only stops future runs and keeps the schedule resumable."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.eventDelivery"
+msgstr "Delivery: {text}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.permissionDenied"
 msgstr "Denied {tool}"
@@ -1376,6 +1486,16 @@ msgstr "Description is too long (max 512 characters)."
 #: src/i18n/messages/code.ts
 msgid "code.state.narrow"
 msgstr "Desktop only"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.destination"
+msgstr "Destination conversation"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.toggle"
+msgstr "Details of {title}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -1569,6 +1689,11 @@ msgstr "Endpoint URL"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
+msgid "tasks.create.endDate"
+msgstr "Ends on (optional)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
 msgid "tasks.schedules.endsAt"
 msgstr "Ends: {when}"
 
@@ -1576,6 +1701,11 @@ msgstr "Ends: {when}"
 #: src/i18n/messages/settings.ts
 msgid "language.en"
 msgstr "English"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.errorDuration"
+msgstr "Enter a duration such as 30 minutes."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -1608,6 +1738,16 @@ msgid "apps.toolRun.missingRequired"
 msgstr "Enter a value for {field}."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.errorEvery"
+msgstr "Enter an interval of at least 1 minute, such as 1 hour."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.errorCron"
+msgstr "Enter five Cron fields within bounds: minute hour day-of-month month day-of-week."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "composer.hint"
 msgstr "Enter sends, Shift+Enter adds a line"
@@ -1618,9 +1758,19 @@ msgid "apps.add.urlRequired"
 msgstr "Enter the endpoint URL."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.errorPrompt"
+msgstr "Enter the task the server should run."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.add.authValueRequired"
 msgstr "Enter the token or header value."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.errorTimezone"
+msgstr "Enter UTC or a fixed offset such as +02:00."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -1648,9 +1798,34 @@ msgid "tasks.runs.errorLabel"
 msgstr "Error"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.errorInConversation"
+msgstr "Error details are in the task conversation."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/shortcuts.ts
 msgid "shortcuts.keys.escape"
 msgstr "Escape"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.eventsFailed"
+msgstr "Events could not be loaded."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.every"
+msgstr "Every (recurring)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.savedEvery"
+msgstr "Every {text}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.schedules.every"
+msgstr "Every: {text}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -1748,9 +1923,24 @@ msgid "tasks.jobs.finished"
 msgstr "Finished: {when}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.cronHint"
+msgstr "Five fields: minute hour day-of-month month day-of-week."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/code.ts
 msgid "code.focusFrame"
 msgstr "Focus Code"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.redirectLabel"
+msgstr "Follow-up instruction for {title}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.redirectSent"
+msgstr "Follow-up sent to {title}."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -1983,6 +2173,16 @@ msgid "apps.add.nameHint"
 msgstr "Letters, digits, '-' and '_' only; up to 64 characters."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.listEvents"
+msgstr "List watched events"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.eventHint"
+msgstr "Listing events only shows what could be watched. Nothing is monitored until you create the schedule."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
 msgid "approvals.loading"
 msgstr "Loading approvals…"
@@ -2006,6 +2206,11 @@ msgstr "Loading artifacts…"
 #: src/i18n/messages/chat.ts
 msgid "session.loading"
 msgstr "Loading chats…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.eventsLoading"
+msgstr "Loading events…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -2113,9 +2318,19 @@ msgid "search.kindServer"
 msgstr "MCP server"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.eventServer"
+msgstr "MCP server"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.description"
 msgstr "MCP servers and skills of this workspace. Status comes from the host."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.serversFailed"
+msgstr "MCP servers could not be loaded."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -2423,9 +2638,24 @@ msgid "code.state.offline"
 msgstr "Offline"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.savedEvent"
+msgstr "On event {text}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.schedules.event"
+msgstr "On event: {text}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
 msgid "approvals.standingRuleNote"
 msgstr "On hosts that create standing rules from requests, Allow always also creates one: the host derives the pattern from this exact request (tool, server and resource), so matching actions may run without asking again. Where derivation is impossible there (code tools, empty or over-long resources, host failure), Allow always acts as allow once. When no resources are shown for this request, whether a rule was created is not visible here — review the created rules afterwards in Settings under Custom rules."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.event"
+msgstr "On MCP event"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -2463,6 +2693,16 @@ msgid "apps.toolRun.openApprovals"
 msgstr "Open Approvals"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.openApprovals"
+msgstr "Open Approvals"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.openApprovalsFor"
+msgstr "Open Approvals for {title}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
 msgid "approvals.openChatFor"
 msgstr "Open chat {title}"
@@ -2483,9 +2723,19 @@ msgid "palette.open"
 msgstr "Open command palette"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.openConversation"
+msgstr "Open conversation: {title}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
 msgid "menu.trigger"
 msgstr "Open menu"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.openParent"
+msgstr "Open parent chat: {title}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -2694,8 +2944,8 @@ msgstr "Personalization"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
-msgid "tasks.create.sessionHint"
-msgstr "Pick a session first. Create a chat to add one here."
+msgid "tasks.create.pickEventHint"
+msgstr "Pick an event to enable saving."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -2831,6 +3081,11 @@ msgstr "Recording stopped at the {duration} limit."
 #: src/i18n/messages/dictation.ts
 msgid "dictation.limit.size"
 msgstr "Recording stopped at the {size} limit."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.endDateHint"
+msgstr "Recurring schedules stop after this date when set."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -2976,6 +3231,16 @@ msgstr "Result from this artifact"
 #: src/i18n/messages/apps.ts
 msgid "apps.toolRun.resultTruncated"
 msgstr "Result was truncated."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.notificationNote"
+msgstr "Results are delivered into the destination conversation. There is no separate notification rule on this host."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.sessionHint"
+msgstr "Results of this schedule are delivered into this conversation."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -3253,6 +3518,11 @@ msgid "chat.formSubmit"
 msgstr "Send answer"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.redirectSend"
+msgstr "Send follow-up to {title}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
 msgid "offline.composerHint"
 msgstr "Sending is unavailable while offline. Reconnect to start a new prompt."
@@ -3493,6 +3763,11 @@ msgid "memory.col.status"
 msgstr "Status"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.stop"
+msgstr "Stop {title}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
 msgid "dictation.stop"
 msgstr "Stop recording"
@@ -3503,9 +3778,19 @@ msgid "composer.stop"
 msgstr "Stop response"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.stopNote"
+msgstr "Stop this task only: its current turn is interrupted now. This does not pause the agent in the chat menu, and it does not pause or delete any schedule."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.statusStopped"
 msgstr "Stopped"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.stopped"
+msgstr "Stopped: {title}."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -3818,6 +4103,11 @@ msgid "memory.saveFailed"
 msgstr "The fact could not be saved."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.schedules.errorKept"
+msgstr "The failed run keeps its error above."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/files.ts
 msgid "files.deleteFailed"
 msgstr "The file could not be deleted."
@@ -3831,6 +4121,11 @@ msgstr "The file list could not be loaded."
 #: src/i18n/messages/chat.ts
 msgid "composer.attachmentQuotaError"
 msgstr "The file quota is exhausted."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.redirectFailed"
+msgstr "The follow-up could not be sent to {title}."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/code.ts
@@ -3965,7 +4260,7 @@ msgstr "The run could not be stopped."
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.failed"
-msgstr "The schedule could not be created. Check the prompt and end condition."
+msgstr "The schedule could not be created — check the highlighted fields."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
@@ -4009,8 +4304,13 @@ msgstr "The speech model could not be downloaded. Check the connection to this s
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
+msgid "tasks.activity.stopFailed"
+msgstr "The task could not be stopped: {title}."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
 msgid "tasks.create.promptHint"
-msgstr "The task the server should run once."
+msgstr "The task the server should run."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -4118,6 +4418,11 @@ msgid "firstRun.error.form"
 msgstr "These provider details were rejected. Check the fields and try again."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.stale"
+msgstr "These rows may be out of date — the last refresh failed."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.error.unsupported"
 msgstr "This action is not available on this host."
@@ -4151,6 +4456,16 @@ msgstr "This device has not enough memory for the local speech model. Try again 
 #: src/i18n/messages/render.ts
 msgid "render.retryable"
 msgstr "This error can be retried."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.eventNotPush"
+msgstr "This event does not push, so it cannot start a schedule."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.eventNeedsArgs"
+msgstr "This event needs arguments this form can't provide."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -4203,9 +4518,24 @@ msgid "apps.error.unknownServer"
 msgstr "This server is no longer configured."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.eventsEmpty"
+msgstr "This server offers no events here."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.eventsUnsupported"
+msgstr "This server offers no push events."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
 msgid "search.disabledHint"
 msgstr "This source is not configured on the host and was not queried."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.waitingApproval"
+msgstr "This task is waiting for an approval."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -4251,6 +4581,26 @@ msgstr "This worktree no longer exists."
 #: src/i18n/messages/memory.ts
 msgid "memory.audit.time"
 msgstr "Time"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.timezone"
+msgstr "Timezone (optional)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.savedTimezone"
+msgstr "Timezone {text}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.schedules.timezone"
+msgstr "Timezone: {text}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.timing"
+msgstr "Timing"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -4413,6 +4763,11 @@ msgid "apps.toolClass.unknown"
 msgstr "unknown"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.status.unknown"
+msgstr "Unknown state"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.unpin"
 msgstr "Unpin chat"
@@ -4468,6 +4823,11 @@ msgid "auth.userLabel"
 msgstr "Username"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.timezoneHint"
+msgstr "UTC or a fixed offset such as +02:00. Named zones are not accepted here."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.fallbackVariant"
 msgstr "Variant: {variant}"
@@ -4491,6 +4851,16 @@ msgstr "Waiting for approval"
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.oauth.pending"
 msgstr "Waiting for the provider…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.activity.waitingUnknown"
+msgstr "Waiting state couldn't be checked right now."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.create.eventsWatched"
+msgstr "Watched event"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts

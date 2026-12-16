@@ -4,7 +4,11 @@ import type {
   Schedule,
   ScheduleEnds,
 } from "@openchat/contracts"
-import { scheduleEndsMillis } from "@openchat/contracts"
+import {
+  createScheduleRequestSchema,
+  scheduleDurationMillis,
+  scheduleEndsMillis,
+} from "@openchat/contracts"
 import { BackendError } from "./errors"
 import type { CreateScheduleInput } from "./index"
 
@@ -66,9 +70,9 @@ export function seededFakeRuns(schedule: Schedule): AutomationRun[] {
   ]
 }
 
-/** A schedule plus the end condition the fake was created with. */
+/** A schedule plus the timing the fake was created with. */
 interface StoredSchedule extends Schedule {
-  ends: ScheduleEnds
+  ends?: ScheduleEnds
 }
 
 export interface FakeTaskStoreOptions {
@@ -108,8 +112,21 @@ export class FakeTaskStore {
 
   async createSchedule(input: CreateScheduleInput): Promise<Schedule> {
     this.requireSession(input.sessionID)
+    // Parity with the BFF route: the fake rejects the same bodies the
+    // contract schema rejects (timing bounds, cron bounds, future instants).
+    const parsed = createScheduleRequestSchema.safeParse({
+      prompt: input.prompt,
+      ...(input.ends === undefined ? {} : { ends: input.ends }),
+      ...(input.every === undefined ? {} : { every: input.every }),
+      ...(input.cron === undefined ? {} : { cron: input.cron }),
+      ...(input.event === undefined ? {} : { event: input.event }),
+      ...(input.timezone === undefined ? {} : { timezone: input.timezone }),
+      ...(input.endDate === undefined ? {} : { endDate: input.endDate }),
+    })
+    if (!parsed.success) {
+      throw new BackendError("invalid", "A schedule needs valid timing fields")
+    }
     const now = this.taskClock()
-    const fireAt = scheduleEndsMillis(input.ends, now)
     const prompt = input.prompt.trim()
     const id = `sch_${(this.sequence += 1)}`
     const stored: StoredSchedule = {
@@ -121,8 +138,34 @@ export class FakeTaskStore {
       runCount: 0,
       created: now,
       updated: now,
-      ends: input.ends,
-      ...(fireAt === undefined ? {} : { nextRunAt: fireAt, endsAt: fireAt }),
+      ...(input.timezone === undefined ? {} : { timezone: input.timezone }),
+    }
+    // The fake is a state store, not a scheduler: recurring rows show their
+    // first derived fire time only, cron/event rows show none (honest: the
+    // fake never fires anything on a timer).
+    if (input.ends !== undefined) {
+      const fireAt = scheduleEndsMillis(input.ends, now)
+      stored.ends = input.ends
+      stored.triggerKind = "once"
+      if (fireAt !== undefined) {
+        stored.nextRunAt = fireAt
+        stored.endsAt = fireAt
+      }
+    } else if (input.every !== undefined) {
+      const millis = scheduleDurationMillis(input.every)
+      stored.triggerKind = "every"
+      stored.triggerDetail = input.every
+      if (millis !== undefined) stored.nextRunAt = now + millis
+      if (input.endDate !== undefined) stored.endsAt = Date.parse(input.endDate)
+    } else if (input.cron !== undefined) {
+      stored.triggerKind = "cron"
+      stored.triggerDetail = input.cron
+      if (input.endDate !== undefined) stored.endsAt = Date.parse(input.endDate)
+    } else if (input.event !== undefined) {
+      stored.triggerKind = "event"
+      stored.triggerDetail = `${input.event.server}:${input.event.event}`
+    } else {
+      throw new BackendError("invalid", "A schedule needs exactly one timing")
     }
     this.schedules.set(id, stored)
     return this.public(stored)
@@ -161,6 +204,23 @@ export class FakeTaskStore {
   async deleteSchedule(id: string): Promise<void> {
     this.require(id)
     this.schedules.delete(id)
+  }
+
+  /**
+   * Test hook (`/api/__fake/job`): appends one deterministic job row.
+   * Duplicate ids are rejected and the store caps at 200 rows (mirroring
+   * Hans' per-user job cap), both as `invalid` — fake-mode seeder only.
+   */
+  addJob(job: BackgroundJob): BackgroundJob {
+    if (this.jobs.some((row) => row.id === job.id)) {
+      throw new BackendError("invalid", `Duplicate job id: ${job.id}`)
+    }
+    if (this.jobs.length >= 200) {
+      throw new BackendError("invalid", "Fake job store cap reached (200)")
+    }
+    const stored = { ...job }
+    this.jobs.push(stored)
+    return { ...stored }
   }
 
   async listJobs(): Promise<BackgroundJob[]> {

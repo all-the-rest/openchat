@@ -3,6 +3,7 @@ import type {
   ApproveMcpToolsRequest,
   CreateMcpServerRequest,
   CreatedMcpServer,
+  McpServerEvents,
   McpServerTestResult,
   McpServerTools,
   McpToolPolicy,
@@ -14,6 +15,7 @@ import { BackendError } from "./errors"
 import { clone } from "./fake-parts"
 import { FakeAppInventory, type FakeAppInventoryOptions, type FakeServerRow } from "./fake-apps"
 import { applyFakeFilesystemRefresh, type FakeToolRow } from "./fake-mcp-refresh"
+import { CREATED_SERVER_TOOLS, DEFAULT_TOOLS, fakeMcpServerEvents } from "./fake-mcp-seed"
 
 /**
  * MCP admin/tool state of the fake inventory (#70/#71): user-created servers
@@ -21,72 +23,6 @@ import { applyFakeFilesystemRefresh, type FakeToolRow } from "./fake-mcp-refresh
  * breaches the length budget; this subclass owns the tool rows while the
  * base owns the server rows and the connect/disconnect lifecycle.
  */
-
-const CREATED_SERVER_TOOLS: readonly FakeToolRow[] = [
-  {
-    name: "ping",
-    description: "Fake connectivity probe tool.",
-    classification: "read",
-    enabled: false,
-    mode: "ask",
-    pending: true,
-    approved: false,
-    inputSchema: { type: "object", properties: {} },
-  },
-]
-
-const DEFAULT_TOOLS: Readonly<Record<string, readonly FakeToolRow[]>> = {
-  filesystem: [
-    {
-      name: "read_file",
-      description: "Read a workspace file.",
-      classification: "read",
-      enabled: true,
-      mode: "allow",
-      pending: false,
-      approved: true,
-      inputSchema: { type: "object", properties: { path: { type: "string" } } },
-    },
-    {
-      name: "write_file",
-      description: "Write a workspace file.",
-      classification: "write",
-      enabled: true,
-      mode: "ask",
-      pending: false,
-      approved: true,
-      inputSchema: {
-        type: "object",
-        properties: { path: { type: "string" }, content: { type: "string" } },
-      },
-    },
-    {
-      name: "stat_file",
-      description: "Show metadata for a workspace file.",
-      classification: "read",
-      enabled: true,
-      mode: "allow",
-      pending: false,
-      approved: true,
-      inputSchema: { type: "object", properties: { path: { type: "string" } } },
-    },
-  ],
-  github: [
-    {
-      name: "create_issue",
-      description: "Create an issue in a repository.",
-      classification: "write",
-      enabled: false,
-      mode: "ask",
-      pending: true,
-      approved: false,
-      inputSchema: {
-        type: "object",
-        properties: { repo: { type: "string" }, title: { type: "string" } },
-      },
-    },
-  ],
-}
 
 export class FakeMcpInventory extends FakeAppInventory {
   private readonly toolsByServer = new Map<string, FakeToolRow[]>()
@@ -204,6 +140,10 @@ export class FakeMcpInventory extends FakeAppInventory {
     return this.detail(this.find(raw))
   }
 
+  async listEvents(raw: string): Promise<McpServerEvents> {
+    this.requireAvailable()
+    return fakeMcpServerEvents(this.find(raw).name)
+  }
   /**
    * Refresh re-reads the fake's tool rows; the first `filesystem` refresh
    * applies the deterministic discovered change (see `fake-mcp-refresh.ts`)

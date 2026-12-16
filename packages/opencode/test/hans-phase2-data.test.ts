@@ -88,6 +88,8 @@ describe("Hans phase-2 jobs, worktrees and search", () => {
       {
         id: "job_2",
         sessionID: "s1",
+        // Hans records the subagent job against the child session itself.
+        childSessionID: "s1",
         kind: "subagent",
         status: "running",
         title: "Build agent",

@@ -9,6 +9,7 @@ import type {
   CustomRule,
   CreateWorktreeRequest,
   FormAnswer,
+  McpServerEvents,
   McpServerTestResult,
   McpServerTools,
   McpToolPolicy,
@@ -37,6 +38,7 @@ import {
 import { normalizeApps, toggleHansApp } from "./hans-mcp"
 import {
   approveHansMcpTools,
+  listHansMcpServerEvents,
   listHansMcpTools,
   refreshHansMcpTools,
   runHansMcpTool,
@@ -183,6 +185,10 @@ export class HansPhase2Surface extends HansStubSurface {
 
   async listMcpTools(name: string): Promise<McpServerTools> {
     return listHansMcpTools(this.client, name)
+  }
+
+  async listMcpServerEvents(name: string): Promise<McpServerEvents> {
+    return listHansMcpServerEvents(this.client, name)
   }
 
   async refreshMcpTools(name: string): Promise<McpServerTools> {

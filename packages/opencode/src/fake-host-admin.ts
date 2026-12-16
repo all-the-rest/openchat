@@ -37,6 +37,11 @@ export class FakeHostSwitch extends FakeHostSwitchCore implements ChatBackend {
     return this.backend.listMcpTools(name)
   }
 
+  async listMcpServerEvents(name: string): ReturnType<ChatBackend["listMcpServerEvents"]> {
+    this.guard()
+    return this.backend.listMcpServerEvents(name)
+  }
+
   async refreshMcpTools(name: string): ReturnType<ChatBackend["refreshMcpTools"]> {
     this.guard()
     return this.backend.refreshMcpTools(name)

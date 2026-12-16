@@ -18,6 +18,7 @@ import type {
   FormRequest,
   InboxEntry,
   McpServerTestResult,
+  McpServerEvents,
   McpServerTools,
   McpToolPolicy,
   McpToolRunResult,
@@ -31,7 +32,6 @@ import type {
   ProviderOAuthAttempt,
   RunMcpToolRequest,
   Schedule,
-  ScheduleEnds,
   SearchHit,
   SearchSource,
   ServerInfo,
@@ -42,6 +42,7 @@ import type {
   UpdateCustomRuleRequest,
   WorktreeInfo,
 } from "@openchat/contracts"
+import type { CreateScheduleInput } from "./schedule-input"
 
 export { BackendError } from "./errors"
 export type { BackendErrorCode } from "./errors"
@@ -113,14 +114,6 @@ export interface ProviderAttemptInput {
 export interface SessionFlags {
   pinned?: boolean
   archived?: boolean
-}
-
-export interface CreateScheduleInput {
-  sessionID: string
-  /** 1–4000 characters, validated by the route. */
-  prompt: string
-  /** One-shot end condition: fire after a duration or at an instant. */
-  ends: ScheduleEnds
 }
 
 export interface SearchInput {
@@ -289,6 +282,9 @@ export interface ChatBackend {
   /** Tool inventory with policy state of one server. Throws `unsupported`
    * on hosts with no per-tool surface (live OpenCode). */
   listMcpTools(name: string): Promise<McpServerTools>
+  /** Push-event types one server offers, for event-triggered schedules.
+   * Throws `unsupported` on hosts without event discovery (live OpenCode). */
+  listMcpServerEvents(name: string): Promise<McpServerEvents>
   /** Re-discovers one server's tools; changed/new tools come back pending
    * review, never silently enabled. Answers the refreshed detail. */
   refreshMcpTools(name: string): Promise<McpServerTools>
@@ -359,6 +355,7 @@ export interface ChatBackend {
   subscribe(signal?: AbortSignal): AsyncIterable<EventEnvelope>
 }
 
+export type { CreateScheduleInput } from "./schedule-input"
 export { isFakeScenario, resolveScenario } from "./scenarios"
 export { FakeBackend } from "./fake"
 export type { FakeBackendOptions, RecordedPrompt } from "./fake"

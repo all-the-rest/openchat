@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
-import type { BackgroundJob, Schedule } from "@openchat/contracts"
+import type { Schedule } from "@openchat/contracts"
 import type { JobInfo, OpenCodeClient, ScheduleInfo } from "@opencode/client"
-import { BackendError, FakeBackend } from "../src"
+import { BackendError } from "../src"
 import { LiveBackend } from "../src/live"
 import { mapScheduleError, normalizeJob, normalizeSchedule } from "../src/live-tasks"
 
@@ -111,6 +111,9 @@ describe("live schedule mapping", () => {
       title: "Weekly summary",
       prompt: "Summarise the week",
       status: "paused",
+      timezone: "UTC",
+      triggerKind: "every",
+      triggerDetail: "1 day",
       nextRunAt: 5_000,
       endsAt: 9_000,
       runCount: 2,
@@ -178,8 +181,65 @@ describe("live schedule mapping", () => {
     expect(rows.map((job) => job.status)).toEqual(["completed", "running", "error"])
     expect(rows[1]?.title).toBe("pnpm test")
     expect(rows[2]?.finished).toBe(400)
-    expect(JSON.stringify(rows)).not.toContain("childSessionID")
+    // The subagent child's own conversation is a contract field now; the
+    // host-only payloads (image path, shell id) still never cross.
+    expect(rows[0]?.childSessionID).toBe("ses_child")
+    expect(rows[1]?.childSessionID).toBeUndefined()
+    // A blank host child id is dropped, never carried as a steer target.
+    const blank = normalizeJob({
+      ...(HOST_JOBS[0] as object),
+      childSessionID: "   ",
+    } as unknown as JobInfo)
+    expect(blank.childSessionID).toBeUndefined()
+    const missing = normalizeJob({
+      ...(HOST_JOBS[0] as object),
+      childSessionID: undefined,
+    } as unknown as JobInfo)
+    expect(missing.childSessionID).toBeUndefined()
     expect(JSON.stringify(rows)).not.toContain("/workspace/out.png")
+    expect(JSON.stringify(rows)).not.toContain("sh_1")
+  })
+
+  it("maps every/cron timings, timezone and end date onto the host create", async () => {
+    const { client, create } = stubClient()
+    const backend = backendWith(client)
+    await backend.createSchedule({
+      sessionID: "ses_one",
+      prompt: "Recurring",
+      every: "1 hour",
+      timezone: "+02:00",
+      endDate: "2027-01-01T00:00",
+    })
+    expect(create).toHaveBeenCalledWith({
+      sessionID: "ses_one",
+      prompt: "Recurring",
+      when: { type: "every", every: "1 hour", tz: "+02:00" },
+      ends: { at: "2027-01-01T00:00" },
+    })
+    await backend.createSchedule({
+      sessionID: "ses_one",
+      prompt: "Cron",
+      cron: "0 9 * * 1",
+      timezone: "UTC",
+    })
+    expect(create).toHaveBeenLastCalledWith({
+      sessionID: "ses_one",
+      prompt: "Cron",
+      when: { type: "cron", cron: "0 9 * * 1", tz: "UTC" },
+    })
+  })
+
+  it("refuses event timings on the live host instead of dropping them", async () => {
+    const { client, create } = stubClient()
+    const failure = await backendWith(client)
+      .createSchedule({
+        sessionID: "ses_one",
+        prompt: "On ping",
+        event: { server: "web", event: "ping" },
+      })
+      .catch((error: unknown) => error)
+    expect((failure as BackendError).code).toBe("unsupported")
+    expect(create).not.toHaveBeenCalled()
   })
 
   it("reads the flat job list", async () => {
@@ -209,71 +269,5 @@ describe("live schedule errors", () => {
     const failure = await backendWith(client).pauseSchedule("sch_host").catch((error: unknown) => error)
     expect(failure).toBeInstanceOf(BackendError)
     expect((failure as BackendError).code).toBe("not_found")
-  })
-})
-
-describe("fake task store", () => {
-  const makeBackend = (seedJobs: readonly BackgroundJob[] = []) =>
-    new FakeBackend({ delayMs: 0, now: () => 1_000, seedJobs })
-
-  it("creates, lists, pauses, resumes and deletes against the injected clock", async () => {
-    const backend = makeBackend()
-    await backend.createSession({ title: "Notes", directory: WORKSPACE })
-
-    const created = await backend.createSchedule({
-      sessionID: "ses_1",
-      prompt: "Summarise the notes",
-      ends: { after: "15 minutes" },
-    })
-    expect(created).toMatchObject({
-      id: "sch_1",
-      status: "active",
-      runCount: 0,
-      created: 1_000,
-      nextRunAt: 1_000 + 15 * 60_000,
-    })
-    expect((await backend.listSchedules("ses_1"))[0]).toEqual(created)
-
-    expect((await backend.pauseSchedule("sch_1")).status).toBe("paused")
-    expect((await backend.listSchedules("ses_1"))[0]?.status).toBe("paused")
-    expect((await backend.resumeSchedule("sch_1")).status).toBe("active")
-    await backend.deleteSchedule("sch_1")
-    expect(await backend.listSchedules("ses_1")).toEqual([])
-  })
-
-  it("keeps schedules of different sessions separate", async () => {
-    const backend = makeBackend()
-    await backend.createSession({ title: "A", directory: WORKSPACE })
-    await backend.createSession({ title: "B", directory: WORKSPACE })
-    await backend.createSchedule({ sessionID: "ses_1", prompt: "one", ends: { after: "5 minutes" } })
-    await backend.createSchedule({ sessionID: "ses_2", prompt: "two", ends: { after: "5 minutes" } })
-    expect((await backend.listSchedules("ses_1")).map((row) => row.prompt)).toEqual(["one"])
-  })
-
-  it("refuses an unknown session and an unknown id", async () => {
-    const backend = makeBackend()
-    const noSession = await backend
-      .createSchedule({ sessionID: "ses_missing", prompt: "x", ends: { after: "5 minutes" } })
-      .catch((error: unknown) => error)
-    expect((noSession as BackendError).code).toBe("not_found")
-
-    for (const action of [
-      () => backend.pauseSchedule("sch_missing"),
-      () => backend.resumeSchedule("sch_missing"),
-      () => backend.deleteSchedule("sch_missing"),
-    ]) {
-      const failure = await action().catch((error: unknown) => error)
-      expect((failure as BackendError).code).toBe("not_found")
-    }
-  })
-
-  it("lists seeded jobs with running ones first", async () => {
-    const backend = makeBackend(HOST_JOBS.map((job) => normalizeJob(job as unknown as JobInfo)))
-    const jobs = await backend.listJobs()
-    expect(jobs.map((job) => job.status)).toEqual(["running", "completed", "error"])
-    // The store returns copies, so a caller cannot mutate its fixture.
-    const first = jobs[0]
-    if (first) first.status = "cancelled"
-    expect((await backend.listJobs())[0]?.status).toBe("running")
   })
 })

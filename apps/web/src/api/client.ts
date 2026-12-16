@@ -2,10 +2,10 @@ import { mcpAppEndpoints } from "./mcpApps"
 import { policyEndpoints } from "./policy"
 import { providerEndpoints } from "./providers"
 import { worktreeEndpoints } from "./worktrees"
+import { taskEndpoints } from "./tasks"
 import type {
   AppsResponse,
   ArtifactResponse,
-  BackgroundJob,
   ChatFileInfo,
   ChatFilesResponse,
   CodeStatusResponse,
@@ -24,9 +24,7 @@ import type {
   PermissionRequest,
   PromptRequest,
   PromptResponse,
-  AutomationRun,
-  Schedule,
-  ScheduleEnds,
+  McpServerEvents,
   SearchResponse,
   SearchSource,
   SessionInfo,
@@ -56,13 +54,12 @@ const appPath = (name: string) => `/api/apps/${encodeURIComponent(name)}`
 
 const artifactPath = (id: string) => `/api/artifacts/${encodeURIComponent(id)}`
 
-const schedulePath = (id: string) => `/api/schedules/${encodeURIComponent(id)}`
-
 export const api = {
   ...providerEndpoints(request),
   ...worktreeEndpoints(request),
   ...mcpAppEndpoints(request),
   ...policyEndpoints(request),
+  ...taskEndpoints(request),
 
   me(): Promise<LoginResponse> {
     return request<LoginResponse>("/api/auth/me")
@@ -116,6 +113,11 @@ export const api = {
   /** The workspace's MCP servers and skills, plus the capability flag. */
   apps(): Promise<AppsResponse> {
     return request<AppsResponse>("/api/apps")
+  },
+
+  /** Push-event types one server offers; listing starts no monitoring. */
+  listServerEvents(name: string): Promise<McpServerEvents> {
+    return request<McpServerEvents>(`${appPath(name)}/events`)
   },
 
   /** Asks the host to connect a server; the BFF replies with 204 and no body. */
@@ -327,57 +329,6 @@ export const api = {
       method: "POST",
       body: JSON.stringify({ id }),
     })
-  },
-
-  /** Schedules of one session; the host API requires the session id. */
-  async listSchedules(sessionID: string): Promise<Schedule[]> {
-    const body = await request<unknown>(`${sessionPath(sessionID)}/schedules`)
-    return unwrapList<Schedule>(body, "schedules")
-  },
-
-  createSchedule(
-    sessionID: string,
-    input: { prompt: string; ends: ScheduleEnds },
-  ): Promise<Schedule> {
-    return request<Schedule>(`${sessionPath(sessionID)}/schedules`, {
-      method: "POST",
-      body: JSON.stringify(input),
-    })
-  },
-
-  pauseSchedule(id: string): Promise<Schedule> {
-    return request<Schedule>(`${schedulePath(id)}/pause`, {
-      method: "POST",
-      body: JSON.stringify({}),
-    })
-  },
-
-  resumeSchedule(id: string): Promise<Schedule> {
-    return request<Schedule>(`${schedulePath(id)}/resume`, {
-      method: "POST",
-      body: JSON.stringify({}),
-    })
-  },
-
-  /** Run history of one schedule, newest first; hosts without history answer 501. */
-  async listScheduleRuns(id: string, limit?: number): Promise<AutomationRun[]> {
-    const query = limit === undefined ? "" : `?limit=${limit}`
-    const body = await request<unknown>(`${schedulePath(id)}/runs${query}`)
-    return unwrapList<AutomationRun>(body, "runs")
-  },
-
-  deleteSchedule(id: string): Promise<void> {
-    return request<void>(schedulePath(id), {
-      method: "DELETE",
-      // The BFF requires a JSON content type on state-changing requests.
-      body: JSON.stringify({}),
-    })
-  },
-
-  /** Running and finished jobs, flat; the UI orders running ones first. */
-  async jobs(): Promise<BackgroundJob[]> {
-    const body = await request<unknown>("/api/jobs")
-    return unwrapList<BackgroundJob>(body, "jobs")
   },
 
   /**

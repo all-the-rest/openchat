@@ -40,13 +40,25 @@ function scheduleStatus(value: unknown): ScheduleStatus {
   return oneOf(value, SCHEDULE_STATUSES) ?? "active"
 }
 
-/** A one-shot delay or instant, derived from the validated form's end condition. */
-export function scheduleWhen(
-  ends: ScheduleEnds,
-): { type: "in"; in: string } | { type: "at"; at: string } {
-  if (ends.after !== undefined) return { type: "in", in: ends.after }
-  if (ends.at !== undefined) return { type: "at", at: ends.at }
-  throw new BackendError("invalid", "A schedule needs an end condition")
+export type LiveScheduleWhen =
+  | { type: "in"; in: string; tz?: string }
+  | { type: "at"; at: string; tz?: string }
+  | { type: "every"; every: string; tz?: string }
+  | { type: "cron"; cron: string; tz?: string }
+
+/** The host `when` for a validated timing, with the contract timezone when set. */
+export function scheduleWhen(input: {
+  ends?: ScheduleEnds
+  every?: string
+  cron?: string
+  timezone?: string
+}): LiveScheduleWhen {
+  const tz = input.timezone === undefined ? {} : { tz: input.timezone }
+  if (input.ends?.after !== undefined) return { type: "in", in: input.ends.after, ...tz }
+  if (input.ends?.at !== undefined) return { type: "at", at: input.ends.at, ...tz }
+  if (input.every !== undefined) return { type: "every", every: input.every, ...tz }
+  if (input.cron !== undefined) return { type: "cron", cron: input.cron, ...tz }
+  throw new BackendError("invalid", "A schedule needs a timing")
 }
 
 export function normalizeSchedule(info: ScheduleInfo): Schedule {
@@ -63,6 +75,17 @@ export function normalizeSchedule(info: ScheduleInfo): Schedule {
     runCount: epoch(info.runCount) ?? 0,
     created: epoch(info.time?.created) ?? 0,
     updated: epoch(info.time?.updated) ?? 0,
+  }
+  const timezone = text(info.tz, 16)
+  if (timezone !== undefined) schedule.timezone = timezone
+  const whenType = (info.when as { type?: unknown } | undefined)?.type
+  if (whenType === "every" || whenType === "cron") {
+    schedule.triggerKind = whenType
+    const when = info.when as { every?: unknown; cron?: unknown }
+    const detail = text(whenType === "every" ? when.every : when.cron, 64)
+    if (detail !== undefined) schedule.triggerDetail = detail
+  } else if (whenType === "in" || whenType === "at") {
+    schedule.triggerKind = "once"
   }
   const nextRunAt = epoch(info.nextDueAt)
   if (nextRunAt !== undefined) schedule.nextRunAt = nextRunAt
@@ -100,6 +123,12 @@ export function normalizeJob(info: JobInfo): BackgroundJob {
     started: epoch(info.time?.started) ?? 0,
   }
   if (title !== undefined) job.title = title
+  // The subagent job's own conversation is the child session; the spawning
+  // session stays in `sessionID` (its parent link resolves from there).
+  if (info.kind === "subagent") {
+    const child = text(info.childSessionID, 200)
+    if (child !== undefined) job.childSessionID = child
+  }
   const finished = epoch(info.time?.completed)
   if (finished !== undefined) job.finished = finished
   return job

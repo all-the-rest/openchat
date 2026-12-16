@@ -199,6 +199,7 @@ describe("HansBackend schedules on automations", () => {
       title: "Check inbox",
       prompt: "Check inbox",
       status: "active",
+      triggerKind: "once",
       nextRunAt: 1_900_000,
       endsAt: 2_000_000,
       runCount: 2,
@@ -255,6 +256,79 @@ describe("HansBackend schedules on automations", () => {
     await backend.deleteSchedule("aut-1")
     expect(calls.at(-1)?.method).toBe("DELETE")
     expect(calls.at(-1)?.url).toBe("http://hans.internal:8787/api/automations/aut-1")
+  })
+
+  it("creates every/cron/event automations with tz and expires forwarded", async () => {
+    const { backend, calls } = hansBackend((call) => {
+      if (call.method === "GET" && call.url.endsWith("/api/automations")) {
+        return jsonResponse({
+          data: [
+            {
+              ...AUTOMATION,
+              id: "rec",
+              tz: "+02:00",
+              trigger: { type: "every", seconds: 3600 },
+              nextDueAt: 4_600_000,
+              expiresAt: 9_000_000,
+            },
+            {
+              ...AUTOMATION,
+              id: "evt",
+              trigger: { type: "event", server: "web", event: "ping" },
+              nextDueAt: null,
+            },
+          ],
+        })
+      }
+      if (call.method === "POST" && call.url.endsWith("/api/automations")) {
+        return jsonResponse(AUTOMATION, 201)
+      }
+      return jsonResponse({}, 404)
+    }, { now: () => 1_000_000 })
+
+    const listed = await backend.listSchedules("s1")
+    expect(listed[0]).toMatchObject({
+      id: "rec", timezone: "+02:00", triggerKind: "every", triggerDetail: "3600s", endsAt: 9_000_000,
+    })
+    expect(listed[1]).toMatchObject({
+      id: "evt", triggerKind: "event", triggerDetail: "web:ping",
+    })
+    expect(listed[1]?.nextRunAt).toBeUndefined()
+
+    await backend.createSchedule({
+      sessionID: "s1", prompt: "Hourly", every: "1 hour", timezone: "+02:00",
+      endDate: "2027-01-01T00:00",
+    })
+    const everyCall = calls.filter(
+      (call) => call.method === "POST" && call.url.endsWith("/api/automations"),
+    ).at(-1)
+    expect(everyCall?.body).toEqual({
+      name: "Hourly",
+      sessionId: "s1",
+      trigger: { type: "every", seconds: 3600 },
+      action: { type: "prompt", prompt: "Hourly" },
+      tz: "+02:00",
+      expires: new Date(Date.parse("2027-01-01T00:00")).toISOString(),
+    })
+
+    await backend.createSchedule({
+      sessionID: "s1", prompt: "Weekday", cron: "0 9 * * 1-5", timezone: "UTC",
+    })
+    expect(calls.filter(
+      (call) => call.method === "POST" && call.url.endsWith("/api/automations"),
+    ).at(-1)?.body).toMatchObject({
+      trigger: { type: "cron", expr: "0 9 * * 1-5" },
+      tz: "UTC",
+    })
+
+    await backend.createSchedule({
+      sessionID: "s1", prompt: "On ping", event: { server: "filesystem", event: "file-changed" },
+    })
+    expect(calls.filter(
+      (call) => call.method === "POST" && call.url.endsWith("/api/automations"),
+    ).at(-1)?.body).toMatchObject({
+      trigger: { type: "event", server: "filesystem", event: "file-changed" },
+    })
   })
 
   it("maps disabled automations (403) to unsupported", async () => {

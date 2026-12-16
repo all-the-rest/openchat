@@ -1,5 +1,7 @@
 import type {
   ApproveMcpToolsRequest,
+  McpServerEvent,
+  McpServerEvents,
   McpServerTools,
   McpToolMode,
   McpToolPolicy,
@@ -171,6 +173,97 @@ export async function listHansMcpTools(
     `/api/mcp/servers/${encodeURIComponent(server)}`,
   )
   return requiredDetail(raw, server, client.sanitize)
+}
+
+const MAX_EVENTS = 256
+const MAX_EVENT_NAME = 256
+
+/** Maps one Hans event-discovery row; rows without a usable name are skipped. */
+export function normalizeMcpServerEvent(
+  raw: unknown,
+  sanitize: Sanitize = identitySanitize,
+): McpServerEvent | null {
+  const record = asRecord(raw)
+  if (!record) return null
+  const rawName = idText(record.name)
+  if (!rawName) return null
+  const name = sanitize(rawName)
+  if (!name || name.length > MAX_EVENT_NAME) return null
+  const delivery: string[] = []
+  if (Array.isArray(record.delivery)) {
+    for (const item of record.delivery) {
+      if (delivery.length >= 16) break
+      const clean = cleanBounded(item, 40, sanitize)
+      if (clean) delivery.push(clean)
+    }
+  }
+  // `requiresArgs` from the schema's `required` list only: Hans validates
+  // trigger args against inputSchema at creation, and the schema itself
+  // (which may embed descriptions/values) never crosses into the contract.
+  const schema = asRecord(record.inputSchema)
+  const required = schema?.required
+  const requiresArgs = Array.isArray(required) && required.length > 0
+  return {
+    name,
+    description: cleanBounded(record.description, MAX_DESCRIPTION, sanitize) ?? null,
+    delivery,
+    requiresArgs,
+  }
+}
+
+/** Maps the Hans events-discovery body; schemas never cross into the contract. */
+export function normalizeMcpServerEvents(
+  raw: unknown,
+  fallbackName: string,
+  sanitize: Sanitize = identitySanitize,
+): McpServerEvents | null {
+  const record = asRecord(raw)
+  if (!record) return null
+  const rawName = idText(record.name) ?? idText(record.server) ?? fallbackName
+  const name = cleanBounded(rawName, MAX_SERVER_NAME, sanitize) ?? sanitize(fallbackName)
+  if (!name) return null
+  const events: McpServerEvent[] = []
+  if (Array.isArray(record.events)) {
+    for (const item of record.events) {
+      if (events.length >= MAX_EVENTS) break
+      const event = normalizeMcpServerEvent(item, sanitize)
+      if (event) events.push(event)
+    }
+  }
+  return {
+    name,
+    status: cleanBounded(record.status, 40, sanitize) ?? "unknown",
+    eventsCapable: record.eventsCapable === true,
+    events,
+  }
+}
+
+/**
+ * Hans event discovery (`GET /api/mcp/servers/:name/events`): fail-closed
+ * host-side (403 while automations are disabled maps to `unsupported` like
+ * the other automation routes; unknown/foreign servers keep Hans' 404).
+ */
+export async function listHansMcpServerEvents(
+  client: HansClient,
+  name: string,
+): Promise<McpServerEvents> {
+  const server = requireAppName(name)
+  const raw = await client.requestJson<unknown>(
+    "GET",
+    `/api/mcp/servers/${encodeURIComponent(server)}/events`,
+  ).catch((error: unknown) => {
+    // The disabled-automations 403 is the only body Hans documents here;
+    // keep its fixed wording out of the contract like the schedule routes.
+    if (error instanceof HansHttpError && error.status === 403) {
+      throw new BackendError("unsupported", "Hans automations are disabled")
+    }
+    throw error
+  })
+  const events = normalizeMcpServerEvents(raw, server, client.sanitize)
+  if (!events) {
+    throw new BackendError("unavailable", "Hans backend returned an invalid MCP event discovery")
+  }
+  return events
 }
 
 export async function refreshHansMcpTools(

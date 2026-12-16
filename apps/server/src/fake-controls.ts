@@ -1,4 +1,5 @@
 import type { Hono } from "hono"
+import type { BackgroundJob } from "@openchat/contracts"
 import { FakeBackend, FakeHostSwitch } from "@openchat/opencode"
 import type { ChatBackend } from "@openchat/opencode"
 import type { AppEnv } from "./app"
@@ -79,5 +80,58 @@ export function registerFakeControlsRoutes(app: Hono<AppEnv>, backend: ChatBacke
     const fake = probe(backend)
     if (!fake) return jsonError(c, 404, "not_found", "No fake backend is attached")
     return c.json(await fake.askPermission(sessionID, tool, action))
+  })
+
+  // Deterministic job row for Activity E2E (fake mode only): the body is one
+  // contract job; unknown shapes are rejected before touching the store.
+  app.post("/api/__fake/job", async (c) => {
+    c.header("Cache-Control", "no-store")
+    const body = await readJson(c)
+    if (body === BODY_TOO_LARGE) return payloadTooLarge(c)
+    if (body === INVALID_JSON) {
+      return jsonError(c, 400, "invalid_request", "Invalid JSON body")
+    }
+    const record = body !== null && typeof body === "object"
+      ? (body as Record<string, unknown>)
+      : {}
+    const kinds = ["shell", "subagent", "image"]
+    const statuses = ["running", "completed", "error", "cancelled"]
+    const id = text(record.id)
+    const sessionID = text(record.sessionID)
+    const kind = typeof record.kind === "string" && kinds.includes(record.kind) ? record.kind : null
+    const status = typeof record.status === "string" && statuses.includes(record.status)
+      ? record.status
+      : null
+    const started = typeof record.started === "number" && Number.isFinite(record.started)
+      ? record.started
+      : null
+    const finished = typeof record.finished === "number" && Number.isFinite(record.finished)
+      ? record.finished
+      : undefined
+    const bounded = (value: string | null): value is string =>
+      value !== null && value.length <= 256
+    if (
+      !bounded(id) || !bounded(sessionID) || !kind || !status || started === null || started < 0 ||
+      (finished !== undefined && (finished < 0 || (started !== null && finished < started))) ||
+      (text(record.title) !== null && !bounded(text(record.title))) ||
+      (text(record.childSessionID) !== null && !bounded(text(record.childSessionID)))
+    ) {
+      return jsonError(c, 400, "invalid_request", "id, sessionID, kind, status and started are required and must be in range")
+    }
+    const fake = probe(backend)
+    if (!fake) return jsonError(c, 404, "not_found", "No fake backend is attached")
+    const job: BackgroundJob = {
+      id,
+      sessionID,
+      kind: kind as BackgroundJob["kind"],
+      status: status as BackgroundJob["status"],
+      started,
+      ...(text(record.title) ? { title: text(record.title) as string } : {}),
+      ...(typeof record.finished === "number" && Number.isFinite(record.finished)
+        ? { finished: record.finished }
+        : {}),
+      ...(text(record.childSessionID) ? { childSessionID: text(record.childSessionID) as string } : {}),
+    }
+    return c.json(fake.seedJob(job), 201)
   })
 }

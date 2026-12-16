@@ -3,23 +3,32 @@ import type { BackgroundJob, Schedule, SessionInfo } from "@openchat/contracts"
 import { api } from "../api/client"
 import { ErrorBanner } from "../components/ErrorBanner"
 import { useT } from "../i18n/provider"
-import { JobList } from "./JobList"
+import { ActivityList } from "./ActivityList"
 import { ScheduleList } from "./ScheduleList"
 
 type LoadStatus = "loading" | "ready" | "error"
 
+/** Silent reload cadence for jobs/schedules: no job events exist host-side. */
+export const TASKS_POLL_INTERVAL_MS = 30_000
+
 /**
  * `/tasks` — the task board from spec 06. Schedules are listed per session
  * because the host API requires a session id; jobs are already flat. The page
- * states that schedules run on the server, independent of this browser.
+ * states that schedules run on the server, independent of this browser, and
+ * re-reads silently every 30 s (a failed silent re-read keeps the rows and
+ * marks them stale instead of freezing silently).
  */
 export function TasksPage() {
   const t = useT()
   const [status, setStatus] = useState<LoadStatus>("loading")
+  const [stale, setStale] = useState(false)
   const [sessions, setSessions] = useState<SessionInfo[]>([])
   const [schedules, setSchedules] = useState<Schedule[]>([])
   const [jobs, setJobs] = useState<BackgroundJob[]>([])
+  const [waitingSessionIDs, setWaitingSessionIDs] = useState<ReadonlySet<string>>(new Set())
+  const [waitingKnown, setWaitingKnown] = useState(false)
   const alive = useRef(true)
+  const readyRef = useRef(false)
 
   useEffect(() => {
     alive.current = true
@@ -38,14 +47,41 @@ export function TasksPage() {
       setSchedules(grouped.flat())
       setJobs(jobRows)
       setStatus("ready")
+      setStale(false)
+      readyRef.current = true
     } catch {
       if (!alive.current) return
-      setStatus("error")
+      // A failed silent reload keeps the rows on screen and says so; only an
+      // initial/manual load failure replaces the page with an error state.
+      if (silent && readyRef.current) {
+        setStale(true)
+      } else {
+        setStatus("error")
+      }
+    }
+    // Waiting-for-approval cross-reference (#73 queue): a failed read makes
+    // the waiting state unknown (not silently empty or stale) — Activity
+    // shows the unknown note and omits waiting assertions until a read
+    // succeeds again. The queue itself stays authoritative.
+    try {
+      const approvals = await api.pendingApprovals()
+      if (!alive.current) return
+      setWaitingSessionIDs(new Set(approvals.requests.map((request) => request.sessionID)))
+      setWaitingKnown(true)
+    } catch {
+      if (alive.current) setWaitingKnown(false)
     }
   }, [])
 
   useEffect(() => {
     void load(false)
+  }, [load])
+
+  useEffect(() => {
+    const timer = setInterval(() => {
+      if (readyRef.current) void load(true)
+    }, TASKS_POLL_INTERVAL_MS)
+    return () => clearInterval(timer)
   }, [load])
 
   return (
@@ -86,14 +122,23 @@ export function TasksPage() {
             <ScheduleList
               sessions={sessions}
               schedules={schedules}
+              stale={stale}
               onChanged={() => load(true)}
             />
-            <section aria-labelledby="tasks-jobs-heading" data-testid="tasks-jobs">
-              <h2 id="tasks-jobs-heading" className="text-base font-semibold">
-                {t("tasks.jobs")}
+            <section aria-labelledby="tasks-activity-heading" data-testid="tasks-activity-section">
+              <h2 id="tasks-activity-heading" className="text-base font-semibold">
+                {t("tasks.activity.title")}
               </h2>
+              <p className="mt-1 text-sm text-muted">{t("tasks.activity.description")}</p>
               <div className="mt-2">
-                <JobList jobs={jobs} />
+                <ActivityList
+                  jobs={jobs}
+                  sessions={sessions}
+                  waitingSessionIDs={waitingSessionIDs}
+                  waitingKnown={waitingKnown}
+                  stale={stale}
+                  onChanged={() => load(true)}
+                />
               </div>
             </section>
           </>
