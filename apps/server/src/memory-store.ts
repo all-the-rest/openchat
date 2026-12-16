@@ -235,9 +235,10 @@ export function createMemoryStore(options: MemoryStoreOptions) {
         ...(prepared.reason !== undefined ? { reason: prepared.reason } : {}),
       }
       const next: MemoryFact = { ...base, checksum: digest(base) }
-      // Both rows record the actor of the change that replaced the old fact;
-      // the retired row keeps its own earlier reason (if any).
-      const retired = withChecksum({ ...old, status: "superseded", actor })
+      // The superseding row records the actor of the change that replaced the
+      // old fact; the retired row keeps its original writer actor (if any)
+      // and its own earlier reason (if any).
+      const retired = withChecksum({ ...old, status: "superseded" })
       records.push(retired, next)
       result.push(next)
       auditEntries.push([old.id, next.id])

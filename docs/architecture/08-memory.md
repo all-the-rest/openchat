@@ -586,7 +586,8 @@ coincidence.
   `source {sessionID, messageID, at}`, `trust (explicit | observed | inferred)`,
   `status (active | superseded | expired | deleted)`, `supersedes[]`,
   `createdAt`, `lastConfirmedAt`, `expiresAt`, `actor?`, `reason?`, `checksum`.
-  `actor` is stamped from the mutating op (creation/update) and `reason` is an
+  `actor` is stamped from the mutating op (creation/update; a retired row
+  keeps its earlier actor) and `reason` is an
   optional, bounded, sanitized supersession reason recorded on the superseding
   fact (`#100`); legacy rows without either field stay readable and keep their
   original checksum, while new rows include present fields in the digest.
@@ -723,8 +724,9 @@ a route**. Realistic routes, all version-pinned:
   (`docs/research/agent-memory.md:48, 259-260`). The optional reason is stored
   on the superseding fact (trimmed, bounded, clean-room filtered) and shown in
   the `/memory` chain; `reason` is ignored on confirm-only updates (no new
-  superseding fact). Each written/update record carries a fact-level `actor`
-  stamped from the op actor, so provenance survives audit-tail rotation;
+  superseding fact). Each written/superseding/confirm-only record carries a
+  fact-level `actor` stamped from the op actor (retired rows keep their
+  earlier actor), so provenance survives audit-tail rotation;
   legacy rows without `actor` fall back to the exact-pair audit attribution.
   Client-supplied actor fields in entries/updates are not accepted.
 - **TTL:** `inferred`/`observed` facts expire after 90 days, `explicit` owner

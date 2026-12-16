@@ -96,7 +96,7 @@ describe("memory provenance: store", () => {
     expect(next.checksum).toBe(digest(restOf(next)))
     const facts = store.facts()
     expect(facts.find((fact) => fact.id === old.id)?.status).toBe("superseded")
-    expect(facts.find((fact) => fact.id === old.id)?.actor).toBe("curator")
+    expect(facts.find((fact) => fact.id === old.id)?.actor).toBe("agent")
     expect(facts.find((fact) => fact.id === old.id)?.reason).toBeUndefined()
   })
 
@@ -157,7 +157,7 @@ describe("memory provenance: store", () => {
     const next = store.update([{ id: legacy.id, text: "Updated legacy", reason: "Newer fact" }], "owner")[0]!
     const retired = store.facts().find((fact) => fact.id === legacy.id)!
     expect(retired.status).toBe("superseded")
-    expect(retired.actor).toBe("owner")
+    expect(retired.actor).toBeUndefined()
     expect(retired.reason).toBeUndefined()
     expect(retired.checksum).toBe(digest(restOf(retired)))
     expect(next.actor).toBe("owner")
@@ -186,7 +186,7 @@ describe("memory provenance: routes and export", () => {
     const fetched = await json<MemoryOpResult>(
       await post(server, { op: "get", ids: [id, next.id] }),
     )
-    expect(fetched.facts?.find((fact) => fact.id === id)?.actor).toBe("curator")
+    expect(fetched.facts?.find((fact) => fact.id === id)?.actor).toBe("agent")
     expect(fetched.facts?.find((fact) => fact.id === next.id)?.actor).toBe("curator")
     expect(memoryUpdateInputSchema.parse({
       id: "mem_x", reason: "why", actor: "spoofed",
@@ -223,7 +223,7 @@ describe("memory provenance: routes and export", () => {
     const listed = await json<{ facts: MemoryFact[] }>(
       await server.app.request("/api/memory", { headers: { cookie } }),
     )
-    expect(listed.facts.find((entry) => entry.id === id)?.actor).toBe("owner")
+    expect(listed.facts.find((entry) => entry.id === id)?.actor).toBe("agent")
   })
 
   it("rejects an unknown actor field and an invalid reason on the owner PATCH", async () => {

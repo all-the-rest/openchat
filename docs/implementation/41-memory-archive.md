@@ -17,7 +17,7 @@ hosts differ only in index injection (below). The MCP thin client is
 | Surface | Contract / port | BFF | MCP tool | Hosts (fake / live / Hans) |
 | --- | --- | --- | --- | --- |
 | Fact fields | `MemoryFact {id,kind,text,topic,tags,source{sessionID,messageID,at},trust,status,supersedes[],createdAt,lastConfirmedAt,expiresAt?,actor?,reason?,checksum}` (`memory.ts`) | same shape on disk (`facts.jsonl`, last row per id wins); legacy rows without `actor`/`reason` stay valid with their old digests, new rows include present fields in the checksum | forwards entries verbatim | host-independent |
-| Actor | optional fact-level `actor` stamped from the mutating op (write/update); `MemoryAuditEntry.actor` remains a free string | fact actor on new/retired/superseding (and confirm-only rewritten) records; public routes stamp the signed-in user or `owner`, the store stamps `system` for corruption notices; client-supplied input `actor` is ignored/rejected | forces `actor:"agent"` on every mutating op, unstoppable by args (`tool.ts:40,63-71`) | no host emits actor; the internal route accepts any actor ≤120 chars from the token holder |
+| Actor | optional fact-level `actor` stamped from the mutating op (write/update); `MemoryAuditEntry.actor` remains a free string | fact actor on written/superseding (and confirm-only rewritten) records; retired rows keep their earlier actor | public routes stamp the signed-in user or `owner`, the store stamps `system` for corruption notices; client-supplied input `actor` is ignored/rejected | forces `actor:"agent"` on every mutating op, unstoppable by args (`tool.ts:40,63-71`) | no host emits actor; the internal route accepts any actor ≤120 chars from the token holder |
 | Supersession | `supersedes[]` forward links only; optional bounded `reason` on the superseding fact; no `supersededBy` | an edit creates a new id and retires the old row as `superseded`; the new row's `supersedes` unions caller links, the old row's links and the old id; changed updates store a trimmed/sanitized reason (≤500 chars), confirm-only updates ignore `reason` and keep any old one; delete appends a `deleted` tombstone, reason only in audit | `mem_update` exposes optional `reason` (MCP schema maxLength 500) and `mem_delete` stays audit-reason only | host-independent |
 | Expiry | `expiresAt?` optional ISO string | explicit trust never expires unless the caller supplied one; observed/inferred get +90 days, recomputed on every changed update; `expired` is **derived at read time**, never stored (`memory-model.ts:87-93`) | — | host-independent |
 | Filters/search | internal `find` only (active rows, queries/tags/since/limit); no kind/trust/status/topic/actor filter anywhere | public `GET /api/memory` returned every current row unfiltered; reads capped at the newest 20,000 rows, audit at the newest 200 lines | `mem_find` is the active-only lexical search | host-independent |
@@ -151,10 +151,10 @@ hosts differ only in index injection (below). The MCP thin client is
 
 - **Supersession (#100):** a changed update appends two lines — the old row
   retired as `superseded` and a new id whose `supersedes` is the deduped
-  union of caller links, the old row's links and the old id; both rows carry
-  the update actor and recomputed checksums, and the new id carries the
+  union of caller links, the old row's links and the old id; the retired row
+  keeps its earlier actor, the new row carries the update actor and the
   optional trimmed/sanitized `reason` (≤500 chars, clean-room filtered,
-  index delimiters stripped). Confirm-only updates keep the id, renew
+  index delimiters stripped), and both carry recomputed checksums. Confirm-only updates keep the id, renew
   `lastConfirmedAt`/`expiresAt`, preserve any existing `reason`, ignore a
   supplied reason, and stamp the confirming actor. Retrieval (`find`/`get`)
   never renews anything. Legacy rows without `actor`/`reason` stay readable

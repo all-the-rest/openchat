@@ -178,9 +178,10 @@ review-gated fallback: the agent owns content, the owner has the last word.
 
 - **Invalidation before staleness:** when a fact stops being true, retire it
   with a `supersedes[]` link and an optional bounded/sanitized `reason`
-  recorded on the superseding fact; keep both rows. New and retired rows (and
-  confirm-only rewrites) stamp the fact-level `actor` from the operation's
-  actor; client-supplied actor fields are ignored. A confirm-only update keeps
+  recorded on the superseding fact; keep both rows. New/superseding rows
+  (and confirm-only rewrites) stamp the fact-level `actor` from the
+  operation's actor; a retired old row keeps its earlier actor (or stays
+  without one for legacy rows, which use audit-tail fallback); client-supplied actor fields are ignored. A confirm-only update keeps
   the old reason (a supplied reason is ignored, since no superseding fact is
   created). No silent overwrite, no left-to-rot.
 - **TTL:** `inferred`/`observed` expire after 90 days; `explicit` owner facts

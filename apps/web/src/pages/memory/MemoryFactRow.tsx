@@ -307,11 +307,7 @@ export function MemoryFactRow({ fact, actor, supersededBy, nowMs, onChanged, onD
               <button
                 type="button"
                 aria-label={t("memory.action.cancelEdit", { id: fact.id })}
-                onClick={() => {
-                  setEditing(false)
-                  setEditReason("")
-                  pendingEditFocus.current = true
-                }}
+                onClick={() => { setEditing(false); setEditReason(""); pendingEditFocus.current = true }}
                 disabled={busy}
                 className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
               >
@@ -325,10 +321,7 @@ export function MemoryFactRow({ fact, actor, supersededBy, nowMs, onChanged, onD
                 ref={editButtonRef}
                 data-testid="memory-edit"
                 aria-label={t("memory.action.editFact", { id: fact.id })}
-                onClick={() => {
-                  setEditReason("")
-                  setEditing(true)
-                }}
+                onClick={() => { setEditReason(""); setEditing(true) }}
                 className="btn btn-ghost btn-xs"
               >
                 {t("memory.edit")}
