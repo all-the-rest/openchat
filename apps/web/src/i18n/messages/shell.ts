@@ -39,4 +39,12 @@ export const shell = {
   "surface.label": msg({ id: "surface.label", message: "Surface" }),
   "surface.chat": msg({ id: "surface.chat", message: "Chat" }),
   "surface.code": msg({ id: "surface.code", message: "Code" }),
+
+  "notFound.title": msg({ id: "notFound.title", message: "Page not found" }),
+  "notFound.description": msg({
+    id: "notFound.description",
+    message: "The page {path} does not exist or has moved.",
+  }),
+  "notFound.newChat": msg({ id: "notFound.newChat", message: "Start a new chat" }),
+  "notFound.searchChats": msg({ id: "notFound.searchChats", message: "Search chats" }),
 } as const

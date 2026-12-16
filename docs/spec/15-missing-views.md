@@ -187,6 +187,13 @@ mounted.
 390 px and desktop; the primary action lands on `/`; screen-reader page
 title announces the not-found state.
 
+Wave F10 ships this view (`docs/implementation/45-not-found.md`): the
+catch-all sits inside the protected shell (shell mounted, no redirect),
+the nested `/settings/*` catch-all keeps redirecting to the settings
+overview, and an unauthenticated unknown deep link round-trips through
+login back to the view at its original URL. The explanation echoes the
+requested pathname only (React text, bounded length).
+
 ## MV-07 — Library route and images view
 
 **Routes:** `/library` (alias surface), `/images`. Evidence: `/library`

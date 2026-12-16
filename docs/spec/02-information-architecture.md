@@ -26,6 +26,7 @@
 | `/settings/appearance` | Theme, language, accessibility |
 | `/settings/data` | Export, delete, retention |
 | `/login` | Login form |
+| `*` (any unmatched in-shell path) | Not-found view at the requested URL (MV-06); never a silent redirect to `/`. Unknown `/settings/*` sub-paths are the exception: they redirect to the settings overview |
 
 Artifacts are not an app route. The app shows metadata and embeds a signed URL
 on the separate artifact origin (`/a/<id>?exp=…&sig=…`); it never serves artifact
@@ -188,6 +189,14 @@ Every route defines:
 - empty state with one primary action,
 - error state with retry and a link to diagnostics,
 - offline state with cached content where possible.
+
+An unmatched path is its own state, not a redirect: inside the shell it
+renders the not-found view at the requested URL (MV-06 — single `h1`,
+one-line explanation, primary action to `/`, secondary link to search,
+page title announces the state). Unauthenticated visits still pass the
+login gate first and return to the requested path after login. The one
+exception is `/settings/*`: unknown settings sub-paths redirect to the
+settings overview.
 
 ## Deep links
 

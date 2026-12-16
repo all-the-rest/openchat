@@ -3158,6 +3158,11 @@ msgid "memory.actor.owner"
 msgstr "Owner"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/shell.ts
+msgid "notFound.title"
+msgstr "Page not found"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.fallbackPaidTurnsToday"
 msgstr "Paid turns today"
@@ -3883,6 +3888,11 @@ msgid "nav.search"
 msgstr "Search"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/shell.ts
+msgid "notFound.searchChats"
+msgstr "Search chats"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/palette.ts
 msgid "palette.placeholder"
 msgstr "Search chats or run a command"
@@ -4171,6 +4181,11 @@ msgstr "Stale"
 #: src/i18n/messages/settings.ts
 msgid "settings.instructionsHint"
 msgstr "Standing preferences for this agent, applied across chats. They never override the host's safety rules."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shell.ts
+msgid "notFound.newChat"
+msgstr "Start a new chat"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shortcuts.ts
@@ -4726,6 +4741,11 @@ msgstr "The models could not be loaded."
 #: src/i18n/messages/apps.ts
 msgid "apps.add.nameDoubleUnderscore"
 msgstr "The name must not contain '__'."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shell.ts
+msgid "notFound.description"
+msgstr "The page {path} does not exist or has moved."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts

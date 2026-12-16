@@ -18,6 +18,7 @@ import { SurfaceHome, SurfaceProvider, useSurface } from "./code/SurfaceProvider
 import { I18nProvider, useT } from "./i18n/provider"
 import { LandingPage } from "./pages/LandingPage"
 import { LoginPage, safeRedirectPath } from "./pages/LoginPage"
+import { NotFoundPage } from "./pages/NotFoundPage"
 import { MotionProvider } from "./theme/motion"
 import { ThemeProvider } from "./theme/provider"
 
@@ -336,8 +337,15 @@ function AppRoutes() {
             </ArtifactsRoute>
           }
         />
+        {/* Unknown in-shell paths render the not-found view at their own URL
+            (MV-06, #82) instead of silently redirecting to `/`. An
+            unauthenticated visit never reaches it: ProtectedShell above
+            diverts to /login with the requested path in `from`, so after
+            login the owner lands here. The nested `/settings/*` catch-all
+            is more specific and keeps redirecting to the settings
+            overview. */}
+        <Route path="*" element={<NotFoundPage />} />
       </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   )
 }
