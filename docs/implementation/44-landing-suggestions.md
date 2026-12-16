@@ -16,7 +16,7 @@ Code: `apps/web/src/pages/LandingSuggestions.tsx` (new),
 | --- | --- | --- |
 | Landing composition | `LandingPage`: `ChatHero` (h1 + pitch), optional create `ErrorBanner`, `ConnectionNotice`, `CompletionPickers`, then `FirstRunGate > Composer` (`draftKey=NEW_DRAFT_KEY`, `autoFocus`) inside a 768 px centred column. The page fetched nothing for itself; it called `useSessions()` only for `create` | No suggestions, no search-history surface, and no other suggestion-like component existed anywhere in `apps/web/src` (searched) |
 | Session list on landing | `SessionsProvider` wraps the whole protected shell in `App.tsx`, so the landing route already sits inside it and the provider's initial `GET /api/sessions` refresh is in flight/loaded before the landing renders | The list LandingPage legitimately may use was already fetched for the sidebar — deriving suggestions from it needs **no new fetch and no new endpoint** |
-| Composer draft state | Internal to `Composer`: `useState` seeded from `readDraft(draftKey)` (`sessionStorage`, key `openchat.draft.new`), every write through `updateValue` (state + `writeDraft`). No controlled value, no setter prop, no ref API; the only external prefill was the message-`edit` prop (shows an "editing" banner and restores the prior draft on cancel — wrong semantics here) | Filling from outside needed a new, explicit mechanism (below); writing `sessionStorage` alone would not be re-read (`Composer` reloads storage only when `draftKey` changes) |
+| Composer draft state | Internal to `Composer`: `useState` seeded from `readDraft(draftKey)` (`sessionStorage` at the F9 snapshot; `localStorage` since #90, doc 50, key `openchat.draft.new`), every write through `updateValue` (state + `writeDraft`). No controlled value, no setter prop, no ref API; the only external prefill was the message-`edit` prop (shows an "editing" banner and restores the prior draft on cancel — wrong semantics here) | Filling from outside needed a new, explicit mechanism (below); writing `sessionStorage` alone would not be re-read (`Composer` reloads storage only when `draftKey` changes) |
 | Focus on fill | `Composer` already re-parks focus + caret after a value change when `caretRef` is set (the dictation-insert path), and `autoFocus` focuses the field on mount | A fill that sets the caret reuses that path for focus; see the pinned semantics below |
 | Ordering source truth | Host list order is not recency (the fake host sorts by `created` ascending; live order is host-defined). The sidebar derives recency itself: pinned/search hits sort by `updated` descending, and child chats are grouped under their parent via `groupSessions` | Suggestions reuse both precedents instead of trusting list order |
 | Icon set | `components/icons.tsx` had no chat/message glyph (pause, pin, search, tasks/clock, brain, …) | One new decorative glyph (`MessageIcon`, speech bubble), semantically honest for "a recent chat title" |
@@ -81,8 +81,9 @@ already state; the spec wording was aligned in this wave.
   suggestions are hidden with it — there is no draft to fill.
 - **Draft fill** (`Composer` `fillRequest?: { text; nonce } | null`):
   a new nonce replaces the whole draft through the existing `updateValue`
-  write path (so `sessionStorage` draft persistence, auto-grow and the
-  send-ready state all behave as if typed), sets the caret to the end, and
+  write path (so draft persistence — `localStorage` since #90, doc 50 —
+  auto-grow and the send-ready state all behave as if typed), sets the
+  caret to the end, and
   focuses the textarea. The post-value caret effect re-parks focus and
   selection after render; the effect also focuses immediately, which
   covers filling with the text the field already holds (no value change,

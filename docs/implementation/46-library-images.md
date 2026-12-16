@@ -74,8 +74,8 @@ entries, `scripts/check-bundle.ts` (lazy-route list).
 - **Scroll restoration** (`scrollRestore.ts`): the shell `<main>` never
   scrolls — each page owns its container — so restoration persists the
   *container's* `scrollTop` in `sessionStorage` (`openchat.scroll.library` /
-  `openchat.scroll.images`, the drafts storage precedent: guarded,
-  best-effort). Every scroll event saves; on remount, once the data status
+  `openchat.scroll.images`) using the same guarded, best-effort pattern as
+  draft persistence (doc 50; drafts moved to `localStorage` in #90). Every scroll event saves; on remount, once the data status
   is `ready` (full height exists), the saved value is applied once. Browser
   Back and the viewer's back link both remount the seat and land here.
   Saving lives only in the scroll handler: an unmount-time save was tried

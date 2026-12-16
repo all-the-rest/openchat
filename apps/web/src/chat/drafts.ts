@@ -1,53 +1,127 @@
 /**
- * Chat drafts (spec 13: switching surfaces must not lose a prompt).
+ * Chat drafts (spec 13: switching surfaces must not lose a prompt; doc 50).
  *
- * Drafts live in `sessionStorage`, keyed by session id, so they survive a
- * route change and a reload of this tab but never leak into another tab or
- * another session. The helpers are pure aside from the injected storage.
+ * Drafts are plain text keyed by session id. They persist in `localStorage`
+ * across reloads and tab re-opening in the same browser profile. Legacy
+ * `sessionStorage` values are read as a fallback and migrated on first read.
+ * Injected storage helpers operate on that store only.
  */
-export const DRAFT_PREFIX = "openchat.draft."
+import {
+  draftStorageKey,
+  localDraftStorage,
+  sessionDraftStorage,
+} from "./draftStorage"
 
-/**
- * Draft key for the landing page, which has no session yet. Its stored entry is
- * `openchat.draft.new` and is cleared as soon as the session is created.
- */
-export const NEW_DRAFT_KEY = "new"
+export {
+  DRAFT_PREFIX,
+  NEW_DRAFT_KEY,
+  draftStorageKey,
+} from "./draftStorage"
 
-export function draftStorageKey(sessionID: string): string {
-  return `${DRAFT_PREFIX}${sessionID}`
-}
-
-function defaultStorage(): Storage | null {
-  if (typeof window === "undefined") return null
+function readRaw(storage: Storage | null, key: string): string | null {
+  if (!storage) return null
   try {
-    return window.sessionStorage
+    return storage.getItem(key)
   } catch {
     return null
   }
 }
 
-export function readDraft(
-  sessionID: string,
-  storage: Storage | null = defaultStorage(),
-): string {
-  if (!sessionID || !storage) return ""
+function removeItemQuietly(storage: Storage | null, key: string): void {
+  if (!storage) return
   try {
-    return storage.getItem(draftStorageKey(sessionID)) ?? ""
+    storage.removeItem(key)
   } catch {
+    // Best effort cleanup; the composer state is still correct in memory.
+  }
+}
+
+function readDefaultDraft(sessionID: string): string {
+  const key = draftStorageKey(sessionID)
+  const local = localDraftStorage()
+  const stored = readRaw(local, key)
+  if (stored !== null) {
+    removeItemQuietly(sessionDraftStorage(), key)
+    return stored
+  }
+
+  const session = sessionDraftStorage()
+  const legacy = readRaw(session, key)
+  if (legacy === null) return ""
+  if (legacy.length === 0) {
+    removeItemQuietly(session, key)
     return ""
   }
+
+  if (local) {
+    try {
+      local.setItem(key, legacy)
+      removeItemQuietly(session, key)
+    } catch {
+      // Keep the legacy copy so the text survives while local writes fail.
+    }
+  }
+  return legacy
+}
+
+function writeDefaultDraft(sessionID: string, text: string): void {
+  const key = draftStorageKey(sessionID)
+  if (text.length === 0) {
+    removeItemQuietly(localDraftStorage(), key)
+    removeItemQuietly(sessionDraftStorage(), key)
+    return
+  }
+
+  const local = localDraftStorage()
+  if (local) {
+    try {
+      local.setItem(key, text)
+      removeItemQuietly(sessionDraftStorage(), key)
+      return
+    } catch {
+      // Do not let a stale local value shadow the session fallback below.
+      removeItemQuietly(local, key)
+    }
+  }
+
+  const session = sessionDraftStorage()
+  if (!session) return
+  try {
+    session.setItem(key, text)
+  } catch {
+    // Storage is best effort; the composer keeps its in-memory value.
+  }
+}
+
+export function readDraft(
+  sessionID: string,
+  storage?: Storage | null,
+): string {
+  if (!sessionID) return ""
+  if (storage === undefined) return readDefaultDraft(sessionID)
+  return readRaw(storage, draftStorageKey(sessionID)) ?? ""
 }
 
 /** An empty draft removes the entry instead of storing an empty string. */
 export function writeDraft(
   sessionID: string,
   text: string,
-  storage: Storage | null = defaultStorage(),
+  storage?: Storage | null,
 ): void {
-  if (!sessionID || !storage) return
+  if (!sessionID) return
+  if (storage === undefined) {
+    writeDefaultDraft(sessionID, text)
+    return
+  }
+  if (storage === null) return
+
+  const key = draftStorageKey(sessionID)
+  if (text.length === 0) {
+    removeItemQuietly(storage, key)
+    return
+  }
   try {
-    if (text.length === 0) storage.removeItem(draftStorageKey(sessionID))
-    else storage.setItem(draftStorageKey(sessionID), text)
+    storage.setItem(key, text)
   } catch {
     // Storage is best effort; the composer keeps its in-memory value.
   }
@@ -55,12 +129,7 @@ export function writeDraft(
 
 export function clearDraft(
   sessionID: string,
-  storage: Storage | null = defaultStorage(),
+  storage?: Storage | null,
 ): void {
-  if (!sessionID || !storage) return
-  try {
-    storage.removeItem(draftStorageKey(sessionID))
-  } catch {
-    // Ignore an unavailable storage partition.
-  }
+  writeDraft(sessionID, "", storage)
 }

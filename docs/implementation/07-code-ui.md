@@ -19,7 +19,8 @@ Spec: [`../spec/13-code-surface.md`](../spec/13-code-surface.md). Architecture:
 | `src/code/SurfaceSwitch.tsx` | The segmented control. |
 | `src/code/CodeSurfaceHost.tsx` | Keeps the Code page mounted outside the route switch; lazy chunk, visibility only. |
 | `src/code/CodePage.tsx` | `/code` and `/code/*`: bar, ticket minting, states, frame, hidden mode. |
-| `src/chat/drafts.ts` | Pure `sessionStorage` draft helpers. |
+| `src/chat/drafts.ts` | Draft read/write/clear helpers and lazy legacy migration (`localStorage`, `sessionStorage` fallback; see doc 50). |
+| `src/chat/draftStorage.ts` | Draft storage keys and default browser-store accessors. |
 | `src/api/client.ts` | `codeTicket(next)` and `codeStatus()`. |
 | `src/lib/useOnline.ts` | `navigator.onLine` with the window's online/offline events. |
 
@@ -135,19 +136,30 @@ react to it — that is a browser boundary, not something the UI fakes.
 
 ## Draft preservation
 
-`src/chat/drafts.ts` is a pure module over an injected `Storage`:
+`src/chat/draftStorage.ts` owns the keys and default browser-store
+accessors; `src/chat/drafts.ts` is the module over an injected `Storage`
+(doc 50 carries the current contract; summary):
 
-- key `openchat.draft.<sessionID>` in `sessionStorage` (per tab, per session);
+- key `openchat.draft.<sessionID>` in `localStorage` (per session, persists
+  across reload/reopen in the same browser profile; values are plain text);
+- default reads fall back to a legacy `sessionStorage` copy and migrate a
+  non-empty value to `localStorage` on first read (keeping the session copy if
+  local storage is unavailable or its write fails); a present local entry wins
+  and removes a stale session copy;
 - `readDraft` returns `""` for a missing entry, an empty session id or an
-  unavailable storage;
+  unavailable storage; explicit injected storage touches only that store;
 - `writeDraft` removes the entry when the text is empty instead of storing `""`;
-- `clearDraft` removes it.
+  default non-empty writes go to `localStorage` and fall back to
+  `sessionStorage` when local storage is unavailable or its write fails;
+- `clearDraft` removes both default local and legacy copies (best-effort).
 
 `Composer` takes an optional `draftKey` (the session id on `ChatPage`). It
 loads the draft on mount and when the key changes — React reuses the component
 across `/c/one` → `/c/two` — and every write goes through one `updateValue`, so
 the stored copy never lags the field (including dictation inserts). A
 successful send clears both; a failed send keeps the text and the draft.
+Other already-open tabs are not synchronized. Simultaneous edits can overwrite
+one another; see [implementation 50](./50-draft-sync.md).
 
 The landing page has no session yet, so it passes `NEW_DRAFT_KEY` (`"new"`):
 its draft lives at `openchat.draft.new` and survives a switch to Code and back.
@@ -363,6 +375,7 @@ notice. PNGs stay out of git; `ui-review/` is ignored.
 | `test/code-surface.test.tsx` | switch renders with `aria-pressed` and follows the route; storage round trip; `/` restores Code; `Cmd/Ctrl+Shift+M` toggles while `Shift+O` and other key shapes do not; hidden and inert when unconfigured; app bar (`role="banner"`) and sidebar absent on `/code`; sidebar navigation stores `chat`; **Chat → Code → Chat reuses the same iframe element and ticket URL while hidden/inert and out of the tab order; the status poll pauses while hidden and refreshes once on return; an unreachable host recovers on the poll without Reload**; helper tables (route mapping, malformed/denied storage, deep-link mapping). |
 | `test/code-page.test.tsx` | deep-link suffix reaches the ticket call; root `next`; frame `src`, `title`, `allow`; distinct new-tab ticket; loading state and `load`; ticket failure has its own title/body, no expected-major line and a "Sign-in failed" bar, then Retry; unreachable status with the supported major; a minor skew loads without a warning and a major skew warns without blocking; foreign-origin message ignored, Code-host origin signs out, sign-in re-mints; blocked timeout; a frame that fired `load` stays Connected past the timeout and mounted; offline; mobile notice; narrow bar says "Desktop only" and never Loading/Blocked; reload re-mints and keeps one switch; `Escape` focus reaches the bar and its visible outline class; unconfigured `/code` redirect. |
 | `test/drafts.test.tsx` | per-session set/get/clear, empty write removes, missing session/storage; Composer survives a remount, keeps a failed draft, clears on success, reloads the draft when the key changes; a landing prompt survives a Chat → Code → Chat switch under `openchat.draft.new`; a landing send creates the session and the landing draft is already gone when the new route runs, with no draft for the new session id. |
+| `test/drafts-fallback.test.ts` | lazy legacy migration on read, migration-failure retention, local-over-legacy precedence including present empty values, verbatim JSON-shaped draft text, independent dual-store clear, quota/unavailable fallback to `sessionStorage`, stale local shadow removal. |
 | `test/app-shell.test.tsx` | existing drawer behaviour with the switch inside the app bar. |
 
 All component tests mock `../src/api/client`; no test reaches a BFF or a Code

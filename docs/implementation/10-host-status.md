@@ -92,7 +92,8 @@ While `hostReachable === false`:
   description;
 - Enter no longer submits; it edits the draft as a newline;
 - the textarea stays enabled and the draft stays in memory and in
-  `sessionStorage`, so a temporary outage never loses the prompt;
+  `localStorage` (with `sessionStorage` fallback, doc 50), so a temporary
+  outage never loses the prompt;
 - no second error is shown — the banner is the explanation.
 
 After a reachable retry the send control re-enables with the same draft.

@@ -39,6 +39,13 @@ The fast ratchet rules live in `ratchet.config.jsonc` and are pinned by
 The fast tier floor is four rules, so a run that selects nothing fails instead
 of passing vacuously.
 
+`@anomaly/tear` model and property suites are extra coverage outside the
+functional-test counter: model files (`*.tear.ts`) and `propTest` declarations
+are not counted by `scripts/count-tests.ts`. The web draft model runs manually
+with `pnpm --filter @openchat/web run test:tear` (requires `bun` on `PATH`) and
+is not part of `gates:fast` or CI; property tests in `*.test.ts` files (such as
+the draft persistence properties) run inside `pnpm test`.
+
 The fast tier needs `ratchet` 0.6.3 on `PATH`; the binary is not vendored.
 After fixing debt, move the baseline in its allowed direction with
 `ratchet baseline update` (for `test-count` that means the baseline follows a

@@ -30,7 +30,7 @@ Spec: `01-product-scope.md` (input surface), `02-information-architecture.md`
 - **Draft fill mechanism**: landing suggestions (MV-05) fill the landing
   composer through `Composer`'s `fillRequest` (`{text, nonce}`): it
   replaces the draft through the typed-input write path (persisted to
-  `sessionStorage` under the `new` draft key), focuses the field, and
+  `localStorage` under the `new` draft key — doc 50), focuses the field, and
   never creates a session or sends. A share fill reuses exactly this.
 - **Attachment path**: files only enter a draft inside an existing
   session — `useAttachments(sessionID, …)` uploads immediately via
@@ -70,11 +70,12 @@ Honest limits of the GET leg: the shared text travels in the URL of the
 initial navigation (browser history / any request logging sees it — the
 app then replaces the history entry, see below); very long shares are
 truncated by the sender/OS before we ever see them, and by our caps
-after. The composed draft also persists in `sessionStorage` under the
-landing draft key (`openchat.draft.new`) until it is sent or the tab
-closes (sign-out does not clear drafts — the pre-existing,
-tab-scoped draft design), so shared text lives in tab storage for
-that span even though the URL/state copies are scrubbed. Malformed
+after. The composed draft also persists in `localStorage` under the
+landing draft key (`openchat.draft.new`) until it is sent or cleared
+(doc 50 — since #90 drafts are origin-wide, not tab-scoped, and
+sign-out does not clear them, the pre-existing decision), so shared
+text lives in origin storage for that span even though the URL/state
+copies are scrubbed. Malformed
 percent-encoding never throws: `URLSearchParams` decoding leaves a
 non-hex escape such as `%ZZ` literal and replaces invalid UTF-8 bytes
 (`%FF`, a truncated sequence, `%ED%A0%80`) with U+FFFD, and the caps

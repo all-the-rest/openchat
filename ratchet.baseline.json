@@ -8,7 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 2936
+      "value": 2949,
+      "reason": "Base floor 2936 at origin/main. #90 adds 13 declared tests (10 draft fallback unit, 1 draft-store unit, 2 E2E); Tear model and propTest declarations are uncounted by scripts/count-tests.ts."
     },
     "ui-review-blockers": {
       "value": 0

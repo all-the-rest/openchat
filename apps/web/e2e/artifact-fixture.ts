@@ -61,5 +61,6 @@ export const E2E_PDF_ID = createHash("sha256").update(E2E_PDF).digest("hex")
 export const E2E_ARTIFACT_HOST_URL = "http://127.0.0.1:4100"
 /** Shared with the BFF through the Playwright config env. */
 export const E2E_ARTIFACT_SIGNING_KEY = "openchat-e2e-artifact-signing-key-0123456789"
-/** The chat origin allowed to frame a document. */
-export const E2E_ARTIFACT_FRAME_ANCESTORS = "http://localhost:5173"
+/** The chat origin allowed to frame a document (env-overridable for alternate dev hosts). */
+export const E2E_ARTIFACT_FRAME_ANCESTORS =
+  process.env.E2E_ARTIFACT_FRAME_ANCESTORS ?? "http://localhost:5173"

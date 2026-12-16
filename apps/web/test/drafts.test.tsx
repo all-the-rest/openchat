@@ -42,7 +42,9 @@ vi.mock("../src/chat/sessions", () => ({
 }))
 
 beforeEach(() => {
-  // The tests below that do not use an injected store share `sessionStorage`.
+  // The tests below that do not use an injected store share `localStorage`
+  // (with `sessionStorage` as the legacy migration source).
+  window.localStorage.clear()
   window.sessionStorage.clear()
   mocks.create.mockClear()
   mocks.info.mockResolvedValue({ code: { configured: true, expectedVersion: "2" } })
@@ -107,13 +109,33 @@ describe("draft store", () => {
     expect(readDraft("ses_2", storage)).toBe("beta")
   })
 
-  it("removes the entry instead of storing an empty draft", () => {
+  it("stores draft text and removes the entry for an empty draft", () => {
     const storage = memoryStorage()
     writeDraft("ses_1", "alpha", storage)
-    expect(storage.getItem(draftStorageKey("ses_1"))).toBe("alpha")
+    const raw = storage.getItem(draftStorageKey("ses_1"))
+    expect(raw).toBe("alpha")
 
     writeDraft("ses_1", "", storage)
     expect(storage.getItem(draftStorageKey("ses_1"))).toBeNull()
+  })
+
+  it("survives a store that throws on write and read", () => {
+    const storage: Storage = {
+      ...memoryStorage(),
+      getItem: () => {
+        throw new Error("denied")
+      },
+      setItem: () => {
+        throw new Error("quota")
+      },
+      removeItem: () => {
+        throw new Error("denied")
+      },
+    }
+    expect(() => writeDraft("ses_1", "alpha", storage)).not.toThrow()
+    expect(() => writeDraft("ses_1", "", storage)).not.toThrow()
+    expect(() => clearDraft("ses_1", storage)).not.toThrow()
+    expect(readDraft("ses_1", storage)).toBe("")
   })
 
   it("does nothing without a session or without storage", () => {
@@ -210,7 +232,7 @@ describe("Landing draft", () => {
 
   it("clears the landing draft before it opens the new session", async () => {
     const user = userEvent.setup()
-    const storage = window.sessionStorage
+    const storage = window.localStorage
     // What the navigation to the new session finds in storage: the landing
     // draft must be gone there, not merely cleared by the composer afterwards.
     const seen: { landing: string | null; session: string | null } = {

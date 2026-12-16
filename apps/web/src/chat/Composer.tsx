@@ -34,8 +34,8 @@ export interface ComposerProps {
   disabled?: boolean
   autoFocus?: boolean
   /**
-   * Session id whose draft is kept in `sessionStorage` (spec 13: switching
-   * surfaces must not lose the prompt). Omitted means component-local only.
+   * Session id whose draft is kept in `localStorage` (spec 04: drafts persist
+   * per session and survive reload). Omitted means component-local only.
    */
   draftKey?: string
   /** Explicit capability override; omitted means "read `GET /api/info`". */
@@ -150,8 +150,9 @@ export function Composer({
   useEffect(() => {
     if (!edit || editState.current?.messageID === edit.messageID) return
     editState.current = { messageID: edit.messageID, previous: valueRef.current }
+    // Park only on change — an unchanged prefill would leave a stale park.
+    if (edit.text !== valueRef.current) caretRef.current = edit.text.length
     updateValue(edit.text)
-    caretRef.current = edit.text.length
   }, [edit, updateValue])
 
   // The owner cleared the edit (sent, or switched chat); a later edit of the

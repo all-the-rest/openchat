@@ -9,6 +9,8 @@ import "./styles.css"
 import "./styles/highlight.css"
 import "katex/dist/katex.min.css"
 
+// Legacy sessionStorage drafts are migrated lazily on first read; non-empty
+// writes fall back to sessionStorage if localStorage is unavailable (doc 50).
 applyInitialTheme()
 applyInitialMotion()
 registerServiceWorker()

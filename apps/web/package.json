@@ -9,6 +9,7 @@
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:tear": "tear test test/drafts-clear.tear.ts --runs 200",
     "test:e2e": "playwright test",
     "test:screenshots": "playwright test -c playwright.screenshots.config.ts",
     "i18n:extract": "lingui extract --clean",
@@ -33,6 +34,7 @@
     "remark-math": "^6.0.0"
   },
   "devDependencies": {
+    "@anomaly/tear": "0.3.1",
     "@lingui/cli": "^6.12.0",
     "@lingui/format-po": "^6.12.0",
     "@lingui/vite-plugin": "^6.12.0",

@@ -22,7 +22,7 @@ import {
   type UiReviewSeedRecord,
 } from "./ui-review.config"
 
-const ORIGIN = "http://localhost:5173"
+const ORIGIN = "http://127.0.0.1:5173"
 const ASSISTANT_TIMEOUT_MS = 30_000
 const POLL_INTERVAL_MS = 200
 

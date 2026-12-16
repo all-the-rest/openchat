@@ -35,8 +35,9 @@
  * server-side. Only the header *shape* (present + scheme) is recorded; the
  * value is never stored, returned or rendered.
  *
- * **The session cookie is set but not enforced.** The app (`localhost:5173`) and
- * the stub (`127.0.0.1:8099`) are different sites, and a `SameSite=Lax` cookie
+ * **The session cookie is set but not enforced.** The app (default
+ * `http://localhost:5173`, overridable via `CODE_STUB_APP_ORIGIN`) and the stub
+ * (`127.0.0.1:8099`) are different sites, and a `SameSite=Lax` cookie
  * is not sent on a cross-site iframe request. The real host relies on a shared
  * registrable domain (see implementation 06); a loopback E2E run cannot, so the
  * stub keeps the exchange honest (it sets the cookie) without gating pages on a
@@ -59,7 +60,8 @@ export const CODE_STUB_SECRET = "openchat-e2e-code-ticket-secret"
  */
 const TICKET_SECRET = process.env.CODE_TICKET_SECRET ?? CODE_STUB_SECRET
 /** The only origin allowed to frame the stub and receive its state message. */
-export const CODE_STUB_APP_ORIGIN = "http://localhost:5173"
+export const CODE_STUB_APP_ORIGIN =
+  process.env.CODE_STUB_APP_ORIGIN ?? "http://localhost:5173"
 /** The rejection switch documented above. */
 export const CODE_STUB_REJECTED_NEXT = "/signed-out"
 /** Must match the pinned OpenCode version so `/api/code/status` reports a match. */

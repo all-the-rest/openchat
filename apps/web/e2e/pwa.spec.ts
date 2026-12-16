@@ -107,7 +107,7 @@ test("share target fills the composer as a draft and never sends (#86)", async (
   expect(new URL(page.url()).pathname).toBe("/")
   await expect(page.getByTestId("send")).toBeEnabled()
 
-  // The scrubbed reload keeps the persisted draft (sessionStorage) —
+  // The scrubbed reload keeps the persisted draft (localStorage) —
   // the share state is gone, the content is not re-filled or lost.
   await page.reload()
   await expect(page.getByTestId("composer")).toHaveValue(SHARE_DRAFT)

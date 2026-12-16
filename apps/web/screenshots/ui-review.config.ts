@@ -129,7 +129,7 @@ export function uiReviewSeedFilePath(): string {
   return isAbsolute(configured) ? configured : resolve(process.cwd(), configured)
 }
 
-const ORIGIN = "http://localhost:5173"
+const ORIGIN = "http://127.0.0.1:5173"
 const APP_TITLE = "OpenChat"
 const ALL_VIEWPORTS: UiReviewViewport[] = ["mobile", "tablet", "desktop", "wide"]
 

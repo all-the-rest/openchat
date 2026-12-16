@@ -21,7 +21,11 @@ A dictation button is **V2** (FR-34 … FR-36); v1 ships no microphone control.
 - `Ctrl/Cmd+Enter` also sends.
 - `Escape` closes the tool/model menu; a second `Escape` blurs the field.
 - IME composition must not send on Enter.
-- Drafts persist per session and survive reload.
+- Drafts persist per session in the local browser profile and survive a full
+  reload or reopening the app in a tab using that profile. The landing draft is
+  separate from session drafts. Live cross-tab updates and arbitration for
+  simultaneous edits are not supported; already-open tabs may show stale text
+  or overwrite one another.
 - The field grows to a maximum height, then scrolls.
 - Pasted text longer than 20 000 characters collapses into an attachment chip.
 

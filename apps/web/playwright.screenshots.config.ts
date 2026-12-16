@@ -32,7 +32,7 @@ export default defineConfig({
   timeout: 120_000,
   reporter: [["list"]],
   use: {
-    baseURL: "http://localhost:5173",
+    baseURL: "http://127.0.0.1:5173",
     trace: "off",
     video: "off",
     // The dictation variant needs a capture device. Chromium's fake device
@@ -77,7 +77,7 @@ export default defineConfig({
     {
       command: "pnpm --filter @openchat/server start",
       cwd: REPO_ROOT,
-      url: "http://localhost:8787/healthz",
+      url: "http://127.0.0.1:8787/healthz",
       // No reuse: a stale server would silently produce screenshots of older code.
       reuseExistingServer: false,
       timeout: 60_000,
@@ -95,11 +95,14 @@ export default defineConfig({
       },
     },
     {
-      command: "pnpm --filter @openchat/web dev --port 5173 --strictPort",
+      // Keep Node's fetch, Vite's bind address and Playwright's readiness probe
+      // on the same address family; `localhost` can resolve differently.
+      command: "pnpm --filter @openchat/web dev --host 127.0.0.1 --port 5173 --strictPort",
       cwd: REPO_ROOT,
-      url: "http://localhost:5173",
+      url: "http://127.0.0.1:5173",
       reuseExistingServer: false,
       timeout: 60_000,
+      env: { OPENCHAT_BFF_TARGET: "http://127.0.0.1:8787" },
     },
     {
       // Same stub Code host the functional suite uses: the `/code` screenshot
@@ -109,7 +112,10 @@ export default defineConfig({
       url: `${CODE_STUB_ORIGIN}/__health`,
       reuseExistingServer: false,
       timeout: 30_000,
-      env: { CODE_TICKET_SECRET: CODE_STUB_SECRET },
+      env: {
+        CODE_TICKET_SECRET: CODE_STUB_SECRET,
+        CODE_STUB_APP_ORIGIN: "http://127.0.0.1:5173",
+      },
     },
     {
       // Same fake Whisper service the E2E dictation spec uses. Node ≥ 24
