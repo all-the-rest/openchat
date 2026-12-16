@@ -189,10 +189,10 @@ test("keeps the Status panel inside a 390px header with the files toggle visible
   page,
 }) => {
   const external = guardExternalRequests(page)
-  await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/")
   await login(page)
   await startChat(page)
+  await page.setViewportSize({ width: 390, height: 844 })
   await page.getByTestId("attachment-input").setInputFiles({
     name: E2E_PDF_NAME,
     mimeType: "application/pdf",
