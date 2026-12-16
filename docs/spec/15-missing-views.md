@@ -160,9 +160,13 @@ line, truncated) in the 768 px column. Mobile <640 px — full-width rows
 is a valid state and renders nothing (no empty box, no layout shift beyond
 the block's own height).
 
-**Content:** exactly one of: static suggestion list (localised strings),
-the most recent local session, or nothing. Never derived from account
-memory or stored personal data (OBS-019 consequence, spec 02).
+**Content:** up to three most recent local session titles (top-level,
+non-archived, empty titles skipped, duplicates removed), or nothing;
+a static localised list is an allowed alternative source. Never derived
+from account memory or stored personal data (OBS-019 consequence, spec 02).
+Wave F9 ships the recent-local source only (see
+`docs/implementation/44-landing-suggestions.md`); activating an item fills
+the composer draft and never sends.
 
 **Acceptance:** landing at 390 px shows rows or nothing, never overflowing
 chips; tapping a suggestion fills the composer draft (does not send);

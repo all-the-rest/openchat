@@ -50,6 +50,13 @@ export interface ComposerProps {
    */
   edit?: { messageID: string; text: string } | null
   onCancelEdit?: () => void
+  /**
+   * External draft fill (landing suggestions): replaces the current draft
+   * with `text`, persists it like typed input, and moves focus to the field
+   * with the caret at the end. `nonce` identifies each request so the same
+   * text can be filled again; it never sends. Omitted/null means no request.
+   */
+  fillRequest?: { text: string; nonce: number } | null
 }
 
 const MAX_HEIGHT = 8 * 24
@@ -66,6 +73,7 @@ export function Composer({
   onAttachmentsChanged,
   edit = null,
   onCancelEdit,
+  fillRequest = null,
 }: ComposerProps) {
   const t = useT()
   const { locale } = useI18n()
@@ -89,6 +97,8 @@ export function Composer({
   const caretRef = useRef<number | null>(null)
   /** Draft that was in the field when the current edit started. */
   const editState = useRef<{ messageID: string; previous: string } | null>(null)
+  /** Last external fill nonce applied; a re-render with the same one is a no-op. */
+  const fillNonce = useRef<number | null>(null)
   // Phones have no Enter key; the keyboard hint would only describe a gesture
   // the device cannot perform.
   const coarsePointer = useMediaQuery("(pointer: coarse)")
@@ -135,6 +145,24 @@ export function Composer({
     if (saved) updateValue(saved.previous)
     onCancelEdit?.()
   }, [onCancelEdit, updateValue])
+
+  // External fill (landing suggestion): replace the draft through the same
+  // write path as typing, then focus the field. The caret effect below
+  // re-parks focus/selection after the value renders; focusing here too
+  // covers filling with the text the field already holds (no value change).
+  // Click/keyboard activation of the suggestion is the invoker, so moving
+  // focus to the textarea is the action's purpose, not a focus steal.
+  useEffect(() => {
+    if (!fillRequest || fillNonce.current === fillRequest.nonce) return
+    fillNonce.current = fillRequest.nonce
+    caretRef.current = fillRequest.text.length
+    updateValue(fillRequest.text)
+    const element = textareaRef.current
+    if (element) {
+      element.focus()
+      element.setSelectionRange(fillRequest.text.length, fillRequest.text.length)
+    }
+  }, [fillRequest, updateValue])
 
   const remoteDictation = useDictationConfig(dictationOverride === undefined)
   const dictationConfig = dictationOverride === undefined ? remoteDictation : dictationOverride

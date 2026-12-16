@@ -150,8 +150,12 @@ Ordered top to bottom (OBS-012):
    absent in a fresh state (OBS-019, OBS-035).
 
 The reference personalizes the suggestion chip from account memory (OBS-019).
-Our product shows a static suggestion, a recent local chat, or nothing; it
-never derives suggestions from stored personal data unless the owner enables it.
+Our product shows up to three recent local chat titles (top-level,
+non-archived, most-recently-updated first), or nothing; it never derives
+suggestions from stored personal data unless the owner enables it. No such
+enable flag exists today, so account-derived personalisation is not used.
+A static suggestion catalogue is permitted by this rule but not shipped:
+it would show items in the fresh state this list marks absent.
 
 Temporary chat: a session that is not written to history. In scope only if the
 storage layer can enforce it; otherwise hide the control instead of faking it.

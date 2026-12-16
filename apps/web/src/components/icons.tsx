@@ -303,6 +303,17 @@ export function ShieldIcon(props: IconProps) {
   )
 }
 
+/** Speech bubble: a recent chat offered as a landing suggestion. */
+export function MessageIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 5.5A2.5 2.5 0 0 1 6.5 3h11A2.5 2.5 0 0 1 20 5.5v8a2.5 2.5 0 0 1-2.5 2.5H12l-4.5 4v-4H6.5A2.5 2.5 0 0 1 4 13.5v-8Z" />
+      <path d="M8 8h8" />
+      <path d="M8 11.5h5" />
+    </Icon>
+  )
+}
+
 /** Two bars: pause a chat without deleting it. */
 export function PauseIcon(props: IconProps) {
   return (

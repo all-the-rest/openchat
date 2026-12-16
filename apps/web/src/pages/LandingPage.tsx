@@ -9,13 +9,20 @@ import { ChatHero } from "../components/ChatHero"
 import { ErrorBanner } from "../components/ErrorBanner"
 import { useT } from "../i18n/provider"
 import { FirstRunGate } from "../onboarding/FirstRunGate"
+import { LandingSuggestions } from "./LandingSuggestions"
 
 export function LandingPage() {
   const t = useT()
   const navigate = useNavigate()
-  const { create } = useSessions()
+  const { create, sessions, loading: sessionsLoading, failed: sessionsFailed } = useSessions()
   const [creating, setCreating] = useState(false)
   const [failed, setFailed] = useState(false)
+  // Suggestion fills (MV-05): only ever fills the landing draft via the
+  // composer's fillRequest — it never creates a session or sends.
+  const [fillRequest, setFillRequest] = useState<{ text: string; nonce: number } | null>(null)
+
+  const fillDraft = (text: string) =>
+    setFillRequest((current) => ({ text, nonce: (current?.nonce ?? 0) + 1 }))
 
   const send = async (text: string) => {
     setCreating(true)
@@ -54,6 +61,12 @@ export function LandingPage() {
             disabled={creating}
             draftKey={NEW_DRAFT_KEY}
             autoFocus
+            fillRequest={fillRequest}
+          />
+          <LandingSuggestions
+            sessions={sessions}
+            unavailable={sessionsLoading || sessionsFailed}
+            onSelect={fillDraft}
           />
         </FirstRunGate>
       </div>

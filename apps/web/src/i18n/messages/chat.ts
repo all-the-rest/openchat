@@ -45,6 +45,7 @@ export const chat = {
 
   "landing.heading": msg({ id: "landing.heading", message: "What do you want to work on?" }),
   "landing.description": msg({ id: "landing.description", message: "Send a message to start a new chat." }),
+  "landing.suggestionUse": msg({ id: "landing.suggestionUse", message: "Use suggested message: {title}" }),
 
   "chat.transcript": msg({ id: "chat.transcript", message: "Chat transcript" }),
   "chat.youSaid": msg({ id: "chat.youSaid", message: "You said" }),

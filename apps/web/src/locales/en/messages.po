@@ -5398,6 +5398,11 @@ msgid "dictation.download.server"
 msgstr "Use server STT"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "landing.suggestionUse"
+msgstr "Use suggested message: {title}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.modelsClearDefault"
 msgstr "Use the host default instead"
