@@ -28,6 +28,8 @@ export function AgentInstructionsEditor() {
   const t = useT()
   const fieldID = useId()
   const textRef = useRef<HTMLTextAreaElement>(null)
+  const saveRef = useRef<HTMLButtonElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
   const [agents, setAgents] = useState<AgentInfo[] | null>(null)
   const [agentID, setAgentID] = useState<string>("")
   const [loaded, setLoaded] = useState<string | null>(null)
@@ -40,12 +42,9 @@ export function AgentInstructionsEditor() {
   const [saved, setSaved] = useState(false)
   const [savedStale, setSavedStale] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [pendingTextFocus, setPendingTextFocus] = useState(false)
   const [agentsTick, setAgentsTick] = useState(0)
   const [reloadTick, setReloadTick] = useState(0)
-
-  const focusText = () => {
-    requestAnimationFrame(() => textRef.current?.focus())
-  }
 
   useEffect(() => {
     let active = true
@@ -99,6 +98,23 @@ export function AgentInstructionsEditor() {
   const tooLongID = `${fieldID}-too-long`
   const describedBy = overLimit ? `${countID} ${tooLongID}` : countID
 
+  // Post-commit focus restore: a settle disables the button that held
+  // focus, and an rAF from save()'s finally can fire before busy=false
+  // commits, losing focus() on the still-disabled textarea for good.
+  // Flag the settle instead and act here, after the !busy commit.
+  // Displaced-only: never steal focus placed elsewhere during the save.
+  useEffect(() => {
+    if (!pendingTextFocus || busy) return
+    setPendingTextFocus(false)
+    const active = document.activeElement
+    const displaced =
+      active === null ||
+      active === document.body ||
+      active === saveRef.current ||
+      active === cancelRef.current
+    if (displaced) textRef.current?.focus()
+  }, [pendingTextFocus, busy])
+
   const save = async () => {
     if (busy || !dirty || overLimit || agentID.length === 0) return
     setBusy(true)
@@ -127,9 +143,9 @@ export function AgentInstructionsEditor() {
       setSaveFailed(true)
     } finally {
       setBusy(false)
-      // Save disables itself on success; focus would drop to <body>. Put it
-      // back on the textarea once the editor settles.
-      if (settled) focusText()
+      // Save disables itself on success; focus would drop to <body>. Flag
+      // the settle for the post-commit effect above (never while busy).
+      if (settled) setPendingTextFocus(true)
     }
   }
 
@@ -241,6 +257,7 @@ export function AgentInstructionsEditor() {
           <div className="mt-2 flex gap-2">
             <button
               type="button"
+              ref={saveRef}
               data-testid="instructions-save"
               disabled={busy || !dirty || overLimit}
               onClick={() => void save()}
@@ -250,13 +267,16 @@ export function AgentInstructionsEditor() {
             </button>
             <button
               type="button"
+              ref={cancelRef}
               data-testid="instructions-cancel"
               disabled={busy || !dirty}
               onClick={() => {
                 setDraft(loaded)
                 setSaveFailed(false)
                 setRetryAfter(undefined)
-                focusText()
+                // Cancel disables itself via dirty=false: same post-commit
+                // restore as a settled save, no rAF on a disabling target.
+                setPendingTextFocus(true)
               }}
               className="btn btn-ghost btn-sm"
             >
