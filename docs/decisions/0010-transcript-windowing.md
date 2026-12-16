@@ -12,7 +12,9 @@ owner confirmed that virtualization is wanted regardless of the numbers: only
 the visible slice of the transcript plus a buffer should be mounted. The step-1
 measurement was still required to size the implementation and record the
 before/after evidence, and the browser scroll/selection/focus behaviour had to
-be pinned first.
+be pinned first. Because the owner made true windowing mandatory regardless of
+the numbers, the issue's `content-visibility: auto` intermediate trial was not
+a decision gate; the required measurements are recorded below.
 
 ## Measurements (deterministic fake fixture)
 

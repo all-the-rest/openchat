@@ -71,7 +71,8 @@ middle averaged ≈448 ms/frame with a ≈4.1 s worst frame. The full table
 The remaining worst-frame spikes come from mounting a newly visible rich
 message/diagram while scrolling; steady-state frame cost is down by roughly an
 order of magnitude. Streaming a short turn at the bottom of the fixture
-completed in ≈1.2 s wall-clock including the fake host's streamed chunks.
+(1440×900) completed in ≈1.2 s wall-clock including the fake host's streamed
+chunks.
 
 ## Tests
 
