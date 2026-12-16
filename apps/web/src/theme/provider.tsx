@@ -10,6 +10,9 @@ import {
 
 export type Theme = "dark" | "light"
 
+/** The stored choice: an explicit theme, or `system` (follow the OS). */
+export type ThemeSetting = Theme | "system"
+
 export const THEME_STORAGE_KEY = "openchat.theme"
 
 const THEME_NAMES: Record<Theme, string> = {
@@ -18,9 +21,13 @@ const THEME_NAMES: Record<Theme, string> = {
 }
 
 export interface ThemeValue {
+  /** The resolved theme the document currently renders. */
   theme: Theme
+  /** The stored choice; `system` resolves through the OS preference. */
+  setting: ThemeSetting
   daisyTheme: string
   setTheme: (theme: Theme) => void
+  setSetting: (setting: ThemeSetting) => void
   toggleTheme: () => void
 }
 
@@ -30,16 +37,24 @@ export function isTheme(value: unknown): value is Theme {
   return value === "dark" || value === "light"
 }
 
-/** Stored setting → prefers-color-scheme → dark (dark is the default). */
-export function resolveTheme(): Theme {
-  if (typeof window === "undefined") return "dark"
+export function isThemeSetting(value: unknown): value is ThemeSetting {
+  return isTheme(value) || value === "system"
+}
+
+/** Stored setting (explicit theme or `system`) → `system` when unset. */
+export function resolveThemeSetting(): ThemeSetting {
+  if (typeof window === "undefined") return "system"
   try {
     const stored = window.localStorage.getItem(THEME_STORAGE_KEY)
-    if (isTheme(stored)) return stored
+    if (isThemeSetting(stored)) return stored
   } catch {
     // Ignore unavailable storage.
   }
-  if (typeof window.matchMedia === "function") {
+  return "system"
+}
+
+function systemTheme(): Theme {
+  if (typeof window !== "undefined" && typeof window.matchMedia === "function") {
     try {
       if (window.matchMedia("(prefers-color-scheme: light)").matches) return "light"
     } catch {
@@ -47,6 +62,16 @@ export function resolveTheme(): Theme {
     }
   }
   return "dark"
+}
+
+/** Setting resolved against the OS preference; dark is the fallback. */
+export function resolveThemeForSetting(setting: ThemeSetting): Theme {
+  return isTheme(setting) ? setting : systemTheme()
+}
+
+/** Stored setting resolved → prefers-color-scheme → dark (dark is the default). */
+export function resolveTheme(): Theme {
+  return resolveThemeForSetting(resolveThemeSetting())
 }
 
 function applyTheme(theme: Theme) {
@@ -68,11 +93,18 @@ export interface ThemeProviderProps {
 }
 
 export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
-  const [theme, setThemeState] = useState<Theme>(() => initialTheme ?? resolveTheme())
+  const [setting, setSettingState] = useState<ThemeSetting>(() =>
+    initialTheme !== undefined ? initialTheme : resolveThemeSetting(),
+  )
+  const [theme, setThemeState] = useState<Theme>(() =>
+    resolveThemeForSetting(initialTheme ?? resolveThemeSetting()),
+  )
 
-  const setTheme = useCallback((next: Theme) => {
-    setThemeState(next)
-    applyTheme(next)
+  const setSetting = useCallback((next: ThemeSetting) => {
+    setSettingState(next)
+    const resolved = resolveThemeForSetting(next)
+    setThemeState(resolved)
+    applyTheme(resolved)
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, next)
     } catch {
@@ -80,26 +112,38 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
     }
   }, [])
 
+  const setTheme = useCallback((next: Theme) => setSetting(next), [setSetting])
+
+  // Pure handler (#78 fix round): compute the next theme from current
+  // state, then apply + persist in the handler body via `setSetting` —
+  // no side effects inside a state updater (updaters must be pure and may
+  // run twice under StrictMode).
   const toggleTheme = useCallback(() => {
-    setThemeState((current) => {
-      const next: Theme = current === "dark" ? "light" : "dark"
-      applyTheme(next)
-      try {
-        window.localStorage.setItem(THEME_STORAGE_KEY, next)
-      } catch {
-        // Persisting is best effort.
-      }
-      return next
-    })
-  }, [])
+    const next: Theme = theme === "dark" ? "light" : "dark"
+    setSetting(next)
+  }, [theme, setSetting])
+
+  // Under `system` the OS preference wins live; an explicit choice is sticky.
+  useEffect(() => {
+    if (isTheme(setting)) return
+    if (typeof window === "undefined" || typeof window.matchMedia !== "function") return
+    const query = window.matchMedia("(prefers-color-scheme: light)")
+    const onChange = () => {
+      const resolved = systemTheme()
+      setThemeState(resolved)
+      applyTheme(resolved)
+    }
+    query.addEventListener?.("change", onChange)
+    return () => query.removeEventListener?.("change", onChange)
+  }, [setting])
 
   useEffect(() => {
     applyTheme(theme)
   }, [theme])
 
   const value = useMemo<ThemeValue>(
-    () => ({ theme, daisyTheme: THEME_NAMES[theme], setTheme, toggleTheme }),
-    [theme, setTheme, toggleTheme],
+    () => ({ theme, setting, daisyTheme: THEME_NAMES[theme], setTheme, setSetting, toggleTheme }),
+    [theme, setting, setTheme, setSetting, toggleTheme],
   )
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>

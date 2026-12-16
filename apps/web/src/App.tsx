@@ -1,5 +1,14 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom"
 import { lazy, Suspense, type ReactNode } from "react"
+import {
+  AgentsSettings,
+  AppearanceSettings,
+  ConnectorsSettings,
+  DataSettings,
+  ModelsSettings,
+  SettingsIndex,
+  SettingsLayout,
+} from "./settings/SettingsRoutes"
 import { AuthProvider, useAuth } from "./auth/provider"
 import { CompletionProvider } from "./chat/completion"
 import { AppShell } from "./components/AppShell"
@@ -8,7 +17,8 @@ import { SessionsProvider } from "./chat/sessions"
 import { SurfaceHome, SurfaceProvider, useSurface } from "./code/SurfaceProvider"
 import { I18nProvider, useT } from "./i18n/provider"
 import { LandingPage } from "./pages/LandingPage"
-import { LoginPage } from "./pages/LoginPage"
+import { LoginPage, safeRedirectPath } from "./pages/LoginPage"
+import { MotionProvider } from "./theme/motion"
 import { ThemeProvider } from "./theme/provider"
 
 /**
@@ -28,9 +38,6 @@ const ArtifactsPage = lazy(() =>
 const ArtifactViewer = lazy(() =>
   import("./artifacts/ArtifactViewer").then((m) => ({ default: m.ArtifactViewer })),
 )
-const SettingsPage = lazy(() =>
-  import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
-)
 const ApprovalsPage = lazy(() =>
   import("./approvals/ApprovalsPage").then((m) => ({ default: m.ApprovalsPage })),
 )
@@ -49,12 +56,27 @@ function LazyRoute({ children }: { children: ReactNode }) {
   return <Suspense fallback={<RouteFallback />}>{children}</Suspense>
 }
 
+/**
+ * The post-login return target (#78): pathname + search + hash, so a deep
+ * link to `/settings/models` (or `/settings#custom-rules`) survives the
+ * login round trip instead of collapsing to the bare pathname.
+ */
+export function protectedFrom(pathname: string, search: string, hash: string): string {
+  return `${pathname}${search}${hash}`
+}
+
 function ProtectedShell() {
   const auth = useAuth()
   const location = useLocation()
 
   if (auth.status !== "authenticated") {
-    return <Navigate to="/login" replace state={{ from: location.pathname }} />
+    return (
+      <Navigate
+        to="/login"
+        replace
+        state={{ from: protectedFrom(location.pathname, location.search, location.hash) }}
+      />
+    )
   }
 
   return (
@@ -169,6 +191,7 @@ function RouteFallback() {
 
 function AppRoutes() {
   const auth = useAuth()
+  const location = useLocation()
 
   if (auth.status === "loading") return <BootScreen />
   if (auth.status === "error") return <BootError onRetry={auth.retry} />
@@ -178,7 +201,14 @@ function AppRoutes() {
       <Route
         path="/login"
         element={
-          auth.status === "authenticated" ? <Navigate to="/" replace /> : <LoginPage />
+          // Same safe target the login submit navigates to (#78): whichever
+          // of the two navigations commits first, the destination is the
+          // originally requested route — never a race to `/`.
+          auth.status === "authenticated" ? (
+            <Navigate to={safeRedirectPath(location.state) ?? "/"} replace />
+          ) : (
+            <LoginPage />
+          )
         }
       />
       <Route element={<ProtectedShell />}>
@@ -234,10 +264,18 @@ function AppRoutes() {
           path="/settings"
           element={
             <LazyRoute>
-              <SettingsPage />
+              <SettingsLayout />
             </LazyRoute>
           }
-        />
+        >
+          <Route index element={<LazyRoute><SettingsIndex /></LazyRoute>} />
+          <Route path="models" element={<LazyRoute><ModelsSettings /></LazyRoute>} />
+          <Route path="agents" element={<LazyRoute><AgentsSettings /></LazyRoute>} />
+          <Route path="appearance" element={<LazyRoute><AppearanceSettings /></LazyRoute>} />
+          <Route path="data" element={<LazyRoute><DataSettings /></LazyRoute>} />
+          <Route path="connectors" element={<LazyRoute><ConnectorsSettings /></LazyRoute>} />
+          <Route path="*" element={<Navigate to="/settings" replace />} />
+        </Route>
         <Route
           path="/approvals"
           element={
@@ -307,11 +345,13 @@ function AppRoutes() {
 export default function App() {
   return (
     <ThemeProvider>
-      <I18nProvider>
-        <AuthProvider>
-          <AppRoutes />
-        </AuthProvider>
-      </I18nProvider>
+      <MotionProvider>
+        <I18nProvider>
+          <AuthProvider>
+            <AppRoutes />
+          </AuthProvider>
+        </I18nProvider>
+      </MotionProvider>
     </ThemeProvider>
   )
 }

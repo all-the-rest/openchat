@@ -65,16 +65,24 @@ test("settings persist across a reload", async ({ page }) => {
   await expect(page.getByTestId("server-status")).toBeVisible()
 
   const content = page.getByTestId("app-content")
+  // Language lives in Appearance, the default model in Models (#78).
+  await content.locator('[data-testid="settings-nav-link"][href="/settings/appearance"]').click()
+  await expect(page).toHaveURL(/\/settings\/appearance$/)
   await content.getByTestId("locale-select").selectOption("de")
-  await content.getByTestId("model-select").click()
-  // The language switch above already relabelled the default row.
+  await content.locator('[data-testid="settings-nav-link"][href="/settings/models"]').click()
+  await expect(page).toHaveURL(/\/settings\/models$/)
+  // The language switch above already relabelled the default affordance.
   await content
-    .getByRole("menuitem", { name: /Fake Echo: (Default|Standard)/ })
+    .getByTestId("settings-models")
+    .getByRole("button", { name: /Fake Echo$/ })
     .click()
   await page.reload()
 
   await expect(page.locator("html")).toHaveAttribute("lang", "de")
-  await expect(page.getByTestId("model-select")).toContainText("Fake Echo")
+  await expect.poll(() =>
+    page.evaluate(() => window.localStorage.getItem("openchat.completion")),
+  ).toContain("fake/echo")
+  await expect(page.getByText("Standard für neue Chats", { exact: true })).toBeVisible()
   expect(external).toEqual([])
 })
 

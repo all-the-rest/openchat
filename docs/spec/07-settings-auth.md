@@ -42,27 +42,35 @@ the feature it configures, from M3 onward.
 ### Models
 
 - List providers and models from OpenCode.
-- Show context window, capabilities (reasoning, image input, PDF input), cost.
-- Set the default model for new chats.
-- Provider credentials and custom models are configured in OpenCode; the page
-  shows the configuration path, or the Code surface (V2) / config-only admin
-  route (`ADMIN_PROXY=on`) when enabled.
+- Show context window, capabilities (reasoning, image input, PDF input), cost —
+  each only where the host reports it; unreported values are omitted, never
+  zero-filled or guessed (no host reports cost today).
+- Set the default model for new chats on this browser (the browser-local
+  completion choice, labelled as such; the host-wide default stays
+  read-only configuration and can be restored from the same view).
+- Provider credentials and custom models are configured in OpenCode and are
+  never shown here. No API reports a configuration path in v1: the page
+  states that configuration happens on the host and links to the Code
+  surface only when a Code host is configured.
 
 ### Agents
 
-- List agents, their mode and model.
-- Set the default agent.
-- Show the effective permission rules (read-only).
+- List agents, their mode and model where the host reports them (the
+  contract carries neither today; rows show what exists).
+- Set the default agent (browser-local, like the model default).
+- Show the effective permission rules (read-only). No composed
+  "effective" read exists: custom rules, the approvals queue and
+  per-server tool policies stay their own linked surfaces.
 - Advanced agent configuration stays in OpenCode files.
 
 ### Connectors
 
 - List MCP servers and status (`connected`, `pending`, `needs auth`, `failed`,
-  `disabled`).
-- Show tools per server.
-- Connect/disconnect where the API supports it.
-- OAuth and server configuration stay in OpenCode, reachable through the
-  same-origin admin route when enabled.
+  `disabled`) as a read-only summary.
+- Show tools per server, and connect/disconnect, on the `/apps` surface —
+  the connectors sub-view links there instead of duplicating those actions.
+- OAuth and server configuration stay in OpenCode; the Code surface entry
+  appears only when a Code host is configured.
 
 ### Appearance
 
@@ -79,12 +87,23 @@ the feature it configures, from M3 onward.
 - Show storage locations and backup hints.
 - No telemetry by default.
 
+**Adjudication (#78, 2026-12-16):** shipped is Markdown export only —
+per-session through the chat-menu builder, and "all listed chats" as one
+aggregate over the server's session list (no partial file on failure).
+Delete-all-data and storage/backup hints are **deferred**: no
+delete-all endpoint or throttle policy exists (per-session delete only,
+in the chat menu), and no API field reports a storage location or backup
+contract (`workspace` is the host working directory, not a storage
+signal). No dead buttons are rendered for either. See
+`docs/implementation/42-settings-subviews.md`.
+
 ### Server
 
 - OpenCode version, URL and latency.
 - Event stream status and the last error.
-- Effective configuration path.
-- The same-origin admin route when `ADMIN_PROXY=on`; otherwise a text
+- Effective configuration path (only where the API reports one; none does
+  in v1).
+- The Code surface link when a Code host is configured; otherwise a text
   instruction to configure OpenCode on the host.
 
 ### Explicitly not in scope
@@ -107,6 +126,12 @@ models and MCP configuration:
 
 With `ADMIN_PROXY=off` the settings page shows the configuration path and says
 "configure OpenCode on the host"; there is no link.
+
+**Adjudication (#78, 2026-12-16):** `ADMIN_PROXY` was never implemented and
+has no Hans-era equivalent — no flag, route, or adapter surface exists.
+ADR-0005 subsumed it with the Code surface, so the flow above is historical:
+the shipped equivalent is the `/code` link, shown only when `/api/info`
+reports a configured Code host. See `docs/implementation/42-settings-subviews.md`.
 
 Never publish the OpenCode port or a separate `opencode.` subdomain. A public
 OpenCode host would expose a shell-capable backend and break NFR-02. This

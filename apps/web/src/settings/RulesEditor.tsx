@@ -5,6 +5,7 @@ import { api } from "../api/client"
 import { ApiError } from "../api/transport"
 import { useT } from "../i18n/provider"
 import { RuleForm } from "./RuleForm"
+import { useSettleFocus } from "./useSettleFocus"
 import {
   EMPTY_DRAFT,
   MODE_LABEL,
@@ -44,6 +45,12 @@ export function RulesEditor() {
   const [savedStale, setSavedStale] = useState(false)
   const [retryAfter, setRetryAfter] = useState<number | undefined>(undefined)
   const [busy, setBusy] = useState(false)
+  // Retry focus (#78 mini round): park on the always-mounted status region
+  // before reloading, then settle displaced-only — back to a restored
+  // Retry when the reload fails again, to the editor heading on success.
+  const [retryTick, setRetryTick] = useState(0)
+  const retryInFlightRef = useRef(false)
+  const { statusProps, park, settle } = useSettleFocus([loadFailed, rules, unsupported, retryTick])
 
   const field = (id: string) => `${baseID}-${id}`
   const afterRender = (run: () => void) => requestAnimationFrame(run)
@@ -78,6 +85,22 @@ export function RulesEditor() {
     void reload()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  const retryRules = async () => {
+    retryInFlightRef.current = true
+    park()
+    settle(
+      () =>
+        document.querySelector<HTMLElement>('[data-testid="rules-retry"]') ??
+        headingRef.current,
+      () => !retryInFlightRef.current,
+    )
+    await reload()
+    retryInFlightRef.current = false
+    // A failed-again reload may not change loadFailed/rules, so tick to
+    // re-run the settle check now that the flight is over.
+    setRetryTick((tick) => tick + 1)
+  }
 
   const clearDraft = () => {
     setEditingID(null)
@@ -202,15 +225,25 @@ export function RulesEditor() {
 
   return (
     <div ref={rootRef} data-testid="rules-editor" className="mt-4">
-      <h3 ref={headingRef} tabIndex={-1} className="text-sm font-medium outline-none">
+      <h4 ref={headingRef} tabIndex={-1} className="text-sm font-medium outline-none">
         {t("settings.rules")}
-      </h3>
+      </h4>
       <p className="mt-1 text-xs text-muted">{t("settings.rulesHint")}</p>
       <p className="mt-1 text-xs">
-        <Link to="/apps" className="underline-offset-2 hover:underline">
+        <Link
+          to="/apps"
+          className="inline-flex min-h-11 items-center underline-offset-2 hover:underline lg:min-h-0"
+        >
           {t("settings.appsLink")}
         </Link>
       </p>
+      <p
+        {...statusProps}
+        role="status"
+        aria-live="polite"
+        data-testid="rules-status"
+        className="min-h-5 text-sm outline-none"
+      />
 
       {unsupported ? (
         <p className="mt-2 text-sm text-muted" data-testid="rules-unsupported">
@@ -221,7 +254,12 @@ export function RulesEditor() {
           <p role="alert" className="text-sm text-error">
             {t("settings.rulesLoadFailed")}
           </p>
-          <button type="button" data-testid="rules-retry" onClick={() => void reload()} className="btn btn-sm mt-2">
+          <button
+            type="button"
+            data-testid="rules-retry"
+            onClick={() => void retryRules()}
+            className="btn btn-sm mt-2 min-h-11 lg:min-h-0"
+          >
             {t("approvals.retry")}
           </button>
         </div>

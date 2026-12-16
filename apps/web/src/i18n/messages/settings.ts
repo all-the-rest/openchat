@@ -170,4 +170,150 @@ export const settings = {
     id: "settings.appsLink",
     message: "Tool permissions per server live in Apps.",
   }),
+
+  // Settings sub-views (#78, MV-01).
+  "settings.navOverview": msg({ id: "settings.navOverview", message: "Overview" }),
+  "settings.navModels": msg({ id: "settings.navModels", message: "Models" }),
+  "settings.navAgents": msg({ id: "settings.navAgents", message: "Agents" }),
+  "settings.navAppearance": msg({ id: "settings.navAppearance", message: "Appearance" }),
+  "settings.navData": msg({ id: "settings.navData", message: "Data" }),
+  "settings.navConnectors": msg({ id: "settings.navConnectors", message: "Connectors" }),
+  "settings.backToSettings": msg({ id: "settings.backToSettings", message: "Back to settings" }),
+  "settings.modelsDescription": msg({
+    id: "settings.modelsDescription",
+    message: "Models reported by the host. Provider credentials are configured on the host and never shown here.",
+  }),
+  "settings.modelsLoadFailed": msg({
+    id: "settings.modelsLoadFailed",
+    message: "The models could not be loaded.",
+  }),
+  "settings.modelsEmpty": msg({
+    id: "settings.modelsEmpty",
+    message: "No models are reported by the host. Configure a model on the host.",
+  }),
+  "settings.modelsHostDefault": msg({ id: "settings.modelsHostDefault", message: "Host default" }),
+  "settings.modelsUseDefault": msg({
+    id: "settings.modelsUseDefault",
+    message: "Use as default for new chats on this browser",
+  }),
+  "settings.modelsBrowserDefault": msg({
+    id: "settings.modelsBrowserDefault",
+    message: "Default on this browser",
+  }),
+  "settings.modelsDefaultSet": msg({
+    id: "settings.modelsDefaultSet",
+    message: "{model} is now the default for new chats on this browser.",
+  }),
+  "settings.modelsDefaultCleared": msg({
+    id: "settings.modelsDefaultCleared",
+    message: "New chats on this browser use the host default again.",
+  }),
+  "settings.modelsBrowserDefaultHint": msg({
+    id: "settings.modelsBrowserDefaultHint",
+    message: "This choice applies only in this browser; the host default below is unchanged.",
+  }),
+  "settings.modelsClearDefault": msg({
+    id: "settings.modelsClearDefault",
+    message: "Use the host default instead",
+  }),
+  "settings.modelStatusAlpha": msg({ id: "settings.modelStatusAlpha", message: "Alpha" }),
+  "settings.modelStatusBeta": msg({ id: "settings.modelStatusBeta", message: "Beta" }),
+  "settings.agentsDescription": msg({
+    id: "settings.agentsDescription",
+    message: "Agents reported by the host, plus your personalization for them.",
+  }),
+  "settings.agentsLoadFailed": msg({
+    id: "settings.agentsLoadFailed",
+    message: "The agents could not be loaded.",
+  }),
+  "settings.agentsUseDefault": msg({
+    id: "settings.agentsUseDefault",
+    message: "Use as default agent on this browser",
+  }),
+  "settings.agentsBrowserDefault": msg({
+    id: "settings.agentsBrowserDefault",
+    message: "Default agent on this browser",
+  }),
+  "settings.agentsDefaultSet": msg({
+    id: "settings.agentsDefaultSet",
+    message: "Default agent on this browser set to {agent}.",
+  }),
+  "settings.agentsDefaultCleared": msg({
+    id: "settings.agentsDefaultCleared",
+    message: "Default agent on this browser cleared.",
+  }),
+  "settings.agentsBrowserDefaultHint": msg({
+    id: "settings.agentsBrowserDefaultHint",
+    message: "This choice applies only in this browser; the host keeps its own default agent.",
+  }),
+  "settings.agentsClearDefault": msg({
+    id: "settings.agentsClearDefault",
+    message: "Use the host default instead",
+  }),
+  "settings.agentsApprovalsLink": msg({
+    id: "settings.agentsApprovalsLink",
+    message: "Pending approvals are reviewed in Approvals.",
+  }),
+  "settings.appearanceDescription": msg({
+    id: "settings.appearanceDescription",
+    message: "Theme, language and motion for this browser.",
+  }),
+  "settings.themeSystem": msg({ id: "settings.themeSystem", message: "System" }),
+  "settings.themeLight": msg({ id: "settings.themeLight", message: "Light" }),
+  "settings.themeDark": msg({ id: "settings.themeDark", message: "Dark" }),
+  "settings.motionLabel": msg({ id: "settings.motionLabel", message: "Motion" }),
+  "settings.motionAuto": msg({ id: "settings.motionAuto", message: "Auto (follow system)" }),
+  "settings.motionReduce": msg({ id: "settings.motionReduce", message: "Reduced motion" }),
+  "settings.motionFull": msg({ id: "settings.motionFull", message: "Full motion" }),
+  "settings.motionReducedOn": msg({
+    id: "settings.motionReducedOn",
+    message: "Reduced motion is on: transitions are shortened across the app.",
+  }),
+  "settings.motionReducedOff": msg({
+    id: "settings.motionReducedOff",
+    message: "Reduced motion is off: transitions run at full length.",
+  }),
+  "settings.dataDescription": msg({
+    id: "settings.dataDescription",
+    message: "Export your chats as Markdown files.",
+  }),
+  "settings.dataExportAll": msg({ id: "settings.dataExportAll", message: "Export all listed chats" }),
+  "settings.dataExportDone": msg({ id: "settings.dataExportDone", message: "Export downloaded." }),
+  "settings.dataExportPreparing": msg({
+    id: "settings.dataExportPreparing",
+    message: "Preparing export…",
+  }),
+  "settings.dataExportFailed": msg({
+    id: "settings.dataExportFailed",
+    message: "The export could not be created.",
+  }),
+  "settings.dataLoadFailed": msg({
+    id: "settings.dataLoadFailed",
+    message: "The chats could not be loaded.",
+  }),
+  "settings.dataEmpty": msg({ id: "settings.dataEmpty", message: "No chats to export yet." }),
+  "settings.dataNote": msg({
+    id: "settings.dataNote",
+    message: "Exports contain message text plus tool and artifact names with their status — no tool bodies.",
+  }),
+  "settings.agentsEmpty": msg({
+    id: "settings.agentsEmpty",
+    message: "The host reports no agents.",
+  }),
+  "settings.connectorsUnknownStatus": msg({
+    id: "settings.connectorsUnknownStatus",
+    message: "Unknown status",
+  }),
+  "settings.connectorsDescription": msg({
+    id: "settings.connectorsDescription",
+    message: "Connected apps of this workspace. Connect or disconnect them in Apps.",
+  }),
+  "settings.connectorsOpenApps": msg({
+    id: "settings.connectorsOpenApps",
+    message: "Open Apps to connect or disconnect servers",
+  }),
+  "settings.codeSurfaceLink": msg({
+    id: "settings.codeSurfaceLink",
+    message: "Open OpenCode settings",
+  }),
 } as const

@@ -374,7 +374,7 @@ export function ApprovalsPage() {
               <h2 className="text-sm font-semibold text-secondary">{t("approvals.handoffsHeading")}</h2>
               <p className="mt-1 text-xs text-muted">{t("approvals.handoffsBody")}</p>
               <p className="mt-1 text-xs">
-                <Link to="/settings#custom-rules" className="underline-offset-2 hover:underline">
+                <Link to="/settings/agents#custom-rules" className="underline-offset-2 hover:underline">
                   {t("approvals.rulesLink")}
                 </Link>
               </p>

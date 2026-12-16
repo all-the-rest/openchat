@@ -87,12 +87,14 @@ age is a contract+adapter follow-up, not guessed here).
   the host derives the pattern from the exact request (tool/server/
   resource), that impossible derivation (code, empty/over-long
   resource, host failure) leaves `always` as a one-time allow, and that
-  the created pattern is reviewable afterwards in Settings → Custom
-  rules. Hans rows carry `resources: []`, so no per-request certainty is
+  the created pattern is reviewable afterwards in Settings → Agents →
+  Custom rules. Hans rows carry `resources: []`, so no per-request certainty is
   claimed there — the generic note covers them. Live `always` keeps its
   host-native semantics.
-- **Custom instructions + rules: Settings → Personalization** (interim
-  flat-page seat; #78 reorganizes later). Agent selector from
+- **Custom instructions + rules: Settings → Agents → Personalization**
+  (permanent seat since #78; F7 moved both editors from the interim
+  flat-page seat into `/settings/agents` unchanged — see doc 42).
+  Agent selector from
   `listAgents` (Retry reloads the catalogue; an empty catalogue shows
   its empty state, never perpetual loading); textarea with the 8000
   code-point counter, dirty-gated Save/Cancel, over-limit tied to the
@@ -110,8 +112,9 @@ age is a contract+adapter follow-up, not guessed here).
   row's Delete or the section heading), add/edit via the same form,
   re-read after every write with saved-but-stale reporting and the 429
   retry wait named, text link to `/apps` tool permissions. A learned
-  `501` withdraws the form (live host). `/settings#custom-rules`
-  scrolls the rules section into view on mount.
+  `501` withdraws the form (live host). `/settings/agents#custom-rules`
+  scrolls the rules section into view on mount; the legacy
+  `/settings#custom-rules` redirects there (hash preserved, #78).
 - **Pause/Resume: chat menu**, non-destructive group (before the
   archive/delete separator), mirroring the pin capability pattern
   (`serverMode !== "live"`, plus learned-501 withdrawal). Pause opens an
@@ -177,7 +180,7 @@ apps/web/src/chat/ChatMenu(.tsx|Panels) pause/resume item + confirm panel
 apps/web/src/chat/useChatPause.tsx      pause wiring, composer hint, paused freshness
 apps/web/src/chat/useMenuActions.ts     confirm runner + pause focus/lifecycle hook
 apps/web/src/pages/ChatPage.tsx         pause wiring + Paused badge
-apps/web/src/pages/SettingsPage.tsx     Personalization section
+apps/web/src/settings/AgentsSettings.tsx Personalization seat (#78; was pages/SettingsPage.tsx)
 apps/web/src/apps/ToolRunForm.tsx       needsApproval → /approvals link
 ```
 

@@ -362,13 +362,29 @@
 /* highlight.js token colors live in `styles/highlight.css` and are driven by
  * the active theme's `--oc-*` variables (spec 08). */
 
+/* The OS media query collapses durations unless the Appearance toggle
+ * explicitly chose full motion (`data-motion="full"` on the root): an
+ * explicit choice must win over the OS preference in both directions. */
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  :root:not([data-motion="full"]) *,
+  :root:not([data-motion="full"]) *::before,
+  :root:not([data-motion="full"]) *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     scroll-behavior: auto !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* The Appearance reduced-motion toggle (#78) sets `data-motion="reduced"` on
+ * the root (`theme/motion.tsx`); the same collapse applies on top of the OS
+ * media query above, so an explicit choice measurably shortens every
+ * transition/animation duration in the app. */
+:root[data-motion="reduced"] *,
+:root[data-motion="reduced"] *::before,
+:root[data-motion="reduced"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  scroll-behavior: auto !important;
+  transition-duration: 0.01ms !important;
 }

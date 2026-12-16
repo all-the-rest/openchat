@@ -3,6 +3,7 @@ import { useEffect, useId, useRef, useState } from "react"
 import { api } from "../api/client"
 import { ApiError } from "../api/transport"
 import { useT } from "../i18n/provider"
+import { useSettleFocus } from "./useSettleFocus"
 
 /** Mirrors the host cap in the contracts (`putAgentInstructionsRequestSchema`). */
 export const MAX_INSTRUCTIONS_CHARS = 8000
@@ -45,6 +46,20 @@ export function AgentInstructionsEditor() {
   const [pendingTextFocus, setPendingTextFocus] = useState(false)
   const [agentsTick, setAgentsTick] = useState(0)
   const [reloadTick, setReloadTick] = useState(0)
+  const headingRef = useRef<HTMLHeadingElement | null>(null)
+  // Retry focus (#78 mini round): the Retry button unmounts as soon as a
+  // reload starts, so park on the always-mounted status region and settle
+  // displaced-only after the fetch — back to a restored Retry when it
+  // fails again, to the editor heading on success.
+  const retryInFlightRef = useRef(false)
+  const { statusProps, park, settle } = useSettleFocus([
+    agents,
+    agentsFailed,
+    loadFailed,
+    unsupported,
+    loaded,
+    agentID,
+  ])
 
   useEffect(() => {
     let active = true
@@ -53,12 +68,15 @@ export function AgentInstructionsEditor() {
       .agents()
       .then((list) => {
         if (!active) return
+        retryInFlightRef.current = false
         setAgents(list)
         setAgentsFailed(false)
         setAgentID((current) => current || list[0]?.id || "")
       })
       .catch(() => {
-        if (active) setAgentsFailed(true)
+        if (!active) return
+        retryInFlightRef.current = false
+        setAgentsFailed(true)
       })
     return () => {
       active = false
@@ -79,11 +97,13 @@ export function AgentInstructionsEditor() {
       .agentInstructions(agentID)
       .then((value) => {
         if (!active) return
+        retryInFlightRef.current = false
         setLoaded(value.instructions)
         setDraft(value.instructions)
       })
       .catch((error: unknown) => {
         if (!active) return
+        retryInFlightRef.current = false
         if (isUnsupported(error)) setUnsupported(true)
         else setLoadFailed(true)
       })
@@ -150,14 +170,31 @@ export function AgentInstructionsEditor() {
   }
 
   const retry = () => {
+    retryInFlightRef.current = true
+    park()
+    settle(
+      () =>
+        document.querySelector<HTMLElement>('[data-testid="instructions-retry"]') ??
+        headingRef.current,
+      () => !retryInFlightRef.current,
+    )
     if (agentsFailed) setAgentsTick((tick) => tick + 1)
     else setReloadTick((tick) => tick + 1)
   }
 
   return (
     <div data-testid="instructions-editor" className="mt-4">
-      <h3 className="text-sm font-medium">{t("settings.instructionsLabel", { agent: agentID || "…" })}</h3>
+      <h4 ref={headingRef} tabIndex={-1} className="text-sm font-medium outline-none">
+        {t("settings.instructionsLabel", { agent: agentID || "…" })}
+      </h4>
       <p className="mt-1 text-xs text-muted">{t("settings.instructionsHint")}</p>
+      <p
+        {...statusProps}
+        role="status"
+        aria-live="polite"
+        data-testid="instructions-status"
+        className="min-h-5 text-sm outline-none"
+      />
 
       {agents !== null && agents.length > 0 ? (
         <div className="mt-2 flex items-center gap-2 text-sm">
@@ -188,7 +225,12 @@ export function AgentInstructionsEditor() {
           <p role="alert" className="text-sm text-error">
             {t("settings.instructionsLoadFailed")}
           </p>
-          <button type="button" data-testid="instructions-retry" onClick={retry} className="btn btn-sm mt-2">
+          <button
+            type="button"
+            data-testid="instructions-retry"
+            onClick={retry}
+            className="btn btn-sm mt-2 min-h-11 lg:min-h-0"
+          >
             {t("approvals.retry")}
           </button>
         </div>
@@ -201,7 +243,12 @@ export function AgentInstructionsEditor() {
           <p role="alert" className="text-sm text-error">
             {t("settings.instructionsLoadFailed")}
           </p>
-          <button type="button" data-testid="instructions-retry" onClick={retry} className="btn btn-sm mt-2">
+          <button
+            type="button"
+            data-testid="instructions-retry"
+            onClick={retry}
+            className="btn btn-sm mt-2 min-h-11 lg:min-h-0"
+          >
             {t("approvals.retry")}
           </button>
         </div>

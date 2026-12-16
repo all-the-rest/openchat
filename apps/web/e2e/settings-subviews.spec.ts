@@ -1,0 +1,147 @@
+import { expect, test } from "@playwright/test"
+import { guardExternalRequests, login } from "./helpers"
+
+/**
+ * Settings sub-views (#78, MV-01) against the fake backend: deep-link return
+ * after login, no horizontal overflow at phone and desktop widths, the
+ * reduced-motion toggle collapsing computed durations, the browser-local
+ * default model surviving a reload, and Personalization at its Agents seat.
+ */
+const SUBVIEWS = [
+  { path: "/settings/models", testid: "settings-models" },
+  { path: "/settings/agents", testid: "settings-agents" },
+  { path: "/settings/appearance", testid: "settings-appearance" },
+  { path: "/settings/data", testid: "settings-data" },
+  { path: "/settings/connectors", testid: "settings-connectors" },
+] as const
+
+test("an unauthenticated deep link to /settings/models returns there after login", async ({
+  page,
+}) => {
+  const external = guardExternalRequests(page)
+  await page.goto("/settings/models")
+  await expect(page).toHaveURL(/\/login$/)
+  await page.getByTestId("login-user").fill("owner")
+  await page.getByTestId("login-password").fill("test-password")
+  await page.getByTestId("login-submit").click()
+  await expect(page).toHaveURL(/\/settings\/models$/)
+  await expect(page.getByTestId("settings-models")).toBeVisible()
+  expect(external).toEqual([])
+})
+
+for (const width of [390, 1280]) {
+  test(`settings sub-views fit ${width}px with no horizontal overflow`, async ({ page }) => {
+    const external = guardExternalRequests(page)
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto("/")
+    await login(page)
+    for (const subview of SUBVIEWS) {
+      await page.goto(subview.path)
+      await expect(page.getByTestId(subview.testid)).toBeVisible()
+      const overflow = await page.evaluate(
+        () => document.documentElement.scrollWidth - window.innerWidth,
+      )
+      expect(overflow, `${subview.path} at ${width}px`).toBeLessThanOrEqual(0)
+    }
+    expect(external).toEqual([])
+  })
+}
+
+test("the reduced-motion toggle collapses computed transition durations", async ({ page }) => {
+  const external = guardExternalRequests(page)
+  await page.goto("/")
+  await login(page)
+  await page.goto("/settings/appearance")
+  await expect(page.getByTestId("settings-appearance")).toBeVisible()
+
+  const probeDuration = () =>
+    page.evaluate(() => {
+      const element = document.createElement("div")
+      element.className = "transition-[width] duration-100"
+      document.body.appendChild(element)
+      const duration = getComputedStyle(element).transitionDuration
+      element.remove()
+      return duration
+    })
+
+  // Default (`auto`, no OS preference in this harness): full-length motion.
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "full")
+  expect(parseFloat(await probeDuration())).toBeGreaterThanOrEqual(0.1)
+
+  await page.getByTestId("motion-setting").selectOption("reduce")
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced")
+  expect(parseFloat(await probeDuration())).toBeLessThan(0.01)
+  await expect
+    .poll(() => page.evaluate(() => window.localStorage.getItem("openchat.motion")))
+    .toBe("reduce")
+
+  await page.getByTestId("motion-setting").selectOption("no-preference")
+  await expect(page.locator("html")).toHaveAttribute("data-motion", "full")
+  expect(parseFloat(await probeDuration())).toBeGreaterThanOrEqual(0.1)
+
+  expect(external).toEqual([])
+})
+
+test("the models default for new chats persists across a reload", async ({ page }) => {
+  const external = guardExternalRequests(page)
+  await page.goto("/")
+  await login(page)
+  await page.goto("/settings/models")
+  await page
+    .getByRole("button", { name: /Use as default for new chats on this browser.*Fake Echo/ })
+    .click()
+  await expect
+    .poll(() => page.evaluate(() => window.localStorage.getItem("openchat.completion")))
+    .toContain("fake/echo")
+
+  await page.reload()
+  await expect(page.getByText("Default on this browser", { exact: true })).toBeVisible()
+  expect(external).toEqual([])
+})
+
+test.describe("with OS reduced motion preferred", () => {
+  test.use({ reducedMotion: "reduce" })
+
+  test("explicit Full motion wins over the OS preference (H1)", async ({ page }) => {
+    const external = guardExternalRequests(page)
+    await page.goto("/")
+    await login(page)
+    await page.goto("/settings/appearance")
+    await expect(page.getByTestId("settings-appearance")).toBeVisible()
+
+    const probeDuration = () =>
+      page.evaluate(() => {
+        const element = document.createElement("div")
+        element.className = "transition-[width] duration-100"
+        document.body.appendChild(element)
+        const duration = getComputedStyle(element).transitionDuration
+        element.remove()
+        return duration
+      })
+
+    // `auto` follows the OS: reduced, durations collapsed.
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced")
+    expect(parseFloat(await probeDuration())).toBeLessThan(0.01)
+
+    // Explicit Full must override the OS media query, not just set the flag.
+    await page.getByTestId("motion-setting").selectOption("no-preference")
+    await expect(page.locator("html")).toHaveAttribute("data-motion", "full")
+    expect(parseFloat(await probeDuration())).toBeGreaterThanOrEqual(0.1)
+
+    expect(external).toEqual([])
+  })
+})
+
+test("personalization lives at /settings/agents and the legacy anchor lands there", async ({
+  page,
+}) => {
+  const external = guardExternalRequests(page)
+  await page.goto("/")
+  await login(page)
+
+  await page.goto("/settings#custom-rules")
+  await expect(page).toHaveURL(/\/settings\/agents#custom-rules$/)
+  await expect(page.getByTestId("rules-editor")).toBeAttached()
+  await expect(page.getByTestId("instructions-editor")).toBeVisible()
+  expect(external).toEqual([])
+})

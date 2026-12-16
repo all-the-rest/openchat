@@ -98,6 +98,11 @@ msgid "tasks.jobs.kindWithSession"
 msgstr "{kind}: {title} ({session})"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelsDefaultSet"
+msgstr "{model} ist jetzt der Standard für neue Chats auf diesem Browser."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/files.ts
 msgid "files.deleteBody"
 msgstr "{name} wird aus diesem Chat entfernt. Das lässt sich nicht rückgängig machen."
@@ -388,6 +393,16 @@ msgid "memory.ownNotes.heading"
 msgstr "Eigene Notizen des Agenten"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.navAgents"
+msgstr "Agenten"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.agentsDescription"
+msgstr "Vom Host gemeldete Agenten sowie Ihre Personalisierung dafür."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.filter.all"
 msgstr "Alle"
@@ -443,6 +458,11 @@ msgid "approvals.announcedAllowedOnce"
 msgstr "Einmal erlaubt: {tool} in {session}."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelStatusAlpha"
+msgstr "Alpha"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.prune.reason.alreadyDeleted"
 msgstr "Bereits gelöscht"
@@ -491,6 +511,11 @@ msgstr "App"
 #: src/i18n/messages/shell.ts
 msgid "menu.label"
 msgstr "App-Menü"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.navAppearance"
+msgstr "Aussehen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
@@ -688,6 +713,11 @@ msgid "apps.auto"
 msgstr "Auto"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.motionAuto"
+msgstr "Automatisch (System folgen)"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.compactionAuto"
 msgstr "Automatisch"
@@ -713,6 +743,11 @@ msgid "artifacts.back"
 msgstr "Zurück zu den Artefakten"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.backToSettings"
+msgstr "Zurück zu den Einstellungen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.jobs"
 msgstr "Hintergrundjobs"
@@ -731,6 +766,11 @@ msgstr "Basis (optional)"
 #: src/i18n/messages/apps.ts
 msgid "apps.add.authBearer"
 msgstr "Bearer-Token"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelStatusBeta"
+msgstr "Beta"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -1198,6 +1238,11 @@ msgid "search.status.connected"
 msgstr "Verbunden"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.connectorsDescription"
+msgstr "Verbundene Apps dieses Arbeitsbereichs. Verbinden oder trennen Sie sie unter Apps."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.noModelYet"
 msgstr "Verbunden, aber der Host meldet weiterhin kein Modell. Prüfe den Provider in OpenCode und prüfe danach erneut."
@@ -1221,6 +1266,11 @@ msgstr "Verbindung unterbrochen – neuer Versuch läuft…"
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.methodLabel"
 msgstr "Verbindungsmethode"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.navConnectors"
+msgstr "Konnektoren"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -1388,8 +1438,18 @@ msgid "approvals.rulesLink"
 msgstr "Eigene Regeln befinden sich in den Einstellungen."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.themeDark"
+msgstr "Dunkel"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.draftData"
+msgstr "Daten"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.navData"
 msgstr "Daten"
 
 #. js-lingui-explicit-id
@@ -1411,6 +1471,26 @@ msgstr "Entscheidung"
 #: src/i18n/messages/chat.ts
 msgid "chat.defaultChoice"
 msgstr "Standard"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.agentsBrowserDefault"
+msgstr "Standard-Agent auf diesem Browser"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.agentsDefaultCleared"
+msgstr "Standard-Agent auf diesem Browser zurückgesetzt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.agentsDefaultSet"
+msgstr "Standard-Agent auf diesem Browser auf {agent} gesetzt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelsBrowserDefault"
+msgstr "Standard auf diesem Browser"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -1938,9 +2018,29 @@ msgid "memory.trust.explicit"
 msgstr "Explizit"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataExportAll"
+msgstr "Alle aufgelisteten Chats exportieren"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataExportDone"
+msgstr "Export heruntergeladen."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.export"
 msgstr "JSON exportieren"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataDescription"
+msgstr "Exportieren Sie Ihre Chats als Markdown-Dateien."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataNote"
+msgstr "Exporte enthalten Nachrichtentext sowie Namen und Status von Werkzeugen und Artefakten — keine Werkzeuginhalte."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -2063,6 +2163,11 @@ msgid "settings.fallbackFree"
 msgstr "Kostenlos"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.motionFull"
+msgstr "Volle Bewegung"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/palette.ts
 msgid "palette.action.apps"
 msgstr "Zu den Apps"
@@ -2111,6 +2216,11 @@ msgstr "Header"
 #: src/i18n/messages/apps.ts
 msgid "apps.add.authHeaderName"
 msgstr "Header-Name"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelsHostDefault"
+msgstr "Host-Standard"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -2276,6 +2386,11 @@ msgstr "Nur Buchstaben, Ziffern und . _ / -."
 #: src/i18n/messages/apps.ts
 msgid "apps.add.nameHint"
 msgstr "Nur Buchstaben, Ziffern, '-' und '_'; bis zu 64 Zeichen."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.themeLight"
+msgstr "Hell"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -2493,6 +2608,21 @@ msgid "chat.activeChoiceVariant"
 msgstr "Modell: {model} · Variante: {variant} · Agent: {agent}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.navModels"
+msgstr "Modelle"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelsDescription"
+msgstr "Vom Host gemeldete Modelle. Provider-Zugangsdaten werden auf dem Host konfiguriert und hier nie angezeigt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.motionLabel"
+msgstr "Bewegung"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.add.name"
 msgstr "Name"
@@ -2526,6 +2656,11 @@ msgstr "Neuer Chat"
 #: src/i18n/messages/shell.ts
 msgid "nav.newChat"
 msgstr "Neuer Chat"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelsDefaultCleared"
+msgstr "Neue Chats auf diesem Browser verwenden wieder den Host-Standard."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -2593,6 +2728,11 @@ msgid "session.noMatch"
 msgstr "Kein Chat passt zu diesem Filter."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataEmpty"
+msgstr "Noch keine Chats zum Exportieren."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "session.empty"
 msgstr "Noch keine Chats."
@@ -2641,6 +2781,11 @@ msgstr "Kein Mikrofon gefunden. Schließe ein Eingabegerät an und versuch es er
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.description"
 msgstr "Es ist noch kein Modell verfügbar. Verbinde einen Provider, um zu chatten."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelsEmpty"
+msgstr "Der Host meldet keine Modelle. Konfigurieren Sie ein Modell auf dem Host."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -2719,12 +2864,12 @@ msgstr "Nicht erreichbar"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
-msgid "memory.date.notRecorded"
+msgid "memory.actor.notRecorded"
 msgstr "Nicht erfasst"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
-msgid "memory.actor.notRecorded"
+msgid "memory.date.notRecorded"
 msgstr "Nicht erfasst"
 
 #. js-lingui-explicit-id
@@ -2843,6 +2988,11 @@ msgid "tasks.activity.openApprovalsFor"
 msgstr "Freigaben für {title} öffnen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.connectorsOpenApps"
+msgstr "Apps öffnen, um Server zu verbinden oder zu trennen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
 msgid "approvals.openChatFor"
 msgstr "Chat öffnen: {title}"
@@ -2876,6 +3026,11 @@ msgstr "Unterhaltung öffnen: {title}"
 #: src/i18n/messages/shell.ts
 msgid "menu.trigger"
 msgstr "Menü öffnen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.codeSurfaceLink"
+msgstr "OpenCode-Einstellungen öffnen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -2973,6 +3128,11 @@ msgid "memory.prune.reason.overBudget"
 msgstr "Über Budget"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.navOverview"
+msgstr "Überblick"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.actor.owner"
 msgstr "Du"
@@ -3063,6 +3223,11 @@ msgid "search.status.pending"
 msgstr "Ausstehend"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.agentsApprovalsLink"
+msgstr "Ausstehende Freigaben prüfen Sie unter Freigaben."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.tools.pending"
 msgstr "Freigabe ausstehend"
@@ -3121,6 +3286,11 @@ msgstr "Angeheftet"
 #: src/i18n/messages/memory.ts
 msgid "memory.kind.preference"
 msgstr "Vorliebe"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataExportPreparing"
+msgstr "Export wird vorbereitet…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -3286,6 +3456,21 @@ msgstr "Aufnahme beim Limit von {size} beendet."
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.endDateHint"
 msgstr "Wiederkehrende Zeitpläne stoppen nach diesem Datum, wenn gesetzt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.motionReduce"
+msgstr "Reduzierte Bewegung"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.motionReducedOff"
+msgstr "Reduzierte Bewegung ist aus: Übergänge laufen in voller Länge."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.motionReducedOn"
+msgstr "Reduzierte Bewegung ist an: Übergänge sind in der ganzen App verkürzt."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -4138,6 +4323,11 @@ msgid "memory.actor.system"
 msgstr "System"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.themeSystem"
+msgstr "System"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.export.system"
 msgstr "Systemhinweis"
@@ -4226,6 +4416,11 @@ msgstr "Die Aktion ist fehlgeschlagen. Der Zeitplan wurde nicht geändert."
 #: src/i18n/messages/chat.ts
 msgid "chat.formExternalHint"
 msgstr "Der Agent erledigt diesen Schritt auf einer anderen Seite."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.agentsLoadFailed"
+msgstr "Die Agenten konnten nicht geladen werden."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/palette.ts
@@ -4338,6 +4533,11 @@ msgid "chat.pauseSendRefused"
 msgstr "Der Chat ist pausiert, die Nachricht wurde nicht gesendet. Setze den Chat fort, um sie zu senden."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataLoadFailed"
+msgstr "Die Chats konnten nicht geladen werden."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/code.ts
 msgid "code.signedOutBody"
 msgstr "Der Code-Host hat in diesem Browser keine Sitzung. Die Anmeldung erstellt ein neues Ticket."
@@ -4381,6 +4581,11 @@ msgstr "Die Entscheidung konnte nicht gesendet werden. Versuche es erneut."
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.downloadFailed"
 msgstr "Der Download ist fehlgeschlagen. Versuch es erneut."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataExportFailed"
+msgstr "Der Export konnte nicht erstellt werden."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -4463,6 +4668,11 @@ msgid "firstRun.error.models"
 msgstr "Der Host hat den Modellkatalog nicht geliefert. Versuch es erneut."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.agentsEmpty"
+msgstr "Der Host meldet keine Agenten."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.noProviders"
 msgstr "Der Host meldet keinen konfigurierbaren Provider. Nutze unten die Option auf dem Host."
@@ -4486,6 +4696,11 @@ msgstr "Die Liste unten zeigt die neuesten geladenen Fakten; ältere Fakten fehl
 #: src/i18n/messages/dictation.ts
 msgid "dictation.error.modelUnavailable"
 msgstr "Das Sprachmodell ist auf diesem Gerät nicht verfügbar."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelsLoadFailed"
+msgstr "Die Modelle konnten nicht geladen werden."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -4708,6 +4923,11 @@ msgid "theme.label"
 msgstr "Design"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.appearanceDescription"
+msgstr "Design, Sprache und Bewegung für diesen Browser."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.error.form"
 msgstr "Diese Provider-Daten wurden abgelehnt. Prüfe die Felder und versuch es erneut."
@@ -4741,6 +4961,16 @@ msgstr "Dieser Browser kann Audio nicht in einem unterstützten Format aufnehmen
 #: src/i18n/messages/chat.ts
 msgid "chat.pauseComposerHint"
 msgstr "Dieser Chat ist pausiert. Setze ihn über das Chat-Menü fort, um Nachrichten zu senden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelsBrowserDefaultHint"
+msgstr "Diese Auswahl gilt nur in diesem Browser; der Host-Standard unten bleibt unverändert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.agentsBrowserDefaultHint"
+msgstr "Diese Auswahl gilt nur in diesem Browser; der Host behält seinen eigenen Standard-Agenten."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
@@ -5083,6 +5313,11 @@ msgid "tasks.status.unknown"
 msgstr "Unbekannter Zustand"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.connectorsUnknownStatus"
+msgstr "Unbekannter Status"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.unpin"
 msgstr "Chat lösen"
@@ -5123,6 +5358,16 @@ msgid "apps.add.privateNetworkHint"
 msgstr "Verwende nur eine interne Adresse oder einen Tunnel. MCP-Server niemals öffentlich im Internet bereitstellen."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.agentsUseDefault"
+msgstr "Als Standard-Agent auf diesem Browser verwenden"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelsUseDefault"
+msgstr "Als Standard für neue Chats auf diesem Browser verwenden"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.add.nameInvalid"
 msgstr "Nur Buchstaben, Ziffern, '-' und '_' verwenden (bis zu 64 Zeichen)."
@@ -5131,6 +5376,16 @@ msgstr "Nur Buchstaben, Ziffern, '-' und '_' verwenden (bis zu 64 Zeichen)."
 #: src/i18n/messages/dictation.ts
 msgid "dictation.download.server"
 msgstr "Server-Erkennung nutzen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelsClearDefault"
+msgstr "Stattdessen Host-Standard verwenden"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.agentsClearDefault"
+msgstr "Stattdessen Host-Standard verwenden"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts

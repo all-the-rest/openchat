@@ -3,12 +3,14 @@ import { createRoot } from "react-dom/client"
 import { BrowserRouter } from "react-router-dom"
 import App from "./App"
 import { registerServiceWorker } from "./pwa/register"
+import { applyInitialMotion } from "./theme/motion"
 import { applyInitialTheme } from "./theme/provider"
 import "./styles.css"
 import "./styles/highlight.css"
 import "katex/dist/katex.min.css"
 
 applyInitialTheme()
+applyInitialMotion()
 registerServiceWorker()
 
 const container = document.getElementById("root")

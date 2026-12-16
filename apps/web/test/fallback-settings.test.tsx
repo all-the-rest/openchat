@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
 import { describe, expect, it, vi } from "vitest"
@@ -135,5 +135,10 @@ describe("fallback settings", () => {
     await user.click(screen.getByTestId("fallback-retry"))
     expect(await screen.findByTestId("fallback-unconfigured")).toBeInTheDocument()
     expect(mocks.fallback).toHaveBeenCalledTimes(2)
+    // Successful retry: focus settles on the section heading, not the
+    // always-empty status paragraph.
+    await waitFor(() =>
+      expect(screen.getByRole("heading", { name: "Model fallback", level: 2 })).toHaveFocus(),
+    )
   })
 })

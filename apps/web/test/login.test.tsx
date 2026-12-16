@@ -1,6 +1,6 @@
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { MemoryRouter, Route, Routes } from "react-router-dom"
+import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { ApiError } from "../src/api/client"
 import { I18nProvider } from "../src/i18n/provider"
@@ -19,6 +19,16 @@ vi.mock("../src/auth/provider", () => ({
   }),
 }))
 
+function AgentsProbe() {
+  const location = useLocation()
+  return <p>{`agents page${location.hash}`}</p>
+}
+
+function ModelsProbe() {
+  const location = useLocation()
+  return <p>{`models page${location.search}${location.hash}`}</p>
+}
+
 function renderLogin(state?: unknown) {
   return render(
     <ThemeProvider initialTheme="dark">
@@ -28,6 +38,13 @@ function renderLogin(state?: unknown) {
             <Route path="/login" element={<LoginPage />} />
             <Route path="/" element={<p>landing page</p>} />
             <Route path="/settings" element={<p>settings page</p>} />
+            <Route
+              path="/settings/agents"
+              element={
+                <AgentsProbe />
+              }
+            />
+            <Route path="/settings/models" element={<ModelsProbe />} />
           </Routes>
         </MemoryRouter>
       </I18nProvider>
@@ -134,10 +151,38 @@ describe("login redirect", () => {
     expect(await screen.findByText("settings page")).toBeInTheDocument()
   })
 
+  it("preserves a settings sub-route hash through the login round trip (#78)", async () => {
+    const user = userEvent.setup()
+    auth.signIn.mockResolvedValue(undefined)
+
+    renderLogin({ from: "/settings/agents#custom-rules" })
+    await signIn(user)
+
+    expect(await screen.findByText("agents page#custom-rules")).toBeInTheDocument()
+  })
+
+  it("preserves search and hash through the login round trip (#78 fix round)", async () => {
+    const user = userEvent.setup()
+    auth.signIn.mockResolvedValue(undefined)
+
+    renderLogin({ from: "/settings/models?tab=all#top" })
+    await signIn(user)
+
+    expect(await screen.findByText("models page?tab=all#top")).toBeInTheDocument()
+  })
+
   it.each([
     ["a protocol-relative path", { from: "//evil.example" }],
     // Some URL parsers normalise `/\host` to a protocol-relative URL.
     ["a backslash path", { from: "/\\evil.example" }],
+    // WHATWG URL parsing strips tab/newline and treats spaces as control
+    // chars, so these would otherwise collapse cross-origin (Step-4 Low).
+    ["a tab path", { from: "/\t/evil.example" }],
+    ["a newline path", { from: "/\n/evil.example" }],
+    ["a carriage-return path", { from: "/\r/evil.example" }],
+    ["a space path", { from: "/ /evil.example" }],
+    ["a javascript scheme", { from: "javascript:alert(1)" }],
+    ["an absolute URL", { from: "https://evil.example/phish" }],
     ["a non-string value", { from: 42 }],
     ["an absent state", undefined],
   ])("falls back to the landing page for %s", async (_label, state) => {

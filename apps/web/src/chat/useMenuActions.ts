@@ -74,9 +74,27 @@ export function usePauseSupportWatch(opts: {
   return { returnFocusIndex, captureInvoker }
 }
 
+/** The localised labels and tool-status wording every Markdown export shares. */
+export function useChatExportLabels() {
+  const t = useT()
+  return {
+    labels: {
+      date: t("chat.export.date"),
+      user: t("chat.youSaid"),
+      assistant: t("chat.assistantSaid"),
+      system: t("chat.export.system"),
+      tool: t("chat.export.tool"),
+      artifact: t("chat.export.artifact"),
+      artifactNote: t("chat.export.artifactNote"),
+      untitled: t("session.untitled"),
+    },
+    toolStatus: (status: ToolStatus) => t(TOOL_STATUS_KEY[status]),
+  }
+}
+
 /** Transcript download of the chat menu, with its localised export labels. */
 export function useTranscriptDownload() {
-  const t = useT()
+  const { labels, toolStatus } = useChatExportLabels()
   return (args: {
     title: string
     created?: number
@@ -87,21 +105,12 @@ export function useTranscriptDownload() {
         title: args.title,
         created: args.created,
         messages: args.messages,
-        labels: {
-          date: t("chat.export.date"),
-          user: t("chat.youSaid"),
-          assistant: t("chat.assistantSaid"),
-          system: t("chat.export.system"),
-          tool: t("chat.export.tool"),
-          artifact: t("chat.export.artifact"),
-          artifactNote: t("chat.export.artifactNote"),
-          untitled: t("session.untitled"),
-        },
-        toolStatus: (status) => t(TOOL_STATUS_KEY[status]),
+        labels,
+        toolStatus,
       })
       saveBlob(
         new Blob([markdown], { type: "text/markdown;charset=utf-8" }),
-        chatFilename(args.title || t("session.untitled")),
+        chatFilename(args.title || labels.untitled),
       )
       return true
     } catch {

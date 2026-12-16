@@ -1,6 +1,7 @@
 import type { FallbackStatusResponse } from "@openchat/contracts"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { api } from "../api/client"
+import { useSettleFocus } from "../settings/useSettleFocus"
 import { useT } from "../i18n/provider"
 
 const HEADING = "text-sm font-semibold text-secondary"
@@ -27,6 +28,10 @@ export function FallbackSettings() {
   const t = useT()
   const [status, setStatus] = useState<LoadStatus>("loading")
   const [fallback, setFallback] = useState<FallbackStatusResponse | null>(null)
+  const statusMirror = useRef(status)
+  statusMirror.current = status
+  const headingRef = useRef<HTMLHeadingElement | null>(null)
+  const { statusProps, park, settle } = useSettleFocus([status])
 
   const load = useCallback(() => {
     setStatus("loading")
@@ -43,9 +48,33 @@ export function FallbackSettings() {
     void load()
   }, [load])
 
+  // Retry parks focus on the status region while loading unmounts it, then
+  // settles back to the restored Retry displaced-only — or, on success
+  // (Retry unmounted), to this section's heading instead of the
+  // always-empty status paragraph (connectors precedent).
+  const retry = () => {
+    park()
+    settle(
+      () =>
+        document.querySelector<HTMLElement>('[data-testid="fallback-retry"]') ??
+        headingRef.current,
+      () => statusMirror.current !== "loading",
+    )
+    void load()
+  }
+
   return (
     <section aria-label={t("settings.fallback")} data-testid="fallback-settings">
-      <h2 className={HEADING}>{t("settings.fallback")}</h2>
+      <h2 ref={headingRef} tabIndex={-1} className={`${HEADING} outline-none`}>
+        {t("settings.fallback")}
+      </h2>
+      <p
+        {...statusProps}
+        role="status"
+        aria-live="polite"
+        data-testid="fallback-status"
+        className="min-h-5 text-sm outline-none"
+      />
       {status === "ready" && fallback?.ledgerError === true ? (
         <div
           data-testid="fallback-ledger-error"
@@ -69,8 +98,8 @@ export function FallbackSettings() {
           <button
             type="button"
             data-testid="fallback-retry"
-            onClick={() => void load()}
-            className="btn btn-outline btn-sm mt-2"
+            onClick={retry}
+            className="btn btn-outline btn-sm mt-2 min-h-11 lg:min-h-0"
           >
             {t("settings.fallbackRetry")}
           </button>

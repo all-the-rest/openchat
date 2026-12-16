@@ -46,6 +46,9 @@ test.describe.serial("approvals queue, personalization and pause (#73)", () => {
     await login(page)
     await page.getByTestId("app-settings").click()
     await expect(page).toHaveURL(/\/settings$/)
+    // Personalization moved to the Agents sub-view (#78).
+    await page.getByTestId("settings-nav-link").filter({ hasText: "Agents" }).click()
+    await expect(page).toHaveURL(/\/settings\/agents$/)
 
     const text = page.getByTestId("instructions-text")
     await expect(text).toBeVisible()
