@@ -2,28 +2,20 @@ import {
   Suspense, lazy, useCallback, useEffect, useId, useRef, useState,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react"
-import type { Message, ToolStatus } from "@openchat/contracts"
+import type { Message } from "@openchat/contracts"
 import { MoreIcon } from "../components/icons"
-import { DeleteConfirmPanel, MenuItems, RenamePanel } from "./ChatMenuPanels"
+import { DeleteConfirmPanel, MenuItems, PauseConfirmPanel, RenamePanel } from "./ChatMenuPanels"
+import { runMenuConfirm, usePauseSupportWatch, useTranscriptDownload } from "./useMenuActions"
 
 /** The archive confirmation loads with its first use, like the menu itself. */
 const ArchiveSessionDialog = lazy(() =>
   import("./ArchiveSessionDialog").then((module) => ({ default: module.ArchiveSessionDialog })),
 )
-import { saveBlob } from "../artifacts/files"
 import type { MessageKey } from "../i18n"
 import { useT } from "../i18n/provider"
-import { buildChatMarkdown, chatFilename } from "./export"
-
-const TOOL_STATUS_KEY: Record<ToolStatus, MessageKey> = {
-  queued: "tool.status.queued",
-  running: "tool.status.running",
-  success: "tool.status.success",
-  error: "tool.status.error",
-}
 
 /** What the open panel shows: the action list, the rename form or a confirm. */
-type Mode = "menu" | "rename" | "delete" | "archive"
+type Mode = "menu" | "rename" | "delete" | "archive" | "pause"
 
 const MENU_ITEM = '[role="menuitem"]:not([disabled])'
 
@@ -49,6 +41,10 @@ export function ChatMenu({
   onSetPinned,
   onArchive,
   onUnarchive,
+  paused = false,
+  pauseSupported = true,
+  pauseRetryAfter,
+  onSetPaused,
 }: {
   title: string
   created?: number
@@ -75,6 +71,17 @@ export function ChatMenu({
   onArchive?: () => Promise<boolean>
   /** Resolves true when the chat is unarchived. */
   onUnarchive?: () => Promise<boolean>
+  /** Current pause state; a paused chat offers resume instead of pause. */
+  paused?: boolean
+  /**
+   * Capability honesty: the live OpenCode host has no session pause, so the
+   * caller omits the item there (and withdraws it after a learned `501`).
+   */
+  pauseSupported?: boolean
+  /** `Retry-After` seconds of the last throttled pause/resume attempt. */
+  pauseRetryAfter?: number
+  /** Resolves true when the pause/resume was stored. */
+  onSetPaused?: (paused: boolean) => Promise<boolean>
 }) {
   const t = useT()
   const [open, setOpen] = useState(false)
@@ -84,6 +91,15 @@ export function ChatMenu({
   const [failed, setFailed] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [flagFailure, setFlagFailure] = useState<MessageKey | null>(null)
+  const { returnFocusIndex, captureInvoker } = usePauseSupportWatch({
+    open,
+    pauseSupported,
+    onWithdrawn: () => {
+      setMode("menu")
+      setFailed(false)
+      setFlagFailure("chat.pauseUnsupported")
+    },
+  })
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
   const renameRef = useRef<HTMLInputElement>(null)
@@ -106,21 +122,17 @@ export function ChatMenu({
       const target = event.target
       if (!(target instanceof Node)) return
       if (panelRef.current?.contains(target) || triggerRef.current?.contains(target)) return
-      // The archive dialog lives outside the panel; a pointer outside both
-      // closes everything and resets the mode, so reopening never revives a
-      // stale confirm.
+      // Archive dialog lives outside the panel; outside clicks reset mode.
       if (document.querySelector('[data-testid="chat-archive-dialog"]')?.contains(target)) return
       close(false)
     }
-    // While an archive write is in flight, `Escape` is a no-op: the dialog
-    // buttons are disabled then, and cancelling would abandon the write.
+    // Escape is a no-op while an archive write is in flight.
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key !== "Escape" || (mode === "archive" && busy)) return
       event.preventDefault()
       close(true)
     }
-    // Focus leaving the panel for good (Tab past the last item, a click or
-    // programmatic focus elsewhere) closes the menu, like pointer-down out.
+    // Focus leaving the panel closes the menu, like pointer-down out.
     const onFocusIn = (event: FocusEvent) => {
       const target = event.target
       if (!(target instanceof Node)) return
@@ -143,8 +155,15 @@ export function ChatMenu({
   useEffect(() => {
     if (!open) return
     if (mode === "rename") renameRef.current?.focus()
-    else if (mode === "delete") cancelRef.current?.focus()
-    else panelRef.current?.querySelector<HTMLElement>(MENU_ITEM)?.focus()
+    else if (mode === "delete" || mode === "pause") cancelRef.current?.focus()
+    else {
+      const items = Array.from(panelRef.current?.querySelectorAll<HTMLElement>(MENU_ITEM) ?? [])
+      const index = returnFocusIndex.current
+      returnFocusIndex.current = null
+      const target = index !== null ? items[index] : items[0]
+      if (target) target.focus()
+      else triggerRef.current?.focus()
+    }
   }, [open, mode])
 
   // Arrow keys move between enabled items with wrap-around (app bar menu
@@ -173,34 +192,11 @@ export function ChatMenu({
     items[next]?.focus()
   }
 
+  const downloadTranscript = useTranscriptDownload()
   const download = () => {
     close(false)
-    try {
-      const markdown = buildChatMarkdown({
-        title,
-        created,
-        messages,
-        labels: {
-          date: t("chat.export.date"),
-          user: t("chat.youSaid"),
-          assistant: t("chat.assistantSaid"),
-          system: t("chat.export.system"),
-          tool: t("chat.export.tool"),
-          artifact: t("chat.export.artifact"),
-          artifactNote: t("chat.export.artifactNote"),
-          untitled: t("session.untitled"),
-        },
-        toolStatus: (status) => t(TOOL_STATUS_KEY[status]),
-      })
-      saveBlob(
-        new Blob([markdown], { type: "text/markdown;charset=utf-8" }),
-        chatFilename(title || t("session.untitled")),
-      )
-      setNotice(t("chat.downloadDone"))
-    } catch {
-      // A refused object URL or a blocked download must not fail silently.
-      setNotice(t("chat.downloadFailed"))
-    }
+    // A refused object URL or a blocked download must not fail silently.
+    setNotice(t(downloadTranscript({ title, created, messages }) ? "chat.downloadDone" : "chat.downloadFailed"))
   }
 
   const startRename = () => {
@@ -241,7 +237,9 @@ export function ChatMenu({
     setFlagFailure(null)
     try {
       if (await run()) {
-        close(false)
+        // The panel unmounts on success; focus falls back to the trigger
+        // instead of <body> (resume follows the F1 close(true) precedent).
+        close(true)
         setNotice(t(doneKey))
       } else {
         setFlagFailure(failedKey)
@@ -253,37 +251,23 @@ export function ChatMenu({
     }
   }
 
-  const confirmArchive = async () => {
-    if (busy || !onArchive) return
-    setBusy(true)
-    setFailed(false)
-    try {
-      // No success notice: archiving navigates home, which unmounts this
-      // menu before any announcement here could be heard.
-      if (await onArchive()) close(false)
-      else {
-        setFailed(true)
-      }
-    } catch {
-      setFailed(true)
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const confirmDelete = async () => {
-    if (busy || !onDelete) return
-    setBusy(true)
-    setFailed(false)
-    try {
-      if (await onDelete()) close(false)
-      else setFailed(true)
-    } catch {
-      setFailed(true)
-    } finally {
-      setBusy(false)
-    }
-  }
+  // No success notice for archive/delete: both navigate away, which
+  // unmounts this menu before any announcement here could be heard.
+  const confirmArchive = () =>
+    runMenuConfirm({ run: onArchive, busy, setBusy, setFailed, onSuccess: () => close(false) })
+  const confirmPause = () =>
+    runMenuConfirm({
+      run: onSetPaused ? () => onSetPaused(true) : undefined,
+      busy,
+      setBusy,
+      setFailed,
+      onSuccess: () => {
+        close(true)
+        setNotice(t("chat.pauseDone"))
+      },
+    })
+  const confirmDelete = () =>
+    runMenuConfirm({ run: onDelete, busy, setBusy, setFailed, onSuccess: () => close(false) })
 
   return (
     <div className="relative" onKeyDown={onMenuKeyDown}>
@@ -325,6 +309,18 @@ export function ChatMenu({
                 setFailed(false)
               }}
             />
+          ) : mode === "pause" ? (
+            <PauseConfirmPanel
+              busy={busy}
+              failed={failed}
+              retryAfter={pauseRetryAfter}
+              cancelRef={cancelRef}
+              onConfirm={() => void confirmPause()}
+              onCancel={() => {
+                setMode("menu")
+                setFailed(false)
+              }}
+            />
           ) : mode === "delete" ? (
             <DeleteConfirmPanel
               title={title}
@@ -344,36 +340,30 @@ export function ChatMenu({
               pinned={pinned}
               busy={busy}
               flagFailure={flagFailure}
+              flagRetryAfter={flagFailure === "chat.resumeFailed" ? pauseRetryAfter : undefined}
               showCompact={Boolean(onCompact)}
               compactDisabled={compactDisabled}
               showUnarchive={archived && Boolean(onUnarchive)}
               showArchive={Boolean(onArchive) && !archived}
               showDelete={Boolean(onDelete)}
+              showPause={Boolean(onSetPaused) && pauseSupported}
+              paused={paused}
               onRename={startRename}
               onTogglePin={() => {
                 const next = !pinned
-                void applyFlag(
-                  onSetPinned ? () => onSetPinned(next) : undefined,
-                  next ? "chat.pinDone" : "chat.unpinDone",
-                  next ? "chat.pinFailed" : "chat.unpinFailed",
-                )
+                void applyFlag(onSetPinned ? () => onSetPinned(next) : undefined, next ? "chat.pinDone" : "chat.unpinDone", next ? "chat.pinFailed" : "chat.unpinFailed")
               }}
-              onCompact={() => {
-                close(false)
-                onCompact?.()
-              }}
+              onCompact={() => { close(false); onCompact?.() }}
               onDownload={download}
-              onUnarchive={() =>
-                void applyFlag(onUnarchive, "session.unarchiveDone", "session.unarchiveFailed")
-              }
-              onArchive={() => {
+              onUnarchive={() => void applyFlag(onUnarchive, "session.unarchiveDone", "session.unarchiveFailed")}
+              onArchive={() => { setFailed(false); setMode("archive") }}
+              onDelete={() => { setFailed(false); setMode("delete") }}
+              onPause={(event) => {
+                captureInvoker(panelRef.current, MENU_ITEM, event.currentTarget)
                 setFailed(false)
-                setMode("archive")
+                setMode("pause")
               }}
-              onDelete={() => {
-                setFailed(false)
-                setMode("delete")
-              }}
+              onResume={() => void applyFlag(onSetPaused ? () => onSetPaused(false) : undefined, "chat.resumeDone", "chat.resumeFailed")}
             />
           )}
         </div>

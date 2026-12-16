@@ -22,6 +22,28 @@ describe("fake permissions", () => {
     })
   })
 
+  it("mirrors the Hans standing rule on always, and only on always", async () => {
+    const backend = new FakeBackend()
+    const session = await backend.createSession({ directory: "/workspace" })
+
+    const once = backend.askPermission(session.id, "write_file", "Write notes", ["notes.md"])
+    await backend.replyPermission(session.id, once.id, "once")
+    expect(await backend.listRules()).toEqual([])
+
+    const denied = backend.askPermission(session.id, "write_file", "Write notes", ["notes.md"])
+    await backend.replyPermission(session.id, denied.id, "deny")
+    expect(await backend.listRules()).toEqual([])
+
+    const always = backend.askPermission(session.id, "write_file", "Write notes", ["notes.md"])
+    await backend.replyPermission(session.id, always.id, "always")
+    const rules = await backend.listRules()
+    expect(rules).toHaveLength(1)
+    expect(rules[0]).toMatchObject({
+      actionPattern: { tool: "write_file", resource: "notes.md" },
+      mode: "auto",
+    })
+  })
+
   it("emits an answered event carrying the decision", async () => {
     const backend = new FakeBackend()
     const session = await backend.createSession({ directory: "/workspace" })
@@ -74,6 +96,34 @@ describe("live permissions", () => {
         resources: ["pnpm test"],
       },
     ])
+  })
+
+  it("caps live rows like the Hans gate normalization", async () => {
+    const backend = backendWith({
+      permission: {
+        list: async () => [
+          {
+            id: "p".repeat(300),
+            sessionID: "ses_1",
+            action: "t".repeat(300),
+            message: "m".repeat(5000),
+            resources: ["x".repeat(600), ...Array.from({ length: 24 }, (_, i) => `r${i}`), 42],
+          },
+          null,
+        ],
+      },
+    })
+    const rows = await backend.listPermissions("ses_1")
+    // The null host row is dropped, not fatal to the whole list.
+    expect(rows).toHaveLength(1)
+    const row = rows[0]!
+    expect(row.id).toHaveLength(256)
+    expect(row.tool).toHaveLength(256)
+    expect(Array.from(row.action).length).toBe(4096)
+    expect(row.resources).toHaveLength(20)
+    // The over-long resource sits inside the first 20 and is capped.
+    expect(row.resources[0]).toHaveLength(512)
+    expect(row.resources.every((r) => typeof r === "string" && r.length <= 512)).toBe(true)
   })
 
   it("maps deny to reject and once/always unchanged", async () => {

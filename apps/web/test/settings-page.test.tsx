@@ -1,6 +1,7 @@
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
+import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { CompletionProvider, COMPLETION_STORAGE_KEY } from "../src/chat/completion"
 import { FAVORITES_STORAGE_KEY } from "../src/chat/favorites"
@@ -33,15 +34,22 @@ const mocks = vi.hoisted(() => ({
     paidTurnsToday: 0,
     turnsToday: 0,
   })),
+  // Personalization editors (#73) mount with the page; empty fixtures keep
+  // their loading/empty states out of the status assertions below.
+  agents: vi.fn(async () => [{ id: "build", name: "Build" }]),
+  agentInstructions: vi.fn(async () => ({ agent: "build", instructions: "" })),
+  listRules: vi.fn(async () => []),
 }))
 
 vi.mock("../src/api/client", () => ({ api: mocks }))
 
-function wrap(children: ReactNode) {
+function wrap(children: ReactNode, initialEntries: string[] = ["/settings"]) {
   return render(
     <ThemeProvider initialTheme="dark">
       <I18nProvider initialLocale="en">
-        <CompletionProvider catalogue={CATALOGUE}>{children}</CompletionProvider>
+        <MemoryRouter initialEntries={initialEntries}>
+          <CompletionProvider catalogue={CATALOGUE}>{children}</CompletionProvider>
+        </MemoryRouter>
       </I18nProvider>
     </ThemeProvider>,
   )
@@ -101,6 +109,15 @@ describe("settings route", () => {
     expect(JSON.parse(window.localStorage.getItem(COMPLETION_STORAGE_KEY) ?? "{}")).toMatchObject({
       model: "local/phi",
     })
+  })
+
+  it("scrolls the custom-rules section into view for the deep link", async () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    wrap(<SettingsPage />, ["/settings#custom-rules"])
+    await screen.findByTestId("rules-editor")
+    expect(scroll).toHaveBeenCalled()
+    expect((scroll.mock.instances[0] as Element).id).toBe("custom-rules")
   })
 
   it("reports a failed status read without hiding the block", async () => {

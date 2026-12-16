@@ -200,4 +200,30 @@ export const chat = {
   "chat.permissionDeniedGeneric": msg({ id: "chat.permissionDeniedGeneric", message: "A tool request was denied" }),
   "chat.permissionHint": msg({ id: "chat.permissionHint", message: "Answer this request before sending another message." }),
   "chat.permissionFailed": msg({ id: "chat.permissionFailed", message: "The reply could not be sent. Try again." }),
+  "chat.pause": msg({ id: "chat.pause", message: "Pause chat" }),
+  "chat.resume": msg({ id: "chat.resume", message: "Resume chat" }),
+  "chat.pauseTitle": msg({ id: "chat.pauseTitle", message: "Pause this chat?" }),
+  "chat.pauseBody": msg({
+    id: "chat.pauseBody",
+    message:
+      "Pausing stops this chat's current run and prevents new messages until you resume it. Subagent chats it delegated and scheduled tasks keep running.",
+  }),
+  "chat.pauseCancel": msg({ id: "chat.pauseCancel", message: "Cancel" }),
+  "chat.pauseDone": msg({ id: "chat.pauseDone", message: "Chat paused." }),
+  "chat.resumeDone": msg({ id: "chat.resumeDone", message: "Chat resumed." }),
+  "chat.pauseFailed": msg({ id: "chat.pauseFailed", message: "The chat could not be paused." }),
+  "chat.resumeFailed": msg({ id: "chat.resumeFailed", message: "The chat could not be resumed." }),
+  "chat.pausedBadge": msg({ id: "chat.pausedBadge", message: "Paused" }),
+  "chat.pauseComposerHint": msg({
+    id: "chat.pauseComposerHint",
+    message: "This chat is paused. Resume it from the chat menu to send messages.",
+  }),
+  "chat.pauseSendRefused": msg({
+    id: "chat.pauseSendRefused",
+    message: "The chat is paused, so the message was not sent. Resume the chat to send it.",
+  }),
+  "chat.pauseUnsupported": msg({
+    id: "chat.pauseUnsupported",
+    message: "Pausing is not available on this host.",
+  }),
 } as const

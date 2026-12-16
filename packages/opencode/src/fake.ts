@@ -279,7 +279,21 @@ export class FakeBackend extends FakeSessionLifecycle implements ChatBackend {
     decision: PermissionDecision,
   ): Promise<void> {
     this.requireSession(sessionID)
-    this.permissions.reply(sessionID, requestID, decision)
+    const request = this.permissions.reply(sessionID, requestID, decision)
+    // #73 standing-rule mirror of the Hans reply coupling: an `always`
+    // answer creates the `auto` rule Hans derives (tool + exact first
+    // resource, 256-char cap, never for the `code` tool). Deny and once
+    // create nothing.
+    if (decision === "always" && request.tool !== "code") {
+      const resource = request.resources[0] ?? request.action
+      if (resource.length > 0 && Array.from(resource).length <= 256) {
+        await this.createRule({
+          actionPattern: { tool: request.tool, resource },
+          mode: "auto",
+          note: `Created from permission request ${request.id}`,
+        })
+      }
+    }
   }
 
   /** Fake-mode probe: the completion a session was created with. */

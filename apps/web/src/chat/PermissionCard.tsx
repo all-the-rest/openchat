@@ -2,6 +2,7 @@ import type { PermissionDecision } from "@openchat/contracts"
 import { useEffect, useId, useRef } from "react"
 import { useT } from "../i18n/provider"
 import type { PermissionValue } from "./permissions"
+import { standingRuleCaveat } from "./standingRule"
 
 /**
  * Approval above the composer. Real buttons keep every action in the tab
@@ -64,7 +65,16 @@ export function PermissionCard({ value }: { value: PermissionValue }) {
 
   const first = value.requests[0]!
   const labelID = `${baseID}-title-${first.id}`
-  const descriptionID = `${baseID}-action-${first.id}`
+  // The dialog description is the first request's action plus the standing
+  // notes of every request carrying a specific caveat (deduped by id).
+  const caveatNoteIDs = [
+    ...new Set(
+      value.requests
+        .filter((request) => standingRuleCaveat(request) !== null)
+        .map((request) => `${baseID}-standing-${request.id}`),
+    ),
+  ]
+  const descriptionID = [`${baseID}-action-${first.id}`, ...caveatNoteIDs].join(" ")
 
   return (
     <div
@@ -76,20 +86,36 @@ export function PermissionCard({ value }: { value: PermissionValue }) {
       data-testid="permission-card"
       className="mb-2 flex flex-col gap-2"
     >
-      {value.requests.map((request) => (
+      {value.requests.map((request) => {
+        const caveat = standingRuleCaveat(request)
+        const noteID = `${baseID}-standing-${request.id}`
+        return (
         <div
           key={request.id}
           data-testid="permission-request"
           className="rounded-card border border-subtle bg-surface p-3 text-sm"
         >
           <p id={`${baseID}-title-${request.id}`} className="font-semibold">{t("chat.permissionTitle")}</p>
-          <p className="mt-1">{t("chat.permissionTool", { tool: request.tool })}</p>
+          <p className="mt-1 break-words">{t("chat.permissionTool", { tool: request.tool })}</p>
           <p id={`${baseID}-action-${request.id}`} className="break-words">{request.action}</p>
           {request.resources.length > 0 ? (
-            <p className="mt-1 text-xs text-muted">
+            <p className="mt-1 break-words text-xs text-muted">
               {t("chat.permissionResources", { resources: request.resources.join(", ") })}
             </p>
           ) : null}
+          <p
+            id={noteID}
+            data-testid="permission-standing-rule"
+            className="mt-1 break-words text-xs text-muted"
+          >
+            {t(
+              caveat === "code"
+                ? "approvals.standingRuleCode"
+                : caveat === "resource"
+                  ? "approvals.standingRuleResource"
+                  : "approvals.standingRuleNote",
+            )}
+          </p>
           <div className="mt-2 flex flex-wrap gap-2">
             <button
               type="button"
@@ -125,7 +151,8 @@ export function PermissionCard({ value }: { value: PermissionValue }) {
             </p>
           ) : null}
         </div>
-      ))}
+        )
+      })}
       <p className="px-1 text-xs text-muted">{t("chat.permissionHint")}</p>
     </div>
   )

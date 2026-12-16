@@ -69,7 +69,9 @@ describe("Hans phase-2 gates and MCP", () => {
     )
     expect(calls.at(-1)?.body).toEqual({ decision: "allow" })
     await backend.replyPermission("s1", "pmr_1", "always")
-    expect(calls.at(-1)?.body).toEqual({ decision: "allow" })
+    // #73: `always` rides the Hans standing-rule coupling (allowAsRule);
+    // `once` above must not carry it.
+    expect(calls.at(-1)?.body).toEqual({ decision: "allow", allowAsRule: true })
     await backend.replyPermission("s1", "pmr_2", "deny")
     expect(calls.at(-1)?.body).toEqual({ decision: "deny" })
     await rejectsWith(

@@ -1,0 +1,145 @@
+import { expect, test } from "@playwright/test"
+import { guardExternalRequests, login, startChat } from "./helpers"
+
+const BFF = "http://localhost:8787"
+
+test.describe.serial("approvals queue, personalization and pause (#73)", () => {
+  test("a seeded request appears in the queue and denying it clears the row", async ({ page }) => {
+    const external = guardExternalRequests(page)
+    await page.goto("/")
+    await login(page)
+    const sessionID = await startChat(page)
+
+    const asked = await page.request.post(`${BFF}/api/__fake/permission`, {
+      data: { sessionID, tool: "bash", action: "E2E queue probe run" },
+    })
+    expect(asked.ok()).toBeTruthy()
+
+    // Remount so the sidebar badge's first poll sees the seeded request.
+    await page.reload()
+    await expect(page.getByTestId("nav-approvals-badge")).toBeVisible()
+    await expect(page.getByTestId("nav-approvals-live")).toContainText(
+      "waiting for approval",
+    )
+
+    await page.getByTestId("nav-approvals").click()
+    await expect(page).toHaveURL(/\/approvals$/)
+    const row = page.getByTestId("approval-request").filter({ hasText: "E2E queue probe run" })
+    await expect(row).toBeVisible()
+    await expect(row).toContainText("bash requests:")
+    await expect(row.getByRole("link", { name: /Open chat/ })).toHaveAttribute(
+      "href",
+      `/c/${sessionID}`,
+    )
+
+    await row.getByTestId("approval-deny").click()
+    await expect(row).toHaveCount(0)
+
+    expect(external).toEqual([])
+  })
+
+  test("instructions save persists across a settings reload and a rule can be created", async ({
+    page,
+  }) => {
+    const external = guardExternalRequests(page)
+    await page.goto("/")
+    await login(page)
+    await page.getByTestId("app-settings").click()
+    await expect(page).toHaveURL(/\/settings$/)
+
+    const text = page.getByTestId("instructions-text")
+    await expect(text).toBeVisible()
+    await text.fill("E2E standing preference: show file paths.")
+    await page.getByTestId("instructions-save").click()
+    await expect(page.getByText("Saved.")).toBeVisible()
+
+    await page.reload()
+    await expect(page.getByTestId("instructions-text")).toHaveValue(
+      "E2E standing preference: show file paths.",
+    )
+
+    await page.getByTestId("rule-tool").fill("e2e_probe_tool")
+    await page.getByTestId("rule-resource").fill("e2e-probe.txt")
+    await page.getByTestId("rule-save").click()
+    const row = page.getByTestId("rule-row").filter({ hasText: "e2e_probe_tool" })
+    await expect(row).toBeVisible()
+    await expect(row).toContainText("Ask first (ask)")
+
+    expect(external).toEqual([])
+  })
+
+  test("pausing a chat shows the badge and resuming clears it", async ({ page }) => {
+    const external = guardExternalRequests(page)
+    await page.goto("/")
+    await login(page)
+    const sessionID = await startChat(page)
+
+    // A schedule on this chat stays active while the chat is paused: pause
+    // touches only the chat's own run, never automation schedules.
+    await page.getByTestId("nav-tasks").click()
+    const form = page.getByTestId("tasks-create-form")
+    await form.getByTestId("tasks-create-session").selectOption(sessionID)
+    await form.getByTestId("tasks-create-prompt").fill("Approval pause probe")
+    await form.getByTestId("tasks-create-submit").click()
+    await expect(page.getByTestId("tasks-create-notice")).toHaveText("Schedule created.")
+    const schedule = page.locator('[data-testid="tasks-schedule"]', {
+      hasText: "Approval pause probe",
+    })
+    await expect(schedule.getByTestId("tasks-schedule-status")).toHaveText("Active")
+    await schedule.getByTestId("tasks-schedule-session").click()
+    await expect(page).toHaveURL(new RegExp(`/c/${sessionID}$`))
+
+    await page.getByTestId("chat-menu").click()
+    await page.getByTestId("chat-pause").click()
+    const confirm = page.getByTestId("chat-pause-confirm")
+    await expect(confirm).toContainText("Subagent chats it delegated and scheduled tasks keep running")
+    await page.getByTestId("chat-pause-confirm-button").click()
+
+    await expect(page.getByTestId("chat-paused-badge")).toBeVisible()
+    await expect(page.getByTestId("chat-paused-badge")).toHaveText("Paused")
+
+    await page.getByTestId("nav-tasks").click()
+    await expect(
+      page
+        .locator('[data-testid="tasks-schedule"]', { hasText: "Approval pause probe" })
+        .getByTestId("tasks-schedule-status"),
+    ).toHaveText("Active")
+    await page
+      .locator('[data-testid="tasks-schedule"]', { hasText: "Approval pause probe" })
+      .getByTestId("tasks-schedule-session")
+      .click()
+    await expect(page).toHaveURL(new RegExp(`/c/${sessionID}$`))
+
+    await page.getByTestId("chat-menu").click()
+    await page.getByTestId("chat-resume").click()
+    await expect(page.getByTestId("chat-paused-badge")).toHaveCount(0)
+
+    expect(external).toEqual([])
+  })
+
+  test("the queue page has no horizontal overflow at 390px", async ({ page }) => {
+    const external = guardExternalRequests(page)
+    await page.setViewportSize({ width: 390, height: 844 })
+    await page.goto("/")
+    await login(page)
+    // The sidebar (and its new-chat button) is behind the drawer trigger at
+    // this width, so create and seed through the BFF instead of the UI.
+    const created = await page.request.post(`${BFF}/api/sessions`, { data: {} })
+    expect(created.ok()).toBeTruthy()
+    const sessionID = ((await created.json()) as { id: string }).id
+    const asked = await page.request.post(`${BFF}/api/__fake/permission`, {
+      data: { sessionID, tool: "bash", action: "x".repeat(240) },
+    })
+    expect(asked.ok()).toBeTruthy()
+
+    await page.goto("/approvals")
+    await expect(page).toHaveURL(/\/approvals$/)
+    await expect(page.getByTestId("approval-request")).toBeVisible()
+    const overflow = await page.evaluate(
+      () => document.documentElement.scrollWidth - window.innerWidth,
+    )
+    expect(overflow).toBeLessThanOrEqual(0)
+
+    expect(external).toEqual([])
+  })
+})

@@ -1,0 +1,270 @@
+import type { AgentInfo } from "@openchat/contracts"
+import { useEffect, useId, useRef, useState } from "react"
+import { api } from "../api/client"
+import { ApiError } from "../api/transport"
+import { useT } from "../i18n/provider"
+
+/** Mirrors the host cap in the contracts (`putAgentInstructionsRequestSchema`). */
+export const MAX_INSTRUCTIONS_CHARS = 8000
+
+function isUnsupported(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 501 || error.code === "unsupported")
+}
+
+function retryAfterSeconds(error: unknown): number | undefined {
+  return error instanceof ApiError && error.status === 429 ? (error.retryAfter ?? 60) : undefined
+}
+
+/**
+ * Per-agent custom instructions (#73): a free-text editor over
+ * `get/putAgentInstructions`, with the agent chosen from the host catalogue.
+ * Save re-reads the stored text (the host sanitizes on the way out), dirty
+ * state gates Save, the over-limit error is tied to the textarea, and a
+ * host without the surface (live OpenCode) learns `unsupported` and shows
+ * the honest note instead of a dead form. A PUT that succeeds but whose
+ * re-read fails is reported as saved-but-stale, not as a failed save.
+ */
+export function AgentInstructionsEditor() {
+  const t = useT()
+  const fieldID = useId()
+  const textRef = useRef<HTMLTextAreaElement>(null)
+  const [agents, setAgents] = useState<AgentInfo[] | null>(null)
+  const [agentID, setAgentID] = useState<string>("")
+  const [loaded, setLoaded] = useState<string | null>(null)
+  const [draft, setDraft] = useState("")
+  const [unsupported, setUnsupported] = useState(false)
+  const [agentsFailed, setAgentsFailed] = useState(false)
+  const [loadFailed, setLoadFailed] = useState(false)
+  const [saveFailed, setSaveFailed] = useState(false)
+  const [retryAfter, setRetryAfter] = useState<number | undefined>(undefined)
+  const [saved, setSaved] = useState(false)
+  const [savedStale, setSavedStale] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [agentsTick, setAgentsTick] = useState(0)
+  const [reloadTick, setReloadTick] = useState(0)
+
+  const focusText = () => {
+    requestAnimationFrame(() => textRef.current?.focus())
+  }
+
+  useEffect(() => {
+    let active = true
+    setAgentsFailed(false)
+    void api
+      .agents()
+      .then((list) => {
+        if (!active) return
+        setAgents(list)
+        setAgentsFailed(false)
+        setAgentID((current) => current || list[0]?.id || "")
+      })
+      .catch(() => {
+        if (active) setAgentsFailed(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [agentsTick])
+
+  useEffect(() => {
+    if (agentID.length === 0) return
+    let active = true
+    setLoaded(null)
+    setLoadFailed(false)
+    setUnsupported(false)
+    setSaveFailed(false)
+    setRetryAfter(undefined)
+    setSaved(false)
+    setSavedStale(false)
+    void api
+      .agentInstructions(agentID)
+      .then((value) => {
+        if (!active) return
+        setLoaded(value.instructions)
+        setDraft(value.instructions)
+      })
+      .catch((error: unknown) => {
+        if (!active) return
+        if (isUnsupported(error)) setUnsupported(true)
+        else setLoadFailed(true)
+      })
+    return () => {
+      active = false
+    }
+  }, [agentID, reloadTick])
+
+  const overLimit = Array.from(draft).length > MAX_INSTRUCTIONS_CHARS
+  const dirty = loaded !== null && draft !== loaded
+  const countID = `${fieldID}-count`
+  const tooLongID = `${fieldID}-too-long`
+  const describedBy = overLimit ? `${countID} ${tooLongID}` : countID
+
+  const save = async () => {
+    if (busy || !dirty || overLimit || agentID.length === 0) return
+    setBusy(true)
+    setSaveFailed(false)
+    setRetryAfter(undefined)
+    setSaved(false)
+    setSavedStale(false)
+    let settled = false
+    try {
+      await api.putAgentInstructions(agentID, draft)
+      try {
+        // Re-read: the stored text is the host's sanitized answer, not the
+        // draft as typed.
+        const stored = await api.agentInstructions(agentID)
+        setLoaded(stored.instructions)
+        setDraft(stored.instructions)
+        setSaved(true)
+      } catch {
+        // The write landed but the current text could not be reloaded:
+        // say exactly that instead of claiming the save failed.
+        setSavedStale(true)
+      }
+      settled = true
+    } catch (error) {
+      setRetryAfter(retryAfterSeconds(error))
+      setSaveFailed(true)
+    } finally {
+      setBusy(false)
+      // Save disables itself on success; focus would drop to <body>. Put it
+      // back on the textarea once the editor settles.
+      if (settled) focusText()
+    }
+  }
+
+  const retry = () => {
+    if (agentsFailed) setAgentsTick((tick) => tick + 1)
+    else setReloadTick((tick) => tick + 1)
+  }
+
+  return (
+    <div data-testid="instructions-editor" className="mt-4">
+      <h3 className="text-sm font-medium">{t("settings.instructionsLabel", { agent: agentID || "…" })}</h3>
+      <p className="mt-1 text-xs text-muted">{t("settings.instructionsHint")}</p>
+
+      {agents !== null && agents.length > 0 ? (
+        <div className="mt-2 flex items-center gap-2 text-sm">
+          <label htmlFor={`${fieldID}-agent`}>{t("settings.instructionsAgent")}</label>
+          <select
+            id={`${fieldID}-agent`}
+            data-testid="instructions-agent"
+            className="select select-sm"
+            value={agentID}
+            disabled={busy}
+            onChange={(event) => setAgentID(event.target.value)}
+          >
+            {agents.map((agent) => (
+              <option key={agent.id} value={agent.id}>
+                {agent.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
+
+      {unsupported ? (
+        <p className="mt-2 text-sm text-muted" data-testid="instructions-unsupported">
+          {t("settings.instructionsUnsupported")}
+        </p>
+      ) : agentsFailed ? (
+        <div className="mt-2">
+          <p role="alert" className="text-sm text-error">
+            {t("settings.instructionsLoadFailed")}
+          </p>
+          <button type="button" data-testid="instructions-retry" onClick={retry} className="btn btn-sm mt-2">
+            {t("approvals.retry")}
+          </button>
+        </div>
+      ) : agents !== null && agents.length === 0 ? (
+        <p className="mt-2 text-sm text-muted" data-testid="instructions-no-agents">
+          {t("settings.instructionsNoAgents")}
+        </p>
+      ) : loadFailed ? (
+        <div className="mt-2">
+          <p role="alert" className="text-sm text-error">
+            {t("settings.instructionsLoadFailed")}
+          </p>
+          <button type="button" data-testid="instructions-retry" onClick={retry} className="btn btn-sm mt-2">
+            {t("approvals.retry")}
+          </button>
+        </div>
+      ) : loaded === null ? (
+        <p className="mt-2 text-sm text-muted">{t("settings.loading")}</p>
+      ) : (
+        <>
+          <label htmlFor={`${fieldID}-text`} className="sr-only">
+            {t("settings.instructionsLabel", { agent: agentID })}
+          </label>
+          <textarea
+            id={`${fieldID}-text`}
+            ref={textRef}
+            data-testid="instructions-text"
+            className="mt-2 w-full rounded-row border border-subtle bg-surface px-2 py-1 text-sm"
+            rows={5}
+            value={draft}
+            disabled={busy}
+            placeholder={t("settings.instructionsPlaceholder")}
+            aria-invalid={overLimit || undefined}
+            aria-describedby={describedBy}
+            onChange={(event) => {
+              setDraft(event.target.value)
+              setSaved(false)
+              setSavedStale(false)
+            }}
+          />
+          <p id={countID} className="mt-1 text-xs text-muted">
+            {`${Array.from(draft).length} / ${MAX_INSTRUCTIONS_CHARS}`}
+          </p>
+          {overLimit ? (
+            <p id={tooLongID} role="alert" className="mt-1 text-xs text-error">
+              {t("settings.instructionsTooLong")}
+            </p>
+          ) : null}
+          {saveFailed ? (
+            <p role="alert" className="mt-1 text-xs text-error">
+              {retryAfter !== undefined
+                ? t("api.tooManySeconds", { seconds: retryAfter })
+                : t("settings.instructionsFailed")}
+            </p>
+          ) : null}
+          {savedStale ? (
+            <p role="status" className="mt-1 text-xs text-muted">
+              {t("settings.instructionsSavedStale")}
+            </p>
+          ) : null}
+          {saved ? (
+            <p role="status" className="mt-1 text-xs text-success">
+              {t("settings.instructionsSaved")}
+            </p>
+          ) : null}
+          <div className="mt-2 flex gap-2">
+            <button
+              type="button"
+              data-testid="instructions-save"
+              disabled={busy || !dirty || overLimit}
+              onClick={() => void save()}
+              className="btn btn-primary btn-sm"
+            >
+              {t("settings.instructionsSave")}
+            </button>
+            <button
+              type="button"
+              data-testid="instructions-cancel"
+              disabled={busy || !dirty}
+              onClick={() => {
+                setDraft(loaded)
+                setSaveFailed(false)
+                setRetryAfter(undefined)
+                focusText()
+              }}
+              className="btn btn-ghost btn-sm"
+            >
+              {t("settings.instructionsCancel")}
+            </button>
+          </div>
+        </>
+      )}
+    </div>
+  )
+}

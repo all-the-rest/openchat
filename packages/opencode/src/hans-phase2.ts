@@ -106,10 +106,16 @@ export class HansPhase2Surface extends HansStubSurface {
     decision: PermissionDecision,
   ): Promise<void> {
     const mapped = hansPermissionDecision(decision)
+    // #73 standing rules: Hans derives an `auto` rule from the stored
+    // request only when the reply carries `allowAsRule` (gate_http.rs);
+    // without it `always` would collapse to a plain one-off allow. The
+    // host refuses `allowAsRule` with `deny`, so it rides only on allow.
+    const body: Record<string, unknown> = { decision: mapped }
+    if (decision === "always") body.allowAsRule = true
     await this.client.requestJson<unknown>(
       "POST",
       `/api/sessions/${encodeURIComponent(sessionID)}/permissions/${encodeURIComponent(requestID)}/reply`,
-      { decision: mapped },
+      body,
     )
     const cleanSessionID = this.client.sanitize(sessionID)
     const cleanRequestID = this.client.sanitize(requestID)

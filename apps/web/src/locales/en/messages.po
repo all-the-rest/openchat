@@ -8,6 +8,16 @@ msgstr ""
 "Language: en\n"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.required"
+msgstr "(required)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleRequired"
+msgstr "(required)"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.fallbackCapValue"
 msgstr "{cap, plural, one {# paid turn per day} other {# paid turns per day}}"
@@ -18,6 +28,11 @@ msgid "chat.branchCount"
 msgstr "{count, plural, one {# branch} other {# branches}}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.badge"
+msgstr "{count, plural, one {# request waiting for approval} other {# requests waiting for approval}}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.schedules.runs"
 msgstr "{count, plural, one {# run} other {# runs}}"
@@ -26,6 +41,16 @@ msgstr "{count, plural, one {# run} other {# runs}}"
 #: src/i18n/messages/chat.ts
 msgid "session.toggleChildren"
 msgstr "{count, plural, one {# subagent chat} other {# subagent chats}}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.refreshChanged"
+msgstr "{count, plural, one {# tool changed} other {# tools changed}}. Review the changes below."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.badgeAtLeast"
+msgstr "{count, plural, one {at least # request waiting for approval} other {at least # requests waiting for approval}}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
@@ -54,13 +79,68 @@ msgstr "{server} connected."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
+msgid "apps.action.reconnectFailed"
+msgstr "{server} could not be reconnected."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.action.testFailed"
+msgstr "{server} did not respond to the test."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
 msgid "apps.action.disconnectDone"
 msgstr "{server} disconnected."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.action.reconnectDone"
+msgstr "{server} reconnected."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.action.removeDone"
+msgstr "{server} removed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.action.testReady"
+msgstr "{server} responded to the test."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.action.reconnectNeedsAuth"
+msgstr "{server} still needs authentication on the host."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.action.testNeedsAuth"
+msgstr "{server} still needs authentication."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.meta"
 msgstr "{size} · {date}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRule.ask"
+msgstr "{tool} · {classification} · asks before acting"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRule.block"
+msgstr "{tool} · {classification} · never runs"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRule.pending"
+msgstr "{tool} · {classification} · pending review"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRule.allow"
+msgstr "{tool} · {classification} · runs without asking"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -98,9 +178,29 @@ msgid "update.title"
 msgstr "A new version is available"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolReadAskNote"
+msgstr "A read tool set to ask still needs approval before it runs."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.handoffsBody"
+msgstr "A rule can hand a matching action to you instead of running it. The action was not executed; mark the handoff handled once you have dealt with it."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
 msgid "pwa.description"
 msgstr "A self-hosted workspace for your agent, available offline."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleServerNeedsTool"
+msgstr "A server pattern needs a tool."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.error.nameExists"
+msgstr "A server with this name already exists."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -116,6 +216,11 @@ msgstr "A workspace for your agent."
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.create.exists"
 msgstr "A worktree for this branch already exists."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleModeAuto"
+msgstr "Act freely (auto)"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -158,6 +263,46 @@ msgid "chat.favoriteAdd"
 msgstr "Add {name} to favorites"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.title"
+msgstr "Add MCP server"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleAdd"
+msgstr "Add rule"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.addServer"
+msgstr "Add server"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.submit"
+msgstr "Add server"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.added"
+msgstr "Added"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.browserMarkedNote"
+msgstr "Added from this browser."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.addUnsupported"
+msgstr "Adding servers is not available on this host."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.submitting"
+msgstr "Adding…"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.after"
 msgstr "After a duration"
@@ -178,9 +323,19 @@ msgid "files.origin.agent"
 msgstr "Agent"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.instructionsAgent"
+msgstr "Agent"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.allModels"
 msgstr "All models"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolMode.allow"
+msgstr "Allow"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -188,9 +343,39 @@ msgid "chat.permissionAllowAlways"
 msgstr "Allow always"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.standingRuleCode"
+msgstr "Allow always acts as allow once for this request — no standing rule is created for code tools."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.standingRuleResource"
+msgstr "Allow always acts as allow once for this request — the resource this rule would be derived from is empty or too long."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.allowAlwaysFor"
+msgstr "Allow always, {tool}, in {session}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.permissionAllowOnce"
 msgstr "Allow once"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.allowOnceFor"
+msgstr "Allow once, {tool}, in {session}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.announcedAllowedAlways"
+msgstr "Allowed always: {tool} in {session}."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.announcedAllowedOnce"
+msgstr "Allowed once: {tool} in {session}."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -236,6 +421,41 @@ msgstr "App"
 #: src/i18n/messages/shell.ts
 msgid "menu.label"
 msgstr "App menu"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.title"
+msgstr "Approvals"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shell.ts
+msgid "nav.approvals"
+msgstr "Approvals"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.loadFailed"
+msgstr "Approvals could not be loaded."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.approve"
+msgstr "Approve"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.approveFor"
+msgstr "Approve {tool}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.approveAll"
+msgstr "Approve all pending"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolError.pendingEnable"
+msgstr "Approve this tool before enabling it."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -333,6 +553,16 @@ msgid "artifacts.loadFailed"
 msgstr "Artifacts could not be loaded."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolMode.ask"
+msgstr "Ask first"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleModeAsk"
+msgstr "Ask first (ask)"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.assistantSaid"
 msgstr "Assistant answer"
@@ -366,6 +596,11 @@ msgstr "Attachments"
 #: src/i18n/messages/memory.ts
 msgid "memory.auditHeading"
 msgstr "Audit"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.auth"
+msgstr "Authentication"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -413,6 +648,16 @@ msgid "worktrees.create.from"
 msgstr "Base (optional)"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.authBearer"
+msgstr "Bearer token"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolMode.block"
+msgstr "Block"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.branch"
 msgstr "Branch"
@@ -448,8 +693,13 @@ msgid "usage.cached"
 msgstr "Cached tokens"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.archiveCancel"
+#: src/i18n/messages/apps.ts
+msgid "apps.remove.cancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.cancel"
 msgstr "Cancel"
 
 #. js-lingui-explicit-id
@@ -473,6 +723,16 @@ msgid "chat.deleteCancel"
 msgstr "Cancel"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.archiveCancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.pauseCancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
 msgid "dictation.download.cancel"
 msgstr "Cancel"
@@ -485,6 +745,16 @@ msgstr "Cancel"
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.cancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.instructionsCancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleCancel"
 msgstr "Cancel"
 
 #. js-lingui-explicit-id
@@ -509,13 +779,18 @@ msgstr "Cancel sign-in"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
-msgid "tasks.runs.outcomeCancelled"
+msgid "tasks.status.cancelled"
 msgstr "Cancelled"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
-msgid "tasks.status.cancelled"
+msgid "tasks.runs.outcomeCancelled"
 msgstr "Cancelled"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.changed"
+msgstr "Changed"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
@@ -549,6 +824,11 @@ msgstr "Chat files"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "chat.pauseDone"
+msgstr "Chat paused."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "chat.pinDone"
 msgstr "Chat pinned."
 
@@ -556,6 +836,11 @@ msgstr "Chat pinned."
 #: src/i18n/messages/chat.ts
 msgid "chat.renameDone"
 msgstr "Chat renamed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.resumeDone"
+msgstr "Chat resumed."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/palette.ts
@@ -623,9 +908,19 @@ msgid "firstRun.verifying"
 msgstr "Checking…"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.invalidEnum"
+msgstr "Choose a valid value for {field}."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.formChooseOption"
 msgstr "Choose an option"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.close"
+msgstr "Close"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shortcuts.ts
@@ -646,6 +941,11 @@ msgstr "Close command palette"
 #: src/i18n/messages/shortcuts.ts
 msgid "shortcuts.close"
 msgstr "Close keyboard shortcuts"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.closeFor"
+msgstr "Close run form for {tool}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/render.ts
@@ -709,13 +1009,18 @@ msgstr "Complete sign-in"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
-msgid "tasks.runs.outcomeOk"
+msgid "tasks.status.completed"
 msgstr "Completed"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
-msgid "tasks.status.completed"
+msgid "tasks.runs.outcomeOk"
 msgstr "Completed"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.hostOwnedNote"
+msgstr "Configured by the host operator."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -868,6 +1173,11 @@ msgid "session.createFailed"
 msgstr "Could not create a chat."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.stale"
+msgstr "Couldn't refresh — showing the last known approvals."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.noSessions"
 msgstr "Create a chat before scheduling a task."
@@ -901,6 +1211,31 @@ msgstr "Ctrl/Cmd + K"
 #: src/i18n/messages/shortcuts.ts
 msgid "shortcuts.keys.surface"
 msgstr "Ctrl/Cmd + Shift + M"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.instructionsUnsupported"
+msgstr "Custom instructions are not available on this host."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.instructionsLabel"
+msgstr "Custom instructions for {agent}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.rules"
+msgstr "Custom rules"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.rulesUnsupported"
+msgstr "Custom rules are not available on this host."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.rulesLink"
+msgstr "Custom rules live in Settings."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -940,6 +1275,11 @@ msgstr "Delete"
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.delete"
+msgstr "Delete"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleDelete"
 msgstr "Delete"
 
 #. js-lingui-explicit-id
@@ -983,6 +1323,11 @@ msgid "files.deleteTitle"
 msgstr "Delete this file?"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleDeleteConfirm"
+msgstr "Delete this rule?"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.status.deleted"
 msgstr "Deleted"
@@ -993,14 +1338,39 @@ msgid "chat.permissionDenied"
 msgstr "Denied {tool}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.announcedDenied"
+msgstr "Denied: {tool} in {session}. Nothing was executed."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.permissionDeny"
 msgstr "Deny"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.denyFor"
+msgstr "Deny, {tool}, in {session}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.denyNote"
+msgstr "Denying a request executes nothing."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.deprecated"
 msgstr "Deprecated"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.description"
+msgstr "Description (optional)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.descriptionTooLong"
+msgstr "Description is too long (max 512 characters)."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/code.ts
@@ -1033,6 +1403,11 @@ msgid "worktrees.directory"
 msgstr "Directory"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolDisabled"
+msgstr "Disabled"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
 msgid "search.status.disabled"
 msgstr "Disabled"
@@ -1051,6 +1426,16 @@ msgstr "Disconnect"
 #: src/i18n/messages/apps.ts
 msgid "apps.disconnectServer"
 msgstr "Disconnect {server}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.toolsTitle"
+msgstr "Discovered tools"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.toolsLoaded"
+msgstr "Discovered tools: {count}."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -1076,6 +1461,11 @@ msgstr "Dismiss"
 #: src/i18n/messages/settings.ts
 msgid "settings.documents"
 msgstr "Documents"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.done"
+msgstr "Done"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/render.ts
@@ -1143,6 +1533,11 @@ msgid "memory.edit"
 msgstr "Edit"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleEdit"
+msgstr "Edit"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.editMessage"
 msgstr "Edit message"
@@ -1163,6 +1558,16 @@ msgid "code.state.blocked"
 msgstr "Embedding blocked"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolEnabled"
+msgstr "Enabled"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.url"
+msgstr "Endpoint URL"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.schedules.endsAt"
 msgstr "Ends: {when}"
@@ -1173,19 +1578,54 @@ msgid "language.en"
 msgstr "English"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.headerNameRequired"
+msgstr "Enter a header name."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.nameRequired"
+msgstr "Enter a name."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.invalidNumber"
+msgstr "Enter a number for {field}."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleToolRequired"
+msgstr "Enter a tool name."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.urlInvalid"
+msgstr "Enter a valid http(s) URL without credentials or fragment; HTTP only to loopback or private-network addresses."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.missingRequired"
+msgstr "Enter a value for {field}."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "composer.hint"
 msgstr "Enter sends, Shift+Enter adds a line"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.urlRequired"
+msgstr "Enter the endpoint URL."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.authValueRequired"
+msgstr "Enter the token or header value."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "auth.loginDescription"
 msgstr "Enter your username and password to open the workspace."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/tasks.ts
-msgid "tasks.runs.errorLabel"
-msgstr "Error"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/render.ts
@@ -1203,9 +1643,19 @@ msgid "tasks.status.error"
 msgstr "Error"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.errorLabel"
+msgstr "Error"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/shortcuts.ts
 msgid "shortcuts.keys.escape"
 msgstr "Escape"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleResourceHint"
+msgstr "Exact resource or pattern, for example a path glob. Empty means any resource."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -1248,11 +1698,6 @@ msgid "memory.description"
 msgstr "Facts the agent remembers about you. You have the final say."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/tasks.ts
-msgid "tasks.runs.outcomeFailed"
-msgstr "Failed"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.statusError"
 msgstr "Failed"
@@ -1260,6 +1705,11 @@ msgstr "Failed"
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
 msgid "search.status.failed"
+msgstr "Failed"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.outcomeFailed"
 msgstr "Failed"
 
 #. js-lingui-explicit-id
@@ -1303,6 +1753,16 @@ msgid "code.focusFrame"
 msgstr "Focus Code"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.authHeaderNameHint"
+msgstr "For example, X-Api-Key."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.instructionsPlaceholder"
+msgstr "For example: answer concisely and show file paths."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.remove.force"
 msgstr "Force removal"
@@ -1339,6 +1799,31 @@ msgstr "Go to settings"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
+msgid "settings.ruleModeHandoff"
+msgstr "Hand off to me (handoff)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.handoffsHeading"
+msgstr "Handed off to you"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.announcedHandled"
+msgstr "Handoff marked handled: {tool} in {session}."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.authHeader"
+msgstr "Header"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.authHeaderName"
+msgstr "Header name"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
 msgid "settings.hostDefault"
 msgstr "Host default model"
 
@@ -1358,9 +1843,19 @@ msgid "artifacts.description"
 msgstr "HTML documents your agent has written. Each one runs sandboxed on a separate origin."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.urlHint"
+msgstr "HTTPS anywhere, or HTTP to a loopback or private-network address."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.oauth.complete"
 msgstr "I have approved access"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.riskAck"
+msgstr "I understand the host will store this server and its credentials, and the server's tools may access workspace data."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -1429,6 +1924,11 @@ msgstr "Install OpenChat on this device for quick access."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
+msgid "settings.instructionsTooLong"
+msgstr "Instructions are too long (max 8000 characters)."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
 msgid "language.label"
 msgstr "Interface language"
 
@@ -1479,6 +1979,16 @@ msgstr "Letters, digits and . _ / - only."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
+msgid "apps.add.nameHint"
+msgstr "Letters, digits, '-' and '_' only; up to 64 characters."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.loading"
+msgstr "Loading approvals…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
 msgid "apps.loading"
 msgstr "Loading apps…"
 
@@ -1523,6 +2033,16 @@ msgid "tasks.loading"
 msgstr "Loading tasks…"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.toolsLoading"
+msgstr "Loading tools…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.loading"
+msgstr "Loading tools…"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.loading"
 msgstr "Loading worktrees…"
@@ -1551,6 +2071,41 @@ msgstr "Main navigation"
 #: src/i18n/messages/chat.ts
 msgid "chat.compactionManual"
 msgstr "Manual"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.markHandled"
+msgstr "Mark handled"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.markHandledFor"
+msgstr "Mark handled, {tool}, in {session}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleModeAskHint"
+msgstr "Matching actions always ask first."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleModeHandoffHint"
+msgstr "Matching actions are handed off to you and not executed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleModeExplicitOnlyHint"
+msgstr "Matching actions run only when your message explicitly asks for them; otherwise you are asked."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleModeAutoHint"
+msgstr "Matching actions run without asking."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleDeleteBody"
+msgstr "Matching actions will no longer follow this rule. This cannot be undone."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
@@ -1593,6 +2148,11 @@ msgid "dictation.error.permission"
 msgstr "Microphone access was denied. Allow the microphone in your browser settings and try again."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleMode"
+msgstr "Mode"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.modelLabel"
 msgstr "Model"
@@ -1613,6 +2173,11 @@ msgid "chat.activeChoiceVariant"
 msgstr "Model: {model} · Variant: {variant} · Agent: {agent}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.name"
+msgstr "Name"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.create.name"
 msgstr "Name (optional)"
@@ -1621,6 +2186,11 @@ msgstr "Name (optional)"
 #: src/i18n/messages/search.ts
 msgid "search.status.needsAuth"
 msgstr "Needs auth"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.reviewBody"
+msgstr "New and changed tools stay disabled until you approve them. Approving a tool does not turn it on — enable it separately."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/palette.ts
@@ -1658,6 +2228,16 @@ msgid "tasks.schedules.nextRun"
 msgstr "Next run: {when}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.emptyAllArchived"
+msgstr "No active chats. Archived chats are in search."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.instructionsNoAgents"
+msgstr "No agents are available on this host."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/palette.ts
 msgid "palette.copyUnavailable"
 msgstr "No answer to copy yet"
@@ -1693,14 +2273,14 @@ msgid "session.empty"
 msgstr "No chats yet."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "session.emptyAllArchived"
-msgstr "No active chats. Archived chats are in search."
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/code.ts
 msgid "code.ticketTitle"
 msgstr "No Code sign-in ticket"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.rulesEmpty"
+msgstr "No custom rules yet."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -1768,9 +2348,24 @@ msgid "dictation.error.empty"
 msgstr "No speech was recognized. Try recording again."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.empty"
+msgstr "No tools are available for this server."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.toolsNone"
+msgstr "No tools were discovered."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.empty"
 msgstr "No worktrees yet. Create one for a task below."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.authNone"
+msgstr "None"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
@@ -1803,6 +2398,16 @@ msgid "settings.hostDefaultUnset"
 msgstr "Not set"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleNote"
+msgstr "Note (optional)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.emptyTitle"
+msgstr "Nothing is waiting"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.trust.observed"
 msgstr "Observed"
@@ -1816,6 +2421,11 @@ msgstr "Off"
 #: src/i18n/messages/code.ts
 msgid "code.state.offline"
 msgstr "Offline"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.standingRuleNote"
+msgstr "On hosts that create standing rules from requests, Allow always also creates one: the host derives the pattern from this exact request (tool, server and resource), so matching actions may run without asking again. Where derivation is impossible there (code tools, empty or over-long resources, host failure), Allow always acts as allow once. When no resources are shown for this request, whether a rule was created is not visible here — review the created rules afterwards in Settings under Custom rules."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -1833,9 +2443,29 @@ msgid "search.description"
 msgstr "One query across chats, workspace, web and apps."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.truncated"
+msgstr "Only the {count} most recently updated chats were checked. Older chats may still have waiting requests."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleModeExplicitOnly"
+msgstr "Only when told (explicit-only)"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.open"
 msgstr "Open {title}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.openApprovals"
+msgstr "Open Approvals"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.openChatFor"
+msgstr "Open chat {title}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
@@ -1928,13 +2558,13 @@ msgid "search.opensInNewTab"
 msgstr "opens in a new tab"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/tasks.ts
-msgid "tasks.runs.outputLabel"
+#: src/i18n/messages/render.ts
+msgid "render.toolOutput"
 msgstr "Output"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/render.ts
-msgid "render.toolOutput"
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.outputLabel"
 msgstr "Output"
 
 #. js-lingui-explicit-id
@@ -1973,14 +2603,44 @@ msgid "firstRun.oauth.codeHint"
 msgstr "Paste the code the provider shows after approval."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.rulePatternPreview"
+msgstr "Pattern: {pattern}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.action.pause"
 msgstr "Pause {title}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.pause"
+msgstr "Pause chat"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.pauseTitle"
+msgstr "Pause this chat?"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.pausedBadge"
+msgstr "Paused"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.status.paused"
 msgstr "Paused"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.pauseUnsupported"
+msgstr "Pausing is not available on this host."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.pauseBody"
+msgstr "Pausing stops this chat's current run and prevents new messages until you resume it. Subagent chats it delegated and scheduled tasks keep running."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -1993,14 +2653,44 @@ msgid "search.status.pending"
 msgstr "Pending"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.pending"
+msgstr "Pending review"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.inboxPendingStep"
 msgstr "Pending step"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.approved"
+msgstr "Pending tools approved. They are still disabled until enabled."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolPermissionLabel"
+msgstr "Permission"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolPermission"
+msgstr "Permission for {tool}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.permissionTitle"
 msgstr "Permission required"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.modeSaved"
+msgstr "Permission saved."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.personalization"
+msgstr "Personalization"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -2068,6 +2758,11 @@ msgid "tasks.runs.outcomeFired"
 msgstr "Ran"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolClass.read"
+msgstr "read"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.verifyHint"
 msgstr "Reads the model catalogue again. Nothing is cached here."
@@ -2108,6 +2803,16 @@ msgid "palette.recent"
 msgstr "Recent chats"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.reconnect"
+msgstr "Reconnect"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.reconnectServer"
+msgstr "Reconnect {server}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.reconnected"
 msgstr "Reconnected"
@@ -2126,6 +2831,11 @@ msgstr "Recording stopped at the {duration} limit."
 #: src/i18n/messages/dictation.ts
 msgid "dictation.limit.size"
 msgstr "Recording stopped at the {size} limit."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.refresh"
+msgstr "Refresh tools"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -2148,6 +2858,11 @@ msgid "update.hint"
 msgstr "Reload when you are ready. Nothing changes until you do."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.remove"
+msgstr "Remove"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.action.removeShort"
 msgstr "Remove"
@@ -2168,6 +2883,16 @@ msgid "chat.favoriteRemove"
 msgstr "Remove {name} from favorites"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.removeServer"
+msgstr "Remove {server}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.remove.title"
+msgstr "Remove {server}?"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.remove.title"
 msgstr "Remove this worktree?"
@@ -2178,9 +2903,24 @@ msgid "worktrees.remove.confirm"
 msgstr "Remove worktree"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.removed"
+msgstr "Removed"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.removedBody"
+msgstr "Removed tools are no longer available and cannot be approved."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.remove.body"
 msgstr "Removing {directory} deletes the working directory; the branch itself stays."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.remove.removing"
+msgstr "Removing…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
@@ -2213,9 +2953,19 @@ msgid "artifacts.reset"
 msgstr "Reset"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleResource"
+msgstr "Resource (optional)"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.permissionResources"
 msgstr "Resources: {resources}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.resultTitle"
+msgstr "Result"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -2223,9 +2973,24 @@ msgid "artifacts.draftTitleFallback"
 msgstr "Result from this artifact"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.resultTruncated"
+msgstr "Result was truncated."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.action.resume"
 msgstr "Resume {title}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.resume"
+msgstr "Resume chat"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.retry"
+msgstr "Retry"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -2308,6 +3073,26 @@ msgid "dictation.retry"
 msgstr "Retry transcription"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.reviewTitle"
+msgstr "Review tool changes"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.rulesHint"
+msgstr "Rules decide how matching actions are handled. They never grant app or computer access, never override safety rules, and you can still make mistakes — review each rule before saving."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.open"
+msgstr "Run"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.openFor"
+msgstr "Run {tool}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.runs.history"
 msgstr "Run history"
@@ -2328,11 +3113,6 @@ msgid "tasks.create.ends"
 msgstr "Run once"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/tasks.ts
-msgid "tasks.runs.outcomeRunning"
-msgstr "Running"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/render.ts
 msgid "tool.status.running"
 msgstr "Running"
@@ -2341,6 +3121,16 @@ msgstr "Running"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.status.running"
 msgstr "Running"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/tasks.ts
+msgid "tasks.runs.outcomeRunning"
+msgstr "Running"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.running"
+msgstr "Running…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -2356,6 +3146,31 @@ msgstr "Save"
 #: src/i18n/messages/memory.ts
 msgid "memory.save"
 msgstr "Save"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.instructionsSave"
+msgstr "Save instructions"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleSave"
+msgstr "Save rule"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.instructionsSavedStale"
+msgstr "Saved, but the current instructions couldn't be reloaded."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.rulesSavedStale"
+msgstr "Saved, but the list couldn't be refreshed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.instructionsSaved"
+msgstr "Saved."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -2453,9 +3268,34 @@ msgid "chat.formSubmitting"
 msgstr "Sending…"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.testBody"
+msgstr "Sends a read-only probe to the server. The server row stays even if the test fails."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.keyHint"
 msgstr "Sent once to the host and never shown again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleServer"
+msgstr "Server (optional)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.createdActive"
+msgstr "Server added."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.created"
+msgstr "Server added. It starts disabled until it connects."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleServerInvalid"
+msgstr "Server must not contain spaces."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -2471,6 +3311,11 @@ msgstr "Server status could not be loaded."
 #: src/i18n/messages/apps.ts
 msgid "apps.servers"
 msgstr "Servers"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.oauthNote"
+msgstr "Servers that need OAuth sign-in are configured on the host."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -2583,6 +3428,11 @@ msgid "nav.skipToContent"
 msgstr "Skip to content"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.partialFailed"
+msgstr "Some chats couldn't be checked — counts may be incomplete."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.error.unknown"
 msgstr "Something went wrong. Try again."
@@ -2603,6 +3453,11 @@ msgid "chat.stale"
 msgstr "Stale"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.instructionsHint"
+msgstr "Standing preferences for this agent, applied across chats. They never override the host's safety rules."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/shortcuts.ts
 msgid "shortcuts.list.newChat"
 msgstr "Start a new chat"
@@ -2619,12 +3474,12 @@ msgstr "Start sign-in"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
-msgid "tasks.runs.started"
+msgid "tasks.jobs.started"
 msgstr "Started: {when}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
-msgid "tasks.jobs.started"
+msgid "tasks.runs.started"
 msgstr "Started: {when}"
 
 #. js-lingui-explicit-id
@@ -2651,6 +3506,11 @@ msgstr "Stop response"
 #: src/i18n/messages/chat.ts
 msgid "chat.statusStopped"
 msgstr "Stopped"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.authValueHint"
+msgstr "Stored on the host only and never shown again."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -2731,6 +3591,36 @@ msgstr "Tasks"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.loadFailed"
 msgstr "Tasks could not be loaded."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.test"
+msgstr "Test"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.testServer"
+msgstr "Test {server}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.testSubmit"
+msgstr "Test server"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.testTitle"
+msgstr "Test the connection"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.testUnsupported"
+msgstr "Testing is not available on this host."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.testing"
+msgstr "Testing…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -2839,6 +3729,11 @@ msgstr "The chat could not be exported."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "chat.pauseFailed"
+msgstr "The chat could not be paused."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "chat.pinFailed"
 msgstr "The chat could not be pinned."
 
@@ -2849,6 +3744,11 @@ msgstr "The chat could not be renamed."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "chat.resumeFailed"
+msgstr "The chat could not be resumed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "session.unarchiveFailed"
 msgstr "The chat could not be unarchived."
 
@@ -2856,6 +3756,11 @@ msgstr "The chat could not be unarchived."
 #: src/i18n/messages/chat.ts
 msgid "chat.unpinFailed"
 msgstr "The chat could not be unpinned."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.pauseSendRefused"
+msgstr "The chat is paused, so the message was not sent. Resume the chat to send it."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/code.ts
@@ -2893,6 +3798,11 @@ msgid "chat.compactFailed"
 msgstr "The conversation could not be compacted."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.decisionFailed"
+msgstr "The decision could not be sent. Try again."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.downloadFailed"
 msgstr "The download failed. Try again."
@@ -2926,6 +3836,16 @@ msgstr "The file quota is exhausted."
 #: src/i18n/messages/code.ts
 msgid "code.blockedBody"
 msgstr "The frame never finished loading. Open Code in a new tab instead."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.handoffFailed"
+msgstr "The handoff could not be marked handled. Try again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.headerNameInvalid"
+msgstr "The header name must be a valid HTTP header token."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/code.ts
@@ -2963,9 +3883,29 @@ msgid "firstRun.noProviders"
 msgstr "The host reports no configurable provider. Use the host-side option below."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.instructionsLoadFailed"
+msgstr "The instructions could not be loaded."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.instructionsFailed"
+msgstr "The instructions could not be saved."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
 msgid "dictation.error.modelUnavailable"
 msgstr "The local speech model is unavailable. Try again or use the server path."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.nameDoubleUnderscore"
+msgstr "The name must not contain '__'."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolError.policyConflict"
+msgstr "The permission could not be changed."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -3003,6 +3943,21 @@ msgid "render.errorUnknown"
 msgstr "The request failed."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.rulesDeleteFailed"
+msgstr "The rule could not be deleted."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.rulesFailed"
+msgstr "The rule could not be saved."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.rulesLoadFailed"
+msgstr "The rules could not be loaded."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.stopFailed"
 msgstr "The run could not be stopped."
@@ -3016,6 +3971,26 @@ msgstr "The schedule could not be created. Check the prompt and end condition."
 #: src/i18n/messages/search.ts
 msgid "search.failed"
 msgstr "The search failed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.testReady"
+msgstr "The server answered. It is now connected."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.remove.body"
+msgstr "The server configuration stored on the host will be deleted. This cannot be undone."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.error.invalidServer"
+msgstr "The server details were rejected. Check the fields and try again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolError.toolRejected"
+msgstr "The server rejected this change."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -3038,6 +4013,61 @@ msgid "tasks.create.promptHint"
 msgstr "The task the server should run once."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.testFailedAuth"
+msgstr "The test failed: authentication was refused."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.testFailedUnavailable"
+msgstr "The test failed: the server is unavailable."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.testFailedTimeout"
+msgstr "The test failed: the server timed out."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.testFailed"
+msgstr "The test failed. The server stays in the list."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.toolGone"
+msgstr "The tool {tool} is no longer available."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.toolsLoadFailed"
+msgstr "The tool list could not be loaded."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.loadFailed"
+msgstr "The tool list could not be loaded."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.syncFailed"
+msgstr "The tool list could not be re-read. Showing the last known state."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.toolsUnavailable"
+msgstr "The tool list is not available on this host."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.invalidArgs"
+msgstr "The tool rejected these values. Nothing was run."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolError.approveConflict"
+msgstr "The tools could not be approved."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
 msgid "dictation.error.network"
 msgstr "The transcription service could not be reached. Check your connection and try again."
@@ -3051,6 +4081,16 @@ msgstr "The transcription service is unavailable. Try again later."
 #: src/i18n/messages/dictation.ts
 msgid "dictation.error.timeout"
 msgstr "The transcription service timed out. Try again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.authValueTooLong"
+msgstr "The value is too long (max 4096 characters)."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.authValueInvalid"
+msgstr "The value must not contain control characters."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
@@ -3078,6 +4118,11 @@ msgid "firstRun.error.form"
 msgstr "These provider details were rejected. Check the fields and try again."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.error.unsupported"
+msgstr "This action is not available on this host."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/code.ts
 msgid "code.expectedVersion"
 msgstr "This app is built for OpenCode major version {version}."
@@ -3091,6 +4136,11 @@ msgstr "This artifact link has expired"
 #: src/i18n/messages/dictation.ts
 msgid "dictation.error.unsupported"
 msgstr "This browser cannot record audio in a format the service accepts. Try a different browser."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.pauseComposerHint"
+msgstr "This chat is paused. Resume it from the chat menu to send messages."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
@@ -3144,6 +4194,11 @@ msgstr "This provider is no longer offered by the host. Reload the list."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
+msgid "apps.error.operatorManaged"
+msgstr "This server is managed by the host operator and cannot be removed here."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
 msgid "apps.error.unknownServer"
 msgstr "This server is no longer configured."
 
@@ -3151,6 +4206,36 @@ msgstr "This server is no longer configured."
 #: src/i18n/messages/search.ts
 msgid "search.disabledHint"
 msgstr "This source is not configured on the host and was not queried."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.needsApproval"
+msgstr "This tool asks before acting. Nothing was run."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.unavailable"
+msgstr "This tool could not be run. Nothing was run."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.blocked"
+msgstr "This tool is blocked by its permission. Nothing was run."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolError.toolGone"
+msgstr "This tool is no longer available on the server."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.unknown"
+msgstr "This tool is no longer available."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.unsupportedSchema"
+msgstr "This tool's parameters cannot be entered here."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -3176,6 +4261,11 @@ msgstr "Title"
 #: src/i18n/messages/render.ts
 msgid "render.wrap"
 msgstr "Toggle line wrapping"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.authValue"
+msgstr "Token or header value"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -3208,6 +4298,11 @@ msgid "firstRun.error.throttled"
 msgstr "Too many connection attempts. Try again shortly."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/shell.ts
+msgid "api.tooManySeconds"
+msgstr "Too many requests — try again in {seconds} seconds."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.export.tool"
 msgstr "Tool"
@@ -3218,9 +4313,44 @@ msgid "search.kindTool"
 msgstr "Tool"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleTool"
+msgstr "Tool"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.description"
+msgstr "Tool actions waiting for your decision, across your chats."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.refreshSame"
+msgstr "Tool list refreshed. Nothing changed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleToolInvalid"
+msgstr "Tool must not contain spaces."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.appsLink"
+msgstr "Tool permissions per server live in Apps."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.toggle"
+msgstr "Tools"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.capabilityTools"
 msgstr "Tools"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.toggleFor"
+msgstr "Tools for {server}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -3278,6 +4408,11 @@ msgid "settings.unavailable"
 msgstr "Unavailable"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolClass.unknown"
+msgstr "unknown"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.unpin"
 msgstr "Unpin chat"
@@ -3313,6 +4448,16 @@ msgid "usage.trigger"
 msgstr "Usage"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.privateNetworkHint"
+msgstr "Use an internal or tunnel address only. Never expose MCP servers on the public internet."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.nameInvalid"
+msgstr "Use only letters, digits, '-' and '_' (up to 64 characters)."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
 msgid "dictation.download.server"
 msgstr "Use server STT"
@@ -3338,6 +4483,11 @@ msgid "update.streamingHint"
 msgstr "Wait for the current answer to finish before reloading."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.waitingHeading"
+msgstr "Waiting for approval"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.oauth.pending"
 msgstr "Waiting for the provider…"
@@ -3358,9 +4508,24 @@ msgid "landing.heading"
 msgstr "What do you want to work on?"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.emptyBody"
+msgstr "When a tool asks before acting, the request appears here and in its chat."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.deleteReasonPlaceholder"
 msgstr "Why is this fact no longer valid?"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.ruleAutoAnyResource"
+msgstr "With no resource, this auto rule matches any resource for the tool."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.tools.working"
+msgstr "Working…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
@@ -3391,6 +4556,16 @@ msgstr "Worktrees could not be loaded."
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.description"
 msgstr "Worktrees of this workspace, read from the host."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolClass.write"
+msgstr "write"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.toolWriteDefault"
+msgstr "Write tools ask before acting by default."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -3424,685 +4599,5 @@ msgstr "Your message is queued until the current run finishes."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
-msgid "apps.addServer"
-msgstr "Add server"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.addUnsupported"
-msgstr "Adding servers is not available on this host."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.hostOwnedNote"
-msgstr "Configured by the host operator."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.test"
-msgstr "Test"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.testServer"
-msgstr "Test {server}"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.reconnect"
-msgstr "Reconnect"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.reconnectServer"
-msgstr "Reconnect {server}"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.remove"
-msgstr "Remove"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.removeServer"
-msgstr "Remove {server}"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.action.testReady"
-msgstr "{server} responded to the test."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.action.testNeedsAuth"
-msgstr "{server} still needs authentication."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.action.testFailed"
-msgstr "{server} did not respond to the test."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.action.reconnectDone"
-msgstr "{server} reconnected."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.action.reconnectNeedsAuth"
-msgstr "{server} still needs authentication on the host."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.action.reconnectFailed"
-msgstr "{server} could not be reconnected."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.action.removeDone"
-msgstr "{server} removed."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.error.nameExists"
-msgstr "A server with this name already exists."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.error.invalidServer"
-msgstr "The server details were rejected. Check the fields and try again."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.error.operatorManaged"
-msgstr "This server is managed by the host operator and cannot be removed here."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.error.unsupported"
-msgstr "This action is not available on this host."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.remove.title"
-msgstr "Remove {server}?"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.remove.body"
-msgstr "The server configuration stored on the host will be deleted. This cannot be undone."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.remove.cancel"
-msgstr "Cancel"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.remove.removing"
-msgstr "Removing…"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.title"
-msgstr "Add MCP server"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.name"
-msgstr "Name"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.nameHint"
-msgstr "Letters, digits, '-' and '_' only; up to 64 characters."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.description"
-msgstr "Description (optional)"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.url"
-msgstr "Endpoint URL"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.urlHint"
-msgstr "HTTPS anywhere, or HTTP to a loopback or private-network address."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.privateNetworkHint"
-msgstr "Use an internal or tunnel address only. Never expose MCP servers on the public internet."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.auth"
-msgstr "Authentication"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.authNone"
-msgstr "None"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.authBearer"
-msgstr "Bearer token"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.authHeader"
-msgstr "Header"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.authHeaderName"
-msgstr "Header name"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.authHeaderNameHint"
-msgstr "For example, X-Api-Key."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.authValue"
-msgstr "Token or header value"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.authValueHint"
-msgstr "Stored on the host only and never shown again."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.oauthNote"
-msgstr "Servers that need OAuth sign-in are configured on the host."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.riskAck"
-msgstr "I understand the host will store this server and its credentials, and the server's tools may access workspace data."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.submit"
-msgstr "Add server"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.submitting"
-msgstr "Adding…"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.cancel"
-msgstr "Cancel"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.nameRequired"
-msgstr "Enter a name."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.nameInvalid"
-msgstr "Use only letters, digits, '-' and '_' (up to 64 characters)."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.nameDoubleUnderscore"
-msgstr "The name must not contain '__'."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.descriptionTooLong"
-msgstr "Description is too long (max 512 characters)."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.urlRequired"
-msgstr "Enter the endpoint URL."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.urlInvalid"
-msgstr "Enter a valid http(s) URL without credentials or fragment; HTTP only to loopback or private-network addresses."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.headerNameRequired"
-msgstr "Enter a header name."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.headerNameInvalid"
-msgstr "The header name must be a valid HTTP header token."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.authValueRequired"
-msgstr "Enter the token or header value."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.authValueInvalid"
-msgstr "The value must not contain control characters."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.created"
-msgstr "Server added. It starts disabled until it connects."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.toolsTitle"
-msgstr "Discovered tools"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.toolsNone"
-msgstr "No tools were discovered."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.toolsUnavailable"
-msgstr "The tool list is not available on this host."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.toolsLoadFailed"
-msgstr "The tool list could not be loaded."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.testTitle"
-msgstr "Test the connection"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.testBody"
-msgstr "Sends a read-only probe to the server. The server row stays even if the test fails."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.testSubmit"
-msgstr "Test server"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.testing"
-msgstr "Testing…"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.testReady"
-msgstr "The server answered. It is now connected."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.testFailed"
-msgstr "The test failed. The server stays in the list."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.testFailedAuth"
-msgstr "The test failed: authentication was refused."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.testFailedTimeout"
-msgstr "The test failed: the server timed out."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.testFailedUnavailable"
-msgstr "The test failed: the server is unavailable."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.done"
-msgstr "Done"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.testUnsupported"
-msgstr "Testing is not available on this host."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolClass.read"
-msgstr "read"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolClass.write"
-msgstr "write"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolClass.unknown"
-msgstr "unknown"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.toggle"
-msgstr "Tools"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.toggleFor"
-msgstr "Tools for {server}"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.loading"
-msgstr "Loading tools…"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.loadFailed"
-msgstr "The tool list could not be loaded."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.empty"
-msgstr "No tools are available for this server."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.refresh"
-msgstr "Refresh tools"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.refreshSame"
-msgstr "Tool list refreshed. Nothing changed."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.refreshChanged"
-msgstr "{count, plural, one {# tool changed} other {# tools changed}}. Review the changes below."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.reviewTitle"
-msgstr "Review tool changes"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.reviewBody"
-msgstr "New and changed tools stay disabled until you approve them. Approving a tool does not turn it on — enable it separately."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.added"
-msgstr "Added"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.changed"
-msgstr "Changed"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.removed"
-msgstr "Removed"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.pending"
-msgstr "Pending review"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.approve"
-msgstr "Approve"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.approveFor"
-msgstr "Approve {tool}"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.approveAll"
-msgstr "Approve all pending"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.approved"
-msgstr "Pending tools approved. They are still disabled until enabled."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.working"
-msgstr "Working…"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.syncFailed"
-msgstr "The tool list could not be re-read. Showing the last known state."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.toolGone"
-msgstr "The tool {tool} is no longer available."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.modeSaved"
-msgstr "Permission saved."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.tools.removedBody"
-msgstr "Removed tools are no longer available and cannot be approved."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolEnabled"
-msgstr "Enabled"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolDisabled"
-msgstr "Disabled"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolPermissionLabel"
-msgstr "Permission"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolPermission"
-msgstr "Permission for {tool}"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolMode.allow"
-msgstr "Allow"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolMode.ask"
-msgstr "Ask first"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolMode.block"
-msgstr "Block"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRule.allow"
-msgstr "{tool} · {classification} · runs without asking"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRule.ask"
-msgstr "{tool} · {classification} · asks before acting"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRule.block"
-msgstr "{tool} · {classification} · never runs"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRule.pending"
-msgstr "{tool} · {classification} · pending review"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolWriteDefault"
-msgstr "Write tools ask before acting by default."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolReadAskNote"
-msgstr "A read tool set to ask still needs approval before it runs."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolError.pendingEnable"
-msgstr "Approve this tool before enabling it."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolError.approveConflict"
-msgstr "The tools could not be approved."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolError.toolGone"
-msgstr "This tool is no longer available on the server."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolError.toolRejected"
-msgstr "The server rejected this change."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolError.policyConflict"
-msgstr "The permission could not be changed."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRun.open"
-msgstr "Run"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRun.openFor"
-msgstr "Run {tool}"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRun.close"
-msgstr "Close"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRun.closeFor"
-msgstr "Close run form for {tool}"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRun.running"
-msgstr "Running…"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRun.unsupportedSchema"
-msgstr "This tool's parameters cannot be entered here."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRun.missingRequired"
-msgstr "Enter a value for {field}."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRun.invalidNumber"
-msgstr "Enter a number for {field}."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRun.invalidEnum"
-msgstr "Choose a valid value for {field}."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRun.resultTitle"
-msgstr "Result"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRun.resultTruncated"
-msgstr "Result was truncated."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRun.needsApproval"
-msgstr "This tool asks before acting. Nothing was run: approval happens through the permissions area, which is not part of this page yet."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRun.blocked"
-msgstr "This tool is blocked by its permission. Nothing was run."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRun.unavailable"
-msgstr "This tool could not be run. Nothing was run."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRun.unknown"
-msgstr "This tool is no longer available."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRun.invalidArgs"
-msgstr "The tool rejected these values. Nothing was run."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.toolsLoading"
-msgstr "Loading tools…"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.browserMarkedNote"
-msgstr "Added from this browser."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
 msgid "apps.error.sessionExpired"
 msgstr "Your session has expired. Sign in again."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.authValueTooLong"
-msgstr "The value is too long (max 4096 characters)."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.required"
-msgstr "(required)"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.createdActive"
-msgstr "Server added."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.add.toolsLoaded"
-msgstr "Discovered tools: {count}."

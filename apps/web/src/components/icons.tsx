@@ -293,6 +293,35 @@ export function TrashIcon(props: IconProps) {
   )
 }
 
+/** Shield with a check: tool actions waiting for the owner's approval. */
+export function ShieldIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M12 3l7 2.5V11c0 4.5-3 8.2-7 10-4-1.8-7-5.5-7-10V5.5L12 3Z" />
+      <path d="m9 11.5 2 2 4-4.5" />
+    </Icon>
+  )
+}
+
+/** Two bars: pause a chat without deleting it. */
+export function PauseIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M9 5v14" />
+      <path d="M15 5v14" />
+    </Icon>
+  )
+}
+
+/** Triangle: resume a paused chat. */
+export function PlayIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M8 5v14l11-7Z" />
+    </Icon>
+  )
+}
+
 /** Tray with a downward arrow: the transcript download action. */
 export function DownloadIcon(props: IconProps) {
   return (

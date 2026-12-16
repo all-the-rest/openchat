@@ -110,9 +110,9 @@ describe("running a tool from the detail (#71)", () => {
     await user.click(within(form).getByRole("button", { name: /^Run (read_file|write_file|mixed)$/ }))
 
     const error = await within(form).findByTestId("apps-tool-run-error")
-    expect(error).toHaveTextContent("asks before acting")
-    expect(error).toHaveTextContent("Nothing was run")
-    expect(error).toHaveTextContent("permissions area")
+    expect(error).toHaveTextContent("asks before acting"); expect(error).toHaveTextContent("Nothing was run")
+    const link = within(error).getByTestId("apps-tool-run-approvals-link")
+    expect(link).toHaveTextContent("Open Approvals"); expect(link).toHaveAttribute("href", "/approvals")
     expect(within(form).queryByTestId("apps-tool-run-result")).toBeNull()
     expect(runRequests()).toHaveLength(1)
     expect(runRequests()[0]?.body).not.toHaveProperty("approved")

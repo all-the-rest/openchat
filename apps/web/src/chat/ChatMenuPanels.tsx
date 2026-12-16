@@ -1,5 +1,5 @@
-import type { RefObject } from "react"
-import { ArchiveIcon, DownloadIcon, PinIcon, TrashIcon } from "../components/icons"
+import { useId, type MouseEvent, type RefObject } from "react"
+import { ArchiveIcon, DownloadIcon, PauseIcon, PinIcon, PlayIcon, TrashIcon } from "../components/icons"
 import type { MessageKey } from "../i18n"
 import { useT } from "../i18n/provider"
 
@@ -125,17 +125,87 @@ export function DeleteConfirmPanel({
   )
 }
 
+/**
+ * Pause confirmation (#73): not destructive, so no error styling — but it
+ * spells out the verified host semantics (this chat's run stops and new
+ * messages are refused; delegated subagent chats and schedules keep
+ * running) before anything is sent.
+ */
+export function PauseConfirmPanel({
+  busy,
+  failed,
+  retryAfter,
+  cancelRef,
+  onConfirm,
+  onCancel,
+}: {
+  busy: boolean
+  failed: boolean
+  /** `Retry-After` seconds of a throttled pause attempt (#73 fix round). */
+  retryAfter?: number
+  cancelRef: RefObject<HTMLButtonElement | null>
+  onConfirm: () => void
+  onCancel: () => void
+}) {
+  const t = useT()
+  const titleID = useId()
+  const bodyID = useId()
+  return (
+    <div
+      role="group"
+      aria-labelledby={titleID}
+      aria-describedby={bodyID}
+      data-testid="chat-pause-confirm"
+      className="p-1"
+    >
+      <p id={titleID} className="text-xs font-medium">{t("chat.pauseTitle")}</p>
+      <p id={bodyID} className="mt-1 text-xs text-muted">{t("chat.pauseBody")}</p>
+      {failed ? (
+        <p role="alert" className="mt-1 text-xs text-error">
+          {retryAfter !== undefined
+            ? t("api.tooManySeconds", { seconds: retryAfter })
+            : t("chat.pauseFailed")}
+        </p>
+      ) : null}
+      <div className="mt-2 flex gap-1">
+        <button
+          type="button"
+          data-testid="chat-pause-confirm-button"
+          disabled={busy}
+          onClick={onConfirm}
+          className="btn btn-primary btn-xs"
+        >
+          {t("chat.pause")}
+        </button>
+        <button
+          type="button"
+          data-testid="chat-pause-cancel"
+          disabled={busy}
+          ref={cancelRef}
+          onClick={onCancel}
+          className="btn btn-ghost btn-xs"
+        >
+          {t("chat.pauseCancel")}
+        </button>
+      </div>
+    </div>
+  )
+}
+
 export function MenuItems({
   showRename,
   showPin,
   pinned,
   busy,
   flagFailure,
+  flagRetryAfter,
   showCompact,
   compactDisabled,
   showUnarchive,
   showArchive,
   showDelete,
+  showPause,
+  paused,
   onRename,
   onTogglePin,
   onCompact,
@@ -143,17 +213,24 @@ export function MenuItems({
   onUnarchive,
   onArchive,
   onDelete,
+  onPause,
+  onResume,
 }: {
   showRename: boolean
   showPin: boolean
   pinned: boolean
   busy: boolean
   flagFailure: MessageKey | null
+  /** `Retry-After` seconds when the failed flag write was throttled (429). */
+  flagRetryAfter?: number
   showCompact: boolean
   compactDisabled: boolean
   showUnarchive: boolean
   showArchive: boolean
   showDelete: boolean
+  /** Pause is a normal (non-destructive) action; hidden on hosts without it. */
+  showPause: boolean
+  paused: boolean
   onRename: () => void
   onTogglePin: () => void
   onCompact: () => void
@@ -161,6 +238,8 @@ export function MenuItems({
   onUnarchive: () => void
   onArchive: () => void
   onDelete: () => void
+  onPause: (event: MouseEvent<HTMLButtonElement>) => void
+  onResume: () => void
 }) {
   const t = useT()
   return (
@@ -185,7 +264,9 @@ export function MenuItems({
       ) : null}
       {flagFailure ? (
         <p role="alert" className="px-2 py-1 text-xs text-error">
-          {t(flagFailure)}
+          {flagRetryAfter !== undefined
+            ? t("api.tooManySeconds", { seconds: flagRetryAfter })
+            : t(flagFailure)}
         </p>
       ) : null}
       {showCompact ? (
@@ -211,6 +292,33 @@ export function MenuItems({
         <DownloadIcon className="size-4 shrink-0" />
         {t("chat.download")}
       </button>
+      {showPause ? (
+        paused ? (
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="chat-resume"
+            disabled={busy}
+            onClick={onResume}
+            className={ITEM}
+          >
+            <PlayIcon className="size-4 shrink-0" />
+            {t("chat.resume")}
+          </button>
+        ) : (
+          <button
+            type="button"
+            role="menuitem"
+            data-testid="chat-pause"
+            disabled={busy}
+            onClick={onPause}
+            className={ITEM}
+          >
+            <PauseIcon className="size-4 shrink-0" />
+            {t("chat.pause")}
+          </button>
+        )
+      ) : null}
       {showUnarchive ? (
         <button
           type="button"

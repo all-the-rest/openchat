@@ -1,4 +1,5 @@
 import { mcpAppEndpoints } from "./mcpApps"
+import { policyEndpoints } from "./policy"
 import { providerEndpoints } from "./providers"
 import { worktreeEndpoints } from "./worktrees"
 import type {
@@ -61,6 +62,7 @@ export const api = {
   ...providerEndpoints(request),
   ...worktreeEndpoints(request),
   ...mcpAppEndpoints(request),
+  ...policyEndpoints(request),
 
   me(): Promise<LoginResponse> {
     return request<LoginResponse>("/api/auth/me")

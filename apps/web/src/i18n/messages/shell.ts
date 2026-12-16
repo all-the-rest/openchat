@@ -27,6 +27,11 @@ export const shell = {
   "nav.worktrees": msg({ id: "nav.worktrees", message: "Worktrees" }),
   "nav.artifacts": msg({ id: "nav.artifacts", message: "Artifacts" }),
   "nav.settings": msg({ id: "nav.settings", message: "Settings" }),
+  "nav.approvals": msg({ id: "nav.approvals", message: "Approvals" }),
+  "api.tooManySeconds": msg({
+    id: "api.tooManySeconds",
+    message: "Too many requests — try again in {seconds} seconds.",
+  }),
 
   "menu.trigger": msg({ id: "menu.trigger", message: "Open menu" }),
   "menu.label": msg({ id: "menu.label", message: "App menu" }),

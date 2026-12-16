@@ -203,7 +203,12 @@ describe("permission card", () => {
     expect(labelID).toBeTruthy()
     expect(descriptionID).toBeTruthy()
     expect(screen.getByText("Permission required")).toHaveAttribute("id", labelID!)
-    expect(screen.getByText("Run pnpm test")).toHaveAttribute("id", descriptionID!)
+    // Token-list semantics: the action id leads; standing-note tokens join
+    // it only for requests carrying a caveat (this normal request has none,
+    // so the description is exactly the action id).
+    const descriptionTokens = descriptionID!.split(" ")
+    expect(screen.getByText("Run pnpm test")).toHaveAttribute("id", descriptionTokens[0]!)
+    expect(descriptionTokens).toHaveLength(1)
     expect(card).toHaveFocus()
 
     await user.click(screen.getByTestId("permission-allow-once"))

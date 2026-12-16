@@ -9,6 +9,7 @@ import { EVENT, messageText } from "@openchat/contracts"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { api } from "../api/client"
 import { useEventStream } from "../api/events"
+import { ApiError } from "../api/transport"
 import { useSurfaceOrNull } from "../code/SurfaceProvider"
 import { SOURCE_LOCALE, translate, type MessageKey } from "../i18n"
 import { useI18nOrNull } from "../i18n/provider"
@@ -22,7 +23,7 @@ import { applyInboxEvent } from "./inbox"
 import { noticeMessages } from "./notices"
 import { isPermissionDenial } from "./permissions"
 
-export type ChatError = "load" | "send" | "stop" | "cancel" | "compact" | null
+export type ChatError = "load" | "send" | "sendPaused" | "stop" | "cancel" | "compact" | null
 
 export interface ChatSessionValue {
   messages: Message[]
@@ -60,7 +61,7 @@ export interface ChatSessionValue {
   clearError: () => void
 }
 
-export function useChatSession(sessionID: string): ChatSessionValue {
+export function useChatSession(sessionID: string, sessionPausedKnown = false): ChatSessionValue {
   const [messages, setMessages] = useState<Message[]>([])
   const [loading, setLoading] = useState(true)
   const [loadedID, setLoadedID] = useState<string | null>(null)
@@ -80,6 +81,10 @@ export function useChatSession(sessionID: string): ChatSessionValue {
 
   const activeSession = useRef(sessionID)
   activeSession.current = sessionID
+  // The page's known paused flag for this chat: only a known-paused chat's
+  // 409 may be labelled a pause refusal (never any 409 conflict).
+  const knownPaused = useRef(sessionPausedKnown)
+  knownPaused.current = sessionPausedKnown
 
   const inFlight = useRef<string | null>(null)
 
@@ -256,30 +261,25 @@ export function useChatSession(sessionID: string): ChatSessionValue {
           setMessages((current) => [...current, ...notes])
         }
       } catch (failure) {
-        // Keep the draft in the composer by throwing; drop the optimistic echo.
+        // Throwing keeps the draft; a known-paused chat's fixed 409 gets
+        // its own banner copy — an unrelated 409 conflict stays generic.
+        const pausedRefusal = knownPaused.current && failure instanceof ApiError && failure.status === 409 &&
+          (failure.code === "conflict" || /paused/i.test(failure.message))
         setMessages((current) => current.filter((message) => message.id !== localID))
         setSubmitting(false)
         setQueued(false)
-        setError("send")
+        setError(pausedRefusal ? "sendPaused" : "send")
         throw failure
       }
     },
-    [
-      sessionID,
-      completion?.model,
-      completion?.variant,
-      completion?.agent,
-      completion?.models,
-      locale,
-    ],
+    [sessionID, completion?.model, completion?.variant, completion?.agent, completion?.models, locale],
   )
 
   const stop = useCallback(async () => {
     setError(null)
     try {
       await api.interrupt(sessionID)
-      // Optimistic: the interrupted event confirms it, but the button should
-      // disappear as soon as the request succeeded.
+      // Optimistic: hide the button as soon as the request succeeds.
       setSubmitting(false)
       setStopped(true)
       setMessages((current) =>

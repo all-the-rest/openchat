@@ -1,4 +1,5 @@
 import { useId, useMemo, useState, type FormEvent } from "react"
+import { Link } from "react-router-dom"
 import type { McpToolPolicy } from "@openchat/contracts"
 import { useT } from "../i18n/provider"
 import type { AppNotice } from "./errors"
@@ -225,7 +226,16 @@ export function ToolRunForm({
       )}
       {error === null ? null : (
         <p role="alert" data-testid="apps-tool-run-error" className="text-sm text-error">
-          {t(error.key, error.vars)}
+          {t(error.key, error.vars)}{" "}
+          {error.key === "apps.toolRun.needsApproval" ? (
+            <Link
+              to="/approvals"
+              data-testid="apps-tool-run-approvals-link"
+              className="underline underline-offset-2"
+            >
+              {t("apps.toolRun.openApprovals")}
+            </Link>
+          ) : null}
         </p>
       )}
       <div

@@ -53,7 +53,8 @@ export class FakePermissions {
     return { ...request, resources: [...request.resources] }
   }
 
-  reply(sessionID: string, requestID: string, decision: PermissionDecision): void {
+  /** Removes one request and answers the removed row (for the `always` mirror). */
+  reply(sessionID: string, requestID: string, decision: PermissionDecision): PermissionRequest {
     const requests = this.bySession.get(sessionID)
     const request = requests?.get(requestID)
     if (!request || !requests) {
@@ -62,5 +63,6 @@ export class FakePermissions {
     requests.delete(requestID)
     if (requests.size === 0) this.bySession.delete(sessionID)
     this.emit(EVENT.permissionReplied, sessionID, { sessionID, requestID, decision }, true)
+    return { ...request, resources: [...request.resources] }
   }
 }

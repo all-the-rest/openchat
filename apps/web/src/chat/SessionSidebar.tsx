@@ -11,6 +11,7 @@ import {
   TasksIcon,
   WorktreeIcon,
 } from "../components/icons"
+import { ApprovalsNavLink } from "./ApprovalsNavLink"
 import { LocaleSelect, ThemeToggle } from "../components/controls"
 import { ErrorBanner } from "../components/ErrorBanner"
 import { useT } from "../i18n/provider"
@@ -204,6 +205,7 @@ export function SessionSidebar({
             <BrainIcon className="size-4" />
             {t("nav.memory")}
           </NavLink>
+          <ApprovalsNavLink onNavigate={onNavigate} />
           {appsAvailable ? (
             <NavLink
               to="/apps"

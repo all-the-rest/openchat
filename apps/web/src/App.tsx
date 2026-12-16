@@ -31,6 +31,9 @@ const ArtifactViewer = lazy(() =>
 const SettingsPage = lazy(() =>
   import("./pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
 )
+const ApprovalsPage = lazy(() =>
+  import("./approvals/ApprovalsPage").then((m) => ({ default: m.ApprovalsPage })),
+)
 const MemoryPage = lazy(() => import("./pages/MemoryPage").then((m) => ({ default: m.MemoryPage })))
 const TasksPage = lazy(() => import("./tasks/TasksPage").then((m) => ({ default: m.TasksPage })))
 const WorktreesPage = lazy(() =>
@@ -232,6 +235,14 @@ function AppRoutes() {
           element={
             <LazyRoute>
               <SettingsPage />
+            </LazyRoute>
+          }
+        />
+        <Route
+          path="/approvals"
+          element={
+            <LazyRoute>
+              <ApprovalsPage />
             </LazyRoute>
           }
         />

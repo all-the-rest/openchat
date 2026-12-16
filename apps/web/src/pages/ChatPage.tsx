@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
 import { messageText, type Message } from "@openchat/contracts"
 import { api } from "../api/client"
+import { PausedBadge, PausedComposerHint, useChatPause } from "../chat/useChatPause"
 import { useSurfaceOrNull } from "../code/SurfaceProvider"
 import { ChatFiles } from "../chat/ChatFiles"
 import { ChatHeaderActions } from "../chat/ChatHeaderActions"
@@ -58,8 +59,9 @@ export function ChatPage() {
   const location = useLocation()
   const navigate = useNavigate()
   const { sessions, refresh: refreshSessions, rename, remove, setFlags } = useSessions()
+  const { applyPaused, pauseWithdrawn, pauseRetryAfter } = useChatPause(sessionId)
   const surface = useSurfaceOrNull()
-  const chat = useChatSession(sessionId)
+  const chat = useChatSession(sessionId, sessions.some((entry) => entry.id === sessionId && entry.paused))
   const permission = usePermissions(sessionId)
   const forms = useForms(sessionId)
   const consumedFor = useRef<string | null>(null)
@@ -174,10 +176,8 @@ export function ChatPage() {
     [rename, sessionId],
   )
 
-  // Flag writes go through the sessions provider so the sidebar sections
-  // follow at once. Pin/unarchive keep this page open; archiving the open
-  // chat leaves the sidebar, so it goes home like delete. The live host has
-  // no pin flag, so the menu hides the item there (capability honesty, MV-04).
+  // Flag writes go through the sessions provider; archiving goes home.
+  // The live host has no pin flag, so the menu hides it there (MV-04).
   const applyFlags = useCallback(
     async (flags: { pinned?: boolean; archived?: boolean }, goHome = false) => {
       try {
@@ -204,8 +204,7 @@ export function ChatPage() {
     }
   }, [remove, sessionId, navigate])
 
-  // Sending while editing forks first: the new branch keeps the history before
-  // that message and receives the edited text as its next turn.
+  // Sending while editing forks first; the branch gets the edited text.
   const submit = useCallback(
     async (text: string) => {
       if (!editing) {
@@ -239,8 +238,10 @@ export function ChatPage() {
   const canRecover = !chat.loading && !chat.running
 
   const bannerMessage =
-    chat.error === "send"
-      ? t("chat.sendFailed")
+    chat.error === "sendPaused"
+      ? t("chat.pauseSendRefused")
+      : chat.error === "send"
+        ? t("chat.sendFailed")
       : chat.error === "stop"
         ? t("chat.stopFailed")
         : chat.error === "cancel"
@@ -251,12 +252,10 @@ export function ChatPage() {
               ? t("chat.branchFailed")
               : null
 
-  // Editing or branching forks the host session; an active run is not a safe
-  // boundary, so the actions stay hidden until it ends.
+  // Editing/branching forks the session; an active run is not a safe boundary yet.
   const canBranch = !chat.running && !chat.loading
 
-  // The same controls stay inline on desktop and move behind the overflow
-  // trigger on narrow screens; rendering them once keeps their state shared.
+  // Same controls inline on desktop, behind the overflow trigger when narrow.
   const secondaryControls = (
     <>
       <ContextMeter usage={chat.usage} />
@@ -296,7 +295,7 @@ export function ChatPage() {
               </span>
             </Link>
           ) : null}
-          <h1 className="truncate text-lg font-semibold">{title}</h1>
+          <h1 className="truncate text-lg font-semibold">{title}{session?.paused ? <PausedBadge /> : null}</h1>
         </div>
         {wide ? secondaryControls : <ChatHeaderActions>{secondaryControls}</ChatHeaderActions>}
         <Suspense fallback={null}>
@@ -311,6 +310,10 @@ export function ChatPage() {
             pinned={session?.pinned ?? false}
             pinSupported={surface?.serverMode !== "live"}
             archived={session?.archived ?? false}
+            paused={session?.paused ?? false}
+            pauseSupported={surface?.serverMode !== "live" && !pauseWithdrawn}
+            pauseRetryAfter={pauseRetryAfter}
+            onSetPaused={applyPaused}
             onSetPinned={setPinned}
             onArchive={archiveChat}
             onUnarchive={unarchiveChat}
@@ -362,6 +365,7 @@ export function ChatPage() {
             ))}
           </Suspense>
           <PermissionCard value={permission} />
+          {session?.paused ? <PausedComposerHint /> : null}
 
           <FirstRunGate>
             <Composer

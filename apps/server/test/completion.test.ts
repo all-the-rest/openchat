@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest"
-import type { AgentInfo, ModelInfo, PermissionRequest, SessionInfo } from "@openchat/contracts"
+import type {
+  AgentInfo,
+  ModelInfo,
+  PendingApprovalsResponse,
+  PermissionRequest,
+  SessionInfo,
+} from "@openchat/contracts"
+import { aggregatePendingApprovals } from "../src/completion-routes"
 import { json, login, makeServer } from "./helpers"
 
 async function newSession(server: ReturnType<typeof makeServer>, cookie: string): Promise<SessionInfo> {
@@ -140,6 +147,170 @@ describe("permission routes", () => {
   })
 })
 
+describe("approval queue aggregation (#73)", () => {
+  it("aggregates requests and pending handoffs across sessions with titles", async () => {
+    const server = makeServer()
+    const cookie = await login(server)
+    const first = await newSession(server, cookie)
+    const second = await newSession(server, cookie)
+    const asked = server.backend.askPermission(second.id, "bash", "Run pnpm test", ["pnpm test"])
+    server.backend.seedHandoff(first.id, {
+      id: "hand_1",
+      sessionID: first.id,
+      ruleID: "rule_1",
+      tool: "write_file",
+      status: "pending",
+      detail: { tool: "write_file" },
+      createdAt: 1,
+      handledAt: null,
+    })
+    server.backend.seedHandoff(first.id, {
+      id: "hand_2",
+      sessionID: first.id,
+      ruleID: "rule_1",
+      tool: "write_file",
+      status: "handled",
+      detail: null,
+      createdAt: 2,
+      handledAt: 3,
+    })
+
+    const response = await server.app.request("/api/permissions", { headers: { cookie } })
+    expect(response.status).toBe(200)
+    expect(response.headers.get("cache-control")).toBe("no-store")
+    const body = await json<PendingApprovalsResponse>(response)
+    expect(body.sessionsChecked).toBe(2)
+    expect(body.sessionsFailed).toBe(0)
+    expect(body.truncated).toBe(false)
+    expect(body.handoffsSupported).toBe(true)
+    expect(body.requests).toEqual([{ ...asked, sessionTitle: second.title }])
+    // Only the pending handoff surfaces; the handled one is filtered out.
+    expect(body.handoffs).toHaveLength(1)
+    expect(body.handoffs[0]).toMatchObject({
+      id: "hand_1",
+      sessionID: first.id,
+      sessionTitle: first.title,
+    })
+  })
+
+  it("reports truncation instead of silently claiming every chat was checked", async () => {
+    const server = makeServer()
+    const cookie = await login(server)
+    for (let index = 0; index < 51; index += 1) {
+      await newSession(server, cookie)
+    }
+    const response = await server.app.request("/api/permissions", { headers: { cookie } })
+    expect(response.status).toBe(200)
+    const body = await json<PendingApprovalsResponse>(response)
+    expect(body.sessionsChecked).toBe(50)
+    expect(body.sessionsFailed).toBe(0)
+    expect(body.truncated).toBe(true)
+  })
+
+  it("counts a failed per-session read truthfully and keeps the other rows", async () => {
+    type Backend = Parameters<typeof aggregatePendingApprovals>[0]
+    const session = (id: string, updated: number) =>
+      ({ id, updated, title: `Chat ${id}` }) as unknown as SessionInfo
+    const backend = {
+      listSessions: async () => [session("ses_ok", 2), session("ses_bad", 1)],
+      listPermissions: async (id: string) => {
+        if (id === "ses_bad") throw new Error("host hiccup")
+        return [{ id: "per_1", sessionID: id, tool: "bash", action: "Run it", resources: [] }]
+      },
+      listSessionHandoffs: async () => [],
+    } as unknown as Backend
+    const body = await aggregatePendingApprovals(backend)
+    expect(body.sessionsChecked).toBe(1)
+    expect(body.sessionsFailed).toBe(1)
+    expect(body.requests).toEqual([
+      { id: "per_1", sessionID: "ses_ok", tool: "bash", action: "Run it", resources: [], sessionTitle: "Chat ses_ok" },
+    ])
+    expect(body.handoffsSupported).toBe(true)
+  })
+
+  it("bounds the aggregation by the deadline and counts unfinished chats failed", async () => {
+    type Backend = Parameters<typeof aggregatePendingApprovals>[0]
+    const session = (id: string, updated: number) =>
+      ({ id, updated, title: `Chat ${id}` }) as unknown as SessionInfo
+    const backend = {
+      listSessions: async () => [session("ses_hang", 2), session("ses_late", 1)],
+      listPermissions: async (id: string) => {
+        if (id === "ses_hang") return new Promise<never>(() => {})
+        return []
+      },
+      listSessionHandoffs: async () => [],
+    } as unknown as Backend
+    const body = await aggregatePendingApprovals(backend, { concurrency: 1, budgetMs: 20 })
+    expect(body.sessionsChecked).toBe(0)
+    expect(body.sessionsFailed).toBe(2)
+    expect(body.handoffsSupported).toBe(true)
+  })
+
+  it("counts the session list itself against the budget", async () => {
+    type Backend = Parameters<typeof aggregatePendingApprovals>[0]
+    const session = (id: string, updated: number) =>
+      ({ id, updated, title: `Chat ${id}` }) as unknown as SessionInfo
+    const backend = {
+      listSessions: async () => {
+        await new Promise((resolve) => setTimeout(resolve, 30))
+        return [session("ses_1", 2), session("ses_2", 1)]
+      },
+      listPermissions: async () => [],
+      listSessionHandoffs: async () => [],
+    } as unknown as Backend
+    const body = await aggregatePendingApprovals(backend, { budgetMs: 10 })
+    expect(body.sessionsChecked).toBe(0)
+    expect(body.sessionsFailed).toBe(2)
+  })
+
+  it("reports handoffsSupported false only when every completed read was unsupported", async () => {
+    type Backend = Parameters<typeof aggregatePendingApprovals>[0]
+    const session = (id: string, updated: number) =>
+      ({ id, updated, title: `Chat ${id}` }) as unknown as SessionInfo
+    const unsupported = Object.assign(new Error("no handoffs"), { code: "unsupported" })
+    const live = {
+      listSessions: async () => [session("ses_1", 2), session("ses_2", 1)],
+      listPermissions: async () => [],
+      listSessionHandoffs: async () => { throw unsupported },
+    } as unknown as Backend
+    expect((await aggregatePendingApprovals(live)).handoffsSupported).toBe(false)
+
+    const flaky = {
+      listSessions: async () => [session("ses_1", 2), session("ses_2", 1)],
+      listPermissions: async () => [],
+      listSessionHandoffs: async (id: string) => {
+        if (id === "ses_1") throw new Error("transient outage")
+        throw unsupported
+      },
+    } as unknown as Backend
+    const body = await aggregatePendingApprovals(flaky)
+    expect(body.handoffsSupported).toBe(true)
+    expect(body.sessionsChecked).toBe(2)
+    expect(body.sessionsFailed).toBe(0)
+  })
+
+  it("creating a standing rule via always shows up in the same fake run", async () => {
+    const server = makeServer()
+    const cookie = await login(server)
+    const session = await newSession(server, cookie)
+    const asked = server.backend.askPermission(session.id, "bash", "Run tests", ["pnpm test"])
+
+    const reply = await server.app.request(
+      `/api/sessions/${session.id}/permissions/${asked.id}`,
+      {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ decision: "always" }),
+      },
+    )
+    expect(reply.status).toBe(200)
+    const rules = await server.app.request("/api/rules", { headers: { cookie } })
+    const stored = await json<{ actionPattern: unknown; mode: string }[]>(rules)
+    expect(stored).toHaveLength(1)
+    expect(stored[0]?.mode).toBe("auto")
+  })
+})
+
 describe("route authentication", () => {
   it("requires a session on every new route", async () => {
     const server = makeServer()
@@ -148,6 +319,7 @@ describe("route authentication", () => {
     const paths: Array<[string, RequestInit]> = [
       ["/api/models", {}],
       ["/api/agents", {}],
+      ["/api/permissions", {}],
       [`${base}/permissions`, {}],
       [`${base}/permissions/per_1`, { method: "POST", body: "{}" }],
       ["/api/__fake/permission", { method: "POST", body: "{}" }],

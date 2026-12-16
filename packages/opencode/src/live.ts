@@ -283,7 +283,8 @@ export class LiveBackend extends LiveWorktreeApi implements ChatBackend {
 
   async listPermissions(sessionID: string): Promise<PermissionRequest[]> {
     const entries = await this.client.permission.list({ sessionID })
-    return entries.map(normalizePermissionRequest)
+    // Malformed host rows normalize to null and are dropped, never fatal.
+    return entries.map(normalizePermissionRequest).filter((row): row is PermissionRequest => row !== null)
   }
 
   async replyPermission(

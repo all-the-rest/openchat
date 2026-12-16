@@ -1,8 +1,11 @@
 import type { InfoResponse, ModelInfo } from "@openchat/contracts"
 import { useEffect, useState } from "react"
+import { useLocation } from "react-router-dom"
 import { api } from "../api/client"
 import { AgentSelect, ModelSelect } from "../chat/CompletionPicker"
 import { FallbackSettings } from "../components/FallbackSettings"
+import { AgentInstructionsEditor } from "../settings/AgentInstructionsEditor"
+import { RulesEditor } from "../settings/RulesEditor"
 import { LocaleSelect, ThemeToggle } from "../components/controls"
 import { useT } from "../i18n/provider"
 
@@ -53,6 +56,7 @@ function ServerStatus({ info }: { info: InfoResponse | null }) {
 /** Language, browser-wide chat defaults and host status, inside the app shell. */
 export function SettingsPage() {
   const t = useT()
+  const location = useLocation()
   const [info, setInfo] = useState<InfoResponse | null>(null)
   // `undefined` while loading, `"error"` when the read failed, `null` when the
   // host reports no default.
@@ -88,6 +92,13 @@ export function SettingsPage() {
     }
   }, [])
 
+  // Deep link (#73): `/settings#custom-rules` lands on the rules editor.
+  // The section exists on first paint, so scrolling on mount is enough.
+  useEffect(() => {
+    if (location.hash !== "#custom-rules") return
+    document.getElementById("custom-rules")?.scrollIntoView({ block: "start" })
+  }, [location.hash])
+
   return (
     <div className="mx-auto w-full max-w-[768px] px-4 py-6">
       <h1 className="text-xl font-semibold">{t("settings.title")}</h1>
@@ -113,6 +124,16 @@ export function SettingsPage() {
         <ServerStatus info={info} />
 
         <FallbackSettings />
+
+        {/* Personalization (#73): interim seat on the flat settings page;
+            #78 reorganizes settings into sub-views later. */}
+        <section aria-label={t("settings.personalization")}>
+          <h2 className={HEADING}>{t("settings.personalization")}</h2>
+          <AgentInstructionsEditor />
+          <div id="custom-rules" className="mt-6 scroll-mt-4">
+            <RulesEditor />
+          </div>
+        </section>
 
         <section aria-label={t("settings.hostDefault")} data-testid="host-default">
           <h2 className={HEADING}>{t("settings.hostDefault")}</h2>

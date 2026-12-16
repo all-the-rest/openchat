@@ -1,10 +1,11 @@
-import type { PermissionRequest } from "@openchat/contracts"
+import type { PermissionRequest, SessionInfo } from "@openchat/contracts"
 import { act, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { EventStreamProvider } from "../src/api/events"
+import { ApiError } from "../src/api/transport"
 import { PermissionCard } from "../src/chat/PermissionCard"
 import { isPermissionDenial, usePermissions, type PermissionValue } from "../src/chat/permissions"
 import { SessionsProvider } from "../src/chat/sessions"
@@ -15,7 +16,7 @@ import { ThemeProvider } from "../src/theme/provider"
 const mocks = vi.hoisted(() => ({
   listMessages: vi.fn(async () => []),
   listInbox: vi.fn(async () => []),
-  listSessions: vi.fn(async () => []),
+  listSessions: vi.fn(async (): Promise<SessionInfo[]> => []),
   chatFiles: vi.fn(async () => ({
     files: [],
     quota: { usedBytes: 0, quotaBytes: 1024, totalUsedBytes: 0, totalQuotaBytes: 4096 },
@@ -73,6 +74,11 @@ const request = {
   action: "Run pnpm test",
   resources: ["pnpm test"],
 }
+
+const sessionRow = (paused: boolean): SessionInfo => ({
+  id: "ses_1", title: "Chat", directory: "/workspace", created: 1, updated: 1,
+  pinned: false, archived: false, paused,
+})
 
 const value: PermissionValue = {
   requests: [request],
@@ -145,6 +151,35 @@ describe("permission card", () => {
     expect(screen.getByTestId("permission-deny")).toBeInTheDocument()
   })
 
+  it("shows the corrected generic standing-rule note for a normal request", () => {
+    render(withI18n(<PermissionCard value={value} />))
+    expect(screen.getByTestId("permission-standing-rule")).toHaveTextContent("host derives the pattern from this exact request")
+    expect(screen.getByTestId("permission-standing-rule")).toHaveTextContent("review the created rules afterwards in Settings under Custom rules")
+  })
+
+  it("shows the code caveat instead of the generic note for a code request", () => {
+    render(withI18n(<PermissionCard value={{ ...value, requests: [{ ...request, tool: "code", resources: [] }] }} />))
+    expect(screen.getByTestId("permission-standing-rule")).toHaveTextContent("no standing rule is created for code tools")
+  })
+
+  it("names every caveat note in the dialog description, without duplicates", () => {
+    const requests = [
+      { ...request, tool: "code", resources: [] },
+      { ...request, id: "per_2", action: "Write a file", resources: ["x".repeat(300)] },
+      { ...request, id: "per_3", action: "Read a file", tool: "bash", resources: ["ok.md"] },
+    ]
+    render(withI18n(<PermissionCard value={{ ...value, requests }} />))
+    const card = screen.getByTestId("permission-card")
+    const tokens = (card.getAttribute("aria-describedby") ?? "").split(" ")
+    expect(tokens[0]).toBeTruthy()
+    expect(screen.getByText("Run pnpm test")).toHaveAttribute("id", tokens[0]!)
+    // Standing tokens for the two caveat requests, none for the normal one.
+    expect(tokens).toHaveLength(3)
+    expect(new Set(tokens).size).toBe(tokens.length)
+    const notes = screen.getAllByTestId("permission-standing-rule")
+    expect(tokens.slice(1)).toEqual(notes.slice(0, 2).map((note) => note.id))
+  })
+
   it("keeps every decision in the tab order and replies with the chosen one", async () => {
     const user = userEvent.setup()
     const reply = vi.fn(async () => true)
@@ -214,6 +249,35 @@ describe("permission and sending", () => {
     await waitFor(() => expect(screen.queryByTestId("permission-card")).not.toBeInTheDocument())
     expect(screen.getByTestId("send")).toBeEnabled()
     expect(await screen.findByText("Denied bash")).toBeInTheDocument()
+  })
+
+  it("maps a paused send refusal to paused copy and keeps the draft", async () => {
+    const user = userEvent.setup()
+    mocks.listSessions.mockResolvedValue([sessionRow(true)])
+    mocks.prompt.mockRejectedValue(new ApiError(409, "session is paused", "conflict"))
+    renderChat()
+    expect(await screen.findByTestId("chat-paused-hint")).toBeVisible()
+    await user.type(screen.getByTestId("composer"), "hello while paused")
+    await user.click(screen.getByTestId("send"))
+    expect(
+      await screen.findByText("The chat is paused, so the message was not sent. Resume the chat to send it."),
+    ).toBeVisible()
+    expect(screen.getByTestId("composer")).toHaveValue("hello while paused")
+  })
+
+  it("keeps an active-run 409 generic when the chat is not paused", async () => {
+    const user = userEvent.setup()
+    mocks.listSessions.mockResolvedValue([sessionRow(false)])
+    mocks.prompt.mockRejectedValue(new ApiError(409, "a run is already active", "conflict"))
+    renderChat()
+    await screen.findByRole("heading", { name: "Chat" })
+    expect(screen.queryByTestId("chat-paused-hint")).toBeNull()
+    await user.type(screen.getByTestId("composer"), "hello during run")
+    await user.click(screen.getByTestId("send"))
+    expect(await screen.findByText("Your message could not be sent.")).toBeVisible()
+    expect(
+      screen.queryByText(/chat is paused, so the message was not sent/),
+    ).toBeNull()
   })
 })
 
@@ -300,6 +364,17 @@ describe("permission denial notices", () => {
       expect(screen.queryByTestId("permission-card")).not.toBeInTheDocument(),
     )
     expect(screen.queryByText("Denied bash")).not.toBeInTheDocument()
+  })
+
+  it("refreshes the paused flag when session.updated names the paused field", async () => {
+    const base = sessionRow(false)
+    mocks.listSessions.mockResolvedValueOnce([base]).mockResolvedValue([{ ...base, paused: true }])
+    renderChat()
+    expect(await screen.findByRole("heading", { name: "Chat" })).toBeVisible()
+    expect(screen.queryByTestId("chat-paused-badge")).toBeNull()
+    act(() => source().emit("session.updated", { sessionID: "ses_1", fields: ["paused"] }))
+    expect(await screen.findByTestId("chat-paused-badge")).toBeVisible()
+    expect(screen.getByTestId("chat-paused-hint")).toBeVisible()
   })
 
   it("only treats a real deny decision as a denial notice", () => {
