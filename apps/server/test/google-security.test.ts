@@ -1,8 +1,7 @@
 import { createHash } from "node:crypto"
 import { describe, expect, it, vi } from "vitest"
-import type { GoogleStatus } from "@openchat/contracts"
+import { callback, getStatus, post, startFlow } from "./google-test-harness"
 import { json, login, makeServer } from "./helpers"
-import type { TestServer } from "./helpers"
 
 /**
  * Step-4 security pins for the Google connect BFF surface (F1–F3, F5):
@@ -10,48 +9,6 @@ import type { TestServer } from "./helpers"
  * `redirect_uri` origin enforcement, cookie attributes, and the fixed
  * outcome vocabulary. Happy-path shapes live in `google.test.ts`.
  */
-
-/** POSTs one Google action with the session cookie and a JSON body. */
-async function post(server: TestServer, cookie: string, path: string): Promise<Response> {
-  return server.app.request(path, {
-    method: "POST",
-    headers: { cookie, "content-type": "application/json" },
-    body: "{}",
-  })
-}
-
-function stateCookieHeader(setCookie: string | null): string {
-  const pair = (setCookie ?? "").split(";")[0] ?? ""
-  if (!pair.startsWith("oc_google_state=")) throw new Error(`no state cookie in ${setCookie}`)
-  return pair
-}
-
-async function getStatus(server: TestServer, cookie: string): Promise<GoogleStatus> {
-  const response = await server.app.request("/api/auth/google/status", {
-    headers: { cookie },
-  })
-  expect(response.status).toBe(200)
-  return json<GoogleStatus>(response)
-}
-
-/** Runs login-url and returns the fake callback path plus the state cookie pair. */
-async function startFlow(
-  server: TestServer,
-  cookie: string,
-): Promise<{ callbackPath: string; stateCookie: string }> {
-  const response = await post(server, cookie, "/api/auth/google/login-url")
-  expect(response.status).toBe(200)
-  const { url } = await json<{ url: string }>(response)
-  return { callbackPath: url, stateCookie: stateCookieHeader(response.headers.get("set-cookie")) }
-}
-
-async function callback(
-  server: TestServer,
-  cookie: string,
-  path: string,
-): Promise<Response> {
-  return server.app.request(path, { headers: { cookie } })
-}
 
 /** Builds a Hans-style Google authorization URL for allowlist pins. */
 function googleAuthUrl(
