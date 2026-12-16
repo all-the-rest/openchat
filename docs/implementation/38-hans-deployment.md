@@ -17,7 +17,8 @@ the rollback path does not need one either.
 
 | Piece | Path | What it is |
 | --- | --- | --- |
-| Hans overlay | `compose.hans.yaml` | `hans` service + artifact/memory sidecars (profile `hans`), `bff` switched to `BACKEND_MODE=hans`, `code-host` parked |
+| Hans overlay | `compose.hans.yaml` | `hans` service + artifact/memory sidecars + `stt` dictation sidecar (profile `hans`), `bff` switched to `BACKEND_MODE=hans`, `code-host` parked |
+| STT sidecar image | `deploy/Dockerfile.stt` | whisper.cpp server built from pinned source with the sha256-verified ggml model baked in (issue #88; contract and sizing in [`03-dictation.md`](03-dictation.md)) |
 | Artifact sidecar image | `deploy/Dockerfile.artifact-tool`, `packages/artifact-tool/src/http.ts` | the artifact MCP tool over stateless HTTP JSON-RPC (shared transport in `packages/mcp-http`) |
 | Memory sidecar image | `deploy/Dockerfile.memory-tool`, `packages/memory-tool/src/http.ts` | the memory MCP tool over the same shared transport |
 | Hans MCP seed | `deploy/hans/seed-hans-mcp.py` | upserts the two `url` servers + `openchat` role into `hans.json`, once/refresh, mode 0600, tokens never printed; `--check` verifies drift read-only |
@@ -111,6 +112,13 @@ Compose refuses to interpolate a missing one:
 - `ARTIFACT_MCP_TOKEN`, `MEMORY_MCP_TOKEN` — bearer tokens Hans presents to
   the sidecars; generate with `openssl rand -hex 32`. These are distinct
   from the sidecars' BFF internal tokens.
+- `STT_URL` may stay empty: the overlay defaults it to
+  `http://stt:8090/v1` (the in-stack whisper.cpp sidecar, issue #88). Set
+  `STT_THREADS` to host cores minus one (minimum 1) — run `nproc` yourself
+  and write the number (compose does not expand shell formulas in `.env`;
+  default 3 assumes a 4-core host, and no core count is recorded for the VPS
+  in these docs — measure it here, keep `STT_THREADS` ≤ `STT_CPUS`, and
+  re-check `MemAvailable` before first `up`).
 - `OPENCHAT_PASSWORD` xor `OPENCHAT_PASSWORD_HASH` as today. Remember the
   `$$` escaping rule for values containing `$`
   ([`20-remote-deploy.md`](20-remote-deploy.md)): a generated password with
@@ -125,12 +133,14 @@ live in `/data/hans.json` — step 4.
 ```sh
 git pull            # record the HEAD you deploy
 docker pull ghcr.io/all-the-rest/hans:0.9.0   # pinned default; skip only under the HANS_IMAGE local-build override
-docker compose --profile hans -f compose.yaml -f compose.hans.yaml build artifact-tool memory-tool bff artifact-host
+docker compose --profile hans -f compose.yaml -f compose.hans.yaml build artifact-tool memory-tool bff artifact-host stt
 ```
 
 Hans is pulled, never built by this overlay (`pull_policy: missing` also
 pulls it on `up` when absent); building the sidecars builds only their two
-tool packages plus the shared MCP transport package.
+tool packages plus the shared MCP transport package. Building `stt`
+additionally compiles the pinned whisper.cpp and downloads + sha256-verifies
+the ggml model (a model-pin mismatch fails this build loudly — by design).
 
 ### 3. First boot: create the Hans config, then prove the sandbox
 
@@ -292,14 +302,21 @@ diagnose on the live host, in that order.
 ```sh
 export HANS_ADMIN_PASSWORD=$(openssl rand -hex 16)  # throwaway only, see step 3
 docker compose --profile hans -f compose.yaml -f compose.hans.yaml config --services
-# expected: artifact-host, artifact-tool, bff, documents, hans, memory-tool
+# expected: artifact-host, artifact-tool, bff, documents, hans, memory-tool, stt
 docker compose --profile hans -f compose.yaml -f compose.hans.yaml up -d
 docker compose --profile hans -f compose.yaml -f compose.hans.yaml ps
 ```
 
-Expected: `hans`, both sidecars, `bff` and `artifact-host` healthy;
+Expected: `hans`, both sidecars, `stt`, `bff` and `artifact-host` healthy;
 `documents` running; **no `opencode` and no `code-host`** container (the
-`opencode` profile is off; `code-host` is parked by the overlay).
+`opencode` profile is off; `code-host` is parked by the overlay). `stt`
+publishes no port (`docker compose ... port stt 8090` maps nothing) and the
+BFF does not depend on it: dictation failing must degrade to a failed
+dictation (`502 stt_failed` under the hans-default `STT_URL`; `503
+stt_unavailable` occurs only with `STT_URL` emptied, which the hans default
+prevents), never block chat — see the troubleshooting row in
+[`03-dictation.md`](03-dictation.md)'s owner smoke, which also carries the
+latency acceptance check and the base-q8_0 fallback.
 
 ### 6. Smoke test and acceptance checks
 
@@ -344,6 +361,13 @@ Then, in order:
    acceptance), including after
    `docker compose --profile hans -f compose.yaml -f compose.hans.yaml restart artifact-tool`
    (with the throwaway exported in that shell; see step 3).
+6. **Dictation (issue #88) — latency gate, not optional:** dictate one
+   German sentence in the browser (mic button present ⇒ `/api/info`
+   enabled) and run the timing check in
+   [`03-dictation.md`](03-dictation.md)'s owner smoke. Acceptance: transcript
+   intelligible and wall time ≤ clip duration on *this* host; if it fails,
+   apply the base-q8_0 fallback there before signing off — do not skip this
+   silently.
 
 ## Caddy / TLS
 
@@ -368,7 +392,7 @@ is still required (issue #66) — it is **not** silently handled by running
 `deploy/remote/deploy.sh` with `--profile hans`:
 
 - `deploy.sh` exports `COMPOSE_PROFILES=opencode`; a Hans deploy needs
-  `hans` (plus `artifacts/memory` sidecar builds) and must not enable
+  `hans` (plus `artifacts/memory` sidecar and `stt` builds) and must not enable
   `opencode`.
 - `mount-disks.sh` creates five loopback disks
   (artifacts/workspace/dind/memory/opencode-data) with the `disks-ready`
@@ -425,7 +449,8 @@ docker compose --profile opencode -f compose.yaml up -d
   (`docker pull ghcr.io/all-the-rest/hans:0.9.0`, or the tag your
   `HANS_IMAGE` override names — a Hans version bump is an overlay edit to
   the pin, reviewed like code), rebuild the OpenChat images (`build
-  artifact-tool memory-tool bff`), re-render (`config --services`), then
+  artifact-tool memory-tool bff artifact-host stt`), re-render
+  (`config --services`), then
   `up -d`. Re-run the seed script after a Hans upgrade before starting
   (idempotent; refreshes entries if the URL/auth shape changed), followed
   by its `--check` verification. Re-run `hans sandbox probe` after any
@@ -444,6 +469,8 @@ docker compose --profile opencode -f compose.yaml up -d
 | Agent cannot write chat files in `/workspace/chats` | Live-check item from step 4 first: verify on the host whether the Landlock helper's ruleset covers the nested `chat-files` mount under the `/workspace` shared folder (not provable from source). Then check the mundane causes: BFF uid vs Hans per-user UID permissions/ACLs on the mounted volume. Do not `chmod 777` the tree. |
 | Chat UI works, model never replies | Provider is `none` (fresh config) or `provider` block is wrong — check `GET /api/me` provider status as admin and the `provider` keys in `hans.json`. |
 | `hans sandbox probe` → `"ok": false` | Kernel/Docker profile blocks Landlock. Stop; fix the host. Production must not fall back to `local` (see step 3). |
+| No mic button, or dictation answers "failed" | `stt` not healthy (`docker compose ... ps stt`, `logs stt`) or `STT_URL` overridden away from `http://stt:8090/v1` in `.env`. Chat otherwise works — the BFF deliberately does not depend on `stt`. Latency worse than realtime → the base-q8_0 fallback in [`03-dictation.md`](03-dictation.md). |
+| Dictation dead but `stt` healthy | Failed-conversion residue filled the `/tmp` tmpfs (health reports model state only). `docker compose ... restart stt` clears it; see doc03 residual 4. |
 
 ## Known gaps (honest list)
 
@@ -476,5 +503,10 @@ docker compose --profile opencode -f compose.yaml up -d
    idempotent rerun, unknown-key preservation, duplicate/shared-folder
    refusals, token-free drift failures); the overlay's pinned image and
    internal sidecar network are pinned in
-   `apps/server/test/hans-compose.test.ts`; a live Hans handshake against the
-   sidecars is an owner-run step-6 check, not CI.
+   `apps/server/test/hans-compose.test.ts` (which also pins the `stt`
+   sidecar's unpublished `sttnet`-only internal shape (members bff+stt) and
+   the Dockerfile↔doc03 model
+   sha256/commit match); a live Hans handshake against the
+   sidecars is an owner-run step-6 check, not CI. The `stt` latency
+   acceptance on the target host is likewise an owner-run check
+   ([`03-dictation.md`](03-dictation.md), "Owner smoke").

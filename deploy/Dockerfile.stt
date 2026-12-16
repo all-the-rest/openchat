@@ -1,0 +1,95 @@
+# Dictation sidecar (issue #88): CPU-only whisper.cpp `whisper-server` serving
+# the OpenAI-shaped `POST /v1/audio/transcriptions` on the dedicated internal
+# `sttnet` compose network (members: bff + stt only; see the `stt` service in
+# compose.hans.yaml). It is the
+# production implementation of the existing STT_URL contract; the BFF is
+# unchanged. Upstream's tree carries only unpinned dev images
+# (`.devops/main.Dockerfile`: `ubuntu:22.04`, builds `base.en` via make, copies
+# the whole tree into runtime — no server/model pin; verified at the commit
+# below, 2026-12-16), so this image is built from the pinned source tarball
+# instead. Build on the deployment host (`docker compose build stt`): the
+# ggml CPU backend is compiled for that host.
+#
+# Pinned inputs — bump deliberately, together, like the Hans image pin:
+#   WHISPER_CPP_COMMIT  whisper.cpp v1.9.6 commit (tag tarball of this commit).
+#   WHISPER_TARBALL_SHA256  sha256 of that commit's GitHub archive tarball,
+#                       verified in the build like the model. GitHub does not
+#                       guarantee byte-stable auto-generated archives forever;
+#                       if a regeneration ever changes the bytes, this build
+#                       fails loudly at the pin and the owner re-pins
+#                       deliberately (fetch, inspect, update together) rather
+#                       than silently compiling different source.
+#   STT_MODEL_*         ggml model file, its Hugging Face source URL and the
+#                       sha256 of the upstream file. The build downloads the
+#                       model and verifies the digest (`sha256sum -c`) before
+#                       compiling, so a corrupted or substituted model fails
+#                       the build loudly instead of failing in the UI. The
+#                       same pin is recorded in docs/implementation/03.
+ARG BASE_IMAGE=debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+ARG WHISPER_CPP_COMMIT=96ec4d9823e9d0211944172da35f9f29134af990
+ARG WHISPER_TARBALL_SHA256=4d46e659151f31535b3947e322a58b0c604d3cbe93dfb284294e989a19d25ad7
+ARG STT_MODEL_FILE=ggml-small-q5_1.bin
+ARG STT_MODEL_URL=https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin
+ARG STT_MODEL_SHA256=ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb
+
+FROM ${BASE_IMAGE} AS build
+ARG WHISPER_CPP_COMMIT
+ARG WHISPER_TARBALL_SHA256
+ARG STT_MODEL_FILE
+ARG STT_MODEL_URL
+ARG STT_MODEL_SHA256
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      build-essential \
+      cmake \
+      curl \
+      ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /build
+# Fail fast on a bad model pin, before the compile: download + verify first.
+RUN curl -fsSL -o "/build/${STT_MODEL_FILE}" "${STT_MODEL_URL}" \
+ && echo "${STT_MODEL_SHA256}  /build/${STT_MODEL_FILE}" | sha256sum -c - \
+ && curl -fsSL -o /build/whisper.tar.gz \
+      "https://github.com/ggml-org/whisper.cpp/archive/${WHISPER_CPP_COMMIT}.tar.gz" \
+ && echo "${WHISPER_TARBALL_SHA256}  /build/whisper.tar.gz" | sha256sum -c - \
+ && tar xzf whisper.tar.gz \
+ && mv "whisper.cpp-${WHISPER_CPP_COMMIT}" src
+
+RUN cmake -S src -B build \
+      -DCMAKE_BUILD_TYPE=Release \
+      -DBUILD_SHARED_LIBS=OFF \
+      -DWHISPER_BUILD_TESTS=OFF \
+ && cmake --build build --target whisper-server -j "$(nproc)"
+
+FROM ${BASE_IMAGE} AS runtime
+# Redeclared so the COPY below expands: a stage does not inherit global ARG
+# values implicitly (an empty expansion copies the whole build directory).
+ARG STT_MODEL_FILE
+# ffmpeg is required at runtime: whisper-server's --convert shells out to it
+# to decode the browser's webm/mp4/ogg uploads to WAV. curl is the health
+# probe (`/health`). `libgomp1` is explicit, not transitive: the build uses
+# ggml's default OpenMP, and relying on ffmpeg's dependency closure to pull
+# the OpenMP runtime would break at load time after a Debian point update.
+# No other tool runs in this image.
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      ffmpeg \
+      curl \
+      ca-certificates \
+      libstdc++6 \
+      libgomp1 \
+ && rm -rf /var/lib/apt/lists/* \
+ && ffmpeg -version >/dev/null
+
+RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin stt \
+ && mkdir -p /models \
+ && chown -R stt:stt /models
+USER stt
+
+COPY --from=build /build/build/bin/whisper-server /usr/local/bin/whisper-server
+COPY --from=build /build/${STT_MODEL_FILE} /models/model.bin
+
+EXPOSE 8090
+ENTRYPOINT ["/usr/local/bin/whisper-server"]

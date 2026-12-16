@@ -217,3 +217,215 @@ lets the clock reach `0:01` before capturing. Result: two new PNGs,
 `ui-review/empty/{desktop,mobile}/chat-empty-recording-sec0.png`, and the mic
 now appears in every authenticated capture. See
 [`02-ui-review.md`](02-ui-review.md) for the reviewed states and the findings.
+
+## Production sidecar: whisper.cpp in the Hans compose (issue #88)
+
+The BFF contract above (`POST /api/transcribe` → `{STT_URL}/audio/transcriptions`,
+`model=whisper-1`, 30 s deadline, `.text` parsing, error map) is unchanged. This
+section records the production sidecar that satisfies it on the Hans stack:
+`deploy/Dockerfile.stt` + the `stt` service in `compose.hans.yaml`.
+
+### Runtime decision
+
+- **whisper.cpp `whisper-server`** (single CPU binary, no Python runtime) —
+  the locked choice. Upstream's tree carries only unpinned dev images
+  (`.devops/main.Dockerfile`: `ubuntu:22.04`, builds `base.en` via make — no
+  server/model pin; verified at the pinned commit, 2026-12-16), so
+  `deploy/Dockerfile.stt` builds the pinned
+  source tarball multi-stage and bakes in the model (below). Build on the
+  deployment host: the ggml CPU backend compiles for that host.
+- **faster-whisper (int8) fallback trigger:** only if, on the target host,
+  the pinned whisper.cpp build fails outright or German output is unusable
+  after the model fallback below. It is a different runtime (Python +
+  ctranslate2 models) and a new image; swapping it in requires re-verifying
+  the table below against its server, as its own issue — never a silent
+  `STT_URL` repoint.
+- **Model fallback trigger (measured, not hypothetical):** after the owner
+  smoke below, if wall time exceeds the clip duration on the deployment host,
+  switch the three `STT_MODEL_*` ARG defaults in `deploy/Dockerfile.stt`
+  together to the base-q8_0 pin in the sizing table, rebuild `stt`, re-smoke.
+  The flip updates doc03's pin/sizing tables in the same change:
+  `hans-compose.test.ts` pins Dockerfile↔doc03 equality (model sha, source
+  commit, tarball sha, base digest, model URL/file) and fails until both
+  sides match — update the gates together, never by loosening them.
+  On the 4-CPU dind host used for the 2026-12-16 smoke this trigger fired for
+  small-q5_1 (see sizing) and did not fire for base-q8_0; dind's per-core
+  speed is not the VPS's, so the VPS decides by its own measurement.
+
+### Pinned inputs (single source: `deploy/Dockerfile.stt` ARGs)
+
+| Input | Value |
+| --- | --- |
+| whisper.cpp | v1.9.6 tarball of commit `96ec4d9823e9d0211944172da35f9f29134af990` |
+| Source tarball sha256 | `4d46e659151f31535b3947e322a58b0c604d3cbe93dfb284294e989a19d25ad7` (10070481 B, fetched 2026-12-16; verified in-build — if GitHub ever regenerates the archive bytes the build fails loudly at the pin and the owner re-pins deliberately) |
+| Model (default) | `ggml-small-q5_1.bin` (multilingual, incl. German), 190085487 bytes |
+| Model source | `https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small-q5_1.bin` |
+| Model sha256 | `ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb` |
+| Base image | `debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e` (both stages) |
+
+The sha256 was computed 2026-12-16 over the file downloaded from the source
+URL above (size matches the registry's `x-linked-size` 190085487), and the
+same digest was re-verified inside the built image (`sha256sum` of
+`/models/model.bin`). The build downloads the model and runs `sha256sum -c`
+before compiling: a corrupted, substituted or unreachable model fails the
+build loudly; there is no runtime download and no silent fallback model. A
+model upgrade is a deliberate three-ARG edit (file + URL + sha256), reviewed
+like the Hans image pin.
+
+### Endpoint-shape verification (BFF ↔ whisper-server v1.9.6)
+
+Traced from the pinned `examples/server/server.cpp` (`get_req_parameters`,
+the inference handler, `--convert` branch) and confirmed live in the smoke
+below. No mismatch required a BFF change.
+
+| BFF sends / expects (`apps/server/src/transcribe.ts`) | whisper-server v1.9.6 | Verdict |
+| --- | --- | --- |
+| `POST {STT_URL}/audio/transcriptions` | `--inference-path /v1/audio/transcriptions` listens there; with `STT_URL=http://stt:8090/v1` the BFF's appended path lands exactly on it | match (compose sets both halves) |
+| multipart `file`, filename `audio.<subtype>`, part content-type = base MIME | reads field `file`; with `--convert` decodes webm/mp4/ogg via its `ffmpeg` binary to WAV (without `--convert` it reads WAV only and browser clips would 400) | match; `--convert` + ffmpeg in the image are required, not optional |
+| `model=whisper-1` | inference handler has no `model` case in `get_req_parameters` — the field is ignored. (`model` is read only by `POST /load`, as a filesystem path.) | accepted-and-ignored; the model is the image's `--model` file. No BFF change |
+| `language=<hint>` (validated 2–3 letters, optional `-xx`; UI sends `en`/`de`) | expects a whisper language code (`de`, `en`, …) or `auto`; server default is `-l auto` for hint-less requests | match for the UI's `en`/`de`. Residual: a hint like `en-US` yields `whisper_lang_id = -1` upstream (degraded prompt token, no crash) — the shipped UI never sends one (locales are `en`/`de`); fixing that would be a BFF change, out of this issue's scope |
+| no `response_format` | default `json` → `{"text": "…"}` (the generic JSON branch) | match — exactly what `transcriptText()` parses |
+| optional `Authorization: Bearer <STT_API_KEY>` | no authentication is performed; headers are ignored | leave `STT_API_KEY` empty for the in-stack sidecar (env templates say so too); the internal `sttnet` network — members `bff` + `stt` only — is the trust boundary (see residuals) |
+| 30 s `AbortController` deadline; upstream non-2xx → `502 stt_failed`, abort → `504 stt_timeout`, invalid/empty JSON text → `502`/`422` | upstream 400 (no/bad file) / 500 (decode or inference failure) surface as BFF 502; a stalled inference is cut by the BFF deadline (504). Server read/write timeouts default to 600 s upstream and never govern the UX | match; failure behaviour unchanged, including UI retry of the same blob |
+| raw audio capped by `DICTATION_MAX_BYTES` (default 25 MiB) before forwarding | no own size cap needed: the BFF cap bounds the upload; a 120 s mono clip converts to ≈4 MiB WAV in the 128 MiB `/tmp` tmpfs | match |
+
+Sidecar flags in compose: `--host 0.0.0.0 --port 8090 --model /models/model.bin
+--inference-path /v1/audio/transcriptions --convert --tmp-dir /tmp -ng -l auto
+-t ${STT_THREADS:-3}`. `-ng` pins CPU-only (the image builds no GPU backend).
+
+### Sizing
+
+Deployment-host facts on record (`14-deployment.md`, `38-hans-deployment.md`):
+`MemTotal` 7648 MiB (8 GiB class), `MemAvailable` ≈ 3.6 GiB beside the
+predecessor stack, 48 GiB disk free, 16 GiB swap. **No core count is recorded
+in those docs** — that is a documentation gap this section does not paper
+over: the threads default 3 assumes a 4-core host, and the owner runs
+`nproc` on the VPS and writes cores-minus-one (minimum 1) as a plain number
+into `STT_THREADS` (see `deploy/env.example`; compose does not expand shell
+formulas, and threads above the `STT_CPUS` quota only contend).
+Compose caps for `stt`: `mem_limit 1g`, `mem_reservation 512m`,
+`cpus "${STT_CPUS:-3.0}"` (keep ≥ `STT_THREADS`), `pids_limit 128` — the
+reservation is the planning number beside the
+predecessor stack; the limit is a ceiling, not an allocation.
+
+| Model | File size | sha256 (upstream file, fetched 2026-12-16) | Measured on dind (4 CPU daemon, `-t 3`, caps as in compose; 6.8 s German clip) |
+| --- | --- | --- | --- |
+| `ggml-small-q5_1` (default) | 190085487 B (≈181 MiB) | `ae85e4a935d7a567bd102fe55afc16bb595bdb618e11b2fc7591bc08120411bb` | direct 11.4 s (wav) / 10.9 s (webm); via BFF 9.9 s wall — RTF ≈1.5–1.7, i.e. **slower than realtime on dind** |
+| `ggml-base-q8_0` (fallback) | 81768585 B (≈78 MiB) | `c577b9a86e7e048a0b7eada054f4dd79a56bbfa911fbdacf900ac5b567cbb7d9` (source URL: same HF path with `ggml-base-q8_0.bin`) | direct 2.0 s — RTF ≈0.3, realtime with margin; transcript of the smoke sentence was fully intelligible |
+
+Interaction to know before choosing: the BFF's fixed 30 s deadline bounds
+every transcription regardless of model, so even RTF 0.3 turns a 120 s
+max-length recording into ≈36 s → `504 stt_timeout` (existing behaviour,
+unchanged here; the UI keeps the blob and offers retry). Short dictations —
+the normal case — fit comfortably at base-q8_0 speed and, on a
+faster-per-core VPS, at small-q5_1 speed too. The owner smoke must measure
+the target host, not dind.
+
+### No audio persistence, and how it was verified
+
+- BFF: streams through memory, writes nothing (existing tests).
+- Sidecar: `--convert` writes the upload to a transient WAV under
+  `--tmp-dir /tmp`, which compose mounts as a 128 MiB **tmpfs** on a
+  `read_only` rootfs — RAM only, never a volume or image layer. On the
+  success and read-failure paths the pinned server removes the temp file
+  (verified live: `/tmp` empty after transcoding webm and wav clips). One
+  honest residue: on the ffmpeg-failure path the pinned `server.cpp`
+  returns without removing the temp file; any such residue stays in tmpfs
+  and vanishes on container restart. It is never copied anywhere.
+- Logs: whisper-server sets no httplib logger (no access log exists to
+  enable) and prints only the upload filename (`audio.webm`), sample count,
+  duration, thread count and language — plus, on the `--convert` path,
+  ffmpeg's own stderr (stream metadata and the random temp filename, no
+  audio content). No transcript text is printed (`print_realtime` is off).
+  Verified live in the smoke container logs. Compose caps logs at
+  10m×3 like the sibling sidecars.
+
+### Residuals (accepted, documented)
+
+1. **No authentication on the sidecar — acceptable only because of the
+   network shape.** `POST /load` on the same port can swap the in-memory
+   model to any filesystem path readable in the container (an invalid path
+   exits the server; `restart: unless-stopped` bounds that), and limitless
+   inference can be requested. The sidecar sits on `sttnet`, whose **only**
+   members are `bff` and `stt`: the sole possible caller of `/load` or the
+   inference path is the BFF itself, so reaching it already implies a BFF
+   compromise. Hans (egress + agent shell network namespace), `documents`
+   and the parked `code-host` are deliberately **not** members — that is
+   why the sidecar must never join `backend` or `sidecars`. Never add
+   members to `sttnet` or join it to a less-trusted network. The `/v1/...`
+   inference path is shape, not a password.
+2. **`language=en-US`-style hints degrade upstream** (table above); the UI
+   sends `en`/`de` only.
+3. **30 s BFF deadline vs 120 s max recording** (above) — pre-existing
+   contract, unchanged.
+4. **Failed-conversion residue can fill the `/tmp` tmpfs** (see "No audio
+   persistence": the ffmpeg-failure path leaves its temp WAV behind; there
+   is no upstream flag at the pinned commit to clean it up, and patching
+   upstream is out of scope). Roughly five failed near-cap uploads fill
+   128 MiB; conversions then fail while `GET /health` still answers 200
+   (it reports model state only) — dictation dies silently until
+   `docker compose … restart stt` clears the tmpfs. Enlarging the tmpfs
+   would only delay the same end; a conversion-probing healthcheck would
+   be theatre (it would transcribe silence every 30 s). Recovery is the
+   documented restart; the residue never leaves RAM/tmpfs.
+
+Route inventory of the pinned server (for completeness — only the two POST
+routes are used by the BFF): `POST /v1/audio/transcriptions` (inference),
+`POST /load` (model swap, residual 1), `GET /health` (compose healthcheck),
+`GET /` (embedded HTML form page — the configured public path
+`examples/server/public` is absent in the runtime image, so the built-in
+default page is served), and `OPTIONS` on the inference path (empty 200).
+The server answers with `Access-Control-Allow-Origin: *`, but that is
+unreachable in practice: no published port exists, and the name `stt`
+resolves only inside the compose networks.
+
+### Owner smoke on a compose host (the residual manual check)
+
+This environment's dind smoke (2026-12-16) proved: image build (incl.
+model sha256), `GET /health` → `{"status":"ok"}`, direct
+`POST /v1/audio/transcriptions` with `model=whisper-1` + `language=de` for
+both WAV and browser-shaped `audio/webm` uploads, and the full BFF path
+`POST /api/transcribe?language=de` → 200 with the German text (via the
+server test harness pointed at the sidecar; `/api/info` advertised
+dictation). Clip provenance here: no local TTS (`espeak-ng`/`flite` absent),
+so the sentence was synthesized with Google Translate TTS (gTTS) into a
+6.8 s WAV and re-encoded to webm/opus with ffmpeg — test-clip generation
+only; no audio is sent to any cloud STT. German sentence:
+"Hallo, dies ist ein kurzer deutscher Diktiertest. Wir prüfen die
+Spracherkennung und die Dauer."
+
+What dind could **not** prove is the latency criterion on the VPS. The
+owner runs, on the deployment host:
+
+```sh
+nproc   # write cores-minus-one (minimum 1) as a NUMBER into STT_THREADS in .env if not 3; re-check MemAvailable
+export HANS_ADMIN_PASSWORD=$(openssl rand -hex 16)   # throwaway, see 38-hans-deployment.md step 3
+docker compose --profile hans -f compose.yaml -f compose.hans.yaml build stt
+docker compose --profile hans -f compose.yaml -f compose.hans.yaml up -d stt
+docker compose --profile hans -f compose.yaml -f compose.hans.yaml port stt 8090
+#   expected: error / no mapping — `stt` publishes nothing (expose only)
+# German clip on a workstation (espeak-ng + ffmpeg), or record ~10 s on a phone:
+espeak-ng -v de -s 150 -w de-test.wav "Hallo, dies ist ein kurzer deutscher Diktiertest. Wir prüfen die Spracherkennung und die Dauer."
+ffmpeg -y -i de-test.wav -c:a libopus de-test.webm
+# Direct timing from inside the BFF container (an `sttnet` peer — the BFF is
+# the sidecar's only peer). Start the stack first so `bff` exists, copy the
+# clip in, then POST the exact BFF shape:
+docker compose --profile hans -f compose.yaml -f compose.hans.yaml up -d bff
+docker compose --profile hans -f compose.yaml -f compose.hans.yaml cp de-test.webm bff:/tmp/de.webm
+docker compose --profile hans -f compose.yaml -f compose.hans.yaml exec -T bff node --input-type=module -e "
+import { readFileSync } from 'node:fs';
+const f = new FormData();
+f.append('file', new Blob([readFileSync('/tmp/de.webm')], { type: 'audio/webm' }), 'audio.webm');
+f.append('model', 'whisper-1'); f.append('language', 'de');
+const t = Date.now();
+const r = await fetch('http://stt:8090/v1/audio/transcriptions', { method: 'POST', body: f });
+console.log(r.status, (Date.now() - t) + 'ms', await r.text());"
+```
+
+Acceptance on the host: transcript intelligible; the printed wall time ≤
+clip duration for a typical dictation; then dictate once in the browser UI
+(mic button present ⇒ `/api/info` enabled) and confirm the text lands in
+the draft unsent. If the wall-time criterion fails, apply the base-q8_0
+fallback above and re-run this smoke. Also confirm the sidecar is healthy
+(`docker compose ... ps stt`) and `/tmp` holds no leftover files after a
+transcription (`docker compose ... exec stt ls /tmp`).

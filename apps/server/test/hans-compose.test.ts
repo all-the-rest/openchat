@@ -14,6 +14,12 @@ const ROOT = resolve(import.meta.dirname, "..", "..", "..")
 const HANS_COMPOSE = readFileSync(join(ROOT, "compose.hans.yaml"), "utf8")
 const ENV_TEMPLATE = readFileSync(join(ROOT, "deploy/env.example"), "utf8")
 const ROOT_ENV_TEMPLATE = readFileSync(join(ROOT, ".env.example"), "utf8")
+const BASE_COMPOSE = readFileSync(join(ROOT, "compose.yaml"), "utf8")
+const STT_DOCKERFILE = readFileSync(join(ROOT, "deploy/Dockerfile.stt"), "utf8")
+const DICTATION_DOC = readFileSync(
+  join(ROOT, "docs/implementation/03-dictation.md"),
+  "utf8",
+)
 
 /** Compose service blocks, keyed by name, as raw text. */
 function serviceBlocks(source: string): Map<string, string> {
@@ -49,6 +55,14 @@ function service(name: string): string {
   return block
 }
 
+const BASE_SERVICES = serviceBlocks(BASE_COMPOSE)
+
+function baseService(name: string): string {
+  const block = BASE_SERVICES.get(name)
+  if (block === undefined) throw new Error(`compose.yaml has no service ${name}`)
+  return block
+}
+
 describe("Hans overlay shape", () => {
   it("pins the published Hans image with no local build context", () => {
     const hans = service("hans")
@@ -81,5 +95,143 @@ describe("Hans overlay shape", () => {
     expect(hans).toMatch(/^\s*- sidecars$/m)
     // The overlay unions this with the base BFF networks (edge/backend/artifacts).
     expect(service("bff")).toMatch(/^\s*- sidecars$/m)
+  })
+})
+
+describe("STT sidecar shape (issue #88)", () => {
+  it("runs the whisper.cpp sidecar unpublished, profile-gated, on the internal sttnet only", () => {
+    const stt = service("stt")
+    expect(stt).toMatch(/^ {4}profiles:\n {6}- hans$/m)
+    expect(stt).toContain("dockerfile: deploy/Dockerfile.stt")
+    expect(stt).toContain("image: openchat-stt:${OPENCHAT_TAG:-local}")
+    expect(stt).not.toMatch(/^ {4}ports:/m)
+    // Dedicated internal network (issue #88 security fix): members are
+    // exactly bff + stt. NOT `backend` (Hans egress + agent shell namespace)
+    // and NOT `sidecars` (Hans is a member there too).
+    expect(HANS_COMPOSE).toMatch(/^ {2}sttnet:\n {4}internal: true$/m)
+    expect(stt).toMatch(/networks:\n(?: {6}#.*\n)* {6}- sttnet$/m)
+    expect(stt).not.toMatch(/^\s*- (backend|sidecars|edge|artifacts|dind)$/m)
+    // Exact set, parsed from the stt block's networks list — guards against
+    // `dind` and any future network joining by accretion, not just today's
+    // named exclusions above.
+    const sttLines = stt.split("\n")
+    const networksAt = sttLines.findIndex((l) => /^ {4}networks:$/.test(l))
+    expect(networksAt, "stt block declares networks").toBeGreaterThanOrEqual(0)
+    const sttNetworks = sttLines
+      .slice(networksAt + 1)
+      .flatMap((l) => {
+        const m = /^ {6}- (\S+)$/.exec(l)
+        return m?.[1] === undefined ? [] : [m[1]]
+      })
+    expect(sttNetworks).toEqual(["sttnet"])
+    expect(service("bff")).toMatch(/^\s*- sttnet$/m)
+    expect(service("hans")).not.toMatch(/^\s*- sttnet$/m)
+    // Throwing lookup: a renamed/absent documents block fails here instead
+    // of passing vacuously on an empty string.
+    expect(baseService("documents")).not.toContain("sttnet")
+    // read_only rootfs pairs with the /tmp tmpfs asserted below (the
+    // --convert working dir is the only writable path).
+    expect(stt).toMatch(/^ {4}read_only: true$/m)
+    expect(stt).toMatch(/^ {4}mem_limit: 1g$/m)
+    expect(stt).toMatch(/^ {4}mem_reservation: 512m$/m)
+    expect(stt).toContain('cpus: "${STT_CPUS:-3.0}"')
+    expect(stt).toMatch(/^ {4}pids_limit: 128$/m)
+    expect(stt).toContain("- /tmp:size=128m,mode=1777")
+    expect(stt).toMatch(/http:\/\/127\.0\.0\.1:8090\/health/)
+  })
+
+  it("serves the BFF's /v1/audio/transcriptions shape with a CPU-only config", () => {
+    const stt = service("stt")
+    expect(stt).toContain("- /v1/audio/transcriptions")
+    expect(stt).toContain("- --convert")
+    expect(stt).toContain("- -ng")
+    expect(stt).toContain("- 0.0.0.0")
+    expect(stt).toContain('- "8090"')
+    expect(stt).toContain("- /tmp")
+    expect(stt).toContain('- "${STT_THREADS:-3}"')
+    expect(stt).toContain("- /models/model.bin")
+    // Dictation is optional: the BFF must not wait on the sidecar at startup.
+    expect(service("bff")).not.toMatch(/^ {6}stt:$/m)
+    expect(HANS_COMPOSE).toContain("STT_URL: ${STT_URL:-http://stt:8090/v1}")
+    // The env template itself stays empty (non-hans stacks must not advertise
+    // dictation); the hans default lives in the overlay above.
+    expect(ENV_TEMPLATE).toMatch(/^STT_URL=$/m)
+    expect(ENV_TEMPLATE).toContain("compose.hans.yaml defaults it to")
+    expect(ENV_TEMPLATE).toMatch(/^STT_THREADS=3$/m)
+    expect(ENV_TEMPLATE).toMatch(/^STT_CPUS=3\.0$/m)
+  })
+
+  it("pins the source commit and the model sha256, verified at build time", () => {
+    const sha = /STT_MODEL_SHA256=([0-9a-f]{64})/.exec(STT_DOCKERFILE)?.[1]
+    expect(sha, "Dockerfile.stt pins a model sha256").toBeDefined()
+    expect(DICTATION_DOC).toContain(sha)
+    const modelFile = /STT_MODEL_FILE=(\S+)/.exec(STT_DOCKERFILE)?.[1]
+    const modelUrl = /STT_MODEL_URL=(\S+)/.exec(STT_DOCKERFILE)?.[1]
+    expect(modelUrl?.endsWith(modelFile ?? "\0")).toBe(true)
+    if (modelUrl === undefined || modelFile === undefined) {
+      throw new Error("Dockerfile.stt pins a model file and URL")
+    }
+    expect(DICTATION_DOC).toContain(modelUrl)
+    expect(DICTATION_DOC).toContain(modelFile)
+    const commit = /WHISPER_CPP_COMMIT=([0-9a-f]{40})/.exec(STT_DOCKERFILE)?.[1]
+    expect(commit, "Dockerfile.stt pins a whisper.cpp commit").toBeDefined()
+    expect(DICTATION_DOC).toContain(commit)
+    expect(STT_DOCKERFILE).toContain("archive/${WHISPER_CPP_COMMIT}.tar.gz")
+    const tarballSha = /WHISPER_TARBALL_SHA256=([0-9a-f]{64})/.exec(STT_DOCKERFILE)?.[1]
+    expect(tarballSha, "Dockerfile.stt pins a tarball sha256").toBeDefined()
+    expect(DICTATION_DOC).toContain(tarballSha)
+    expect(STT_DOCKERFILE).not.toMatch(/latest/)
+    // Verification order is load-bearing: model fetch -> model sha check ->
+    // tarball fetch -> tarball sha check -> compile. A stray `sha256sum -c`
+    // in a comment must not satisfy this.
+    const order = [
+      STT_DOCKERFILE.indexOf('curl -fsSL -o "/build/${STT_MODEL_FILE}"'),
+      STT_DOCKERFILE.indexOf('"${STT_MODEL_SHA256}  /build/${STT_MODEL_FILE}"'),
+      STT_DOCKERFILE.indexOf("curl -fsSL -o /build/whisper.tar.gz"),
+      STT_DOCKERFILE.indexOf('"${WHISPER_TARBALL_SHA256}  /build/whisper.tar.gz"'),
+      STT_DOCKERFILE.indexOf("cmake -S src"),
+    ]
+    expect(order.every((n) => n >= 0)).toBe(true)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
+    // Line-anchored command shape (`^\s*&& echo …` — the RUN continuation
+    // lines as written), so a comment mentioning `sha256sum -c` can never
+    // satisfy either pin on its own.
+    expect(STT_DOCKERFILE).toMatch(
+      /^\s*&& echo "\$\{STT_MODEL_SHA256\}[^"\n]*" \| sha256sum -c -/m,
+    )
+    expect(STT_DOCKERFILE).toMatch(
+      /^\s*&& echo "\$\{WHISPER_TARBALL_SHA256\}[^"\n]*" \| sha256sum -c -/m,
+    )
+  })
+
+  it("pins the runtime-stage contract and the fallback model", () => {
+    const runtime = STT_DOCKERFILE.split("AS runtime")[1] ?? ""
+    // USER scoped to the runtime stage, not merely present somewhere.
+    expect(runtime).toMatch(/^USER stt$/m)
+    // Scope to the runtime apt-get install invocation (through its line
+    // continuations), so the explanatory comments above it — which also
+    // name ffmpeg/curl/libgomp1 — cannot satisfy these on their own.
+    const aptLines = runtime.split("\n")
+    const aptStart = aptLines.findIndex((l) => l.includes("apt-get install"))
+    expect(aptStart, "runtime stage runs apt-get install").toBeGreaterThanOrEqual(0)
+    const aptRun: string[] = []
+    for (const line of aptLines.slice(aptStart)) {
+      aptRun.push(line)
+      if (!line.endsWith("\\")) break
+    }
+    const aptText = aptRun.join("\n")
+    for (const pkg of ["ffmpeg", "curl", "libgomp1"]) {
+      expect(aptText, `runtime apt installs ${pkg}`).toMatch(
+        new RegExp(`^\\s*${pkg}\\s*\\\\$`, "m"),
+      )
+    }
+    const baseDigest =
+      /BASE_IMAGE=debian:bookworm-slim@sha256:([0-9a-f]{64})/.exec(STT_DOCKERFILE)?.[1]
+    expect(baseDigest, "Dockerfile.stt pins the base-image digest").toBeDefined()
+    expect(DICTATION_DOC).toContain(baseDigest)
+    // The documented base-q8_0 fallback pin stays present and exact.
+    expect(DICTATION_DOC).toContain(
+      "c577b9a86e7e048a0b7eada054f4dd79a56bbfa911fbdacf900ac5b567cbb7d9",
+    )
   })
 })

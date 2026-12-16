@@ -25,6 +25,17 @@
 #      MCP entry reaches it on Hans yet (see docs/implementation/38).
 #   4. `code-host` is parked behind a never-enabled profile: there is no code
 #      surface on the Hans backend.
+#   5. `stt` (profile `hans`, issue #88) is the CPU-only whisper.cpp dictation
+#      sidecar on the dedicated internal `sttnet` network (members: `bff` +
+#      `stt` only — deliberately NOT `backend`, which carries Hans' egress and
+#      its agent shell network namespace, and NOT `sidecars`, where Hans is a
+#      member too): no published port, no egress, the model baked into its
+#      image (build-time sha256-verified, deploy/Dockerfile.stt). The BFF
+#      reaches it at STT_URL=http://stt:8090/v1 (it appends
+#      /audio/transcriptions; see apps/server/src/transcribe.ts). The BFF
+#      deliberately does not depend on it: dictation is optional, so a broken
+#      sidecar must degrade to the existing 502 stt_failed UI error, never
+#      block chat startup.
 #
 # Hans image: the pinned published image `ghcr.io/all-the-rest/hans:0.9.0`
 # is the default (the first release carrying the endpoints this adapter
@@ -57,15 +68,22 @@ services:
       HANS_USERNAME: ${HANS_USERNAME:-hans}
       HANS_PASSWORD: ${HANS_PASSWORD:?set the Hans service-user password in .env}
       HANS_MODEL: ${HANS_MODEL:-}
+      # Dictation sidecar below (issue #88). Empty in .env takes this default;
+      # set STT_URL explicitly to point at an external Whisper service instead
+      # (then the `stt` service may stay unused). The /v1 suffix is required:
+      # the BFF appends /audio/transcriptions to STT_URL.
+      STT_URL: ${STT_URL:-http://stt:8090/v1}
       # The base file requires OPENCODE_PASSWORD at interpolation time; in
       # hans mode the server never reads it, so it may stay empty here. The
       # parked code-host below would still demand it if its profile were on.
       OPENCODE_PASSWORD: ${OPENCODE_PASSWORD:-}
     # Unions with the base networks: the BFF also joins the internal
     # `sidecars` network so the sidecars' /internal/* calls reach it
-    # without the sidecars sitting on `backend`.
+    # without the sidecars sitting on `backend`, and the internal `sttnet`
+    # network so it alone can reach the dictation sidecar (issue #88).
     networks:
       - sidecars
+      - sttnet
 
   code-host:
     profiles:
@@ -226,6 +244,81 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Dictation sidecar (issue #88): whisper.cpp server, CPU only. Built from
+  # the pinned source + sha256-verified model in deploy/Dockerfile.stt (the
+  # model is baked into the image; no volume, no runtime download). No
+  # published port, no egress: only the BFF calls it, on the internal
+  # `sttnet` network (members: bff + stt only — Hans, documents and the
+  # parked code-host have no route here). `--convert` makes
+  # whisper-server decode browser webm/mp4/ogg via its ffmpeg binary into a
+  # transient WAV under /tmp (tmpfs below, removed after the read — ffmpeg-
+  # failure residue stays in tmpfs only, see doc03); the
+  # server sets no access logger and never prints audio or transcript text
+  # (docs/implementation/03-dictation.md). Threads default to 3 = cores-1 on
+  # a 4-core host; set STT_THREADS to cores-1 (minimum 1, as a number) in
+  # .env on the VPS (see env.example).
+  # The `model` field the BFF sends (whisper-1) is ignored by whisper-server
+  # on the inference path; the model is the image's -m file.
+  stt:
+    profiles:
+      - hans
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.stt
+    image: openchat-stt:${OPENCHAT_TAG:-local}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 1g
+    mem_reservation: 512m
+    # CPU quota must cover STT_THREADS (default 3): raise both together on
+    # larger hosts, or threads oversubscribe the quota and skew latency.
+    cpus: "${STT_CPUS:-3.0}"
+    pids_limit: 128
+    expose:
+      - "8090"
+    command:
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8090"
+      - --model
+      - /models/model.bin
+      - --inference-path
+      - /v1/audio/transcriptions
+      - --convert
+      - --tmp-dir
+      - /tmp
+      - -ng
+      - -l
+      - auto
+      - -t
+      - "${STT_THREADS:-3}"
+    healthcheck:
+      test:
+        - CMD
+        - curl
+        - -fsS
+        - http://127.0.0.1:8090/health
+      interval: 30s
+      timeout: 5s
+      start_period: 30s
+      retries: 3
+    # Dedicated internal network only (see the service comment): no
+    # `backend` membership, so neither Hans' agent shell nor any other
+    # stack peer can reach the unauthenticated whisper-server, and the
+    # sidecar itself has no egress route.
+    networks:
+      - sttnet
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
   hans-data:
 
@@ -234,4 +327,10 @@ networks:
   # peer call is the BFF's /internal/* routes) and no `backend`/`edge`
   # member except hans+bff can reach them. Hans keeps egress via `backend`.
   sidecars:
+    internal: true
+  # Internal, members bff + stt only (issue #88): the BFF is the sidecar's
+  # sole caller, and whisper-server performs no authentication, so no other
+  # container — Hans (egress + agent shell namespace), documents, code-host
+  # — may share a network with it. `internal: true` also removes its egress.
+  sttnet:
     internal: true
