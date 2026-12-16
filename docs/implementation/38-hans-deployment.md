@@ -53,13 +53,15 @@ the rollback path does not need one either.
 
 ### Hans image: pinned published image, no local build
 
-Hans v0.9.0 is published at `ghcr.io/all-the-rest/hans:0.9.0` (the first
-release carrying the endpoints this adapter needs); the overlay defaults
+Hans v0.9.2 is published at `ghcr.io/all-the-rest/hans:0.9.2` (v0.9.1 and
+v0.9.2 are bugfix releases on top of v0.9.0 — the first release carrying the
+endpoints this adapter needs — with no configuration migration required);
+the overlay defaults
 `HANS_IMAGE` to that pinned reference and deliberately has **no `build:`**
 context, so a deploy cannot silently diverge from the pinned release:
 
 ```
-image: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.9.0}
+image: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.9.2}
 pull_policy: missing
 ```
 
@@ -132,7 +134,7 @@ live in `/data/hans.json` — step 4.
 
 ```sh
 git pull            # record the HEAD you deploy
-docker pull ghcr.io/all-the-rest/hans:0.9.0   # pinned default; skip only under the HANS_IMAGE local-build override
+docker pull ghcr.io/all-the-rest/hans:0.9.2   # pinned default; skip only under the HANS_IMAGE local-build override
 docker compose --profile hans -f compose.yaml -f compose.hans.yaml build artifact-tool memory-tool bff artifact-host stt
 ```
 
@@ -446,7 +448,7 @@ docker compose --profile opencode -f compose.yaml up -d
   volume-archive command is owner-to-confirm for the chosen docker root;
   `backup.sh` does not cover it yet (gap above).
 - **Upgrade:** pull this repo (record the HEAD), pull the pinned Hans image
-  (`docker pull ghcr.io/all-the-rest/hans:0.9.0`, or the tag your
+  (`docker pull ghcr.io/all-the-rest/hans:0.9.2`, or the tag your
   `HANS_IMAGE` override names — a Hans version bump is an overlay edit to
   the pin, reviewed like code), rebuild the OpenChat images (`build
   artifact-tool memory-tool bff artifact-host stt`), re-render
@@ -487,7 +489,7 @@ docker compose --profile opencode -f compose.yaml up -d
    the VPS reality check. The local overlay + this runbook are the
    verified-shaped path today.
 4. **Published Hans image.** Resolved: the overlay pins
-   `ghcr.io/all-the-rest/hans:0.9.0` by default with no local build context
+   `ghcr.io/all-the-rest/hans:0.9.2` by default with no local build context
    (see "Hans image" above). A future Hans release lands by editing that
    pin deliberately, then re-verifying the adapter pair on the host.
 5. **Rootless Docker / user namespaces** (container-root ≠ host-root) are

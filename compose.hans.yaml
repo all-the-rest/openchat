@@ -37,9 +37,10 @@
 #      sidecar must degrade to the existing 502 stt_failed UI error, never
 #      block chat startup.
 #
-# Hans image: the pinned published image `ghcr.io/all-the-rest/hans:0.9.0`
-# is the default (the first release carrying the endpoints this adapter
-# needs), with `pull_policy: missing` so Compose pulls it only when absent
+# Hans image: the pinned published image `ghcr.io/all-the-rest/hans:0.9.2`
+# is the default (v0.9.1/v0.9.2 are bugfix releases on v0.9.0, the first
+# release carrying the endpoints this adapter needs), with
+# `pull_policy: missing` so Compose pulls it only when absent
 # locally and never over a local image. There is deliberately no `build:`
 # context: deploys cannot silently diverge from the pinned release. To run
 # a locally built Hans instead, build your own tag from a Hans checkout
@@ -92,7 +93,7 @@ services:
   hans:
     profiles:
       - hans
-    image: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.9.0}
+    image: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.9.2}
     # Explicit: pull only when absent locally, never over a local override.
     pull_policy: missing
     restart: unless-stopped

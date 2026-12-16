@@ -16,8 +16,16 @@ per-tool MCP controls (#63 → OpenChat #71), per-agent instructions/rules and
 handoffs (#64 → OpenChat #73) and session pause/resume (#65 → OpenChat #73):
 contracts, port methods, Hans/fake/live adapters and BFF routes are wired,
 and every UI view is a later wave. The deferred browser surface (#66) stays
-an honest gap. The readiness matrix below records the current Hans evidence
-for each issue.
+an honest gap. The deployment pin is Hans **v0.9.2** (`compose.hans.yaml`
+default `HANS_IMAGE`): v0.9.1/v0.9.2 are bugfix releases on v0.9.0 with no
+configuration migration required. v0.9.2 additionally lands host surfaces
+this adapter does not yet consume — a central `_tag` error taxonomy with a
+distinct `AutomationsDisabled` 403 (hans#72; the client still keys on HTTP
+status and drops `_tag`), `session.updated` changed values (hans#73), a
+persisted tool-call `ok` flag (hans#74), and inventory `managedBy`
+(hans#80) — each consumption is a documented follow-up at its site below;
+none changes current wire behaviour. The readiness matrix below records the
+current Hans evidence for each issue.
 
 ## Configuration
 
@@ -104,7 +112,7 @@ Every method either maps to a Hans endpoint, returns an explicit empty list or
 | `listPermissions` / `replyPermission` | `GET /api/sessions/:id/permissions`; `POST /api/sessions/:id/permissions/:id/reply` | List maps `data[]` with sanitized `detail` to `action`, `resources: []`; decision `once`/`always` -> `allow`, `deny` -> `deny`; 404/409 map to `not_found`/`conflict`; turn `permission_asked`/`permission_replied` frames emit `permission.asked`/`permission.replied` with sanitized ids/tool/detail and a successful reply emits `permission.replied` locally (the frame and local paths share an at-most-once tracker, last 256 ids); `expired`/`cancelled` frames omit `decision` and carry `outcome` |
 | `listForms` / `replyForm` | `POST /api/sessions/:id/forms/:id/reply` `{answers}` | List stays `[]` (Hans has no form list route); reply forwards `answers`; 404/409 map normally; turn `form_asked`/`form_replied` frames emit `form.created`/`form.replied` (mapped fields sanitized) and a successful reply emits `form.replied` locally (at most once per form id across frame and local paths) |
 | `listApps` / `connectApp` / `disconnectApp` | `GET /api/mcp/servers`; `POST /api/mcp/servers/:name/connect\|disconnect` | Maps statuses (`ready`->connected, `starting`/`backing-off`->pending, `failed`, `disabled`, `permission`->disabled, `needs_auth`->needs_auth) and skills; tools/agents are dropped from the list rows (not in `AppServer`; per-tool detail has its own methods below); toggle 403 becomes `unsupported` (hans#58) |
-| `createMcpServer` | `POST /api/mcp/servers` | Sends only validated contract fields (`name`, `description?`, `transport:"url"`, `url` (https anywhere, http to loopback/LAN only with link-local 169.254.0.0/16 + fe80::/10 excluded, mirroring Hans' cloud-metadata guard), `auth?` none/header/bearer — Hans has no OAuth create kind; the header name is an RFC 7230 token and the auth value rejects control characters, mirroring Hans); 201 maps to `CreatedMcpServer` (starts `disabled`, `managedBy:"api"`); every failure is genericized to a fixed message by status (400 `invalid` "Hans rejected the MCP server configuration", 409 `conflict` "An MCP server with this name already exists", other HTTP `unavailable`) because Hans wording could echo the submitted credential — only the admin-only 403 keeps its `unsupported` mapping citing the admin requirement (`hans-mcp-admin.ts`, OpenChat #70 backend + UI wave). Hans inventory entries do not emit `managedBy` yet (hans#80); the OpenChat UI bridges reloads with a browser-persisted name mark (`docs/implementation/08-apps.md`) |
+| `createMcpServer` | `POST /api/mcp/servers` | Sends only validated contract fields (`name`, `description?`, `transport:"url"`, `url` (https anywhere, http to loopback/LAN only with link-local 169.254.0.0/16 + fe80::/10 excluded, mirroring Hans' cloud-metadata guard), `auth?` none/header/bearer — Hans has no OAuth create kind; the header name is an RFC 7230 token and the auth value rejects control characters, mirroring Hans); 201 maps to `CreatedMcpServer` (starts `disabled`, `managedBy:"api"`); every failure is genericized to a fixed message by status (400 `invalid` "Hans rejected the MCP server configuration", 409 `conflict` "An MCP server with this name already exists", other HTTP `unavailable`) because Hans wording could echo the submitted credential — only the admin-only 403 keeps its `unsupported` mapping citing the admin requirement (`hans-mcp-admin.ts`, OpenChat #70 backend + UI wave). Since Hans v0.9.2 inventory entries emit `managedBy:"api"` for UI-created servers (hans#80; operator rows omit the field); the OpenChat UI still bridges reloads with a browser-persisted name mark (`docs/implementation/08-apps.md`) — consuming the server field to retire the interim mark is a documented follow-up |
 | `testMcpServer` / `reconnectMcpServer` | `POST /api/mcp/servers/:name/test\|reconnect` | Answers `McpServerTestResult` (`ready`/`needs_auth`/`unavailable`; `error` keeps only Hans' fixed probe code words `authentication_failed`/`timeout`/`unavailable`, anything else becomes the fixed generic "Hans could not connect to the MCP server" because stored credentials are unknown to the adapter; sanitized tool names only, `toolCount` counts returned names; reconnect adds `disabled` when present); a failed probe is a result, never a throw; 403 → `unsupported`, unknown server 404 → `not_found` (OpenChat #70) |
 | `deleteMcpServer` | `DELETE /api/mcp/servers/:name` | Operator-managed servers answer Hans 409 → `conflict`; unknown 404 → `not_found`; 403 → `unsupported` (OpenChat #70) |
 | `listMcpTools` | `GET /api/mcp/servers/:name` | Detail maps field-by-field (`status`/`protocolVersion`/`eventsCapable`/`disabled`/`description` + sanitized tool rows: classification as reported, never upgraded; `inputSchema` deep-sanitized and replaced by the truncated marker past 16 KiB serialized); visibility is Hans' uniform 404 → `not_found` (`hans-mcp-tools.ts`, OpenChat #71 backend; drill-in UI later) |
@@ -190,13 +198,17 @@ sanitizer.
 
 ### Tool error heuristic
 
-Hans' persisted `tool` row has no `ok` flag; only the live `tool_result` frame
-does. `agent.rs` writes failed tool results as `Error: {message}` (including
-the rate-limit failure), so the transcript maps trimmed content starting with
-`Error: ` to `status: "error"` with `error` only, and all other content to
-`status: "success"` with `output` only. A successful tool whose literal output
-starts with `Error: ` would be misclassified until Hans persists the flag.
-The live stream trusts the frame's `ok` boolean instead.
+Until Hans v0.9.2 the persisted `tool` row had no `ok` flag; only the live
+`tool_result` frame did. `agent.rs` writes failed tool results as
+`Error: {message}` (including the rate-limit failure), so the transcript
+maps trimmed content starting with `Error: ` to `status: "error"` with
+`error` only, and all other content to `status: "success"` with `output`
+only. A successful tool whose literal output starts with `Error: ` would be
+misclassified by this heuristic. Since v0.9.2 Hans persists the result flag
+as `ok` on tool rows written by turns (hans#74; additive null/absent for
+non-tool and pre-existing rows) — consuming it here to retire the heuristic
+is a documented follow-up. The live stream trusts the frame's `ok` boolean
+instead.
 
 ## Prompt turns and synthesized events
 
@@ -473,7 +485,7 @@ snapshot/reload, as with any missed push.
 | --- | --- | --- | --- |
 | `session.created` | `session.created` (`EVENT.sessionCreated`) | `{sessionID, agent?}` | No local emitter: `createSession`/`forkSession` return the row but emit nothing, so forwarding cannot duplicate; seq dedup covers replay |
 | `session.deleted` | `session.deleted` (`EVENT.sessionDeleted`; no web consumer yet) | `{sessionID}` | `deleteSession` emits nothing locally |
-| `session.updated` | `session.updated` (`EVENT.sessionUpdated`) only when `fields` intersects `{model,pinned,archived,paused}` | `{sessionID, fields}` (filtered, deduped, capped at 4) | The broadcast carries field names only, never new values, so the adapter forwards the names for clients to re-read (pin/archive have contract fields/#80 and `paused` has one since #73 backend; `model` still has none; none can be synthesized from the payload alone); `title` is dropped because `renameSession` returns the full `SessionInfo` to its caller (external title-only changes surface on next list/reload) |
+| `session.updated` | `session.updated` (`EVENT.sessionUpdated`) only when `fields` intersects `{model,pinned,archived,paused}` | `{sessionID, fields}` (filtered, deduped, capped at 4) | Until Hans v0.9.2 the broadcast carried field names only, never new values, so the adapter forwards the names for clients to re-read (pin/archive have contract fields/#80 and `paused` has one since #73 backend; `model` still has none). Since v0.9.2 the payload also carries the changed values next to `fields` (`title` capped, `model`, `pinned`/`archived`, `paused`; hans#73) — consuming them instead of client re-reads is a documented follow-up; forwarding is unchanged; `title` is dropped because `renameSession` returns the full `SessionInfo` to its caller (external title-only changes surface on next list/reload) |
 | `session.compacted` | `session.compaction.ended` | `{sessionID, compactionId}` | `compact()` emits nothing; Hans publishes only for a newly stored compaction; no summary/reason rides the payload, so none is invented |
 | `queue.enqueued` | `session.inbox.enqueued` | `{sessionID, messageID: entryId, kind:"user", delivery:"queue", created?}` | The adapter emits no inbox events; Hans payloads carry no text, so entries announce ids only (web renders its pending placeholder, reload fills text) |
 | `queue.delivered` | `session.inbox.delivered` | `{sessionID, messageID: entryId}` | Clears the web inbox marker; the per-turn user frame covers transcript content separately |
