@@ -167,9 +167,19 @@ Our implementation:
   deep research. Each row has a label and a one-line description.
 - No row is a dead placeholder; a section is absent when the backend cannot
   serve it.
-- The panel closes on Escape, on outside click and after an action; focus
-  returns to the plus button.
-- On mobile the same actions open a bottom sheet.
+- The panel closes on Escape (focus returns to the plus button), on outside
+  click (focus stays with the clicked target; it is not stolen back), and
+  after an action (focus returns to the plus button before any picker
+  opens, and again when the picker completes or is cancelled).
+- On mobile the same actions open a bottom sheet (a modal dialog with its
+  own heading, a close button and a backdrop): Escape, the backdrop and the
+  close button return focus to the plus button, and Tab is trapped inside
+  the sheet. Rows keep the desktop row set at touch height (44 px on coarse
+  pointers). If the 640 px breakpoint is crossed while the menu/sheet is
+  open, the presentation swaps and focus moves to the first row of the new
+  presentation, so the sheet trap (or, crossing back, the desktop menu
+  contract) holds from the crossing on — focus never drops to `<body>` on
+  the remount.
 
 ## Tool menu
 

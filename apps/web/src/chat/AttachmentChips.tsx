@@ -1,48 +1,12 @@
-/** The composer's file picker and one chip per pending/attached upload. */
-import { useRef, type ChangeEvent } from "react"
+/**
+ * One chip per pending/attached upload. The picker trigger and its add-menu
+ * panel/sheet live in `AddMenu.tsx` (spec 15 MV-02), which owns the hidden
+ * file input these chips' files arrive through.
+ */
 import type { MessageKey } from "../i18n"
 import { useI18n, useT } from "../i18n/provider"
-import { PaperclipIcon } from "../components/icons"
 import { formatChatFileSize } from "./files"
 import type { Attachment } from "./useAttachments"
-
-const ACCEPT =
-  ".txt,.md,.csv,.json,.log,.png,.jpg,.jpeg,.gif,.webp,.pdf,.docx,.xlsx,.pptx,.zip,image/*,application/pdf"
-
-export function AttachmentPicker({ onPick }: { onPick(files: readonly File[]): void }) {
-  const t = useT()
-  const input = useRef<HTMLInputElement>(null)
-
-  const handleChange = (event: ChangeEvent<HTMLInputElement>) => {
-    onPick(Array.from(event.target.files ?? []))
-    event.target.value = ""
-  }
-
-  return (
-    <>
-      <button
-        type="button"
-        data-testid="attach-button"
-        onClick={() => input.current?.click()}
-        aria-label={t("composer.attach")}
-        title={t("composer.attach")}
-        className="btn btn-ghost btn-sm btn-circle shrink-0"
-      >
-        <PaperclipIcon className="size-5" />
-      </button>
-      <input
-        ref={input}
-        type="file"
-        multiple
-        accept={ACCEPT}
-        data-testid="attachment-input"
-        aria-label={t("composer.attach")}
-        className="hidden"
-        onChange={handleChange}
-      />
-    </>
-  )
-}
 
 function errorKey(code: string | undefined): MessageKey {
   switch (code) {

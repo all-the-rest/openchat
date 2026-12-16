@@ -313,6 +313,11 @@ msgid "chat.favoriteAdd"
 msgstr "{name} zu Favoriten hinzufügen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "composer.addFiles"
+msgstr "Dateien hinzufügen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.add.title"
 msgstr "MCP-Server hinzufügen"
@@ -331,6 +336,11 @@ msgstr "Server hinzufügen"
 #: src/i18n/messages/apps.ts
 msgid "apps.add.submit"
 msgstr "Server hinzufügen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "composer.addMenuTitle"
+msgstr "Zur Nachricht hinzufügen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -681,6 +691,11 @@ msgstr "Zu einem Zeitpunkt"
 #: src/i18n/messages/search.ts
 msgid "search.lastSource"
 msgstr "Mindestens eine Quelle muss ausgewählt bleiben."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "composer.addFilesHint"
+msgstr "Eine Datei von diesem Gerät anhängen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -1066,6 +1081,11 @@ msgstr "Option wählen"
 #: src/i18n/messages/memory.ts
 msgid "memory.filter.clear"
 msgstr "Filter zurücksetzen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "composer.addMenuClose"
+msgstr "Schließen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts

@@ -80,7 +80,7 @@ OBS-036 (panel), spec 04 (add menu, mobile sheet).
 **Layout (desktop):** panel anchored above the composer, right-aligned to
 it; width matches the composer column (max 768 px), max height 378 px,
 radius 20, 1 px subtle border, 8 px padding, inner scroll area; rows 36 px
-high, radius 12, padding 6×8, 14 px label + muted one-line description;
+high, radius 16 (token `radius-md` per spec 08), padding 6×8, 14 px label + muted one-line description;
 groups separated; panel scrolls independently and never moves the composer.
 First row ("Add files") is the highlighted/default target.
 
@@ -94,9 +94,11 @@ search, image generation, deep research) and only when the active
 agent/model supports them; a row is never a dead placeholder (spec 04).
 Selecting a tool row inserts a hint/enables a mode — it never fakes a call.
 
-**Behaviour:** closes on Escape, outside tap/click, and after an action;
-focus returns to the plus button; attachment chips stay above the field
-(existing behaviour).
+**Behaviour:** closes on Escape, outside tap/click, and after an action.
+Escape, an action, the sheet backdrop and the sheet close button return
+focus to the plus button; an outside tap/click closes displaced-only
+(focus stays where the user put it — it is not stolen back to the plus
+button). Attachment chips stay above the field (existing behaviour).
 
 **Acceptance:** panel opens at 390 px (sheet) and 1280 px (popover) with
 identical row set; Escape and backdrop close with focus restored; a row for

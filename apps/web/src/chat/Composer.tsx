@@ -11,7 +11,8 @@ import {
 import type { DictationInfo } from "@openchat/contracts"
 import { useI18n, useT } from "../i18n/provider"
 import { SendIcon, StopIcon } from "../components/icons"
-import { AttachmentChipList, AttachmentPicker } from "./AttachmentChips"
+import { ComposerAddMenu } from "./AddMenu"
+import { AttachmentChipList } from "./AttachmentChips"
 import { withAttachmentReferences } from "./attachment-ref"
 import { useAttachments } from "./useAttachments"
 import { HOST_BANNER_ID } from "../components/HostStatusBanner"
@@ -300,7 +301,7 @@ export function Composer({
             coarsePointer ? "min-h-11 [&>button]:min-h-11 [&>button]:min-w-11" : ""
           }`}
         >
-          {sessionID ? <AttachmentPicker onPick={addFiles} /> : null}
+          {sessionID ? <ComposerAddMenu onPick={addFiles} coarse={coarsePointer} /> : null}
           {dictation.enabled ? <DictationButton dictation={dictation} /> : null}
           {running ? (
             <button

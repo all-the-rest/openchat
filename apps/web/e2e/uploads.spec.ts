@@ -18,8 +18,13 @@ test("picker upload, prompt reference and byte-exact download", async ({ page })
   await login(page)
   const sessionID = await startChat(page)
 
+  // The plus button now opens the add menu (spec 15 MV-02); the picker opens
+  // from its Add files row.
   await page.getByTestId("attach-button").click()
-  await page.getByTestId("attachment-input").setInputFiles({
+  const chooserPromise = page.waitForEvent("filechooser")
+  await page.getByTestId("composer-add-files").click()
+  const chooser = await chooserPromise
+  await chooser.setFiles({
     name: E2E_PDF_NAME,
     mimeType: "application/pdf",
     buffer: E2E_PDF_BYTES,
@@ -54,7 +59,10 @@ test("a ZIP upload shows as a generic archive and downloads byte-exact", async (
   const sessionID = await startChat(page)
 
   await page.getByTestId("attach-button").click()
-  await page.getByTestId("attachment-input").setInputFiles({
+  const chooserPromise = page.waitForEvent("filechooser")
+  await page.getByTestId("composer-add-files").click()
+  const chooser = await chooserPromise
+  await chooser.setFiles({
     name: E2E_ZIP_NAME,
     mimeType: "application/zip",
     buffer: E2E_ZIP_BYTES,
