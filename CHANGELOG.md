@@ -5,6 +5,69 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.0] - 2026-12-16
+
+### Added
+
+- store documents behind signed URLs on their own origin (#13)
+- state a dead OpenCode host instead of failing the page (#20)
+- preinstall markitdown and the document toolchain (#24)
+- adopt bugfix and minor client releases, pin the major (#34)
+- keep the Code frame across surface switches and plant memory in Code sessions (#49, #50)
+- add Hans adapter behind ChatBackend (BACKEND_MODE=hans); wire landed Hans surfaces in the adapter (phase 2); wire Hans context, compaction, fork and prompt queue (phase 3); consume Hans global event stream in the adapter (phase 4); Hans compose overlay, MCP sidecars and VPS runbook (#64, #65, #66)
+- MCP admin, per-tool policies, pause and policy port methods (#70, #71, #73); set up MCP servers from the UI — add, test, connect, reconnect, remove (#70, #71, #73)
+- MCP tool inventory, per-tool permissions, and permission-gated tool runs; approval queue, custom instructions/rules editors, and session pause/resume (#71, #73)
+- Activity view and Scheduled timing/event parity on /tasks (#72)
+- memory archive parity — provenance, supersession chain, prune preview, redacted export (#74)
+- session pin/archive flags and automation run history (#80, #77); pinned sidebar section, archive flow, and automation run history (#77, #80)
+- models/agents/appearance/data/connectors sub-views with deep-link preservation (#78)
+- add-menu panel and mobile attachments sheet (#79)
+- recent-chat suggestion rows below the composer (#81)
+- not-found view instead of silent redirect (#82)
+- /library route and /images gallery view (#83)
+- session side panel for chat files (#84)
+- safe-area insets, uniform coarse 44px targets, mobile E2E (#85)
+- share target (GET) and home-screen shortcuts (#86)
+- Google connect card, BFF OAuth proxy, composer submit carry-ins (#87)
+- CPU-only whisper.cpp STT sidecar for Hans compose (#88)
+- ship cat pet sprite sheet as precached PNG (#89)
+- persist drafts across reload and tab re-opening (#90)
+- show delegated subagent runs and stop them from Status (#93)
+- record supersession reason and fact actor (#100)
+- full-archive search and owner-confirmed prune apply (#102)
+- approved owner memory with an index and a /memory page (#49)
+- DOCX from blocks or Markdown, embedded PDF fonts (#22)
+- first-run onboarding to connect a provider (#50)
+
+### Changed
+
+- gate the Linux document smoke before release (#59)
+- structural hardening — leaf records, central 403 policy, shared MCP transport, pinned Hans image (#70, #71, #73)
+- window long transcripts with measured rows (#92)
+
+### Fixed
+
+- report corruption once, skip bookkeeping dirs and validate the seed merge (#18, #49, #54)
+- guard the OpenCode state disk on swap and back up the right copy (#20, #43)
+- key the throttles on the hop the proxy appended (#31)
+- close the review gaps the Code surface carried (#32)
+- hardening wave — fan-out leak, SSE parser, error/list caps, fail-closed env (#70, #71, #73)
+- post-commit focus restore for Activity/Scheduled actions (#72 follow-up) (#72)
+- post-commit focus restore for the instructions editor (#73 follow-up) (#73)
+- do not park a stale fill caret when the text is unchanged (#81)
+- do not swallow a second send during the in-flight POST; share-target follow-up minors and lows (#84, #86)
+- full-navigate the post-login Google callback return (#87)
+- preserve writer actor on retired facts (#100)
+- fillRequest gate edges and artifact origin pin (#103, #104)
+- authenticate before buffering bodies and bound concurrent uploads
+
+### Documentation
+
+- pin plain-prompt contract with regression test (#60)
+- clarify project-specific agent instructions (#63) (#62)
+- record always-on-agent and missing-views observations (OBS-051-062); specify always-on agent and UI-parity surfaces (#68)
+- clarify windowing decision and measurement scope (#92)
+
 ## [2.5.0] - 2026-11-19
 
 ### Added
