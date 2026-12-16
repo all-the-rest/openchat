@@ -155,7 +155,61 @@ export const memory = {
   }),
   "memory.prune.note": msg({
     id: "memory.prune.note",
-    message: "Preview only — previewing does not delete facts. Pruning itself is done by the agent, with reasons shown here.",
+    message: "Preview never deletes facts. Applying a prune asks for confirmation, removes the listed candidates and cannot be undone here.",
+  }),
+  "memory.prune.apply": msg({ id: "memory.prune.apply", message: "Apply prune…" }),
+  "memory.prune.applyConfirm": msg({
+    id: "memory.prune.applyConfirm",
+    message: "Confirm prune",
+  }),
+  "memory.prune.applyCancel": msg({ id: "memory.prune.applyCancel", message: "Cancel" }),
+  "memory.prune.applyWarning": msg({
+    id: "memory.prune.applyWarning",
+    message: "Applying removes every prune candidate ({count, plural, one {# fact} other {# facts}}), including any beyond the listed preview. Without a byte budget, rows become deleted tombstones; this action cannot be undone here.",
+  }),
+  "memory.prune.applyFailed": msg({
+    id: "memory.prune.applyFailed",
+    message: "The prune could not be applied.",
+  }),
+  "memory.prune.applied": msg({
+    id: "memory.prune.applied",
+    message: "Prune applied: {count, plural, one {# fact removed} other {# facts removed}}.",
+  }),
+  "memory.prune.reminder": msg({
+    id: "memory.prune.reminder",
+    message: "Weekly prune check: no prune preview has been run in the last 7 days. Preview candidates to see what can be pruned.",
+  }),
+  "memory.search.button": msg({
+    id: "memory.search.button",
+    message: "Search full archive",
+  }),
+  "memory.search.exit": msg({
+    id: "memory.search.exit",
+    message: "Back to loaded facts",
+  }),
+  "memory.search.loading": msg({
+    id: "memory.search.loading",
+    message: "Searching the full archive…",
+  }),
+  "memory.search.failed": msg({
+    id: "memory.search.failed",
+    message: "The full archive could not be searched.",
+  }),
+  "memory.search.showing": msg({
+    id: "memory.search.showing",
+    message: "Showing {shown} of {total} matching facts in the full archive.",
+  }),
+  "memory.search.truncated": msg({
+    id: "memory.search.truncated",
+    message: "More matching facts exist than are shown; narrow the filters or use a more specific search.",
+  }),
+  "memory.search.scanTruncated": msg({
+    id: "memory.search.scanTruncated",
+    message: "The archive file exceeds the scan limit; only its newest rows were searched.",
+  }),
+  "memory.search.noMatches": msg({
+    id: "memory.search.noMatches",
+    message: "No facts in the full archive match these filters.",
   }),
   "memory.prune.empty": msg({ id: "memory.prune.empty", message: "No prune candidates." }),
   "memory.prune.failed": msg({

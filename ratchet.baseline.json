@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 2996,
-      "reason": "#93 adds 31 declared tests: 25 web unit/component/hook tests (subagent rows/helpers 10, Status panel 10 including still-running stop refresh, polling/transcript scroll 5), 2 fake-backend job-settle tests, 1 server interrupt-settle test, and 3 subagent E2E tests (including 320px and files-toggle panel bounds). Base value 2965 is #100's reason."
+      "value": 3012,
+      "reason": "#102 adds 16 declared tests: 4 server full-store archive search tests, 4 server owner-confirmed prune apply tests (including applying beyond the 200-row preview cap), 3 web full-archive search page tests, and 5 web prune apply/weekly reminder page tests (including the truncated-preview warning). Base value 2996 is #93's reason."
     },
     "ui-review-blockers": {
       "value": 0

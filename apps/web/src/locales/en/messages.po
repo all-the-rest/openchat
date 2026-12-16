@@ -538,6 +538,16 @@ msgid "settings.navAppearance"
 msgstr "Appearance"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.prune.apply"
+msgstr "Apply prune…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.prune.applyWarning"
+msgstr "Applying removes every prune candidate ({count, plural, one {# fact} other {# facts}}), including any beyond the listed preview. Without a byte budget, rows become deleted tombstones; this action cannot be undone here."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
 msgid "approvals.title"
 msgstr "Approvals"
@@ -758,6 +768,11 @@ msgid "library.back"
 msgstr "Back to library"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.search.exit"
+msgstr "Back to loaded facts"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.backToSettings"
 msgstr "Back to settings"
@@ -898,6 +913,11 @@ msgid "memory.cancel"
 msgstr "Cancel"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.prune.applyCancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.instructionsCancel"
 msgstr "Cancel"
@@ -936,6 +956,11 @@ msgstr "Cancel recording"
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.oauth.cancel"
 msgstr "Cancel sign-in"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.stopCancel"
+msgstr "Cancel stopping {title}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -1231,6 +1256,16 @@ msgstr "Confirm deletion of {title}"
 #: src/i18n/messages/memory.ts
 msgid "memory.action.confirmDeleteFact"
 msgstr "Confirm deletion of fact {id}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.prune.applyConfirm"
+msgstr "Confirm prune"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.stopConfirm"
+msgstr "Confirm stop of {title}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -1828,6 +1863,11 @@ msgid "apps.add.done"
 msgstr "Done"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.status.completed"
+msgstr "Done"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/render.ts
 msgid "tool.status.success"
 msgstr "Done"
@@ -1881,6 +1921,11 @@ msgstr "Downloading…"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.duration"
 msgstr "Duration (for example, 30 minutes)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.duration"
+msgstr "Duration: {duration}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -2168,6 +2213,11 @@ msgid "chat.statusError"
 msgstr "Failed"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.status.error"
+msgstr "Failed"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
 msgid "search.status.failed"
 msgstr "Failed"
@@ -2221,6 +2271,11 @@ msgstr "Filter chats by title"
 #: src/i18n/messages/memory.ts
 msgid "memory.filter.legend"
 msgstr "Filter facts"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.finished"
+msgstr "Finished: {when}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -2633,6 +2688,11 @@ msgid "tasks.runs.loading"
 msgstr "Loading run history…"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.loading"
+msgstr "Loading subagent status…"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.loading"
 msgstr "Loading tasks…"
@@ -2798,6 +2858,11 @@ msgid "settings.modelsDescription"
 msgstr "Models reported by the host. Provider credentials are configured on the host and never shown here."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.search.truncated"
+msgstr "More matching facts exist than are shown; narrow the filters or use a more specific search."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.motionLabel"
 msgstr "Motion"
@@ -2928,6 +2993,11 @@ msgid "settings.rulesEmpty"
 msgstr "No custom rules yet."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.search.noMatches"
+msgstr "No facts in the full archive match these filters."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.fallbackUnconfigured"
 msgstr "No fallback chain is configured."
@@ -3018,6 +3088,11 @@ msgid "dictation.error.empty"
 msgstr "No speech was recognized. Try recording again."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.empty"
+msgstr "No subagents are running."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.tools.empty"
 msgstr "No tools are available for this server."
@@ -3064,12 +3139,12 @@ msgstr "Not reachable"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
-msgid "memory.chain.reasonNotRecorded"
+msgid "memory.actor.notRecorded"
 msgstr "Not recorded"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
-msgid "memory.actor.notRecorded"
+msgid "memory.chain.reasonNotRecorded"
 msgstr "Not recorded"
 
 #. js-lingui-explicit-id
@@ -3271,6 +3346,16 @@ msgstr "Open the command palette"
 #: src/i18n/messages/chat.ts
 msgid "chat.formOpenExternal"
 msgstr "Open the external step"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.openThread"
+msgstr "Open thread"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.openThreadFor"
+msgstr "Open thread: {title}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
@@ -3525,7 +3610,7 @@ msgstr "Presented artifact"
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.prune.note"
-msgstr "Preview only — previewing does not delete facts. Pruning itself is done by the agent, with reasons shown here."
+msgstr "Preview never deletes facts. Applying a prune asks for confirmation, removes the listed candidates and cannot be undone here."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -3561,6 +3646,11 @@ msgstr "Prompt: {text}"
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.hostHint"
 msgstr "Providers the app cannot configure are added on the host with opencode auth login."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.prune.applied"
+msgstr "Prune applied: {count, plural, one {# fact removed} other {# facts removed}}."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -3614,12 +3704,12 @@ msgstr "Ready"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
-msgid "memory.chain.reason"
+msgid "memory.audit.reason"
 msgstr "Reason"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
-msgid "memory.audit.reason"
+msgid "memory.chain.reason"
 msgstr "Reason"
 
 #. js-lingui-explicit-id
@@ -3963,6 +4053,11 @@ msgid "chat.compactionRetry"
 msgstr "Retry compaction"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.retry"
+msgstr "Retry subagent status"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
 msgid "dictation.retry"
 msgstr "Retry transcription"
@@ -4008,6 +4103,11 @@ msgid "tasks.create.ends"
 msgstr "Run once"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.status.running"
+msgstr "Running"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/render.ts
 msgid "tool.status.running"
 msgstr "Running"
@@ -4021,6 +4121,11 @@ msgstr "Running"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.runs.outcomeRunning"
 msgstr "Running"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.heading"
+msgstr "Running subagents"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -4133,6 +4238,11 @@ msgid "search.groupFailed"
 msgstr "Search failed"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.search.button"
+msgstr "Search full archive"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.modelSearch"
 msgstr "Search models or providers"
@@ -4151,6 +4261,11 @@ msgstr "Search term"
 #: src/i18n/messages/palette.ts
 msgid "palette.searching"
 msgstr "Searching chats…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.search.loading"
+msgstr "Searching the full archive…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -4299,6 +4414,11 @@ msgstr "Showing {shown} of {total} loaded facts. Only the newest facts are loade
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
+msgid "memory.search.showing"
+msgstr "Showing {shown} of {total} matching facts in the full archive."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
 msgid "memory.prune.showing"
 msgstr "Showing first {shown} of {total} candidates."
 
@@ -4433,6 +4553,11 @@ msgid "firstRun.oauth.start"
 msgstr "Start sign-in"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.started"
+msgstr "Started: {when}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.jobs.started"
 msgstr "Started: {when}"
@@ -4448,6 +4573,11 @@ msgid "firstRun.oauth.starting"
 msgstr "Starting…"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.status"
+msgstr "Status"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.col.status"
 msgstr "Status"
@@ -4456,6 +4586,11 @@ msgstr "Status"
 #: src/i18n/messages/memory.ts
 msgid "memory.filter.statusLabel"
 msgstr "Status"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.stop"
+msgstr "Stop {title}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -4469,8 +4604,18 @@ msgstr "Stop recording"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "chat.subagents.stopRequested"
+msgstr "Stop requested for {title}; waiting for the host to settle the run."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "composer.stop"
 msgstr "Stop response"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.stopNote"
+msgstr "Stop this subagent only: its current run is interrupted now. This does not pause the chat or change any schedule."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -4479,13 +4624,33 @@ msgstr "Stop this task only: its current turn is interrupted now. This does not 
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "chat.subagents.stopRefreshFailed"
+msgstr "Stop was sent, but the subagent status could not be refreshed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "chat.statusStopped"
 msgstr "Stopped"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.status.cancelled"
+msgstr "Stopped"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.stopped"
+msgstr "Stopped: {title}."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.stopped"
 msgstr "Stopped: {title}."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.stopping"
+msgstr "Stopping {title}…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -4506,6 +4671,31 @@ msgstr "Subagent"
 #: src/i18n/messages/chat.ts
 msgid "session.childrenLabel"
 msgstr "Subagent chats"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.genericTitle"
+msgstr "Subagent run"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.toggle"
+msgstr "Subagent run: {title}, {status}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.sectionLabel"
+msgstr "Subagent runs"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.panelLabel"
+msgstr "Subagent status"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.unavailable"
+msgstr "Subagent status is unavailable right now."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -4718,6 +4908,11 @@ msgid "host.unreachableHint"
 msgstr "The app is running, but the OpenCode host did not answer. Retry once the tunnel is back."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.search.scanTruncated"
+msgstr "The archive file exceeds the scan limit; only its newest rows were searched."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.errorTitle"
 msgstr "The artifact could not be loaded"
@@ -4893,6 +5088,11 @@ msgid "code.blockedBody"
 msgstr "The frame never finished loading. Open Code in a new tab instead."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.search.failed"
+msgstr "The full archive could not be searched."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.google.errorStateMismatch"
 msgstr "The Google sign-in could not be verified. Try connecting again."
@@ -5003,6 +5203,11 @@ msgid "firstRun.loadFailed"
 msgstr "The provider list could not be loaded."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.prune.applyFailed"
+msgstr "The prune could not be applied."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.cancelFailed"
 msgstr "The queued message could not be cancelled."
@@ -5031,6 +5236,11 @@ msgstr "The reply could not be sent. Try again."
 #: src/i18n/messages/render.ts
 msgid "render.errorUnknown"
 msgstr "The request failed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.resultInThread"
+msgstr "The result and replies stay in the subagent's conversation — open the thread to read them."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -5096,6 +5306,11 @@ msgstr "The sign-in expired. Start again."
 #: src/i18n/messages/dictation.ts
 msgid "dictation.error.modelDownloadFailed"
 msgstr "The speech model could not be downloaded. Check the connection to this server and try again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.stopFailed"
+msgstr "The subagent could not be stopped: {title}."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -5221,6 +5436,11 @@ msgstr "These provider details were rejected. Check the fields and try again."
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.stale"
 msgstr "These rows may be out of date — the last refresh failed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.stale"
+msgstr "These subagent rows may be out of date — the last refresh failed."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -5598,6 +5818,11 @@ msgid "memory.prune.reason.unknown"
 msgstr "Unknown"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.status.unknown"
+msgstr "Unknown state"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.status.unknown"
 msgstr "Unknown state"
@@ -5743,6 +5968,11 @@ msgid "search.webHint"
 msgstr "Web is searched when you press Enter."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.prune.reminder"
+msgstr "Weekly prune check: no prune preview has been run in the last 7 days. Preview candidates to see what can be pruned."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "landing.heading"
 msgstr "What do you want to work on?"
@@ -5846,158 +6076,3 @@ msgstr "Your message is queued until the current run finishes."
 #: src/i18n/messages/apps.ts
 msgid "apps.error.sessionExpired"
 msgstr "Your session has expired. Sign in again."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.stopCancel"
-msgstr "Cancel stopping {title}"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.stopConfirm"
-msgstr "Confirm stop of {title}"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.status.completed"
-msgstr "Done"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.duration"
-msgstr "Duration: {duration}"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.status.error"
-msgstr "Failed"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.finished"
-msgstr "Finished: {when}"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.loading"
-msgstr "Loading subagent status…"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.empty"
-msgstr "No subagents are running."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.openThread"
-msgstr "Open thread"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.openThreadFor"
-msgstr "Open thread: {title}"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.retry"
-msgstr "Retry subagent status"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.status.running"
-msgstr "Running"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.heading"
-msgstr "Running subagents"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.started"
-msgstr "Started: {when}"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.status"
-msgstr "Status"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.stop"
-msgstr "Stop {title}"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.stopRequested"
-msgstr "Stop requested for {title}; waiting for the host to settle the run."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.stopNote"
-msgstr "Stop this subagent only: its current run is interrupted now. This does not pause the chat or change any schedule."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.stopRefreshFailed"
-msgstr "Stop was sent, but the subagent status could not be refreshed."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.status.cancelled"
-msgstr "Stopped"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.stopped"
-msgstr "Stopped: {title}."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.stopping"
-msgstr "Stopping {title}…"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.genericTitle"
-msgstr "Subagent run"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.toggle"
-msgstr "Subagent run: {title}, {status}"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.sectionLabel"
-msgstr "Subagent runs"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.panelLabel"
-msgstr "Subagent status"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.unavailable"
-msgstr "Subagent status is unavailable right now."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.resultInThread"
-msgstr "The result and replies stay in the subagent's conversation — open the thread to read them."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.stopFailed"
-msgstr "The subagent could not be stopped: {title}."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.stale"
-msgstr "These subagent rows may be out of date — the last refresh failed."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.subagents.status.unknown"
-msgstr "Unknown state"

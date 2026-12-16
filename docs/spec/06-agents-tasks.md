@@ -300,14 +300,16 @@ Persistent, agent-managed memory across sessions. See
   never rendered Markdown/HTML. One i18n string set in `en`/`de`.
 - **Archive & provenance (`/memory`):** filterable by kind/trust/status
   (`expired` is derived from `expiresAt`, never stored), topic/tag and search
-  over the loaded rows; per-row actor from the fact-level `actor` (audit-tail
-  exact-pair fallback for legacy rows; labelled only for vocabularies the
-  backend actually emits, raw and bounded otherwise), source conversation,
-  tags, expiry (`Never` when none) and the supersession chain in both
-  directions, derived from the `supersedes` links, with the superseding fact's
-  optional `reason` shown as plain text (localized fallback when absent).
-  History is browsable, never silently rewritten: an owner edit supersedes,
-  keeping the old row.
+  over the loaded rows, plus an explicit full-archive server search
+  (`GET /api/memory/search`) that scans the whole store within a bounded
+  byte ceiling and reports truncation honestly; per-row actor from the
+  fact-level `actor` (audit-tail exact-pair fallback for legacy rows;
+  labelled only for vocabularies the backend actually emits, raw and bounded
+  otherwise), source conversation, tags, expiry (`Never` when none) and the
+  supersession chain in both directions, derived from the `supersedes`
+  links, with the superseding fact's optional `reason` shown as plain text
+  (localized fallback when absent). History is browsable, never silently
+  rewritten: an owner edit supersedes, keeping the old row.
 - **Shared memory, own notes, conversation context:** the page explains the
   three distinctions instead of guessing them. The backend marks no fact as
   the always-on agent's own note (that agent and its delete path are pending
@@ -323,17 +325,20 @@ Persistent, agent-managed memory across sessions. See
   actor/reason/ids and index lines (covering the fact-level `actor`/`reason`
   too), and the exported checksum is recomputed over the redacted row. Old
   rows without the optional fields still export.
-- **Prune preview:** the owner can preview prune candidates with reasons
-  (dry-run only); applying a prune stays the agent-invoked internal op. The
-  weekly prune reminder in the lifecycle below is not shipped.
+- **Prune preview and owner apply (#102):** the owner can preview prune
+  candidates with reasons (dry-run only), then apply through an inline
+  confirmation; `POST /api/memory/prune` requires literal `confirm: true`,
+  rejects unknown fields and stamps the owner actor. A browser-local weekly
+  reminder asks for a preview until one is run; nothing is pruned
+  automatically.
 - **Lifecycle:** supersede instead of overwrite (old row kept and linked;
   changed updates may store a bounded, sanitized `reason` on the superseding
   fact; confirm-only updates ignore `reason`; actor stamped on written/updated
   records from the op actor, never from entry fields); TTL 90 days for
   `inferred`/`observed`, never for `explicit` unless one was supplied; only
-  explicit confirmation renews — retrieval never does; agent-invoked prune
-  (the weekly dry-run reminder is not shipped; a dry-run preview exists on
-  `/memory`); full audit.
+  explicit confirmation renews — retrieval never does; agent-invoked or
+  owner-confirmed prune with dry-run preview, reasons and a local weekly
+  reminder; full audit.
 - **L3 is staged, not discarded:** stage 0 BM25 over the fact store plus the
   injected index; stage 1 FTS5 over a redacted transcript export on owner
   sign-off; stage 2 embeddings only on an explicit owner decision. Store, audit,

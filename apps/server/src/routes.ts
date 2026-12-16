@@ -42,10 +42,8 @@ import type { ArtifactStatFsFn } from "./artifacts-internal"
 import { registerArtifactInternalRoute } from "./artifacts-internal"
 import { registerChatFilesRoutes } from "./chat-files"
 import { createMemoryInvalidator } from "./memory-instructions"
-import {
-  registerMemoryInternalRoute,
-  registerMemoryRoutes,
-} from "./memory-route"
+import { registerMemoryInternalRoute } from "./memory-route"
+import { registerMemoryRoutes } from "./memory-public-route"
 import { createMemoryStore } from "./memory-store"
 import { registerCodeRoutes } from "./code"
 import type { CodeProbe } from "./code"

@@ -1,7 +1,8 @@
 # 41 — Memory archive: provenance, supersession chain and agent notes
 
 Status: wave F6 on issue #74 (Refs, not Closes — see Deferrals), plus the
-follow-up #100 supersession reason and fact-level actor fields.
+follow-up #100 supersession reason and fact-level actor fields and the #102
+full-store archive search, owner-confirmed prune apply and weekly reminder.
 Spec: `06-agents-tasks.md` (Memory).
 Contracts: `packages/contracts/src/memory.ts` (optional `actor`/`reason` on
 facts and optional `reason` on updates, #100).
@@ -20,8 +21,8 @@ hosts differ only in index injection (below). The MCP thin client is
 | Actor | optional fact-level `actor` stamped from the mutating op (write/update); `MemoryAuditEntry.actor` remains a free string | fact actor on written/superseding (and confirm-only rewritten) records; retired rows keep their earlier actor | public routes stamp the signed-in user or `owner`, the store stamps `system` for corruption notices; client-supplied input `actor` is ignored/rejected | forces `actor:"agent"` on every mutating op, unstoppable by args (`tool.ts:40,63-71`) | no host emits actor; the internal route accepts any actor ≤120 chars from the token holder |
 | Supersession | `supersedes[]` forward links only; optional bounded `reason` on the superseding fact; no `supersededBy` | an edit creates a new id and retires the old row as `superseded`; the new row's `supersedes` unions caller links, the old row's links and the old id; changed updates store a trimmed/sanitized reason (≤500 chars), confirm-only updates ignore `reason` and keep any old one; delete appends a `deleted` tombstone, reason only in audit | `mem_update` exposes optional `reason` (MCP schema maxLength 500) and `mem_delete` stays audit-reason only | host-independent |
 | Expiry | `expiresAt?` optional ISO string | explicit trust never expires unless the caller supplied one; observed/inferred get +90 days, recomputed on every changed update; `expired` is **derived at read time**, never stored (`memory-model.ts:87-93`) | — | host-independent |
-| Filters/search | internal `find` only (active rows, queries/tags/since/limit); no kind/trust/status/topic/actor filter anywhere | public `GET /api/memory` returned every current row unfiltered; reads capped at the newest 20,000 rows, audit at the newest 200 lines | `mem_find` is the active-only lexical search | host-independent |
-| Prune | `prune {dryRun,maxAgeDays?,superseded?,maxBytes?,actor}` internal op; candidate reasons are computed strings (`expired`, `superseded`, `already deleted`, `aged`, `over-budget`) | dry-run returns ranked candidates and applies nothing; no public prune route existed; the spec's weekly reminder has no code anywhere | `mem_prune` forwards the op | host-independent |
+| Filters/search | internal `find` only (active rows, queries/tags/since/limit); public archive search adds kind/trust/effective status/topic-or-tag/search over every stored row | public `GET /api/memory` remains the loaded window (newest 20,000 rows, audit newest 200 lines), filters run client-side over it; explicit `GET /api/memory/search` scans the full `facts.jsonl` (bounded 16 MiB, reporting `scanTruncated` above it), last row per id wins, newest-first with bounded `limit` (default 100, max 200) / `offset` (max 100,000), returns `{facts,total,offset,limit,truncated,scanTruncated}`; existing `/api/memory` window is unchanged | `mem_find` stays active-only lexical search | host-independent |
+| Prune | `prune {dryRun,maxAgeDays?,superseded?,maxBytes?,actor}` internal op; candidate reasons are computed strings (`expired`, `superseded`, `already deleted`, `aged`, `over-budget`) | dry-run preview `POST /api/memory/prune-preview` applies nothing; owner-confirmed `POST /api/memory/prune` requires literal `confirm: true`, rejects unknown fields including `dryRun`, fixes `dryRun:false`, accepts only `superseded`/`maxAgeDays`/`maxBytes`, runs the same store prune with the signed-in actor, invalidates the index and returns `{ok:true,removed}`; `/memory` shows a local weekly reminder until a preview runs | `mem_prune` forwards the op | host-independent |
 | Export/audit | no export op; export is a public route only | `GET /api/memory/export` → `{facts,audit,index,exportedAt}`, attachment `openchat-memory.json`; facts were **all current rows unfiltered on read** — the secret-like filter ran only at write/update on topic+text and, since #100, `reason` (`memory-model.ts` `validateInput`/`prepareReason`) | — | host-independent |
 | Shared externally | **no marker, no approval link field** | approvals are host permission requests (`/api/permissions`), never linked to facts | — | — |
 | Settings toggle | none | no shared-memory setting exists; the settings personalization editor writes per-agent instructions and never touches the store | — | — |
@@ -52,6 +53,18 @@ hosts differ only in index injection (below). The MCP thin client is
   loaded; older ones may not appear." (settled-guarded, in an always-mounted
   `role=status` region), the shared-memory card repeats the window line, and
   the no-matches state says "No loaded facts match these filters."
+- **Full-archive search (#102).** `Search full archive` opts into the
+  server-side `GET /api/memory/search` with the current filters encoded as
+  query parameters; the existing loaded-window list stays intact until a
+  result lands, and exiting returns to it. While active the count line says
+  "Showing {shown} of {total} matching facts in the full archive", an empty
+  result says "No facts in the full archive match these filters", `truncated`
+  warns that more matches exist than are shown, and `scanTruncated` warns
+  that the archive file exceeded the scan limit so only its newest rows were
+  searched. Loading/failure announce in a polite status region; a failure
+  keeps the loaded list and lets the same button retry. Filter changes while
+  active re-query the server; stale responses are ignored; chain jumps wait
+  for the full search before deciding that a fact is not found.
 - **Provenance per row (#100).** Source session ids link to the existing
   `/c/:sessionId` chat route (a blank source reads `Not recorded`). Actor
   prefers the fact-level `actor` (stamped at write/update from the op actor),
@@ -85,7 +98,7 @@ hosts differ only in index injection (below). The MCP thin client is
   guessing from audit tail count strings. The owner edit form accepts an
   optional change reason (localized label/placeholder) sent as PATCH
   `reason`; legacy edit flow is unchanged when left empty.
-- **Prune preview is a new public dry-run endpoint**
+- **Prune preview is a public dry-run endpoint**
   (`POST /api/memory/prune-preview`, optional `{superseded, maxAgeDays}`,
   unknown fields rejected, `dryRun` fixed server-side). It returns the same
   ranked candidates with reasons the agent sees internally and applies
@@ -96,8 +109,23 @@ hosts differ only in index injection (below). The MCP thin client is
   vocabulary (`expired`, `superseded`, `already deleted`, `aged`,
   `over-budget`; a missing reason reads `Unknown`, other unknown reasons
   render raw and bounded) and announces the outcome in an always-mounted
-  status region (the single live surface for a preview error). Applying a prune stays with
-  the agent's internal `mem_prune` op; the page says so.
+  status region (the single live surface for a preview error).
+- **Owner-confirmed prune apply and weekly reminder (#102).** The preview
+  section explains that preview never deletes and that applying cannot be
+  undone here. When candidates exist, `Apply prune…` opens an inline warning
+  plus `Confirm prune` / `Cancel`; confirming sends literal
+  `{ confirm: true, superseded: true }` to `POST /api/memory/prune`,
+  disables the controls while in flight, never fakes success, keeps the
+  candidates and shows a retryable failure on error, and on success shows
+  `Prune applied: N fact(s) removed.`, clears the candidate table, reloads
+  facts/audit and refreshes an active full-archive search. The server rejects
+  missing/false/non-boolean confirmation, unknown fields (including
+  `dryRun`), and uses the signed-in actor for the audit row and index
+  invalidation. The page keeps a browser-local `openchat.memory.prunePreviewAt`
+  timestamp: until a preview runs, or once 7 days have passed since the last
+  successful preview, it shows a weekly dry-run reminder line; a successful
+  preview records the timestamp and hides it. No reminder state leaves the
+  browser and no automatic prune runs.
 - **Export redaction, not exclusion.** The export is windowed like every
   other read: the loaded current rows (newest 20,000; superseded and deleted
   included) plus the 200-line audit tail and the index, pinned filename
@@ -171,6 +199,21 @@ hosts differ only in index injection (below). The MCP thin client is
   the UI prefers it over audit attribution, labels exactly `agent`, `owner`,
   `system`, and passes everything else through raw bounded. Legacy rows
   without fact-level `actor` still use the exact-pair audit fallback.
+- **Full-store archive search (#102):** scans `facts.jsonl` through
+  `readAllFacts()` (not the newest-20,000 window), last row per id wins,
+  derived `expired` participates in the effective status filter, filters
+  combine with AND, deterministic newest-first order (createdAt then id),
+  and bounded limit/offset/total/truncated. A file above the 16 MiB scan
+  ceiling scans only its newest bytes, drops a partial leading line and
+  reports `scanTruncated`; corrupt lines are skipped and logged once per
+  store directory like the ordinary read. Unknown query parameters or
+  invalid values return 400; auth is required.
+- **Owner prune apply (#102):** requires literal `confirm: true`; unknown
+  fields including `dryRun` are rejected; `superseded`/`maxAgeDays`/
+  `maxBytes` go through the same store prune path with the signed-in actor,
+  invalidate injected instructions, and return removed ids. Without
+  `maxBytes` removed rows become `deleted` tombstones; with `maxBytes` the
+  file is compacted. The weekly reminder is local browser state only.
 - **Export filter coverage:** write/update reject secret-like (and brand,
   reference-path, instruction-like) topic+text before anything is stored;
   update `reason` is trimmed, bounded to 500 chars and filtered with the same
@@ -206,14 +249,6 @@ hosts differ only in index injection (below). The MCP thin client is
   a fact, and the approvals queue holds host permission requests, not per-fact
   uses. No marker was inferred from queue heuristics; this needs a backend
   record linking fact → approval before the UI can show one.
-- **Prune application and the weekly reminder:** the owner surface is
-  preview-only. Applying a prune remains the agent's internal op, and the
-  weekly dry-run reminder from spec 06 / ADR-0008 has no implementation.
-- **Server-side archive search:** the page filter is substring matching over
-  the loaded window (newest 20,000 rows; audit newest 200 lines). A
-  status-spanning server search (the `mem_find` semantics over the whole
-  archive) is not exposed; L3 stage 1 territory (FTS5 over a redacted
-  export, docs/architecture/08-memory.md §6.5).
 - **Settings shared-memory toggle:** does not exist; when a backend setting
   lands, its copy must state it does not rewrite already-saved notes (the
   sentence now lives on the shared-memory card).
@@ -239,7 +274,15 @@ hosts differ only in index injection (below). The MCP thin client is
   from the client), returns only what the authenticated owner already sees
   in the fact list (capped at 200 candidates plus the total), uses fixed
   error codes, and writes nothing itself — no prune audit row, no index
-  invalidation.
+  invalidation. Apply is a separate authenticated owner route that requires
+  literal `confirm: true`, rejects unknown fields and non-boolean values,
+  fixes `dryRun:false` server-side, stamps the signed-in owner actor and
+  invalidates the injected index. The UI cannot fake success and exposes
+  the irreversible warning before confirmation.
+- Full-archive search is authenticated, read-only, bounded in response size
+  (limit ≤ 200) and scan bytes (16 MiB ceiling with an honest
+  `scanTruncated` flag), returns only facts the owner can already read via
+  `/api/memory`, and rejects unknown query parameters.
 - No fact text is logged: the memory modules contain no console logging, the
   preview and row errors are fixed i18n strings, and fact-level/audit actor
   strings plus chain reasons render as bounded plain text. Fact text and
@@ -250,14 +293,17 @@ hosts differ only in index injection (below). The MCP thin client is
 
 - `apps/server/src/memory-model.ts` — export redaction helpers (`isSecretLike`, `redact*ForExport`), `prepareReason` validation/sanitize, checksum/digest, prune candidate reason (#100).
 - `apps/server/src/memory-store.ts` — fact-level actor/reason stamping at write/update, legacy-row compatibility (#100).
-- `apps/server/src/memory-route.ts` — redacted export; `POST /api/memory/prune-preview`; owner PATCH reason acceptance and 400 validation mapping (#100).
-- `packages/contracts/src/memory.ts` — optional `actor`/`reason` fields, update `reason` schema, `MEMORY_REASON_MAX_CHARS` (#100).
+- `apps/server/src/memory-route.ts` — internal memory route, shared validators and owner PATCH/delete route helpers; `apps/server/src/memory-public-route.ts` — public browse/export/prune-preview/prune apply/search routes; `apps/server/src/memory-archive.ts` — full-store archive search (#102).
+- `apps/server/src/memory-files.ts` — `readAllFacts()` bounded full scan and `FACTS_FULL_SCAN_MAX_BYTES` (#102).
+- `packages/contracts/src/memory.ts` — optional `actor`/`reason` fields, update `reason` schema, `MEMORY_REASON_MAX_CHARS` (#100); archive query/result types and search bounds (#102).
 - `packages/memory-tool/src/mcp.ts` — `mem_update` reason schema/description (#100).
 - `apps/server/test/memory-route.test.ts` — pinned export filename (strengthened); `apps/server/test/memory-archive-route.test.ts` — superseded export, planted-secret redaction, prune preview (split out when the route test crossed 400 lines); `apps/server/test/memory-provenance.test.ts` — #100 store/route/export provenance pins.
-- `apps/web/src/pages/MemoryPage.tsx` — cards, archive filters, prune preview panel.
+- `apps/web/src/pages/MemoryPage.tsx` — cards, archive filters, full-archive search controls, prune section mount.
+- `apps/web/src/pages/memory/MemoryPruneSection.tsx` — prune preview, confirmed apply and weekly reminder (#102); `apps/web/src/pages/memory/useMemoryArchiveSearch.ts` — full-archive search state/query (#102).
 - `apps/web/src/pages/memory/MemoryFactRow.tsx` — row: actor, tags, expiry, source link, chain links + reason, edit reason input.
 - `apps/web/src/pages/memory/memory-view.ts` — effective status, fact-level actor precedence with audit fallback, reverse chain, filtering.
-- `apps/web/src/i18n/messages/memory.ts`, `apps/web/src/locales/{en,de}/messages.po` (+ compiled) — 35 keys in the first wave, +28/−2 in the fix round, +4/#100 (chain reason/fallback + edit reason label/placeholder), en/de parity.
+- `apps/web/src/i18n/messages/memory.ts`, `apps/web/src/locales/{en,de}/messages.po` (+ compiled) — 35 keys in the first wave, +28/−2 in the fix round, +4/#100 (chain reason/fallback + edit reason label/placeholder), +15/#102 new keys (search + prune apply/reminder) and updated prune-note copy, en/de parity.
+- Tests #102: `apps/server/test/memory-archive-search.test.ts` (4), `apps/server/test/memory-prune-apply.test.ts` (4), `apps/web/test/memory-archive-search-page.test.tsx` (3), `apps/web/test/memory-prune-apply-page.test.tsx` (5), and the `/memory` E2E flow in `apps/web/e2e/memory.spec.ts`. Ratchet baseline `test-count` rose 2996 → 3012 with these sixteen declared tests (see `ratchet.baseline.json`).
 - `apps/web/test/memory-page.test.tsx` — the #49 pins; `apps/web/test/memory-archive-page.test.tsx` — cards honesty, actor rendering, filters, chain both ways, prune preview; `apps/web/test/memory-accessibility-page.test.tsx` — fix-round pins (actor rotation probe, jump focus/announcements, settled count, clear-filters, delete/save focus, prune focus/truncation); `apps/web/test/memory-provenance-page.test.tsx` — #100 chain reason/actor pins — all split for the 400-line ratchet.
 - `apps/web/src/pages/memory/MemorySections.tsx`, `MemoryFilters.tsx` — cards/audit and filter controls split out of the page in the fix round.
 - `apps/web/e2e/memory.spec.ts`, `apps/web/e2e/memory-fixture.ts`, `apps/web/playwright.config.ts` — fake-stack E2E with a fixed test token + throwaway memory dir.
@@ -307,11 +353,24 @@ counts zero again).
   bounding, owner edit reason input and German labels. Ratchet baseline
   `test-count` rose 2949 → 2965 with these sixteen declared tests; i18n
   literals and long-file count remain 0.
+- **#102 follow-up:** full-archive server search (`GET /api/memory/search`)
+  scans the whole store beyond the loaded window, applies kind/trust/status
+  incl. derived `expired`/topic-or-tag/search filters, returns deterministic
+  newest-first bounded results with `total`/`truncated`/`scanTruncated`,
+  rejects unknown/invalid query params and requires auth; owner prune apply
+  requires literal `confirm: true`, rejects unknown fields including
+  `dryRun`, removes every candidate even beyond the 200-row preview cap,
+  stamps the owner actor, invalidates the index and compacts with
+  `maxBytes` (bounded by the configured store byte cap). The `/memory` page
+  exposes explicit full-archive search with loading/error/retry/exit,
+  inline confirmed prune apply that never fakes success, and a
+  browser-local weekly dry-run reminder.
 - **E2E (fake):** `e2e/memory.spec.ts` — 2 passed: seeds via the internal
   route, then asserts the cards, the superseded archive filter, the chain
-  jump to the superseding fact, and the prune preview candidate; plus a
-  390px case asserting the labelled, focusable archive scroll region and
-  no page-level horizontal overflow.
+  jump to the superseding fact, full-archive search enter/exit, the prune
+  preview candidate and owner-confirmed apply; plus a 390px case asserting
+  the labelled, focusable archive scroll region and no page-level horizontal
+  overflow.
 - **Gates:** `pnpm run gates:fast` green for wave F6; #100 ran targeted
   server/web/memory-tool tests, typechecks and i18n/catalog/ratchet checks
   (orchestrator runs the full gate).

@@ -1,11 +1,12 @@
-import type { MemoryAuditEntry, MemoryFact, MemoryFindRow } from "@openchat/contracts"
+import type { MemoryAuditEntry, MemoryFact } from "@openchat/contracts"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { request } from "../api/transport"
 import { useT } from "../i18n/provider"
 import { MemoryFactRow } from "./memory/MemoryFactRow"
 import { MemoryFilterControls } from "./memory/MemoryFilters"
-import { pruneReasonLabel } from "./memory/memory-labels"
+import { MemoryPruneSection } from "./memory/MemoryPruneSection"
 import { AuditView, MemoryDistinctionCards, Th } from "./memory/MemorySections"
+import { useMemoryArchiveSearch } from "./memory/useMemoryArchiveSearch"
 import {
   EMPTY_MEMORY_FILTERS, actorByFactId, boundRawText, filterFacts, supersededByMap,
   type MemoryFilters,
@@ -26,14 +27,7 @@ interface MemoryResponse {
   index: string
 }
 
-interface PrunePreviewResponse {
-  candidates: MemoryFindRow[]
-  candidatesTotal?: number
-  truncated?: boolean
-}
-
 type LoadStatus = "loading" | "ready" | "error"
-type PruneStatus = "idle" | "loading" | "ready" | "error"
 
 
 /** `/memory` inside the app shell: browse, override, audit and export. */
@@ -43,19 +37,12 @@ export function MemoryPage() {
   const [audit, setAudit] = useState<MemoryAuditEntry[]>([])
   const [status, setStatus] = useState<LoadStatus>("loading")
   const [filters, setFilters] = useState<MemoryFilters>(EMPTY_MEMORY_FILTERS)
-  const [pruneStatus, setPruneStatus] = useState<PruneStatus>("idle")
-  const [candidates, setCandidates] = useState<MemoryFindRow[]>([])
-  const [pruneTotal, setPruneTotal] = useState(0)
-  const [pruneTruncated, setPruneTruncated] = useState(false)
-  const [pruneMessage, setPruneMessage] = useState("")
+  const archiveSearch = useMemoryArchiveSearch(filters)
   const [jumpMessage, setJumpMessage] = useState("")
   const [pendingJump, setPendingJump] = useState<string | null>(null)
   const [settledShown, setSettledShown] = useState<number | null>(null)
   const searchInputRef = useRef<HTMLInputElement | null>(null)
-  const previewButtonRef = useRef<HTMLButtonElement | null>(null)
-  const pruneStatusRef = useRef<HTMLParagraphElement | null>(null)
   const archiveHeadingRef = useRef<HTMLHeadingElement | null>(null)
-  const pruneParked = useRef(false)
   /** Candidate ids (next, then previous visible row) to focus after a confirmed delete. */
   const [pendingDeleteFocus, setPendingDeleteFocus] = useState<string[] | null>(null)
 
@@ -77,14 +64,18 @@ export function MemoryPage() {
 
   const onChanged = () => {
     void load(false)
+    if (archiveSearch.mode === "full") archiveSearch.refresh()
   }
 
-  const actors = useMemo(() => actorByFactId(audit, facts), [audit, facts])
-  const supersededBy = useMemo(() => supersededByMap(facts), [facts])
+  const fullActive = archiveSearch.mode === "full" && archiveSearch.result !== null
+  const viewFacts = fullActive ? archiveSearch.result!.facts : facts
+  const actors = useMemo(() => actorByFactId(audit, viewFacts), [audit, viewFacts])
+  const supersededBy = useMemo(() => supersededByMap(viewFacts), [viewFacts])
   const visible = useMemo(() => filterFacts(facts, filters, Date.now()), [facts, filters])
+  const shownFacts = fullActive ? viewFacts : visible
   const factsById = useMemo(
-    () => new Map(facts.map((fact) => [fact.id, fact])),
-    [facts],
+    () => new Map([...facts, ...(archiveSearch.result?.facts ?? [])].map((fact) => [fact.id, fact])),
+    [facts, archiveSearch.result],
   )
   const excerptFor = useCallback(
     (id: string) => boundRawText(factsById.get(id)?.text ?? id, 60),
@@ -102,9 +93,11 @@ export function MemoryPage() {
   }, [status, visible.length])
 
   // Chain jumps land after the filter commit: focus the target row (or say
-  // plainly that the fact is outside the loaded facts and focus the search).
+  // plainly that the fact is outside the shown facts and focus the search).
+  // In full-archive mode wait for the server answer first.
   useEffect(() => {
     if (!pendingJump) return
+    if (archiveSearch.mode === "full" && archiveSearch.status === "loading") return
     const id = pendingJump
     setPendingJump(null)
     const selectorId = id.replace(/["\\]/g, "\\$&")
@@ -117,26 +110,7 @@ export function MemoryPage() {
       setJumpMessage(t("memory.jump.notFound"))
       searchInputRef.current?.focus()
     }
-  }, [pendingJump, visible, excerptFor, t])
-
-  // Prune settle: announce the outcome in the always-mounted status region
-  // and restore focus to the Preview button when it was parked/displaced.
-  useEffect(() => {
-    if (!pruneParked.current) return
-    if (pruneStatus !== "ready" && pruneStatus !== "error") return
-    pruneParked.current = false
-    setPruneMessage(
-      pruneStatus === "error"
-        ? t("memory.prune.failed")
-        : pruneTotal === 0
-          ? t("memory.prune.empty")
-          : t("memory.prune.announced", { count: pruneTotal }),
-    )
-    const active = document.activeElement
-    if (active === pruneStatusRef.current || active === document.body || active === null) {
-      previewButtonRef.current?.focus()
-    }
-  }, [pruneStatus, pruneTotal, t])
+  }, [pendingJump, shownFacts, archiveSearch.mode, archiveSearch.status, excerptFor, t])
 
   const jumpToFact = useCallback((id: string) => {
     setFilters({ ...EMPTY_MEMORY_FILTERS, search: id })
@@ -147,12 +121,13 @@ export function MemoryPage() {
   // Land on the next visible row's Edit (falling back to the previous row,
   // then the Archive heading) once the reload settles.
   const handleDeleteConfirmed = useCallback((id: string) => {
-    const index = visible.findIndex((fact) => fact.id === id)
-    const candidates = [visible[index + 1]?.id, visible[index - 1]?.id]
+    const index = shownFacts.findIndex((fact) => fact.id === id)
+    const candidates = [shownFacts[index + 1]?.id, shownFacts[index - 1]?.id]
       .filter((value): value is string => Boolean(value))
     setPendingDeleteFocus(candidates)
     void load(false)
-  }, [visible, load])
+    if (archiveSearch.mode === "full") archiveSearch.refresh()
+  }, [shownFacts, load, archiveSearch])
 
   useEffect(() => {
     if (!pendingDeleteFocus) return
@@ -167,26 +142,7 @@ export function MemoryPage() {
       }
     }
     archiveHeadingRef.current?.focus()
-  }, [pendingDeleteFocus, facts])
-
-  const previewPrune = async () => {
-    if (pruneStatus === "loading") return
-    setPruneStatus("loading")
-    pruneParked.current = true
-    pruneStatusRef.current?.focus()
-    try {
-      const response = await request<PrunePreviewResponse>("/api/memory/prune-preview", {
-        method: "POST",
-        body: JSON.stringify({ superseded: true }),
-      })
-      setCandidates(response.candidates ?? [])
-      setPruneTotal(response.candidatesTotal ?? (response.candidates?.length ?? 0))
-      setPruneTruncated(response.truncated ?? false)
-      setPruneStatus("ready")
-    } catch {
-      setPruneStatus("error")
-    }
-  }
+  }, [pendingDeleteFocus, shownFacts])
 
   const setFilter = (patch: Partial<MemoryFilters>) =>
     setFilters((current) => ({ ...current, ...patch }))
@@ -200,11 +156,18 @@ export function MemoryPage() {
   // The displayed count is the SETTLED count only: narrowing a filter does
   // not drop it immediately (no Math.min shortcut) — it steps down once,
   // after typing settles, in both directions.
-  const countText = status === "ready" && facts.length > 0 && settledShown !== null
-    ? t("memory.filter.showingWindow", {
-        shown: settledShown,
-        total: facts.length,
-      })
+  const countText = status === "ready" && facts.length > 0
+    ? fullActive && archiveSearch.result
+      ? t("memory.search.showing", {
+          shown: archiveSearch.result.facts.length,
+          total: archiveSearch.result.total,
+        })
+      : settledShown !== null
+        ? t("memory.filter.showingWindow", {
+            shown: settledShown,
+            total: facts.length,
+          })
+        : ""
     : ""
 
   return (
@@ -262,13 +225,61 @@ export function MemoryPage() {
             searchRef={searchInputRef}
           />
 
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              data-testid="memory-search-full"
+              aria-busy={archiveSearch.status === "loading"}
+              onClick={() => {
+                if (archiveSearch.status === "loading") return
+                if (archiveSearch.mode === "full") archiveSearch.retry()
+                else archiveSearch.start()
+              }}
+              className="btn btn-outline btn-sm pointer-coarse:min-h-11"
+            >
+              {t("memory.search.button")}
+            </button>
+            {archiveSearch.mode === "full" ? (
+              <button
+                type="button"
+                data-testid="memory-search-exit"
+                onClick={archiveSearch.exit}
+                className="btn btn-ghost btn-sm pointer-coarse:min-h-11"
+              >
+                {t("memory.search.exit")}
+              </button>
+            ) : null}
+          </div>
+          <p
+            role="status"
+            aria-live="polite"
+            data-testid="memory-search-status"
+            className={`mt-2 text-xs ${archiveSearch.status === "error" ? "text-error" : "text-muted"}`}
+          >
+            {archiveSearch.status === "loading"
+              ? t("memory.search.loading")
+              : archiveSearch.status === "error"
+                ? t("memory.search.failed")
+                : ""}
+          </p>
+          {fullActive && archiveSearch.result?.truncated ? (
+            <p data-testid="memory-search-truncated" className="mt-1 text-xs text-secondary">
+              {t("memory.search.truncated")}
+            </p>
+          ) : null}
+          {fullActive && archiveSearch.result?.scanTruncated ? (
+            <p data-testid="memory-search-scan-truncated" className="mt-1 text-xs text-secondary">
+              {t("memory.search.scanTruncated")}
+            </p>
+          ) : null}
+
           <section className="mt-4">
             <h2 ref={archiveHeadingRef} tabIndex={-1} data-testid="memory-archive-heading" className="text-sm font-semibold text-secondary">
               {t("memory.archiveHeading")}
             </h2>
-            {visible.length === 0 ? (
+            {shownFacts.length === 0 ? (
               <p data-testid="memory-no-matches" className="mt-4 text-sm text-muted">
-                {t("memory.filter.noMatches")}
+                {fullActive ? t("memory.search.noMatches") : t("memory.filter.noMatches")}
               </p>
             ) : (
               <div
@@ -297,7 +308,7 @@ export function MemoryPage() {
                     </tr>
                   </thead>
                   <tbody>
-                    {visible.map((fact) => (
+                    {shownFacts.map((fact) => (
                       <MemoryFactRow
                         key={fact.id}
                         fact={fact}
@@ -318,79 +329,7 @@ export function MemoryPage() {
         </>
       )}
 
-      {status === "ready" ? (
-        <section
-          data-testid="memory-prune"
-          className="mt-8 rounded-row border border-subtle p-3"
-        >
-          <h2 className="text-sm font-semibold text-secondary">{t("memory.prune.heading")}</h2>
-          <p className="mt-1 text-sm text-muted">{t("memory.prune.note")}</p>
-          <p
-            ref={pruneStatusRef}
-            role="status"
-            aria-live="polite"
-            tabIndex={-1}
-            data-testid="memory-prune-status"
-            className="sr-only"
-          >
-            {pruneMessage}
-          </p>
-          <button
-            ref={previewButtonRef}
-            type="button"
-            data-testid="memory-prune-preview"
-            onClick={() => void previewPrune()}
-            disabled={pruneStatus === "loading"}
-            className="btn btn-outline btn-sm pointer-coarse:min-h-11 mt-2"
-          >
-            {t("memory.prune.preview")}
-          </button>
-          {pruneStatus === "error" ? (
-            // Visible text only: the sr-only status region above already
-            // carries the same message as the single live announcement.
-            <p className="mt-2 text-sm text-error">
-              {t("memory.prune.failed")}
-            </p>
-          ) : pruneStatus === "ready" ? (
-            candidates.length === 0 ? (
-              <p className="mt-2 text-sm text-muted">{t("memory.prune.empty")}</p>
-            ) : (
-              <>
-                {pruneTruncated ? (
-                  <p data-testid="memory-prune-showing" className="mt-2 text-xs text-muted">
-                    {t("memory.prune.showing", { shown: candidates.length, total: pruneTotal })}
-                  </p>
-                ) : null}
-                <div role="region" tabIndex={0} aria-label={t("memory.prune.heading")} className="mt-3 overflow-x-auto">
-                  <table className="w-full border-collapse text-start text-sm">
-                    <caption className="sr-only">{t("memory.prune.heading")}</caption>
-                    <thead>
-                      <tr className="border-b border-subtle text-start text-xs uppercase text-muted">
-                        <Th label={t("memory.col.id")} />
-                        <Th label={t("memory.col.topic")} />
-                        <Th label={t("memory.audit.reason")} />
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {candidates.map((candidate) => (
-                        <tr
-                          key={candidate.id}
-                          data-testid="memory-prune-candidate"
-                          className="border-b border-subtle"
-                        >
-                          <td className="break-words px-2 py-1 font-mono text-xs">{candidate.id}</td>
-                          <td className="px-2 py-1">{candidate.topic}</td>
-                          <td className="px-2 py-1">{pruneReasonLabel(t, candidate.reason)}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              </>
-            )
-          ) : null}
-        </section>
-      ) : null}
+      {status === "ready" ? <MemoryPruneSection onApplied={onChanged} /> : null}
 
       {status === "ready" ? <AuditView entries={audit} /> : null}
     </div>

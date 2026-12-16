@@ -677,8 +677,12 @@ Ranking for `mem_find` (`docs/research/agent-memory.md:255-258`): topic/tag
 match → BM25 keyword score → recency → hit count → trust. Superseded/expired/
 deleted rows are excluded from search and reachable only by `mem_get`.
 
-Transcript retrieval (the rest of L1) stays on the existing surfaces: chats
-via `/api/search` (`apps/server/src/search.ts:45-105`), titles only
+The `/memory` archive exposes an explicit full-store lexical search
+(`GET /api/memory/search`, bounded scan with honest truncation flags)
+separate from its loaded-window filters; retrieval/search still excludes
+retired rows from agent `mem_find`, while the owner archive can inspect every
+status. Transcript retrieval (the rest of L1) stays on the existing surfaces:
+chats via `/api/search` (`apps/server/src/search.ts:45-105`), titles only
 (`packages/opencode/src/live-search.ts:16-32`). Memory is not a second copy
 of the chat log (`docs/research/agent-memory.md:159-160`).
 
@@ -733,14 +737,18 @@ a route**. Realistic routes, all version-pinned:
   facts after a year or never; only explicit confirmation or reuse resets the
   clock — **retrieval alone must not renew** (stale memory is worse than none,
   `:49, 260-262`).
-- **Prune:** weekly `mem_prune({dryRun:true})` returns ranked candidates with
-  reasons; agent or owner applies (`:262-263`). Compaction does not delete
-  memory — it lives outside session history (`:164`).
+- **Prune:** weekly `mem_prune({dryRun:true})` / `/memory` preview returns
+  ranked candidates with reasons; agent or owner applies (`:262-263`), with
+  the owner route requiring literal confirmation and the page showing a
+  browser-local weekly reminder. Compaction does not delete memory — it lives
+  outside session history (`:164`).
 
 ### 6.7 `/memory` owner override
 
-A `/memory` page inside the app shell: browse (all statuses), edit, delete,
-export JSON, and the audit view. The agent owns content; the owner keeps the
+A `/memory` page inside the app shell: browse (all statuses) with loaded
+window filters and explicit full-archive server search (`#102`), edit, delete,
+preview and owner-confirmed prune with a local weekly reminder, export JSON,
+and the audit view. The agent owns content; the owner keeps the
 last word (`docs/research/agent-memory.md:264-265`). One i18n string set in
 `en`/`de` (`AGENTS.md:19-20`). Memory text is plain text in the UI, never
 rendered Markdown/HTML (`:199-200`). Each row prefers its fact-level `actor`

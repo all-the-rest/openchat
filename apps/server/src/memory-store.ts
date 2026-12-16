@@ -1,9 +1,10 @@
 import { MEMORY_INDEX_MAX_TOKENS } from "@openchat/contracts"
 import type {
-  MemoryAuditEntry, MemoryFact, MemoryFindRow, MemoryIndexResult,
-  MemoryStats, MemoryUpdateInput, MemoryWriteInput,
+  MemoryArchiveQuery, MemoryAuditEntry, MemoryFact, MemoryFindRow,
+  MemoryIndexResult, MemoryStats, MemoryUpdateInput, MemoryWriteInput,
 } from "@openchat/contracts"
 import { createMemoryFiles, MEMORY_AUDIT_READ_LINES } from "./memory-files"
+import { searchArchive } from "./memory-archive"
 import {
   DAY_MS, FIND_LIMIT, MEMORY_INDEX_BEGIN, MEMORY_INDEX_END, TRUST_RANK, buildFact,
   digest, expiryFor, isExpired, newFactId, prepareReason, pruneReason, sanitizeFactText,
@@ -389,9 +390,9 @@ export function createMemoryStore(options: MemoryStoreOptions) {
       oldestActiveDays: active === 0 ? 0 : Math.floor((at - oldest) / DAY_MS),
     }
   }
-
   return {
     facts: current,
+    archiveSearch: (query: MemoryArchiveQuery, at: number) => searchArchive({ files, dir: options.dir, logAudit }, query, at),
     /** Newest `limit` audit entries, oldest first. Never reads the whole file. */
     audit: (limit = auditReadLines): MemoryAuditEntry[] => files.readAudit(limit),
     write, update, remove, prune, find, get, index, renderIndex, readIndex, stats,

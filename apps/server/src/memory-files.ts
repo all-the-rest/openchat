@@ -29,6 +29,12 @@ export const DEFAULT_MEMORY_MAX_FACTS_BYTES = 8 * 1024 * 1024
  * reached by prune, never by a page load.
  */
 export const DEFAULT_MEMORY_MAX_FACTS = 20_000
+/**
+ * Upper bound on a full-store archive scan (#102). Normal stores are capped by
+ * the 8 MiB write budget; a legacy file above this ceiling is scanned from its
+ * newest rows (dropping a partial leading line) and reports `truncated`.
+ */
+export const FACTS_FULL_SCAN_MAX_BYTES = 16 * 1024 * 1024
 /** Newest audit lines the UI receives; the export keeps the same bound. */
 export const MEMORY_AUDIT_READ_LINES = 200
 /**
@@ -247,6 +253,47 @@ export function createMemoryFiles(options: MemoryFilesOptions) {
     return { facts, corrupt, truncated }
   }
 
+  /**
+   * Full-store scan for archive search (#102): every row from start to end
+   * (bounded by `FACTS_FULL_SCAN_MAX_BYTES`), unlike the newest-window
+   * `readFacts`. When above the ceiling only the newest bytes are scanned and
+   * `truncated` is reported so the caller can surface that honestly.
+   */
+  function readAllFacts(): { facts: MemoryFact[]; corrupt: number; truncated: boolean } {
+    if (!existsSync(factsPath)) return { facts: [], corrupt: 0, truncated: false }
+    const size = statSync(factsPath).size
+    const truncated = size > FACTS_FULL_SCAN_MAX_BYTES
+    const start = truncated ? size - FACTS_FULL_SCAN_MAX_BYTES : 0
+    const length = size - start
+    const buffer = Buffer.allocUnsafe(length)
+    const fd = openSync(factsPath, "r")
+    let read = 0
+    try {
+      while (read < length) {
+        const count = readSync(fd, buffer, read, length - read, start + read)
+        if (count <= 0) break
+        read += count
+      }
+    } finally {
+      closeSync(fd)
+    }
+    let lines = buffer.toString("utf8", 0, read).split("\n")
+    // A scan that starts mid-file begins with a partial line: drop it.
+    if (start > 0) lines = lines.slice(1)
+    const facts: MemoryFact[] = []
+    let corrupt = 0
+    for (const line of lines) {
+      const trimmed = line.trim()
+      if (trimmed.length === 0) continue
+      try {
+        const parsed: unknown = JSON.parse(trimmed)
+        if (isFact(parsed)) facts.push(parsed)
+        else corrupt += 1
+      } catch { corrupt += 1 }
+    }
+    return { facts, corrupt, truncated }
+  }
+
   function readAudit(limit = MEMORY_AUDIT_READ_LINES): MemoryAuditEntry[] {
     const entries: MemoryAuditEntry[] = []
     for (const line of readAuditTail(auditPath, limit)) {
@@ -265,7 +312,8 @@ export function createMemoryFiles(options: MemoryFilesOptions) {
 
   return {
     dir, factsPath, auditPath, indexPath, maxFactsBytes, maxFacts, maxAuditBytes,
-    factsBytes, appendFacts, replaceFacts, appendAudit, readFacts, readAudit, readIndex,
+    factsBytes, appendFacts, replaceFacts, appendAudit, readFacts, readAllFacts,
+    readAudit, readIndex,
     writeIndex: (content: string) => writeAtomic(indexPath, content),
   }
 }

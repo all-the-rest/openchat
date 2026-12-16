@@ -89,7 +89,10 @@ store credentials for the files themselves.
 
 | Route | Result |
 | --- | --- |
-| `GET /api/memory` | `{ facts, audit, index }` — all statuses, the audit trail and the stored index content (read-only) |
+| `GET /api/memory` | `{ facts, audit, index }` — all statuses, the audit trail and the stored index content (read-only); facts are the newest-20,000 window |
+| `GET /api/memory/search` | full-store archive search (`search`, `kind`, `trust`, `status` incl. derived `expired`, `topicTag`, `limit` ≤ 200, `offset` ≤ 100,000) → `{ facts, total, offset, limit, truncated, scanTruncated }`; bounded 16 MiB scan (#102) |
+| `POST /api/memory/prune-preview` | dry-run ranked prune candidates with reasons (`superseded`, `maxAgeDays`; unknown fields rejected, applies nothing) |
+| `POST /api/memory/prune` | owner-confirmed prune apply: requires literal `{ confirm: true }`, accepts `superseded`/`maxAgeDays`/`maxBytes`, rejects unknown fields including `dryRun`, stamps signed-in actor, invalidates index → `{ ok: true, removed }` (#102) |
 | `PATCH /api/memory/:id` | owner edit of a fact (text, topic, status, tags, optional reason); stamps the signed-in user/owner actor; unknown fields including `actor` are rejected |
 | `DELETE /api/memory/:id` | soft delete with a `{ reason }` body; the row is kept and linked, never hard-removed |
 | `GET /api/memory/export` | JSON export of the store |
@@ -164,9 +167,11 @@ injected block without a live host (ADR-0004 pattern).
 
 ## `/memory` owner override
 
-An in-shell page — browse all statuses, edit (with an optional change reason),
-soft-delete with a reason, export JSON and read the audit view — through the
-public routes above. Facts show their supersession reason in the chain area as
+An in-shell page — browse all statuses, filter the loaded window, opt into
+full-archive server search, edit (with an optional change reason), soft-delete
+with a reason, preview/apply prune with explicit confirmation and a local
+weekly reminder, export JSON and read the audit view — through the public
+routes above. Facts show their supersession reason in the chain area as
 plain text (localized label and fallback when absent). Provenance prefers the
 fact-level `actor`, which survives audit-tail rotation; legacy rows without it
 keep the exact-pair audit fallback and raw actors render bounded. Memory text
@@ -188,13 +193,16 @@ review-gated fallback: the agent owns content, the owner has the last word.
   after a year or never. Only explicit confirmation or reuse resets the clock —
   retrieval never renews. Superseded/expired/deleted rows are excluded from
   search and reachable only through `mem_get`.
-- **Prune:** agent-invoked (`mem_prune`), with a weekly dry-run reminder; a dry
-  run returns ranked candidates with reasons and applies nothing. With
-  `maxBytes`, the budget is measured on the compacted file: expired, superseded
-  and aged rows go first, then the oldest still-active rows, so an all-active
-  store that exceeds the budget can shrink too. An applied prune compacts
-  `facts.jsonl`; without `maxBytes` it keeps a `deleted` tombstone per row.
-  Compaction does not delete memory — it lives outside session history.
+- **Prune:** agent-invoked (`mem_prune`) and owner-confirmed from `/memory`
+  (`POST /api/memory/prune` with literal `confirm: true`). A dry run/preview
+  returns ranked candidates with reasons and applies nothing; `/memory` shows
+  a browser-local weekly reminder until a preview runs, and requires an inline
+  confirmation before applying. With `maxBytes`, the budget is measured on the
+  compacted file: expired, superseded and aged rows go first, then the oldest
+  still-active rows, so an all-active store that exceeds the budget can shrink
+  too. An applied prune compacts `facts.jsonl`; without `maxBytes` it keeps a
+  `deleted` tombstone per row. Compaction does not delete memory — it lives
+  outside session history.
 
 ## Clean-room write boundary
 

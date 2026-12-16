@@ -81,6 +81,37 @@ export interface MemoryFindRow {
   reason?: string
 }
 
+/** Effective archive-filter status: stored status plus derived expiry. */
+export type MemoryArchiveStatus = MemoryStatus | "expired"
+
+/** Server-side full-store archive search query (#102). Empty fields are ignored. */
+export interface MemoryArchiveQuery {
+  search?: string
+  kind?: MemoryKind
+  trust?: MemoryTrust
+  status?: MemoryArchiveStatus
+  topicTag?: string
+  limit?: number
+  offset?: number
+}
+
+/** Bounded page of archive matches over the whole store (not the loaded window). */
+export interface MemoryArchiveResult {
+  facts: MemoryFact[]
+  /** Total matching facts before limit/offset. */
+  total: number
+  offset: number
+  limit: number
+  /** More matches exist after this page. */
+  truncated: boolean
+  /** The full-store scan hit its bounded byte ceiling; older rows were not scanned. */
+  scanTruncated: boolean
+}
+
+export const MEMORY_ARCHIVE_SEARCH_DEFAULT_LIMIT = 100
+export const MEMORY_ARCHIVE_SEARCH_MAX_LIMIT = 200
+export const MEMORY_ARCHIVE_SEARCH_MAX_OFFSET = 100_000
+
 /** Counts and ages for the memory surface. */
 export interface MemoryStats {
   facts: number

@@ -3,11 +3,12 @@ import { E2E_MEMORY_BFF_ORIGIN, E2E_MEMORY_TOKEN } from "./memory-fixture"
 import { guardExternalRequests, login } from "./helpers"
 
 /**
- * Memory archive parity (issue #74) against the fake stack: facts are seeded
- * through the internal memory route (the only write path), then `/memory`
- * must show the three distinction cards, find the superseded row through the
- * archive filter, follow the supersession chain, and preview prune
- * candidates with reasons.
+ * Memory archive parity (issue #74) and follow-up #102 against the fake
+ * stack: facts are seeded through the internal memory route (the only write
+ * path), then `/memory` must show the three distinction cards, find the
+ * superseded row through the archive filter, follow the supersession chain,
+ * search the full archive on the server, preview prune candidates with
+ * reasons and apply a confirmed prune.
  */
 
 interface OpResult {
@@ -83,6 +84,17 @@ test("memory archive: cards, superseded filter, chain jump and prune preview", a
   await expect(page.locator('[data-testid="memory-row"]', { hasText: newText })).toBeVisible()
   await expect(page.locator('[data-testid="memory-row"]', { hasText: oldText })).toHaveCount(0)
 
+  // Full archive search queries the server with the current filter and exits
+  // back to the loaded window.
+  await page.getByTestId("memory-search-full").click()
+  await expect(page.getByTestId("memory-search-exit")).toBeVisible()
+  await expect(page.getByTestId("memory-showing")).toContainText(
+    "matching facts in the full archive",
+  )
+  await expect(page.locator('[data-testid="memory-row"]', { hasText: newText })).toBeVisible()
+  await page.getByTestId("memory-search-exit").click()
+  await expect(page.getByTestId("memory-search-exit")).toHaveCount(0)
+
   // Prune preview lists the superseded row with its reason and changes nothing.
   await page.getByTestId("memory-prune-preview").click()
   const candidate = page.locator('[data-testid="memory-prune-candidate"]', {
@@ -90,6 +102,19 @@ test("memory archive: cards, superseded filter, chain jump and prune preview", a
   })
   await expect(candidate).toBeVisible()
   await expect(candidate).toContainText("Superseded")
+
+  // Owner-confirmed apply posts literal confirm:true and settles from the
+  // server response only after the inline confirmation.
+  await page.getByTestId("memory-prune-apply").click()
+  await expect(page.getByTestId("memory-prune-apply-panel")).toContainText(
+    "Applying removes every prune candidate (1 fact)",
+  )
+  await expect(page.getByTestId("memory-prune-apply-confirm")).toBeFocused()
+  await page.getByTestId("memory-prune-apply-confirm").click()
+  await expect(page.getByTestId("memory-prune-result")).toHaveText(
+    "Prune applied: 1 fact removed.",
+  )
+  await expect(page.getByTestId("memory-prune-candidate")).toHaveCount(0)
 
   expect(external).toEqual([])
 })
