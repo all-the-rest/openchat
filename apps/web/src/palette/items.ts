@@ -3,7 +3,7 @@ export type PaletteAction =
   | "chat"
   | "settings"
   | "apps"
-  | "artifacts"
+  | "library"
   | "code"
   | "theme"
   | "language"

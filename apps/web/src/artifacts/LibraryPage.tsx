@@ -1,0 +1,198 @@
+import { useMemo, useRef } from "react"
+import type { ArtifactResponse } from "@openchat/contracts"
+import { Link } from "react-router-dom"
+import { useI18n, useT } from "../i18n/provider"
+import { useHeadingFocus, useSettleFocus } from "../settings/useSettleFocus"
+import { formatArtifactDate, formatBytes } from "./files"
+import { ImageGallery } from "./ImageGallery"
+import { LibraryEmpty, LibraryError, LibrarySkeleton } from "./LibraryStates"
+import { partitionLibraryArtifacts } from "./libraryGroups"
+import {
+  LIBRARY_FOCUS_KEY,
+  LIBRARY_SCROLL_KEY,
+  saveFocusArtifact,
+  useRestoreFocus,
+  useScrollRestoration,
+} from "./scrollRestore"
+import { useArtifacts } from "./useArtifacts"
+
+/**
+ * `/library` (MV-07, #83) — the unified list in the 768 px column: documents,
+ * the image gallery section and files, partitioned from the one artifacts
+ * read by `partitionLibraryArtifacts`. A section with no items is omitted
+ * (the `ImageGallery`/`ChatFiles` precedent), never a placeholder heading.
+ * Every row and thumbnail opens the existing `/artifacts/:id` viewer, with
+ * the return seat recorded so the viewer's back link comes here; the scroll
+ * position itself is restored by `useScrollRestoration` on remount.
+ */
+export function LibraryPage() {
+  const t = useT()
+  const { status, items, load } = useArtifacts()
+  const headingRef = useRef<HTMLHeadingElement | null>(null)
+  const statusMirror = useRef(status)
+  statusMirror.current = status
+  const { statusProps, park, settle } = useSettleFocus([status])
+  const groups = useMemo(() => partitionLibraryArtifacts(items), [items])
+  const scroll = useScrollRestoration(LIBRARY_SCROLL_KEY, status === "ready")
+  // Arrival focus (fix round): a fresh arrival (no stored scroll/opener)
+  // focuses the heading; a viewer return refocuses the opener row (or the
+  // heading, without scrolling, when the opener is gone). The heading gate
+  // is disabled whenever a restore is pending so it cannot fight it.
+  const arrival = useRestoreFocus({
+    scrollKey: LIBRARY_SCROLL_KEY,
+    focusKey: LIBRARY_FOCUS_KEY,
+    ready: status === "ready",
+    headingRef,
+  })
+  const headingFocusRef = useHeadingFocus(arrival.scroll === 0 && !arrival.focusId)
+
+  // Retry parks focus on the always-mounted status region while loading
+  // unmounts the button, then settles displaced-only: back to the restored
+  // Retry when the read fails again, else to the heading (connectors precedent).
+  const retry = () => {
+    park()
+    settle(
+      () =>
+        document.querySelector<HTMLElement>('[data-testid="library-retry"]') ?? headingRef.current,
+      () => statusMirror.current !== "loading",
+    )
+    void load()
+  }
+
+  return (
+    <div
+      ref={scroll.scrollRef}
+      data-testid="library-scroll"
+      onScroll={scroll.onScroll}
+      aria-busy={status === "loading"}
+      className="flex min-h-0 flex-1 flex-col overflow-y-auto"
+    >
+      <div className="mx-auto flex w-full max-w-[768px] flex-col gap-5 px-4 py-6">
+        <header className="flex flex-col gap-1">
+          <h1
+            ref={(element) => {
+              headingRef.current = element
+              headingFocusRef.current = element
+            }}
+            tabIndex={-1}
+            className="text-lg font-semibold outline-none"
+          >
+            {t("library.title")}
+          </h1>
+          <p className="text-sm text-muted">{t("library.description")}</p>
+        </header>
+
+        <p
+          {...statusProps}
+          role="status"
+          aria-live="polite"
+          data-testid="library-status"
+          className="min-h-5 text-sm text-muted outline-none"
+        >
+          {status === "loading" ? t("library.loading") : ""}
+        </p>
+
+        {status === "loading" ? (
+          <LibrarySkeleton testId="library-loading" variant="rows" />
+        ) : status === "error" ? (
+          <LibraryError
+            message={t("library.loadFailed")}
+            retryLabel={t("artifacts.retry")}
+            retryTestId="library-retry"
+            onRetry={retry}
+          />
+        ) : items.length === 0 ? (
+          <LibraryEmpty
+            testId="library-empty"
+            title={t("library.emptyTitle")}
+            body={t("library.emptyBody")}
+          >
+            <Link to="/" data-testid="library-empty-action" className="btn btn-primary btn-sm min-h-[44px]">
+              {t("library.newChat")}
+            </Link>
+          </LibraryEmpty>
+        ) : (
+          <>
+            {groups.documents.length > 0 ? (
+              <ArtifactSection
+                title={t("library.documentsTitle")}
+                testId="library-documents"
+                itemTestId="library-document-item"
+                artifacts={groups.documents}
+              />
+            ) : null}
+
+            {groups.images.length > 0 ? (
+              <div className="flex flex-col gap-2">
+                <ImageGallery artifacts={groups.images} viewerReturnTo="/library" />
+                <Link
+                  to="/images"
+                  data-testid="library-view-all-images"
+                  className="inline-flex min-h-[44px] items-center text-sm underline-offset-2 hover:underline"
+                >
+                  {t("library.viewAllImages")}
+                </Link>
+              </div>
+            ) : null}
+
+            {groups.files.length > 0 ? (
+              <ArtifactSection
+                title={t("library.filesTitle")}
+                testId="library-files"
+                itemTestId="library-file-item"
+                artifacts={groups.files}
+              />
+            ) : null}
+          </>
+        )}
+      </div>
+    </div>
+  )
+}
+
+/** One ruled document/file section: metadata rows linking to the viewer. */
+function ArtifactSection({
+  title,
+  testId,
+  itemTestId,
+  artifacts,
+}: {
+  title: string
+  testId: string
+  itemTestId: string
+  artifacts: ArtifactResponse[]
+}) {
+  const t = useT()
+  const { locale } = useI18n()
+  return (
+    <section data-testid={testId} className="flex flex-col gap-2">
+      <h2 className="text-sm font-semibold">{title}</h2>
+      <ul className="flex flex-col gap-1.5">
+        {artifacts.map((artifact) => {
+          const size = formatBytes(artifact.bytes, locale)
+          const date = formatArtifactDate(artifact.createdAt, locale)
+          return (
+            <li key={artifact.id}>
+              <Link
+                to={`/artifacts/${artifact.id}`}
+                state={{ from: "/library" }}
+                data-focus-artifact={artifact.id}
+                onClick={() => saveFocusArtifact(LIBRARY_FOCUS_KEY, artifact.id)}
+                data-testid={itemTestId}
+                aria-label={t("artifacts.openMeta", { title: artifact.title, size, date })}
+                className="flex flex-col gap-1 rounded-row border border-subtle bg-surface px-3 py-2 hover:bg-hover focus-visible:bg-hover"
+              >
+                <span data-testid="artifact-title" className="truncate text-sm font-medium">
+                  {artifact.title}
+                </span>
+                <span data-testid="artifact-meta" className="text-xs text-muted">
+                  {t("artifacts.meta", { size, date })}
+                </span>
+              </Link>
+            </li>
+          )
+        })}
+      </ul>
+    </section>
+  )
+}

@@ -479,8 +479,13 @@ msgstr "Already deleted"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
-msgid "artifacts.emptyBody"
-msgstr "An artifact appears here once the agent writes one with the app tool."
+msgid "images.emptyBody"
+msgstr "An image appears here once the agent writes one."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "library.emptyBody"
+msgstr "An item appears here once the agent writes one."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -643,26 +648,6 @@ msgid "artifacts.draftLabel"
 msgstr "Artifact result"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/artifacts.ts
-msgid "artifacts.title"
-msgstr "Artifacts"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/artifacts.ts
-msgid "artifacts.listLabel"
-msgstr "Artifacts"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/shell.ts
-msgid "nav.artifacts"
-msgstr "Artifacts"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/artifacts.ts
-msgid "artifacts.loadFailed"
-msgstr "Artifacts could not be loaded."
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.toolMode.ask"
 msgstr "Ask first"
@@ -754,8 +739,13 @@ msgstr "Back to {title}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
-msgid "artifacts.back"
-msgstr "Back to artifacts"
+msgid "images.back"
+msgstr "Back to images"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "library.back"
+msgstr "Back to library"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -1083,13 +1073,13 @@ msgid "memory.filter.clear"
 msgstr "Clear filters"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "composer.addMenuClose"
+#: src/i18n/messages/apps.ts
+msgid "apps.toolRun.close"
 msgstr "Close"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRun.close"
+#: src/i18n/messages/chat.ts
+msgid "composer.addMenuClose"
 msgstr "Close"
 
 #. js-lingui-explicit-id
@@ -1748,6 +1738,11 @@ msgid "install.dismiss"
 msgstr "Dismiss"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "library.documentsTitle"
+msgstr "Documents"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.documents"
 msgstr "Documents"
@@ -2008,6 +2003,11 @@ msgid "tasks.schedules.every"
 msgstr "Every: {text}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "library.description"
+msgstr "Everything your agent has written: documents, images and files."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.ruleResourceHint"
 msgstr "Exact resource or pattern, for example a path glob. Empty means any resource."
@@ -2118,6 +2118,11 @@ msgid "artifacts.kind.file"
 msgstr "File"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "library.filesTitle"
+msgstr "Files"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/files.ts
 msgid "files.title"
 msgstr "Files"
@@ -2194,11 +2199,6 @@ msgstr "Go to apps"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/palette.ts
-msgid "palette.action.artifacts"
-msgstr "Go to artifacts"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/palette.ts
 msgid "palette.action.chat"
 msgstr "Go to chat"
 
@@ -2206,6 +2206,11 @@ msgstr "Go to chat"
 #: src/i18n/messages/palette.ts
 msgid "palette.action.code"
 msgstr "Go to code"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/palette.ts
+msgid "palette.action.library"
+msgstr "Go to library"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/palette.ts
@@ -2258,11 +2263,6 @@ msgid "settings.hostReachable"
 msgstr "Host reachable"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/artifacts.ts
-msgid "artifacts.description"
-msgstr "HTML documents your agent has written. Each one runs sandboxed on a separate origin."
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.add.urlHint"
 msgstr "HTTPS anywhere, or HTTP to a loopback or private-network address."
@@ -2306,6 +2306,21 @@ msgstr "Image gallery"
 #: src/i18n/messages/chat.ts
 msgid "chat.capabilityImage"
 msgstr "Image input"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "images.title"
+msgstr "Images"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "images.loadFailed"
+msgstr "Images could not be loaded."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "images.description"
+msgstr "Images your agent has written. Open one to view it in the viewer."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -2408,6 +2423,21 @@ msgid "apps.add.nameHint"
 msgstr "Letters, digits, '-' and '_' only; up to 64 characters."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "library.title"
+msgstr "Library"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shell.ts
+msgid "nav.library"
+msgstr "Library"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "library.loadFailed"
+msgstr "Library could not be loaded."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.themeLight"
 msgstr "Light"
@@ -2438,11 +2468,6 @@ msgid "artifacts.viewerLoading"
 msgstr "Loading artifact…"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/artifacts.ts
-msgid "artifacts.loading"
-msgstr "Loading artifacts…"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "session.loading"
 msgstr "Loading chats…"
@@ -2451,6 +2476,16 @@ msgstr "Loading chats…"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.eventsLoading"
 msgstr "Loading events…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "images.loading"
+msgstr "Loading images…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "library.loading"
+msgstr "Loading library…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -2723,11 +2758,6 @@ msgid "palette.copyUnavailable"
 msgstr "No answer to copy yet"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/artifacts.ts
-msgid "artifacts.emptyTitle"
-msgstr "No artifacts yet"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.jobs.empty"
 msgstr "No background jobs right now."
@@ -2771,6 +2801,16 @@ msgstr "No custom rules yet."
 #: src/i18n/messages/settings.ts
 msgid "settings.fallbackUnconfigured"
 msgstr "No fallback chain is configured."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "images.emptyTitle"
+msgstr "No images yet"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "library.emptyTitle"
+msgstr "No library items yet"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -2991,6 +3031,11 @@ msgstr "Only when told (explicit-only)"
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.open"
 msgstr "Open {title}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "artifacts.openMeta"
+msgstr "Open {title}, {size}, {date}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -4181,6 +4226,11 @@ msgstr "Stale"
 #: src/i18n/messages/settings.ts
 msgid "settings.instructionsHint"
 msgstr "Standing preferences for this agent, applied across chats. They never override the host's safety rules."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "library.newChat"
+msgstr "Start a new chat"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
@@ -5451,6 +5501,11 @@ msgstr "Variant: {variant}"
 #: src/i18n/messages/settings.ts
 msgid "settings.version"
 msgstr "Version"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "library.viewAllImages"
+msgstr "View all images"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts

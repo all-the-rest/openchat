@@ -161,8 +161,8 @@ describe("sidebar drawer", () => {
   })
 })
 
-describe("sidebar artifacts entry", () => {
-  it("links to /artifacts when the host reports the artifact surface", async () => {
+describe("sidebar library entry", () => {
+  it("links to /library when the host reports the artifact surface", async () => {
     stubViewport(true)
     mocks.info.mockResolvedValue({
       code: { configured: true, expectedVersion: "2" },
@@ -172,10 +172,7 @@ describe("sidebar artifacts entry", () => {
     renderShell()
 
     const nav = screen.getByRole("navigation", { name: "Main navigation" })
-    expect(await within(nav).findByTestId("nav-artifacts")).toHaveAttribute(
-      "href",
-      "/artifacts",
-    )
+    expect(await within(nav).findByTestId("nav-library")).toHaveAttribute("href", "/library")
   })
 
   it("hides the entry when artifact storage is not configured", async () => {
@@ -191,7 +188,7 @@ describe("sidebar artifacts entry", () => {
       expect(screen.getByTestId("artifacts-availability")).toHaveTextContent("false"),
     )
     expect(screen.getByTestId("nav-search")).toBeInTheDocument()
-    expect(screen.queryByTestId("nav-artifacts")).toBeNull()
+    expect(screen.queryByTestId("nav-library")).toBeNull()
   })
 })
 

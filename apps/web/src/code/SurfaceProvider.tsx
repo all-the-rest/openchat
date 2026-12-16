@@ -30,7 +30,7 @@ export interface SurfaceValue {
   appsAvailable: boolean | null
   /**
    * `artifacts.available` from `/api/info`; `null` until it answered. False
-   * hides the `/artifacts` entry and redirects both routes home.
+   * hides the `/library` entry and redirects the library routes home.
    */
   artifactsAvailable: boolean | null
   /**

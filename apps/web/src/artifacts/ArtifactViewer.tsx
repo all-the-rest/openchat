@@ -1,6 +1,6 @@
 import { artifactKind } from "@openchat/contracts/artifacts/mime"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Link, useParams } from "react-router-dom"
+import { Link, useLocation, useParams } from "react-router-dom"
 import { api } from "../api/client"
 import { ErrorBanner } from "../components/ErrorBanner"
 import { useI18n, useT } from "../i18n/provider"
@@ -46,6 +46,16 @@ export function ArtifactViewer({
   const { locale } = useI18n()
   const { theme } = useTheme()
   const { id = "" } = useParams<{ id: string }>()
+  const location = useLocation()
+
+  // The seat that opened this viewer (#83): gallery and library links record
+  // it in router state, and the back affordances below return there (the
+  // page then restores its saved scroll). Anything else — a deep link, a
+  // chat card — falls back to `/library`. Browser Back needs no state: the
+  // history entry itself carries it.
+  const returnTo =
+    (location.state as { from?: unknown } | null)?.from === "/images" ? "/images" : "/library"
+  const backLabel = returnTo === "/images" ? t("images.back") : t("library.back")
 
   const [epoch, setEpoch] = useState(0)
   const [present, setPresent] = useState(false)
@@ -159,8 +169,8 @@ export function ArtifactViewer({
       </div>
     ) : phase === "missing" ? (
       <Panel title={t("artifacts.missingTitle")} body={t("artifacts.missingBody")} alert>
-        <Link to="/artifacts" className="btn btn-sm">
-          {t("artifacts.back")}
+        <Link to={returnTo} className="btn btn-sm">
+          {backLabel}
         </Link>
       </Panel>
     ) : phase === "error" ? (
@@ -168,8 +178,8 @@ export function ArtifactViewer({
         <button type="button" onClick={doc.reload} className="btn btn-primary btn-sm">
           {t("artifacts.retry")}
         </button>
-        <Link to="/artifacts" className="btn btn-outline btn-sm">
-          {t("artifacts.back")}
+        <Link to={returnTo} className="btn btn-outline btn-sm">
+          {backLabel}
         </Link>
       </Panel>
     ) : frameFailed || !meta ? (
@@ -182,8 +192,8 @@ export function ArtifactViewer({
         >
           {t("artifacts.reload")}
         </button>
-        <Link to="/artifacts" className="btn btn-outline btn-sm">
-          {t("artifacts.back")}
+        <Link to={returnTo} className="btn btn-outline btn-sm">
+          {backLabel}
         </Link>
       </Panel>
     ) : artifactKind(meta.mime) === "image" ? (
@@ -234,6 +244,8 @@ export function ArtifactViewer({
             downloading={downloading}
             canPresent={phase === "ready" && !frameFailed && verified}
             presentRef={presentRef}
+            backTo={returnTo}
+            backLabel={backLabel}
             onDownload={() => void download()}
             onReset={reset}
             onPresent={() => {

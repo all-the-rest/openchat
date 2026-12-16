@@ -238,8 +238,8 @@ export function SessionSidebar({
           ) : null}
           {artifactsAvailable ? (
             <NavLink
-              to="/artifacts"
-              data-testid="nav-artifacts"
+              to="/library"
+              data-testid="nav-library"
               onClick={() => onNavigate?.()}
               className={({ isActive }) =>
                 `flex items-center gap-2 rounded-row px-2 py-1.5 text-sm ${
@@ -248,7 +248,7 @@ export function SessionSidebar({
               }
             >
               <ArtifactsIcon className="size-4" />
-              {t("nav.artifacts")}
+              {t("nav.library")}
             </NavLink>
           ) : null}
         </div>

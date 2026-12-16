@@ -22,7 +22,7 @@ export const palette = {
   "palette.action.chat": msg({ id: "palette.action.chat", message: "Go to chat" }),
   "palette.action.settings": msg({ id: "palette.action.settings", message: "Go to settings" }),
   "palette.action.apps": msg({ id: "palette.action.apps", message: "Go to apps" }),
-  "palette.action.artifacts": msg({ id: "palette.action.artifacts", message: "Go to artifacts" }),
+  "palette.action.library": msg({ id: "palette.action.library", message: "Go to library" }),
   "palette.action.code": msg({ id: "palette.action.code", message: "Go to code" }),
   "palette.action.copyAnswer": msg({ id: "palette.action.copyAnswer", message: "Copy current answer" }),
   "palette.copyUnavailable": msg({ id: "palette.copyUnavailable", message: "No answer to copy yet" }),

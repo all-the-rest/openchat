@@ -153,9 +153,9 @@ describe("artifact viewer", () => {
       screen.getByText("It may have been deleted. The list shows what is still stored."),
     ).toBeInTheDocument()
     expect(screen.queryByTestId("artifact-frame")).toBeNull()
-    const backLinks = screen.getAllByRole("link", { name: "Back to artifacts" })
+    const backLinks = screen.getAllByRole("link", { name: "Back to library" })
     expect(backLinks.length).toBeGreaterThan(0)
-    for (const link of backLinks) expect(link).toHaveAttribute("href", "/artifacts")
+    for (const link of backLinks) expect(link).toHaveAttribute("href", "/library")
   })
 
   it("reports a failed metadata read and retries it", async () => {
@@ -339,5 +339,43 @@ describe("artifact URL freshness", () => {
     expect(needsFreshURL(new Date(now + 59_000).toISOString(), now)).toBe(true)
     expect(needsFreshURL(new Date(now + 61_000).toISOString(), now)).toBe(false)
     expect(needsFreshURL("not a date", now)).toBe(true)
+  })
+})
+
+describe("viewer return seat from router state", () => {
+  function renderViewerFrom(state: unknown) {
+    return render(
+      <ThemeProvider initialTheme="dark">
+        <I18nProvider initialLocale="en">
+          <MemoryRouter initialEntries={[{ pathname: `/artifacts/${ID}`, state }]}>
+            <Routes>
+              <Route path="/artifacts/:id" element={<ArtifactViewer />} />
+              <Route path="/library" element={<p>library seat</p>} />
+              <Route path="/images" element={<p>images seat</p>} />
+            </Routes>
+          </MemoryRouter>
+        </I18nProvider>
+      </ThemeProvider>,
+    )
+  }
+
+  // Every back affordance (chrome + error panel) must stay on an app seat:
+  // only the exact "/images" state returns there, everything forged falls
+  // back to "/library" — never an off-app or script URL.
+  const forgedStates: Array<[string, unknown, string, string]> = [
+    ["an https URL", { from: "https://evil.example/phish" }, "/library", "Back to library"],
+    ["a protocol-relative URL", { from: "//evil.example" }, "/library", "Back to library"],
+    ["a javascript URL", { from: "javascript:alert(1)" }, "/library", "Back to library"],
+    ["a non-string value", { from: 42 }, "/library", "Back to library"],
+    ["the images seat", { from: "/images" }, "/images", "Back to images"],
+  ]
+
+  it.each(forgedStates)("maps %s state to %s", async (_label, state, href, label) => {
+    mocks.artifact.mockRejectedValue(new ApiError(404, "Unknown artifact", "artifacts_unknown"))
+    renderViewerFrom(state)
+
+    const backLinks = await screen.findAllByRole("link", { name: label })
+    expect(backLinks.length).toBeGreaterThan(0)
+    for (const link of backLinks) expect(link).toHaveAttribute("href", href)
   })
 })

@@ -31,7 +31,7 @@ function ItemIcon({ action }: { action: PaletteAction | undefined }) {
       return <SettingsIcon className={className} />
     case "apps":
       return <AppsIcon className={className} />
-    case "artifacts":
+    case "library":
       return <ArtifactsIcon className={className} />
     case "code":
       return <ToolIcon className={className} />

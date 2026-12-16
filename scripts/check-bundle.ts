@@ -48,7 +48,8 @@ export const LAZY_ROUTES = [
   "src/search/SearchPage.tsx",
   "src/code/CodePage.tsx",
   "src/apps/AppsPage.tsx",
-  "src/artifacts/ArtifactsPage.tsx",
+  "src/artifacts/LibraryPage.tsx",
+  "src/artifacts/ImagesPage.tsx",
   "src/artifacts/ArtifactViewer.tsx",
   "src/pages/MemoryPage.tsx",
 ]

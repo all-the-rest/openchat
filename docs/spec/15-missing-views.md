@@ -221,6 +221,16 @@ viewer opens from a thumbnail and back restores scroll position.
 reference vocabulary) is `OPEN` until an image provider is configured
 (spec 01 open question). No placeholder page.
 
+Wave F11 ships `/library` and `/images` (`docs/implementation/46-library-images.md`):
+one artifacts read partitioned by the sniffed MIME kind (documents = HTML/PDF,
+images = trusted signed images, files = the rest), the embedded gallery
+component reused as the `/images` seat, `/artifacts` redirecting to `/library`
+(the viewer route is unchanged), and per-page container scroll restoration
+(session storage) so the viewer round trip lands back at the same position.
+The `/images` empty state's primary action goes to `/library` (its parent
+seat), whose own empty primary goes to `/`; an image-generation view remains
+blocked above.
+
 ## MV-08 — Prompt-based schedule creation (addition to `/tasks`)
 
 **View:** creation composer on `/tasks`. Evidence: OBS-042 (reference

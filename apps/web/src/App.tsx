@@ -1,5 +1,6 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom"
 import { lazy, Suspense, type ReactNode } from "react"
+import { ArtifactsAlias, ImagesPage, LibraryPage } from "./artifacts/LibraryRoutes"
 import {
   AgentsSettings,
   AppearanceSettings,
@@ -33,9 +34,6 @@ const SearchPage = lazy(() =>
   import("./search/SearchPage").then((m) => ({ default: m.SearchPage })),
 )
 const AppsPage = lazy(() => import("./apps/AppsPage").then((m) => ({ default: m.AppsPage })))
-const ArtifactsPage = lazy(() =>
-  import("./artifacts/ArtifactsPage").then((m) => ({ default: m.ArtifactsPage })),
-)
 const ArtifactViewer = lazy(() =>
   import("./artifacts/ArtifactViewer").then((m) => ({ default: m.ArtifactViewer })),
 )
@@ -133,9 +131,10 @@ export function AppsRoute() {
 }
 
 /**
- * `/artifacts` and `/artifacts/:id` exist only when `/api/info` reports the
- * artifact surface. An unconfigured deployment has no entry and no route: a
- * direct visit falls back to chat, exactly like `/apps`.
+ * `/library`, `/images`, the `/artifacts` alias and `/artifacts/:id` exist
+ * only when `/api/info` reports the artifact surface. An unconfigured
+ * deployment has no entry and no route: a direct visit falls back to chat,
+ * exactly like `/apps`.
  */
 export function ArtifactsRoute({ children }: { children: ReactNode }) {
   const { artifactsAvailable } = useSurface()
@@ -318,12 +317,34 @@ function AppRoutes() {
           }
         />
         <Route
-          path="/artifacts"
+          path="/library"
           element={
             <ArtifactsRoute>
               <LazyRoute>
-                <ArtifactsPage />
+                <LibraryPage />
               </LazyRoute>
+            </ArtifactsRoute>
+          }
+        />
+        <Route
+          path="/images"
+          element={
+            <ArtifactsRoute>
+              <LazyRoute>
+                <ImagesPage />
+              </LazyRoute>
+            </ArtifactsRoute>
+          }
+        />
+        {/* Pre-#83 vocabulary: existing `/artifacts` bookmarks and links
+            redirect (replace, query preserved) to the canonical `/library`
+            instead of breaking. The viewer route below keeps its
+            `/artifacts/:id` address, so document links never change. */}
+        <Route
+          path="/artifacts"
+          element={
+            <ArtifactsRoute>
+              <ArtifactsAlias />
             </ArtifactsRoute>
           }
         />

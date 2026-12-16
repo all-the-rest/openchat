@@ -233,14 +233,14 @@ export function AppBarMenu({ className = "" }: { className?: string }) {
 
           {artifactsAvailable === true ? (
             <Link
-              to="/artifacts"
+              to="/library"
               role="menuitem"
-              data-testid="menu-artifacts"
+              data-testid="menu-library"
               onClick={() => close(false)}
               className={ITEM}
             >
               <ArtifactsIcon className="size-4 shrink-0" />
-              {t("nav.artifacts")}
+              {t("nav.library")}
             </Link>
           ) : null}
 

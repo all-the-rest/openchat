@@ -76,7 +76,7 @@ function renderShell() {
                 <Route path="/search" element={<p>search page</p>} />
                 <Route path="/apps" element={<p>apps page</p>} />
                 <Route path="/worktrees" element={<p>worktrees page</p>} />
-                <Route path="/artifacts" element={<p>artifacts page</p>} />
+                <Route path="/library" element={<p>library page</p>} />
                 <Route path="/c/:sessionId" element={<p>chat page</p>} />
                 <Route path="/code" element={<p>code page</p>} />
               </Route>
@@ -329,7 +329,7 @@ describe("app bar menu entries", () => {
     expect(within(menu).getByTestId("menu-new-chat")).toBeInTheDocument()
   })
 
-  it("opens the artifact list and closes the menu", async () => {
+  it("opens the library and closes the menu", async () => {
     stubViewport(false)
     mocks.info.mockResolvedValue({
       code: { configured: true, expectedVersion: "2.3.0" },
@@ -340,12 +340,12 @@ describe("app bar menu entries", () => {
     renderShell()
 
     const menu = await openMenu(user)
-    await user.click(within(menu).getByTestId("menu-artifacts"))
-    expect(screen.getByTestId("location")).toHaveTextContent("/artifacts")
+    await user.click(within(menu).getByTestId("menu-library"))
+    expect(screen.getByTestId("location")).toHaveTextContent("/library")
     expect(screen.queryByRole("menu")).toBeNull()
   })
 
-  it("hides the Artifacts entry when storage is not configured", async () => {
+  it("hides the Library entry when storage is not configured", async () => {
     stubViewport(false)
     const user = userEvent.setup()
     renderShell()
@@ -353,7 +353,7 @@ describe("app bar menu entries", () => {
     await waitFor(() => expect(mocks.info).toHaveBeenCalled())
     const menu = await openMenu(user)
 
-    expect(within(menu).queryByTestId("menu-artifacts")).toBeNull()
+    expect(within(menu).queryByTestId("menu-library")).toBeNull()
   })
 
   it("creates a chat like the sidebar's New chat and closes", async () => {

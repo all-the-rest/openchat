@@ -18,7 +18,7 @@ test("an image artifact appears as a card and opens the viewer", async ({ page }
   const external = guardExternalRequests(page)
   await page.goto("/")
   await login(page)
-  await page.getByTestId("nav-artifacts").click()
+  await page.getByTestId("nav-library").click()
 
   const gallery = page.getByTestId("artifact-gallery")
   await expect(gallery).toBeVisible()
@@ -34,6 +34,11 @@ test("an image artifact appears as a card and opens the viewer", async ({ page }
   await expect(image).toBeVisible()
   await expect(image).toHaveAttribute("src", SIGNED_IMAGE)
   await expect(page.getByTestId("artifact-card-download")).toBeVisible()
+
+  // Back returns to the seat it was opened from (#83): the library here.
+  await page.getByTestId("artifact-back").click()
+  await expect(page).toHaveURL(/\/library$/)
+  await expect(page.getByTestId("artifact-gallery")).toBeVisible()
   expect(external).toEqual([])
 })
 

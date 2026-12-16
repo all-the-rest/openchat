@@ -141,6 +141,9 @@ describe("image gallery", () => {
     const link = screen.getByRole("link", { name: "Open Quarterly chart" })
     expect(link).toHaveAttribute("href", `/artifacts/${ID}`)
     expect(screen.getByTestId("artifact-gallery-image")).toHaveAttribute("loading", "lazy")
+    // Stable tile box (#83): the fixed aspect keeps late loads from shifting the grid.
+    expect(screen.getByTestId("artifact-gallery-image").className).toContain("aspect-[4/3]")
+    expect(screen.getByTestId("artifact-gallery-image").className).toContain("object-cover")
   })
 
   it("renders nothing without image artifacts", () => {

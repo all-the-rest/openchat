@@ -25,7 +25,7 @@ export const shell = {
   "nav.search": msg({ id: "nav.search", message: "Search" }),
   "nav.apps": msg({ id: "nav.apps", message: "Apps" }),
   "nav.worktrees": msg({ id: "nav.worktrees", message: "Worktrees" }),
-  "nav.artifacts": msg({ id: "nav.artifacts", message: "Artifacts" }),
+  "nav.library": msg({ id: "nav.library", message: "Library" }),
   "nav.settings": msg({ id: "nav.settings", message: "Settings" }),
   "nav.approvals": msg({ id: "nav.approvals", message: "Approvals" }),
   "api.tooManySeconds": msg({

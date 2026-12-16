@@ -50,6 +50,8 @@ export function ViewerChrome({
   downloading,
   canPresent,
   presentRef,
+  backTo,
+  backLabel,
   onDownload,
   onReset,
   onPresent,
@@ -62,6 +64,9 @@ export function ViewerChrome({
   downloading: boolean
   canPresent: boolean
   presentRef: RefObject<HTMLButtonElement | null>
+  /** Seat the viewer was opened from (`/library` by default, `/images` from the gallery). */
+  backTo: string
+  backLabel: string
   onDownload(): void
   onReset(): void
   onPresent(): void
@@ -69,8 +74,8 @@ export function ViewerChrome({
   const t = useT()
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-subtle px-3 py-2">
-      <Link to="/artifacts" data-testid="artifact-back" className="btn btn-ghost btn-sm">
-        {t("artifacts.back")}
+      <Link to={backTo} data-testid="artifact-back" className="btn btn-ghost btn-sm">
+        {backLabel}
       </Link>
       <div className="min-w-0 flex-1">
         <h1 className="truncate text-sm font-semibold">{title ?? t("artifacts.viewerTitle")}</h1>

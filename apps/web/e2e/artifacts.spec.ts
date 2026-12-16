@@ -9,9 +9,10 @@ import {
 import { guardExternalRequests, login } from "./helpers"
 
 /**
- * `/artifacts` against the real artifact host and one deterministic document
- * seeded into the store before both servers start. Nothing here writes to the
- * store, so the two tests can run in parallel with the rest of the suite.
+ * `/library` (the `/artifacts` alias's target since #83) against the real
+ * artifact host and deterministic documents seeded into the store before
+ * both servers start. Nothing here writes to the store, so the two tests can
+ * run in parallel with the rest of the suite.
  */
 const VIEWER_URL = `/artifacts/${E2E_ARTIFACT_ID}`
 const SIGNED_URL = new RegExp(
@@ -26,10 +27,12 @@ test("lists the seeded artifact, opens it sandboxed and downloads its bytes", as
   await page.goto("/")
   await login(page)
 
-  await page.getByTestId("nav-artifacts").click()
-  await expect(page).toHaveURL(/\/artifacts$/)
-  await expect(page.getByRole("heading", { level: 1, name: "Artifacts" })).toBeVisible()
-  await expect(page.getByTestId("artifact-item")).toHaveCount(3)
+  await page.getByTestId("nav-library").click()
+  await expect(page).toHaveURL(/\/library$/)
+  await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible()
+  // The seeded HTML and PDF are documents; the seeded PNG sits in the gallery.
+  await expect(page.getByTestId("library-document-item")).toHaveCount(2)
+  await expect(page.getByTestId("artifact-gallery-item")).toHaveCount(1)
 
   await page.getByRole("link", { name: `Open ${E2E_ARTIFACT_TITLE}` }).click()
   await expect(page).toHaveURL(new RegExp(`${VIEWER_URL}$`))

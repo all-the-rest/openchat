@@ -18,7 +18,9 @@
 | `/projects` | Project list |
 | `/projects/:projectId` | Project detail: instructions, files, chats |
 | `/tasks` | Scheduled and background tasks |
-| `/library` | Generated images, files and artifacts |
+| `/library` | Generated images, files and artifacts (unified list; MV-07) |
+| `/images` | Image gallery as its own page (MV-07) |
+| `/artifacts` | Legacy alias: redirects (replace) to `/library` (MV-07); the viewer stays at `/artifacts/:id` |
 | `/settings` | Settings root |
 | `/settings/models` | Model and provider view |
 | `/settings/agents` | Agents and permissions |
@@ -31,6 +33,9 @@
 Artifacts are not an app route. The app shows metadata and embeds a signed URL
 on the separate artifact origin (`/a/<id>?exp=…&sig=…`); it never serves artifact
 HTML from the app origin. The library route lists artifacts and generated media.
+The app's own viewer route remains `/artifacts/:id`; a bare `/artifacts` visit
+redirects to `/library` (MV-07, #83), and `/images` is the gallery seat of the
+same list.
 
 Projects are **deferred** from v1: OpenCode 2.3 exposes no project-creation API
 and v1 runs in a single `WORKSPACE_DIR`. The task board, scheduled tasks,

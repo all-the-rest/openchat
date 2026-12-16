@@ -58,10 +58,10 @@ export function CommandPalette({ open, onClose, onNotice }: CommandPaletteProps)
       { id: "go-settings", kind: "action", action: "settings", label: t("palette.action.settings") },
       { id: "go-apps", kind: "action", action: "apps", label: t("palette.action.apps") },
       {
-        id: "go-artifacts",
+        id: "go-library",
         kind: "action",
-        action: "artifacts",
-        label: t("palette.action.artifacts"),
+        action: "library",
+        label: t("palette.action.library"),
       },
       { id: "go-code", kind: "action", action: "code", label: t("palette.action.code") },
       {
@@ -173,9 +173,9 @@ export function CommandPalette({ open, onClose, onNotice }: CommandPaletteProps)
         onClose()
         navigate("/apps")
         return
-      case "artifacts":
+      case "library":
         onClose()
-        navigate("/artifacts")
+        navigate("/library")
         return
       case "code":
         onClose()
