@@ -216,13 +216,14 @@ export function Composer({
     if (hostUnreachable || offline || uploading) return
     const text = value.trim()
     if (!text || sending) return
+    const submittedValue = value
     setSending(true)
     try {
       await onSend(withAttachmentReferences(text, sessionID ?? "", storedNames))
-      // Sent: the draft and its uploaded chips are consumed. A failure keeps
-      // both, and an errored chip stays until the owner removes it.
+      // Sent: draft and chips are consumed; failure keeps both. Only the
+      // exact sent text is cleared — a draft typed in flight is newer.
       editState.current = null
-      updateValue("")
+      if (valueRef.current === submittedValue) updateValue("")
       clearSent()
       onAttachmentsChanged?.()
     } catch {
@@ -352,7 +353,8 @@ export function Composer({
             data-testid="send"
             onClick={() => void submit()}
             disabled={
-              disabled || offline || hostUnreachable || uploading || value.trim().length === 0
+              disabled || offline || hostUnreachable || uploading || sending ||
+              value.trim().length === 0
             }
             aria-describedby={
               offline

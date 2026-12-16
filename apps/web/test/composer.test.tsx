@@ -1,10 +1,13 @@
-import { render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
 import { Composer } from "../src/chat/Composer"
 import { I18nProvider } from "../src/i18n/provider"
 
-function renderComposer(onSend = vi.fn(async (_text: string) => undefined), onStop = vi.fn()) {
+function renderComposer(
+  onSend = vi.fn(async (_text: string): Promise<void> => undefined),
+  onStop = vi.fn(),
+) {
   render(
     <I18nProvider initialLocale="en">
       <Composer onSend={onSend} onStop={onStop} running={false} />
@@ -46,6 +49,54 @@ describe("Composer", () => {
 
     expect(onSend).not.toHaveBeenCalled()
     expect((textarea as HTMLTextAreaElement).value).toBe("line one\nline two")
+  })
+
+  it("disables send while a send is in flight", async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const onSend = vi.fn((_text: string) => gate)
+    const user = userEvent.setup()
+    renderComposer(onSend)
+    const textarea = screen.getByTestId("composer")
+
+    await user.type(textarea, "first{Enter}")
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith("first"))
+    // Enabled-looking was the bug: the in-flight guard swallowed clicks.
+    expect(screen.getByTestId("send")).toBeDisabled()
+
+    await act(async () => {
+      release()
+    })
+    await waitFor(() => expect((textarea as HTMLTextAreaElement).value).toBe(""))
+  })
+
+  it("keeps text typed during an in-flight send and sends it afterwards", async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const onSend = vi.fn((_text: string) => gate)
+    const user = userEvent.setup()
+    renderComposer(onSend)
+    const textarea = screen.getByTestId("composer")
+
+    await user.type(textarea, "first{Enter}")
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith("first"))
+    fireEvent.change(textarea, { target: { value: "second draft" } })
+
+    await act(async () => {
+      release()
+    })
+
+    // The first send must not wipe the newer draft when it settles.
+    await waitFor(() => expect(screen.getByTestId("send")).toBeEnabled())
+    expect((textarea as HTMLTextAreaElement).value).toBe("second draft")
+
+    await user.click(screen.getByTestId("send"))
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith("second draft"))
+    expect(onSend).toHaveBeenCalledTimes(2)
   })
 
   it("keeps the draft when sending fails", async () => {
