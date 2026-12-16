@@ -149,13 +149,17 @@ export function Composer({
   // External fill (landing suggestion): replace the draft through the same
   // write path as typing, then focus the field. The caret effect below
   // re-parks focus/selection after the value renders; focusing here too
-  // covers filling with the text the field already holds (no value change).
-  // Click/keyboard activation of the suggestion is the invoker, so moving
-  // focus to the textarea is the action's purpose, not a focus steal.
+  // covers filling with the text the field already holds (no value change,
+  // so no caret effect — parking `caretRef` then would leave a stale
+  // position that scrambles the next typed characters). Click/keyboard
+  // activation of the suggestion is the invoker, so moving focus to the
+  // textarea is the action's purpose, not a focus steal.
   useEffect(() => {
     if (!fillRequest || fillNonce.current === fillRequest.nonce) return
     fillNonce.current = fillRequest.nonce
-    caretRef.current = fillRequest.text.length
+    if (fillRequest.text !== valueRef.current) {
+      caretRef.current = fillRequest.text.length
+    }
     updateValue(fillRequest.text)
     const element = textareaRef.current
     if (element) {

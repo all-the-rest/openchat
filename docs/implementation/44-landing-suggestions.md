@@ -106,12 +106,13 @@ already state; the spec wording was aligned in this wave.
 
 ## Bundle
 
-Entry chunk (LandingPage is eager first paint): 326,234 → 327,585 bytes
-(**+1,351**) after the full web build; `check-bundle` passes (limit
-500,000). The growth is the suggestions module, the fill effect and one
-catalogue string in each locale — no new dependency. (`Composer.tsx`
-grew 364 → 392 lines, under the 400-line ratchet ceiling; long-file
-count unchanged at 0, no ratchet rule needed.)
+Entry chunk (LandingPage is eager first paint): 326,234 → 327,608 bytes
+(**+1,374**, including the verifier-round caret fix) after the full web
+build; `check-bundle` passes (limit 500,000). The growth is the
+suggestions module, the fill effect and one catalogue string in each
+locale — no new dependency. (`Composer.tsx` grew 364 → 396 lines, under
+the 400-line ratchet ceiling; long-file count unchanged at 0, no ratchet
+rule needed.)
 
 ## States
 
@@ -150,9 +151,10 @@ count unchanged at 0, no ratchet rule needed.)
   container); tap fills the textarea **and** the stored landing draft,
   focus lands in the textarea, and the create/send path is never called;
   Enter activates natively, fills, focuses, and the filled draft stays
-  editable without sending; accessible names in en and de contain the
-  visible title. Existing `drafts` + `composer` suites pass unmodified
-  (23 tests together with the new file).
+  editable without sending; refilling with the text the draft already
+  holds leaves no stale caret pending (typing stays in order — regression
+  test from the wave verifier's M1); accessible names in en and de contain
+  the visible title. Existing `drafts` + `composer` suites pass unmodified.
 - E2E (`e2e/landing-suggestions.spec.ts`, 2 tests, fake backend):
   at 390 px with touch emulation, rows appear (≤3), the first measures
   ≥52 px high and full-width inside the 16 px insets, no horizontal

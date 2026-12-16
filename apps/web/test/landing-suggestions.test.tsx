@@ -3,7 +3,7 @@ import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { NEW_DRAFT_KEY, readDraft } from "../src/chat/drafts"
+import { NEW_DRAFT_KEY, readDraft, writeDraft } from "../src/chat/drafts"
 import { SurfaceProvider } from "../src/code/SurfaceProvider"
 import { I18nProvider } from "../src/i18n/provider"
 import { LandingPage } from "../src/pages/LandingPage"
@@ -184,6 +184,23 @@ describe("landing suggestions", () => {
 
     await user.type(textarea(), " plus more")
     expect(textarea()).toHaveValue("Keyboard topic plus more")
+    expect(state.create).not.toHaveBeenCalled()
+  })
+
+  it("refilling with the text the draft already holds keeps typing order (verifier M1)", async () => {
+    const user = userEvent.setup()
+    state.sessions = [session({ id: "s1", title: "Keyboard topic", updated: 10 })]
+    // The persisted landing draft already contains the suggestion text, so
+    // the fill changes no value: no caret may be parked for later.
+    writeDraft(NEW_DRAFT_KEY, "Keyboard topic")
+    renderLanding()
+
+    await user.click(await screen.findByTestId("landing-suggestion"))
+    await waitFor(() => expect(textarea()).toHaveValue("Keyboard topic"))
+    expect(document.activeElement).toBe(textarea())
+
+    await user.type(textarea(), "ab")
+    expect(textarea()).toHaveValue("Keyboard topicab")
     expect(state.create).not.toHaveBeenCalled()
   })
 
