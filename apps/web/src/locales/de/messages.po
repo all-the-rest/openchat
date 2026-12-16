@@ -738,6 +738,11 @@ msgid "session.backToParent"
 msgstr "Zurück zu {title}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/files.ts
+msgid "files.panelBack"
+msgstr "Zurück zum Chat"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "images.back"
 msgstr "Zurück zu den Bildern"
@@ -1096,6 +1101,11 @@ msgstr "Chatliste schließen"
 #: src/i18n/messages/palette.ts
 msgid "palette.close"
 msgstr "Befehlspalette schließen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/files.ts
+msgid "files.panelClose"
+msgstr "Dateien schließen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shortcuts.ts
@@ -1733,21 +1743,6 @@ msgid "files.dismiss"
 msgstr "Ausblenden"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/files.ts
-msgid "files.panelTitle"
-msgstr "Dateien in diesem Chat"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/files.ts
-msgid "files.panelClose"
-msgstr "Dateien schließen"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/files.ts
-msgid "files.panelBack"
-msgstr "Zurück zum Chat"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
 msgid "install.dismiss"
 msgstr "Ausblenden"
@@ -2141,6 +2136,11 @@ msgstr "Dateien"
 #: src/i18n/messages/files.ts
 msgid "files.title"
 msgstr "Dateien"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/files.ts
+msgid "files.panelTitle"
+msgstr "Dateien in diesem Chat"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -2716,6 +2716,11 @@ msgstr "Nie"
 #: src/i18n/messages/apps.ts
 msgid "apps.tools.reviewBody"
 msgstr "Neue und geänderte Werkzeuge bleiben deaktiviert, bis du sie freigibst. Die Freigabe schaltet ein Werkzeug nicht ein — aktiviere es separat."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "pwa.shortcutNewChat"
+msgstr "Neuer Chat"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/palette.ts
@@ -3936,6 +3941,11 @@ msgstr "Geplante Arbeit und Hintergrundjobs dieses Arbeitsbereichs."
 #: src/i18n/messages/tasks.ts
 msgid "tasks.schedules"
 msgstr "Zeitpläne"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "pwa.shortcutSearch"
+msgstr "Suche"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts

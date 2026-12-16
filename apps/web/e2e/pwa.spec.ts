@@ -47,11 +47,37 @@ test("installability metadata is served same-origin with the right types", async
     display: string
     theme_color: string
     icons: Array<{ purpose?: string }>
+    shortcuts: Array<{ name: string; url: string; icons: Array<{ src: string; sizes: string }> }>
+    share_target: { action: string; method: string; params: Record<string, string> }
   }
   expect(manifest.name).toBe("OpenChat")
   expect(manifest.display).toBe("standalone")
   expect(manifest.theme_color).toBe("#0f1115")
   expect(manifest.icons.some((icon: { purpose?: string }) => icon.purpose === "maskable")).toBe(true)
+  // Home-screen shortcuts + GET share target (#86), served from the same
+  // committed manifest the install uses.
+  expect(manifest.shortcuts).toEqual([
+    {
+      name: "New chat",
+      short_name: "New chat",
+      url: "/",
+      icons: [{ src: "icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+    },
+    {
+      name: "Search",
+      short_name: "Search",
+      url: "/search",
+      icons: [{ src: "icons/icon-192.png", sizes: "192x192", type: "image/png" }],
+    },
+  ])
+  expect(manifest.share_target).toEqual({
+    action: "/share",
+    method: "GET",
+    params: { title: "title", text: "text", url: "url" },
+  })
+  const shortcutIcon = await page.request.get(`${PWA_ORIGIN}/${manifest.shortcuts[0]?.icons[0]?.src}`)
+  expect(shortcutIcon.ok()).toBe(true)
+  expect(shortcutIcon.headers()["content-type"]).toBe("image/png")
 
   const icon = await page.request.get(`${PWA_ORIGIN}/icons/icon-192.png`)
   expect(icon.ok()).toBe(true)
@@ -59,6 +85,78 @@ test("installability metadata is served same-origin with the right types", async
   const sw = await page.request.get(`${PWA_ORIGIN}/sw.js`)
   expect(sw.ok()).toBe(true)
   expect(sw.headers()["content-type"]).toContain("text/javascript")
+  expect(external).toEqual([])
+})
+
+const SHARE_QUERY =
+  "title=Hello&text=one+two&url=https%3A%2F%2Fexample.com%2Fa%3Fb%3D1"
+const SHARE_DRAFT = "Hello\n\none two\n\nhttps://example.com/a?b=1"
+
+test("share target fills the composer as a draft and never sends (#86)", async ({ page }) => {
+  const external = guardExternalRequests(page)
+  await page.goto("/")
+  await login(page)
+
+  await page.goto(`/share?${SHARE_QUERY}`)
+  // The redirect scrubs the share params onto the landing route…
+  await expect(page).toHaveURL(/\/$/)
+  // …and the content sits in the composer as an editable draft.
+  await expect(page.getByTestId("composer")).toHaveValue(SHARE_DRAFT)
+  // Never auto-sent: sending from the landing page creates a session and
+  // navigates to /c/:id; neither happened.
+  expect(new URL(page.url()).pathname).toBe("/")
+  await expect(page.getByTestId("send")).toBeEnabled()
+
+  // The scrubbed reload keeps the persisted draft (sessionStorage) —
+  // the share state is gone, the content is not re-filled or lost.
+  await page.reload()
+  await expect(page.getByTestId("composer")).toHaveValue(SHARE_DRAFT)
+  expect(new URL(page.url()).pathname).toBe("/")
+  expect(external).toEqual([])
+})
+
+test("unauthenticated share returns through login with content intact (#86)", async ({ page }) => {
+  const external = guardExternalRequests(page)
+  await page.goto(`/share?${SHARE_QUERY}`)
+
+  // ProtectedShell diverts to login; the requested share URL (query
+  // included) is the post-login target.
+  await expect(page.getByTestId("login-user")).toBeVisible()
+  await page.getByTestId("login-user").fill("owner")
+  await page.getByTestId("login-password").fill("test-password")
+  await page.getByTestId("login-submit").click()
+
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByTestId("composer")).toHaveValue(SHARE_DRAFT)
+  expect(new URL(page.url()).pathname).toBe("/")
+  expect(external).toEqual([])
+})
+
+test("empty share lands on the new-chat page with an empty draft (#86)", async ({ page }) => {
+  const external = guardExternalRequests(page)
+  await page.goto("/")
+  await login(page)
+
+  await page.goto("/share")
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByTestId("composer")).toHaveValue("")
+  expect(external).toEqual([])
+})
+
+test("home-screen shortcut urls resolve to their routes (#86)", async ({ page }) => {
+  const external = guardExternalRequests(page)
+  await page.goto("/")
+  await login(page)
+
+  // "Search" shortcut → /search.
+  await page.goto("/search")
+  await expect(page.getByRole("heading", { name: "Search" })).toBeVisible()
+  expect(new URL(page.url()).pathname).toBe("/search")
+
+  // "New chat" shortcut → / (the landing composer).
+  await page.goto("/")
+  await expect(page.getByTestId("composer")).toBeVisible()
+  expect(new URL(page.url()).pathname).toBe("/")
   expect(external).toEqual([])
 })
 

@@ -20,6 +20,7 @@ import { I18nProvider, useT } from "./i18n/provider"
 import { LandingPage } from "./pages/LandingPage"
 import { LoginPage, safeRedirectPath } from "./pages/LoginPage"
 import { NotFoundPage } from "./pages/NotFoundPage"
+import { SharePage } from "./pages/SharePage"
 import { MotionProvider } from "./theme/motion"
 import { ThemeProvider } from "./theme/provider"
 
@@ -220,6 +221,11 @@ function AppRoutes() {
             </SurfaceHome>
           }
         />
+        {/* Web Share Target action (#86): composes the GET parameters
+            into a landing draft and redirects (replace) to `/`. Inside
+            ProtectedShell, so the unauthenticated round trip returns
+            here with the query intact. */}
+        <Route path="/share" element={<SharePage />} />
         <Route
           path="/search"
           element={

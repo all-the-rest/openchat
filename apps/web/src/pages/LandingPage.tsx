@@ -1,5 +1,5 @@
-import { useState } from "react"
-import { useNavigate } from "react-router-dom"
+import { useEffect, useRef, useState } from "react"
+import { useLocation, useNavigate } from "react-router-dom"
 import { Composer } from "../chat/Composer"
 import { CompletionPickers } from "../chat/CompletionPicker"
 import { ConnectionNotice } from "../chat/ConnectionNotice"
@@ -9,6 +9,7 @@ import { ChatHero } from "../components/ChatHero"
 import { ErrorBanner } from "../components/ErrorBanner"
 import { useT } from "../i18n/provider"
 import { FirstRunGate } from "../onboarding/FirstRunGate"
+import { sharedDraftFromState } from "../pwa/share"
 import { LandingSuggestions } from "./LandingSuggestions"
 
 export function LandingPage() {
@@ -19,7 +20,22 @@ export function LandingPage() {
   const [failed, setFailed] = useState(false)
   // Suggestion fills (MV-05): only ever fills the landing draft via the
   // composer's fillRequest — it never creates a session or sends.
-  const [fillRequest, setFillRequest] = useState<{ text: string; nonce: number } | null>(null)
+  // The Web Share Target (#86) arrives the same way: `SharePage`
+  // redirects here with the composed draft in router state, the initial
+  // fillRequest below carries it into the composer, and the effect
+  // scrubs the state so a refresh keeps the (persisted) draft instead of
+  // re-filling the share over later edits.
+  const location = useLocation()
+  const sharedDraftRef = useRef<string | null>(sharedDraftFromState(location.state))
+  const [fillRequest, setFillRequest] = useState<{ text: string; nonce: number } | null>(() =>
+    sharedDraftRef.current ? { text: sharedDraftRef.current, nonce: 1 } : null,
+  )
+
+  useEffect(() => {
+    if (!sharedDraftRef.current) return
+    sharedDraftRef.current = null
+    navigate("/", { replace: true })
+  }, [navigate])
 
   const fillDraft = (text: string) =>
     setFillRequest((current) => ({ text, nonce: (current?.nonce ?? 0) + 1 }))

@@ -738,6 +738,11 @@ msgid "session.backToParent"
 msgstr "Back to {title}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/files.ts
+msgid "files.panelBack"
+msgstr "Back to chat"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "images.back"
 msgstr "Back to images"
@@ -1096,6 +1101,11 @@ msgstr "Close chat list"
 #: src/i18n/messages/palette.ts
 msgid "palette.close"
 msgstr "Close command palette"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/files.ts
+msgid "files.panelClose"
+msgstr "Close files"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shortcuts.ts
@@ -1733,21 +1743,6 @@ msgid "files.dismiss"
 msgstr "Dismiss"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/files.ts
-msgid "files.panelTitle"
-msgstr "Files in this chat"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/files.ts
-msgid "files.panelClose"
-msgstr "Close files"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/files.ts
-msgid "files.panelBack"
-msgstr "Back to chat"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
 msgid "install.dismiss"
 msgstr "Dismiss"
@@ -2141,6 +2136,11 @@ msgstr "Files"
 #: src/i18n/messages/files.ts
 msgid "files.title"
 msgstr "Files"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/files.ts
+msgid "files.panelTitle"
+msgstr "Files in this chat"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -2716,6 +2716,11 @@ msgstr "Never"
 #: src/i18n/messages/apps.ts
 msgid "apps.tools.reviewBody"
 msgstr "New and changed tools stay disabled until you approve them. Approving a tool does not turn it on — enable it separately."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "pwa.shortcutNewChat"
+msgstr "New chat"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/palette.ts
@@ -3936,6 +3941,11 @@ msgstr "Scheduled work and background jobs of this workspace."
 #: src/i18n/messages/tasks.ts
 msgid "tasks.schedules"
 msgstr "Schedules"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "pwa.shortcutSearch"
+msgstr "Search"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts

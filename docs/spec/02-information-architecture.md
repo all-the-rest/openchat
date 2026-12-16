@@ -27,6 +27,7 @@
 | `/settings/connectors` | MCP servers and apps |
 | `/settings/appearance` | Theme, language, accessibility |
 | `/settings/data` | Export, delete, retention |
+| `/share` | Web Share Target action (#86): composes the GET `title`/`text`/`url` params into a landing draft and redirects (replace) to `/`; never auto-sends, never navigates to a shared URL. Inside the protected shell, so an unauthenticated share returns through login with the query intact |
 | `/login` | Login form |
 | `*` (any unmatched in-shell path) | Not-found view at the requested URL (MV-06); never a silent redirect to `/`. Unknown `/settings/*` sub-paths are the exception: they redirect to the settings overview |
 
@@ -209,5 +210,13 @@ settings overview.
 ## Deep links
 
 - Session and message links are stable.
+- Installed-PWA entry points (#86): the manifest `share_target` (GET,
+  `/share`) and the home-screen `shortcuts` ("New chat" → `/`, "Search" →
+  `/search`) are the system-integration equivalents of the native share /
+  app-shortcut entries. Shortcut labels come from the single-language
+  (`en`) manifest and do not localize with the in-app language. Shared
+  text lands only as an editable composer draft — see
+  `docs/implementation/49-share-target.md` for the composition rule, the
+  length bounds and the deferred POST/files leg.
 - Artifact links point to the sandbox origin, never to the app origin.
 - OpenCode settings link is configurable and must not leak the internal URL.

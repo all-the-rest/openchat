@@ -14,6 +14,12 @@ export const pwa = {
     id: "pwa.description",
     message: "A self-hosted workspace for your agent, available offline.",
   }),
+  // Home-screen shortcut labels (#86), sourced into the manifest by
+  // `scripts/pwa-manifest.ts` exactly like `pwa.name` above. The single
+  // `lang: "en"` manifest cannot localize them; the German entries keep
+  // catalog parity only.
+  "pwa.shortcutNewChat": msg({ id: "pwa.shortcutNewChat", message: "New chat" }),
+  "pwa.shortcutSearch": msg({ id: "pwa.shortcutSearch", message: "Search" }),
 
   "offline.title": msg({ id: "offline.title", message: "You are offline" }),
   "offline.hint": msg({

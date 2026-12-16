@@ -2,11 +2,14 @@ import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { describe, expect, it } from "vitest"
+import sharp from "sharp"
 import {
   BACKGROUND_COLOR,
   buildManifest,
   ICON_FILES,
   manifestJson,
+  SHARE_TARGET_ACTION,
+  SHORTCUT_ICON,
   THEME_COLOR,
   type WebAppManifest,
 } from "../../../scripts/pwa-manifest.ts"
@@ -42,6 +45,42 @@ describe("web app manifest", () => {
       expect(icon?.purpose).toBe(spec.purpose === "maskable" ? "maskable" : undefined)
     }
     expect(icons.filter((entry) => entry.purpose === "maskable")).toHaveLength(1)
+  })
+
+  it("declares home-screen shortcuts for New chat and Search on the committed 192px icon (#86)", async () => {
+    const manifest = buildManifest()
+    expect(manifest.shortcuts).toHaveLength(2)
+    expect(manifest.shortcuts[0]).toMatchObject({
+      name: "New chat",
+      short_name: "New chat",
+      url: "/",
+      icons: [{ ...SHORTCUT_ICON }],
+    })
+    expect(manifest.shortcuts[1]).toMatchObject({
+      name: "Search",
+      short_name: "Search",
+      url: "/search",
+      icons: [{ ...SHORTCUT_ICON }],
+    })
+    // The shortcut icon is a committed file at its declared dimensions.
+    const iconPath = join(WEB_DIR, "public", SHORTCUT_ICON.src)
+    const meta = await sharp(readFileSync(iconPath)).metadata()
+    expect(meta.format).toBe("png")
+    expect(meta.width).toBe(192)
+    expect(meta.height).toBe(192)
+    expect(SHORTCUT_ICON.sizes).toBe("192x192")
+  })
+
+  it("declares a GET share_target for title/text/url on the /share action (#86)", () => {
+    const manifest = buildManifest()
+    expect(SHARE_TARGET_ACTION).toBe("/share")
+    expect(manifest.share_target).toEqual({
+      action: "/share",
+      method: "GET",
+      params: { title: "title", text: "text", url: "url" },
+    })
+    // No files param: the POST/multipart leg is deferred (49-share-target.md).
+    expect(manifest.share_target).not.toHaveProperty("files")
   })
 
   it("committed manifest matches the generator byte for byte", () => {

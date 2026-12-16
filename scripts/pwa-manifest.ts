@@ -20,6 +20,32 @@ export interface ManifestIcon {
   purpose?: "any" | "maskable"
 }
 
+/** One home-screen shortcut (`shortcuts[]`): label, target URL, icon(s). */
+export interface ManifestShortcut {
+  name: string
+  short_name: string
+  url: string
+  icons: ManifestIcon[]
+}
+
+/**
+ * The `share_target` (GET form, #86). Chromium appends the registered
+ * `params` values to `action` when the installed PWA is picked from the
+ * OS share sheet. There is deliberately no `files` param: file sharing
+ * requires the POST/multipart form plus a BFF stash for the
+ * unauthenticated round trip, deferred in
+ * `docs/implementation/49-share-target.md`.
+ */
+export interface ShareTarget {
+  action: string
+  method: "GET"
+  params: {
+    title: string
+    text: string
+    url: string
+  }
+}
+
 export interface WebAppManifest {
   name: string
   short_name: string
@@ -32,7 +58,19 @@ export interface WebAppManifest {
   categories: string[]
   lang: string
   icons: ManifestIcon[]
+  shortcuts: ManifestShortcut[]
+  share_target: ShareTarget
 }
+
+/** GET share-target action route (App.tsx `/share`, inside the protected shell). */
+export const SHARE_TARGET_ACTION = "/share"
+
+/** Shortcut icon: the committed 192 px app icon, reused for both shortcuts. */
+export const SHORTCUT_ICON = {
+  src: "icons/icon-192.png",
+  sizes: "192x192",
+  type: "image/png",
+} as const
 
 export const ICON_FILES = [
   { file: "icon-192.png", size: 192, purpose: "any" },
@@ -58,6 +96,29 @@ export function buildManifest(): WebAppManifest {
     theme_color: THEME_COLOR,
     categories: ["productivity", "utilities"],
     lang: "en",
+    // Home-screen long-press shortcuts (#86). The manifest is a single
+    // `lang: "en"` document, so these labels are English only — there is
+    // no per-locale shortcut name; the German catalog entries exist for
+    // parity, not because the installed shortcut localizes.
+    shortcuts: [
+      {
+        name: i18n._("pwa.shortcutNewChat"),
+        short_name: i18n._("pwa.shortcutNewChat"),
+        url: "/",
+        icons: [{ ...SHORTCUT_ICON }],
+      },
+      {
+        name: i18n._("pwa.shortcutSearch"),
+        short_name: i18n._("pwa.shortcutSearch"),
+        url: "/search",
+        icons: [{ ...SHORTCUT_ICON }],
+      },
+    ],
+    share_target: {
+      action: SHARE_TARGET_ACTION,
+      method: "GET",
+      params: { title: "title", text: "text", url: "url" },
+    },
     icons: ICON_FILES.map(({ file, size, purpose }) => ({
       src: `icons/${file}`,
       sizes: `${size}x${size}`,
