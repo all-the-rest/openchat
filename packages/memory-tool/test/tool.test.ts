@@ -24,7 +24,7 @@ describe("tool to op mapping", () => {
       { entries: [{ kind: "preference", text: "t", topic: "food" }] },
       { op: "write", inputs: [{ kind: "preference", text: "t", topic: "food" }], actor: "agent" },
     ],
-    ["mem_update", { updates: [{ id: "m1", status: "superseded" }] }, { op: "update", updates: [{ id: "m1", status: "superseded" }], actor: "agent" }],
+    ["mem_update", { updates: [{ id: "m1", status: "superseded", reason: "replaced" }] }, { op: "update", updates: [{ id: "m1", status: "superseded", reason: "replaced" }], actor: "agent" }],
     ["mem_delete", { ids: ["m1"], reason: "stale" }, { op: "delete", ids: ["m1"], reason: "stale", actor: "agent" }],
     ["mem_prune", { dryRun: true, maxAgeDays: 90 }, { op: "prune", dryRun: true, maxAgeDays: 90, actor: "agent" }],
     ["mem_stats", {}, { op: "stats" }],
@@ -52,6 +52,14 @@ describe("tool to op mapping", () => {
       op: "delete",
       ids: ["m1"],
       reason: "stale",
+      actor: "agent",
+    })
+    expect(buildMemoryOp("mem_update", {
+      updates: [{ id: "m1", text: "Changed", reason: "why" }],
+      actor: "owner",
+    })).toEqual({
+      op: "update",
+      updates: [{ id: "m1", text: "Changed", reason: "why" }],
       actor: "agent",
     })
   })

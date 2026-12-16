@@ -1,7 +1,7 @@
 import { createHash, timingSafeEqual } from "node:crypto"
 import type { Hono } from "hono"
 import {
-  MEMORY_KINDS, MEMORY_STATUS, MEMORY_TRUST,
+  MEMORY_KINDS, MEMORY_REASON_MAX_CHARS, MEMORY_STATUS, MEMORY_TRUST,
   memoryUpdateInputSchema, memoryWriteInputSchema,
 } from "@openchat/contracts"
 import type {
@@ -257,7 +257,7 @@ export function registerMemoryInternalRoute(
   })
 }
 
-const PATCH_FIELDS = ["text", "topic", "tags", "kind", "trust", "status", "confirm"]
+const PATCH_FIELDS = ["text", "topic", "tags", "kind", "trust", "status", "confirm", "reason"]
 
 /** Validates an owner edit; `kind` is accepted for forward compatibility. */
 function validatePatch(body: unknown): Checked<Record<string, unknown>> {
@@ -268,7 +268,7 @@ function validatePatch(body: unknown): Checked<Record<string, unknown>> {
   const error = checkString(body, "text", 8192, false) ?? checkString(body, "topic", 200, false)
     ?? checkStrings(body, "tags", 50, false) ?? checkEnum(body, "kind", MEMORY_KINDS)
     ?? checkEnum(body, "trust", MEMORY_TRUST) ?? checkEnum(body, "status", MEMORY_STATUS)
-    ?? checkBool(body, "confirm", false)
+    ?? checkString(body, "reason", MEMORY_REASON_MAX_CHARS, false) ?? checkBool(body, "confirm", false)
   if (error) return fail(error)
   const parsed = memoryUpdateInputSchema.safeParse({ id: "validate", ...body })
   if (!parsed.success) return fail(invalidMessage(parsed.error))
@@ -300,7 +300,6 @@ export function registerMemoryRoutes(
     // `INDEX.md` on every page load; mutations keep it current.
     return c.json({ facts, audit, index: store.readIndex() })
   })
-
   // Registered before `/:id` so "export" cannot be read as a fact id.
   // The export is windowed like every other read — the loaded current rows
   // (newest 20,000 via `store.facts()`, superseded and deleted included)
@@ -369,8 +368,9 @@ export function registerMemoryRoutes(
     try {
       updated = store.update([update], actor(c))
     } catch (error) {
-      if (error instanceof MemoryStoreFullError) {
-        return jsonError(c, 507, MEMORY_STORE_FULL, MEMORY_STORE_FULL_MESSAGE)
+      if (error instanceof MemoryStoreFullError) return jsonError(c, 507, MEMORY_STORE_FULL, MEMORY_STORE_FULL_MESSAGE)
+      if (error instanceof Error && error.message.startsWith("memory update rejected:")) {
+        return jsonError(c, 400, "invalid_request", error.message)
       }
       throw error
     }

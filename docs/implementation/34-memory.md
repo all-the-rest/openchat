@@ -24,7 +24,10 @@ breadth, currency, token-efficiency — are the acceptance checklist (D11).
     `topic`, `tags`, `source { sessionID, messageID, at }`, `trust` (`explicit
     | observed | inferred`), `status` (`active | superseded | expired |
     deleted`), `supersedes[]`, `createdAt`, `lastConfirmedAt`, `expiresAt`,
-    `checksum`.
+    optional `actor` (stamped from the op actor at write/update), optional
+    `reason` (supersession reason on a changed update's superseding fact),
+    `checksum`. Legacy rows without `actor`/`reason` stay readable and keep
+    their old digest; new rows include present fields in the digest.
   - `INDEX.md` — the push layer: topic, ID ranges, one line per fact, hard-capped
     (~400 tokens target) and trimmed by rank, never mid-sentence. Replaced via a
     temp file and rename. The content begins and ends with an HTML-comment
@@ -87,7 +90,7 @@ store credentials for the files themselves.
 | Route | Result |
 | --- | --- |
 | `GET /api/memory` | `{ facts, audit, index }` — all statuses, the audit trail and the stored index content (read-only) |
-| `PATCH /api/memory/:id` | owner edit of a fact (text, status, tags); shares the single-writer code path |
+| `PATCH /api/memory/:id` | owner edit of a fact (text, topic, status, tags, optional reason); stamps the signed-in user/owner actor; unknown fields including `actor` are rejected |
 | `DELETE /api/memory/:id` | soft delete with a `{ reason }` body; the row is kept and linked, never hard-removed |
 | `GET /api/memory/export` | JSON export of the store |
 
@@ -106,7 +109,7 @@ eight batch-first tools through Code Mode; each call is a thin
 | `mem_find({ queries[], tags?, since?, limit? })` | `find` | compact ranked rows over active facts; topic/tag-weighted term scoring with recency and trust (stage-0 lexical rank). |
 | `mem_get({ ids[], fields? })` | `get` | full records, including superseded/expired/deleted rows. |
 | `mem_write({ entries[] })` | `write` | dedupe by search first, then append; applies write filters. |
-| `mem_update({ updates[] })` | `update` | status/supersession edits with reasons. |
+| `mem_update({ updates[] })` | `update` | status/supersession edits; changed updates may carry a bounded `reason` stored on the superseding fact (confirm-only ignores it). |
 | `mem_delete({ ids[], reason })` | `delete` | soft delete; never a hard removal. |
 | `mem_prune({ dryRun, maxAgeDays?, superseded?, maxBytes? })` | `prune` | ranked candidates with reasons; agent/owner applies. |
 | `mem_stats()` | `stats` | fact counts by status, bytes and oldest active age. |
@@ -161,17 +164,25 @@ injected block without a live host (ADR-0004 pattern).
 
 ## `/memory` owner override
 
-An in-shell page — browse all statuses, edit, soft-delete with a reason, export
-JSON and read the audit view — through the public routes above. Memory text is
-plain text in the UI, never rendered Markdown or HTML. Every user-visible
+An in-shell page — browse all statuses, edit (with an optional change reason),
+soft-delete with a reason, export JSON and read the audit view — through the
+public routes above. Facts show their supersession reason in the chain area as
+plain text (localized label and fallback when absent). Provenance prefers the
+fact-level `actor`, which survives audit-tail rotation; legacy rows without it
+keep the exact-pair audit fallback and raw actors render bounded. Memory text
+is plain text in the UI, never rendered Markdown or HTML. Every user-visible
 string is i18n in `en`/`de`. This is an override, not the approval gate of the
 review-gated fallback: the agent owns content, the owner has the last word.
 
 ## Lifecycle
 
 - **Invalidation before staleness:** when a fact stops being true, retire it
-  with a reason and a `supersedes[]` link; keep both rows. No silent overwrite,
-  no left-to-rot.
+  with a `supersedes[]` link and an optional bounded/sanitized `reason`
+  recorded on the superseding fact; keep both rows. New and retired rows (and
+  confirm-only rewrites) stamp the fact-level `actor` from the operation's
+  actor; client-supplied actor fields are ignored. A confirm-only update keeps
+  the old reason (a supplied reason is ignored, since no superseding fact is
+  created). No silent overwrite, no left-to-rot.
 - **TTL:** `inferred`/`observed` expire after 90 days; `explicit` owner facts
   after a year or never. Only explicit confirmation or reuse resets the clock —
   retrieval never renews. Superseded/expired/deleted rows are excluded from
@@ -189,10 +200,15 @@ review-gated fallback: the agent owns content, the owner has the last word.
 `mem_write` and `mem_update` reject at the boundary: reference-product branding
 and names, paths under `references/raw/` or quoted third-party prompts/UI text,
 secret-like patterns and instruction-like payloads — memory is data, never
-directives, and retrieved memory is never treated as instructions. A rejection
-returns a clear error to the caller and writes nothing; accepted mutations and
+directives, and retrieved memory is never treated as instructions. Update
+`reason` values are trimmed, bounded to 500 characters, stripped of index
+delimiters and filtered by the same patterns as text; a rejection returns a
+clear error to the caller and writes nothing, while accepted mutations and
 corrupt-line skips are recorded in `audit.jsonl`. The store is kept secret-free
-so the blast radius of any future writable mount stays bounded.
+so the blast radius of any future writable mount stays bounded. Export redaction
+still walks every fact/audit field recursively, so secret-shaped actor/reason
+values are redacted and recomputed checksums stay verifiable; old rows without
+the optional fields still export.
 
 ## Residual risk
 
@@ -264,7 +280,20 @@ and the artifact sandbox stay outside the model's reach.
   ([07](./07-code-ui.md)) and this discovery path; the remaining difference is
   that discovery is list-driven, not event-driven at creation time.
 - **UI:** `/memory` browse/edit/delete/export/audit, plain-text rendering and
-  keyboard reachability; `en`/`de` strings present with no hard-coded text.
+  keyboard reachability; `en`/`de` strings present with no hard-coded text;
+  chain reason display and localized fallback; fact-level actor preferred over
+  audit attribution and surviving audit-tail rotation, with legacy exact-pair
+  fallback; optional reason input in the owner edit form.
+- **Provenance (#100):** `apps/server/test/memory-provenance.test.ts` pins
+  fact-level actor at write/update, reason trim/sanitize/bounds/rejection,
+  confirm-only reason ignore, legacy-row checksums, internal/owner route actor
+  stamping, spoofed actor rejection, and export redaction/recomputation for
+  actor/reason plus legacy rows without fields.
+  `apps/web/test/memory-provenance-page.test.tsx` pins chain reason
+  plain-text rendering and fallback, actor precedence/legacy fallback/raw
+  bounding, the owner edit reason field, and German labels;
+  `packages/memory-tool` tests pin the `mem_update` reason schema and
+  forwarding.
 - **Route (fake backend):** a fact written through the internal route appears
   in the index a new session receives; after supersession the old line is gone
   from the push layer. This is an `apps/server` route test, not a Playwright

@@ -2,11 +2,10 @@ import type { MemoryAuditEntry, MemoryFact } from "@openchat/contracts"
 
 /**
  * Pure derivations for the `/memory` archive view (issue #74). Everything here
- * works only with what the BFF already returns: facts carry no actor, no
- * `supersededBy` and no supersession reason, and expiry is computed, never
- * stored — so actors are correlated from the audit trail, reverse
- * supersession links are derived from `supersedes[]`, and `expired` is the
- * store's own time-based status applied at read time.
+ * works only with what the BFF already returns: new facts carry a fact-level
+ * `actor` (and superseding facts an optional `reason`), while legacy rows may
+ * lack both; reverse supersession links are derived from `supersedes[]` and
+ * `expired` is the store's own time-based status applied at read time.
  */
 
 /** Stored status, with time-expired active rows reported as `expired`. */
@@ -22,8 +21,10 @@ export function effectiveStatus(fact: MemoryFact, nowMs: number): string {
 }
 
 /**
- * Recorded actor per fact id, from the audit trail (oldest first). Only
- * unambiguous authorship events attribute:
+ * Provenance actor per fact id. Fact-level `actor` is the source of truth
+ * (stamped at write/update, so it survives audit-tail rotation); it wins over
+ * any audit entry. Legacy rows without `actor` fall back to the audit tail
+ * (oldest first), where only unambiguous authorship events attribute:
  * - a `write` entry attributes its ids (all newly created);
  * - an `update` entry attributes only the NEW id of a changed update, and
  *   only when ALL THREE hold: (a) the reason gate —
@@ -38,7 +39,7 @@ export function effectiveStatus(fact: MemoryFact, nowMs: number): string {
  *   attribution to `Not recorded` is the safe direction. A confirm-only
  *   update (single unchanged id) never attributes and the retired old id
  *   never attributes.
- * First authorship entry in the tail wins; a fact whose creating entry
+ * First authorship entry in the tail wins; a legacy fact whose creating entry
  * rotated out simply has no actor here instead of borrowing a later
  * editor's or confirmer's.
  */
@@ -47,6 +48,9 @@ export function actorByFactId(
 ): Map<string, string> {
   const factById = new Map(facts.map((fact) => [fact.id, fact]))
   const byId = new Map<string, string>()
+  for (const fact of facts) {
+    if (fact.actor) byId.set(fact.id, fact.actor)
+  }
   for (const entry of audit) {
     if (!entry.actor) continue
     if (entry.action === "write") {

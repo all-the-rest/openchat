@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs"
 import { createInterface } from "node:readline"
 import type { Readable, Writable } from "node:stream"
-import { MEMORY_KINDS, MEMORY_STATUS, MEMORY_TRUST } from "@openchat/contracts"
+import { MEMORY_KINDS, MEMORY_REASON_MAX_CHARS, MEMORY_STATUS, MEMORY_TRUST } from "@openchat/contracts"
 
 /**
  * The MCP surface: one stdio server next to OpenCode. It speaks the subset
@@ -118,6 +118,7 @@ const UPDATE_ENTRY = {
     status: { type: "string", enum: [...MEMORY_STATUS] },
     confirm: { type: "boolean" },
     supersedes: STRING_ARRAY,
+    reason: { type: "string", maxLength: MEMORY_REASON_MAX_CHARS },
   },
   required: ["id"],
   additionalProperties: false,
@@ -181,7 +182,7 @@ export const MEMORY_TOOLS: readonly ToolDefinition[] = [
     name: "mem_update",
     title: "Update memory facts",
     description:
-      "Apply a batch of text, topic, status, confirmation and supersession edits. Returns the updated facts. Text and topic pass the same clean-room filters as write.",
+      "Apply a batch of text, topic, status, confirmation and supersession edits. A changed update may include `reason`, stored on the superseding fact; a confirm-only update ignores it. Returns the updated facts. Text, topic and reason pass the same clean-room filters as write.",
     inputSchema: {
       type: "object",
       properties: { updates: { type: "array", items: UPDATE_ENTRY, minItems: 1 } },

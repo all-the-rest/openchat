@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 2949,
-      "reason": "Base floor 2936 at origin/main. #90 adds 13 declared tests (10 draft fallback unit, 1 draft-store unit, 2 E2E); Tear model and propTest declarations are uncounted by scripts/count-tests.ts."
+      "value": 2965,
+      "reason": "#100 adds 16 declared tests: 11 server provenance store/route/export tests, 4 web memory provenance page tests, and 1 memory-tool MCP schema test (existing tool forwarding pins extended)."
     },
     "ui-review-blockers": {
       "value": 0

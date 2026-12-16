@@ -126,6 +126,17 @@ describe("MCP: tools/list", () => {
       expect(tool.name).not.toMatch(/single|all|list_all/)
     }
   })
+
+  it("exposes an optional bounded supersession reason on mem_update", async () => {
+    const response = await handleRpc(rpc("tools/list"), call)
+    const tools = ((response as { result?: { tools?: typeof MEMORY_TOOLS } }).result?.tools ?? [])
+    const update = tools.find((tool) => tool.name === "mem_update")
+    expect(update?.description).toContain("reason")
+    const updates = (update?.inputSchema as {
+      properties?: { updates?: { items?: { properties?: Record<string, unknown> } } }
+    } | undefined)?.properties?.updates
+    expect(updates?.items?.properties?.reason).toEqual({ type: "string", maxLength: 500 })
+  })
 })
 
 describe("MCP: tools/call for all eight tools", () => {

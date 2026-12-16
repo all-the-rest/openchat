@@ -85,7 +85,7 @@ export const memory = {
   "memory.ownNotes.body": msg({
     id: "memory.ownNotes.body",
     message:
-      "Notes the agent keeps for itself are not marked separately in this store, so nothing is listed as an own note here. Each fact shows who recorded it when the audit trail has a record.",
+      "Notes the agent keeps for itself are not marked separately in this store, so nothing is listed as an own note here. Each fact shows who recorded it, taken from the fact itself or, on older rows, from the audit trail.",
   }),
   "memory.ownNotes.deleteAgent": msg({
     id: "memory.ownNotes.deleteAgent",
@@ -130,6 +130,19 @@ export const memory = {
   "memory.chain.supersededBy": msg({
     id: "memory.chain.supersededBy",
     message: "Superseded by",
+  }),
+  "memory.chain.reason": msg({ id: "memory.chain.reason", message: "Reason" }),
+  "memory.chain.reasonNotRecorded": msg({
+    id: "memory.chain.reasonNotRecorded",
+    message: "Not recorded",
+  }),
+  "memory.editReasonLabel": msg({
+    id: "memory.editReasonLabel",
+    message: "Reason for change",
+  }),
+  "memory.editReasonPlaceholder": msg({
+    id: "memory.editReasonPlaceholder",
+    message: "Why is this fact being changed? (optional)",
   }),
   "memory.source.openChat": msg({
     id: "memory.source.openChat",

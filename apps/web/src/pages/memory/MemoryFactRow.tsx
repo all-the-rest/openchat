@@ -54,7 +54,7 @@ function SourceCell({ source }: { source: MemorySource | undefined }) {
 
 interface FactRowProps {
   fact: MemoryFact
-  /** Actor recorded in the audit trail for this fact, when one is present. */
+  /** Resolved provenance actor: fact-level `actor`, else audit-tail fallback. */
   actor: string | undefined
   /** Facts in the loaded set that superseded this one, derived client-side. */
   supersededBy: string[]
@@ -77,6 +77,7 @@ export function MemoryFactRow({ fact, actor, supersededBy, nowMs, onChanged, onD
   const [editing, setEditing] = useState(false)
   const [text, setText] = useState(fact.text)
   const [topic, setTopic] = useState(fact.topic ?? "")
+  const [editReason, setEditReason] = useState("")
   const [deleting, setDeleting] = useState(false)
   const [reason, setReason] = useState("")
   const [busy, setBusy] = useState(false)
@@ -130,9 +131,12 @@ export function MemoryFactRow({ fact, actor, supersededBy, nowMs, onChanged, onD
     try {
       await request<MemoryFact>(`/api/memory/${encodeURIComponent(fact.id)}`, {
         method: "PATCH",
-        body: JSON.stringify({ text, topic }),
+        body: JSON.stringify({
+          text, topic, ...(editReason.trim() ? { reason: editReason.trim() } : {}),
+        }),
       })
       setEditing(false)
+      setEditReason("")
       pendingEditFocus.current = true
       onChanged()
     } catch {
@@ -223,6 +227,18 @@ export function MemoryFactRow({ fact, actor, supersededBy, nowMs, onChanged, onD
               onChange={(event) => setTopic(event.target.value)}
               className="w-full rounded-row border border-subtle bg-surface px-2 py-1 text-sm pointer-coarse:min-h-11"
             />
+            <label htmlFor={`memory-edit-reason-${fact.id}`} className="sr-only">
+              {t("memory.editReasonLabel")}
+            </label>
+            <input
+              id={`memory-edit-reason-${fact.id}`}
+              data-testid="memory-edit-reason"
+              value={editReason}
+              onChange={(event) => setEditReason(event.target.value)}
+              placeholder={t("memory.editReasonPlaceholder")}
+              maxLength={500}
+              className="w-full rounded-row border border-subtle bg-surface px-2 py-1 text-sm pointer-coarse:min-h-11"
+            />
           </div>
         ) : (
           // Plain text only: React escapes children, so no Markdown/HTML runs.
@@ -230,7 +246,7 @@ export function MemoryFactRow({ fact, actor, supersededBy, nowMs, onChanged, onD
             {fact.text}
           </span>
         )}
-        {supersedes.length > 0 || supersededBy.length > 0 ? (
+        {supersedes.length > 0 || supersededBy.length > 0 || fact.reason ? (
           <div data-testid="memory-chain" className="mt-1 flex flex-col gap-1 text-xs text-muted">
             {supersedes.length > 0 ? (
               <span>
@@ -238,6 +254,16 @@ export function MemoryFactRow({ fact, actor, supersededBy, nowMs, onChanged, onD
                 {supersedes.map((id, index) => (
                   <span key={id}>{index > 0 ? " " : null}{chainLink(id, "supersedes")}</span>
                 ))}
+              </span>
+            ) : null}
+            {supersedes.length > 0 || fact.reason ? (
+              <span data-testid="memory-chain-reason">
+                {t("memory.chain.reason")}:{" "}
+                {fact.reason ? (
+                  <span className="whitespace-pre-wrap break-words">{fact.reason}</span>
+                ) : (
+                  t("memory.chain.reasonNotRecorded")
+                )}
               </span>
             ) : null}
             {supersededBy.length > 0 ? (
@@ -283,6 +309,7 @@ export function MemoryFactRow({ fact, actor, supersededBy, nowMs, onChanged, onD
                 aria-label={t("memory.action.cancelEdit", { id: fact.id })}
                 onClick={() => {
                   setEditing(false)
+                  setEditReason("")
                   pendingEditFocus.current = true
                 }}
                 disabled={busy}
@@ -298,7 +325,10 @@ export function MemoryFactRow({ fact, actor, supersededBy, nowMs, onChanged, onD
                 ref={editButtonRef}
                 data-testid="memory-edit"
                 aria-label={t("memory.action.editFact", { id: fact.id })}
-                onClick={() => setEditing(true)}
+                onClick={() => {
+                  setEditReason("")
+                  setEditing(true)
+                }}
                 className="btn btn-ghost btn-xs"
               >
                 {t("memory.edit")}

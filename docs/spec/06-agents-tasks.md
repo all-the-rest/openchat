@@ -276,8 +276,11 @@ Persistent, agent-managed memory across sessions. See
   writes through it.
 - **Record shape:** each fact has a kind (`preference`, `profile`, `project`,
   `decision`, `episode`, `snippet`), trust (`explicit`, `observed`, `inferred`),
-  status (`active`, `superseded`, `expired`, `deleted`), provenance, timestamps
-  and a checksum — not just a string.
+  status (`active`, `superseded`, `expired`, `deleted`), provenance (including
+  an optional fact-level `actor` stamped from the op actor at write/update),
+  timestamps, an optional bounded `reason` on a superseding fact, and a
+  checksum — not just a string. Legacy rows without `actor`/`reason` stay
+  readable and keep their original checksum.
 - **Batch MCP tools:** `mem_index`, `mem_find`, `mem_get`, `mem_write`,
   `mem_update`, `mem_delete`, `mem_prune`, `mem_stats`. All calls go through the
   BFF's `POST /internal/memory` with the shared internal token; thin client, no
@@ -292,12 +295,14 @@ Persistent, agent-managed memory across sessions. See
   never rendered Markdown/HTML. One i18n string set in `en`/`de`.
 - **Archive & provenance (`/memory`):** filterable by kind/trust/status
   (`expired` is derived from `expiresAt`, never stored), topic/tag and search
-  over the loaded rows; per-row actor where the audit trail recorded one
-  (labelled only for vocabularies the backend actually emits, raw and bounded
-  otherwise), source conversation, tags, expiry (`Never` when none) and the
-  supersession chain in both directions, derived from the `supersedes` links.
-  No supersession reason is stored. History is browsable, never silently
-  rewritten: an owner edit supersedes, keeping the old row.
+  over the loaded rows; per-row actor from the fact-level `actor` (audit-tail
+  exact-pair fallback for legacy rows; labelled only for vocabularies the
+  backend actually emits, raw and bounded otherwise), source conversation,
+  tags, expiry (`Never` when none) and the supersession chain in both
+  directions, derived from the `supersedes` links, with the superseding fact's
+  optional `reason` shown as plain text (localized fallback when absent).
+  History is browsable, never silently rewritten: an owner edit supersedes,
+  keeping the old row.
 - **Shared memory, own notes, conversation context:** the page explains the
   three distinctions instead of guessing them. The backend marks no fact as
   the always-on agent's own note (that agent and its delete path are pending
@@ -310,16 +315,20 @@ Persistent, agent-managed memory across sessions. See
   20,000, including superseded and deleted rows) plus the 200-line audit
   tail, filename pinned by tests; secret-like text is redacted recursively
   in fact text/topic/tags/source/supersedes/expiry and audit
-  actor/reason/ids and index lines, and the exported checksum is recomputed
-  over the redacted row.
+  actor/reason/ids and index lines (covering the fact-level `actor`/`reason`
+  too), and the exported checksum is recomputed over the redacted row. Old
+  rows without the optional fields still export.
 - **Prune preview:** the owner can preview prune candidates with reasons
   (dry-run only); applying a prune stays the agent-invoked internal op. The
   weekly prune reminder in the lifecycle below is not shipped.
-- **Lifecycle:** supersede instead of overwrite (old row kept and linked; no
-  reason is stored); TTL 90 days for `inferred`/`observed`, never for
-  `explicit` unless one was supplied; only explicit confirmation renews —
-  retrieval never does; agent-invoked prune (the weekly dry-run reminder is
-  not shipped; a dry-run preview exists on `/memory`); full audit.
+- **Lifecycle:** supersede instead of overwrite (old row kept and linked;
+  changed updates may store a bounded, sanitized `reason` on the superseding
+  fact; confirm-only updates ignore `reason`; actor stamped on written/updated
+  records from the op actor, never from entry fields); TTL 90 days for
+  `inferred`/`observed`, never for `explicit` unless one was supplied; only
+  explicit confirmation renews — retrieval never does; agent-invoked prune
+  (the weekly dry-run reminder is not shipped; a dry-run preview exists on
+  `/memory`); full audit.
 - **L3 is staged, not discarded:** stage 0 BM25 over the fact store plus the
   injected index; stage 1 FTS5 over a redacted transcript export on owner
   sign-off; stage 2 embeddings only on an explicit owner decision. Store, audit,

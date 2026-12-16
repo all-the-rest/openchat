@@ -53,6 +53,10 @@ export interface MemoryFact {
   createdAt: string
   lastConfirmedAt: string
   expiresAt?: string
+  /** Actor stamped from the mutating op (creator / latest update); absent on legacy rows. */
+  actor?: string
+  /** Why a changed update superseded earlier rows; absent on legacy rows and confirm-only updates. */
+  reason?: string
   checksum: string
 }
 
@@ -109,7 +113,12 @@ export interface MemoryUpdateInput {
   status?: MemoryStatus
   confirm?: boolean
   supersedes?: string[]
+  /** Optional supersession reason recorded on the superseding fact (changed updates only). */
+  reason?: string
 }
+
+/** Upper bound for a stored supersession reason (characters). */
+export const MEMORY_REASON_MAX_CHARS = 500
 
 /** Result of regenerating the derived push layer. */
 export interface MemoryIndexResult {
@@ -178,4 +187,5 @@ export const memoryUpdateInputSchema = z.object({
   status: z.enum(MEMORY_STATUS).optional(),
   confirm: z.boolean().optional(),
   supersedes: z.array(z.string()).optional(),
+  reason: z.string().max(MEMORY_REASON_MAX_CHARS).optional(),
 })

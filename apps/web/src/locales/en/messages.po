@@ -3064,6 +3064,11 @@ msgstr "Not reachable"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
+msgid "memory.chain.reasonNotRecorded"
+msgstr "Not recorded"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
 msgid "memory.actor.notRecorded"
 msgstr "Not recorded"
 
@@ -3100,7 +3105,7 @@ msgstr "Note (optional)"
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.ownNotes.body"
-msgstr "Notes the agent keeps for itself are not marked separately in this store, so nothing is listed as an own note here. Each fact shows who recorded it when the audit trail has a record."
+msgstr "Notes the agent keeps for itself are not marked separately in this store, so nothing is listed as an own note here. Each fact shows who recorded it, taken from the fact itself or, on older rows, from the audit trail."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
@@ -3609,8 +3614,18 @@ msgstr "Ready"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
+msgid "memory.chain.reason"
+msgstr "Reason"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
 msgid "memory.audit.reason"
 msgstr "Reason"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.editReasonLabel"
+msgstr "Reason for change"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -5736,6 +5751,11 @@ msgstr "What do you want to work on?"
 #: src/i18n/messages/approvals.ts
 msgid "approvals.emptyBody"
 msgstr "When a tool asks before acting, the request appears here and in its chat."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.editReasonPlaceholder"
+msgstr "Why is this fact being changed? (optional)"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts

@@ -585,7 +585,11 @@ coincidence.
   `text`, `topic`, `tags`,
   `source {sessionID, messageID, at}`, `trust (explicit | observed | inferred)`,
   `status (active | superseded | expired | deleted)`, `supersedes[]`,
-  `createdAt`, `lastConfirmedAt`, `expiresAt`, `checksum`.
+  `createdAt`, `lastConfirmedAt`, `expiresAt`, `actor?`, `reason?`, `checksum`.
+  `actor` is stamped from the mutating op (creation/update) and `reason` is an
+  optional, bounded, sanitized supersession reason recorded on the superseding
+  fact (`#100`); legacy rows without either field stay readable and keep their
+  original checksum, while new rows include present fields in the digest.
 - **Kinds, not buckets:** one append-only store holds every kind — the earlier
   review-gated variant already had a `kind` field
   (`docs/research/agent-memory.md:108-109`), and it survives here. `episode`
@@ -716,7 +720,13 @@ a route**. Realistic routes, all version-pinned:
   curator learns that a fact stopped being true, the fact is *retired with a
   reason* — both rows kept, linked (`supersedes[]`), never silently
   overwritten and never left to rot
-  (`docs/research/agent-memory.md:48, 259-260`).
+  (`docs/research/agent-memory.md:48, 259-260`). The optional reason is stored
+  on the superseding fact (trimmed, bounded, clean-room filtered) and shown in
+  the `/memory` chain; `reason` is ignored on confirm-only updates (no new
+  superseding fact). Each written/update record carries a fact-level `actor`
+  stamped from the op actor, so provenance survives audit-tail rotation;
+  legacy rows without `actor` fall back to the exact-pair audit attribution.
+  Client-supplied actor fields in entries/updates are not accepted.
 - **TTL:** `inferred`/`observed` facts expire after 90 days, `explicit` owner
   facts after a year or never; only explicit confirmation or reuse resets the
   clock — **retrieval alone must not renew** (stale memory is worse than none,
@@ -731,9 +741,14 @@ A `/memory` page inside the app shell: browse (all statuses), edit, delete,
 export JSON, and the audit view. The agent owns content; the owner keeps the
 last word (`docs/research/agent-memory.md:264-265`). One i18n string set in
 `en`/`de` (`AGENTS.md:19-20`). Memory text is plain text in the UI, never
-rendered Markdown/HTML (`:199-200`). This is an *override*, not the approval
-gate of option A — the fallback variant stays available on the same file
-format (`status: proposed`) without migration (`:267-269`).
+rendered Markdown/HTML (`:199-200`). Each row prefers its fact-level `actor`
+over audit-derived attribution (legacy rows keep the exact-pair audit
+fallback), and the supersession chain shows the optional stored reason as
+plain text with a localized fallback when none was recorded. Owner edits can
+include an optional reason; client-supplied actors are rejected. This is an
+*override*, not the approval gate of option A — the fallback variant stays
+available on the same file format (`status: proposed`) without migration
+(`:267-269`).
 
 ### 6.7.1 Three distinct memory-adjacent faces (2026-12-16, #68 spec slice)
 

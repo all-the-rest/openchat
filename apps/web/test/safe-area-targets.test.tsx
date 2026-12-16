@@ -383,7 +383,7 @@ describe("in-context primary controls", () => {
     // Search hit rows: interactive branches carry the floor (3 branches); the
     // non-interactive branch carries none. Google controls pin by count below.
     const search = readFileSync(join(WEB_DIR, "src/search/SearchResults.tsx"), "utf8")
-    expect(search.split("hover:bg-hover pointer-coarse:min-h-11")).toHaveLength(4); expect(readFileSync(join(WEB_DIR, "src/pages/memory/MemoryFactRow.tsx"), "utf8").split("px-2 py-1 text-sm pointer-coarse:min-h-11")).toHaveLength(3); expect(readFileSync(join(WEB_DIR, "src/apps/GoogleConnectCard.tsx"), "utf8").split("pointer-coarse:min-h-11")).toHaveLength(5); expect(readFileSync(join(WEB_DIR, "src/apps/GoogleDisconnectDialog.tsx"), "utf8").split("pointer-coarse:min-h-11")).toHaveLength(3)
+    expect(search.split("hover:bg-hover pointer-coarse:min-h-11")).toHaveLength(4); expect(readFileSync(join(WEB_DIR, "src/pages/memory/MemoryFactRow.tsx"), "utf8").split("px-2 py-1 text-sm pointer-coarse:min-h-11")).toHaveLength(4); expect(readFileSync(join(WEB_DIR, "src/apps/GoogleConnectCard.tsx"), "utf8").split("pointer-coarse:min-h-11")).toHaveLength(5); expect(readFileSync(join(WEB_DIR, "src/apps/GoogleDisconnectDialog.tsx"), "utf8").split("pointer-coarse:min-h-11")).toHaveLength(3)
     // Session panel: header + both scroll seats declare side insets.
     const panel = readFileSync(join(WEB_DIR, "src/chat/SessionSidePanel.tsx"), "utf8")
     expect(panel.split("env(safe-area-inset-left)")).toHaveLength(5)

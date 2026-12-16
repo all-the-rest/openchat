@@ -6,8 +6,8 @@ import type {
 import { createMemoryFiles, MEMORY_AUDIT_READ_LINES } from "./memory-files"
 import {
   DAY_MS, FIND_LIMIT, MEMORY_INDEX_BEGIN, MEMORY_INDEX_END, TRUST_RANK, buildFact,
-  digest, expiryFor, isExpired, newFactId, sanitizeFactText, scoreFact,
-  validateInput, withChecksum,
+  digest, expiryFor, isExpired, newFactId, prepareReason, pruneReason, sanitizeFactText,
+  scoreFact, validateInput, withChecksum,
 } from "./memory-model"
 
 /**
@@ -174,7 +174,7 @@ export function createMemoryStore(options: MemoryStoreOptions) {
       const duplicate = existing.find((fact) => fact.status === "active" && !isExpired(fact, at)
         && fact.kind === input.kind && fact.topic === topic && fact.text === text)
       if (duplicate) { result.push(duplicate); continue }
-      const fact = buildFact({ ...input, text, topic }, newFactId(), at)
+      const fact = buildFact({ ...input, text, topic }, newFactId(), at, actor)
       created.push(fact)
       result.push(fact)
     }
@@ -200,13 +200,19 @@ export function createMemoryStore(options: MemoryStoreOptions) {
     for (const change of updates) {
       const old = byId.get(change.id)
       if (!old) continue
+      const prepared = prepareReason(change.reason)
+      if (prepared.error) throw new Error(`memory update rejected: ${prepared.error}`)
       const changed = change.text !== undefined || change.topic !== undefined || change.tags !== undefined
         || change.trust !== undefined || change.status !== undefined
       if (!changed) {
+        // Confirm-only edits keep the same fact: no superseding row exists to
+        // carry a new reason, so a supplied reason is ignored (old reason and
+        // text remain); the rewritten row stamps the confirming actor.
         const next = withChecksum({
           ...old,
           lastConfirmedAt: change.confirm ? new Date(at).toISOString() : old.lastConfirmedAt,
           expiresAt: change.confirm ? expiryFor(old.trust, at) : old.expiresAt,
+          actor,
         })
         records.push(next)
         result.push(next)
@@ -225,10 +231,13 @@ export function createMemoryStore(options: MemoryStoreOptions) {
         source: old.source, trust, status: change.status ?? "active", supersedes,
         createdAt: new Date(at).toISOString(),
         lastConfirmedAt: change.confirm ? new Date(at).toISOString() : old.lastConfirmedAt,
-        expiresAt: expiryFor(trust, at),
+        expiresAt: expiryFor(trust, at), actor,
+        ...(prepared.reason !== undefined ? { reason: prepared.reason } : {}),
       }
       const next: MemoryFact = { ...base, checksum: digest(base) }
-      const retired = withChecksum({ ...old, status: "superseded" })
+      // Both rows record the actor of the change that replaced the old fact;
+      // the retired row keeps its own earlier reason (if any).
+      const retired = withChecksum({ ...old, status: "superseded", actor })
       records.push(retired, next)
       result.push(next)
       auditEntries.push([old.id, next.id])
@@ -262,16 +271,6 @@ export function createMemoryStore(options: MemoryStoreOptions) {
     return found.map((fact) => Object.fromEntries(
       Object.entries(fact).filter(([key]) => allowed.has(key)),
     ) as MemoryFact)
-  }
-
-  /** Reason a row is a prune candidate before the byte budget is applied. */
-  function pruneReason(fact: MemoryFact, at: number, options: { maxAgeDays?: number; superseded?: boolean }): string | undefined {
-    if (fact.status === "active" && isExpired(fact, at)) return "expired"
-    if (fact.status === "superseded" && options.superseded) return "superseded"
-    if (fact.status === "deleted") return "already deleted"
-    if (fact.status === "active" && options.maxAgeDays !== undefined
-      && at - Date.parse(fact.createdAt) > options.maxAgeDays * DAY_MS) return "aged"
-    return undefined
   }
 
   /**

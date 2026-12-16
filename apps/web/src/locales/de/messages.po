@@ -3064,6 +3064,11 @@ msgstr "Nicht erreichbar"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
+msgid "memory.chain.reasonNotRecorded"
+msgstr "Nicht erfasst"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
 msgid "memory.actor.notRecorded"
 msgstr "Nicht erfasst"
 
@@ -3100,7 +3105,7 @@ msgstr "Notiz (optional)"
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.ownNotes.body"
-msgstr "Notizen, die der Agent für sich selbst aufbewahrt, sind in diesem Speicher nicht gesondert gekennzeichnet, daher wird hier nichts als eigene Notiz aufgeführt. Jeder Fakt zeigt, wer ihn erfasst hat, soweit das Prüfprotokoll einen Eintrag dazu hat."
+msgstr "Notizen, die der Agent für sich selbst aufbewahrt, sind in diesem Speicher nicht gesondert gekennzeichnet, daher wird hier nichts als eigene Notiz aufgeführt. Jeder Fakt zeigt, wer ihn erfasst hat — aus dem Fakt selbst oder bei älteren Zeilen aus dem Prüfprotokoll."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
@@ -3609,8 +3614,18 @@ msgstr "Bereit"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
+msgid "memory.chain.reason"
+msgstr "Grund"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
 msgid "memory.audit.reason"
 msgstr "Grund"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.editReasonLabel"
+msgstr "Grund für die Änderung"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -5736,6 +5751,11 @@ msgstr "Woran möchtest du arbeiten?"
 #: src/i18n/messages/approvals.ts
 msgid "approvals.emptyBody"
 msgstr "Wenn ein Tool vor der Ausführung fragt, erscheint die Anfrage hier und in seinem Chat."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.editReasonPlaceholder"
+msgstr "Warum wird dieser Fakt geändert? (optional)"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts

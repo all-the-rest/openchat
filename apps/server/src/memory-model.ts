@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from "node:crypto"
-import { MEMORY_KINDS } from "@openchat/contracts"
+import { MEMORY_KINDS, MEMORY_REASON_MAX_CHARS } from "@openchat/contracts"
 import type {
   MemoryAuditEntry, MemoryFact, MemoryTrust, MemoryWriteInput,
 } from "@openchat/contracts"
@@ -92,7 +92,21 @@ export function isExpired(fact: MemoryFact, at: number): boolean {
   return fact.status === "active" && fact.expiresAt !== undefined && Date.parse(fact.expiresAt) <= at
 }
 
-export function buildFact(input: MemoryWriteInput, id: string, at: number): MemoryFact {
+/** Reason a row is a prune candidate before the byte budget is applied. */
+export function pruneReason(
+  fact: MemoryFact, at: number, options: { maxAgeDays?: number; superseded?: boolean },
+): string | undefined {
+  if (fact.status === "active" && isExpired(fact, at)) return "expired"
+  if (fact.status === "superseded" && options.superseded) return "superseded"
+  if (fact.status === "deleted") return "already deleted"
+  if (fact.status === "active" && options.maxAgeDays !== undefined
+    && at - Date.parse(fact.createdAt) > options.maxAgeDays * DAY_MS) return "aged"
+  return undefined
+}
+
+export function buildFact(
+  input: MemoryWriteInput, id: string, at: number, actor: string,
+): MemoryFact {
   const trust = input.trust ?? "inferred"
   const base: Omit<MemoryFact, "checksum"> = {
     id, kind: input.kind, text: sanitizeFactText(input.text),
@@ -100,8 +114,35 @@ export function buildFact(input: MemoryWriteInput, id: string, at: number): Memo
     tags: input.tags ?? [], source: input.source ?? {}, trust,
     status: "active", supersedes: [], createdAt: new Date(at).toISOString(),
     lastConfirmedAt: new Date(at).toISOString(), expiresAt: input.expiresAt ?? expiryFor(trust, at),
+    actor,
   }
   return { ...base, checksum: digest(base) }
+}
+
+export interface PreparedReason {
+  reason?: string
+  error?: string
+}
+
+/**
+ * Trims and validates an optional supersession reason. Empty/whitespace-only
+ * input means "no reason"; otherwise the same clean-room patterns as fact
+ * text apply and the length is bounded. Index delimiters are stripped so a
+ * reason can never break the injected data block if a caller ever renders it
+ * into an index.
+ */
+export function prepareReason(value: unknown): PreparedReason {
+  if (value === undefined) return {}
+  if (typeof value !== "string") return { error: "reason must be a string" }
+  const text = sanitizeFactText(value).trim()
+  if (text === "") return {}
+  if (text.length > MEMORY_REASON_MAX_CHARS) return { error: "reason is oversized" }
+  const lower = text.toLowerCase()
+  if (BRAND.test(lower)) return { error: "reason contains a reference-product brand name" }
+  if (REFERENCE_PATH.test(lower)) return { error: "reason contains a reference path" }
+  if (SECRET.test(lower)) return { error: "reason contains a secret-like pattern" }
+  if (INSTRUCTION.test(lower)) return { error: "reason contains an instruction-like payload" }
+  return { reason: text }
 }
 
 /** Placeholder stamped over secret-like stored text in exports (issue #74). */
