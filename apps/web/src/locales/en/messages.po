@@ -5671,3 +5671,148 @@ msgstr "Your message is queued until the current run finishes."
 #: src/i18n/messages/apps.ts
 msgid "apps.error.sessionExpired"
 msgstr "Your session has expired. Sign in again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.title"
+msgstr "Google"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.description"
+msgstr "Connect your Google account so the agent can work with Gmail and Calendar."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.loading"
+msgstr "Loading Google status…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.loadFailed"
+msgstr "Google status could not be loaded."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.disconnectedBody"
+msgstr "Not connected. Gmail and Calendar tools stay unavailable until you connect."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.connect"
+msgstr "Connect Google"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.connecting"
+msgstr "Connecting…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.connectedBody"
+msgstr "Connected."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.account"
+msgstr "Account: {account}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.scopes"
+msgstr "Permissions"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.scope.gmailModify"
+msgstr "Gmail: read and modify mail (never permanent delete)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.scope.calendarEvents"
+msgstr "Calendar: read and write events"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.scope.calendarList"
+msgstr "Calendar: read the calendar list"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.needsAuthBody"
+msgstr "Reconnect needed. The stored Google grant no longer works."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.reconnect"
+msgstr "Reconnect Google"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.disconnect"
+msgstr "Disconnect Google"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.disconnectTitle"
+msgstr "Disconnect Google?"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.disconnectBody"
+msgstr "The grant is revoked at Google and the stored tokens are deleted. Gmail and Calendar tools stop working until you connect again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.disconnectConfirm"
+msgstr "Disconnect"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.disconnecting"
+msgstr "Disconnecting…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.cancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.noticeConnected"
+msgstr "Google connected."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.noticeDisconnected"
+msgstr "Google disconnected."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.errorDenied"
+msgstr "Google sign-in was cancelled or denied."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.errorInvalid"
+msgstr "The Google sign-in link was invalid or expired. Try connecting again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.errorStateMismatch"
+msgstr "The Google sign-in could not be verified. Try connecting again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.errorUnavailable"
+msgstr "Google connect is unavailable right now."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.leavePageNote"
+msgstr "Connecting continues to Google sign-in and consent on google.com, then returns here."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.nameReserved"
+msgstr "This name is reserved for a host Google sidecar."

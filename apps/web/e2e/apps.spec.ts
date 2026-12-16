@@ -1,5 +1,11 @@
-import { expect, test, type Page } from "@playwright/test"
-import { guardExternalRequests, login } from "./helpers"
+import { expect, test } from "@playwright/test"
+import {
+  asSeparateClient,
+  guardExternalRequests,
+  login,
+  serverRow,
+  statusOf,
+} from "./helpers"
 
 /**
  * Browser-level coverage of `/apps` against the fake backend's one inventory:
@@ -11,8 +17,12 @@ import { guardExternalRequests, login } from "./helpers"
  * tests that look at the *pristine* inventory run in `describe.serial`:
  * the read-only walk comes first, the mutating connect/disconnect second,
  * then the #70 add/test/remove setup flows, which clean up after themselves
- * and leave the inventory at its five seeded rows. Tests after the serial
- * block never change the host and stay parallel.
+ * and leave the inventory at its five seeded rows; the #87 Google tests run
+ * last and restore the disconnected status. The #71 tool-detail tests live
+ * in `apps-tools.spec.ts` (file-length budget): they never change the row
+ * inventory or skills, so their parallel file cannot disturb the pristine
+ * walk here. Tests after the serial block never change the host and stay
+ * parallel.
  *
  * Every test presents its own forwarded client address: the BFF throttles
  * connect/disconnect at 10 per address per minute, and without it the parallel
@@ -20,23 +30,6 @@ import { guardExternalRequests, login } from "./helpers"
  * users get in production. The E2E BFF runs with `TRUST_PROXY=1` for this
  * reason only (see `e2e/code.spec.ts`).
  */
-async function asSeparateClient(page: Page, address: string): Promise<void> {
-  const headers = (route: { request(): { headers(): Record<string, string> } }) => ({
-    ...route.request().headers(),
-    "x-forwarded-for": address,
-  })
-  await page.route("**/api/apps", (route) => route.continue({ headers: headers(route) }))
-  await page.route("**/api/apps/**", (route) => route.continue({ headers: headers(route) }))
-}
-
-/** One server row, identified by its display title. */
-function serverRow(page: Page, title: string) {
-  return page.locator('[data-testid="apps-server"]', { hasText: title })
-}
-
-function statusOf(page: Page, title: string) {
-  return serverRow(page, title).getByTestId("apps-server-status")
-}
 
 test.describe.serial("the fake inventory and its actions", () => {
   test("the sidebar entry opens the surface with every server and the skills", async ({ page }) => {
@@ -204,101 +197,78 @@ test.describe.serial("the fake inventory and its actions", () => {
     expect(external).toEqual([])
   })
 
-  test("tool detail: inventory, toggle, refresh review and approval (#71)", async ({ page }) => {
+  // Runs last in the serial block: it drives the fake Google state machine
+  // through the real BFF callback round trip (state-cookie binding included)
+  // and leaves the status disconnected again for every later reader.
+  test("google card walks connect → connected → disconnect → disconnected (#87)", async ({ page }) => {
     const external = guardExternalRequests(page)
-    await asSeparateClient(page, "203.0.113.38")
+    await asSeparateClient(page, "203.0.113.40")
 
     await page.goto("/")
     await login(page)
     await page.goto("/apps")
 
-    const fs = serverRow(page, "Filesystem")
-    const tool = (name: string) => fs.locator(`[data-tool-name="${name}"]`)
-    await fs.getByRole("button", { name: "Tools for Filesystem" }).click()
-    const panel = fs.getByTestId("apps-tools-panel")
-    await expect(panel).toBeVisible()
-    await expect(tool("read_file")).toContainText("Read a workspace file.")
-    await expect(tool("read_file").getByText("read", { exact: true })).toBeVisible()
-    await expect(tool("write_file")).toContainText("asks before acting")
-    await expect(tool("stat_file")).toBeVisible()
+    const card = page.getByTestId("apps-google-card")
+    await expect(card).toBeVisible()
+    await expect(card).toContainText("Not connected.")
 
-    // Toggling follows the host answer, off and back on. `click` + polling
-    // expect, not check/uncheck: the box only changes when the host answers.
-    await tool("read_file").getByLabel("read_file Enabled").click()
-    await expect(tool("read_file").getByLabel("read_file Disabled")).not.toBeChecked()
-    await tool("read_file").getByLabel("read_file Disabled").click()
-    await expect(tool("read_file").getByLabel("read_file Enabled")).toBeChecked()
+    // The fake login URL points back at the BFF callback, so the whole loop
+    // (login-url → state cookie → callback → redirect) runs in-browser.
+    await card.getByTestId("apps-google-connect").click()
+    await expect(page.getByTestId("apps-notice")).toHaveText("Google connected.")
+    await expect(card.getByTestId("apps-google-disconnect")).toBeVisible()
+    await expect(card).toContainText("Account: owner@example.com")
+    await expect(card).toContainText("Gmail: read and modify mail")
+    await expect(card).toContainText("Calendar: read and write events")
+    // Neither the one-time pair nor any token-shaped material survives in
+    // the settled page or its URL.
+    await expect(page.locator("body")).not.toContainText("fake-state")
+    await expect(page.locator("body")).not.toContainText("fake-code")
+    expect(page.url()).not.toContain("fake-state")
 
-    // The first fake refresh discovers list_directory, changes write_file
-    // and drops stat_file; the review prompt groups all three.
-    await panel.getByRole("button", { name: "Refresh tools" }).click()
-    const review = panel.getByTestId("apps-tools-review")
-    await expect(review).toBeVisible()
-    await expect(review.getByText("Added", { exact: true })).toBeVisible()
-    await expect(review.getByText("Changed", { exact: true })).toBeVisible()
-    await expect(review.getByText("Removed", { exact: true })).toBeVisible()
-    await expect(tool("list_directory")).toBeVisible()
-    await expect(fs.locator('[data-tool-name="stat_file"]')).toHaveCount(0)
-    await expect(tool("write_file").getByTestId("apps-tool-pending")).toBeVisible()
-    await expect(tool("write_file").getByLabel("write_file Disabled")).toBeDisabled()
+    await card.getByTestId("apps-google-disconnect").click()
+    const dialog = page.getByRole("alertdialog")
+    await expect(dialog).toBeVisible()
+    await dialog.getByTestId("apps-google-disconnect-confirm").click()
 
-    // Approval clears the pending flags but does not enable anything.
-    await review.getByRole("button", { name: "Approve all pending" }).click()
-    await expect(panel.getByTestId("apps-tools-review")).toHaveCount(0)
-    await expect(tool("write_file").getByLabel("write_file Disabled")).not.toBeChecked()
-    await tool("write_file").getByLabel("write_file Disabled").click()
-    await expect(tool("write_file").getByLabel("write_file Enabled")).toBeChecked()
+    await expect(card.getByTestId("apps-google-connect")).toBeVisible()
+    await expect(card).toContainText("Google disconnected.")
+    await expect(card).toContainText("Not connected.")
 
     expect(external).toEqual([])
   })
 
-  test("tool detail: ask permission, run a read tool, blocked write runs nothing (#71)", async ({ page }) => {
+  test("google needs_auth offers reconnect and sidecar rows are host-owned (#87)", async ({ page }) => {
     const external = guardExternalRequests(page)
-    // Runs after the test above in the serial block; from the pristine
-    // fixture the same steps also hold (write_file starts enabled/ask).
-    await asSeparateClient(page, "203.0.113.39")
+    await asSeparateClient(page, "203.0.113.41")
 
     await page.goto("/")
     await login(page)
-    await page.goto("/apps")
 
-    const fs = serverRow(page, "Filesystem")
-    const tool = (name: string) => fs.locator(`[data-tool-name="${name}"]`)
-    await fs.getByRole("button", { name: "Tools for Filesystem" }).click()
-    await expect(fs.getByTestId("apps-tools-panel")).toBeVisible()
+    const seed = async (body: Record<string, unknown>) => {
+      const response = await page.request.post("/api/__fake/google", { data: body })
+      expect(response.ok()).toBe(true)
+    }
+    try {
+      await seed({ state: "needs_auth", sidecars: true })
+      await page.goto("/apps")
 
-    // Permission change shows the exact resulting rule, both ways.
-    await tool("read_file").getByLabel("Permission for read_file").selectOption("ask")
-    await expect(tool("read_file").getByTestId("apps-tool-rule")).toContainText(
-      "asks before acting",
-    )
-    await tool("read_file").getByLabel("Permission for read_file").selectOption("allow")
-    await expect(tool("read_file").getByTestId("apps-tool-rule")).toContainText(
-      "runs without asking",
-    )
+      const card = page.getByTestId("apps-google-card")
+      await expect(card.getByTestId("apps-google-reconnect")).toBeVisible()
+      await expect(card).toContainText("Reconnect needed.")
+      await expect(card).toContainText("Account: owner@example.com")
 
-    // Running the allow-mode read tool renders the host's plain result.
-    await tool("read_file").getByRole("button", { name: "Run read_file" }).click()
-    await tool("read_file").getByLabel(/path/).fill("src/a.ts")
-    await tool("read_file")
-      .getByTestId("apps-tool-run-form")
-      .getByRole("button", { name: "Run read_file" })
-      .click()
-    await expect(tool("read_file").getByTestId("apps-tool-run-result")).toContainText("src/a.ts")
-
-    // A blocked write tool is refused by the host policy: nothing runs.
-    await tool("write_file").getByLabel("Permission for write_file").selectOption("block")
-    await expect(tool("write_file").getByTestId("apps-tool-rule")).toContainText("never runs")
-    await tool("write_file").getByRole("button", { name: "Run write_file" }).click()
-    await tool("write_file").getByLabel(/path/).fill("notes.txt")
-    await tool("write_file")
-      .getByTestId("apps-tool-run-form")
-      .getByRole("button", { name: "Run write_file" })
-      .click()
-    await expect(tool("write_file").getByTestId("apps-tool-run-error")).toContainText(
-      "blocked by its permission",
-    )
-    await expect(tool("write_file").getByTestId("apps-tool-run-result")).toHaveCount(0)
+      // Operator-preconfigured rows: owner note shown, never a Remove.
+      for (const title of ["Gmail (Google)", "Calendar (Google)"]) {
+        const row = serverRow(page, title)
+        await expect(row).toBeVisible()
+        await expect(row).toContainText("Configured by the host operator.")
+        await expect(row.getByRole("button", { name: /Remove/ })).toHaveCount(0)
+      }
+    } finally {
+      // Leave the shared fake pristine for the parallel tests after us.
+      await seed({ state: "disconnected", sidecars: false })
+    }
 
     expect(external).toEqual([])
   })

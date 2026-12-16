@@ -351,8 +351,8 @@ describe("in-context primary controls", () => {
     // DOM pins above cover the shell surfaces end-to-end.
     const pins: Array<[string, string]> = [
       ["src/chat/ApprovalsNavLink.tsx", "pointer-coarse:min-h-11"],
-      ["src/apps/RemoveServerDialog.tsx", "btn-error btn-sm pointer-coarse:min-h-11"],
-      ["src/worktrees/RemoveWorktreeDialog.tsx", "btn-error btn-sm pointer-coarse:min-h-11"],
+      ["src/apps/RemoveServerDialog.tsx", "btn-error btn-sm pointer-coarse:min-h-11"], ["src/apps/GoogleConnectCard.tsx", "btn btn-primary btn-sm pointer-coarse:min-h-11"], ["src/apps/GoogleConnectCard.tsx", "btn btn-sm pointer-coarse:min-h-11"],
+      ["src/worktrees/RemoveWorktreeDialog.tsx", "btn-error btn-sm pointer-coarse:min-h-11"], ["src/apps/GoogleDisconnectDialog.tsx", "btn btn-ghost btn-sm pointer-coarse:min-h-11"], ["src/apps/GoogleDisconnectDialog.tsx", "btn btn-error btn-sm pointer-coarse:min-h-11"],
       ["src/tasks/ActivitySteerControls.tsx", "pointer-coarse:min-h-11"],
       ["src/onboarding/OAuthFlow.tsx", "btn-primary btn-sm pointer-coarse:min-h-11"],
       ["src/settings/RuleForm.tsx", "btn-primary btn-sm pointer-coarse:min-h-11"],
@@ -380,10 +380,10 @@ describe("in-context primary controls", () => {
     for (const [file, needle] of pins) {
       expect(readFileSync(join(WEB_DIR, file), "utf8"), file).toContain(needle)
     }
-    // Search hit rows: interactive branches carry the floor (3 branches);
-    // the non-interactive workspace branch carries no hover class.
+    // Search hit rows: interactive branches carry the floor (3 branches); the
+    // non-interactive branch carries none. Google controls pin by count below.
     const search = readFileSync(join(WEB_DIR, "src/search/SearchResults.tsx"), "utf8")
-    expect(search.split("hover:bg-hover pointer-coarse:min-h-11")).toHaveLength(4); expect(readFileSync(join(WEB_DIR, "src/pages/memory/MemoryFactRow.tsx"), "utf8").split("px-2 py-1 text-sm pointer-coarse:min-h-11")).toHaveLength(3)
+    expect(search.split("hover:bg-hover pointer-coarse:min-h-11")).toHaveLength(4); expect(readFileSync(join(WEB_DIR, "src/pages/memory/MemoryFactRow.tsx"), "utf8").split("px-2 py-1 text-sm pointer-coarse:min-h-11")).toHaveLength(3); expect(readFileSync(join(WEB_DIR, "src/apps/GoogleConnectCard.tsx"), "utf8").split("pointer-coarse:min-h-11")).toHaveLength(5); expect(readFileSync(join(WEB_DIR, "src/apps/GoogleDisconnectDialog.tsx"), "utf8").split("pointer-coarse:min-h-11")).toHaveLength(3)
     // Session panel: header + both scroll seats declare side insets.
     const panel = readFileSync(join(WEB_DIR, "src/chat/SessionSidePanel.tsx"), "utf8")
     expect(panel.split("env(safe-area-inset-left)")).toHaveLength(5)

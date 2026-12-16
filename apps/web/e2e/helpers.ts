@@ -41,3 +41,26 @@ export async function startChat(page: Page): Promise<string> {
   ).toHaveAttribute("href", `/c/${sessionID}`)
   return sessionID
 }
+
+export async function asSeparateClient(page: Page, address: string): Promise<void> {
+  const headers = (route: { request(): { headers(): Record<string, string> } }) => ({
+    ...route.request().headers(),
+    "x-forwarded-for": address,
+  })
+  await page.route("**/api/apps", (route) => route.continue({ headers: headers(route) }))
+  await page.route("**/api/apps/**", (route) => route.continue({ headers: headers(route) }))
+  // Google routes throttle per address too (login-url/disconnect/callback):
+  // without a per-client header, parallel workers would share one budget.
+  await page.route("**/api/auth/google/**", (route) =>
+    route.continue({ headers: headers(route) }),
+  )
+}
+
+/** One server row, identified by its display title. */
+export function serverRow(page: Page, title: string) {
+  return page.locator('[data-testid="apps-server"]', { hasText: title })
+}
+
+export function statusOf(page: Page, title: string) {
+  return serverRow(page, title).getByTestId("apps-server-status")
+}

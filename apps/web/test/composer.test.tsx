@@ -99,6 +99,158 @@ describe("Composer", () => {
     expect(onSend).toHaveBeenCalledTimes(2)
   })
 
+  it("C1: submits a draft entered with Enter during the POST window on settle", async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const onSend = vi.fn((_text: string) => gate)
+    const user = userEvent.setup()
+    renderComposer(onSend)
+    const textarea = screen.getByTestId("composer")
+
+    await user.type(textarea, "first{Enter}")
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith("first"))
+    fireEvent.change(textarea, { target: { value: "second draft" } })
+    fireEvent.keyDown(textarea, { key: "Enter" })
+
+    await act(async () => {
+      release()
+    })
+
+    // The queued intent fires the second send without another keypress.
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith("second draft"))
+    expect(onSend).toHaveBeenCalledTimes(2)
+    await waitFor(() => expect((textarea as HTMLTextAreaElement).value).toBe(""))
+  })
+
+  it("C1: Enter during the flight with an unchanged draft does not resend it", async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const onSend = vi.fn((_text: string) => gate)
+    const user = userEvent.setup()
+    renderComposer(onSend)
+    const textarea = screen.getByTestId("composer")
+
+    await user.type(textarea, "first{Enter}")
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith("first"))
+    // No new text: the draft still is the text being sent.
+    fireEvent.keyDown(textarea, { key: "Enter" })
+
+    await act(async () => {
+      release()
+    })
+
+    await waitFor(() => expect((textarea as HTMLTextAreaElement).value).toBe(""))
+    expect(onSend).toHaveBeenCalledTimes(1)
+  })
+
+  it("C1: drops the queued Enter when the draft changes after pressing it", async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const onSend = vi.fn((_text: string) => gate)
+    const user = userEvent.setup()
+    renderComposer(onSend)
+    const textarea = screen.getByTestId("composer")
+
+    await user.type(textarea, "first{Enter}")
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith("first"))
+    fireEvent.change(textarea, { target: { value: "second draft" } })
+    fireEvent.keyDown(textarea, { key: "Enter" })
+    fireEvent.change(textarea, { target: { value: "second draft edited" } })
+
+    await act(async () => {
+      release()
+    })
+
+    await waitFor(() => expect(screen.getByTestId("send")).toBeEnabled())
+    expect(onSend).toHaveBeenCalledTimes(1)
+    expect((textarea as HTMLTextAreaElement).value).toBe("second draft edited")
+  })
+
+  it("C1: never auto-retries after a failed send, even with a queued Enter", async () => {
+    let reject!: (error: Error) => void
+    const gate = new Promise<void>((_resolve, rejectPromise) => {
+      reject = rejectPromise
+    })
+    const onSend = vi.fn((_text: string) => gate)
+    const user = userEvent.setup()
+    renderComposer(onSend)
+    const textarea = screen.getByTestId("composer")
+
+    await user.type(textarea, "first{Enter}")
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith("first"))
+    fireEvent.change(textarea, { target: { value: "second draft" } })
+    fireEvent.keyDown(textarea, { key: "Enter" })
+
+    await act(async () => {
+      reject(new Error("network down"))
+    })
+
+    await waitFor(() => expect(screen.getByTestId("send")).toBeEnabled())
+    expect(onSend).toHaveBeenCalledTimes(1)
+    expect((textarea as HTMLTextAreaElement).value).toBe("second draft")
+  })
+
+  it("C3: returns focus to the send button after a button-triggered failure", async () => {
+    const user = userEvent.setup()
+    const onSend = vi.fn(async () => {
+      throw new Error("network down")
+    })
+    renderComposer(onSend)
+    const textarea = screen.getByTestId("composer")
+
+    await user.type(textarea, "keep me")
+    await user.click(screen.getByTestId("send"))
+
+    await waitFor(() => expect(screen.getByTestId("send")).toBeEnabled())
+    expect(document.activeElement).toBe(screen.getByTestId("send"))
+    expect((textarea as HTMLTextAreaElement).value).toBe("keep me")
+  })
+
+  it("C3: does not steal focus the owner moved while the send was in flight", async () => {
+    let reject!: (error: Error) => void
+    const gate = new Promise<void>((_resolve, rejectPromise) => {
+      reject = rejectPromise
+    })
+    const onSend = vi.fn((_text: string) => gate)
+    const user = userEvent.setup()
+    renderComposer(onSend)
+    const textarea = screen.getByTestId("composer")
+
+    await user.type(textarea, "keep me")
+    await user.click(screen.getByTestId("send"))
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith("keep me"))
+    // The owner deliberately moved focus back to the field during the flight.
+    textarea.focus()
+
+    await act(async () => {
+      reject(new Error("network down"))
+    })
+
+    await waitFor(() => expect(screen.getByTestId("send")).toBeEnabled())
+    expect(document.activeElement).toBe(textarea)
+  })
+
+  it("C3: returns focus to the textarea after a button-triggered success", async () => {
+    const user = userEvent.setup()
+    renderComposer()
+    const textarea = screen.getByTestId("composer")
+
+    await user.type(textarea, "sent via button")
+    await user.click(screen.getByTestId("send"))
+
+    // The cleared draft disables the send button, so the field — the Enter
+    // path's end state — takes the displaced focus.
+    await waitFor(() => expect(document.activeElement).toBe(textarea))
+    expect((textarea as HTMLTextAreaElement).value).toBe("")
+    expect(screen.getByTestId("send")).toBeDisabled()
+  })
+
   it("keeps the draft when sending fails", async () => {
     const user = userEvent.setup()
     const onSend = vi.fn(async () => {

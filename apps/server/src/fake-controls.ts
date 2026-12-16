@@ -3,6 +3,7 @@ import type { BackgroundJob } from "@openchat/contracts"
 import { FakeBackend, FakeHostSwitch } from "@openchat/opencode"
 import type { ChatBackend } from "@openchat/opencode"
 import type { AppEnv } from "./app"
+import type { AppsCache } from "./apps-cache"
 import { BODY_TOO_LARGE, INVALID_JSON, jsonError, payloadTooLarge, readJson } from "./http"
 
 /**
@@ -23,7 +24,11 @@ function text(value: unknown): string | null {
   return typeof value === "string" && value.trim().length > 0 ? value : null
 }
 
-export function registerFakeControlsRoutes(app: Hono<AppEnv>, backend: ChatBackend): void {
+export function registerFakeControlsRoutes(
+  app: Hono<AppEnv>,
+  backend: ChatBackend,
+  cache?: AppsCache,
+): void {
   app.get("/api/__fake/prompt/:id", (c) => {
     c.header("Cache-Control", "no-store")
     return c.json(probe(backend)?.recordedPrompt(c.req.param("id")) ?? null)
@@ -80,6 +85,35 @@ export function registerFakeControlsRoutes(app: Hono<AppEnv>, backend: ChatBacke
     const fake = probe(backend)
     if (!fake) return jsonError(c, 404, "not_found", "No fake backend is attached")
     return c.json(await fake.askPermission(sessionID, tool, action))
+  })
+
+  // Google connect seed for /apps E2E (#87, fake mode only): drive the
+  // status (needs_auth entry) and the operator sidecar rows on/off.
+  app.post("/api/__fake/google", async (c) => {
+    c.header("Cache-Control", "no-store")
+    const body = await readJson(c)
+    if (body === BODY_TOO_LARGE) return payloadTooLarge(c)
+    if (body === INVALID_JSON) {
+      return jsonError(c, 400, "invalid_request", "Invalid JSON body")
+    }
+    const record = body !== null && typeof body === "object"
+      ? (body as Record<string, unknown>)
+      : {}
+    const states = ["disconnected", "connected", "needs_auth"]
+    const state = typeof record.state === "string" && states.includes(record.state)
+      ? (record.state as "disconnected" | "connected" | "needs_auth")
+      : undefined
+    const sidecars = typeof record.sidecars === "boolean" ? record.sidecars : undefined
+    if (state === undefined && sidecars === undefined) {
+      return jsonError(c, 400, "invalid_request", "state or sidecars is required")
+    }
+    const fake = probe(backend)
+    if (!fake) return jsonError(c, 404, "not_found", "No fake backend is attached")
+    if (sidecars !== undefined) fake.setGoogleSidecarsForTest(sidecars)
+    // The seeded rows must be visible on the next /apps read, not after the
+    // snapshot cache's TTL: control writes invalidate like real actions do.
+    cache?.invalidate()
+    return c.json(state === undefined ? await fake.googleStatus() : fake.setGoogleStateForTest(state))
   })
 
   // Deterministic job row for Activity E2E (fake mode only): the body is one

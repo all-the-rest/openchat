@@ -145,6 +145,13 @@ Rules:
 - Web results show provider and citation; workspace results show path; app
   results show server/tool and status.
 - `/apps` lists MCP servers, tools and skills with status and connect actions.
+  The Google connect card (#87) sits above the server list: five states
+  (disconnected, connecting, connected with account + scope labels,
+  needs_auth with reconnect, disconnected after revoke), rendered only when
+  the backend supports Google connect — no dead card on unsupported hosts.
+  The operator-owned `gmail-mcp`/`calendar-mcp` sidecars appear as
+  host-owned rows (owner note, no remove/edit) when the host inventory
+  reports them. Operator runbook: `docs/implementation/09-google.md`.
 - Search never sends secrets or private data to a provider unless that source
   is enabled and the query is explicit.
 

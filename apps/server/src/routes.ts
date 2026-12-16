@@ -31,6 +31,7 @@ import { registerCatalogRoutes, registerFormRoutes, registerPermissionRoutes } f
 import { registerSessionRoutes } from "./sessions"
 import { registerPromptRoute } from "./prompt-route"
 import { registerAppsRoutes } from "./apps"
+import { registerGoogleRoutes } from "./google"
 import { registerMcpRoutes } from "./mcp-routes"
 import { registerPolicyRoutes } from "./policy-routes"
 import { AppsCache, probeApps } from "./apps-cache"
@@ -118,6 +119,8 @@ export interface RouteDeps {
   ledgerError?: () => boolean
   /** Server-owned merged event stream for the SSE route. */
   events: import("./events-route").EventSource
+  /** Fixed-line audit sink (Google OAuth outcomes carry no content). */
+  warn?: (message: string) => void
 }
 
 function registerAuthRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
@@ -291,6 +294,12 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     config: deps.config,
     actionThrottle: deps.appsActionThrottle,
   })
+  registerGoogleRoutes(app, {
+    backend: deps.backend,
+    config: deps.config,
+    cache: appsCache,
+    warn: deps.warn,
+  })
   registerPolicyRoutes(app, {
     backend: deps.backend,
     config: deps.config,
@@ -332,6 +341,6 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
   // Fake mode only; the live adapter has no outage switch to expose.
   if (deps.config.BACKEND_MODE === "fake") {
     if (deps.backend instanceof FakeHostSwitch) registerFakeHostRoute(app, deps.backend)
-    registerFakeControlsRoutes(app, deps.backend)
+    registerFakeControlsRoutes(app, deps.backend, appsCache)
   }
 }

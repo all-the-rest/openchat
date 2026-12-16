@@ -251,6 +251,7 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
     usageLedger,
     ledgerError: () => fallback.ledgerError?.() === true,
     events: observer,
+    warn,
   })
 
   return Object.assign(app, {

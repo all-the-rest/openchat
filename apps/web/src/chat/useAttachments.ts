@@ -82,9 +82,21 @@ export function useAttachments(sessionID: string | undefined, onUploaded: () => 
     setAttachments((current) => current.filter((item) => item.id !== id))
   }, [])
 
-  /** Called after a successful send: ready chips are consumed, failed ones stay. */
-  const clearSent = useCallback(() => {
-    setAttachments((current) => current.filter((item) => item.status !== "ready"))
+  /**
+   * Called after a successful send: the ready chips the send actually carried
+   * are consumed, failed ones stay. `sentIDs` snapshots those chips at submit
+   * time, so a chip added (and ready) during the POST flight survives the
+   * settle with the preserved newer draft instead of being swept away (C2).
+   * Without IDs the legacy sweep of every ready chip applies.
+   */
+  const clearSent = useCallback((sentIDs?: ReadonlySet<number>) => {
+    setAttachments((current) =>
+      current.filter((item) =>
+        sentIDs === undefined
+          ? item.status !== "ready"
+          : !(item.status === "ready" && sentIDs.has(item.id)),
+      ),
+    )
   }, [])
 
   const uploading = attachments.some((item) => item.status === "uploading")

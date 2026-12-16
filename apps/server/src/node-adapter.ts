@@ -7,7 +7,7 @@ import { isChatFilesUploadPath } from "./chat-files-paths"
 import type { EnvConfig } from "./env"
 import { ARTIFACT_BODY_MAX_BYTES, MAX_BODY_BYTES } from "./limits"
 import { INTERNAL_MEMORY_PATH, MEMORY_BODY_MAX_BYTES } from "./memory-route"
-import { LOGIN_PATH, checkAuthentication } from "./middleware"
+import { GOOGLE_CALLBACK_PATH, LOGIN_PATH, checkAuthentication } from "./middleware"
 import { serveModelFile } from "./models"
 import { pumpResponseBody } from "./pump"
 import { serveStatic } from "./static"
@@ -26,9 +26,10 @@ import { TRANSCRIBE_PATH } from "./transcribe"
  * unauthenticated remote client could exhaust memory with concurrent
  * chunked uploads that never declared a length. A failed gate answers with
  * the middleware's own 401/429 body and never calls the app; `/internal/*`
- * routes keep their in-handler token auth and the streaming transcribe
- * branch is unchanged (the middleware still guards it, and no upload takes
- * that branch).
+ * routes keep their in-handler token auth, and login plus the GET Google
+ * callback stay exempt (the middleware guards both; a GET has no body to
+ * protect). The streaming transcribe branch is unchanged (the middleware
+ * still guards it, and no upload takes that branch).
  *
  * Buffered bodies are also concurrency-bounded, in two pools that cannot
  * starve each other: post-auth gated requests draw from the authenticated
@@ -105,7 +106,7 @@ function decodedPathname(pathname: string): string {
   }
 }
 
-/** Whether the authentication middleware guards this decoded path (login exempt). */
+/** Whether the pre-buffer gate guards this decoded path (login + GET callback exempt). */
 function isGatedApiPath(decoded: string): boolean {
   return decoded !== LOGIN_PATH && (decoded === "/api" || decoded.startsWith("/api/"))
 }
@@ -242,13 +243,16 @@ export function createNodeRequestHandler(
       // Auth-before-buffer: authenticate exactly where the middleware would,
       // before reading or buffering any body byte. The predicate runs on the
       // decoded path (Hono decodes `/%61pi/...` and guards bare `/api`), with
-      // the login exemption on the decoded spelling too. Login stays exempt
-      // (the middleware's own exemption) and `/internal/*` keeps its
-      // in-handler token auth, so neither goes through `checkAuthentication`.
+      // the login exemption on the decoded spelling too. Login and the GET
+      // Google callback stay exempt (middleware-guarded; a GET has no body
+      // to protect) and `/internal/*` keeps its in-handler token auth, so
+      // none of them goes through `checkAuthentication` here.
       // One decoded value feeds the gate, the login exemption and the body
       // cap below, so encoded spellings cannot split the three decisions.
       const decodedPath = decodedPathname(url.pathname)
-      const gated = isGatedApiPath(decodedPath)
+      const gated =
+        isGatedApiPath(decodedPath) &&
+        !(method === "GET" && decodedPath === GOOGLE_CALLBACK_PATH)
       if (gated) {
         const gateRequest = new Request(url, { method, headers })
         const result = checkAuthentication(

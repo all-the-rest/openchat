@@ -118,4 +118,25 @@ export class FakeHostSwitch extends FakeHostSwitchCore implements ChatBackend {
     return this.backend.markHandoffHandled(...args)
   }
 
+  async googleStatus(): ReturnType<ChatBackend["googleStatus"]> {
+    this.guard()
+    return this.backend.googleStatus()
+  }
+
+  async googleLoginUrl(): ReturnType<ChatBackend["googleLoginUrl"]> {
+    this.guard()
+    return this.backend.googleLoginUrl()
+  }
+
+  async exchangeGoogleCallback(
+    ...args: Parameters<ChatBackend["exchangeGoogleCallback"]>
+  ): ReturnType<ChatBackend["exchangeGoogleCallback"]> {
+    this.guard()
+    return this.backend.exchangeGoogleCallback(...args)
+  }
+
+  async disconnectGoogle(): ReturnType<ChatBackend["disconnectGoogle"]> {
+    this.guard()
+    return this.backend.disconnectGoogle()
+  }
 }

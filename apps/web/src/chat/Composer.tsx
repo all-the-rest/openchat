@@ -13,8 +13,8 @@ import { useI18n, useT } from "../i18n/provider"
 import { SendIcon, StopIcon } from "../components/icons"
 import { ComposerAddMenu } from "./AddMenu"
 import { AttachmentChipList } from "./AttachmentChips"
-import { withAttachmentReferences } from "./attachment-ref"
 import { useAttachments } from "./useAttachments"
+import { useComposerSubmit } from "./useComposerSubmit"
 import { HOST_BANNER_ID } from "../components/HostStatusBanner"
 import { OFFLINE_BANNER_ID } from "../components/OfflineBanner"
 import { useSurfaceOrNull } from "../code/SurfaceProvider"
@@ -91,7 +91,7 @@ export function Composer({
   // Offline has no queue in v1: the whole composer is inert and explains why.
   const offline = useOffline()
   const [value, setValue] = useState(() => (draftKey ? readDraft(draftKey) : ""))
-  const [sending, setSending] = useState(false)
+  const sendButtonRef = useRef<HTMLButtonElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const valueRef = useRef(value)
   const caretRef = useRef<number | null>(null)
@@ -115,12 +115,33 @@ export function Composer({
     [draftKey],
   )
 
+  // Send lifecycle (C1 queued Enter, C2 attachment snapshot, C3 focus
+  // restore) lives in `useComposerSubmit`; see that hook for the semantics.
+  const { sending, submit, queueEnter, clearQueuedSubmit } = useComposerSubmit({
+    value,
+    valueRef,
+    updateValue,
+    attachments,
+    storedNames,
+    clearSent,
+    onSend,
+    sessionID,
+    uploading,
+    hostUnreachable,
+    offline,
+    editState,
+    onAttachmentsChanged,
+    sendButtonRef,
+    textareaRef,
+  })
+
   // A route change from /c/one to /c/two reuses the composer; load that
   // session's draft instead of carrying the other chat's text over.
   useEffect(() => {
     if (!draftKey) return
     const next = readDraft(draftKey)
     valueRef.current = next
+    clearQueuedSubmit()
     setValue(next)
   }, [draftKey])
 
@@ -212,39 +233,6 @@ export function Composer({
     element.setSelectionRange(position, position)
   }, [value])
 
-  const submit = useCallback(async () => {
-    if (hostUnreachable || offline || uploading) return
-    const text = value.trim()
-    if (!text || sending) return
-    const submittedValue = value
-    setSending(true)
-    try {
-      await onSend(withAttachmentReferences(text, sessionID ?? "", storedNames))
-      // Sent: draft and chips are consumed; failure keeps both. Only the
-      // exact sent text is cleared — a draft typed in flight is newer.
-      editState.current = null
-      if (valueRef.current === submittedValue) updateValue("")
-      clearSent()
-      onAttachmentsChanged?.()
-    } catch {
-      // Keep the draft so a failed request never loses the prompt.
-    } finally {
-      setSending(false)
-    }
-  }, [
-    hostUnreachable,
-    offline,
-    uploading,
-    value,
-    sending,
-    onSend,
-    updateValue,
-    sessionID,
-    storedNames,
-    clearSent,
-    onAttachmentsChanged,
-  ])
-
   const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
     updateValue(event.target.value)
   }
@@ -274,6 +262,12 @@ export function Composer({
     // firing a request that cannot succeed. Offline disables the field itself.
     if (hostUnreachable || offline) return
     event.preventDefault()
+    // C1: during the POST window, queue the intent instead of dropping it;
+    // the hook's settle effect submits it if the draft is unchanged.
+    if (sending) {
+      queueEnter()
+      return
+    }
     void submit()
   }
 
@@ -349,6 +343,7 @@ export function Composer({
             </button>
           ) : null}
           <button
+            ref={sendButtonRef}
             type="button"
             data-testid="send"
             onClick={() => void submit()}

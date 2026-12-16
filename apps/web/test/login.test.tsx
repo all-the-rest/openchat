@@ -29,11 +29,11 @@ function ModelsProbe() {
   return <p>{`models page${location.search}${location.hash}`}</p>
 }
 
-function renderLogin(state?: unknown) {
+function renderLogin(state?: unknown, search = "") {
   return render(
     <ThemeProvider initialTheme="dark">
       <I18nProvider initialLocale="en">
-        <MemoryRouter initialEntries={[{ pathname: "/login", state }]}>
+        <MemoryRouter initialEntries={[{ pathname: "/login", search, state }]}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/" element={<p>landing page</p>} />
@@ -45,6 +45,7 @@ function renderLogin(state?: unknown) {
               }
             />
             <Route path="/settings/models" element={<ModelsProbe />} />
+            <Route path="/api/auth/google/callback" element={<ModelsProbe />} />
           </Routes>
         </MemoryRouter>
       </I18nProvider>
@@ -171,6 +172,31 @@ describe("login redirect", () => {
     await signIn(user)
 
     expect(await screen.findByText("models page?tab=all#top")).toBeInTheDocument()
+  })
+
+  it("returns to the Google callback preserved in the `from` query (F1 bounce)", async () => {
+    const user = userEvent.setup()
+    auth.signIn.mockResolvedValue(undefined)
+
+    const callback = "/api/auth/google/callback?code=fake-code-1&state=fake-state-1"
+    renderLogin(undefined, `?from=${encodeURIComponent(callback)}`)
+    await signIn(user)
+
+    expect(await screen.findByText(`models page?code=fake-code-1&state=fake-state-1`)).toBeInTheDocument()
+  })
+
+  it.each([
+    ["a protocol-relative query", `?from=${encodeURIComponent("//evil.example/phish")}`],
+    ["a backslash query", `?from=${encodeURIComponent("/\\evil.example")}`],
+    ["an absolute URL query", `?from=${encodeURIComponent("https://evil.example/phish")}`],
+  ])("falls back to the landing page for %s", async (_label, search) => {
+    const user = userEvent.setup()
+    auth.signIn.mockResolvedValue(undefined)
+
+    renderLogin(undefined, search)
+    await signIn(user)
+
+    expect(await screen.findByText("landing page")).toBeInTheDocument()
   })
 
   it.each([

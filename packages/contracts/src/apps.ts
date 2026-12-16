@@ -162,6 +162,8 @@ function isValidCreateUrl(value: string): boolean {
   return isLoopbackOrLanHost(parsed.hostname)
 }
 
+/** Reserved host-owned Google sidecar names (#87): create rejects them at every seam (a user row so named could never be removed). */
+export const GOOGLE_SIDECAR_NAMES: ReadonlySet<string> = new Set(["gmail-mcp", "calendar-mcp"])
 export const createMcpServerRequestSchema = z.object({
   name: z
     .string()
@@ -171,7 +173,8 @@ export const createMcpServerRequestSchema = z.object({
     .regex(/^[A-Za-z0-9_-]+$/, "name may only contain ASCII letters, digits, '-' and '_'")
     .refine((value) => !value.includes("__"), {
       message: "name must not contain '__'",
-    }),
+    })
+    .refine((value) => !GOOGLE_SIDECAR_NAMES.has(value), { message: "name is reserved for a host Google sidecar" }),
   description: z.string().max(512).optional(),
   transport: z.literal("url"),
   url: z
@@ -356,4 +359,42 @@ export interface McpToolRunResult {
   tool: string
   ok: true
   result: unknown
+}
+
+/**
+ * Google connect (#87): the owner's personal Google account behind the Gmail
+ * and Calendar sidecars. Hans owns the OAuth logic and the token store; the
+ * port carries status words, the Hans-built login URL and the one-time
+ * callback pair only — never a token. `connecting` is a UI-local transient
+ * (the redirect is in flight), and a revoked grant reads back as plain
+ * `disconnected` because Hans deletes the stored tokens on disconnect.
+ */
+export const GOOGLE_CONNECT_STATES = ["disconnected", "connected", "needs_auth"] as const
+export type GoogleConnectState = (typeof GOOGLE_CONNECT_STATES)[number]
+
+/**
+ * Status answer of the Google connect surface. `account` is the owner's own
+ * connected address (single-owner UI, locked decision 7) or `null` while
+ * disconnected; `scopes` are the granted scope short names (for example
+ * `gmail.modify`). No token material, ever.
+ */
+export interface GoogleStatus {
+  state: GoogleConnectState
+  account: string | null
+  scopes: string[]
+}
+
+/** The Hans-built authorization URL the browser is redirected to verbatim. */
+export interface GoogleLoginUrl {
+  url: string
+}
+
+/**
+ * The single-use callback pair forwarded from the BFF callback route to
+ * Hans. Exactly these two keys cross the port: the authorization code and
+ * the CSRF state. PKCE verifier and token exchange stay Hans-side.
+ */
+export interface GoogleCallbackExchange {
+  code: string
+  state: string
 }

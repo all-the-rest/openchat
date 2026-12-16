@@ -1,5 +1,5 @@
 import type { ChatFileInfo } from "@openchat/contracts"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { ApiError } from "../src/api/client"
@@ -78,6 +78,45 @@ describe("composer attachments", () => {
       ),
     )
     expect(screen.queryByTestId("attachment-chip")).toBeNull()
+  })
+
+  it("C2: keeps a chip added during the send flight and clears only the sent chip", async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const onSend = vi.fn(async (_text: string): Promise<undefined> => {
+      await gate
+      return undefined
+    })
+    mocks.uploadChatFile.mockImplementation(async (_session: string, name: string) => ({
+      ...stored,
+      name,
+      displayName: name,
+    }))
+    renderComposer(onSend)
+    pick(pdfFile())
+    await waitFor(() => expect(screen.getByTestId("attachment-chip")).toHaveAttribute("data-status", "ready"))
+
+    const user = userEvent.setup()
+    await user.type(screen.getByTestId("composer"), "first")
+    await user.click(screen.getByTestId("send"))
+    await waitFor(() => expect(onSend).toHaveBeenCalledTimes(1))
+
+    // Added after the submit snapshot: must survive the settle sweep.
+    pick(pdfFile("second.pdf"))
+    await waitFor(() => expect(screen.getAllByTestId("attachment-chip")).toHaveLength(2))
+    await waitFor(() =>
+      expect(screen.getAllByTestId("attachment-chip")[1]).toHaveAttribute("data-status", "ready"),
+    )
+
+    await act(async () => {
+      release()
+    })
+
+    await waitFor(() => expect(screen.getAllByTestId("attachment-chip")).toHaveLength(1))
+    expect(screen.getByTestId("attachment-name")).toHaveTextContent("second.pdf")
+    expect((screen.getByTestId("composer") as HTMLTextAreaElement).value).toBe("")
   })
 
   it("disables send while an upload runs and re-enables it when the chip is ready", async () => {

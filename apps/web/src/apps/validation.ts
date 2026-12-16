@@ -1,4 +1,4 @@
-import type { CreateMcpServerRequest } from "@openchat/contracts"
+import { GOOGLE_SIDECAR_NAMES, type CreateMcpServerRequest } from "@openchat/contracts"
 import type { MessageKey } from "../i18n"
 
 /** Authentication choices of the add dialog; OAuth has no create kind. */
@@ -108,6 +108,10 @@ export function validateAddServer(draft: AddServerDraft): AddServerErrors {
     errors.name = "apps.add.nameRequired"
   } else if (name.includes("__")) {
     errors.name = "apps.add.nameDoubleUnderscore"
+  } else if (GOOGLE_SIDECAR_NAMES.has(name)) {
+    // Reserved host-owned sidecar names (#87): a user row with this name
+    // would render non-removable with the host-owner note — a zombie row.
+    errors.name = "apps.add.nameReserved"
   } else if (name.length > 64 || !NAME_PATTERN.test(name)) {
     errors.name = "apps.add.nameInvalid"
   }

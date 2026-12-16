@@ -18,7 +18,7 @@ import { SessionsProvider } from "./chat/sessions"
 import { SurfaceHome, SurfaceProvider, useSurface } from "./code/SurfaceProvider"
 import { I18nProvider, useT } from "./i18n/provider"
 import { LandingPage } from "./pages/LandingPage"
-import { LoginPage, safeRedirectPath } from "./pages/LoginPage"
+import { LoginPage, safeLoginReturnPath } from "./pages/LoginPage"
 import { NotFoundPage } from "./pages/NotFoundPage"
 import { SharePage } from "./pages/SharePage"
 import { MotionProvider } from "./theme/motion"
@@ -204,9 +204,11 @@ function AppRoutes() {
         element={
           // Same safe target the login submit navigates to (#78): whichever
           // of the two navigations commits first, the destination is the
-          // originally requested route — never a race to `/`.
+          // originally requested route — never a race to `/`. The `from`
+          // query form covers the server bounce (expired-session Google
+          // callback), which cannot carry router state.
           auth.status === "authenticated" ? (
-            <Navigate to={safeRedirectPath(location.state) ?? "/"} replace />
+            <Navigate to={safeLoginReturnPath(location.state, location.search) ?? "/"} replace />
           ) : (
             <LoginPage />
           )

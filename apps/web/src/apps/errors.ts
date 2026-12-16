@@ -75,6 +75,49 @@ export function removeServerError(error: unknown): AppNotice {
   return adminError(error, "apps.error.operatorManaged")
 }
 
+/** The success-side notice of a test/reconnect probe, keyed by the host's result status. */
+export function mcpProbeNotice(
+  action: "test" | "reconnect",
+  status: string,
+  serverLabel: string,
+): AppNotice {
+  const key =
+    action === "test"
+      ? status === "ready"
+        ? "apps.action.testReady"
+        : status === "needs_auth"
+          ? "apps.action.testNeedsAuth"
+          : "apps.action.testFailed"
+      : status === "ready"
+        ? "apps.action.reconnectDone"
+        : status === "needs_auth"
+          ? "apps.action.reconnectNeedsAuth"
+          : "apps.action.reconnectFailed"
+  return { key, vars: { server: serverLabel } }
+}
+
+/** Google connect/disconnect transport failures; fixed codes only (#87). */
+export function googleActionError(error: unknown): AppNotice {
+  return adminError(error, "apps.error.failed")
+}
+
+/**
+ * The BFF callback redirect lands on `/apps?google=…&code=<fixed>`; this maps
+ * that fixed code to copy. Anything unknown — including a forged query —
+ * reads as the generic unavailable outcome, never reflected text.
+ */
+const GOOGLE_CALLBACK_KEYS: Record<string, MessageKey> = {
+  denied: "apps.google.errorDenied",
+  invalid: "apps.google.errorInvalid",
+  state_mismatch: "apps.google.errorStateMismatch",
+  unsupported: "apps.error.unsupported",
+  unavailable: "apps.google.errorUnavailable",
+}
+
+export function googleCallbackErrorKey(code: string | null): MessageKey {
+  return (code !== null && GOOGLE_CALLBACK_KEYS[code]) || "apps.google.errorUnavailable"
+}
+
 /** Probe/reconnect transport failures; a failed probe answer is a result, not this. */
 export function probeActionError(error: unknown): AppNotice {
   return adminError(error, "apps.error.failed")

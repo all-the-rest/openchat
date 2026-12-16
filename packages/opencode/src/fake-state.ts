@@ -69,4 +69,8 @@ export interface FakeBackendOptions {
   seedModels?: boolean
   /** How long a fake OAuth attempt stays pending. Defaults to 1 s. */
   oauthDelayMs?: number
+  /** Initial Google connect state (#87). Defaults to `disconnected`. */
+  googleState?: "disconnected" | "connected" | "needs_auth"
+  /** Seeds the operator-owned gmail-mcp/calendar-mcp rows (#87). */
+  googleSidecars?: boolean
 }

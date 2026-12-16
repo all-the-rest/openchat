@@ -1,4 +1,4 @@
-import type { AppServer, AppStatus } from "@openchat/contracts"
+import { GOOGLE_SIDECAR_NAMES, type AppServer, type AppStatus } from "@openchat/contracts"
 import { useT } from "../i18n/provider"
 import { STATUS_LABEL } from "../search/sources"
 import type { McpAdminCapability, McpAdminCapabilities } from "./capabilities"
@@ -18,16 +18,28 @@ export function actionFor(status: AppStatus, userManaged: boolean): AppAction | 
 }
 
 /**
+ * The operator-preconfigured Google sidecars (#87, locked decision 2;
+ * `GOOGLE_SIDECAR_NAMES` in contracts is the one reserved-name set, also
+ * enforced at create time). They are host-owned by definition: the Hans
+ * inventory reporting them (no `managedBy: "api"`) is the truthful signal,
+ * and neither a browser mark nor a stale localStorage entry can turn them
+ * into removable user rows. When the host does not report them, no row
+ * exists to mark at all.
+ */
+
+/**
  * A row is user-managed only when the host positively marks it
  * (`managedBy: "api"`) or this browser marked it (created here; persisted
  * in `userServers.ts` because Hans' inventory emits no `managedBy` yet — hans#80).
  * Everything else — operator rows, the internal sidecar entries, live rows
- * with no owner field — fails closed as host-owned.
+ * with no owner field — fails closed as host-owned. The Google sidecars are
+ * reserved host-owned regardless of any mark.
  */
 export function isUserManaged(
   server: AppServer,
   userMarked: ReadonlySet<string>,
 ): boolean {
+  if (GOOGLE_SIDECAR_NAMES.has(server.name)) return false
   return server.managedBy === "api" || userMarked.has(server.name)
 }
 
@@ -57,7 +69,11 @@ function ServerRow({
   const userManaged = isUserManaged(server, userMarked)
   // Browser-marked but not backend-reported: say so instead of implying
   // host configuration (Hans emits no managedBy in its inventory yet).
-  const browserMarked = server.managedBy !== "api" && userMarked.has(server.name)
+  // Reserved Google sidecars never read as browser-added (see above).
+  const browserMarked =
+    !GOOGLE_SIDECAR_NAMES.has(server.name) &&
+    server.managedBy !== "api" &&
+    userMarked.has(server.name)
   const disabledHostNote = server.status === "disabled" && !userManaged
   const action = actionFor(server.status, userManaged)
   const failed = server.status === "failed" || server.status === "needs_auth"
@@ -143,7 +159,9 @@ function ServerRow({
         <p data-testid="apps-server-owner" className="text-xs text-muted">
           {t("apps.browserMarkedNote")}
         </p>
-      ) : userManaged || disabledHostNote ? null : (
+      ) : userManaged ? null : (
+        // A disabled host-owned row shows BOTH notes stacked: the disabled
+        // reason above and who owns the configuration here.
         <p data-testid="apps-server-owner" className="text-xs text-muted">
           {t("apps.hostOwnedNote")}
         </p>

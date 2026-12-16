@@ -10,6 +10,9 @@ import type {
   McpServerTestResult,
   McpServerTools,
   McpToolPolicy,
+  GoogleCallbackExchange,
+  GoogleLoginUrl,
+  GoogleStatus,
   McpToolRunResult,
   RunMcpToolRequest,
   SessionHandoff,
@@ -163,5 +166,23 @@ export class LiveAdminApi extends LiveTaskApi {
 
   async markHandoffHandled(_sessionID: string, _handoffID: string): Promise<void> {
     throw new BackendError("unsupported", "The OpenCode host has no session handoffs API")
+  }
+
+  /** Google connect (#87) is Hans-owned (hans#85); the pinned OpenCode
+   * client exposes no Google OAuth or token surface at all. */
+  async googleStatus(): Promise<GoogleStatus> {
+    throw new BackendError("unsupported", "The OpenCode host has no Google connect API")
+  }
+
+  async googleLoginUrl(): Promise<GoogleLoginUrl> {
+    throw new BackendError("unsupported", "The OpenCode host has no Google connect API")
+  }
+
+  async exchangeGoogleCallback(_input: GoogleCallbackExchange): Promise<void> {
+    throw new BackendError("unsupported", "The OpenCode host has no Google connect API")
+  }
+
+  async disconnectGoogle(): Promise<void> {
+    throw new BackendError("unsupported", "The OpenCode host has no Google connect API")
   }
 }

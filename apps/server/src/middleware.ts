@@ -13,6 +13,12 @@ import { TRANSCRIBE_PATH } from "./transcribe"
 
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"])
 export const LOGIN_PATH = "/api/auth/login"
+/**
+ * Google OAuth callback (#87). Owned here so the node adapter's gate and
+ * the Google routes share one spelling without an import cycle
+ * (`google.ts` imports `clientAddress` from this module).
+ */
+export const GOOGLE_CALLBACK_PATH = "/api/auth/google/callback"
 const LOGOUT_PATH = "/api/auth/logout"
 const ARTIFACTS_PATH = "/api/artifacts"
 
@@ -226,6 +232,22 @@ export function checkAuthentication(
 }
 
 /**
+ * `/login?from=<callback path+query>` for the bounce above. The raw
+ * request URL keeps the exact query spelling Google sent; the login page
+ * re-validates `from` as a same-origin path before navigating to it.
+ */
+function googleCallbackLoginLocation(rawUrl: string, fallbackPath: string): string {
+  let target = fallbackPath
+  try {
+    const url = new URL(rawUrl)
+    target = `${url.pathname}${url.search}`
+  } catch {
+    // Unparseable request URL: the decoded path alone is the safe target.
+  }
+  return `/login?from=${encodeURIComponent(target)}`
+}
+
+/**
  * `AUTH_MODE=basic` is kept for scripted deployments (a cron job or a health
  * probe that can send an `Authorization` header); production runs session mode.
  * Basic verifies the header on every `/api/*` request, so it shares the login
@@ -244,6 +266,25 @@ export function registerAuthentication(
 
     const result = checkAuthentication(c.req.raw, settings, deps, c.env?.remoteAddress)
     if (!result.authenticated) {
+      // Google callback bounce (F1): an expired session must not dead-end
+      // Google's top-level redirect on a raw 401 with the binding cookie
+      // left behind. In session mode a GET callback bounces to /login with
+      // the callback path+query preserved in `from`, so signing in re-hits
+      // it while code/state and the hash-only, 600 s cookie are still
+      // valid. The state cookie is deliberately NOT cleared here —
+      // clearing would break the re-hit. Basic mode keeps the 401
+      // challenge: the browser prompt re-presents the same URL. Every
+      // other gated path keeps the JSON 401/429 below.
+      if (
+        settings.mode === "session" &&
+        result.status === 401 &&
+        c.req.method === "GET" &&
+        c.req.path === GOOGLE_CALLBACK_PATH
+      ) {
+        c.header("Cache-Control", "no-store")
+        c.header("Referrer-Policy", "no-referrer")
+        return c.redirect(googleCallbackLoginLocation(c.req.url, c.req.path), 302)
+      }
       if (result.status === 429) {
         c.header("Retry-After", String(result.retryAfterSeconds))
         return jsonError(c, 429, "too_many_requests", "Too many failed login attempts")

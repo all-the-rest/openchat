@@ -128,6 +128,46 @@ describe("node adapter pre-buffering gate", () => {
     expect(harness.fetchSpy).toHaveBeenCalledTimes(1)
   })
 
+  it("bounces an unauthenticated GET Google callback to /login and exchanges after re-login", async () => {
+    const harness = makeHarness()
+    const cookie = await loginCookie(harness.app)
+    const started = await harness.app.request("/api/auth/google/login-url", {
+      method: "POST",
+      headers: { cookie, "content-type": "application/json" },
+      body: "{}",
+    })
+    expect(started.status).toBe(200)
+    const { url } = (await started.json()) as { url: string }
+    const stateCookie = (started.headers.get("set-cookie") ?? "").split(";")[0] ?? ""
+
+    // Session expired: the adapter exempts the body-less GET callback from
+    // its pre-buffer gate so the middleware bounce (single site) answers.
+    const bouncedRequest = new FakeRequest({
+      method: "GET",
+      url,
+      headers: { cookie: stateCookie },
+    })
+    bouncedRequest.finish()
+    const bounced = await run(harness, bouncedRequest)
+    expect(bounced.statusCode).toBe(302)
+    expect(bounced.headerMap.get("location")).toBe(
+      `/login?from=${encodeURIComponent(url)}`,
+    )
+    // The bounce must not clear the binding cookie (re-hit needs it).
+    expect(bounced.headerMap.get("set-cookie") ?? "").not.toContain("oc_google_state=;")
+
+    const rehitRequest = new FakeRequest({
+      method: "GET",
+      url,
+      headers: { cookie: `${cookie}; ${stateCookie}` },
+    })
+    rehitRequest.finish()
+    const rehit = await run(harness, rehitRequest)
+    expect(rehit.statusCode).toBe(302)
+    expect(rehit.headerMap.get("location")).toBe("/apps?google=connected")
+    expect(rehit.headerMap.get("set-cookie") ?? "").toContain("oc_google_state=;")
+  })
+
   it("keeps the streaming transcribe branch out of the buffering gate", async () => {
     const harness = makeHarness({
       fetchImpl: async (request) =>

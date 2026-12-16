@@ -1,4 +1,10 @@
-import type { AppServer, AppsResponse, McpToolPolicy, ServerInfo } from "@openchat/contracts"
+import type {
+  AppServer,
+  AppsResponse,
+  GoogleStatus,
+  McpToolPolicy,
+  ServerInfo,
+} from "@openchat/contracts"
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
@@ -47,6 +53,17 @@ export const mock = {
   patchHold: null as Promise<void> | null,
   /** When set, the next run POST waits for it, then clears. */
   runHold: null as Promise<void> | null,
+  /** Google status fixture (#87); null answers the honest 501 unsupported. */
+  googleStatus: null as GoogleStatus | null,
+  googleStatusFailure: null as Response | null,
+  /** When set, the next status GET waits for it, then clears (no-flash tests). */
+  googleStatusHold: null as Promise<void> | null,
+  googleLoginUrl: "https://accounts.google.com/o/oauth2/v2/auth?state=fake-state-1&code_challenge=cc",
+  googleLoginFailure: null as Response | null,
+  /** When set, the login-url POST waits for it, then clears (in-flight focus tests). */
+  googleLoginHold: null as Promise<void> | null,
+  googleDisconnectFailure: null as Response | null,
+  googleDisconnects: 0,
 }
 
 export function resetMock(): void {
@@ -74,6 +91,15 @@ export function resetMock(): void {
   mock.runResult = null
   mock.patchHold = null
   mock.runHold = null
+  mock.googleStatus = null
+  mock.googleStatusFailure = null
+  mock.googleStatusHold = null
+  mock.googleLoginUrl =
+    "https://accounts.google.com/o/oauth2/v2/auth?state=fake-state-1&code_challenge=cc"
+  mock.googleLoginFailure = null
+  mock.googleLoginHold = null
+  mock.googleDisconnectFailure = null
+  mock.googleDisconnects = 0
 }
 
 /** One seeded tool row of the detail panel; defaults are an approved row. */
@@ -285,6 +311,23 @@ export function installFetchMock(): void {
       }
       return new Response(null, { status: 204 })
     }
+    if (url === "/api/auth/google/status" && method === "GET") {
+      if (mock.googleStatusHold !== null) { const hold = mock.googleStatusHold; mock.googleStatusHold = null; await hold }
+      if (mock.googleStatusFailure) return mock.googleStatusFailure
+      if (mock.googleStatus === null) return mockError(501, "unsupported")
+      return mockJson(mock.googleStatus)
+    }
+    if (url === "/api/auth/google/login-url" && method === "POST") {
+      if (mock.googleLoginHold !== null) { const hold = mock.googleLoginHold; mock.googleLoginHold = null; await hold }
+      if (mock.googleLoginFailure) return mock.googleLoginFailure
+      return mockJson({ url: mock.googleLoginUrl })
+    }
+    if (url === "/api/auth/google/disconnect" && method === "POST") {
+      if (mock.googleDisconnectFailure) return mock.googleDisconnectFailure
+      mock.googleDisconnects += 1
+      mock.googleStatus = { state: "disconnected", account: null, scopes: [] }
+      return mockJson({ ok: true })
+    }
     const remove = /^\/api\/apps\/([^/]+)$/.exec(url)
     if (remove && method === "DELETE") {
       if (mock.deleteHold !== null) await mock.deleteHold
@@ -298,7 +341,7 @@ export function installFetchMock(): void {
   vi.stubGlobal("fetch", fetchMock)
 }
 
-export function renderAppsPage(withSurface = false) {
+export function renderAppsPage(withSurface = false, entry = "/apps") {
   const page = <AppsPage />
   const routed = (
     <Routes>
@@ -309,7 +352,7 @@ export function renderAppsPage(withSurface = false) {
   return render(
     <ThemeProvider initialTheme="dark">
       <I18nProvider initialLocale="en">
-        <MemoryRouter initialEntries={["/apps"]}>{tree}</MemoryRouter>
+        <MemoryRouter initialEntries={[entry]}>{tree}</MemoryRouter>
       </I18nProvider>
     </ThemeProvider>,
   )

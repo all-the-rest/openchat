@@ -23,10 +23,13 @@ import {
 import {
   appActionError,
   isUnsupported,
+  mcpProbeNotice,
   probeActionError,
   removeServerError,
   type AppNotice,
 } from "./errors"
+import { GoogleConnectCard } from "./GoogleConnectCard"
+import { useGoogleCallbackNotice } from "./useGoogleCallbackNotice"
 import type { AppAction } from "./types"
 import {
   useRowFocusRestore,
@@ -149,6 +152,8 @@ export function AppsPage() {
     void load(false)
   }, [load])
 
+  useGoogleCallbackNotice(setNotice, setBanner)
+
   // Never restore focus behind an open modal (explicit state, settle-time).
   useRowFocusRestore(busy, pendingFocusRef, serversRef, headingRef, () => addOpen === false && removeTarget === null)
 
@@ -164,29 +169,13 @@ export function AppsPage() {
       else if (action === "test") {
         const result = await api.testMcpServer(server.name)
         if (!alive.current) return
-        setNotice({
-          key:
-            result.status === "ready"
-              ? "apps.action.testReady"
-              : result.status === "needs_auth"
-                ? "apps.action.testNeedsAuth"
-                : "apps.action.testFailed",
-          vars: { server: label(server) },
-        })
+        setNotice(mcpProbeNotice("test", result.status, label(server)))
         await load(true)
         return
       } else {
         const result = await api.reconnectMcpServer(server.name)
         if (!alive.current) return
-        setNotice({
-          key:
-            result.status === "ready"
-              ? "apps.action.reconnectDone"
-              : result.status === "needs_auth"
-                ? "apps.action.reconnectNeedsAuth"
-                : "apps.action.reconnectFailed",
-          vars: { server: label(server) },
-        })
+        setNotice(mcpProbeNotice("reconnect", result.status, label(server)))
         await load(true)
         return
       }
@@ -358,6 +347,7 @@ export function AppsPage() {
           <p className="text-sm text-muted">{t("apps.unavailable")}</p>
         ) : data ? (
           <div ref={serversRef} className="flex flex-col gap-5">
+            <GoogleConnectCard onChanged={refreshList} fallbackFocusRef={headingRef} />
             <ServerList
               servers={data.servers}
               busyName={busy?.name ?? null}

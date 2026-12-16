@@ -78,7 +78,13 @@ export class FakeBackend extends FakeSessionLifecycle implements ChatBackend {
   private readonly parts: PartWriter
 
   constructor(options: FakeBackendOptions = {}) {
-    super({ now: options.now, jobs: options.seedJobs, appsAvailable: options.appsAvailable })
+    super({
+      now: options.now,
+      jobs: options.seedJobs,
+      appsAvailable: options.appsAvailable,
+      googleState: options.googleState,
+      googleSidecars: options.googleSidecars,
+    })
     this.clock = options.now ?? (() => Date.now())
     this.workspace = options.workspace ?? "/workspace"
     this.version = options.version ?? "0.1.0-fake"
@@ -370,23 +376,6 @@ export class FakeBackend extends FakeSessionLifecycle implements ChatBackend {
   async compact(sessionID: string, options?: CompactOptions): Promise<CompactionOutcome> {
     this.requireSession(sessionID)
     return this.compaction.compact(sessionID, options)
-  }
-
-  /** Fake-mode probe: count, failures and the last reason. */
-  compactionRecord(sessionID: string): ReturnType<FakeCompaction["record"]> {
-    return this.compaction.record(sessionID)
-  }
-
-  /** Fake-mode control: reported usage before a turn has finished. */
-  setContextUsage(sessionID: string, tokens: number): void {
-    this.requireSession(sessionID)
-    this.compaction.setUsage(sessionID, tokens)
-  }
-
-  /** Fake-mode control: the next `times` compactions fail. */
-  failNextCompaction(sessionID: string, times = 1): void {
-    this.requireSession(sessionID)
-    this.compaction.failNext(sessionID, times)
   }
 
   private createUserMessage(sessionID: string, input: PromptInput): Message {

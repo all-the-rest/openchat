@@ -14,12 +14,31 @@ import { useT } from "../i18n/provider"
  * depth, Step-4 security review) and any non-string are treated as hostile
  * and fall back to the landing page.
  */
+function isSafeSameOriginPath(value: unknown): value is string {
+  if (typeof value !== "string" || !value.startsWith("/") || value.startsWith("//")) return false
+  if (/[\u0000-\u0020\\]/.test(value)) return false
+  return true
+}
+
 export function safeRedirectPath(state: unknown): string | null {
   if (typeof state !== "object" || state === null) return null
   const from = (state as { from?: unknown }).from
-  if (typeof from !== "string" || !from.startsWith("/") || from.startsWith("//")) return null
-  if (/[\u0000-\u0020\\]/.test(from)) return null
-  return from
+  return isSafeSameOriginPath(from) ? from : null
+}
+
+/**
+ * Post-login return target: the router-state `from` first, then the
+ * `from` query parameter. The query form is the server-side bounce used
+ * when an unauthenticated top-level navigation (the Google OAuth
+ * callback after a session expiry) is redirected to `/login?from=…` —
+ * an HTTP redirect cannot carry router state. The query value gets
+ * exactly the same same-origin validation as the state.
+ */
+export function safeLoginReturnPath(state: unknown, search: string): string | null {
+  const fromState = safeRedirectPath(state)
+  if (fromState !== null) return fromState
+  const fromQuery = new URLSearchParams(search).get("from")
+  return isSafeSameOriginPath(fromQuery) ? fromQuery : null
 }
 
 export function LoginPage() {
@@ -51,7 +70,7 @@ export function LoginPage() {
     setError(null)
     try {
       await auth.signIn(user, password)
-      navigate(safeRedirectPath(location.state) ?? "/", { replace: true })
+      navigate(safeLoginReturnPath(location.state, location.search) ?? "/", { replace: true })
     } catch (failure) {
       const unauthorized =
         failure instanceof ApiError &&

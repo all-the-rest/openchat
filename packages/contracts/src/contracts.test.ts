@@ -159,6 +159,10 @@ describe("contracts", () => {
     }
     for (const body of [
       { ...base, name: "bad__name" },
+      // Reserved host-owned Google sidecar names (#87): a user row with one
+      // could never be removed, so create rejects them.
+      { ...base, name: "gmail-mcp" },
+      { ...base, name: "calendar-mcp" },
       { ...base, name: "has space" },
       { ...base, name: "has/slash" },
       { ...base, name: "" },

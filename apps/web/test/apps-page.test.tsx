@@ -63,6 +63,10 @@ beforeEach(() => {
     const method = init?.method ?? "GET"
 
     if (url === "/api/info") return json(info)
+    // #87: the Google card hides on unsupported, this suite's default host.
+    if (url === "/api/auth/google/status" && method === "GET") {
+      return error(501, "unsupported")
+    }
     if (url === "/api/apps" && method === "GET") {
       reads += 1
       return appsRead ? appsRead() : json(fixture)

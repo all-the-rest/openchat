@@ -1,3 +1,4 @@
+import { GOOGLE_SIDECAR_NAMES } from "@openchat/contracts"
 import type {
   AppStatus,
   ApproveMcpToolsRequest,
@@ -44,6 +45,11 @@ export class FakeMcpInventory extends FakeAppInventory {
     this.requireAvailable()
     const name = input.name.trim()
     if (name.length === 0) throw new BackendError("invalid", "An app name is required")
+    // Reserved host-owned Google sidecar names (#87): a user row with one
+    // could never be removed, so creation refuses them like the BFF schema.
+    if (GOOGLE_SIDECAR_NAMES.has(name)) {
+      throw new BackendError("invalid", "name is reserved for a host Google sidecar")
+    }
     if (input.url.trim().length === 0) {
       throw new BackendError("invalid", "A server url is required")
     }

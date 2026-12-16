@@ -1,5 +1,8 @@
 import type {
   CompactionOutcome,
+  GoogleCallbackExchange,
+  GoogleLoginUrl,
+  GoogleStatus,
   InboxEntry,
   SessionHandoff,
 } from "@openchat/contracts"
@@ -8,6 +11,12 @@ import { BackendError } from "./errors"
 import { asRecord, boundedId, idText } from "./hans-records"
 import type { Sanitize } from "./hans-sanitize"
 import { listHansSessionHandoffs, markHansHandoffHandled } from "./hans-policy"
+import {
+  disconnectHansGoogle,
+  exchangeHansGoogleCallback,
+  getHansGoogleLoginUrl,
+  getHansGoogleStatus,
+} from "./hans-google"
 import { HansPhase2Surface } from "./hans-phase2"
 
 /**
@@ -59,6 +68,24 @@ export class HansPhase3Surface extends HansPhase2Surface {
 
   async markHandoffHandled(sessionID: string, handoffID: string): Promise<void> {
     await markHansHandoffHandled(this.client, sessionID, handoffID)
+  }
+
+  /** Google connect (#87): Hans-owned OAuth surface, `unsupported` until
+   * hans#85 lands its routes (see `hans-google.ts`). */
+  async googleStatus(): Promise<GoogleStatus> {
+    return getHansGoogleStatus(this.client)
+  }
+
+  async googleLoginUrl(): Promise<GoogleLoginUrl> {
+    return getHansGoogleLoginUrl(this.client)
+  }
+
+  async exchangeGoogleCallback(input: GoogleCallbackExchange): Promise<void> {
+    await exchangeHansGoogleCallback(this.client, input)
+  }
+
+  async disconnectGoogle(): Promise<void> {
+    await disconnectHansGoogle(this.client)
   }
 }
 

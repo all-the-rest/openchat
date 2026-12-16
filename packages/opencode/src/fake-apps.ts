@@ -94,15 +94,64 @@ const DEFAULT_SKILLS: readonly FakeSkillRow[] = [
 export interface FakeAppInventoryOptions {
   /** False simulates a host without the app surface: every call throws. */
   available?: boolean
+  /** True seeds the operator-owned Google sidecar rows (#87). */
+  googleSidecars?: boolean
 }
+
+/**
+ * Operator-preconfigured Google sidecar rows (#87, locked decision 2). They
+ * carry no `managedBy`, so the UI reads them as host-owned (owner note, no
+ * Remove) — Hans inventory reporting is the truthful signal, and with the
+ * seed off the rows simply do not exist.
+ */
+export const GOOGLE_SIDECAR_ROWS: readonly FakeServerRow[] = [
+  {
+    name: "gmail-mcp",
+    title: "Gmail (Google)",
+    summary: "Search, read and draft Gmail.",
+    status: "connected",
+  },
+  {
+    name: "calendar-mcp",
+    title: "Calendar (Google)",
+    summary: "List and manage calendar events.",
+    status: "connected",
+  },
+]
 
 export class FakeAppInventory {
   protected readonly servers: FakeServerRow[]
   private readonly available: boolean
+  /** The exact row objects `setGoogleSidecars(true)` seeded, by identity. */
+  private readonly seededSidecars = new Set<FakeServerRow>()
 
   constructor(options: FakeAppInventoryOptions = {}) {
     this.servers = DEFAULT_SERVERS.map((row) => ({ ...row }))
     this.available = options.available ?? true
+    if (options.googleSidecars) this.setGoogleSidecars(true)
+  }
+
+  /**
+   * Fake-mode control: seed or drop the Google sidecar rows (#87). Removal
+   * splices only the exact objects seeding pushed (tracked by identity):
+   * a same-named row from any other origin is never dropped by this control.
+   */
+  setGoogleSidecars(present: boolean): void {
+    for (const row of GOOGLE_SIDECAR_ROWS) {
+      if (present) {
+        if (this.servers.some((entry) => entry.name === row.name)) continue
+        const seeded = { ...row }
+        this.servers.push(seeded)
+        this.seededSidecars.add(seeded)
+      } else {
+        for (const seeded of [...this.seededSidecars]) {
+          if (seeded.name !== row.name) continue
+          const index = this.servers.indexOf(seeded)
+          if (index !== -1) this.servers.splice(index, 1)
+          this.seededSidecars.delete(seeded)
+        }
+      }
+    }
   }
 
   async list(): Promise<AppsSnapshot> {

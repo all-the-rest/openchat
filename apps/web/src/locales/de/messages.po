@@ -5671,3 +5671,148 @@ msgstr "Deine Nachricht wartet, bis der aktuelle Lauf abgeschlossen ist."
 #: src/i18n/messages/apps.ts
 msgid "apps.error.sessionExpired"
 msgstr "Deine Sitzung ist abgelaufen. Melde dich erneut an."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.title"
+msgstr "Google"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.description"
+msgstr "Verbinde dein Google-Konto, damit der Agent mit Gmail und Kalender arbeiten kann."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.loading"
+msgstr "Lade Google-Status…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.loadFailed"
+msgstr "Google-Status konnte nicht geladen werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.disconnectedBody"
+msgstr "Nicht verbunden. Gmail- und Kalender-Tools bleiben bis zum Verbinden nicht verfügbar."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.connect"
+msgstr "Google verbinden"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.connecting"
+msgstr "Verbinde…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.connectedBody"
+msgstr "Verbunden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.account"
+msgstr "Konto: {account}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.scopes"
+msgstr "Berechtigungen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.scope.gmailModify"
+msgstr "Gmail: E-Mails lesen und ändern (nie endgültig löschen)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.scope.calendarEvents"
+msgstr "Kalender: Termine lesen und schreiben"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.scope.calendarList"
+msgstr "Kalender: Kalenderliste lesen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.needsAuthBody"
+msgstr "Erneutes Verbinden nötig. Die gespeicherte Google-Freigabe funktioniert nicht mehr."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.reconnect"
+msgstr "Google erneut verbinden"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.disconnect"
+msgstr "Google trennen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.disconnectTitle"
+msgstr "Google trennen?"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.disconnectBody"
+msgstr "Die Freigabe wird bei Google widerrufen und die gespeicherten Tokens werden gelöscht. Gmail- und Kalender-Tools funktionieren nicht mehr, bis du dich erneut verbindest."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.disconnectConfirm"
+msgstr "Trennen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.disconnecting"
+msgstr "Trenne…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.cancel"
+msgstr "Abbrechen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.noticeConnected"
+msgstr "Google verbunden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.noticeDisconnected"
+msgstr "Google getrennt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.errorDenied"
+msgstr "Die Google-Anmeldung wurde abgebrochen oder abgelehnt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.errorInvalid"
+msgstr "Der Google-Anmeldelink war ungültig oder abgelaufen. Verbinde dich erneut."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.errorStateMismatch"
+msgstr "Die Google-Anmeldung konnte nicht überprüft werden. Verbinde dich erneut."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.errorUnavailable"
+msgstr "Google-Verbindung ist gerade nicht verfügbar."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.leavePageNote"
+msgstr "Das Verbinden wird mit der Google-Anmeldung und Einwilligung auf google.com fortgesetzt und kehrt dann hierher zurück."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.add.nameReserved"
+msgstr "Dieser Name ist für einen Google-Sidecar des Hosts reserviert."

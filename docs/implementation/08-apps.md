@@ -117,6 +117,19 @@ are plain re-reads.
 Closing this needs an upstream API (a newer `@opencode/client`, its own spike,
 and a re-pin). It is tracked on #15, not silently dropped.
 
+Google connect (#87): the page gains a Google card above the server list —
+five states (disconnected → connecting → connected with account + localized
+scope labels → needs_auth reconnect → disconnected after revoke) driven by
+the `googleStatus` port (Hans-owned OAuth, `hans#85`); an `unsupported`
+backend renders no card at all. The BFF callback
+(`GET /api/auth/google/callback`) forwards only `{code, state}` to Hans
+behind a single-use `sha256(state)` cookie binding and redirects to fixed
+`/apps` outcomes; tokens never touch the BFF or browser. The operator-owned
+`gmail-mcp`/`calendar-mcp` sidecars render as host-owned rows (owner note,
+no Remove) only when the Hans inventory reports them, and the two names are
+reserved host-owned in the UI regardless of any browser mark. Full contract
+and operator runbook: `docs/implementation/09-google.md`.
+
 ## Files
 
 ```
@@ -132,6 +145,8 @@ packages/opencode/src/fake-mcp-refresh.ts    deterministic refresh change
 apps/server/src/apps-cache.ts          one 10 s snapshot for routes and /api/info
 apps/server/src/apps.ts                /api/apps, connect, disconnect
 apps/server/src/mcp-routes.ts          admin + per-tool BFF routes (#70/#71)
+apps/server/src/google.ts              Google status/login-url/disconnect +
+                                       callback proxy (#87, see 09-google.md)
 apps/web/src/apps/*                    the /apps page, incl. ServerTools,
                                        ToolPolicyRow, ToolRunForm, ToolReview,
                                        toolDiff.ts, toolRunForm.ts (#71)

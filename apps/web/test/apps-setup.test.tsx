@@ -77,6 +77,20 @@ describe("add server dialog", () => {
     expect(mock.creates).toHaveLength(0)
   })
 
+  it("blocks the reserved Google sidecar names with a fixed message, before any request", async () => {
+    const user = userEvent.setup()
+    renderAppsPage()
+    await openAddDialog(user)
+    await fillValidForm(user, { name: "gmail-mcp" })
+    await user.click(screen.getByTestId("apps-add-submit"))
+
+    expect(
+      await screen.findByText("This name is reserved for a host Google sidecar."),
+    ).toBeInTheDocument()
+    expect(screen.getByLabelText(/Name \(required\)/)).toHaveAttribute("aria-invalid", "true")
+    expect(mock.creates).toHaveLength(0)
+  })
+
   it("requires header name and value in header mode", async () => {
     const user = userEvent.setup()
     renderAppsPage()

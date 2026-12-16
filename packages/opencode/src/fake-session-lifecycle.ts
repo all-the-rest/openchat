@@ -107,6 +107,23 @@ export abstract class FakeSessionLifecycle extends FakePolicyStore {
     return this.forms.seed(sessionID, fields)
   }
 
+  /** Fake-mode probe: count, failures and the last reason. */
+  compactionRecord(sessionID: string): ReturnType<FakeCompaction["record"]> {
+    return this.compaction.record(sessionID)
+  }
+
+  /** Fake-mode control: reported usage before a turn has finished. */
+  setContextUsage(sessionID: string, tokens: number): void {
+    this.requireSession(sessionID)
+    this.compaction.setUsage(sessionID, tokens)
+  }
+
+  /** Fake-mode control: the next `times` compactions fail. */
+  failNextCompaction(sessionID: string, times = 1): void {
+    this.requireSession(sessionID)
+    this.compaction.failNext(sessionID, times)
+  }
+
   /** Fake-mode probe: the stored value of one instruction entry. */
   getInstruction(sessionID: string, key: string): string | undefined {
     return this.requireSession(sessionID).instructions?.get(key)
