@@ -81,10 +81,10 @@ describe("unconfigured artifact surface", () => {
   it("reports it in /api/info so the UI can hide the entry", async () => {
     const server = makeServer()
     const cookie = await login(server)
-    const body = await json<{ artifacts: { available: boolean } }>(
+    const body = await json<{ artifacts: { available: boolean; origin: string | null } }>(
       await server.app.request("/api/info", { headers: { cookie } }),
     )
-    expect(body.artifacts).toEqual({ available: false })
+    expect(body.artifacts).toEqual({ available: false, origin: null })
   })
 
   it("answers 503 with a fixed message for create and read", async () => {

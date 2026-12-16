@@ -45,9 +45,22 @@ export function artifactsAvailable(config: EnvConfig): boolean {
   return Boolean(config.ARTIFACT_HOST_URL && config.ARTIFACT_SIGNING_KEY)
 }
 
-/** The `/api/info` form of the same check. */
+/**
+ * The `/api/info` form of the same check. `origin` is derived from the same
+ * configured `ARTIFACT_HOST_URL` the signed URLs are minted on (path prefix
+ * stripped — `URL.origin` is scheme + host + port), so the web can pin its
+ * trust check to the deployment's real artifact origin (#104). `null` while
+ * the surface is unavailable.
+ */
 export function artifactsSurface(config: EnvConfig): ArtifactsSurfaceInfo {
-  return { available: artifactsAvailable(config) }
+  if (!artifactsAvailable(config)) return { available: false, origin: null }
+  let origin: string | null = null
+  try {
+    origin = new URL(config.ARTIFACT_HOST_URL).origin
+  } catch {
+    origin = null
+  }
+  return { available: true, origin: origin && origin !== "null" ? origin : null }
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

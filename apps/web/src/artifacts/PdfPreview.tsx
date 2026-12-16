@@ -8,10 +8,11 @@ import { isTrustedArtifactUrl } from "./media"
  */
 export function PdfPreview({
   artifact,
-  artifactOrigin,
+  artifactOrigin = null,
 }: {
   artifact: ArtifactResponse
-  artifactOrigin?: string
+  /** Origin pin (#104, fail-closed default `null`); see `media.isTrustedArtifactUrl`. */
+  artifactOrigin?: string | null
 }) {
   if (!isTrustedArtifactUrl(artifact.url, artifact.id, artifactOrigin)) return null
   return (

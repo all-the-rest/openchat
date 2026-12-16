@@ -141,6 +141,54 @@ export function clearFocusArtifact(
 }
 
 /**
+ * Displaced-only focus settle for the artifact-origin pin swap (A2). The
+ * pin starts `null` (info pending/failed/omitted: fail-closed) and settles
+ * to the configured origin when `/api/info` answers; the partition then
+ * swaps tiles/rows across conditional sections, which can unmount the
+ * element holding focus and drop it to `<body>` — and the once-only
+ * arrival restore above never re-settles. Measurable condition, chosen
+ * over a bare `activeElement === body` check so an intentional blur is
+ * never stolen from: a `focusin` listener tracks the last element focused
+ * inside the page scope, and on a pin *transition* the heading takes
+ * focus (`preventScroll`, so a restored scroll is never fought) only when
+ * that tracked element is now detached **and** focus is actually
+ * displaced (`<body>`/null). A tracked element that merely blurred is
+ * still connected, and a surviving focused control keeps focus.
+ */
+export function usePinSettleFocus({
+  pin,
+  headingRef,
+  scopeRef,
+}: {
+  pin: string | null
+  headingRef: RefObject<HTMLElement | null>
+  scopeRef: RefObject<HTMLElement | null>
+}) {
+  const tracked = useRef<HTMLElement | null>(null)
+  const previousPin = useRef(pin)
+
+  useEffect(() => {
+    const scope = scopeRef.current
+    if (!scope) return
+    const onFocusIn = (event: FocusEvent) => {
+      if (event.target instanceof HTMLElement) tracked.current = event.target
+    }
+    scope.addEventListener("focusin", onFocusIn)
+    return () => scope.removeEventListener("focusin", onFocusIn)
+  }, [scopeRef])
+
+  useEffect(() => {
+    if (previousPin.current === pin) return
+    previousPin.current = pin
+    const lost = tracked.current
+    if (!lost || lost.isConnected) return
+    const active = document.activeElement
+    if (active && active !== document.body) return
+    headingRef.current?.focus({ preventScroll: true })
+  }, [pin, headingRef, scopeRef])
+}
+
+/**
  * Return-arrival focus for the library seats (F11 fix round). The arrival
  * snapshot is read once at first render: a fresh arrival (no stored scroll,
  * no opener) is the caller's `useHeadingFocus` case and this hook stays out

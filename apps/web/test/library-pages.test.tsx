@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ImagesPage } from "../src/artifacts/ImagesPage"
 import { LibraryPage } from "../src/artifacts/LibraryPage"
+import { SurfaceProvider } from "../src/code/SurfaceProvider"
 import {
   IMAGES_FOCUS_KEY,
   IMAGES_SCROLL_KEY,
@@ -110,7 +111,9 @@ function infoDefaults() {
     dictation: { enabled: true, maxSeconds: 60, maxBytes: 1024 },
     code: { configured: false, expectedVersion: "2" },
     apps: { available: false },
-    artifacts: { available: true },
+    // The fixture URLs are minted on this origin; the provider pins the
+    // seats to it (F1: a missing pin now fails closed everywhere).
+    artifacts: { available: true, origin: "https://artifacts.example.test" },
   })
   mocks.api.fallback.mockResolvedValue({
     configured: false,
@@ -130,7 +133,9 @@ function providers(entry: string, children: ReactNode, locale: "en" | "de" = "en
   return render(
     <ThemeProvider initialTheme="dark">
       <I18nProvider initialLocale={locale}>
-        <MemoryRouter initialEntries={[entry]}>{children}</MemoryRouter>
+        <MemoryRouter initialEntries={[entry]}>
+          <SurfaceProvider>{children}</SurfaceProvider>
+        </MemoryRouter>
       </I18nProvider>
     </ThemeProvider>,
   )

@@ -1,5 +1,7 @@
+import { isArtifactImageMime } from "@openchat/contracts/artifacts/mime"
 import { useMemo, useRef } from "react"
 import { Link } from "react-router-dom"
+import { useArtifactOriginPin, useSurfaceOrNull } from "../code/SurfaceProvider"
 import { useT } from "../i18n/provider"
 import { useHeadingFocus, useSettleFocus } from "../settings/useSettleFocus"
 import { ImageGallery } from "./ImageGallery"
@@ -8,6 +10,7 @@ import { partitionLibraryArtifacts } from "./libraryGroups"
 import {
   IMAGES_FOCUS_KEY,
   IMAGES_SCROLL_KEY,
+  usePinSettleFocus,
   useRestoreFocus,
   useScrollRestoration,
 } from "./scrollRestore"
@@ -33,7 +36,23 @@ export function ImagesPage() {
   const statusMirror = useRef(status)
   statusMirror.current = status
   const { statusProps, park, settle } = useSettleFocus([status])
-  const images = useMemo(() => partitionLibraryArtifacts(items).images, [items])
+  const artifactOrigin = useArtifactOriginPin()
+  const surface = useSurfaceOrNull()
+  const images = useMemo(
+    () => partitionLibraryArtifacts(items, artifactOrigin).images,
+    [items, artifactOrigin],
+  )
+  // Truthful empty variant (A4): image artifacts exist but none passed
+  // the pin. `settled` distinguishes a merely-pending pin (info not yet
+  // answered — keep the plain empty copy, never claim unverified) from a
+  // settled one (origin known, or known-absent fail-closed). Provider-less
+  // seats never settle later, so their `null` pin is terminal/settled.
+  const pinSettled = surface ? surface.artifactsAvailable !== null : true
+  const imageKindCount = useMemo(
+    () => items.filter((item) => item.mime !== undefined && isArtifactImageMime(item.mime)).length,
+    [items],
+  )
+  const showUntrustedEmpty = pinSettled && images.length === 0 && imageKindCount > 0
   const scroll = useScrollRestoration(IMAGES_SCROLL_KEY, status === "ready")
   // Same arrival semantics as `/library`: fresh arrival focuses the
   // heading; a viewer return refocuses the opener tile displaced-only.
@@ -44,6 +63,8 @@ export function ImagesPage() {
     headingRef,
   })
   const headingFocusRef = useHeadingFocus(arrival.scroll === 0 && !arrival.focusId)
+  // Pin settle (A2): same displaced-only heading settle as `/library`.
+  usePinSettleFocus({ pin: artifactOrigin, headingRef, scopeRef: scroll.scrollRef })
 
   // Same retry focus pattern as `/library`: park on the status region, then
   // settle displaced-only to the restored Retry or to the heading.
@@ -111,15 +132,20 @@ export function ImagesPage() {
         ) : images.length === 0 ? (
           <LibraryEmpty
             testId="images-empty"
-            title={t("images.emptyTitle")}
-            body={t("images.emptyBody")}
+            title={t(showUntrustedEmpty ? "images.emptyUntrustedTitle" : "images.emptyTitle")}
+            body={t(showUntrustedEmpty ? "images.emptyUntrustedBody" : "images.emptyBody")}
           >
             <Link to="/library" data-testid="images-empty-action" className="btn btn-primary btn-sm min-h-[44px]">
               {t("library.back")}
             </Link>
           </LibraryEmpty>
         ) : (
-          <ImageGallery artifacts={images} viewerReturnTo="/images" showHeading={false} />
+          <ImageGallery
+            artifacts={images}
+            artifactOrigin={artifactOrigin}
+            viewerReturnTo="/images"
+            showHeading={false}
+          />
         )}
       </div>
     </div>

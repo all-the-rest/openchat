@@ -19,12 +19,13 @@ import { IMAGES_FOCUS_KEY, LIBRARY_FOCUS_KEY, saveFocusArtifact } from "./scroll
  */
 export function ImageGallery({
   artifacts,
-  artifactOrigin,
+  artifactOrigin = null,
   viewerReturnTo = "/library",
   showHeading = true,
 }: {
   artifacts: ArtifactResponse[]
-  artifactOrigin?: string
+  /** Origin pin (#104, fail-closed default `null`); see `media.isTrustedArtifactUrl`. */
+  artifactOrigin?: string | null
   /** Seat the viewer's back link returns to when opened from this gallery. */
   viewerReturnTo?: "/library" | "/images"
   /** The `/images` seat carries its own page heading, so it hides this `h2`. */

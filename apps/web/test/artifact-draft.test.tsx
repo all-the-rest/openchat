@@ -6,10 +6,11 @@ import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ArtifactViewer } from "../src/artifacts/ArtifactViewer"
 import type { ArtifactResult } from "../src/artifacts/bridge"
+import { SurfaceProvider } from "../src/code/SurfaceProvider"
 import { I18nProvider } from "../src/i18n/provider"
 import { ThemeProvider } from "../src/theme/provider"
 
-const mocks = vi.hoisted(() => ({ artifact: vi.fn() }))
+const mocks = vi.hoisted(() => ({ artifact: vi.fn(), info: vi.fn() }))
 
 vi.mock("../src/api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/api/client")>()
@@ -46,10 +47,12 @@ function providers(children: ReactNode) {
     <ThemeProvider initialTheme="dark">
       <I18nProvider initialLocale="en">
         <MemoryRouter initialEntries={[`/artifacts/${ID}`]}>
-          <Routes>
-            <Route path="/artifacts/:id" element={children} />
-            <Route path="/artifacts" element={<p>artifact list</p>} />
-          </Routes>
+          <SurfaceProvider>
+            <Routes>
+              <Route path="/artifacts/:id" element={children} />
+              <Route path="/artifacts" element={<p>artifact list</p>} />
+            </Routes>
+          </SurfaceProvider>
         </MemoryRouter>
       </I18nProvider>
     </ThemeProvider>
@@ -100,6 +103,10 @@ async function nextResultWindow(): Promise<void> {
 beforeEach(() => {
   mocks.artifact.mockReset()
   mocks.artifact.mockResolvedValue(artifact())
+  mocks.info.mockReset()
+  mocks.info.mockResolvedValue({
+    artifacts: { available: true, origin: "https://artifacts.example.test" },
+  })
 })
 
 describe("artifact draft panel", () => {

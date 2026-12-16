@@ -89,4 +89,12 @@ export interface ArtifactWriteReceipt {
 export interface ArtifactsSurfaceInfo {
   /** True only when a host URL and a signing key are both configured. */
   available: boolean
+  /**
+   * Origin (scheme + host + port) of the configured artifact host — the
+   * origin every signed URL is minted on, derived server-side from
+   * `ARTIFACT_HOST_URL`. The web pins image/PDF trust checks to it.
+   * `null` while the surface is unavailable. Absent entirely in responses
+   * from a BFF older than this field (additive, back-compatible).
+   */
+  origin?: string | null
 }

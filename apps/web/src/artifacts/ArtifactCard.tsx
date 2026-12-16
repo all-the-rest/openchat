@@ -12,8 +12,12 @@ import { isImageArtifact, isPdfArtifact } from "./media"
 
 export interface ArtifactCardProps {
   artifact: ArtifactResponse
-  /** Restricts an image `src` to one artifact origin; the BFF URL is the default. */
-  artifactOrigin?: string
+  /**
+   * Pins the image/PDF trust check to the artifact origin from `/api/info`
+   * (#104): a string enforces it; omitted/`null` fails closed (the default
+   * is `null` — no shape-only fallback).
+   */
+  artifactOrigin?: string | null
   /** Gallery/list size: thumbnails only, no nested preview frame. */
   compact?: boolean
   onOpen?(): void
@@ -54,7 +58,7 @@ function useDownload(artifact: ArtifactResponse) {
  * and lazy loading. PDFs use the sandboxed preview; everything else is a plain
  * file card with the same download action.
  */
-export function ArtifactCard({ artifact, artifactOrigin, compact = false, onOpen }: ArtifactCardProps) {
+export function ArtifactCard({ artifact, artifactOrigin = null, compact = false, onOpen }: ArtifactCardProps) {
   const t = useT()
   const { locale } = useI18n()
   const { download, downloading, failed, dismiss } = useDownload(artifact)

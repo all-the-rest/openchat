@@ -166,3 +166,81 @@ rule needed.)
 - Gates run: web typecheck via `pnpm run lint` (incl. `lint-i18n`:
   "2 catalogs in parity (1112 messages)", "no literal UI strings"),
   full web build + bundle check (entry delta above), long-file count 0.
+
+## Addendum F17 — fillRequest edges (#103)
+
+Status: wave F17 on issue #103. Covers the edges doc49 left tracked here:
+the suggestion producer retained its last `fillRequest` across a
+`FirstRunGate` remount, and a share seed arriving while the first-run
+card was already up could be lost. The share producer's consume-once
+clear (doc49) is subsumed by the single mechanism below.
+
+**Gate-remount stale refill — fixed.** Mechanism chosen: clear the fill
+when the gated subtree unmounts. `LandingPage` renders a
+`GatedFillProbe` inside `FirstRunGate` beside the Composer; it is mounted
+exactly while the Composer is, and its effect cleanup clears the fill
+nonce it last saw (nonce-guarded, so a superseding fill is untouched).
+The cycle children → card → children therefore remounts the Composer
+with `fillRequest=null`, and the fresh instance reads the persisted,
+possibly edited, draft instead of having the stale suggestion/share
+re-applied over it. The rejected alternative — seeding the Composer's
+nonce guard from the incoming request — would suppress legitimate
+first-mount fills (a share seed arrives as nonce 1 on a fresh Composer).
+Pinned: tap a suggestion → edit the draft → gate cycles via the real
+`CompletionProvider` refresh → edited text and stored draft survive
+(`landing-suggestions.test.tsx`); the pre-existing share gated-remount
+pin in `share-page.test.tsx` still passes under the unified mechanism.
+
+**Share reload-while-gated — fixed.** The share effect now persists the
+seed to the landing draft (`writeDraft`) before scrubbing router state.
+If the card was already up, storage is the only copy a reload can find;
+when the gate opens the Composer reads it back. Pinned in
+`share-page.test.tsx`: share arrives under the card (no composer, draft
+already stored), gate opens, composer shows the shared text.
+
+**Suggestions while the composer is busy/offline — inert.** While a
+landing `create()` is in flight the Composer is disabled, and offline it
+is disabled too (`useOffline`); suggestion chips previously stayed
+live, so a tap during the flight filled the stored draft that
+`send()`'s settle then cleared (`clearDraft` + navigate with the
+original prompt) — a silent loss. Chips now receive
+`disabled={creating || offline}` and render `aria-disabled` with a
+guarded click (plus a matching guard in `fillDraft`). `aria-disabled`
+rather than the native attribute — the house busy pattern elsewhere —
+deliberately: this is the one busy flip that can land while the chip
+itself holds focus (offline drop, cached sessions), and the native
+attribute would drop that focus to `<body>` silently; the palette
+option precedent keeps focus the same way. Defence in depth at the
+settle: `send()` clears the stored draft only when it still trims to
+the sent text, so a fill that somehow landed during the flight is kept
+for the next landing visit instead of wiped. Pinned: chip becomes
+`aria-disabled` during a deferred create flight, a tap changes neither
+field nor stored draft, and the sent draft still clears exactly once
+on settle; offline flip keeps chip focus, Enter is a no-op, back online
+Enter fills (`landing-suggestions.test.tsx`).
+
+**Long-title a11y residual — mitigated, touch residual documented.**
+Same-prefix titles truncated on mobile are now tellable apart without
+layout change: the visible span carries the full title as a `title`
+tooltip (desktop hover), the accessible name already carried it for
+assistive tech, and a tap fills the full text into the editable draft.
+Touch has no hover, so on a phone the distinction still costs a tap —
+accepted: wrapping to two lines was rejected because it breaks the
+pinned fixed 52 px row geometry, and no new string was needed (titles
+are host data). Pinned: span `title` + full accessible name on a long
+same-prefix title.
+
+**A3/A5 a11y fix round.** The disabled reason is now announced with the
+chip, not just dimmed: while disabled (creating or offline) the chip
+carries `aria-describedby` to an existing explanatory element — the
+composer's `offline-composer-hint` offline, or an sr-only
+`landing-creating-status` span reusing the existing
+`chat.statusSubmitting` ("Sending…") copy while a create is in flight
+(no new key). The full long title also rides as `title` on the
+focusable button itself, not only on the truncated span (A5); the
+accessible name is unchanged. Touch still has no hover tooltip — the
+accepted residual above stands. Pinned in
+`landing-suggestions-status.test.tsx` (split out for the file-length
+gate): describedby resolution for the creating and offline states,
+button `title` + span `title` + full accessible name, and no
+`aria-describedby` while enabled.

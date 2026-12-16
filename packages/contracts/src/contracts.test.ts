@@ -90,11 +90,22 @@ describe("contracts", () => {
       dictation: { enabled: false, maxSeconds: 60, maxBytes: 1 },
       code: { configured: false, expectedVersion: "2.3.0" },
       apps: { available: false },
+      // No `origin`: an older BFF shape stays assignable (additive field, #104).
       artifacts: { available: false },
     }
 
     expect(info.host.reachable).toBe(false)
     expect(info.server).toBeNull()
+  })
+
+  it("carries the configured artifact origin when the surface reports one", () => {
+    const configured: InfoResponse["artifacts"] = {
+      available: true,
+      origin: "https://artifacts.example.test",
+    }
+    const unavailable: InfoResponse["artifacts"] = { available: false, origin: null }
+    expect(configured.origin).toBe("https://artifacts.example.test")
+    expect(unavailable.origin).toBeNull()
   })
 
   it("requires an event type and data object", () => {

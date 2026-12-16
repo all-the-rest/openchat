@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ApiError } from "../src/api/client"
 import { ArtifactViewer } from "../src/artifacts/ArtifactViewer"
 import { artifactFilename, needsFreshURL } from "../src/artifacts/files"
+import { SurfaceProvider } from "../src/code/SurfaceProvider"
 import { I18nProvider } from "../src/i18n/provider"
 import { ThemeProvider } from "../src/theme/provider"
 
@@ -44,7 +45,9 @@ beforeEach(() => {
   mocks.info.mockReset()
   mocks.artifact.mockReset()
   mocks.artifactDownload.mockReset()
-  mocks.info.mockResolvedValue({ artifacts: { available: true } })
+  mocks.info.mockResolvedValue({
+    artifacts: { available: true, origin: "https://artifacts.example.test" },
+  })
   mocks.artifact.mockResolvedValue(artifact())
 
   savedBlob = null
@@ -73,10 +76,12 @@ function providers(children: ReactNode) {
     <ThemeProvider initialTheme="dark">
       <I18nProvider initialLocale="en">
         <MemoryRouter initialEntries={[`/artifacts/${ID}`]}>
-          <Routes>
-            <Route path="/artifacts/:id" element={children} />
-            <Route path="/artifacts" element={<p>artifact list</p>} />
-          </Routes>
+          <SurfaceProvider>
+            <Routes>
+              <Route path="/artifacts/:id" element={children} />
+              <Route path="/artifacts" element={<p>artifact list</p>} />
+            </Routes>
+          </SurfaceProvider>
         </MemoryRouter>
       </I18nProvider>
     </ThemeProvider>,

@@ -1,16 +1,19 @@
-import type { SessionInfo } from "@openchat/contracts"
-import { render, screen, waitFor } from "@testing-library/react"
+import type { ModelInfo, SessionInfo } from "@openchat/contracts"
+import { act, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
+import { CompletionProvider, useCompletion } from "../src/chat/completion"
 import { NEW_DRAFT_KEY, readDraft, writeDraft } from "../src/chat/drafts"
 import { SurfaceProvider } from "../src/code/SurfaceProvider"
 import { I18nProvider } from "../src/i18n/provider"
+import { reportNetworkFailure, reportNetworkSuccess } from "../src/pwa/offline"
 import { LandingPage } from "../src/pages/LandingPage"
-import { landingSuggestionTitles } from "../src/pages/LandingSuggestions"
+import { LandingSuggestions, landingSuggestionTitles } from "../src/pages/LandingSuggestions"
 
 const state = vi.hoisted(() => ({
   sessions: [] as SessionInfo[],
+  modelList: [] as ModelInfo[],
   loading: false,
   failed: false,
   create: vi.fn(async () => ({
@@ -26,7 +29,15 @@ const state = vi.hoisted(() => ({
   info: vi.fn(async () => ({ code: { configured: true, expectedVersion: "2" } })),
 }))
 
-vi.mock("../src/api/client", () => ({ api: { info: state.info } }))
+vi.mock("../src/api/client", () => ({
+  api: {
+    info: state.info,
+    models: vi.fn(async () => state.modelList),
+    agents: vi.fn(async () => []),
+    providers: vi.fn(async () => []),
+    providerStatus: vi.fn(async () => ({ models: state.modelList })),
+  },
+}))
 vi.mock("../src/api/events", () => ({
   useEventStream: () => ({ connection: "open", reconnect: 0 }),
 }))
@@ -53,6 +64,45 @@ function session(partial: Partial<SessionInfo> & { id: string }): SessionInfo {
   }
 }
 
+const MODEL: ModelInfo = {
+  id: "fake/echo",
+  name: "Fake Echo",
+  providerID: "fake",
+  providerName: "Fake Provider",
+  variants: ["fast"],
+  contextLimit: 128_000,
+  capabilities: { tools: true, reasoning: false, image: false },
+  status: "active",
+  default: true,
+}
+
+/** Flips the completion catalogue through the provider's own refresh path. */
+function CatalogueProbe() {
+  const completion = useCompletion()
+  return (
+    <button type="button" data-testid="catalogue-refresh" onClick={() => void completion.refreshModels()}>
+      refresh catalogue
+    </button>
+  )
+}
+
+function renderGatedLanding() {
+  return render(
+    <I18nProvider initialLocale="en">
+      <MemoryRouter initialEntries={["/"]}>
+        <SurfaceProvider>
+          <CompletionProvider>
+            <Routes>
+              <Route path="/" element={<LandingPage />} />
+            </Routes>
+            <CatalogueProbe />
+          </CompletionProvider>
+        </SurfaceProvider>
+      </MemoryRouter>
+    </I18nProvider>,
+  )
+}
+
 function renderLanding(locale: "en" | "de" = "en") {
   return render(
     <I18nProvider initialLocale={locale}>
@@ -71,7 +121,9 @@ const textarea = () => screen.getByTestId("composer") as HTMLTextAreaElement
 
 beforeEach(() => {
   window.sessionStorage.clear()
+  window.localStorage.clear()
   state.sessions = []
+  state.modelList = []
   state.loading = false
   state.failed = false
   state.create.mockClear()
@@ -222,5 +274,127 @@ describe("landing suggestions", () => {
       name: "Vorgeschlagene Nachricht verwenden: Recent topic",
     })
     expect(deButton).toHaveTextContent("Recent topic")
+  })
+
+  it("keeps the full long title available when the label truncates (#103 a11y)", async () => {
+    const longTitle = "Quarterly planning for the northern region launch window"
+    state.sessions = [session({ id: "s1", title: longTitle, updated: 10 })]
+    renderLanding()
+
+    const chip = await screen.findByTestId("landing-suggestion")
+    // Accessible name carries the title (existing pin); the visible span
+    // also carries it as a tooltip so same-prefix titles stay tellable
+    // apart without changing the fixed-height row geometry.
+    expect(chip).toHaveAttribute("aria-label", `Use suggested message: ${longTitle}`)
+    expect(chip.querySelector("span[title]")).toHaveAttribute("title", longTitle)
+    expect(chip.querySelector("span")).toHaveClass("truncate")
+  })
+
+  it("does not re-apply a consumed suggestion fill when the first-run gate remounts the composer (#103)", async () => {
+    // Consume-once (#103): the gated probe clears the fill nonce when the
+    // gate swaps the subtree out, so the remounted Composer reads the
+    // persisted (edited) draft instead of the stale suggestion.
+    state.sessions = [session({ id: "s1", title: "Plan the release", updated: 10 })]
+    state.modelList = [MODEL]
+    const user = userEvent.setup()
+    renderGatedLanding()
+
+    await user.click(await screen.findByTestId("landing-suggestion"))
+    await waitFor(() => expect(textarea()).toHaveValue("Plan the release"))
+    await user.type(textarea(), " edited")
+    expect(textarea()).toHaveValue("Plan the release edited")
+
+    // Gate on: empty catalogue swaps composer + suggestions for the card.
+    state.modelList = []
+    await user.click(screen.getByTestId("catalogue-refresh"))
+    expect(await screen.findByTestId("first-run-card")).toBeInTheDocument()
+    expect(screen.queryByTestId("composer")).not.toBeInTheDocument()
+
+    // Gate off: settle past the remounted composer's passive fill effect
+    // (which already shows the persisted draft at first paint) before
+    // asserting, so a stale refill cannot hide in that window.
+    state.modelList = [MODEL]
+    await user.click(screen.getByTestId("catalogue-refresh"))
+    await waitFor(() => expect(textarea()).toBeInTheDocument())
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(textarea()).toHaveValue("Plan the release edited")
+    expect(readDraft(NEW_DRAFT_KEY)).toBe("Plan the release edited")
+    expect(state.create).not.toHaveBeenCalled()
+  })
+
+  it("keeps suggestions inert while a create is in flight, so the fill cannot be lost on settle (#103)", async () => {
+    let releaseCreate!: (session: { id: string }) => void
+    state.create.mockImplementationOnce(
+      () =>
+        new Promise<{ id: string }>((resolve) => {
+          releaseCreate = resolve
+        }) as never,
+    )
+    state.sessions = [session({ id: "s1", title: "Plan the release", updated: 10 })]
+    const user = userEvent.setup()
+    renderLanding()
+
+    await user.type(await screen.findByTestId("composer"), "hello")
+    await user.click(screen.getByTestId("send"))
+    const chip = await screen.findByTestId("landing-suggestion")
+    await waitFor(() => expect(chip).toHaveAttribute("aria-disabled", "true"))
+    expect(textarea()).toBeDisabled()
+
+    // A tap during the flight changes nothing: not the field, not the
+    // stored draft the settle would clear-and-navigate away from.
+    await user.click(chip)
+    expect(textarea()).toHaveValue("hello")
+    expect(readDraft(NEW_DRAFT_KEY)).toBe("hello")
+
+    await act(async () => releaseCreate({ id: "ses_new" }))
+    // Sent draft cleared as before; exactly one session was created.
+    await waitFor(() => expect(screen.queryByTestId("composer")).not.toBeInTheDocument())
+    expect(state.create).toHaveBeenCalledTimes(1)
+    expect(readDraft(NEW_DRAFT_KEY)).toBe("")
+  })
+
+  it("disables suggestions offline without stealing focus, and fills again when back (#103)", async () => {
+    state.sessions = [session({ id: "s1", title: "Plan the release", updated: 10 })]
+    const user = userEvent.setup()
+    renderLanding()
+
+    const chip = await screen.findByTestId("landing-suggestion")
+    chip.focus()
+    expect(chip).toHaveFocus()
+
+    act(() => reportNetworkFailure())
+    await waitFor(() => expect(chip).toHaveAttribute("aria-disabled", "true"))
+    // aria-disabled keeps the chip focusable: focus is not silently lost
+    // when the offline state flips under it.
+    expect(chip).toHaveFocus()
+    await user.keyboard("{Enter}")
+    expect(textarea()).toHaveValue("")
+    expect(state.create).not.toHaveBeenCalled()
+
+    act(() => reportNetworkSuccess())
+    await waitFor(() => expect(chip).not.toHaveAttribute("aria-disabled"))
+    await user.keyboard("{Enter}")
+    await waitFor(() => expect(textarea()).toHaveValue("Plan the release"))
+    expect(state.create).not.toHaveBeenCalled()
+  })
+
+  it("renders chips inert (aria-disabled, click is a no-op) when disabled directly", async () => {
+    const onSelect = vi.fn()
+    render(
+      <I18nProvider initialLocale="en">
+        <LandingSuggestions
+          sessions={[session({ id: "s1", title: "Recent topic", updated: 10 })]}
+          onSelect={onSelect}
+          disabled
+        />
+      </I18nProvider>,
+    )
+    const user = userEvent.setup()
+    const chip = await screen.findByTestId("landing-suggestion")
+    expect(chip).toHaveAttribute("aria-disabled", "true")
+    await user.click(chip)
+    expect(onSelect).not.toHaveBeenCalled()
   })
 })

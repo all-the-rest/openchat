@@ -1,6 +1,7 @@
 import { useMemo, useRef } from "react"
 import type { ArtifactResponse } from "@openchat/contracts"
 import { Link } from "react-router-dom"
+import { useArtifactOriginPin } from "../code/SurfaceProvider"
 import { useI18n, useT } from "../i18n/provider"
 import { useHeadingFocus, useSettleFocus } from "../settings/useSettleFocus"
 import { formatArtifactDate, formatBytes } from "./files"
@@ -11,6 +12,7 @@ import {
   LIBRARY_FOCUS_KEY,
   LIBRARY_SCROLL_KEY,
   saveFocusArtifact,
+  usePinSettleFocus,
   useRestoreFocus,
   useScrollRestoration,
 } from "./scrollRestore"
@@ -32,7 +34,11 @@ export function LibraryPage() {
   const statusMirror = useRef(status)
   statusMirror.current = status
   const { statusProps, park, settle } = useSettleFocus([status])
-  const groups = useMemo(() => partitionLibraryArtifacts(items), [items])
+  const artifactOrigin = useArtifactOriginPin()
+  const groups = useMemo(
+    () => partitionLibraryArtifacts(items, artifactOrigin),
+    [items, artifactOrigin],
+  )
   const scroll = useScrollRestoration(LIBRARY_SCROLL_KEY, status === "ready")
   // Arrival focus (fix round): a fresh arrival (no stored scroll/opener)
   // focuses the heading; a viewer return refocuses the opener row (or the
@@ -45,6 +51,9 @@ export function LibraryPage() {
     headingRef,
   })
   const headingFocusRef = useHeadingFocus(arrival.scroll === 0 && !arrival.focusId)
+  // Pin settle (A2): info answering swaps partition seats; settle focus
+  // to the heading only if the swap unmounted the focused element.
+  usePinSettleFocus({ pin: artifactOrigin, headingRef, scopeRef: scroll.scrollRef })
 
   // Retry parks focus on the always-mounted status region while loading
   // unmounts the button, then settles displaced-only: back to the restored
@@ -124,7 +133,11 @@ export function LibraryPage() {
 
             {groups.images.length > 0 ? (
               <div className="flex flex-col gap-2">
-                <ImageGallery artifacts={groups.images} viewerReturnTo="/library" />
+                <ImageGallery
+                  artifacts={groups.images}
+                  artifactOrigin={artifactOrigin}
+                  viewerReturnTo="/library"
+                />
                 <Link
                   to="/images"
                   data-testid="library-view-all-images"

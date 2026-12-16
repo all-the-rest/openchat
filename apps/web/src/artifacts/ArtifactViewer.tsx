@@ -2,6 +2,7 @@ import { artifactKind } from "@openchat/contracts/artifacts/mime"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Link, useLocation, useParams } from "react-router-dom"
 import { api } from "../api/client"
+import { useArtifactOriginPinState } from "../code/SurfaceProvider"
 import { ErrorBanner } from "../components/ErrorBanner"
 import { useI18n, useT } from "../i18n/provider"
 import { useTheme } from "../theme/provider"
@@ -43,6 +44,7 @@ export function ArtifactViewer({
   onArtifactResult?: (result: ArtifactResult) => void
 }) {
   const t = useT()
+  const { pin: artifactOrigin, settled: pinSettled } = useArtifactOriginPinState()
   const { locale } = useI18n()
   const { theme } = useTheme()
   const { id = "" } = useParams<{ id: string }>()
@@ -93,8 +95,10 @@ export function ArtifactViewer({
     handshake: bridge.status,
     loadTimeoutMs,
     handshakeGraceMs,
+    artifactOrigin,
+    artifactOriginSettled: pinSettled,
   })
-  const { phase, meta, frameFailed, legacy, refreshFailed } = doc
+  const { phase, meta, frameFailed, legacy, degraded, refreshFailed } = doc
 
   // A draft belongs to the document that produced it: opening another artifact
   // in the same viewer starts without the previous result.
@@ -154,7 +158,14 @@ export function ArtifactViewer({
     : null
 
   const verified = bridge.status === "ready" || legacy
-  const verifying = phase === "ready" && !frameFailed && !verified
+  // Degraded (A1): no frame mounts, so there is nothing to verify — the
+  // handshake cover must never overlay the generic card. While the pin
+  // is still pending (N1) `degraded` is false and nothing is mounted
+  // for the artifact (null pin fails closed in the frame/PDF/card), so
+  // `verifying` keeps the loading cover over the frame area — chrome
+  // Back/Download outside the cover stay reachable — until settle
+  // flips a correct artifact to its frame or a foreign one to the card.
+  const verifying = phase === "ready" && !frameFailed && !verified && !degraded
 
   const content =
     phase === "loading" ? (
@@ -182,6 +193,15 @@ export function ArtifactViewer({
           {backLabel}
         </Link>
       </Panel>
+    ) : degraded && meta ? (
+      // Terminal degrade (A1/F6, once settled — N1): an HTML/PDF signed
+      // URL off the pinned origin renders the generic card — reachable
+      // download, no frame, no cover. This branch precedes the stale
+      // panel so timer recovery can never swap it away (the hook also
+      // runs no timers here).
+      <div className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto p-4">
+        <ArtifactCard artifact={meta} artifactOrigin={artifactOrigin} />
+      </div>
     ) : frameFailed || !meta ? (
       <Panel title={t("artifacts.staleTitle")} body={t("artifacts.staleBody")} alert>
         <button
@@ -198,16 +218,19 @@ export function ArtifactViewer({
       </Panel>
     ) : artifactKind(meta.mime) === "image" ? (
       <div className="flex min-h-0 flex-1 items-start justify-center overflow-y-auto p-4">
-        <ArtifactCard artifact={meta} />
+        <ArtifactCard artifact={meta} artifactOrigin={artifactOrigin} />
       </div>
     ) : artifactKind(meta.mime) === "pdf" ? (
-      <PdfPreview artifact={meta} />
+      <PdfPreview artifact={meta} artifactOrigin={artifactOrigin} />
     ) : (
+      // Trusted HTML only: untrusted HTML took the degraded branch above,
+      // and ArtifactFrame re-checks the same pin internally (F5).
       <ArtifactFrame
         key={epoch}
         meta={meta}
         frameRef={frameRef}
         height={bridge.height}
+        artifactOrigin={artifactOrigin}
         onLoad={() => {
           doc.onLoad()
           bridge.onLoad()

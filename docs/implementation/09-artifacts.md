@@ -794,3 +794,112 @@ Every new visible string is in `artifacts.ts` and both catalogues;
 **Deliberately not in this slice:** image generation and its provider;
 video/audio and their players; a media store outside the artifact store;
 changes to `deploy/remote/**` or `compose.yaml` (owned by another slice).
+
+## Addendum F17 — artifact origin pin (#104)
+
+Status: wave F17 on issue #104. The signed-URL trust check
+(`apps/web/src/artifacts/media.ts`) already accepted an optional
+caller-supplied origin, but no production caller supplied one: the
+library grouping called `isImageArtifact(artifact)` bare, and the
+viewer/transcript/gallery seats passed nothing, so a well-formed
+signed-shaped URL on any foreign host passed. The pin is now sourced
+from server config and passed at every production seat.
+
+- **Authoritative source.** `ARTIFACT_HOST_URL` on the BFF — the same
+  configured base the signer mints every URL on
+  (`apps/server/src/artifacts.ts`, routes minting via
+  `signer.mint(config.ARTIFACT_HOST_URL, …)`; normalised in
+  `env-artifacts.ts`). `artifactsSurface(config)` derives
+  `origin = new URL(ARTIFACT_HOST_URL).origin` (path prefix stripped)
+  and reports `null` while the surface is unavailable. There is no
+  second origin config to drift from the minting one. The fake backend
+  runs the same BFF routes with the same env, so fake mode emits its
+  configured origin the same way (the Playwright stack sets
+  `ARTIFACT_HOST_URL=http://127.0.0.1:4100`).
+- **Contract.** `ArtifactsSurfaceInfo.origin?: string | null` in
+  `packages/contracts/src/artifacts/index.ts`, additive and optional:
+  current BFFs emit it (string when available, `null` when not), older
+  BFFs omit it and old fixtures/literals still typecheck. `/api/info`
+  carries it via the existing `artifactsSurface(config)` call in
+  `routes.ts` (no new handler).
+- **Web plumbing.** `SurfaceProvider` reads `artifacts.origin`,
+  normalises it to a parsed http(s) `URL.origin` (`null` for
+  absent/empty/unparseable), and exposes it as `artifactOrigin` plus
+  the `useArtifactOriginPin()` tri-state hook. Every production seat
+  passes the pin: `LibraryPage`/`ImagesPage` (partition **and**
+  gallery), `ArtifactViewer` (image card, PDF preview, and the HTML
+  frame gate — a foreign signed-shaped URL degrades to the generic
+  card instead of reaching the frame),
+  `TranscriptArtifact` (chat inline card, via `ArtifactCard`, which
+  also forwards it to its `PdfPreview`). Grep-verified: no
+  `isImageArtifact`/`isTrustedArtifactUrl` production call site
+  remains pin-less, and no other `src={artifact.url}` seat exists.
+- **Absent-origin semantics — adjudicated fail-closed in production.**
+  The predicate is tri-state: a string pins to that origin; `null`
+  fails closed (nothing trusted); omitted (`undefined`) keeps the
+  legacy shape-only check. Production seats inside `SurfaceProvider`
+  always pass string-or-`null` (`useArtifactOriginPin`), so against a
+  live deployment the legacy path is unreachable: an old BFF that
+  omits the field, a pending/failed info read, or an unavailable
+  surface all degrade images to the generic file card / files bucket
+  (still reachable, download intact) rather than accepting a
+  foreign-origin signed shape. The omitted-pin legacy path survives
+  only for provider-less isolated embeds/tests, documented at the
+  predicate — the one compat allowance, kept because bare component
+  rendering is a test/embed surface, not a deployment. SVG exclusion
+  is unchanged (MIME gate precedes the URL check).
+- **Pins.** Unit: correct-origin accept, foreign-origin well-formed
+  signed shape reject, `null` reject-all, omitted legacy accept, SVG
+  reject on the pinned origin (`artifact-media.test.tsx`); card
+  fail-closed downgrade on `null`. Grouping: foreign signed-shaped
+  image falls to files under the pin, and to files under `null`
+  (`library-groups.test.tsx`). Production wiring: `LibraryPage` and
+  `ImagesPage` inside `SurfaceProvider` with info carrying the origin
+  (`library-origin-pin.test.tsx`, split out for the file-length gate);
+  real-`App` routing fixture now carries the origin its URLs are
+  minted on (`library-routing.test.tsx`). Server: `/api/info` emits
+  the configured origin and strips a path prefix
+  (`apps/server/test/artifacts-info-origin.test.ts`), and
+  `{available:false, origin:null}` when unconfigured
+  (`apps/server/test/artifacts.test.ts`). Contract:
+  pinned and origin-less shapes both typecheck
+  (`packages/contracts/src/contracts.test.ts`).
+
+**F17 Step-4 security + a11y fix round (supersedes the tri-state note
+above).** The legacy omitted-pin shape-only path is removed: the
+predicate's pin parameter is now required `string | null`, and a
+runtime-`undefined` pin fails closed exactly like `null`
+(`media.ts`); `useArtifactOriginPin()` returns `null` (never
+`undefined`) outside a provider, and card/gallery/preview props
+default to `null`. Every test harness that rendered a seat bare now
+mounts `SurfaceProvider` with pinned info or passes an explicit pin;
+predicate-isolation tests pass explicit pins (and one pin asserts a
+runtime-omitted pin rejects). An older BFF omitting `origin` fails
+closed end-to-end (F2 pin in `library-origin-pin.test.tsx`).
+`ArtifactFrame` re-checks the caller's pin internally and renders
+nothing for an untrusted URL (F5), so the blind `src` sink no longer
+depends on every caller gating. Viewer degrade is terminal and
+coherent once the pin has settled (A1/F6): the document hook owns a
+`degraded` state for HTML/PDF artifacts whose signed URL fails the
+settled pin — no frame mounts, no load/handshake timers or expiry
+refresh run, the handshake cover never overlays, and the
+generic-card branch precedes the stale panel, so recovery can never
+swap it away; an untrusted PDF degrades to the card in the viewer
+instead of a blank body. While the pin is still pending (`/api/info`
+unanswered) degrade does not apply (N1, below): the viewer shows its
+loading cover, nothing mounts for the artifact (fail-closed
+transient), and timers start at settle. When the pin
+settles (pending → configured), a focus displaced by the seat swap
+settles to the page heading only if the previously focused in-subtree
+element actually unmounted (`usePinSettleFocus`, both library seats;
+A2). `/images` shows a truthful "No trusted images to show" variant
+(new en+de keys) only once the pin has settled and image artifacts
+exist but none passed it; while the pin is pending the plain empty
+copy stands (A4). **N1 addendum:** pending-null is no longer conflated
+with settled-untrusted in the viewer — `useArtifactOriginPinState()`
+exposes `{pin, settled}` (settled = provider-less, or
+`artifactsAvailable !== null` once info answers/fails), the document
+hook's `degraded` and both timer effects gate on settled, and a cold
+deep-link/reload whose artifact read beats info shows loading with
+chrome reachable, then frames (correct origin) or degrades (foreign)
+at settle with no card flash and no focus loss on chrome controls.

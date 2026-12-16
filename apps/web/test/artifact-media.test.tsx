@@ -49,9 +49,8 @@ beforeEach(() => {
 })
 
 describe("artifact URL trust", () => {
-  it("accepts a signed artifact URL for the same id", () => {
+  it("accepts a signed artifact URL for the same id on the pinned origin", () => {
     expect(isTrustedArtifactUrl(URL, ID, ORIGIN)).toBe(true)
-    expect(isTrustedArtifactUrl(URL, ID)).toBe(true)
   })
 
   it.each([
@@ -65,22 +64,57 @@ describe("artifact URL trust", () => {
   })
 
   it("only treats the four image MIME types as images", () => {
-    expect(isImageArtifact(artifact())).toBe(true)
-    expect(isImageArtifact(artifact({ mime: "image/svg+xml" }))).toBe(false)
-    expect(isImageArtifact(artifact({ mime: "text/html" }))).toBe(false)
-    expect(isImageArtifact(artifact({ mime: undefined }))).toBe(false)
+    expect(isImageArtifact(artifact(), ORIGIN)).toBe(true)
+    expect(isImageArtifact(artifact({ mime: "image/svg+xml" }), ORIGIN)).toBe(false)
+    expect(isImageArtifact(artifact({ mime: "text/html" }), ORIGIN)).toBe(false)
+    expect(isImageArtifact(artifact({ mime: undefined }), ORIGIN)).toBe(false)
+  })
+
+  it("rejects a well-formed signed URL on a foreign origin when the pin is supplied (#104)", () => {
+    const foreign = `https://cdn.example.net/a/${ID}?exp=1763488800&sig=${SIG}`
+    expect(isTrustedArtifactUrl(foreign, ID, ORIGIN)).toBe(false)
+    expect(isImageArtifact(artifact({ url: foreign }), ORIGIN)).toBe(false)
+    // SVG stays excluded even on the correct origin with a signed shape.
+    expect(isImageArtifact(artifact({ mime: "image/svg+xml" }), ORIGIN)).toBe(false)
+  })
+
+  it("fails closed on a null origin pin", () => {
+    // No known origin (#104): nothing is trusted, not even a correctly
+    // shaped URL on the would-be origin.
+    expect(isTrustedArtifactUrl(URL, ID, null)).toBe(false)
+    expect(isImageArtifact(artifact(), null)).toBe(false)
+  })
+
+  it("fails closed on a runtime-omitted (undefined) pin — no shape-only fallback (F1)", () => {
+    // The type requires the pin; an untyped/mixed-version caller passing
+    // undefined must still fail closed at runtime, never shape-accept.
+    const omitted = undefined as unknown as string | null
+    expect(isTrustedArtifactUrl(URL, ID, omitted)).toBe(false)
+    expect(isImageArtifact(artifact(), omitted)).toBe(false)
   })
 })
 
 describe("artifact image card", () => {
   it("renders a lazy image with alt text and token-capped dimensions", () => {
-    renderView(<ArtifactCard artifact={artifact()} />)
+    renderView(<ArtifactCard artifact={artifact()} artifactOrigin={ORIGIN} />)
     const image = screen.getByTestId("artifact-image")
     expect(image).toHaveAttribute("src", URL)
     expect(image).toHaveAttribute("alt", "Quarterly chart")
     expect(image).toHaveAttribute("loading", "lazy")
     expect(image.className).toContain("max-h-image-preview")
     expect(screen.getByTestId("artifact-image-card")).toBeInTheDocument()
+  })
+
+  it("downgrades to a generic card on a null origin pin (fail closed, #104)", () => {
+    renderView(<ArtifactCard artifact={artifact()} artifactOrigin={null} />)
+    expect(screen.getByTestId("artifact-file-card")).toBeInTheDocument()
+    expect(screen.queryByTestId("artifact-image")).not.toBeInTheDocument()
+  })
+
+  it("downgrades to a generic card when the pin prop is omitted entirely (F1 default null)", () => {
+    renderView(<ArtifactCard artifact={artifact()} />)
+    expect(screen.getByTestId("artifact-file-card")).toBeInTheDocument()
+    expect(screen.queryByTestId("artifact-image")).not.toBeInTheDocument()
   })
 
   it("downgrades to a generic card when the URL is not a trusted signed URL", () => {
@@ -98,7 +132,7 @@ describe("artifact image card", () => {
     const revoke = vi.fn()
     Object.defineProperty(globalThis.URL, "createObjectURL", { value: create, configurable: true })
     Object.defineProperty(globalThis.URL, "revokeObjectURL", { value: revoke, configurable: true })
-    renderView(<ArtifactCard artifact={artifact()} />)
+    renderView(<ArtifactCard artifact={artifact()} artifactOrigin={ORIGIN} />)
     await userEvent.click(screen.getByTestId("artifact-card-download"))
     await waitFor(() => expect(mocks.artifactDownload).toHaveBeenCalledWith(ID))
     expect(create).toHaveBeenCalled()

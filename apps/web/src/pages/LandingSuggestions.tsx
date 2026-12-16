@@ -44,6 +44,21 @@ export interface LandingSuggestionsProps {
   unavailable?: boolean
   /** Fill the composer draft with the chosen title; never sends. */
   onSelect(text: string): void
+  /**
+   * Inert while the landing composer cannot accept a fill (#103): a create
+   * is in flight, or offline (the composer field is disabled offline).
+   * Rendered as `aria-disabled` so a focused chip keeps focus when the busy
+   * state flips under it; activation is a no-op in that state either way.
+   */
+  disabled?: boolean
+  /**
+   * Id of the existing element that explains the disabled state (A3: the
+   * composer's offline hint, or the landing page's sr-only "Sending…"
+   * status while a create is in flight). Wired as `aria-describedby` only
+   * while disabled, so the reason is announced with the chip, not just
+   * the dimming.
+   */
+  statusId?: string
 }
 
 /**
@@ -55,7 +70,13 @@ export interface LandingSuggestionsProps {
  * name contains the visible title; activating it (click, tap, or Enter/Space
  * natively) fills the draft only.
  */
-export function LandingSuggestions({ sessions, unavailable = false, onSelect }: LandingSuggestionsProps) {
+export function LandingSuggestions({
+  sessions,
+  unavailable = false,
+  onSelect,
+  disabled = false,
+  statusId,
+}: LandingSuggestionsProps) {
   const t = useT()
   const titles = useMemo(
     () => (unavailable ? [] : landingSuggestionTitles(sessions)),
@@ -72,11 +93,24 @@ export function LandingSuggestions({ sessions, unavailable = false, onSelect }: 
           type="button"
           data-testid="landing-suggestion"
           aria-label={t("landing.suggestionUse", { title })}
-          onClick={() => onSelect(title)}
-          className="flex h-[52px] w-full min-w-0 items-center gap-2 rounded-card border border-subtle bg-surface px-4 text-start text-[16px] text-muted hover:bg-hover sm:w-auto sm:max-w-full"
+          aria-disabled={disabled || undefined}
+          aria-describedby={disabled && statusId ? statusId : undefined}
+          title={title}
+          onClick={() => {
+            if (!disabled) onSelect(title)
+          }}
+          className={`flex h-[52px] w-full min-w-0 items-center gap-2 rounded-card border border-subtle bg-surface px-4 text-start text-[16px] text-muted sm:w-auto sm:max-w-full ${
+            disabled ? "cursor-not-allowed opacity-60" : "hover:bg-hover"
+          }`}
         >
           <MessageIcon className="size-5 shrink-0" />
-          <span className="min-w-0 truncate">{title}</span>
+          {/* Full title on hover (#103 a11y): the visible label truncates on
+              narrow widths, so same-prefix titles need a non-layout way to
+              tell them apart; the accessible name above already carries it
+              for assistive tech, and a tap fills the full text to edit. */}
+          <span className="min-w-0 truncate" title={title}>
+            {title}
+          </span>
         </button>
       ))}
     </div>

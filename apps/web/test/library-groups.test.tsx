@@ -43,10 +43,31 @@ const untrustedImage = () =>
     url: "https://cdn.example.net/chart.png",
   })
 
+const ORIGIN = "https://artifacts.example.test"
+const foreignSignedImage = () =>
+  artifact({
+    id: "6".repeat(64),
+    title: "Foreign signed chart",
+    mime: "image/png",
+    url: `https://cdn.example.net/a/${"6".repeat(64)}?exp=1763488800&sig=${SIG}`,
+  })
+
 describe("library grouping (pure partition)", () => {
+  it("pins images to the supplied artifact origin: a foreign signed-shaped URL goes to files (#104)", () => {
+    const items = [pngImage(), foreignSignedImage()]
+    const pinned = partitionLibraryArtifacts(items, ORIGIN)
+    expect(pinned.images.map((item) => item.id)).toEqual([pngImage().id])
+    expect(pinned.files.map((item) => item.id)).toEqual([foreignSignedImage().id])
+    // Fail-closed null pin: even the correct-origin image leaves the
+    // images bucket (it stays reachable as a file row).
+    const unpinned = partitionLibraryArtifacts(items, null)
+    expect(unpinned.images).toEqual([])
+    expect(unpinned.files.map((item) => item.id)).toEqual(items.map((item) => item.id))
+  })
+
   it("is exhaustive and disjoint, keeps BFF order, and sends untrusted images to files", () => {
     const items = [binFile(), pngImage(), htmlDoc(), untrustedImage(), pdfDoc()]
-    const groups = partitionLibraryArtifacts(items)
+    const groups = partitionLibraryArtifacts(items, ORIGIN)
     expect(groups.documents.map((item) => item.id)).toEqual([htmlDoc().id, pdfDoc().id])
     expect(groups.images.map((item) => item.id)).toEqual([pngImage().id])
     expect(groups.files.map((item) => item.id)).toEqual([binFile().id, untrustedImage().id])

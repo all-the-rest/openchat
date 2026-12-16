@@ -1,6 +1,7 @@
 import type { ArtifactPart } from "@openchat/contracts"
 import { useEffect, useState } from "react"
 import { api } from "../api/client"
+import { useArtifactOriginPin } from "../code/SurfaceProvider"
 import { useT } from "../i18n/provider"
 import { ArtifactCard } from "./ArtifactCard"
 
@@ -11,6 +12,7 @@ import { ArtifactCard } from "./ArtifactCard"
  */
 export function TranscriptArtifact({ part }: { part: ArtifactPart }) {
   const t = useT()
+  const artifactOrigin = useArtifactOriginPin()
   const [artifact, setArtifact] = useState<Awaited<ReturnType<typeof api.artifact>> | null>(null)
   const [failed, setFailed] = useState(false)
 
@@ -31,7 +33,7 @@ export function TranscriptArtifact({ part }: { part: ArtifactPart }) {
     }
   }, [part.artifactID])
 
-  if (artifact) return <ArtifactCard artifact={artifact} />
+  if (artifact) return <ArtifactCard artifact={artifact} artifactOrigin={artifactOrigin} />
   return (
     <section data-testid="artifact-transcript-card" className="rounded-card border border-subtle bg-surface p-3">
       <h3 className="truncate text-sm font-semibold">{part.title}</h3>

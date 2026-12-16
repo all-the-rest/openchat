@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { ApiError, api } from "../api/client"
 import type { BridgeStatus } from "./bridge"
 import { ARTIFACT_REFRESH_MARGIN_MS, needsFreshURL } from "./files"
+import { isTrustedArtifactUrl } from "./media"
 
 /**
  * A frame that fired `load` but did not send `artifact:ready` within this
@@ -29,6 +30,24 @@ export interface ArtifactDocumentOptions {
   loadTimeoutMs: number
   /** Grace after a load without an `artifact:ready` message. */
   handshakeGraceMs: number
+  /**
+   * The `/api/info` artifact-origin pin (#104). Once settled, an HTML/PDF
+   * artifact whose signed URL fails the pin is `degraded`: no frame is
+   * ever mounted for it, so the load/handshake timers and the expiry
+   * refresh must not run (they would recover() into the stale panel over
+   * the generic card). Omitted/`null` fails closed — every handed URL is
+   * untrusted.
+   *
+   * `artifactOriginSettled` (N1) separates the pending transient from
+   * that terminal state: while unsettled the pin is `null` only because
+   * `/api/info` has not answered, so the artifact is *not* degraded, no
+   * timer runs, and the viewer keeps its loading cover — a
+   * correct-origin artifact mounts its frame on settle without ever
+   * flashing the card. Omitted defaults to settled (standalone hook
+   * use with an explicitly supplied pin).
+   */
+  artifactOrigin?: string | null
+  artifactOriginSettled?: boolean
 }
 
 export interface ArtifactDocument {
@@ -40,6 +59,16 @@ export interface ArtifactDocument {
   frameFailed: boolean
   /** The current frame is accepted as a generation-1 document. */
   legacy: boolean
+  /**
+   * Terminal unresolved-seat state (A1/F6, once the pin has settled —
+   * N1): the artifact is HTML or PDF and its signed URL failed the
+   * settled origin pin, so the viewer renders the generic card instead
+   * of a frame — permanently, with no timers, no handshake cover and no
+   * stale-panel recovery over it. While the pin is still pending this
+   * is false even for a foreign URL (the viewer shows loading; nothing
+   * is mounted for the artifact either way).
+   */
+  degraded: boolean
   /** The pre-expiry refresh failed; the frame keeps its last URL. */
   refreshFailed: boolean
   /** Full re-read; the error and stale panels' Retry. */
@@ -63,7 +92,14 @@ function isNotFound(error: unknown): boolean {
  * about whether the frame is the document.
  */
 export function useArtifactDocument(options: ArtifactDocumentOptions): ArtifactDocument {
-  const { id, handshake, loadTimeoutMs, handshakeGraceMs } = options
+  const {
+    id,
+    handshake,
+    loadTimeoutMs,
+    handshakeGraceMs,
+    artifactOrigin = null,
+    artifactOriginSettled = true,
+  } = options
   const [phase, setPhase] = useState<ArtifactPhase>("loading")
   const [meta, setMeta] = useState<ArtifactResponse | null>(null)
   const [attempt, setAttempt] = useState(0)
@@ -71,6 +107,18 @@ export function useArtifactDocument(options: ArtifactDocumentOptions): ArtifactD
   const [frameFailed, setFrameFailed] = useState(false)
   const [legacy, setLegacy] = useState(false)
   const [refreshFailed, setRefreshFailed] = useState(false)
+
+  // The pin gate the viewer also renders by: framed kinds (HTML, PDF)
+  // whose signed URL is not on the pinned origin never mount a frame, so
+  // once the pin has settled they are terminal here — no load/handshake
+  // timer, no recovery read. While the pin is pending (N1) this is not
+  // degraded yet: nothing mounts (the pin is null, fail-closed) and the
+  // viewer shows its loading cover until the pin settles.
+  const degraded =
+    artifactOriginSettled &&
+    meta !== null &&
+    (artifactKind(meta.mime) === "html" || artifactKind(meta.mime) === "pdf") &&
+    !isTrustedArtifactUrl(meta.url, meta.id, artifactOrigin)
 
   const alive = useRef(true)
   const recovered = useRef(0)
@@ -159,6 +207,13 @@ export function useArtifactDocument(options: ArtifactDocumentOptions): ArtifactD
   // generation 1. Never a second error, because the two shapes look identical.
   useEffect(() => {
     if (phase !== "ready" || frameFailed || !meta) return
+    // Degraded HTML/PDF (A1): no frame will mount, so no timer may run —
+    // a load timeout here would recover() and eventually swap the stale
+    // panel over the generic card the viewer renders for this state.
+    // While the pin is pending (N1) no timer runs either: the frame is
+    // not mounted yet, and timers must start at settle on the normal
+    // load path rather than churn recover() across the flip.
+    if (degraded || !artifactOriginSettled) return
     // Images and PDFs are bytes, not documents with a bridge shim. Waiting for
     // a handshake would show a false "loading" cover and then a stale panel.
     if (artifactKind(meta.mime) !== "html") {
@@ -185,12 +240,12 @@ export function useArtifactDocument(options: ArtifactDocumentOptions): ArtifactD
       else void recover()
     }, handshakeGraceMs)
     return () => window.clearTimeout(timer)
-  }, [phase, frameFailed, meta, loaded, handshake, legacy, recover, loadTimeoutMs, handshakeGraceMs])
+  }, [phase, frameFailed, meta, loaded, handshake, legacy, recover, loadTimeoutMs, handshakeGraceMs, degraded, artifactOriginSettled])
 
   // Refresh shortly before the signature expires. The frame keeps its last
   // working URL if this read fails; a later reload asks again.
   useEffect(() => {
-    if (phase !== "ready" || !meta) return
+    if (phase !== "ready" || !meta || degraded || !artifactOriginSettled) return
     const expires = Date.parse(meta.expiresAt)
     if (!Number.isFinite(expires)) return
     const delay = expires - Date.now() - ARTIFACT_REFRESH_MARGIN_MS
@@ -209,7 +264,7 @@ export function useArtifactDocument(options: ArtifactDocumentOptions): ArtifactD
         })
     }, Math.min(delay, 2_147_000_000))
     return () => window.clearTimeout(timer)
-  }, [phase, meta, id])
+  }, [phase, meta, id, degraded, artifactOriginSettled])
 
   const reload = useCallback(() => setAttempt((value) => value + 1), [])
   const onLoad = useCallback(() => setLoaded(true), [])
@@ -227,6 +282,7 @@ export function useArtifactDocument(options: ArtifactDocumentOptions): ArtifactD
     loaded,
     frameFailed,
     legacy,
+    degraded,
     refreshFailed,
     reload,
     onLoad,

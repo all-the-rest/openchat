@@ -24,6 +24,8 @@ export const artifacts = {
   "images.loadFailed": msg({ id: "images.loadFailed", message: "Images could not be loaded." }),
   "images.emptyTitle": msg({ id: "images.emptyTitle", message: "No images yet" }),
   "images.emptyBody": msg({ id: "images.emptyBody", message: "An image appears here once the agent writes one." }),
+  "images.emptyUntrustedTitle": msg({ id: "images.emptyUntrustedTitle", message: "No trusted images to show" }),
+  "images.emptyUntrustedBody": msg({ id: "images.emptyUntrustedBody", message: "Images are listed under Files in the Library when their signed link cannot be verified." }),
   "images.back": msg({ id: "images.back", message: "Back to images" }),
   "artifacts.retry": msg({ id: "artifacts.retry", message: "Retry" }),
   "artifacts.meta": msg({ id: "artifacts.meta", message: "{size} · {date}" }),

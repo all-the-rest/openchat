@@ -92,7 +92,9 @@ function infoDefaults() {
     dictation: { enabled: true, maxSeconds: 60, maxBytes: 1024 },
     code: { configured: false, expectedVersion: "2" },
     apps: { available: false },
-    artifacts: { available: true },
+    // The pin the fixture URLs are minted on (#104): the provider passes it
+    // to the library partition, and a missing origin now fails closed.
+    artifacts: { available: true, origin: "https://artifacts.example.test" },
   })
   mocks.api.fallback.mockResolvedValue({
     configured: false,

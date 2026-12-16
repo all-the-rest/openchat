@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import { Composer } from "../chat/Composer"
 import { CompletionPickers } from "../chat/CompletionPicker"
 import { ConnectionNotice } from "../chat/ConnectionNotice"
-import { NEW_DRAFT_KEY, clearDraft } from "../chat/drafts"
+import { NEW_DRAFT_KEY, clearDraft, readDraft, writeDraft } from "../chat/drafts"
 import { useSessions } from "../chat/sessions"
 import { ChatHero } from "../components/ChatHero"
 import { ErrorBanner } from "../components/ErrorBanner"
 import { useT } from "../i18n/provider"
 import { FirstRunGate } from "../onboarding/FirstRunGate"
+import { useOffline } from "../pwa/offline"
 import { sharedDraftFromState } from "../pwa/share"
 import { LandingSuggestions } from "./LandingSuggestions"
 
@@ -16,6 +17,10 @@ export function LandingPage() {
   const t = useT()
   const navigate = useNavigate()
   const { create, sessions, loading: sessionsLoading, failed: sessionsFailed } = useSessions()
+  // Offline disables the composer field itself (see Composer), so a
+  // suggestion fill would land in a field the owner cannot edit or send
+  // from (#103): suggestions go inert with it, on cached sessions too.
+  const offline = useOffline()
   const [creating, setCreating] = useState(false)
   const [failed, setFailed] = useState(false)
   // Suggestion fills (MV-05): only ever fills the landing draft via the
@@ -46,26 +51,38 @@ export function LandingPage() {
 
   useEffect(() => {
     if (!sharedDraftRef.current) return
+    const shared = sharedDraftRef.current
     sharedDraftRef.current = null
     setShareArrived(true)
-    // Consume the seed exactly once (#103 mechanism, share producer):
-    // passive effects run child-before-parent, so the composer's fill
-    // effect has already applied (and persisted) the seed by the time
-    // this parent effect runs. Clearing nonce 1 here means a later
-    // remount (e.g. the FirstRunGate cycling children → card →
-    // children) receives null instead of re-applying the stale share
-    // over the persisted, possibly edited, draft. The ref guard above
-    // makes the StrictMode double-effect a no-op the second time, and
-    // the nonce guard leaves any suggestion fill that somehow
-    // replaced the seed first untouched. Residual: if the gate card
-    // is already up at this first commit the composer never consumed
-    // the seed, and a reload then loses the share (state already
-    // scrubbed, nothing persisted) — tracked under #103, see doc49.
-    setFillRequest((current) => (current?.nonce === 1 ? null : current))
+    // Persist the seed before scrubbing (#103): if the first-run card is
+    // already up the composer is unmounted and never consumed the seed,
+    // so storage is the only copy a reload can find; when the gate opens
+    // the composer reads it back (and the fill below applies the same
+    // text). The ref guard makes the StrictMode double-effect a no-op.
+    // Clearing the request itself is the gated probe's job (below), the
+    // one mechanism for both producers.
+    writeDraft(NEW_DRAFT_KEY, shared)
     navigate("/", { replace: true })
   }, [navigate])
 
+  // Consume-once for every fill producer (#103): the probe inside
+  // FirstRunGate unmounts exactly when the gated subtree (Composer +
+  // suggestions) unmounts, and its cleanup clears that nonce — so a
+  // remounted Composer (gate cycling children → card → children) gets
+  // `null` and reads the persisted, possibly edited, draft instead of
+  // having the stale fill re-applied over it. The nonce guard keeps a
+  // superseding fill untouched. Seeding the Composer's guard from the
+  // request instead was rejected: a fresh mount whose first prop is a
+  // legitimate seed (share nonce 1) would seed-and-suppress that fill.
+  const clearFillOnGateUnmount = useCallback((nonce: number) => {
+    setFillRequest((current) => (current?.nonce === nonce ? null : current))
+  }, [])
+
   const fillDraft = (text: string) => {
+    // Defense in depth for the disabled state (#103): a fill cannot land
+    // while a create is in flight (the settle below would otherwise clear
+    // it) or while offline (the composer field is inert).
+    if (creating || offline) return
     fillNonceRef.current += 1
     setFillRequest({ text, nonce: fillNonceRef.current })
   }
@@ -76,7 +93,11 @@ export function LandingPage() {
     try {
       const session = await create()
       // The prompt now belongs to a real session; the landing draft is done.
-      clearDraft(NEW_DRAFT_KEY)
+      // Clear only the draft that was sent (#103): suggestions are inert
+      // during the flight, but if a fill somehow landed in the stored draft
+      // meanwhile it is newer text — keep it for the next landing visit
+      // instead of silently wiping it here.
+      if (readDraft(NEW_DRAFT_KEY).trim() === text.trim()) clearDraft(NEW_DRAFT_KEY)
       navigate(`/c/${session.id}`, { state: { pendingPrompt: text } })
     } catch (error) {
       setFailed(true)
@@ -86,6 +107,10 @@ export function LandingPage() {
     }
   }
 
+  // A3: while a create is in flight the chips above are inert; their
+  // aria-describedby points at the sr-only span below (existing
+  // "Sending…" copy). Offline needs no copy of its own — the composer's
+  // existing offline hint is the describedby target.
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="mx-auto flex w-full max-w-[768px] flex-1 flex-col justify-center gap-6 ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] pt-10 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
@@ -113,7 +138,17 @@ export function LandingPage() {
             sessions={sessions}
             unavailable={sessionsLoading || sessionsFailed}
             onSelect={fillDraft}
+            disabled={creating || offline}
+            statusId={
+              offline ? "offline-composer-hint" : creating ? "landing-creating-status" : undefined
+            }
           />
+          {creating && !offline ? (
+            <span id="landing-creating-status" role="status" className="sr-only">
+              {t("chat.statusSubmitting")}
+            </span>
+          ) : null}
+          <GatedFillProbe nonce={fillRequest?.nonce ?? null} onUnmount={clearFillOnGateUnmount} />
         </FirstRunGate>
 
         <span
@@ -127,4 +162,24 @@ export function LandingPage() {
       </div>
     </div>
   )
+}
+
+/**
+ * Mounted only while the gated subtree is (inside `FirstRunGate`, beside
+ * the Composer): its effect cleanup is the consume-once clear for the
+ * fill nonce it last saw (#103). A nonce change first cleans up the old
+ * registration, whose guarded clear leaves the superseding fill alone.
+ */
+function GatedFillProbe({
+  nonce,
+  onUnmount,
+}: {
+  nonce: number | null
+  onUnmount(nonce: number): void
+}) {
+  useEffect(() => {
+    if (nonce === null) return
+    return () => onUnmount(nonce)
+  }, [nonce, onUnmount])
+  return null
 }

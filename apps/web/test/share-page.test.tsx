@@ -264,4 +264,25 @@ describe("share target landing route (#86)", () => {
     expect(readDraft(NEW_DRAFT_KEY)).toBe("shared words edited")
     expect(state.create).not.toHaveBeenCalled()
   })
+
+  it("keeps a share that arrives while the first-run card is up, for when the gate opens (#103)", async () => {
+    // Reload-while-gated residual (doc49): at the seed's first commit the
+    // composer is unmounted, so the seed is persisted to the landing draft
+    // before the state scrub — opening the gate must surface the share,
+    // not an empty field. (The in-session equivalent of the reload case:
+    // storage is the only copy either way once the state is scrubbed.)
+    window.localStorage.clear()
+    state.modelList = []
+    const user = userEvent.setup()
+    renderGatedShare("/share?text=shared%20words")
+
+    expect(await screen.findByTestId("first-run-card")).toBeInTheDocument()
+    expect(screen.queryByTestId("composer")).not.toBeInTheDocument()
+    expect(readDraft(NEW_DRAFT_KEY)).toBe("shared words")
+
+    state.modelList = [MODEL]
+    await user.click(screen.getByTestId("catalogue-refresh"))
+    await waitFor(() => expect(textarea()).toHaveValue("shared words"))
+    expect(state.create).not.toHaveBeenCalled()
+  })
 })

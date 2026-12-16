@@ -2,6 +2,7 @@ import type { ReactNode, RefObject } from "react"
 import type { ArtifactResponse } from "@openchat/contracts"
 import { Link } from "react-router-dom"
 import { useT } from "../i18n/provider"
+import { isTrustedArtifactUrl } from "./media"
 
 /** A frame that never fires `load` is treated as a refused URL. */
 export const ARTIFACT_LOAD_TIMEOUT_MS = 10_000
@@ -155,6 +156,7 @@ export function ArtifactFrame({
   height = null,
   onLoad,
   onError,
+  artifactOrigin,
 }: {
   meta: ArtifactResponse
   frameRef: RefObject<HTMLIFrameElement | null>
@@ -162,7 +164,14 @@ export function ArtifactFrame({
   height?: number | null
   onLoad(): void
   onError(): void
+  /**
+   * The origin pin the sole caller gated with (F5): this frame is a blind
+   * `src={meta.url}` sink, so it re-checks internally and renders nothing
+   * for an untrusted URL instead of trusting every caller to gate.
+   */
+  artifactOrigin: string | null
 }) {
+  if (!isTrustedArtifactUrl(meta.url, meta.id, artifactOrigin)) return null
   return (
     <iframe
       ref={frameRef}
