@@ -157,7 +157,7 @@ export function ToolRunForm({
       onClick={onClose}
       disabled={busy}
       aria-label={t("apps.toolRun.closeFor", { tool: tool.name })}
-      className="btn btn-sm"
+      className="btn btn-sm pointer-coarse:min-h-11"
     >
       {t("apps.toolRun.close")}
     </button>
@@ -216,7 +216,7 @@ export function ToolRunForm({
               data-tool-control={`run:${tool.name}`}
               disabled={busy}
               aria-label={t("apps.toolRun.openFor", { tool: tool.name })}
-              className="btn btn-primary btn-sm"
+              className="btn btn-primary btn-sm pointer-coarse:min-h-11"
             >
               {busy ? t("apps.toolRun.running") : t("apps.toolRun.openFor", { tool: tool.name })}
             </button>

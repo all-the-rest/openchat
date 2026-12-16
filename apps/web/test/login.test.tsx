@@ -84,6 +84,8 @@ describe("login form", () => {
     renderLogin()
 
     const submit = screen.getByTestId("login-submit")
+    // Sole login submit is a default-size .btn (40px): 44px on coarse pointers.
+    expect(submit).toHaveClass("pointer-coarse:min-h-11")
     expect(submit).toBeDisabled()
 
     await user.type(screen.getByTestId("login-user"), "owner")

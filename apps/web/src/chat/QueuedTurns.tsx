@@ -33,7 +33,7 @@ export function QueuedTurns({ entries, onCancel }: QueuedTurnsProps) {
             </span>
             <button
               type="button"
-              className="btn btn-ghost btn-xs"
+              className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
               onClick={() => onCancel(entry.id)}
             >
               {t("chat.inboxCancel")}

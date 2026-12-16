@@ -78,7 +78,7 @@ export function UsagePanel({ report }: { report: TokenUsage | null }) {
         aria-label={t("usage.trigger")}
         title={t("usage.trigger")}
         onClick={() => (open ? close(false) : setOpen(true))}
-        className="btn btn-ghost btn-sm"
+        className="btn btn-ghost btn-sm pointer-coarse:min-h-11"
       >
         {t("usage.trigger")}
       </button>

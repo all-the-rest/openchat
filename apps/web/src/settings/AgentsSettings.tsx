@@ -153,7 +153,7 @@ export function AgentsSettings() {
             type="button"
             data-testid="agents-retry"
             onClick={retry}
-            className="btn btn-sm mt-2 min-h-11 lg:min-h-0"
+            className="btn btn-sm mt-2 min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
           >
             {t("approvals.retry")}
           </button>
@@ -190,7 +190,7 @@ export function AgentsSettings() {
                       aria-label={`${t("settings.agentsUseDefault")} ${agent.name}`}
                       disabled={!completion}
                       onClick={() => setDefault(agent)}
-                      className="btn btn-ghost btn-sm min-h-11 lg:min-h-0"
+                      className="btn btn-ghost btn-sm min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
                     >
                       {t("settings.agentsUseDefault")}
                     </button>
@@ -209,7 +209,7 @@ export function AgentsSettings() {
             data-testid="agent-clear-default"
             aria-label={`${t("settings.agentsClearDefault")}: ${currentAgentName ?? ""}`}
             onClick={clearDefault}
-            className="btn btn-ghost btn-sm min-h-11 lg:min-h-0"
+            className="btn btn-ghost btn-sm min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
           >
             {t("settings.agentsClearDefault")}
           </button>
@@ -221,7 +221,7 @@ export function AgentsSettings() {
       <p className="text-sm text-muted">
         <Link
           to="/approvals"
-          className="inline-flex min-h-11 items-center underline-offset-2 hover:underline lg:min-h-0"
+          className="inline-flex min-h-11 items-center underline-offset-2 hover:underline lg:min-h-0 lg:pointer-coarse:min-h-11"
         >
           {t("settings.agentsApprovalsLink")}
         </Link>

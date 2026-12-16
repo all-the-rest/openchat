@@ -131,7 +131,7 @@ export function DraftPanel({
       role="region"
       aria-label={t("artifacts.draftLabel")}
       data-testid="artifact-draft"
-      className="max-h-[45%] shrink-0 overflow-y-auto border-t border-subtle bg-surface px-3 py-3"
+      className="max-h-[45%] shrink-0 overflow-y-auto border-t border-subtle bg-surface ps-[max(0.75rem,env(safe-area-inset-left))] pe-[max(0.75rem,env(safe-area-inset-right))] pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]"
     >
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="min-w-0 flex-1 truncate text-sm font-semibold">{t("artifacts.draftLabel")}</h2>
@@ -140,7 +140,7 @@ export function DraftPanel({
             type="button"
             data-testid="artifact-draft-new"
             onClick={replace}
-            className="btn btn-primary btn-xs"
+            className="btn btn-primary btn-xs pointer-coarse:min-h-11"
           >
             {t("artifacts.draftNewResult")}
           </button>
@@ -149,7 +149,7 @@ export function DraftPanel({
           type="button"
           data-testid="artifact-draft-copy"
           onClick={() => void copy()}
-          className="btn btn-outline btn-xs"
+          className="btn btn-outline btn-xs pointer-coarse:min-h-11"
         >
           {copied ? t("artifacts.draftCopied") : t("artifacts.draftCopy")}
         </button>
@@ -157,7 +157,7 @@ export function DraftPanel({
           type="button"
           data-testid="artifact-draft-dismiss"
           onClick={onDismiss}
-          className="btn btn-ghost btn-xs"
+          className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
         >
           {t("artifacts.draftDismiss")}
         </button>

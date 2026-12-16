@@ -102,7 +102,7 @@ export function MemoryFilterControls({ filters, onPatch, anyActive, onClear, sea
                   type="button"
                   data-testid="memory-filter-clear"
                   onClick={onClear}
-                  className="btn btn-ghost btn-sm"
+                  className="btn btn-ghost btn-sm pointer-coarse:min-h-11"
                 >
                   {t("memory.filter.clear")}
                 </button>

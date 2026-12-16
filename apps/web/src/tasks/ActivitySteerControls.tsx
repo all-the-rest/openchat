@@ -59,7 +59,7 @@ export function ActivitySteerControls({
               ref={registerConfirm}
               disabled={busy}
               onClick={onStopConfirm}
-              className="btn btn-error btn-xs min-w-0 max-w-full whitespace-normal break-words"
+              className="btn btn-error btn-xs min-w-0 max-w-full whitespace-normal break-words pointer-coarse:min-h-11"
             >
               {t("tasks.activity.stopConfirm", { title: label })}
             </button>
@@ -70,7 +70,7 @@ export function ActivitySteerControls({
               data-control="cancel"
               ref={registerCancel}
               onClick={onStopCancel}
-              className="btn btn-ghost btn-xs min-w-0 max-w-full whitespace-normal break-words"
+              className="btn btn-ghost btn-xs min-w-0 max-w-full whitespace-normal break-words pointer-coarse:min-h-11"
             >
               {t("tasks.activity.stopCancel", { title: label })}
             </button>
@@ -84,7 +84,7 @@ export function ActivitySteerControls({
             ref={registerStop}
             disabled={busy}
             onClick={onStopRequest}
-            className="btn btn-ghost btn-xs min-w-0 max-w-full whitespace-normal break-words"
+            className="btn btn-ghost btn-xs min-w-0 max-w-full whitespace-normal break-words pointer-coarse:min-h-11"
           >
             {t("tasks.activity.stop", { title: label })}
           </button>
@@ -115,7 +115,7 @@ export function ActivitySteerControls({
           ref={registerSend}
           disabled={busy || draft.trim().length === 0}
           onClick={onRedirectSend}
-          className="btn btn-primary btn-xs min-w-0 max-w-full whitespace-normal break-words self-start"
+          className="btn btn-primary btn-xs min-w-0 max-w-full whitespace-normal break-words self-start pointer-coarse:min-h-11"
         >
           {t("tasks.activity.redirectSend", { title: label })}
         </button>

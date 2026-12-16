@@ -221,8 +221,16 @@ describe("memory page", () => {
     let row = (await screen.findAllByTestId("memory-row"))[0]!
     await user.click(within(row).getByTestId("memory-edit"))
 
+    // Expanded-panel primaries are 44px coarse targets (a11y micro round);
+    // the collapsed-row Edit/Delete toggles stay dense row actions.
+    expect(within(row).getByTestId("memory-save")).toHaveClass("pointer-coarse:min-h-11")
+    expect(within(row).getByRole("button", { name: "Cancel editing fact f-1" })).toHaveClass(
+      "pointer-coarse:min-h-11",
+    )
+
     const text = within(row).getByTestId("memory-edit-text")
     const topic = within(row).getByTestId("memory-edit-topic")
+    expect(topic).toHaveClass("pointer-coarse:min-h-11")
     await user.clear(text)
     await user.type(text, "Prefers German UI")
     await user.clear(topic)
@@ -251,6 +259,9 @@ describe("memory page", () => {
     await user.click(within(row).getByTestId("memory-delete-toggle"))
 
     const confirm = within(row).getByTestId("memory-delete")
+    expect(confirm).toHaveClass("pointer-coarse:min-h-11")
+    expect(within(row).getByTestId("memory-delete-cancel")).toHaveClass("pointer-coarse:min-h-11")
+    expect(within(row).getByTestId("memory-delete-reason")).toHaveClass("pointer-coarse:min-h-11")
     expect(confirm).toBeDisabled()
     await user.type(within(row).getByTestId("memory-delete-reason"), "no longer true")
     expect(confirm).toBeEnabled()

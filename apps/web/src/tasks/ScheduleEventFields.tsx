@@ -80,7 +80,7 @@ export function ScheduleEventFields({
             type="button"
             data-testid="tasks-create-event-servers-retry"
             onClick={onRetryServers}
-            className="btn btn-ghost btn-xs"
+            className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
           >
             {t("tasks.retry")}
           </button>
@@ -108,7 +108,7 @@ export function ScheduleEventFields({
         data-testid="tasks-create-events-list"
         disabled={eventServer.length === 0 || eventsStatus === "loading" || serversStatus === "error"}
         onClick={onListEvents}
-        className="btn btn-ghost btn-sm self-start"
+        className="btn btn-ghost btn-sm self-start pointer-coarse:min-h-11"
       >
         {t("tasks.create.listEvents")}
       </button>

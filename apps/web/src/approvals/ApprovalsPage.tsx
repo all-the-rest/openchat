@@ -125,7 +125,7 @@ function RequestRow({
           aria-label={t("approvals.allowOnceFor", context)}
           disabled={busy}
           onClick={(event) => void decide("once", event.currentTarget)}
-          className="btn btn-primary btn-xs"
+          className="btn btn-primary btn-xs pointer-coarse:min-h-11"
         >
           {t("chat.permissionAllowOnce")}
         </button>
@@ -135,7 +135,7 @@ function RequestRow({
           aria-label={t("approvals.allowAlwaysFor", context)}
           disabled={busy}
           onClick={(event) => void decide("always", event.currentTarget)}
-          className="btn btn-xs"
+          className="btn btn-xs pointer-coarse:min-h-11"
         >
           {t("chat.permissionAllowAlways")}
         </button>
@@ -145,7 +145,7 @@ function RequestRow({
           aria-label={t("approvals.denyFor", context)}
           disabled={busy}
           onClick={(event) => void decide("deny", event.currentTarget)}
-          className="btn btn-ghost btn-xs"
+          className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
         >
           {t("chat.permissionDeny")}
         </button>
@@ -218,7 +218,7 @@ function HandoffRow({
           aria-label={t("approvals.markHandledFor", context)}
           disabled={busy}
           onClick={(event) => void mark(event.currentTarget)}
-          className="btn btn-primary btn-xs"
+          className="btn btn-primary btn-xs pointer-coarse:min-h-11"
         >
           {t("approvals.markHandled")}
         </button>
@@ -322,7 +322,7 @@ export function ApprovalsPage() {
             type="button"
             data-testid="approvals-retry"
             onClick={() => void reload()}
-            className="btn btn-sm mt-2"
+            className="btn btn-sm mt-2 pointer-coarse:min-h-11"
           >
             {t("approvals.retry")}
           </button>

@@ -211,7 +211,7 @@ export function ScheduleList({ sessions, schedules, stale, onChanged }: Schedule
                       ref={(node) => { actionRefs.current.set(schedule.id, node) }}
                       disabled={busyID !== null}
                       onClick={() => void changeSchedule("resume", schedule)}
-                      className="btn btn-ghost btn-xs min-w-0 max-w-full whitespace-normal break-words"
+                      className="btn btn-ghost btn-xs min-w-0 max-w-full whitespace-normal break-words pointer-coarse:min-h-11"
                     >
                       {t("tasks.action.resume", { title: schedule.title })}
                     </button>
@@ -222,7 +222,7 @@ export function ScheduleList({ sessions, schedules, stale, onChanged }: Schedule
                       ref={(node) => { actionRefs.current.set(schedule.id, node) }}
                       disabled={busyID !== null || schedule.status === "done"}
                       onClick={() => void changeSchedule("pause", schedule)}
-                      className="btn btn-ghost btn-xs min-w-0 max-w-full whitespace-normal break-words"
+                      className="btn btn-ghost btn-xs min-w-0 max-w-full whitespace-normal break-words pointer-coarse:min-h-11"
                     >
                       {t("tasks.action.pause", { title: schedule.title })}
                     </button>
@@ -238,7 +238,7 @@ export function ScheduleList({ sessions, schedules, stale, onChanged }: Schedule
                         ref={(node) => { deleteConfirmRefs.current.set(schedule.id, node) }}
                         disabled={busyID !== null}
                         onClick={() => void changeSchedule("delete", schedule)}
-                        className="btn btn-error btn-xs min-w-0 max-w-full whitespace-normal break-words"
+                        className="btn btn-error btn-xs min-w-0 max-w-full whitespace-normal break-words pointer-coarse:min-h-11"
                       >
                         {t("tasks.action.confirm", { title: schedule.title })}
                       </button>
@@ -250,7 +250,7 @@ export function ScheduleList({ sessions, schedules, stale, onChanged }: Schedule
                           setConfirmID(null)
                           setPendingFocus({ kind: "delete", scheduleID: schedule.id })
                         }}
-                        className="btn btn-ghost btn-xs min-w-0 max-w-full whitespace-normal break-words"
+                        className="btn btn-ghost btn-xs min-w-0 max-w-full whitespace-normal break-words pointer-coarse:min-h-11"
                       >
                         {t("tasks.action.cancel", { title: schedule.title })}
                       </button>
@@ -262,7 +262,7 @@ export function ScheduleList({ sessions, schedules, stale, onChanged }: Schedule
                       ref={(node) => { deleteRefs.current.set(schedule.id, node) }}
                       disabled={busyID !== null}
                       onClick={() => setConfirmID(schedule.id)}
-                      className="btn btn-ghost btn-xs min-w-0 max-w-full whitespace-normal break-words"
+                      className="btn btn-ghost btn-xs min-w-0 max-w-full whitespace-normal break-words pointer-coarse:min-h-11"
                     >
                       {t("tasks.action.delete", { title: schedule.title })}
                     </button>

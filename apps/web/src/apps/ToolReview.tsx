@@ -105,7 +105,7 @@ export function ToolReview({
                   disabled={busyAny}
                   aria-label={t("apps.tools.approveFor", { tool: tool.name })}
                   onClick={() => onApprove({ tools: [tool.name] }, `approve:${tool.name}`)}
-                  className="btn btn-sm"
+                  className="btn btn-sm pointer-coarse:min-h-11"
                 >
                   {t("apps.tools.approve")}
                 </button>
@@ -119,7 +119,7 @@ export function ToolReview({
                 data-tool-control="approve-all:"
                 disabled={busyAny}
                 onClick={() => onApprove({ all: true }, "approve-all:")}
-                className="btn btn-sm"
+                className="btn btn-sm pointer-coarse:min-h-11"
               >
                 {t("apps.tools.approveAll")}
               </button>

@@ -46,7 +46,7 @@ export function HostStatusBanner() {
       role="status"
       aria-live="polite"
       data-testid="host-unreachable"
-      className="flex shrink-0 items-center gap-3 border-b border-warning/40 bg-warning/10 px-4 py-2 text-sm text-warning"
+      className="flex shrink-0 items-center gap-3 border-b border-warning/40 bg-warning/10 ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] py-2 text-sm text-warning"
     >
       <AlertIcon className="size-4 shrink-0" />
       <div className="min-w-0 flex-1">
@@ -57,7 +57,7 @@ export function HostStatusBanner() {
         type="button"
         onClick={() => void retry()}
         disabled={retrying}
-        className="btn btn-ghost btn-xs shrink-0 text-warning"
+        className="btn btn-ghost btn-xs shrink-0 text-warning pointer-coarse:min-h-11"
       >
         {t("host.retry")}
       </button>

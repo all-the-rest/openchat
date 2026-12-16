@@ -26,7 +26,7 @@ import {
 const WIDE_QUERY = "(min-width: 1024px)"
 
 const ITEM = [
-  "flex w-full items-center gap-2 rounded-row px-2 py-1.5 text-start text-sm",
+  "flex w-full items-center gap-2 rounded-row px-2 py-1.5 text-start text-sm pointer-coarse:min-h-11",
   "text-secondary hover:bg-hover focus-visible:bg-hover",
 ].join(" ")
 
@@ -176,7 +176,7 @@ export function AppBarMenu({ className = "" }: { className?: string }) {
             setOpen(true)
           }
         }}
-        className="btn btn-ghost btn-sm btn-square"
+        className="btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11"
       >
         <MoreIcon className="size-4" />
       </button>

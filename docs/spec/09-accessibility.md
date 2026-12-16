@@ -56,7 +56,13 @@ No keyboard trap. Overlays restore focus to the trigger.
 
 - Body text ≥ 4.5:1.
 - Large text and UI borders ≥ 3:1.
-- Touch targets ≥ 44×44 px on mobile.
+- Touch targets ≥ 44×44 px on mobile. Coarse pointers get 44 px targets at
+  every width, including ≥1024 px headers, menus and navigation (fine-pointer
+  desktop density is unchanged). Display-cutout devices use
+  `viewport-fit=cover` with safe-area padding on edge-to-edge surfaces.
+  Dense secondary in-content controls (rendered tool/message actions,
+  desktop-first administration lists) keep the WCAG 2.2 AA 24 px minimum
+  instead; primary controls never rely on that floor.
 - Text can be zoomed to 200 % without loss of function.
 
 ## Internationalization

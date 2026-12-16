@@ -33,7 +33,7 @@ export function PresentBar({
         type="button"
         data-testid="artifact-exit-present"
         onClick={onExit}
-        className="btn btn-outline btn-sm"
+        className="btn btn-outline btn-sm pointer-coarse:min-h-11"
       >
         {t("artifacts.exitPresent")}
       </button>
@@ -74,7 +74,7 @@ export function ViewerChrome({
   const t = useT()
   return (
     <header className="flex shrink-0 flex-wrap items-center gap-2 border-b border-subtle px-3 py-2">
-      <Link to={backTo} data-testid="artifact-back" className="btn btn-ghost btn-sm">
+      <Link to={backTo} data-testid="artifact-back" className="btn btn-ghost btn-sm pointer-coarse:min-h-11">
         {backLabel}
       </Link>
       <div className="min-w-0 flex-1">
@@ -90,7 +90,7 @@ export function ViewerChrome({
         data-testid="artifact-download"
         onClick={onDownload}
         disabled={!hasMeta || downloading}
-        className="btn btn-outline btn-sm"
+        className="btn btn-outline btn-sm pointer-coarse:min-h-11"
       >
         {downloading ? t("artifacts.downloading") : t("artifacts.download")}
       </button>
@@ -99,7 +99,7 @@ export function ViewerChrome({
         data-testid="artifact-reset"
         onClick={onReset}
         disabled={loading}
-        className="btn btn-outline btn-sm"
+        className="btn btn-outline btn-sm pointer-coarse:min-h-11"
       >
         {t("artifacts.reset")}
       </button>
@@ -109,7 +109,7 @@ export function ViewerChrome({
         data-testid="artifact-present"
         onClick={onPresent}
         disabled={!canPresent}
-        className="btn btn-outline btn-sm"
+        className="btn btn-outline btn-sm pointer-coarse:min-h-11"
       >
         {t("artifacts.present")}
       </button>

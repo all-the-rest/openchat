@@ -135,7 +135,7 @@ export function SessionSidebar({
   return (
     <aside
       id="app-sidebar"
-      className="flex h-dvh w-[340px] max-w-[85vw] flex-col border-e border-subtle bg-sidebar"
+      className="flex h-dvh w-[340px] max-w-[85vw] flex-col border-e border-subtle bg-sidebar ps-[env(safe-area-inset-left)] pe-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
     >
       <div className="flex items-center gap-2 px-3 pb-2 pt-3">
         <span className="min-w-0 flex-1 truncate text-sm font-semibold">{t("app.name")}</span>
@@ -148,7 +148,7 @@ export function SessionSidebar({
           data-testid="new-chat"
           onClick={() => void startNewChat()}
           disabled={creating}
-          className="btn btn-primary btn-sm w-full justify-start gap-2"
+          className="btn btn-primary btn-sm w-full justify-start gap-2 pointer-coarse:min-h-11"
         >
           <PlusIcon className="size-4" />
           {t("nav.newChat")}
@@ -171,7 +171,7 @@ export function SessionSidebar({
             data-testid="nav-tasks"
             onClick={() => onNavigate?.()}
             className={({ isActive }) =>
-              `flex items-center gap-2 rounded-row px-2 py-1.5 text-sm ${
+              `flex items-center gap-2 rounded-row px-2 py-1.5 text-sm pointer-coarse:min-h-11 ${
                 isActive ? "bg-selected text-base-content" : "text-secondary hover:bg-hover"
               }`
             }
@@ -184,7 +184,7 @@ export function SessionSidebar({
             data-testid="nav-search"
             onClick={() => onNavigate?.()}
             className={({ isActive }) =>
-              `flex items-center gap-2 rounded-row px-2 py-1.5 text-sm ${
+              `flex items-center gap-2 rounded-row px-2 py-1.5 text-sm pointer-coarse:min-h-11 ${
                 isActive ? "bg-selected text-base-content" : "text-secondary hover:bg-hover"
               }`
             }
@@ -197,7 +197,7 @@ export function SessionSidebar({
             data-testid="nav-memory"
             onClick={() => onNavigate?.()}
             className={({ isActive }) =>
-              `flex items-center gap-2 rounded-row px-2 py-1.5 text-sm ${
+              `flex items-center gap-2 rounded-row px-2 py-1.5 text-sm pointer-coarse:min-h-11 ${
                 isActive ? "bg-selected text-base-content" : "text-secondary hover:bg-hover"
               }`
             }
@@ -212,7 +212,7 @@ export function SessionSidebar({
               data-testid="nav-apps"
               onClick={() => onNavigate?.()}
               className={({ isActive }) =>
-                `flex items-center gap-2 rounded-row px-2 py-1.5 text-sm ${
+                `flex items-center gap-2 rounded-row px-2 py-1.5 text-sm pointer-coarse:min-h-11 ${
                   isActive ? "bg-selected text-base-content" : "text-secondary hover:bg-hover"
                 }`
               }
@@ -227,7 +227,7 @@ export function SessionSidebar({
               data-testid="nav-worktrees"
               onClick={() => onNavigate?.()}
               className={({ isActive }) =>
-                `flex items-center gap-2 rounded-row px-2 py-1.5 text-sm ${
+                `flex items-center gap-2 rounded-row px-2 py-1.5 text-sm pointer-coarse:min-h-11 ${
                   isActive ? "bg-selected text-base-content" : "text-secondary hover:bg-hover"
                 }`
               }
@@ -242,7 +242,7 @@ export function SessionSidebar({
               data-testid="nav-library"
               onClick={() => onNavigate?.()}
               className={({ isActive }) =>
-                `flex items-center gap-2 rounded-row px-2 py-1.5 text-sm ${
+                `flex items-center gap-2 rounded-row px-2 py-1.5 text-sm pointer-coarse:min-h-11 ${
                   isActive ? "bg-selected text-base-content" : "text-secondary hover:bg-hover"
                 }`
               }
@@ -267,7 +267,7 @@ export function SessionSidebar({
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
             placeholder={t("session.filterPlaceholder")}
-            className="w-full rounded-row border border-subtle bg-surface px-2 py-1 text-sm placeholder:text-muted"
+            className="w-full rounded-row border border-subtle bg-surface px-2 py-1 text-sm placeholder:text-muted pointer-coarse:min-h-11"
           />
         </div>
         {flagFailed ? (
@@ -314,7 +314,7 @@ export function SessionSidebar({
                       aria-expanded={!pinnedCollapsed}
                       aria-controls="sidebar-pinned-list"
                       onClick={togglePinned}
-                      className="flex w-full items-center gap-1 px-2 pb-1 text-start text-sm font-medium text-muted hover:text-base-content"
+                      className="flex w-full items-center gap-1 px-2 pb-1 text-start text-sm font-medium text-muted hover:text-base-content pointer-coarse:min-h-11"
                     >
                       <ChevronDownIcon
                         className={`size-3.5 transition-transform ${pinnedCollapsed ? "-rotate-90" : ""}`}
@@ -363,7 +363,7 @@ export function SessionSidebar({
         <LocaleSelect />
         <ThemeToggle />
         <span className="flex-1" />
-        <button type="button" onClick={() => void signOut()} className="btn btn-ghost btn-sm">
+        <button type="button" onClick={() => void signOut()} className="btn btn-ghost btn-sm pointer-coarse:min-h-11">
           {t("auth.signOut")}
         </button>
       </div>

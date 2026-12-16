@@ -3,7 +3,7 @@ import { useCompletionOrNull } from "./completion"
 import { ModelSelect } from "./ModelPicker"
 
 const SELECT =
-  "select select-sm max-w-[10rem] border border-subtle bg-surface text-xs text-secondary"
+  "select select-sm max-w-[10rem] border border-subtle bg-surface text-xs text-secondary pointer-coarse:min-h-11"
 
 /** The model is a grouped combobox with variants and favourites. */
 export { ModelSelect }

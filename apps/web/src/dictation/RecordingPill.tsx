@@ -58,7 +58,7 @@ export function RecordingPill({ elapsedMs, level, requesting, onStop, onCancel }
             onClick={onStop}
             aria-label={t("dictation.stop")}
             title={t("dictation.stop")}
-            className="btn btn-ghost btn-xs min-h-9 min-w-9"
+            className="btn btn-ghost btn-xs min-h-9 min-w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           >
             <StopIcon className="size-4" />
           </button>
@@ -69,7 +69,7 @@ export function RecordingPill({ elapsedMs, level, requesting, onStop, onCancel }
           onClick={onCancel}
           aria-label={t("dictation.cancel")}
           title={t("dictation.cancel")}
-          className="btn btn-ghost btn-xs min-h-9 min-w-9"
+          className="btn btn-ghost btn-xs min-h-9 min-w-9 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
         >
           <CloseIcon className="size-4" />
         </button>

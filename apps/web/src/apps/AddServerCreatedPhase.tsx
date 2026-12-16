@@ -116,7 +116,7 @@ export function AddServerCreatedPhase({
               data-testid="apps-add-test"
               onClick={onTest}
               disabled={testing}
-              className="btn btn-sm"
+              className="btn btn-sm pointer-coarse:min-h-11"
             >
               {testing ? t("apps.add.testing") : t("apps.add.testSubmit")}
             </button>
@@ -136,7 +136,7 @@ export function AddServerCreatedPhase({
           data-testid="apps-add-done"
           onClick={onClose}
           disabled={testing}
-          className="btn btn-primary btn-sm"
+          className="btn btn-primary btn-sm pointer-coarse:min-h-11"
         >
           {t("apps.add.done")}
         </button>

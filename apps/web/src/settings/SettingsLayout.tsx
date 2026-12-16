@@ -20,7 +20,7 @@ export const SETTINGS_SECTIONS: readonly Section[] = [
 ]
 
 const LINK =
-  "flex min-h-11 items-center rounded-row px-3 py-2 text-sm text-secondary hover:bg-hover lg:min-h-0"
+  "flex min-h-11 items-center rounded-row px-3 py-2 text-sm text-secondary hover:bg-hover lg:min-h-0 lg:pointer-coarse:min-h-11"
 const LINK_ACTIVE = " bg-selected font-medium text-base-content"
 
 /**

@@ -58,7 +58,7 @@ export function CompactionSections({
               data-testid="compaction-retry"
               disabled={disabled}
               onClick={() => onRetry(notice.id)}
-              className="btn btn-ghost btn-xs mt-2"
+              className="btn btn-ghost btn-xs mt-2 pointer-coarse:min-h-11"
             >
               {t("chat.compactionRetry")}
             </button>

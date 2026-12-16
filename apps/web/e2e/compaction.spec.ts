@@ -14,10 +14,27 @@ async function compactionRecord(page: Page, sessionID: string): Promise<Compacti
 }
 
 async function send(page: Page, text: string): Promise<void> {
+  const assistants = page.getByTestId("transcript").getByTestId("message-assistant")
+  const before = await assistants.count()
   await page.getByTestId("composer").fill(text)
   await page.getByTestId("send").click()
   await expect(
     page.getByTestId("transcript").getByText(text, { exact: true }),
+  ).toBeVisible()
+  // The optimistic user bubble above proves nothing about the turn: it
+  // renders before the prompt POST returns, while `chat-status` still
+  // reads the pre-send "Ready". Sending the next prompt inside that
+  // window queues it (or trips the soft-cap guard's streaming reason),
+  // so no compaction ever happens and the notice assertion times out —
+  // the attempt-1 CI flake under cold, parallel load. Settle on this
+  // turn rather than any turn: wait for a NEW assistant message (the
+  // count grows by one only when this turn starts streaming, so a
+  // repeat send cannot pass on the previous turn's text) carrying the
+  // fake's final streamed sentence. Callers' explicit Ready assertion
+  // then reads this turn's settled status.
+  await expect(assistants).toHaveCount(before + 1)
+  await expect(
+    assistants.last().getByText("finishes with a completed message."),
   ).toBeVisible()
 }
 
@@ -36,8 +53,12 @@ test("crossing the soft cap compacts once and says so", async ({ page }) => {
   expect((await compactionRecord(page, sessionID)).count).toBe(0)
 
   await send(page, "hello after the cap")
+  // Scoped to this chat's transcript (the 718cd9a shared-fake lesson):
+  // a page-wide text search can strict-mode against other surfaces.
   await expect(
-    page.getByText("Context was compacted before sending your message."),
+    page
+      .getByTestId("transcript")
+      .getByText("Context was compacted before sending your message."),
   ).toBeVisible()
 
   const record = await compactionRecord(page, sessionID)
@@ -54,10 +75,11 @@ test("Compact now compacts and renders the collapsed section", async ({ page }) 
   await page.getByTestId("chat-menu").click()
   await page.getByTestId("compact-now").click()
 
-  const ended = page.getByTestId("compaction-ended")
+  const transcript = page.getByTestId("transcript")
+  const ended = transcript.getByTestId("compaction-ended")
   await expect(ended).toBeVisible()
   await expect(ended).toContainText("Compaction finished")
-  await expect(page.getByTestId("compaction-summary")).toContainText(
+  await expect(transcript.getByTestId("compaction-summary")).toContainText(
     "Earlier conversation summarised by the fake backend.",
   )
   expect((await compactionRecord(page, sessionID)).lastReason).toBe("manual")
@@ -78,14 +100,15 @@ test("a failed compaction shows its reason and retries", async ({ page }) => {
   await page.getByTestId("chat-menu").click()
   await page.getByTestId("compact-now").click()
 
-  await expect(page.getByTestId("compaction-failed")).toBeVisible()
-  await expect(page.getByTestId("compaction-reason")).toContainText(
+  const transcript = page.getByTestId("transcript")
+  await expect(transcript.getByTestId("compaction-failed")).toBeVisible()
+  await expect(transcript.getByTestId("compaction-reason")).toContainText(
     "The fake summariser failed.",
   )
 
-  await page.getByTestId("compaction-retry").click()
-  await expect(page.getByTestId("compaction-ended")).toBeVisible()
-  await expect(page.getByTestId("compaction-failed")).toHaveCount(0)
+  await transcript.getByTestId("compaction-retry").click()
+  await expect(transcript.getByTestId("compaction-ended")).toBeVisible()
+  await expect(transcript.getByTestId("compaction-failed")).toHaveCount(0)
   expect(await compactionRecord(page, sessionID)).toMatchObject({ count: 2, failures: 1 })
   expect(external).toEqual([])
 })

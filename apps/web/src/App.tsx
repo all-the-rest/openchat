@@ -171,7 +171,7 @@ function BootError({ onRetry }: { onRetry(): Promise<void> }) {
         <button
           type="button"
           onClick={() => void onRetry()}
-          className="btn btn-primary btn-sm mt-4"
+          className="btn btn-primary btn-sm mt-4 pointer-coarse:min-h-11"
         >
           {t("auth.retry")}
         </button>

@@ -221,7 +221,7 @@ export function MemoryFactRow({ fact, actor, supersededBy, nowMs, onChanged, onD
               data-testid="memory-edit-topic"
               value={topic}
               onChange={(event) => setTopic(event.target.value)}
-              className="w-full rounded-row border border-subtle bg-surface px-2 py-1 text-sm"
+              className="w-full rounded-row border border-subtle bg-surface px-2 py-1 text-sm pointer-coarse:min-h-11"
             />
           </div>
         ) : (
@@ -274,7 +274,7 @@ export function MemoryFactRow({ fact, actor, supersededBy, nowMs, onChanged, onD
                 aria-label={t("memory.action.saveFact", { id: fact.id })}
                 onClick={() => void save()}
                 disabled={busy}
-                className="btn btn-primary btn-xs"
+                className="btn btn-primary btn-xs pointer-coarse:min-h-11"
               >
                 {t("memory.save")}
               </button>
@@ -286,7 +286,7 @@ export function MemoryFactRow({ fact, actor, supersededBy, nowMs, onChanged, onD
                   pendingEditFocus.current = true
                 }}
                 disabled={busy}
-                className="btn btn-ghost btn-xs"
+                className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
               >
                 {t("memory.cancel")}
               </button>
@@ -333,7 +333,7 @@ export function MemoryFactRow({ fact, actor, supersededBy, nowMs, onChanged, onD
                 value={reason}
                 onChange={(event) => setReason(event.target.value)}
                 placeholder={t("memory.deleteReasonPlaceholder")}
-                className="w-full rounded-row border border-subtle bg-surface px-2 py-1 text-sm"
+                className="w-full rounded-row border border-subtle bg-surface px-2 py-1 text-sm pointer-coarse:min-h-11"
               />
               <button
                 type="button"
@@ -342,7 +342,7 @@ export function MemoryFactRow({ fact, actor, supersededBy, nowMs, onChanged, onD
                 aria-label={t("memory.action.confirmDeleteFact", { id: fact.id })}
                 onClick={() => void remove()}
                 disabled={busy || reason.trim().length === 0}
-                className="btn btn-error btn-xs"
+                className="btn btn-error btn-xs pointer-coarse:min-h-11"
               >
                 {t("memory.deleteConfirm")}
               </button>
@@ -355,7 +355,7 @@ export function MemoryFactRow({ fact, actor, supersededBy, nowMs, onChanged, onD
                   deleteToggleRef.current?.focus()
                 }}
                 disabled={busy}
-                className="btn btn-ghost btn-xs"
+                className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
               >
                 {t("memory.cancel")}
               </button>

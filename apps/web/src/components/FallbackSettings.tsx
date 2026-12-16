@@ -99,7 +99,7 @@ export function FallbackSettings() {
             type="button"
             data-testid="fallback-retry"
             onClick={retry}
-            className="btn btn-outline btn-sm mt-2 min-h-11 lg:min-h-0"
+            className="btn btn-outline btn-sm mt-2 min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
           >
             {t("settings.fallbackRetry")}
           </button>

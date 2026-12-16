@@ -14,7 +14,7 @@ const PANEL =
   "dropdown-content absolute right-0 top-full z-50 mt-1 w-72 rounded-box " +
   "border border-subtle bg-base-200 p-2 shadow-lg"
 const ROW =
-  "flex min-w-0 flex-1 items-center gap-2 rounded-field px-2 py-1 text-left text-xs hover:bg-base-300"
+  "flex min-w-0 flex-1 items-center gap-2 rounded-field px-2 py-1 text-left text-xs hover:bg-base-300 pointer-coarse:min-h-11"
 
 interface Choice {
   model: string
@@ -110,7 +110,7 @@ function OptionRow({
         aria-label={t(favorite ? "chat.favoriteRemove" : "chat.favoriteAdd", { name: label })}
         aria-pressed={favorite}
         onClick={onFavorite}
-        className="btn btn-ghost btn-xs shrink-0 px-1"
+        className="btn btn-ghost btn-xs shrink-0 px-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
       >
         {favorite ? "★" : "☆"}
       </button>
@@ -277,7 +277,7 @@ export function ModelSelect({ className = "" }: { className?: string }) {
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((current) => !current)}
-        className="btn btn-ghost btn-sm max-w-[12rem] gap-1 text-xs"
+        className="btn btn-ghost btn-sm max-w-[12rem] gap-1 text-xs pointer-coarse:min-h-11"
       >
         <span className="sr-only">{t("chat.modelLabel")}: </span>
         <span className="truncate">{label}</span>
@@ -297,7 +297,7 @@ export function ModelSelect({ className = "" }: { className?: string }) {
             placeholder={t("chat.modelSearch")}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            className="input input-xs mb-1 w-full"
+            className="input input-xs mb-1 w-full pointer-coarse:min-h-11"
           />
           {visibleFavorites.length > 0 ? (
             <div

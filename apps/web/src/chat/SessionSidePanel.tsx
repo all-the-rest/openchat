@@ -33,7 +33,7 @@ export function SessionSidePanelToggle({ panel }: { panel: SessionSidePanelContr
       aria-haspopup={panel.presentation === "rail" ? undefined : "dialog"}
       title={t("files.panelTitle")}
       onClick={panel.onToggle}
-      className="btn btn-ghost btn-sm min-h-11 shrink-0 gap-1.5 lg:min-h-0"
+      className="btn btn-ghost btn-sm min-h-11 shrink-0 gap-1.5 lg:min-h-0 lg:pointer-coarse:min-h-11"
     >
       <PaperclipIcon className="size-4" />
       <span>{t("files.title")}</span>{" "}
@@ -55,7 +55,10 @@ export function SessionSidePanelView({ panel }: { panel: SessionSidePanelControl
   if (!panel.open) return null
 
   const presentation = panel.presentation
-  const touchTarget = presentation === "rail" ? "" : "min-h-11 min-w-11"
+  const touchTarget =
+    presentation === "rail"
+      ? "pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+      : "min-h-11 min-w-11"
 
   const body =
     panel.files.status === "error" ? (
@@ -82,7 +85,13 @@ export function SessionSidePanelView({ panel }: { panel: SessionSidePanelControl
     ) : null
 
   const header = (
-    <div className="flex shrink-0 items-center gap-2 border-b border-subtle px-4 py-2.5">
+    <div
+      className={`flex shrink-0 items-center gap-2 border-b border-subtle ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] pb-2.5 ${
+        presentation === "rail"
+          ? "pt-2.5"
+          : "pt-[max(0.625rem,env(safe-area-inset-top))]"
+      }`}
+    >
       {presentation === "fullscreen" ? (
         <button
           type="button"
@@ -131,7 +140,7 @@ export function SessionSidePanelView({ panel }: { panel: SessionSidePanelControl
         className="flex w-[320px] shrink-0 flex-col border-s border-subtle bg-app"
       >
         {header}
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">{body}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">{body}</div>
       </aside>
     )
   }
@@ -160,7 +169,7 @@ export function SessionSidePanelView({ panel }: { panel: SessionSidePanelControl
           className="absolute inset-y-0 end-0 flex w-[min(368px,100vw)] flex-col border-s border-subtle bg-elevated shadow-lg"
         >
           {header}
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">{body}</div>
+          <div className="min-h-0 flex-1 overflow-y-auto ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">{body}</div>
         </div>
       </div>
     )
@@ -182,7 +191,7 @@ export function SessionSidePanelView({ panel }: { panel: SessionSidePanelControl
         className="absolute inset-0 flex flex-col bg-app"
       >
         {header}
-        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+        <div className="min-h-0 flex-1 overflow-y-auto ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
           {body}
         </div>
       </div>

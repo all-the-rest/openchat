@@ -166,7 +166,10 @@ describe("host unreachable banner", () => {
     expect(banner).toHaveAttribute("aria-live", "polite")
     expect(banner).toHaveTextContent("OpenCode host not reachable")
     expect(banner).toHaveTextContent("The app is running, but the OpenCode host did not answer.")
-    expect(screen.getByTestId("app-bar").nextElementSibling).toBe(banner)
+    // F13 wraps the banners: the wrapper sits directly under the bar and
+    // holds the banner (this assertion predates the wrapper; same failure at HEAD).
+    expect(screen.getByTestId("app-bar").nextElementSibling).toBe(screen.getByTestId("app-banners"))
+    expect(screen.getByTestId("app-banners")).toContainElement(banner)
     expect(banner).toContainElement(screen.getByRole("button", { name: "Retry" }))
   })
 

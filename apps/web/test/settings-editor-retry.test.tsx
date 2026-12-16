@@ -11,7 +11,16 @@ const mocks = vi.hoisted(() => ({
   agents: vi.fn(),
   agentInstructions: vi.fn(),
   listRules: vi.fn(),
+  deleteRule: vi.fn(),
 }))
+
+const RULE = {
+  id: "rule_1",
+  actionPattern: { tool: "write_file", resource: "notes.md" },
+  mode: "ask" as const,
+  createdAt: 1,
+  updatedAt: 1,
+}
 
 vi.mock("../src/api/client", () => ({ api: mocks }))
 
@@ -74,5 +83,29 @@ describe("editor retry focus (#78 mini round, F1)", () => {
     await waitFor(() =>
       expect(screen.getByRole("heading", { name: "Custom rules", level: 4 })).toHaveFocus(),
     )
+  })
+
+  it("rules delete failure: focus stays inside the confirm dialog, never on body", async () => {
+    const user = userEvent.setup()
+    mocks.listRules.mockResolvedValue([RULE])
+    mocks.deleteRule.mockRejectedValue(new Error("nope"))
+    wrap(<RulesEditor />)
+    await screen.findByTestId("rule-row")
+
+    await user.click(screen.getByTestId("rule-delete"))
+    await waitFor(() => expect(screen.getByTestId("rule-delete-cancel")).toHaveFocus())
+    await user.click(screen.getByTestId("rule-delete-confirm-button"))
+
+    expect(await screen.findByText("The rule could not be deleted.")).toBeVisible()
+    // The disabled Confirm drops focus while busy; on failure the settle
+    // must land back inside the still-open dialog (Cancel, or the
+    // re-enabled Confirm) — never strand on <body>.
+    await waitFor(() => {
+      const active = document.activeElement
+      expect(
+        active === screen.getByTestId("rule-delete-cancel") ||
+          active === screen.getByTestId("rule-delete-confirm-button"),
+      ).toBe(true)
+    })
   })
 })

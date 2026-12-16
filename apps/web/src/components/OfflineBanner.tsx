@@ -22,7 +22,7 @@ export function OfflineBanner() {
       role="status"
       aria-live="polite"
       data-testid="offline-banner"
-      className="flex shrink-0 items-center gap-3 border-b border-error/40 bg-error/10 px-4 py-2 text-sm text-error"
+      className="flex shrink-0 items-center gap-3 border-b border-error/40 bg-error/10 ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] py-2 text-sm text-error"
     >
       <AlertIcon className="size-4 shrink-0" />
       <div className="min-w-0 flex-1">

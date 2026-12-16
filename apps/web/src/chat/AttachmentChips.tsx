@@ -67,7 +67,7 @@ export function AttachmentChipList({ attachments, onRemove }: ChipListProps) {
             data-testid="attachment-remove"
             onClick={() => onRemove(item.id)}
             aria-label={t("composer.attachmentRemove", { name: item.name })}
-            className="btn btn-ghost btn-xs px-1"
+            className="btn btn-ghost btn-xs px-1 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           >
             ×
           </button>

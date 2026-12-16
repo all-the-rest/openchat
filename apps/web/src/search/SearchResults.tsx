@@ -65,7 +65,7 @@ function HitRow({
           to={to}
           data-search-result
           data-session-id={hit.sessionID}
-          className="flex flex-1 flex-col gap-0.5 rounded-row border border-subtle bg-surface px-3 py-2 hover:bg-hover"
+          className="flex flex-1 flex-col gap-0.5 rounded-row border border-subtle bg-surface px-3 py-2 hover:bg-hover pointer-coarse:min-h-11"
         >
           {title}
           {archivedBadge}
@@ -79,7 +79,7 @@ function HitRow({
             aria-label={t("session.unarchiveTitle", { title: hit.title })}
             disabled={unarchiving}
             onClick={() => onUnarchive(hit.sessionID ?? "")}
-            className="btn btn-ghost btn-sm shrink-0"
+            className="btn btn-ghost btn-sm shrink-0 pointer-coarse:min-h-11"
           >
             {t("session.unarchive")}
           </button>
@@ -95,7 +95,7 @@ function HitRow({
         target="_blank"
         rel="noreferrer noopener"
         data-search-result
-        className="flex flex-col gap-0.5 rounded-row border border-subtle bg-surface px-3 py-2 hover:bg-hover"
+        className="flex flex-col gap-0.5 rounded-row border border-subtle bg-surface px-3 py-2 hover:bg-hover pointer-coarse:min-h-11"
       >
         {title}
         {snippet}
@@ -114,7 +114,7 @@ function HitRow({
       <Link
         to="/apps"
         data-search-result
-        className="flex flex-col gap-0.5 rounded-row border border-subtle bg-surface px-3 py-2 hover:bg-hover"
+        className="flex flex-col gap-0.5 rounded-row border border-subtle bg-surface px-3 py-2 hover:bg-hover pointer-coarse:min-h-11"
       >
         {title}
         {snippet}
@@ -235,7 +235,7 @@ export function SearchResults({
     return (
       <div role="alert" className="flex flex-col items-start gap-2 py-4 text-sm">
         <p className="text-error">{t("search.failed")}</p>
-        <button type="button" onClick={onRetry} className="btn btn-sm">
+        <button type="button" onClick={onRetry} className="btn btn-sm pointer-coarse:min-h-11">
           {t("search.retry")}
         </button>
       </div>

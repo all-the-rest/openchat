@@ -185,7 +185,7 @@ export function DataSettings() {
             type="button"
             data-testid="data-retry"
             onClick={retry}
-            className="btn btn-sm mt-2 min-h-11 lg:min-h-0"
+            className="btn btn-sm mt-2 min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
           >
             {t("approvals.retry")}
           </button>
@@ -201,7 +201,7 @@ export function DataSettings() {
               disabled={busy}
               aria-busy={exportAllBusy}
               onClick={() => void exportAll()}
-              className="btn btn-primary btn-sm min-h-11 lg:min-h-0"
+              className="btn btn-primary btn-sm min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
             >
               {t("settings.dataExportAll")}
             </button>
@@ -224,7 +224,7 @@ export function DataSettings() {
                   disabled={busy}
                   aria-busy={busyID === session.id}
                   onClick={() => void exportSession(session)}
-                  className="btn btn-ghost btn-sm min-h-11 shrink-0 lg:min-h-0"
+                  className="btn btn-ghost btn-sm min-h-11 shrink-0 lg:min-h-0 lg:pointer-coarse:min-h-11"
                 >
                   {t("chat.download")}
                 </button>

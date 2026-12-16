@@ -21,7 +21,7 @@ export function ErrorBanner({
         <button
           type="button"
           onClick={onDismiss}
-          className="btn btn-ghost btn-xs text-error"
+          className="btn btn-ghost btn-xs text-error pointer-coarse:min-h-11"
         >
           {t("chat.dismiss")}
         </button>

@@ -305,7 +305,7 @@ export function ActivityList({ jobs, sessions, waitingSessionIDs, waitingKnown, 
                         setExpandedID(expanded ? null : job.id)
                         setConfirmStopID(null)
                       }}
-                      className="btn btn-ghost btn-xs min-w-0 max-w-full gap-1"
+                      className="btn btn-ghost btn-xs min-w-0 max-w-full gap-1 pointer-coarse:min-h-11"
                     >
                       <ChevronDownIcon className={`size-3.5 shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`} />
                       <span className="min-w-0 break-words text-left text-sm font-medium normal-case">{label}</span>

@@ -25,7 +25,7 @@ export function DictationFeedback({ dictation }: { dictation: DictationControlle
             type="button"
             data-testid="dictation-delete-model"
             onClick={() => void dictation.forgetModel()}
-            className="btn btn-ghost btn-xs min-h-9 text-muted"
+            className="btn btn-ghost btn-xs min-h-9 text-muted pointer-coarse:min-h-11"
           >
             {t("dictation.model.delete")}
           </button>
@@ -73,7 +73,7 @@ export function DictationFeedback({ dictation }: { dictation: DictationControlle
             type="button"
             data-testid="dictation-retry"
             onClick={dictation.retry}
-            className="btn btn-ghost btn-xs min-h-9 text-error"
+            className="btn btn-ghost btn-xs min-h-9 text-error pointer-coarse:min-h-11"
           >
             {t("dictation.retry")}
           </button>
@@ -82,7 +82,7 @@ export function DictationFeedback({ dictation }: { dictation: DictationControlle
             onClick={dictation.dismiss}
             aria-label={t("chat.dismiss")}
             title={t("chat.dismiss")}
-            className="btn btn-ghost btn-xs min-h-9 min-w-9 text-error"
+            className="btn btn-ghost btn-xs min-h-9 min-w-9 text-error pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           >
             <CloseIcon className="size-4" />
           </button>
@@ -99,7 +99,7 @@ export function DictationFeedback({ dictation }: { dictation: DictationControlle
                 type="button"
                 data-testid="dictation-consent-download"
                 onClick={dictation.chooseLocal}
-                className="btn btn-primary"
+                className="btn btn-primary pointer-coarse:min-h-11"
               >
                 {t("dictation.download.start")}
               </button>
@@ -108,7 +108,7 @@ export function DictationFeedback({ dictation }: { dictation: DictationControlle
                   type="button"
                   data-testid="dictation-consent-server"
                   onClick={dictation.chooseServer}
-                  className="btn"
+                  className="btn pointer-coarse:min-h-11"
                 >
                   {t("dictation.download.server")}
                 </button>
@@ -117,7 +117,7 @@ export function DictationFeedback({ dictation }: { dictation: DictationControlle
                 type="button"
                 data-testid="dictation-consent-cancel"
                 onClick={dictation.decline}
-                className="btn"
+                className="btn pointer-coarse:min-h-11"
               >
                 {t("dictation.download.cancel")}
               </button>

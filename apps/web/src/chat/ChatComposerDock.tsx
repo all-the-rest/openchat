@@ -59,7 +59,7 @@ export function ChatComposerDock({
 }) {
   const t = useT()
   return (
-    <div className="shrink-0 border-t border-subtle bg-app px-4 pb-3 pt-3">
+    <div className="shrink-0 border-t border-subtle bg-app ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
       <div className="mx-auto w-full max-w-[768px]">
         <QueuedTurns
           entries={chat.inbox}

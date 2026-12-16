@@ -169,16 +169,16 @@ export function ArtifactViewer({
       </div>
     ) : phase === "missing" ? (
       <Panel title={t("artifacts.missingTitle")} body={t("artifacts.missingBody")} alert>
-        <Link to={returnTo} className="btn btn-sm">
+        <Link to={returnTo} className="btn btn-sm pointer-coarse:min-h-11">
           {backLabel}
         </Link>
       </Panel>
     ) : phase === "error" ? (
       <Panel title={t("artifacts.errorTitle")} body={t("artifacts.errorBody")} alert>
-        <button type="button" onClick={doc.reload} className="btn btn-primary btn-sm">
+        <button type="button" onClick={doc.reload} className="btn btn-primary btn-sm pointer-coarse:min-h-11">
           {t("artifacts.retry")}
         </button>
-        <Link to={returnTo} className="btn btn-outline btn-sm">
+        <Link to={returnTo} className="btn btn-outline btn-sm pointer-coarse:min-h-11">
           {backLabel}
         </Link>
       </Panel>
@@ -188,11 +188,11 @@ export function ArtifactViewer({
           type="button"
           data-testid="artifact-stale-retry"
           onClick={doc.reload}
-          className="btn btn-primary btn-sm"
+          className="btn btn-primary btn-sm pointer-coarse:min-h-11"
         >
           {t("artifacts.reload")}
         </button>
-        <Link to={returnTo} className="btn btn-outline btn-sm">
+        <Link to={returnTo} className="btn btn-outline btn-sm pointer-coarse:min-h-11">
           {backLabel}
         </Link>
       </Panel>

@@ -304,7 +304,7 @@ export function Composer({
             type="button"
             data-testid="composer-edit-cancel"
             onClick={cancelEdit}
-            className="btn btn-ghost btn-xs"
+            className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
           >
             {t("composer.cancelEdit")}
           </button>

@@ -271,7 +271,7 @@ export function ComposerAddMenu({
             aria-modal="true"
             aria-labelledby={titleID}
             data-testid="composer-add-sheet"
-            className="absolute inset-x-0 bottom-0 max-h-[378px] overflow-y-auto rounded-t-composer border border-subtle bg-elevated p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg"
+            className="absolute inset-x-0 bottom-0 max-h-[378px] overflow-y-auto rounded-t-composer border border-subtle bg-elevated pt-2 ps-[max(0.5rem,env(safe-area-inset-left))] pe-[max(0.5rem,env(safe-area-inset-right))] pb-[max(0.5rem,env(safe-area-inset-bottom))] shadow-lg"
           >
             <div aria-hidden="true" className="mx-auto mb-1 h-1 w-10 rounded-full bg-strong" />
             <div className="flex items-center gap-2 px-2 pb-1">

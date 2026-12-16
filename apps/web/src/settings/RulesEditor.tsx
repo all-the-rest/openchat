@@ -45,12 +45,17 @@ export function RulesEditor() {
   const [savedStale, setSavedStale] = useState(false)
   const [retryAfter, setRetryAfter] = useState<number | undefined>(undefined)
   const [busy, setBusy] = useState(false)
-  // Retry focus (#78 mini round): park on the always-mounted status region
-  // before reloading, then settle displaced-only — back to a restored
-  // Retry when the reload fails again, to the editor heading on success.
+  // Retry focus (#78 mini round): park before reloading, then settle
+  // displaced-only — restored Retry on failure-again, heading on success.
+  // The delete settle below reuses this machinery instead of a rAF guess:
+  // rAF is a paint deadline, not a commit guarantee (CI flake, doc 48).
   const [retryTick, setRetryTick] = useState(0)
   const retryInFlightRef = useRef(false)
-  const { statusProps, park, settle } = useSettleFocus([loadFailed, rules, unsupported, retryTick])
+  const [deleteTick, setDeleteTick] = useState(0)
+  const deleteInFlightRef = useRef(false)
+  const { statusProps, park, settle } = useSettleFocus([
+    loadFailed, rules, unsupported, retryTick, deleteTick,
+  ])
 
   const field = (id: string) => `${baseID}-${id}`
   const afterRender = (run: () => void) => requestAnimationFrame(run)
@@ -60,12 +65,10 @@ export function RulesEditor() {
     rootRef.current
       ?.querySelector<HTMLElement>(`[data-rule-id="${ruleID}"] [data-testid="${testid}"]`)
       ?.focus()
-  const focusDeleteFallback = (index: number) => {
+  const deleteFallbackTarget = (index: number) => {
     const rows = rootRef.current?.querySelectorAll<HTMLElement>('[data-testid="rule-row"]')
     const row = rows?.[Math.min(Math.max(index, 0), (rows?.length ?? 1) - 1)]
-    const button = row?.querySelector<HTMLElement>('[data-testid="rule-delete"]')
-    if (button) button.focus()
-    else headingRef.current?.focus()
+    return row?.querySelector<HTMLElement>('[data-testid="rule-delete"]') ?? headingRef.current
   }
 
   const reload = async (): Promise<boolean> => {
@@ -206,7 +209,9 @@ export function RulesEditor() {
     setDeleteFailed(false)
     setSavedStale(false)
     setRetryAfter(undefined)
+    deleteInFlightRef.current = true
     let fallbackIndex: number | undefined
+    let deleteFailedFlag = false
     try {
       await api.deleteRule(id)
       setConfirmDeleteID(null)
@@ -217,9 +222,31 @@ export function RulesEditor() {
     } catch (error) {
       setRetryAfter(retryAfterSeconds(error))
       setDeleteFailed(true)
+      deleteFailedFlag = true
     } finally {
       setBusy(false)
-      if (fallbackIndex !== undefined) afterRender(() => focusDeleteFallback(fallbackIndex!))
+      deleteInFlightRef.current = false
+      // Registered only after reload() has settled, so the settle effect
+      // runs post-commit (retryRules precedent): successor row's Delete,
+      // the heading when the last row went — or, on failure, back to the
+      // still-open confirm's Cancel instead of stranding focus on <body>
+      // when the disabled Confirm drops it.
+      if (fallbackIndex !== undefined) {
+        const targetIndex = fallbackIndex
+        settle(
+          () => deleteFallbackTarget(targetIndex),
+          () => !deleteInFlightRef.current,
+        )
+      } else if (deleteFailedFlag) {
+        settle(
+          () =>
+            rootRef.current?.querySelector<HTMLElement>(
+              '[data-testid="rule-delete-cancel"]',
+            ) ?? headingRef.current,
+          () => !deleteInFlightRef.current,
+        )
+      }
+      setDeleteTick((tick) => tick + 1)
     }
   }
 
@@ -232,7 +259,7 @@ export function RulesEditor() {
       <p className="mt-1 text-xs">
         <Link
           to="/apps"
-          className="inline-flex min-h-11 items-center underline-offset-2 hover:underline lg:min-h-0"
+          className="inline-flex min-h-11 items-center underline-offset-2 hover:underline lg:min-h-0 lg:pointer-coarse:min-h-11"
         >
           {t("settings.appsLink")}
         </Link>
@@ -258,7 +285,7 @@ export function RulesEditor() {
             type="button"
             data-testid="rules-retry"
             onClick={() => void retryRules()}
-            className="btn btn-sm mt-2 min-h-11 lg:min-h-0"
+            className="btn btn-sm mt-2 min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
           >
             {t("approvals.retry")}
           </button>
@@ -295,7 +322,7 @@ export function RulesEditor() {
                             aria-label={`${t("settings.ruleDelete")} ${summary}`}
                             disabled={busy}
                             onClick={() => void remove(rule.id)}
-                            className="btn btn-error btn-xs"
+                            className="btn btn-error btn-xs pointer-coarse:min-h-11"
                           >
                             {t("settings.ruleDelete")}
                           </button>
@@ -305,7 +332,7 @@ export function RulesEditor() {
                             aria-label={`${t("settings.ruleCancel")} ${summary}`}
                             disabled={busy}
                             onClick={cancelDelete}
-                            className="btn btn-ghost btn-xs"
+                            className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
                           >
                             {t("settings.ruleCancel")}
                           </button>
@@ -319,7 +346,7 @@ export function RulesEditor() {
                           aria-label={`${t("settings.ruleEdit")} ${summary}`}
                           disabled={busy}
                           onClick={() => startEdit(rule)}
-                          className="btn btn-xs"
+                          className="btn btn-xs pointer-coarse:min-h-11"
                         >
                           {t("settings.ruleEdit")}
                         </button>
@@ -329,7 +356,7 @@ export function RulesEditor() {
                           aria-label={`${t("settings.ruleDelete")} ${summary}`}
                           disabled={busy}
                           onClick={(event) => requestDelete(event, rule.id)}
-                          className="btn btn-ghost btn-xs"
+                          className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
                         >
                           {t("settings.ruleDelete")}
                         </button>

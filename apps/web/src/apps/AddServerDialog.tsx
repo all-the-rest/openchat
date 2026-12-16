@@ -306,7 +306,7 @@ export function AddServerDialog({
       tabIndex={-1}
       onKeyDown={onKeyDown}
       data-testid="apps-add-dialog"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-app/70 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-app/70 ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
     >
       <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-card border border-subtle bg-elevated p-4">
         <h2 id="apps-add-title" className="text-base font-semibold">

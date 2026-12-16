@@ -171,7 +171,7 @@ export function RuleForm({
           data-testid="rule-save"
           disabled={busy}
           onClick={onSave}
-          className="btn btn-primary btn-sm"
+          className="btn btn-primary btn-sm pointer-coarse:min-h-11"
         >
           {editingID === null ? t("settings.ruleAdd") : t("settings.ruleSave")}
         </button>
@@ -181,7 +181,7 @@ export function RuleForm({
             data-testid="rule-cancel-edit"
             disabled={busy}
             onClick={onCancel}
-            className="btn btn-ghost btn-sm"
+            className="btn btn-ghost btn-sm pointer-coarse:min-h-11"
           >
             {t("settings.ruleCancel")}
           </button>

@@ -6,7 +6,7 @@ import { isThemeSetting, useTheme, type ThemeSetting } from "../theme/provider"
 import { useHeadingFocus } from "./useSettleFocus"
 
 const HEADING = "text-sm font-semibold text-secondary"
-const SELECT = "select select-sm min-h-11 border border-subtle bg-surface lg:min-h-0"
+const SELECT = "select select-sm min-h-11 border border-subtle bg-surface lg:min-h-0 lg:pointer-coarse:min-h-11"
 
 /**
  * Appearance sub-view (#78): theme (system/light/dark) through the theme
@@ -56,7 +56,7 @@ export function AppearanceSettings() {
       <section aria-label={t("language.label")}>
         <h3 className={HEADING}>{t("language.label")}</h3>
         <div className="mt-2">
-          <LocaleSelect className="min-h-11 lg:min-h-0" />
+          <LocaleSelect className="min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11" />
         </div>
       </section>
 

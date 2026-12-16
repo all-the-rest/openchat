@@ -229,7 +229,7 @@ export function AgentInstructionsEditor() {
             type="button"
             data-testid="instructions-retry"
             onClick={retry}
-            className="btn btn-sm mt-2 min-h-11 lg:min-h-0"
+            className="btn btn-sm mt-2 min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
           >
             {t("approvals.retry")}
           </button>
@@ -247,7 +247,7 @@ export function AgentInstructionsEditor() {
             type="button"
             data-testid="instructions-retry"
             onClick={retry}
-            className="btn btn-sm mt-2 min-h-11 lg:min-h-0"
+            className="btn btn-sm mt-2 min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
           >
             {t("approvals.retry")}
           </button>
@@ -308,7 +308,7 @@ export function AgentInstructionsEditor() {
               data-testid="instructions-save"
               disabled={busy || !dirty || overLimit}
               onClick={() => void save()}
-              className="btn btn-primary btn-sm"
+              className="btn btn-primary btn-sm pointer-coarse:min-h-11"
             >
               {t("settings.instructionsSave")}
             </button>
@@ -325,7 +325,7 @@ export function AgentInstructionsEditor() {
                 // restore as a settled save, no rAF on a disabling target.
                 setPendingTextFocus(true)
               }}
-              className="btn btn-ghost btn-sm"
+              className="btn btn-ghost btn-sm pointer-coarse:min-h-11"
             >
               {t("settings.instructionsCancel")}
             </button>

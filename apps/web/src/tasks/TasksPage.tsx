@@ -113,7 +113,7 @@ export function TasksPage() {
         ) : status === "error" ? (
           <div className="flex flex-col items-start gap-2">
             <ErrorBanner message={t("tasks.loadFailed")} />
-            <button type="button" onClick={() => void load(false)} className="btn btn-sm">
+            <button type="button" onClick={() => void load(false)} className="btn btn-sm pointer-coarse:min-h-11">
               {t("tasks.retry")}
             </button>
           </div>

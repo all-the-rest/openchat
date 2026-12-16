@@ -6,7 +6,7 @@ import { relativeTime } from "../lib/format"
 import type { SessionGroup } from "./session-groups"
 
 const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `flex min-w-0 flex-1 flex-col rounded-row px-2 py-1.5 text-sm ${
+  `flex min-w-0 flex-1 flex-col rounded-row px-2 py-1.5 text-sm pointer-coarse:min-h-11 ${
     isActive ? "bg-selected text-base-content" : "text-secondary hover:bg-hover"
   }`
 
@@ -58,7 +58,7 @@ export function SessionGroupRow({
             aria-label={t("session.toggleChildren", { count: children.length })}
             title={t("session.toggleChildren", { count: children.length })}
             onClick={() => onToggle(session.id)}
-            className="btn btn-ghost btn-xs my-0.5 shrink-0 gap-0.5 px-1.5"
+            className="btn btn-ghost btn-xs my-0.5 shrink-0 gap-0.5 px-1.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           >
             <span aria-hidden="true" className="text-xs tabular-nums">
               {children.length}
@@ -150,7 +150,7 @@ export function SessionSearchRow({
           aria-label={t("session.unarchiveTitle", { title })}
           disabled={unarchiving}
           onClick={() => onUnarchive(session.id)}
-          className="btn btn-ghost btn-xs my-0.5 shrink-0"
+          className="btn btn-ghost btn-xs my-0.5 shrink-0 pointer-coarse:min-h-11"
         >
           {t("session.unarchive")}
         </button>

@@ -313,7 +313,7 @@ export function AppsPage() {
               data-testid="apps-add-open"
               onClick={(event) => openAdd(event.currentTarget)}
               disabled={busy !== null}
-              className="btn btn-primary btn-sm shrink-0"
+              className="btn btn-primary btn-sm shrink-0 pointer-coarse:min-h-11"
             >
               {t("apps.addServer")}
             </button>
@@ -350,7 +350,7 @@ export function AppsPage() {
         ) : status === "error" ? (
           <div className="flex flex-col items-start gap-2">
             <ErrorBanner message={t("apps.loadFailed")} />
-            <button type="button" onClick={retry} className="btn btn-sm">
+            <button type="button" onClick={retry} className="btn btn-sm pointer-coarse:min-h-11">
               {t("apps.retry")}
             </button>
           </div>

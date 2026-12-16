@@ -35,7 +35,7 @@ export function ApprovalsNavLink({ onNavigate }: { onNavigate?: () => void }) {
       data-testid="nav-approvals"
       onClick={onNavigate}
       className={({ isActive }) =>
-        `flex items-center gap-2 rounded-row px-2 py-1.5 text-sm ${
+        `flex items-center gap-2 rounded-row px-2 py-1.5 text-sm pointer-coarse:min-h-11 ${
           isActive ? "bg-selected text-base-content" : "text-secondary hover:bg-hover"
         }`
       }

@@ -39,7 +39,7 @@ export function ChatFilesError({ onRetry }: { onRetry: () => void }) {
     <div className="shrink-0 border-b border-subtle bg-app px-4 py-1.5">
       <div className="mx-auto flex w-full max-w-[768px] items-center gap-2 text-xs text-muted">
         <span>{t("files.loadFailed")}</span>
-        <button type="button" onClick={onRetry} className="btn btn-ghost btn-xs min-h-11 lg:min-h-0">
+        <button type="button" onClick={onRetry} className="btn btn-ghost btn-xs min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11">
           {t("files.retry")}
         </button>
       </div>
@@ -173,7 +173,7 @@ export function ChatFilesContent({
           <button
             type="button"
             onClick={() => files.setDeleteFailed(false)}
-            className="btn btn-ghost btn-xs min-h-11 lg:min-h-0"
+            className="btn btn-ghost btn-xs min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
           >
             {t("files.dismiss")}
           </button>
@@ -209,7 +209,7 @@ export function ChatFilesContent({
               href={api.chatFileDownloadUrl(sessionID, file.name)}
               download={file.displayName}
               aria-label={t("files.downloadLabel", { name: file.displayName })}
-              className="link link-primary inline-flex min-h-11 shrink-0 items-center text-xs lg:min-h-0"
+              className="link link-primary inline-flex min-h-11 shrink-0 items-center text-xs lg:min-h-0 lg:pointer-coarse:min-h-11"
             >
               {t("files.download")}
             </a>
@@ -223,7 +223,7 @@ export function ChatFilesContent({
               }}
               data-focus-artifact={file.name}
               aria-label={t("files.deleteLabel", { name: file.displayName })}
-              className="btn btn-ghost btn-xs min-h-11 shrink-0 lg:min-h-0"
+              className="btn btn-ghost btn-xs min-h-11 shrink-0 lg:min-h-0 lg:pointer-coarse:min-h-11"
             >
               {t("files.delete")}
             </button>
@@ -252,7 +252,7 @@ export function ChatFilesContent({
             <div className="modal-action">
               <button
                 type="button"
-                className="btn btn-sm min-h-11 lg:min-h-0"
+                className="btn btn-sm min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
                 autoFocus
                 disabled={deleting}
                 onClick={cancelDelete}
@@ -261,7 +261,7 @@ export function ChatFilesContent({
               </button>
               <button
                 type="button"
-                className="btn btn-error btn-sm min-h-11 lg:min-h-0"
+                className="btn btn-error btn-sm min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
                 disabled={deleting}
                 onClick={() => void confirmDelete()}
               >

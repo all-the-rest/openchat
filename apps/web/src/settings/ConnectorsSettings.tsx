@@ -87,7 +87,7 @@ export function ConnectorsSettings() {
             type="button"
             data-testid="connectors-retry"
             onClick={retry}
-            className="btn btn-sm mt-2 min-h-11 lg:min-h-0"
+            className="btn btn-sm mt-2 min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
           >
             {t("apps.retry")}
           </button>
@@ -122,7 +122,7 @@ export function ConnectorsSettings() {
           <p className="text-sm">
             <Link
               to="/apps"
-              className="inline-flex min-h-11 items-center underline-offset-2 hover:underline lg:min-h-0"
+              className="inline-flex min-h-11 items-center underline-offset-2 hover:underline lg:min-h-0 lg:pointer-coarse:min-h-11"
             >
               {t("settings.connectorsOpenApps")}
             </Link>
@@ -134,7 +134,7 @@ export function ConnectorsSettings() {
         <p className="text-sm">
           <Link
             to="/code"
-            className="inline-flex min-h-11 items-center underline-offset-2 hover:underline lg:min-h-0"
+            className="inline-flex min-h-11 items-center underline-offset-2 hover:underline lg:min-h-0 lg:pointer-coarse:min-h-11"
           >
             {t("settings.codeSurfaceLink")}
           </Link>

@@ -61,7 +61,7 @@ export function LibraryError({
         type="button"
         data-testid={retryTestId}
         onClick={onRetry}
-        className="btn btn-sm min-h-11 lg:min-h-0"
+        className="btn btn-sm min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
       >
         {retryLabel}
       </button>

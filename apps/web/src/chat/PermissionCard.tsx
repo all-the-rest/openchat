@@ -122,7 +122,7 @@ export function PermissionCard({ value }: { value: PermissionValue }) {
               data-testid="permission-allow-once"
               disabled={value.busy}
               onClick={() => decide(request.id, "once")}
-              className="btn btn-primary btn-xs"
+              className="btn btn-primary btn-xs pointer-coarse:min-h-11"
             >
               {t("chat.permissionAllowOnce")}
             </button>
@@ -131,7 +131,7 @@ export function PermissionCard({ value }: { value: PermissionValue }) {
               data-testid="permission-allow-always"
               disabled={value.busy}
               onClick={() => decide(request.id, "always")}
-              className="btn btn-xs"
+              className="btn btn-xs pointer-coarse:min-h-11"
             >
               {t("chat.permissionAllowAlways")}
             </button>
@@ -140,7 +140,7 @@ export function PermissionCard({ value }: { value: PermissionValue }) {
               data-testid="permission-deny"
               disabled={value.busy}
               onClick={() => decide(request.id, "deny")}
-              className="btn btn-ghost btn-xs"
+              className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
             >
               {t("chat.permissionDeny")}
             </button>

@@ -126,7 +126,7 @@ export function CodePage({
       title={t("code.openNewTab")}
       aria-disabled={newTabUrl ? undefined : true}
       onClick={newTabUrl ? undefined : (event) => event.preventDefault()}
-      className={`btn btn-sm ${newTabUrl ? "btn-outline" : "btn-disabled btn-outline"}`}
+      className={`btn btn-sm pointer-coarse:min-h-11 ${newTabUrl ? "btn-outline" : "btn-disabled btn-outline"}`}
     >
       {short ? t("code.openNewTabShort") : t("code.openNewTab")}
       <span className="sr-only"> ({t("code.opensInNewTab")})</span>
@@ -151,7 +151,7 @@ export function CodePage({
           tabIndex={-1}
           aria-label={t("code.barLabel")}
           data-testid="code-bar"
-          className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-subtle px-2 py-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
+          className="flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b border-subtle ps-[max(0.5rem,env(safe-area-inset-left))] pe-[max(0.5rem,env(safe-area-inset-right))] pt-[max(0.25rem,env(safe-area-inset-top))] pb-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring"
         >
           <SurfaceSwitch />
           <span
@@ -173,7 +173,7 @@ export function CodePage({
             disabled={!online}
             aria-label={t("code.reload")}
             title={t("code.reload")}
-            className="btn btn-outline btn-sm"
+            className="btn btn-outline btn-sm pointer-coarse:min-h-11"
           >
             {t("code.reload")}
           </button>
@@ -183,7 +183,7 @@ export function CodePage({
               type="button"
               data-testid="code-focus-frame"
               onClick={() => frameRef.current?.focus()}
-              className="btn btn-outline btn-sm"
+              className="btn btn-outline btn-sm pointer-coarse:min-h-11"
             >
               {t("code.focusFrame")}
             </button>
@@ -227,7 +227,7 @@ export function CodePage({
                 {t("code.expectedVersion", { version: status.expectedVersion })}
               </p>
             ) : null}
-            <button type="button" onClick={reload} className="btn btn-primary btn-sm">
+            <button type="button" onClick={reload} className="btn btn-primary btn-sm pointer-coarse:min-h-11">
               {t("code.retry")}
             </button>
           </Panel>
@@ -237,7 +237,7 @@ export function CodePage({
               type="button"
               data-testid="code-sign-in"
               onClick={reload}
-              className="btn btn-primary btn-sm"
+              className="btn btn-primary btn-sm pointer-coarse:min-h-11"
             >
               {t("code.signIn")}
             </button>

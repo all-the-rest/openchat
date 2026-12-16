@@ -128,7 +128,7 @@ export function LoginPage() {
               type="submit"
               data-testid="login-submit"
               disabled={user.length === 0 || password.length === 0 || pending}
-              className="btn btn-primary mt-5 w-full"
+              className="btn btn-primary mt-5 w-full pointer-coarse:min-h-11"
             >
               {pending ? t("auth.signingIn") : t("auth.signIn")}
             </button>

@@ -53,7 +53,7 @@ export function ConnectionNotice({
       >
         <AlertIcon className="size-4 shrink-0" />
         <p className="flex-1">{t("chat.connectionLost")}</p>
-        <button type="button" onClick={dismiss} className="btn btn-ghost btn-xs text-warning">
+        <button type="button" onClick={dismiss} className="btn btn-ghost btn-xs text-warning pointer-coarse:min-h-11">
           {t("chat.dismiss")}
         </button>
       </div>
@@ -68,7 +68,7 @@ export function ConnectionNotice({
     >
       <CheckIcon className="size-4 shrink-0" />
       <p className="flex-1">{t("chat.reconnected")}</p>
-      <button type="button" onClick={dismiss} className="btn btn-ghost btn-xs text-success">
+      <button type="button" onClick={dismiss} className="btn btn-ghost btn-xs text-success pointer-coarse:min-h-11">
         {t("chat.dismiss")}
       </button>
     </div>

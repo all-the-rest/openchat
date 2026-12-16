@@ -91,7 +91,7 @@ export function FormCard({ form, value }: { form: FormRequest; value: FormsValue
               type="submit"
               data-testid="form-submit"
               disabled={disabled}
-              className="btn btn-primary btn-xs"
+              className="btn btn-primary btn-xs pointer-coarse:min-h-11"
             >
               {value.busy ? t("chat.formSubmitting") : t("chat.formSubmit")}
             </button>

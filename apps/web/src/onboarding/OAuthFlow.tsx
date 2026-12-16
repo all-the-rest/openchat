@@ -188,7 +188,7 @@ export function OAuthFlow({ providerID, method, disabled, pollMs = 1_500, onConn
               phase !== "pending" ||
               (attempt.needsCode && code.trim().length === 0)
             }
-            className="btn btn-primary btn-sm"
+            className="btn btn-primary btn-sm pointer-coarse:min-h-11"
           >
             {attempt.needsCode ? t("firstRun.oauth.completeCode") : t("firstRun.oauth.complete")}
           </button>
@@ -197,7 +197,7 @@ export function OAuthFlow({ providerID, method, disabled, pollMs = 1_500, onConn
             data-testid="oauth-cancel"
             onClick={() => void cancel()}
             disabled={blocked || phase !== "pending"}
-            className="btn btn-ghost btn-sm"
+            className="btn btn-ghost btn-sm pointer-coarse:min-h-11"
           >
             {t("firstRun.oauth.cancel")}
           </button>
@@ -237,7 +237,7 @@ export function OAuthFlow({ providerID, method, disabled, pollMs = 1_500, onConn
         type="submit"
         data-testid="oauth-start"
         disabled={blocked}
-        className="btn btn-primary btn-sm self-start"
+        className="btn btn-primary btn-sm self-start pointer-coarse:min-h-11"
       >
         {busy ? (
           <span className="loading loading-spinner loading-xs" aria-hidden="true" />

@@ -368,7 +368,7 @@ export function ScheduleCreateForm({ sessions, onChanged, onNotice, onBanner }: 
             data-testid="tasks-create-submit"
             disabled={submitDisabled}
             aria-describedby="tasks-create-submit-hint"
-            className="btn btn-primary btn-sm self-start"
+            className="btn btn-primary btn-sm self-start pointer-coarse:min-h-11"
           >
             {t("tasks.create.submit")}
           </button>

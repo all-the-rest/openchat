@@ -29,7 +29,7 @@ export function SurfaceSwitch({ className = "" }: { className?: string }) {
           data-testid={`surface-${option}`}
           aria-pressed={surface === option}
           onClick={() => choose(option)}
-          className={`btn btn-sm join-item border-0 px-3 ${
+          className={`btn btn-sm join-item border-0 px-3 pointer-coarse:min-h-11 ${
             surface === option ? "btn-primary" : "btn-ghost"
           } ${index === OPTIONS.length - 1 ? "" : "border-e border-subtle"}`.trim()}
         >

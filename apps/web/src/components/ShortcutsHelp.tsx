@@ -69,7 +69,7 @@ export function ShortcutsHelp({ open, onClose }: { open: boolean; onClose: () =>
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-scrim px-4 pt-[12vh]"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-scrim ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] pt-[max(12vh,env(safe-area-inset-top))]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
@@ -80,9 +80,9 @@ export function ShortcutsHelp({ open, onClose }: { open: boolean; onClose: () =>
         aria-modal="true"
         aria-labelledby="shortcuts-help-title"
         data-testid="shortcuts-help"
-        className="w-full max-w-md rounded-card border border-subtle bg-elevated p-4 shadow-xl"
+        className="max-h-[calc(100dvh_-_max(12vh,env(safe-area-inset-top))_-_1rem)] w-full max-w-md overflow-y-auto rounded-card border border-subtle bg-elevated px-4 pb-4 shadow-xl"
       >
-        <div className="flex items-center justify-between gap-2">
+        <div className="sticky top-0 z-10 flex items-center justify-between gap-2 bg-elevated pt-4">
           <h2 id="shortcuts-help-title" className="text-base font-semibold">
             {t("shortcuts.title")}
           </h2>
@@ -92,7 +92,7 @@ export function ShortcutsHelp({ open, onClose }: { open: boolean; onClose: () =>
             data-testid="shortcuts-help-close"
             onClick={onClose}
             aria-label={t("shortcuts.close")}
-            className="btn btn-ghost btn-sm btn-square"
+            className="btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           >
             <CloseIcon className="size-4" />
           </button>

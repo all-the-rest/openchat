@@ -71,7 +71,7 @@ export function ToolInventory({
           data-tool-control="refresh:"
           disabled={busyAny}
           onClick={onRefresh}
-          className="btn btn-sm"
+          className="btn btn-sm pointer-coarse:min-h-11"
         >
           {t("apps.tools.refresh")}
         </button>

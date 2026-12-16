@@ -203,7 +203,7 @@ export function AppShell() {
         {/* First focusable in the shell so one Tab from page load skips the bar. */}
         <a
           href="#main-content"
-          className="sr-only focus:not-sr-only focus:absolute focus:start-2 focus:top-2 focus:z-50 focus:rounded-row focus:bg-elevated focus:px-3 focus:py-2 focus:text-sm"
+          className="sr-only focus:not-sr-only focus:absolute focus:start-[max(0.5rem,env(safe-area-inset-left))] focus:top-[max(0.5rem,env(safe-area-inset-top))] focus:z-50 focus:rounded-row focus:bg-elevated focus:px-3 focus:py-2 focus:text-sm"
         >
           {t("nav.skipToContent")}
         </a>
@@ -248,7 +248,7 @@ export function AppShell() {
             <div
               role="banner"
               data-testid="app-bar"
-              className="flex h-12 shrink-0 items-center gap-2 border-b border-subtle px-2"
+              className="flex min-h-12 shrink-0 items-center gap-2 border-b border-subtle ps-[max(0.5rem,env(safe-area-inset-left))] pe-[max(0.5rem,env(safe-area-inset-right))] pt-[max(0px,env(safe-area-inset-top))]"
             >
               <SidebarToggle
                 ref={triggerRef}
@@ -270,7 +270,7 @@ export function AppShell() {
                 aria-label={t("palette.open")}
                 title={t("palette.open")}
                 aria-keyshortcuts="Control+K Meta+K"
-                className="btn btn-ghost btn-sm btn-square"
+                className="btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11"
               >
                 <SearchIcon className="size-5" />
               </button>
@@ -279,7 +279,7 @@ export function AppShell() {
                 data-testid="app-settings"
                 aria-label={t("nav.settings")}
                 title={t("nav.settings")}
-                className="btn btn-ghost btn-sm btn-square"
+                className="btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11"
               >
                 <SettingsIcon className="size-5" />
               </Link>
@@ -289,11 +289,20 @@ export function AppShell() {
 
           {/* PWA shell state sits on every protected route, directly under the
               bar (or at the top on the Code surface): connection first, then the
-              host, then the deployment and install notices. */}
-          <OfflineBanner />
-          <HostStatusBanner />
-          <UpdateNotice />
-          <InstallHint />
+              host, then the deployment and install notices. On the Code surface
+              there is no app bar, so the wrapper carries the top safe-area
+              inset instead (the bar's own inset would double it on Chat);
+              `empty:pt-0` collapses it while no banner is showing, leaving
+              the Code bar's own top inset as the single offset there. */}
+          <div
+            data-testid="app-banners"
+            className={onCode ? "pt-[env(safe-area-inset-top)] empty:pt-0" : ""}
+          >
+            <OfflineBanner />
+            <HostStatusBanner />
+            <UpdateNotice />
+            <InstallHint />
+          </div>
 
           <main id="main-content" className="flex min-h-0 flex-1 flex-col">
             <Outlet />

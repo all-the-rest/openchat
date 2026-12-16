@@ -281,7 +281,7 @@ export function ChatMenu({
         aria-label={t("chat.menuTrigger")}
         title={t("chat.menuTrigger")}
         onClick={() => (open ? close(false) : setOpen(true))}
-        className="btn btn-ghost btn-sm btn-square"
+        className="btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11"
       >
         <MoreIcon className="size-4" />
       </button>

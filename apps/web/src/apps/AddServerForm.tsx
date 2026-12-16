@@ -225,7 +225,7 @@ export function AddServerForm({
           type="button"
           onClick={onCancel}
           disabled={creating}
-          className="btn btn-ghost btn-sm"
+          className="btn btn-ghost btn-sm pointer-coarse:min-h-11"
         >
           {t("apps.add.cancel")}
         </button>
@@ -234,7 +234,7 @@ export function AddServerForm({
           data-testid="apps-add-submit"
           aria-describedby="apps-add-ack-label"
           disabled={creating || !acknowledged || submitDisabled}
-          className="btn btn-primary btn-sm"
+          className="btn btn-primary btn-sm pointer-coarse:min-h-11"
         >
           {creating ? t("apps.add.submitting") : t("apps.add.submit")}
         </button>

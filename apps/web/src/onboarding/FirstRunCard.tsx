@@ -120,7 +120,7 @@ export function FirstRunCard() {
           <p role="alert" className="text-sm text-error">
             {t("firstRun.loadFailed")}
           </p>
-          <button type="button" onClick={() => void load()} className="btn btn-sm self-start">
+          <button type="button" onClick={() => void load()} className="btn btn-sm self-start pointer-coarse:min-h-11">
             {t("firstRun.retry")}
           </button>
         </div>
@@ -206,7 +206,7 @@ export function FirstRunCard() {
           data-testid="first-run-verify"
           onClick={() => void verify()}
           disabled={verifying}
-          className="btn btn-sm"
+          className="btn btn-sm pointer-coarse:min-h-11"
         >
           {verifying ? (
             <span className="loading loading-spinner loading-xs" aria-hidden="true" />

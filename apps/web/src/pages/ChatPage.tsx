@@ -283,7 +283,7 @@ export function ChatPage() {
   return (
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-[52px] shrink-0 items-center gap-3 border-b border-subtle bg-app px-4">
+        <header className="flex min-h-[52px] shrink-0 items-center gap-3 border-b border-subtle bg-app ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))]">
           <div className="min-w-0 flex-1">
             {branchParent ? (
               <Link

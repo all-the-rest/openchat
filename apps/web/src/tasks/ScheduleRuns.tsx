@@ -89,7 +89,7 @@ export function ScheduleRunHistory({ schedule }: { schedule: Schedule }) {
         aria-controls={panelID}
         aria-label={t("tasks.runs.toggle", { title: schedule.title })}
         onClick={toggle}
-        className="btn btn-ghost btn-xs gap-1"
+        className="btn btn-ghost btn-xs gap-1 pointer-coarse:min-h-11"
       >
         <ChevronDownIcon
           className={`size-3.5 transition-transform ${expanded ? "rotate-180" : ""}`}
@@ -125,7 +125,7 @@ export function ScheduleRunHistory({ schedule }: { schedule: Schedule }) {
                 type="button"
                 data-testid="tasks-runs-retry"
                 onClick={() => void load(true)}
-                className="btn btn-ghost btn-xs"
+                className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
               >
                 {t("tasks.retry")}
               </button>

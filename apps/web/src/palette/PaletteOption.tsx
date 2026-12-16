@@ -13,7 +13,7 @@ import {
 import type { PaletteAction, PaletteItem } from "./items"
 
 const OPTION_CLASS =
-  "flex cursor-pointer items-start gap-2 rounded-row px-3 py-2 text-sm text-secondary"
+  "flex cursor-pointer items-start gap-2 rounded-row px-3 py-2 text-sm text-secondary pointer-coarse:min-h-11"
 
 /** DOM id of one option; `aria-activedescendant` and the list use the same. */
 export function optionID(id: string): string {

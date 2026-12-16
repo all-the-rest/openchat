@@ -10,7 +10,7 @@ import { useT } from "../i18n/provider"
  */
 
 export const ITEM =
-  "flex min-h-9 w-full items-center gap-2 rounded-row px-2.5 py-1.5 text-start text-sm text-secondary hover:bg-hover focus-visible:bg-hover"
+  "flex min-h-9 w-full items-center gap-2 rounded-row px-2.5 py-1.5 text-start text-sm text-secondary hover:bg-hover focus-visible:bg-hover pointer-coarse:min-h-11"
 
 export function RenamePanel({
   draft,
@@ -45,7 +45,7 @@ export function RenamePanel({
         maxLength={120}
         disabled={busy}
         onChange={(event) => setDraft(event.target.value)}
-        className="mt-1 w-full rounded-row border border-subtle bg-surface px-2 py-1 text-sm"
+        className="mt-1 w-full rounded-row border border-subtle bg-surface px-2 py-1 text-sm pointer-coarse:min-h-11"
       />
       {failed ? (
         <p role="alert" className="mt-1 text-xs text-error">
@@ -57,7 +57,7 @@ export function RenamePanel({
           type="submit"
           data-testid="chat-rename-save"
           disabled={busy || draft.trim().length === 0}
-          className="btn btn-primary btn-xs"
+          className="btn btn-primary btn-xs pointer-coarse:min-h-11"
         >
           {t("chat.renameSave")}
         </button>
@@ -66,7 +66,7 @@ export function RenamePanel({
           data-testid="chat-rename-cancel"
           disabled={busy}
           onClick={onCancel}
-          className="btn btn-ghost btn-xs"
+          className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
         >
           {t("chat.renameCancel")}
         </button>
@@ -106,7 +106,7 @@ export function DeleteConfirmPanel({
           data-testid="chat-delete-confirm-button"
           disabled={busy}
           onClick={onConfirm}
-          className="btn btn-error btn-xs"
+          className="btn btn-error btn-xs pointer-coarse:min-h-11"
         >
           {t("chat.deleteConfirm")}
         </button>
@@ -116,7 +116,7 @@ export function DeleteConfirmPanel({
           data-testid="chat-delete-cancel"
           disabled={busy}
           onClick={onCancel}
-          className="btn btn-ghost btn-xs"
+          className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
         >
           {t("chat.deleteCancel")}
         </button>
@@ -173,7 +173,7 @@ export function PauseConfirmPanel({
           data-testid="chat-pause-confirm-button"
           disabled={busy}
           onClick={onConfirm}
-          className="btn btn-primary btn-xs"
+          className="btn btn-primary btn-xs pointer-coarse:min-h-11"
         >
           {t("chat.pause")}
         </button>
@@ -183,7 +183,7 @@ export function PauseConfirmPanel({
           disabled={busy}
           ref={cancelRef}
           onClick={onCancel}
-          className="btn btn-ghost btn-xs"
+          className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
         >
           {t("chat.pauseCancel")}
         </button>

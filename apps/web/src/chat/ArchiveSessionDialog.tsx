@@ -81,7 +81,7 @@ export function ArchiveSessionDialog({
       tabIndex={-1}
       onKeyDown={onKeyDown}
       data-testid="chat-archive-dialog"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-app/70 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-app/70 ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
     >
       <div className="flex w-full max-w-md flex-col gap-3 rounded-card border border-subtle bg-elevated p-4">
         <h2 id="chat-archive-title" className="text-base font-semibold">
@@ -109,7 +109,7 @@ export function ArchiveSessionDialog({
             data-testid="chat-archive-cancel"
             onClick={onCancel}
             disabled={busy}
-            className="btn btn-ghost btn-sm"
+            className="btn btn-ghost btn-sm pointer-coarse:min-h-11"
           >
             {t("chat.archiveCancel")}
           </button>
@@ -119,7 +119,7 @@ export function ArchiveSessionDialog({
             aria-describedby="chat-archive-ack-label"
             onClick={onConfirm}
             disabled={busy || !acknowledged}
-            className="btn btn-error btn-sm"
+            className="btn btn-error btn-sm pointer-coarse:min-h-11"
           >
             {t("chat.archiveConfirm")}
           </button>

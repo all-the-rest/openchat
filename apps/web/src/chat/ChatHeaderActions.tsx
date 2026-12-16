@@ -52,7 +52,7 @@ export function ChatHeaderActions({ children }: { children: ReactNode }) {
         aria-label={t("menu.trigger")}
         title={t("menu.trigger")}
         onClick={() => setOpen((value) => !value)}
-        className="btn btn-ghost btn-sm btn-square"
+        className="btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11"
       >
         <MoreIcon className="size-4" />
       </button>

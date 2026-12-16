@@ -257,7 +257,7 @@ export function CommandPalette({ open, onClose, onNotice }: CommandPaletteProps)
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-start justify-center bg-scrim px-4 pt-[12vh]"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-scrim ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] pt-[max(12vh,env(safe-area-inset-top))]"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose()
       }}
@@ -296,7 +296,7 @@ export function CommandPalette({ open, onClose, onNotice }: CommandPaletteProps)
             onClick={onClose}
             aria-label={t("palette.close")}
             title={t("palette.close")}
-            className="btn btn-ghost btn-xs btn-square"
+            className="btn btn-ghost btn-xs btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           >
             <CloseIcon className="size-4" />
           </button>

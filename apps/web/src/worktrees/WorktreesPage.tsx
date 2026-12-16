@@ -177,7 +177,7 @@ export function WorktreesPage() {
         ) : status === "error" ? (
           <div className="flex flex-col items-start gap-2">
             <ErrorBanner message={t("worktrees.loadFailed")} />
-            <button type="button" onClick={() => void load()} className="btn btn-sm">
+            <button type="button" onClick={() => void load()} className="btn btn-sm pointer-coarse:min-h-11">
               {t("worktrees.retry")}
             </button>
           </div>
@@ -309,7 +309,7 @@ export function WorktreesPage() {
             type="submit"
             data-testid="worktree-create-submit"
             disabled={creating || branch.trim().length === 0}
-            className="btn btn-primary btn-sm self-start"
+            className="btn btn-primary btn-sm self-start pointer-coarse:min-h-11"
           >
             {creating ? t("worktrees.create.creating") : t("worktrees.create.submit")}
           </button>

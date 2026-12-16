@@ -219,7 +219,7 @@ export function MemoryPage() {
           href="/api/memory/export"
           download
           data-testid="memory-export"
-          className="btn btn-outline btn-sm"
+          className="btn btn-outline btn-sm pointer-coarse:min-h-11"
         >
           {t("memory.export")}
         </a>
@@ -243,7 +243,7 @@ export function MemoryPage() {
           <button
             type="button"
             onClick={() => void load(true)}
-            className="btn btn-outline btn-sm mt-2"
+            className="btn btn-outline btn-sm pointer-coarse:min-h-11 mt-2"
           >
             {t("memory.retry")}
           </button>
@@ -341,7 +341,7 @@ export function MemoryPage() {
             data-testid="memory-prune-preview"
             onClick={() => void previewPrune()}
             disabled={pruneStatus === "loading"}
-            className="btn btn-outline btn-sm mt-2"
+            className="btn btn-outline btn-sm pointer-coarse:min-h-11 mt-2"
           >
             {t("memory.prune.preview")}
           </button>

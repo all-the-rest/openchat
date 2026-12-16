@@ -120,7 +120,7 @@ export function ProviderKeyForm({ providerID, method, disabled, onConnected }: P
         type="submit"
         data-testid="provider-connect-submit"
         disabled={blocked || key.length === 0}
-        className="btn btn-primary btn-sm self-start"
+        className="btn btn-primary btn-sm self-start pointer-coarse:min-h-11"
       >
         {busy ? (
           <span className="loading loading-spinner loading-xs" aria-hidden="true" />

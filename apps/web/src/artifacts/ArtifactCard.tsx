@@ -63,11 +63,11 @@ export function ArtifactCard({ artifact, artifactOrigin, compact = false, onOpen
   const kind = artifactKind(artifact.mime)
 
   const open = onOpen ? (
-    <button type="button" onClick={onOpen} className="btn btn-sm">
+    <button type="button" onClick={onOpen} className="btn btn-sm pointer-coarse:min-h-11">
       {t("artifacts.open", { title: artifact.title })}
     </button>
   ) : (
-    <Link to={`/artifacts/${artifact.id}`} className="btn btn-sm">
+    <Link to={`/artifacts/${artifact.id}`} className="btn btn-sm pointer-coarse:min-h-11">
       {t("artifacts.open", { title: artifact.title })}
     </Link>
   )
@@ -80,7 +80,7 @@ export function ArtifactCard({ artifact, artifactOrigin, compact = false, onOpen
         data-testid="artifact-card-download"
         onClick={() => void download()}
         disabled={downloading}
-        className="btn btn-outline btn-sm"
+        className="btn btn-outline btn-sm pointer-coarse:min-h-11"
       >
         {downloading ? t("artifacts.downloading") : t("artifacts.download")}
       </button>

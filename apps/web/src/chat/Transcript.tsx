@@ -156,7 +156,7 @@ export function Transcript({
           ) : failed ? (
             <div className="flex flex-col items-start gap-2 text-sm text-secondary">
               <p>{t("chat.loadFailed")}</p>
-              <button type="button" onClick={onRetry} className="btn btn-sm">
+              <button type="button" onClick={onRetry} className="btn btn-sm pointer-coarse:min-h-11">
                 {t("chat.retry")}
               </button>
             </div>
@@ -209,7 +209,7 @@ export function Transcript({
           onClick={scrollToBottom}
           aria-label={t("chat.jumpToLatest")}
           title={t("chat.jumpToLatest")}
-          className="btn btn-circle btn-sm absolute bottom-6 left-1/2 z-10 -translate-x-1/2 border border-strong bg-elevated text-base-content shadow-lg"
+          className="btn btn-circle btn-sm absolute bottom-6 left-1/2 z-10 -translate-x-1/2 border border-strong bg-elevated text-base-content shadow-lg pointer-coarse:min-h-11 pointer-coarse:min-w-11"
         >
           <ArrowDownIcon className="size-4" />
         </button>

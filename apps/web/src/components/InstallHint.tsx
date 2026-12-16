@@ -70,10 +70,10 @@ export function InstallHint() {
     <div
       role="status"
       data-testid="install-hint"
-      className="flex shrink-0 items-center gap-2 border-b border-subtle bg-elevated px-4 py-2 text-xs"
+      className="flex shrink-0 items-center gap-2 border-b border-subtle bg-elevated ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] py-2 text-xs"
     >
       <span className="min-w-0 flex-1">{t("install.hint")}</span>
-      <button type="button" onClick={install} className="btn btn-primary btn-xs shrink-0">
+      <button type="button" onClick={install} className="btn btn-primary btn-xs shrink-0 pointer-coarse:min-h-11">
         {t("install.install")}
       </button>
       <button
@@ -81,7 +81,7 @@ export function InstallHint() {
         onClick={dismiss}
         aria-label={t("install.dismiss")}
         data-testid="install-dismiss"
-        className="btn btn-ghost btn-xs shrink-0"
+        className="btn btn-ghost btn-xs shrink-0 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
       >
         ×
       </button>

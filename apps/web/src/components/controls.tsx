@@ -16,7 +16,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
       onClick={toggleTheme}
       aria-label={label}
       title={label}
-      className={`btn btn-ghost btn-sm btn-square ${className}`.trim()}
+      className={`btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${className}`.trim()}
     >
       {theme === "dark" ? <SunIcon className="size-5" /> : <MoonIcon className="size-5" />}
     </button>
@@ -37,7 +37,7 @@ export function LocaleSelect({ className = "" }: { className?: string }) {
         const next: Locale = isLocale(event.target.value) ? event.target.value : locale
         setLocale(next)
       }}
-      className={`select select-sm border border-subtle bg-surface ${className}`.trim()}
+      className={`select select-sm border border-subtle bg-surface pointer-coarse:min-h-11 ${className}`.trim()}
     >
       <option value="en">{t("language.en")}</option>
       <option value="de">{t("language.de")}</option>
@@ -66,7 +66,7 @@ export function SidebarToggle({
       aria-label={t("nav.openSidebar")}
       aria-expanded={open}
       aria-controls="app-sidebar"
-      className={`btn btn-ghost btn-sm btn-square ${className}`.trim()}
+      className={`btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${className}`.trim()}
     >
       <MenuIcon className="size-5" />
     </button>

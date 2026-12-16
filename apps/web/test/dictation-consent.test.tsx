@@ -62,6 +62,9 @@ describe("on-device dictation consent", () => {
     await user.click(screen.getByTestId("dictation"))
 
     expect(await screen.findByTestId("dictation-consent")).toBeVisible()
+    // Consent-dialog actions are default-size .btn (40px): 44px on coarse.
+    expect(screen.getByTestId("dictation-consent-download")).toHaveClass("pointer-coarse:min-h-11")
+    expect(screen.getByTestId("dictation-consent-cancel")).toHaveClass("pointer-coarse:min-h-11")
     expect(screen.getByTestId("dictation-consent-download")).toHaveTextContent("Download")
     expect(screen.queryByTestId("dictation-consent-server")).toBeNull()
     expect(createLocalSession).not.toHaveBeenCalled()
@@ -103,6 +106,7 @@ describe("on-device dictation consent", () => {
     await user.click(screen.getByTestId("dictation"))
     await screen.findByTestId("dictation-consent")
     const button = screen.getByTestId("dictation-consent-server")
+    expect(button).toHaveClass("pointer-coarse:min-h-11")
     expect(button).toHaveTextContent("Use server STT")
     await user.click(button)
     expect(cache.writeConsent).toHaveBeenCalledWith("server")

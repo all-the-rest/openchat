@@ -77,7 +77,7 @@ export function RemoveWorktreeDialog({
       tabIndex={-1}
       onKeyDown={onKeyDown}
       data-testid="worktree-remove-dialog"
-      className="fixed inset-0 z-50 flex items-center justify-center bg-app/70 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-app/70 ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
     >
       <div className="flex w-full max-w-md flex-col gap-3 rounded-card border border-subtle bg-elevated p-4">
         <h2 id="worktree-remove-title" className="text-base font-semibold">
@@ -104,7 +104,7 @@ export function RemoveWorktreeDialog({
             ref={cancelRef}
             onClick={onCancel}
             disabled={removing}
-            className="btn btn-ghost btn-sm"
+            className="btn btn-ghost btn-sm pointer-coarse:min-h-11"
           >
             {t("worktrees.remove.cancel")}
           </button>
@@ -113,7 +113,7 @@ export function RemoveWorktreeDialog({
             data-testid="worktree-remove-confirm"
             onClick={() => onRemove(false)}
             disabled={removing}
-            className="btn btn-sm"
+            className="btn btn-sm pointer-coarse:min-h-11"
           >
             {removing ? t("worktrees.remove.busy") : t("worktrees.remove.confirm")}
           </button>
@@ -122,7 +122,7 @@ export function RemoveWorktreeDialog({
             data-testid="worktree-remove-force"
             onClick={() => onRemove(true)}
             disabled={removing}
-            className="btn btn-error btn-sm"
+            className="btn btn-error btn-sm pointer-coarse:min-h-11"
           >
             {t("worktrees.remove.force")}
           </button>
