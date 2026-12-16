@@ -32,6 +32,7 @@ import {
   LOCAL_STT_MODEL_DIR,
   LOCAL_STT_WEB_PORT,
 } from "./e2e/local-stt-fixture"
+import { E2E_MEMORY_TOKEN } from "./e2e/memory-fixture"
 import {
   ONBOARDING_BFF_ORIGIN,
   ONBOARDING_BFF_PORT,
@@ -42,6 +43,9 @@ import { PWA_ORIGIN, PWA_PORT } from "./e2e/pwa-fixture"
 const WEB_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = join(WEB_DIR, "..", "..")
 const WORKSPACE_DIR = mkdtempSync(join(tmpdir(), "openchat-e2e-"))
+// The memory spec seeds facts through the internal route, so the main BFF
+// gets a fixed test token and its own throwaway store directory.
+const MEMORY_DATA_DIR = mkdtempSync(join(tmpdir(), "openchat-e2e-memory-"))
 
 // Seed the artifact store before the BFF and host start. Content-addressed like
 // the real store, so `/api/artifacts` lists exactly one deterministic document
@@ -147,6 +151,8 @@ export default defineConfig({
         ARTIFACT_HOST_URL: E2E_ARTIFACT_HOST_URL,
         ARTIFACT_SIGNING_KEY: E2E_ARTIFACT_SIGNING_KEY,
         ARTIFACTS_DIR,
+        MEMORY_INTERNAL_TOKEN: E2E_MEMORY_TOKEN,
+        MEMORY_DATA_DIR,
       },
     },
     {

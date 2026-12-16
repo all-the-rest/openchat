@@ -1,11 +1,24 @@
-import type { MemoryAuditEntry, MemoryFact, MemorySource } from "@openchat/contracts"
-import { useCallback, useEffect, useState } from "react"
+import type { MemoryAuditEntry, MemoryFact, MemoryFindRow } from "@openchat/contracts"
+import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { request } from "../api/transport"
 import { useT } from "../i18n/provider"
+import { MemoryFactRow } from "./memory/MemoryFactRow"
+import { MemoryFilterControls } from "./memory/MemoryFilters"
+import { pruneReasonLabel } from "./memory/memory-labels"
+import { AuditView, MemoryDistinctionCards, Th } from "./memory/MemorySections"
+import {
+  EMPTY_MEMORY_FILTERS, actorByFactId, boundRawText, filterFacts, supersededByMap,
+  type MemoryFilters,
+} from "./memory/memory-view"
 
 /**
- * Memory text is untrusted data: it is always rendered as plain React text,
- * never as Markdown or HTML. The fact/audit shapes come from the shared API.
+ * `/memory` owner override (issue #74): the shared fact store as an archive —
+ * filterable by kind/trust/status/topic/search, with per-row actor and
+ * supersession chain, a prune dry-run preview and the export/audit views.
+ * Three distinctions the store itself does not record are explained honestly
+ * in cards instead of being guessed: this backend marks no fact as the
+ * always-on agent's own note, and past chats are context, not memory.
+ * Fact text is untrusted data, always rendered as plain React text.
  */
 interface MemoryResponse {
   facts: MemoryFact[]
@@ -13,263 +26,38 @@ interface MemoryResponse {
   index: string
 }
 
-type T = ReturnType<typeof useT>
-
-function statusLabel(t: T, value: string): string {
-  switch (value) {
-    case "active":
-      return t("memory.status.active")
-    case "superseded":
-      return t("memory.status.superseded")
-    case "expired":
-      return t("memory.status.expired")
-    case "deleted":
-      return t("memory.status.deleted")
-    default:
-      return value
-  }
+interface PrunePreviewResponse {
+  candidates: MemoryFindRow[]
+  candidatesTotal?: number
+  truncated?: boolean
 }
 
-function trustLabel(t: T, value: string): string {
-  switch (value) {
-    case "explicit":
-      return t("memory.trust.explicit")
-    case "observed":
-      return t("memory.trust.observed")
-    case "inferred":
-      return t("memory.trust.inferred")
-    default:
-      return value
-  }
-}
+type LoadStatus = "loading" | "ready" | "error"
+type PruneStatus = "idle" | "loading" | "ready" | "error"
 
-function sourceLabel(source: MemorySource | undefined): string {
-  if (!source) return ""
-  return [source.sessionID, source.messageID, source.at].filter(Boolean).join(" · ")
-}
-
-function Th({ label }: { label: string }) {
-  return <th scope="col" className="px-2 py-1 text-start">{label}</th>
-}
-
-/** One fact: metadata columns, plain-text body and inline edit/delete controls. */
-function FactRow({ fact, onChanged }: { fact: MemoryFact; onChanged: () => void }) {
-  const t = useT()
-  const [editing, setEditing] = useState(false)
-  const [text, setText] = useState(fact.text)
-  const [topic, setTopic] = useState(fact.topic ?? "")
-  const [deleting, setDeleting] = useState(false)
-  const [reason, setReason] = useState("")
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const save = async () => {
-    if (busy) return
-    setBusy(true)
-    setError(null)
-    try {
-      await request<MemoryFact>(`/api/memory/${encodeURIComponent(fact.id)}`, {
-        method: "PATCH",
-        body: JSON.stringify({ text, topic }),
-      })
-      setEditing(false)
-      onChanged()
-    } catch {
-      setError(t("memory.saveFailed"))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  const remove = async () => {
-    if (busy || !reason.trim()) return
-    setBusy(true)
-    setError(null)
-    try {
-      await request(`/api/memory/${encodeURIComponent(fact.id)}`, {
-        method: "DELETE",
-        body: JSON.stringify({ reason: reason.trim() }),
-      })
-      onChanged()
-    } catch {
-      setError(t("memory.deleteFailed"))
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <tr data-testid="memory-row" className="border-b border-subtle align-top text-sm">
-      <td className="px-2 py-2 font-mono text-xs">{fact.id}</td>
-      <td className="px-2 py-2">{fact.kind}</td>
-      <td className="px-2 py-2">{editing ? topic : fact.topic}</td>
-      <td className="px-2 py-2">{statusLabel(t, fact.status)}</td>
-      <td className="px-2 py-2">{trustLabel(t, fact.trust)}</td>
-      <td className="max-w-md px-2 py-2">
-        {editing ? (
-          <div className="flex flex-col gap-2">
-            <label htmlFor={`memory-text-${fact.id}`} className="sr-only">
-              {t("memory.textLabel")}
-            </label>
-            <textarea
-              id={`memory-text-${fact.id}`}
-              data-testid="memory-edit-text"
-              value={text}
-              onChange={(event) => setText(event.target.value)}
-              rows={3}
-              className="w-full rounded-row border border-subtle bg-surface p-2 text-sm"
-            />
-            <label htmlFor={`memory-topic-${fact.id}`} className="sr-only">
-              {t("memory.topicLabel")}
-            </label>
-            <input
-              id={`memory-topic-${fact.id}`}
-              data-testid="memory-edit-topic"
-              value={topic}
-              onChange={(event) => setTopic(event.target.value)}
-              className="w-full rounded-row border border-subtle bg-surface px-2 py-1 text-sm"
-            />
-          </div>
-        ) : (
-          // Plain text only: React escapes children, so no Markdown/HTML runs.
-          <span data-testid="memory-text" className="whitespace-pre-wrap break-words">
-            {fact.text}
-          </span>
-        )}
-      </td>
-      <td className="px-2 py-2 text-xs text-muted" data-testid="memory-source">
-        {sourceLabel(fact.source)}
-      </td>
-      <td className="px-2 py-2 text-xs text-muted">{fact.createdAt ?? ""}</td>
-      <td className="px-2 py-2 text-xs text-muted">{fact.lastConfirmedAt ?? ""}</td>
-      <td className="px-2 py-2">
-        <div className="flex flex-col items-start gap-2">
-          {editing ? (
-            <>
-              <button
-                type="button"
-                data-testid="memory-save"
-                onClick={() => void save()}
-                disabled={busy}
-                className="btn btn-primary btn-xs"
-              >
-                {t("memory.save")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setEditing(false)}
-                disabled={busy}
-                className="btn btn-ghost btn-xs"
-              >
-                {t("memory.cancel")}
-              </button>
-            </>
-          ) : (
-            <>
-              <button
-                type="button"
-                data-testid="memory-edit"
-                onClick={() => setEditing(true)}
-                className="btn btn-ghost btn-xs"
-              >
-                {t("memory.edit")}
-              </button>
-              <button
-                type="button"
-                data-testid="memory-delete-toggle"
-                onClick={() => setDeleting(true)}
-                className="btn btn-ghost btn-xs text-error"
-              >
-                {t("memory.delete")}
-              </button>
-            </>
-          )}
-          {deleting ? (
-            <div className="flex flex-col gap-2 rounded-row border border-subtle p-2">
-              <label htmlFor={`memory-reason-${fact.id}`} className="text-xs text-secondary">
-                {t("memory.deleteReasonLabel")}
-              </label>
-              <input
-                id={`memory-reason-${fact.id}`}
-                type="text"
-                data-testid="memory-delete-reason"
-                value={reason}
-                onChange={(event) => setReason(event.target.value)}
-                placeholder={t("memory.deleteReasonPlaceholder")}
-                className="w-full rounded-row border border-subtle bg-surface px-2 py-1 text-sm"
-              />
-              <button
-                type="button"
-                data-testid="memory-delete"
-                onClick={() => void remove()}
-                disabled={busy || reason.trim().length === 0}
-                className="btn btn-error btn-xs"
-              >
-                {t("memory.deleteConfirm")}
-              </button>
-              <button
-                type="button"
-                onClick={() => setDeleting(false)}
-                disabled={busy}
-                className="btn btn-ghost btn-xs"
-              >
-                {t("memory.cancel")}
-              </button>
-            </div>
-          ) : null}
-          {error ? (
-            <p role="alert" className="text-xs text-error">
-              {error}
-            </p>
-          ) : null}
-        </div>
-      </td>
-    </tr>
-  )
-}
-
-/** Audit trail: every mutation with its actor, time and reason. */
-function AuditView({ entries }: { entries: MemoryAuditEntry[] }) {
-  const t = useT()
-  return (
-    <section data-testid="memory-audit" aria-label={t("memory.auditHeading")} className="mt-8">
-      <h2 className="text-sm font-semibold text-secondary">{t("memory.auditHeading")}</h2>
-      {entries.length === 0 ? (
-        <p className="mt-2 text-sm text-muted">{t("memory.audit.empty")}</p>
-      ) : (
-        <table className="mt-2 w-full border-collapse text-start text-sm">
-          <thead>
-            <tr className="border-b border-subtle text-start text-xs uppercase text-muted">
-              <Th label={t("memory.audit.time")} />
-              <Th label={t("memory.audit.actor")} />
-              <Th label={t("memory.audit.action")} />
-              <Th label={t("memory.audit.fact")} />
-              <Th label={t("memory.audit.reason")} />
-            </tr>
-          </thead>
-          <tbody>
-            {entries.map((entry, index) => (
-              <tr key={`${entry.at}-${index}`} className="border-b border-subtle">
-                <td className="px-2 py-1 text-xs text-muted">{entry.at}</td>
-                <td className="px-2 py-1">{entry.actor}</td>
-                <td className="px-2 py-1">{entry.action}</td>
-                <td className="px-2 py-1 font-mono text-xs">{entry.ids.join(", ")}</td>
-                <td className="px-2 py-1">{entry.reason}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      )}
-    </section>
-  )
-}
 
 /** `/memory` inside the app shell: browse, override, audit and export. */
 export function MemoryPage() {
   const t = useT()
   const [facts, setFacts] = useState<MemoryFact[]>([])
   const [audit, setAudit] = useState<MemoryAuditEntry[]>([])
-  const [status, setStatus] = useState<"loading" | "ready" | "error">("loading")
+  const [status, setStatus] = useState<LoadStatus>("loading")
+  const [filters, setFilters] = useState<MemoryFilters>(EMPTY_MEMORY_FILTERS)
+  const [pruneStatus, setPruneStatus] = useState<PruneStatus>("idle")
+  const [candidates, setCandidates] = useState<MemoryFindRow[]>([])
+  const [pruneTotal, setPruneTotal] = useState(0)
+  const [pruneTruncated, setPruneTruncated] = useState(false)
+  const [pruneMessage, setPruneMessage] = useState("")
+  const [jumpMessage, setJumpMessage] = useState("")
+  const [pendingJump, setPendingJump] = useState<string | null>(null)
+  const [settledShown, setSettledShown] = useState<number | null>(null)
+  const searchInputRef = useRef<HTMLInputElement | null>(null)
+  const previewButtonRef = useRef<HTMLButtonElement | null>(null)
+  const pruneStatusRef = useRef<HTMLParagraphElement | null>(null)
+  const archiveHeadingRef = useRef<HTMLHeadingElement | null>(null)
+  const pruneParked = useRef(false)
+  /** Candidate ids (next, then previous visible row) to focus after a confirmed delete. */
+  const [pendingDeleteFocus, setPendingDeleteFocus] = useState<string[] | null>(null)
 
   const load = useCallback((showLoading: boolean) => {
     if (showLoading) setStatus("loading")
@@ -291,10 +79,140 @@ export function MemoryPage() {
     void load(false)
   }
 
+  const actors = useMemo(() => actorByFactId(audit, facts), [audit, facts])
+  const supersededBy = useMemo(() => supersededByMap(facts), [facts])
+  const visible = useMemo(() => filterFacts(facts, filters, Date.now()), [facts, filters])
+  const factsById = useMemo(
+    () => new Map(facts.map((fact) => [fact.id, fact])),
+    [facts],
+  )
+  const excerptFor = useCallback(
+    (id: string) => boundRawText(factsById.get(id)?.text ?? id, 60),
+    [factsById],
+  )
+
+  // Count announcements settle first: the visible count updates only after
+  // typing stops for a beat, and an unchanged count never re-announces.
+  useEffect(() => {
+    if (status !== "ready") return
+    const timer = setTimeout(() => {
+      setSettledShown((previous) => (previous === visible.length ? previous : visible.length))
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [status, visible.length])
+
+  // Chain jumps land after the filter commit: focus the target row (or say
+  // plainly that the fact is outside the loaded facts and focus the search).
+  useEffect(() => {
+    if (!pendingJump) return
+    const id = pendingJump
+    setPendingJump(null)
+    const selectorId = id.replace(/["\\]/g, "\\$&")
+    const row = document.querySelector(`[data-fact-id="${selectorId}"]`)
+    if (row) {
+      const editButton = row.querySelector<HTMLElement>('[data-testid="memory-edit"]')
+      ;(editButton ?? (row as HTMLElement)).focus()
+      setJumpMessage(t("memory.jump.found", { id, excerpt: excerptFor(id) }))
+    } else {
+      setJumpMessage(t("memory.jump.notFound"))
+      searchInputRef.current?.focus()
+    }
+  }, [pendingJump, visible, excerptFor, t])
+
+  // Prune settle: announce the outcome in the always-mounted status region
+  // and restore focus to the Preview button when it was parked/displaced.
+  useEffect(() => {
+    if (!pruneParked.current) return
+    if (pruneStatus !== "ready" && pruneStatus !== "error") return
+    pruneParked.current = false
+    setPruneMessage(
+      pruneStatus === "error"
+        ? t("memory.prune.failed")
+        : pruneTotal === 0
+          ? t("memory.prune.empty")
+          : t("memory.prune.announced", { count: pruneTotal }),
+    )
+    const active = document.activeElement
+    if (active === pruneStatusRef.current || active === document.body || active === null) {
+      previewButtonRef.current?.focus()
+    }
+  }, [pruneStatus, pruneTotal, t])
+
+  const jumpToFact = useCallback((id: string) => {
+    setFilters({ ...EMPTY_MEMORY_FILTERS, search: id })
+    setPendingJump(id)
+  }, [])
+
+  // A confirmed delete closes its panel; focus must never fall to <body>.
+  // Land on the next visible row's Edit (falling back to the previous row,
+  // then the Archive heading) once the reload settles.
+  const handleDeleteConfirmed = useCallback((id: string) => {
+    const index = visible.findIndex((fact) => fact.id === id)
+    const candidates = [visible[index + 1]?.id, visible[index - 1]?.id]
+      .filter((value): value is string => Boolean(value))
+    setPendingDeleteFocus(candidates)
+    void load(false)
+  }, [visible, load])
+
+  useEffect(() => {
+    if (!pendingDeleteFocus) return
+    const candidates = pendingDeleteFocus
+    setPendingDeleteFocus(null)
+    for (const id of candidates) {
+      const row = document.querySelector(`[data-fact-id="${id.replace(/["\\]/g, "\\$&")}"]`)
+      const target = row?.querySelector<HTMLElement>('[data-testid="memory-edit"]') ?? (row as HTMLElement | null)
+      if (target) {
+        target.focus()
+        return
+      }
+    }
+    archiveHeadingRef.current?.focus()
+  }, [pendingDeleteFocus, facts])
+
+  const previewPrune = async () => {
+    if (pruneStatus === "loading") return
+    setPruneStatus("loading")
+    pruneParked.current = true
+    pruneStatusRef.current?.focus()
+    try {
+      const response = await request<PrunePreviewResponse>("/api/memory/prune-preview", {
+        method: "POST",
+        body: JSON.stringify({ superseded: true }),
+      })
+      setCandidates(response.candidates ?? [])
+      setPruneTotal(response.candidatesTotal ?? (response.candidates?.length ?? 0))
+      setPruneTruncated(response.truncated ?? false)
+      setPruneStatus("ready")
+    } catch {
+      setPruneStatus("error")
+    }
+  }
+
+  const setFilter = (patch: Partial<MemoryFilters>) =>
+    setFilters((current) => ({ ...current, ...patch }))
+
+  const anyFilterActive = Object.values(filters).some((value) => value !== "")
+  const clearFilters = () => {
+    setFilters(EMPTY_MEMORY_FILTERS)
+    searchInputRef.current?.focus()
+  }
+
+  // The displayed count is the SETTLED count only: narrowing a filter does
+  // not drop it immediately (no Math.min shortcut) — it steps down once,
+  // after typing settles, in both directions.
+  const countText = status === "ready" && facts.length > 0 && settledShown !== null
+    ? t("memory.filter.showingWindow", {
+        shown: settledShown,
+        total: facts.length,
+      })
+    : ""
+
   return (
     <div className="mx-auto w-full max-w-[1100px] px-4 py-6">
       <h1 className="text-xl font-semibold">{t("memory.title")}</h1>
       <p className="mt-1 text-sm text-muted">{t("memory.description")}</p>
+
+      <MemoryDistinctionCards />
 
       <div className="mt-4 flex items-center gap-2">
         <a
@@ -306,6 +224,13 @@ export function MemoryPage() {
           {t("memory.export")}
         </a>
       </div>
+
+      <p role="status" data-testid="memory-showing" className="mt-3 text-xs text-muted">
+        {countText}
+      </p>
+      <p role="status" aria-live="polite" data-testid="memory-jump-announcement" className="sr-only">
+        {jumpMessage}
+      </p>
 
       {status === "loading" ? (
         <div data-testid="memory-loading" className="mt-6 flex items-center gap-2 text-sm text-muted">
@@ -328,31 +253,144 @@ export function MemoryPage() {
           {t("memory.empty")}
         </p>
       ) : (
-        <section aria-label={t("memory.factsHeading")} className="mt-6 overflow-x-auto">
-          <h2 className="text-sm font-semibold text-secondary">{t("memory.factsHeading")}</h2>
-          <table className="mt-2 w-full border-collapse text-start">
-            <thead>
-              <tr className="border-b border-subtle text-xs uppercase text-muted">
-                <Th label={t("memory.col.id")} />
-                <Th label={t("memory.col.kind")} />
-                <Th label={t("memory.col.topic")} />
-                <Th label={t("memory.col.status")} />
-                <Th label={t("memory.col.trust")} />
-                <Th label={t("memory.col.text")} />
-                <Th label={t("memory.col.source")} />
-                <Th label={t("memory.col.created")} />
-                <Th label={t("memory.col.confirmed")} />
-                <Th label={t("memory.col.actions")} />
-              </tr>
-            </thead>
-            <tbody>
-              {facts.map((fact) => (
-                <FactRow key={fact.id} fact={fact} onChanged={onChanged} />
-              ))}
-            </tbody>
-          </table>
-        </section>
+        <>
+          <MemoryFilterControls
+            filters={filters}
+            onPatch={setFilter}
+            anyActive={anyFilterActive}
+            onClear={clearFilters}
+            searchRef={searchInputRef}
+          />
+
+          <section className="mt-4">
+            <h2 ref={archiveHeadingRef} tabIndex={-1} data-testid="memory-archive-heading" className="text-sm font-semibold text-secondary">
+              {t("memory.archiveHeading")}
+            </h2>
+            {visible.length === 0 ? (
+              <p data-testid="memory-no-matches" className="mt-4 text-sm text-muted">
+                {t("memory.filter.noMatches")}
+              </p>
+            ) : (
+              <div
+                role="region"
+                tabIndex={0}
+                aria-label={t("memory.archiveHeading")}
+                data-testid="memory-archive-region"
+                className="mt-2 overflow-x-auto"
+              >
+                <table className="w-full border-collapse text-start">
+                  <caption className="sr-only">{t("memory.archiveHeading")}</caption>
+                  <thead>
+                    <tr className="border-b border-subtle text-xs uppercase text-muted">
+                      <Th label={t("memory.col.id")} />
+                      <Th label={t("memory.col.kind")} />
+                      <Th label={t("memory.col.topic")} />
+                      <Th label={t("memory.col.status")} />
+                      <Th label={t("memory.col.trust")} />
+                      <Th label={t("memory.col.actor")} />
+                      <Th label={t("memory.col.text")} />
+                      <Th label={t("memory.col.source")} />
+                      <Th label={t("memory.col.created")} />
+                      <Th label={t("memory.col.confirmed")} />
+                      <Th label={t("memory.col.expires")} />
+                      <Th label={t("memory.col.actions")} />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visible.map((fact) => (
+                      <MemoryFactRow
+                        key={fact.id}
+                        fact={fact}
+                        actor={actors.get(fact.id)}
+                        supersededBy={supersededBy.get(fact.id) ?? []}
+                        nowMs={Date.now()}
+                        onChanged={onChanged}
+                        onDeleteConfirmed={handleDeleteConfirmed}
+                        onJumpTo={jumpToFact}
+                        excerptFor={excerptFor}
+                      />
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        </>
       )}
+
+      {status === "ready" ? (
+        <section
+          data-testid="memory-prune"
+          className="mt-8 rounded-row border border-subtle p-3"
+        >
+          <h2 className="text-sm font-semibold text-secondary">{t("memory.prune.heading")}</h2>
+          <p className="mt-1 text-sm text-muted">{t("memory.prune.note")}</p>
+          <p
+            ref={pruneStatusRef}
+            role="status"
+            aria-live="polite"
+            tabIndex={-1}
+            data-testid="memory-prune-status"
+            className="sr-only"
+          >
+            {pruneMessage}
+          </p>
+          <button
+            ref={previewButtonRef}
+            type="button"
+            data-testid="memory-prune-preview"
+            onClick={() => void previewPrune()}
+            disabled={pruneStatus === "loading"}
+            className="btn btn-outline btn-sm mt-2"
+          >
+            {t("memory.prune.preview")}
+          </button>
+          {pruneStatus === "error" ? (
+            // Visible text only: the sr-only status region above already
+            // carries the same message as the single live announcement.
+            <p className="mt-2 text-sm text-error">
+              {t("memory.prune.failed")}
+            </p>
+          ) : pruneStatus === "ready" ? (
+            candidates.length === 0 ? (
+              <p className="mt-2 text-sm text-muted">{t("memory.prune.empty")}</p>
+            ) : (
+              <>
+                {pruneTruncated ? (
+                  <p data-testid="memory-prune-showing" className="mt-2 text-xs text-muted">
+                    {t("memory.prune.showing", { shown: candidates.length, total: pruneTotal })}
+                  </p>
+                ) : null}
+                <div role="region" tabIndex={0} aria-label={t("memory.prune.heading")} className="mt-3 overflow-x-auto">
+                  <table className="w-full border-collapse text-start text-sm">
+                    <caption className="sr-only">{t("memory.prune.heading")}</caption>
+                    <thead>
+                      <tr className="border-b border-subtle text-start text-xs uppercase text-muted">
+                        <Th label={t("memory.col.id")} />
+                        <Th label={t("memory.col.topic")} />
+                        <Th label={t("memory.audit.reason")} />
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {candidates.map((candidate) => (
+                        <tr
+                          key={candidate.id}
+                          data-testid="memory-prune-candidate"
+                          className="border-b border-subtle"
+                        >
+                          <td className="break-words px-2 py-1 font-mono text-xs">{candidate.id}</td>
+                          <td className="px-2 py-1">{candidate.topic}</td>
+                          <td className="px-2 py-1">{pruneReasonLabel(t, candidate.reason)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
+            )
+          ) : null}
+        </section>
+      ) : null}
 
       {status === "ready" ? <AuditView entries={audit} /> : null}
     </div>

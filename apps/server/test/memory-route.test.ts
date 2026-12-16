@@ -364,9 +364,13 @@ describe("memory public routes", () => {
     const cookie = await login(server)
     const response = await server.app.request("/api/memory/export", { headers: { cookie } })
     expect(response.status).toBe(200)
-    expect(response.headers.get("content-disposition")).toContain("attachment")
+    expect(response.headers.get("content-disposition")).toBe(
+      'attachment; filename="openchat-memory.json"',
+    )
+    expect(response.headers.get("content-type")).toContain("application/json")
     const body = await json<{ facts: unknown[]; audit: unknown[]; index: string }>(response)
     expect(body.facts).toHaveLength(1)
     expect(body.audit.length).toBeGreaterThan(0)
   })
+
 })

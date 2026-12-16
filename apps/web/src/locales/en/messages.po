@@ -298,6 +298,11 @@ msgid "memory.audit.actor"
 msgstr "Actor"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.col.actor"
+msgstr "Actor"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.favoriteAdd"
 msgstr "Add {name} to favorites"
@@ -348,6 +353,11 @@ msgid "tasks.create.after"
 msgstr "After a duration"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.prune.reason.aged"
+msgstr "Aged"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "session.agentBadge"
 msgstr "Agent"
@@ -363,9 +373,24 @@ msgid "files.origin.agent"
 msgstr "Agent"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.actor.agent"
+msgstr "Agent"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.instructionsAgent"
 msgstr "Agent"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.ownNotes.heading"
+msgstr "Agent's own notes"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.filter.all"
+msgstr "All"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -416,6 +441,11 @@ msgstr "Allowed always: {tool} in {session}."
 #: src/i18n/messages/approvals.ts
 msgid "approvals.announcedAllowedOnce"
 msgstr "Allowed once: {tool} in {session}."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.prune.reason.alreadyDeleted"
+msgstr "Already deleted"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -530,6 +560,11 @@ msgstr "Archive"
 #. js-lingui-explicit-id
 #: src/i18n/messages/files.ts
 msgid "files.kind.archive"
+msgstr "Archive"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.archiveHeading"
 msgstr "Archive"
 
 #. js-lingui-explicit-id
@@ -813,6 +848,16 @@ msgid "tasks.action.cancel"
 msgstr "Cancel deletion of {title}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.action.cancelDelete"
+msgstr "Cancel deletion of fact {id}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.action.cancelEdit"
+msgstr "Cancel editing fact {id}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
 msgid "dictation.cancel"
 msgstr "Cancel recording"
@@ -978,6 +1023,11 @@ msgid "chat.formChooseOption"
 msgstr "Choose an option"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.filter.clear"
+msgstr "Clear filters"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.toolRun.close"
 msgstr "Close"
@@ -1098,6 +1148,11 @@ msgid "tasks.action.confirm"
 msgstr "Confirm deletion of {title}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.action.confirmDeleteFact"
+msgstr "Confirm deletion of fact {id}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.stopConfirm"
 msgstr "Confirm stop of {title}"
@@ -1201,6 +1256,11 @@ msgstr "Context window: {tokens} tokens"
 #: src/i18n/messages/chat.ts
 msgid "chat.continue"
 msgstr "Continue"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.context.heading"
+msgstr "Conversation context"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -1343,6 +1403,11 @@ msgid "tasks.create.datetime"
 msgstr "Date and time"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.kind.decision"
+msgstr "Decision"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.defaultChoice"
 msgstr "Default"
@@ -1401,6 +1466,11 @@ msgstr "Delete downloaded speech model"
 #: src/i18n/messages/memory.ts
 msgid "memory.deleteConfirm"
 msgstr "Delete fact"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.action.deleteFact"
+msgstr "Delete fact {id}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/files.ts
@@ -1658,6 +1728,11 @@ msgid "settings.ruleEdit"
 msgstr "Edit"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.action.editFact"
+msgstr "Edit fact {id}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.editMessage"
 msgstr "Edit message"
@@ -1778,6 +1853,11 @@ msgid "auth.loginDescription"
 msgstr "Enter your username and password to open the workspace."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.kind.episode"
+msgstr "Episode"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/render.ts
 msgid "render.error"
 msgstr "Error"
@@ -1844,6 +1924,16 @@ msgstr "Expired"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
+msgid "memory.prune.reason.expired"
+msgstr "Expired"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.col.expires"
+msgstr "Expires"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
 msgid "memory.trust.explicit"
 msgstr "Explicit"
 
@@ -1859,13 +1949,18 @@ msgstr "Fact"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
+msgid "memory.jump.found"
+msgstr "Fact {id} is shown below: {excerpt}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
 msgid "memory.textLabel"
 msgstr "Fact text"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
-msgid "memory.factsHeading"
-msgstr "Facts"
+msgid "memory.shared.body"
+msgstr "Facts stored here are shared with the agent and can be included in new chats. Changing a setting does not rewrite facts that are already saved here."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -1916,6 +2011,11 @@ msgstr "Filter chats"
 #: src/i18n/messages/chat.ts
 msgid "session.filterLabel"
 msgstr "Filter chats by title"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.filter.legend"
+msgstr "Filter facts"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -2145,6 +2245,11 @@ msgstr "Keyboard shortcuts"
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.col.kind"
+msgstr "Kind"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.filter.kindLabel"
 msgstr "Kind"
 
 #. js-lingui-explicit-id
@@ -2403,6 +2508,11 @@ msgid "search.status.needsAuth"
 msgstr "Needs auth"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.neverExpires"
+msgstr "Never"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.tools.reviewBody"
 msgstr "New and changed tools stay disabled until you approve them. Approving a tool does not turn it on — enable it separately."
@@ -2503,6 +2613,11 @@ msgid "settings.fallbackUnconfigured"
 msgstr "No fallback chain is configured."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.filter.noMatches"
+msgstr "No loaded facts match these filters."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.noModels"
 msgstr "No matching models"
@@ -2526,6 +2641,11 @@ msgstr "No microphone was found. Connect an input device and try again."
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.description"
 msgstr "No model is available yet. Connect a provider to start chatting."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.prune.empty"
+msgstr "No prune candidates."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
@@ -2598,6 +2718,21 @@ msgid "code.state.down"
 msgstr "Not reachable"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.actor.notRecorded"
+msgstr "Not recorded"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.date.notRecorded"
+msgstr "Not recorded"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.source.notRecorded"
+msgstr "Not recorded"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "usage.notReportedShort"
 msgstr "Not reported"
@@ -2616,6 +2751,11 @@ msgstr "Not set"
 #: src/i18n/messages/settings.ts
 msgid "settings.ruleNote"
 msgstr "Note (optional)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.ownNotes.body"
+msgstr "Notes the agent keeps for itself are not marked separately in this store, so nothing is listed as an own note here. Each fact shows who recorded it when the audit trail has a record."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
@@ -2723,6 +2863,11 @@ msgid "palette.open"
 msgstr "Open command palette"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.source.openChat"
+msgstr "Open conversation"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.openConversation"
 msgstr "Open conversation: {title}"
@@ -2823,6 +2968,16 @@ msgid "usage.output"
 msgstr "Output tokens"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.prune.reason.overBudget"
+msgstr "Over budget"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.actor.owner"
+msgstr "Owner"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.fallbackPaidTurnsToday"
 msgstr "Paid turns today"
@@ -2846,6 +3001,11 @@ msgstr "Password"
 #: src/i18n/messages/chat.ts
 msgid "auth.passwordPlaceholder"
 msgstr "Password"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.context.body"
+msgstr "Past chats can be looked up again, but they are context, not stored memory. They are not copied into the facts below."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -2958,6 +3118,11 @@ msgid "session.pinned"
 msgstr "Pinned"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.kind.preference"
+msgstr "Preference"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.present"
 msgstr "Present"
@@ -2966,6 +3131,26 @@ msgstr "Present"
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.presentRegion"
 msgstr "Presented artifact"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.prune.note"
+msgstr "Preview only — previewing does not delete facts. Pruning itself is done by the agent, with reasons shown here."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.prune.preview"
+msgstr "Preview prune candidates"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.kind.profile"
+msgstr "Profile"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.kind.project"
+msgstr "Project"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
@@ -2986,6 +3171,21 @@ msgstr "Prompt: {text}"
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.hostHint"
 msgstr "Providers the app cannot configure are added on the host with opencode auth login."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.prune.failed"
+msgstr "Prune candidates could not be loaded."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.prune.heading"
+msgstr "Prune preview"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.prune.announced"
+msgstr "Prune preview finished: {count, plural, one {# candidate} other {# candidates}}."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -3171,6 +3371,11 @@ msgstr "Removed tools are no longer available and cannot be approved."
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.remove.body"
 msgstr "Removing {directory} deletes the working directory; the branch itself stays."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.ownNotes.deleteAgent"
+msgstr "Removing a fact here deletes it from shared memory. The agent's own notes, where it keeps any, are removed entirely only by deleting the agent, and that path is not available yet."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -3413,6 +3618,11 @@ msgid "memory.save"
 msgstr "Save"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.action.saveFact"
+msgstr "Save fact {id}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.instructionsSave"
 msgstr "Save instructions"
@@ -3478,6 +3688,11 @@ msgid "search.placeholder"
 msgstr "Search chats, files, web and apps"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.filter.searchLabel"
+msgstr "Search facts"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
 msgid "search.groupFailed"
 msgstr "Search failed"
@@ -3486,6 +3701,11 @@ msgstr "Search failed"
 #: src/i18n/messages/chat.ts
 msgid "chat.modelSearch"
 msgstr "Search models or providers"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.context.searchLink"
+msgstr "Search past chats"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
@@ -3608,6 +3828,11 @@ msgid "nav.settings"
 msgstr "Settings"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.shared.heading"
+msgstr "Shared memory"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.kind.shell"
 msgstr "Shell"
@@ -3626,6 +3851,16 @@ msgstr "Show full"
 #: src/i18n/messages/render.ts
 msgid "render.showLess"
 msgstr "Show less"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.filter.showingWindow"
+msgstr "Showing {shown} of {total} loaded facts. Only the newest facts are loaded; older ones may not appear."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.prune.showing"
+msgstr "Showing first {shown} of {total} candidates."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
@@ -3698,6 +3933,11 @@ msgid "nav.skipToContent"
 msgstr "Skip to content"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.kind.snippet"
+msgstr "Snippet"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
 msgid "approvals.partialFailed"
 msgstr "Some chats couldn't be checked — counts may be incomplete."
@@ -3760,6 +4000,11 @@ msgstr "Starting…"
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.col.status"
+msgstr "Status"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.filter.statusLabel"
 msgstr "Status"
 
 #. js-lingui-explicit-id
@@ -3828,6 +4073,31 @@ msgid "memory.status.superseded"
 msgstr "Superseded"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.prune.reason.superseded"
+msgstr "Superseded"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.chain.supersededBy"
+msgstr "Superseded by"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.chain.supersededByFact"
+msgstr "Superseded by fact {id}: {excerpt}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.chain.supersedes"
+msgstr "Supersedes"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.chain.supersedesFact"
+msgstr "Supersedes fact {id}: {excerpt}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
 msgid "surface.label"
 msgstr "Surface"
@@ -3863,9 +4133,19 @@ msgid "chat.fallback.notice.plain"
 msgstr "Switched to a fallback model after the first model failed."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.actor.system"
+msgstr "System"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.export.system"
 msgstr "System note"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.col.tags"
+msgstr "Tags"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -3916,6 +4196,16 @@ msgstr "Text"
 #: src/i18n/messages/memory.ts
 msgid "memory.col.text"
 msgstr "Text"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.filter.searchPlaceholder"
+msgstr "Text, topic, tag or ID"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.jump.notFound"
+msgstr "That fact is not in the loaded facts."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
@@ -4186,6 +4476,11 @@ msgstr "The instructions could not be loaded."
 #: src/i18n/messages/settings.ts
 msgid "settings.instructionsFailed"
 msgstr "The instructions could not be saved."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.shared.window"
+msgstr "The list below shows the newest loaded facts; older facts may not be loaded."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
@@ -4533,6 +4828,11 @@ msgid "search.disabledHint"
 msgstr "This source is not configured on the host and was not queried."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.shared.externally"
+msgstr "This store does not record when a fact was used outside your chats, so no fact is marked here for that."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.waitingApproval"
 msgstr "This task is waiting for an approval."
@@ -4713,6 +5013,11 @@ msgid "memory.topicLabel"
 msgstr "Topic"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.filter.topicLabel"
+msgstr "Topic or tag"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
 msgid "dictation.transcribing"
 msgstr "Transcribing…"
@@ -4725,6 +5030,11 @@ msgstr "Trigger: {text}"
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.col.trust"
+msgstr "Trust"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.filter.trustLabel"
 msgstr "Trust"
 
 #. js-lingui-explicit-id
@@ -4761,6 +5071,11 @@ msgstr "Unavailable"
 #: src/i18n/messages/apps.ts
 msgid "apps.toolClass.unknown"
 msgstr "unknown"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.prune.reason.unknown"
+msgstr "Unknown"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts

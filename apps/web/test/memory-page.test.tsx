@@ -21,6 +21,9 @@ interface Fact {
   trust: string
   status: string
   source?: MemorySource
+  tags?: string[]
+  supersedes?: string[]
+  expiresAt?: string
   createdAt?: string
   lastConfirmedAt?: string
 }
@@ -195,7 +198,7 @@ describe("memory page", () => {
     expect(rows).toHaveLength(2)
     const row = rows[0]!
     expect(within(row).getByText("f-1")).toBeInTheDocument()
-    expect(within(row).getByText("preference")).toBeInTheDocument()
+    expect(within(row).getByText("Preference")).toBeInTheDocument()
     expect(within(row).getByText("language")).toBeInTheDocument()
     expect(within(row).getByText("Active")).toBeInTheDocument()
     expect(within(row).getByText("Explicit")).toBeInTheDocument()

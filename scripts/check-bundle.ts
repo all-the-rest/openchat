@@ -50,6 +50,7 @@ export const LAZY_ROUTES = [
   "src/apps/AppsPage.tsx",
   "src/artifacts/ArtifactsPage.tsx",
   "src/artifacts/ArtifactViewer.tsx",
+  "src/pages/MemoryPage.tsx",
 ]
 
 /** First-paint route modules that must stay in the eager entry chunk. */

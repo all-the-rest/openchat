@@ -192,7 +192,11 @@ export function createMemoryStore(options: MemoryStoreOptions) {
     const byId = new Map(current().map((fact) => [fact.id, fact]))
     const records: MemoryFact[] = []
     const result: MemoryFact[] = []
-    const touched: string[] = []
+    // One audit entry per applied update (confirm → `[id]`, changed →
+    // `[oldId, newId]`) so archive attribution is exact; an aggregated
+    // batch entry mixing confirms and pairs is ambiguous. Tradeoff: a
+    // batch of N consumes N of the 200 tail lines instead of one.
+    const auditEntries: string[][] = []
     for (const change of updates) {
       const old = byId.get(change.id)
       if (!old) continue
@@ -206,7 +210,7 @@ export function createMemoryStore(options: MemoryStoreOptions) {
         })
         records.push(next)
         result.push(next)
-        touched.push(next.id)
+        auditEntries.push([next.id])
         continue
       }
       const invalid = validateInput({ kind: old.kind, text: change.text ?? old.text, topic: change.topic ?? old.topic })
@@ -227,11 +231,11 @@ export function createMemoryStore(options: MemoryStoreOptions) {
       const retired = withChecksum({ ...old, status: "superseded" })
       records.push(retired, next)
       result.push(next)
-      touched.push(old.id, next.id)
+      auditEntries.push([old.id, next.id])
     }
     if (records.length > 0) {
       files.appendFacts(records.map((record) => JSON.stringify(record)))
-      logAudit(actor, "update", `applied ${updates.length} update(s)`, touched)
+      for (const ids of auditEntries) logAudit(actor, "update", "applied 1 update(s)", ids)
       index()
     }
     return result

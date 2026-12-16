@@ -17,7 +17,7 @@ export const memory = {
   "memory.loadFailed": msg({ id: "memory.loadFailed", message: "Memory could not be loaded." }),
   "memory.retry": msg({ id: "memory.retry", message: "Retry" }),
   "memory.empty": msg({ id: "memory.empty", message: "No memory facts yet." }),
-  "memory.factsHeading": msg({ id: "memory.factsHeading", message: "Facts" }),
+
   "memory.auditHeading": msg({ id: "memory.auditHeading", message: "Audit" }),
   "memory.export": msg({ id: "memory.export", message: "Export JSON" }),
   "memory.col.id": msg({ id: "memory.col.id", message: "ID" }),
@@ -63,4 +63,147 @@ export const memory = {
   "memory.audit.time": msg({ id: "memory.audit.time", message: "Time" }),
   "memory.audit.fact": msg({ id: "memory.audit.fact", message: "Fact" }),
   "memory.audit.empty": msg({ id: "memory.audit.empty", message: "No changes recorded yet." }),
+  "memory.archiveHeading": msg({ id: "memory.archiveHeading", message: "Archive" }),
+  "memory.col.actor": msg({ id: "memory.col.actor", message: "Actor" }),
+  "memory.col.expires": msg({ id: "memory.col.expires", message: "Expires" }),
+  "memory.col.tags": msg({ id: "memory.col.tags", message: "Tags" }),
+  "memory.actor.agent": msg({ id: "memory.actor.agent", message: "Agent" }),
+  "memory.actor.owner": msg({ id: "memory.actor.owner", message: "Owner" }),
+  "memory.actor.system": msg({ id: "memory.actor.system", message: "System" }),
+  "memory.actor.notRecorded": msg({ id: "memory.actor.notRecorded", message: "Not recorded" }),
+  "memory.neverExpires": msg({ id: "memory.neverExpires", message: "Never" }),
+  "memory.shared.heading": msg({ id: "memory.shared.heading", message: "Shared memory" }),
+  "memory.shared.body": msg({
+    id: "memory.shared.body",
+    message:
+      "Facts stored here are shared with the agent and can be included in new chats. Changing a setting does not rewrite facts that are already saved here.",
+  }),
+  "memory.ownNotes.heading": msg({
+    id: "memory.ownNotes.heading",
+    message: "Agent's own notes",
+  }),
+  "memory.ownNotes.body": msg({
+    id: "memory.ownNotes.body",
+    message:
+      "Notes the agent keeps for itself are not marked separately in this store, so nothing is listed as an own note here. Each fact shows who recorded it when the audit trail has a record.",
+  }),
+  "memory.ownNotes.deleteAgent": msg({
+    id: "memory.ownNotes.deleteAgent",
+    message:
+      "Removing a fact here deletes it from shared memory. The agent's own notes, where it keeps any, are removed entirely only by deleting the agent, and that path is not available yet.",
+  }),
+  "memory.context.heading": msg({
+    id: "memory.context.heading",
+    message: "Conversation context",
+  }),
+  "memory.context.body": msg({
+    id: "memory.context.body",
+    message:
+      "Past chats can be looked up again, but they are context, not stored memory. They are not copied into the facts below.",
+  }),
+  "memory.context.searchLink": msg({
+    id: "memory.context.searchLink",
+    message: "Search past chats",
+  }),
+  "memory.filter.legend": msg({ id: "memory.filter.legend", message: "Filter facts" }),
+  "memory.filter.searchLabel": msg({
+    id: "memory.filter.searchLabel",
+    message: "Search facts",
+  }),
+  "memory.filter.searchPlaceholder": msg({
+    id: "memory.filter.searchPlaceholder",
+    message: "Text, topic, tag or ID",
+  }),
+  "memory.filter.kindLabel": msg({ id: "memory.filter.kindLabel", message: "Kind" }),
+  "memory.filter.trustLabel": msg({ id: "memory.filter.trustLabel", message: "Trust" }),
+  "memory.filter.statusLabel": msg({ id: "memory.filter.statusLabel", message: "Status" }),
+  "memory.filter.topicLabel": msg({
+    id: "memory.filter.topicLabel",
+    message: "Topic or tag",
+  }),
+  "memory.filter.all": msg({ id: "memory.filter.all", message: "All" }),
+  "memory.filter.noMatches": msg({
+    id: "memory.filter.noMatches",
+    message: "No loaded facts match these filters.",
+  }),
+  "memory.chain.supersedes": msg({ id: "memory.chain.supersedes", message: "Supersedes" }),
+  "memory.chain.supersededBy": msg({
+    id: "memory.chain.supersededBy",
+    message: "Superseded by",
+  }),
+  "memory.source.openChat": msg({
+    id: "memory.source.openChat",
+    message: "Open conversation",
+  }),
+  "memory.prune.heading": msg({ id: "memory.prune.heading", message: "Prune preview" }),
+  "memory.prune.preview": msg({
+    id: "memory.prune.preview",
+    message: "Preview prune candidates",
+  }),
+  "memory.prune.note": msg({
+    id: "memory.prune.note",
+    message: "Preview only — previewing does not delete facts. Pruning itself is done by the agent, with reasons shown here.",
+  }),
+  "memory.prune.empty": msg({ id: "memory.prune.empty", message: "No prune candidates." }),
+  "memory.prune.failed": msg({
+    id: "memory.prune.failed",
+    message: "Prune candidates could not be loaded.",
+  }),
+  "memory.shared.window": msg({
+    id: "memory.shared.window",
+    message: "The list below shows the newest loaded facts; older facts may not be loaded.",
+  }),
+  "memory.shared.externally": msg({
+    id: "memory.shared.externally",
+    message: "This store does not record when a fact was used outside your chats, so no fact is marked here for that.",
+  }),
+  "memory.filter.showingWindow": msg({
+    id: "memory.filter.showingWindow",
+    message: "Showing {shown} of {total} loaded facts. Only the newest facts are loaded; older ones may not appear.",
+  }),
+  "memory.filter.clear": msg({ id: "memory.filter.clear", message: "Clear filters" }),
+  "memory.chain.supersedesFact": msg({
+    id: "memory.chain.supersedesFact",
+    message: "Supersedes fact {id}: {excerpt}",
+  }),
+  "memory.chain.supersededByFact": msg({
+    id: "memory.chain.supersededByFact",
+    message: "Superseded by fact {id}: {excerpt}",
+  }),
+  "memory.jump.found": msg({
+    id: "memory.jump.found",
+    message: "Fact {id} is shown below: {excerpt}",
+  }),
+  "memory.jump.notFound": msg({
+    id: "memory.jump.notFound",
+    message: "That fact is not in the loaded facts.",
+  }),
+  "memory.prune.showing": msg({
+    id: "memory.prune.showing",
+    message: "Showing first {shown} of {total} candidates.",
+  }),
+  "memory.prune.announced": msg({
+    id: "memory.prune.announced",
+    message: "Prune preview finished: {count, plural, one {# candidate} other {# candidates}}.",
+  }),
+  "memory.prune.reason.expired": msg({ id: "memory.prune.reason.expired", message: "Expired" }),
+  "memory.prune.reason.superseded": msg({ id: "memory.prune.reason.superseded", message: "Superseded" }),
+  "memory.prune.reason.alreadyDeleted": msg({ id: "memory.prune.reason.alreadyDeleted", message: "Already deleted" }),
+  "memory.prune.reason.aged": msg({ id: "memory.prune.reason.aged", message: "Aged" }),
+  "memory.prune.reason.overBudget": msg({ id: "memory.prune.reason.overBudget", message: "Over budget" }),
+  "memory.prune.reason.unknown": msg({ id: "memory.prune.reason.unknown", message: "Unknown" }),
+  "memory.date.notRecorded": msg({ id: "memory.date.notRecorded", message: "Not recorded" }),
+  "memory.kind.preference": msg({ id: "memory.kind.preference", message: "Preference" }),
+  "memory.kind.profile": msg({ id: "memory.kind.profile", message: "Profile" }),
+  "memory.kind.project": msg({ id: "memory.kind.project", message: "Project" }),
+  "memory.kind.decision": msg({ id: "memory.kind.decision", message: "Decision" }),
+  "memory.kind.episode": msg({ id: "memory.kind.episode", message: "Episode" }),
+  "memory.kind.snippet": msg({ id: "memory.kind.snippet", message: "Snippet" }),
+  "memory.source.notRecorded": msg({ id: "memory.source.notRecorded", message: "Not recorded" }),
+  "memory.action.editFact": msg({ id: "memory.action.editFact", message: "Edit fact {id}" }),
+  "memory.action.deleteFact": msg({ id: "memory.action.deleteFact", message: "Delete fact {id}" }),
+  "memory.action.saveFact": msg({ id: "memory.action.saveFact", message: "Save fact {id}" }),
+  "memory.action.cancelEdit": msg({ id: "memory.action.cancelEdit", message: "Cancel editing fact {id}" }),
+  "memory.action.confirmDeleteFact": msg({ id: "memory.action.confirmDeleteFact", message: "Confirm deletion of fact {id}" }),
+  "memory.action.cancelDelete": msg({ id: "memory.action.cancelDelete", message: "Cancel deletion of fact {id}" }),
 } as const

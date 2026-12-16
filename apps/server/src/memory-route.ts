@@ -16,6 +16,9 @@ import { clientAddress } from "./middleware"
 import { MEMORY_STORE_FULL, MEMORY_STORE_FULL_MESSAGE, MemoryStoreFullError } from "./memory-files"
 import { createMemoryInvalidator } from "./memory-instructions"
 import type { MemoryInvalidator } from "./memory-instructions"
+import {
+  redactAuditForExport, redactFactForExport, redactIndexForExport,
+} from "./memory-model"
 import type { createMemoryStore } from "./memory-store"
 import { FixedWindowThrottle } from "./throttle"
 
@@ -33,6 +36,8 @@ export const PUBLIC_MEMORY_PATH = "/api/memory"
 export const MEMORY_BODY_MAX_BYTES = 1024 * 1024
 export const MEMORY_OP_LIMIT = 60
 export const MEMORY_OP_WINDOW_MS = 60_000
+/** Cap on prune-preview candidates returned to the owner surface. */
+export const PRUNE_PREVIEW_LIMIT = 200
 
 type MemoryStore = ReturnType<typeof createMemoryStore>
 type Checked<T> = { ok: true; value: T } | { ok: false; error: string }
@@ -297,15 +302,60 @@ export function registerMemoryRoutes(
   })
 
   // Registered before `/:id` so "export" cannot be read as a fact id.
+  // The export is windowed like every other read — the loaded current rows
+  // (newest 20,000 via `store.facts()`, superseded and deleted included)
+  // plus the 200-line audit tail and the stored index — and every exported
+  // string passes the broadened export-time detection in `memory-model`
+  // (which is deliberately wider than the write boundary's filter):
+  // secret-shaped text in a planted or legacy row is redacted, never
+  // dropped, and fact checksums are recomputed over the redacted rows.
   app.get(`${PUBLIC_MEMORY_PATH}/export`, (c) => {
     const payload = {
-      facts: store.facts(), audit: store.audit(), index: store.readIndex(),
+      facts: store.facts().map(redactFactForExport),
+      audit: store.audit().map(redactAuditForExport),
+      index: redactIndexForExport(store.readIndex()),
       exportedAt: new Date().toISOString(),
     }
     c.header("Content-Type", "application/json; charset=utf-8")
     c.header("Content-Disposition", 'attachment; filename="openchat-memory.json"')
     c.header("X-Content-Type-Options", "nosniff")
     return c.body(JSON.stringify(payload, null, 2))
+  })
+
+  // Dry-run prune preview (#74): the owner can see the ranked candidates
+  // with their reasons, but pruning itself stays agent-invoked through the
+  // internal op. `dryRun` is fixed server-side; this route applies nothing
+  // and writes nothing itself (the shared store read may still log its
+  // pre-existing corrupt-line audit notice, exactly like every other read).
+  // The candidate list is capped so a huge store cannot produce an unbounded
+  // response; `candidatesTotal`/`truncated` carry the full count.
+  app.post(`${PUBLIC_MEMORY_PATH}/prune-preview`, async (c) => {
+    const body = await readJson(c)
+    if (body === BODY_TOO_LARGE) return payloadTooLarge(c)
+    if (body === INVALID_JSON) return jsonError(c, 400, "invalid_request", "Invalid JSON body")
+    const record = body ?? {}
+    if (!isRecord(record)) return jsonError(c, 400, "invalid_request", INVALID_BODY_MESSAGE)
+    for (const key of Object.keys(record)) {
+      if (key !== "superseded" && key !== "maxAgeDays") {
+        return jsonError(c, 400, "invalid_request", `unknown field: ${key}`)
+      }
+    }
+    const error = checkBool(record, "superseded", false)
+      ?? checkInt(record, "maxAgeDays", 1, 36500, false)
+    if (error) return jsonError(c, 400, "invalid_request", error)
+    const { candidates } = store.prune(
+      {
+        dryRun: true,
+        superseded: record.superseded === true,
+        ...(typeof record.maxAgeDays === "number" ? { maxAgeDays: record.maxAgeDays } : {}),
+      },
+      actor(c),
+    )
+    return c.json({
+      candidates: candidates.slice(0, PRUNE_PREVIEW_LIMIT),
+      candidatesTotal: candidates.length,
+      truncated: candidates.length > PRUNE_PREVIEW_LIMIT,
+    })
   })
 
   app.patch(`${PUBLIC_MEMORY_PATH}/:id`, async (c) => {

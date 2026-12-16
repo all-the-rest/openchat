@@ -104,6 +104,130 @@ export function buildFact(input: MemoryWriteInput, id: string, at: number): Memo
   return { ...base, checksum: digest(base) }
 }
 
+/** Placeholder stamped over secret-like stored text in exports (issue #74). */
+export const EXPORT_REDACTED = "[redacted]"
+
+/**
+ * Export-time secret detection (issue #74 fix round). Deliberately broader
+ * than the write boundary's `SECRET` above, and export-only: over-redaction
+ * of the owner's downloadable copy is fail-safe, under-redaction is a leak.
+ * Pattern set:
+ * - loose keywords with NO leading word boundary and optional trailing word
+ *   chars, so underscore-joined env names also match: `REFRESH_TOKEN=…`,
+ *   `AWS_SECRET_ACCESS_KEY=…`, `my_api_key=…`, `db_password=…`, `_password=…`,
+ *   `mypassword123`, and "the refresh_token is …" in prose (a leading `\b`
+ *   misses every form where the keyword follows a word char such as `_`);
+ * - canonical token shapes: `sk-…`, GitHub `ghp_/gho_/ghs_/github_pat_…`,
+ *   AWS `AKIA[0-9A-Z]{16}`, Slack `xox[baprs]-…`, Google `AIza…{35}`, JWTs
+ *   (`eyJ….….…`), and PEM `-----BEGIN … PRIVATE KEY` headers (any case,
+ *   optional `BLOCK` suffix such as `PGP PRIVATE KEY BLOCK`).
+ *
+ * Residual limits (documented, accepted): this is pattern matching, not
+ * entropy analysis — bare base64/high-entropy blobs indistinguishable from
+ * hashes or ids are NOT redacted; unicode homoglyph or zero-width
+ * insertions inside a keyword evade matching; canonical shapes below the
+ * minimum lengths above (`sk-` < 8 chars, `ghp_` < 20, `xox[baprs]-` < 10;
+ * `AIza` with fewer than 35 trailing chars is not matched, while longer
+ * suffixes still match — the first-35 substring anchors, the whole field
+ * redacts, fail-safe). Detection guarantees only
+ * that strings matching these patterns are redacted, not that no secret of
+ * any shape survives.
+ */
+const EXPORT_SECRET = new RegExp(
+  [
+    String.raw`(?:password|passphrase|api[ _-]?key|access[ _-]?token|client[ _-]?secret|private[ _-]?key|bearer|tokens?|credentials?|secrets?)[\w-]*`,
+    String.raw`sk[_-][A-Za-z0-9_-]{8,}`,
+    String.raw`gh[pousr]_[A-Za-z0-9]{20,}`,
+    String.raw`github_pat_[A-Za-z0-9_]{20,}`,
+    String.raw`AKIA[0-9A-Z]{16}`,
+    String.raw`xox[baprs]-[A-Za-z0-9-]{10,}`,
+    String.raw`AIza[0-9A-Za-z_-]{35}`,
+    String.raw`eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+`,
+    String.raw`-----BEGIN[\sA-Z]*PRIVATE KEY`,
+  ].join("|"),
+  "i",
+)
+
+/**
+ * Whether a stored string matches the export-time secret detection above.
+ * The write boundary rejects some of these shapes, but bare canonical tokens
+ * and planted/legacy rows bypass it; the export redacts those rows instead
+ * of dropping them.
+ */
+export function isSecretLike(value: string): boolean {
+  return EXPORT_SECRET.test(value)
+}
+
+export function redactSecretLike(value: string): string {
+  return isSecretLike(value) ? EXPORT_REDACTED : value
+}
+
+/**
+ * Recursive export redaction over a whole exported object: every string
+ * value and object key passes the detection, containers recurse, everything
+ * else (numbers, booleans, null) carries no words and passes through. This
+ * also keeps a malformed planted row (e.g. a non-string tag) from crashing
+ * the export — non-strings never reach the string filter.
+ */
+function redactValue(value: unknown): unknown {
+  if (typeof value === "string") return redactSecretLike(value)
+  if (Array.isArray(value)) return value.map(redactValue)
+  if (isObject(value)) {
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [redactSecretLike(key), redactValue(item)]),
+    )
+  }
+  return value
+}
+
+/**
+ * Export copy of one fact: every string in the row (ids and vocab fields
+ * included — normally server-generated, planted rows covered) is scanned,
+ * and the checksum is **recomputed over the redacted row**. Keeping the
+ * original checksum would let anyone verify a guessed secret against the
+ * export (an offline oracle) and would not verify over the exported text.
+ */
+export function redactFactForExport(fact: MemoryFact): MemoryFact {
+  const { checksum: _original, ...rest } = fact
+  const redacted = redactValue(rest) as Omit<MemoryFact, "checksum">
+  return { ...redacted, checksum: digest(redacted) }
+}
+
+/** Export copy of one audit entry: the whole entry is scanned recursively. */
+export function redactAuditForExport(entry: MemoryAuditEntry): MemoryAuditEntry {
+  return redactValue(entry) as MemoryAuditEntry
+}
+
+// Case-insensitive with optional BLOCK suffix and any-whitespace
+// separators (spaces or tabs): covers `PGP PRIVATE KEY BLOCK`, `RSA
+// PRIVATE KEY`, lowercase `begin private key`, and tab-separated variants
+// — a case-sensitive, space-only, or dash-anchored pattern leaks those bodies.
+const PEM_BEGIN = /-----BEGIN[\sA-Z]*PRIVATE KEY/i
+const PEM_END = /-----END[\sA-Z]*PRIVATE KEY/i
+
+/**
+ * Export copy of the push layer: a secret-like line becomes one placeholder,
+ * and a PEM block is redacted across its whole BEGIN..END span (its body
+ * lines carry no keywords, so per-line detection alone would leak them).
+ */
+export function redactIndexForExport(index: string): string {
+  const out: string[] = []
+  let inPem = false
+  for (const line of index.split("\n")) {
+    if (inPem) {
+      if (PEM_END.test(line)) inPem = false
+      continue
+    }
+    if (PEM_BEGIN.test(line)) {
+      out.push("- [redacted]")
+      inPem = !PEM_END.test(line)
+      continue
+    }
+    out.push(isSecretLike(line) ? "- [redacted]" : line)
+  }
+  return out.join("\n")
+}
+
 /** Returns the first violated boundary rule, or `null`. */
 export function validateInput(input: unknown): string | null {
   if (!isObject(input)) return "input must be an object"
