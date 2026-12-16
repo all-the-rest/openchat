@@ -15,6 +15,12 @@ const STATUS_KEYS: Record<ScheduleStatus, MessageKey> = {
   done: "tasks.status.done",
 }
 
+/** Post-commit focus intention recorded at settle; afterDelete carries
+ * the pre-delete successor row (or the section heading as fallback). */
+type PendingFocus =
+  | { kind: "action" | "delete-confirm" | "delete"; scheduleID: string }
+  | { kind: "afterDelete"; nextID: string | null }
+
 interface ScheduleListProps {
   sessions: readonly SessionInfo[]
   schedules: readonly Schedule[]
@@ -31,10 +37,13 @@ export function ScheduleList({ sessions, schedules, stale, onChanged }: Schedule
   const [confirmID, setConfirmID] = useState<string | null>(null)
   const [banner, setBanner] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
+  const [pendingFocus, setPendingFocus] = useState<PendingFocus | null>(null)
   const actionRefs = useRef(new Map<string, HTMLButtonElement | null>())
   const deleteRefs = useRef(new Map<string, HTMLButtonElement | null>())
+  const deleteConfirmRefs = useRef(new Map<string, HTMLButtonElement | null>())
   const deleteCancelRefs = useRef(new Map<string, HTMLButtonElement | null>())
   const headingRef = useRef<HTMLHeadingElement | null>(null)
+  const noticeRef = useRef<HTMLParagraphElement | null>(null)
 
   // Entering delete-confirm focuses its safe choice: Cancel (title-labelled).
   useEffect(() => {
@@ -44,35 +53,59 @@ export function ScheduleList({ sessions, schedules, stale, onChanged }: Schedule
   const statusLabel = (schedule: Schedule) =>
     t((STATUS_KEYS as Partial<Record<string, MessageKey>>)[schedule.status] ?? "tasks.status.unknown")
 
-  const focusAfterDelete = (index: number) => {
-    const next = schedules[index + 1]
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        if (next) deleteRefs.current.get(next.id)?.focus()
-        else headingRef.current?.focus()
-      }),
-    )
-  }
+  // Post-commit settle restore (instructions-editor pattern, no rAF): a
+  // settle only records the intention; this effect acts after the
+  // busy=false commit, displaced-only (<body>/null or the notice the busy
+  // start parked focus on) — never stealing focus placed elsewhere.
+  useEffect(() => {
+    if (!pendingFocus || busyID !== null) return
+    setPendingFocus(null)
+    const active = document.activeElement
+    const displaced =
+      active === null || active === document.body || active === noticeRef.current
+    if (!displaced) return
+    if (pendingFocus.kind === "afterDelete") {
+      if (pendingFocus.nextID) deleteRefs.current.get(pendingFocus.nextID)?.focus()
+      else headingRef.current?.focus()
+    } else if (pendingFocus.kind === "action")
+      actionRefs.current.get(pendingFocus.scheduleID)?.focus()
+    else if (pendingFocus.kind === "delete-confirm")
+      deleteConfirmRefs.current.get(pendingFocus.scheduleID)?.focus()
+    else deleteRefs.current.get(pendingFocus.scheduleID)?.focus()
+  }, [pendingFocus, busyID])
 
   const changeSchedule = async (action: "pause" | "resume" | "delete", schedule: Schedule) => {
     if (busyID !== null) return
     const index = schedules.findIndex((row) => row.id === schedule.id)
+    // Busy disables the invoker, which would drop focus to <body>: park it
+    // on the always-mounted notice region first (settle restores below).
+    noticeRef.current?.focus()
     setBusyID(schedule.id)
     setBanner(null)
     setNotice(null)
+    let failed = false
+    let succeeded = false
     try {
       if (action === "pause") await api.pauseSchedule(schedule.id)
       else if (action === "resume") await api.resumeSchedule(schedule.id)
       else await api.deleteSchedule(schedule.id)
       setConfirmID(null)
       if (action === "delete") setNotice(t("tasks.action.deleted", { title: schedule.title }))
+      succeeded = true
       await onChanged()
-      if (action === "delete") focusAfterDelete(index)
-      else requestAnimationFrame(() => actionRefs.current.get(schedule.id)?.focus())
     } catch {
+      failed = true
       setBanner(t("tasks.action.failed"))
     } finally {
       setBusyID(null)
+      if (failed)
+        setPendingFocus({
+          kind: action === "delete" ? "delete-confirm" : "action",
+          scheduleID: schedule.id,
+        })
+      else if (succeeded && action === "delete")
+        setPendingFocus({ kind: "afterDelete", nextID: schedules[index + 1]?.id ?? null })
+      else if (succeeded) setPendingFocus({ kind: "action", scheduleID: schedule.id })
     }
   }
 
@@ -86,7 +119,7 @@ export function ScheduleList({ sessions, schedules, stale, onChanged }: Schedule
       </p>
 
       {banner ? <div className="mt-2"><ErrorBanner message={banner} onDismiss={() => setBanner(null)} /></div> : null}
-      <p role="status" aria-live="polite" data-testid="tasks-create-notice" className="mt-2 text-sm text-muted">
+      <p ref={noticeRef} tabIndex={-1} role="status" aria-live="polite" data-testid="tasks-create-notice" className="mt-2 text-sm text-muted">
         {notice ?? ""}
       </p>
 
@@ -202,6 +235,7 @@ export function ScheduleList({ sessions, schedules, stale, onChanged }: Schedule
                       <button
                         type="button"
                         data-testid="tasks-delete-confirm"
+                        ref={(node) => { deleteConfirmRefs.current.set(schedule.id, node) }}
                         disabled={busyID !== null}
                         onClick={() => void changeSchedule("delete", schedule)}
                         className="btn btn-error btn-xs min-w-0 max-w-full whitespace-normal break-words"
@@ -214,7 +248,7 @@ export function ScheduleList({ sessions, schedules, stale, onChanged }: Schedule
                         ref={(node) => { deleteCancelRefs.current.set(schedule.id, node) }}
                         onClick={() => {
                           setConfirmID(null)
-                          requestAnimationFrame(() => deleteRefs.current.get(schedule.id)?.focus())
+                          setPendingFocus({ kind: "delete", scheduleID: schedule.id })
                         }}
                         className="btn btn-ghost btn-xs min-w-0 max-w-full whitespace-normal break-words"
                       >

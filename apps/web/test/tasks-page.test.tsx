@@ -15,6 +15,7 @@ let schedules: Schedule[]
 let jobRows: BackgroundJob[]
 let failLoad: boolean
 let failAction: boolean
+let actionHold: Promise<void> | null
 let runRows: AutomationRun[]
 let runsHttpStatus: number
 let runsFailuresLeft: number
@@ -32,6 +33,7 @@ beforeEach(() => {
   jobRows = []
   failLoad = false
   failAction = false
+  actionHold = null
   runRows = seededRuns
   runsHttpStatus = 200
   runsFailuresLeft = 0
@@ -75,6 +77,7 @@ beforeEach(() => {
     }
     const actionMatch = /^\/api\/schedules\/([^/]+)\/(pause|resume)$/.exec(url)
     if (actionMatch && method === "POST") {
+      if (actionHold) await actionHold
       if (failAction) return json({ error: { code: "unavailable" } }, 400)
       schedules = schedules.map((row) =>
         row.id === actionMatch[1]
@@ -217,6 +220,32 @@ describe("/tasks page", () => {
     )
     expect(screen.queryAllByTestId("tasks-schedule")).toHaveLength(1)
     await waitFor(() => expect(within(second).getByTestId("tasks-delete")).toHaveFocus())
+  })
+
+  it("parks focus on the notice while a held pause is in flight, then restores Pause on failure", async () => {
+    sessions = [session]
+    schedules = [{ ...schedule }]
+    failAction = true
+    let release!: () => void
+    actionHold = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    renderPage()
+    const row = await screen.findByTestId("tasks-schedule")
+    const pause = within(row).getByTestId("tasks-pause")
+
+    // Synchronous dispatch: the pause is held in flight, so focus must sit
+    // on the parked notice — never dropped to <body> by the disabled button.
+    fireEvent.click(pause)
+    await waitFor(() => expect(screen.getByTestId("tasks-create-notice")).toHaveFocus())
+    expect(pause).toBeDisabled()
+
+    release()
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "The action failed. The schedule did not change.",
+    )
+    await waitFor(() => expect(pause).toHaveFocus())
+    expect(within(row).getByTestId("tasks-schedule-status")).toHaveTextContent("Active")
   })
 
   it("creates a schedule from the form", async () => {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react"
-import type { BackgroundJob, BackgroundJobStatus, SessionInfo } from "@openchat/contracts"
+import type { BackgroundJob, SessionInfo } from "@openchat/contracts"
 import { Link } from "react-router-dom"
 import { api } from "../api/client"
 import { ErrorBanner } from "../components/ErrorBanner"
@@ -8,7 +8,11 @@ import type { MessageKey } from "../i18n"
 import { useI18n, useT } from "../i18n/provider"
 import {
   ACTIVITY_GROUP_ORDER,
+  GROUP_KEYS,
+  KIND_KEYS,
+  STATUS_KEYS,
   groupActivityJobs,
+  jobAfterStopped,
   jobLabelNeedsSessionSuffix,
   taskSessionID,
   taskSteerSessionID,
@@ -17,29 +21,13 @@ import {
 import { formatWhen } from "./format"
 import { ActivitySteerControls } from "./ActivitySteerControls"
 
-const KIND_KEYS: Record<BackgroundJob["kind"], MessageKey> = {
-  shell: "tasks.kind.shell",
-  subagent: "tasks.kind.subagent",
-  image: "tasks.kind.image",
-}
-
-const STATUS_KEYS: Record<BackgroundJobStatus, MessageKey> = {
-  running: "tasks.status.running",
-  completed: "tasks.status.completed",
-  error: "tasks.status.error",
-  cancelled: "tasks.status.cancelled",
-}
-
-const GROUP_KEYS: Record<ActivityGroupID, MessageKey> = {
-  waiting: "tasks.activity.waiting",
-  running: "tasks.activity.runningGroup",
-  done: "tasks.activity.done",
-  failed: "tasks.activity.failed",
-}
-
 const NO_WAITING_SESSIONS: ReadonlySet<string> = new Set()
 type ControlKind = "toggle" | "stop" | "confirm" | "cancel" | "redirect" | "send"
-
+/** Post-commit focus intention recorded at settle; afterStop carries the
+ * pre-stop successor toggle (or its group heading as fallback). */
+type PendingFocus =
+  | { jobID: string; control: ControlKind }
+  | { jobID: string; control: "afterStop"; nextID: string | null; groupID: ActivityGroupID }
 interface ActivityListProps {
   jobs: readonly BackgroundJob[]
   sessions: readonly SessionInfo[]
@@ -70,6 +58,7 @@ export function ActivityList({ jobs, sessions, waitingSessionIDs, waitingKnown, 
   const [banner, setBanner] = useState<string | null>(null)
   const [notice, setNotice] = useState<string | null>(null)
   const [countAnnouncement, setCountAnnouncement] = useState("")
+  const [pendingFocus, setPendingFocus] = useState<PendingFocus | null>(null)
   const toggleRefs = useRef(new Map<string, HTMLButtonElement | null>())
   const stopRefs = useRef(new Map<string, HTMLButtonElement | null>())
   const confirmRefs = useRef(new Map<string, HTMLButtonElement | null>())
@@ -126,6 +115,27 @@ export function ActivityList({ jobs, sessions, waitingSessionIDs, waitingKnown, 
     }
   }
 
+  // Post-commit settle restore (instructions-editor pattern, no rAF): a
+  // settle only records the intention; this effect acts after the
+  // busy=false commit, displaced-only (<body>/null or the parked status
+  // notice). Declared before the poll-remount restore and clears its
+  // memory, so one mechanism wins per displacement.
+  useEffect(() => {
+    if (!pendingFocus || busyID !== null) return
+    setPendingFocus(null)
+    const active = document.activeElement
+    const displaced =
+      active === null || active === document.body || active === statusRef.current
+    if (!displaced) return
+    lastFocusRef.current = null
+    if (pendingFocus.control === "afterStop") {
+      if (pendingFocus.nextID) toggleRefs.current.get(pendingFocus.nextID)?.focus()
+      else headingRefs.current.get(pendingFocus.groupID)?.focus()
+      return
+    }
+    controlNode(pendingFocus.jobID, pendingFocus.control)?.focus()
+  }, [pendingFocus, busyID])
+
   // A silent poll can remount a focused row control (group move). Restore
   // that same control only when focus was displaced to <body> — never steal
   // focus the user has since placed elsewhere.
@@ -151,21 +161,6 @@ export function ActivityList({ jobs, sessions, waitingSessionIDs, waitingKnown, 
     if (jobID && control) lastFocusRef.current = { jobID, control }
   }
 
-  const focusAfterStop = (jobID: string) => {
-    const ordered = ACTIVITY_GROUP_ORDER.flatMap((groupID) => groups[groupID])
-    const index = ordered.findIndex((job) => job.id === jobID)
-    const next = index >= 0 ? ordered[index + 1] : undefined
-    requestAnimationFrame(() =>
-      requestAnimationFrame(() => {
-        if (next) toggleRefs.current.get(next.id)?.focus()
-        else {
-          const groupID = ACTIVITY_GROUP_ORDER.find((id) => groups[id].some((job) => job.id === jobID))
-          headingRefs.current.get(groupID ?? "running")?.focus()
-        }
-      }),
-    )
-  }
-
   const stopTask = async (job: BackgroundJob) => {
     const sessionID = taskSteerSessionID(job)
     if (sessionID === undefined || busyID !== null) return
@@ -186,8 +181,12 @@ export function ActivityList({ jobs, sessions, waitingSessionIDs, waitingKnown, 
       setBanner(t("tasks.activity.stopFailed", { title: jobLabel(job) }))
     } finally {
       setBusyID(null)
-      if (failed) requestAnimationFrame(() => confirmRefs.current.get(job.id)?.focus())
-      else if (succeeded) focusAfterStop(job.id)
+      if (failed) setPendingFocus({ jobID: job.id, control: "confirm" })
+      else if (succeeded) {
+        const groupID =
+          ACTIVITY_GROUP_ORDER.find((id) => groups[id].some((row) => row.id === job.id)) ?? "running"
+        setPendingFocus({ jobID: job.id, control: "afterStop", nextID: jobAfterStopped(groups, job.id), groupID })
+      }
     }
   }
 
@@ -211,8 +210,8 @@ export function ActivityList({ jobs, sessions, waitingSessionIDs, waitingKnown, 
       setBanner(t("tasks.activity.redirectFailed", { title: jobLabel(job) }))
     } finally {
       setBusyID(null)
-      if (failed) requestAnimationFrame(() => sendRefs.current.get(job.id)?.focus())
-      else if (succeeded) requestAnimationFrame(() => redirectRefs.current.get(job.id)?.focus())
+      if (failed) setPendingFocus({ jobID: job.id, control: "send" })
+      else if (succeeded) setPendingFocus({ jobID: job.id, control: "redirect" })
     }
   }
 
@@ -377,7 +376,7 @@ export function ActivityList({ jobs, sessions, waitingSessionIDs, waitingKnown, 
                           onStopConfirm={() => void stopTask(job)}
                           onStopCancel={() => {
                             setConfirmStopID(null)
-                            requestAnimationFrame(() => stopRefs.current.get(job.id)?.focus())
+                            setPendingFocus({ jobID: job.id, control: "stop" })
                           }}
                           onRedirectSend={() => void redirectTask(job)}
                           registerStop={(node) => { stopRefs.current.set(job.id, node) }}

@@ -1,4 +1,18 @@
-import type { BackgroundJob } from "@openchat/contracts"
+import type { BackgroundJob, BackgroundJobStatus } from "@openchat/contracts"
+import type { MessageKey } from "../i18n"
+
+export const KIND_KEYS: Record<BackgroundJob["kind"], MessageKey> = {
+  shell: "tasks.kind.shell",
+  subagent: "tasks.kind.subagent",
+  image: "tasks.kind.image",
+}
+
+export const STATUS_KEYS: Record<BackgroundJobStatus, MessageKey> = {
+  running: "tasks.status.running",
+  completed: "tasks.status.completed",
+  error: "tasks.status.error",
+  cancelled: "tasks.status.cancelled",
+}
 
 /**
  * Activity groups (#72) over the job states the backend actually supplies.
@@ -7,6 +21,13 @@ import type { BackgroundJob } from "@openchat/contracts"
  * that task's own child conversation.
  */
 export type ActivityGroupID = "waiting" | "running" | "done" | "failed"
+
+export const GROUP_KEYS: Record<ActivityGroupID, MessageKey> = {
+  waiting: "tasks.activity.waiting",
+  running: "tasks.activity.runningGroup",
+  done: "tasks.activity.done",
+  failed: "tasks.activity.failed",
+}
 
 export const ACTIVITY_GROUP_ORDER: readonly ActivityGroupID[] = [
   "waiting",
@@ -49,6 +70,19 @@ export function jobLabelNeedsSessionSuffix(job: BackgroundJob, jobs: readonly Ba
 export function orderJobs(jobs: readonly BackgroundJob[]): BackgroundJob[] {
   const running = (job: BackgroundJob) => (job.status === "running" ? 1 : 0)
   return [...jobs].sort((left, right) => running(right) - running(left) || right.started - left.started)
+}
+
+/**
+ * Where focus settles after a successful stop: the next row's toggle in
+ * group order, or null (the caller falls back to the group heading).
+ */
+export function jobAfterStopped(
+  groups: Record<ActivityGroupID, BackgroundJob[]>,
+  jobID: string,
+): string | null {
+  const ordered = ACTIVITY_GROUP_ORDER.flatMap((groupID) => groups[groupID])
+  const index = ordered.findIndex((job) => job.id === jobID)
+  return index >= 0 ? (ordered[index + 1]?.id ?? null) : null
 }
 
 export function groupActivityJobs(

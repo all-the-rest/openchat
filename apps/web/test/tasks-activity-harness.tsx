@@ -61,6 +61,7 @@ export const activityState = {
   failPermissions: false,
   failApps: false,
   failInterrupt: false,
+  interruptHold: null as Promise<void> | null,
   failPrompt: false,
   interrupted: [] as string[],
   prompted: [] as Array<{ sessionID: string; body: unknown }>,
@@ -120,6 +121,7 @@ export function resetActivityMock() {
   activityState.failPermissions = false
   activityState.failApps = false
   activityState.failInterrupt = false
+  activityState.interruptHold = null
   activityState.failPrompt = false
   activityState.interrupted = []
   activityState.prompted = []
@@ -203,6 +205,7 @@ export function resetActivityMock() {
     }
     const interruptMatch = /^\/api\/sessions\/([^/]+)\/interrupt$/.exec(url)
     if (interruptMatch && method === "POST") {
+      if (activityState.interruptHold) await activityState.interruptHold
       if (activityState.failInterrupt) return json({ error: { code: "unavailable" } }, 503)
       activityState.interrupted.push(decodeURIComponent(interruptMatch[1] ?? ""))
       return json({ ok: true })

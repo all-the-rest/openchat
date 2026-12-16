@@ -2,7 +2,7 @@ import type { BackgroundJob } from "@openchat/contracts"
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { groupActivityJobs, taskSteerSessionID } from "../src/tasks/activity"
+import { groupActivityJobs, jobAfterStopped, taskSteerSessionID } from "../src/tasks/activity"
 import {
   activityState,
   child,
@@ -31,6 +31,9 @@ describe("activity grouping (pure)", () => {
     expect(groups.running.map((job) => job.id)).toEqual(["job_run"])
     expect(groups.done.map((job) => job.id)).toEqual(["job_done"])
     expect(groups.failed.map((job) => job.id)).toEqual(["job_err"])
+    // Settle successor follows group order; the last row has none (heading).
+    expect(jobAfterStopped(groups, "job_wait")).toBe("job_run")
+    expect(jobAfterStopped(groups, "job_err")).toBeNull()
   })
 
   it("steers only running subagent tasks", () => {
@@ -172,6 +175,31 @@ describe("activity view", () => {
     await waitFor(() =>
       expect(within(waitingRow).getByTestId("tasks-activity-stop-confirm")).toHaveFocus(),
     )
+  })
+
+  it("parks focus on the notice while a held stop is in flight, then restores Confirm on failure", async () => {
+    const user = userEvent.setup()
+    activityState.failInterrupt = true
+    let release!: () => void
+    activityState.interruptHold = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    renderPage()
+    const waitingRow = within(
+      await screen.findByTestId("tasks-activity-group-waiting"),
+    ).getByTestId("tasks-job")
+    await user.click(within(waitingRow).getByTestId("tasks-activity-toggle"))
+    await user.click(within(waitingRow).getByTestId("tasks-activity-stop"))
+    const confirm = within(waitingRow).getByTestId("tasks-activity-stop-confirm")
+    // Synchronous dispatch: the stop is held in flight, so focus must sit
+    // on the parked notice — never dropped to <body> by the disabled button.
+    fireEvent.click(confirm)
+    await waitFor(() => expect(screen.getByTestId("tasks-activity-notice")).toHaveFocus())
+    expect(confirm).toBeDisabled()
+
+    release()
+    expect(await screen.findByRole("alert")).toHaveTextContent(/could not be stopped/)
+    await waitFor(() => expect(confirm).toHaveFocus())
   })
 
   it("scopes redirect drafts per job so a draft for A never sends to B", async () => {
