@@ -735,6 +735,26 @@ rendered Markdown/HTML (`:199-200`). This is an *override*, not the approval
 gate of option A — the fallback variant stays available on the same file
 format (`status: proposed`) without migration (`:267-269`).
 
+### 6.7.1 Three distinct memory-adjacent faces (2026-12-16, #68 spec slice)
+
+A live observation of the reference account (OBS-057) exposed three concepts
+that our UI copy and navigation must keep apart:
+
+- **Generated memory summary document** — a summary surface over memory: a
+  generating state, then a generated document with an overview plus topical
+  chapters, follow-up prompt buttons and a correction/reply box. It is derived
+  output, not the source of truth; without a generation backend the settings
+  dialog shows an honest unavailable state and fabricates nothing.
+- **Owner-browsable `/memory` archive (#49)** — the owner-editable truth defined
+  in §6.7, unchanged. A correction to the summary document does not directly
+  rewrite archive rows; owner edits keep the supersede history.
+- **Attachment storage** — uploaded files and images managed by category and
+  size in settings. This is attachment storage, not agent memory.
+
+The settings seats are specified in `docs/spec/07-settings-auth.md`; the
+distinction is a presentation/ownership rule and does not change the store,
+MCP tools, injection, lifecycle or staged L3 plan in this document.
+
 ### 6.8 Test strategy (fake backend first)
 
 Build against the fake backend before a real host

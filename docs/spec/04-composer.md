@@ -185,6 +185,42 @@ Our implementation:
   contract) holds from the crossing on — focus never drops to `<body>` on
   the remount.
 
+### Plugin attachments (proposed parity, OBS-059; #71/#69)
+
+The observed always-on-agent composer's plus menu adds a second group beside
+file/photo attachments: the account's installed plugins, each selectable as an
+attachment to the next message (paraphrased; no plugin names recorded).
+
+Our implementation:
+
+- Keep the shipped **Add files** action and existing rows; the plugin group is
+  additive, not a replacement. Only installed plugin entries the host can
+  actually attach are listed; no sample or catalogue plugins appear.
+- Selecting a plugin attaches it to the **next message only** as a visible,
+  keyboard-removable chip/state; it never sends the message immediately and
+  never invokes a tool at selection time. Removing it leaves the draft intact;
+  the next normal send carries the attachment through the prompt path.
+- This is gated by a named backend gap: `ChatBackend.listApps()` lists MCP
+  servers/skills, and `PromptInput` has no plugin-attachment field/part yet.
+  Until the port carries an attachable-plugin inventory and prompt attachment
+  part, the Plugins group is absent (or the specific entry is disabled with a
+  visible reason) rather than simulating attachment. The existing Add menu
+  no-dead-row rule applies unchanged.
+
+### Seeded composer text (proposed parity, OBS-053/OBS-054)
+
+The pet creation actions (in the customisation dialog and `/settings/pets`)
+do not generate or save anything on click. They seed the active composer with
+our own localized, owner-editable prompt (for example
+`companion.pets.createPrompt`, spec 02), focusing the composer for editing.
+
+- The seeded text is ordinary draft text: the owner may edit, replace or clear
+  it, and existing draft persistence rules apply to the resulting draft.
+- It is never auto-sent. Nothing is generated, sent, shaped into a pet or saved
+  until the owner explicitly sends a message; cancelling/closing before send
+  leaves no pet record. This is text-only and works without a pet-storage
+  backend.
+
 ## Tool menu
 
 - Entries reflect actual availability (MCP status, provider support).
