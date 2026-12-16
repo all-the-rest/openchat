@@ -4118,6 +4118,11 @@ msgid "memory.shared.heading"
 msgstr "Shared memory"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "pwa.shareFilled"
+msgstr "Shared text added to your draft."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.kind.shell"
 msgstr "Shell"

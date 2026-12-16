@@ -5,6 +5,7 @@ import {
   SHARE_TEXT_LIMIT,
   SHARE_TITLE_LIMIT,
   SHARE_TOTAL_LIMIT,
+  SHARE_TRUNCATION_MARKER,
   SHARE_URL_LIMIT,
   capByCodePoints,
   composeSharedText,
@@ -66,21 +67,110 @@ describe("share composition (#86)", () => {
     const text = "x".repeat(SHARE_TEXT_LIMIT + 500)
     const url = `https://example.com/${"u".repeat(SHARE_URL_LIMIT)}`
     const composed = composeSharedText({ title, text, url })
+    // The total bound is hard and includes the truncation marker.
     expect(points(composed)).toBe(SHARE_TOTAL_LIMIT)
+    expect(composed.endsWith(SHARE_TRUNCATION_MARKER)).toBe(true)
     // Title (capped) and its separator survive; the cut lands in the text.
     expect(composed.startsWith(`${"t".repeat(SHARE_TITLE_LIMIT)}\n\n`)).toBe(true)
 
-    expect(points(composeSharedText({ text }))).toBe(SHARE_TEXT_LIMIT)
-    expect(points(composeSharedText({ url }))).toBe(SHARE_URL_LIMIT)
-    expect(points(composeSharedText({ title }))).toBe(SHARE_TITLE_LIMIT)
+    // A field-only composition cut by its field cap ends with the single
+    // marker at field-cap + 1 code points (the NotFoundPage echo style).
+    const cappedText = composeSharedText({ text })
+    expect(points(cappedText)).toBe(SHARE_TEXT_LIMIT + 1)
+    expect(cappedText.endsWith(`x${SHARE_TRUNCATION_MARKER}`)).toBe(true)
+    const cappedUrl = composeSharedText({ url })
+    expect(points(cappedUrl)).toBe(SHARE_URL_LIMIT + 1)
+    expect(cappedUrl.endsWith(SHARE_TRUNCATION_MARKER)).toBe(true)
+    const cappedTitle = composeSharedText({ title })
+    expect(points(cappedTitle)).toBe(SHARE_TITLE_LIMIT + 1)
+    expect(cappedTitle.endsWith(SHARE_TRUNCATION_MARKER)).toBe(true)
+  })
+
+  it("marks truncation once at the total end, never per field, and leaves exact-fit fields unmarked", () => {
+    // Every field over its cap: exactly one marker, at the very end.
+    const title = "t".repeat(SHARE_TITLE_LIMIT + 1)
+    const text = "x".repeat(SHARE_TEXT_LIMIT + 1)
+    const url = `https://example.com/${"u".repeat(SHARE_URL_LIMIT)}`
+    const composed = composeSharedText({ title, text, url })
+    expect(composed.endsWith(SHARE_TRUNCATION_MARKER)).toBe(true)
+    expect(composed.split(SHARE_TRUNCATION_MARKER)).toHaveLength(2)
+    // The truncated title segment itself carries no marker mid-draft.
+    expect(composed.split("\n\n")[0]).toBe("t".repeat(SHARE_TITLE_LIMIT))
+
+    // Fields exactly at their caps are not truncated: no marker.
+    expect(composeSharedText({ text: "x".repeat(SHARE_TEXT_LIMIT) })).toBe(
+      "x".repeat(SHARE_TEXT_LIMIT),
+    )
+    expect(composeSharedText({ title: "t".repeat(SHARE_TITLE_LIMIT) })).toBe(
+      "t".repeat(SHARE_TITLE_LIMIT),
+    )
+
+    // Total-only truncation (no field over its cap) is marked too.
+    const totalOnly = composeSharedText({
+      title: "t".repeat(SHARE_TITLE_LIMIT),
+      text: "x".repeat(SHARE_TEXT_LIMIT),
+      url: `https://example.com/${"u".repeat(2000)}`,
+    })
+    expect(points(totalOnly)).toBe(SHARE_TOTAL_LIMIT)
+    expect(totalOnly.endsWith(SHARE_TRUNCATION_MARKER)).toBe(true)
+  })
+
+  it("drops a url still contained in the capped text, so no duplicate or marker is resurrected", () => {
+    // The url exceeds its own cap but sits wholly inside the capped
+    // text: dedup on the capped parts drops it, and the dropped field
+    // does not count as a truncation — no marker, no duplicate.
+    const url = `https://example.com/${"u".repeat(SHARE_URL_LIMIT + 100)}`
+    const text = `read ${url} later`
+    expect(composeSharedText({ text, url })).toBe(text)
+
+    // A title identical to the text is dropped: the kept text alone
+    // is untruncated here, so no marker despite the title length.
+    const same = "s".repeat(SHARE_TITLE_LIMIT + 100)
+    expect(composeSharedText({ title: same, text: same })).toBe(same)
+  })
+
+  it("keeps a url that only sat beyond the capped text, as its own block", () => {
+    // Reviewer probe: text longer than its cap with the url in the
+    // truncated tail. Dedup on the uncapped text used to drop the
+    // url silently; decided on the capped text it is appended.
+    const url = "https://example.com/story"
+    const text = `${"x".repeat(SHARE_TEXT_LIMIT + 10)}${url}`
+    const composed = composeSharedText({ text, url })
+    expect(composed).toBe(
+      `${"x".repeat(SHARE_TEXT_LIMIT)}\n\n${url}${SHARE_TRUNCATION_MARKER}`,
+    )
+    expect(composed).toContain(url)
+  })
+
+  it("appends a url straddling the text cap instead of losing its tail", () => {
+    const url = "https://example.com/story"
+    const text = `${"x".repeat(SHARE_TEXT_LIMIT - 5)}${url}`
+    const composed = composeSharedText({ text, url })
+    // Only the url's first 5 points survive in the capped text; the
+    // full url still lands as its own block (bounded repetition of
+    // that prefix, never loss), with the end marker after it.
+    expect(composed).toBe(
+      `${"x".repeat(SHARE_TEXT_LIMIT - 5)}${url.slice(0, 5)}\n\n${url}${SHARE_TRUNCATION_MARKER}`,
+    )
+  })
+
+  it("keeps a url that only sat beyond the capped title, and dedups one inside it", () => {
+    const url = "https://example.com/story"
+    const title = `${"t".repeat(SHARE_TITLE_LIMIT + 10)}${url}`
+    expect(composeSharedText({ title, url })).toBe(
+      `${"t".repeat(SHARE_TITLE_LIMIT)}\n\n${url}${SHARE_TRUNCATION_MARKER}`,
+    )
+    // Within the capped title the dedup is unchanged.
+    expect(composeSharedText({ title: `See ${url}`, url })).toBe(`See ${url}`)
   })
 
   it("truncates by code point, so a surrogate pair at the boundary is never split", () => {
     const emoji = "😀" // one code point, two UTF-16 units
     const text = `${"a".repeat(SHARE_TEXT_LIMIT - 1)}${emoji}tail`
     const composed = composeSharedText({ text })
-    expect(points(composed)).toBe(SHARE_TEXT_LIMIT)
-    expect(composed.endsWith(emoji)).toBe(true)
+    // The emoji survives whole at the cut; only the marker follows it.
+    expect(points(composed)).toBe(SHARE_TEXT_LIMIT + 1)
+    expect(composed.endsWith(`${emoji}${SHARE_TRUNCATION_MARKER}`)).toBe(true)
     expect(capByCodePoints(`ab${emoji}cd`, 3)).toBe(`ab${emoji}`)
   })
 })
@@ -107,12 +197,46 @@ describe("share query parsing (#86)", () => {
   })
 })
 
+describe("malformed share query input (#86)", () => {
+  // WHATWG URLSearchParams decoding never throws: a bad percent
+  // escape stays literal, invalid UTF-8 bytes become U+FFFD. The
+  // caps then apply to the decoded string as usual (doc49 limits).
+  it.each([
+    ["a non-hex percent escape", "?text=%ZZ", "%ZZ"],
+    ["a non-hex percent escape inside text", "?text=a%ZZb", "a%ZZb"],
+    ["an invalid UTF-8 byte", "?text=%FF", "�"],
+    ["a truncated UTF-8 sequence", "?text=%C3%28", "�("],
+    ["the UTF-8 encoding of a lone surrogate", "?text=%ED%A0%80", "���"],
+  ])("does not throw on %s and composes the decoded form", (_label, search, expected) => {
+    expect(() => sharedTextFromSearch(search)).not.toThrow()
+    expect(sharedTextFromSearch(search)).toBe(expected)
+  })
+
+  it("holds the caps on a long run of invalid bytes", () => {
+    const search = `?text=${"%FF".repeat(SHARE_TEXT_LIMIT + 100)}`
+    expect(() => sharedTextFromSearch(search)).not.toThrow()
+    const composed = sharedTextFromSearch(search)
+    expect(points(composed)).toBe(SHARE_TEXT_LIMIT + 1)
+    expect(composed.endsWith(SHARE_TRUNCATION_MARKER)).toBe(true)
+    expect([...composed.slice(0, -1)].every((point) => point === "�")).toBe(true)
+  })
+
+  it("does not throw on a lone surrogate in the decoded input", () => {
+    expect(composeSharedText({ text: "\uD800tail" })).toBe("\uD800tail")
+  })
+})
+
 describe("share draft router state (#86)", () => {
   it("accepts a non-empty string draft and trims/bounds it", () => {
     expect(sharedDraftFromState({ sharedDraft: "  hello  " })).toBe("hello")
     const long = sharedDraftFromState({ sharedDraft: "x".repeat(SHARE_TOTAL_LIMIT + 100) })
     expect(long).not.toBeNull()
     expect(points(long ?? "")).toBe(SHARE_TOTAL_LIMIT)
+    // The defensive re-cap keeps the single trailing marker in-bound.
+    expect(long?.endsWith(SHARE_TRUNCATION_MARKER)).toBe(true)
+    // A legitimately composed (already bounded) draft passes through as-is.
+    const composed = composeSharedText({ text: "x".repeat(SHARE_TEXT_LIMIT + 10) })
+    expect(sharedDraftFromState({ sharedDraft: composed })).toBe(composed)
   })
 
   it.each([

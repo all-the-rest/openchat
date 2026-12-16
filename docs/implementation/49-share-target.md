@@ -70,9 +70,29 @@ Honest limits of the GET leg: the shared text travels in the URL of the
 initial navigation (browser history / any request logging sees it — the
 app then replaces the history entry, see below); very long shares are
 truncated by the sender/OS before we ever see them, and by our caps
-after. iOS Safari exposes neither share targets nor manifest shortcuts
-for home-screen web apps; on such platforms the entries simply never
-appear and the app is unaffected.
+after. The composed draft also persists in `sessionStorage` under the
+landing draft key (`openchat.draft.new`) until it is sent or the tab
+closes (sign-out does not clear drafts — the pre-existing,
+tab-scoped draft design), so shared text lives in tab storage for
+that span even though the URL/state copies are scrubbed. Malformed
+percent-encoding never throws: `URLSearchParams` decoding leaves a
+non-hex escape such as `%ZZ` literal and replaces invalid UTF-8 bytes
+(`%FF`, a truncated sequence, `%ED%A0%80`) with U+FFFD, and the caps
+apply to that decoded text (unit-pinned, including a long invalid run
+and a lone surrogate in the decoded input). Two cosmetic edges have
+**no behaviour change this wave**: JavaScript `trim()` does not strip
+zero-width space (U+200B) or NUL (U+0000), so a share consisting only
+of those composes to an invisible/NUL-containing draft. That text is
+draft-only in an editable textarea — visible for editing or deletion
+exactly like any other shared text, never navigated to or executed —
+so there is no security impact; a selective sanitizer for just these
+two code points was adjudicated against keeping the single `trim()`
+definition shared by parse/compose/state (a partial control-char rule
+would need its own adjudication for the remaining controls), and the
+edge is documented here instead. iOS Safari
+exposes neither share targets nor manifest shortcuts for home-screen
+web apps; on such platforms the entries simply never appear and the
+app is unaffected.
 
 ## What was built
 
@@ -89,6 +109,21 @@ appear and the app is unaffected.
   (`en`); there is no per-locale shortcut name, so installed shortcuts
   stay English whatever the in-app language is — same limitation as the
   existing manifest `name`/`description`.
+  **Stored-Code cohort:** the "New chat" shortcut URL is `/`, opened as
+  a fresh document load. `/` is wrapped by the pre-existing
+  `SurfaceHome` (`SurfaceProvider.tsx`): on a boot arrival, when a Code
+  host is configured and the stored surface is `code`, it replaces to
+  `/code`. Owners whose last surface was Code therefore land on the
+  Code surface from the shortcut — exactly the policy the manifest
+  `start_url: "/"` already had (parity, not a shortcut regression).
+  The route table was checked for an existing chat-forcing route: `/`
+  is the only new-chat route and it is the `SurfaceHome`-wrapped one,
+  so no route already forces the chat surface for a fresh `/` load
+  without inventing an alias; adjudicated **no behaviour change**
+  this wave. The share path is unaffected: `SharePage` reaches `/` by
+  client-side `Navigate` (a non-default location key), so the
+  `SurfaceHome` boot check does not fire and a shared draft lands on
+  the chat landing page even for the stored-Code cohort.
 - **Route** `GET /share` inside `ProtectedShell` (`App.tsx` →
   `SharePage`): composes the draft and redirects (replace) to `/` with
   the draft in router state. Empty/whitespace-only shares redirect to
@@ -99,6 +134,28 @@ appear and the app is unaffected.
   (`navigate("/", { replace: true })`), so the share params leave the
   history entry and a later refresh keeps the persisted draft instead
   of re-filling the share over the owner's edits.
+  The same effect also **clears the seed** (nonce-1 guarded only, so a
+  suggestion fill that replaced it first is untouched): passive
+  effects run child-before-parent, so the composer's fill effect has
+  already applied and persisted the seed when this parent effect
+  clears it, and the `sharedDraftRef` guard makes the StrictMode
+  double-effect a no-op the second time. The fill nonce source is an
+  independent ref (seed = 1, suggestions count on from there), so
+  clearing the seed to `null` cannot make the next suggestion reuse
+  nonce 1 and collide with the composer's applied guard. Later
+  remounts — e.g. the `FirstRunGate` cycling children → card →
+  children — therefore receive `null` and keep the persisted, possibly
+  edited, draft (unit-pinned gated-remount test). **Residuals, tracked
+  under #103** (the same `fillRequest` mechanism's original issue):
+  the suggestion producer still retains its last `fillRequest` across
+  a gate remount (unchanged here — this fix covers the share seed,
+  the second producer), and a reload while the first-run card shows
+  can still lose a share: if the card is already up at the seed's
+  first commit the composer is unmounted and never consumed or
+  persisted it, yet the parent effect scrubs and clears the seed
+  anyway, so the reload finds neither router state nor a persisted
+  draft. No unmounted-composer persistence mechanism was invented
+  this wave for that edge; it stays with #103.
 
 ## Composition rule (pinned by unit tests)
 
@@ -109,13 +166,31 @@ space), `composeSharedText` trims each field, then:
 1. **Order**: title, text, url — joined by a blank line (`\n\n`).
 2. **Title dedup**: a title identical to the text is dropped (the text
    carries it); a title merely contained in the text is kept.
-3. **URL dedup**: a url already a substring of the title or the text is
-   not repeated on its own line. Decided on the trimmed, uncapped
-   values, so truncating a long url cannot resurrect a duplicate.
+3. **URL dedup**: a url already a substring of the **capped** kept
+   title or text is not repeated on its own line. Dedup is decided on
+   the capped parts — before joining, and before the truncation
+   marker is placed at the very end — so a url that only sat beyond
+   a field cap, or straddled it, is appended as its own block
+   instead of vanishing with the truncated tail (the earlier
+   uncapped decision silently dropped exactly that case). Short
+   shares are unchanged; the trade-off is bounded repetition (a
+   straddling url's visible prefix may repeat), never loss. The
+   6000 total cap can still cut the tail of an appended block when
+   the joined draft exceeds it.
 4. **Caps** (code points, `[...str]` — a cut never splits a surrogate
    pair, and because capping happens on decoded strings the raw URL's
    percent-encoding is never sliced): title 200, text 4000, url 2048,
-   composed total 6000. All-empty input composes to `""`.
+   composed total 6000. All-empty input composes to `""`. Truncation
+   is never silent: when any cap cuts a kept field or the total, the
+   draft ends with a single trailing `…` marker (the bounded-echo
+   style of the not-found page) — once, at the end of the whole draft,
+   not per field. The marker counts toward the 6000 total bound (a
+   total-cut draft is 5999 points + `…`); a composition cut by a field
+   cap alone, still under the total, reaches that field cap + 1 for
+   the marker. Untruncated compositions carry no marker; the marker
+   is appended only after the capped-parts dedup (rule 3), so its
+   placement at the end cannot break that re-check, and a field
+   dropped by dedup never counts as truncated.
 
 ## Auth proof
 
@@ -157,6 +232,18 @@ a percent-encoded sequence — the one cut explicitly avoided.
   and `test/share-page.test.tsx` (`/share` → `/` fill with URL/state
   scrub, draft persisted, empty share, still editable, create never
   called). Neighbours re-run: landing-suggestions, login.
+  Carry-in pins (Step-4 Lows, same tree): capped-parts url dedup —
+  url beyond the text cap appended as its own block, url straddling
+  the text cap appended, title>cap variant (plus within-cap dedup
+  unchanged and the still-contained over-cap url dropped without a
+  marker); malformed-input no-throw pins (`%ZZ` literal, `%FF` /
+  truncated / `%ED%A0%80` → U+FFFD, caps hold on a long invalid run,
+  lone surrogate); share-page consume-once gated-remount pin
+  (edited persisted draft survives a `FirstRunGate` cycle — with an
+  explicit effect-settle before asserting, since the remounted
+  composer's fill effect is passive/post-paint), existing-sessions
+  fill pin, and a post-share suggestion tap pinning nonce
+  monotonicity after the seed clears.
 - E2E: `apps/web/e2e/pwa.spec.ts` extended — manifest-served
   `share_target`/`shortcuts` + shortcut icon fetch; authenticated share
   → composer draft, not sent; **unauthenticated share → login → return
@@ -176,6 +263,22 @@ a percent-encoded sequence — the one cut explicitly avoided.
   unit/component, +4 E2E). The fresh verifier pass also ran the
   pwa.spec.ts file green (7/7) and this doc's POST/files deferral is
   filed as #105.
+- Carry-in verification (same uncommitted tree, sequential):
+  targeted suites 78/78 (share-target, share-page, pwa-manifest,
+  landing-suggestions, login) plus composer 9/9; `lint-i18n` clean
+  (1133 messages in parity, 0 literals); `typecheck` clean across all
+  workspaces run sequentially; `git diff --check` clean; long-file
+  count 0; ratchet 4/4 PASS with the test-count baseline at 2820
+  (2805 → 2820 across the stacked rounds in this tree; this
+  carry-in contributes +8 declarations — capped-dedup/malformed in
+  share-target, sessions-existing + gated-remount in share-page).
+  E2E `pwa.spec.ts` re-run serially (workers=1) 8/8 against the
+  production build. The sessions-existing pin is unit-only by
+  adjudication: `LandingPage` renders `Composer` unconditionally
+  (modulo the `FirstRunGate`, which the session list cannot
+  influence — it feeds only `LandingSuggestions`), so the unit pin
+  plus that code trace covers the case an E2E extension would
+  duplicate.
 
 ## Deferrals and deviations
 
@@ -188,6 +291,13 @@ a percent-encoded sequence — the one cut explicitly avoided.
   cosmetic follow-up, not a correctness gap.
 - **Localized shortcut/manifest names** — platform limitation of the
   single-`lang` manifest (above), not a missing translation.
+- **Share-seed reload-while-gated edge** — if the first-run card is
+  already showing when the share seed's first commit runs, the
+  composer never consumed/persisted it and a reload loses the share
+  (scrubbed before persist, § Landing consumption). No
+  unmounted-composer persistence mechanism this wave; the edge class
+  stays tracked under #103, which also keeps the suggestion
+  producer's stale-refill edge.
 - **Manual device check still owed** (Chromium/Android): install the
   PWA, share text from another app into OpenChat (draft appears, not
   sent), long-press the home-screen icon (both shortcuts appear and

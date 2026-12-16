@@ -14,11 +14,23 @@
  * on the decoded strings by code point (`[...str]`), so a cut can never
  * split a surrogate pair or a percent-encoded byte sequence in the raw
  * URL: the raw `search`/`from` strings are never sliced.
+ *
+ * Truncation is never silent: when any cap cuts a kept field (or the
+ * total), the composed draft ends with a single `…` marker — the
+ * bounded-echo style of `NotFoundPage` — placed once, at the very end
+ * of the draft, rather than once per truncated field. The marker
+ * counts toward the 6000 total bound; a composition cut by a field cap
+ * alone (still under the total) may therefore reach that field cap
+ * plus the one-point marker, exactly as the not-found echo reaches
+ * 80 + `…`.
  */
 export const SHARE_TITLE_LIMIT = 200
 export const SHARE_TEXT_LIMIT = 4000
 export const SHARE_URL_LIMIT = 2048
 export const SHARE_TOTAL_LIMIT = 6000
+
+/** Single trailing marker appended once when any cap truncates the draft. */
+export const SHARE_TRUNCATION_MARKER = "…"
 
 export interface ShareTargetInput {
   title?: string | null
@@ -57,11 +69,24 @@ export function parseShareTarget(search: string): Required<ShareTargetInput> {
  * - order is title, text, url, joined by a blank line (`\n\n`);
  * - a title identical to the text is dropped (the text already carries
  *   it), but a title merely contained in the text is kept;
- * - a url already present as a substring of the title or the text is not
- *   repeated on its own line (dedup is decided on the trimmed, uncapped
- *   values, so truncating a long url cannot resurrect a duplicate);
- * - each part is then capped (see the limits above), joined, and the
- *   whole draft capped at `SHARE_TOTAL_LIMIT` code points;
+ * - a url already present as a substring of the *capped* kept title
+ *   or text is not repeated on its own line. Dedup is decided on the
+ *   capped parts — before joining, and before the truncation marker
+ *   is placed at the very end — so a url that only sat beyond a
+ *   field cap (or straddling it) is appended as its own block
+ *   instead of vanishing with the truncated tail. Short shares are
+ *   unaffected; the trade-off is bounded repetition (a straddling
+ *   url's visible prefix may repeat), never silent loss. The total
+ *   cap below can still cut the tail of an appended block when the
+ *   joined draft exceeds it;
+ * - each kept part is then capped (see the limits above), joined, and
+ *   the whole draft capped at `SHARE_TOTAL_LIMIT` code points;
+ * - if any cap cut a kept part or the total, the draft ends with one
+ *   `SHARE_TRUNCATION_MARKER` (see the bounds note): the marker is
+ *   appended only after the capped-parts dedup above, so its
+ *   placement at the end cannot break that re-check, a part dropped
+ *   by dedup never counts as truncated, and untruncated compositions
+ *   carry no marker;
  * - all-empty input composes to `""` (the caller redirects to the plain
  *   landing page instead of filling an empty draft).
  */
@@ -70,13 +95,39 @@ export function composeSharedText(input: ShareTargetInput): string {
   const text = trimmed(input.text)
   const url = trimmed(input.url)
 
+  let truncated = false
   const parts: string[] = []
-  if (title && title !== text) parts.push(capByCodePoints(title, SHARE_TITLE_LIMIT))
-  if (text) parts.push(capByCodePoints(text, SHARE_TEXT_LIMIT))
-  if (url && !title.includes(url) && !text.includes(url)) {
-    parts.push(capByCodePoints(url, SHARE_URL_LIMIT))
+  const pushCapped = (value: string, limit: number) => {
+    if ([...value].length > limit) truncated = true
+    parts.push(capByCodePoints(value, limit))
   }
-  return capByCodePoints(parts.join("\n\n"), SHARE_TOTAL_LIMIT)
+  // Cap the kept parts first: url dedup is decided on these capped
+  // values (see the rule above), and the truncation marker is only
+  // appended to the joined draft afterwards, at its very end.
+  const keepTitle = Boolean(title && title !== text)
+  const cappedTitle = keepTitle ? capByCodePoints(title, SHARE_TITLE_LIMIT) : ""
+  const cappedText = text ? capByCodePoints(text, SHARE_TEXT_LIMIT) : ""
+  if (keepTitle) {
+    if ([...title].length > SHARE_TITLE_LIMIT) truncated = true
+    parts.push(cappedTitle)
+  }
+  if (text) {
+    if ([...text].length > SHARE_TEXT_LIMIT) truncated = true
+    parts.push(cappedText)
+  }
+  if (url && !cappedTitle.includes(url) && !cappedText.includes(url)) {
+    pushCapped(url, SHARE_URL_LIMIT)
+  }
+  const joined = parts.join("\n\n")
+  const joinedPoints = [...joined]
+  if (joinedPoints.length > SHARE_TOTAL_LIMIT) truncated = true
+  if (!truncated) return joined
+  // One marker at the total end, inside the total bound: below the
+  // total it simply appends; at/over it, it replaces the cut point.
+  if (joinedPoints.length >= SHARE_TOTAL_LIMIT) {
+    return `${joinedPoints.slice(0, SHARE_TOTAL_LIMIT - 1).join("")}${SHARE_TRUNCATION_MARKER}`
+  }
+  return `${joined}${SHARE_TRUNCATION_MARKER}`
 }
 
 /** The full GET share-target pipeline: query string in, draft text out. */
@@ -88,12 +139,19 @@ export function sharedTextFromSearch(search: string): string {
  * Reads the composed draft carried in router state by the `/share`
  * redirect (state is `unknown`: anything but a non-empty string is
  * ignored). The value is re-capped defensively so a crafted history
- * state can never exceed the documented total bound.
+ * state can never exceed the documented total bound; an over-bound
+ * value keeps the single trailing truncation marker inside that
+ * bound. A legitimately composed draft (already bounded, marker
+ * included) passes through unchanged.
  */
 export function sharedDraftFromState(state: unknown): string | null {
   if (typeof state !== "object" || state === null) return null
   const draft = (state as { sharedDraft?: unknown }).sharedDraft
   if (typeof draft !== "string") return null
-  const bounded = capByCodePoints(draft.trim(), SHARE_TOTAL_LIMIT)
-  return bounded.length > 0 ? bounded : null
+  const trimmedDraft = draft.trim()
+  const draftPoints = [...trimmedDraft]
+  if (draftPoints.length <= SHARE_TOTAL_LIMIT) {
+    return trimmedDraft.length > 0 ? trimmedDraft : null
+  }
+  return `${draftPoints.slice(0, SHARE_TOTAL_LIMIT - 1).join("")}${SHARE_TRUNCATION_MARKER}`
 }

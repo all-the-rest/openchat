@@ -162,6 +162,9 @@ describe("landing suggestions", () => {
 
     await waitFor(() => expect(textarea()).toHaveValue("Plan the release"))
     expect(document.activeElement).toBe(textarea())
+    // The share-arrival announcement (#86) is keyed to the share handoff
+    // only: a suggestion fill must stay silent in the live region.
+    expect(screen.getByTestId("share-arrival-announcement").textContent).toBe("")
     expect(readDraft(NEW_DRAFT_KEY)).toBe("Plan the release")
     // Nothing was created or sent: the create call behind LandingPage's
     // send path was never invoked and we are still on the landing route.

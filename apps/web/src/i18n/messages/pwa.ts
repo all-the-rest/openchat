@@ -20,6 +20,10 @@ export const pwa = {
   // catalog parity only.
   "pwa.shortcutNewChat": msg({ id: "pwa.shortcutNewChat", message: "New chat" }),
   "pwa.shortcutSearch": msg({ id: "pwa.shortcutSearch", message: "Search" }),
+  // Share-arrival announcement (#86): polite live-region text the landing
+  // page sets only on the share handoff — never on suggestion fills,
+  // plain mounts or typed input.
+  "pwa.shareFilled": msg({ id: "pwa.shareFilled", message: "Shared text added to your draft." }),
 
   "offline.title": msg({ id: "offline.title", message: "You are offline" }),
   "offline.hint": msg({

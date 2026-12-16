@@ -30,15 +30,45 @@ export function LandingPage() {
   const [fillRequest, setFillRequest] = useState<{ text: string; nonce: number } | null>(() =>
     sharedDraftRef.current ? { text: sharedDraftRef.current, nonce: 1 } : null,
   )
+  // Monotonic fill nonce source, independent of the (soon-cleared)
+  // seed state below: the share seed consumes nonce 1, so suggestion
+  // fills keep counting from there even after the seed is cleared to
+  // null — reusing nonce 1 would collide with the composer's
+  // already-applied guard and silently drop the suggestion.
+  const fillNonceRef = useRef(sharedDraftRef.current ? 1 : 0)
+  // Share-arrival announcement (#86 a11y): set only by the scrub effect
+  // below when a share actually seeded the draft — suggestion fills go
+  // through `fillDraft` and never set it, so they stay silent. The
+  // region renders empty from the first paint and the text lands in a
+  // later commit, which is what makes assistive tech announce it; the
+  // caret/focus behaviour of the fill itself is unchanged.
+  const [shareArrived, setShareArrived] = useState(false)
 
   useEffect(() => {
     if (!sharedDraftRef.current) return
     sharedDraftRef.current = null
+    setShareArrived(true)
+    // Consume the seed exactly once (#103 mechanism, share producer):
+    // passive effects run child-before-parent, so the composer's fill
+    // effect has already applied (and persisted) the seed by the time
+    // this parent effect runs. Clearing nonce 1 here means a later
+    // remount (e.g. the FirstRunGate cycling children → card →
+    // children) receives null instead of re-applying the stale share
+    // over the persisted, possibly edited, draft. The ref guard above
+    // makes the StrictMode double-effect a no-op the second time, and
+    // the nonce guard leaves any suggestion fill that somehow
+    // replaced the seed first untouched. Residual: if the gate card
+    // is already up at this first commit the composer never consumed
+    // the seed, and a reload then loses the share (state already
+    // scrubbed, nothing persisted) — tracked under #103, see doc49.
+    setFillRequest((current) => (current?.nonce === 1 ? null : current))
     navigate("/", { replace: true })
   }, [navigate])
 
-  const fillDraft = (text: string) =>
-    setFillRequest((current) => ({ text, nonce: (current?.nonce ?? 0) + 1 }))
+  const fillDraft = (text: string) => {
+    fillNonceRef.current += 1
+    setFillRequest({ text, nonce: fillNonceRef.current })
+  }
 
   const send = async (text: string) => {
     setCreating(true)
@@ -85,6 +115,15 @@ export function LandingPage() {
             onSelect={fillDraft}
           />
         </FirstRunGate>
+
+        <span
+          role="status"
+          aria-live="polite"
+          data-testid="share-arrival-announcement"
+          className="sr-only"
+        >
+          {shareArrived ? t("pwa.shareFilled") : ""}
+        </span>
       </div>
     </div>
   )

@@ -143,6 +143,42 @@ test("empty share lands on the new-chat page with an empty draft (#86)", async (
   expect(external).toEqual([])
 })
 
+test("390px viewport: a long near-cap share lands intact as a draft, visible, without horizontal overflow (#86)", async ({
+  page,
+}) => {
+  const external = guardExternalRequests(page)
+  await page.goto("/")
+  await login(page)
+  await page.setViewportSize({ width: 390, height: 844 })
+
+  // Near every cap at once: title/text/url all over their field caps, so
+  // the composed draft is cut at the 6000 total with the single marker.
+  const title = "t".repeat(250)
+  const text = "x".repeat(4500)
+  const url = `https://example.com/${"u".repeat(2100)}`
+  const joined = `${"t".repeat(200)}\n\n${"x".repeat(4000)}\n\n${url.slice(0, 2048)}`
+  const expectedDraft = `${joined.slice(0, 5999)}…`
+  const query = new URLSearchParams({ title, text, url }).toString()
+
+  await page.goto(`/share?${query}`)
+  await expect(page).toHaveURL(/\/$/)
+  const composer = page.getByTestId("composer")
+  await expect(composer).toBeVisible()
+  await expect(composer).toHaveValue(expectedDraft)
+  // Arrival is announced politely; the draft is intact and unsent.
+  await expect(page.getByTestId("share-arrival-announcement")).toContainText(
+    "Shared text added to your draft.",
+  )
+  expect(new URL(page.url()).pathname).toBe("/")
+  await expect(page.getByTestId("send")).toBeEnabled()
+  const overflow = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    innerWidth: window.innerWidth,
+  }))
+  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth)
+  expect(external).toEqual([])
+})
+
 test("home-screen shortcut urls resolve to their routes (#86)", async ({ page }) => {
   const external = guardExternalRequests(page)
   await page.goto("/")
