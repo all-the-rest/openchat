@@ -190,4 +190,91 @@ describe("fake task store", () => {
     if (first) first.status = "cancelled"
     expect((await backend.listJobs())[0]?.status).toBe("running")
   })
+
+  it("settles only the interrupted session's running subagent jobs", async () => {
+    const backend = makeBackend([
+      {
+        id: "job_child",
+        sessionID: "ses_parent",
+        childSessionID: "ses_child",
+        kind: "subagent",
+        status: "running",
+        started: 500,
+        title: "Child work",
+      },
+      {
+        id: "job_hans",
+        sessionID: "ses_child",
+        kind: "subagent",
+        status: "running",
+        started: 600,
+        title: "Hans-shaped child",
+      },
+      {
+        id: "job_other",
+        sessionID: "ses_parent",
+        childSessionID: "ses_other",
+        kind: "subagent",
+        status: "running",
+        started: 700,
+        title: "Other",
+      },
+      {
+        id: "job_shell",
+        sessionID: "ses_child",
+        childSessionID: "ses_child",
+        kind: "shell",
+        status: "running",
+        started: 800,
+        title: "Shell",
+      },
+      {
+        id: "job_done",
+        sessionID: "ses_parent",
+        childSessionID: "ses_child",
+        kind: "subagent",
+        status: "completed",
+        started: 100,
+        finished: 200,
+        title: "Done",
+      },
+      {
+        id: "job_stopped",
+        sessionID: "ses_parent",
+        childSessionID: "ses_child",
+        kind: "subagent",
+        status: "cancelled",
+        started: 150,
+        finished: 250,
+        title: "Stopped",
+      },
+    ])
+    await backend.interrupt("ses_child")
+    const byID = new Map((await backend.listJobs()).map((job) => [job.id, job]))
+    expect(byID.get("job_child")).toMatchObject({ status: "cancelled", finished: 1_000 })
+    expect(byID.get("job_hans")).toMatchObject({ status: "cancelled", finished: 1_000 })
+    expect(byID.get("job_other")?.status).toBe("running")
+    expect(byID.get("job_other")?.finished).toBeUndefined()
+    expect(byID.get("job_shell")?.status).toBe("running")
+    expect(byID.get("job_done")).toMatchObject({ status: "completed", finished: 200 })
+    expect(byID.get("job_stopped")).toMatchObject({ status: "cancelled", finished: 250 })
+  })
+
+  it("never gives a settled job a finish time before its seeded start", async () => {
+    const backend = makeBackend([
+      {
+        id: "job_future",
+        sessionID: "ses_child",
+        childSessionID: "ses_child",
+        kind: "subagent",
+        status: "running",
+        started: 5_000,
+      },
+    ])
+    await backend.interrupt("ses_child")
+    expect((await backend.listJobs())[0]).toMatchObject({
+      status: "cancelled",
+      finished: 5_000,
+    })
+  })
 })

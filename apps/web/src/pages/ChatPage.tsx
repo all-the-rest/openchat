@@ -6,18 +6,19 @@ import { PausedBadge, useChatPause } from "../chat/useChatPause"
 import { useSurfaceOrNull } from "../code/SurfaceProvider"
 import { ChatComposerDock } from "../chat/ChatComposerDock"
 import { ChatHeaderActions } from "../chat/ChatHeaderActions"
+import { chatBannerMessage, chatStatusKey } from "../chat/chat-status"
 import { CompletionPickers } from "../chat/CompletionPicker"
 import { ContextMeter } from "../chat/ContextMeter"
 import { clearDraft } from "../chat/drafts"
 import { useForms } from "../chat/forms"
 import { usePermissions } from "../chat/permissions"
 import { useSessionSidePanel } from "../chat/useSessionSidePanel"
+import { useSubagentRuns } from "../chat/useSubagentRuns"
 import { UsagePanel } from "../chat/UsagePanel"
 import { useSessions } from "../chat/sessions"
 import { Transcript } from "../chat/Transcript"
 import { useChatSession } from "../chat/useChatSession"
 import { ChevronDownIcon } from "../components/icons"
-import type { MessageKey } from "../i18n"
 import { useT } from "../i18n/provider"
 import { useMediaQuery } from "../lib/useMediaQuery"
 import { useReportPaletteChat } from "../palette/current-chat"
@@ -55,6 +56,13 @@ const SessionSidePanelLoadError = lazy(() =>
 const SessionSidePanelView = lazy(() =>
   import("../chat/SessionSidePanel").then((module) => ({ default: module.SessionSidePanelView })),
 )
+/** Subagent rows/status panel ride their own chunk like ChatMenu (#93). */
+const SubagentRunList = lazy(() =>
+  import("../chat/SubagentRunList").then((module) => ({ default: module.SubagentRunList })),
+)
+const SubagentStatus = lazy(() =>
+  import("../chat/SubagentStatus").then((module) => ({ default: module.SubagentStatus })),
+)
 
 export function ChatPage() {
   const t = useT()
@@ -67,6 +75,7 @@ export function ChatPage() {
   const { applyPaused, pauseWithdrawn, pauseRetryAfter } = useChatPause(sessionId)
   const surface = useSurfaceOrNull()
   const chat = useChatSession(sessionId, sessions.some((entry) => entry.id === sessionId && entry.paused))
+  const subagents = useSubagentRuns(sessionId)
   const permission = usePermissions(sessionId)
   const forms = useForms(sessionId)
   const consumedFor = useRef<string | null>(null)
@@ -236,34 +245,11 @@ export function ChatPage() {
     [editing, chat.send, openBranch, sessionId, navigate],
   )
 
-  const statusKey: MessageKey = chat.queued
-    ? "chat.statusQueued"
-    : chat.submitting
-      ? "chat.statusSubmitting"
-      : chat.streaming
-        ? "chat.statusStreaming"
-        : chat.stopped || chat.lastAssistantStatus === "stopped"
-          ? "chat.statusStopped"
-          : chat.lastAssistantStatus === "error"
-            ? "chat.statusError"
-            : "chat.statusReady"
+  const statusKey = chatStatusKey(chat)
 
   const canRecover = !chat.loading && !chat.running
 
-  const bannerMessage =
-    chat.error === "sendPaused"
-      ? t("chat.pauseSendRefused")
-      : chat.error === "send"
-        ? t("chat.sendFailed")
-      : chat.error === "stop"
-        ? t("chat.stopFailed")
-        : chat.error === "cancel"
-          ? t("chat.cancelFailed")
-          : chat.error === "compact"
-            ? t("chat.compactFailed")
-            : branchError
-              ? t("chat.branchFailed")
-              : null
+  const bannerMessage = chatBannerMessage(chat.error, branchError, t)
 
   // Editing/branching forks the session; an active run is not a safe boundary yet.
   const canBranch = !chat.running && !chat.loading
@@ -346,6 +332,9 @@ export function ChatPage() {
               onUnarchive={unarchiveChat}
             />
           </Suspense>
+          <Suspense fallback={null}>
+            <SubagentStatus state={subagents} sessions={sessions} />
+          </Suspense>
         </header>
 
         <Suspense fallback={null}>
@@ -370,6 +359,11 @@ export function ChatPage() {
           onEditMessage={canBranch ? editMessage : undefined}
           onBranchMessage={canBranch ? branchMessage : undefined}
           branchCounts={branchCounts}
+          subagentRuns={
+            <Suspense fallback={null}>
+              <SubagentRunList jobs={subagents.jobs} sessions={sessions} sessionID={sessionId} />
+            </Suspense>
+          }
         />
 
         <ChatComposerDock

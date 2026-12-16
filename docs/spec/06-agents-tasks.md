@@ -7,6 +7,10 @@
 - Select a primary agent per session.
 - Subagents are started by the primary agent through the subagent tool; the UI
   shows parent/child sessions and their status.
+- Shipped (#93): a delegated subagent run appears in the parent transcript as
+  one collapsible row (status, title, duration, Open thread) and a top-bar
+  Status panel lists running subagents with Stop; see
+  [`implementation/51-subagent-runs.md`](../implementation/51-subagent-runs.md).
 - The UI never silently changes the agent.
 
 ## Companion lifecycle (proposed parity, OBS-051; #73)
@@ -56,7 +60,8 @@ delete. These are separate lifecycle acts; none silently stands in for another:
 
 **Spike required.** The 2.3.0 OpenAPI has no todo endpoint and the event union
 has no todo event; only an `experimental.todo` config flag is known. Until a
-spike proves a data source:
+spike proves a data source (#93 confirmed Hans currently exposes neither todo
+nor one-shot timer events; tracked as all-the-rest/hans#95):
 
 - Do not promise a live todo panel.
 - If the agent emits a plan as a tool call or text, render it as a normal tool

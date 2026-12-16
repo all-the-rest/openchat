@@ -233,6 +233,7 @@ export class FakeBackend extends FakeSessionLifecycle implements ChatBackend {
 
   async interrupt(sessionID: string): Promise<void> {
     this.runner.interrupt(sessionID)
+    this.settleInterruptedSubagentJobs(sessionID)
   }
 
   async listModels(): Promise<ModelInfo[]> { return this.integrations.models() }

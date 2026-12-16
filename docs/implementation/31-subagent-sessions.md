@@ -56,3 +56,8 @@ mapping), `apps/web/test/session-groups.test.ts` (grouping, orphan, grandchild,
 storage), `sidebar-subagents.test.tsx` (collapse default, keyboard toggle and
 `aria-expanded`, persisted remount, orphan badge), `chat-session.test.tsx`
 (back link), and `apps/web/e2e/subagents.spec.ts` (end-to-end with the fake).
+
+## Related
+
+In-transcript subagent run rows and the top-bar Status panel from #93 are
+documented in [`51-subagent-runs.md`](./51-subagent-runs.md).

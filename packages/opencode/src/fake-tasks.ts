@@ -234,6 +234,26 @@ export class FakeTaskStore {
       .map((job) => ({ ...job }))
   }
 
+  /**
+   * Interrupting a session settles its running subagent jobs to cancelled
+   * (the fake has no host job lifecycle events). A job belongs to the child
+   * session it names as `childSessionID`, or to `sessionID` on the Hans shape
+   * where no child id is reported. Shell/image and terminal rows stay intact.
+   */
+  settleInterruptedSubagentJobs(sessionID: string): void {
+    const now = this.taskClock()
+    for (const job of this.jobs) {
+      if (job.kind !== "subagent" || job.status !== "running") continue
+      const target =
+        job.childSessionID && job.childSessionID.length > 0
+          ? job.childSessionID
+          : job.sessionID
+      if (target !== sessionID) continue
+      job.status = "cancelled"
+      job.finished = Math.max(now, job.started)
+    }
+  }
+
   private require(id: string): StoredSchedule {
     const stored = this.schedules.get(id)
     if (!stored) throw new BackendError("not_found", `Unknown schedule: ${id}`)

@@ -1,5 +1,5 @@
 import type { CompactionNotice, Message } from "@openchat/contracts"
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
 import { ChatHero } from "../components/ChatHero"
 import { ArrowDownIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
@@ -26,6 +26,8 @@ export interface TranscriptProps {
   branchCounts?: ReadonlyMap<string, number>
   /** Deep link target: scrolls there and marks the message. */
   highlightMessageID?: string
+  /** Delegated subagent rows shown below the parent transcript (#93). */
+  subagentRuns?: ReactNode
 }
 
 const PIN_THRESHOLD = 64
@@ -44,6 +46,7 @@ export function Transcript({
   onBranchMessage,
   branchCounts,
   highlightMessageID,
+  subagentRuns,
 }: TranscriptProps) {
   const t = useT()
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -192,6 +195,7 @@ export function Transcript({
               />
             ))
           )}
+          {!loading && !failed ? subagentRuns : null}
           {!loading && !failed ? (
             <CompactionSections
               notices={compactions}

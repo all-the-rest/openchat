@@ -270,6 +270,31 @@ describe("task routes", () => {
     ])
   })
 
+  it("settles a running subagent job when its child session is interrupted", async () => {
+    const server = makeServer({ now: () => 5_000 })
+    const { cookie, id } = await seeded(server)
+    const created = await post(server, "/api/__fake/job", cookie, {
+      id: "job_child_stop",
+      sessionID: id,
+      childSessionID: "ses_child_stop",
+      kind: "subagent",
+      status: "running",
+      started: 1_000,
+      title: "Child task",
+    })
+    expect(created.status).toBe(201)
+
+    const stop = await post(server, "/api/sessions/ses_child_stop/interrupt", cookie)
+    expect(stop.status).toBe(200)
+    const jobs = await json<BackgroundJob[]>(
+      await server.app.request("/api/jobs", { headers: { cookie } }),
+    )
+    expect(jobs.find((job) => job.id === "job_child_stop")).toMatchObject({
+      status: "cancelled",
+      finished: 5_000,
+    })
+  })
+
   it("lists a schedule's runs (seeded synthetic history on the fake)", async () => {
     const server = makeServer()
     const { cookie, id } = await seeded(server)

@@ -5846,3 +5846,158 @@ msgstr "Deine Nachricht wartet, bis der aktuelle Lauf abgeschlossen ist."
 #: src/i18n/messages/apps.ts
 msgid "apps.error.sessionExpired"
 msgstr "Deine Sitzung ist abgelaufen. Melde dich erneut an."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.stopCancel"
+msgstr "Stoppen von {title} abbrechen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.stopConfirm"
+msgstr "Stoppen von {title} bestätigen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.status.completed"
+msgstr "Fertig"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.duration"
+msgstr "Dauer: {duration}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.status.error"
+msgstr "Fehlgeschlagen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.finished"
+msgstr "Beendet: {when}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.loading"
+msgstr "Subagenten-Status wird geladen…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.empty"
+msgstr "Es laufen keine Subagenten."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.openThread"
+msgstr "Thread öffnen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.openThreadFor"
+msgstr "Thread öffnen: {title}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.retry"
+msgstr "Subagenten-Status erneut laden"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.status.running"
+msgstr "Läuft"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.heading"
+msgstr "Laufende Subagenten"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.started"
+msgstr "Gestartet: {when}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.status"
+msgstr "Status"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.stop"
+msgstr "{title} stoppen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.stopRequested"
+msgstr "Stopp angefordert für {title}; warte darauf, dass der Host den Lauf abschließt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.stopNote"
+msgstr "Nur diesen Subagenten stoppen: sein aktueller Lauf wird jetzt unterbrochen. Das pausiert nicht den Chat und ändert keinen Zeitplan."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.stopRefreshFailed"
+msgstr "Stopp wurde gesendet, aber der Subagenten-Status konnte nicht aktualisiert werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.status.cancelled"
+msgstr "Gestoppt"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.stopped"
+msgstr "Gestoppt: {title}."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.stopping"
+msgstr "{title} wird gestoppt…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.genericTitle"
+msgstr "Subagenten-Lauf"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.toggle"
+msgstr "Subagenten-Lauf: {title}, {status}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.sectionLabel"
+msgstr "Subagenten-Läufe"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.panelLabel"
+msgstr "Status der Subagenten"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.unavailable"
+msgstr "Subagenten-Status ist derzeit nicht verfügbar."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.resultInThread"
+msgstr "Ergebnis und Antworten bleiben im Gespräch des Subagenten — öffne den Thread, um sie zu lesen."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.stopFailed"
+msgstr "Der Subagent konnte nicht gestoppt werden: {title}."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.stale"
+msgstr "Diese Subagenten-Zeilen sind möglicherweise veraltet — die letzte Aktualisierung ist fehlgeschlagen."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.subagents.status.unknown"
+msgstr "Unbekannter Status"
