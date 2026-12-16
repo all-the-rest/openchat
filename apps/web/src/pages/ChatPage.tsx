@@ -2,29 +2,24 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
 import { messageText, type Message } from "@openchat/contracts"
 import { api } from "../api/client"
-import { PausedBadge, PausedComposerHint, useChatPause } from "../chat/useChatPause"
+import { PausedBadge, useChatPause } from "../chat/useChatPause"
 import { useSurfaceOrNull } from "../code/SurfaceProvider"
-import { ChatFiles } from "../chat/ChatFiles"
+import { ChatComposerDock } from "../chat/ChatComposerDock"
 import { ChatHeaderActions } from "../chat/ChatHeaderActions"
 import { CompletionPickers } from "../chat/CompletionPicker"
-import { Composer } from "../chat/Composer"
-import { ConnectionNotice } from "../chat/ConnectionNotice"
 import { ContextMeter } from "../chat/ContextMeter"
 import { clearDraft } from "../chat/drafts"
 import { useForms } from "../chat/forms"
-import { PermissionCard } from "../chat/PermissionCard"
 import { usePermissions } from "../chat/permissions"
-import { QueuedTurns } from "../chat/QueuedTurns"
+import { useSessionSidePanel } from "../chat/useSessionSidePanel"
 import { UsagePanel } from "../chat/UsagePanel"
 import { useSessions } from "../chat/sessions"
 import { Transcript } from "../chat/Transcript"
 import { useChatSession } from "../chat/useChatSession"
-import { ErrorBanner } from "../components/ErrorBanner"
 import { ChevronDownIcon } from "../components/icons"
 import type { MessageKey } from "../i18n"
 import { useT } from "../i18n/provider"
 import { useMediaQuery } from "../lib/useMediaQuery"
-import { FirstRunGate } from "../onboarding/FirstRunGate"
 import { useReportPaletteChat } from "../palette/current-chat"
 
 interface ChatLocationState {
@@ -33,28 +28,38 @@ interface ChatLocationState {
 
 /** Matches Tailwind's `sm`; at and above it the header fits on one row. */
 const WIDE_QUERY = "(min-width: 640px)"
-
-/**
- * Question forms are rare, while the card's inputs are the largest single
- * addition to this route (FR-16). Its own chunk keeps ChatPage inside the
- * bundle contract; the transcript renders before it resolves.
- */
-const FormCard = lazy(() =>
-  import("../chat/FormCard").then((module) => ({ default: module.FormCard })),
-)
+/** 340px sidebar + 320px rail + 768px main cap: the open rail leaves the header full width at/above this. */
+const ROOMY_QUERY = "(min-width: 1428px)"
 
 /**
  * The session menu (rename/pin/archive/delete/export) is only needed after a
- * click on its trigger, so it rides its own chunk like `FormCard` above; the
- * trigger renders once it resolves.
+ * click on its trigger, so it rides its own chunk like the dock's `FormCard`;
+ * the trigger renders once it resolves.
  */
 const ChatMenu = lazy(() =>
   import("../chat/ChatMenu").then((module) => ({ default: module.ChatMenu })),
 )
 
+/**
+ * The side panel's toggle, error strip and rail/sheet view (MV-09) are only
+ * needed once the chat owns files, so they ride their own chunk like
+ * `ChatMenu` above; the hook stays static so the files read and the
+ * focus seats do not wait on it.
+ */
+const SessionSidePanelToggle = lazy(() =>
+  import("../chat/SessionSidePanel").then((module) => ({ default: module.SessionSidePanelToggle })),
+)
+const SessionSidePanelLoadError = lazy(() =>
+  import("../chat/SessionSidePanel").then((module) => ({ default: module.SessionSidePanelLoadError })),
+)
+const SessionSidePanelView = lazy(() =>
+  import("../chat/SessionSidePanel").then((module) => ({ default: module.SessionSidePanelView })),
+)
+
 export function ChatPage() {
   const t = useT()
   const wide = useMediaQuery(WIDE_QUERY)
+  const roomy = useMediaQuery(ROOMY_QUERY)
   const { sessionId = "", messageId } = useParams()
   const location = useLocation()
   const navigate = useNavigate()
@@ -67,6 +72,14 @@ export function ChatPage() {
   const consumedFor = useRef<string | null>(null)
   const [filesVersion, setFilesVersion] = useState(0)
   const refreshFiles = useCallback(() => setFilesVersion((value) => value + 1), [])
+  const headingRef = useRef<HTMLHeadingElement>(null)
+  // The side panel owns the files read; the heading is its focus fallback
+  // for when deleting the last file unmounts the toggle (MV-09).
+  const sidePanel = useSessionSidePanel({
+    sessionID: sessionId,
+    version: filesVersion,
+    fallbackRef: headingRef,
+  })
   const [editing, setEditing] = useState<{ messageID: string; text: string } | null>(null)
   const [branchError, setBranchError] = useState(false)
 
@@ -256,6 +269,9 @@ export function ChatPage() {
   const canBranch = !chat.running && !chat.loading
 
   // Same controls inline on desktop, behind the overflow trigger when narrow.
+  // The open rail squeezes the main column (364px at 1024px) the same way, so
+  // they take the overflow seat until 1428px restores the 768px cap (E2E-pinned).
+  const squeezedByRail = sidePanel.open && sidePanel.presentation === "rail" && !roomy
   const secondaryControls = (
     <>
       <ContextMeter usage={chat.usage} />
@@ -265,135 +281,119 @@ export function ChatPage() {
   )
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <header className="flex h-[52px] shrink-0 items-center gap-3 border-b border-subtle bg-app px-4">
-        <div className="min-w-0 flex-1">
-          {branchParent ? (
-            <Link
-              to={`/c/${branchParent.id}`}
-              data-testid="branch-parent-link"
-              className="flex min-w-0 items-center gap-1 text-xs text-muted hover:text-base-content"
+    <div className="flex min-h-0 flex-1">
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="flex h-[52px] shrink-0 items-center gap-3 border-b border-subtle bg-app px-4">
+          <div className="min-w-0 flex-1">
+            {branchParent ? (
+              <Link
+                to={`/c/${branchParent.id}`}
+                data-testid="branch-parent-link"
+                className="flex min-w-0 items-center gap-1 text-xs text-muted hover:text-base-content"
+              >
+                <ChevronDownIcon className="size-3 shrink-0 rotate-90" />
+                <span className="truncate">
+                  {t("session.branchOf", {
+                    title: branchParent.title || t("session.untitled"),
+                  })}
+                </span>
+              </Link>
+            ) : parent ? (
+              <Link
+                to={`/c/${parent.id}`}
+                data-testid="parent-link"
+                className="flex min-w-0 items-center gap-1 text-xs text-muted hover:text-base-content"
+              >
+                <ChevronDownIcon className="size-3 shrink-0 rotate-90" />
+                <span className="truncate">
+                  {t("session.backToParent", {
+                    title: parent.title || t("session.untitled"),
+                  })}
+                </span>
+              </Link>
+            ) : null}
+            <h1
+              ref={headingRef}
+              tabIndex={-1}
+              className="truncate text-lg font-semibold outline-none"
             >
-              <ChevronDownIcon className="size-3 shrink-0 rotate-90" />
-              <span className="truncate">
-                {t("session.branchOf", {
-                  title: branchParent.title || t("session.untitled"),
-                })}
-              </span>
-            </Link>
-          ) : parent ? (
-            <Link
-              to={`/c/${parent.id}`}
-              data-testid="parent-link"
-              className="flex min-w-0 items-center gap-1 text-xs text-muted hover:text-base-content"
-            >
-              <ChevronDownIcon className="size-3 shrink-0 rotate-90" />
-              <span className="truncate">
-                {t("session.backToParent", {
-                  title: parent.title || t("session.untitled"),
-                })}
-              </span>
-            </Link>
-          ) : null}
-          <h1 className="truncate text-lg font-semibold">{title}{session?.paused ? <PausedBadge /> : null}</h1>
-        </div>
-        {wide ? secondaryControls : <ChatHeaderActions>{secondaryControls}</ChatHeaderActions>}
-        <Suspense fallback={null}>
-          <ChatMenu
-            title={title}
-            created={session?.created}
-            messages={chat.messages}
-            onCompact={() => void chat.compactNow()}
-            compactDisabled={chat.running || chat.streaming}
-            onRename={renameChat}
-            onDelete={deleteChat}
-            pinned={session?.pinned ?? false}
-            pinSupported={surface?.serverMode !== "live"}
-            archived={session?.archived ?? false}
-            paused={session?.paused ?? false}
-            pauseSupported={surface?.serverMode !== "live" && !pauseWithdrawn}
-            pauseRetryAfter={pauseRetryAfter}
-            onSetPaused={applyPaused}
-            onSetPinned={setPinned}
-            onArchive={archiveChat}
-            onUnarchive={unarchiveChat}
-          />
-        </Suspense>
-      </header>
-
-      <ChatFiles sessionID={sessionId} version={filesVersion} />
-
-      <Transcript
-        messages={chat.messages}
-        loading={chat.loading}
-        failed={chat.error === "load"}
-        onRetry={() => void chat.reload()}
-        compactions={chat.compactions}
-        onRetryCompaction={(id) => void chat.retryCompaction(id)}
-        compactionDisabled={chat.running || chat.streaming}
-        highlightMessageID={messageId}
-        onContinue={canRecover ? () => void chat.continueRun() : undefined}
-        onRetryLast={
-          canRecover && chat.canRetry && chat.lastAssistantStatus === "error"
-            ? () => void chat.retryLast()
-            : undefined
-        }
-        onEditMessage={canBranch ? editMessage : undefined}
-        onBranchMessage={canBranch ? branchMessage : undefined}
-        branchCounts={branchCounts}
-      />
-
-      <div className="shrink-0 border-t border-subtle bg-app px-4 pb-3 pt-3">
-        <div className="mx-auto w-full max-w-[768px]">
-          <QueuedTurns
-            entries={chat.inbox}
-            onCancel={(messageID) => void chat.cancelQueued(messageID)}
-          />
-          <ConnectionNotice />
-          {bannerMessage ? (
-            <ErrorBanner
-              message={bannerMessage}
-              onDismiss={() => {
-                chat.clearError()
-                setBranchError(false)
-              }}
-            />
-          ) : null}
+              {title}
+              {session?.paused ? <PausedBadge /> : null}
+            </h1>
+          </div>
+          {wide && !squeezedByRail ? secondaryControls : <ChatHeaderActions>{secondaryControls}</ChatHeaderActions>}
           <Suspense fallback={null}>
-            {forms.forms.map((form) => (
-              <FormCard key={form.id} form={form} value={forms} />
-            ))}
+            <SessionSidePanelToggle panel={sidePanel} />
           </Suspense>
-          <PermissionCard value={permission} />
-          {session?.paused ? <PausedComposerHint /> : null}
-
-          <FirstRunGate>
-            <Composer
-              onSend={submit}
-              onStop={() => void chat.stop()}
-              running={chat.running}
-              disabled={permission.pending}
-              draftKey={sessionId}
-              sessionID={sessionId}
-              onAttachmentsChanged={refreshFiles}
-              edit={editing}
-              onCancelEdit={() => setEditing(null)}
+          <Suspense fallback={null}>
+            <ChatMenu
+              title={title}
+              created={session?.created}
+              messages={chat.messages}
+              onCompact={() => void chat.compactNow()}
+              compactDisabled={chat.running || chat.streaming}
+              onRename={renameChat}
+              onDelete={deleteChat}
+              pinned={session?.pinned ?? false}
+              pinSupported={surface?.serverMode !== "live"}
+              archived={session?.archived ?? false}
+              paused={session?.paused ?? false}
+              pauseSupported={surface?.serverMode !== "live" && !pauseWithdrawn}
+              pauseRetryAfter={pauseRetryAfter}
+              onSetPaused={applyPaused}
+              onSetPinned={setPinned}
+              onArchive={archiveChat}
+              onUnarchive={unarchiveChat}
             />
-          </FirstRunGate>
+          </Suspense>
+        </header>
 
-          <p
-            role="status"
-            aria-live="polite"
-            data-testid="chat-status"
-            className="mt-1 px-2 text-xs text-muted"
-          >
-            {t(statusKey)}
-          </p>
-          {chat.queued ? (
-            <p className="px-2 text-xs text-muted">{t("chat.queuedHint")}</p>
-          ) : null}
-        </div>
+        <Suspense fallback={null}>
+          <SessionSidePanelLoadError panel={sidePanel} />
+        </Suspense>
+
+        <Transcript
+          messages={chat.messages}
+          loading={chat.loading}
+          failed={chat.error === "load"}
+          onRetry={() => void chat.reload()}
+          compactions={chat.compactions}
+          onRetryCompaction={(id) => void chat.retryCompaction(id)}
+          compactionDisabled={chat.running || chat.streaming}
+          highlightMessageID={messageId}
+          onContinue={canRecover ? () => void chat.continueRun() : undefined}
+          onRetryLast={
+            canRecover && chat.canRetry && chat.lastAssistantStatus === "error"
+              ? () => void chat.retryLast()
+              : undefined
+          }
+          onEditMessage={canBranch ? editMessage : undefined}
+          onBranchMessage={canBranch ? branchMessage : undefined}
+          branchCounts={branchCounts}
+        />
+
+        <ChatComposerDock
+          chat={chat}
+          forms={forms}
+          permission={permission}
+          sessionID={sessionId}
+          paused={session?.paused ?? false}
+          bannerMessage={bannerMessage}
+          onDismissBanner={() => {
+            chat.clearError()
+            setBranchError(false)
+          }}
+          statusKey={statusKey}
+          editing={editing}
+          onCancelEdit={() => setEditing(null)}
+          onSend={submit}
+          onStop={() => void chat.stop()}
+          onAttachmentsChanged={refreshFiles}
+        />
       </div>
+      <Suspense fallback={null}>
+        <SessionSidePanelView panel={sidePanel} />
+      </Suspense>
     </div>
   )
 }

@@ -114,6 +114,9 @@ Rules:
 - Share action, disabled while a turn is streaming (OBS-015).
 - One trailing icon for the session-level panel (currently account/workspace
   actions in the reference).
+- Chat-files toggle (MV-09): an icon+label button with the loaded file
+  count, rendered only when the chat owns files; it opens the session
+  side panel (right rail ≥1024 px, sheet below — see Shell).
 - **No Chat/Work switch.** The reference has a mode switch (OBS-013); the Work
   surface is out of scope, so that switch is not rendered at all. The Chat/Code
   switch above selects between our surface and OpenCode's, not a reference mode.

@@ -1,10 +1,10 @@
 import type { ChatFileInfo, ChatFilesResponse } from "@openchat/contracts"
 import { act, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import type { ReactNode } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { ChatFiles } from "../src/chat/ChatFiles"
-import { I18nProvider } from "../src/i18n/provider"
+import { ChatFilesContent, ChatFilesError } from "../src/chat/ChatFiles"
+import { useChatFiles } from "../src/chat/useChatFiles"
+import { I18nProvider, useT } from "../src/i18n/provider"
 
 const mocks = vi.hoisted(() => ({
   chatFiles: vi.fn(),
@@ -43,8 +43,50 @@ function response(overrides: Partial<ChatFilesResponse> = {}): ChatFilesResponse
   }
 }
 
-function renderFiles(children: ReactNode = <ChatFiles sessionID={SESSION} />) {
-  return render(<I18nProvider initialLocale="en">{children}</I18nProvider>)
+/**
+ * The former standalone inline seat, as a test harness (the session-panel
+ * pattern): the production wrapper was removed with F6, so this replicates
+ * only its chrome/guards around the shared hook + content — the section,
+ * the loaded-session guard, the error strip — while the list, quota and
+ * delete dialog under test are the production panel markup verbatim.
+ */
+function InlineFilesHarness({
+  sessionID = SESSION,
+  version = 0,
+}: {
+  sessionID?: string
+  version?: number
+}) {
+  const files = useChatFiles(sessionID, version)
+  const t = useT()
+  if (files.status === "error") return <ChatFilesError onRetry={files.retryLoad} />
+  // A session switch keeps the previous response in state for one render; it
+  // must never show up under the new chat.
+  if (files.status !== "ready" || !files.data || files.loadedSession !== sessionID) return null
+  if (files.data.files.length === 0) return null
+  return (
+    <section
+      data-testid="chat-files"
+      aria-label={t("files.listLabel")}
+      className="shrink-0 border-b border-subtle bg-app px-4 py-2"
+    >
+      <div className="mx-auto flex w-full max-w-[768px] flex-col gap-1.5">
+        <ChatFilesContent sessionID={sessionID} files={files} />
+      </div>
+    </section>
+  )
+}
+
+function filesTree(sessionID: string = SESSION, version = 0) {
+  return (
+    <I18nProvider initialLocale="en">
+      <InlineFilesHarness sessionID={sessionID} version={version} />
+    </I18nProvider>
+  )
+}
+
+function renderFiles() {
+  return render(filesTree())
 }
 
 beforeEach(() => {
@@ -77,6 +119,12 @@ describe("chat file list", () => {
     })
     expect(download).toHaveAttribute("href", `/api/sessions/${SESSION}/files/report.pdf`)
     expect(download).toHaveAttribute("download", "report.pdf")
+    expect(download).toHaveClass("min-h-11", "lg:min-h-0")
+    const del = within(rows[1] as HTMLElement).getByRole("button", {
+      name: "Delete report.pdf",
+    })
+    expect(del).toHaveClass("min-h-11", "lg:min-h-0")
+    expect(del).toHaveAttribute("data-focus-artifact", "report.pdf")
   })
 
   it("renders a ZIP as a generic archive with size and download, no preview", async () => {
@@ -131,6 +179,20 @@ describe("chat file list", () => {
     const dialog = screen.getByRole("alertdialog")
     expect(dialog).toHaveTextContent("Delete this file?")
     expect(dialog).toHaveTextContent("quarterly.docx will be removed from this chat.")
+    // The file name in the body is programmatically associated with the dialog.
+    const describedBy = dialog.getAttribute("aria-describedby")
+    expect(describedBy).toBeTruthy()
+    expect(document.getElementById(describedBy as string)).toHaveTextContent(
+      "quarterly.docx will be removed from this chat.",
+    )
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveClass(
+      "min-h-11",
+      "lg:min-h-0",
+    )
+    expect(within(dialog).getByRole("button", { name: "Delete file" })).toHaveClass(
+      "min-h-11",
+      "lg:min-h-0",
+    )
 
     await user.click(within(dialog).getByRole("button", { name: "Cancel" }))
     expect(screen.queryByRole("alertdialog")).toBeNull()
@@ -163,6 +225,7 @@ describe("chat file list", () => {
     await user.click(screen.getByRole("button", { name: "Delete file" }))
 
     expect(await screen.findByText("The file could not be deleted.")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Dismiss" })).toHaveClass("min-h-11", "lg:min-h-0")
     await user.click(screen.getByRole("button", { name: "Dismiss" }))
     expect(screen.queryByText("The file could not be deleted.")).toBeNull()
     expect(screen.getByTestId("chat-file")).toBeInTheDocument()
@@ -176,6 +239,7 @@ describe("chat file list", () => {
     renderFiles()
 
     expect(await screen.findByText("The file list could not be loaded.")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Retry" })).toHaveClass("min-h-11", "lg:min-h-0")
     await user.click(screen.getByRole("button", { name: "Retry" }))
     expect(await screen.findByTestId("chat-file")).toBeInTheDocument()
   })
@@ -188,11 +252,7 @@ describe("chat file list", () => {
     mocks.chatFiles.mockReturnValueOnce(
       new Promise<ChatFilesResponse>((resolve) => (release = resolve)),
     )
-    view.rerender(
-      <I18nProvider initialLocale="en">
-        <ChatFiles sessionID="ses_other" />
-      </I18nProvider>,
-    )
+    view.rerender(filesTree("ses_other"))
     expect(screen.queryByTestId("chat-file")).toBeNull()
 
     await act(async () => release(response({ files: [] })))
@@ -204,19 +264,59 @@ describe("chat file list", () => {
     const view = renderFiles()
     await waitFor(() => expect(mocks.chatFiles).toHaveBeenCalledTimes(1))
 
-    view.rerender(
-      <I18nProvider initialLocale="en">
-        <ChatFiles sessionID={SESSION} version={1} />
-      </I18nProvider>,
-    )
+    view.rerender(filesTree(SESSION, 1))
 
     await waitFor(() => expect(mocks.chatFiles).toHaveBeenCalledTimes(2))
+  })
+
+  it("traps Tab in the delete dialog and Escape returns focus to the Delete button", async () => {
+    const user = userEvent.setup()
+    renderFiles()
+
+    const invoker = await screen.findByRole("button", { name: "Delete quarterly.docx" })
+    await user.click(invoker)
+    const dialog = screen.getByRole("alertdialog")
+    const cancel = within(dialog).getByRole("button", { name: "Cancel" })
+    const confirm = within(dialog).getByRole("button", { name: "Delete file" })
+    expect(document.activeElement).toBe(cancel)
+    await user.tab()
+    expect(document.activeElement).toBe(confirm)
+    await user.tab()
+    expect(document.activeElement).toBe(cancel)
+
+    await user.keyboard("{Escape}")
+    expect(screen.queryByRole("alertdialog")).toBeNull()
+    expect(document.activeElement).toBe(invoker)
+  })
+
+  it("discards an open delete dialog when the session switches", async () => {
+    const user = userEvent.setup()
+    mocks.chatFiles.mockImplementation(async (sessionID: string) =>
+      response({
+        files:
+          sessionID === SESSION
+            ? [file()]
+            : [file({ name: "other.pdf", displayName: "other.pdf" })],
+      }),
+    )
+    const view = renderFiles()
+    await user.click(await screen.findByRole("button", { name: "Delete quarterly.docx" }))
+    expect(screen.getByRole("alertdialog")).toBeInTheDocument()
+
+    view.rerender(filesTree("ses_other"))
+
+    // The old chat's dialog is gone with the switch and cannot resurrect
+    // over the new chat's list; no Confirm exists for the stale file.
+    expect(await screen.findByRole("button", { name: "Delete other.pdf" })).toBeInTheDocument()
+    expect(screen.queryByRole("alertdialog")).toBeNull()
+    expect(screen.queryByRole("button", { name: "Delete file" })).toBeNull()
+    expect(mocks.deleteChatFile).not.toHaveBeenCalled()
   })
 
   it("uses the German catalogue for labels", async () => {
     render(
       <I18nProvider initialLocale="de">
-        <ChatFiles sessionID={SESSION} />
+        <InlineFilesHarness sessionID={SESSION} />
       </I18nProvider>,
     )
 

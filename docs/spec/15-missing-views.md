@@ -281,6 +281,17 @@ existing pattern.
 transcript scroll position is preserved; no horizontal overflow with the
 panel open at 360 px.
 
+Wave F12 ships this panel (`docs/implementation/47-session-side-panel.md`):
+the existing `ChatFiles` content behind a header toggle that renders only
+when the chat owns files (count badge from the same read), as a pushing
+right rail at ≥1024 px, a modal full-height sheet at 640–1023 px and a
+full-screen modal with back affordance below 640 px. Focus lands on the
+panel heading on open; sheets trap Tab and restore to the toggle; the
+non-modal rail closes only via toggle/close/Escape-from-inside; deleting
+the last file closes the panel and lands focus on the chat heading. The
+inline block is not kept as a default-open desktop state (no profiling
+evidence for it).
+
 ## Non-requirements (explicitly do not build)
 
 - **Projects** (`/projects*`): deferred until OpenCode exposes a project

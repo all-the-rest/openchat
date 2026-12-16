@@ -1,19 +1,23 @@
 /**
- * Chat file list and its delete confirmation.
- *
- * Compact by design: the list sits between the chat header and the transcript
- * and only appears once the chat owns a file. Every action is per file; the
- * quota line is the same number the server enforces before a write.
+ * Chat file list and its delete confirmation, rendered by the session
+ * side panel (spec 15 MV-09) from the shared `useChatFiles` state. The
+ * panel seat drops the former inline seat's outer section chrome and its
+ * own heading (the panel supplies one), so quota, rows and the delete
+ * confirmation are the same markup in both seats — identical apart from
+ * the modal dialog's trap/restore and in-flight focus parking, which the
+ * shared content carries everywhere. The former standalone inline
+ * component was mounted nowhere in production and is removed; its suite
+ * now drives this content through a hook harness (the session-panel
+ * pattern), so only one production seat exists to drift.
  */
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useRef, type KeyboardEvent as ReactKeyboardEvent } from "react"
 import type { ChatFileInfo, ChatFilesResponse } from "@openchat/contracts"
 import { api } from "../api/client"
 import { ErrorBanner } from "../components/ErrorBanner"
 import type { Locale } from "../i18n"
 import { useI18n, useT } from "../i18n/provider"
 import { formatChatFileSize } from "./files"
-
-type LoadStatus = "loading" | "ready" | "error"
+import type { ChatFilesState } from "./useChatFiles"
 
 function quotaText(
   quota: ChatFilesResponse["quota"],
@@ -28,207 +32,236 @@ function quotaText(
   return { used, total, percent }
 }
 
-interface ChatFilesProps {
-  sessionID: string
-  /** Bumped by the page after an upload or a send to refresh the list. */
-  version?: number
+/** The load-error strip exactly as the inline seat rendered it. */
+export function ChatFilesError({ onRetry }: { onRetry: () => void }) {
+  const t = useT()
+  return (
+    <div className="shrink-0 border-b border-subtle bg-app px-4 py-1.5">
+      <div className="mx-auto flex w-full max-w-[768px] items-center gap-2 text-xs text-muted">
+        <span>{t("files.loadFailed")}</span>
+        <button type="button" onClick={onRetry} className="btn btn-ghost btn-xs min-h-11 lg:min-h-0">
+          {t("files.retry")}
+        </button>
+      </div>
+    </div>
+  )
 }
 
-export function ChatFiles({ sessionID, version = 0 }: ChatFilesProps) {
+export function ChatFilesContent({
+  sessionID,
+  files,
+  showHeading = true,
+  embedded = false,
+  onDeleted,
+}: {
+  sessionID: string
+  files: ChatFilesState
+  /** The panel seat supplies its own heading, so it passes false. */
+  showHeading?: boolean
+  /** Panel seat: the panel owns the scroll area, so the list does not cap its own height. */
+  embedded?: boolean
+  /** Called after a confirmed delete with the file count left in the stale read. */
+  onDeleted?: (remaining: number) => void
+}) {
   const t = useT()
   const { locale } = useI18n()
-  const [status, setStatus] = useState<LoadStatus>("loading")
-  const [data, setData] = useState<ChatFilesResponse | null>(null)
-  const [loadedSession, setLoadedSession] = useState(sessionID)
-  const [reloadToken, setReloadToken] = useState(0)
-  const [pendingDelete, setPendingDelete] = useState<ChatFileInfo | null>(null)
-  const [deleting, setDeleting] = useState(false)
-  const [deleteFailed, setDeleteFailed] = useState(false)
-  const alive = useRef(true)
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const invokerRef = useRef<HTMLButtonElement | null>(null)
+  /** Stored name of the file whose Delete button opened the dialog. */
+  const invokerFileRef = useRef<string | null>(null)
+  const { data, pendingDelete, deleting, deleteFailed } = files
 
-  useEffect(() => {
-    alive.current = true
-    return () => {
-      alive.current = false
-    }
-  }, [])
-
-  useEffect(() => {
-    let cancelled = false
-    void api
-      .chatFiles(sessionID)
-      .then((response) => {
-        if (cancelled) return
-        setData(response)
-        setLoadedSession(sessionID)
-        setStatus("ready")
-      })
-      .catch(() => {
-        if (!cancelled) setStatus("error")
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [sessionID, reloadToken, version])
-
-  const reload = useCallback(() => setReloadToken((value) => value + 1), [])
-
-  const confirmDelete = async () => {
-    if (!pendingDelete || deleting) return
-    setDeleting(true)
-    setDeleteFailed(false)
-    try {
-      await api.deleteChatFile(sessionID, pendingDelete.name)
-      if (!alive.current) return
-      setPendingDelete(null)
-      reload()
-    } catch {
-      if (alive.current) setDeleteFailed(true)
-    } finally {
-      if (alive.current) setDeleting(false)
-    }
-  }
-
-  if (status === "error") {
-    return (
-      <div className="shrink-0 border-b border-subtle bg-app px-4 py-1.5">
-        <div className="mx-auto flex w-full max-w-[768px] items-center gap-2 text-xs text-muted">
-          <span>{t("files.loadFailed")}</span>
-          <button
-            type="button"
-            onClick={() => {
-              setStatus("loading")
-              reload()
-            }}
-            className="btn btn-ghost btn-xs"
-          >
-            {t("files.retry")}
-          </button>
-        </div>
-      </div>
-    )
-  }
-
-  // A session switch keeps the previous response in state for one render; it
-  // must never show up under the new chat.
-  if (status !== "ready" || !data || loadedSession !== sessionID) return null
-  if (data.files.length === 0) return null
+  if (!data) return null
 
   const { used, total, percent } = quotaText(data.quota, locale)
 
+  const cancelDelete = () => {
+    files.setPendingDelete(null)
+    // The dialog unmounts with this state change; park focus on the file's
+    // Delete button first so it never drops to <body>. The captured invoker
+    // may be detached if the panel crossed a breakpoint seat while the
+    // dialog was open (the content remounted), so re-resolve it in the
+    // current seat by the stored file name recorded on activation. The
+    // accessible name cannot adjudicate: two files may share a displayName.
+    const invoker = invokerRef.current
+    if (invoker?.isConnected) {
+      invoker.focus()
+      return
+    }
+    const invokerFile = invokerFileRef.current ?? pendingDelete?.name
+    if (!invokerFile) return
+    const scope = dialogRef.current?.closest<HTMLElement>(
+      '[data-testid="session-files-panel"], [data-testid="chat-files"]',
+    )
+    Array.from(scope?.querySelectorAll<HTMLButtonElement>("button") ?? [])
+      .find((button) => button.dataset.focusArtifact === invokerFile)
+      ?.focus()
+  }
+
+  const onDialogKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key === "Escape" && !deleting) {
+      cancelDelete()
+      return
+    }
+    if (event.key !== "Tab") return
+    // Modal alertdialog owns Tab (ArchiveSessionDialog precedent): the cycle
+    // wraps between Cancel and Confirm instead of escaping behind the panel.
+    const focusable = Array.from(
+      dialogRef.current?.querySelectorAll<HTMLElement>("button:not([disabled])") ?? [],
+    )
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    if (first === undefined || last === undefined) {
+      // Delete in flight: both buttons are disabled, so park Tab on the
+      // dialog container instead of letting it traverse the background.
+      event.preventDefault()
+      dialogRef.current?.focus()
+      return
+    }
+    const active = document.activeElement
+    const index = focusable.indexOf(active as HTMLElement)
+    // Index logic (the panel-trap idiom): after a failed delete the
+    // parked container focus remains (index -1, not in the button set),
+    // so Shift+Tab must wrap to the last button and Tab to the first —
+    // neither may fall through to the background (the panel trap defers
+    // to this dialog while it is up).
+    if (event.shiftKey) {
+      if (index <= 0) {
+        event.preventDefault()
+        last.focus()
+      }
+    } else if (index === -1 || index === focusable.length - 1) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
+
+  const confirmDelete = async () => {
+    const remaining = Math.max(0, data.files.length - 1)
+    // Park focus on the dialog container before the write disables both
+    // buttons; disabling the focused Confirm would drop focus to <body>
+    // and strand Tab/Escape outside either trap layer.
+    dialogRef.current?.focus()
+    if (await files.confirmDelete()) onDeleted?.(remaining)
+  }
+
   return (
-    <section
-      data-testid="chat-files"
-      aria-label={t("files.listLabel")}
-      className="shrink-0 border-b border-subtle bg-app px-4 py-2"
-    >
-      <div className="mx-auto flex w-full max-w-[768px] flex-col gap-1.5">
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+    <>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        {showHeading ? (
           <h2 className="text-xs font-semibold uppercase tracking-wide text-muted">
             {t("files.title")}
           </h2>
-          <div className="flex min-w-32 flex-1 items-center gap-2">
-            <progress
-              className="progress progress-primary h-1.5"
-              value={data.quota.usedBytes}
-              max={data.quota.quotaBytes}
-              aria-label={t("files.quotaLabel")}
-              data-testid="files-quota"
-            />
-            <span data-testid="files-quota-text" className="whitespace-nowrap text-xs text-muted">
-              {t("files.quota", { used, total, percent })}
-            </span>
-          </div>
+        ) : null}
+        <div className="flex min-w-32 flex-1 items-center gap-2">
+          <progress
+            className="progress progress-primary h-1.5"
+            value={data.quota.usedBytes}
+            max={data.quota.quotaBytes}
+            aria-label={t("files.quotaLabel")}
+            data-testid="files-quota"
+          />
+          <span data-testid="files-quota-text" className="whitespace-nowrap text-xs text-muted">
+            {t("files.quota", { used, total, percent })}
+          </span>
         </div>
+      </div>
 
-        {deleteFailed ? (
-          <div className="flex items-center gap-2">
-            <ErrorBanner message={t("files.deleteFailed")} />
+      {deleteFailed ? (
+        <div className="flex items-center gap-2">
+          <ErrorBanner message={t("files.deleteFailed")} />
+          <button
+            type="button"
+            onClick={() => files.setDeleteFailed(false)}
+            className="btn btn-ghost btn-xs min-h-11 lg:min-h-0"
+          >
+            {t("files.dismiss")}
+          </button>
+        </div>
+      ) : null}
+
+      <ul
+        className={
+          embedded ? "flex flex-col gap-0.5" : "flex max-h-40 flex-col gap-0.5 overflow-y-auto"
+        }
+      >
+        {data.files.map((file) => (
+          <li
+            key={file.name}
+            data-testid="chat-file"
+            className="flex items-center gap-2 rounded-row px-1.5 py-1 text-sm hover:bg-hover"
+          >
+            <span data-testid="chat-file-name" className="min-w-0 flex-1 truncate" title={file.displayName}>
+              {file.displayName}
+            </span>
+            {file.mime === "application/zip" ? (
+              <span data-testid="chat-file-archive" className="badge badge-outline badge-sm shrink-0">
+                {t("files.kind.archive")}
+              </span>
+            ) : null}
+            <span className="badge badge-ghost badge-sm shrink-0">
+              {t(file.origin === "agent" ? "files.origin.agent" : "files.origin.upload")}
+            </span>
+            <span className="shrink-0 text-xs text-muted" data-testid="chat-file-size">
+              {formatChatFileSize(file.size, locale)}
+            </span>
+            <a
+              href={api.chatFileDownloadUrl(sessionID, file.name)}
+              download={file.displayName}
+              aria-label={t("files.downloadLabel", { name: file.displayName })}
+              className="link link-primary inline-flex min-h-11 shrink-0 items-center text-xs lg:min-h-0"
+            >
+              {t("files.download")}
+            </a>
             <button
               type="button"
-              onClick={() => setDeleteFailed(false)}
-              className="btn btn-ghost btn-xs"
+              onClick={(event) => {
+                invokerRef.current = event.currentTarget
+                invokerFileRef.current = file.name
+                files.setDeleteFailed(false)
+                files.setPendingDelete(file)
+              }}
+              data-focus-artifact={file.name}
+              aria-label={t("files.deleteLabel", { name: file.displayName })}
+              className="btn btn-ghost btn-xs min-h-11 shrink-0 lg:min-h-0"
             >
-              {t("files.dismiss")}
+              {t("files.delete")}
             </button>
-          </div>
-        ) : null}
-
-        <ul className="flex max-h-40 flex-col gap-0.5 overflow-y-auto">
-          {data.files.map((file) => (
-            <li
-              key={file.name}
-              data-testid="chat-file"
-              className="flex items-center gap-2 rounded-row px-1.5 py-1 text-sm hover:bg-hover"
-            >
-              <span data-testid="chat-file-name" className="min-w-0 flex-1 truncate" title={file.displayName}>
-                {file.displayName}
-              </span>
-              {file.mime === "application/zip" ? (
-                <span data-testid="chat-file-archive" className="badge badge-outline badge-sm shrink-0">
-                  {t("files.kind.archive")}
-                </span>
-              ) : null}
-              <span className="badge badge-ghost badge-sm shrink-0">
-                {t(file.origin === "agent" ? "files.origin.agent" : "files.origin.upload")}
-              </span>
-              <span className="shrink-0 text-xs text-muted" data-testid="chat-file-size">
-                {formatChatFileSize(file.size, locale)}
-              </span>
-              <a
-                href={api.chatFileDownloadUrl(sessionID, file.name)}
-                download={file.displayName}
-                aria-label={t("files.downloadLabel", { name: file.displayName })}
-                className="link link-primary shrink-0 text-xs"
-              >
-                {t("files.download")}
-              </a>
-              <button
-                type="button"
-                onClick={() => {
-                  setDeleteFailed(false)
-                  setPendingDelete(file)
-                }}
-                aria-label={t("files.deleteLabel", { name: file.displayName })}
-                className="btn btn-ghost btn-xs shrink-0"
-              >
-                {t("files.delete")}
-              </button>
-            </li>
-          ))}
-        </ul>
-      </div>
+          </li>
+        ))}
+      </ul>
 
       {pendingDelete ? (
         <div
-          className="modal modal-open"
+          ref={dialogRef}
+          tabIndex={-1}
+          className="modal modal-open outline-none"
           role="alertdialog"
           aria-modal="true"
           aria-labelledby="chat-file-delete-title"
-          onKeyDown={(event) => {
-            if (event.key === "Escape" && !deleting) setPendingDelete(null)
-          }}
+          aria-describedby="chat-file-delete-body"
+          onKeyDown={onDialogKeyDown}
         >
           <div className="modal-box max-w-sm">
             <h3 id="chat-file-delete-title" className="text-base font-semibold">
               {t("files.deleteTitle")}
             </h3>
-            <p className="mt-2 text-sm text-muted">
+            <p id="chat-file-delete-body" className="mt-2 text-sm text-muted">
               {t("files.deleteBody", { name: pendingDelete.displayName })}
             </p>
             <div className="modal-action">
               <button
                 type="button"
-                className="btn btn-sm"
+                className="btn btn-sm min-h-11 lg:min-h-0"
                 autoFocus
                 disabled={deleting}
-                onClick={() => setPendingDelete(null)}
+                onClick={cancelDelete}
               >
                 {t("files.deleteCancel")}
               </button>
               <button
                 type="button"
-                className="btn btn-error btn-sm"
+                className="btn btn-error btn-sm min-h-11 lg:min-h-0"
                 disabled={deleting}
                 onClick={() => void confirmDelete()}
               >
@@ -238,6 +271,6 @@ export function ChatFiles({ sessionID, version = 0 }: ChatFilesProps) {
           </div>
         </div>
       ) : null}
-    </section>
+    </>
   )
 }

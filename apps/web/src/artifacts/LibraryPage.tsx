@@ -20,7 +20,7 @@ import { useArtifacts } from "./useArtifacts"
  * `/library` (MV-07, #83) — the unified list in the 768 px column: documents,
  * the image gallery section and files, partitioned from the one artifacts
  * read by `partitionLibraryArtifacts`. A section with no items is omitted
- * (the `ImageGallery`/`ChatFiles` precedent), never a placeholder heading.
+ * (the `ImageGallery`/`ChatFilesContent` precedent), never a placeholder heading.
  * Every row and thumbnail opens the existing `/artifacts/:id` viewer, with
  * the return seat recorded so the viewer's back link comes here; the scroll
  * position itself is restored by `useScrollRestoration` on remount.

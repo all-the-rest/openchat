@@ -40,6 +40,8 @@ test("picker upload, prompt reference and byte-exact download", async ({ page })
     .poll(async () => (await userMessage.textContent()) ?? "")
     .toContain(expectedReference(sessionID))
 
+  // MV-09: the file list lives behind the header toggle, not inline.
+  await page.getByTestId("session-files-toggle").click()
   const row = page.getByTestId("chat-file").filter({ hasText: E2E_PDF_NAME })
   await expect(row).toBeVisible()
   const downloadPromise = page.waitForEvent("download")
@@ -77,6 +79,7 @@ test("a ZIP upload shows as a generic archive and downloads byte-exact", async (
     .poll(async () => (await userMessage.textContent()) ?? "")
     .toContain(expectedReference(sessionID, E2E_ZIP_NAME))
 
+  await page.getByTestId("session-files-toggle").click()
   const row = page.getByTestId("chat-file").filter({ hasText: E2E_ZIP_NAME })
   await expect(row).toBeVisible()
   await expect(row.getByTestId("chat-file-archive")).toHaveText("Archive")

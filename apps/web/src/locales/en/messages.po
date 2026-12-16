@@ -1733,6 +1733,21 @@ msgid "files.dismiss"
 msgstr "Dismiss"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/files.ts
+msgid "files.panelTitle"
+msgstr "Files in this chat"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/files.ts
+msgid "files.panelClose"
+msgstr "Close files"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/files.ts
+msgid "files.panelBack"
+msgstr "Back to chat"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
 msgid "install.dismiss"
 msgstr "Dismiss"

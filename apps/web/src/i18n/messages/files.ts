@@ -26,4 +26,7 @@ export const files = {
   "files.deleteConfirm": msg({ id: "files.deleteConfirm", message: "Delete file" }),
   "files.deleteFailed": msg({ id: "files.deleteFailed", message: "The file could not be deleted." }),
   "files.dismiss": msg({ id: "files.dismiss", message: "Dismiss" }),
+  "files.panelTitle": msg({ id: "files.panelTitle", message: "Files in this chat" }),
+  "files.panelClose": msg({ id: "files.panelClose", message: "Close files" }),
+  "files.panelBack": msg({ id: "files.panelBack", message: "Back to chat" }),
 } as const

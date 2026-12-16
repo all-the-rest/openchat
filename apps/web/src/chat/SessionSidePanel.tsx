@@ -1,0 +1,191 @@
+/**
+ * The session side panel's three seats (spec 15 MV-09), rendered from the
+ * shared `useSessionSidePanel` hook in `ChatPage`: the header toggle, the
+ * load-error strip under the header, and the panel view (non-modal rail
+ * ≥1024 px, modal sheet at 640–1023 px, full-screen modal below 640 px).
+ * Lazy-loaded by `ChatPage` (the `ChatMenu` precedent) so this JSX — and
+ * `ChatFilesContent` with it — rides its own chunk instead of growing the
+ * ChatPage chunk past its bundle-contract ceiling. State semantics live in
+ * the hook module; everything here is presentation plus the panel's own
+ * scroll area (the transcript's scroller is never touched).
+ */
+import { ChevronDownIcon, CloseIcon, PaperclipIcon } from "../components/icons"
+import { useT } from "../i18n/provider"
+import { ChatFilesContent, ChatFilesError } from "./ChatFiles"
+import type { SessionSidePanelControls } from "./useSessionSidePanel"
+
+/**
+ * The header toggle. Honest absence: with no loaded files (still loading,
+ * empty, or a failed read with nothing stale to show) it renders nothing,
+ * exactly as the inline block used to — there is no disabled empty panel.
+ * The count is the loaded list's length; no extra read is invented for it.
+ */
+export function SessionSidePanelToggle({ panel }: { panel: SessionSidePanelControls }) {
+  const t = useT()
+  if (!panel.showToggle) return null
+  return (
+    <button
+      type="button"
+      ref={panel.toggleRef}
+      data-testid="session-files-toggle"
+      aria-expanded={panel.open}
+      aria-controls={panel.open ? panel.panelID : undefined}
+      aria-haspopup={panel.presentation === "rail" ? undefined : "dialog"}
+      title={t("files.panelTitle")}
+      onClick={panel.onToggle}
+      className="btn btn-ghost btn-sm min-h-11 shrink-0 gap-1.5 lg:min-h-0"
+    >
+      <PaperclipIcon className="size-4" />
+      <span>{t("files.title")}</span>{" "}
+      <span data-testid="session-files-count" className="badge badge-ghost badge-sm">
+        {panel.count}
+      </span>
+    </button>
+  )
+}
+
+/** The load-error strip in its old seat under the header, while no panel is open. */
+export function SessionSidePanelLoadError({ panel }: { panel: SessionSidePanelControls }) {
+  if (panel.files.status !== "error" || panel.open) return null
+  return <ChatFilesError onRetry={panel.files.retryLoad} />
+}
+
+export function SessionSidePanelView({ panel }: { panel: SessionSidePanelControls }) {
+  const t = useT()
+  if (!panel.open) return null
+
+  const presentation = panel.presentation
+  const touchTarget = presentation === "rail" ? "" : "min-h-11 min-w-11"
+
+  const body =
+    panel.files.status === "error" ? (
+      <div className="flex flex-col items-start gap-2 text-sm text-muted">
+        <p>{t("files.loadFailed")}</p>
+        <button
+          type="button"
+          onClick={panel.files.retryLoad}
+          className={`btn btn-ghost btn-sm ${touchTarget}`}
+        >
+          {t("files.retry")}
+        </button>
+      </div>
+    ) : panel.files.data && panel.files.loadedSession === panel.sessionID ? (
+      <div className="flex flex-col gap-1.5">
+        <ChatFilesContent
+          sessionID={panel.sessionID}
+          files={panel.files}
+          showHeading={false}
+          embedded
+          onDeleted={panel.onDeleted}
+        />
+      </div>
+    ) : null
+
+  const header = (
+    <div className="flex shrink-0 items-center gap-2 border-b border-subtle px-4 py-2.5">
+      {presentation === "fullscreen" ? (
+        <button
+          type="button"
+          data-testid="session-files-panel-back"
+          aria-label={t("files.panelBack")}
+          title={t("files.panelBack")}
+          onClick={() => panel.closePanel(true)}
+          className={`btn btn-ghost btn-sm btn-square shrink-0 ${touchTarget}`}
+        >
+          <ChevronDownIcon className="size-4 -rotate-90" />
+        </button>
+      ) : null}
+      <h2
+        id={panel.titleID}
+        ref={panel.headingRef}
+        tabIndex={-1}
+        className="min-w-0 flex-1 truncate text-sm font-semibold outline-none"
+      >
+        {t("files.panelTitle")}
+      </h2>
+      {presentation === "fullscreen" ? null : (
+        <button
+          type="button"
+          data-testid="session-files-panel-close"
+          aria-label={t("files.panelClose")}
+          title={t("files.panelClose")}
+          onClick={() => panel.closePanel(true)}
+          className={`btn btn-ghost btn-sm btn-square shrink-0 ${touchTarget}`}
+        >
+          <CloseIcon className="size-4" />
+        </button>
+      )}
+    </div>
+  )
+
+  if (presentation === "rail") {
+    return (
+      <aside
+        ref={(node) => {
+          panel.panelRef.current = node
+        }}
+        id={panel.panelID}
+        data-testid="session-files-panel"
+        data-presentation="rail"
+        aria-labelledby={panel.titleID}
+        className="flex w-[320px] shrink-0 flex-col border-s border-subtle bg-app"
+      >
+        {header}
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">{body}</div>
+      </aside>
+    )
+  }
+
+  if (presentation === "sheet") {
+    return (
+      <div className="fixed inset-0 z-50" data-testid="session-files-panel-root">
+        <div
+          data-testid="session-files-panel-backdrop"
+          // Click, not pointerdown (AddMenu sheet): the focus move after a
+          // pointerdown would undo the restore-to-toggle.
+          onClick={() => panel.closePanel(true)}
+          className="absolute inset-0 bg-scrim"
+        />
+        <div
+          ref={(node) => {
+            panel.panelRef.current = node
+          }}
+          id={panel.panelID}
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby={panel.titleID}
+          data-testid="session-files-panel"
+          data-presentation="sheet"
+          onKeyDown={panel.onPanelKeyDown}
+          className="absolute inset-y-0 end-0 flex w-[min(368px,100vw)] flex-col border-s border-subtle bg-elevated shadow-lg"
+        >
+          {header}
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">{body}</div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className="fixed inset-0 z-50" data-testid="session-files-panel-root">
+      <div
+        ref={(node) => {
+          panel.panelRef.current = node
+        }}
+        id={panel.panelID}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={panel.titleID}
+        data-testid="session-files-panel"
+        data-presentation="fullscreen"
+        onKeyDown={panel.onPanelKeyDown}
+        className="absolute inset-0 flex flex-col bg-app"
+      >
+        {header}
+        <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          {body}
+        </div>
+      </div>
+    </div>
+  )
+}

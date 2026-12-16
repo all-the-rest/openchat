@@ -1,3 +1,4 @@
+import type { ChatFileInfo, ChatFilesResponse } from "@openchat/contracts"
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
@@ -15,7 +16,7 @@ const mocks = vi.hoisted(() => ({
   listInbox: vi.fn(async () => []),
   cancelQueued: vi.fn(async () => undefined),
   listSessions: vi.fn(async () => []),
-  chatFiles: vi.fn(async () => ({
+  chatFiles: vi.fn(async (): Promise<ChatFilesResponse> => ({
     files: [],
     quota: { usedBytes: 0, quotaBytes: 1024, totalUsedBytes: 0, totalQuotaBytes: 4096 },
   })),
@@ -161,6 +162,85 @@ describe("mobile composer layout", () => {
       await waitFor(() => expect(onSend).toHaveBeenCalledWith("hello"))
       await user.click(screen.getByTestId("stop"))
       expect(onStop).toHaveBeenCalledTimes(1)
+    } finally {
+      matchMedia.mockRestore()
+    }
+  })
+})
+
+describe("rail-squeezed chat header", () => {
+  const file: ChatFileInfo = {
+    name: "one.pdf",
+    displayName: "one.pdf",
+    size: 1536,
+    mtime: "2026-11-18T12:00:00.000Z",
+    mime: "application/pdf",
+    origin: "upload",
+    sha256: "a".repeat(64),
+  }
+
+  it("collapses the inline secondary controls into the overflow while the rail is open below 1428px", async () => {
+    const matchMedia = stubMatchMedia({
+      "(pointer: coarse)": false,
+      "(min-width: 640px)": true,
+      "(min-width: 1024px)": true,
+      // "(min-width: 1428px)" stays false: the rail leaves the main column
+      // short of its 768px cap, so the header must squeeze the same way.
+    })
+    try {
+      mocks.chatFiles.mockResolvedValue({
+        files: [file],
+        quota: { usedBytes: 1536, quotaBytes: 4096, totalUsedBytes: 1536, totalQuotaBytes: 1_000_000 },
+      })
+      const user = userEvent.setup()
+      renderChat()
+      const toggle = await screen.findByTestId("session-files-toggle")
+
+      // Rail closed: secondary controls inline in the wide header.
+      expect(screen.getByTestId("usage-trigger")).toBeInTheDocument()
+      expect(screen.queryByTestId("chat-header-actions")).toBeNull()
+
+      await user.click(toggle)
+      expect(await screen.findByTestId("session-files-panel")).toHaveAttribute(
+        "data-presentation",
+        "rail",
+      )
+      // Rail open: the secondary controls take the overflow seat instead
+      // of overflowing the squeezed main column over the rail.
+      expect(screen.getByTestId("chat-header-actions")).toBeInTheDocument()
+      expect(screen.queryByTestId("usage-trigger")).toBeNull()
+
+      await user.click(screen.getByTestId("session-files-panel-close"))
+      expect(screen.queryByTestId("session-files-panel")).toBeNull()
+      expect(screen.getByTestId("usage-trigger")).toBeInTheDocument()
+      expect(screen.queryByTestId("chat-header-actions")).toBeNull()
+    } finally {
+      matchMedia.mockRestore()
+    }
+  })
+
+  it("keeps the secondary controls inline while the sheet seat is open (overlay, no squeeze)", async () => {
+    const matchMedia = stubMatchMedia({
+      "(pointer: coarse)": false,
+      "(min-width: 640px)": true,
+      "(min-width: 1024px)": false,
+    })
+    try {
+      mocks.chatFiles.mockResolvedValue({
+        files: [file],
+        quota: { usedBytes: 1536, quotaBytes: 4096, totalUsedBytes: 1536, totalQuotaBytes: 1_000_000 },
+      })
+      const user = userEvent.setup()
+      renderChat()
+      const toggle = await screen.findByTestId("session-files-toggle")
+
+      await user.click(toggle)
+      expect(await screen.findByTestId("session-files-panel")).toHaveAttribute(
+        "data-presentation",
+        "sheet",
+      )
+      expect(screen.getByTestId("usage-trigger")).toBeInTheDocument()
+      expect(screen.queryByTestId("chat-header-actions")).toBeNull()
     } finally {
       matchMedia.mockRestore()
     }
