@@ -74,7 +74,9 @@ test("settings persist across a reload", async ({ page }) => {
   // The language switch above already relabelled the default affordance.
   await content
     .getByTestId("settings-models")
-    .getByRole("button", { name: /Fake Echo$/ })
+    // Accessible name ends with the model id (ModelsSettings aria-label:
+    // "<use-default>: <provider> <name> (<id>)"), in both locales.
+    .getByRole("button", { name: /Fake Echo \(fake\/echo\)$/ })
     .click()
   await page.reload()
 
@@ -82,7 +84,8 @@ test("settings persist across a reload", async ({ page }) => {
   await expect.poll(() =>
     page.evaluate(() => window.localStorage.getItem("openchat.completion")),
   ).toContain("fake/echo")
-  await expect(page.getByText("Standard für neue Chats", { exact: true })).toBeVisible()
+  // Browser-default marker copy since #78 (settings.modelsBrowserDefault).
+  await expect(page.getByText("Standard auf diesem Browser", { exact: true })).toBeVisible()
   expect(external).toEqual([])
 })
 
