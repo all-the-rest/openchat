@@ -247,7 +247,6 @@ sync_source() {
     --exclude node_modules \
     --exclude '*/node_modules' \
     --exclude '*/dist' \
-    --exclude .codegraph \
     --exclude references \
     --exclude 'apps/web/ui-review' \
     --exclude test-results \

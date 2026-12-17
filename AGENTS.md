@@ -38,9 +38,6 @@ documentation, English/German UI.
   build, `python:check`, `ratchet check --tier fast`). Build agents do not
   commit or push; the orchestrator commits and reviews dependency and
   script changes.
-- **CodeGraph.** With `.codegraph/` present, prefer `codegraph explore`
-  over grep for architecture questions.
-
 ## Security
 
 - No secrets in the repo, the client or logs. Never expose OpenCode

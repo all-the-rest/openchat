@@ -15,7 +15,6 @@ apps/web/ui-review
 .github
 .githooks
 .opencode
-.codegraph
 references
 
 # Host secrets never enter a build context, and therefore never an image.
