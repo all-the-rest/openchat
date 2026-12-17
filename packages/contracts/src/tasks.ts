@@ -29,9 +29,10 @@ export interface Schedule {
   prompt: string
   status: ScheduleStatus
   /**
-   * Host-reported timezone of the trigger (`UTC` or a fixed `±HH:MM` offset
-   * on Hans; the host `tz` string on the live host), when the host reports
-   * one. IANA names are not invented: Hans rejects them host-side.
+   * Host-reported timezone of the trigger (`UTC`, a fixed `±HH:MM` offset,
+   * or a DST-aware IANA name such as `Europe/Vienna` on Hans; the host `tz`
+   * string on the live host), when the host reports one. Adapters forward the
+   * host string without inventing a zone.
    */
   timezone?: string
   /** How the schedule fires, when the host reports a recognizable trigger. */
@@ -221,12 +222,24 @@ export function validateCronExpression(expression: string): boolean {
 /** Hans' default minimum interval for prompt automations (host-configurable backstop). */
 export const MIN_EVERY_INTERVAL_MS = 60_000
 
-/** `UTC`/`Z` or a fixed `±HH:MM` offset — the only timezone spellings Hans accepts. */
-export function isFixedTimezone(value: string): boolean {
+/**
+ * Validates the shape of a schedule timezone: `UTC`/`Z` (case-insensitive),
+ * a fixed `±HH:MM` offset, or an IANA name such as `Europe/Vienna`,
+ * `America/Argentina/Buenos_Aires` or `Etc/GMT+5`. IANA names are bounded
+ * (<= 64 chars) and checked for shape only — whether a zone exists is left
+ * to the host, which resolves it with `chrono-tz` (DST-aware).
+ */
+export function isValidScheduleTimezone(value: string): boolean {
+  if (value.length === 0 || value.length > 64) return false
   if (/^(UTC|Z)$/i.test(value)) return true
-  const match = /^([+-])(\d{2}):(\d{2})$/.exec(value)
-  if (!match) return false
-  return Number(match[2]) <= 23 && Number(match[3]) <= 59
+  const offset = /^([+-])(\d{2}):(\d{2})$/.exec(value)
+  if (offset) return Number(offset[2]) <= 23 && Number(offset[3]) <= 59
+  // IANA shape: no traversal/whitespace, no leading or trailing slash, at
+  // least one segment of `[A-Za-z0-9_+-]` starting with a letter.
+  if (value.includes("..") || /\s/.test(value)) return false
+  if (value.startsWith("/") || value.endsWith("/")) return false
+  if (!/^[A-Za-z]/.test(value)) return false
+  return value.split("/").every((segment) => /^[A-Za-z0-9_+-]+$/.test(segment))
 }
 
 /** True for a contract duration text (`30 minutes`, 1 unit … 90 days). */
@@ -263,8 +276,9 @@ export function isFutureInstant(value: string, now: number): boolean {
 /**
  * One timing per schedule: a one-shot `ends`, a recurring `every` duration,
  * a `cron` expression, or an `event` trigger on one MCP server. `timezone`
- * (UTC or fixed offset) and `endDate` (recurring schedules only) refine the
- * timing; adapters that cannot honor a field reject instead of dropping it.
+ * (`UTC`, a fixed offset or an IANA name) and `endDate` (recurring schedules
+ * only) refine the timing; adapters that cannot honor a field reject instead
+ * of dropping it.
  */
 export const createScheduleRequestSchema = z
   .object({
@@ -278,7 +292,7 @@ export const createScheduleRequestSchema = z
         event: z.string().trim().min(1).max(256),
       })
       .optional(),
-    timezone: z.string().trim().min(1).max(16).optional(),
+    timezone: z.string().trim().min(1).max(64).optional(),
     endDate: z.string().trim().min(1).max(32).optional(),
   })
   .refine(
@@ -311,9 +325,13 @@ export const createScheduleRequestSchema = z
       value.endDate === undefined || isFutureInstant(value.endDate, Date.now()),
     { message: "endDate must be in the future" },
   )
-  .refine((value) => value.timezone === undefined || isFixedTimezone(value.timezone), {
-    message: 'timezone must be "UTC" or a fixed offset like "+02:00"',
-  })
+  .refine(
+    (value) => value.timezone === undefined || isValidScheduleTimezone(value.timezone),
+    {
+      message:
+        'timezone must be "UTC", a fixed offset like "+02:00" or an IANA name like "Europe/Vienna"',
+    },
+  )
   .refine((value) => value.endDate === undefined || isValidInstant(value.endDate), {
     message: "endDate must be a valid date and time between 2000 and 2100",
   })

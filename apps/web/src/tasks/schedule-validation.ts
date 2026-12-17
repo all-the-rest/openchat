@@ -1,7 +1,7 @@
 import {
-  isFixedTimezone,
   isFutureInstant,
   isValidScheduleDuration,
+  isValidScheduleTimezone,
   MIN_EVERY_INTERVAL_MS,
   scheduleDurationMillis,
   validateCronExpression,
@@ -68,7 +68,7 @@ export function validateScheduleForm(
     errors.cron = "tasks.create.errorCron"
   }
   if (values.mode === "every" || values.mode === "cron") {
-    if (values.timezone.trim().length > 0 && !isFixedTimezone(values.timezone.trim())) {
+    if (values.timezone.trim().length > 0 && !isValidScheduleTimezone(values.timezone.trim())) {
       errors.timezone = "tasks.create.errorTimezone"
     }
     if (values.endDate.length > 0 && !isFutureInstant(values.endDate, now)) {

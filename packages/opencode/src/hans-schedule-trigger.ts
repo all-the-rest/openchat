@@ -58,7 +58,7 @@ export function scheduleTriggerFields(
   sanitize: Sanitize,
 ): ScheduleTriggerFields {
   const fields: ScheduleTriggerFields = {}
-  const timezone = cleanBounded(record.tz, 16, sanitize)
+  const timezone = cleanBounded(record.tz, 64, sanitize)
   if (timezone !== undefined) fields.timezone = timezone
   const trigger = asRecord(record.trigger)
   const triggerType = trigger ? stringValue(trigger.type) : undefined

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   createScheduleRequestSchema,
   isFutureInstant,
+  isValidScheduleTimezone,
   scheduleEndsMillis,
   scheduleEndsSchema,
   validateCronExpression,
@@ -58,6 +59,38 @@ describe("create schedule request", () => {
     ).toBe(true)
   })
 
+  it.each(["UTC", "utc", "Z", "z", "+02:00", "-05:30"])(
+    "accepts UTC and fixed offset timezone %s",
+    (timezone) => {
+      expect(
+        createScheduleRequestSchema.safeParse({ prompt: "Run it", every: "1 hour", timezone })
+          .success,
+      ).toBe(true)
+    },
+  )
+
+  it.each([
+    "Europe/Vienna",
+    "Europe/Berlin",
+    "America/Argentina/Buenos_Aires",
+    "Etc/GMT+5",
+    "Etc/GMT-14",
+  ])("accepts IANA timezone %s (shape only; the host resolves it)", (timezone) => {
+    expect(
+      createScheduleRequestSchema.safeParse({ prompt: "Run it", every: "1 hour", timezone })
+        .success,
+    ).toBe(true)
+  })
+
+  it("accepts a 64-character IANA-shaped timezone at the bounded limit", () => {
+    const timezone = `Europe/${"A".repeat(57)}`
+    expect(timezone).toHaveLength(64)
+    expect(
+      createScheduleRequestSchema.safeParse({ prompt: "Run it", every: "1 hour", timezone })
+        .success,
+    ).toBe(true)
+  })
+
   it("accepts cron steps, lists and ranges within Hans bounds", () => {
     expect(validateCronExpression("*/15 0-23/2 1,15 1-6 1-5")).toBe(true)
     expect(createScheduleRequestSchema.safeParse({
@@ -78,7 +111,13 @@ describe("create schedule request", () => {
   it.each([
     ["two timings", { prompt: "Run it", every: "1 hour", cron: "0 9 * * 1" }],
     ["ends plus every", { prompt: "Run it", ends: { after: "5 minutes" }, every: "1 hour" }],
-    ["iana timezone", { prompt: "Run it", every: "1 hour", timezone: "Europe/Berlin" }],
+    ["iana timezone with dot-segment traversal", { prompt: "Run it", every: "1 hour", timezone: "../etc" }],
+    ["iana timezone with leading slash", { prompt: "Run it", every: "1 hour", timezone: "/Europe/Vienna" }],
+    ["iana timezone with trailing slash", { prompt: "Run it", every: "1 hour", timezone: "Europe/Vienna/" }],
+    ["iana timezone with empty segment", { prompt: "Run it", every: "1 hour", timezone: "Europe//Vienna" }],
+    ["iana timezone with embedded whitespace", { prompt: "Run it", every: "1 hour", timezone: "Europe/Vi enna" }],
+    ["iana timezone starting with a digit", { prompt: "Run it", every: "1 hour", timezone: "1Europe/Vienna" }],
+    ["timezone over 64 characters", { prompt: "Run it", every: "1 hour", timezone: `Europe/${"A".repeat(58)}` }],
     ["bad offset timezone", { prompt: "Run it", cron: "0 9 * * 1", timezone: "+24:00" }],
     ["endDate with one-shot", { prompt: "Run it", ends: { after: "5 minutes" }, endDate: "2027-01-01T00:00" }],
     ["endDate with event", { prompt: "Run it", event: { server: "web", event: "ping" }, endDate: "2027-01-01T00:00" }],
@@ -116,5 +155,37 @@ describe("schedule end condition", () => {
 
   it("has no millis for an empty condition", () => {
     expect(scheduleEndsMillis({}, 1_000)).toBeUndefined()
+  })
+})
+
+describe("isValidScheduleTimezone", () => {
+  it.each([
+    "UTC",
+    "utc",
+    "Z",
+    "z",
+    "+02:00",
+    "-05:30",
+    "Europe/Vienna",
+    "America/Argentina/Buenos_Aires",
+    "Etc/GMT+5",
+  ])("accepts %s", (value) => {
+    expect(isValidScheduleTimezone(value)).toBe(true)
+  })
+
+  it.each([
+    "../etc",
+    "/Europe/Vienna",
+    "Europe/Vienna/",
+    "Europe//Vienna",
+    "Europe/Vienna ",
+    "Europe/Vi enna",
+    "1Europe/Vienna",
+    "Europe.Vienna",
+    "+24:00",
+    `Europe/${"A".repeat(58)}`,
+    "",
+  ])("rejects %s", (value) => {
+    expect(isValidScheduleTimezone(value)).toBe(false)
   })
 })

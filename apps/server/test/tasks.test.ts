@@ -171,15 +171,22 @@ describe("task routes", () => {
       triggerDetail: "filesystem:file-changed",
     })
 
+    const iana = await post(server, `/api/sessions/${id}/schedules`, cookie, {
+      prompt: "x",
+      every: "1 hour",
+      timezone: "Europe/Berlin",
+    })
+    expect(iana.status).toBe(201)
+
     for (const body of [
       { prompt: "x", every: "1 hour", cron: "0 9 * * 1" },
-      { prompt: "x", every: "1 hour", timezone: "Europe/Berlin" },
+      { prompt: "x", every: "1 hour", timezone: "../etc" },
       { prompt: "x", ends: { after: "5 minutes" }, endDate: "2027-01-01T00:00" },
     ]) {
       const rejected = await post(server, `/api/sessions/${id}/schedules`, cookie, body)
       expect(rejected.status).toBe(400)
     }
-    expect(await schedulesOf(server, cookie, id)).toHaveLength(2)
+    expect(await schedulesOf(server, cookie, id)).toHaveLength(3)
   })
 
   it("discovers MCP server events and requires auth", async () => {

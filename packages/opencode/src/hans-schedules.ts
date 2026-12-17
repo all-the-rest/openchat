@@ -286,8 +286,9 @@ export async function createHansSchedule(
     trigger,
     action: { type: "prompt", prompt: input.prompt },
   }
-  // Hans stores `tz` (UTC or fixed offset only — IANA names are rejected
-  // host-side) and `expires` for recurring schedules; forward verbatim.
+  // Hans stores `tz` (UTC, fixed offset or a DST-aware IANA name — resolved
+  // host-side via `chrono-tz`) and `expires` for recurring schedules; forward
+  // verbatim. Existence of an IANA zone is the host's backstop, not ours.
   if (input.timezone !== undefined) body.tz = input.timezone
   if (input.endDate !== undefined) {
     const expiresMs = Date.parse(input.endDate)
