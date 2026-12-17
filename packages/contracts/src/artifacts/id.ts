@@ -34,3 +34,10 @@ export const ARTIFACT_MEDIA_FILE = "artifact.bin"
 
 /** Sidecar metadata written by the BFF; never read by the byte host. */
 export const ARTIFACT_META_FILE = "meta.json"
+
+/**
+ * Optional lineage records (#96), one array of `DocumentVersionRecord`s per
+ * content directory. A directory without this file is a legacy artifact and
+ * keeps its exact old read shape; a missing or malformed file reads as `[]`.
+ */
+export const ARTIFACT_DOCUMENT_META_FILE = "document.json"

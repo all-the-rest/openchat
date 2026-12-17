@@ -11,6 +11,10 @@ import {
   isArtifactId,
 } from "@openchat/contracts/artifacts/id"
 import { ARTIFACT_HTML_MIME, artifactMime } from "@openchat/contracts/artifacts/mime"
+import {
+  newestSummary,
+  readVersionRecords,
+} from "./artifacts-documents-records"
 
 /** Newest-first list length; the store never returns more than this. */
 export const ARTIFACT_LIST_LIMIT = 100
@@ -195,7 +199,12 @@ export class ArtifactStore {
     return this.storeBytes(validation.bytes, validation.title, validation.mime, ARTIFACT_MEDIA_FILE)
   }
 
-  private async storeBytes(
+  /**
+   * Shared write path for documents, media and document versions. Public so
+   * the version store can reuse one content-addressed layout instead of
+   * growing a second copy of the dedupe and atomic-write logic.
+   */
+  async storeBytes(
     bytes: Buffer,
     title: string,
     mime: string,
@@ -234,7 +243,9 @@ export class ArtifactStore {
     if (!isArtifactId(id)) return null
     const stored = await readMeta(join(this.dir, id, ARTIFACT_META_FILE))
     if (!stored) return null
-    return { id, ...stored }
+    // Additive only: a directory without `document.json` keeps its old shape.
+    const document = newestSummary(await readVersionRecords(this.dir, id))
+    return document ? { id, ...stored, document } : { id, ...stored }
   }
 
   /**

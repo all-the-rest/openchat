@@ -7,7 +7,7 @@ import type { AppEnv } from "./app"
 import type { EnvConfig } from "./env"
 import { isChatFilesUploadPath } from "./chat-files-paths"
 import { jsonError, payloadTooLarge } from "./http"
-import { ARTIFACT_BODY_MAX_BYTES, MAX_BODY_BYTES } from "./limits"
+import { ARTIFACT_BODY_MAX_BYTES, ARTIFACT_DOCUMENTS_PATH, MAX_BODY_BYTES } from "./limits"
 import type { FixedWindowThrottle } from "./throttle"
 import { TRANSCRIBE_PATH } from "./transcribe"
 
@@ -112,7 +112,9 @@ function lastForwardedEntry(header: string | undefined): string | undefined {
  */
 function bodyCap(pathname: string): number {
   if (pathname === TRANSCRIBE_PATH) return Number.POSITIVE_INFINITY
-  if (pathname === ARTIFACTS_PATH) return ARTIFACT_BODY_MAX_BYTES
+  if (pathname === ARTIFACTS_PATH || pathname === ARTIFACT_DOCUMENTS_PATH) {
+    return ARTIFACT_BODY_MAX_BYTES
+  }
   // The route rejects above WORKSPACE_MAX_FILE_BYTES, which the env clamps to
   // this ceiling; the guard only keeps a huge declared length off the socket.
   if (isChatFilesUploadPath(pathname)) return CHAT_FILE_BODY_CEILING_BYTES
