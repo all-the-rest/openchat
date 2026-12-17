@@ -22,11 +22,12 @@ The deployment pin is Hans **v0.11.0** (`compose.hans.yaml` default
 `HANS_IMAGE`), and it is always raised to the latest release (owner
 decision 2026-12-17) with a config-migration review. Host surfaces this
 adapter does not yet consume remain documented follow-ups at their sites
-below: `session.updated` changed values (hans#73). The central `_tag`
-taxonomy (hans#72) is consumed only where it adds information beyond the
-HTTP status: a 403 tagged `AutomationsDisabled` maps to `unsupported`,
-every other tag duplicates the status. Inventory `managedBy` (hans#80) is
-consumed: the adapter maps it and the UI uses it as its ownership signal. v0.10.0 brought IANA timezones (hans#81),
+below. The central `_tag` taxonomy (hans#72) is consumed only where it
+adds information beyond the HTTP status: a 403 tagged
+`AutomationsDisabled` maps to `unsupported`, every other tag duplicates
+the status. Inventory `managedBy` (hans#80) is consumed: the adapter maps
+it and the UI uses it as its ownership signal. v0.10.0 brought IANA
+timezones (hans#81),
 the attachments control
 plane, the sandboxed stdio MCP pool, retention and the browser
 sandbox/tools; v0.11.0 adds fail-closed config hot-reload and per-step
@@ -493,7 +494,7 @@ snapshot/reload, as with any missed push.
 | --- | --- | --- | --- |
 | `session.created` | `session.created` (`EVENT.sessionCreated`) | `{sessionID, agent?}` | No local emitter: `createSession`/`forkSession` return the row but emit nothing, so forwarding cannot duplicate; seq dedup covers replay |
 | `session.deleted` | `session.deleted` (`EVENT.sessionDeleted`; no web consumer yet) | `{sessionID}` | `deleteSession` emits nothing locally |
-| `session.updated` | `session.updated` (`EVENT.sessionUpdated`) only when `fields` intersects `{model,pinned,archived,paused}` | `{sessionID, fields}` (filtered, deduped, capped at 4) | Until Hans v0.9.2 the broadcast carried field names only, never new values, so the adapter forwards the names for clients to re-read (pin/archive have contract fields/#80 and `paused` has one since #73 backend; `model` still has none). Since v0.9.2 the payload also carries the changed values next to `fields` (`title` capped, `model`, `pinned`/`archived`, `paused`; hans#73) — consuming them instead of client re-reads is a documented follow-up; forwarding is unchanged; `title` is dropped because `renameSession` returns the full `SessionInfo` to its caller (external title-only changes surface on next list/reload) |
+| `session.updated` | `session.updated` (`EVENT.sessionUpdated`) only when `fields` intersects `{model,pinned,archived,paused}` | `{sessionID, fields, paused?, pinned?, archived?, model?}` (fields filtered, deduped, capped at 4; values only for forwarded fields, bounded) | The broadcast carries field names plus the changed values (hans#73): booleans pass only as booleans, `model` is sanitized and capped at 200, `title` is dropped because `renameSession` returns the full `SessionInfo` to its caller (external title-only changes surface on next list/reload). The web applies a pushed `paused` value to its session row instead of re-reading the list; hosts without values keep the re-read fallback |
 | `session.compacted` | `session.compaction.ended` | `{sessionID, compactionId}` | `compact()` emits nothing; Hans publishes only for a newly stored compaction; no summary/reason rides the payload, so none is invented |
 | `queue.enqueued` | `session.inbox.enqueued` | `{sessionID, messageID: entryId, kind:"user", delivery:"queue", created?}` | The adapter emits no inbox events; Hans payloads carry no text, so entries announce ids only (web renders its pending placeholder, reload fills text) |
 | `queue.delivered` | `session.inbox.delivered` | `{sessionID, messageID: entryId}` | Clears the web inbox marker; the per-turn user frame covers transcript content separately |

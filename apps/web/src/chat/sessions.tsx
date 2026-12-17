@@ -30,6 +30,8 @@ export interface SessionsValue {
   ): Promise<SessionInfo>
   /** Pauses/resumes one chat; updates the list with the BFF row. */
   setPaused(sessionID: string, paused: boolean): Promise<SessionInfo>
+  /** Applies a host-pushed pause value to the list without a round-trip. */
+  applyPaused(sessionID: string, paused: boolean): void
 }
 
 const SessionsContext = createContext<SessionsValue | null>(null)
@@ -137,9 +139,37 @@ export function SessionsProvider({ children }: { children: ReactNode }) {
     return updated
   }, [])
 
+  const applyPaused = useCallback((sessionID: string, paused: boolean) => {
+    setSessions((current) =>
+      current.map((session) => (session.id === sessionID ? { ...session, paused } : session)),
+    )
+  }, [])
+
   const value = useMemo<SessionsValue>(
-    () => ({ sessions, loading, failed, refresh, create, rename, remove, setFlags, setPaused }),
-    [sessions, loading, failed, refresh, create, rename, remove, setFlags, setPaused],
+    () => ({
+      sessions,
+      loading,
+      failed,
+      refresh,
+      create,
+      rename,
+      remove,
+      setFlags,
+      setPaused,
+      applyPaused,
+    }),
+    [
+      sessions,
+      loading,
+      failed,
+      refresh,
+      create,
+      rename,
+      remove,
+      setFlags,
+      setPaused,
+      applyPaused,
+    ],
   )
 
   return <SessionsContext.Provider value={value}>{children}</SessionsContext.Provider>
