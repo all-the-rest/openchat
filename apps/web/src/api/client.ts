@@ -5,6 +5,7 @@ import { policyEndpoints } from "./policy"
 import { providerEndpoints } from "./providers"
 import { worktreeEndpoints } from "./worktrees"
 import { taskEndpoints } from "./tasks"
+import { DELETE_ALL_DATA_CONFIRM } from "@openchat/contracts"
 import type {
   AppsResponse,
   ArtifactResponse,
@@ -13,6 +14,7 @@ import type {
   CodeStatusResponse,
   CodeTicketResponse,
   CreateSessionRequest,
+  DeleteAllDataResponse,
   FallbackStatusResponse,
   FormAnswer,
   PushPreferences,
@@ -81,6 +83,12 @@ export const api = {
 
   logout(): Promise<void> {
     return request<void>("/api/auth/logout", { method: "POST" })
+  },
+
+  /** Destructive owner action (#109); a 207 carries the per-area outcome. */
+  deleteAllData(): Promise<DeleteAllDataResponse> {
+    const body = JSON.stringify({ confirm: DELETE_ALL_DATA_CONFIRM })
+    return request<DeleteAllDataResponse>("/api/data/delete", { method: "POST", body })
   },
 
   info(): Promise<InfoResponse> {

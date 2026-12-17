@@ -310,10 +310,24 @@ export function createMemoryFiles(options: MemoryFilesOptions) {
     return existsSync(indexPath) ? readFileSync(indexPath, "utf8") : null
   }
 
+  /**
+   * Delete-all (#109): replace all three files with empty content through the
+   * same temp-file-and-rename path as every other rewrite. Bounded by the new
+   * (empty) content — no read of the old facts or audit file is needed — and
+   * ordered facts → audit → index so the source of truth is cleared first.
+   * A later write recreates whatever it needs; an empty stored index suppresses
+   * the read-path render fallback.
+   */
+  function wipe(): void {
+    writeAtomic(factsPath, "")
+    writeAtomic(auditPath, "")
+    writeAtomic(indexPath, "")
+  }
+
   return {
     dir, factsPath, auditPath, indexPath, maxFactsBytes, maxFacts, maxAuditBytes,
     factsBytes, appendFacts, replaceFacts, appendAudit, readFacts, readAllFacts,
-    readAudit, readIndex,
+    readAudit, readIndex, wipe,
     writeIndex: (content: string) => writeAtomic(indexPath, content),
   }
 }

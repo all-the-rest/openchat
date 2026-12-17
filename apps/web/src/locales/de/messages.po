@@ -448,6 +448,11 @@ msgid "memory.filter.all"
 msgstr "Alle"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataDeleteSuccess"
+msgstr "Alle serverseitigen Daten wurden gelöscht. Lade diese Seite neu, um neu zu beginnen."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.allModels"
 msgstr "Alle Modelle"
@@ -698,6 +703,11 @@ msgid "artifacts.draftLabel"
 msgstr "Artefakt-Ergebnis"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataDeleteArea.artifacts"
+msgstr "Artefakte"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.toolMode.ask"
 msgstr "Erst fragen"
@@ -826,6 +836,11 @@ msgstr "Zurück zu den geladenen Fakten"
 #: src/i18n/messages/settings.ts
 msgid "settings.backToSettings"
 msgstr "Zurück zu den Einstellungen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataDeleteReminder"
+msgstr "Sichere zuerst, was du behalten möchtest: lade den Memory-Export herunter und speichere Artefakte einzeln in der Bibliothek."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -1138,6 +1153,16 @@ msgid "chat.unpinDone"
 msgstr "Chat gelöst."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataDeleteArea.chatFiles"
+msgstr "Chat-Dateien"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataDeleteArea.sessions"
+msgstr "Chats"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/palette.ts
 msgid "palette.chats"
 msgstr "Chats"
@@ -1336,6 +1361,11 @@ msgstr "Optionen für Begleiter {name}"
 #: src/i18n/messages/companion.ts
 msgid "companion.profile.title"
 msgstr "Begleiter-Profil"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataDeleteArea.companions"
+msgstr "Companion-Datensätze"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
@@ -1768,6 +1798,11 @@ msgid "settings.ruleDelete"
 msgstr "Löschen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataDeletePlaceholder"
+msgstr "DELETE"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
 msgid "companion.profile.delete"
 msgstr "{name} löschen"
@@ -1781,6 +1816,16 @@ msgstr "{name} löschen"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.action.delete"
 msgstr "{title} löschen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataDeleteTitle"
+msgstr "Alle Daten löschen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataDeleteButton"
+msgstr "Alle Daten dauerhaft löschen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -1843,9 +1888,19 @@ msgid "tasks.action.deleted"
 msgstr "Gelöscht: {title}."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataDeletePending"
+msgstr "Daten werden gelöscht…"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.action.deleteNote"
 msgstr "Löschen entfernt diesen Zeitplan endgültig. Pausieren stoppt nur zukünftige Läufe und hält den Zeitplan fortsetzbar."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataDeleteFailed"
+msgstr "Das Löschen konnte nicht abgeschlossen werden. Deine Instanz ist weiter nutzbar; du kannst es erneut versuchen."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -2061,6 +2116,11 @@ msgstr "{name} herunterladen"
 #: src/i18n/messages/chat.ts
 msgid "chat.download"
 msgstr "Chat herunterladen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataDeleteMemoryLink"
+msgstr "Memory-Export herunterladen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
@@ -3008,6 +3068,11 @@ msgid "tasks.create.serversFailed"
 msgstr "MCP-Server konnten nicht geladen werden."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataDeleteArea.memory"
+msgstr "Memory"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "nav.memory"
 msgstr "Gedächtnis"
@@ -3573,6 +3638,11 @@ msgid "tasks.activity.openConversation"
 msgstr "Unterhaltung öffnen: {title}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataDeleteArtifactsLink"
+msgstr "Bibliothek öffnen, um Artefakte zu sichern"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
 msgid "menu.trigger"
 msgstr "Menü öffnen"
@@ -3963,6 +4033,11 @@ msgid "notifications.master"
 msgstr "Push-Benachrichtigungen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataDeleteArea.push"
+msgstr "Push-Abonnements und Einstellungen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.statusQueued"
 msgstr "In der Warteschlange"
@@ -4111,6 +4186,11 @@ msgstr "Neu laden"
 #: src/i18n/messages/code.ts
 msgid "code.reload"
 msgstr "Neu laden"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataDeleteReload"
+msgstr "Jetzt neu laden"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
@@ -4508,6 +4588,11 @@ msgid "tasks.description"
 msgstr "Geplante Arbeit und Hintergrundjobs dieses Arbeitsbereichs."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataDeleteArea.schedules"
+msgstr "Zeitpläne"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.schedules"
 msgstr "Zeitpläne"
@@ -4821,6 +4906,11 @@ msgstr "Zum Inhalt springen"
 #: src/i18n/messages/memory.ts
 msgid "memory.kind.snippet"
 msgstr "Snippet"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataDeletePartial"
+msgstr "Einige Bereiche konnten nicht gelöscht werden: {areas}. Der Rest wurde gelöscht; versuche es erneut, nachdem die Ursache behoben ist."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
@@ -5908,6 +5998,11 @@ msgid "apps.add.nameReserved"
 msgstr "Dieser Name ist für einen Google-Sidecar des Hosts reserviert."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataDeleteWarning"
+msgstr "Dies löscht dauerhaft alle Chats und ihre Zeitpläne, Arbeitsdateien, Artefakte, Memory-Fakten samt Audit-Log und Index, Push-Abonnements und Einstellungen sowie Companion-Datensätze. Dies kann nicht rückgängig gemacht werden. Browser-lokale Einstellungen und die Host-Konfiguration sind nicht betroffen."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.create.limit"
 msgstr "Dieses Projekt hat bereits die maximale Anzahl an Worktrees. Entferne einen, bevor du einen neuen erstellst."
@@ -6163,6 +6258,11 @@ msgid "settings.fallbackTurnsToday"
 msgstr "Turns heute"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataDeleteLabel"
+msgstr "DELETE eingeben, um zu bestätigen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
 msgid "search.prompt"
 msgstr "Gib einen Suchbegriff ein."
@@ -6196,6 +6296,11 @@ msgstr "unbekannt"
 #: src/i18n/messages/memory.ts
 msgid "memory.prune.reason.unknown"
 msgstr "Unbekannt"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.dataDeleteUnknownArea"
+msgstr "Unbekannter Bereich"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts

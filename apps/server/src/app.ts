@@ -12,6 +12,10 @@ import type { CodeProbe } from "./code"
 import { CODE_TICKET_LIMIT, CODE_TICKET_WINDOW_MS } from "./code"
 import { COMPANION_DIR_NAME, createCompanionStore } from "./companion-store"
 import type { CompanionStore } from "./companion-store"
+import { DATA_DELETE_LIMIT, DATA_DELETE_WINDOW_MS } from "./data-deletion-route"
+import type { ArtifactStore } from "./artifacts-store"
+import type { ChatFilesStore } from "./chat-files-store"
+import { createMemoryStore } from "./memory-store"
 import type { EnvConfig } from "./env"
 import { jsonError } from "./http"
 import {
@@ -106,6 +110,12 @@ export interface AppOptions {
   pushSender?: PushSender
   /** Companion store; tests point it at a temp dir. */
   companionStore?: CompanionStore
+  /** Delete-all stores; tests inject the same instances the routes use. */
+  memoryStore?: ReturnType<typeof createMemoryStore>
+  artifactStore?: ArtifactStore
+  chatFilesStore?: ChatFilesStore
+  /** Delete-all throttle; tests inject a clock-bound instance. */
+  dataDeleteThrottle?: FixedWindowThrottle
 }
 
 export interface AppVariables {
@@ -161,6 +171,12 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
     new FixedWindowThrottle({
       limit: WORKTREE_CREATE_LIMIT,
       windowMs: WORKTREE_CREATE_WINDOW_MS,
+    })
+  const dataDeleteThrottle =
+    options.dataDeleteThrottle ??
+    new FixedWindowThrottle({
+      limit: DATA_DELETE_LIMIT,
+      windowMs: DATA_DELETE_WINDOW_MS,
     })
   // Model fallback: the ledger is cheap and side-effect-free at construction;
   // an invalid chain JSON only disables fallback rather than failing boot.
@@ -286,6 +302,12 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
     warn,
     push: { store: pushStore, vapid: config, fakeMode: config.BACKEND_MODE === "fake", sender: pushSender, fakeSender },
     companion: { backend, store: companionStore, workspace: config.WORKSPACE_DIR },
+    memoryStore: options.memoryStore,
+    artifactStore: options.artifactStore,
+    chatFilesStore: options.chatFilesStore,
+    pushStore,
+    companionStore,
+    dataDeleteThrottle,
   })
 
   return Object.assign(app, {

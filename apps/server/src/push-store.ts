@@ -55,6 +55,8 @@ export interface PushStore {
   all(): PushSubscriptionRecord[]
   upsert(user: string, input: PushSubscriptionInput): PushSubscriptionRecord
   remove(user: string, endpoint: string): boolean
+  /** Delete-all (#109): drop one user's subscriptions and preferences. */
+  clearUser(user: string): number
   getPreferences(user: string): PushPreferences
   setPreferences(user: string, preferences: PushPreferences): PushPreferences
 }
@@ -165,6 +167,17 @@ export function createPushStore(options: PushStoreOptions): PushStore {
       persist(next)
       state = next
       return true
+    },
+    clearUser: (user) => {
+      const subscriptions = state.subscriptions.filter((row) => row.userId !== user)
+      const removed = state.subscriptions.length - subscriptions.length
+      if (removed === 0 && !(user in state.preferences)) return 0
+      const preferences = { ...state.preferences }
+      delete preferences[user]
+      const next = { ...state, subscriptions, preferences }
+      persist(next)
+      state = next
+      return removed
     },
     getPreferences: (user) =>
       copyPreferences({ ...DEFAULT_PUSH_PREFERENCES, ...(state.preferences[user] ?? {}) }),

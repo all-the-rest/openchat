@@ -53,6 +53,12 @@ import { registerPushRoutes } from "./push-routes"
 import type { PushRouteDeps } from "./push-routes"
 import { registerCompanionRoutes } from "./companion-routes"
 import type { CompanionRouteDeps } from "./companion-routes"
+import { registerDataDeletionRoutes } from "./data-deletion-route"
+import type { DataDeletionRouteDeps } from "./data-deletion-route"
+import { ArtifactStore } from "./artifacts-store"
+import { ChatFilesStore } from "./chat-files-store"
+import type { CompanionStore } from "./companion-store"
+import type { PushStore } from "./push-store"
 import type { FakePushSender, PushSender } from "./push-sender"
 import { registerFakeControlsRoutes } from "./fake-controls"
 import { registerFakeHostRoute } from "./fake-host-route"
@@ -128,6 +134,13 @@ export interface RouteDeps {
   push: PushRouteDeps & { sender: PushSender; fakeSender?: FakePushSender }
   /** Companion surface: BFF record store plus the session/schedule port. */
   companion: CompanionRouteDeps
+  /** Delete-all (#109): stores are injected so tests point at temp dirs. */
+  memoryStore?: ReturnType<typeof createMemoryStore>
+  artifactStore?: ArtifactStore
+  chatFilesStore?: ChatFilesStore
+  pushStore?: PushStore
+  companionStore?: CompanionStore
+  dataDeleteThrottle: FixedWindowThrottle
 }
 
 function registerAuthRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
@@ -251,10 +264,25 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
       now: deps.appsNow,
     })
 
-  const memoryStore = createMemoryStore({
-    dir: deps.config.MEMORY_DATA_DIR,
-    maxFactsBytes: deps.config.MEMORY_MAX_FACTS_BYTES,
-  })
+  const memoryStore =
+    deps.memoryStore ??
+    createMemoryStore({
+      dir: deps.config.MEMORY_DATA_DIR,
+      maxFactsBytes: deps.config.MEMORY_MAX_FACTS_BYTES,
+    })
+  const artifactStore =
+    deps.artifactStore ??
+    new ArtifactStore({ dir: deps.config.ARTIFACTS_DIR, now: deps.artifactsNow })
+  const chatFilesStore =
+    deps.chatFilesStore ??
+    new ChatFilesStore({
+      workspaceDir: deps.config.WORKSPACE_DIR,
+      quotaPerChatBytes: deps.config.WORKSPACE_QUOTA_PER_CHAT_BYTES,
+      quotaTotalBytes: deps.config.WORKSPACE_QUOTA_TOTAL_BYTES,
+      maxFileBytes: deps.config.WORKSPACE_MAX_FILE_BYTES,
+    })
+  const pushStore = deps.pushStore ?? deps.push.store
+  const companionStore = deps.companionStore ?? deps.companion.store
   const memoryInvalidator = createMemoryInvalidator(deps.backend, memoryStore)
 
   registerAuthRoutes(app, deps)
@@ -314,6 +342,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
   })
   registerArtifactsRoutes(app, {
     config: deps.config,
+    store: artifactStore,
     createThrottle: deps.artifactsThrottle,
     now: deps.artifactsNow,
   })
@@ -334,7 +363,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     backends: deps.backend,
     invalidator: memoryInvalidator,
   })
-  registerChatFilesRoutes(app, deps.config)
+  registerChatFilesRoutes(app, deps.config, chatFilesStore)
   registerSearchRoute(app, deps.backend)
   registerTranscribeRoute(app, deps)
   registerTasksRoutes(app, { backend: deps.backend })
@@ -347,6 +376,18 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
   registerEventRoute(app, deps)
   registerPushRoutes(app, deps.push)
   registerCompanionRoutes(app, deps.companion)
+  registerDataDeletionRoutes(app, {
+    config: deps.config,
+    backend: deps.backend,
+    memory: memoryStore,
+    artifacts: artifactStore,
+    chatFiles: chatFilesStore,
+    push: pushStore,
+    companions: companionStore,
+    forget: (id) => deps.fallback?.forget(id),
+    throttle: deps.dataDeleteThrottle,
+    warn: deps.warn,
+  })
   // Fake mode only; the live adapter has no outage switch to expose.
   if (deps.config.BACKEND_MODE === "fake") {
     if (deps.backend instanceof FakeHostSwitch) registerFakeHostRoute(app, deps.backend)

@@ -184,8 +184,9 @@ host is configured the entry is absent and the host-default hint text
 - **Effective-permissions view**: no composed read exists; rules (#73),
   approval queue, and per-server tool policies (`/apps`) remain their own
   surfaces, linked but not merged.
-- **Delete-all-data**: no endpoint or throttle policy exists. No button is
-  rendered; per-session delete stays in the chat menu where it lives today.
+- **Delete-all-data** at F7 time: no endpoint or throttle policy existed. The
+  one funded follow-up is #109 (doc 56), which now ships the route and the
+  confirmed destructive section; per-session delete also stays in the chat menu.
 - **Storage locations / backup hints**: the API supplies no such signal
   (`workspace` is the host working directory, not a backup contract).
   Honest absence; revisit only with a backend-supplied field.

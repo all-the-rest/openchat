@@ -19,11 +19,9 @@ import {
 export { MEMORY_INDEX_BEGIN, MEMORY_INDEX_END }
 
 /**
- * Store directories whose corrupt facts have already produced an audit row in
- * this process. `current()` runs once or twice per request, so without this
- * guard a single corrupt trailing line would append one audit row per read and
- * grow `audit.jsonl` without bound. Keyed by directory so two stores (tests,
- * a restarted path) never suppress each other's first notice.
+ * Directories whose corrupt facts already produced an audit row this process.
+ * Without the guard one trailing bad line would append a row per read. Keyed by
+ * directory so two stores never suppress each other's first notice.
  */
 const reportedCorruption = new Set<string>()
 
@@ -101,9 +99,8 @@ export function createMemoryStore(options: MemoryStoreOptions) {
     const at = now().getTime()
     const rank = (fact: MemoryFact) => TRUST_RANK[fact.trust] * 10 - (at - Date.parse(fact.createdAt)) / DAY_MS / 30
     const ranked = activeFacts(at).filter((fact) => fact.scope !== "own").sort((a, b) => rank(b) - rank(a) || a.id.localeCompare(b.id))
-    // The index is injected into a prompt: mark it as data so a reader (and a
-    // reviewer) can tell it apart from instructions. The cost of both markers
-    // is charged to the token budget below.
+    // The index is injected into a prompt: mark it as data so a reader can tell
+    // it apart from instructions, charging both markers to the token budget.
     const header = `${MEMORY_INDEX_BEGIN}\n# Memory Index`
     let used =
       Math.ceil(header.length / 4) + Math.ceil(MEMORY_INDEX_END.length / 4) + 1
@@ -194,10 +191,8 @@ export function createMemoryStore(options: MemoryStoreOptions) {
     const byId = new Map(current().map((fact) => [fact.id, fact]))
     const records: MemoryFact[] = []
     const result: MemoryFact[] = []
-    // One audit entry per applied update (confirm → `[id]`, changed →
-    // `[oldId, newId]`) so archive attribution is exact; an aggregated
-    // batch entry mixing confirms and pairs is ambiguous. Tradeoff: a
-    // batch of N consumes N of the 200 tail lines instead of one.
+    // One audit entry per update (confirm → `[id]`, changed → `[oldId, newId]`)
+    // keeps attribution exact; a batch of N consumes N of the 200 tail lines.
     const auditEntries: string[][] = []
     for (const change of updates) {
       const old = byId.get(change.id)
@@ -276,10 +271,9 @@ export function createMemoryStore(options: MemoryStoreOptions) {
   }
 
   /**
-   * `maxBytes` makes the store fit the file budget: reason-based rows go first,
-   * then the oldest still-active rows. An applied byte prune compacts
-   * `facts.jsonl` (dropped rows leave the file, superseded history collapses);
-   * a plain prune keeps tombstones and compacts duplicate rows.
+   * `maxBytes` fits the file budget: reason rows go first, then the oldest
+   * active rows. A byte prune compacts `facts.jsonl`; a plain prune keeps
+   * tombstones and compacts duplicate rows.
    */
   function prune(options: {
     dryRun: boolean; maxAgeDays?: number; superseded?: boolean; maxBytes?: number
@@ -369,6 +363,12 @@ export function createMemoryStore(options: MemoryStoreOptions) {
     return { candidates, removed }
   }
 
+  /** Delete-all (#109): bounded reset, also clearing the once-only notices. */
+  function wipe(): void {
+    files.wipe()
+    reportedCorruption.delete(options.dir); reportedReadCap.delete(options.dir)
+  }
+
   function stats(): MemoryStats {
     const at = now().getTime()
     const all = current()
@@ -395,6 +395,6 @@ export function createMemoryStore(options: MemoryStoreOptions) {
     archiveSearch: (query: MemoryArchiveQuery, at: number) => searchArchive({ files, dir: options.dir, logAudit }, query, at),
     /** Newest `limit` audit entries, oldest first. Never reads the whole file. */
     audit: (limit = auditReadLines): MemoryAuditEntry[] => files.readAudit(limit),
-    write, update, remove, prune, find, get, index, renderIndex, readIndex, stats,
+    write, update, remove, prune, find, get, index, renderIndex, readIndex, stats, wipe,
   }
 }

@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto"
+import { createHash, randomUUID } from "node:crypto"
 import { mkdir, readFile, readdir, rename, rm, writeFile } from "node:fs/promises"
 import type { Dirent } from "node:fs"
 import { join } from "node:path"
@@ -43,6 +43,11 @@ export interface ArtifactMediaDraft {
 export type ArtifactCreateResult =
   | { ok: true; artifact: ArtifactMeta }
   | { ok: false; reason: string }
+
+/** Delete-all (#109): a failure still reports how many directories were removed. */
+export type ArtifactDeleteAllResult =
+  | { ok: true; removed: number }
+  | { ok: false; removed: number; reason: string }
 
 interface StoredMeta {
   title: string
@@ -278,7 +283,41 @@ export class ArtifactStore {
     await rm(join(this.dir, id), { recursive: true, force: true })
   }
 
-  private async collect(): Promise<ArtifactMeta[]> {
+  /**
+   * Delete-all (#109). One artifact directory is the atomic unit: a directory
+   * is first renamed to a hidden quarantine name, then removed. A failed
+   * removal is rolled back by renaming it back, so the surface never shows a
+   * half-deleted artifact (meta without bytes or the reverse). A rollback that
+   * also fails leaves the artifact hidden and the area marked failed — never a
+   * silent partial delete. Stops at the first failure; earlier removals stay
+   * counted so the route can report them honestly.
+   */
+  async deleteAll(): Promise<ArtifactDeleteAllResult> {
+    const ids = await this.collectIds()
+    let removed = 0
+    for (const id of ids) {
+      const source = join(this.dir, id)
+      const quarantine = join(
+        this.dir,
+        `.deleting-${id}-${process.pid}-${randomUUID()}`,
+      )
+      try {
+        await rename(source, quarantine)
+      } catch {
+        return { ok: false, removed, reason: "An artifact could not be deleted" }
+      }
+      try {
+        await rm(quarantine, { recursive: true, force: true })
+        removed += 1
+      } catch {
+        await rename(quarantine, source).catch(() => {})
+        return { ok: false, removed, reason: "An artifact could not be deleted" }
+      }
+    }
+    return { ok: true, removed }
+  }
+
+  private async collectIds(): Promise<string[]> {
     let entries: Dirent[]
     try {
       entries = await readdir(this.dir, { withFileTypes: true })
@@ -286,9 +325,13 @@ export class ArtifactStore {
       // No directory yet: an empty surface, not an error.
       return []
     }
-    const ids = entries
+    return entries
       .filter((entry) => entry.isDirectory() && isArtifactId(entry.name))
       .map((entry) => entry.name)
+  }
+
+  private async collect(): Promise<ArtifactMeta[]> {
+    const ids = await this.collectIds()
     const items = await Promise.all(ids.map((id) => this.get(id)))
     const found = items.filter((item): item is ArtifactMeta => item !== null)
     found.sort((left, right) => {
