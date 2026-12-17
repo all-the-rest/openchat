@@ -1,10 +1,15 @@
 # 20 — Remote deployment: SSH driver, host storage, edge wiring
 
-**Status:** 2026-11-18. Implements the remote half of issue #20: the deploy
-driver, the OpenCode image derived from upstream, the host-only `.env`
-bootstrap, the size-capped loopback disks and the Caddy fragment for the owner's
-VPS. It builds on [`14-deployment.md`](14-deployment.md) (the committed stack,
-`deploy/swap.sh`, the env template) and does not change it.
+**Status:** 2026-11-18; Hans overlay rework 2026-12-17 (#66). Implements the
+remote half of issue #20: the deploy driver, the host-only `.env` bootstrap,
+the size-capped loopback disks and the Caddy fragment for the owner's VPS. It
+builds on [`14-deployment.md`](14-deployment.md) (the committed stack,
+`deploy/swap.sh`, the env template) and does not change it. The driver now
+deploys the Hans backend (three compose files, `--profile hans`, `hans-data`
+disk, generated `HANS_*`/MCP secrets, two Caddy origins); the OpenCode image
+and state-migration sections below describe the predecessor release kept for
+rollback until #67 removes them. The owner-run reactivation sequence is the
+single runbook in [`38-hans-deployment.md`](38-hans-deployment.md).
 
 **Live since 2026-11-18.** The layer was deployed to `root@reisinger.pictures`:
 release `20261118T141759Z` serves `https://chat.reisinger.pictures` with BFF
@@ -23,20 +28,20 @@ routing probes against `caddy:2-alpine`.
 | OpenCode image | `deploy/Dockerfile.opencode` | official `opencode:2.3.2` + git, ripgrep, Docker CLI, Node, artifact tool |
 | Documents image | `deploy/Dockerfile.documents` | Debian + LibreOffice; built and published like the other five, internal only (issue #46) |
 | Remote overlay | `deploy/remote/compose.yaml` | `webnet` edge network, memory caps, loopback disks |
-| Edge fragment | `deploy/remote/Caddyfile.openchat` | three site blocks, imported by the host Caddy; `/internal/*` refused |
+| Edge fragment | `deploy/remote/Caddyfile.openchat` | two site blocks on Hans (`chat.`, `artifacts.`), imported by the host Caddy; `/internal/*` refused; the predecessor path had a third `code.` block |
 | Driver | `deploy/remote/deploy.sh` | sync, disks, `.env`, build, swap, Caddy; `--dry-run` |
 | Driver safety | `deploy/remote/ssh-safe.sh` | quoting and validation for every remote command value |
 | Disks | `deploy/remote/mount-disks.sh` | create/mount/unmount the five ext4 images, chown, marker |
-| State migration | `deploy/remote/migrate-opencode-data.sh` | one-time copy of the `opencode-data` volume onto its disk; dry run by default, `--apply`, `--rollback` |
-| State preflight | `deploy/remote/opencode-data-preflight.sh` | `swap.sh`'s precondition: refuses to start OpenCode on an empty state disk while the volume still holds the state |
+| State migration (deprecated, rollback only) | `deploy/remote/migrate-opencode-data.sh` | one-time copy of the `opencode-data` volume onto its disk; dry run by default, `--apply`, `--rollback`; not used by the Hans path, #67 deletes it |
+| State preflight (deprecated, rollback only) | `deploy/remote/opencode-data-preflight.sh` | `swap.sh`'s precondition for the predecessor OpenCode release; not used by the Hans path |
 | Env bootstrap | `deploy/remote/env-bootstrap.sh` | writes `.env` once, escaped, `0600`, never printed |
 | Escape filter | `deploy/remote/env-value.sh` | doubles `$` for Compose, idempotent |
-| MCP seed | `deploy/remote/seed-config.sh` | three `local` entries (artifact, Python, memory) in `opencode.json`, `0600`, once; a later run merges a missing `mcp.openchat-memory` entry without touching present keys; the Python entry also carries `WORKSPACE_DIR`, `DOCUMENTS_URL` and `DOCUMENTS_TOKEN` |
+| MCP seed (deprecated, rollback only) | `deploy/remote/seed-config.sh` | OpenCode's three `local` entries in `opencode.json`, `0600`, once; #67 deletes it. The Hans path uses `deploy/hans/seed-hans-mcp.py --check` against the hans-data disk's `hans.json` |
 | Caddy install | `deploy/remote/caddy.sh` | staged validate, import line, reload, backup, remove |
 | Boot unit | `deploy/remote/openchat-disks.service` | mounts the images before Docker |
 | Boot guard | `deploy/remote/openchat-guard.sh` + `.service` | stops only this stack if a mount failed |
 | Retention | `deploy/remote/prune-releases.sh` | keeps `current`/`previous`, drops older releases, `src` and images |
-| Backup | `deploy/remote/backup.sh` | one archive of `.env`, `opencode-config`, `opencode-data`, artifacts, workspace and memory; manifest, checksums, retention, `--restore-check` |
+| Backup | `deploy/remote/backup.sh` | one 0600 archive of `.env`, the `.env`-grade `hans-data` disk, artifacts, workspace and memory; secret-free manifest, checksums, retention, `--restore-check`; no `opencode-config`/`opencode-data` on the Hans path |
 | Status | `deploy/remote/status.sh` | read-only probes: release, containers, uptime, `/healthz`, restarts, disk, RAM; non-zero when down |
 | Runbook | [`28-operations.md`](28-operations.md) | signals, backup/restore, upgrade and rollback, secret rotation, common failures |
 | Disk gate | `deploy/remote/compose.yaml` (`disks-ready`) | refuses to start services on an unmounted disk |
@@ -54,7 +59,50 @@ Measured on `root@reisinger.pictures` before this layer was written:
 - The edge is an existing **`caddy` container** on the external `webnet`
   network; it owns 80/443 and the certificates for the host's other sites.
 
+## Hans backend: the shared facts (#66)
+
+The driver deploys the Hans backend, not OpenCode. These are the facts shared
+with the runbook in [`38-hans-deployment.md`](38-hans-deployment.md); the
+owner executes the deploy there, never an agent or CI.
+
+- **Three compose files, one profile.** Every remote compose call uses
+  `--profile hans -f compose.yaml -f compose.hans.yaml
+  -f deploy/remote/compose.yaml`. `COMPOSE_PROFILES=hans` starts Hans, the BFF,
+  the artifact host, the documents service, the three MCP sidecars and `stt`;
+  `code-host`/`toolbox`/`dind`/`opencode` are parked in `compose.yaml` for
+  rollback. Render with `config --no-interpolate`, so no secret is baked into
+  `releases/<utc>/compose.yaml` (mode 0600). `docker compose ... config
+  --services` lists `artifact-host, artifact-tool, bff, documents,
+  documents-tool, hans, memory-tool, stt` plus `disks-ready`.
+- **Four size-capped disks, four markers.** `disks/{artifacts,workspace,memory,hans-data}`
+  replace the predecessor five: `hans-data` holds `hans.json` (0600, provider
+  keys and MCP bearer tokens), `hans.db` and sandboxes, so it is backed up at
+  `.env` grade. `disks-ready` checks four `.openchat-disk` markers and
+  `openchat-guard.sh` checks the same four after boot. `--hans-data-size`
+  (default 2G) replaces `--opencode-data-size`; no `opencode-data.img` or dind
+  disk is created on this path.
+- **Caddy: two origins.** `Caddyfile.openchat` proxies `chat.` and `artifacts.`
+  only. The `code.` block is absent (leave it dark), there is no `basic_auth`
+  or `forward_auth`, and `handle /internal/* { respond 404 }` stays so the
+  MCP sidecars' BFF-direct routes are never published. Only `openchat-bff` and
+  `openchat-artifact-host` are edge aliases. `caddy validate` must print
+  `Valid configuration` before a fragment moves into place.
+- **Secrets are generated, never carried over.** `env-bootstrap.sh` writes a
+  0600 `.env` once with `HANS_ADMIN_PASSWORD`, `HANS_PASSWORD`, three
+  `*_MCP_TOKEN`, `DOCUMENTS_INTERNAL_TOKEN`, the BFF internal tokens and the
+  STT knobs. Hand-written values containing `$` still need `$$` escaping below.
+
 ## One deploy, step by step
+
+> **Everything from here to the end of this page describes the predecessor
+> OpenCode release, kept as the rollback reference** (including the numbered
+> deploy steps, the memory budget, the three-origin Caddy description and the
+> dind size gate). It no longer describes the Hans deployment. On the Hans path
+> the driver still syncs → installs units → mounts disks → bootstraps `.env` →
+> renders → validates/swaps → installs Caddy last, but the compose files,
+> profile, disks, seed step, build set and Caddy origins are the Hans ones listed
+> in "Hans backend: the shared facts" above. The authoritative owner sequence is
+> [`38-hans-deployment.md`](38-hans-deployment.md).
 
 `deploy/remote/deploy.sh` does, in order:
 

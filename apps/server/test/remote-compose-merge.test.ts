@@ -3,14 +3,15 @@ import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 
 /**
- * The overlay is additive, so a service added to `compose.yaml` later would run
- * in production with the base file's defaults: no memory cap and named volumes
- * instead of the size-capped loopback images. This merges both files the way
- * the deploy does and asserts the properties the overlay claims.
+ * The three-file Hans render the deploy actually ships: `compose.yaml` (base),
+ * `compose.hans.yaml` (Hans backend + sidecars) and `deploy/remote/compose.yaml`
+ * (production disks/networks), under `--profile hans`. `docker compose config`
+ * emits every service including profiled-off ones, so the active Hans set and
+ * the parked predecessor set are asserted separately.
  *
  * `docker compose config` needs the CLI only, not a daemon. `--no-interpolate`
- * leaves `${…}` as text (no env file, no secret), which is what the image
- * assertion wants: the tag must still be symbolic.
+ * leaves `${…}` as text (no env file, no secret), which is what the image and
+ * credential assertions want.
  */
 
 const ROOT = resolve(import.meta.dirname, "..", "..", "..")
@@ -28,9 +29,10 @@ interface Service {
   volumes?: Mount[]
   networks?: Record<string, unknown>
   ports?: unknown[]
+  profiles?: string[]
   /**
    * `docker compose config` emits a map for an environment defined in one file
-   * and a `KEY=value` list once two files merge the same service, so both shapes
+   * and a `KEY=value` list once files merge the same service, so both shapes
    * are read through `environmentOf`.
    */
   environment?: Record<string, string> | string[]
@@ -57,8 +59,12 @@ const MERGED = JSON.parse(
     "docker",
     [
       "compose",
+      "--profile",
+      "hans",
       "--file",
       "compose.yaml",
+      "--file",
+      "compose.hans.yaml",
       "--file",
       "deploy/remote/compose.yaml",
       "config",
@@ -72,24 +78,69 @@ const MERGED = JSON.parse(
 
 const SERVICES = MERGED.services
 
-/** Targets whose storage must come from a loopback ext4 image, not a volume. */
-const DISK_TARGETS = [
-  "/artifacts",
-  "/workspace",
-  "/workspace/.memory",
-  "/home/rootless/.local/share/docker",
-  "/root/.local/share/opencode",
-]
-
-/** Images that may stay external. Everything else is built from this tree. */
-const UPSTREAM = new Set([
-  // The rootless daemon is the upstream image, pinned by digest in compose.yaml.
-  "dind",
-  // The disk gate is a stock `alpine:3` one-shot: four `test -f`, no data.
+/** Services that start under `--profile hans` (the first-deploy set). */
+const ACTIVE = [
+  "artifact-host",
+  "artifact-tool",
+  "bff",
   "disks-ready",
-])
+  "documents",
+  "documents-tool",
+  "hans",
+  "memory-tool",
+  "stt",
+]
+/** Predecessor services parked in `compose.yaml` for rollback (#67 removes). */
+const PARKED = ["code-host", "dind", "opencode", "toolbox"]
 
-describe("merged remote compose", () => {
+/** Targets whose active storage must come from a loopback ext4 image. */
+const DISK_TARGETS = ["/artifacts", "/workspace", "/workspace/.memory", "/data"]
+
+/** Images that may stay external: the pinned Hans release, the stock gate,
+ * dind and the predecessor OpenCode image. Everything else is built here. */
+const UPSTREAM = new Set(["dind", "disks-ready", "hans", "opencode"])
+
+describe("merged three-file Hans render", () => {
+  it("renders the expected active set and parks the predecessor services", () => {
+    expect(Object.keys(SERVICES).sort()).toEqual([...ACTIVE, ...PARKED].sort())
+    // No parked service carries the `hans` profile, so `up` never starts them.
+    for (const name of PARKED) {
+      expect(SERVICES[name]?.profiles, `${name} must stay parked`).not.toContain("hans")
+    }
+    // The sidecars and stt are profile-gated; hans mode cannot start without
+    // the profile (the BFF's depends_on would fail closed).
+    for (const name of ["artifact-tool", "memory-tool", "documents-tool", "stt", "hans"]) {
+      expect(SERVICES[name]?.profiles).toContain("hans")
+    }
+  })
+
+  it("publishes only the BFF and artifact origins on loopback, never Hans/sidecars", () => {
+    const published = Object.entries(SERVICES)
+      .filter(([, service]) => (service.ports?.length ?? 0) > 0)
+      .map(([name]) => name)
+      .sort()
+    expect(published).toEqual(["artifact-host", "bff"])
+    for (const [name, service] of Object.entries(SERVICES)) {
+      for (const port of service.ports ?? []) {
+        expect(`${name} ${String(port)}`).toMatch(/^[^ ]+ 127\.0\.0\.1:/)
+      }
+    }
+    for (const name of ["hans", "artifact-tool", "memory-tool", "documents-tool", "stt"]) {
+      expect(SERVICES[name]?.ports, `${name} must not publish a port`).toBeUndefined()
+    }
+  })
+
+  it("unions the internal networks onto the BFF and keeps Hans off sttnet", () => {
+    const nets = (name: string) => Object.keys(SERVICES[name]?.networks ?? {}).sort()
+    expect(nets("bff")).toEqual(["artifacts", "backend", "edge", "sidecars", "sttnet"])
+    expect(nets("hans")).toEqual(["backend", "sidecars"])
+    expect(nets("documents")).toEqual(["backend"])
+    for (const name of ["artifact-tool", "memory-tool", "documents-tool"]) {
+      expect(nets(name)).toEqual(["sidecars"])
+    }
+    expect(nets("stt")).toEqual(["sttnet"])
+  })
+
   it("limits every service, including one added to the base file later", () => {
     const unlimited = Object.entries(SERVICES)
       .filter(([, service]) => service.mem_limit === undefined)
@@ -97,11 +148,11 @@ describe("merged remote compose", () => {
     expect(unlimited).toEqual([])
   })
 
-  it("mounts the size-capped disks as binds, never as named volumes", () => {
+  it("mounts the size-capped disks as binds in the active set, never as named volumes", () => {
     const wrong: string[] = []
     const seen = new Set<string>()
-    for (const [name, service] of Object.entries(SERVICES)) {
-      for (const mount of service.volumes ?? []) {
+    for (const name of ACTIVE) {
+      for (const mount of SERVICES[name]?.volumes ?? []) {
         if (!DISK_TARGETS.includes(mount.target)) continue
         seen.add(mount.target)
         if (mount.type !== "bind" || !mount.source?.startsWith("/opt/stacks/openchat/disks/")) {
@@ -110,13 +161,18 @@ describe("merged remote compose", () => {
       }
     }
     expect(wrong).toEqual([])
-    // Every disk is covered, so a removed mount cannot pass this test.
     expect([...seen].sort()).toEqual([...DISK_TARGETS].sort())
+    // The marker gate reads all four disks read-only, including hans-data.
+    const gateTargets = (SERVICES["disks-ready"]?.volumes ?? []).map((m) => m.target).sort()
+    expect(gateTargets).toEqual([
+      "/disks/artifacts",
+      "/disks/hans-data",
+      "/disks/memory",
+      "/disks/workspace",
+    ])
   })
 
   it("mounts the memory store from its own disk into the BFF alone, read-write", () => {
-    // Issue #49: the BFF is the only writer. OpenCode has no memory mount at
-    // all, so a root-started container cannot seed a root-owned volume.
     const mounters = Object.entries(SERVICES)
       .filter(([, service]) => service.volumes?.some((m) => m.target === "/workspace/.memory"))
       .map(([name]) => name)
@@ -127,17 +183,21 @@ describe("merged remote compose", () => {
     expect(mount?.read_only).not.toBe(true)
   })
 
-  it("hands the chat-files subtree to the same directory in every writer", () => {
-    // Issue #25: the BFF writes `chats/<session>/files`; the agent and the
-    // toolbox must see the same bytes at the same path, on the workspace disk.
-    for (const name of ["bff", "opencode", "toolbox"]) {
-      const mount = SERVICES[name]?.volumes?.find((entry) => entry.target === "/workspace/chats")
-      expect(mount, `${name} needs the chat-files mount`).toBeDefined()
-      expect(mount?.type).toBe("bind")
-      expect(mount?.source).toBe("/opt/stacks/openchat/disks/workspace/chats")
-      // The BFF is the writer; a `:ro` on this one target would fail at runtime.
-      expect(mount?.read_only, `${name} writes chat files`).not.toBe(true)
+  it("hands chat files to the BFF and Hans at the SAME path on the workspace disk", () => {
+    const chatMounters: string[] = []
+    for (const name of ACTIVE) {
+      const mount = SERVICES[name]?.volumes?.find((m) => m.target === "/workspace/chats")
+      if (mount === undefined) continue
+      chatMounters.push(name)
+      expect(mount.type).toBe("bind")
+      expect(mount.source).toBe("/opt/stacks/openchat/disks/workspace/chats")
+      expect(mount.read_only, `${name} writes chat files`).not.toBe(true)
     }
+    expect(chatMounters.sort()).toEqual(["bff", "hans"])
+    // Hans state itself is on the capped hans-data disk, not a named volume.
+    const hansData = SERVICES.hans?.volumes?.find((m) => m.target === "/data")
+    expect(hansData?.type).toBe("bind")
+    expect(hansData?.source).toBe("/opt/stacks/openchat/disks/hans-data")
   })
 
   it("keeps the documents service internal, capped and token-authenticated", () => {
@@ -150,23 +210,19 @@ describe("merged remote compose", () => {
   })
 
   it("forwards the memory and fallback knobs the template documents to the BFF", () => {
-    // Issue #43, finding 2: the BFF environment is an explicit whitelist, so a
-    // value in .env that is missing here never reaches the process. The merged
-    // config keeps the `${…}` text (`--no-interpolate`), which is the proof that
-    // the knob is forwarded and still comes from the env file.
     const env = environmentOf("bff")
     expect(env.MEMORY_MAX_FACTS_BYTES).toBe("${MEMORY_MAX_FACTS_BYTES:-8388608}")
     expect(env.CHAT_CONTEXT_SOFT_CAP).toBe("${CHAT_CONTEXT_SOFT_CAP:-200000}")
     expect(env.FALLBACK_CHAIN_JSON).toBe("${FALLBACK_CHAIN_JSON:-}")
     expect(env.FALLBACK_PAID_DAILY_TURNS).toBe("${FALLBACK_PAID_DAILY_TURNS:-}")
-    // The deprecated name stays forwarded so an upgrade keeps its cap.
     expect(env.FALLBACK_PAID_DAILY_CAP).toBe("${FALLBACK_PAID_DAILY_CAP:-}")
     expect(env.FALLBACK_USAGE_DIR).toBe("${FALLBACK_USAGE_DIR:-/workspace/chats/.usage}")
+    // Hans mode and its service user are wired, with no secret value inlined.
+    expect(env.BACKEND_MODE).toBe("hans")
+    expect(env.HANS_PASSWORD).toMatch(/^\$\{HANS_PASSWORD:\?/)
   })
 
   it("keeps every credential in the merged environment a reference, never a value", () => {
-    // `--no-interpolate` cannot leak a secret by accident; this fails if an
-    // edit ever inlines one instead of pointing at .env.
     const credential = /(SECRET|TOKEN|PASSWORD|SIGNING_KEY|API_KEY)$/
     for (const name of Object.keys(SERVICES)) {
       for (const [key, value] of Object.entries(environmentOf(name))) {
@@ -176,7 +232,7 @@ describe("merged remote compose", () => {
     }
   })
 
-  it("builds every application image from this tree and only dind from upstream", () => {
+  it("builds application images here and keeps Hans/gate/dind/upstream external", () => {
     const fromTree = /^openchat-[a-z-]+:\$\{OPENCHAT_TAG(:-local)?\}$/
     for (const [name, service] of Object.entries(SERVICES)) {
       if (UPSTREAM.has(name)) {
@@ -185,5 +241,6 @@ describe("merged remote compose", () => {
       }
       expect(service.image, `${name} must come from the local build`).toMatch(fromTree)
     }
+    expect(SERVICES.hans?.image).toContain("ghcr.io/all-the-rest/hans:0.11.1")
   })
 })

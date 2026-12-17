@@ -11,19 +11,27 @@ tool is deliberately NOT registered: Hans MCP servers run outside the
 per-user sandbox, so an unsandboxed stdio python entry would break Hans'
 core guarantee.
 
+Workspace decision (owner, 2026-12-17): the agent works in Hans' **per-user**
+workspace (`<dataDir>/<username>/workspace`). Chat files live inside that
+tree and are bound at `/workspace/chats/<session>/files/...` in both the BFF
+and Hans. This seeder deliberately does **not** set `sandbox.sharedFolders`:
+those are readable/writable by every Hans user with no per-user mapping.
+`--check` reports a non-empty `sandbox.sharedFolders` as drift so a shared
+folder can never be added silently.
+
 Tokens come from `ARTIFACT_MCP_TOKEN`, `MEMORY_MCP_TOKEN` and
 `DOCUMENTS_MCP_TOKEN` and are never printed. The config is written atomically
 at mode 0600 (Hans refuses a group/other-readable config). Creating the Hans
 service *user* is a separate owner step (`hans hash`, see the runbook).
 
 Usage:
-  seed-hans-mcp.py --config /path/to/hans.json [--dry-run] [--shared-folder DIR]...
-  seed-hans-mcp.py --config /path/to/hans.json --check [--shared-folder DIR]...
+  seed-hans-mcp.py --config /path/to/hans.json [--dry-run]
+  seed-hans-mcp.py --config /path/to/hans.json --check
 
 `--check` is read-only and compares the environment tokens and seed
-expectations (servers, allowlists, role grants, shared folders, mode) against
-the config, exiting non-zero on drift. It is stricter than seeding: extra
-role grants, which the seeder preserves with a warning, count as drift.
+expectations (servers, allowlists, role grants, no shared folders, mode)
+against the config, exiting non-zero on drift. It is stricter than seeding:
+extra role grants, which the seeder preserves with a warning, count as drift.
 Messages name servers/keys/env vars only — token values are never printed.
 """
 
@@ -85,7 +93,7 @@ def ensure_list(parent: dict, key: str, values: list[str]) -> bool:
     return changed
 
 
-def seed(config: dict, tokens: dict[str, str], shared_folders: list[str]) -> bool:
+def seed(config: dict, tokens: dict[str, str]) -> bool:
     changed = False
     mcp = config.get("mcp")
     if mcp is None:
@@ -193,19 +201,22 @@ def seed(config: dict, tokens: dict[str, str], shared_folders: list[str]) -> boo
     if ensure_list(roles, ROLE, intended):
         changed = True
 
-    if shared_folders:
-        sandbox = config.get("sandbox")
-        if sandbox is None:
-            sandbox = {}
-            config["sandbox"] = sandbox
-        if not isinstance(sandbox, dict):
-            die("config key 'sandbox' is not an object; refusing to guess")
-        if ensure_list(sandbox, "sharedFolders", shared_folders):
-            changed = True
+    # Per-user workspaces only: a shared folder would be rw for every Hans
+    # user. Strip it from the config and say so; never add one here.
+    sandbox = config.get("sandbox")
+    if isinstance(sandbox, dict) and sandbox.get("sharedFolders"):
+        removed = sandbox.pop("sharedFolders")
+        changed = True
+        print(
+            "warning: removed sandbox.sharedFolders "
+            + ", ".join(sorted(str(item) for item in removed))
+            + " (per-user workspaces only; shared folders are rw for every user)",
+            file=sys.stderr,
+        )
     return changed
 
 
-def check(config: dict, tokens: dict[str, str], shared_folders: list[str], config_path: str) -> list[str]:
+def check(config: dict, tokens: dict[str, str], config_path: str) -> list[str]:
     """Compare config against env tokens + seed expectations. Token-free problems."""
     problems: list[str] = []
     mode = stat.S_IMODE(os.stat(config_path).st_mode)
@@ -292,14 +303,10 @@ def check(config: dict, tokens: dict[str, str], shared_folders: list[str], confi
                 f"role {ROLE!r} grants unmanaged permission(s): " + ", ".join(unexpected)
             )
 
-    if shared_folders:
-        sandbox = config.get("sandbox")
-        listed = sandbox.get("sharedFolders") if isinstance(sandbox, dict) else None
-        if not isinstance(listed, list):
-            listed = []
-        for folder in shared_folders:
-            if folder not in listed:
-                problems.append(f"shared folder {folder} is not listed in sandbox.sharedFolders")
+    sandbox = config.get("sandbox")
+    shared = sandbox.get("sharedFolders") if isinstance(sandbox, dict) else None
+    if shared:
+        problems.append("sandbox.sharedFolders is set; per-user workspaces only")
     return problems
 
 
@@ -310,34 +317,12 @@ def main() -> None:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="verify only: exit non-zero on drift between env/expectations and config (writes nothing; stricter than seeding: extra role grants are drift)",
-    )
-    parser.add_argument(
-        "--shared-folder",
-        action="append",
-        default=[],
-        help=(
-            "absolute dir to add to sandbox.sharedFolders (repeatable); "
-            "must not be the config file or its directory"
-        ),
+        help="verify only: exit non-zero on drift between env/expectations and config (writes nothing; stricter than seeding: extra role grants and shared folders are drift)",
     )
     args = parser.parse_args()
 
     if not os.path.isfile(args.config):
         die(f"missing {args.config}; start Hans once so its entrypoint creates the config")
-
-    # Shared folders are readable/writable by every sandbox user: never let
-    # one expose the operator config (its directory, or the file itself).
-    config_abs = os.path.realpath(args.config)
-    config_dir = os.path.dirname(config_abs)
-    for folder in args.shared_folder:
-        if not os.path.isabs(folder):
-            die(f"--shared-folder must be an absolute path: {folder}")
-        resolved = os.path.realpath(folder)
-        if resolved == config_abs:
-            die(f"--shared-folder must not be the config file itself: {folder}")
-        if resolved == config_dir:
-            die(f"--shared-folder must not be the config file's directory: {folder}")
 
     tokens: dict[str, str] = {}
     for spec in SERVERS:
@@ -353,7 +338,7 @@ def main() -> None:
 
     names = ", ".join(spec["name"] for spec in SERVERS)
     if args.check:
-        problems = check(config, tokens, args.shared_folder, args.config)
+        problems = check(config, tokens, args.config)
         if problems:
             for problem in problems:
                 print(f"seed-hans-mcp: drift: {problem}", file=sys.stderr)
@@ -364,12 +349,11 @@ def main() -> None:
     if args.dry_run:
         print(f"would: upsert url MCP servers [{names}] with bearer auth + role {ROLE!r}")
         print(f"would: allowlist [{names}] for agents {AGENTS} (never plan)")
-        if args.shared_folder:
-            print(f"would: add sharedFolders {args.shared_folder}")
+        print("would: use Hans per-user workspaces (no sandbox.sharedFolders)")
         print(f"would: write {args.config} at mode 0600 (tokens from environment)")
         return
 
-    changed = seed(config, tokens, args.shared_folder)
+    changed = seed(config, tokens)
 
     directory = os.path.dirname(os.path.abspath(args.config))
     fd, tmp = tempfile.mkstemp(prefix="hans-seed-", dir=directory)

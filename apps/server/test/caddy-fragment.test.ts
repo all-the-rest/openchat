@@ -4,9 +4,10 @@ import { describe, expect, it } from "vitest"
 import { ROOT, block } from "./remote-deploy-fixtures"
 
 /**
- * The edge fragment as text. Structural pins only — what a later edit could
- * silently undo: the SSE path in a handle without `encode`, the internal write
- * route refused at the edge, and no second auth layer.
+ * The edge fragment as text (Hans path, #66). Structural pins only — what a
+ * later edit could silently undo: the two origins, the SSE path in a handle
+ * without `encode`, the internal write route refused at the edge, no second
+ * auth layer and no parked `code.` site.
  *
  * `caddy validate` and the routing probe are recorded in
  * docs/implementation/20-remote-deploy.md; they need the image, not this test.
@@ -32,18 +33,12 @@ describe("Caddy fragment", () => {
     expect(rest).toContain("reverse_proxy openchat-bff:8787")
     expect(chat.indexOf("\thandle /api/events* {")).toBeLessThan(chat.indexOf("\thandle {"))
 
-    // The Code host proxies OpenCode's event stream on the same path, so it
-    // needs the same split; artifacts has no encode at all.
-    const code = site("code")
-    const codeSse = block(code, "\thandle /api/events* {", "\n\t}")
-    const codeRest = block(code, "\thandle {", "\n\t}")
-    expect(codeSse).toContain("reverse_proxy openchat-code-host:8090")
-    expect(codeSse).not.toMatch(/^\s*encode\b/m)
-    expect(codeRest).toContain("encode zstd gzip")
-    expect(code.indexOf("\thandle /api/events* {")).toBeLessThan(code.indexOf("\thandle {"))
+    // The artifact origin serves signed, byte-identical documents: no encode,
+    // no compression, no cache header of its own.
     expect(site("artifacts")).not.toMatch(/^\s*encode\b/m)
+    expect(site("artifacts")).toContain("reverse_proxy openchat-artifact-host:4100")
     expect(CADDY).not.toContain("@compressible")
-    expect(CADDY.match(/encode zstd gzip/g)).toHaveLength(2)
+    expect(CADDY.match(/encode zstd gzip/g)).toHaveLength(1)
   })
 
   it("refuses the internal write route at the edge before it reaches the BFF", () => {
@@ -56,19 +51,24 @@ describe("Caddy fragment", () => {
     // Before the catch-all, or the proxy would answer first.
     expect(chat.indexOf("\thandle /internal/* {")).toBeLessThan(chat.indexOf("\thandle {"))
 
-    // The guard is Caddy-only: the in-network MCP tool talks to the BFF
+    // The guard is Caddy-only: the in-network MCP sidecar talks to the BFF
     // directly, so nothing else may block /internal/*.
-    const compose = readFileSync(join(ROOT, "deploy", "remote", "compose.yaml"), "utf8")
-    expect(compose).toContain("OPENCHAT_BFF_URL: http://bff:8787")
-    expect(compose).not.toContain("/internal")
+    // The sidecars call the BFF directly on the internal network; that wiring
+    // lives in compose.hans.yaml, not in this edge fragment.
+    const hansCompose = readFileSync(join(ROOT, "compose.hans.yaml"), "utf8")
+    expect(hansCompose).toContain("OPENCHAT_BFF_URL: http://bff:8787")
+    expect(CADDY).toContain("handle /internal/*")
   })
 
-  it("declares three origins, SSE-safe proxying and app-level auth only", () => {
-    for (const host of ["chat", "code", "artifacts"]) {
+  it("declares only the chat and artifact origins, with app-level auth", () => {
+    for (const host of ["chat", "artifacts"]) {
       expect(CADDY).toContain(`${host}.__OPENCHAT_DOMAIN__ {`)
     }
-    expect(CADDY.match(/flush_interval -1/g)).toHaveLength(4)
-    expect(CADDY.match(/header_up X-Forwarded-For \{remote_host\}/g)).toHaveLength(4)
+    // code-host is parked on Hans: no origin, no proxy to an absent service.
+    expect(CADDY).not.toContain("code.__OPENCHAT_DOMAIN__")
+    expect(CADDY).not.toContain("openchat-code-host")
+    expect(CADDY.match(/flush_interval -1/g)).toHaveLength(2)
+    expect(CADDY.match(/header_up X-Forwarded-For \{remote_host\}/g)).toHaveLength(2)
     expect(CADDY).not.toMatch(/^\s*basic_auth\b/m)
     expect(CADDY).not.toMatch(/^\s*forward_auth\b/m)
     expect(CADDY).toContain("X-Frame-Options \"DENY\"")

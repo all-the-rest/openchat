@@ -295,26 +295,32 @@ describe("remote overlay storage", () => {
     expect(remote("bff")).toContain("MEMORY_MAX_FACTS_BYTES: ${MEMORY_MAX_FACTS_BYTES:-8388608}")
   })
 
-  it("shares the workspace read-write with OpenCode and the toolbox, read-only with the BFF", () => {
+  it("shares the chat-files subtree at the SAME path in the BFF and Hans", () => {
+    // Owner decision (2026-12-17): per-user workspaces, no shared folders. The
+    // session files stay at /workspace/chats/<session>/files/... on both sides;
+    // the BFF keeps the rest of the workspace read-only, Hans owns its tree.
+    const bind = /^\s*- \/opt\/stacks\/openchat\/disks\/workspace\/chats:\/workspace\/chats$/m
+    expect(remote("bff"), "BFF needs the chat-files bind").toMatch(bind)
+    expect(remote("hans"), "Hans needs the same chat-files bind").toMatch(bind)
     expect(remote("bff")).toMatch(/^\s*- \/opt\/stacks\/openchat\/disks\/workspace:\/workspace:ro$/m)
-    for (const name of ["opencode", "toolbox"]) {
-      expect(remote(name), `${name} needs the workspace`).toMatch(
-        /^\s*- \/opt\/stacks\/openchat\/disks\/workspace:\/workspace$/m,
-      )
-    }
-    expect(remote("code-host")).not.toContain("disks/workspace")
+    // Neither side declares a shared folder; that is a config concern pinned
+    // by the seeder tests, not a compose bind.
+    expect(remote("bff")).not.toMatch(/^\s*- \/opt\/stacks\/openchat\/disks\/dind:/m)
   })
 
-  it("caps the rootless daemon's storage with its own disk image", () => {
-    expect(remote("dind")).toMatch(
-      /^\s*- \/opt\/stacks\/openchat\/disks\/dind:\/home\/rootless\/\.local\/share\/docker$/m,
+  it("caps the Hans state with its own disk image", () => {
+    // hans.json/hans.db/sandboxes live on the capped hans-data disk, which is
+    // why backup.sh treats it as .env-grade. No dind/opencode-data disk on the
+    // first Hans deploy path.
+    expect(remote("hans")).toMatch(
+      /^\s*- \/opt\/stacks\/openchat\/disks\/hans-data:\/data$/m,
     )
-    // Only the daemon gets the image at its storage path; the gate at
-    // /disks/dind reads the marker.
     const others = [...REMOTE_SERVICES].filter(
-      ([name, block]) => name !== "dind" && /disks\/dind:\/home\/rootless\/\.local\/share\/docker$/m.test(block),
+      ([name, block]) => name !== "hans" && /disks\/hans-data:\/data$/m.test(block),
     )
     expect(others).toEqual([])
+    expect(REMOTE_COMPOSE).not.toMatch(/^\s*- \/opt\/stacks\/openchat\/disks\/dind:/m)
+    expect(REMOTE_COMPOSE).not.toMatch(/^\s*- \/opt\/stacks\/openchat\/disks\/opencode-data:/m)
   })
 
   it("gives the artifact token to the BFF and the tool's host, and to nothing else", () => {

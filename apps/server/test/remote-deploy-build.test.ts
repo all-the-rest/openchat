@@ -4,8 +4,10 @@ import { describe, expect, it } from "vitest"
 import { ROOT } from "./remote-deploy-fixtures"
 
 /**
- * The deploy driver's build set and its disk hygiene (issue #44): `toolbox` is
- * a dind-only image, and the shared BuildKit cache is trimmed after a swap.
+ * The deploy driver's build set and its disk hygiene (issue #44/#66): on the
+ * Hans path the six OpenChat images plus `stt` are built, Hans itself is a
+ * pinned published image (pulled, never built), and the shared BuildKit cache
+ * is trimmed after a swap.
  */
 
 const DEPLOY_SH = join(ROOT, "deploy", "remote", "deploy.sh")
@@ -17,19 +19,21 @@ function dryRun(extra: string[] = []) {
 }
 
 describe("image build set", () => {
-  it("builds the toolbox image only for the dind profile", () => {
+  it("builds the Hans-backed services and refuses the dind flag", () => {
     const plain = dryRun()
     const withDind = dryRun(["--with-dind"])
 
     expect(plain.status).toBe(0)
-    expect(withDind.status).toBe(0)
     expect(plain.stdout).toContain(
-      "'build' 'bff' 'code-host' 'artifact-host' 'documents' 'opencode'\n",
+      "'build' 'bff' 'artifact-host' 'documents' 'artifact-tool' 'memory-tool' 'documents-tool' 'stt'\n",
     )
-    expect(plain.stdout).not.toContain("'toolbox'")
-    expect(withDind.stdout).toContain(
-      "'build' 'bff' 'code-host' 'artifact-host' 'documents' 'opencode' 'toolbox'",
-    )
+    // The parked predecessor images are not built; Hans is pulled, not built.
+    for (const parked of ["opencode", "code-host", "toolbox", "dind"]) {
+      expect(plain.stdout, `${parked} must not be built`).not.toContain(`'build' '${parked}'`)
+    }
+    // dind belongs to the predecessor; the driver rejects it as a usage error.
+    expect(withDind.status).toBe(2)
+    expect(withDind.stderr).toMatch(/--with-dind is not part of the Hans deploy/)
   })
 
   it("trims the shared build cache only after the swap succeeded", () => {

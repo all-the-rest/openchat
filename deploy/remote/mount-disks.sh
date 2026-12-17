@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Size-capped storage for the OpenChat stack (issue #20).
+# Size-capped storage for the Hans-backed OpenChat stack (issues #20/#66).
 #
 # The host's `/` is XFS with `noquota` and Docker 29 uses the containerd
 # snapshotter, so per-container `storage_opt.size` is unavailable. A loopback
@@ -8,30 +8,28 @@
 # filesystem returns ENOSPC at its size, and the bytes cannot grow the host
 # volume further.
 #
-#   disks/artifacts.img  2 GiB  ->  disks/artifacts   bff (rw), artifact-host (ro)
-#   disks/workspace.img  4 GiB  ->  disks/workspace   opencode, toolbox, bff (ro)
-#   disks/dind.img       4 GiB  ->  disks/dind        dind rootless storage
-#   disks/memory.img     1 GiB  ->  disks/memory      bff (rw) — agent memory store
-#   disks/opencode-data.img 512 MiB -> disks/opencode-data  opencode (rw) — issue #43
+#   disks/artifacts.img  2 GiB -> disks/artifacts   bff (rw), artifact-host (ro)
+#   disks/workspace.img  4 GiB -> disks/workspace   hans, bff (ro)
+#   disks/memory.img     1 GiB -> disks/memory      bff (rw) — agent memory store
+#   disks/hans-data.img  2 GiB -> disks/hans-data   hans (rw) — config, DB, sandboxes
+#
+# The dind and opencode-data images are NOT created on the Hans first-deploy
+# path: code-host/toolbox/dind/opencode are parked in compose.yaml for rollback
+# (#67 removes them). Hans state lives on its own capped disk. Its hans.json
+# carries provider keys and MCP bearer tokens, so backup.sh treats this disk as
+# .env-grade. Container root must not be host root: rootless Docker / user-namespace
+# remapping is a documented owner precondition (runbook), not enforced here.
 #
 # The images are created once (`truncate` + `mkfs.ext4`) and then only mounted.
 # Rerunning is a no-op; `--umount` detaches them and refuses while an OpenChat
 # container is running.
 #
-# The OpenCode image starts empty. OpenCode's state used to live in the
-# `<project>_opencode-data` named volume, which is unbounded and sits on the root
-# filesystem (issue #43, finding 7); deploy/remote/migrate-opencode-data.sh
-# copies that volume into this image once. Run it before the first deploy that
-# mounts the disk, or OpenCode starts on an empty data directory (recoverable:
-# the volume keeps the original bytes and the migration adopts an empty disk).
-#
 # Ownership: a bind mount from the root of a fresh ext4 image is root:root 0755,
 # unlike a named volume, which inherits the mode of the directory baked into the
-# image. The BFF, the artifact host and the tools image run as uid/gid 1000, and
-# the rootless dind daemon is uid 1000 inside its container, so each mount root
-# is chowned to that owner after mounting (not recursive: the root only). The
-# OpenCode service runs as root, like the named volume it replaces, so its data
-# disk keeps root:root (the mkfs default, repaired explicitly).
+# image. The services' container processes need uid/gid 1000 on the host (the
+# rootless mapping of the Hans supervisor's root, and the BFF's uid), so each
+# mount root is chowned to that owner after mounting (not recursive: the root
+# only). The hans.json mode 0600 is set by Hans itself, never widened here.
 #
 # Free space: before creating anything, the script requires the free space that
 # remains *after* the missing images to be at least `--reserve` (default 10 GiB).
@@ -51,24 +49,23 @@ PROG=$(basename "$0")
 STACK_DIR=/opt/stacks/openchat
 ARTIFACTS_SIZE=2G
 WORKSPACE_SIZE=4G
-DIND_SIZE=4G
 MEMORY_SIZE=1G
-OPENCODE_DATA_SIZE=512M
+HANS_DATA_SIZE=2G
 RESERVE=10G
 SIZE_FLAGS=""
 UMOUNT=0
 DRY_RUN=0
-# The service processes that write here run as uid/gid 1000 (see the header).
+# The service processes write here as uid/gid 1000 (see the header).
 DISK_OWNER=1000:1000
-# The OpenCode service runs as root, so its data disk is root-owned.
-OPENCODE_DATA_OWNER=0:0
 # File the compose guard checks; it lives inside the image, so an empty host
 # directory (failed mount) cannot satisfy it.
 DISK_MARKER=.openchat-disk
+# The four disks in the Hans first-deploy set.
+DISK_NAMES="artifacts workspace memory hans-data"
 
 usage() {
   cat <<'EOF'
-Size-capped loopback storage for the OpenChat stack.
+Size-capped loopback storage for the Hans-backed OpenChat stack.
 
 Usage:
   mount-disks.sh [options]
@@ -77,10 +74,8 @@ Options:
   --stack-dir DIR        stack root (default: /opt/stacks/openchat)
   --artifacts-size SIZE  artifacts image size (default: 2G)
   --workspace-size SIZE  workspace image size (default: 4G)
-  --dind-size SIZE       dind image size (default: 4G)
   --memory-size SIZE     memory image size (default: 1G)
-  --opencode-data-size SIZE
-                         OpenCode state image size (default: 512M)
+  --hans-data-size SIZE  Hans config/DB/sandbox image size (default: 2G)
   --reserve SIZE         free space that must remain (default: 10G)
   --umount               unmount the images; refuses while the stack runs
   --dry-run              print the plan; create, mount and unmount nothing
@@ -127,9 +122,8 @@ parse_args() {
       --stack-dir) require_value "$@"; STACK_DIR=$2; shift 2 ;;
       --artifacts-size) require_value "$@"; ARTIFACTS_SIZE=$2; SIZE_FLAGS="$SIZE_FLAGS artifacts"; shift 2 ;;
       --workspace-size) require_value "$@"; WORKSPACE_SIZE=$2; SIZE_FLAGS="$SIZE_FLAGS workspace"; shift 2 ;;
-      --dind-size) require_value "$@"; DIND_SIZE=$2; SIZE_FLAGS="$SIZE_FLAGS dind"; shift 2 ;;
       --memory-size) require_value "$@"; MEMORY_SIZE=$2; SIZE_FLAGS="$SIZE_FLAGS memory"; shift 2 ;;
-      --opencode-data-size) require_value "$@"; OPENCODE_DATA_SIZE=$2; SIZE_FLAGS="$SIZE_FLAGS opencode-data"; shift 2 ;;
+      --hans-data-size) require_value "$@"; HANS_DATA_SIZE=$2; SIZE_FLAGS="$SIZE_FLAGS hans-data"; shift 2 ;;
       --reserve) require_value "$@"; RESERVE=$2; SIZE_FLAGS="$SIZE_FLAGS reserve"; shift 2 ;;
       --umount) UMOUNT=1; shift ;;
       --dry-run) DRY_RUN=1; shift ;;
@@ -158,18 +152,12 @@ apply_layout() {
     *) value=$(layout_value workspace); [ -n "$value" ] && WORKSPACE_SIZE=$value ;;
   esac
   case " $SIZE_FLAGS " in
-    *" dind "*) ;;
-    *) value=$(layout_value dind); [ -n "$value" ] && DIND_SIZE=$value ;;
-  esac
-  # deploy.sh does not record this one yet; the default applies when absent.
-  case " $SIZE_FLAGS " in
     *" memory "*) ;;
     *) value=$(layout_value memory); [ -n "$value" ] && MEMORY_SIZE=$value ;;
   esac
-  # Issue #43: the OpenCode state disk. deploy.sh records it like the others.
   case " $SIZE_FLAGS " in
-    *" opencode-data "*) ;;
-    *) value=$(layout_value opencode-data); [ -n "$value" ] && OPENCODE_DATA_SIZE=$value ;;
+    *" hans-data "*) ;;
+    *) value=$(layout_value hans-data); [ -n "$value" ] && HANS_DATA_SIZE=$value ;;
   esac
   case " $SIZE_FLAGS " in
     *" reserve "*) ;;
@@ -196,9 +184,8 @@ validate_size() {
 validate_sizes() {
   validate_size "--artifacts-size" "$ARTIFACTS_SIZE"
   validate_size "--workspace-size" "$WORKSPACE_SIZE"
-  validate_size "--dind-size" "$DIND_SIZE"
   validate_size "--memory-size" "$MEMORY_SIZE"
-  validate_size "--opencode-data-size" "$OPENCODE_DATA_SIZE"
+  validate_size "--hans-data-size" "$HANS_DATA_SIZE"
   validate_size "--reserve" "$RESERVE"
 }
 
@@ -248,7 +235,7 @@ compose_running() {
 
 do_umount() {
   local name
-  for name in artifacts workspace dind memory opencode-data; do
+  for name in $DISK_NAMES; do
     local target="$STACK_DIR/disks/$name"
     if [ ! -d "$target" ] || ! is_mounted "$target"; then
       note "disk: $name is not mounted"
@@ -266,16 +253,16 @@ do_umount() {
 }
 
 check_free_space() {
-  local missing_kib=0 name
-  for name in artifacts workspace dind memory opencode-data; do
+  local missing_kib=0 name size
+  for name in $DISK_NAMES; do
     if [ ! -f "$STACK_DIR/disks/$name.img" ]; then
       case "$name" in
-        artifacts) missing_kib=$((missing_kib + $(to_kib "$ARTIFACTS_SIZE"))) ;;
-        workspace) missing_kib=$((missing_kib + $(to_kib "$WORKSPACE_SIZE"))) ;;
-        dind) missing_kib=$((missing_kib + $(to_kib "$DIND_SIZE"))) ;;
-        memory) missing_kib=$((missing_kib + $(to_kib "$MEMORY_SIZE"))) ;;
-        opencode-data) missing_kib=$((missing_kib + $(to_kib "$OPENCODE_DATA_SIZE"))) ;;
+        artifacts) size=$ARTIFACTS_SIZE ;;
+        workspace) size=$WORKSPACE_SIZE ;;
+        memory) size=$MEMORY_SIZE ;;
+        hans-data) size=$HANS_DATA_SIZE ;;
       esac
+      missing_kib=$((missing_kib + $(to_kib "$size")))
     fi
   done
 
@@ -319,15 +306,15 @@ ensure_disk() {
   fi
 
   # Repair on every run: a bind mount from a fresh ext4 root is root:root, and
-  # the services write as uid/gid 1000 (OpenCode as root: its own disk owner).
+  # the services write as uid/gid 1000 on the host (Hans' rootless mapping).
   run chown "$owner" "$target"
   mark_disk "$name" "$target"
 }
 
-# Chat working files are the one subtree the BFF writes (issue #25). The remote
-# overlay mounts it into the BFF as a nested bind, so the directory has to exist
-# and belong to the service uid before the container starts; otherwise the BFF
-# (uid 1000) cannot create a session directory inside a root-owned mount point.
+# Chat working files are the one subtree the BFF writes (issue #25) and the one
+# the agent reads/writes inside its per-user Hans workspace. The remote overlay
+# mounts it into both containers at /workspace/chats, so the directory has to
+# exist and belong to the service uid before they start.
 ensure_chat_files() {
   local target=$1
   run mkdir -p "$target"
@@ -376,16 +363,15 @@ main() {
   ensure_disk workspace "$WORKSPACE_SIZE"
   ensure_chat_files "$STACK_DIR/disks/workspace/chats"
   ensure_memory_mountpoint "$STACK_DIR/disks/workspace/.memory"
-  ensure_disk dind "$DIND_SIZE"
   ensure_disk memory "$MEMORY_SIZE"
-  # OpenCode's own state (issue #43): the service runs as root, so the disk is
-  # root-owned. An empty image is fine — the migration adopts it — but a deploy
-  # before the migration starts OpenCode on an empty data directory, so say so.
-  if [ ! -f "$STACK_DIR/disks/opencode-data.img" ]; then
-    note "disk: opencode-data starts empty; run deploy/remote/migrate-opencode-data.sh --apply"
-    note "disk: before this deploy if the <project>_opencode-data volume still holds sessions"
+  # Hans' own state (issue #66): config (0600), SQLite DB and per-user sandboxes.
+  # The image starts empty; the owner boots Hans once to create hans.json and
+  # seeds it per runbook step 4 before the first full deploy. Never widen its
+  # mode here (see the header for the rootless/UID precondition).
+  if [ ! -f "$STACK_DIR/disks/hans-data.img" ]; then
+    note "disk: hans-data starts empty; boot Hans once and seed hans.json per runbook step 4"
   fi
-  ensure_disk opencode-data "$OPENCODE_DATA_SIZE" "$OPENCODE_DATA_OWNER"
+  ensure_disk hans-data "$HANS_DATA_SIZE"
   # A fresh ext4 root is 0755; the BFF image bakes 0700 into the named volume's
   # mount point, so the host bind must match it (issue #49, §6.1). Only the BFF's
   # uid (1000) may traverse the memory store.

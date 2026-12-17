@@ -39,7 +39,7 @@
 #      sidecar must degrade to the existing 502 stt_failed UI error, never
 #      block chat startup.
 #
-# Hans image: the pinned published image `ghcr.io/all-the-rest/hans:0.11.0`
+# Hans image: the pinned published image `ghcr.io/all-the-rest/hans:0.11.1`
 # is the default, with `pull_policy: missing` so Compose pulls it only when
 # absent locally and never over a local image. Hans changes fast: always
 # raise this pin to the latest release when touching the overlay (owner
@@ -101,7 +101,7 @@ services:
   hans:
     profiles:
       - hans
-    image: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.11.0}
+    image: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.11.1}
     # Explicit: pull only when absent locally, never over a local override.
     pull_policy: missing
     restart: unless-stopped
@@ -129,13 +129,20 @@ services:
       # with an invalid empty type in Hans' env handling.
     volumes:
       - hans-data:/data
-      # Chat files, nested exactly as in the base stack (bff/opencode/toolbox):
-      # the agent must see the files the BFF wrote at the same path.
+      # Per-user workspace decision (owner, 2026-12-17): the agent works in
+      # Hans' own per-user tree /data/sandboxes/<user>/workspace and a session
+      # directory is its default working directory. Chat files live INSIDE
+      # that tree: this same host source is bound into the BFF and Hans at
+      # /workspace/chats, so a session's files stay addressable as
+      # /workspace/chats/<session>/files/... on both sides. There is NO
+      # sandbox.sharedFolders (those are rw for every Hans user). Align the
+      # BFF and Hans UIDs, or set POSIX ACLs that survive Hans' chown, and
+      # NEVER use 0777; the nested bind and Landlock traversal are live host
+      # checks in the runbook (docs/implementation/38), not proven here.
       - chat-files:/workspace/chats
-      # Shared with the BFF at the same path. The agent reaches it only where
-      # hans.json lists it under sandbox.sharedFolders (the seed script's
-      # --shared-folder); shared folders are readable/writable by every Hans
-      # user — acceptable only because this deployment is single-user.
+      # The agent's user-owned workspace tree (inside hans-data) is the plain
+      # working directory; this extra bind mirrors the base stack's workspace
+      # source but is deliberately NOT a shared folder.
       - workspace:/workspace
     # No `ports`: reachable from the BFF on `backend` and from Hans itself
     # (its outbound MCP calls) on both `backend` and `sidecars`; provider

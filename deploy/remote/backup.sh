@@ -1,17 +1,22 @@
 #!/usr/bin/env bash
 #
-# Backup and restore-check for the OpenChat stack (issue #9, M7), run as root on
-# the host. One timestamped archive outside the stack holds the six sources a
-# restore needs: .env (0600), opencode-config/, opencode-data, artifacts,
+# Backup and restore-check for the Hans-backed OpenChat stack (#9/#66), run as
+# root on the host. One timestamped archive outside the stack holds the five
+# sources a restore needs: .env (0600), hans-data (hans.json is secret-bearing:
+# provider keys and MCP bearer tokens — archive it .env-grade, 0600), artifacts,
 # workspace (with chats/) and memory. Inside: manifest.txt and checksums.sha256;
 # beside it: <name>.sha256 and <name>.manifest.txt.
 #
+# The predecessor OpenCode config/state sources (opencode-config/, opencode-data)
+# are gone from the active backup; they stay on the host only through the
+# rollback window and are restored by the predecessor's own tooling.
+#
 # Safety: a missing, unreadable or symlinked source stops the run before
 # anything is written; inner symlinks are archived as links; retention touches
-# only this script's names and sidecars; no .env value is read or printed;
-# --dry-run writes nothing; --restore-check extracts into a temp dir and leaves
-# live data alone. Live files that change mid-tar fail the run instead of leaving
-# an archive whose checksums cannot hold.
+# only this script's names and sidecars; no .env or hans.json value is read or
+# printed; --dry-run writes nothing; --restore-check extracts into a temp dir
+# and leaves live data alone. Live files that change mid-tar fail the run instead
+# of leaving an archive whose checksums cannot hold.
 #
 # Usage: backup.sh [options] | backup.sh --restore-check [--archive FILE]
 # Exit codes: 0 success, 1 backup or verification failure, 2 usage error.
@@ -22,8 +27,6 @@ PROG=$(basename "$0")
 STACK_DIR=/opt/stacks/openchat
 OUT_DIR=/var/backups/openchat
 PROJECT=openchat
-VOLUME_NAME=opencode-data
-VOLUME_DIR=""
 KEEP=14
 DRY_RUN=0
 RESTORE_CHECK=0
@@ -36,7 +39,7 @@ STAT_CMD=()
 
 usage() {
   cat <<'EOF'
-Back up the OpenChat stack state, or verify the newest archive.
+Back up the Hans-backed OpenChat stack state, or verify the newest archive.
 Usage:
   backup.sh [options]
   backup.sh --restore-check [--archive FILE]
@@ -45,9 +48,6 @@ Options:
   --stack-dir DIR     stack root (default: /opt/stacks/openchat)
   --out-dir DIR       archive destination outside the stack (default: /var/backups/openchat)
   --project NAME      compose project name (default: openchat)
-  --opencode-data DIR OpenCode data directory (default: the mounted
-                      disks/opencode-data once stamped; else the volume on a
-                      host without the image; an unstamped image is refused)
   --keep N            archives to keep, newest first (default: 14)
   --stamp TS          archive stamp, YYYYMMDDTHHMMSSZ (default: now)
   --restore-check     verify the newest archive in a temp dir; live data untouched
@@ -55,7 +55,7 @@ Options:
   --dry-run           print every step ('would: …'); write nothing
   --help
 
-The manifest lists paths, bytes and counts, never a value from .env.
+The manifest lists paths, bytes and counts, never a value from .env or hans.json.
 EOF
 }
 
@@ -83,7 +83,6 @@ parse_args() {
       --stack-dir) require_value "$@"; STACK_DIR=$2; shift 2 ;;
       --out-dir) require_value "$@"; OUT_DIR=$2; shift 2 ;;
       --project) require_value "$@"; PROJECT=$2; shift 2 ;;
-      --opencode-data) require_value "$@"; VOLUME_DIR=$2; shift 2 ;;
       --keep) require_value "$@"; KEEP=$2; shift 2 ;;
       --stamp) require_value "$@"; STAMP=$2; shift 2 ;;
       --archive) require_value "$@"; ARCHIVE_ARG=$2; shift 2 ;;
@@ -109,7 +108,6 @@ parse_args() {
     require_absolute --archive "$ARCHIVE_ARG"; fi
   [ "$RESTORE_CHECK" -eq 0 ] || [ "$DRY_RUN" -eq 0 ] ||
     usage_error "--dry-run and --restore-check are separate runs"
-  [ -z "$VOLUME_DIR" ] || require_absolute --opencode-data "$VOLUME_DIR"
 }
 detect_tools() {
   HASH_CMD=(sha256sum)
@@ -144,34 +142,19 @@ resolve_stack() {
   STACK_DIR=$(cd "$STACK_DIR" && pwd -P)
 }
 
-# The volume lives under /var/lib/docker/volumes/<project>_<name>/_data.
-# Issue #43: the stamp lives INSIDE the image, so an unmounted image hides it;
-# falling through to the volume would archive the pre-migration copy without a
-# warning. Only a host with no image at all (pre-migration) reads the volume; a
-# stamped disk is the live copy, and an image without a visible stamp is a
-# refusal, never a silent volume archive.
-resolve_volume() {
-  local mountpoint stamp="$STACK_DIR/disks/opencode-data/.openchat-migrated"
-  if [ -n "$VOLUME_DIR" ]; then VOLUME_SOURCE=${VOLUME_DIR%/}; return 0; fi
-  if [ -f "$stamp" ]; then
-    VOLUME_SOURCE=$STACK_DIR/disks/opencode-data
-    [ -f "$VOLUME_SOURCE/.openchat-disk" ] ||
-      die "the opencode-data disk is migrated but not mounted; run deploy/remote/mount-disks.sh"
-    return 0
+# The Hans disk is the secret-bearing source: hans.json carries provider keys
+# and MCP bearer tokens. It must be mounted (marker inside the image) and its
+# config must stay 0600; an unmounted image would archive an empty directory.
+resolve_hans_disk() {
+  local disk="$STACK_DIR/disks/hans-data"
+  [ -f "$disk/.openchat-disk" ] ||
+    die "the hans-data disk is not mounted (missing $disk/.openchat-disk); run 'systemctl start openchat-disks.service' or deploy/remote/mount-disks.sh before backing up"
+  if [ -f "$disk/hans.json" ]; then
+    local mode
+    mode=$(file_mode "$disk/hans.json")
+    [ "$mode" = 600 ] || warn "hans.json mode is $mode, expected 600"
   fi
-  if [ -f "$STACK_DIR/disks/opencode-data.img" ]; then
-    die "the opencode-data image exists ($STACK_DIR/disks/opencode-data.img) but is not mounted or not migrated yet, so $stamp is invisible. The named volume may be the pre-migration copy, so no archive was written. Repair the mount with 'systemctl start openchat-disks.service' (or deploy/remote/mount-disks.sh), then run deploy/remote/migrate-opencode-data.sh --stack-dir $STACK_DIR --apply if the migration has not run"
-  fi
-  if [ "$DRY_RUN" -eq 1 ] && ! command -v docker >/dev/null 2>&1; then
-    VOLUME_SOURCE="<docker volume ${PROJECT}_${VOLUME_NAME}>"; VOLUME_UNRESOLVED=1; return 0
-  fi
-  command -v docker >/dev/null 2>&1 ||
-    die "docker is required to locate ${PROJECT}_${VOLUME_NAME}; pass --opencode-data DIR"
-  mountpoint=$(docker volume inspect --format '{{.Mountpoint}}' \
-    "${PROJECT}_${VOLUME_NAME}" 2>/dev/null || true)
-  [ -n "$mountpoint" ] ||
-    die "cannot resolve docker volume ${PROJECT}_${VOLUME_NAME}; the state disk carries no .openchat-migrated, so the volume is still the live copy. Run deploy/remote/migrate-opencode-data.sh --apply, or pass --opencode-data DIR"
-  VOLUME_SOURCE=${mountpoint%/}
+  HANS_SOURCE=$disk
 }
 
 canonical_path() {
@@ -243,11 +226,9 @@ require_space() {
   note "space: ${avail_kb} KiB free in $probe, archive needs about ${need_kb} KiB"
 }
 
-# The volume is copied into the staging tree (it is small); the disk images are
-# streamed from their mount points so the workspace is read once.
 create_backup() {
   local stamp archive_name archive_path tmp_archive stage checksum_lines mode
-  local env_bytes config_bytes config_files volume_bytes volume_files
+  local env_bytes hans_bytes hans_files
   local artifacts_bytes artifacts_files workspace_bytes workspace_files total
   local memory_bytes memory_files
 
@@ -256,30 +237,22 @@ create_backup() {
   require_source "$STACK_DIR/.env" "host-only .env" file
   mode=$(file_mode "$STACK_DIR/.env")
   [ "$mode" = 600 ] || warn ".env mode is $mode, expected 600"
-  require_source "$STACK_DIR/opencode-config" "seeded OpenCode config" dir
+  resolve_hans_disk
+  require_source "$HANS_SOURCE" "Hans state disk" dir
   require_source "$STACK_DIR/disks/artifacts" "artifact store" dir
   require_source "$STACK_DIR/disks/workspace" "workspace and chat files" dir
   require_source "$STACK_DIR/disks/memory" "memory store" dir
-  resolve_volume
-  [ "${VOLUME_UNRESOLVED:-0}" -ne 0 ] || require_source "$VOLUME_SOURCE" "OpenCode data volume" dir
 
   env_bytes=$(file_bytes "$STACK_DIR/.env")
-  config_bytes=$(tree_bytes "$STACK_DIR/opencode-config")
-  config_files=$(tree_files "$STACK_DIR/opencode-config")
+  hans_bytes=$(tree_bytes "$HANS_SOURCE")
+  hans_files=$(tree_files "$HANS_SOURCE")
   artifacts_bytes=$(tree_bytes "$STACK_DIR/disks/artifacts")
   artifacts_files=$(tree_files "$STACK_DIR/disks/artifacts")
   workspace_bytes=$(tree_bytes "$STACK_DIR/disks/workspace")
   workspace_files=$(tree_files "$STACK_DIR/disks/workspace")
   memory_bytes=$(tree_bytes "$STACK_DIR/disks/memory")
   memory_files=$(tree_files "$STACK_DIR/disks/memory")
-  if [ "${VOLUME_UNRESOLVED:-0}" -eq 0 ]; then
-    volume_bytes=$(tree_bytes "$VOLUME_SOURCE")
-    volume_files=$(tree_files "$VOLUME_SOURCE")
-  else
-    volume_bytes=0
-    volume_files=0
-  fi
-  total=$((env_bytes + config_bytes + volume_bytes + artifacts_bytes + workspace_bytes + memory_bytes))
+  total=$((env_bytes + hans_bytes + artifacts_bytes + workspace_bytes + memory_bytes))
 
   stamp=${STAMP:-$(date -u +%Y%m%dT%H%M%SZ)}
   archive_name="$PREFIX-$stamp.tar.gz"
@@ -289,8 +262,7 @@ create_backup() {
     plan "create $OUT_DIR (mode 0700)"
     plan "write $archive_path (mode 0600)"
     plan "include .env ($env_bytes bytes, mode 600) from $STACK_DIR/.env"
-    plan "include opencode-config ($config_files files, $config_bytes bytes) from $STACK_DIR/opencode-config"
-    plan "include opencode-data ($volume_files files, $volume_bytes bytes) from $VOLUME_SOURCE"
+    plan "include hans-data ($hans_files files, $hans_bytes bytes, .env-grade 0600) from $HANS_SOURCE"
     plan "include artifacts ($artifacts_files files, $artifacts_bytes bytes) from $STACK_DIR/disks/artifacts"
     plan "include workspace ($workspace_files files, $workspace_bytes bytes) from $STACK_DIR/disks/workspace"
     plan "include memory ($memory_files files, $memory_bytes bytes) from $STACK_DIR/disks/memory"
@@ -307,30 +279,25 @@ create_backup() {
   MANIFEST_TMP="$stage/manifest.txt"
   # shellcheck disable=SC2064 # the path is fixed here on purpose
   trap "rm -rf '$stage'" EXIT
-  mkdir -p "$stage/volume"
-  [ "${VOLUME_UNRESOLVED:-0}" -ne 0 ] || cp -a "$VOLUME_SOURCE" "$stage/volume/opencode-data"
 
   manifest_row() { printf '%-10s %-16s %14s %8s  %s\n' "$1" "$2" "$3" "$4" "$5"; }
   {
-    printf 'openchat backup\ncreated: %s\nhost: %s\nstack: %s\narchive: %s\nformat: 1\n\n' \
+    printf 'openchat backup\ncreated: %s\nhost: %s\nstack: %s\narchive: %s\nformat: 2\n\n' \
       "$(date -u +%Y-%m-%dT%H:%M:%SZ)" "$(hostname 2>/dev/null || printf unknown)" \
       "$STACK_DIR" "$archive_name"
-    printf 'No value from .env is copied into this manifest; it lists paths,\nsizes and counts only.\n\n'
+    printf 'No value from .env or hans.json is copied into this manifest; it lists\npaths, sizes and counts only. hans-data and .env are secret-bearing: keep the\narchive at mode 0600 and restore it into a 0600 tree.\n\n'
     manifest_row kind path bytes files source
     manifest_row file .env "$env_bytes" 1 "$STACK_DIR/.env (mode $(file_mode "$STACK_DIR/.env"))"
-    manifest_row dir opencode-config "$config_bytes" "$config_files" "$STACK_DIR/opencode-config"
-    manifest_row volume opencode-data "$volume_bytes" "$volume_files" "$VOLUME_SOURCE"
+    manifest_row volume hans-data "$hans_bytes" "$hans_files" "$HANS_SOURCE (0600)"
     manifest_row dir artifacts "$artifacts_bytes" "$artifacts_files" "$STACK_DIR/disks/artifacts"
     manifest_row dir workspace "$workspace_bytes" "$workspace_files" "$STACK_DIR/disks/workspace"
     manifest_row dir memory "$memory_bytes" "$memory_files" "$STACK_DIR/disks/memory"
   } > "$MANIFEST_TMP"
 
   {
-    ( cd "$STACK_DIR" && find .env opencode-config -type f -print0 |
+    ( cd "$STACK_DIR" && find .env -type f -print0 |
         LC_ALL=C sort -z | xargs -0 -r "${HASH_CMD[@]}" )
-    ( cd "$STACK_DIR/disks" && find artifacts workspace memory -type f -print0 |
-        LC_ALL=C sort -z | xargs -0 -r "${HASH_CMD[@]}" )
-    ( cd "$stage/volume" && find opencode-data -type f -print0 |
+    ( cd "$STACK_DIR/disks" && find hans-data artifacts workspace memory -type f -print0 |
         LC_ALL=C sort -z | xargs -0 -r "${HASH_CMD[@]}" )
   } > "$stage/checksums.sha256"
   checksum_lines=$(grep -c . "$stage/checksums.sha256" || true)
@@ -338,9 +305,8 @@ create_backup() {
   tmp_archive="$OUT_DIR/.$archive_name.part"
   if ! tar -czf "$tmp_archive" \
       -C "$stage" manifest.txt checksums.sha256 \
-      -C "$STACK_DIR" .env opencode-config \
-      -C "$STACK_DIR/disks" artifacts workspace memory \
-      -C "$stage/volume" opencode-data; then
+      -C "$STACK_DIR" .env \
+      -C "$STACK_DIR/disks" hans-data artifacts workspace memory; then
     rm -f "$tmp_archive"
     die "tar failed while reading the stack (live writes?); no archive was kept. Use a quiet window."
   fi
@@ -352,7 +318,7 @@ create_backup() {
   mv -f "$tmp_archive" "$archive_path"
   write_sidecars "$archive_path"
   note "backup: $archive_path ($(file_bytes "$archive_path") bytes, $checksum_lines checksums)"
-  note "sources: .env, opencode-config, opencode-data, artifacts, workspace, memory"
+  note "sources: .env, hans-data (.env-grade 0600), artifacts, workspace, memory"
   prune_archives
 }
 
@@ -362,7 +328,7 @@ archive_is_safe() {
   local listing
   listing=$(tar -tzf "$1" 2>/dev/null) || return 1
   printf '%s\n' "$listing" | grep -Eq '(^/|(^|/)\.\.(/|$))' && return 1
-  if printf '%s\n' "$listing" | cut -d/ -f1 | grep -Evq '^(manifest\.txt|checksums\.sha256|\.env|opencode-config|opencode-data|artifacts|workspace|memory)$'; then
+  if printf '%s\n' "$listing" | cut -d/ -f1 | grep -Evq '^(manifest\.txt|checksums\.sha256|\.env|hans-data|artifacts|workspace|memory)$'; then
     return 1
   fi
   return 0

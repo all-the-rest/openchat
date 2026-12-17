@@ -1,21 +1,23 @@
-# OpenChat's three origins, imported by the host's existing Caddyfile:
+# OpenChat's two origins on the Hans backend, imported by the host Caddyfile:
 #
 #   chat.__OPENCHAT_DOMAIN__        BFF + SPA + /api/*          session cookie
-#   code.__OPENCHAT_DOMAIN__        OpenCode UI proxy           own __Host- cookie
 #   artifacts.__OPENCHAT_DOMAIN__   signed document bytes       no cookie at all
+#
+# There is deliberately NO `code.` block on Hans: code-host is parked (issue
+# #66) and the adapter has no Code surface. Do not proxy `code.` to an absent
+# service; leave it dark at the edge.
 #
 # Authentication is the application's own login screen (user + password). There
 # is deliberately no `basic_auth` and no `forward_auth` in this file:
 #   * the BFF verifies the credential and mints a host-only session cookie;
-#   * the Code host mints its own cookie from a single-use ticket the BFF
-#     issues, so the app session never travels to a sibling subdomain;
 #   * the artifact origin authorizes every request by the signature in the URL.
 # An edge credential would be a second, separately rotatable secret with a
 # second failure mode, not a security gain over the app's own gate.
 #
-# `openchat-bff`, `openchat-code-host` and `openchat-artifact-host` are the
-# network aliases deploy/remote/compose.yaml sets on the external `webnet`
-# network; Docker's DNS resolves them and Caddy needs no host port.
+# `openchat-bff` and `openchat-artifact-host` are the network aliases the remote
+# compose overlay sets on the external `webnet` network; Docker's DNS resolves
+# them and Caddy needs no host port. The MCP sidecars are NOT upstreams here:
+# they call the BFF's /internal/* routes on the internal `sidecars` network.
 #
 # The deploy script substitutes __OPENCHAT_DOMAIN__ and installs this file as
 # /etc/caddy/openchat.caddy inside the `caddy` container, adds
@@ -32,7 +34,7 @@
 
 chat.__OPENCHAT_DOMAIN__ {
 	import openchat_headers
-	# The app origin is never framed; the Code surface and the artifacts are.
+	# The app origin is never framed.
 	header {
 		X-Frame-Options "DENY"
 		Cross-Origin-Opener-Policy "same-origin"
@@ -55,39 +57,17 @@ chat.__OPENCHAT_DOMAIN__ {
 		}
 	}
 	handle /internal/* {
-		# The internal write route (`POST /internal/artifacts`, bearer token) is
-		# a container-to-container API: the MCP tool calls http://bff:8787, which
-		# never passes through Caddy. Publishing it here would put a second
-		# credential in front of artifact writes and widen the surface for
-		# nothing. 404, not 403: the edge does not confirm that the route exists.
+		# The internal write routes (POST /internal/artifacts, /internal/memory,
+		# /internal/documents) are container-to-container APIs: the MCP sidecars
+		# call http://bff:8787 on the internal `sidecars` network, which never
+		# passes through Caddy. Publishing one would put a second credential in
+		# front of writes and widen the surface for nothing. 404, not 403: the
+		# edge does not confirm that the route exists.
 		respond 404
 	}
 	handle {
 		encode zstd gzip
 		reverse_proxy openchat-bff:8787 {
-			flush_interval -1
-			header_up X-Forwarded-For {remote_host}
-		}
-	}
-}
-
-code.__OPENCHAT_DOMAIN__ {
-	import openchat_headers
-	# No X-Frame-Options here: the chat origin embeds this UI. The Code host
-	# sets `Content-Security-Policy: frame-ancestors <chat origin>` itself, and
-	# an edge XFO would contradict it and break the frame.
-	# The Code host proxies OpenCode's event stream on `/api/events` as well, so
-	# it needs the same split as the chat origin: an exclusive handle without
-	# `encode`, everything else compressed. (Compressing SSE buffers tokens.)
-	handle /api/events* {
-		reverse_proxy openchat-code-host:8090 {
-			flush_interval -1
-			header_up X-Forwarded-For {remote_host}
-		}
-	}
-	handle {
-		encode zstd gzip
-		reverse_proxy openchat-code-host:8090 {
 			flush_interval -1
 			header_up X-Forwarded-For {remote_host}
 		}

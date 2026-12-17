@@ -54,22 +54,22 @@ the rollback path does not need one either.
   reads the bytes, calls `/fill` or `/convert`, writes the outputs into the
   chat folder and stores the artifact cards. No template byte enters the
   model context or the MCP sidecar (issue #107).
-- **`deploy/remote/*` is deliberately unchanged** and remains OpenCode-shaped
-  (#66 owns that rework). The shared base BFF environment does interpolate
-  `DOCUMENTS_INTERNAL_TOKEN`, so until `env-bootstrap.sh` is reworked the owner
-  must add that one value to the remote `.env` by hand (the same 32+ character
-  value as here); with it absent Compose refuses to interpolate — a loud
-  failure, not a silent downgrade. The remote stack still has no MCP sidecar
-  and no `*_MCP_TOKEN`, and its python tool keeps calling the documents
-  service directly. With neither documents token present the BFF route is off
-  (503), which is the intended non-Hans state.
+- **`deploy/remote/*` is reworked for Hans in #66** (see "Remote overlay" and
+  the VPS reactivation runbook below). `deploy.sh` renders **three** compose
+  files (`compose.yaml`, `compose.hans.yaml`, `deploy/remote/compose.yaml`)
+  under `--profile hans`, `env-bootstrap.sh` generates every `HANS_*` and
+  `*_MCP_TOKEN` plus `DOCUMENTS_INTERNAL_TOKEN`, the `hans-data` loop disk
+  replaces `opencode-data`, `backup.sh` archives that disk as `.env`-grade,
+  and the Caddy fragment proxies `chat.`/`artifacts.` only. No secret is added
+  by hand after bootstrap. The predecessor OpenCode scripts stay on disk but
+  out of the active path until #67 deletes them.
 - The memory caps follow the sibling pattern (`hans` 2g/512m reservation —
   owner-adjustable; the single binary plus its sandboxed commands share the
   container cgroup).
 
 ### Hans image: pinned published image, no local build
 
-Hans v0.11.0 is published at `ghcr.io/all-the-rest/hans:0.11.0`; the
+Hans v0.11.1 is published at `ghcr.io/all-the-rest/hans:0.11.1`; the
 overlay defaults `HANS_IMAGE` to that pinned reference and deliberately has
 **no `build:`** context, so a deploy cannot silently diverge from the pinned
 release. The pin is always raised to the latest release (owner decision
@@ -77,7 +77,7 @@ release. The pin is always raised to the latest release (owner decision
 in [`37-hans-backend.md`](37-hans-backend.md) before deploying a bump.
 
 ```
-image: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.11.0}
+image: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.11.1}
 pull_policy: missing
 ```
 
@@ -152,7 +152,7 @@ live in `/data/hans.json` — step 4.
 
 ```sh
 git pull            # record the HEAD you deploy
-docker pull ghcr.io/all-the-rest/hans:0.11.0  # pinned default; skip only under the HANS_IMAGE local-build override
+docker pull ghcr.io/all-the-rest/hans:0.11.1  # pinned default; skip only under the HANS_IMAGE local-build override
 docker compose --profile hans -f compose.yaml -f compose.hans.yaml build artifact-tool memory-tool documents-tool bff artifact-host stt
 ```
 
@@ -267,58 +267,59 @@ token variables out of `.env` — never source the whole file into your shell
 (it would leave every stack secret in that shell's environment):
 
 ```sh
-python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json --dry-run --shared-folder /workspace
+python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json --dry-run
 export ARTIFACT_MCP_TOKEN=$(sed -n 's/^ARTIFACT_MCP_TOKEN=//p' .env)
 export MEMORY_MCP_TOKEN=$(sed -n 's/^MEMORY_MCP_TOKEN=//p' .env)
 export DOCUMENTS_MCP_TOKEN=$(sed -n 's/^DOCUMENTS_MCP_TOKEN=//p' .env)
-python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json --shared-folder /workspace
-python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json --check --shared-folder /workspace
+python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json
+python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json --check
 unset ARTIFACT_MCP_TOKEN MEMORY_MCP_TOKEN DOCUMENTS_MCP_TOKEN
 ```
 
 The `--check` run is the post-seed verification step: read-only, it compares
 the exported `.env` tokens and the seed expectations (all three `url` servers
 with matching bearer `auth`, `general`/`build` allowlists with `plan` clean, the
-`openchat` role's grants, the shared folder, and config mode 0600) against
-`hans.json` and exits non-zero naming each drift — the token values themselves
-are never printed. Re-run it after any manual `hans.json` edit or token
-rotation in `.env` instead of trusting the file by eye. Note `--check` is
-deliberately stricter than the seeder: extra role grants (which seeding
-preserves with a warning) count as drift here — review and remove them
-rather than re-seeding them back in.
+`openchat` role's grants, **no** `sandbox.sharedFolders`, and config mode
+0600) against `hans.json` and exits non-zero naming each drift — the token
+values themselves are never printed. Re-run it after any manual `hans.json`
+edit or token rotation in `.env` instead of trusting the file by eye. Note
+`--check` is deliberately stricter than the seeder: extra role grants and any
+shared-folder entry (which seeding strips with a warning) count as drift here.
 
 (The `sed` extraction is exact for the `openssl rand -hex 32` values step 1
 tells you to generate — hex only, no quoting or `$` to unescape.)
 
 This upserts `openchat-artifacts`, `openchat-memory` and `openchat-documents`
 as `url` servers with bearer `auth` and `mcp:openchat-*` permissions, allows them for the
-`general` and `build` agents (never `plan`), creates the `openchat` role,
-and — with `--shared-folder /workspace` — lists the shared workspace volume
-under `sandbox.sharedFolders`. There is no python server entry, by design.
+`general` and `build` agents (never `plan`), and creates the `openchat` role.
+There is no python server entry, by design. If the config already carries a
+`sandbox.sharedFolders` entry, the seeder removes it and says so: shared
+folders are readable **and writable** by every Hans user with no per-user
+mapping.
 
-**Workspace decision and residual risk.** Hans' per-user workspace lives
-under `/data/sandboxes/<user>/workspace`. Chat files live in the OpenChat
-`workspace`/`chat-files` volumes the BFF writes, and the overlay mounts
-`chat-files:/workspace/chats` into `hans` nested exactly as the base stack
-mounts it into `bff`/`opencode`/`toolbox`, so the agent sees the BFF's chat
-files at the same path. Listing `/workspace` as a shared folder is what
-lets agent `shell` commands reach those files — and shared folders are
-readable/writable by **every** Hans user, with no per-user mapping. That is
-acceptable only because this deployment is single-user; never point it at
-secrets, the database, or `hans.json` itself (Hans rejects those paths;
-the seed script also refuses the config file and its directory).
+**Workspace decision (owner, 2026-12-17): per-user, no shared folders.** Hans'
+per-user workspace lives under `/data/sandboxes/<user>/workspace`. The agent
+works there; a session directory is its default working directory, not its
+only reachable path — a user may reach all of *their own* files, and isolation
+is between users. Chat files live inside that per-user tree: the same host
+source (`disks/workspace/chats`) is bound into BFF and Hans at
+`/workspace/chats`, so a session's files stay addressable as
+`/workspace/chats/<session>/files/...` on both sides. Multi-user layout is
+#94/#99. Never set `sandbox.sharedFolders`, and never use `chmod 0777`: align
+the BFF uid with the Hans per-user uid, or set POSIX ACLs that survive Hans'
+chown of the per-user tree.
 
-**Live check the owner must run (cannot be proven from source):** whether
-the Landlock helper actually honours the nested `chat-files` mount when
-`/workspace` is the shared folder — i.e. whether a sandboxed command can
-traverse into `/workspace/chats` and read/write a BFF-written file. The
-helper receives the shared-folder paths from config, but nested-mount
-traversal under Landlock depends on the running kernel/container, so
-verify on the host with a real agent write into a chat's files before
-trusting the flow. If traversal fails, candidate causes include the
-Landlock ruleset not covering the nested mount point and the usual
-permission/ACL mismatch between the BFF's uid and Hans' per-user UIDs —
-diagnose on the live host, in that order.
+**Live checks the owner must run (cannot be proven from source):**
+1. **Nested mount:** whether the Landlock ruleset actually covers the nested
+   `chat-files` bind at `/workspace/chats` inside the per-user workspace — a
+   sandboxed agent command must traverse into it and read/write a BFF-written
+   file. Create a chat, upload a file, and have the agent edit it in place.
+2. **UID/ACL:** whether the BFF uid can write the chat directory after Hans
+   has chowned the per-user tree to its session UID(s). Check from inside both
+   containers; repair with an ACL, never `0777`.
+3. **Fail closed:** if either check fails, stop and report. Do not disable
+   Landlock (`HANS_SANDBOX_RUNTIME=local/auto`) or widen permissions to make a
+   demo pass. The probe in step 3 must report `"ok": true` on this host.
 
 ### 5. Render the plan, then start the stack
 
@@ -416,39 +417,117 @@ there is no code surface (the overlay parks `code-host`), so a Hans
 reactivation should drop or leave dark the `code.` block — owner decision
 at fragment install time; do not proxy `code.` to a parked/absent service.
 
-## VPS reality check: what the remote overlay does not do yet
+## Remote overlay (issue #66): what the driver now does
 
-`deploy/remote/compose.yaml` + `deploy.sh` remain OpenCode-shaped. This
-overlay is the committed-stack shape (named volumes, loopback ports). To
-reactivate `reisinger.pictures` on Hans, the following remote-side rework
-is still required (issue #66) — it is **not** silently handled by running
-`deploy/remote/deploy.sh` with `--profile hans`:
+`deploy/remote/*` is reworked for the Hans stack. It is the same owner-run
+driver as before, with these differences:
 
-- `deploy.sh` exports `COMPOSE_PROFILES=opencode`; a Hans deploy needs
-  `hans` (plus `artifacts/memory` sidecar and `stt` builds) and must not enable
-  `opencode`.
-- `mount-disks.sh` creates five loopback disks
-  (artifacts/workspace/dind/memory/opencode-data) with the `disks-ready`
-  gate. Hans needs its own capped disk for `/data` (config, SQLite,
-  sandboxes) instead of, or beside, `opencode-data.img`; the gate and
-  `openchat-guard` markers must learn the new disk. Sizes are an owner
-  sizing decision against current free space/ RAM, re-measured in step 0.
-- `env-bootstrap.sh` copies the predecessor bcrypt and OpenCode secrets;
-  a Hans deploy bootstraps `HANS_*` (admin password, service-user
-  password, sidecar tokens) instead — generated on the host, never
-  committed, with the same `$$` escaping rule.
-- `seed-config.sh` writes OpenCode's `opencode.json`; the Hans equivalent
-  is `deploy/hans/seed-hans-mcp.py` against the Hans disk's `hans.json`
-  (step 4), run while `hans` is stopped.
-- `backup.sh` archives OpenCode paths; add the Hans disk (its `hans.json`
-  is a secret-bearing file — treat the archive as `.env`-grade).
-- Memory budget: follow the remote pattern (per-service `mem_limit` that
-  fits beside whatever else runs on the box); the overlay's local caps are
-  starting points, not the VPS budget.
+- `deploy.sh` exports `COMPOSE_PROFILES=hans` and renders **three** files —
+  `compose.yaml`, `compose.hans.yaml` and `deploy/remote/compose.yaml` — with
+  `config --no-interpolate` (no secret baked into a release). It builds
+  `bff artifact-host documents artifact-tool memory-tool documents-tool stt`;
+  Hans is the pinned published image (pulled, never built). There is no
+  `--with-dind`, no code-host, no `code.` origin. `--hans-data-size` replaces
+  `--opencode-data-size`.
+- `mount-disks.sh` creates four loopback disks — artifacts 2 GiB, workspace
+  4 GiB, memory 1 GiB and **hans-data** (default 2 GiB) — with the
+  `disks-ready` gate and `openchat-guard.sh` markers for all four. dind and
+  `opencode-data.img` are not created on this path. Sizes remain an owner
+  decision re-measured before `up`.
+- `env-bootstrap.sh` generates `HANS_ADMIN_PASSWORD`, `HANS_USERNAME`,
+  `HANS_PASSWORD`, the three `*_MCP_TOKEN`, `DOCUMENTS_INTERNAL_TOKEN`, the
+  three BFF internal tokens and the STT knobs. There is no predecessor bcrypt
+  or OpenCode carry-over; the generated `OPENCHAT_PASSWORD` is read from the
+  0600 `.env` on the host. Hand-written values with `$` still need doubling.
+- `seed-config.sh` (OpenCode `opencode.json`) is deprecated. `deploy.sh`
+  stops `hans` and runs `deploy/hans/seed-hans-mcp.py --check` against the
+  hans-data disk's `hans.json`, reading only the three MCP token lines out of
+  `.env`. The manual first-boot seeding in step 4 above still happens once,
+  by hand, before the driver's verification step.
+- `backup.sh` archives `.env` + hans-data + artifacts + workspace + memory;
+  hans-data is `.env`-grade (0600, no secret in the manifest). `opencode-config`
+  and `opencode-data` are dropped from the active backup.
+- `Caddyfile.openchat` has `chat.` and `artifacts.` blocks only, no `code.`,
+  no basic/forward auth, `handle /internal/* { respond 404 }` retained.
 
-Until that rework lands, the honest VPS path is: run this overlay by hand
-per the runbook on a fresh stack directory, with the host Caddy fragment
-for `chat.`/`artifacts.` only.
+## VPS reactivation runbook (owner-run, in order)
+
+This is the single runbook for putting the Hans stack live on
+`reisinger.pictures`. The manual fresh-stack validation above (steps 1–6) is
+its first half: do it in a fresh stack directory, keep the current files for
+rollback, and do not migrate any OpenCode state. Only then invoke the driver.
+No agent or CI runs these commands; no SSH from this repository's tooling
+outside the owner's laptop.
+
+### 0. Dry run first; measure the host; fail closed
+
+```sh
+# on the owner's laptop, from the commit you intend to deploy
+deploy/remote/deploy.sh --dry-run --tag "$(git rev-parse --short HEAD)"
+# on the VPS: confirm container root is not host root
+docker info --format '{{json .SecurityOptions}}'   # expect a user-namespace/rootless mapping
+nproc                                              # STT_THREADS = cores-1 (min 1)
+awk '/^MemAvailable:/ { print $2 }' /proc/meminfo   # KiB; size hans caps beside the predecessor
+df -h /                                            # free space for the four disks
+docker exec caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+```
+
+Rootless Docker or user-namespace remapping is a precondition: if container
+root maps to host root, **stop** and fix the host before `up`. Never widen
+permissions to work around it. The dry run prints `would: …` for sync, disks,
+`.env`, the Hans seed `--check`, the seven builds, the three-file render,
+`swap.sh`, Caddy and the cache trim, and ends with
+`dry run: nothing was synced, built, started, mounted or reloaded`. Any secret
+argument is a usage error; no value is printed. Record the planned sizes and
+the deploy window.
+
+### 1. Install the fragment and deploy
+
+The driver's non-dry run does sync → install boot unit/disks → mount →
+bootstrap `.env` **once** → Hans seed `--check` → build → three-file render →
+validate/swap → Caddy **last** → prune. Caddy is last so a failed deploy never
+takes the host's other sites down and no certificate is requested for a dead
+upstream. Confirm the render on the host before swapping by rendering the
+three files yourself (`docker compose --profile hans -f compose.yaml
+-f compose.hans.yaml -f deploy/remote/compose.yaml config --services`):
+expected services are `artifact-host, artifact-tool, bff, documents,
+documents-tool, hans, memory-tool, stt` plus `disks-ready`; **no** `opencode`
+or `code-host` is started. The seed `--check` step fails the deploy loudly if
+`hans.json` drifted (no token value printed).
+
+**Secret handling.** All values are generated on the host into a 0600 `.env`;
+nothing secret is in the repo, an argument, the rendered release
+(`--no-interpolate`) or a log. `HANS_ADMIN_PASSWORD` is consumed on first boot
+and must then be cleared from `.env`; `deploy.sh` supplies its own throwaway
+(`openssl rand -hex 16`) for every interpolated compose call, so the owner
+needs no retained value for later driver runs (a manual shell session uses a
+fresh throwaway, see step 3). `OPENCHAT_PASSWORD` is read from the 0600 file on
+the host for the first login. Rotating `*_MCP_TOKEN` in `.env` requires
+re-running the seeder and `--check`; rotating `*_INTERNAL_TOKEN` requires a BFF
+restart. Backups of `.env` and hans-data are 0600.
+
+### 2. Expected outputs after the swap (owner eye)
+
+```
+GET https://chat.reisinger.pictures/healthz        -> 200 {"ok":true,"mode":"hans",...}
+GET https://artifacts.reisinger.pictures/...        -> signed bytes, no code. block
+docker exec caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+                                                    -> Valid configuration
+docker compose --profile hans -f compose.yaml -f compose.hans.yaml \
+  -f deploy/remote/compose.yaml -p openchat ps      -> hans + 3 sidecars + stt + bff
+                                                       + artifact-host + documents up,
+                                                       no opencode/code-host, no restarts
+docker compose ... exec hans hans sandbox probe     -> {"ok":true,"abi":>=1} (fail closed)
+bin/status.sh                                       -> exit 0, healthz mode hans
+```
+
+Then, in order: browser login, one chat round-trip with the configured
+provider, an artifact signed-URL write/read, a memory write, the sidecar
+handshake (`GET /api/mcp/servers` as admin, password never in argv), a
+documents fill/convert smoke (issue #107), the dictation latency gate (doc03),
+the per-user chat-file traversal/UID checks above, and the device smoke.
+A `probe` with `"ok": false` is a **stop**: fix the kernel/Docker configuration
+or do not deploy; never fall back to `local`/`auto`.
 
 ## Rollback
 
@@ -464,22 +543,29 @@ docker compose --profile opencode -f compose.yaml up -d
 - Stop the Hans stack (profile + overlay files) and start the previous
   release the normal way. The `hans-data` volume is left untouched — delete
   it only when you are sure the Hans deployment is abandoned.
-- The BFF's `artifacts`, `workspace` and `chat-files` volumes are shared
-  with the previous stack and were never written by Hans itself; only
-  agent shell commands in the shared workspace folder could have added
-  files there — inspect before resuming on OpenCode if that matters.
+- The BFF's `artifacts`, `workspace` and `chat-files` disks are shared with
+  the previous stack and were never written by Hans itself; only the
+  sandboxed agent's own per-user workspace file writes could have added
+  files there — inspect before resuming on OpenCode if that matters. There
+  was no `sandbox.sharedFolders`, so one user's writes cannot spill into
+  another's tree.
 - If you installed a Caddy fragment for the Hans deployment, remove it the
-  staged way (`deploy/remote/caddy.sh --remove` validates before moving).
+  staged way (`deploy/remote/caddy.sh --remove` validates before moving) and
+  restore the predecessor's own fragment from its backup.
+- The `hans-data` disk and its secrets stay untouched: never delete it to
+  "clean up" a rollback, and never point the predecessor OpenCode stack at it.
 
 ## Backup and upgrade
 
-- **Backup:** the Hans disk/volume (`hans.json` + `hans.db` + sandboxes) is
-  the whole Hans state. Back it up at the same privilege as `.env`
-  (the config carries provider keys and MCP bearer tokens). The exact
-  volume-archive command is owner-to-confirm for the chosen docker root;
-  `backup.sh` does not cover it yet (gap above).
+- **Backup:** the Hans disk (`hans.json` + `hans.db` + sandboxes) is the whole
+  Hans state. `deploy/remote/backup.sh` now archives it alongside `.env`,
+  artifacts, workspace and memory; both secret-bearing sources stay 0600 and
+  no value from either enters the manifest. Run `--dry-run` then the archive,
+  and `--restore-check` before trusting it. The archive itself is 0600 and
+  must live outside the stack (default `/var/backups/openchat`). Scheduling
+  is owner-run; no timer is installed.
 - **Upgrade:** pull this repo (record the HEAD), pull the pinned Hans image
-  (`docker pull ghcr.io/all-the-rest/hans:0.11.0`, or the tag your
+  (`docker pull ghcr.io/all-the-rest/hans:0.11.1`, or the tag your
   `HANS_IMAGE` override names — a Hans version bump is an overlay edit to
   the pin, reviewed like code, and always raises it to the latest release),
   rebuild the OpenChat images (`build
@@ -501,7 +587,7 @@ docker compose --profile opencode -f compose.yaml up -d
 | Agent has no artifact/memory/documents tools | Server not allowlisted for the session's agent (`plan` never gets MCP), tools pending-review after a change (admin approves in the Hans inventory/`…/tools/:tool/approve`), or the service user's role lacks the `mcp:openchat-*` permissions (seed not run / role edited away). |
 | Artifact write answers 401/403 from the BFF | Sidecar's `ARTIFACT_INTERNAL_TOKEN` ≠ BFF's. Memory twin: `MEMORY_INTERNAL_TOKEN`. Documents twin: `DOCUMENTS_INTERNAL_TOKEN`; its service-side credential is `DOCUMENTS_TOKEN` and is never in the sidecar. |
 | Documents tool answers 503 | BFF has neither documents token (surface off by design) or only one in production (boot refuses). Fill both `DOCUMENTS_TOKEN` and `DOCUMENTS_INTERNAL_TOKEN` in `.env` and restart the BFF. |
-| Agent cannot write chat files in `/workspace/chats` | Live-check item from step 4 first: verify on the host whether the Landlock helper's ruleset covers the nested `chat-files` mount under the `/workspace` shared folder (not provable from source). Then check the mundane causes: BFF uid vs Hans per-user UID permissions/ACLs on the mounted volume. Do not `chmod 777` the tree. |
+| Agent cannot write chat files in `/workspace/chats` | Per-user workspace live-check from step 4 first: does the Landlock ruleset cover the nested `chat-files` bind inside the per-user tree, and do the BFF/Hans UIDs (or surviving ACLs after Hans chown) agree? Do not add `sandbox.sharedFolders` or `chmod 777` to work around it. |
 | Chat UI works, model never replies | Provider is `none` (fresh config) or `provider` block is wrong — check `GET /api/me` provider status as admin and the `provider` keys in `hans.json`. |
 | `hans sandbox probe` → `"ok": false` | Kernel/Docker profile blocks Landlock. Stop; fix the host. Production must not fall back to `local` (see step 3). |
 | No mic button, or dictation answers "failed" | `stt` not healthy (`docker compose ... ps stt`, `logs stt`) or `STT_URL` overridden away from `http://stt:8090/v1` in `.env`. Chat otherwise works — the BFF deliberately does not depend on `stt`. Latency worse than realtime → the base-q8_0 fallback in [`03-dictation.md`](03-dictation.md). |
@@ -518,18 +604,22 @@ docker compose --profile opencode -f compose.yaml up -d
 2. **Python tool.** Dropped on Hans (above). Sandboxed `shell` python is
    the agent's only path; whether the Hans image even ships a Python
    interpreter for it is owner-to-confirm on the built image.
-3. **Remote overlay rework.** `deploy/remote/*` (driver, disks, env
-   bootstrap, backup, Caddy `code.` block) is still OpenCode-shaped — see
-   the VPS reality check. In particular `DOCUMENTS_INTERNAL_TOKEN` must be
-   added to the remote `.env` by hand until #66 reworks the bootstrap; none of
-   these files were changed by #107. The local overlay + this runbook are the
-   verified-shaped path today.
+3. **Remote overlay rework — resolved (issue #66).** The driver, disks, env
+   bootstrap, backup and Caddy fragment now render the Hans stack: three
+   compose files, `hans-data` disk, generated `HANS_*`/MCP tokens and a
+   `seed-hans-mcp.py --check` verification step, five-source `.env`-grade
+   backup and a two-origin Caddy fragment. The predecessor scripts
+   (`migrate-opencode-data.sh`, `opencode-data-preflight.sh`, `seed-config.sh`)
+   stay on disk, deprecated, through the rollback window; #67 deletes them.
+   No hand-edited token is needed after bootstrap.
 4. **Published Hans image.** Resolved: the overlay pins
-   `ghcr.io/all-the-rest/hans:0.11.0` by default with no local build context
+   `ghcr.io/all-the-rest/hans:0.11.1` by default with no local build context
    (see "Hans image" above). The pin is always raised to the latest release
    deliberately, then the adapter pair is re-verified on the host.
-5. **Rootless Docker / user namespaces** (container-root ≠ host-root) are
-   recommended by Hans and remain an owner/host decision not made here.
+5. **Rootless Docker / user namespaces** (container-root ≠ host-root) are a
+   documented precondition with a `docker info` check in the VPS runbook step
+   0 — fail closed if container root maps to host root. It remains an owner
+   host decision, not something this repository can enforce.
 6. **Tests:** the shared MCP HTTP transport (incl. token-required
    construction and the fail-closed entrypoint guard) is unit-tested in
    `packages/mcp-http/test/http.test.ts`, with per-sidecar integration kept
@@ -542,8 +632,8 @@ docker compose --profile opencode -f compose.yaml up -d
    `--check` drift detection are pinned by spawning it on fixtures
    (`apps/server/test/hans-seed-config.test.ts`: url-only entries, bearer
    auth, allowlists with `plan` stripped, role permissions, 0600 mode,
-   idempotent rerun, unknown-key preservation, duplicate/shared-folder
-   refusals, token-free drift failures); the overlay's pinned image and
+   idempotent rerun, unknown-key preservation, duplicate-name refusals,
+   shared-folder stripping, token-free drift failures); the overlay's pinned image and
    internal sidecar network are pinned in
    `apps/server/test/hans-compose.test.ts` (which also pins the `stt`
    sidecar's unpublished `sttnet`-only internal shape (members bff+stt) and

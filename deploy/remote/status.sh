@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# Read-only status probes for the deployed OpenChat stack (issue #9, M7).
+# Read-only status probes for the Hans-backed OpenChat stack (#9/#66).
 #
 # One line per signal: release, containers, uptime, healthz, restarts, disk,
 # ram (and logs with --logs N). Every probe reads. The script starts no
@@ -29,7 +29,10 @@ RAM_WARN=10
 RAM_CRIT=5
 MEMINFO=/proc/meminfo
 LOGS=0
-EXPECT="bff,code-host,artifact-host,documents,opencode"
+# Hans first-deploy set: the BFF, Hans, the headless documents service, the
+# artifact host and the three MCP sidecars plus the dictation sidecar. No
+# opencode/code-host — they are parked for rollback (#67 removes them).
+EXPECT="bff,hans,artifact-host,documents,artifact-tool,memory-tool,documents-tool,stt"
 
 FAILURES=0
 
@@ -41,8 +44,8 @@ Options:
   --stack-dir DIR   stack root (default: /opt/stacks/openchat)
   --project NAME    compose project name (default: openchat)
   --base-url URL    BFF URL (default: http://127.0.0.1:${BFF_PORT:-8787} from .env)
-  --expect LIST     services that must run
-                    (default: bff,code-host,artifact-host,documents,opencode)
+  --expect LIST     services that must run (default: bff,hans,artifact-host,
+                    documents,artifact-tool,memory-tool,documents-tool,stt)
   --disk-warn PCT   warn at or above this disk use (default: 85)
   --disk-crit PCT   fail at or above this disk use (default: 95)
   --restart-max N   fail above this RestartCount (default: 3)
@@ -255,8 +258,10 @@ probe_healthz() {
   esac
   mode=$(printf '%s' "$compact" | sed -n 's/.*"mode":"\([^"]*\)".*/\1/p')
   version=$(printf '%s' "$compact" | sed -n 's/.*"version":"\([^"]*\)".*/\1/p')
-  if [ "$mode" = "fake" ]; then
-    warn_signal healthz "200 ok:true, mode fake (a deployed stack must be live), version ${version:-unknown}"
+  if [ "$mode" = "hans" ]; then
+    ok_signal healthz "200 ok:true, mode hans, version ${version:-unknown}"
+  elif [ "$mode" = "fake" ] || [ "$mode" = "live" ]; then
+    warn_signal healthz "200 ok:true, mode ${mode:-unknown} (a Hans deployment must report mode hans), version ${version:-unknown}"
   else
     ok_signal healthz "200 ok:true, mode ${mode:-unknown}, version ${version:-unknown}"
   fi
@@ -288,7 +293,7 @@ probe_disk() {
   local fs blocks used capacity mount
   local paths=("/" "$STACK_DIR")
   for path in "$STACK_DIR/disks/artifacts" "$STACK_DIR/disks/workspace" \
-      "$STACK_DIR/disks/dind"; do
+      "$STACK_DIR/disks/memory" "$STACK_DIR/disks/hans-data"; do
     [ -d "$path" ] && paths+=("$path")
   done
 
