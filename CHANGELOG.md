@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.1] - 2026-12-17
+
+### Added
+
+- accept IANA timezone names for schedules (#117) (#66, #72)
+- BFF-owned Companion records over long-lived Hans sessions (#118); sidebar entry, conversation route and profile menu (#119) (#69)
+- web push notifications with VAPID, subscriptions and settings (#116) (#76)
+- animated pet sprite engine with atlas validation (#114) (#89)
+- stamp shared/own scope server-side and surface it (#115) (#101)
+- owner-confirmed delete-all-data with an honest cascade (#120) (#109)
+- show request age and expiry from host timestamps (#113) (#110)
+
+### Documentation
+
+- pin Hans 0.11.0 and record v3.0 auth ADR (#111) (#64, #66, #85, #94, #98, #99, #106)
+
 ## [2.6.0] - 2026-12-16
 
 ### Added
