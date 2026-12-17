@@ -18,9 +18,15 @@ contracts, port methods, Hans/fake/live adapters and BFF routes are wired,
 and every UI view is a later wave. The deferred browser surface (#66) stays
 an honest gap; Hans v0.10.0 added the fail-closed browser sandbox and the
 headless browser tools, which #75 consumes once the UI slice is built.
-The deployment pin is Hans **v0.11.0** (`compose.hans.yaml` default
+The deployment pin is Hans **v0.11.1** (`compose.hans.yaml` default
 `HANS_IMAGE`), and it is always raised to the latest release (owner
-decision 2026-12-17) with a config-migration review. Host surfaces this
+decision 2026-12-17) with a config-migration review. v0.11.1 is an additive
+bugfix on top of v0.11.0 (in-place automation edits, owner-visible
+`permission.rule_allowed`, bounded job metadata, model-specific prompt
+guidance): no config-schema migration and no adapter wire change, so the
+follow-up list below is unchanged. The adapter drops the two new event types
+it has no contract for (`permission.rule_allowed`, job metadata on `job.*`
+frames); nothing in the method map changes. Host surfaces this
 adapter does not yet consume remain documented follow-ups at their sites
 below. The central `_tag` taxonomy (hans#72) is consumed only where it
 adds information beyond the HTTP status: a 403 tagged
@@ -67,9 +73,18 @@ out too; internal routing maps keep raw ids, so an id containing a secret is
 emitted redacted and fails closed instead of leaking. A `hans` boot
 without `HANS_PASSWORD` warns because Hans answers 401.
 
-Hans owns its workspace per service user. `WORKSPACE_DIR` is still the BFF's
-display directory and chat-files root, but `directory` on session create is
-not forwarded: Hans' session API has no directory field. `model` is forwarded
+Hans owns its workspace per service user
+(`/data/sandboxes/<username>/workspace` in the deployed container). The
+deployment uses **per-user workspaces only** and never sets
+`sandbox.sharedFolders` (owner decision 2026-12-17): chat files are bound into
+that tree at `/workspace/chats/<session>/files/...`, the same path the BFF
+uses, and both containers reference the same host source. A session directory
+is the agent's default working directory, not its only reachable path; the
+UID/ACL alignment and Landlock traversal of that nested bind are live host
+checks in the runbook ([`38-hans-deployment.md`](38-hans-deployment.md)), never
+a `0777` shortcut. `WORKSPACE_DIR` is still the BFF's display directory and
+chat-files root, but `directory` on session create is not forwarded: Hans'
+session API has no directory field. `model` is forwarded
 on `createSession` and on normal prompt turns (Hans validates it against its
 catalogue and answers `400` for unknown ids). Hans reports `model` in session
 payloads, but `SessionInfo` has no `model` contract field, so it is not

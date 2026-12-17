@@ -38,17 +38,18 @@ describe("pinned disks-ready image", () => {
 })
 
 describe("memory reservations", () => {
+  // The remote overlay now caps the Hans first-deploy set. The sidecars and stt
+  // keep their reservations in compose.hans.yaml; these are the services this
+  // file defines (see hans-compose.test.ts for the rest).
   const reservations: Record<string, string> = {
+    "disks-ready": "16m",
     bff: "32m",
-    "code-host": "160m",
     "artifact-host": "32m",
     documents: "384m",
-    opencode: "384m",
-    toolbox: "192m",
-    dind: "512m",
+    hans: "512m",
   }
 
-  it("pins ~2x the measured working set and leaves toolbox/dind alone", () => {
+  it("pins ~2x the working set for every service this file defines", () => {
     for (const [service, value] of Object.entries(reservations)) {
       expect(serviceBlock(REMOTE, service), `${service} reservation`).toContain(
         `mem_reservation: ${value}`,
@@ -58,13 +59,11 @@ describe("memory reservations", () => {
 
   it("keeps every mem_limit unchanged", () => {
     const limits: Record<string, string> = {
+      "disks-ready": "64m",
       bff: "512m",
-      "code-host": "256m",
       "artifact-host": "128m",
       documents: "1024m",
-      opencode: "1536m",
-      toolbox: "512m",
-      dind: "1024m",
+      hans: "2g",
     }
     for (const [service, value] of Object.entries(limits)) {
       expect(serviceBlock(REMOTE, service), `${service} limit`).toContain(`mem_limit: ${value}`)

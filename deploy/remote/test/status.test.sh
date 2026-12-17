@@ -32,16 +32,22 @@ build_fixture() {
   cat > "$PS_FILE" <<'EOF'
 openchat-artifact-host-1|artifact-host|running|Up 3 days (healthy)
 openchat-bff-1|bff|running|Up 3 days (healthy)
-openchat-code-host-1|code-host|running|Up 3 days (healthy)
+openchat-hans-1|hans|running|Up 3 days (healthy)
 openchat-documents-1|documents|running|Up 3 days (healthy)
-openchat-opencode-1|opencode|running|Up 3 days (healthy)
+openchat-artifact-tool-1|artifact-tool|running|Up 3 days (healthy)
+openchat-memory-tool-1|memory-tool|running|Up 3 days (healthy)
+openchat-documents-tool-1|documents-tool|running|Up 3 days (healthy)
+openchat-stt-1|stt|running|Up 3 days (healthy)
 EOF
   cat > "$INSPECT_FILE" <<'EOF'
 /openchat-artifact-host-1|running|healthy|0
 /openchat-bff-1|running|healthy|0
-/openchat-code-host-1|running|healthy|0
+/openchat-hans-1|running|healthy|0
 /openchat-documents-1|running|healthy|0
-/openchat-opencode-1|running|healthy|0
+/openchat-artifact-tool-1|running|healthy|0
+/openchat-memory-tool-1|running|healthy|0
+/openchat-documents-tool-1|running|healthy|0
+/openchat-stt-1|running|healthy|0
 EOF
 
   stub_bin "$bin" docker '
@@ -52,7 +58,7 @@ case "$1" in
   logs) printf "fixture log line\n" ;;
 esac'
   stub_bin "$bin" curl '
-body=${FAKE_BODY:-"{\"ok\":true,\"mode\":\"live\",\"version\":\"2.2.0\"}"}
+body=${FAKE_BODY:-"{\"ok\":true,\"mode\":\"hans\",\"version\":\"0.11.1\"}"}
 printf "%s\n%s" "$body" "${FAKE_CODE:-200}"'
   stub_bin "$bin" df '
 printf "Filesystem 1024-blocks Used Available Capacity Mounted on\n"
@@ -104,25 +110,25 @@ test_unhealthy_or_exited_container() {
   local root; root=$(new_dir)
   build_fixture "$root"
   sed -e 's#^/openchat-bff-1|running|healthy|0#/openchat-bff-1|exited|none|7#' \
-    -e 's#^/openchat-code-host-1|running|healthy|0#/openchat-code-host-1|running|unhealthy|0#' \
+    -e 's#^/openchat-hans-1|running|healthy|0#/openchat-hans-1|running|unhealthy|0#' \
     "$INSPECT_FILE" > "$INSPECT_FILE.tmp" && mv "$INSPECT_FILE.tmp" "$INSPECT_FILE"
   run_capture status_in "$root"
   [ "$RUN_STATUS" -eq 1 ] || fail "exited/unhealthy containers exited $RUN_STATUS: $OUTPUT"
   assert_contains "$(flat "$OUTPUT")" "containers FAIL" "status output"
   assert_contains "$(flat "$OUTPUT")" "not running: bff(exited)" "status output"
-  assert_contains "$(flat "$OUTPUT")" "unhealthy: code-host" "status output"
+  assert_contains "$(flat "$OUTPUT")" "unhealthy: hans" "status output"
   ok "an exited or unhealthy container fails the containers probe"
 }
 
 test_restart_count_threshold() {
   local root; root=$(new_dir)
   build_fixture "$root"
-  sed 's#^/openchat-opencode-1|running|healthy|0#/openchat-opencode-1|running|healthy|9#' \
+  sed 's#^/openchat-hans-1|running|healthy|0#/openchat-hans-1|running|healthy|9#' \
     "$INSPECT_FILE" > "$INSPECT_FILE.tmp" && mv "$INSPECT_FILE.tmp" "$INSPECT_FILE"
   run_capture status_in "$root"
   [ "$RUN_STATUS" -eq 1 ] || fail "9 restarts exited $RUN_STATUS: $OUTPUT"
   assert_contains "$(flat "$OUTPUT")" "restarts FAIL" "status output"
-  assert_contains "$OUTPUT" "opencode(9)" "status output"
+  assert_contains "$OUTPUT" "hans(9)" "status output"
   ok "a container above --restart-max fails the restarts probe"
 }
 

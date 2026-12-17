@@ -37,7 +37,7 @@ function fixture(name = "stack"): Fixture {
   stub(bin, "docker", DOCKER_STUB, "#!/bin/sh")
 
   const stack = join(root, name)
-  for (const disk of ["artifacts", "workspace", "dind", "memory"]) {
+  for (const disk of ["artifacts", "workspace", "memory", "hans-data"]) {
     mkdirSync(join(stack, "disks", disk), { recursive: true })
     writeFileSync(join(stack, "disks", disk, ".openchat-disk"), `${disk}\n`)
   }
@@ -78,7 +78,7 @@ describe("boot guard", { timeout: 30_000 }, () => {
   it("stops only the openchat project, with a space-bearing stack dir as one word", () => {
     const test = fixture("stack dir")
     const missing = join(test.stack, "disks", "workspace", ".openchat-disk")
-    // Remove exactly one marker: the other two stay.
+    // Remove exactly one marker: the other three stay.
     rmSync(missing)
 
     const result = run(GUARD, ["--stack-dir", test.stack], test.env)
@@ -105,7 +105,7 @@ describe("boot guard", { timeout: 30_000 }, () => {
 
   it("logs a failed compose stop, still exits 0 and never fails the boot", () => {
     const test = fixture()
-    rmSync(join(test.stack, "disks", "dind", ".openchat-disk"))
+    rmSync(join(test.stack, "disks", "hans-data", ".openchat-disk"))
 
     const result = run(GUARD, ["--stack-dir", test.stack], { ...test.env, STUB_DOCKER_STATUS: "1" })
     expect(result.status).toBe(0)

@@ -1,7 +1,6 @@
 import { spawnSync } from "node:child_process"
 import {
   chmodSync,
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   rmSync,
@@ -13,12 +12,13 @@ import { join, resolve } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
 /**
- * The Hans MCP seed (issue #65): pins the `hans.json` shape the sidecars are
- * registered with — url-only servers with bearer auth, role permissions,
+ * The Hans MCP seed (issues #65/#66): pins the `hans.json` shape the sidecars
+ * are registered with — url-only servers with bearer auth, role permissions,
  * agent allowlists with `plan` stripped — and the fail-loud refusals
- * (duplicate server names, shared-folder validation). Spawns the real
- * `deploy/hans/seed-hans-mcp.py`; skipped only when no `python3` interpreter
- * exists at all (CI runners provide one).
+ * (duplicate server names). Per-user workspaces only: the seeder has no
+ * `--shared-folder` option and strips any shared folder it finds in the config;
+ * `--check` flags one as drift. Spawns the real `deploy/hans/seed-hans-mcp.py`;
+ * skipped only when no `python3` interpreter exists at all (CI provides one).
  */
 const ROOT = resolve(import.meta.dirname, "..", "..", "..")
 const SEED = join(ROOT, "deploy", "hans", "seed-hans-mcp.py")
@@ -85,11 +85,13 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
         agents: { plan: ["openchat-artifacts", "other-tool"], general: ["other-tool"] },
       },
       roles: { openchat: ["*", "mcp:python"] },
-      sandbox: {},
+      // An operator left a shared folder behind; the seeder must strip it.
+      sandbox: { sharedFolders: ["/workspace"] },
     })
 
-    const result = seed(["--config", file, "--shared-folder", "/workspace"])
+    const result = seed(["--config", file])
     expect(result.status, result.stderr).toBe(0)
+    expect(result.stderr).toContain("removed sandbox.sharedFolders /workspace")
     expect(result.stdout).not.toContain(ARTIFACT_TOKEN)
     expect(result.stdout).not.toContain(MEMORY_TOKEN)
     expect(result.stdout).not.toContain(DOCUMENTS_TOKEN)
@@ -104,7 +106,8 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
     expect(config.customTop).toEqual({ keep: true })
     expect(config.provider?.customProviderKey).toBe("keep-me")
     expect(config.users).toEqual([{ username: "admin", role: "admin" }])
-    expect(config.sandbox?.sharedFolders).toEqual(["/workspace"])
+    // Per-user workspaces only: no shared folder survives seeding.
+    expect(config.sandbox?.sharedFolders).toBeUndefined()
 
     for (const server of config.mcp.servers) {
       expect(server).not.toHaveProperty("command")
@@ -199,33 +202,34 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
     }
   })
 
-  it("rejects relative, config-dir, and config-file shared folders without writing", () => {
+  it("has no --shared-folder option and strips any shared folder from config", () => {
     const dir = temp("openchat-hans-seed-folder-")
     const file = writeConfig(dir, { provider: { type: "none" } })
     const before = readFileSync(file, "utf8")
-    for (const [folder, message] of [
-      ["relative/path", "must be an absolute path"],
-      [dir, "config file's directory"],
-      [file, "config file itself"],
-    ] as const) {
-      const result = seed(["--config", file, "--shared-folder", folder])
-      expect(result.status, `${folder}: ${result.stderr}`).not.toBe(0)
-      expect(result.stderr).toContain(message)
-      expect(readFileSync(file, "utf8")).toBe(before)
-    }
-    // A sibling directory that is not the config's own is accepted.
-    const sibling = join(dir, "shared")
-    mkdirSync(sibling)
-    expect(seed(["--config", file, "--shared-folder", sibling]).status).toBe(0)
+
+    // The option is gone: it cannot silently reintroduce a shared folder.
+    const rejected = seed(["--config", file, "--shared-folder", "/workspace"])
+    expect(rejected.status).not.toBe(0)
+    expect(rejected.stderr).toMatch(/unrecognized arguments|no such option/)
+    expect(readFileSync(file, "utf8")).toBe(before)
+
+    // Whatever an operator put in sharedFolders (relative path, config dir,
+    // config file) is removed, never validated into an accepted shared folder.
+    writeConfig(dir, { provider: { type: "none" }, sandbox: { sharedFolders: ["relative/path", dir, file] } })
+    const result = seed(["--config", file])
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stderr).toContain("removed sandbox.sharedFolders")
+    const config = JSON.parse(readFileSync(file, "utf8")) as SeededConfig
+    expect(config.sandbox?.sharedFolders).toBeUndefined()
   })
 
   it("--check verifies a seeded config read-only and token-free", () => {
     const dir = temp("openchat-hans-seed-check-")
     const file = writeConfig(dir, { users: [{ username: "admin", role: "admin" }] })
-    expect(seed(["--config", file, "--shared-folder", "/workspace"]).status).toBe(0)
+    expect(seed(["--config", file]).status).toBe(0)
     const seeded = readFileSync(file, "utf8")
 
-    const result = seed(["--config", file, "--check", "--shared-folder", "/workspace"])
+    const result = seed(["--config", file, "--check"])
     expect(result.status, result.stderr).toBe(0)
     expect(result.stdout).toContain("ok")
     expect(result.stdout).not.toContain(ARTIFACT_TOKEN)
@@ -241,12 +245,12 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
   it("--check exits non-zero with token-free messages on every drift class", () => {
     const dir = temp("openchat-hans-seed-drift-")
     const file = writeConfig(dir, { users: [{ username: "admin", role: "admin" }] })
-    expect(seed(["--config", file, "--shared-folder", "/workspace"]).status).toBe(0)
+    expect(seed(["--config", file]).status).toBe(0)
     const good = readFileSync(file, "utf8")
     const PLANTED = "planted-wrong-token-value"
     const restore = () => writeFileSync(file, good)
     const driftCheck = (env: Record<string, string> = TOKENS) =>
-      seed(["--config", file, "--check", "--shared-folder", "/workspace"], env)
+      seed(["--config", file, "--check"], env)
 
     // Bearer token in hans.json no longer matches the environment.
     const tokenDrift = JSON.parse(good) as SeededConfig
@@ -296,13 +300,14 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
     expect(planResult.stderr).toContain("plan allowlist must not contain openchat-documents")
     restore()
 
-    // Shared folder dropped from the sandbox block.
+    // Shared folder ADDED to the sandbox block: per-user workspaces only, so
+    // even a single entry is drift (the seeder would have stripped it).
     const folderDrift = JSON.parse(good) as SeededConfig
-    folderDrift.sandbox!.sharedFolders = []
+    folderDrift.sandbox = { sharedFolders: ["/workspace"] }
     writeFileSync(file, `${JSON.stringify(folderDrift, null, 2)}\n`)
     const folderResult = driftCheck()
     expect(folderResult.status).not.toBe(0)
-    expect(folderResult.stderr).toContain("not listed in sandbox.sharedFolders")
+    expect(folderResult.stderr).toContain("sandbox.sharedFolders is set; per-user workspaces only")
     restore()
 
     // Seeded description edited away.

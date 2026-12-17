@@ -6,8 +6,9 @@
 # not stop Docker when a mount fails. Docker then starts this project again
 # (`restart: unless-stopped`) without re-evaluating the `disks-ready` gate, so
 # the containers would run on empty bind directories. This script runs after
-# Docker and checks the three `.openchat-disk` markers that `mount-disks.sh`
-# writes inside each mounted image. Any missing marker means the stack is
+# Docker and checks the four `.openchat-disk` markers that `mount-disks.sh`
+# writes inside each mounted image (artifacts, workspace, memory, hans-data).
+# Any missing marker means the stack is
 # stopped with `docker compose … stop`, scoped to `--project-name openchat`:
 # the host's twelve other sites on the same daemon are not touched.
 #
@@ -65,8 +66,8 @@ parse_args() {
 }
 
 # The one mutation: stop this compose project only. `--profile "*"` includes the
-# profiled services (opencode, toolbox, dind), so a dind-enabled stack stops as
-# a whole. A failure is logged; the guard still exits 0.
+# profiled services (hans and the MCP/STT sidecars), so the stack stops as a
+# whole. A failure is logged; the guard still exits 0.
 stop_stack() {
   if [ "$DRY_RUN" -eq 1 ]; then
     printf 'would: docker compose --project-name openchat --env-file %s --file %s --profile "*" stop\n' \
@@ -87,7 +88,7 @@ main() {
   parse_args "$@"
 
   missing=""
-  for name in artifacts workspace dind memory; do
+  for name in artifacts workspace memory hans-data; do
     marker="$STACK_DIR/disks/$name/$MARKER"
     if [ ! -f "$marker" ]; then
       warn "missing disk marker: $marker"
@@ -95,7 +96,7 @@ main() {
     fi
   done
 
-  # All three images are mounted and marked: silent success, the normal boot.
+  # All four images are mounted and marked: silent success, the normal boot.
   [ -z "$missing" ] && exit 0
 
   if [ ! -f "$STACK_DIR/current/compose.yaml" ]; then

@@ -75,7 +75,7 @@ describe("mount-disks.sh failure paths", { timeout: 60_000 }, () => {
 
   it("rejects every malformed size with a readable message, not arithmetic", () => {
     const test = fixture()
-    const flags = ["--artifacts-size", "--workspace-size", "--dind-size", "--reserve"]
+    const flags = ["--artifacts-size", "--workspace-size", "--memory-size", "--hans-data-size", "--reserve"]
     for (const flag of flags) {
       for (const value of ["2X", "0G", "2", "2GG", "G"]) {
         const result = run(DISKS, ["--stack-dir", test.stack, flag, value], test.env)
@@ -91,7 +91,7 @@ describe("mount-disks.sh failure paths", { timeout: 60_000 }, () => {
     const first = run(DISKS, ["--stack-dir", fresh.stack], fresh.env)
     expect(first.status, first.stderr).toBe(0)
     const firstLog = lines(fresh.log)
-    for (const name of ["artifacts", "workspace", "dind"]) {
+    for (const name of ["artifacts", "workspace", "memory", "hans-data"]) {
       const mount = firstLog.findIndex(
         (line) => line.startsWith("mount -o loop") && line.endsWith(`/${name}`),
       )
@@ -105,7 +105,7 @@ describe("mount-disks.sh failure paths", { timeout: 60_000 }, () => {
 
     const mounted = fixture()
     mkdirSync(join(mounted.stack, "disks"), { recursive: true })
-    for (const name of ["artifacts", "workspace", "dind"]) {
+    for (const name of ["artifacts", "workspace", "memory", "hans-data"]) {
       writeFileSync(join(mounted.stack, "disks", `${name}.img`), "")
       mkdirSync(join(mounted.stack, "disks", name), { recursive: true })
     }
@@ -113,7 +113,7 @@ describe("mount-disks.sh failure paths", { timeout: 60_000 }, () => {
     expect(second.status, second.stderr).toBe(0)
     const secondLog = lines(mounted.log)
     expect(secondLog.filter((line) => line.startsWith("mount "))).toEqual([])
-    for (const name of ["artifacts", "workspace", "dind"]) {
+    for (const name of ["artifacts", "workspace", "memory", "hans-data"]) {
       expect(
         secondLog.some(
           (line) => line.startsWith("chown 1000:1000 ") && line.endsWith(`/disks/${name}`),

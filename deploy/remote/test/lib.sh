@@ -82,32 +82,32 @@ sha256_of() {
   fi
 }
 
-# The stack layout the backup and status scripts expect, filled with one small
-# file per source. SENTINEL_SECRET_VALUE is the string that must never reach
-# stdout, stderr, the manifest or a sidecar.
+# The Hans stack layout the backup and status scripts expect, filled with one
+# small file per source. SENTINEL_SECRET_VALUE and SENTINEL_HANS_SECRET are the
+# strings that must never reach stdout, stderr, the manifest or a sidecar.
 make_stack() {
   local root=$1
-  mkdir -p "$root/stack/opencode-config" \
-    "$root/stack/disks/artifacts" \
+  mkdir -p "$root/stack/disks/artifacts" \
     "$root/stack/disks/workspace/chats" \
     "$root/stack/disks/memory" \
-    "$root/data/opencode-data/sessions" \
+    "$root/stack/disks/hans-data" \
     "$root/stack/releases/20261118T120000Z"
   printf 'OPENCHAT_USER=owner\nSESSION_SECRET=SENTINEL_SECRET_VALUE\n' > "$root/stack/.env"
   chmod 600 "$root/stack/.env"
-  printf '{"mcp":{}}\n' > "$root/stack/opencode-config/opencode.json"
   printf '# artifact\n' > "$root/stack/disks/artifacts/doc.md"
   printf 'hello chat\n' > "$root/stack/disks/workspace/chats/message.txt"
   printf '{"id":"f1"}\n' > "$root/stack/disks/memory/facts.jsonl"
-  printf '{"session":1}\n' > "$root/data/opencode-data/sessions/s1.json"
+  printf 'hans-data\n' > "$root/stack/disks/hans-data/.openchat-disk"
+  printf '{"mcp":{"servers":[{"auth":{"value":"SENTINEL_HANS_SECRET"}}]}}\n' \
+    > "$root/stack/disks/hans-data/hans.json"
+  chmod 600 "$root/stack/disks/hans-data/hans.json"
   printf '2.2.0\n' > "$root/stack/releases/20261118T120000Z/tag"
   printf 'services: {}\n' > "$root/stack/releases/20261118T120000Z/compose.yaml"
   ln -sfn releases/20261118T120000Z "$root/stack/current"
 }
 
 backup_in() {
-  bash "$BACKUP" --stack-dir "$1/stack" --out-dir "$1/out" \
-    --opencode-data "$1/data/opencode-data" "${@:2}"
+  bash "$BACKUP" --stack-dir "$1/stack" --out-dir "$1/out" "${@:2}"
 }
 
 # A fake binary stub: stub PATH_DIR NAME BODY [SHEBANG]

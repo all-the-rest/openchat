@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
 #
-# Deploy the OpenChat stack to the owner's VPS over SSH (issue #20).
+# Deploy the Hans-backed OpenChat stack to the owner's VPS over SSH (#20/#66).
 #
 # The driver; only the helper scripts under deploy/remote/ and deploy/swap.sh
 # run on the target, from the synced release source tree. One run: sync, install
-# the boot unit and mount the size-capped ext4 images (2/4/4/1 GiB plus 512 MiB
-# for OpenCode's state), bootstrap .env
-# once, seed the MCP entry once, build six images, render the release
+# the boot unit and mount the size-capped ext4 images (2/4/1 GiB plus the Hans
+# data disk), bootstrap .env once, verify the Hans MCP seed with Hans stopped,
+# build seven images, render the release from THREE compose files
 # (`config --no-interpolate`, no secret in a file), validate and swap, and
 # install the Caddy fragment last: a failed deploy never takes the existing
 # sites down and no certificate is requested for a dead upstream.
+#
+# Hans replaces OpenCode on this path: COMPOSE_PROFILES=hans, the published
+# pinned HANS_IMAGE is pulled (never built), and code-host/toolbox/dind/opencode
+# are parked in compose.yaml for rollback (#67 removes them). There is no
+# --with-dind and no code. origin. Production access is owner-only: this driver
+# is code, never run by an agent or CI.
 #
 # Every value in a remote command is validated and quoted (ssh-safe.sh). No
 # secret is accepted as an argument or printed: secrets live only in the
@@ -29,39 +35,35 @@ CADDY_CONTAINER=caddy
 
 TAG=""
 ACTION=deploy
-WITH_DIND=0
 WITH_GUARDS=0
 DRY_RUN=0
 EXPECT_VERSION=""
 ARTIFACTS_SIZE=2G
 WORKSPACE_SIZE=4G
-DIND_SIZE=4G
 MEMORY_SIZE=1G
-OPENCODE_DATA_SIZE=512M
+HANS_DATA_SIZE=2G
 RESERVE=10G
-# MemAvailable the host must still have before the tool + dind profile starts.
-# 6144 MiB = the dind-enabled limit sum (~4.9 GiB: the default services incl.
-# documents plus dind) plus ~1.1 GiB for the host and the predecessor stack.
-# Below it the containers would start and then OOM.
-DIND_MIN_AVAILABLE_MIB=6144
 
 REQUIRED_FILES=(
-  compose.yaml deploy/swap.sh
-  deploy/Dockerfile.opencode deploy/Dockerfile.documents deploy/remote/compose.yaml
-  deploy/remote/Caddyfile.openchat deploy/remote/mount-disks.sh
-  deploy/remote/env-bootstrap.sh deploy/remote/env-value.sh
-  deploy/remote/seed-config.sh deploy/remote/caddy.sh
+  compose.yaml compose.hans.yaml deploy/swap.sh
+  deploy/Dockerfile.documents deploy/Dockerfile.artifact-tool
+  deploy/Dockerfile.memory-tool deploy/Dockerfile.documents-tool
+  deploy/Dockerfile.stt
+  deploy/remote/compose.yaml deploy/remote/Caddyfile.openchat
+  deploy/remote/mount-disks.sh deploy/remote/env-bootstrap.sh
+  deploy/remote/env-value.sh deploy/remote/caddy.sh
   deploy/remote/backup.sh deploy/remote/status.sh
-  deploy/remote/opencode-data-preflight.sh deploy/remote/migrate-opencode-data.sh
+  deploy/hans/seed-hans-mcp.py
   deploy/remote/openchat-disks.service deploy/remote/openchat-guard.sh
-  deploy/remote/openchat-guard.service deploy/remote/prune-releases.sh deploy/remote/ssh-safe.sh
-  deploy/host/install.sh deploy/host/ram-watchdog.sh deploy/host/dind-gc.sh
-  deploy/host/artifact-usage.sh
+  deploy/remote/openchat-guard.service deploy/remote/prune-releases.sh
+  deploy/remote/ssh-safe.sh
+  deploy/host/install.sh deploy/host/ram-watchdog.sh
+  deploy/host/dind-gc.sh deploy/host/artifact-usage.sh
 )
 
 usage() {
   cat <<'EOF'
-Deploy OpenChat to the owner's VPS over SSH.
+Deploy the Hans-backed OpenChat to the owner's VPS over SSH.
 
 Usage:
   deploy/remote/deploy.sh [options]
@@ -69,18 +71,16 @@ Usage:
 
 Options:
   --host USER@HOST        SSH target (default: root@reisinger.pictures)
-  --domain DOMAIN         base domain; origins become chat. code. artifacts.
+  --domain DOMAIN         base domain; origins become chat. and artifacts.
   --stack-dir DIR         stack root on the host (default: /opt/stacks/openchat)
   --predecessor-env FILE  where AUTH_USER and AUTH_HASH live
   --tag TAG               image tag (default: short commit sha)
-  --with-dind             start toolbox + dind, after a MemAvailable check
-  --with-guards           install and enable the host guard timers (RAM, dind GC, artifacts)
+  --with-guards           install and enable the host guard timers (legacy)
   --expect-version V      fail the swap unless /healthz reports V
   --artifacts-size SIZE   artifacts image (default: 2G)
   --workspace-size SIZE   workspace image (default: 4G)
-  --dind-size SIZE        dind image (default: 4G)
   --memory-size SIZE      memory image (default: 1G)
-  --opencode-data-size SIZE  OpenCode state image (default: 512M)
+  --hans-data-size SIZE   Hans config/DB/sandbox disk image (default: 2G)
   --reserve SIZE          free space that must remain (default: 10G)
   --dry-run               print every step ('would: …'), change nothing
   --unmount               unmount the disk images; refuses while the stack runs
@@ -140,16 +140,15 @@ parse_args() {
       --expect-version) require_value "$@"; EXPECT_VERSION=$2; shift 2 ;;
       --artifacts-size) require_value "$@"; ARTIFACTS_SIZE=$2; shift 2 ;;
       --workspace-size) require_value "$@"; WORKSPACE_SIZE=$2; shift 2 ;;
-      --dind-size) require_value "$@"; DIND_SIZE=$2; shift 2 ;;
       --memory-size) require_value "$@"; MEMORY_SIZE=$2; shift 2 ;;
-      --opencode-data-size) require_value "$@"; OPENCODE_DATA_SIZE=$2; shift 2 ;;
+      --hans-data-size) require_value "$@"; HANS_DATA_SIZE=$2; shift 2 ;;
       --reserve) require_value "$@"; RESERVE=$2; shift 2 ;;
-      --with-dind) WITH_DIND=1; shift ;;
       --with-guards) WITH_GUARDS=1; shift ;;
       --dry-run) DRY_RUN=1; shift ;;
       --unmount) ACTION=unmount; shift ;;
       --uninstall) ACTION=uninstall; shift ;;
       --help) usage; exit 0 ;;
+      --with-dind) usage_error "--with-dind is not part of the Hans deploy" ;;
       *)
         case "$1" in
           *=*) usage_error "KEY=VALUE arguments are refused; secrets live in the host .env" ;;
@@ -163,14 +162,15 @@ parse_args() {
     ""|*[!a-z0-9.-]*) usage_error "--domain must be a bare DNS name (lowercase letters, digits, dots, dashes)" ;;
     -*|*.|*..*|*.-*) usage_error "--domain must be a bare DNS name: $DOMAIN" ;;
   esac
-  if [ "$WITH_DIND" -eq 1 ] && [ "$ACTION" != "deploy" ]; then
-    usage_error "--with-dind only applies to a deploy"
-  fi
   if [ "$WITH_GUARDS" -eq 1 ] && [ "$ACTION" != "deploy" ]; then
     usage_error "--with-guards only applies to a deploy"
   fi
   validate_inputs
 }
+
+# NOTE: `validate_inputs` comes from ssh-safe.sh (sourced above). It validates
+# the host, both paths, the version, all five size flags and the tag before any
+# ssh/rsync runs — do not shadow it here.
 
 preflight_local() {
   local missing=0 file
@@ -201,28 +201,33 @@ resolve_tag() {
 }
 
 profiles() {
-  if [ "$WITH_DIND" -eq 1 ]; then
-    printf 'opencode,tools,dind'
-  else
-    printf 'opencode'
-  fi
+  printf 'hans'
 }
 
 # The one compose invocation shape every step uses. `config --no-interpolate`
 # keeps `${…}` references instead of baking .env values into a release file.
-# Every word is quoted because the result is one remote shell command line.
+# Three files: committed base, Hans overlay, remote production overlay.
 compose_remote() {
   local sub=$1
   shift
   quote_cmd env "OPENCHAT_TAG=$TAG" "COMPOSE_PROFILES=$(profiles)" docker compose \
     --project-name "$PROJECT" --env-file "$STACK_DIR/.env" \
-    --file "$SRC/compose.yaml" --file "$SRC/deploy/remote/compose.yaml" "$sub" "$@"
+    --file "$SRC/compose.yaml" --file "$SRC/compose.hans.yaml" \
+    --file "$SRC/deploy/remote/compose.yaml" "$sub" "$@"
 }
 
 remote_compose() {
   local command
   command=$(compose_remote "$@")
-  remote "cd $(shquote "$SRC") && $command"
+  remote "cd $(shquote "$SRC") && $(throwaway_admin) $command"
+}
+
+# `HANS_ADMIN_PASSWORD` is interpolated with `:?` (first boot stays
+# fail-closed), but the owner clears the real value from .env after first boot
+# (doc 38). Every remote compose call therefore supplies a throwaway generated
+# on the host: the dry run prints the snippet, never a value.
+throwaway_admin() {
+  printf '%s' 'HANS_ADMIN_PASSWORD=$(openssl rand -hex 16)'
 }
 
 remote_script() {
@@ -241,7 +246,7 @@ sync_source() {
   step "source -> $SRC"
   remote "$(quote_cmd mkdir -p \
     "$STACK_DIR/src" "$STACK_DIR/releases" "$STACK_DIR/bin" \
-    "$STACK_DIR/disks" "$STACK_DIR/opencode-config")"
+    "$STACK_DIR/disks")"
   run rsync -az --delete \
     --exclude .git \
     --exclude node_modules \
@@ -268,7 +273,7 @@ install_boot_unit() {
   remote "$(quote_cmd install -m 644 "$SRC/deploy/remote/openchat-disks.service" /etc/systemd/system/openchat-disks.service)"
   remote "$(quote_cmd install -m 644 "$SRC/deploy/remote/openchat-guard.service" /etc/systemd/system/openchat-guard.service)"
   remote "systemctl daemon-reload && systemctl enable openchat-disks.service openchat-guard.service"
-  remote "printf 'artifacts=%s\nworkspace=%s\ndind=%s\nmemory=%s\nopencode-data=%s\nreserve=%s\n' $(shquote "$ARTIFACTS_SIZE") $(shquote "$WORKSPACE_SIZE") $(shquote "$DIND_SIZE") $(shquote "$MEMORY_SIZE") $(shquote "$OPENCODE_DATA_SIZE") $(shquote "$RESERVE") > $(shquote "$STACK_DIR/disks/layout")"
+  remote "printf 'artifacts=%s\nworkspace=%s\nmemory=%s\nhans-data=%s\nreserve=%s\n' $(shquote "$ARTIFACTS_SIZE") $(shquote "$WORKSPACE_SIZE") $(shquote "$MEMORY_SIZE") $(shquote "$HANS_DATA_SIZE") $(shquote "$RESERVE") > $(shquote "$STACK_DIR/disks/layout")"
 }
 
 mount_disks() {
@@ -277,9 +282,8 @@ mount_disks() {
     --stack-dir "$STACK_DIR" \
     --artifacts-size "$ARTIFACTS_SIZE" \
     --workspace-size "$WORKSPACE_SIZE" \
-    --dind-size "$DIND_SIZE" \
     --memory-size "$MEMORY_SIZE" \
-    --opencode-data-size "$OPENCODE_DATA_SIZE" \
+    --hans-data-size "$HANS_DATA_SIZE" \
     --reserve "$RESERVE"
 }
 
@@ -291,35 +295,28 @@ bootstrap_env() {
     --domain "$DOMAIN"
 }
 
-seed_opencode_config() {
-  step "OpenCode MCP config (create once)"
-  remote_script "$SRC/deploy/remote/seed-config.sh" --stack-dir "$STACK_DIR"
-}
-
-check_dind_headroom() {
-  [ "$WITH_DIND" -eq 1 ] || return 0
-  step "dind memory precondition"
-  local probe="awk '/^MemAvailable:/ { print \$2 }' /proc/meminfo"
-  if [ "$DRY_RUN" -eq 1 ]; then
-    plan "ssh -- $(shquote "$HOST") $(shquote "$probe") # require >= $DIND_MIN_AVAILABLE_MIB MiB"
-    return 0
-  fi
-  local available
-  available=$(ssh -- "$HOST" "$probe" 2>/dev/null || true)
-  case "$available" in
-    ""|*[!0-9]*) die "cannot read MemAvailable from $HOST" ;;
-  esac
-  if [ "$available" -lt "$DIND_MIN_AVAILABLE_MIB" ]; then
-    die "only ${available} MiB MemAvailable; --with-dind needs ${DIND_MIN_AVAILABLE_MIB} MiB (stop the predecessor stack or drop --with-dind)"
-  fi
-  note "memory: ${available} MiB available, ${DIND_MIN_AVAILABLE_MIB} MiB required for dind"
+# The python seeder is the only config path on Hans (no opencode.json). It must
+# see the finished hans.json, so this is a VERIFICATION step: the owner booted
+# Hans once and seeded the config per runbook step 4. Stop Hans first (the
+# config is edited with hans stopped), then run `--check`, reading only the
+# three MCP token lines out of .env — never the whole file. Drain the seeder's
+# exit code so a drifted config fails the deploy loudly and prints no token.
+seed_hans_config() {
+  step "Hans MCP seed verification (hans stopped)"
+  local envfile="$STACK_DIR/.env" config="$STACK_DIR/disks/hans-data/hans.json"
+  local stop_command seed_command
+  stop_command=$(compose_remote stop hans)
+  seed_command="ARTIFACT_MCP_TOKEN=\$(sed -n 's/^ARTIFACT_MCP_TOKEN=//p' $(shquote "$envfile")) \
+MEMORY_MCP_TOKEN=\$(sed -n 's/^MEMORY_MCP_TOKEN=//p' $(shquote "$envfile")) \
+DOCUMENTS_MCP_TOKEN=\$(sed -n 's/^DOCUMENTS_MCP_TOKEN=//p' $(shquote "$envfile")) \
+python3 $(shquote "$SRC/deploy/hans/seed-hans-mcp.py") --config $(shquote "$config") --check"
+  remote "set -eu; cd $(shquote "$SRC"); $(throwaway_admin) $stop_command; $seed_command"
 }
 
 build_images() {
   step "build images on the host"
-  # `toolbox` (663 MB) is the dind tool runtime; no profile, no build.
-  local services="bff code-host artifact-host documents opencode"
-  [ "$WITH_DIND" -eq 1 ] && services="$services toolbox"
+  # Hans is the pinned published image: pulled by Compose, never built here.
+  local services="bff artifact-host documents artifact-tool memory-tool documents-tool stt"
   remote_compose build $services
 }
 
@@ -329,9 +326,10 @@ render_release() {
   local render
   render="set -eu; mkdir -p $(shquote "$RELEASE"); \
 cd $(shquote "$SRC"); \
-$(quote_cmd env "OPENCHAT_TAG=$TAG" COMPOSE_PROFILES=opencode,tools,dind docker compose \
+$(quote_cmd env "OPENCHAT_TAG=$TAG" COMPOSE_PROFILES=hans docker compose \
   --project-name "$PROJECT" --env-file "$STACK_DIR/.env" \
-  --file "$SRC/compose.yaml" --file "$SRC/deploy/remote/compose.yaml" \
+  --file "$SRC/compose.yaml" --file "$SRC/compose.hans.yaml" \
+  --file "$SRC/deploy/remote/compose.yaml" \
   config --no-interpolate) > $(shquote "$compose_file"); \
 chmod 600 $(shquote "$compose_file"); \
 sed $(shquote "s/__OPENCHAT_DOMAIN__/$DOMAIN/g") $(shquote "$SRC/deploy/remote/Caddyfile.openchat") > $(shquote "$RELEASE/caddy.openchat"); \
@@ -347,7 +345,7 @@ swap_release() {
   if [ -n "$EXPECT_VERSION" ]; then
     args="$args $(quote_cmd --expect-version "$EXPECT_VERSION")"
   fi
-  remote "cd $(shquote "$STACK_DIR") && env $(shquote "OPENCHAT_TAG=$TAG") $(shquote "COMPOSE_PROFILES=$(profiles)") $args"
+  remote "cd $(shquote "$STACK_DIR") && $(throwaway_admin) env $(shquote "OPENCHAT_TAG=$TAG") $(shquote "COMPOSE_PROFILES=$(profiles)") $args"
 }
 
 install_caddy() {
@@ -357,13 +355,13 @@ install_caddy() {
     --fragment "$RELEASE/caddy.openchat"
 }
 
-# Host guards (issue #36) are opt-in: they stop or start the `opencode` service
-# and prune inside dind, which is a host-level decision. Installed from the
-# synced source tree so the unit templates sit next to the installer; a failure
-# is a warning, because the swap and the Caddy fragment already happened.
+# Host guards (issue #36) are opt-in and legacy on this path: they stop the
+# OpenCode service and prune inside dind, which the Hans stack does not run.
+# Kept for the rollback window; a failure is a warning because the swap and
+# the Caddy fragment already happened.
 install_guards() {
   [ "$WITH_GUARDS" -eq 1 ] || return 0
-  step "host guard timers"
+  step "host guard timers (legacy OpenCode path)"
   if [ "$DRY_RUN" -eq 1 ]; then
     remote "sh $(shquote "$SRC/deploy/host/install.sh") --stack-dir $(shquote "$STACK_DIR")"
     return 0
@@ -382,8 +380,7 @@ prune_releases() {
 }
 
 # BuildKit grew ~5.4 GiB per deploy on this host (#44) and the builder is shared
-# with the other stacks, so keep a 4 GiB working set instead of wiping it. A
-# failed prune must not fail a deploy that already swapped.
+# with the other stacks, so keep a 4 GiB working set instead of wiping it.
 prune_build_cache() {
   step "trim the shared build cache"
   if ! remote "docker builder prune -f --keep-storage 4GB"; then
@@ -393,8 +390,9 @@ prune_build_cache() {
 
 summarize() {
   note ""
-  note "deployed: tag $TAG, release ${RELEASE#"$STACK_DIR"/}"
-  note "origins:  https://chat.$DOMAIN  https://code.$DOMAIN  https://artifacts.$DOMAIN"
+  note "deployed: tag $TAG, release ${RELEASE#"$STACK_DIR"/}, profile $(profiles)"
+  note "origins:  https://chat.$DOMAIN  https://artifacts.$DOMAIN"
+  note "no code origin: code-host is parked on the Hans backend"
   note "rollback: rerun swap.sh with the release named by readlink $STACK_DIR/previous"
   note "logs:     ssh $HOST 'docker compose -p $PROJECT logs --tail 100'"
 }
@@ -415,8 +413,7 @@ do_deploy() {
   install_boot_unit
   mount_disks
   bootstrap_env
-  seed_opencode_config
-  check_dind_headroom
+  seed_hans_config
   build_images
   render_release
   swap_release
@@ -443,7 +440,7 @@ do_uninstall() {
   step "remove the Caddy fragment"
   remote_script "$STACK_DIR/bin/caddy.sh" --container "$CADDY_CONTAINER" --remove
   step "stop the stack"
-  remote "if [ -f $(shquote "$STACK_DIR/current/compose.yaml") ]; then cd $(shquote "$STACK_DIR") && docker compose --project-name $(shquote "$PROJECT") --env-file $(shquote "$STACK_DIR/.env") --file current/compose.yaml down; fi"
+  remote "if [ -f $(shquote "$STACK_DIR/current/compose.yaml") ]; then cd $(shquote "$STACK_DIR") && $(throwaway_admin) env COMPOSE_PROFILES=$(profiles) docker compose --project-name $(shquote "$PROJECT") --env-file $(shquote "$STACK_DIR/.env") --file current/compose.yaml down; fi"
   step "remove the boot unit, the guard timers and installed helpers"
   remote "systemctl disable --now openchat-disks.service openchat-guard.service openchat-ram-watchdog.timer openchat-artifact-usage.timer openchat-dind-gc.timer 2>/dev/null || true; rm -f /etc/systemd/system/openchat-disks.service /etc/systemd/system/openchat-guard.service /etc/systemd/system/openchat-ram-watchdog.service /etc/systemd/system/openchat-ram-watchdog.timer /etc/systemd/system/openchat-dind-gc.service /etc/systemd/system/openchat-dind-gc.timer /etc/systemd/system/openchat-artifact-usage.service /etc/systemd/system/openchat-artifact-usage.timer; systemctl daemon-reload; rm -rf $(shquote "$STACK_DIR/bin")"
   note ""

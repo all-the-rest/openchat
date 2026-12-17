@@ -72,7 +72,8 @@ validate_inputs() {
   [ -z "$EXPECT_VERSION" ] || validate_version "$EXPECT_VERSION"
   validate_size "--artifacts-size" "$ARTIFACTS_SIZE"
   validate_size "--workspace-size" "$WORKSPACE_SIZE"
-  validate_size "--dind-size" "$DIND_SIZE"
+  validate_size "--memory-size" "$MEMORY_SIZE"
+  validate_size "--hans-data-size" "$HANS_DATA_SIZE"
   validate_size "--reserve" "$RESERVE"
   if [ -n "$TAG" ]; then
     case "$TAG" in

@@ -1,4 +1,8 @@
 #!/usr/bin/env bash
+# DEPRECATED (#66): the Hans path does not use OpenCode's `opencode.json`.
+# deploy/remote/deploy.sh now calls deploy/hans/seed-hans-mcp.py --check with
+# Hans stopped instead of this script. This file stays only through the rollback
+# window to restore a predecessor OpenCode release; #67 deletes it.
 #
 # Seed the OpenCode MCP configuration once (issue #20). The artifact, python and
 # memory tools (`packages/*-tool`) run as stdio MCP servers inside the OpenCode

@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3291,
-      "reason": "#96 slice 1 document model adds 39 declared tests: contracts document kinds/validation 16, server document version store 10 and document routes 13; +39 over the 2.6.2 floor (3252)."
+      "value": 3294,
+      "reason": "#66 Hans remote overlay: the merged three-file render adds 3 declared tests (active/parked service set, loopback-only published ports, BFF/Hans/STT network unions); +3 over the #96 floor (3291)."
     },
     "ui-review-blockers": {
       "value": 0

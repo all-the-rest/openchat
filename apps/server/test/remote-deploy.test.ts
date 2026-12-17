@@ -16,8 +16,9 @@ import { afterEach, describe, expect, it } from "vitest"
 import { serviceBlock } from "./remote-deploy-fixtures"
 
 /**
- * The remote deployment layer: the derived OpenCode image, the SSH driver and
- * its helper scripts, the Caddy fragment and the host-only `.env` bootstrap.
+ * The remote deployment layer: the derived OpenCode image (kept for rollback),
+ * the Hans-backed SSH driver and its helper scripts, the Caddy fragment and the
+ * host-only `.env` bootstrap.
  *
  * The tests read shell scripts as text or run them with local fixtures. No SSH,
  * no Docker daemon, no Caddy binary: the image build itself is proven separately
@@ -162,33 +163,40 @@ describe("derived OpenCode image", () => {
 })
 
 describe("remote overlay", () => {
-  it("joins the host's existing proxy network with stable DNS aliases", () => {
+  it("joins the host's existing proxy network with only the chat/artifact aliases", () => {
     expect(REMOTE).toContain("external: true")
     expect(REMOTE).toContain("name: webnet")
-    for (const alias of ["openchat-bff", "openchat-code-host", "openchat-artifact-host"]) {
+    for (const alias of ["openchat-bff", "openchat-artifact-host"]) {
       expect(REMOTE).toContain(alias)
     }
+    // No Code surface on Hans: code-host is parked, so it is not an edge alias.
+    expect(REMOTE).not.toContain("openchat-code-host")
   })
 
   it("caps memory per service and does not shrink the BFF below 512m", () => {
-    expect(REMOTE).toContain("mem_limit: 512m")
-    expect(REMOTE).toContain("mem_limit: 256m")
-    expect(REMOTE).toContain("mem_limit: 128m")
-    expect(REMOTE).toContain("mem_limit: 1536m")
-    expect(REMOTE).toContain("mem_limit: 1024m")
+    expect(REMOTE).toContain("mem_limit: 64m") // disks-ready gate
+    expect(REMOTE).toContain("mem_limit: 512m") // BFF
+    expect(REMOTE).toContain("mem_limit: 128m") // artifact-host
+    expect(REMOTE).toContain("mem_limit: 1024m") // documents
+    expect(REMOTE).toContain("mem_limit: 2g") // Hans
+    // dind/opencode are parked; their old 1536m cap is gone from this overlay.
+    expect(REMOTE).not.toContain("mem_limit: 1536m")
   })
 
   it("gates every disk consumer on the marker inside the mounted image", () => {
     const gate = serviceBlock(REMOTE, "disks-ready")
     expect(gate).toContain("alpine:3")
-    expect(gate.match(/\.openchat-disk/g)).toHaveLength(5)
+    expect(gate.match(/\.openchat-disk/g)).toHaveLength(4)
     expect(gate).toContain("test -f /disks/memory/.openchat-disk")
     expect(gate).toMatch(/disks\/memory:\/disks\/memory:ro/)
-    // Issue #43: OpenCode's state is a disk too, so an unmounted image refuses
-    // the start instead of letting the service write an empty directory.
-    expect(gate).toContain("test -f /disks/opencode-data/.openchat-disk")
-    expect(gate).toMatch(/disks\/opencode-data:\/disks\/opencode-data:ro/)
-    for (const name of ["bff", "artifact-host", "opencode", "toolbox", "dind"]) {
+    // Hans state is a disk too, so an unmounted image refuses the start instead
+    // of letting Hans write an empty directory (its config carries MCP tokens).
+    expect(gate).toContain("test -f /disks/hans-data/.openchat-disk")
+    expect(gate).toMatch(/disks\/hans-data:\/disks\/hans-data:ro/)
+    // No dind/opencode-data marker on the Hans first-deploy path.
+    expect(gate).not.toContain("/disks/opencode-data/")
+    expect(gate).not.toContain("/disks/dind/")
+    for (const name of ["bff", "artifact-host", "documents", "hans"]) {
       expect(serviceBlock(REMOTE, name), `${name} must wait for the disks`).toContain(
         "condition: service_completed_successfully",
       )
@@ -197,10 +205,12 @@ describe("remote overlay", () => {
     expect(gate).toMatch(/disks\/artifacts:\/disks\/artifacts:ro/)
   })
 
-  it("pins the in-stack upstream and leaves profiles to the deploy script", () => {
-    expect(REMOTE).toContain("OPENCODE_URL: http://opencode:4096")
+  it("pins the published Hans image and leaves profiles to the deploy script", () => {
+    expect(REMOTE).toContain("${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.11.1}")
+    expect(REMOTE).toContain("pull_policy: missing")
     expect(REMOTE).not.toMatch(/^\s+profiles:/m)
     expect(DEPLOY).toContain("COMPOSE_PROFILES")
+    expect(DEPLOY).toContain("printf 'hans'")
   })
 })
 
@@ -208,9 +218,11 @@ describe("deploy script", { timeout: 60_000 }, () => {
   it("prints a complete dry-run and changes nothing", () => {
     const result = bash([join(ROOT, "deploy", "remote", "deploy.sh"), "--dry-run", "--tag", "deadbeef"])
     expect(result.status, result.stderr).toBe(0)
-    for (const step of ["rsync", "mount-disks.sh", "env-bootstrap.sh", "seed-config.sh", "swap.sh", "caddy.sh"]) {
+    for (const step of ["rsync", "mount-disks.sh", "env-bootstrap.sh", "seed-hans-mcp.py", "swap.sh", "caddy.sh"]) {
       expect(result.stdout, `dry run must show ${step}`).toContain(step)
     }
+    expect(result.stdout).toContain("== Hans MCP seed verification (hans stopped)")
+    expect(result.stdout).toContain("--check")
     expect(result.stdout).toContain("dry run: nothing was synced")
     expect(result.stdout).not.toContain("OPENCHAT_PASSWORD_HASH=")
   })
@@ -223,13 +235,15 @@ describe("deploy script", { timeout: 60_000 }, () => {
     }
   })
 
-  it("records the disk layout and gates dind on available memory", () => {
-    expect(DEPLOY).toContain("DIND_MIN_AVAILABLE_MIB=6144")
-    expect(DEPLOY).toContain("/proc/meminfo")
+  it("records the four-disk layout including the Hans data size", () => {
+    expect(DEPLOY).toContain("HANS_DATA_SIZE=2G")
     expect(DEPLOY).toContain("disks/layout")
+    expect(DEPLOY).toContain("--hans-data-size")
+    expect(DEPLOY).toContain("hans-data=%s")
     expect(DEPLOY).toContain("--memory-size")
     expect(DEPLOY).toContain("memory=")
-    expect(DEPLOY).toContain("--with-dind")
+    // --with-dind belongs to the parked predecessor, so the driver refuses it.
+    expect(DEPLOY).toContain("--with-dind is not part of the Hans deploy")
   })
 
   it("does not give docker.service a hard dependency on the disk unit", () => {
@@ -277,10 +291,10 @@ describe("env bootstrap", { timeout: 60_000 }, () => {
     expect(readFileSync(file, "utf8")).toBe("SENTINEL=1\n")
   })
 
-  it("writes a 0600 file with an escaped digest and generated secrets", () => {
+  it("writes a 0600 file with generated Hans secrets and no predecessor carry-over", () => {
     const stack = temp("openchat-env-")
     const predecessor = join(stack, "predecessor.env")
-    writeFileSync(predecessor, `AUTH_USER=owner\nAUTH_HASH=${DIGEST}\n`)
+    writeFileSync(predecessor, `AUTH_USER=owner\nAUTH_HASH=${DIGEST}\nSENTINEL_PRED_SECRET=carried\n`)
 
     const result = bash([
       join(ROOT, "deploy", "remote", "env-bootstrap.sh"),
@@ -294,20 +308,27 @@ describe("env bootstrap", { timeout: 60_000 }, () => {
     const text = readFileSync(file, "utf8")
     expect(statSync(file).mode & 0o777).toBe(0o600)
     expect(text).toContain("APP_ORIGIN=https://chat.example.test")
-    expect(text).toContain("CODE_HOST_ORIGIN=https://code.example.test")
     expect(text).toContain("ARTIFACT_HOST_URL=https://artifacts.example.test")
     expect(text).toContain("TRUST_PROXY=1")
     expect(text).toContain("COOKIE_SECURE=1")
     expect(text).toContain("OPENCHAT_USER=owner")
-    expect(text).toContain(`OPENCHAT_PASSWORD_HASH=${escapeValue(DIGEST)}`)
-    expect(text).toMatch(/^ARTIFACT_INTERNAL_TOKEN=[0-9a-f]{64}$/m)
-    expect(text).toMatch(/^MEMORY_INTERNAL_TOKEN=[0-9a-f]{64}$/m)
-    expect(text).toMatch(/^DOCUMENTS_TOKEN=[0-9a-f]{64}$/m)
-    expect(text).toMatch(/^OPENCODE_PASSWORD=.{16,}$/m)
-
-    // No value leaves the script through stdout or stderr.
+    // Fresh plaintext credential; the predecessor bcrypt digest is not copied.
+    expect(text).toMatch(/^OPENCHAT_PASSWORD=.{16,}$/m)
+    expect(text).toMatch(/^OPENCHAT_PASSWORD_HASH=$/m)
+    expect(text).not.toContain(DIGEST)
+    // Four BFF/service tokens, three MCP bearer tokens and the Hans admin key.
+    for (const key of ["ARTIFACT_INTERNAL_TOKEN", "MEMORY_INTERNAL_TOKEN", "DOCUMENTS_TOKEN", "DOCUMENTS_INTERNAL_TOKEN", "ARTIFACT_MCP_TOKEN", "MEMORY_MCP_TOKEN", "DOCUMENTS_MCP_TOKEN"]) {
+      expect(text).toMatch(new RegExp(`^${key}=[0-9a-f]{64}$`, "m"))
+    }
+    expect(text).toMatch(/^HANS_ADMIN_PASSWORD=[0-9a-f]{32}$/m) // openssl rand -hex 16
+    expect(text).toMatch(/^HANS_PASSWORD=.{16,}$/m)
+    expect(text).toContain("HANS_USERNAME=hans")
+    // No code origin on the Hans path, and no value leaves via stdout/stderr.
+    expect(text).not.toContain("CODE_HOST_ORIGIN=")
     expect(result.stdout).not.toContain("spVi86")
     expect(result.stderr).not.toContain("spVi86")
+    expect(result.stdout).not.toContain("carried")
+    expect(result.stderr).not.toContain("carried")
 
     const before = readFileSync(file, "utf8")
     expect(
@@ -318,19 +339,23 @@ describe("env bootstrap", { timeout: 60_000 }, () => {
 })
 
 describe("size-capped disks", { timeout: 60_000 }, () => {
-  it("prints the 2/4/4/1 GiB plan, the temp images and the ownership step", () => {
+  it("prints the 2/4/1/2 GiB plan, the temp images and the ownership step", () => {
     const stack = temp("openchat-disks-")
     const result = bash([DISKS, "--stack-dir", stack, "--dry-run"])
     expect(result.status, result.stderr).toBe(0)
-    expect(result.stdout).toContain("would: truncate -s 2G")
-    expect(result.stdout).toContain("would: truncate -s 4G")
-    expect(result.stdout).toContain("would: truncate -s 1G")
+    expect(result.stdout).toContain("would: truncate -s 2G") // artifacts + hans-data
+    expect(result.stdout).toContain("would: truncate -s 4G") // workspace
+    expect(result.stdout).toContain("would: truncate -s 1G") // memory
     expect(result.stdout).toContain("artifacts.img.tmp")
     expect(result.stdout).toContain("memory.img.tmp")
+    expect(result.stdout).toContain("hans-data.img.tmp")
     expect(result.stdout).toContain("would: mkfs.ext4 -F -q")
     expect(result.stdout).toContain("would: chown 1000:1000")
     expect(result.stdout).toContain("would: chmod 700")
     expect(result.stdout).toContain(".openchat-disk")
+    // No dind or opencode-data image on the Hans first-deploy path.
+    expect(result.stdout).not.toContain("dind.img")
+    expect(result.stdout).not.toContain("opencode-data.img")
     expect(existsSync(join(stack, "disks", "artifacts.img"))).toBe(false)
     expect(existsSync(join(stack, "disks", "artifacts.img.tmp"))).toBe(false)
     expect(result.stdout).toContain("10.0 GiB reserve")
@@ -339,7 +364,7 @@ describe("size-capped disks", { timeout: 60_000 }, () => {
   it("reads the recorded layout on a later run and refuses a busy unmount", () => {
     const stack = temp("openchat-disks-")
     mkdirSync(join(stack, "disks"), { recursive: true })
-    writeFileSync(join(stack, "disks", "layout"), "artifacts=3G\nworkspace=4G\ndind=4G\nreserve=10G\n")
+    writeFileSync(join(stack, "disks", "layout"), "artifacts=3G\nworkspace=4G\nmemory=1G\nhans-data=2G\nreserve=10G\n")
     const result = bash([DISKS, "--stack-dir", stack, "--dry-run"])
     expect(result.status, result.stderr).toBe(0)
     expect(result.stdout).toContain("would: truncate -s 3G")

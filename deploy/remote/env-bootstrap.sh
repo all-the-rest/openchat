@@ -1,22 +1,29 @@
 #!/usr/bin/env bash
 #
-# One-time bootstrap of the host-only stack environment (issue #20).
+# One-time bootstrap of the host-only stack environment (#20/#66).
 #
 # Runs on the VPS through `ssh … bash -s` from deploy/remote/deploy.sh and
 # writes `/opt/stacks/openchat/.env` **only when it does not exist**. An
 # existing file is never read into an argument, rewritten or replaced: rotation
 # is an owner action (see docs/implementation/20-remote-deploy.md).
 #
-# What comes from where:
-#   AUTH_USER  -> OPENCHAT_USER              read from the predecessor's .env
-#   AUTH_HASH  -> OPENCHAT_PASSWORD_HASH     the bcrypt digest, never the
-#                                            plaintext, single-quoted because
-#                                            Compose expands `$…` in env files
-#   new        -> SESSION_SECRET, CODE_TICKET_SECRET, ARTIFACT_SIGNING_KEY,
-#                 OPENCODE_PASSWORD          `openssl rand`
-#   new        -> ARTIFACT_INTERNAL_TOKEN    `openssl rand -hex 32`
-#   new        -> MEMORY_INTERNAL_TOKEN      `openssl rand -hex 32`
-#   new        -> DOCUMENTS_TOKEN            `openssl rand -hex 32`
+# What comes from where (all values generated on the host, none committed):
+#   new -> OPENCHAT_PASSWORD          `openssl rand -base64 24` (owner reads it
+#                                      from the 0600 file on the host)
+#   new -> SESSION_SECRET, CODE_TICKET_SECRET, ARTIFACT_SIGNING_KEY,
+#           HANS_PASSWORD             `openssl rand -base64 32|24`
+#   new -> HANS_ADMIN_PASSWORD        `openssl rand -hex 16` (first boot only;
+#                                      clear from .env afterwards per runbook)
+#   new -> ARTIFACT_INTERNAL_TOKEN, MEMORY_INTERNAL_TOKEN, DOCUMENTS_TOKEN,
+#           DOCUMENTS_INTERNAL_TOKEN, ARTIFACT_MCP_TOKEN, MEMORY_MCP_TOKEN,
+#           DOCUMENTS_MCP_TOKEN       `openssl rand -hex 32`
+#   fixed -> origins, HANS_USERNAME, STT_THREADS/STT_CPUS
+#
+# There is deliberately NO predecessor bcrypt digest and no OpenCode carry-over
+# on this path: the predecessor is the rollback stack, not a source of secrets.
+# Compose interpolates `$` in env-file values, so a HAND-WRITTEN password or
+# digest containing `$` must double it (`env-value.sh` does this, idempotently);
+# the generated values below are base64/hex and contain no `$`.
 #
 # No value is printed by this script: it names the file, the mode and the keys,
 # never a secret. `set -x` is deliberately absent and must stay absent.
@@ -28,6 +35,7 @@ PROG=$(basename "$0")
 # filter is reachable. If it were piped over stdin, BASH_SOURCE would be empty.
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 STACK_DIR=/opt/stacks/openchat
+# Accepted for compatibility with the rollback driver; deliberately not read.
 PREDECESSOR_ENV=/opt/stacks/dev-vm/.env
 DOMAIN=""
 DRY_RUN=0
@@ -41,10 +49,9 @@ Usage:
 
 Options:
   --stack-dir DIR         stack root (default: /opt/stacks/openchat)
-  --predecessor-env FILE  where AUTH_USER and AUTH_HASH live
-                          (default: /opt/stacks/dev-vm/.env)
-  --domain DOMAIN         base domain; origins become chat./code./artifacts.
-  --dry-run               print what would be read and written, write nothing
+  --predecessor-env FILE  deprecated; accepted, never read on the Hans path
+  --domain DOMAIN         base domain; origins become chat./artifacts.
+  --dry-run               print what would be written, write nothing
   --help
 
 Refuses to overwrite an existing .env. Prints no value, only key names.
@@ -77,15 +84,8 @@ parse_args() {
   esac
 }
 
-# Reads one value without echoing it and without letting a `#` start a comment
-# in the middle of a digest. Single quotes around the file value are stripped.
-predecessor_value() {
-  sed -n "s/^$1=//p" "$PREDECESSOR_ENV" | tail -n 1 | tr -d "'\""
-}
-
-# Compose interpolates `$` in env-file values, so a copied credential has to be
-# escaped (`$2b$12$abc` -> `$$2b$$12$$abc`). The filter is idempotent and never
-# prints the value anywhere but into the .env file below.
+# Escape filter for HAND-WRITTEN values containing `$` (idempotent). Kept for
+# the owner who sets a password by hand; generated values below need no escape.
 escape_env_value() {
   bash "$HERE/env-value.sh"
 }
@@ -98,25 +98,18 @@ main() {
     note "env: kept $env_file (it exists; a deploy never overwrites it)"
     note "env: rotate by editing the file in place and recreating the stack; keys:"
     note "env:   SESSION_SECRET, CODE_TICKET_SECRET, ARTIFACT_SIGNING_KEY,"
-    note "env:   OPENCODE_PASSWORD, ARTIFACT_INTERNAL_TOKEN, MEMORY_INTERNAL_TOKEN,"
-    note "env:   DOCUMENTS_TOKEN, OPENCHAT_PASSWORD_HASH"
+    note "env:   OPENCHAT_PASSWORD, HANS_ADMIN_PASSWORD, HANS_PASSWORD,"
+    note "env:   ARTIFACT_INTERNAL_TOKEN, MEMORY_INTERNAL_TOKEN, DOCUMENTS_TOKEN,"
+    note "env:   DOCUMENTS_INTERNAL_TOKEN, ARTIFACT_MCP_TOKEN, MEMORY_MCP_TOKEN,"
+    note "env:   DOCUMENTS_MCP_TOKEN"
     return 0
   fi
 
-  [ -r "$PREDECESSOR_ENV" ] || die "cannot read $PREDECESSOR_ENV; AUTH_USER and AUTH_HASH must come from there"
-  local auth_user auth_hash
-  auth_user=$(predecessor_value AUTH_USER)
-  auth_hash=$(predecessor_value AUTH_HASH | escape_env_value)
-  [ -n "$auth_user" ] || die "$PREDECESSOR_ENV has no AUTH_USER"
-  [ -n "$auth_hash" ] || die "$PREDECESSOR_ENV has no AUTH_HASH"
-  case "$auth_hash" in
-    \$\$2a\$\$*|\$\$2b\$\$*|\$\$2y\$\$*) ;;
-    *) die "$PREDECESSOR_ENV AUTH_HASH is not a bcrypt digest; set OPENCHAT_PASSWORD_HASH by hand instead" ;;
-  esac
-
   if [ "$DRY_RUN" -eq 1 ]; then
-    note "would: read AUTH_USER and AUTH_HASH from $PREDECESSOR_ENV (values not shown)"
     note "would: write $env_file (0600) with APP_ORIGIN=https://chat.$DOMAIN and generated secrets"
+    note "would: generate Hans service/admin passwords, three MCP bearer tokens,"
+    note "would: generate the four BFF internal/service tokens and STT knobs"
+    note "would: NOT read $PREDECESSOR_ENV (deprecated on the Hans path)"
     return 0
   fi
 
@@ -127,28 +120,24 @@ main() {
   local tmp="$env_file.tmp"
   {
     printf '# Generated by deploy/remote/deploy.sh on %s. Mode 0600; never commit.\n' "$(date -u +%FT%TZ)"
-    printf '# One credential; the bcrypt digest is the predecessor AUTH_HASH, the\n'
-    printf '# plaintext never reached this host.\n'
+    printf '# Hans backend. No predecessor bcrypt digest and no OpenCode secrets.\n'
+    printf '# Hand-written values containing $ must double it (deploy/remote/env-value.sh).\n'
     printf 'APP_ORIGIN=https://chat.%s\n' "$DOMAIN"
-    printf 'CODE_HOST_ORIGIN=https://code.%s\n' "$DOMAIN"
     printf 'ARTIFACT_HOST_URL=https://artifacts.%s\n' "$DOMAIN"
     printf 'BFF_PORT=8787\n'
     printf 'ARTIFACT_PORT=4100\n'
     printf 'AUTH_MODE=session\n'
-    printf 'OPENCHAT_USER=%s\n' "$auth_user"
-    # `$` is doubled: Compose interpolates env-file values, so an unescaped
-    # `$2b$12$ab…` reach the BFF as `$2b$12` and login can never succeed.
-    printf 'OPENCHAT_PASSWORD_HASH=%s\n' "$auth_hash"
-    printf 'OPENCHAT_PASSWORD=\n'
+    printf 'OPENCHAT_USER=owner\n'
+    # A fresh plaintext credential: the digest path is gone. The owner reads
+    # the generated value from this 0600 file on the host (never from output).
+    printf 'OPENCHAT_PASSWORD=%s\n' "$(openssl rand -base64 24)"
+    printf 'OPENCHAT_PASSWORD_HASH=\n'
     printf 'SESSION_SECRET=%s\n' "$(openssl rand -base64 32)"
     printf 'SESSION_TTL_SECONDS=604800\n'
     printf 'COOKIE_SECURE=1\n'
     printf 'ALLOW_INSECURE_COOKIE=0\n'
     # Caddy overwrites X-Forwarded-For with the client address it observed.
     printf 'TRUST_PROXY=1\n'
-    printf 'OPENCODE_URL=http://opencode:4096\n'
-    printf 'OPENCODE_USERNAME=opencode\n'
-    printf 'OPENCODE_PASSWORD=%s\n' "$(openssl rand -base64 24)"
     printf 'CODE_TICKET_SECRET=%s\n' "$(openssl rand -base64 32)"
     printf 'CODE_TICKET_TTL_SECONDS=60\n'
     printf 'CODE_SESSION_TTL_SECONDS=43200\n'
@@ -156,20 +145,37 @@ main() {
     printf 'ARTIFACT_INTERNAL_TOKEN=%s\n' "$(openssl rand -hex 32)"
     printf 'MEMORY_INTERNAL_TOKEN=%s\n' "$(openssl rand -hex 32)"
     printf 'DOCUMENTS_TOKEN=%s\n' "$(openssl rand -hex 32)"
+    printf 'DOCUMENTS_INTERNAL_TOKEN=%s\n' "$(openssl rand -hex 32)"
+    printf 'HANS_ADMIN_PASSWORD=%s\n' "$(openssl rand -hex 16)"
+    printf 'HANS_USERNAME=hans\n'
+    printf 'HANS_PASSWORD=%s\n' "$(openssl rand -base64 24)"
+    printf 'HANS_MODEL=\n'
+    printf 'HANS_IMAGE=\n'
+    printf 'ARTIFACT_MCP_TOKEN=%s\n' "$(openssl rand -hex 32)"
+    printf 'MEMORY_MCP_TOKEN=%s\n' "$(openssl rand -hex 32)"
+    printf 'DOCUMENTS_MCP_TOKEN=%s\n' "$(openssl rand -hex 32)"
     printf 'STT_URL=\n'
     printf 'STT_API_KEY=\n'
+    # Owner re-measures nproc/MemAvailable before first up (runbook step 0);
+    # these are the 4-core defaults, not a host-specific measurement.
+    printf 'STT_THREADS=3\n'
+    printf 'STT_CPUS=3.0\n'
   } > "$tmp"
   chmod 600 "$tmp"
   mv "$tmp" "$env_file"
 
   note "env: wrote $env_file (0600); values were not printed"
-  note "env: keys: APP_ORIGIN CODE_HOST_ORIGIN ARTIFACT_HOST_URL BFF_PORT ARTIFACT_PORT"
-  note "env:       AUTH_MODE OPENCHAT_USER OPENCHAT_PASSWORD_HASH SESSION_SECRET"
+  note "env: read OPENCHAT_PASSWORD from the 0600 file on the host for the first login"
+  note "env: clear HANS_ADMIN_PASSWORD from .env after the first boot proves the sandbox"
+  note "env: keys: APP_ORIGIN ARTIFACT_HOST_URL BFF_PORT ARTIFACT_PORT AUTH_MODE"
+  note "env:       OPENCHAT_USER OPENCHAT_PASSWORD OPENCHAT_PASSWORD_HASH SESSION_SECRET"
   note "env:       SESSION_TTL_SECONDS COOKIE_SECURE ALLOW_INSECURE_COOKIE TRUST_PROXY"
-  note "env:       OPENCODE_URL OPENCODE_USERNAME OPENCODE_PASSWORD CODE_TICKET_SECRET"
-  note "env:       CODE_TICKET_TTL_SECONDS CODE_SESSION_TTL_SECONDS ARTIFACT_SIGNING_KEY"
-  note "env:       ARTIFACT_INTERNAL_TOKEN MEMORY_INTERNAL_TOKEN DOCUMENTS_TOKEN"
-  note "env:       STT_URL STT_API_KEY"
+  note "env:       CODE_TICKET_SECRET CODE_TICKET_TTL_SECONDS CODE_SESSION_TTL_SECONDS"
+  note "env:       ARTIFACT_SIGNING_KEY ARTIFACT_INTERNAL_TOKEN MEMORY_INTERNAL_TOKEN"
+  note "env:       DOCUMENTS_TOKEN DOCUMENTS_INTERNAL_TOKEN HANS_ADMIN_PASSWORD"
+  note "env:       HANS_USERNAME HANS_PASSWORD HANS_MODEL HANS_IMAGE"
+  note "env:       ARTIFACT_MCP_TOKEN MEMORY_MCP_TOKEN DOCUMENTS_MCP_TOKEN"
+  note "env:       STT_URL STT_API_KEY STT_THREADS STT_CPUS"
 }
 
 main "$@"

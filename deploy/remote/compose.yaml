@@ -1,38 +1,44 @@
-# Remote overlay for the owner's VPS (issue #20, docs/implementation/20-remote-deploy.md).
+# Remote overlay for the owner's VPS, Hans stack (issues #20/#66).
 #
-# Apply it on top of the committed stack, never instead of it:
+# Apply it on top of BOTH the committed stack and the Hans overlay, with the
+# profile, never instead of either:
 #
-#   docker compose -f compose.yaml -f deploy/remote/compose.yaml config
+#   docker compose --profile hans -f compose.yaml -f compose.hans.yaml \
+#     -f deploy/remote/compose.yaml config
 #
-# It changes three things and nothing else:
+# deploy/remote/deploy.sh renders exactly those three files. The profile is
+# mandatory: compose.hans.yaml makes `bff` depend on the profiled `hans`
+# service, so a hans-mode BFF can never start against a missing backend.
+#
+# What this file adds, and nothing else:
 #
 #   1. `edge` is the host's existing external `webnet` network. The host Caddy
 #      container (not this stack) terminates TLS and is the only public
-#      listener; nothing here publishes to the internet.
-#   2. Every image comes from the local build of this source tree. There is no
-#      registry in the loop yet (GHCR is an owner step), so the tag is the short
-#      commit sha the deploy script exports as OPENCHAT_TAG.
+#      listener; nothing here publishes to the internet. Only `chat.` and
+#      `artifacts.` are proxied on Hans — there is no code site (issue #66).
+#   2. Every OpenChat image comes from the local build of this source tree
+#      (`openchat-*:${OPENCHAT_TAG}`). Hans itself is the pinned published
+#      image from compose.hans.yaml (`HANS_IMAGE`, `pull_policy: missing`, no
+#      build context) — this file restates it so either overlay review sees it.
 #   3. Storage is bounded. Memory gets a per-service limit that fits beside the
-#      predecessor stack, and the five large directories are mounted from ext4
+#      predecessor stack, and the large directories are mounted from ext4
 #      images the deploy script creates, mounts and size-caps (artifacts 2 GiB,
-#      workspace 4 GiB, dind 4 GiB, memory 1 GiB, OpenCode state 512 MiB).
-#      Without `--with-dind` the dind image is mounted but unused.
+#      workspace 4 GiB, memory 1 GiB, Hans data via --hans-data-size). A failed
+#      mount is refused by the `disks-ready` gate below.
+#
+# OpenCode state, code-host, toolbox and dind are NOT in the first Hans deploy
+# set: they stay defined in compose.yaml for rollback but are parked (their
+# profiles are off; code-host is profile `never` in compose.hans.yaml). #67
+# owns permanent removal. No `opencode-data.img` is created on this path.
 #
 # The loopback `ports:` entries from the base file stay: they are the
 # validation path `deploy/swap.sh` probes, and 127.0.0.1 is not reachable from
-# outside the host.
+# outside the host. No Hans or sidecar service publishes a port.
 #
-# Profiles are untouched. The deploy script exports COMPOSE_PROFILES=opencode
-# (plus `,tools,dind` with --with-dind), which is what makes `opencode` start
-# with the application services.
-#
-# The overlay is additive: a service that exists only in the base file keeps the
-# base defaults in production. Anything added to compose.yaml needs an entry
-# here for its memory cap and its disk binds; `remote-compose-merge.test.ts`
-# fails on the merged config when it does not.
-#
-# The BFF's memory store is a sixth bind from its own disk image, so the
-# `/workspace/.memory` mount is host-backed and size-capped like `/artifacts`.
+# The overlay is additive: a service that exists only in the base file keeps
+# the base defaults in a non-Hans production. Anything added to compose.yaml
+# needs an entry here for its memory cap and its disk binds; the merged render
+# test fails when it does not.
 
 name: openchat
 
@@ -58,21 +64,19 @@ services:
       - >-
         test -f /disks/artifacts/.openchat-disk &&
         test -f /disks/workspace/.openchat-disk &&
-        test -f /disks/dind/.openchat-disk &&
         test -f /disks/memory/.openchat-disk &&
-        test -f /disks/opencode-data/.openchat-disk
+        test -f /disks/hans-data/.openchat-disk
     restart: "no"
     volumes:
       - /opt/stacks/openchat/disks/artifacts:/disks/artifacts:ro
       - /opt/stacks/openchat/disks/workspace:/disks/workspace:ro
-      - /opt/stacks/openchat/disks/dind:/disks/dind:ro
       - /opt/stacks/openchat/disks/memory:/disks/memory:ro
-      - /opt/stacks/openchat/disks/opencode-data:/disks/opencode-data:ro
+      - /opt/stacks/openchat/disks/hans-data:/disks/hans-data:ro
 
   bff:
     image: openchat-bff:${OPENCHAT_TAG:-local}
     # The BFF is the availability-critical process: it owns the login, the SSE
-    # stream and every /api route. It keeps its share while OpenCode is capped.
+    # stream and every /api route. It keeps its share while Hans is capped.
     mem_limit: 512m
     # Reservation is `memory.low`; the measured working set (#44) was ~16 MiB.
     mem_reservation: 32m
@@ -80,9 +84,6 @@ services:
       disks-ready:
         condition: service_completed_successfully
     environment:
-      # The in-stack service always wins; a stale OPENCODE_URL in .env cannot
-      # point the BFF at the predecessor's instance by accident.
-      OPENCODE_URL: http://opencode:4096
       # The soft cap is a deployment knob, not a build constant: 0 turns the
       # BFF-side compaction off for hosts that only want the host policy.
       CHAT_CONTEXT_SOFT_CAP: ${CHAT_CONTEXT_SOFT_CAP:-200000}
@@ -100,12 +101,15 @@ services:
       FALLBACK_USAGE_DIR: ${FALLBACK_USAGE_DIR:-/workspace/chats/.usage}
     networks:
       # The alias is the DNS name the host Caddyfile uses (`openchat-bff:8787`);
-      # the Compose service name alone would resolve as `bff`.
+      # the Compose service name alone would resolve as `bff`. It unions with
+      # the base networks and with compose.hans.yaml's `sidecars`/`sttnet`.
       edge:
         aliases:
           - openchat-bff
       backend: {}
       artifacts: {}
+      sidecars: {}
+      sttnet: {}
     volumes:
       # Bind mounts replace the named volumes by target path. A loopback ext4
       # image is the only hard size cap Docker cannot express on XFS/noquota
@@ -115,24 +119,13 @@ services:
       # The one subtree the BFF writes (issue #25). A nested bind keeps the
       # rest of the agent's workspace read-only; mount-disks.sh creates the
       # directory and gives it the service uid before the container starts.
+      # The SAME host source is bound into Hans at this same path, so a
+      # session's files stay at /workspace/chats/<session>/files/... on both.
       - /opt/stacks/openchat/disks/workspace/chats:/workspace/chats
       # Agent memory (issue #49): a bind from its own disk image, replacing the
-      # base `memory-data` volume. The BFF is the only writer; OpenCode has no
+      # base `memory-data` volume. The BFF is the only writer; Hans has no
       # memory mount and reaches the store through the BFF's internal route.
       - /opt/stacks/openchat/disks/memory:/workspace/.memory
-
-  code-host:
-    image: openchat-code-host:${OPENCHAT_TAG:-local}
-    mem_limit: 256m
-    # ~70 MiB measured (#44), 2x.
-    mem_reservation: 160m
-    environment:
-      OPENCODE_URL: http://opencode:4096
-    networks:
-      edge:
-        aliases:
-          - openchat-code-host
-      backend: {}
 
   artifact-host:
     image: openchat-artifact-host:${OPENCHAT_TAG:-local}
@@ -161,84 +154,38 @@ services:
     depends_on:
       disks-ready:
         condition: service_completed_successfully
-    # No ports, no disks: reached by the agent tool on `backend` only.
+    # No ports, no disks: reached by the BFF on `backend` only (the documents
+    # MCP sidecar forwards through /internal/documents, never with a service
+    # token of its own).
     networks:
       backend: {}
 
-  opencode:
-    # The derived image: the official 2.3.2 base plus git, ripgrep, the Docker
-    # CLI and the artifact tool. Built here, never pulled as `latest` (1.x).
-    build:
-      context: .
-      dockerfile: deploy/Dockerfile.opencode
-    image: openchat-opencode:${OPENCHAT_TAG:-local}
-    # 1536 MiB, not 1280: the Code surface is the reason this stack exists, and
-    # the predecessor's own OpenCode instance is the box's largest tenant today.
-    # See the memory budget in the runbook before lowering it.
-    mem_limit: 1536m
-    # ~84 MiB measured (#44), 2x. `memory.low`, not a RAM reservation.
-    mem_reservation: 384m
-    depends_on:
-      disks-ready:
-        condition: service_completed_successfully
-    environment:
-      # The artifact tool's writes go through the BFF on `backend`.
-      OPENCHAT_BFF_URL: http://bff:8787
-      # The CLI is in the image because agents build with it. Without the dind
-      # profile the socket is simply absent and `docker` reports a connection
-      # error instead of reaching the host daemon.
-      DOCKER_HOST: ${OPENCODE_DOCKER_HOST:-tcp://dind:2375}
-    networks:
-      backend: {}
-      dind: {}
-    volumes:
-      - /opt/stacks/openchat/disks/workspace:/workspace
-      # The base file gives this target its own volume; on the host it must be
-      # the same directory the BFF writes into (issue #25).
-      - /opt/stacks/openchat/disks/workspace/chats:/workspace/chats
-      # OpenCode's state (sessions, auth storage) was the last unbounded
-      # directory on the root filesystem: the `<project>_opencode-data` volume,
-      # ~26 MiB today (issue #43, finding 7). It is the fifth loopback disk —
-      # 512 MiB, created by mount-disks.sh and filled once by
-      # deploy/remote/migrate-opencode-data.sh. The base named volume stays the
-      # fallback until that migration ran: it keeps the original bytes, and a
-      # rollback returns to it. Run the migration before the first deploy that
-      # carries this line, or OpenCode starts on an empty data directory (the
-      # volume is untouched and the migration then adopts the empty disk).
-      - /opt/stacks/openchat/disks/opencode-data:/root/.local/share/opencode
-      # Bind mount, not the named volume: the deploy script seeds the one MCP
-      # entry there once, and the agent may keep editing the file afterwards.
-      # The official image runs as root with `HOME=/root`.
-      - /opt/stacks/openchat/opencode-config:/root/.config/opencode
-
-  toolbox:
-    image: openchat-tools:${OPENCHAT_TAG:-local}
-    mem_limit: 512m
-    mem_reservation: 192m
-    depends_on:
-      disks-ready:
-        condition: service_completed_successfully
-    networks:
-      backend: {}
-      dind: {}
-    volumes:
-      - /opt/stacks/openchat/disks/workspace:/workspace
-      - /opt/stacks/openchat/disks/workspace/chats:/workspace/chats
-
-  dind:
-    # Memory, not CPU, is the binding constraint for the rootless daemon: the
-    # image layer store and build cache live in RAM until they are written.
-    mem_limit: 1024m
+  hans:
+    # The pinned published image, no build context and `pull_policy: missing`
+    # are declared in compose.hans.yaml and inherited by this three-file
+    # render. They are restated here so a review of this file alone still sees
+    # the pin. Never `latest`, never a local build on the deploy path.
+    image: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.11.1}
+    pull_policy: missing
+    mem_limit: 2g
     mem_reservation: 512m
     depends_on:
       disks-ready:
         condition: service_completed_successfully
     volumes:
-      - /opt/stacks/openchat/disks/dind:/home/rootless/.local/share/docker
+      # Hans state (hans.json, hans.db, sandboxes) on its own capped disk. The
+      # config is 0600 and carries provider keys + MCP bearer tokens: the
+      # archive of this disk is .env-grade (backup.sh).
+      - /opt/stacks/openchat/disks/hans-data:/data
+      # Same chat-files source and path as the BFF, inside the per-user tree.
+      - /opt/stacks/openchat/disks/workspace/chats:/workspace/chats
+      - /opt/stacks/openchat/disks/workspace:/workspace
 
 networks:
   # The host Caddy container already runs on this network and owns 80/443.
-  # `external: true` means Compose never creates or removes it.
+  # `external: true` means Compose never creates or removes it. `sidecars` and
+  # `sttnet` are internal networks declared in compose.hans.yaml; `backend`,
+  # `artifacts` and `dind` come from compose.yaml.
   edge:
     external: true
     name: webnet
