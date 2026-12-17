@@ -46,7 +46,7 @@ The separation is enforced in OpenCode:
 - `.opencode/agents/observer.md` cannot write production code.
 - `.opencode/agents/builder.md` cannot read `docs/reference/**`, `docs/clean-room/**`
   or `references/**`, cannot use Code Mode, web access, `grep`, `glob`,
-  subagents or MCP tools (denied by name; `codegraph_*` included), and has an
+  subagents or MCP tools, and has an
   exact shell allowlist for the quality gates. V2 resolves permissions
   last-match-wins; every allow is followed by the matching denies.
 - The canonical role table lives in `AGENTS.md`; this document only explains the
