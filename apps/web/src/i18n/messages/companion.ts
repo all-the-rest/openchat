@@ -1,0 +1,154 @@
+/**
+ * Companion surface (#69). Explicit ids match the flat `t("key")` API; German
+ * text lives in `src/locales/de/messages.po`. Wave-2 copy names only effects
+ * the wave-1 backend actually performs — see docs/implementation/55.
+ */
+import { msg } from "@lingui/core/macro"
+
+export const companion = {
+  "companion.name": msg({ id: "companion.name", message: "Companion" }),
+  "companion.entry.label": msg({ id: "companion.entry.label", message: "Open Companion" }),
+  "companion.entry.listLabel": msg({ id: "companion.entry.listLabel", message: "Companions" }),
+  "companion.entry.navLabel": msg({
+    id: "companion.entry.navLabel",
+    message: "Companion navigation",
+  }),
+  "companion.entry.loading": msg({
+    id: "companion.entry.loading",
+    message: "Loading Companions…",
+  }),
+  "companion.entry.loadFailed": msg({
+    id: "companion.entry.loadFailed",
+    message: "Companions could not be loaded.",
+  }),
+  "companion.entry.retry": msg({ id: "companion.entry.retry", message: "Retry" }),
+  "companion.entry.new": msg({ id: "companion.entry.new", message: "New Companion" }),
+  "companion.entry.capHint": msg({
+    id: "companion.entry.capHint",
+    message: "Companion limit reached. Remove one to create another.",
+  }),
+  "companion.entry.profile": msg({
+    id: "companion.entry.profile",
+    message: "Companion options for {name}",
+  }),
+
+  "companion.create.title": msg({ id: "companion.create.title", message: "New Companion" }),
+  "companion.create.nameLabel": msg({ id: "companion.create.nameLabel", message: "Name" }),
+  "companion.create.namePlaceholder": msg({
+    id: "companion.create.namePlaceholder",
+    message: "Companion name",
+  }),
+  "companion.create.nameRequired": msg({
+    id: "companion.create.nameRequired",
+    message: "Enter a name.",
+  }),
+  "companion.create.nameTooLong": msg({
+    id: "companion.create.nameTooLong",
+    message: "The name is too long (max. 80 characters).",
+  }),
+  "companion.create.agentLabel": msg({
+    id: "companion.create.agentLabel",
+    message: "Agent (optional)",
+  }),
+  "companion.create.agentDefault": msg({
+    id: "companion.create.agentDefault",
+    message: "Host default",
+  }),
+  "companion.create.agentLoading": msg({
+    id: "companion.create.agentLoading",
+    message: "Loading agents…",
+  }),
+  "companion.create.agentFailed": msg({
+    id: "companion.create.agentFailed",
+    message: "Agents could not be loaded; the host default will be used.",
+  }),
+  "companion.create.submit": msg({
+    id: "companion.create.submit",
+    message: "Create Companion",
+  }),
+  "companion.create.submitting": msg({
+    id: "companion.create.submitting",
+    message: "Creating…",
+  }),
+  "companion.create.cancel": msg({ id: "companion.create.cancel", message: "Cancel" }),
+  "companion.create.failed": msg({
+    id: "companion.create.failed",
+    message: "The Companion could not be created. Nothing was added.",
+  }),
+  "companion.create.limitReached": msg({
+    id: "companion.create.limitReached",
+    message: "Companion limit reached. Remove one before creating another.",
+  }),
+
+  "companion.profile.title": msg({
+    id: "companion.profile.title",
+    message: "Companion profile",
+  }),
+  "companion.profile.conversation": msg({
+    id: "companion.profile.conversation",
+    message: "Conversation: {name}",
+  }),
+  "companion.profile.petTile": msg({
+    id: "companion.profile.petTile",
+    message: "Pet preview",
+  }),
+  "companion.profile.paused": msg({ id: "companion.profile.paused", message: "Paused" }),
+  "companion.profile.frozen": msg({ id: "companion.profile.frozen", message: "Frozen" }),
+  "companion.profile.pause": msg({ id: "companion.profile.pause", message: "Pause {name}" }),
+  "companion.profile.resume": msg({ id: "companion.profile.resume", message: "Resume {name}" }),
+  "companion.profile.freeze": msg({ id: "companion.profile.freeze", message: "Freeze {name}" }),
+  "companion.profile.unfreeze": msg({
+    id: "companion.profile.unfreeze",
+    message: "Unfreeze {name}",
+  }),
+  "companion.profile.delete": msg({ id: "companion.profile.delete", message: "Delete {name}" }),
+  "companion.profile.working": msg({ id: "companion.profile.working", message: "Working…" }),
+  "companion.profile.actionFailed": msg({
+    id: "companion.profile.actionFailed",
+    message: "The action failed. Nothing changed.",
+  }),
+  "companion.profile.close": msg({ id: "companion.profile.close", message: "Close" }),
+
+  "companion.delete.title": msg({
+    id: "companion.delete.title",
+    message: "Delete companion?",
+  }),
+  "companion.delete.body": msg({
+    id: "companion.delete.body",
+    message: "This deletes the Companion conversation and its record. Own notes are not deleted yet. External changes already made are not undone.",
+  }),
+  "companion.delete.automations": msg({
+    id: "companion.delete.automations",
+    message: "{count, plural, one {# frozen automation stays in place.} other {# frozen automations stay in place.}}",
+  }),
+  "companion.delete.cancel": msg({ id: "companion.delete.cancel", message: "Cancel" }),
+  "companion.delete.confirm": msg({
+    id: "companion.delete.confirm",
+    message: "Delete Companion",
+  }),
+  "companion.delete.failed": msg({
+    id: "companion.delete.failed",
+    message: "The Companion could not be deleted. Nothing changed.",
+  }),
+
+  "companion.page.loading": msg({
+    id: "companion.page.loading",
+    message: "Loading Companion…",
+  }),
+  "companion.page.loadFailed": msg({
+    id: "companion.page.loadFailed",
+    message: "The Companion could not be loaded.",
+  }),
+  "companion.page.notFound": msg({
+    id: "companion.page.notFound",
+    message: "Companion not found",
+  }),
+  "companion.page.notFoundBody": msg({
+    id: "companion.page.notFoundBody",
+    message: "This Companion does not exist or was deleted.",
+  }),
+  "companion.page.backHome": msg({
+    id: "companion.page.backHome",
+    message: "Start a new chat",
+  }),
+} as const

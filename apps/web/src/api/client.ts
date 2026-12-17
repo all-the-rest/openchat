@@ -1,3 +1,4 @@
+import { companionEndpoints } from "./companions"
 import { googleEndpoints } from "./google"
 import { mcpAppEndpoints } from "./mcpApps"
 import { policyEndpoints } from "./policy"
@@ -59,6 +60,7 @@ const appPath = (name: string) => `/api/apps/${encodeURIComponent(name)}`
 const artifactPath = (id: string) => `/api/artifacts/${encodeURIComponent(id)}`
 
 export const api = {
+  ...companionEndpoints(request),
   ...googleEndpoints(request),
   ...providerEndpoints(request),
   ...worktreeEndpoints(request),

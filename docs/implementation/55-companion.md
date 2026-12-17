@@ -7,8 +7,10 @@ the same-day correction. Spec: `docs/spec/02-information-architecture.md`
 §"Companion lifecycle", `docs/spec/07-settings-auth.md`. Store/route style
 mirrors `docs/implementation/54-web-push.md`.
 
-This wave is **backend only**. There is no sidebar entry, `/agent/:agentId`
-route, profile popover, pet picker or settings page yet.
+Wave 1 was **backend only**: records, routes and lifecycle. Wave 2 (this page's
+"Wave 2" section) adds the first honest UI — sidebar rows, the conversation
+route, creation and a lifecycle profile menu. Pet customisation, upload, the
+prompt layer, auto-resume and memory ownership remain later waves.
 
 ## Decisions carried into code
 
@@ -102,17 +104,87 @@ tested, not silently swallowed: the owner recovers with `/resume` and
   schedules (idempotent double freeze, mid-freeze host failure) and fixed-404
   owner scoping (two app instances sharing one store).
 
+## Wave 2 — first honest UI (#69)
+
+Shipped on `feat/69-companion-ui`. The web client uses the wave-1 contracts; no
+contract, route or port was changed. All strings are i18n `en`/`de` in the
+flat `companion.*` catalogue; compiled catalogs were regenerated with
+`pnpm --filter @openchat/web run i18n:extract` → German PO entries →
+`i18n:compile`.
+
+| Seat | Files | Behaviour |
+| --- | --- | --- |
+| API client | `apps/web/src/api/companions.ts`, spread into `apps/web/src/api/client.ts` | `list/get/create/update/deleteCompanion` plus `pause/resume/freeze/unfreezeCompanion`; ids encoded as path segments; freeze/unfreeze return the updated record, pause/resume/delete return `{ ok: true }`. Split endpoint module keeps `client.ts` under the 400-line ceiling |
+| Shared store | `apps/web/src/companion/useCompanions.ts` | One module store shared by the sidebar and route (`useSyncExternalStore`): one fetch on first mount, honest `loading`/`failed`, explicit `reload`, and a re-read after writes. No optimistic rows. No provider was added, so the shipped shell and its tests are untouched |
+| Sidebar | `apps/web/src/companion/CompanionEntry.tsx`, `apps/web/src/chat/SessionSidebar.tsx` | A labelled `<nav>` directly below New chat with one `PetSprite` row (26 px) + display name per Companion; `NavLink` marks only the open Companion active; a profile trigger with `aria-controls` opens the menu, which closes on outside pointerdown (never mid-request) and returns focus on cancel. Empty inventory shows one create row and no fake conversation; failed read shows a Retry. Regular session rows (including search hits) exclude every Companion `sessionID` through the same shared store, so each conversation appears once |
+| Create | `apps/web/src/companion/CompanionCreateDialog.tsx` | Required name trimmed and bounded to 1..80, optional agent `<select>` from the existing `api.agents()` catalogue, pending state, inline validation/API errors (including 409 `companion_limit`), no optimistic row, focus returned to the trigger |
+| Profile | `apps/web/src/companion/CompanionProfile.tsx` | Pet tile, conversation name, real pause badge from `useSessions`, frozen badge from recorded schedule ids, Pause/Resume, Freeze/Unfreeze, and a destructive delete confirmation naming the conversation and the frozen-automation count. No restart button, no guessed state; failed actions report the error and change nothing. Deleting the open Companion returns to `/` |
+| Route | `apps/web/src/companion/CompanionPage.tsx`, `apps/web/src/App.tsx`, `apps/web/src/pages/ChatPage.tsx`, `apps/web/src/chat/ChatMenuSlot.tsx` | `/agent/:companionId` is lazy inside the protected shell; the wrapper resolves the BFF record (loading / failed+retry / not-found are honest states) and renders the existing `ChatPage` with `sessionID={companion.sessionID}` and `sessionActions="companion"`. Ordinary chats keep the default `"session"` mode. `ChatPage` takes two optional props (id defaults to the route param); the session menu moved to its own chunk slot; no chat logic was copied |
+| Sprite mapping | `apps/web/src/companion/pet-state.ts` | Pure `companionPetState` maps only the one signal a shipped component feeds: session `paused` → waiting, otherwise idle. The remaining atlas states (running, approval wait, failed, one-shot jump) stay idle until a component supplies them; unknown fields are ignored, never guessed |
+
+### Wave-2 decisions and deviations
+
+- **Cap:** the BFF's per-user cap (default 20) is not in the contract. The
+  create action mirrors the default locally and the BFF remains authoritative:
+  a lower configured cap answers 409 `companion_limit`, shown inline. Hiding
+  the action at the mirrored cap avoids a doomed request; no capability is
+  claimed. Report to the orchestrator as a contract gap if a fetched cap is
+  wanted later.
+- **Delete copy:** the spec's pinned `companion.delete.body` says the delete
+  removes own notes and schedules. Wave 1 deletes only the BFF record and the
+  session; schedules are left in place (freeze pauses them) and memory ownership
+  is unsolved. The wave-2 copy therefore names the conversation and the frozen
+  automations, states that automations stay, that own notes are **not** deleted
+  yet, and that external changes are not undone. The spec text must not be
+  shipped as-is because it would promise effects that do not happen.
+- **Externally managed chat:** `sessionActions="companion"` suppresses the
+  reused `ChatPage`'s session menu (rename/pin/archive/delete/pause/export).
+  Acting on the raw `companion.sessionID` through `useSessions()` would bypass
+  the BFF record — deleting would leave a dangling Companion and archiving
+  would hide the thread while the row stayed. All lifecycle stays in
+  `CompanionProfile`; a test proves the Companion route offers no destructive
+  session action. Ordinary session rows and search hits are filtered by the
+  same Companion `sessionID` set, using the shared store (no second fetch).
+  **Other session pickers (command palette, search sources, `/tasks`
+  destinations) still list Companion sessions** until the server tags them.
+- **Profile location:** the lifecycle menu opens from the sidebar row. The
+  Companion header cluster (profile trigger, call/activity/customise/more with
+  disabled controls) is a later wave; no header was faked on the chat route.
+- **Pet art:** rows and the profile tile render the shipped default sheet
+  (`/pets/cat-spritesheet.png`, #89). There is no per-Companion `petID`
+  resolution, upload, picker or edit affordance yet.
+- **E2E:** not added. The Playwright fake stack has no Companion fixtures or
+  seeded records; wiring them would require new scenario plumbing beyond this
+  wave. Component/route tests cover rows, active marking, validation, pending,
+  errors, lifecycle calls, delete confirmation, the wrapper's session routing
+  and the shell insertion; the full Vitest web suite is green.
+
+### Wave-2 tests
+
+`test/companion-api.test.ts`, `test/companion-pet-state.test.ts`,
+`test/companion-entry.test.tsx`, `test/companion-create-dialog.test.tsx`,
+`test/companion-profile.test.tsx`, `test/companion-page.test.tsx`,
+`test/companion-chat-actions.test.tsx`, plus the extended
+`test/app-shell.test.tsx`.
+
 ## Explicitly later waves
 
-- UI: sidebar entry under New chat, `/agent/:agentId` conversation header,
-  profile popover, customise dialog, pet picker and settings pets management.
-- Always-on auto-resume after an involuntary interrupt; deliberate stop means
+- Companion header cluster: centred profile trigger, four icon actions with
+  explainable disabled call/customise controls, and the popover from the header.
+- Pet customisation/selection dialog, own-pet grid, create-pet composer seed and
+  `/settings/pets` management/upload (the profile tile is read-only here).
+- Always-on auto-resume after an interrupt; deliberate stop still means
   destroying the Companion. No restart button in v1.
 - Per-Companion prompt layer: stored `systemPrompt` is not injected anywhere;
   using it needs a Hans custom agent or a BFF-held prompt layer.
 - Memory ownership: identifying a Companion's own notes and their delete
   semantics.
-- Delete cascade for Companion-owned memory and pets: wave 1 deletes the
-  session and its BFF record only; schedules are left in place (freeze pauses
-  them). External changes are never undone.
-- Pet storage/validation and the sprite rendering engine (#89).
+- Companion-owned automation overview and delete cascade for Companion-owned
+  memory and pets: wave 1 deletes the session and its BFF record only; schedules
+  are left in place (freeze pauses them). External changes are never undone.
+- A server-side Companion tag on the session record so every session picker
+  (palette, search, task destinations) can exclude it without a client-side
+  list intersection.
+- Wire live run/permission/error/success signals into the Companion pet and
+  expand `pet-state.ts` beyond the single paused signal.
+- Activity drawer, browser pane and narrow-width parity surfaces (#72/#75).

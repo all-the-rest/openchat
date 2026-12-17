@@ -6,14 +6,29 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { SurfaceProvider, useSurface } from "../src/code/SurfaceProvider"
 import { AppShell } from "../src/components/AppShell"
 import { I18nProvider } from "../src/i18n/provider"
+import { MotionProvider } from "../src/theme/motion"
 import { ThemeProvider } from "../src/theme/provider"
 
-const mocks = vi.hoisted(() => ({ info: vi.fn() }))
+const mocks = vi.hoisted(() => ({ info: vi.fn(), listCompanions: vi.fn() }))
+const sessionHarness = vi.hoisted(() => ({
+  sessions: [] as Array<{
+    id: string
+    title: string
+    directory: string
+    created: number
+    updated: number
+    pinned: boolean
+    archived: boolean
+    paused: boolean
+  }>,
+}))
 
 vi.mock("../src/api/client", () => ({ api: mocks }))
 
 beforeEach(() => {
   mocks.info.mockResolvedValue({ code: { configured: true, expectedVersion: "2" } })
+  mocks.listCompanions.mockReset().mockResolvedValue([])
+  sessionHarness.sessions = []
 })
 
 vi.mock("../src/auth/provider", () => ({
@@ -28,11 +43,12 @@ vi.mock("../src/auth/provider", () => ({
 
 vi.mock("../src/chat/sessions", () => ({
   useSessions: () => ({
-    sessions: [],
+    sessions: sessionHarness.sessions,
     loading: false,
     failed: false,
     refresh: vi.fn(),
     create: vi.fn(),
+    setFlags: vi.fn(),
   }),
 }))
 
@@ -72,19 +88,21 @@ function AvailabilityProbe() {
 function renderShell(probe?: ReactNode) {
   return render(
     <ThemeProvider initialTheme="dark">
-      <I18nProvider initialLocale="en">
-        <MemoryRouter initialEntries={["/"]}>
-          <SurfaceProvider>
-            {probe}
-            <Routes>
-              <Route element={<AppShell />}>
-                <Route index element={<p>main content</p>} />
-                <Route path="worktrees" element={<p>worktrees page</p>} />
-              </Route>
-            </Routes>
-          </SurfaceProvider>
-        </MemoryRouter>
-      </I18nProvider>
+      <MotionProvider>
+        <I18nProvider initialLocale="en">
+          <MemoryRouter initialEntries={["/"]}>
+            <SurfaceProvider>
+              {probe}
+              <Routes>
+                <Route element={<AppShell />}>
+                  <Route index element={<p>main content</p>} />
+                  <Route path="worktrees" element={<p>worktrees page</p>} />
+                </Route>
+              </Routes>
+            </SurfaceProvider>
+          </MemoryRouter>
+        </I18nProvider>
+      </MotionProvider>
     </ThemeProvider>,
   )
 }
@@ -158,6 +176,47 @@ describe("sidebar drawer", () => {
     newChat.focus()
     expect(newChat).toHaveFocus()
     expect(drawer.contains(newChat)).toBe(true)
+  })
+
+  it("pins the companion entry directly below New chat without touching session rows", async () => {
+    stubViewport(true)
+    renderShell()
+
+    const newChat = await screen.findByTestId("new-chat")
+    const companionNew = await screen.findByTestId("companion-new")
+    const nav = screen.getByRole("navigation", { name: "Main navigation" })
+    const companionNav = screen.getByRole("navigation", { name: "Companion navigation" })
+    expect(
+      newChat.compareDocumentPosition(companionNav) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy()
+    expect(nav.contains(companionNew)).toBe(false)
+    expect(companionNav.contains(companionNew)).toBe(true)
+    expect(screen.queryAllByTestId("companion-row")).toHaveLength(0)
+  })
+
+  it("shows a Companion's session once, under its Companion row", async () => {
+    stubViewport(true)
+    const session = (id: string, title: string) => ({
+      id, title, directory: "/workspace", created: 1, updated: 1,
+      pinned: false, archived: false, paused: false,
+    })
+    sessionHarness.sessions = [session("ses_companion", "Mia"), session("ses_chat", "Normal chat")]
+    mocks.listCompanions.mockResolvedValue([{
+      id: "c1",
+      agentID: "general",
+      sessionID: "ses_companion",
+      displayName: "Mia",
+      createdAt: "2026-12-17T00:00:00.000Z",
+      updatedAt: "2026-12-17T00:00:00.000Z",
+    }])
+    renderShell()
+
+    const companionRow = await screen.findByTestId("companion-row")
+    expect(companionRow).toHaveTextContent("Mia")
+    const sessionRows = await screen.findAllByTestId("session-item")
+    expect(sessionRows).toHaveLength(1)
+    expect(sessionRows[0]).toHaveTextContent("Normal chat")
+    expect(screen.getAllByTestId("companion-row")).toHaveLength(1)
   })
 })
 
