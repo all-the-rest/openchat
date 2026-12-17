@@ -51,11 +51,14 @@ import { registerPushRoutes } from "./push-routes"
 import type { PushRouteDeps } from "./push-routes"
 import { registerCompanionRoutes } from "./companion-routes"
 import type { CompanionRouteDeps } from "./companion-routes"
+import { registerPetsRoutes } from "./pets-routes"
+import type { PetsRouteDeps } from "./pets-routes"
 import { registerDataDeletionRoutes } from "./data-deletion-route"
 import type { DataDeletionRouteDeps } from "./data-deletion-route"
 import { ArtifactStore } from "./artifacts-store"
 import { ChatFilesStore } from "./chat-files-store"
 import type { CompanionStore } from "./companion-store"
+import type { PetsStore } from "./pets-store"
 import type { PushStore } from "./push-store"
 import type { FakePushSender, PushSender } from "./push-sender"
 import { registerFakeControlsRoutes } from "./fake-controls"
@@ -133,12 +136,15 @@ export interface RouteDeps {
   push: PushRouteDeps & { sender: PushSender; fakeSender?: FakePushSender }
   /** Companion surface: BFF record store plus the session/schedule port. */
   companion: CompanionRouteDeps
+  /** Pet surface: BFF record/file store with its configured sheet cap. */
+  pets: PetsRouteDeps
   /** Delete-all (#109): stores are injected so tests point at temp dirs. */
   memoryStore?: ReturnType<typeof createMemoryStore>
   artifactStore?: ArtifactStore
   chatFilesStore?: ChatFilesStore
   pushStore?: PushStore
   companionStore?: CompanionStore
+  petsStore?: PetsStore
   dataDeleteThrottle: FixedWindowThrottle
 }
 
@@ -234,6 +240,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     })
   const pushStore = deps.pushStore ?? deps.push.store
   const companionStore = deps.companionStore ?? deps.companion.store
+  const petsStore = deps.petsStore ?? deps.pets.store
   const memoryInvalidator = createMemoryInvalidator(deps.backend, memoryStore)
 
   registerAuthRoutes(app, deps)
@@ -345,6 +352,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
   registerEventRoute(app, deps)
   registerPushRoutes(app, deps.push)
   registerCompanionRoutes(app, deps.companion)
+  registerPetsRoutes(app, deps.pets)
   registerDataDeletionRoutes(app, {
     config: deps.config,
     backend: deps.backend,
@@ -353,6 +361,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     chatFiles: chatFilesStore,
     push: pushStore,
     companions: companionStore,
+    pets: petsStore,
     forget: (id) => deps.fallback?.forget(id),
     throttle: deps.dataDeleteThrottle,
     warn: deps.warn,

@@ -6,8 +6,12 @@ import { useT } from "../i18n/provider"
 
 type Phase = "idle" | "pending" | "success" | "partial" | "error"
 
-/** Stable area codes from the response, rendered through i18n only. */
-const AREA_LABELS: Record<DeleteAllDataArea, MessageKey> = {
+/**
+ * Stable area codes from the response, rendered through i18n only. Slice A of
+ * #89 adds the BFF `pets` area; its localized label lands with the pets UI in
+ * slice B, so an unlabelled area uses the existing fallback message.
+ */
+const AREA_LABELS: Partial<Record<DeleteAllDataArea, MessageKey>> = {
   sessions: "settings.dataDeleteArea.sessions",
   schedules: "settings.dataDeleteArea.schedules",
   companions: "settings.dataDeleteArea.companions",

@@ -7,6 +7,8 @@ import { ArtifactStore } from "../src/artifacts-store"
 import { ChatFilesStore } from "../src/chat-files-store"
 import { COMPANION_DIR_NAME, createCompanionStore } from "../src/companion-store"
 import { createMemoryStore } from "../src/memory-store"
+import { createPetsStore, PETS_DIR_NAME } from "../src/pets-store"
+import type { PetsStore } from "../src/pets-store"
 import { createPushStore, PUSH_DIR_NAME } from "../src/push-store"
 import type { TestServer } from "./helpers"
 import { json, login, makeServer } from "./helpers"
@@ -31,6 +33,7 @@ interface Ctx {
   memoryDir: string
   pushStore: ReturnType<typeof createPushStore>
   companionStore: ReturnType<typeof createCompanionStore>
+  petsStore: PetsStore
   warn: ReturnType<typeof vi.fn>
 }
 
@@ -42,6 +45,7 @@ async function setup(options: Partial<TestServerOptions> = {}): Promise<Ctx> {
   const companionStore = createCompanionStore({
     dir: join(workspace, "chats", COMPANION_DIR_NAME),
   })
+  const petsStore = createPetsStore({ dir: join(workspace, "chats", PETS_DIR_NAME) })
   // The fallback ledger's bookkeeping dir shares `chats/` but is not chat data.
   await mkdir(join(workspace, "chats", ".usage"), { recursive: true })
   const warn = vi.fn()
@@ -55,6 +59,7 @@ async function setup(options: Partial<TestServerOptions> = {}): Promise<Ctx> {
     },
     pushStore,
     companionStore,
+    petsStore: options.petsStore ?? petsStore,
     warn,
   })
   return {
@@ -65,6 +70,7 @@ async function setup(options: Partial<TestServerOptions> = {}): Promise<Ctx> {
     memoryDir,
     pushStore,
     companionStore,
+    petsStore,
     warn,
   }
 }
@@ -104,6 +110,10 @@ async function seedData(ctx: Ctx, sessions = 2): Promise<void> {
     sessionID: "companion-session",
     displayName: "Kai",
   })
+  ctx.petsStore.create("owner", {
+    name: "Mochi",
+    atlas: { width: 1536, height: 2288, version: 2 },
+  }, Buffer.from("sheet-bytes"))
   ctx.pushStore.upsert("owner", subscription("https://push.example/owner"))
   ctx.pushStore.setPreferences("owner", {
     enabled: true, turns: true, automations: false, permissions: true,
@@ -157,7 +167,7 @@ describe("POST /api/data/delete", () => {
       ok: true,
       partial: false,
       deleted: {
-        sessions: 2, schedules: 1, companions: 1, chatFiles: 2,
+        sessions: 2, schedules: 1, companions: 1, pets: 1, chatFiles: 2,
         artifacts: 1, memory: true, push: 1,
       },
       failed: [],
@@ -169,7 +179,7 @@ describe("POST /api/data/delete", () => {
     expect(createMemoryStore({ dir: ctx.memoryDir }).facts()).toEqual([])
     expect(await new ArtifactStore({ dir: ctx.artifactsDir }).listAll()).toEqual([])
     expect(await readdir(join(ctx.workspace, "chats"))).toEqual([
-      COMPANION_DIR_NAME, PUSH_DIR_NAME, ".usage",
+      COMPANION_DIR_NAME, PETS_DIR_NAME, PUSH_DIR_NAME, ".usage",
     ])
     expect(ctx.warn).toHaveBeenCalledTimes(1)
     expect(ctx.warn).toHaveBeenCalledWith("delete-all-data completed")
@@ -198,7 +208,20 @@ describe("POST /api/data/delete", () => {
     expect((await ctx.server.app.request("/api/auth/me", { headers: { cookie: ctx.cookie } })).status).toBe(200)
   })
 
-  it("never deletes another user's companion records, subscriptions or preferences", async () => {
+  it("reports a failed pets clear in the 207 area list", async () => {
+    const pets = { clearUser: vi.fn().mockImplementation(() => { throw new Error("disk") }) } as unknown as PetsStore
+    const ctx = await setup({ petsStore: pets })
+    await seedData(ctx)
+
+    const response = await deletion(ctx.server, ctx.cookie, { confirm: "DELETE" })
+    expect(response.status).toBe(207)
+    const body = await json<DeleteAllDataResponse>(response)
+    expect(body.ok).toBe(false)
+    expect(body.failed).toEqual(["pets"])
+    expect(body.deleted).toMatchObject({ sessions: 2, companions: 1, pets: 0 })
+  })
+
+  it("never deletes another user's pets, companion records, subscriptions or preferences", async () => {
     const ctx = await setup()
     const otherPush = subscription("https://push.example/other")
     ctx.pushStore.upsert("other", otherPush)
@@ -208,9 +231,14 @@ describe("POST /api/data/delete", () => {
     const otherCompanion = ctx.companionStore.create("other", {
       agentID: "general", sessionID: "other-session", displayName: "Other",
     })
+    const otherPet = ctx.petsStore.create("other", {
+      name: "Other pet",
+      atlas: { width: 1536, height: 1872, version: 1 },
+    }, Buffer.from("other-sheet"))
 
     const response = await deletion(ctx.server, ctx.cookie, { confirm: "DELETE" })
     expect(response.status).toBe(200)
+    expect(ctx.petsStore.list("other")).toEqual([otherPet])
     expect(ctx.companionStore.list("other")).toEqual([otherCompanion])
     expect(ctx.pushStore.list("other")).toEqual([
       expect.objectContaining({ endpoint: otherPush.endpoint, userId: "other" }),

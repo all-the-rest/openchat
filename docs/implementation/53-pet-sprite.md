@@ -95,11 +95,12 @@ Only owner-cleared artwork ships: the committed, byte-identical original PNG
 the default/test asset and is precached by the service worker via `/pets/*.png`.
 The third-party-character sheet and all reference preset artwork stay out of the
 repository permanently. Pets are per-user uploadable CSS-sprite assets stored
-BFF-side, never in the client bundle; upload validation, the `/settings/pets`
-management home, profile/selection UI and the pet-creation skill (available only
-in pet-creation sessions) are all #69 work, as is the Playwright/sidebar
-acceptance. No i18n strings are added here because this component renders no
-text.
+BFF-side, never in the client bundle; BFF-side upload validation and storage
+ship as slice A of #89 (below). The `/settings/pets` management home,
+profile/selection UI and the pet-creation skill (available only in
+pet-creation sessions) remain later #89 slices alongside the #69 profile
+integration, as is the Playwright/sidebar acceptance. No i18n strings are added
+here because this component renders no text.
 
 ## Tests
 
@@ -111,3 +112,63 @@ text.
   one-shot `jumping`/`waving` → idle, `failed` hold, replay after a state change,
   and `data-paused` toggling with a stubbed `IntersectionObserver` and
   `visibilitychange`.
+
+## BFF asset store (slice A)
+
+The backend half of #89 stores owner-uploaded sheets BFF-side; they are never
+bundled into the client. The only preset remains the committed cat PNG.
+
+**Layout and modes.** `chats/.pets/pets.json` is a 0600 atomic JSON file with a
+per-principal record map. Each sheet is `chats/.pets/sheets/<user-key>/<pet-id>.png`
+in a 0700 directory with a 0600 file. The user key is a SHA-256 prefix of the
+authenticated principal and the pet id is a generated UUID: no request value is
+ever used as a path component. Writes go through a sibling temp file and rename.
+A corrupt or partially malformed record file starts empty; the next valid write
+replaces it. Failed record writes roll the already-written sheet back.
+
+**Record.** `PetRecord` holds `id`, `name` (1..80), optional `description`
+(≤500), `atlas: { width, height, version }` derived from the sheet's IHDR, and
+`createdAt`/`updatedAt`. `petCreateSchema`/`petUpdateSchema` are strict, reject
+client-supplied geometry, and require at least one update field. The atlas
+constants, RGBA requirements (IHDR colour type 6, bit depth 8) and
+`validatePetAtlas` live in `packages/contracts/src/pet.ts`; the BFF validator
+does not depend on the web renderer.
+
+**Caps.** Defaults are 20 pets/user, 8 MiB per sheet and 64 MiB summed per
+user; `PETS_MAX_PER_USER`, `PETS_MAX_SHEET_BYTES` and `PETS_MAX_BYTES_PER_USER`
+override them with floor/ceiling clamping in `env-pets.ts`. `.env.example`
+lists all three empty. The BFF is authoritative; a later UI only mirrors the
+numbers to pre-hide actions.
+
+**Routes.** All are behind the shared `/api/*` auth guard:
+
+| Route | Behaviour |
+| --- | --- |
+| `GET /api/pets` | `{ pets: PetRecord[] }` for the principal |
+| `POST /api/pets?name=..&description=..` | raw `image/png` body, 201 + record |
+| `GET /api/pets/:id`, `GET /api/pets/:id/sheet` | record / raw PNG |
+| `PATCH /api/pets/:id` | strict metadata update |
+| `DELETE /api/pets/:id` | removes record and sheet |
+
+Upload checks run in a fixed order and return fixed codes: wrong MIME or bad
+magic bytes → 415 `unsupported_media_type`; empty body → 400 `invalid_request`;
+over the sheet cap → 413 `payload_too_large`; truncated/malformed IHDR,
+non-RGBA or unsupported dimensions → 400 `invalid_request` with a fixed message;
+count cap → 409 `pet_limit`; per-user byte cap → 409 `pet_storage_full`. Any
+other user's id answers 404 `not_found` for every id-bearing route. Sheet GETs
+send `image/png`, `X-Content-Type-Options: nosniff`, `Content-Security-Policy:
+sandbox` and `Cache-Control: no-store`. `POST /api/pets` is the one non-JSON
+API write: `pets-paths.ts` exempts it from the JSON content-type guard and
+raises the pre-auth body ceiling to the largest allowed sheet cap; the route
+then enforces the configured cap itself.
+
+**Delete-all.** `DELETE /api/data/delete` clears pets as a `pets` area in the
+documented cascade (contract area code `pets`); `clearUser` removes the
+principal's records and its whole sheet directory, including orphans. A failure
+is reported in the 207 `failed` list. No id, path or file byte is logged.
+
+**Tests.** `packages/contracts/test/pet-schema.test.ts`,
+`apps/server/test/pets-store.test.ts` and `apps/server/test/pets-routes.test.ts`
+cover schema bounds and strictness, both atlas versions, store CRUD/modes/
+corrupt-file recovery/caps/rollback/`clearUser`, and every route status above;
+the delete-all and env-bounds suites were extended for the new area and caps.

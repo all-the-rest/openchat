@@ -347,4 +347,10 @@ describe("node adapter body caps for internal routes", () => {
     expect(bodyCapForPath("/internal/memory")).toBeGreaterThan(MAX_BODY_BYTES)
     expect(bodyCapForPath("/api/prompt")).toBe(MAX_BODY_BYTES)
   })
+
+  it("gives raw pet uploads their own ceiling", () => {
+    expect(bodyCapForPath("/api/pets")).toBe(64 * 1024 * 1024)
+    expect(bodyCapForPath("/api/pets/pet-1/sheet")).toBe(MAX_BODY_BYTES)
+    expect(bodyCapForPath("/api/pets/pet-1")).toBe(MAX_BODY_BYTES)
+  })
 })
