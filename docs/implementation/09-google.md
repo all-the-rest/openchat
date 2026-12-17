@@ -2,19 +2,19 @@
 
 **Status:** OpenChat side implemented for issue #87 (port surface `unsupported`-gated,
 BFF proxy + callback, `/apps` connect card, host-owned rows, this runbook).
-The Hans side — sidecars, token store, OAuth endpoints — is **not yet
-built** and is tracked in the Hans repo: gmail-mcp sidecar `hans#82`,
-calendar-mcp sidecar `hans#83`, token store + internal token route
-`hans#84`, OAuth endpoints `hans#85`, CLI fallback script `hans#86`.
-Until Hans answers the port, the connect card is absent and Gmail/Calendar
-tools do not exist. This document is written so the missing half can land
-without re-deciding anything.
+The upstream half (Gmail/Calendar MCP sidecars, OAuth endpoints, token store,
+CLI fallback) now also belongs to this OpenChat repo: it was migrated from
+`hans#82`-`hans#86` to issue #106 (owner decision 2026-12-17). Until #106
+answers the port, the connect card is absent and Gmail/Calendar tools do not
+exist. The Hans-route-specific flow below is the earlier contract and is
+rewritten by #106; the OpenChat UI and security rules stay.
 
 **Owner rule.** All Google OAuth logic, token storage and sidecar code
-belongs to the Hans repo. This repo ships only the OpenChat side: the
+belongs to this OpenChat repo (#106, migrated from the Hans repo). Hans
+issues are only created for real Hans fixes. This repo ships the
 `ChatBackend` port surface, the BFF proxy/callback, the `/apps` UI,
-host-owned inventory rows, and this operator documentation. Tokens never
-touch the BFF or the browser at any point.
+host-owned inventory rows, the Google service, and this operator
+documentation. Tokens never touch the BFF or the browser at any point.
 
 ## What ships where
 
@@ -25,11 +25,11 @@ touch the BFF or the browser at any point.
 | BFF callback `GET /api/auth/google/callback` (code+state forward, state-cookie binding) | OpenChat | yes |
 | Connect card in `/apps` (five states, confirm dialog, scope labels en/de) | OpenChat `apps/web/src/apps/GoogleConnectCard.tsx` | yes |
 | Host-owned `gmail-mcp` / `calendar-mcp` rows when inventory reports them | OpenChat | yes (rows appear only when Hans reports them) |
-| Gmail MCP sidecar (`gmail.modify`) | Hans `hans#82` | **pending** |
-| Calendar MCP sidecar (`calendar.events`, `calendar.calendarlist.readonly`) | Hans `hans#83` | **pending** |
-| Encrypted token store (AES-256-GCM, `0600`) + internal token route | Hans `hans#84` | **pending** |
-| OAuth endpoints (`login-url`, `callback`, `status`, `disconnect`) | Hans `hans#85` | **pending** |
-| CLI fallback consent script (Desktop client, loopback) | Hans `hans#86` | **pending** |
+| Gmail MCP sidecar (`gmail.modify`) | OpenChat #106 (migrated from `hans#82`) | **to build** |
+| Calendar MCP sidecar (`calendar.events`, `calendar.calendarlist.readonly`) | OpenChat #106 (migrated from `hans#83`) | **to build** |
+| Encrypted token store (AES-256-GCM, `0600`) + internal token route | OpenChat #106 (migrated from `hans#84`) | **to build** |
+| OAuth endpoints (`login-url`, `callback`, `status`, `disconnect`) | OpenChat #106 (migrated from `hans#85`) | **to build** |
+| CLI fallback consent script (Desktop client, loopback) | OpenChat #106 (migrated from `hans#86`) | **to build** |
 
 Until the Hans rows land, a Hans deployment answers `501 unsupported` on
 the Google routes and the card simply does not render — the same posture
@@ -37,6 +37,10 @@ as the `/apps` tools toggle on the live backend. Nothing here is a dead
 button.
 
 ## Flow
+
+> Historical contract: the Hans-side routes below move into the OpenChat
+> Google service under #106. The browser-facing BFF routes, the state-cookie
+> binding and the fixed error codes stay as documented.
 
 ```
 browser ──connect──▶ BFF POST /api/auth/google/login-url
@@ -49,8 +53,8 @@ Google  ──code+state─▶ BFF GET /api/auth/google/callback   (session ride
                        │  BFF checks cookie binding (constant-time), clears cookie
                        │  port.exchangeGoogleCallback({code, state}) ──▶ Hans
 browser ◀──302─────── /apps?google=connected | ?google=error&code=<fixed>
-Hans sidecars ──internal bearer──▶ Hans internal token route ──▶ short-lived access token
-Hans ──refresh/revoke──▶ Google token endpoint        (refresh tokens never leave Hans)
+Google sidecars ──internal bearer──▶ Google service token route ──▶ short-lived access token
+Google service ──refresh/revoke──▶ Google token endpoint   (refresh tokens never leave it)
 ```
 
 Security shape, in short:
@@ -109,21 +113,21 @@ Security shape, in short:
 
 Port (`packages/opencode/src/index.ts`, types in `packages/contracts/src/apps.ts`):
 
-| Port method | Hans route (hans#85) | Notes |
+| Port method | Host route (migrated from hans#85 to #106) | Notes |
 | --- | --- | --- |
 | `googleStatus()` | `GET /api/google/status` | `{state, account, scopes}`; scopes normalized to short names; unknown state word → `unavailable` |
 | `googleLoginUrl()` | `POST /api/google/login-url` `{}` | `{url}` verbatim; shape-validated, never sanitized or logged |
 | `exchangeGoogleCallback({code, state})` | `POST /api/google/callback` | Exactly those two keys are sent |
 | `disconnectGoogle()` | `POST /api/google/disconnect` `{}` | Revoke + delete host-side |
 
-Hans login-url `state` requirement (hans#85 contract): `state` MUST be
-≥128-bit CSPRNG output, single-use, with a ≤10-minute TTL. The BFF only
-shape-checks the state it sees (8–256 chars, no controls) and
+Host login-url `state` requirement (migrated from the hans#85 contract):
+`state` MUST be ≥128-bit CSPRNG output, single-use, with a ≤10-minute TTL.
+The BFF only shape-checks the state it sees (8–256 chars, no controls) and
 cookie-binds its hash — it cannot verify entropy, so a weak or reusable
-state is a Hans-side defect.
+state is a host-side defect.
 
-Hans `404`/`403`/`501` on any of these maps to `unsupported` citing `hans#85`;
-other Hans failures are genericized (a Google error body could quote the
+Host `404`/`403`/`501` on any of these maps to `unsupported` citing #106;
+other host failures are genericized (a Google error body could quote the
 callback code). The live (OpenCode) adapter answers `unsupported` for all
 four: the pinned client has no Google surface.
 
@@ -186,8 +190,9 @@ Everything is on the **host**; no value below is ever committed.
    `https://<your-chat-domain>/api/auth/google/callback`
    (the BFF path on the public origin; the same value goes into
    `GOOGLE_REDIRECT_URI`). Create, then copy Client ID and Client Secret
-   into the Hans service environment on the host (`GOOGLE_CLIENT_ID`,
-   `GOOGLE_CLIENT_SECRET` — Hans-side only, see the env table).
+   into the OpenChat Google service environment on the host
+   (`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` — server-side only, see the
+   env table).
 5. **Desktop client (CLI fallback).** Create Credentials → OAuth client ID
    → **Desktop app**. No redirect URI is configured for Desktop clients
    (the fallback script uses loopback). Copy its ID/secret into
@@ -197,34 +202,34 @@ Everything is on the **host**; no value below is ever committed.
 There is no app-verification step to complete for single-owner use, and no
 other account may be signed in through this consent screen.
 
-## Environment (Hans-side placeholders)
+## Environment (Google service, #106)
 
-The BFF reads none of these. They are documented in the root `.env.example`
-(Hans section) as placeholders and take effect in the Hans services once
-`hans#84`/`hans#85` land:
+The BFF reads none of these directly. They are documented in the root
+`.env.example` as placeholders and take effect in the OpenChat Google service
+once #106 lands:
 
 | Variable | Meaning |
 | --- | --- |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Web OAuth client (step 4 above) |
-| `GOOGLE_DESKTOP_CLIENT_ID` / `GOOGLE_DESKTOP_CLIENT_SECRET` | Desktop client for the CLI fallback (`hans#86`) |
+| `GOOGLE_DESKTOP_CLIENT_ID` / `GOOGLE_DESKTOP_CLIENT_SECRET` | Desktop client for the CLI fallback (migrated from `hans#86`) |
 | `GOOGLE_REDIRECT_URI` | `https://<domain>/api/auth/google/callback` — must match the Web client exactly |
 | `GOOGLE_TOKEN_KEY` | Token-store encryption key: 32 random bytes, base64 (`openssl rand -base64 32` on the host). Never printed or committed |
-| `GOOGLE_TOKEN_FILE` | Encrypted token file in the Hans data volume (mode `0600`, atomic write); empty = Hans default |
-| `GMAIL_ALLOW_DIRECT_SEND` | Keep `false`: sends draft or asks approval (Hans gates), never direct-send |
+| `GOOGLE_TOKEN_FILE` | Encrypted token file in the OpenChat data volume (mode `0600`, atomic write); empty = service default |
+| `GMAIL_ALLOW_DIRECT_SEND` | Keep `false`: sends draft or asks approval (approval gates), never direct-send |
 | `GOOGLE_DEFAULT_TIMEZONE` | Fallback for calendar inputs without an offset (default `Europe/Vienna`); explicit ISO offsets always win |
 
 ## Compose shape (documented, deliberately not added)
 
 **Adjudication:** `gmail-mcp`/`calendar-mcp` services are **not** in
-`compose.hans.yaml` yet. Their images do not exist (Hans-owned,
-`hans#82`/`hans#83`); adding services with nonexistent images would break
-every hans-profile deploy. When Hans ships the sidecars, the definitions
-land in the Hans compose (single source for ports, per locked decision 2)
-following this shape (ports are the proposal: `8801` artifact-tool and
-`8802` memory-tool are taken):
+`compose.hans.yaml` yet. Their images do not exist (#106 owns them, migrated
+from `hans#82`/`hans#83`); adding services with nonexistent images would
+break every hans-profile deploy. When #106 builds the sidecars, the
+definitions land in `compose.hans.yaml` (single source for ports) following
+this shape (ports are the proposal: `8801` artifact-tool and `8802`
+memory-tool are taken):
 
 ```yaml
-  gmail-mcp:            # hans#82 — NOT YET in compose.hans.yaml
+  gmail-mcp:            # #106 (migrated from hans#82) — not yet in compose.hans.yaml
     profiles: [hans]
     image: <hans-published-gmail-sidecar-image>   # pinned by Hans, like HANS_IMAGE
     expose: ["8803"]                              # internal only, no published port
@@ -235,7 +240,7 @@ following this shape (ports are the proposal: `8801` artifact-tool and
       GMAIL_ALLOW_DIRECT_SEND: "false"
     networks: [backend]   # see network note below
 
-  calendar-mcp:         # hans#83 — same shape, expose ["8804"]
+  calendar-mcp:         # #106 (migrated from hans#83) — same shape, expose ["8804"]
     …
     networks: [backend]
 ```
@@ -261,10 +266,10 @@ Fake-only corollary: the fake control `setGoogleSidecars(false)` drops only
 the exact seeded row objects it inserted (tracked by identity), never a
 same-named row of another origin.
 
-## First connect (once Hans lands)
+## First connect (once #106 lands)
 
 1. Open `/apps` on the chat origin — the Google card shows **Not connected**.
-2. **Connect Google** → the browser leaves for Google (Hans-built URL) →
+2. **Connect Google** → the browser leaves for Google (service-built URL) →
    sign in with the owner account added as test user → grant the three
    scopes → Google redirects to `https://<domain>/api/auth/google/callback`
    → you land back on `/apps` **connected**, with your account address and
@@ -279,8 +284,9 @@ same-named row of another origin.
 ## CLI fallback (no public callback domain)
 
 For a host reachable only over a private network/tunnel, the first consent
-can run without the public callback: the Hans-side script (`hans#86`,
-Desktop client, loopback redirect on the owner's machine) completes
+can run without the public callback: the Google service's CLI script
+(migrated from `hans#86`, Desktop client, loopback redirect on the owner's
+machine) completes
 consent locally and transfers the refresh token to the server over the
 internal channel — never through the BFF or a browser. The domain callback
 above stays the primary path; the fallback exists so a tunnel-only setup
@@ -308,7 +314,7 @@ With MCP Inspector or curl against the sidecars/Hans internal routes
 
 | Symptom | Likely cause → check |
 | --- | --- |
-| No Google card in `/apps` | Honest absence: live backend (always), or Hans without `hans#85` routes yet (501). Check `GET /api/auth/google/status` as the owner. |
+| No Google card in `/apps` | Honest absence: live backend (always), or the Google service without OAuth routes yet (#106, 501). Check `GET /api/auth/google/status` as the owner. |
 | Card says status could not be loaded + Retry | Transient host failure (502). Retry; the server list is unaffected. |
 | Redirect lands with `code=denied` | Consent declined/cancelled at Google, or the `error` param was tampered — reconnect. |
 | Redirect lands with `code=state_mismatch` | The binding cookie was cleared/expired (10 min), or a different browser finished the flow. Reconnect from `/apps` in the same browser. |
@@ -320,10 +326,10 @@ With MCP Inspector or curl against the sidecars/Hans internal routes
 
 ## Known gaps (honest list)
 
-1. **Hans side pending.** Sidecars, token store, OAuth endpoints and the
-   CLI script are `hans#82`–`hans#86`; until they land the card is absent
-   on Hans and this runbook's Console/env steps prepare a connection that
-   cannot complete yet. The fake backend exercises every UI state and the
+1. **#106 pending.** Sidecars, token store, OAuth endpoints and the CLI
+   script were migrated from `hans#82`–`hans#86` to #106; until they land the
+   card is absent on Hans and this runbook's Console/env steps prepare a
+   connection that cannot complete yet. The fake backend exercises every UI state and the
    full BFF callback round trip without a Google account.
 2. **Live backend.** OpenCode has no Google surface; all four port methods
    answer `unsupported` there by design.
@@ -334,16 +340,16 @@ With MCP Inspector or curl against the sidecars/Hans internal routes
 5. **Manual checklist is operator-run.** The connect→search→draft→
    approve/send→event→patch→delete walk needs the real sidecars; CI covers
    the OpenChat half against the fake (unit + `apps.spec.ts` E2E).
-6. **Parallel-replay residual (Hans single-use is the wall).** Two parallel
+6. **Parallel-replay residual (host single-use is the wall).** Two parallel
    authenticated callbacks carrying the same code+state can both pass the
    BFF cookie check (the check is not atomic consumption); the residual
-   relies entirely on Hans consuming the pair **single-use** — an explicit
-   hans#85 requirement, pinned in that repo's tests. The second exchange
-   is refused host-side (`invalid`).
-7. **State entropy is Hans-side.** The BFF shape-checks `state`
+   relies entirely on the host consuming the pair **single-use** - a #106
+   requirement, pinned in its tests. The second exchange is refused
+   host-side (`invalid`).
+7. **State entropy is host-side.** The BFF shape-checks `state`
    (length/characters) and cookie-binds its hash, but cannot verify
-   entropy: hans#85 must mint ≥128-bit CSPRNG state, single-use,
-   ≤10-minute TTL (contract table above).
+   entropy: the Google service (#106) must mint ≥128-bit CSPRNG state,
+   single-use, ≤10-minute TTL (contract table above).
 8. **Callback URL retention.** `code`+`state` ride the callback query (and
    the login bounce's `from` value): they persist in browser history and
    may appear in reverse-proxy access logs (owner-only in this
@@ -359,7 +365,7 @@ With MCP Inspector or curl against the sidecars/Hans internal routes
 
 - `packages/opencode`: Hans adapter mapping (status field-picking incl.
   host-side token extras dropped, scope normalization, needs_auth
-  passthrough, 404/403/501→`unsupported` hans#85, callback body keys exactly
+  passthrough, 404/403/501→`unsupported` (#106), callback body keys exactly
   `{code, state}`, genericized failures), fake state machine
   (single-use exchange, disconnect), live `unsupported` (`hans-google.test.ts`).
 - `apps/server`: status shapes + 501 vocabulary, login-url allowlist

@@ -66,7 +66,7 @@ function baseService(name: string): string {
 describe("Hans overlay shape", () => {
   it("pins the published Hans image with no local build context", () => {
     const hans = service("hans")
-    expect(hans).toContain("image: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.9.2}")
+    expect(hans).toContain("image: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.11.0}")
     expect(hans).not.toMatch(/^ {4}build:/m)
     expect(hans).toMatch(/^ {4}pull_policy: missing$/m)
     expect(hans).not.toMatch(/HANS_BUILD_CONTEXT/)
