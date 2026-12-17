@@ -51,6 +51,8 @@ import { registerSearchRoute } from "./search"
 import { registerEventRoute } from "./events-route"
 import { registerPushRoutes } from "./push-routes"
 import type { PushRouteDeps } from "./push-routes"
+import { registerCompanionRoutes } from "./companion-routes"
+import type { CompanionRouteDeps } from "./companion-routes"
 import type { FakePushSender, PushSender } from "./push-sender"
 import { registerFakeControlsRoutes } from "./fake-controls"
 import { registerFakeHostRoute } from "./fake-host-route"
@@ -124,6 +126,8 @@ export interface RouteDeps {
   warn?: (message: string) => void
   /** Push surface: store, VAPID config and the injected sender. */
   push: PushRouteDeps & { sender: PushSender; fakeSender?: FakePushSender }
+  /** Companion surface: BFF record store plus the session/schedule port. */
+  companion: CompanionRouteDeps
 }
 
 function registerAuthRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
@@ -342,6 +346,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
   })
   registerEventRoute(app, deps)
   registerPushRoutes(app, deps.push)
+  registerCompanionRoutes(app, deps.companion)
   // Fake mode only; the live adapter has no outage switch to expose.
   if (deps.config.BACKEND_MODE === "fake") {
     if (deps.backend instanceof FakeHostSwitch) registerFakeHostRoute(app, deps.backend)

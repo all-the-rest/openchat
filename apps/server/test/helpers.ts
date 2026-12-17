@@ -12,6 +12,7 @@ import type { AppEnv } from "../src/app"
 import type { CredentialVerifier } from "../src/auth"
 import type { ArtifactStatFsFn } from "../src/artifacts-internal"
 import type { CodeProbe } from "../src/code"
+import type { CompanionStore } from "../src/companion-store"
 import type { AppsCache, AppsProbe } from "../src/apps-cache"
 import { loadEnv } from "../src/env"
 import type { EnvConfig } from "../src/env"
@@ -79,6 +80,8 @@ export interface TestServerOptions {
   usageTokens?: number
   /** Resolved chat policy; injected so a test can change the soft cap alone. */
   chatPolicy?: TurnPolicy
+  /** Companion store; shared by two app instances for owner-scoping tests. */
+  companionStore?: CompanionStore
 }
 
 export function makeConfig(overrides: Record<string, string | undefined> = {}): EnvConfig {
@@ -140,6 +143,7 @@ export function makeServer(options: TestServerOptions = {}): TestServer {
       verificationGate: options.verificationGate,
       compactionWaitMs: options.compactionWaitMs,
       chatPolicy: options.chatPolicy,
+      companionStore: options.companionStore,
     }),
     backend,
     config,
