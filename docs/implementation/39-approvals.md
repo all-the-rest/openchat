@@ -9,17 +9,20 @@ Contracts: `packages/contracts/src/permissions.ts`,
 
 | Surface | Port | BFF | Hans | Fake | Live |
 | --- | --- | --- | --- | --- | --- |
-| Pending permissions | `listPermissions(sessionID)` — **per session only** | `GET /api/sessions/:id/permissions` | `GET /api/sessions/:id/permissions` (`{id,tool,detail,createdAt,expiresAt}`); adapter drops timestamps, `resources: []`, `detail` → sanitized `action` | seeded via `FakePermissions.ask` / `POST /api/__fake/permission` | `permission.list({sessionID})`; `action` = host message, `resources` present |
+| Pending permissions | `listPermissions(sessionID)` — **per session only** | `GET /api/sessions/:id/permissions` | `GET /api/sessions/:id/permissions` (`{id,tool,detail,createdAt,expiresAt}`); adapter maps `createdAt`/`expiresAt` when present (finite positive epoch ms), omits them otherwise, `resources: []`, `detail` → sanitized `action` (#110) | seeded via `FakePermissions.ask` / `POST /api/__fake/permission` | `permission.list({sessionID})`; `action` = host message, `resources` present |
 | Reply | `replyPermission(sessionID, requestID, decision)`, decision `once`/`always`/`deny` | `POST /api/sessions/:id/permissions/:requestID` (schema-enum) | `allow`/`deny`; `always` now also sends `allowAsRule: true` | removes request, emits `permission.replied`; `always` creates the mirror rule (below) | `deny` → `reject`, `once`/`always` passthrough (host-native standing semantics) |
 | Instructions | `get/putAgentInstructions(agentID)` | `GET/PUT /api/agents/:id/instructions`, 8000-char schema cap | `/api/agents/:id/instructions`, code-point cap enforced adapter-side | in-memory map, blank clears | `unsupported` (501) |
 | Rules | `listRules/createRule/updateRule/deleteRule` | `/api/rules` CRUD, shared action throttle on writes | `/api/rules`; modes `auto`/`explicit-only`/`ask`/`handoff` | in-memory, `rule_fake_<n>` ids | `unsupported` (501) |
 | Handoffs | `listSessionHandoffs(sessionID)`, `markHandoffHandled` | `GET /api/sessions/:id/handoffs`, `PATCH … {status:"handled"}` | session-scoped list/mark | `seedHandoff` probe | `unsupported` (501) |
 | Pause | `pauseSession/resumeSession` → refreshed `SessionInfo` | `POST /api/sessions/:id/pause|resume`, throttled, idempotent | persists `paused_at`, interrupts **only that session's own turn**; new turns answer fixed 409; **no child/subagent session is interrupted and no automation schedule is touched** (`pause_http.rs`) | flips `paused` flag only (no run to interrupt) | `unsupported` (501) |
 
-No global permission list, no request age, and no rule citation exist in the
-contract, so the queue invents none: age and “checked against rule X” are
-absent (Hans raw rows carry `createdAt`, dropped by the adapter; surfacing
-age is a contract+adapter follow-up, not guessed here).
+No global permission list and no rule citation exist in the contract, so the
+queue invents neither. Request age and expiry (#110) are surfaced only when
+the host reports them: the contract carries optional `createdAt`/`expiresAt`,
+the adapter maps finite positive epoch values and omits everything else, and
+the request row shows the relative age and either the remaining time or an
+expired note — otherwise that line is absent. No timestamp is inferred or
+defaulted. “Checked against rule X” remains absent.
 
 ## Seats
 
@@ -147,8 +150,9 @@ age is a contract+adapter follow-up, not guessed here).
   exists in the port/contracts (instructions are a plain get/put), so
   nothing is invented; the editor is the only seat until a proposal
   surface lands.
-- Request age / rule citation: not supplied by the contract (see Surface
-  map); follow-up needs a contract + adapter change.
+- Rule citation: not supplied by the contract (see Surface map); none is
+  invented. Request age/expiry (#110) is no longer deferred: host-reported
+  timestamps are mapped and shown when present.
 
 ## Security
 

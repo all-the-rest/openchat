@@ -6076,3 +6076,18 @@ msgstr "Deine Nachricht wartet, bis der aktuelle Lauf abgeschlossen ist."
 #: src/i18n/messages/apps.ts
 msgid "apps.error.sessionExpired"
 msgstr "Deine Sitzung ist abgelaufen. Melde dich erneut an."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.requestAge"
+msgstr "Angefragt {age}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.requestExpires"
+msgstr "Läuft ab {left}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.requestExpired"
+msgstr "Abgelaufen"

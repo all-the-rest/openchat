@@ -7,8 +7,9 @@ import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { api } from "../api/client"
 import { ApiError } from "../api/transport"
-import { useT } from "../i18n/provider"
+import { useI18n, useT } from "../i18n/provider"
 import { standingRuleCaveat } from "../chat/standingRule"
+import { RequestAge } from "./RequestAge"
 import { usePendingApprovals } from "./usePendingApprovals"
 
 /** Bounded plain-text rendering of a handoff detail (host-sanitized already). */
@@ -64,7 +65,7 @@ function RequestRow({
   onStart(): void
   onSettled(info: SettledInfo): Promise<void>
 }) {
-  const t = useT()
+  const { locale, t } = useI18n()
   const [busy, setBusy] = useState(false)
   const [retryAfter, setRetryAfter] = useState<number | undefined>(undefined)
   const [failed, setFailed] = useState(false)
@@ -110,9 +111,8 @@ function RequestRow({
           {t("chat.permissionResources", { resources: request.resources.join(", ") })}
         </p>
       ) : null}
-      <p className="mt-1 text-xs text-muted">
-        <SessionLink request={request} />
-      </p>
+      <p className="mt-1 text-xs text-muted"><SessionLink request={request} /></p>
+      <RequestAge request={request} locale={locale} t={t} />
       {caveat !== null ? (
         <p className="mt-1 text-xs text-muted" data-testid="approval-standing-caveat">
           {t(caveat === "code" ? "approvals.standingRuleCode" : "approvals.standingRuleResource")}

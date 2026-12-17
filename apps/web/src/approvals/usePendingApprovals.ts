@@ -30,13 +30,22 @@ function textOr(value: unknown, fallback = ""): string {
   return typeof value === "string" ? value : fallback
 }
 
+/** Host-reported timestamps are kept only when finite and positive (#110). */
+function timestampOr(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) && value > 0
+    ? value
+    : undefined
+}
+
 /**
  * Deep-normalizes one queue answer (fix-round item 4): rows missing the
  * contract's required string fields (`id`/`sessionID`/`tool` for requests,
  * `id`/`sessionID` for handoffs) are dropped, `resources` is coerced to an
- * array of strings, `action` is string-guarded, and a top-level malformed
- * answer (not an object, or `requests` not an array) throws so the store
- * reports an error state instead of pretending the queue is empty.
+ * array of strings, `action` is string-guarded, request timestamps are kept
+ * only when they are finite positive numbers (never defaulted), and a
+ * top-level malformed answer (not an object, or `requests` not an array)
+ * throws so the store reports an error state instead of pretending the queue
+ * is empty.
  */
 export function normalizePendingApprovals(raw: unknown): PendingApprovalsResponse {
   if (raw === null || typeof raw !== "object" || Array.isArray(raw)) {
@@ -56,6 +65,8 @@ export function normalizePendingApprovals(raw: unknown): PendingApprovalsRespons
     ) {
       return []
     }
+    const createdAt = timestampOr(r.createdAt)
+    const expiresAt = timestampOr(r.expiresAt)
     return [{
       id: r.id,
       sessionID: r.sessionID,
@@ -65,6 +76,8 @@ export function normalizePendingApprovals(raw: unknown): PendingApprovalsRespons
         ? r.resources.filter((v): v is string => typeof v === "string")
         : [],
       sessionTitle: textOr(r.sessionTitle),
+      ...(createdAt !== undefined ? { createdAt } : {}),
+      ...(expiresAt !== undefined ? { expiresAt } : {}),
     }]
   })
   const handoffs = (Array.isArray(record.handoffs) ? record.handoffs : []).flatMap((row) => {

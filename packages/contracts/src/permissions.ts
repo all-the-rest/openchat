@@ -11,6 +11,12 @@ export interface PermissionRequest {
   tool: string
   action: string
   resources: string[]
+  /**
+   * Host-reported timestamps in epoch milliseconds (#110). Omitted when the
+   * host does not report them; never inferred from any other field.
+   */
+  createdAt?: number
+  expiresAt?: number
 }
 
 /** The UI decision; the live adapter maps `deny` to the host's `reject`. */
@@ -28,8 +34,9 @@ export const permissionReplyRequestSchema = z.object({
 /**
  * One pending request of the cross-session approval queue (#73): the
  * per-session request plus the owning chat's title, added by the BFF
- * aggregation. No rule citation or age exists in the per-session contract,
- * so none is invented here.
+ * aggregation. No rule citation exists in the per-session contract, so none
+ * is invented here; the optional host-reported timestamps are inherited,
+ * never inferred (#110).
  */
 export interface PendingPermissionRequest extends PermissionRequest {
   sessionTitle: string

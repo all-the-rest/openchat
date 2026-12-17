@@ -329,7 +329,8 @@ gate frames, or local gate replies already synthesize.
   deep-sanitized, malformed raw input is stream-sanitized.
 - Permissions: `detail` becomes sanitized `action` (string or JSON string of the
   bounded detail); `resources` is empty because Hans has no structured resource
-  list; `createdAt`/`expiresAt` have no contract fields. Hans's
+  list; host-reported `createdAt`/`expiresAt` are carried as optional
+  contract fields and mapped when finite positive (#110). Hans's
   `permission_asked` turn frame carries only `sessionId`/`requestId`/`tool`, so
   `permission.asked` uses a frame `detail` when present and otherwise falls
   back to the sanitized tool as `action`; the missing detail is not invented.

@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3020,
-      "reason": "#92 adds 8 declared tests: 3 pure transcript window math tests, 2 web transcript windowing component tests, 2 server fake long-transcript fixture tests, and 1 long-transcript E2E test. Base value 3012 is #102's reason."
+      "value": 3028,
+      "reason": "#110 adds 8 declared tests: 1 Hans permission timestamp mapping test, 1 server aggregation passthrough test and 6 web age/expiry/normalization tests. Base value 3020 is #92's reason."
     },
     "ui-review-blockers": {
       "value": 0
