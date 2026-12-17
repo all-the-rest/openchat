@@ -13,7 +13,7 @@ import { useSessions } from "./sessions"
  * a `429` surfaces its `Retry-After` seconds to the menu.
  */
 export function useChatPause(sessionID: string) {
-  const { setPaused, refresh } = useSessions()
+  const { setPaused, applyPaused: applyPushedPaused, refresh } = useSessions()
   const [pauseWithdrawn, setPauseWithdrawn] = useState(false)
   const [pauseRetryAfter, setPauseRetryAfter] = useState<number | undefined>(undefined)
   const stream = useEventStreamOrNull()
@@ -42,9 +42,10 @@ export function useChatPause(sessionID: string) {
   // Freshness (#73 fix round): the sessions provider sits outside the event
   // stream, but this page is inside it. A `session.updated` for the open
   // chat whose fields include `paused` (another tab/device paused or
-  // resumed it) re-reads the session list, so the badge and composer hint
-  // follow without a new websocket. Same-tab pause/resume already lands in
-  // the provider row returned by the write itself.
+  // resumed it) applies the pushed value directly (#64 follow-up: Hans sends
+  // it since hans#73); a host without values falls back to a list re-read.
+  // Same-tab pause/resume already lands in the provider row returned by the
+  // write itself.
   const subscribe = stream?.subscribe
   useEffect(() => {
     if (!subscribe) return
@@ -52,9 +53,12 @@ export function useChatPause(sessionID: string) {
       if (event.type !== EVENT.sessionUpdated) return
       if (event.data.sessionID !== sessionID) return
       const fields = event.data.fields
-      if (Array.isArray(fields) && fields.includes("paused")) void refresh()
+      if (!Array.isArray(fields) || !fields.includes("paused")) return
+      const paused = event.data.paused
+      if (typeof paused === "boolean") applyPushedPaused(sessionID, paused)
+      else void refresh()
     })
-  }, [subscribe, sessionID, refresh])
+  }, [subscribe, sessionID, refresh, applyPushedPaused])
 
   return { applyPaused, pauseWithdrawn, pauseRetryAfter }
 }

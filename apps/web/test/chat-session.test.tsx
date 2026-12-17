@@ -373,3 +373,26 @@ describe("continue and retry", () => {
     )
   })
 })
+
+describe("session.updated values", () => {
+  it("applies a pushed pause value without re-reading the session list", async () => {
+    mocks.listMessages.mockResolvedValue([])
+    mocks.listSessions.mockResolvedValue([sessionInfo("ses_1", "Pausable")])
+    renderChat()
+    await waitFor(() => expect(mocks.listSessions).toHaveBeenCalledTimes(1))
+
+    act(() =>
+      source().emit(
+        EVENT.sessionUpdated,
+        envelope(EVENT.sessionUpdated, {
+          sessionID: "ses_1",
+          fields: ["paused"],
+          paused: true,
+        }),
+      ),
+    )
+
+    expect(await screen.findByTestId("chat-paused-badge")).toBeInTheDocument()
+    expect(mocks.listSessions).toHaveBeenCalledTimes(1)
+  })
+})

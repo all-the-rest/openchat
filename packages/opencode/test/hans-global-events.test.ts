@@ -281,6 +281,54 @@ describe("Hans global events consumer", () => {
     }
   })
 
+  it("forwards bounded session.updated values of forwarded fields only", async () => {
+    const global = controlledGlobal()
+    const { backend, calls } = hansBackend((call) => {
+      if (call.url.includes("/api/events")) return global.response
+      return jsonResponse({})
+    })
+    const watcher = watchEvents(backend)
+    try {
+      await waitUntil(() => eventsCalls(calls).length === 1, "global stream")
+      global.push(
+        envelope(1, "session.updated", {
+          sessionId: "s1",
+          fields: ["model", "pinned", "paused", "title"],
+          model: "m".repeat(500),
+          pinned: true,
+          paused: "yes",
+          title: "t".repeat(5000),
+        }),
+      )
+      await waitUntil(() => watcher.events.length === 1, "updated forwarded")
+      expect(watcher.events[0]?.data).toEqual({
+        sessionID: "s1",
+        fields: ["model", "pinned", "paused"],
+        model: "m".repeat(200),
+        pinned: true,
+      })
+
+      // A valid value never rides along when its field is not forwarded.
+      global.push(
+        envelope(2, "session.updated", {
+          sessionId: "s1",
+          fields: ["archived"],
+          archived: false,
+          paused: true,
+        }),
+      )
+      await waitUntil(() => watcher.events.length === 2, "second updated forwarded")
+      expect(watcher.events[1]?.data).toEqual({
+        sessionID: "s1",
+        fields: ["archived"],
+        archived: false,
+      })
+    } finally {
+      watcher.stop()
+      backend.dispose()
+    }
+  })
+
   it("ignores poisoned seq values so lastSeq/since stay on the last valid seq", async () => {
     const streams: ReturnType<typeof controlledGlobal>[] = []
     const { backend, calls } = hansBackend((call) => {
