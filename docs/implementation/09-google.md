@@ -255,8 +255,9 @@ the Hans→sidecar bearer as their inbound protection. Hans reaches them at
 are seeded into `hans.json` by the seed-config pattern (`0600`, no secret
 printed), after which the rows appear in `/apps` as host-owned (owner
 note, no Remove/Edit) because Hans reports them without `managedBy: "api"`.
-The `/apps` UI additionally reserves the two names: a stale browser mark
-can never make them removable. Create refuses them too — the web form's
+The `/apps` UI additionally reserves the two names by name, so they stay
+host-owned even if a host ever reported `managedBy: "api"` for them.
+Create refuses them too — the web form's
 mirror validation (fixed `apps.add.nameReserved` en/de message), the BFF
 contracts schema (`GOOGLE_SIDECAR_NAMES`), and the fake backend — so no
 permanently non-removable user "zombie" row can be created under a reserved
@@ -386,7 +387,7 @@ With MCP Inspector or curl against the sidecars/Hans internal routes
   disconnected, Hans URL used verbatim, disconnect confirm + focus,
   capability-off absence incl. no card DOM while the first status is
   pending, host-owned sidecar rows (owner note, no Remove,
-  stale browser mark inert), callback outcome notices, login `from`
+  owner field ignored), callback outcome notices, login `from`
   return target (router state and query bounce forms; exact-callback
   full navigation via `location.assign` vs router navigate for every
   other target, at both the login submit and the authenticated

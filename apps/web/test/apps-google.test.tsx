@@ -16,8 +16,6 @@ import {
   serverRowData,
 } from "./apps-mock"
 
-const MARKS_KEY = "openchat.mcp.userServers.v1"
-
 const DISCONNECTED: GoogleStatus = { state: "disconnected", account: null, scopes: [] }
 const CONNECTED: GoogleStatus = {
   state: "connected",
@@ -330,10 +328,14 @@ describe("Google connect card (#87)", () => {
 })
 
 describe("Google sidecar rows (#87)", () => {
-  it("shows the owner note and no Remove, even with a stale browser mark", async () => {
-    window.localStorage.setItem(MARKS_KEY, JSON.stringify(["gmail-mcp"]))
+  it("shows the owner note and no Remove on reserved rows, even with managedBy api", async () => {
     mock.fixture.servers = [
-      serverRowData({ name: "gmail-mcp", title: "Gmail (Google)", status: "connected" }),
+      serverRowData({
+        name: "gmail-mcp",
+        title: "Gmail (Google)",
+        status: "connected",
+        managedBy: "api",
+      }),
       serverRowData({ name: "calendar-mcp", title: "Calendar (Google)", status: "connected" }),
       serverRowData({ name: "mine", status: "disabled", managedBy: "api" }),
     ]

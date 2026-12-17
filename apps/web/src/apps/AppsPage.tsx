@@ -100,6 +100,10 @@ export function AppsPage() {
     return effective
   }, [surface?.serverMode, learnedUnsupported])
 
+  // Only the pinned live list omits an owner field; its browser mark must
+  // never be consulted for Hans/fake rows, which report `managedBy` themselves.
+  const liveMode = surface?.serverMode === "live"
+
   const learnUnsupported = useCallback((capability: McpAdminCapability) => {
     setLearnedUnsupported((current) => {
       if (current.has(capability)) return current
@@ -201,6 +205,8 @@ export function AppsPage() {
     }
   }
 
+  // Hans/fake rows carry `managedBy: "api"` in the list, so no mark is needed;
+  // live rows need the name mark to keep Remove across a reload (only there).
   const onCreated = useCallback(
     (created: CreatedMcpServer) => {
       const next = withMark(userMarkedRef.current, created.name)
@@ -352,6 +358,7 @@ export function AppsPage() {
               servers={data.servers}
               busyName={busy?.name ?? null}
               capabilities={capabilities}
+              liveMode={liveMode}
               userMarked={userMarked}
               onAction={(server, action) => void runAction(server, action)}
               onRemove={openRemove}

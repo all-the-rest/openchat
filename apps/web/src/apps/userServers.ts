@@ -1,19 +1,21 @@
 /**
- * Browser-persisted marks of servers added from this browser profile.
+ * Browser-persisted marks of servers added from this browser — live mode only.
  *
- * Hans' inventory does not emit `managedBy` (create answers do) — hans#80
- * tracks emitting it in inventory entries — so after a reload a UI-created
- * Hans row would otherwise look host-configured and lose its Remove
- * affordance. The interim marking lives here: server **names only** — never
- * a URL or credential — under one namespaced key, with bounded parsing
- * (invalid, oversized or malformed entries fail closed to no mark). A mark
- * is only ever honoured for a row the live list actually contains, and the
- * stored set is pruned to present names on every list load. On Hans and the
- * fake, the backend additionally refuses operator-managed deletion (409),
- * so a name later reused by operator config fails safe there; the live
- * adapter deletes by name without an owner check, where the single-user
- * model and the confirmation dialog are the mitigations. The durable fix
- * is hans#80; the backend-reported mark wins whenever it is present.
+ * Hans v0.9.2+ and the fake emit `managedBy: "api"` in their inventory
+ * (hans#80), so those rows are authoritative without any client state. The
+ * pinned live adapter's list has no owner field (and #67 removes that
+ * adapter), so a live-created row would otherwise lose its Remove
+ * affordance after a reload. The interim mark lives here: server **names
+ * only** — never a URL or credential — under one namespaced key, with
+ * bounded parsing (invalid, oversized or malformed entries fail closed to
+ * no mark). A mark is only honoured for a row the live list actually
+ * contains, and the stored set is pruned to present names on every list
+ * load. The ownership predicate ignores marks entirely for Hans/fake rows.
+ * On Hans and the fake, the backend additionally refuses operator-managed
+ * deletion (409); the live adapter deletes by name without an owner check,
+ * where the single-user model, the live-only mark and the confirmation
+ * dialog are the mitigations. Once the live list supplies an authoritative
+ * field, the host owns this decision and the mark can go.
  */
 const STORAGE_KEY = "openchat.mcp.userServers.v1"
 const MAX_MARKS = 256

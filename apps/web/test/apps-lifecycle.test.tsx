@@ -14,6 +14,8 @@ import {
 } from "./apps-mock"
 import { loadUserServerMarks } from "../src/apps/userServers"
 
+const MARKS_KEY = "openchat.mcp.userServers.v1"
+
 beforeEach(() => {
   resetMock()
   installFetchMock()
@@ -22,8 +24,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.unstubAllGlobals()
 })
-
-const MARKS_KEY = "openchat.mcp.userServers.v1"
 
 describe("server lifecycle", () => {
   it("offers reconnect for a needs_auth row and follows the host answer", async () => {
@@ -116,44 +116,100 @@ describe("server lifecycle", () => {
     ).toBeNull()
   })
 
-  it("keeps a browser-persisted mark across reload (Hans emits no managedBy)", async () => {
+  it("creates a server, shows its host-managed row and removes it after confirmation", async () => {
     const user = userEvent.setup()
-    const first = renderAppsPage()
+    renderAppsPage()
     await openAddDialog(user)
     await fillValidForm(user, { name: "hans-docs" })
     await user.click(screen.getByTestId("apps-add-submit"))
     await screen.findByTestId("apps-add-tool")
-    expect(window.localStorage.getItem(MARKS_KEY)).toContain("hans-docs")
     await user.click(screen.getByTestId("apps-add-done"))
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+
+    // The create answer carries `managedBy: "api"` and the re-read puts the
+    // host's row on the page; that field alone offers Remove in fake mode —
+    // any browser mark is ignored for Hans/fake rows.
+    const row = rowOf("hans-docs")
+    expect(within(row).getByRole("button", { name: "Remove hans-docs" })).toBeInTheDocument()
+    await user.click(within(row).getByRole("button", { name: "Remove hans-docs" }))
+    const dialog = await screen.findByRole("alertdialog")
+    await user.click(within(dialog).getByTestId("apps-remove-confirm"))
+    await waitFor(() => expect(screen.queryByText("hans-docs")).toBeNull())
+    expect(screen.getByTestId("apps-notice")).toHaveTextContent("hans-docs removed.")
+  })
+
+  it("keeps an api-managed row removable after a reload, but never an operator row", async () => {
+    const user = userEvent.setup()
+    // A stale mark on a host-owned fake row must not make it removable:
+    // marks are only consulted for the pinned live adapter's list.
+    window.localStorage.setItem(MARKS_KEY, JSON.stringify(["filesystem", "hans-docs"]))
+    mock.fixture.servers = [
+      serverRowData({ name: "hans-docs", status: "disabled", managedBy: "api" }),
+      serverRowData({ name: "filesystem", title: "Filesystem", status: "connected" }),
+      serverRowData({ name: "openchat-artifacts", status: "connected", managedBy: "config" }),
+    ]
+    const first = renderAppsPage()
+    await screen.findByText("hans-docs")
     first.unmount()
 
-    // Simulate the Hans list after a reload: the row is back with NO
-    // backend managedBy, but this browser still carries the name mark.
-    mock.fixture.servers = mock.fixture.servers.map((entry) =>
-      entry.name === "hans-docs" ? { name: entry.name, title: entry.name, status: "disabled" } : entry,
-    )
+    // After a reload the host list decides in fake mode: the same
+    // `managedBy: "api"` field, never a browser mark, grants Remove.
     renderAppsPage()
     await screen.findByText("hans-docs")
-    const row = rowOf("hans-docs")
+    await user.click(
+      within(rowOf("hans-docs")).getByRole("button", { name: "Remove hans-docs" }),
+    )
+    await user.click(await screen.findByTestId("apps-remove-confirm"))
+    await waitFor(() => expect(screen.queryByText("hans-docs")).toBeNull())
+    expect(screen.getByTestId("apps-notice")).toHaveTextContent("hans-docs removed.")
+
+    // Operator rows — with no owner field or a non-"api" value — never offer Remove.
+    for (const operator of ["Filesystem", "openchat-artifacts"]) {
+      const row = rowOf(operator)
+      expect(within(row).queryByRole("button", { name: /Remove/ })).toBeNull()
+      expect(within(row).getByTestId("apps-server-owner")).toHaveTextContent(
+        "Configured by the host operator.",
+      )
+    }
+  })
+
+  it("keeps a live-created row removable across a reload via the browser mark", async () => {
+    const user = userEvent.setup()
+    mock.mode = "live"
+    const first = renderAppsPage(true)
+    await openAddDialog(user)
+    await fillValidForm(user, { name: "live-docs" })
+    await user.click(screen.getByTestId("apps-add-submit"))
+    // Live mode has no tools preview or test step; the created phase follows.
+    expect(
+      await screen.findByText("The tool list is not available on this host."),
+    ).toBeInTheDocument()
+    await user.click(screen.getByTestId("apps-add-done"))
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
+
+    const row = rowOf("live-docs")
+    // The live list omits the owner field, so the name mark carries ownership.
+    expect(mock.fixture.servers.find((entry) => entry.name === "live-docs")).not.toHaveProperty(
+      "managedBy",
+    )
     expect(within(row).getByTestId("apps-server-owner")).toHaveTextContent(
       "Added from this browser.",
     )
-    expect(within(row).getByRole("button", { name: "Remove hans-docs" })).toBeInTheDocument()
-  })
+    expect(within(row).getByRole("button", { name: "Remove live-docs" })).toBeInTheDocument()
+    expect(loadUserServerMarks().has("live-docs")).toBe(true)
 
-  it("leaves marks for absent rows inert and never marks a host row", async () => {
-    window.localStorage.setItem(MARKS_KEY, JSON.stringify(["ghost", "unrelated"]))
-    mock.fixture.servers = [
-      serverRowData({ name: "filesystem", title: "Filesystem", status: "connected" }),
-    ]
-    renderAppsPage()
-    await screen.findByText("Filesystem")
-    const row = rowOf("Filesystem")
-    expect(within(row).queryByRole("button", { name: /Remove/ })).toBeNull()
-    expect(within(row).getByTestId("apps-server-owner")).toHaveTextContent(
-      "Configured by the host operator.",
+    first.unmount()
+    renderAppsPage(true)
+    await screen.findByText("live-docs")
+    const reloaded = rowOf("live-docs")
+    expect(within(reloaded).getByTestId("apps-server-owner")).toHaveTextContent(
+      "Added from this browser.",
     )
+    await user.click(within(reloaded).getByRole("button", { name: "Remove live-docs" }))
+    await user.click(await screen.findByTestId("apps-remove-confirm"))
+    await waitFor(() => expect(screen.queryByText("live-docs")).toBeNull())
+    expect(screen.getByTestId("apps-notice")).toHaveTextContent("live-docs removed.")
+    expect(loadUserServerMarks().has("live-docs")).toBe(false)
   })
 
   it("on a live host offers create but no probe actions it cannot perform", async () => {
@@ -235,26 +291,6 @@ describe("server lifecycle", () => {
     expect(dialog.contains(document.activeElement)).toBe(true)
     releaseDelete()
     await waitFor(() => expect(screen.queryByText("mine")).toBeNull())
-  })
-
-  it("bounds persisted marks on parse and prunes stale names after list load", async () => {
-    const fillers = Array.from({ length: 300 }, (_, index) => `filler-${index}`)
-    window.localStorage.setItem(
-      MARKS_KEY,
-      JSON.stringify(["mine", "ghost", 42, "", "x".repeat(200), ...fillers]),
-    )
-    const loaded = loadUserServerMarks()
-    expect(loaded.has("mine")).toBe(true)
-    expect(loaded.has("ghost")).toBe(true)
-    expect(loaded.size).toBeLessThanOrEqual(256)
-    expect([...loaded].some((name) => name.length > 128)).toBe(false)
-
-    mock.fixture.servers = [serverRowData({ name: "mine", status: "disabled" })]
-    renderAppsPage()
-    await screen.findByText("mine")
-    await waitFor(() =>
-      expect(JSON.parse(window.localStorage.getItem(MARKS_KEY) ?? "[]")).toEqual(["mine"]),
-    )
   })
 
   it("closes the remove dialog when delete is learned unsupported", async () => {

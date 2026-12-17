@@ -52,17 +52,18 @@ once to the BFF, stored host-side, and never rendered back), previews the
 discovered tools read-only, and runs the probe test; a ready answer then
 connects, a failed one keeps the row with a fixed-code message. Rows gain
 Test/Reconnect for `failed`/`needs_auth`, Remove behind a confirmation for
-user-managed rows only (`managedBy: "api"` as reported by the host, or a
-mark for having been added from this browser — server **names only**,
-persisted in `localStorage`, added on a successful create and dropped on
-remove; Hans' inventory does not emit `managedBy` yet (hans#80), so on Hans
-the browser mark is what survives a reload. Hans and the fake also refuse
-operator-managed deletion with `409`; the live adapter deletes by name
-without an owner check, where the single-user model and the confirmation
-dialog are the mitigations. Browser-marked rows say
-"Added from this browser."; everything else — operator rows, the internal
-sidecar entries — shows the host-owner note and no Remove. The page
-re-reads after every action.
+user-managed rows only — `managedBy: "api"` as reported by the host. Hans
+v0.9.2+ and the fake emit that field for API-created servers (hans#80), so
+ownership survives a reload from the host alone there. The pinned live
+adapter's list has no owner field, so live mode still keeps a
+browser-persisted name mark (names only) across a reload until the live list
+supplies an authoritative field (#67 removes that adapter); marks are never
+consulted for Hans/fake rows. Operator rows (no field or a different value)
+and the internal sidecar entries fail closed to host-owned: owner note, no
+Remove. Hans and the fake also refuse operator-managed deletion with `409`;
+the live adapter deletes by name without an owner check, where the
+single-user model, the live-only mark and the confirmation dialog are the
+mitigations. The page re-reads after every action.
 Capability honesty follows the chat pin
 precedent: the live host (`serverMode` from `/api/info`) keeps create/
 delete but loses Test/Reconnect/tools preview, and any capability that
@@ -127,7 +128,8 @@ behind a single-use `sha256(state)` cookie binding and redirects to fixed
 `/apps` outcomes; tokens never touch the BFF or browser. The operator-owned
 `gmail-mcp`/`calendar-mcp` sidecars render as host-owned rows (owner note,
 no Remove) only when the Hans inventory reports them, and the two names are
-reserved host-owned in the UI regardless of any browser mark. Full contract
+reserved host-owned in the UI by name, independent of the owner field (even
+`managedBy: "api"`). Full contract
 and operator runbook: `docs/implementation/09-google.md`.
 
 ## Files
@@ -262,12 +264,13 @@ text.
     answer (`ready`/`needs_auth`/failed), never a client guess.
   - `disabled` → no action for an operator row, with the note that the host
     configuration owns it; a user-added row may Connect/Test/Reconnect.
-  - User-managed rows (`managedBy: "api"` from the host, or marked as added
-    from this browser — the interim for Hans, whose inventory emits no
-    `managedBy` yet; hans#80) also offer Remove behind the
-    spec-09 confirmation. Browser-marked rows carry the "Added from this
-    browser." note instead of an owner claim; every other row shows
-    "Configured by the host operator." and no Remove.
+  - User-managed rows (`managedBy: "api"` from the host) also offer Remove
+    behind the spec-09 confirmation. The host field is authoritative and
+    survives a reload on Hans v0.9.2+ and the fake; live mode keeps the
+    browser-persisted name mark until its list carries an owner field (#67).
+    Marks are ignored for Hans/fake rows. Every other row — no owner field
+    or a value other than `"api"` — shows "Configured by the host
+    operator." and no Remove.
   - Every action's accessible name carries the server name; the button is
     disabled while its request runs.
 - After an action the page re-reads `GET /api/apps` — the action endpoint
