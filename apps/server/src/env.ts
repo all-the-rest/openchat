@@ -7,6 +7,8 @@ import { loadMemoryEnv } from "./env-memory"
 import { loadWorkspaceEnv, type WorkspaceFileEnv } from "./env-workspace"
 import { loadCredentialEnv } from "./env-auth"
 import { loadHansEnv, type HansEnv } from "./env-hans"
+import { loadVapidEnv } from "./env-vapid"
+import { readCodeHostOrigin, readOpencodeUrl } from "./env-urls"
 import { readFallbackPaidTurns } from "./env-fallback"
 import { read, readBoolean, readNumber, readPort, readSecret, readTokenCap } from "./env-parse"
 import { sttModelDir } from "./models"
@@ -89,6 +91,10 @@ export interface EnvConfig extends WorkspaceFileEnv, HansEnv {
   FALLBACK_PAID_DAILY_TURNS: number
   /** Directory for the per-day usage ledger. */
   FALLBACK_USAGE_DIR: string
+  /** VAPID trio; all three or none. Never logged. */
+  VAPID_PUBLIC_KEY: string
+  VAPID_PRIVATE_KEY: string
+  VAPID_SUBJECT: string
 }
 
 export interface LoadEnvOptions {
@@ -101,7 +107,6 @@ export interface LoadEnvOptions {
 const DEFAULT_HOST = "127.0.0.1"
 const DEFAULT_PORT = 8787
 const DEFAULT_TTL_SECONDS = 604_800
-const DEFAULT_OPENCODE_URL = "http://127.0.0.1:4096"
 const DEFAULT_DICTATION_MAX_SECONDS = 120
 const DEFAULT_DICTATION_MAX_BYTES = 26_214_400
 /** Compact before the next prompt at 200k tokens unless the owner overrides it. */
@@ -115,62 +120,6 @@ const MAX_CODE_STATUS_TIMEOUT_MS = 10_000
 const MAX_CODE_TICKET_TTL_SECONDS = 60
 /** Upper bound for a single upload (route buffers audio in memory): 100 MiB. */
 const DICTATION_MAX_BYTES_CEILING = 104_857_600
-
-/**
- * Validates the upstream host URL. A typo fails the boot instead of silently
- * falling back to localhost; embedded credentials are rejected (the Basic
- * header comes from `OPENCODE_USERNAME`/`OPENCODE_PASSWORD`, never a URL).
- */
-function readOpencodeUrl(source: Record<string, string | undefined>): string {
-  const raw = read(source, "OPENCODE_URL")
-  if (!raw) return DEFAULT_OPENCODE_URL
-  let url: URL
-  try {
-    url = new URL(raw)
-  } catch {
-    throw new Error("OPENCODE_URL must be an absolute http(s) URL")
-  }
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new Error("OPENCODE_URL must use http or https")
-  }
-  if (url.username || url.password) {
-    throw new Error(
-      "OPENCODE_URL must not embed credentials; use OPENCODE_USERNAME and OPENCODE_PASSWORD",
-    )
-  }
-  // A query or fragment would be dropped by URL resolution anyway; strip the
-  // trailing slash and any search/hash so the value equals what is used.
-  const path = url.pathname.replace(/\/+$/, "")
-  return path.length > 0 ? `${url.origin}${path}` : url.origin
-}
-
-/**
- * The Code host origin is optional (empty = surface off); when set it must be
- * a bare origin (ticket audience + entry URL base). The value is never echoed.
- */
-function readCodeHostOrigin(source: Record<string, string | undefined>): string {
-  const raw = read(source, "CODE_HOST_ORIGIN")
-  if (!raw) return ""
-  let url: URL
-  try {
-    url = new URL(raw)
-  } catch {
-    throw new Error("CODE_HOST_ORIGIN must be an absolute http(s) origin")
-  }
-  if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new Error("CODE_HOST_ORIGIN must use http or https")
-  }
-  if (url.username || url.password) {
-    throw new Error("CODE_HOST_ORIGIN must not embed credentials")
-  }
-  if (url.search || url.hash) {
-    throw new Error("CODE_HOST_ORIGIN must not carry a query or fragment")
-  }
-  if (url.pathname !== "/" && url.pathname !== "") {
-    throw new Error("CODE_HOST_ORIGIN must be an origin without a path")
-  }
-  return url.origin
-}
 
 /** Reads/validates configuration; boot warnings never contain credentials. */
 export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
@@ -199,6 +148,9 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     warn("BACKEND_MODE=live without OPENCODE_PASSWORD; OpenCode will answer 401")
   }
   const hans = loadHansEnv(source, { backendMode, warn, production: productionBoot })
+  // A partial VAPID trio is a typo, never a mode. Messages name variables only;
+  // neither key nor subject may reach a log.
+  const vapid = loadVapidEnv(source)
 
   const scenarioValue = read(source, "FAKE_SCENARIO") ?? "default"
   if (!isFakeScenario(scenarioValue)) {
@@ -395,5 +347,6 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     FALLBACK_CHAIN_JSON: read(source, "FALLBACK_CHAIN_JSON") ?? "",
     FALLBACK_PAID_DAILY_TURNS: readFallbackPaidTurns(source, warn),
     FALLBACK_USAGE_DIR: read(source, "FALLBACK_USAGE_DIR") ?? join(workspaceDir, "chats", ".usage"),
+    ...vapid,
   }
 }

@@ -102,6 +102,13 @@ services:
       # existing deployment keeps its cap until the owner renames the knob.
       FALLBACK_PAID_DAILY_CAP: ${FALLBACK_PAID_DAILY_CAP:-}
       FALLBACK_USAGE_DIR: ${FALLBACK_USAGE_DIR:-/workspace/chats/.usage}
+      # Web Push (issue #76): all three values or none. A partial VAPID pair
+      # refuses boot; keys never leave the host and are never logged. Generate
+      # once with `npx web-push generate-vapid-keys` and keep them across
+      # restarts so existing subscriptions stay valid.
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
       WEB_DIST_DIR: /app/web
     volumes:
       # Read-write: the BFF is the only writer of artifact documents.

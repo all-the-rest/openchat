@@ -49,6 +49,9 @@ import { registerCodeRoutes } from "./code"
 import type { CodeProbe } from "./code"
 import { registerSearchRoute } from "./search"
 import { registerEventRoute } from "./events-route"
+import { registerPushRoutes } from "./push-routes"
+import type { PushRouteDeps } from "./push-routes"
+import type { FakePushSender, PushSender } from "./push-sender"
 import { registerFakeControlsRoutes } from "./fake-controls"
 import { registerFakeHostRoute } from "./fake-host-route"
 import type { FixedWindowThrottle, VerificationGate } from "./throttle"
@@ -119,6 +122,8 @@ export interface RouteDeps {
   events: import("./events-route").EventSource
   /** Fixed-line audit sink (Google OAuth outcomes carry no content). */
   warn?: (message: string) => void
+  /** Push surface: store, VAPID config and the injected sender. */
+  push: PushRouteDeps & { sender: PushSender; fakeSender?: FakePushSender }
 }
 
 function registerAuthRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
@@ -336,9 +341,10 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     workspace: deps.config.WORKSPACE_DIR,
   })
   registerEventRoute(app, deps)
+  registerPushRoutes(app, deps.push)
   // Fake mode only; the live adapter has no outage switch to expose.
   if (deps.config.BACKEND_MODE === "fake") {
     if (deps.backend instanceof FakeHostSwitch) registerFakeHostRoute(app, deps.backend)
-    registerFakeControlsRoutes(app, deps.backend, appsCache)
+    registerFakeControlsRoutes(app, deps.backend, appsCache, deps.push.fakeSender)
   }
 }

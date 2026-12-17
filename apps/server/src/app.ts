@@ -1,3 +1,4 @@
+import { join } from "node:path"
 import { Hono } from "hono"
 import { BackendError, HansBackend } from "@openchat/opencode"
 import type { ChatBackend } from "@openchat/opencode"
@@ -17,6 +18,11 @@ import {
   registerRequestGuards,
 } from "./middleware"
 import { PROVIDER_CONNECT_LIMIT, PROVIDER_CONNECT_WINDOW_MS } from "./providers"
+import { PushNotifier } from "./push-notifier"
+import { createPushStore, PUSH_DIR_NAME } from "./push-store"
+import type { PushStore } from "./push-store"
+import { createFakeSender, createNoopSender, createWebPushSender } from "./push-sender"
+import type { FakePushSender, PushSender } from "./push-sender"
 import { registerRoutes } from "./routes"
 import { SSE_HEARTBEAT_MS } from "./sse"
 import { FixedWindowThrottle, VerificationGate } from "./throttle"
@@ -93,6 +99,9 @@ export interface AppOptions {
   usageLedger?: UsageLedger
   /** Boot warning sink; tests capture it, production defaults to `console.warn`. */
   warn?: (message: string) => void
+  /** Push store and sender; tests point these at a temp dir / in-process sender. */
+  pushStore?: PushStore
+  pushSender?: PushSender
 }
 
 export interface AppVariables {
@@ -185,6 +194,22 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
   const observer = new FallbackObserver({ backend, engine: fallback, warn })
   observer.start()
 
+  // Push shares the server-owned event stream, so a closed browser tab does
+  // not stop notifications. Without VAPID a live host disables it honestly;
+  // fake mode gets a deterministic in-process sender for E2E.
+  const pushStore =
+    options.pushStore ??
+    createPushStore({ dir: join(config.WORKSPACE_DIR, "chats", PUSH_DIR_NAME) })
+  const fakeSender =
+    !config.VAPID_PUBLIC_KEY && config.BACKEND_MODE === "fake" ? createFakeSender() : undefined
+  const pushSender =
+    options.pushSender ??
+    (config.VAPID_PUBLIC_KEY
+      ? createWebPushSender(config)
+      : (fakeSender ?? createNoopSender()))
+  const notifier = new PushNotifier({ events: observer, store: pushStore, sender: pushSender, warn })
+  if (config.VAPID_PUBLIC_KEY || fakeSender) notifier.start()
+
   const app = new Hono<AppEnv>()
 
   app.onError((error, c) => {
@@ -252,10 +277,12 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
     ledgerError: () => fallback.ledgerError?.() === true,
     events: observer,
     warn,
+    push: { store: pushStore, vapid: config, fakeMode: config.BACKEND_MODE === "fake", sender: pushSender, fakeSender },
   })
 
   return Object.assign(app, {
     stop: () => {
+      notifier.stop()
       observer.stop()
       // The Hans adapter owns a background global-events loop outside the
       // port; shutting the app down must dispose it too (instanceof keeps

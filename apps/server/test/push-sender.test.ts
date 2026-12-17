@@ -1,0 +1,84 @@
+import { describe, expect, it } from "vitest"
+import type { PushSubscriptionRecord } from "@openchat/contracts"
+import {
+  buildPushPayload,
+  createFakeSender,
+  createWebPushSender,
+  isGoneStatus,
+  pushTag,
+  PUSH_TTL_SECONDS,
+} from "../src/push-sender"
+
+const subscription: PushSubscriptionRecord = {
+  userId: "owner",
+  endpoint: "https://push.test/a",
+  keys: { p256dh: "p", auth: "a" },
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+}
+
+describe("push payload", () => {
+  it("contains only kind, url and tag", () => {
+    const payload = buildPushPayload("turn.finished", "/c/ses_1", "ses_1:msg_1")
+    expect(Object.keys(payload).sort()).toEqual(["kind", "tag", "url"])
+    expect(payload.kind).toBe("turn.finished")
+    expect(payload.url).toBe("/c/ses_1")
+    expect(JSON.stringify(payload)).not.toContain("secret")
+  })
+
+  it("uses a stable bounded tag and collapses absolute paths to root", () => {
+    expect(pushTag("turn.finished", "ses_1:msg_1")).toBe(pushTag("turn.finished", "ses_1:msg_1"))
+    expect(pushTag("turn.finished", "ses_1:msg_1").length).toBeLessThanOrEqual(32)
+    expect(buildPushPayload("turn.finished", "https://evil.test/x", "id").url).toBe("/")
+    expect(buildPushPayload("turn.finished", "/c/ses_1?q=secret", "id").url).toBe("/")
+  })
+})
+
+describe("fake push sender", () => {
+  it("records minimal deliveries with TTL and topic and never uses the network", async () => {
+    const sender = createFakeSender()
+    const payload = buildPushPayload("automation.failed", "/tasks", "aut_1:1")
+    const result = await sender.send(subscription, payload)
+    expect(result).toEqual({ status: 201, gone: false })
+    expect(sender.sent).toEqual([{
+      userId: "owner",
+      endpoint: subscription.endpoint,
+      payload,
+      TTL: PUSH_TTL_SECONDS,
+      topic: payload.tag,
+    }])
+  })
+
+  it.each([404, 410])("reports status %i as gone", async (status) => {
+    const sender = createFakeSender()
+    sender.statuses.set(subscription.endpoint, status)
+    expect(isGoneStatus(status)).toBe(true)
+    expect(await sender.send(subscription, buildPushPayload("turn.failed", "/c/ses_1", "id")))
+      .toEqual({ status, gone: true })
+  })
+
+  it("throws on other upstream errors", async () => {
+    const sender = createFakeSender()
+    sender.statuses.set(subscription.endpoint, 500)
+    await expect(sender.send(subscription, buildPushPayload("turn.failed", "/c/ses_1", "id")))
+      .rejects.toThrow("500")
+  })
+})
+
+describe("web-push sender construction", () => {
+  it("sanitizes invalid VAPID configuration without echoing key material", () => {
+    const secret = "super-secret-private-value"
+    let message = ""
+    try {
+      createWebPushSender({
+        VAPID_SUBJECT: "mailto:owner@example.test",
+        VAPID_PUBLIC_KEY: "bad",
+        VAPID_PRIVATE_KEY: secret,
+      })
+    } catch (error) {
+      message = error instanceof Error ? error.message : String(error)
+    }
+    expect(message).toBe("VAPID configuration is invalid")
+    expect(message).not.toContain(secret)
+  })
+})

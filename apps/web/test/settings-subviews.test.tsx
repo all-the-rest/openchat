@@ -177,6 +177,7 @@ describe("settings sub-navigation (#78)", () => {
       "/settings/appearance",
       "/settings/data",
       "/settings/connectors",
+      "/settings/notifications",
     ])
     const active = links.filter((link) => link.getAttribute("aria-current") === "page")
     expect(active).toHaveLength(1)

@@ -1,0 +1,111 @@
+/**
+ * Browser-side Web Push helpers (#76).
+ *
+ * The permission dialog is only ever requested by the master toggle's click
+ * handler, never on load. Everything else is a same-origin BFF call through the
+ * existing API client. The interface is injectable so component tests can model
+ * granted/denied/unsupported browsers without a real push service.
+ */
+import type { PushPreferences, PushSubscriptionInput } from "@openchat/contracts"
+import { api } from "../api/client"
+
+export interface PushApi {
+  vapidPublicKey(): Promise<{ publicKey: string }>
+  subscribePush(subscription: PushSubscriptionInput): Promise<unknown>
+  unsubscribePush(endpoint: string): Promise<unknown>
+  pushPreferences(): Promise<PushPreferences>
+  setPushPreferences(preferences: PushPreferences): Promise<PushPreferences>
+}
+
+/** The real BFF surface; tests pass a stub with the same shape. */
+export const pushApi: PushApi = api
+
+export interface PushBrowser {
+  supported(): boolean
+  permission(): NotificationPermission
+  /** Must be called only from the toggle's click handler. */
+  requestPermission(): Promise<NotificationPermission>
+  subscribe(publicKey: string): Promise<PushSubscriptionInput>
+  currentEndpoint(): Promise<string | null>
+  unsubscribe(endpoint: string): Promise<boolean>
+}
+
+/** Converts the VAPID public key to the Uint8Array PushManager expects. */
+export function urlBase64ToUint8Array(value: string): Uint8Array<ArrayBuffer> {
+  const padding = "=".repeat((4 - (value.length % 4)) % 4)
+  const base64 = (value + padding).replace(/-/g, "+").replace(/_/g, "/")
+  const raw = atob(base64)
+  const output = new Uint8Array(new ArrayBuffer(raw.length))
+  for (let index = 0; index < raw.length; index += 1) output[index] = raw.charCodeAt(index)
+  return output
+}
+
+/** No feature detection side effects: this never prompts or subscribes. */
+export function browserPushEnv(): PushBrowser {
+  return {
+    supported() {
+      return (
+        typeof window !== "undefined" &&
+        window.isSecureContext &&
+        "serviceWorker" in navigator &&
+        "PushManager" in window &&
+        typeof Notification !== "undefined" &&
+        typeof Notification.requestPermission === "function"
+      )
+    },
+    permission() {
+      return typeof Notification === "undefined" ? "denied" : Notification.permission
+    },
+    async requestPermission() {
+      return await Notification.requestPermission()
+    },
+    async subscribe(publicKey) {
+      const registration = await navigator.serviceWorker.ready
+      const subscription = await registration.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(publicKey),
+      })
+      const value = subscription.toJSON()
+      if (!value.endpoint || !value.keys?.p256dh || !value.keys.auth) {
+        throw new Error("The browser returned an incomplete push subscription")
+      }
+      return {
+        endpoint: value.endpoint,
+        keys: { p256dh: value.keys.p256dh, auth: value.keys.auth },
+      }
+    },
+    async currentEndpoint() {
+      const registration = await navigator.serviceWorker.ready
+      const subscription = await registration.pushManager.getSubscription()
+      return subscription?.endpoint ?? null
+    },
+    async unsubscribe(endpoint) {
+      const registration = await navigator.serviceWorker.ready
+      const subscription = await registration.pushManager.getSubscription()
+      if (!subscription || subscription.endpoint !== endpoint) return false
+      return await subscription.unsubscribe()
+    },
+  }
+}
+
+/** Read-only load state; callers must not infer a granted permission from it. */
+export interface PushLoadState {
+  supported: boolean
+  permission: NotificationPermission
+  publicKey: string
+  preferences: PushPreferences | null
+}
+
+export async function loadPushState(client: PushApi, browser: PushBrowser): Promise<PushLoadState> {
+  const supported = browser.supported()
+  const [key, preferences] = await Promise.all([
+    client.vapidPublicKey().catch(() => ({ publicKey: "" })),
+    client.pushPreferences().catch(() => null),
+  ])
+  return {
+    supported,
+    permission: supported ? browser.permission() : "denied",
+    publicKey: key.publicKey,
+    preferences,
+  }
+}

@@ -213,6 +213,11 @@ msgid "firstRun.stepDetails"
 msgstr "2. Enter the provider details"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "notifications.turnsDescription"
+msgstr "A chat turn finishes or fails, even with the page closed."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
 msgid "update.title"
 msgstr "A new version is available"
@@ -226,6 +231,11 @@ msgstr "A read tool set to ask still needs approval before it runs."
 #: src/i18n/messages/approvals.ts
 msgid "approvals.handoffsBody"
 msgstr "A rule can hand a matching action to you instead of running it. The action was not executed; mark the handoff handled once you have dealt with it."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "notifications.automationsDescription"
+msgstr "A scheduled automation run finishes or fails."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
@@ -483,6 +493,11 @@ msgid "memory.prune.reason.alreadyDeleted"
 msgstr "Already deleted"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "notifications.permissionsDescription"
+msgstr "An agent asks you to approve an action."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "images.emptyBody"
 msgstr "An image appears here once the agent writes one."
@@ -546,6 +561,11 @@ msgstr "Apply prune…"
 #: src/i18n/messages/memory.ts
 msgid "memory.prune.applyWarning"
 msgstr "Applying removes every prune candidate ({count, plural, one {# fact} other {# facts}}), including any beyond the listed preview. Without a byte budget, rows become deleted tombstones; this action cannot be undone here."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "push.title.permission.requested"
+msgstr "Approval requested"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
@@ -736,6 +756,21 @@ msgstr "Auto (follow system)"
 #: src/i18n/messages/chat.ts
 msgid "chat.compactionAuto"
 msgstr "Automatic"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "push.title.automation.failed"
+msgstr "Automation failed"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "push.title.automation.finished"
+msgstr "Automation finished"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "notifications.automations"
+msgstr "Automations"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
@@ -1058,6 +1093,16 @@ msgid "chat.transcript"
 msgstr "Chat transcript"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "push.title.turn.failed"
+msgstr "Chat turn failed"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "push.title.turn.finished"
+msgstr "Chat turn finished"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "session.unarchiveDone"
 msgstr "Chat unarchived."
@@ -1116,6 +1161,11 @@ msgstr "Choose a valid value for {field}."
 #: src/i18n/messages/chat.ts
 msgid "chat.formChooseOption"
 msgstr "Choose an option"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "notifications.description"
+msgstr "Choose which finished events reach this device."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -2138,6 +2188,11 @@ msgid "artifacts.exitPresent"
 msgstr "Exit present"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.requestExpired"
+msgstr "Expired"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.status.expired"
 msgstr "Expired"
@@ -2151,6 +2206,11 @@ msgstr "Expired"
 #: src/i18n/messages/memory.ts
 msgid "memory.col.expires"
 msgstr "Expires"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.requestExpires"
+msgstr "Expires {left}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -2271,6 +2331,16 @@ msgstr "Filter chats by title"
 #: src/i18n/messages/memory.ts
 msgid "memory.filter.legend"
 msgstr "Filter facts"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "notifications.masterDescription"
+msgstr "Finished or failed turns, automation results and permission requests."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "notifications.turns"
+msgstr "Finished turns"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -3183,29 +3253,39 @@ msgid "memory.ownNotes.body"
 msgstr "Notes the agent keeps for itself are stamped as own notes and listed in their own section below. They are not injected into the chat memory index; full Companion isolation of the agent tool waits for #69."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/memory.ts
-msgid "memory.filter.scopeLabel"
-msgstr "Scope"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/memory.ts
-msgid "memory.scope.own"
-msgstr "Own note"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/memory.ts
-msgid "memory.scope.shared"
-msgstr "Shared"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
 msgid "approvals.emptyTitle"
 msgstr "Nothing is waiting"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "notifications.loadFailed"
+msgstr "Notification settings could not be loaded."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "notifications.title"
+msgstr "Notifications"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "notifications.backgroundHint"
+msgstr "Notifications arrive in the installed PWA or a backgrounded tab. Message content never appears in a notification."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "notifications.error"
+msgstr "Notifications could not be updated. Nothing was changed."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.trust.observed"
 msgstr "Observed"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "notifications.off"
+msgstr "Off"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -3216,6 +3296,11 @@ msgstr "Off"
 #: src/i18n/messages/code.ts
 msgid "code.state.offline"
 msgstr "Offline"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "notifications.on"
+msgstr "On"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -3444,6 +3529,11 @@ msgstr "Overview"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
+msgid "memory.scope.own"
+msgstr "Own note"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
 msgid "memory.actor.owner"
 msgstr "Owner"
 
@@ -3568,6 +3658,11 @@ msgid "apps.toolPermission"
 msgstr "Permission for {tool}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "notifications.permissions"
+msgstr "Permission requests"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.permissionTitle"
 msgstr "Permission required"
@@ -3681,6 +3776,11 @@ msgstr "Prune preview"
 #: src/i18n/messages/memory.ts
 msgid "memory.prune.announced"
 msgstr "Prune preview finished: {count, plural, one {# candidate} other {# candidates}}."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "notifications.master"
+msgstr "Push notifications"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -3928,6 +4028,11 @@ msgid "render.mermaidLoading"
 msgstr "Rendering diagram…"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.requestAge"
+msgstr "Requested {age}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
 msgid "dictation.requesting"
 msgstr "Requesting microphone…"
@@ -3986,6 +4091,11 @@ msgstr "Resume {title}"
 #: src/i18n/messages/chat.ts
 msgid "chat.resume"
 msgstr "Resume chat"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "notifications.retry"
+msgstr "Retry"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
@@ -4213,6 +4323,11 @@ msgid "tasks.schedules"
 msgstr "Schedules"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.filter.scopeLabel"
+msgstr "Scope"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
 msgid "pwa.shortcutSearch"
 msgstr "Search"
@@ -4391,6 +4506,11 @@ msgstr "Settings"
 #: src/i18n/messages/shell.ts
 msgid "nav.settings"
 msgstr "Settings"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.scope.shared"
+msgstr "Shared"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -5478,6 +5598,11 @@ msgid "dictation.error.unsupported"
 msgstr "This browser cannot record audio in a format the service accepts. Try a different browser."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "notifications.unsupported"
+msgstr "This browser or connection cannot receive push notifications (a secure context, service worker and Push API are required)."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.pauseComposerHint"
 msgstr "This chat is paused. Resume it from the chat menu to send messages."
@@ -5531,6 +5656,11 @@ msgstr "This form is no longer open."
 #: src/i18n/messages/tasks.ts
 msgid "tasks.runs.unsupported"
 msgstr "This host does not keep run history."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "notifications.notConfigured"
+msgstr "This host has no push configuration. Ask the operator to set up VAPID keys."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -5863,6 +5993,11 @@ msgid "session.untitled"
 msgstr "Untitled"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "notifications.pending"
+msgstr "Updating…"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "composer.attachmentFailed"
 msgstr "Upload failed."
@@ -6078,6 +6213,11 @@ msgid "chat.youSaid"
 msgstr "You said"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "notifications.denied"
+msgstr "Your browser blocks notifications for this site. Allow them in the browser's site settings, then turn this back on."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.sendFailed"
 msgstr "Your message could not be sent."
@@ -6091,18 +6231,3 @@ msgstr "Your message is queued until the current run finishes."
 #: src/i18n/messages/apps.ts
 msgid "apps.error.sessionExpired"
 msgstr "Your session has expired. Sign in again."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/approvals.ts
-msgid "approvals.requestAge"
-msgstr "Requested {age}"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/approvals.ts
-msgid "approvals.requestExpires"
-msgstr "Expires {left}"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/approvals.ts
-msgid "approvals.requestExpired"
-msgstr "Expired"

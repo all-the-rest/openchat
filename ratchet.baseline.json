@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3066,
-      "reason": "#101 review round adds 4 declared tests: cross-scope dedupe and confirm-only PATCH (server scope), own-notes index exclusion (server injection), effective status (web scope page). Base value 3062 is wave 1's reason."
+      "value": 3121,
+      "reason": "#76 adds 55 declared tests across the server push suites, the web push client/settings/service-worker tests and the notifications E2E spec. Base value 3066 is #101's reason."
     },
     "ui-review-blockers": {
       "value": 0

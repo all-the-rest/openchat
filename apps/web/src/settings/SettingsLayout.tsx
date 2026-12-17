@@ -9,7 +9,7 @@ interface Section {
   end?: boolean
 }
 
-/** The five MV-01 sub-views plus the settings overview (#78). */
+/** The settings sub-views (MV-01 plus notifications, #76) and the overview (#78). */
 export const SETTINGS_SECTIONS: readonly Section[] = [
   { to: "/settings", label: "settings.navOverview", end: true },
   { to: "/settings/models", label: "settings.navModels" },
@@ -17,6 +17,7 @@ export const SETTINGS_SECTIONS: readonly Section[] = [
   { to: "/settings/appearance", label: "settings.navAppearance" },
   { to: "/settings/data", label: "settings.navData" },
   { to: "/settings/connectors", label: "settings.navConnectors" },
+  { to: "/settings/notifications", label: "notifications.title" },
 ]
 
 const LINK =

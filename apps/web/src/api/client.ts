@@ -14,6 +14,9 @@ import type {
   CreateSessionRequest,
   FallbackStatusResponse,
   FormAnswer,
+  PushPreferences,
+  PushPublicKeyResponse,
+  PushSubscriptionInput,
   FormRequest,
   InboxEntry,
   InfoResponse,
@@ -85,6 +88,42 @@ export const api = {
   /** The enforced fallback chain, paid-turn cap and today's counters. */
   fallback(): Promise<FallbackStatusResponse> {
     return request<FallbackStatusResponse>("/api/fallback")
+  },
+
+  /**
+   * VAPID public key for `pushManager.subscribe`. Empty means the host has no
+   * VAPID configuration; the settings page then explains push is unavailable.
+   */
+  vapidPublicKey(): Promise<PushPublicKeyResponse> {
+    return request<PushPublicKeyResponse>("/api/push/vapid-public-key")
+  },
+
+  /** Registers one device subscription; repeated endpoints are deduped server-side. */
+  subscribePush(subscription: PushSubscriptionInput): Promise<{ ok: boolean }> {
+    return request<{ ok: boolean }>("/api/push/subscriptions", {
+      method: "POST",
+      body: JSON.stringify(subscription),
+    })
+  },
+
+  /** Removes one device subscription by its endpoint. */
+  unsubscribePush(endpoint: string): Promise<{ ok: boolean }> {
+    return request<{ ok: boolean }>("/api/push/subscriptions", {
+      method: "DELETE",
+      body: JSON.stringify({ endpoint }),
+    })
+  },
+
+  /** Master and category preferences, stored server-side per authenticated user. */
+  pushPreferences(): Promise<PushPreferences> {
+    return request<PushPreferences>("/api/push/preferences")
+  },
+
+  setPushPreferences(preferences: PushPreferences): Promise<PushPreferences> {
+    return request<PushPreferences>("/api/push/preferences", {
+      method: "PUT",
+      body: JSON.stringify(preferences),
+    })
   },
 
   /** Chat model catalogue; an empty list means the picker stays hidden. */
