@@ -342,9 +342,9 @@ describe("HansBackend schedules on automations", () => {
     })
   })
 
-  it("maps disabled automations (403) to unsupported", async () => {
+  it("maps only the tagged disabled-automations 403 to unsupported", async () => {
     const { backend } = hansBackend(() =>
-      jsonResponse({ _tag: "ForbiddenError", message: "automations are disabled" }, 403),
+      jsonResponse({ _tag: "AutomationsDisabled", message: "automations are disabled" }, 403),
     )
     const error = await rejectsWith(backend.listSchedules("s1"), "unsupported")
     expect(error.message).toBe("Hans automations are disabled")
@@ -352,5 +352,12 @@ describe("HansBackend schedules on automations", () => {
       backend.createSchedule({ sessionID: "s1", prompt: "x", ends: { after: "1 hour" } }),
       "unsupported",
     )
+
+    // Any other 403 stays an authentication/authorization failure instead of
+    // being mislabelled as a disabled feature.
+    const { backend: forbidden } = hansBackend(() =>
+      jsonResponse({ _tag: "ForbiddenError", message: "admin role required" }, 403),
+    )
+    await rejectsWith(forbidden.listSchedules("s1"), "unavailable")
   })
 })

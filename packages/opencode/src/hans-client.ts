@@ -14,10 +14,13 @@ import {
 /** A Hans HTTP failure that still carries the status for per-route mapping. */
 export class HansHttpError extends BackendError {
   readonly status: number
+  /** Bounded, sanitized host `_tag` from the error body when it was a string. */
+  readonly tag: string | undefined
 
-  constructor(code: BackendErrorCode, message: string, status: number) {
+  constructor(code: BackendErrorCode, message: string, status: number, tag?: string) {
     super(code, message)
     this.status = status
+    this.tag = tag
   }
 }
 
@@ -42,16 +45,18 @@ export function mapHans403(
 }
 
 /**
- * Runs one automations call, remapping a Hans 403 to the shared
- * `unsupported` "automations are disabled" error every schedule/run surface
- * has always answered. Any other failure propagates unchanged.
+ * Runs one automations call. Only a Hans 403 tagged `_tag:
+ * "AutomationsDisabled"` becomes the shared `unsupported` error; any other
+ * 403 (for example a non-admin service user) and every other failure
+ * propagate unchanged instead of being mislabelled as a disabled feature.
  */
 export async function callHansAutomation<T>(run: () => Promise<T>): Promise<T> {
   try {
     return await run()
   } catch (error) {
-    const mapped = mapHans403(error, "unsupported", "Hans automations are disabled")
-    if (mapped) throw mapped
+    if (isHansForbidden403(error) && error.tag === "AutomationsDisabled") {
+      throw new BackendError("unsupported", "Hans automations are disabled")
+    }
     throw error
   }
 }
@@ -293,6 +298,7 @@ export class HansClient {
     signal?: AbortSignal,
   ): Promise<HansHttpError> {
     let message: string | undefined
+    let tag: string | undefined
     let text: string | undefined
     try {
       text = await readCappedText(
@@ -315,6 +321,11 @@ export class HansClient {
             // bound codepoints so an astral character is never split.
             message = truncateChars(this.sanitize(value), MAX_UPSTREAM_MESSAGE_CHARS)
           }
+          // Only the 403 policy reads the tag; bounded like every host string.
+          const rawTag = (parsed as Record<string, unknown>)._tag
+          if (typeof rawTag === "string" && rawTag.trim().length > 0) {
+            tag = truncateChars(this.sanitize(rawTag), 64)
+          }
         }
       } catch {
         message = undefined
@@ -333,6 +344,7 @@ export class HansClient {
         "unavailable",
         "Hans backend authentication failed",
         status,
+        tag,
       )
     }
     if (status === 404) {

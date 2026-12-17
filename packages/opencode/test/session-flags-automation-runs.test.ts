@@ -280,9 +280,9 @@ describe("hans automation runs (#77)", () => {
     expect(calls).toHaveLength(0)
   })
 
-  it("maps disabled automations to unsupported and unknown ones to not_found", async () => {
+  it("maps tagged disabled automations to unsupported and unknown ones to not_found", async () => {
     const disabled = hansBackend(() =>
-      jsonResponse({ _tag: "ForbiddenError", message: "automations are disabled" }, 403),
+      jsonResponse({ _tag: "AutomationsDisabled", message: "automations are disabled" }, 403),
     )
     const error = await rejectsWith(disabled.backend.listAutomationRuns("aut-1"), "unsupported")
     expect(error.message).toContain("disabled")

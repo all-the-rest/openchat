@@ -22,11 +22,11 @@ The deployment pin is Hans **v0.11.0** (`compose.hans.yaml` default
 `HANS_IMAGE`), and it is always raised to the latest release (owner
 decision 2026-12-17) with a config-migration review. Host surfaces this
 adapter does not yet consume remain documented follow-ups at their sites
-below: the central `_tag` error taxonomy with a distinct
-`AutomationsDisabled` 403 (hans#72; the client still keys on HTTP status
-and drops `_tag`) and `session.updated` changed values (hans#73).
-Inventory `managedBy` (hans#80) is consumed: the adapter maps it and the UI
-uses it as its ownership signal. v0.10.0 brought IANA timezones (hans#81),
+below: `session.updated` changed values (hans#73). The central `_tag`
+taxonomy (hans#72) is consumed only where it adds information beyond the
+HTTP status: a 403 tagged `AutomationsDisabled` maps to `unsupported`,
+every other tag duplicates the status. Inventory `managedBy` (hans#80) is
+consumed: the adapter maps it and the UI uses it as its ownership signal. v0.10.0 brought IANA timezones (hans#81),
 the attachments control
 plane, the sandboxed stdio MCP pool, retention and the browser
 sandbox/tools; v0.11.0 adds fail-closed config hot-reload and per-step
@@ -134,9 +134,9 @@ Every method either maps to a Hans endpoint, returns an explicit empty list or
 | `compact` | `POST /api/sessions/:id/compact` | Body maps `id` → `idempotencyKey` and forwards `reason`; `waitMs` is dropped because Hans compacts synchronously and returns the terminal outcome; 200/201 `{status:"compacted",id,summary}` → `{status:"ended",id,summary?}` (id/summary sanitized); 409 → `conflict`, 404 → `not_found`, 400 (including `nothing to compact`) → `invalid`; malformed success → `unavailable` (hans#54) |
 | `listSchedules` | `GET /api/automations` | Prompt automations whose `automationSessionLinks` include the requested session (`sessionId` or `action.to.session`); returned `sessionID` is the requested session; concurrent list reads share one in-flight request until settled |
 | `createSchedule` | `POST /api/automations` | `ends` resolved with `scheduleEndsMillis` into `trigger: {type:"at", at}` plus prompt action |
-| `pauseSchedule` / `resumeSchedule` | `POST /api/automations/:id/pause\|resume` | Mapped automation; 403 "automations are disabled" becomes `unsupported` |
+| `pauseSchedule` / `resumeSchedule` | `POST /api/automations/:id/pause\|resume` | Mapped automation; a 403 tagged `AutomationsDisabled` becomes `unsupported` (any other 403 stays `unavailable`) |
 | `deleteSchedule` | `DELETE /api/automations/:id` | 200 `{ok:true}` |
-| `listAutomationRuns` | `GET /api/automations/:id/runs?limit=` | Newest first; `limit` defaults to 20 and is clamped to 1–100 before sending (above-cap clamps, invalid never sent); maps each row (`id` stringified, sanitized/bounded strings, absent `output`/`error`/`messageID` previews stay `null`, rows without a usable `id`/`automationId` skipped); 403 disabled → `unsupported`, unknown automation → `not_found`; implemented on `HansPhase3Surface` with normalizers in `hans-schedules.ts` (OpenChat #77 backend; the history view is a later UI wave) |
+| `listAutomationRuns` | `GET /api/automations/:id/runs?limit=` | Newest first; `limit` defaults to 20 and is clamped to 1–100 before sending (above-cap clamps, invalid never sent); maps each row (`id` stringified, sanitized/bounded strings, absent `output`/`error`/`messageID` previews stay `null`, rows without a usable `id`/`automationId` skipped); 403 tagged `AutomationsDisabled` → `unsupported` (other 403s stay `unavailable`), unknown automation → `not_found`; implemented on `HansPhase3Surface` with normalizers in `hans-schedules.ts` (OpenChat #77 backend; the history view is a later UI wave) |
 | `listJobs` | `GET /api/jobs?limit=200` | Maps `shell`/`subagent`/`image` kinds and `running`/`finished`->completed/`failed`->error; `turn`/`automation` rows skipped (contract has no matching kind); `sessionId:null` becomes `""` |
 | `listWorktrees` / `createWorktree` / `removeWorktree` | `GET/POST/DELETE /api/worktrees` | Hans relative paths become absolute contract `directory` and are converted back for delete; create forwards `branch`/`from` and rejects `name` as `unsupported` (hans#59); dirty 409 without `force` maps to `WorktreeDirtyError` |
 | `listInbox` / `cancelQueued` | `GET /api/sessions/:id/inbox`; `DELETE /api/sessions/:id/inbox/:entryId` | List maps `data[]` (`id`,`text`,`model`,`createdAt`) to `InboxEntry` (`kind:"user"`, `delivery:"queue"`, sanitized bounded text/ids, model dropped, malformed rows skipped); cancel maps 200 `{cancelled:true}` to `void`, 404 → `not_found`; entry ids are the ids returned by queued prompts (hans#57) |
@@ -514,7 +514,7 @@ snapshot/reload, as with any missed push.
 | 404 | `not_found` |
 | 400 | `invalid` with sanitized Hans message (capped at 300 characters after sanitizing; error bodies are read under a 64 KiB cap) |
 | 409 | `conflict` (dirty worktree remove becomes `WorktreeDirtyError`) |
-| automations 403 (disabled) | `unsupported` |
+| automations 403 tagged `AutomationsDisabled` | `unsupported` (any other 403 stays `unavailable`) |
 | admin providers GET 403 (`listProviders`) | `[]` (surface hidden) |
 | admin providers key PUT 403 / MCP toggle, create/test/reconnect/delete and per-tool mutation/run 403 | `unsupported` (admin service user required) |
 
