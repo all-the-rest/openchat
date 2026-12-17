@@ -266,7 +266,7 @@ describe("HansBackend schedules on automations", () => {
             {
               ...AUTOMATION,
               id: "rec",
-              tz: "+02:00",
+              tz: "America/Argentina/Buenos_Aires",
               trigger: { type: "every", seconds: 3600 },
               nextDueAt: 4_600_000,
               expiresAt: 9_000_000,
@@ -288,7 +288,7 @@ describe("HansBackend schedules on automations", () => {
 
     const listed = await backend.listSchedules("s1")
     expect(listed[0]).toMatchObject({
-      id: "rec", timezone: "+02:00", triggerKind: "every", triggerDetail: "3600s", endsAt: 9_000_000,
+      id: "rec", timezone: "America/Argentina/Buenos_Aires", triggerKind: "every", triggerDetail: "3600s", endsAt: 9_000_000,
     })
     expect(listed[1]).toMatchObject({
       id: "evt", triggerKind: "event", triggerDetail: "web:ping",
@@ -319,6 +319,17 @@ describe("HansBackend schedules on automations", () => {
     ).at(-1)?.body).toMatchObject({
       trigger: { type: "cron", expr: "0 9 * * 1-5" },
       tz: "UTC",
+    })
+
+    // DST-aware IANA names are forwarded verbatim; the host resolves them.
+    await backend.createSchedule({
+      sessionID: "s1", prompt: "Vienna weekday", cron: "0 9 * * 1-5", timezone: "Europe/Vienna",
+    })
+    expect(calls.filter(
+      (call) => call.method === "POST" && call.url.endsWith("/api/automations"),
+    ).at(-1)?.body).toMatchObject({
+      trigger: { type: "cron", expr: "0 9 * * 1-5" },
+      tz: "Europe/Vienna",
     })
 
     await backend.createSchedule({

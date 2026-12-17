@@ -126,6 +126,14 @@ describe("live schedule mapping", () => {
     expect(row).toEqual(expected)
   })
 
+  it("keeps a long IANA timezone verbatim", () => {
+    const row = normalizeSchedule({
+      ...HOST_SCHEDULE,
+      tz: "America/Argentina/Buenos_Aires",
+    } as unknown as ScheduleInfo)
+    expect(row.timezone).toBe("America/Argentina/Buenos_Aires")
+  })
+
   it("keeps a prompt excerpt when the host left the schedule unnamed", () => {
     const row = normalizeSchedule({ ...HOST_SCHEDULE, name: undefined } as unknown as ScheduleInfo)
     expect(row.title).toBe("Summarise the week")

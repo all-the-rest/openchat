@@ -41,6 +41,27 @@ describe("schedule form timings", () => {
     })
   })
 
+  it("creates a recurring schedule with an IANA timezone and forwards it to the API", async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByTestId("tasks-create-form")
+
+    await user.type(screen.getByTestId("tasks-create-prompt"), "Weekday check")
+    await user.click(screen.getByTestId("tasks-create-mode-cron"))
+    await user.clear(screen.getByTestId("tasks-create-cron"))
+    await user.type(screen.getByTestId("tasks-create-cron"), "0 9 * * 1-5")
+    await user.type(screen.getByTestId("tasks-create-timezone"), "Europe/Vienna")
+    await user.click(screen.getByTestId("tasks-create-submit"))
+
+    await waitFor(() => expect(screen.getByTestId("tasks-create-notice")).toHaveTextContent(/Schedule created/))
+    expect(screen.getByTestId("tasks-create-notice")).toHaveTextContent(/Timezone Europe\/Vienna/)
+    expect(activityState.createdBodies[0]).toMatchObject({
+      prompt: "Weekday check",
+      cron: "0 9 * * 1-5",
+      timezone: "Europe/Vienna",
+    })
+  })
+
   it("lists watched events before an event schedule can be created", async () => {
     const user = userEvent.setup()
     renderPage()

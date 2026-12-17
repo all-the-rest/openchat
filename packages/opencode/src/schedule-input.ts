@@ -17,7 +17,7 @@ export interface CreateScheduleInput {
   cron?: string
   /** Event timing: run when one named push event arrives on one MCP server. */
   event?: { server: string; event: string }
-  /** `UTC` or a fixed `±HH:MM` offset; adapters that cannot honor it reject. */
+  /** `UTC`, a fixed `±HH:MM` offset or an IANA name (e.g. `Europe/Vienna`); adapters that cannot honor it reject. */
   timezone?: string
   /** Stop instant for `every`/`cron` schedules (Hans `expires`, live `ends.at`). */
   endDate?: string

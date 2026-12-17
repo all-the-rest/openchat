@@ -10,7 +10,7 @@ Contracts: `packages/contracts/src/tasks.ts`, `packages/contracts/src/apps.ts`
 | Surface | Contract / port | BFF | Hans (verified in `/projects/hans`, read-only) | Fake | Live (OpenCode 2.3.0 SDK) |
 | --- | --- | --- | --- | --- | --- |
 | Schedules | `Schedule` + `list/create/pause/resume/deleteSchedule`, `listAutomationRuns` | `/api/sessions/:id/schedules`, `/api/schedules/:id[/pause\|resume\|runs]` | `GET/POST /api/automations`, `POST …/pause\|resume`, `DELETE`, `GET …/runs`, `POST …/run` (`automation_http.rs`). Trigger `{at\|every(seconds)\|cron(expr)\|event{server,event}}`, top-level `tz`, `expires`, prompt action target `action.to.session` (`automations.rs::prepare`, `cron.rs`) | `FakeTaskStore`, one-shot derived fire time; runs synthetic (`fake-tasks.ts`) | `experimental.schedule.*`: `when in\|at\|every\|cron` each with optional `tz`, `ends{after,at,times}`; no run history → `501` |
-| Create fields | `prompt` + exactly one timing (`ends`/`every`/`cron`/`event`), optional `timezone`, `endDate` (recurring only). Contract validation mirrors Hans bounds (fix round): cron per-field ranges (0–59, 0–23, 1–31, 1–12, 0–7), steps ≥ 1, no empty list entries, `lo ≤ hi`; `every` ≥ 60 s (Hans' default `minIntervalSecs`, host-configurable backstop); `at`/`endDate` must be in the future. No-slot cron (e.g. Feb 30) is syntactically in bounds and still fails host-side — the host remains the backstop there | `createScheduleRequestSchema` | as above; `tz` accepts only `UTC`/`±HH:MM` — IANA names are rejected host-side by design (`cron.rs::parse_tz`, test asserts `Europe/Berlin` errors) | consumes the same contract schema, so the fake rejects the same invalid bodies (pinned); `every` derives `nextRunAt`, cron/event honestly none (fake never fires) | maps `every/cron/tz/endDate`; `event` throws `unsupported` before any request |
+| Create fields | `prompt` + exactly one timing (`ends`/`every`/`cron`/`event`), optional `timezone`, `endDate` (recurring only). Contract validation mirrors Hans bounds (fix round): cron per-field ranges (0–59, 0–23, 1–31, 1–12, 0–7), steps ≥ 1, no empty list entries, `lo ≤ hi`; `every` ≥ 60 s (Hans' default `minIntervalSecs`, host-configurable backstop); `at`/`endDate` must be in the future. No-slot cron (e.g. Feb 30) is syntactically in bounds and still fails host-side — the host remains the backstop there | `createScheduleRequestSchema` | as above; `tz` accepts `UTC`, fixed offsets and DST-aware IANA names (hans#81 / `chrono-tz`), forwarded verbatim — only zone existence is a host-side backstop | consumes the same contract schema, so the fake rejects the same invalid bodies (pinned); `every` derives `nextRunAt`, cron/event honestly none (fake never fires) | maps `every/cron/tz/endDate`; `event` throws `unsupported` before any request |
 | Jobs | `BackgroundJob{id,sessionID,childSessionID?,kind shell\|subagent\|image,status running\|completed\|error\|cancelled,title?,started,finished?}` + `listJobs()`. Steer/redirect require a positive `childSessionID` (fix round): Hans sets it from the job's own `session_id` (the child), live maps it and drops blanks | `GET /api/jobs` | `GET /api/jobs?limit=` (`jobs_http.rs`, **GET only** — no stop endpoint). Rows: `turn` (depth 0) and `subagent` (depth>0, `session_id` = the child session, label = agent id only, `agent.rs::job_begin`); automation runs register `shell`/`automation` rows. **No error text, timeline, files or result fields exist.** | seeded via `seedJobs` or `POST /api/__fake/job` (fake mode only) | `experimental.job.list()`; subagent rows carry `childSessionID` (now mapped), shell/image payloads stay adapter-side |
 | Stop-task | — (no port method; per-session `interrupt(sessionID)`) | `POST /api/sessions/:id/interrupt` | `POST /api/sessions/:id/interrupt` cancels that session's turn flag | flips the fake run state | session interrupt endpoint |
 | Redirect | — (`prompt(sessionID, {delivery:"queue"})`) | `POST /api/sessions/:id/prompt` | queued prompt behind an active run forwards `delivery:"queue"` (hans#57) | accepts queued prompts | prompt endpoint |
@@ -104,10 +104,11 @@ deferred below, never faked.
   submit stays enabled for invalid-but-filled states and is disabled only
   structurally (no session / no event picked, with a helper text naming
   the reason). Timezone and end
-  date fields appear for recurring timings: timezone is `UTC` or a fixed
-  `±HH:MM` offset (the contract restricts timezone to those spellings —
-  Hans enforces the same host-side, live forwards them through `tz` — and
-  the hint says named zones are not accepted here; a Hans `every` row's
+  date fields appear for recurring timings: timezone is `UTC`, a fixed
+  `±HH:MM` offset or a DST-aware IANA name such as `Europe/Vienna` (the
+  contract checks only the shape, up to 64 chars; Hans resolves zone
+  existence via `chrono-tz` and both adapters forward `tz` verbatim —
+  the hint lists all three forms; a Hans `every` row's
   detail renders host-derived as raw seconds, e.g. `3600s`);
   the session select is labelled *Destination conversation* because both
   hosts deliver results into that session (`action.to.session` / schedule
@@ -145,6 +146,12 @@ deferred below, never faked.
   schedule-created event type in the contract), so no card is faked;
   surfacing one needs a backend transcript/event surface first.
 
+- **IANA timezones are supported** (hans#81, closed; Hans v0.10.0, resolved
+  here via the v0.11.0 pin in #66): the contract accepts `UTC`, fixed
+  offsets and bounded IANA shapes; Hans resolves zone existence (DST-aware,
+  `chrono-tz`) and both adapters forward `tz` verbatim. The create-form hint
+  and error name all three spellings.
+
 ## Deferrals (issue #72 stays open for these)
 
 - **Agent-profile seat + badge**: blocked on #69 (after the #68 spec slice).
@@ -153,10 +160,6 @@ deferred below, never faked.
   automations: create/pause/resume/delete/run only; SDK: create/list/get/
   pause/resume/delete). Pause/resume/delete cover today's lifecycle; edit
   needs a host surface first.
-- **IANA timezone names**: Hans accepts only `UTC`/`±HH:MM` by design
-  (`cron.rs`). Candidate Hans issue (orchestrator files; not filed here):
-  “feat(automations): IANA timezone support (DST-aware) for cron/every
-  triggers — today only UTC and fixed ±HH:MM offsets parse (`cron.rs::parse_tz`)”.
 - **Notification rule** (“silent routine progress, interrupt only on
   deadline-risk”): no field on Hans automations or the SDK schedule create;
   output goes to the destination conversation (and the global
@@ -244,7 +247,7 @@ file-length count stays at 0 (extracted helpers in new files:
 `schedule-validation.ts`, plus test splits `tasks-activity-harness.tsx`,
 `tasks-schedule-form.test.tsx`, `fake-tasks-store.test.ts`).
 
-Backend: contract schema (every/cron/event accept; two timings, IANA/bad
+Backend: contract schema (every/cron/event accept; two timings, malformed IANA/bad offset
 timezone, endDate misuse, bad cron reject; fix round: cron field bounds/
 steps/lists/ranges, every ≥ 1 minute, past `at`/`endDate` reject,
 injected-now future checks, Feb-30 contract-accepts/host-backstop pin),

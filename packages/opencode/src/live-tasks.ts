@@ -76,7 +76,7 @@ export function normalizeSchedule(info: ScheduleInfo): Schedule {
     created: epoch(info.time?.created) ?? 0,
     updated: epoch(info.time?.updated) ?? 0,
   }
-  const timezone = text(info.tz, 16)
+  const timezone = text(info.tz, 64)
   if (timezone !== undefined) schedule.timezone = timezone
   const whenType = (info.when as { type?: unknown } | undefined)?.type
   if (whenType === "every" || whenType === "cron") {

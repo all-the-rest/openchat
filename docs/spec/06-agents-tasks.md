@@ -124,9 +124,10 @@ read the same underlying jobs/activity data through the backend port.
 
 - Create: prompt/instructions, destination conversation, timing (once,
   interval, cron, or a named MCP push event where the host supports event
-  triggers). Timezone accepts `UTC` or a fixed offset (named zones are not
-  accepted; Hans rejects them host-side); notification rules and schedule
-  editing have no host surface today and are deferred in
+  triggers). Timezone accepts `UTC`, a fixed offset, or an IANA name such as
+  `Europe/Vienna` (Hans resolves IANA zones DST-aware and validates that the
+  zone exists host-side); notification rules and schedule editing have no
+  host surface today and are deferred in
   `docs/implementation/40-activity-scheduled.md`, never faked.
 - Pause and resume without deleting history; deleting is a separate,
   confirmed act.

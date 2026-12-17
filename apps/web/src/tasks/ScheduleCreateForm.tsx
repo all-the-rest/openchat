@@ -32,7 +32,7 @@ interface ScheduleCreateFormProps {
 
 /**
  * The schedule create form (#72 timings): once/every/cron fire on the server
- * with an optional fixed-offset timezone and end date; event schedules pick
+ * with an optional UTC/fixed-offset/IANA timezone and end date; event schedules pick
  * a watched MCP push event from discovery before they can be created —
  * listing events never starts monitoring.
  */

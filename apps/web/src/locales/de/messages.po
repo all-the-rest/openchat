@@ -2110,7 +2110,7 @@ msgstr "Gib den Token- oder Header-Wert ein."
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.errorTimezone"
-msgstr "Gib UTC oder einen festen Versatz wie +02:00 ein."
+msgstr "Gib UTC, einen festen Versatz wie +02:00 oder einen IANA-Namen wie Europe/Vienna ein."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -6065,7 +6065,7 @@ msgstr "Benutzername"
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.timezoneHint"
-msgstr "UTC oder ein fester Versatz wie +02:00. Benannte Zonen werden hier nicht akzeptiert."
+msgstr "UTC, ein fester Versatz wie +02:00 oder ein IANA-Name wie Europe/Vienna."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts

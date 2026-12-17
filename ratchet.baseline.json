@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3121,
-      "reason": "#76 adds 55 declared tests across the server push suites, the web push client/settings/service-worker tests and the notifications E2E spec. Base value 3066 is #101's reason."
+      "value": 3128,
+      "reason": "#72 IANA follow-up adds 7 declared tests: contract schema/validator, web schedule form, Hans surface pin and live read-side timezone pins. Base value 3121 is #76's reason."
     },
     "ui-review-blockers": {
       "value": 0
