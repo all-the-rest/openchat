@@ -57,12 +57,12 @@ export function serializeArguments(value: unknown): string {
 }
 
 /**
- * Hans stores a tool's `ok` flag only in the live `tool_result` frame, not on
- * the transcript row. `agent.rs` formats every failed tool result as
- * `Error: {error}` (including the rate-limit message), so a trimmed leading
- * `Error:` is the documented persisted-error heuristic. A successful tool
- * whose output literally starts with `Error: ` would be misclassified until
- * Hans stores the flag on the row.
+ * Since Hans v0.9.2 the persisted tool row carries the result flag as `ok`
+ * (hans#74), and the transcript prefers it. Legacy/non-tool rows without the
+ * flag fall back to the content heuristic: `agent.rs` formats every failed
+ * tool result as `Error: {error}` (including the rate-limit message), so a
+ * trimmed leading `Error:` marks a persisted error. The heuristic alone would
+ * misclassify a successful tool whose output literally starts with `Error: `.
  */
 export function hansToolOutputIsError(content: string): boolean {
   return /^Error:\s/.test(content.trimStart())
@@ -138,8 +138,13 @@ function toolStatusFromContent(content: string): "success" | "error" {
   return hansToolOutputIsError(content) ? "error" : "success"
 }
 
-function applyToolResult(part: ToolPart, content: string, endedAt: number): void {
-  const status = toolStatusFromContent(content)
+function applyToolResult(
+  part: ToolPart,
+  content: string,
+  endedAt: number,
+  ok?: boolean,
+): void {
+  const status = ok === undefined ? toolStatusFromContent(content) : ok ? "success" : "error"
   part.status = status
   if (status === "error") {
     part.error = content
@@ -249,19 +254,21 @@ export function normalizeMessages(
 
     if (role === "tool") {
       if (!lastAssistant) continue
+      // v0.9.2+ persists the result flag; absent/null on legacy rows.
+      const ok = typeof record.ok === "boolean" ? record.ok : undefined
       const rawCallID =
         stringValue(record.tool_call_id) ?? stringValue(record.toolCallId)
       const existing =
         rawCallID && rawCallID.length > 0 ? toolParts.get(rawCallID) : undefined
       if (existing) {
-        applyToolResult(existing, content, created)
+        applyToolResult(existing, content, created, ok)
         continue
       }
       const rawName = stringValue(record.name) ?? "tool"
       const rawPartID =
         rawCallID && rawCallID.length > 0 ? rawCallID : `tool_${rawId}_${orphanIndex++}`
       const partID = sanitize(rawPartID)
-      const status = toolStatusFromContent(content)
+      const status = ok === undefined ? toolStatusFromContent(content) : ok ? "success" : "error"
       const part: ToolPart = {
         type: "tool",
         id: partID,

@@ -236,6 +236,49 @@ describe("HansBackend sessions and messages", () => {
       output: "hit",
     })
   })
+
+  it("prefers the persisted tool ok flag over the content heuristic", async () => {
+    const { backend } = hansBackend(() =>
+      jsonResponse({
+        ...SESSION_ROW,
+        messages: [
+          {
+            id: 1,
+            role: "assistant",
+            content: "working",
+            tool_calls: [
+              { id: "call_ok", name: "bash", arguments: {} },
+              { id: "call_fail", name: "read", arguments: {} },
+            ],
+            created_at: 1_000,
+          },
+          {
+            id: 2, role: "tool", tool_call_id: "call_ok", name: "bash",
+            content: "Error: literal output", ok: true, created_at: 1_100,
+          },
+          {
+            id: 3, role: "tool", tool_call_id: "call_fail", name: "read",
+            content: "denied", ok: false, created_at: 1_200,
+          },
+          {
+            id: 4, role: "tool", tool_call_id: "legacy", name: "grep",
+            content: "Error: old", created_at: 1_300,
+          },
+        ],
+      }),
+    )
+    const parts = (await backend.listMessages("s1"))[0]?.parts.filter(
+      (part) => part.type === "tool",
+    ) as ToolPart[]
+    // ok:true wins over the misleading "Error: " prefix.
+    expect(parts[0]).toMatchObject({ status: "success", output: "Error: literal output" })
+    expect(parts[0]?.error).toBeUndefined()
+    // ok:false wins over content that carries no prefix.
+    expect(parts[1]).toMatchObject({ status: "error", error: "denied" })
+    expect(parts[1]?.output).toBeUndefined()
+    // Legacy row without the flag keeps the heuristic.
+    expect(parts[2]).toMatchObject({ status: "error", error: "Error: old" })
+  })
 })
 
 function callCount(calls: Array<{ method: string }>, method: string): number {
