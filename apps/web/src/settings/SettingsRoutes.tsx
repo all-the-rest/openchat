@@ -28,6 +28,9 @@ export const DataSettings = lazy(() =>
 export const ConnectorsSettings = lazy(() =>
   import("./ConnectorsSettings").then((m) => ({ default: m.ConnectorsSettings })),
 )
+export const PetsSettings = lazy(() =>
+  import("./PetsSettings").then((m) => ({ default: m.PetsSettings })),
+)
 export const NotificationsSettings = lazy(() =>
   import("./NotificationsSettings").then((m) => ({ default: m.NotificationsSettings })),
 )
