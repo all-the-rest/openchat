@@ -16,15 +16,21 @@ per-tool MCP controls (#63 → OpenChat #71), per-agent instructions/rules and
 handoffs (#64 → OpenChat #73) and session pause/resume (#65 → OpenChat #73):
 contracts, port methods, Hans/fake/live adapters and BFF routes are wired,
 and every UI view is a later wave. The deferred browser surface (#66) stays
-an honest gap. The deployment pin is Hans **v0.9.2** (`compose.hans.yaml`
-default `HANS_IMAGE`): v0.9.1/v0.9.2 are bugfix releases on v0.9.0 with no
-configuration migration required. v0.9.2 additionally lands host surfaces
-this adapter does not yet consume — a central `_tag` error taxonomy with a
-distinct `AutomationsDisabled` 403 (hans#72; the client still keys on HTTP
-status and drops `_tag`), `session.updated` changed values (hans#73), a
+an honest gap; Hans v0.10.0 added the fail-closed browser sandbox and the
+headless browser tools, which #75 consumes once the UI slice is built.
+The deployment pin is Hans **v0.11.0** (`compose.hans.yaml` default
+`HANS_IMAGE`), and it is always raised to the latest release (owner
+decision 2026-12-17) with a config-migration review. Host surfaces this
+adapter does not yet consume remain documented follow-ups at their sites
+below: the central `_tag` error taxonomy with a distinct
+`AutomationsDisabled` 403 (hans#72; the client still keys on HTTP status
+and drops `_tag`), `session.updated` changed values (hans#73), the
 persisted tool-call `ok` flag (hans#74), and inventory `managedBy`
-(hans#80) — each consumption is a documented follow-up at its site below;
-none changes current wire behaviour. The readiness matrix below records the
+(hans#80). v0.10.0 brought IANA timezones (hans#81), the attachments control
+plane, the sandboxed stdio MCP pool, retention and the browser
+sandbox/tools; v0.11.0 adds fail-closed config hot-reload and per-step
+context refresh (hans#97). None changes the adapter's current wire
+behaviour. The readiness matrix below records the
 current Hans evidence for each issue.
 
 ## Configuration
