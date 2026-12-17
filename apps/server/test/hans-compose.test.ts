@@ -82,7 +82,7 @@ describe("Hans overlay shape", () => {
 
   it("puts only the sidecars on the internal network, with Hans egress on backend", () => {
     expect(HANS_COMPOSE).toMatch(/^ {2}sidecars:\n {4}internal: true$/m)
-    for (const name of ["artifact-tool", "memory-tool"]) {
+    for (const name of ["artifact-tool", "memory-tool", "documents-tool"]) {
       const block = service(name)
       expect(block, `${name} must join the internal sidecars network`).toMatch(
         /networks:\n(?: {6}#.*\n)* {6}- sidecars$/m,
@@ -95,6 +95,67 @@ describe("Hans overlay shape", () => {
     expect(hans).toMatch(/^\s*- sidecars$/m)
     // The overlay unions this with the base BFF networks (edge/backend/artifacts).
     expect(service("bff")).toMatch(/^\s*- sidecars$/m)
+  })
+})
+
+describe("documents MCP sidecar shape (issue #107)", () => {
+  it("runs unpublished, profile-gated, on the sidecars network only, with no volumes", () => {
+    const documents = service("documents-tool")
+    expect(documents).toMatch(/^ {4}profiles:\n {6}- hans$/m)
+    expect(documents).toContain("dockerfile: deploy/Dockerfile.documents-tool")
+    expect(documents).toContain("image: openchat-documents-tool:${OPENCHAT_TAG:-local}")
+    expect(documents).not.toMatch(/^ {4}ports:/m)
+    // No workspace access of any kind: the BFF owns all chat-file bytes.
+    expect(documents).not.toMatch(/^ {4}volumes:/m)
+    expect(documents).not.toContain("/workspace")
+    expect(documents).not.toContain("chat-files:")
+    expect(documents).not.toContain("workspace:")
+    expect(documents).not.toContain("DOCUMENTS_TOKEN:")
+    expect(documents).not.toContain("DOCUMENTS_URL:")
+    expect(documents).not.toContain("WORKSPACE_DIR:")
+
+    const lines = documents.split("\n")
+    const networksAt = lines.findIndex((line) => /^ {4}networks:$/.test(line))
+    expect(networksAt, "documents-tool declares networks").toBeGreaterThanOrEqual(0)
+    const networks = lines
+      .slice(networksAt + 1)
+      .flatMap((line) => {
+        const match = /^ {6}- (\S+)$/.exec(line)
+        return match?.[1] === undefined ? [] : [match[1]]
+      })
+    expect(networks).toEqual(["sidecars"])
+    expect(HANS_COMPOSE).toMatch(/^ {2}sidecars:\n {4}internal: true$/m)
+  })
+
+  it("is hardened like the sibling sidecars and exposes only the MCP port", () => {
+    const documents = service("documents-tool")
+    expect(documents).toMatch(/^ {4}read_only: true$/m)
+    expect(documents).toMatch(/^ {6}- \/tmp:size=16m,mode=1777$/m)
+    expect(documents).toMatch(/^ {4}security_opt:\n {6}- no-new-privileges:true$/m)
+    expect(documents).toMatch(/^ {4}mem_limit: 256m$/m)
+    expect(documents).toMatch(/^ {4}mem_reservation: 64m$/m)
+    expect(documents).toMatch(/^ {4}cpus: 0\.5$/m)
+    expect(documents).toMatch(/^ {4}pids_limit: 128$/m)
+    expect(documents).toMatch(/^ {4}expose:\n {6}- "8803"$/m)
+    expect(documents).toMatch(/http:\/\/127\.0\.0\.1:8803\/healthz/)
+  })
+
+  it("uses distinct BFF and Hans tokens while the BFF keeps the service token", () => {
+    const documents = service("documents-tool")
+    expect(documents).toContain("OPENCHAT_BFF_URL: http://bff:8787")
+    expect(documents).toContain(
+      "DOCUMENTS_INTERNAL_TOKEN: ${DOCUMENTS_INTERNAL_TOKEN:?set 32+ random characters in .env}",
+    )
+    expect(documents).toContain(
+      "OPENCHAT_MCP_HTTP_TOKEN: ${DOCUMENTS_MCP_TOKEN:?set 32+ random characters in .env}",
+    )
+    const bff = service("bff")
+    expect(bff).toContain("DOCUMENTS_URL: ${DOCUMENTS_URL:-http://documents:8099}")
+    expect(bff).toContain("DOCUMENTS_TOKEN: ${DOCUMENTS_TOKEN:?set 32+ random characters in .env}")
+    expect(baseService("documents")).toMatch(/^\s*- backend$/m)
+    expect(baseService("documents")).toMatch(/^ {4}expose:\n {6}- "8099"$/m)
+    // The stale "no MCP entry reaches documents" claim is gone.
+    expect(HANS_COMPOSE).not.toContain("no MCP entry reaches it on Hans")
   })
 })
 

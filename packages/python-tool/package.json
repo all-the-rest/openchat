@@ -4,7 +4,14 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/tool.ts"
+    ".": "./src/tool.ts",
+    "./chat-output": "./src/chat-output.ts",
+    "./documents-client": "./src/documents-client.ts",
+    "./limits": "./src/limits.ts",
+    "./render": "./src/render.ts",
+    "./template": "./src/template.ts",
+    "./tool-definitions": "./src/tool-definitions.ts",
+    "./validate-documents": "./src/validate-documents.ts"
   },
   "scripts": {
     "dev": "tsx src/index.ts",

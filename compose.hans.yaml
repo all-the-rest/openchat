@@ -15,14 +15,16 @@
 #      `backend`, Hans keeps provider egress on `backend`, and Hans reaches
 #      the sidecars over the internal `sidecars` network (point 3) — no
 #      published port, no edge membership.
-#   3. The artifact and memory MCP tools run as HTTP sidecars on the
-#      internal `sidecars` network only (issue #65; members: hans, bff and
-#      the two sidecars — Hans keeps provider egress via `backend`), keeping
-#      their BFF internal-route tokens. The python tool
+#   3. The artifact, memory and documents MCP tools run as HTTP sidecars on
+#      the internal `sidecars` network only (issues #65/#107; members: hans,
+#      bff and the three sidecars — Hans keeps provider egress via
+#      `backend`), keeping their BFF internal-route tokens. The python tool
 #      is deliberately absent: Hans MCP servers run outside its sandbox, so
 #      registering it there would be unsandboxed code execution. The
-#      headless `documents` service from the base file keeps running, but no
-#      MCP entry reaches it on Hans yet (see docs/implementation/38).
+#      headless `documents` service from the base file keeps running on
+#      `backend`; the documents sidecar reaches it through the BFF's
+#      /internal/documents route, never with workspace or service credentials
+#      of its own (see docs/implementation/38).
 #   4. `code-host` is parked behind a never-enabled profile: there is no code
 #      surface on the Hans backend.
 #   5. `stt` (profile `hans`, issue #88) is the CPU-only whisper.cpp dictation
@@ -79,6 +81,11 @@ services:
       # hans mode the server never reads it, so it may stay empty here. The
       # parked code-host below would still demand it if its profile were on.
       OPENCODE_PASSWORD: ${OPENCODE_PASSWORD:-}
+      # Documents service stays on `backend` (base compose); the BFF is its
+      # only caller and holds both tokens. The documents MCP sidecar below
+      # carries neither one (issue #107).
+      DOCUMENTS_URL: ${DOCUMENTS_URL:-http://documents:8099}
+      DOCUMENTS_TOKEN: ${DOCUMENTS_TOKEN:?set 32+ random characters in .env}
     # Unions with the base networks: the BFF also joins the internal
     # `sidecars` network so the sidecars' /internal/* calls reach it
     # without the sidecars sitting on `backend`, and the internal `sttnet`
@@ -238,6 +245,63 @@ services:
       start_period: 15s
       retries: 3
     # Internal sidecars network only: no `backend` membership, no egress.
+    networks:
+      - sidecars
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Documents MCP sidecar (issue #107): the thin HTTP wrapper around the two
+  # chat-file documents tools. It has NO volumes and NO workspace access: the
+  # BFF reads templates, calls the headless service on `backend` and writes
+  # outputs and artifact cards. No `backend` membership, no published port,
+  # no documents-service token here — only its own BFF internal token and
+  # Hans' bearer token for this endpoint.
+  documents-tool:
+    profiles:
+      - hans
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.documents-tool
+    image: openchat-documents-tool:${OPENCHAT_TAG:-local}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    mem_reservation: 64m
+    cpus: 0.5
+    pids_limit: 128
+    expose:
+      - "8803"
+    environment:
+      OPENCHAT_BFF_URL: http://bff:8787
+      # Shared with the BFF's POST /internal/documents route. Distinct from
+      # DOCUMENTS_TOKEN (BFF -> documents service) and from the MCP bearer.
+      DOCUMENTS_INTERNAL_TOKEN: ${DOCUMENTS_INTERNAL_TOKEN:?set 32+ random characters in .env}
+      # Hans authenticates to the sidecar with this bearer (its config
+      # `auth`); the seed script writes the same value into hans.json.
+      OPENCHAT_MCP_HTTP_TOKEN: ${DOCUMENTS_MCP_TOKEN:?set 32+ random characters in .env}
+    depends_on:
+      bff:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8803/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    # Internal sidecars network only: no `backend` membership, no egress and
+    # no volume. Hans calls /mcp here; the healthcheck is local to the
+    # container, and the sidecar's only outbound call is to the BFF.
     networks:
       - sidecars
     logging:

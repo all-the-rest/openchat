@@ -1,12 +1,9 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { Readable } from "node:stream"
-import { CHAT_FILE_BODY_CEILING_BYTES } from "@openchat/contracts"
 import type { AuthSettings } from "./auth"
-import { INTERNAL_ARTIFACTS_PATH } from "./artifacts-internal"
-import { isChatFilesUploadPath } from "./chat-files-paths"
+import { bodyCapForPath } from "./body-cap"
 import type { EnvConfig } from "./env"
-import { ARTIFACT_BODY_MAX_BYTES, MAX_BODY_BYTES } from "./limits"
-import { INTERNAL_MEMORY_PATH, MEMORY_BODY_MAX_BYTES } from "./memory-route"
+import { MAX_BODY_BYTES } from "./limits"
 import { GOOGLE_CALLBACK_PATH, LOGIN_PATH, checkAuthentication } from "./middleware"
 import { serveModelFile } from "./models"
 import { pumpResponseBody } from "./pump"
@@ -296,15 +293,10 @@ export function createNodeRequestHandler(
         return
       }
 
-      // The internal artifact route carries a compiled document, so its envelope
-      // matches the public artifact route instead of the generic JSON cap.
-      const bodyCap = isChatFilesUploadPath(decodedPath)
-        ? CHAT_FILE_BODY_CEILING_BYTES
-        : decodedPath === INTERNAL_ARTIFACTS_PATH
-          ? ARTIFACT_BODY_MAX_BYTES
-          : decodedPath === INTERNAL_MEMORY_PATH
-            ? MEMORY_BODY_MAX_BYTES
-            : MAX_BODY_BYTES
+      // Internal routes with large payloads (chat files, artifacts, memory and
+      // documents operations) keep their own caps; everything else stays at
+      // the generic JSON ceiling.
+      const bodyCap = bodyCapForPath(decodedPath)
       try {
         const declared = Number(request.headers["content-length"] ?? "")
         if (Number.isFinite(declared) && declared > bodyCap) {

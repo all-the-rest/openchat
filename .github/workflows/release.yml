@@ -96,6 +96,9 @@ jobs:
           # Headless LibreOffice service for .dotx -> DOCX/PDF (issue #46).
           - image: documents
             dockerfile: deploy/Dockerfile.documents
+          # Documents MCP sidecar for the Hans backend (issue #107).
+          - image: documents-tool
+            dockerfile: deploy/Dockerfile.documents-tool
           # The derived OpenCode image: official 2.3.2 base plus git, ripgrep,
           # the Docker CLI and the artifact tool. Not a republish of upstream.
           - image: opencode

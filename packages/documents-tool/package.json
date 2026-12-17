@@ -1,0 +1,32 @@
+{
+  "name": "@openchat/documents-tool",
+  "version": "2.6.1",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/tool.ts",
+    "./bff": "./src/bff.ts",
+    "./env": "./src/env.ts",
+    "./http": "./src/http.ts",
+    "./mcp": "./src/mcp.ts"
+  },
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "start": "tsx src/index.ts",
+    "build": "tsc --noEmit",
+    "lint": "tsc --noEmit",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@openchat/contracts": "workspace:*",
+    "@openchat/mcp-http": "workspace:*",
+    "@openchat/python-tool": "workspace:*",
+    "tsx": "^4.23.15"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2",
+    "vitest": "^5.1.0"
+  }
+}

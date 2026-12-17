@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3209,
-      "reason": "#64 session.updated values follow-up adds one adapter value-bounding test and one web pushed-pause test: +2 over the managedBy floor (3207). That base is the tool-ok follow-up's reason."
+      "value": 3252,
+      "reason": "#107 documents MCP sidecar adds 43 declared tests across the BFF route/env, the documents-tool wrapper and the Hans overlay/seed/deployment pins (including the review-fix budget and pre-write cases): +43 over the #125 floor (3209)."
     },
     "ui-review-blockers": {
       "value": 0

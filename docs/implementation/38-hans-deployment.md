@@ -1,10 +1,10 @@
-# 38 — Hans deployment: compose overlay, MCP sidecars, VPS runbook (issues #65/#66)
+# 38 — Hans deployment: compose overlay, MCP sidecars, VPS runbook (issues #65/#66/#107)
 
-**Status:** 2026-12-15. Artifacts for switching a deployment to
+**Status:** 2026-12-17. Artifacts for switching a deployment to
 `BACKEND_MODE=hans` (the adapter is documented in
 [`37-hans-backend.md`](37-hans-backend.md)): the `compose.hans.yaml` overlay,
-HTTP MCP sidecars for the artifact and memory tools, a Hans config seed
-script, and this owner-run runbook.
+HTTP MCP sidecars for the artifact, memory and documents tools, a Hans config
+seed script, and this owner-run runbook.
 
 **Execution boundary.** No production access exists from agent or CI
 environments, and none is needed: every command below is run by the owner
@@ -17,11 +17,12 @@ the rollback path does not need one either.
 
 | Piece | Path | What it is |
 | --- | --- | --- |
-| Hans overlay | `compose.hans.yaml` | `hans` service + artifact/memory sidecars + `stt` dictation sidecar (profile `hans`), `bff` switched to `BACKEND_MODE=hans`, `code-host` parked |
+| Hans overlay | `compose.hans.yaml` | `hans` service + artifact/memory/documents sidecars + `stt` dictation sidecar (profile `hans`), `bff` switched to `BACKEND_MODE=hans`, `code-host` parked |
 | STT sidecar image | `deploy/Dockerfile.stt` | whisper.cpp server built from pinned source with the sha256-verified ggml model baked in (issue #88; contract and sizing in [`03-dictation.md`](03-dictation.md)) |
 | Artifact sidecar image | `deploy/Dockerfile.artifact-tool`, `packages/artifact-tool/src/http.ts` | the artifact MCP tool over stateless HTTP JSON-RPC (shared transport in `packages/mcp-http`) |
 | Memory sidecar image | `deploy/Dockerfile.memory-tool`, `packages/memory-tool/src/http.ts` | the memory MCP tool over the same shared transport |
-| Hans MCP seed | `deploy/hans/seed-hans-mcp.py` | upserts the two `url` servers + `openchat` role into `hans.json`, once/refresh, mode 0600, tokens never printed; `--check` verifies drift read-only |
+| Documents sidecar image | `deploy/Dockerfile.documents-tool`, `packages/documents-tool/src/http.ts` | the two chat-file documents tools over that transport, with a BFF-owned `/internal/documents` implementation (issue #107) |
+| Hans MCP seed | `deploy/hans/seed-hans-mcp.py` | upserts the three `url` servers + `openchat` role into `hans.json`, once/refresh, mode 0600, tokens never printed; `--check` verifies drift read-only |
 | Stack env template | `deploy/env.example` (Hans section) | every overlay variable; the root `.env.example` only documents the BFF-read subset |
 
 ## The overlay in one page
@@ -38,15 +39,30 @@ the rollback path does not need one either.
   only the BFF's `/internal/*` routes. Its healthcheck is the image's own
   probe (`GET /api/health`); the BFF waits for `service_healthy`.
 - Tool code never runs inside the Hans process. The sidecars keep calling
-  the BFF's `/internal/artifacts` and `/internal/memory` routes with their
-  existing shared tokens, exactly as the in-OpenCode stdio tools did.
+  the BFF's `/internal/artifacts`, `/internal/memory` and `/internal/documents`
+  routes with their own shared tokens, exactly as the in-OpenCode stdio tools
+  did. Each sidecar has a **distinct** internal token; none carries a second
+  service credential.
 - The **python tool is not registered** on Hans (issue #65 decision): Hans
   MCP servers run outside the per-user sandbox with the server process
   environment, so a stdio python entry would execute model-supplied Python
   unsandboxed. The agent's own sandboxed `shell` remains the only Python
   path on this backend. The `documents` service from the base file still
-  runs, but no MCP entry reaches it on Hans yet — document generation that
-  needs template filling is a known gap (below), not silent behaviour.
+  runs on `backend` with its own `DOCUMENTS_TOKEN`; the BFF is its only
+  caller. The documents sidecar has **no workspace mount and no service
+  token**: it forwards a template path and placeholder values, and the BFF
+  reads the bytes, calls `/fill` or `/convert`, writes the outputs into the
+  chat folder and stores the artifact cards. No template byte enters the
+  model context or the MCP sidecar (issue #107).
+- **`deploy/remote/*` is deliberately unchanged** and remains OpenCode-shaped
+  (#66 owns that rework). The shared base BFF environment does interpolate
+  `DOCUMENTS_INTERNAL_TOKEN`, so until `env-bootstrap.sh` is reworked the owner
+  must add that one value to the remote `.env` by hand (the same 32+ character
+  value as here); with it absent Compose refuses to interpolate — a loud
+  failure, not a silent downgrade. The remote stack still has no MCP sidecar
+  and no `*_MCP_TOKEN`, and its python tool keeps calling the documents
+  service directly. With neither documents token present the BFF route is off
+  (503), which is the intended non-Hans state.
 - The memory caps follow the sibling pattern (`hans` 2g/512m reservation —
   owner-adjustable; the single binary plus its sandboxed commands share the
   container cgroup).
@@ -106,14 +122,16 @@ Compose refuses to interpolate a missing one:
 
 - BFF stack secrets as today (`SESSION_SECRET`, `ARTIFACT_SIGNING_KEY`,
   `ARTIFACT_INTERNAL_TOKEN`, `MEMORY_INTERNAL_TOKEN`, `DOCUMENTS_TOKEN`,
-  `CODE_TICKET_SECRET`, origins, ports).
+  `DOCUMENTS_INTERNAL_TOKEN`, `CODE_TICKET_SECRET`, origins, ports).
 - `HANS_ADMIN_PASSWORD` — Hans `admin` password, first boot only (step 3;
   clear it from `.env` right after that first boot).
 - `HANS_PASSWORD` — password of the dedicated Hans service user the BFF
   authenticates as (step 4 creates that user with the same value).
-- `ARTIFACT_MCP_TOKEN`, `MEMORY_MCP_TOKEN` — bearer tokens Hans presents to
-  the sidecars; generate with `openssl rand -hex 32`. These are distinct
-  from the sidecars' BFF internal tokens.
+- `ARTIFACT_MCP_TOKEN`, `MEMORY_MCP_TOKEN`, `DOCUMENTS_MCP_TOKEN` — bearer
+  tokens Hans presents to the sidecars; generate with `openssl rand -hex 32`.
+  **Three separate token pairs:** each `*_MCP_TOKEN` is Hans → sidecar, each
+  `*_INTERNAL_TOKEN` is sidecar → BFF, and `DOCUMENTS_TOKEN` is BFF → the
+  headless documents service. A value must never be shared across those roles.
 - `STT_URL` may stay empty: the overlay defaults it to
   `http://stt:8090/v1` (the in-stack whisper.cpp sidecar, issue #88). Set
   `STT_THREADS` to host cores minus one (minimum 1) — run `nproc` yourself
@@ -135,12 +153,14 @@ live in `/data/hans.json` — step 4.
 ```sh
 git pull            # record the HEAD you deploy
 docker pull ghcr.io/all-the-rest/hans:0.11.0  # pinned default; skip only under the HANS_IMAGE local-build override
-docker compose --profile hans -f compose.yaml -f compose.hans.yaml build artifact-tool memory-tool bff artifact-host stt
+docker compose --profile hans -f compose.yaml -f compose.hans.yaml build artifact-tool memory-tool documents-tool bff artifact-host stt
 ```
 
 Hans is pulled, never built by this overlay (`pull_policy: missing` also
-pulls it on `up` when absent); building the sidecars builds only their two
-tool packages plus the shared MCP transport package. Building `stt`
+pulls it on `up` when absent); building the sidecars builds only their three
+tool packages plus the shared MCP transport package. The documents wrapper
+also reuses the python tool's validation, template and rendering modules —
+no sandboxed interpreter is installed in the sidecar. Building `stt`
 additionally compiles the pinned whisper.cpp and downloads + sha256-verifies
 the ggml model (a model-pin mismatch fails this build loudly — by design).
 
@@ -242,7 +262,7 @@ Edit `<MP>/hans.json` (keep mode 0600; Hans refuses a readable config):
   `apiKey` sits in this 0600 file only; admins can later rotate it live via
   `PUT /api/admin/providers/<modelId>/key` without a restart.
 
-Then seed the MCP entries (dry run first). Export **only** the two MCP
+Then seed the MCP entries (dry run first). Export **only** the three MCP
 token variables out of `.env` — never source the whole file into your shell
 (it would leave every stack secret in that shell's environment):
 
@@ -250,14 +270,15 @@ token variables out of `.env` — never source the whole file into your shell
 python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json --dry-run --shared-folder /workspace
 export ARTIFACT_MCP_TOKEN=$(sed -n 's/^ARTIFACT_MCP_TOKEN=//p' .env)
 export MEMORY_MCP_TOKEN=$(sed -n 's/^MEMORY_MCP_TOKEN=//p' .env)
+export DOCUMENTS_MCP_TOKEN=$(sed -n 's/^DOCUMENTS_MCP_TOKEN=//p' .env)
 python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json --shared-folder /workspace
 python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json --check --shared-folder /workspace
-unset ARTIFACT_MCP_TOKEN MEMORY_MCP_TOKEN
+unset ARTIFACT_MCP_TOKEN MEMORY_MCP_TOKEN DOCUMENTS_MCP_TOKEN
 ```
 
 The `--check` run is the post-seed verification step: read-only, it compares
-the exported `.env` tokens and the seed expectations (both `url` servers with
-matching bearer `auth`, `general`/`build` allowlists with `plan` clean, the
+the exported `.env` tokens and the seed expectations (all three `url` servers
+with matching bearer `auth`, `general`/`build` allowlists with `plan` clean, the
 `openchat` role's grants, the shared folder, and config mode 0600) against
 `hans.json` and exits non-zero naming each drift — the token values themselves
 are never printed. Re-run it after any manual `hans.json` edit or token
@@ -269,8 +290,8 @@ rather than re-seeding them back in.
 (The `sed` extraction is exact for the `openssl rand -hex 32` values step 1
 tells you to generate — hex only, no quoting or `$` to unescape.)
 
-This upserts `openchat-artifacts` and `openchat-memory` as `url` servers
-with bearer `auth` and `mcp:openchat-*` permissions, allows them for the
+This upserts `openchat-artifacts`, `openchat-memory` and `openchat-documents`
+as `url` servers with bearer `auth` and `mcp:openchat-*` permissions, allows them for the
 `general` and `build` agents (never `plan`), creates the `openchat` role,
 and — with `--shared-folder /workspace` — lists the shared workspace volume
 under `sandbox.sharedFolders`. There is no python server entry, by design.
@@ -304,12 +325,12 @@ diagnose on the live host, in that order.
 ```sh
 export HANS_ADMIN_PASSWORD=$(openssl rand -hex 16)  # throwaway only, see step 3
 docker compose --profile hans -f compose.yaml -f compose.hans.yaml config --services
-# expected: artifact-host, artifact-tool, bff, documents, hans, memory-tool, stt
+# expected: artifact-host, artifact-tool, bff, documents, documents-tool, hans, memory-tool, stt
 docker compose --profile hans -f compose.yaml -f compose.hans.yaml up -d
 docker compose --profile hans -f compose.yaml -f compose.hans.yaml ps
 ```
 
-Expected: `hans`, both sidecars, `stt`, `bff` and `artifact-host` healthy;
+Expected: `hans`, all three MCP sidecars, `stt`, `bff` and `artifact-host` healthy;
 `documents` running; **no `opencode` and no `code-host`** container (the
 `opencode` profile is off; `code-host` is parked by the overlay). `stt`
 publishes no port (`docker compose ... port stt 8090` maps nothing) and the
@@ -356,9 +377,15 @@ Then, in order:
    process lists while the command runs (it is not the plaintext password);
    rotate the admin password afterwards if that matters on your host.
 
-   Both servers should show connected with their tools; then ask the agent
-   to write an artifact and a memory fact and confirm both land (artifact
+   All three servers should show connected with their tools; then ask the
+   agent to write an artifact and a memory fact and confirm both land (artifact
    opens via its signed URL; the fact appears on the next memory read).
+4a. **Documents (issue #107 acceptance):** upload a `.docx`/`.dotx` into a
+   chat, then ask the agent to fill it through `documents_fill`. Confirm the
+   filled DOCX and its PDF appear in that chat's files, both artifact cards
+   open, and the model only ever saw the fixed file names and the compact
+   receipt — never template bytes. `documents_convert` must do the same for
+   the PDF-only path. The sidecar exposes no other tools.
 5. Artifact signed-URL write/read verifies end to end (issue #66
    acceptance), including after
    `docker compose --profile hans -f compose.yaml -f compose.hans.yaml restart artifact-tool`
@@ -456,7 +483,7 @@ docker compose --profile opencode -f compose.yaml up -d
   `HANS_IMAGE` override names — a Hans version bump is an overlay edit to
   the pin, reviewed like code, and always raises it to the latest release),
   rebuild the OpenChat images (`build
-  artifact-tool memory-tool bff artifact-host stt`), re-render
+  artifact-tool memory-tool documents-tool bff artifact-host stt`), re-render
   (`config --services`), then
   `up -d`. Re-run the seed script after a Hans upgrade before starting
   (idempotent; refreshes entries if the URL/auth shape changed), followed
@@ -470,9 +497,10 @@ docker compose --profile opencode -f compose.yaml up -d
 | Compose: `service "bff" depends on undefined service "hans"` | `--profile hans` missing (deliberate fail-closed). |
 | Chat/turns fail, BFF logs warn `Hans will answer 401` | `HANS_PASSWORD` ≠ the service user's password, or `HANS_USERNAME` mismatch. Re-check the `users[]` hash (step 4) and `.env`. |
 | `hans` container exits on boot | `docker compose --profile hans -f compose.yaml -f compose.hans.yaml logs hans` (throwaway exported, see step 3): config mode ≠ 0600, missing config without `HANS_ADMIN_PASSWORD`, service user naming the undefined `openchat` role (run the seed), or Landlock probe failure (step 3 — fix the host, do not downgrade the runtime). |
-| `GET /api/mcp/servers` shows a sidecar disconnected/`needs_auth` | Sidecar unhealthy, or bearer mismatch: `ARTIFACT_MCP_TOKEN`/`MEMORY_MCP_TOKEN` in `.env` vs the `auth` values the seed wrote into `hans.json` (re-run the seed with the current `.env`). |
-| Agent has no artifact/memory tools | Server not allowlisted for the session's agent (`plan` never gets MCP), tools pending-review after a change (admin approves in the Hans inventory/`…/tools/:tool/approve`), or the service user's role lacks the `mcp:openchat-*` permissions (seed not run / role edited away). |
-| Artifact write answers 401/403 from the BFF | Sidecar's `ARTIFACT_INTERNAL_TOKEN` ≠ BFF's. Memory twin: `MEMORY_INTERNAL_TOKEN`. |
+| `GET /api/mcp/servers` shows a sidecar disconnected/`needs_auth` | Sidecar unhealthy, or bearer mismatch: `ARTIFACT_MCP_TOKEN`/`MEMORY_MCP_TOKEN`/`DOCUMENTS_MCP_TOKEN` in `.env` vs the `auth` values the seed wrote into `hans.json` (re-run the seed with the current `.env`). |
+| Agent has no artifact/memory/documents tools | Server not allowlisted for the session's agent (`plan` never gets MCP), tools pending-review after a change (admin approves in the Hans inventory/`…/tools/:tool/approve`), or the service user's role lacks the `mcp:openchat-*` permissions (seed not run / role edited away). |
+| Artifact write answers 401/403 from the BFF | Sidecar's `ARTIFACT_INTERNAL_TOKEN` ≠ BFF's. Memory twin: `MEMORY_INTERNAL_TOKEN`. Documents twin: `DOCUMENTS_INTERNAL_TOKEN`; its service-side credential is `DOCUMENTS_TOKEN` and is never in the sidecar. |
+| Documents tool answers 503 | BFF has neither documents token (surface off by design) or only one in production (boot refuses). Fill both `DOCUMENTS_TOKEN` and `DOCUMENTS_INTERNAL_TOKEN` in `.env` and restart the BFF. |
 | Agent cannot write chat files in `/workspace/chats` | Live-check item from step 4 first: verify on the host whether the Landlock helper's ruleset covers the nested `chat-files` mount under the `/workspace` shared folder (not provable from source). Then check the mundane causes: BFF uid vs Hans per-user UID permissions/ACLs on the mounted volume. Do not `chmod 777` the tree. |
 | Chat UI works, model never replies | Provider is `none` (fresh config) or `provider` block is wrong — check `GET /api/me` provider status as admin and the `provider` keys in `hans.json`. |
 | `hans sandbox probe` → `"ok": false` | Kernel/Docker profile blocks Landlock. Stop; fix the host. Production must not fall back to `local` (see step 3). |
@@ -481,17 +509,20 @@ docker compose --profile opencode -f compose.yaml up -d
 
 ## Known gaps (honest list)
 
-1. **Documents on Hans.** The `documents` REST service runs, but the
-   document/archive MCP tools belong to the python tool, which is not
-   registered on Hans by design. Template filling on this backend needs a
-   future documents MCP entry (issue #65 follow-up) — until then, say so
-   rather than implying the flow works.
+1. **Documents on Hans — resolved (issue #107).** The two chat-file documents
+   tools now have a hardened HTTP MCP sidecar backed by the BFF's
+   `/internal/documents` route and the existing documents service. The
+   python-runtime tools (`docx_from_text`, archives) remain unavailable on
+   Hans by design; per-user ownership stays #97 and the editable-documents UI
+   stays #96.
 2. **Python tool.** Dropped on Hans (above). Sandboxed `shell` python is
    the agent's only path; whether the Hans image even ships a Python
    interpreter for it is owner-to-confirm on the built image.
 3. **Remote overlay rework.** `deploy/remote/*` (driver, disks, env
    bootstrap, backup, Caddy `code.` block) is still OpenCode-shaped — see
-   the VPS reality check. The local overlay + this runbook are the
+   the VPS reality check. In particular `DOCUMENTS_INTERNAL_TOKEN` must be
+   added to the remote `.env` by hand until #66 reworks the bootstrap; none of
+   these files were changed by #107. The local overlay + this runbook are the
    verified-shaped path today.
 4. **Published Hans image.** Resolved: the overlay pins
    `ghcr.io/all-the-rest/hans:0.11.0` by default with no local build context
@@ -503,7 +534,11 @@ docker compose --profile opencode -f compose.yaml up -d
    construction and the fail-closed entrypoint guard) is unit-tested in
    `packages/mcp-http/test/http.test.ts`, with per-sidecar integration kept
    in `packages/artifact-tool/test/http.test.ts` and
-   `packages/memory-tool/test/http.test.ts`; the seed script's shape and its
+   `packages/memory-tool/test/http.test.ts` and
+   `packages/documents-tool/test/http.test.ts`; the documents route, its
+   guards/token separation and the buffered body cap are pinned in
+   `apps/server/test/documents-internal.test.ts` and
+   `apps/server/test/env-documents.test.ts`; the seed script's shape and its
    `--check` drift detection are pinned by spawning it on fixtures
    (`apps/server/test/hans-seed-config.test.ts`: url-only entries, bearer
    auth, allowlists with `plan` stripped, role permissions, 0600 mode,

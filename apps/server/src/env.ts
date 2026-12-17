@@ -3,6 +3,7 @@ import { join } from "node:path"
 import type { FakeScenario } from "@openchat/contracts"
 import { isFakeScenario } from "@openchat/opencode"
 import { ARTIFACT_DIR_NAME, loadArtifactEnv } from "./env-artifacts"
+import { loadDocumentsEnv } from "./env-documents"
 import { loadMemoryEnv } from "./env-memory"
 import { loadWorkspaceEnv, type WorkspaceFileEnv } from "./env-workspace"
 import { loadCredentialEnv } from "./env-auth"
@@ -79,6 +80,15 @@ export interface EnvConfig extends WorkspaceFileEnv, HansEnv {
   MEMORY_INTERNAL_TOKEN: string
   /** Hard cap for `facts.jsonl` in bytes; a write that would cross it is refused. */
   MEMORY_MAX_FACTS_BYTES: number
+  /**
+   * Documents surface (issue #107): the BFF alone holds the service token and
+   * calls `DOCUMENTS_URL`; `DOCUMENTS_INTERNAL_TOKEN` authorizes the MCP
+   * sidecar's `POST /internal/documents`. Empty tokens in development disable
+   * the surface (503); production refuses to boot without both.
+   */
+  DOCUMENTS_URL: string
+  DOCUMENTS_TOKEN: string
+  DOCUMENTS_INTERNAL_TOKEN: string
   /**
    * Compact before admitting a prompt once a session's context reaches this
    * many tokens. `0` disables the BFF-side guard and leaves compaction to the
@@ -234,6 +244,14 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     },
     { production, warn },
   )
+  const documents = loadDocumentsEnv(
+    {
+      url: read(source, "DOCUMENTS_URL"),
+      serviceToken: readSecret(source, "DOCUMENTS_TOKEN"),
+      internalToken: readSecret(source, "DOCUMENTS_INTERNAL_TOKEN"),
+    },
+    { production },
+  )
   const workspaceDir = read(source, "WORKSPACE_DIR") ?? process.cwd()
   const workspaceFiles = loadWorkspaceEnv(source, warn)
 
@@ -338,6 +356,9 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     MEMORY_DATA_DIR: memory.dataDir,
     MEMORY_INTERNAL_TOKEN: memory.internalToken,
     MEMORY_MAX_FACTS_BYTES: memory.maxFactsBytes,
+    DOCUMENTS_URL: documents.url,
+    DOCUMENTS_TOKEN: documents.serviceToken,
+    DOCUMENTS_INTERNAL_TOKEN: documents.internalToken,
     CHAT_CONTEXT_SOFT_CAP: readTokenCap(
       source,
       "CHAT_CONTEXT_SOFT_CAP",

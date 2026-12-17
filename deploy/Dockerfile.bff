@@ -32,6 +32,9 @@ COPY apps/artifact-host/package.json ./apps/artifact-host/package.json
 COPY packages/code-ticket/package.json ./packages/code-ticket/package.json
 COPY packages/contracts/package.json ./packages/contracts/package.json
 COPY packages/opencode/package.json ./packages/opencode/package.json
+COPY packages/artifact-tool/package.json ./packages/artifact-tool/package.json
+COPY packages/python-tool/package.json ./packages/python-tool/package.json
+COPY packages/mcp-http/package.json ./packages/mcp-http/package.json
 
 # Only the BFF and the web app plus their workspace dependencies. `--frozen-lockfile`
 # makes a lockfile/manifest drift a build failure instead of a silent resolve.
