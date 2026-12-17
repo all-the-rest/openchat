@@ -14,6 +14,8 @@ import {
 import { ApprovalsNavLink } from "./ApprovalsNavLink"
 import { LocaleSelect, ThemeToggle } from "../components/controls"
 import { ErrorBanner } from "../components/ErrorBanner"
+import { CompanionEntry } from "../companion/CompanionEntry"
+import { useCompanions } from "../companion/useCompanions"
 import { useT } from "../i18n/provider"
 import {
   groupSessions,
@@ -43,6 +45,9 @@ export function SessionSidebar({
   const auth = useAuth()
   const navigate = useNavigate()
   const { sessions, loading, failed, create, setFlags } = useSessions()
+  // Same shared store the Companion rows use: no second fetch. Companion
+  // sessions are shown once, by their Companion row, not as ordinary chats.
+  const { companions } = useCompanions()
   const [filter, setFilter] = useState("")
   const [creating, setCreating] = useState(false)
   const [createFailed, setCreateFailed] = useState(false)
@@ -55,8 +60,16 @@ export function SessionSidebar({
   // list, where the title filter below still finds them with their marker.
   // Pinned roots move to the Pinned section (MV-03); a pinned child stays
   // grouped under its parent, so nothing is ever duplicated.
-  const visibleSessions = useMemo(() => sessions.filter((session) => !session.archived), [sessions])
-  const hasArchived = sessions.some((session) => session.archived)
+  const companionSessions = useMemo(
+    () => new Set(companions.map((entry) => entry.sessionID)),
+    [companions],
+  )
+  const ordinary = useMemo(
+    () => sessions.filter((session) => !companionSessions.has(session.id)),
+    [sessions, companionSessions],
+  )
+  const visibleSessions = useMemo(() => ordinary.filter((session) => !session.archived), [ordinary])
+  const hasArchived = ordinary.some((session) => session.archived)
   const groups = useMemo(() => groupSessions(visibleSessions), [visibleSessions])
   const pinnedGroups = useMemo(
     () =>
@@ -109,7 +122,7 @@ export function SessionSidebar({
   // ones lose their section, and grouping is replaced by recency order.
   const searching = needle.length > 0
   const searchHits = searching
-    ? sessions.filter(matchesTitle).sort((left, right) => right.updated - left.updated)
+    ? ordinary.filter(matchesTitle).sort((left, right) => right.updated - left.updated)
     : []
 
   const startNewChat = async () => {
@@ -154,6 +167,11 @@ export function SessionSidebar({
           {t("nav.newChat")}
         </button>
       </div>
+
+      {/* Companion rows sit directly below New chat and above the shipped
+          sections; the existing session rows, pins, search and drawer are
+          untouched. */}
+      <CompanionEntry onNavigate={onNavigate} />
 
       {createFailed ? (
         <div className="px-3 pt-2">

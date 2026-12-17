@@ -139,6 +139,8 @@ for (const width of [390, 1280]) {
       await expect(control).toBeDisabled()
     }
     // Keyboard-operable master: Space toggles once the switch is enabled.
+    // Wait for the load state first - a disabled switch ignores focus/Space.
+    await expect(master).toBeEnabled()
     await master.focus()
     await page.keyboard.press("Space")
     await expect.poll(async () => (await stubState(page)).requests).toBe(1)

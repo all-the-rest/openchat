@@ -6,6 +6,7 @@ import { PausedBadge, useChatPause } from "../chat/useChatPause"
 import { useSurfaceOrNull } from "../code/SurfaceProvider"
 import { ChatComposerDock } from "../chat/ChatComposerDock"
 import { ChatHeaderActions } from "../chat/ChatHeaderActions"
+import { ChatMenuSlot } from "../chat/ChatMenuSlot"
 import { chatBannerMessage, chatStatusKey } from "../chat/chat-status"
 import { CompletionPickers } from "../chat/CompletionPicker"
 import { ContextMeter } from "../chat/ContextMeter"
@@ -32,21 +33,7 @@ const WIDE_QUERY = "(min-width: 640px)"
 /** 340px sidebar + 320px rail + 768px main cap: the open rail leaves the header full width at/above this. */
 const ROOMY_QUERY = "(min-width: 1428px)"
 
-/**
- * The session menu (rename/pin/archive/delete/export) is only needed after a
- * click on its trigger, so it rides its own chunk like the dock's `FormCard`;
- * the trigger renders once it resolves.
- */
-const ChatMenu = lazy(() =>
-  import("../chat/ChatMenu").then((module) => ({ default: module.ChatMenu })),
-)
-
-/**
- * The side panel's toggle, error strip and rail/sheet view (MV-09) are only
- * needed once the chat owns files, so they ride their own chunk like
- * `ChatMenu` above; the hook stays static so the files read and the
- * focus seats do not wait on it.
- */
+/** Side-panel views (MV-09) ride their own chunk; the hook stays static. */
 const SessionSidePanelToggle = lazy(() =>
   import("../chat/SessionSidePanel").then((module) => ({ default: module.SessionSidePanelToggle })),
 )
@@ -64,11 +51,23 @@ const SubagentStatus = lazy(() =>
   import("../chat/SubagentStatus").then((module) => ({ default: module.SubagentStatus })),
 )
 
-export function ChatPage() {
+export interface ChatPageProps {
+  /** Overrides the route param for the Companion conversation route (#69). */
+  sessionID?: string
+  /** `companion` suppresses the host session menu; CompanionProfile owns it. */
+  sessionActions?: "session" | "companion"
+}
+
+/**
+ * The URL stays `/agent/:companionId` while the reused chat works on the
+ * Companion's long-lived session. All chat logic reads `sessionId` below.
+ */
+export function ChatPage({ sessionID, sessionActions = "session" }: ChatPageProps = {}) {
   const t = useT()
   const wide = useMediaQuery(WIDE_QUERY)
   const roomy = useMediaQuery(ROOMY_QUERY)
-  const { sessionId = "", messageId } = useParams()
+  const { sessionId: routeSessionId = "", messageId } = useParams()
+  const sessionId = sessionID ?? routeSessionId
   const location = useLocation()
   const navigate = useNavigate()
   const { sessions, refresh: refreshSessions, rename, remove, setFlags } = useSessions()
@@ -311,8 +310,8 @@ export function ChatPage() {
           <Suspense fallback={null}>
             <SessionSidePanelToggle panel={sidePanel} />
           </Suspense>
-          <Suspense fallback={null}>
-            <ChatMenu
+          {sessionActions === "session" ? (
+            <ChatMenuSlot
               title={title}
               created={session?.created}
               messages={chat.messages}
@@ -331,7 +330,7 @@ export function ChatPage() {
               onArchive={archiveChat}
               onUnarchive={unarchiveChat}
             />
-          </Suspense>
+          ) : null}
           <Suspense fallback={null}>
             <SubagentStatus state={subagents} sessions={sessions} />
           </Suspense>

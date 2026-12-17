@@ -11,6 +11,7 @@ import { apps } from "./apps"
 import { artifacts } from "./artifacts"
 import { chat } from "./chat"
 import { code } from "./code"
+import { companion } from "./companion"
 import { dictation } from "./dictation"
 import { files } from "./files"
 import { memory } from "./memory"
@@ -30,6 +31,7 @@ export const messages = {
   ...shell,
   ...shortcuts,
   ...code,
+  ...companion,
   ...search,
   ...apps,
   ...approvals,

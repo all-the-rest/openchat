@@ -32,6 +32,7 @@ import { ThemeProvider } from "./theme/provider"
  * visit never downloads transcript code and the chat never blocks boot.
  */
 const ChatPage = lazy(() => import("./pages/ChatPage").then((m) => ({ default: m.ChatPage })))
+const CompanionPage = lazy(() => import("./companion/CompanionPage").then((m) => ({ default: m.CompanionPage })))
 const SearchPage = lazy(() =>
   import("./search/SearchPage").then((m) => ({ default: m.SearchPage })),
 )
@@ -251,6 +252,8 @@ function AppRoutes() {
             </LazyRoute>
           }
         />
+        {/* Companion conversation (#69): opaque BFF id, reused ChatPage. */}
+        <Route path="/agent/:companionId" element={<LazyRoute><CompanionPage /></LazyRoute>} />
         <Route
           path="/code"
           element={

@@ -33,6 +33,11 @@ msgid "tasks.create.eventsReady"
 msgstr "{count, plural, one {# Ereignis verfügbar} other {# Ereignisse verfügbar}}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.delete.automations"
+msgstr "{count, plural, one {# eingefrorene Automatisierung bleibt bestehen.} other {# eingefrorene Automatisierungen bleiben bestehen.}}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
 msgid "approvals.badge"
 msgstr "{count, plural, one {# Anfrage wartet auf Freigabe} other {# Anfragen warten auf Freigabe}}"
@@ -413,6 +418,11 @@ msgid "settings.instructionsAgent"
 msgstr "Agent"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.create.agentLabel"
+msgstr "Agent (optional)"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.ownNotes.heading"
 msgstr "Eigene Notizen des Agenten"
@@ -421,6 +431,11 @@ msgstr "Eigene Notizen des Agenten"
 #: src/i18n/messages/settings.ts
 msgid "settings.navAgents"
 msgstr "Agenten"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.create.agentFailed"
+msgstr "Agenten konnten nicht geladen werden; es wird der Host-Standard verwendet."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -933,6 +948,16 @@ msgid "chat.pauseCancel"
 msgstr "Abbrechen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.create.cancel"
+msgstr "Abbrechen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.delete.cancel"
+msgstr "Abbrechen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
 msgid "dictation.download.cancel"
 msgstr "Abbrechen"
@@ -1183,6 +1208,11 @@ msgid "composer.addMenuClose"
 msgstr "Schließen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.profile.close"
+msgstr "Schließen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/shortcuts.ts
 msgid "shortcuts.list.escape"
 msgstr "Overlay schließen oder Bearbeitung beenden"
@@ -1266,6 +1296,56 @@ msgstr "Komprimierung abgeschlossen"
 #: src/i18n/messages/chat.ts
 msgid "chat.compactionStarted"
 msgstr "Komprimierung gestartet"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.name"
+msgstr "Begleiter"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.create.limitReached"
+msgstr "Maximale Anzahl an Begleitern erreicht. Entferne einen, bevor du einen neuen erstellst."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.entry.capHint"
+msgstr "Maximale Anzahl an Begleitern erreicht. Entferne einen, um einen neuen zu erstellen."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.create.namePlaceholder"
+msgstr "Name des Begleiters"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.entry.navLabel"
+msgstr "Begleiter-Navigation"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.page.notFound"
+msgstr "Begleiter nicht gefunden"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.entry.profile"
+msgstr "Optionen für Begleiter {name}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.profile.title"
+msgstr "Begleiter-Profil"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.entry.listLabel"
+msgstr "Begleiter"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.entry.loadFailed"
+msgstr "Begleiter konnten nicht geladen werden."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -1463,6 +1543,11 @@ msgid "memory.context.heading"
 msgstr "Gesprächskontext"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.profile.conversation"
+msgstr "Unterhaltung: {name}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.draftCopied"
 msgstr "Kopiert"
@@ -1513,6 +1598,11 @@ msgid "tasks.create.noSessions"
 msgstr "Erstelle zuerst einen Chat, dann kannst du eine Aufgabe planen."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.create.submit"
+msgstr "Begleiter erstellen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.submit"
 msgstr "Zeitplan anlegen"
@@ -1526,6 +1616,11 @@ msgstr "Worktree anlegen"
 #: src/i18n/messages/memory.ts
 msgid "memory.col.created"
 msgstr "Erstellt"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.create.submitting"
+msgstr "Wird erstellt…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
@@ -1673,6 +1768,11 @@ msgid "settings.ruleDelete"
 msgstr "Löschen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.profile.delete"
+msgstr "{name} löschen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/files.ts
 msgid "files.deleteLabel"
 msgstr "{name} löschen"
@@ -1686,6 +1786,16 @@ msgstr "{title} löschen"
 #: src/i18n/messages/chat.ts
 msgid "chat.delete"
 msgstr "Chat löschen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.delete.confirm"
+msgstr "Begleiter löschen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.delete.title"
+msgstr "Begleiter löschen?"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
@@ -2058,6 +2168,11 @@ msgid "apps.add.nameRequired"
 msgstr "Gib einen Namen ein."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.create.nameRequired"
+msgstr "Gib einen Namen ein."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.toolRun.invalidNumber"
 msgstr "Gib eine Zahl für {field} ein."
@@ -2393,6 +2508,16 @@ msgid "settings.fallbackFree"
 msgstr "Kostenlos"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.profile.freeze"
+msgstr "{name} einfrieren"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.profile.frozen"
+msgstr "Eingefroren"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.motionFull"
 msgstr "Volle Bewegung"
@@ -2481,6 +2606,11 @@ msgstr "Header"
 #: src/i18n/messages/apps.ts
 msgid "apps.add.authHeaderName"
 msgstr "Header-Name"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.create.agentDefault"
+msgstr "Host-Standard"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -2698,6 +2828,11 @@ msgid "tasks.create.eventHint"
 msgstr "Das Auflisten zeigt nur, was beobachtet werden könnte. Nichts wird überwacht, bis du den Zeitplan erstellst."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.create.agentLoading"
+msgstr "Agenten werden geladen…"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
 msgid "approvals.loading"
 msgstr "Freigaben werden geladen…"
@@ -2716,6 +2851,16 @@ msgstr "Artefakt wird geladen…"
 #: src/i18n/messages/chat.ts
 msgid "session.loading"
 msgstr "Chats werden geladen…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.page.loading"
+msgstr "Begleiter wird geladen…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.entry.loading"
+msgstr "Begleiter werden geladen…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -2943,6 +3088,11 @@ msgid "apps.add.name"
 msgstr "Name"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.create.nameLabel"
+msgstr "Name"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.create.name"
 msgstr "Name (optional)"
@@ -2981,6 +3131,16 @@ msgstr "Neuer Chat"
 #: src/i18n/messages/settings.ts
 msgid "settings.modelsDefaultCleared"
 msgstr "Neue Chats auf diesem Browser verwenden wieder den Host-Standard."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.entry.new"
+msgstr "Neuer Begleiter"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.create.title"
+msgstr "Neuer Begleiter"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -3398,6 +3558,11 @@ msgid "palette.open"
 msgstr "Befehlspalette öffnen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.entry.label"
+msgstr "Begleiter öffnen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.source.openChat"
 msgstr "Gespräch öffnen"
@@ -3583,6 +3748,11 @@ msgid "settings.rulePatternPreview"
 msgstr "Muster: {pattern}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.profile.pause"
+msgstr "{name} pausieren"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.action.pause"
 msgstr "{title} pausieren"
@@ -3600,6 +3770,11 @@ msgstr "Diesen Chat pausieren?"
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.pausedBadge"
+msgstr "Pausiert"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.profile.paused"
 msgstr "Pausiert"
 
 #. js-lingui-explicit-id
@@ -3681,6 +3856,11 @@ msgstr "Berechtigungen"
 #: src/i18n/messages/settings.ts
 msgid "settings.personalization"
 msgstr "Personalisierung"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.profile.petTile"
+msgstr "Haustier-Vorschau"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -4083,6 +4263,11 @@ msgid "tasks.create.sessionHint"
 msgstr "Ergebnisse dieses Zeitplans werden in diese Unterhaltung geliefert."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.profile.resume"
+msgstr "{name} fortsetzen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.action.resume"
 msgstr "{title} fortsetzen"
@@ -4091,11 +4276,6 @@ msgstr "{title} fortsetzen"
 #: src/i18n/messages/chat.ts
 msgid "chat.resume"
 msgstr "Chat fortsetzen"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/notifications.ts
-msgid "notifications.retry"
-msgstr "Erneut versuchen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
@@ -4133,6 +4313,11 @@ msgid "code.retry"
 msgstr "Erneut versuchen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.entry.retry"
+msgstr "Erneut versuchen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/files.ts
 msgid "files.retry"
 msgstr "Erneut versuchen"
@@ -4140,6 +4325,11 @@ msgstr "Erneut versuchen"
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.retry"
+msgstr "Erneut versuchen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/notifications.ts
+msgid "notifications.retry"
 msgstr "Erneut versuchen"
 
 #. js-lingui-explicit-id
@@ -4668,6 +4858,11 @@ msgid "library.newChat"
 msgstr "Neuen Chat starten"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.page.backHome"
+msgstr "Neuen Chat starten"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
 msgid "notFound.newChat"
 msgstr "Neuen Chat starten"
@@ -4998,6 +5193,11 @@ msgid "apps.error.failed"
 msgstr "Die Aktion ist fehlgeschlagen."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.profile.actionFailed"
+msgstr "Die Aktion ist fehlgeschlagen. Nichts wurde geändert."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.action.failed"
 msgstr "Die Aktion ist fehlgeschlagen. Der Zeitplan wurde nicht geändert."
@@ -5151,6 +5351,21 @@ msgstr "Die Code-Oberfläche konnte nicht eingebettet werden"
 #: src/i18n/messages/code.ts
 msgid "code.mobileBody"
 msgstr "Die Code-Oberfläche ist für den Desktop gedacht. Öffne sie auf diesem Gerät in einem neuen Tab."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.create.failed"
+msgstr "Der Begleiter konnte nicht erstellt werden. Es wurde nichts hinzugefügt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.delete.failed"
+msgstr "Der Begleiter konnte nicht gelöscht werden. Nichts wurde geändert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.page.loadFailed"
+msgstr "Der Begleiter konnte nicht geladen werden."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -5316,6 +5531,11 @@ msgstr "Das Sprachmodell ist auf diesem Gerät nicht verfügbar."
 #: src/i18n/messages/settings.ts
 msgid "settings.modelsLoadFailed"
 msgstr "Die Modelle konnten nicht geladen werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.create.nameTooLong"
+msgstr "Der Name ist zu lang (max. 80 Zeichen)."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -5616,6 +5836,16 @@ msgstr "Diese Auswahl gilt nur in diesem Browser; der Host-Standard unten bleibt
 #: src/i18n/messages/settings.ts
 msgid "settings.agentsBrowserDefaultHint"
 msgstr "Diese Auswahl gilt nur in diesem Browser; der Host behält seinen eigenen Standard-Agenten."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.page.notFoundBody"
+msgstr "Dieser Begleiter existiert nicht oder wurde gelöscht."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.delete.body"
+msgstr "Dadurch werden das Gespräch mit dem Begleiter und sein Eintrag gelöscht. Eigene Notizen werden noch nicht gelöscht. Bereits vorgenommene externe Änderungen werden nicht rückgängig gemacht."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
@@ -5953,6 +6183,11 @@ msgid "settings.unavailable"
 msgstr "Nicht verfügbar"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.profile.unfreeze"
+msgstr "{name} auftauen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.toolClass.unknown"
 msgstr "unbekannt"
@@ -6150,6 +6385,11 @@ msgstr "Ohne Ressource gilt diese Auto-Regel für jede Ressource des Tools."
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.tools.working"
+msgstr "Wird ausgeführt…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.profile.working"
 msgstr "Wird ausgeführt…"
 
 #. js-lingui-explicit-id

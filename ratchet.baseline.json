@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3152,
-      "reason": "#69 Companion backend adds 24 declared tests: contract Companion schema tests and server Companion store/route tests (incl. the cap split, double freeze and mid-freeze failure). Base value 3128 is #72's reason."
+      "value": 3191,
+      "reason": "#69 Companion UI adds 39 declared tests: web Companion API, pet-state, entry, create dialog, profile, page, chat-actions and app-shell tests. Base value 3152 is the Companion backend's reason."
     },
     "ui-review-blockers": {
       "value": 0
