@@ -5,11 +5,9 @@
  * `docs/implementation/09-artifacts.md`.
  */
 
-/** Largest stored document: 1 MiB. The route caps the JSON body above it. */
-export const ARTIFACT_MAX_BYTES = 1_048_576
+import type { ArtifactDocumentSummary } from "./document"
 
-/** Longest stored title, after trimming and control-character removal. */
-export const ARTIFACT_TITLE_MAX = 120
+export { ARTIFACT_MAX_BYTES, ARTIFACT_TITLE_MAX } from "./limits"
 
 /** Largest `code` input of `openchat_app_write`: one JSX module, 64 KiB. */
 export const ARTIFACT_CODE_MAX_BYTES = 65_536
@@ -24,6 +22,7 @@ export const ARTIFACT_CSS_MAX_BYTES = 32_768
 export const ARTIFACT_URL_TTL_SECONDS = 900
 
 export type { ArtifactKind } from "./mime"
+export * from "./document"
 
 /** Stored metadata of one artifact. The id is the SHA-256 of the bytes. */
 export interface ArtifactMeta {
@@ -40,6 +39,11 @@ export interface ArtifactMeta {
    * the first storage slice, which the UI treats as HTML.
    */
   mime?: string
+  /**
+   * Lineage summary of the newest record for these bytes. Absent on legacy
+   * directories and on blobs with no `document.json`; additive only.
+   */
+  document?: ArtifactDocumentSummary
 }
 
 /**

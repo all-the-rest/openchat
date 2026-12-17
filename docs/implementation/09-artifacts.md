@@ -20,6 +20,11 @@ bearer-authenticated internal route. Slice 3 is documented in
 [its own section](#slice-3-the-write-path); the sections before it describe
 slice 1.
 
+**Document artifacts** (slice 1 of #96) add immutable `html-email`/`markdown`/
+`text` versions with lineage in an optional `document.json` sidecar. See
+[`57-document-artifacts.md`](57-document-artifacts.md) for the kinds, validation
+table, conflict rules and test inventory; the routes below keep their old shape.
+
 ## What ships
 
 | Piece | Where | What it does |
@@ -29,6 +34,7 @@ slice 1.
 | Signing | `packages/contracts/src/artifacts/sign.ts` | HMAC-SHA256 over `id` and `exp`, constant-time verify, URL builder. |
 | Artifact id and layout | `packages/contracts/src/artifacts/id.ts` | the 64-hex id check plus the `index.html` / `meta.json` names, shared by the store, the reader and the signer. |
 | BFF routes | `apps/server/src/artifacts.ts` | `POST/GET /api/artifacts`, `GET /api/artifacts/:id`, creation throttle, `artifacts` in `/api/info`. |
+| Document versions (#96) | `packages/contracts/src/artifacts/document.ts`, `apps/server/src/artifacts-documents-store.ts`, `apps/server/src/artifacts-documents.ts` | Optional lineage records and session-guarded save/read routes with 409 conflicts; see [57](57-document-artifacts.md). |
 | Byte host | `apps/artifact-host/` | its own origin; serves `/a/<id>?exp&sig` with the sandbox headers and `/healthz`. |
 | Env | `apps/server/src/env.ts`, `apps/artifact-host/src/env.ts`, `.env.example` | see the tables below. |
 

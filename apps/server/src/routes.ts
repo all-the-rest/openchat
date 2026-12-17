@@ -33,6 +33,7 @@ import { AppsCache } from "./apps-cache"
 import type { AppsProbe } from "./apps-cache"
 import { registerProviderRoutes } from "./providers"
 import { registerArtifactsRoutes } from "./artifacts"
+import { registerArtifactDocumentsRoutes } from "./artifacts-documents"
 import type { ArtifactStatFsFn } from "./artifacts-internal"
 import { registerArtifactInternalRoute } from "./artifacts-internal"
 import { registerDocumentsInternalRoute } from "./documents-internal"
@@ -289,6 +290,14 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     backend: deps.backend,
     config: deps.config,
     actionThrottle: deps.appsActionThrottle,
+  })
+  // Static document paths first: the legacy `/api/artifacts/:id` route must
+  // never capture `/api/artifacts/documents`.
+  registerArtifactDocumentsRoutes(app, {
+    config: deps.config,
+    store: artifactStore,
+    createThrottle: deps.artifactsThrottle,
+    now: deps.artifactsNow,
   })
   registerArtifactsRoutes(app, {
     config: deps.config,

@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3252,
-      "reason": "#107 documents MCP sidecar adds 43 declared tests across the BFF route/env, the documents-tool wrapper and the Hans overlay/seed/deployment pins (including the review-fix budget and pre-write cases): +43 over the #125 floor (3209)."
+      "value": 3291,
+      "reason": "#96 slice 1 document model adds 39 declared tests: contracts document kinds/validation 16, server document version store 10 and document routes 13; +39 over the 2.6.2 floor (3252)."
     },
     "ui-review-blockers": {
       "value": 0
