@@ -5,7 +5,7 @@ import { useT } from "../i18n/provider"
 import { MemoryFactRow } from "./memory/MemoryFactRow"
 import { MemoryFilterControls } from "./memory/MemoryFilters"
 import { MemoryPruneSection } from "./memory/MemoryPruneSection"
-import { AuditView, MemoryDistinctionCards, Th } from "./memory/MemorySections"
+import { AuditView, MemoryDistinctionCards, OwnNotesSection, Th } from "./memory/MemorySections"
 import { useMemoryArchiveSearch } from "./memory/useMemoryArchiveSearch"
 import {
   EMPTY_MEMORY_FILTERS, actorByFactId, boundRawText, filterFacts, supersededByMap,
@@ -326,6 +326,10 @@ export function MemoryPage() {
               </div>
             )}
           </section>
+
+          {shownFacts.some((fact) => fact.scope === "own") ? (
+            <OwnNotesSection facts={shownFacts.filter((fact) => fact.scope === "own")} nowMs={Date.now()} />
+          ) : null}
         </>
       )}
 

@@ -88,6 +88,7 @@ export interface MemoryFilters {
   kind: string
   trust: string
   status: string
+  scope: string
   topicTag: string
   search: string
 }
@@ -96,14 +97,17 @@ export const EMPTY_MEMORY_FILTERS: MemoryFilters = {
   kind: "",
   trust: "",
   status: "",
+  scope: "",
   topicTag: "",
   search: "",
 }
 
 /**
  * Archive filtering over the already-loaded facts (all statuses). `status`
- * compares against the effective status, the topic/tag box matches the topic
- * or any tag, and the search box matches id/kind/topic/tags/text/source.
+ * compares against the effective status, `scope` compares against the fact's
+ * server-stamped scope (legacy rows with no scope match only "All"), the
+ * topic/tag box matches the topic or any tag, and the search box matches
+ * id/kind/topic/tags/text/source.
  * Matching is case-insensitive substring matching, nothing more.
  */
 export function filterFacts(
@@ -115,6 +119,7 @@ export function filterFacts(
     if (filters.kind && fact.kind !== filters.kind) return false
     if (filters.trust && fact.trust !== filters.trust) return false
     if (filters.status && effectiveStatus(fact, nowMs) !== filters.status) return false
+    if (filters.scope && fact.scope !== filters.scope) return false
     if (topicNeedle) {
       const topicHit = fact.topic?.toLowerCase().includes(topicNeedle) ?? false
       const tagHit = (fact.tags ?? []).some((tag) => tag.toLowerCase().includes(topicNeedle))

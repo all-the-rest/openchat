@@ -1,11 +1,13 @@
 # 41 — Memory archive: provenance, supersession chain and agent notes
 
 Status: wave F6 on issue #74 (Refs, not Closes — see Deferrals), plus the
-follow-up #100 supersession reason and fact-level actor fields and the #102
-full-store archive search, owner-confirmed prune apply and weekly reminder.
+follow-up #100 supersession reason and fact-level actor fields, the #102
+full-store archive search, owner-confirmed prune apply and weekly reminder,
+and the #101 first-wave server-stamped memory scope (`shared`/`own`).
 Spec: `06-agents-tasks.md` (Memory).
-Contracts: `packages/contracts/src/memory.ts` (optional `actor`/`reason` on
-facts and optional `reason` on updates, #100).
+Contracts: `packages/contracts/src/memory.ts` (optional `actor`/`reason`/`scope`
+on facts, optional `reason` on updates, optional `scope` on archive queries;
+`scope` is never a write/update input).
 
 ## Surface map (verified before building)
 
@@ -17,13 +19,14 @@ hosts differ only in index injection (below). The MCP thin client is
 
 | Surface | Contract / port | BFF | MCP tool | Hosts (fake / live / Hans) |
 | --- | --- | --- | --- | --- |
-| Fact fields | `MemoryFact {id,kind,text,topic,tags,source{sessionID,messageID,at},trust,status,supersedes[],createdAt,lastConfirmedAt,expiresAt?,actor?,reason?,checksum}` (`memory.ts`) | same shape on disk (`facts.jsonl`, last row per id wins); legacy rows without `actor`/`reason` stay valid with their old digests, new rows include present fields in the checksum | forwards entries verbatim | host-independent |
+| Fact fields | `MemoryFact {id,kind,text,topic,tags,source{sessionID,messageID,at},trust,status,supersedes[],createdAt,lastConfirmedAt,expiresAt?,actor?,reason?,scope?,checksum}` (`memory.ts`) | same shape on disk (`facts.jsonl`, last row per id wins); legacy rows without `actor`/`reason`/`scope` stay valid with their old digests, new rows include present fields in the checksum | forwards entries verbatim | host-independent |
+| Scope (#101) | `MemoryScope = "shared" \| "own"`, optional on facts and archive queries; absent from `MemoryWriteInput`/`MemoryUpdateInput` | stamped server-side from the trusted route: internal MCP write/update → `own`, owner PATCH → `shared`; request bodies and model arguments cannot set it; legacy rows stay unknown, never backfilled | no scope argument exposed; the internal route fixes `own` regardless of body | host-independent |
 | Actor | optional fact-level `actor` stamped from the mutating op (write/update); `MemoryAuditEntry.actor` remains a free string | fact actor on written/superseding (and confirm-only rewritten) records; retired rows keep their earlier actor | public routes stamp the signed-in user or `owner`, the store stamps `system` for corruption notices; client-supplied input `actor` is ignored/rejected | forces `actor:"agent"` on every mutating op, unstoppable by args (`tool.ts:40,63-71`) | no host emits actor; the internal route accepts any actor ≤120 chars from the token holder |
 | Supersession | `supersedes[]` forward links only; optional bounded `reason` on the superseding fact; no `supersededBy` | an edit creates a new id and retires the old row as `superseded`; the new row's `supersedes` unions caller links, the old row's links and the old id; changed updates store a trimmed/sanitized reason (≤500 chars), confirm-only updates ignore `reason` and keep any old one; delete appends a `deleted` tombstone, reason only in audit | `mem_update` exposes optional `reason` (MCP schema maxLength 500) and `mem_delete` stays audit-reason only | host-independent |
 | Expiry | `expiresAt?` optional ISO string | explicit trust never expires unless the caller supplied one; observed/inferred get +90 days, recomputed on every changed update; `expired` is **derived at read time**, never stored (`memory-model.ts:87-93`) | — | host-independent |
-| Filters/search | internal `find` only (active rows, queries/tags/since/limit); public archive search adds kind/trust/effective status/topic-or-tag/search over every stored row | public `GET /api/memory` remains the loaded window (newest 20,000 rows, audit newest 200 lines), filters run client-side over it; explicit `GET /api/memory/search` scans the full `facts.jsonl` (bounded 16 MiB, reporting `scanTruncated` above it), last row per id wins, newest-first with bounded `limit` (default 100, max 200) / `offset` (max 100,000), returns `{facts,total,offset,limit,truncated,scanTruncated}`; existing `/api/memory` window is unchanged | `mem_find` stays active-only lexical search | host-independent |
+| Filters/search | internal `find` only (active rows, queries/tags/since/limit); public archive search adds kind/trust/effective status/topic-or-tag/search/scope over every stored row | public `GET /api/memory` remains the loaded window (newest 20,000 rows, audit newest 200 lines), filters run client-side over it; explicit `GET /api/memory/search` scans the full `facts.jsonl` (bounded 16 MiB, reporting `scanTruncated` above it), last row per id wins, newest-first with bounded `limit` (default 100, max 200) / `offset` (max 100,000), returns `{facts,total,offset,limit,truncated,scanTruncated}`; existing `/api/memory` window is unchanged | `mem_find` stays active-only lexical search | host-independent |
 | Prune | `prune {dryRun,maxAgeDays?,superseded?,maxBytes?,actor}` internal op; candidate reasons are computed strings (`expired`, `superseded`, `already deleted`, `aged`, `over-budget`) | dry-run preview `POST /api/memory/prune-preview` applies nothing; owner-confirmed `POST /api/memory/prune` requires literal `confirm: true`, rejects unknown fields including `dryRun`, fixes `dryRun:false`, accepts only `superseded`/`maxAgeDays`/`maxBytes`, runs the same store prune with the signed-in actor, invalidates the index and returns `{ok:true,removed}`; `/memory` shows a local weekly reminder until a preview runs | `mem_prune` forwards the op | host-independent |
-| Export/audit | no export op; export is a public route only | `GET /api/memory/export` → `{facts,audit,index,exportedAt}`, attachment `openchat-memory.json`; facts were **all current rows unfiltered on read** — the secret-like filter ran only at write/update on topic+text and, since #100, `reason` (`memory-model.ts` `validateInput`/`prepareReason`) | — | host-independent |
+| Export/audit | no export op; export is a public route only | `GET /api/memory/export` → `{facts,audit,index,exportedAt}`, attachment `openchat-memory.json`; facts were **all current rows unfiltered on read** — the secret-like filter ran only at write/update on topic+text and, since #100, `reason` (`memory-model.ts` `validateInput`/`prepareReason`); #101 `scope` is exported on facts (and redacted like any other string) but is **not duplicated into audit entries**, which keep only ids | — | host-independent |
 | Shared externally | **no marker, no approval link field** | approvals are host permission requests (`/api/permissions`), never linked to facts | — | — |
 | Settings toggle | none | no shared-memory setting exists; the settings personalization editor writes per-agent instructions and never touches the store | — | — |
 | Conversation context | `source` is caller-supplied only (the BFF and the tool never stamp it; usually `{}`) | `/search` (chats/workspace/web/apps) is a different surface; memory is not a search source | — | — |
@@ -237,14 +240,63 @@ hosts differ only in index injection (below). The MCP thin client is
   filter and status cell apply the same time rule the store uses for
   `find`/`stats`.
 
+## #101 — memory scope (first wave)
+
+Owner decision (2026-12-17): the Companion (the always-on agent) manages its
+own memories; every other surface writes the user's shared memory. The
+implementation assumption is therefore **internal = `own`, public = `shared`**:
+
+- `POST /internal/memory` is the agent memory MCP tool, so its `write` and
+  `update` ops stamp `scope: "own"` in `dispatch`, from the trusted token
+  holder — never from a body field or model argument. The internal op schemas
+  have no `scope`, and unknown fields are stripped, so a forged `scope` in an
+  input or at the top level is ignored.
+- `/api/memory` owner writes (currently the `PATCH /api/memory/:id` path) stamp
+  `scope: "shared"` from the signed-in caller. `scope` is absent from
+  `PATCH_FIELDS`, so a client-supplied `scope` is rejected as an unknown field.
+- `buildFact` and the new row of a changed `update` receive the server scope
+  as an argument; the retired old row, a confirm-only rewrite and a delete
+  tombstone keep whatever scope they already had (spread, never re-stamped).
+  Write dedupe treats scope as part of identity: identical kind/topic/text in
+  the other scope (or on an unknown legacy row) creates a new fact instead of
+  returning the existing one.
+- Own notes are filtered out of `renderIndex`, so the global `memory.index`
+  pushed into every session contains shared facts only. `mem_find` is
+  deliberately unchanged and still returns own-scoped facts to the agent —
+  the Companion-specific, isolated injection and tool boundary are #69. The
+  `memory.ownNotes.body` copy states both facts.
+- **Legacy rows are unknown, never backfilled.** `scope` is optional on
+  `MemoryFact`. `digest` is a key-sorted digest over the fields actually
+  present, so a row written before the key existed keeps its original checksum
+  and still verifies; we do not guess a scope for it from actor, source or
+  audit. The canonical digest includes `scope` only when the key is present.
+- `MemoryArchiveQuery.scope` is optional; `GET /api/memory/search` accepts
+  `scope=own|shared`, and `/memory` exposes an All/Own/Shared filter wired both
+  to that query and to client-side filtering of the loaded window. An unknown
+  (legacy) row matches only "All". Rows with a known scope render a localized
+  badge (`Own note`/`Shared`, `Eigene Notiz`/`Gemeinsam`); unknown rows render
+  no badge. An "Own notes" section appears only when own rows are in the shown
+  view, using the same effective-status rule as the archive table. Own rows
+  intentionally appear twice: in the archive table (with their badge, so the
+  filter and edit/delete controls still work) and in the read-only own-notes
+  section; these are two presentations of the same facts, never a copy into a
+  second store.
+- The JSON export carries `scope` on each fact and still runs the full
+  recursive secret filter, so a planted secret-shaped `scope` is redacted and
+  checksums are recomputed over the redacted row. Audit entries keep ids only:
+  scope is a fact property, not duplicated into `audit.jsonl`.
+- **Wave 2, deferred with #69:** `sharedUses` (linking a fact to an approved
+  external use) and the Companion-owned automations overview are not built
+  here. The delete-agent path that fully removes an agent's own notes also
+  waits for #69; until then the card says so honestly. Nothing in this wave
+  invents an approval link, an automations list or a delete-agent endpoint.
+
 ## Deferrals (issue #74 stays open for these)
 
-- **Own-notes listing:** needs a backend marking that distinguishes the
-  always-on agent's private notes (a dedicated own-notes marker/source, or a
-  separate store) plus the #69 agent profile/delete-agent path. The
-  fact-level `actor` now survives audit rotation, but it does not classify a
-  fact as the agent's own note; until then the honest card + single list is
-  the shipped shape.
+- **Own-notes listing:** now satisfied for rows the server actually stamped as
+  `own` (#101). The older honesty card described a store with no marker; its
+  copy now points at the own-notes section. Deleting those notes entirely
+  still needs the #69 agent profile/delete-agent path (see the #101 section).
 - **Shared-externally marker:** nothing records an approved external use of
   a fact, and the approvals queue holds host permission requests, not per-fact
   uses. No marker was inferred from queue heuristics; this needs a backend
@@ -292,20 +344,20 @@ hosts differ only in index injection (below). The MCP thin client is
 ## Files
 
 - `apps/server/src/memory-model.ts` — export redaction helpers (`isSecretLike`, `redact*ForExport`), `prepareReason` validation/sanitize, checksum/digest, prune candidate reason (#100).
-- `apps/server/src/memory-store.ts` — fact-level actor/reason stamping at write/update, legacy-row compatibility (#100).
+- `apps/server/src/memory-store.ts` — fact-level actor/reason stamping at write/update, legacy-row compatibility (#100); server-argument scope stamping on written/new rows, retired and confirm-only rows keep theirs (#101).
 - `apps/server/src/memory-route.ts` — internal memory route, shared validators and owner PATCH/delete route helpers; `apps/server/src/memory-public-route.ts` — public browse/export/prune-preview/prune apply/search routes; `apps/server/src/memory-archive.ts` — full-store archive search (#102).
 - `apps/server/src/memory-files.ts` — `readAllFacts()` bounded full scan and `FACTS_FULL_SCAN_MAX_BYTES` (#102).
-- `packages/contracts/src/memory.ts` — optional `actor`/`reason` fields, update `reason` schema, `MEMORY_REASON_MAX_CHARS` (#100); archive query/result types and search bounds (#102).
+- `packages/contracts/src/memory.ts` — optional `actor`/`reason` fields, update `reason` schema, `MEMORY_REASON_MAX_CHARS` (#100); archive query/result types and search bounds (#102); `MEMORY_SCOPES`/`MemoryScope`, optional fact and archive-query `scope`, absent from write/update inputs (#101).
 - `packages/memory-tool/src/mcp.ts` — `mem_update` reason schema/description (#100).
 - `apps/server/test/memory-route.test.ts` — pinned export filename (strengthened); `apps/server/test/memory-archive-route.test.ts` — superseded export, planted-secret redaction, prune preview (split out when the route test crossed 400 lines); `apps/server/test/memory-provenance.test.ts` — #100 store/route/export provenance pins.
 - `apps/web/src/pages/MemoryPage.tsx` — cards, archive filters, full-archive search controls, prune section mount.
 - `apps/web/src/pages/memory/MemoryPruneSection.tsx` — prune preview, confirmed apply and weekly reminder (#102); `apps/web/src/pages/memory/useMemoryArchiveSearch.ts` — full-archive search state/query (#102).
 - `apps/web/src/pages/memory/MemoryFactRow.tsx` — row: actor, tags, expiry, source link, chain links + reason, edit reason input.
 - `apps/web/src/pages/memory/memory-view.ts` — effective status, fact-level actor precedence with audit fallback, reverse chain, filtering.
-- `apps/web/src/i18n/messages/memory.ts`, `apps/web/src/locales/{en,de}/messages.po` (+ compiled) — 35 keys in the first wave, +28/−2 in the fix round, +4/#100 (chain reason/fallback + edit reason label/placeholder), +15/#102 new keys (search + prune apply/reminder) and updated prune-note copy, en/de parity.
+- `apps/web/src/i18n/messages/memory.ts`, `apps/web/src/locales/{en,de}/messages.po` (+ compiled) — 35 keys in the first wave, +28/−2 in the fix round, +4/#100 (chain reason/fallback + edit reason label/placeholder), +15/#102 new keys (search + prune apply/reminder) and updated prune-note copy, +3/#101 (scope filter label and Own note/Shared badges; ownNotes.body reworded for the index rule), en/de parity.
 - Tests #102: `apps/server/test/memory-archive-search.test.ts` (4), `apps/server/test/memory-prune-apply.test.ts` (4), `apps/web/test/memory-archive-search-page.test.tsx` (3), `apps/web/test/memory-prune-apply-page.test.tsx` (5), and the `/memory` E2E flow in `apps/web/e2e/memory.spec.ts`. Ratchet baseline `test-count` rose 2996 → 3012 with these sixteen declared tests (see `ratchet.baseline.json`).
 - `apps/web/test/memory-page.test.tsx` — the #49 pins; `apps/web/test/memory-archive-page.test.tsx` — cards honesty, actor rendering, filters, chain both ways, prune preview; `apps/web/test/memory-accessibility-page.test.tsx` — fix-round pins (actor rotation probe, jump focus/announcements, settled count, clear-filters, delete/save focus, prune focus/truncation); `apps/web/test/memory-provenance-page.test.tsx` — #100 chain reason/actor pins — all split for the 400-line ratchet.
-- `apps/web/src/pages/memory/MemorySections.tsx`, `MemoryFilters.tsx` — cards/audit and filter controls split out of the page in the fix round.
+- `apps/web/src/pages/memory/MemorySections.tsx`, `MemoryFilters.tsx` — cards/audit and filter controls split out of the page in the fix round; `OwnNotesSection` and the All/Own/Shared filter control added in #101.
 - `apps/web/e2e/memory.spec.ts`, `apps/web/e2e/memory-fixture.ts`, `apps/web/playwright.config.ts` — fake-stack E2E with a fixed test token + throwaway memory dir.
 - `scripts/check-bundle.ts` — `MemoryPage` joins `LAZY_ROUTES`.
 - `docs/spec/06-agents-tasks.md` — Memory section updated to the shipped archive shape.
@@ -353,6 +405,25 @@ counts zero again).
   bounding, owner edit reason input and German labels. Ratchet baseline
   `test-count` rose 2949 → 2965 with these sixteen declared tests; i18n
   literals and long-file count remain 0.
+- **#101 scope:** `apps/server/test/memory-scope.test.ts` pins server-argument
+  scope stamping and checksum inclusion, legacy-row digest compatibility,
+  scope on superseding rows, input/body `scope` being ignored or rejected,
+  archive scope filtering, internal=`own`/owner=`shared` routes, and export
+  scope with secrets redacted and audit ids only; `memory-injection.test.ts`
+  pins that own notes never reach the global index while shared facts do and
+  `mem_find` still sees own notes. Review round adds pins for cross-scope
+  dedupe in both directions, a forged `scope` on an internal `update`, a
+  confirm-only owner PATCH keeping `own`, and the own-notes section's effective
+  status. `apps/web/test/memory-scope-page.test.tsx` pins badges (and their
+  absence on unknown rows), client-side and full-search scope filters, and
+  the own-notes section. `apps/server/test/memory-checksum.pbt.test.ts` is a
+  tear property test (pass 1) over generated fact-like rows: sentinel
+  checksum overwrite, scope adding/removing the digest and legacy-row
+  compatibility, and `buildFact` scope stamping. No model test is added:
+  TypeScript model tests need Bun on PATH, which this environment lacks;
+  property tests run in Vitest. Ratchet `test-count` rose 3062 → 3066 with
+  these four declared tests. No `sharedUses`, automations overview or
+  delete-agent path in this wave (deferred with #69).
 - **#102 follow-up:** full-archive server search (`GET /api/memory/search`)
   scans the whole store beyond the loaded window, applies kind/trust/status
   incl. derived `expired`/topic-or-tag/search filters, returns deterministic

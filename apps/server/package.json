@@ -25,6 +25,7 @@
     "hono": "^4.13.19"
   },
   "devDependencies": {
+    "@anomaly/tear": "0.3.1",
     "@types/node": "^26.6.6",
     "esbuild": "^0.28.2",
     "tsx": "^4.23.15",

@@ -1,7 +1,7 @@
 import type { RefObject } from "react"
-import { MEMORY_KINDS, MEMORY_STATUS, MEMORY_TRUST } from "@openchat/contracts"
+import { MEMORY_KINDS, MEMORY_SCOPES, MEMORY_STATUS, MEMORY_TRUST } from "@openchat/contracts"
 import { useT } from "../../i18n/provider"
-import { kindLabel, statusLabel, trustLabel } from "./memory-labels"
+import { kindLabel, scopeLabel, statusLabel, trustLabel } from "./memory-labels"
 import type { MemoryFilters } from "./memory-view"
 
 /** Archive filter controls for `/memory` (issue #74), split out of `MemoryPage.tsx`. */
@@ -81,6 +81,23 @@ export function MemoryFilterControls({ filters, onPatch, anyActive, onClear, sea
                   <option value="">{t("memory.filter.all")}</option>
                   {MEMORY_STATUS.map((value) => (
                     <option key={value} value={value}>{statusLabel(t, value)}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex flex-col gap-1">
+                <label htmlFor="memory-filter-scope" className="text-xs text-secondary">
+                  {t("memory.filter.scopeLabel")}
+                </label>
+                <select
+                  id="memory-filter-scope"
+                  data-testid="memory-filter-scope"
+                  value={filters.scope}
+                  onChange={(event) => setFilter({ scope: event.target.value })}
+                  className="rounded-row border border-subtle bg-surface px-2 py-1 text-sm"
+                >
+                  <option value="">{t("memory.filter.all")}</option>
+                  {MEMORY_SCOPES.map((value) => (
+                    <option key={value} value={value}>{scopeLabel(t, value)}</option>
                   ))}
                 </select>
               </div>

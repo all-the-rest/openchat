@@ -171,10 +171,13 @@ function dispatch(store: MemoryStore, op: MemoryOp): MemoryOpResult {
       return { ok: true, rows: store.find(op) }
     case "get":
       return { ok: true, facts: store.get(op.ids, op.fields) }
+    // The internal path is the memory MCP tool of the always-on agent: its
+    // writes are the agent's own notes. Scope is fixed here from the trusted
+    // caller, never read from the op body (#101).
     case "write":
-      return { ok: true, ids: store.write(op.inputs, op.actor).map((fact) => fact.id) }
+      return { ok: true, ids: store.write(op.inputs, op.actor, "own").map((fact) => fact.id) }
     case "update":
-      return { ok: true, facts: store.update(op.updates, op.actor) }
+      return { ok: true, facts: store.update(op.updates, op.actor, "own") }
     case "delete":
       store.remove({ ids: op.ids, reason: op.reason }, op.actor)
       return { ok: true, ids: op.ids }

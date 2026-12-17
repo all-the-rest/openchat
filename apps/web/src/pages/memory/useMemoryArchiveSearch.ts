@@ -25,7 +25,7 @@ export interface ArchiveSearchState {
 /** Builds the bounded public search URL from the current archive filters. */
 export function archiveSearchUrl(filters: MemoryFilters): string {
   const params = new URLSearchParams()
-  for (const key of ["search", "kind", "trust", "status", "topicTag"] as const) {
+  for (const key of ["search", "kind", "trust", "status", "topicTag", "scope"] as const) {
     const value = filters[key].trim()
     if (value.length > 0) params.set(key, value)
   }

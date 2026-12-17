@@ -26,6 +26,14 @@ export type MemoryTrust = (typeof MEMORY_TRUST)[number]
 export const MEMORY_STATUS = ["active", "superseded", "expired", "deleted"] as const
 export type MemoryStatus = (typeof MEMORY_STATUS)[number]
 
+/**
+ * Who a fact belongs to (#101). `own` is the always-on agent's private note;
+ * `shared` is written by the owner-facing surfaces. Stamped server-side from
+ * the trusted caller identity, never from a request body or model argument.
+ */
+export const MEMORY_SCOPES = ["shared", "own"] as const
+export type MemoryScope = (typeof MEMORY_SCOPES)[number]
+
 /** Key of the injected instruction entry (slash-free per the host key regex). */
 export const MEMORY_INDEX_KEY = "memory.index"
 
@@ -57,6 +65,8 @@ export interface MemoryFact {
   actor?: string
   /** Why a changed update superseded earlier rows; absent on legacy rows and confirm-only updates. */
   reason?: string
+  /** Server-stamped owner (`shared`) or agent (`own`); absent on legacy rows means unknown. */
+  scope?: MemoryScope
   checksum: string
 }
 
@@ -91,6 +101,8 @@ export interface MemoryArchiveQuery {
   trust?: MemoryTrust
   status?: MemoryArchiveStatus
   topicTag?: string
+  /** Optional scope filter; legacy rows with no scope match only the unfiltered view. */
+  scope?: MemoryScope
   limit?: number
   offset?: number
 }

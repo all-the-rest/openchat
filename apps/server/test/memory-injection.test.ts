@@ -64,7 +64,7 @@ async function seed(server: { app: Hono<AppEnv> }, text = TEXT): Promise<string>
 }
 
 describe("memory injection on session create", () => {
-  it("puts a fact written through the internal route into the next session", async () => {
+  it("keeps internal own notes out of the global memory index", async () => {
     const server = serverFor(await tempDir())
     const id = await seed(server, "Prefers oat milk")
     const cookie = await login(server)
@@ -76,9 +76,11 @@ describe("memory injection on session create", () => {
       }),
     )
     const injected = server.backend.getInstruction(created.id, MEMORY_INDEX_KEY) ?? ""
-    expect(injected).toContain(id)
-    expect(injected).toContain("Prefers oat milk")
+    expect(injected).toContain("# Memory Index")
+    expect(injected).not.toContain(id)
+    expect(injected).not.toContain("Prefers oat milk")
 
+    // An internal update stays own: it never appears in a later session either.
     await post(server, {
       op: "update",
       updates: [{ id, text: "Prefers soy milk" }],
@@ -93,7 +95,33 @@ describe("memory injection on session create", () => {
     )
     const updated = server.backend.getInstruction(next.id, MEMORY_INDEX_KEY) ?? ""
     expect(updated).not.toContain(id)
-    expect(updated).toContain("Prefers soy milk")
+    expect(updated).not.toContain("Prefers soy milk")
+  })
+
+  it("injects shared facts but not own notes into a session", async () => {
+    const dir = await tempDir()
+    const store = createMemoryStore({ dir })
+    const write = (text: string, scope: "shared" | "own") => store.write([{
+      kind: "preference", text, topic: "drinks", trust: "explicit",
+    }], "test", scope)[0]!.id
+    const sharedID = write("Shared preference", "shared")
+    const ownID = write("Agent private note", "own")
+    const server = serverFor(dir)
+    const cookie = await login(server)
+    const created = await json<SessionInfo>(
+      await server.app.request("/api/sessions", {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: "{}",
+      }),
+    )
+    const injected = server.backend.getInstruction(created.id, MEMORY_INDEX_KEY) ?? ""
+    expect(injected).toContain(sharedID)
+    expect(injected).toContain("Shared preference")
+    expect(injected).not.toContain(ownID)
+    expect(injected).not.toContain("Agent private note")
+    // mem_find is deliberately unchanged: the agent can still pull own notes.
+    expect(store.find({ queries: ["private"] }).map((row) => row.id)).toContain(ownID)
   })
 })
 

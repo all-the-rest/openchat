@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3047,
-      "reason": "#89 adds 19 declared tests: 7 pet-atlas unit tests and 12 PetSprite component tests. Base value 3028 is #110's reason."
+      "value": 3066,
+      "reason": "#101 review round adds 4 declared tests: cross-scope dedupe and confirm-only PATCH (server scope), own-notes index exclusion (server injection), effective status (web scope page). Base value 3062 is wave 1's reason."
     },
     "ui-review-blockers": {
       "value": 0

@@ -283,9 +283,11 @@ Persistent, agent-managed memory across sessions. See
   `decision`, `episode`, `snippet`), trust (`explicit`, `observed`, `inferred`),
   status (`active`, `superseded`, `expired`, `deleted`), provenance (including
   an optional fact-level `actor` stamped from the op actor at write/update),
-  timestamps, an optional bounded `reason` on a superseding fact, and a
-  checksum — not just a string. Legacy rows without `actor`/`reason` stay
-  readable and keep their original checksum.
+  timestamps, an optional bounded `reason` on a superseding fact, an optional
+  `scope` (`shared`/`own`) stamped server-side from the trusted caller, and a
+  checksum — not just a string. Legacy rows without `actor`/`reason`/`scope`
+  stay readable and keep their original checksum; a missing scope is unknown,
+  never guessed, and is part of write-dedupe identity.
 - **Batch MCP tools:** `mem_index`, `mem_find`, `mem_get`, `mem_write`,
   `mem_update`, `mem_delete`, `mem_prune`, `mem_stats`. All calls go through the
   BFF's `POST /internal/memory` with the shared internal token; thin client, no
@@ -294,7 +296,9 @@ Persistent, agent-managed memory across sessions. See
 - **Injected index:** on session creation the BFF pushes one bounded
   `memory.index` entry via `experimental.session.instructions.entry.put` (value
   = `INDEX.md`, ~400 tokens, 256 KiB hard cap, trimmed by rank); re-put on
-  change. Pull details on demand with `mem_find` / `mem_get`.
+  change. Own-scoped notes are excluded from this global index; the
+  Companion-specific private injection is #69. Pull details on demand with
+  `mem_find` / `mem_get` — `mem_find` still sees both scopes (#101 gap).
 - **`/memory` owner override:** browse/edit/delete/export/audit in the app
   shell; the agent owns content, the owner has the last word. Plain text only,
   never rendered Markdown/HTML. One i18n string set in `en`/`de`.
@@ -310,21 +314,28 @@ Persistent, agent-managed memory across sessions. See
   links, with the superseding fact's optional `reason` shown as plain text
   (localized fallback when absent). History is browsable, never silently
   rewritten: an owner edit supersedes, keeping the old row.
-- **Shared memory, own notes, conversation context:** the page explains the
-  three distinctions instead of guessing them. The backend marks no fact as
-  the always-on agent's own note (that agent and its delete path are pending
-  elsewhere), so all facts stay one list with per-row actors; removing the
-  agent's own notes entirely happens by deleting the agent, not here. Past
-  chats are searchable context linked from the page, not stored memory. No
-  record is kept of a fact being used outside chats, so the absence of a
-  shared-externally marker does not mean a fact was never shared.
+- **Shared memory, own notes, conversation context (#101 wave 1):** the page
+  explains the three distinctions instead of guessing them. The BFF stamps
+  `scope` from the trusted route: internal agent writes are `own`, owner-facing
+  writes are `shared`; no request body or model argument can set it. Every row
+  shows a localized badge only when the field is present (unknown renders
+  nothing), and an All/Own/Shared filter works both on the loaded window and
+  on the full-archive search. Own rows appear in the archive table and in a
+  separate read-only "Own notes" section (two views of the same facts, not a
+  second store). Own notes are not injected into the chat memory index; full
+  Companion isolation of the agent tool, a delete-agent path and the
+  Companion-owned automations overview are #69. Past chats are searchable
+  context linked from the page, not stored memory. No record is kept of a fact
+  being used outside chats, so the absence of a shared-externally marker does
+  not mean a fact was never shared.
 - **Export archive:** windowed JSON of the loaded current rows (the newest
   20,000, including superseded and deleted rows) plus the 200-line audit
   tail, filename pinned by tests; secret-like text is redacted recursively
   in fact text/topic/tags/source/supersedes/expiry and audit
   actor/reason/ids and index lines (covering the fact-level `actor`/`reason`
-  too), and the exported checksum is recomputed over the redacted row. Old
-  rows without the optional fields still export.
+  and `scope` too), and the exported checksum is recomputed over the redacted
+  row. Audit entries keep ids only; scope is not duplicated there. Old rows
+  without the optional fields still export.
 - **Prune preview and owner apply (#102):** the owner can preview prune
   candidates with reasons (dry-run only), then apply through an inline
   confirmation; `POST /api/memory/prune` requires literal `confirm: true`,
