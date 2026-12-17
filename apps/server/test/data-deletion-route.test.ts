@@ -1,0 +1,233 @@
+import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import type { DeleteAllDataResponse } from "@openchat/contracts"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { ArtifactStore } from "../src/artifacts-store"
+import { ChatFilesStore } from "../src/chat-files-store"
+import { COMPANION_DIR_NAME, createCompanionStore } from "../src/companion-store"
+import { createMemoryStore } from "../src/memory-store"
+import { createPushStore, PUSH_DIR_NAME } from "../src/push-store"
+import type { TestServer } from "./helpers"
+import { json, login, makeServer } from "./helpers"
+import type { TestServerOptions } from "./helpers"
+
+const dirs: string[] = []
+afterEach(async () => {
+  for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true })
+})
+
+async function tempDir(prefix: string): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), prefix))
+  dirs.push(dir)
+  return dir
+}
+
+interface Ctx {
+  server: TestServer
+  cookie: string
+  workspace: string
+  artifactsDir: string
+  memoryDir: string
+  pushStore: ReturnType<typeof createPushStore>
+  companionStore: ReturnType<typeof createCompanionStore>
+  warn: ReturnType<typeof vi.fn>
+}
+
+async function setup(options: Partial<TestServerOptions> = {}): Promise<Ctx> {
+  const workspace = await tempDir("openchat-delete-workspace-")
+  const memoryDir = await tempDir("openchat-delete-memory-")
+  const artifactsDir = await tempDir("openchat-delete-artifacts-")
+  const pushStore = createPushStore({ dir: join(workspace, "chats", PUSH_DIR_NAME) })
+  const companionStore = createCompanionStore({
+    dir: join(workspace, "chats", COMPANION_DIR_NAME),
+  })
+  // The fallback ledger's bookkeeping dir shares `chats/` but is not chat data.
+  await mkdir(join(workspace, "chats", ".usage"), { recursive: true })
+  const warn = vi.fn()
+  const server = makeServer({
+    ...options,
+    env: {
+      WORKSPACE_DIR: workspace,
+      MEMORY_DATA_DIR: memoryDir,
+      ARTIFACTS_DIR: artifactsDir,
+      ...options.env,
+    },
+    pushStore,
+    companionStore,
+    warn,
+  })
+  return {
+    server,
+    cookie: await login(server),
+    workspace,
+    artifactsDir,
+    memoryDir,
+    pushStore,
+    companionStore,
+    warn,
+  }
+}
+
+function deletion(server: TestServer, cookie: string, body: unknown, authorized = true) {
+  return server.app.request("/api/data/delete", {
+    method: "POST",
+    headers: {
+      ...(authorized ? { cookie } : {}),
+      "content-type": "application/json",
+    },
+    body: JSON.stringify(body),
+  })
+}
+
+const subscription = (endpoint: string) => ({
+  endpoint,
+  keys: { p256dh: "p256dh-key", auth: "auth-key" },
+})
+
+async function seedData(ctx: Ctx, sessions = 2): Promise<void> {
+  for (let index = 0; index < sessions; index += 1) {
+    const session = await ctx.server.backend.createSession({
+      title: `Chat ${index}`,
+      directory: ctx.workspace,
+    })
+    if (index === 0) {
+      await ctx.server.backend.createSchedule({
+        sessionID: session.id,
+        prompt: "check mail",
+        every: "1 hour",
+      })
+    }
+  }
+  ctx.companionStore.create("owner", {
+    agentID: "general",
+    sessionID: "companion-session",
+    displayName: "Kai",
+  })
+  ctx.pushStore.upsert("owner", subscription("https://push.example/owner"))
+  ctx.pushStore.setPreferences("owner", {
+    enabled: true, turns: true, automations: false, permissions: true,
+  })
+  createMemoryStore({ dir: ctx.memoryDir }).write(
+    [{ kind: "profile", text: "Likes tea", topic: "taste" }],
+    "owner",
+  )
+  const created = await new ArtifactStore({ dir: ctx.artifactsDir }).create({
+    title: "Doc",
+    html: "<!doctype html><p>note</p>",
+  })
+  expect(created.ok).toBe(true)
+  const files = new ChatFilesStore({
+    workspaceDir: ctx.workspace,
+    quotaPerChatBytes: 1024 * 1024,
+    quotaTotalBytes: 4 * 1024 * 1024,
+    maxFileBytes: 512 * 1024,
+  })
+  for (const sessionID of ["local-session", "local-session-2"]) {
+    const written = await files.write(sessionID, {
+      name: "note.md", bytes: Buffer.from("note"), origin: "upload",
+    })
+    expect(written.ok).toBe(true)
+  }
+}
+
+describe("POST /api/data/delete", () => {
+  it("refuses without authentication and without an exact confirmation", async () => {
+    const ctx = await setup()
+    await seedData(ctx)
+    expect((await deletion(ctx.server, ctx.cookie, { confirm: "DELETE" }, false)).status).toBe(401)
+    for (const body of [{}, { confirm: "delete" }, { confirm: "DELETE", extra: true }, []]) {
+      expect((await deletion(ctx.server, ctx.cookie, body)).status).toBe(400)
+    }
+    // Nothing was touched by any refusal.
+    expect(await ctx.server.backend.listSessions()).toHaveLength(2)
+    expect(ctx.companionStore.list("owner")).toHaveLength(1)
+    expect(await readdir(join(ctx.workspace, "chats"))).not.toEqual([])
+    expect(ctx.warn).not.toHaveBeenCalled()
+  })
+
+  it("cascades sessions, schedules and every store on the happy path", async () => {
+    const ctx = await setup()
+    await seedData(ctx)
+
+    const response = await deletion(ctx.server, ctx.cookie, { confirm: "DELETE" })
+    expect(response.status).toBe(200)
+    const body = await json<DeleteAllDataResponse>(response)
+    expect(body).toEqual({
+      ok: true,
+      partial: false,
+      deleted: {
+        sessions: 2, schedules: 1, companions: 1, chatFiles: 2,
+        artifacts: 1, memory: true, push: 1,
+      },
+      failed: [],
+    })
+    expect(await ctx.server.backend.listSessions()).toEqual([])
+    expect(ctx.companionStore.list("owner")).toEqual([])
+    expect(ctx.pushStore.list("owner")).toEqual([])
+    expect(ctx.pushStore.getPreferences("owner").enabled).toBe(false)
+    expect(createMemoryStore({ dir: ctx.memoryDir }).facts()).toEqual([])
+    expect(await new ArtifactStore({ dir: ctx.artifactsDir }).listAll()).toEqual([])
+    expect(await readdir(join(ctx.workspace, "chats"))).toEqual([
+      COMPANION_DIR_NAME, PUSH_DIR_NAME, ".usage",
+    ])
+    expect(ctx.warn).toHaveBeenCalledTimes(1)
+    expect(ctx.warn).toHaveBeenCalledWith("delete-all-data completed")
+    // The instance is still usable after the cascade.
+    expect((await ctx.server.app.request("/api/auth/me", { headers: { cookie: ctx.cookie } })).status).toBe(200)
+  })
+
+  it("reports partial failures by area and keeps other areas deleted", async () => {
+    const chatFiles = {
+      deleteAll: vi.fn().mockResolvedValue({ ok: false, removed: 1, reason: "io" }),
+    } as unknown as ChatFilesStore
+    const memory = { wipe: vi.fn().mockImplementation(() => { throw new Error("disk") }) } as unknown as ReturnType<typeof createMemoryStore>
+    const ctx = await setup({ chatFilesStore: chatFiles, memoryStore: memory })
+    await seedData(ctx)
+
+    const response = await deletion(ctx.server, ctx.cookie, { confirm: "DELETE" })
+    expect(response.status).toBe(207)
+    const body = await json<DeleteAllDataResponse>(response)
+    expect(body.ok).toBe(false)
+    expect(body.partial).toBe(true)
+    expect(body.failed).toEqual(["chatFiles", "memory"])
+    expect(body.deleted).toMatchObject({
+      sessions: 2, schedules: 1, chatFiles: 1, memory: false, artifacts: 1,
+    })
+    expect(await ctx.server.backend.listSessions()).toEqual([])
+    expect((await ctx.server.app.request("/api/auth/me", { headers: { cookie: ctx.cookie } })).status).toBe(200)
+  })
+
+  it("never deletes another user's companion records, subscriptions or preferences", async () => {
+    const ctx = await setup()
+    const otherPush = subscription("https://push.example/other")
+    ctx.pushStore.upsert("other", otherPush)
+    ctx.pushStore.setPreferences("other", {
+      enabled: true, turns: false, automations: false, permissions: false,
+    })
+    const otherCompanion = ctx.companionStore.create("other", {
+      agentID: "general", sessionID: "other-session", displayName: "Other",
+    })
+
+    const response = await deletion(ctx.server, ctx.cookie, { confirm: "DELETE" })
+    expect(response.status).toBe(200)
+    expect(ctx.companionStore.list("other")).toEqual([otherCompanion])
+    expect(ctx.pushStore.list("other")).toEqual([
+      expect.objectContaining({ endpoint: otherPush.endpoint, userId: "other" }),
+    ])
+    expect(ctx.pushStore.getPreferences("other")).toEqual({
+      enabled: true, turns: false, automations: false, permissions: false,
+    })
+  })
+
+  it("rate limits repeated accepted attempts per address", async () => {
+    const ctx = await setup()
+    expect((await deletion(ctx.server, ctx.cookie, { confirm: "DELETE" })).status).toBe(200)
+    expect((await deletion(ctx.server, ctx.cookie, { confirm: "DELETE" })).status).toBe(200)
+    const third = await deletion(ctx.server, ctx.cookie, { confirm: "DELETE" })
+    expect(third.status).toBe(429)
+    expect(third.headers.get("retry-after")).not.toBeNull()
+    // A refused attempt does not audit again.
+    expect(ctx.warn).toHaveBeenCalledTimes(2)
+  })
+})

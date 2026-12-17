@@ -10,12 +10,16 @@ import { FakeBackend } from "@openchat/opencode"
 import { createApp } from "../src/app"
 import type { AppEnv } from "../src/app"
 import type { CredentialVerifier } from "../src/auth"
+import type { ArtifactStore } from "../src/artifacts-store"
+import type { ChatFilesStore } from "../src/chat-files-store"
 import type { ArtifactStatFsFn } from "../src/artifacts-internal"
 import type { CodeProbe } from "../src/code"
 import type { CompanionStore } from "../src/companion-store"
+import type { PushStore } from "../src/push-store"
 import type { AppsCache, AppsProbe } from "../src/apps-cache"
 import { loadEnv } from "../src/env"
 import type { EnvConfig } from "../src/env"
+import { createMemoryStore } from "../src/memory-store"
 import type { FixedWindowThrottle, VerificationGate } from "../src/throttle"
 
 export interface TestServer {
@@ -82,6 +86,15 @@ export interface TestServerOptions {
   chatPolicy?: TurnPolicy
   /** Companion store; shared by two app instances for owner-scoping tests. */
   companionStore?: CompanionStore
+  /** Delete-all stores; shared by two apps for owner-scoping tests. */
+  pushStore?: PushStore
+  memoryStore?: ReturnType<typeof createMemoryStore>
+  artifactStore?: ArtifactStore
+  chatFilesStore?: ChatFilesStore
+  /** Delete-all throttle; injected by tests that check refusal paths. */
+  dataDeleteThrottle?: FixedWindowThrottle
+  /** Boot/audit warning sink; captured by deletion tests. */
+  warn?: (message: string) => void
 }
 
 export function makeConfig(overrides: Record<string, string | undefined> = {}): EnvConfig {
@@ -144,6 +157,12 @@ export function makeServer(options: TestServerOptions = {}): TestServer {
       compactionWaitMs: options.compactionWaitMs,
       chatPolicy: options.chatPolicy,
       companionStore: options.companionStore,
+      pushStore: options.pushStore,
+      memoryStore: options.memoryStore,
+      artifactStore: options.artifactStore,
+      chatFilesStore: options.chatFilesStore,
+      dataDeleteThrottle: options.dataDeleteThrottle,
+      warn: options.warn,
     }),
     backend,
     config,

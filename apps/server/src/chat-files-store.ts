@@ -6,9 +6,12 @@
  */
 import { createHash } from "node:crypto"
 import { constants } from "node:fs"
-import { chmod, lstat, mkdir, open, realpath, unlink } from "node:fs/promises"
+import type { Dirent } from "node:fs"
+import { chmod, lstat, mkdir, open, readdir, realpath, rm, unlink } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import type { ChatFileInfo, ChatFileOrigin, ChatFileQuota } from "@openchat/contracts"
+import { COMPANION_DIR_NAME } from "./companion-store"
+import { PUSH_DIR_NAME } from "./push-store"
 import {
   chatDirectory,
   chatsRoot,
@@ -28,6 +31,20 @@ import {
 } from "./chat-files-paths"
 
 const MAX_COLLISION_SUFFIX = 99
+
+/**
+ * Bookkeeping directories that share `WORKSPACE_DIR/chats` with per-session
+ * directories but are not chat data. `.push` and `.companions` are cleared by
+ * their own stores in the delete-all cascade; `.usage` is the fallback ledger's
+ * accounting history, which is deliberately kept (it is not chat content).
+ * Every other dot-prefixed name is skipped too (`isSafeSessionID` rejects it).
+ */
+export const CHAT_BOOKKEEPING_DIRS = [COMPANION_DIR_NAME, PUSH_DIR_NAME, ".usage"] as const
+
+/** Delete-all (#109): a failure still reports the directories already removed. */
+export type ChatFilesDeleteAllResult =
+  | { ok: true; removed: number }
+  | { ok: false; removed: number; reason: string }
 
 export interface ChatFilesStoreOptions {
   /** `WORKSPACE_DIR`; the store appends `chats/<sessionID>`. */
@@ -185,6 +202,44 @@ export class ChatFilesStore {
     const info = await this.inspect(dirs.filesReal, entry)
     if (!info) return null
     return { path: join(dirs.filesReal, name), info }
+  }
+
+  /**
+   * Delete-all (#109): remove every session's directory (files plus
+   * `index.json`) under `chats/`, keeping the bookkeeping directories above.
+   * Each candidate is resolved and checked to be a real directory directly
+   * inside the chats root before removal, so a symlink or an escaping path can
+   * never turn this into a write outside the workspace. Stops on the first
+   * failure and reports what was already removed.
+   */
+  async deleteAll(): Promise<ChatFilesDeleteAllResult> {
+    return this.run(async (): Promise<ChatFilesDeleteAllResult> => {
+      let rootReal: string
+      let entries: Dirent[]
+      try {
+        rootReal = await realpath(chatsRoot(this.workspaceDir))
+        entries = await readdir(rootReal, { withFileTypes: true })
+      } catch {
+        return { ok: true, removed: 0 }
+      }
+      let removed = 0
+      for (const entry of entries) {
+        if (!entry.isDirectory() || !isSafeSessionID(entry.name)) continue
+        if ((CHAT_BOOKKEEPING_DIRS as readonly string[]).includes(entry.name)) continue
+        const candidate = join(rootReal, entry.name)
+        try {
+          const stat = await lstat(candidate)
+          if (!stat.isDirectory() || stat.isSymbolicLink()) continue
+          const real = await realpath(candidate)
+          if (!isInside(rootReal, real) || dirname(real) !== rootReal) continue
+          await rm(real, { recursive: true, force: true })
+          removed += 1
+        } catch {
+          return { ok: false, removed, reason: "A chat's files could not be deleted" }
+        }
+      }
+      return { ok: true, removed }
+    })
   }
 
   async usage(sessionID: string): Promise<ChatFileQuota> {

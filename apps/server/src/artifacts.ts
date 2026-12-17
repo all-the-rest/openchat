@@ -24,6 +24,8 @@ export const ARTIFACT_LIST_LIMIT = 100
 
 export interface ArtifactsRouteDeps {
   config: EnvConfig
+  /** Shared artifact store; the delete-all route holds the same instance. */
+  store?: ArtifactStore
   /** Creation throttle; tests inject a clock-bound instance. */
   createThrottle: FixedWindowThrottle
   /** Injected clock for URL expiry and `createdAt`; tests advance it. */
@@ -83,7 +85,7 @@ function signedResponse(
 /** Registers `/api/artifacts`; the auth middleware has already run. */
 export function registerArtifactsRoutes(app: Hono<AppEnv>, deps: ArtifactsRouteDeps): void {
   const { config, createThrottle } = deps
-  const store = new ArtifactStore({ dir: config.ARTIFACTS_DIR, now: deps.now })
+  const store = deps.store ?? new ArtifactStore({ dir: config.ARTIFACTS_DIR, now: deps.now })
   // Constructed only when both halves are configured: a signer with an empty
   // key can only produce URLs that 403 everywhere.
   const signer = artifactsAvailable(config)

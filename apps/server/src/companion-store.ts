@@ -84,6 +84,8 @@ export interface CompanionStore {
   create(user: string, input: CompanionCreateInput): Companion
   update(user: string, id: string, patch: CompanionUpdateInput): Companion | undefined
   remove(user: string, id: string): boolean
+  /** Delete-all (#109): drop one user's records without touching other users. */
+  clearUser(user: string): number
 }
 
 export function createCompanionStore(options: CompanionStoreOptions): CompanionStore {
@@ -163,6 +165,23 @@ export function createCompanionStore(options: CompanionStoreOptions): CompanionS
       if (kept.length === owned.length) return false
       replace(user, kept)
       return true
+    },
+    clearUser: (user) => {
+      const owned = state.companions[user] ?? []
+      if (owned.length === 0) {
+        if (!(user in state.companions)) return 0
+        const next = { ...state, companions: { ...state.companions } }
+        delete next.companions[user]
+        persist(next)
+        state = next
+        return 0
+      }
+      const companions = { ...state.companions }
+      delete companions[user]
+      const next = { ...state, companions }
+      persist(next)
+      state = next
+      return owned.length
     },
   }
 }

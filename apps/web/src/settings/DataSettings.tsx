@@ -5,6 +5,7 @@ import { api } from "../api/client"
 import { buildChatMarkdown, chatFilename } from "../chat/export"
 import { useChatExportLabels } from "../chat/useMenuActions"
 import { useT } from "../i18n/provider"
+import { DataDeletionSection } from "./DataDeletionSection"
 import { useHeadingFocus, useSettleFocus } from "./useSettleFocus"
 
 type LoadStatus = "loading" | "ready" | "error"
@@ -16,8 +17,8 @@ type LoadStatus = "loading" | "ready" | "error"
  * chat menu downloads (`chat/export.ts`, same slug filename); export-all
  * aggregates those builders over every chat the server lists into one
  * download and fails honestly (no partial download) when any chat cannot
- * be read. There is no delete-all-data endpoint and no storage-location
- * signal in the API, so neither is offered here (see doc 42).
+ * be read. The destructive delete-all section (#109) is a separate component
+ * below; there is still no storage-location signal in the API.
  * Focus lifecycle (a11y fix round): an export parks focus on the
  * always-mounted status region while busy (button labels stay unchanged,
  * `aria-busy` carries the state) and settles displaced-only back to the
@@ -235,6 +236,7 @@ export function DataSettings() {
       )}
 
       <p className="text-xs text-muted">{t("settings.dataNote")}</p>
+      <DataDeletionSection />
     </div>
   )
 }

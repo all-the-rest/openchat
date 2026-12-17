@@ -1,0 +1,190 @@
+/**
+ * Delete-all-data route (#109). Owner-only behind the shared auth guard, with
+ * an exact type-to-confirm token in the body. Every area is attempted in the
+ * documented order even when one fails, so the answer can report exactly what
+ * was removed and which areas still need attention (HTTP 207). No id, path,
+ * prompt, fact or subscription key is ever echoed or logged.
+ */
+import type { Hono } from "hono"
+import {
+  deleteAllDataRequestSchema,
+  emptyDeleteAllDataDeleted,
+  type DeleteAllDataArea,
+  type DeleteAllDataResponse,
+} from "@openchat/contracts"
+import { BackendError } from "@openchat/opencode"
+import type { ChatBackend } from "@openchat/opencode"
+import type { AppEnv } from "./app"
+import type { ArtifactStore } from "./artifacts-store"
+import type { ChatFilesStore } from "./chat-files-store"
+import type { CompanionStore } from "./companion-store"
+import type { EnvConfig } from "./env"
+import {
+  BODY_TOO_LARGE,
+  INVALID_JSON,
+  invalidMessage,
+  jsonError,
+  payloadTooLarge,
+  readJson,
+} from "./http"
+import { clientAddress } from "./middleware"
+import type { createMemoryStore } from "./memory-store"
+import type { PushStore } from "./push-store"
+import type { FixedWindowThrottle } from "./throttle"
+
+/** Per-address budget for this destructive action: two accepted attempts/60 s. */
+export const DATA_DELETE_LIMIT = 2
+export const DATA_DELETE_WINDOW_MS = 60_000
+
+/** Fixed log line; it carries no user content, counts, ids or paths. */
+export const DELETE_ALL_DATA_AUDIT_LINE = "delete-all-data completed"
+
+type MemoryStore = ReturnType<typeof createMemoryStore>
+
+export interface DataDeletionRouteDeps {
+  config: EnvConfig
+  backend: ChatBackend
+  memory: MemoryStore
+  artifacts: ArtifactStore
+  chatFiles: ChatFilesStore
+  push: PushStore
+  companions: CompanionStore
+  /** Drops server-owned turn state for a session that no longer exists. */
+  forget: (sessionID: string) => void
+  /** Destructive-action throttle; injected by tests with a clock. */
+  throttle: FixedWindowThrottle
+  warn?: (message: string) => void
+}
+
+function isMissing(error: unknown): boolean {
+  return error instanceof BackendError && error.code === "not_found"
+}
+
+export function registerDataDeletionRoutes(
+  app: Hono<AppEnv>,
+  deps: DataDeletionRouteDeps,
+): void {
+  const {
+    config, backend, memory, artifacts, chatFiles, push, companions, forget, throttle, warn,
+  } = deps
+
+  app.post("/api/data/delete", async (c) => {
+    const user = c.get("user")
+    if (!user) return jsonError(c, 401, "unauthorized", "Authentication required")
+
+    const body = await readJson(c)
+    if (body === BODY_TOO_LARGE) return payloadTooLarge(c)
+    if (body === INVALID_JSON) {
+      return jsonError(c, 400, "invalid_request", "Invalid JSON body")
+    }
+    // The strict schema rejects a wrong token, an extra field and a non-object
+    // body alike; a refused request deletes nothing and consumes no budget.
+    const parsed = deleteAllDataRequestSchema.safeParse(body)
+    if (!parsed.success) {
+      return jsonError(c, 400, "invalid_request", invalidMessage(parsed.error))
+    }
+
+    const address = clientAddress(c, config.TRUST_PROXY)
+    const limited = throttle.check(address)
+    if (limited.limited) {
+      c.header("Retry-After", String(limited.retryAfterSeconds))
+      return jsonError(c, 429, "too_many_requests", "Too many deletion attempts")
+    }
+    throttle.record(address)
+
+    const deleted = emptyDeleteAllDataDeleted()
+    const failed = new Set<DeleteAllDataArea>()
+    const fail = (area: DeleteAllDataArea): void => { failed.add(area) }
+
+    // 1. Sessions first. Schedules are deleted before their session on hosts
+    //    that do not cascade them; a `not_found` means the host already did it
+    //    and is not an error. Each session is independent so one bad host row
+    //    cannot leave the rest of the cascade unattempted.
+    try {
+      const sessions = await backend.listSessions()
+      for (const session of sessions) {
+        try {
+          const schedules = await backend.listSchedules(session.id)
+          for (const schedule of schedules) {
+            if (schedule.sessionID !== session.id) continue
+            try {
+              await backend.deleteSchedule(schedule.id)
+              deleted.schedules += 1
+            } catch (error) {
+              if (!isMissing(error)) fail("schedules")
+            }
+          }
+        } catch (error) {
+          if (!isMissing(error)) fail("schedules")
+        }
+        try {
+          await backend.deleteSession(session.id)
+          deleted.sessions += 1
+        } catch (error) {
+          if (!isMissing(error)) fail("sessions")
+        }
+        // A deleted session can never finish a turn: strand no engine waiter.
+        forget(session.id)
+      }
+    } catch {
+      // Without the session list neither the sessions nor their schedules
+      // could be reached.
+      fail("sessions")
+      fail("schedules")
+    }
+
+    // 2. BFF-owned records keyed by the authenticated principal. Companion host
+    //    sessions were removed in step 1; only the records remain here.
+    try {
+      deleted.companions = companions.clearUser(user)
+    } catch {
+      fail("companions")
+    }
+
+    // 3. Per-session working files and indexes. The chat-files store keeps
+    //    `.usage`, `.push` and `.companions` directories; the latter two were
+    //    cleared by their own stores.
+    try {
+      const result = await chatFiles.deleteAll()
+      deleted.chatFiles = result.removed
+      if (!result.ok) fail("chatFiles")
+    } catch {
+      fail("chatFiles")
+    }
+
+    // 4. Artifacts: one whole directory is the atomic delete unit.
+    try {
+      const result = await artifacts.deleteAll()
+      deleted.artifacts = result.removed
+      if (!result.ok) fail("artifacts")
+    } catch {
+      fail("artifacts")
+    }
+
+    // 5. Memory facts, audit log and index, in that order.
+    try {
+      memory.wipe()
+      deleted.memory = true
+    } catch {
+      fail("memory")
+    }
+
+    // 6. Push subscriptions and preferences for this principal only.
+    try {
+      deleted.push = push.clearUser(user)
+    } catch {
+      fail("push")
+    }
+
+    // Fixed line, even for a partial cascade: it reveals neither counts nor
+    // which area failed and no data from any store.
+    warn?.(DELETE_ALL_DATA_AUDIT_LINE)
+
+    const partial = failed.size > 0
+    c.header("Cache-Control", "no-store")
+    return c.json(
+      { ok: !partial, partial, deleted, failed: [...failed] } satisfies DeleteAllDataResponse,
+      partial ? 207 : 200,
+    )
+  })
+}

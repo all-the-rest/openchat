@@ -53,8 +53,12 @@ function writeFailure(c: Context, reason: ChatFileFailureReason, maxBytes: numbe
 }
 
 /** Registers the session file routes; auth and the request guards already ran. */
-export function registerChatFilesRoutes(app: Hono<AppEnv>, config: EnvConfig): void {
-  const store = new ChatFilesStore({
+export function registerChatFilesRoutes(
+  app: Hono<AppEnv>,
+  config: EnvConfig,
+  sharedStore?: ChatFilesStore,
+): void {
+  const store = sharedStore ?? new ChatFilesStore({
     workspaceDir: config.WORKSPACE_DIR,
     quotaPerChatBytes: config.WORKSPACE_QUOTA_PER_CHAT_BYTES,
     quotaTotalBytes: config.WORKSPACE_QUOTA_TOTAL_BYTES,
