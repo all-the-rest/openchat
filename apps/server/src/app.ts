@@ -16,6 +16,8 @@ import { DATA_DELETE_LIMIT, DATA_DELETE_WINDOW_MS } from "./data-deletion-route"
 import type { ArtifactStore } from "./artifacts-store"
 import type { ChatFilesStore } from "./chat-files-store"
 import { createMemoryStore } from "./memory-store"
+import { PETS_DIR_NAME, createPetsStore } from "./pets-store"
+import type { PetsStore } from "./pets-store"
 import type { EnvConfig } from "./env"
 import { jsonError } from "./http"
 import {
@@ -112,6 +114,8 @@ export interface AppOptions {
   pushSender?: PushSender
   /** Companion store; tests point it at a temp dir. */
   companionStore?: CompanionStore
+  /** Pet store; tests point it at a temp dir. */
+  petsStore?: PetsStore
   /** Delete-all stores; tests inject the same instances the routes use. */
   memoryStore?: ReturnType<typeof createMemoryStore>
   artifactStore?: ArtifactStore
@@ -225,6 +229,14 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
   const companionStore =
     options.companionStore ??
     createCompanionStore({ dir: join(config.WORKSPACE_DIR, "chats", COMPANION_DIR_NAME) })
+  const petsStore =
+    options.petsStore ??
+    createPetsStore({
+      dir: join(config.WORKSPACE_DIR, "chats", PETS_DIR_NAME),
+      maxPerUser: config.PETS_MAX_PER_USER,
+      maxSheetBytes: config.PETS_MAX_SHEET_BYTES,
+      maxBytesPerUser: config.PETS_MAX_BYTES_PER_USER,
+    })
   const fakeSender =
     !config.VAPID_PUBLIC_KEY && config.BACKEND_MODE === "fake" ? createFakeSender() : undefined
   const pushSender =
@@ -305,11 +317,13 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
     warn,
     push: { store: pushStore, vapid: config, fakeMode: config.BACKEND_MODE === "fake", sender: pushSender, fakeSender },
     companion: { backend, store: companionStore, workspace: config.WORKSPACE_DIR },
+    pets: { store: petsStore, maxSheetBytes: config.PETS_MAX_SHEET_BYTES },
     memoryStore: options.memoryStore,
     artifactStore: options.artifactStore,
     chatFilesStore: options.chatFilesStore,
     pushStore,
     companionStore,
+    petsStore,
     dataDeleteThrottle,
   })
 

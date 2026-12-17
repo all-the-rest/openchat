@@ -19,6 +19,7 @@ import type { ArtifactStore } from "./artifacts-store"
 import type { ChatFilesStore } from "./chat-files-store"
 import type { CompanionStore } from "./companion-store"
 import type { EnvConfig } from "./env"
+import type { PetsStore } from "./pets-store"
 import {
   BODY_TOO_LARGE,
   INVALID_JSON,
@@ -49,6 +50,8 @@ export interface DataDeletionRouteDeps {
   chatFiles: ChatFilesStore
   push: PushStore
   companions: CompanionStore
+  /** BFF pet records and their sheet files, keyed by the same principal. */
+  pets: PetsStore
   /** Drops server-owned turn state for a session that no longer exists. */
   forget: (sessionID: string) => void
   /** Destructive-action throttle; injected by tests with a clock. */
@@ -65,7 +68,7 @@ export function registerDataDeletionRoutes(
   deps: DataDeletionRouteDeps,
 ): void {
   const {
-    config, backend, memory, artifacts, chatFiles, push, companions, forget, throttle, warn,
+    config, backend, memory, artifacts, chatFiles, push, companions, pets, forget, throttle, warn,
   } = deps
 
   app.post("/api/data/delete", async (c) => {
@@ -139,6 +142,13 @@ export function registerDataDeletionRoutes(
       deleted.companions = companions.clearUser(user)
     } catch {
       fail("companions")
+    }
+
+    // 2b. Pet records and their sheet files live under the same principal.
+    try {
+      deleted.pets = pets.clearUser(user)
+    } catch {
+      fail("pets")
     }
 
     // 3. Per-session working files and indexes. The chat-files store keeps

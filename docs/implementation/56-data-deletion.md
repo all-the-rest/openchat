@@ -24,7 +24,7 @@ The answer always carries the same shape:
   "ok": true,
   "partial": false,
   "deleted": {
-    "sessions": 2, "schedules": 1, "companions": 1, "chatFiles": 2,
+    "sessions": 2, "schedules": 1, "companions": 1, "pets": 1, "chatFiles": 2,
     "artifacts": 1, "memory": true, "push": 1
   },
   "failed": []
@@ -54,11 +54,14 @@ The order is fixed and documented so a partial cascade is predictable:
    here and are deleted in this step.
 2. **Companion records** (`companions.clearUser(user)`): BFF records only,
    keyed by the authenticated principal.
+2b. **Pet records and sheets** (`pets.clearUser(user)`, #89): one principal's
+   records plus its whole sheet directory, including orphans.
 3. **Chat working files** (`chatFiles.deleteAll()`): every safe session
    directory under `WORKSPACE_DIR/chats`, including its files and `index.json`.
-   The bookkeeping directories `.companions`, `.push` and `.usage` are
-   deliberately kept: the first two were cleared by their own stores in steps
-   two and six, and `.usage` is fallback accounting history, not chat content.
+   The bookkeeping directories `.companions`, `.pets`, `.push` and `.usage` are
+   deliberately kept: the first three were cleared by their own stores in steps
+   two, 2b and six, and `.usage` is fallback accounting history, not chat
+   content.
    Any other dot-prefixed or unsafe name is skipped as well.
 4. **Artifacts** (`artifacts.deleteAll()`): one whole content-addressed
    directory is the atomic unit. A directory is renamed to a hidden quarantine

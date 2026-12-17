@@ -15,6 +15,7 @@ import type { ChatFilesStore } from "../src/chat-files-store"
 import type { ArtifactStatFsFn } from "../src/artifacts-internal"
 import type { CodeProbe } from "../src/code"
 import type { CompanionStore } from "../src/companion-store"
+import type { PetsStore } from "../src/pets-store"
 import type { PushStore } from "../src/push-store"
 import type { AppsCache, AppsProbe } from "../src/apps-cache"
 import { loadEnv } from "../src/env"
@@ -86,6 +87,8 @@ export interface TestServerOptions {
   chatPolicy?: TurnPolicy
   /** Companion store; shared by two app instances for owner-scoping tests. */
   companionStore?: CompanionStore
+  /** Pet store; shared by two app instances for owner-scoping tests. */
+  petsStore?: PetsStore
   /** Delete-all stores; shared by two apps for owner-scoping tests. */
   pushStore?: PushStore
   memoryStore?: ReturnType<typeof createMemoryStore>
@@ -157,6 +160,7 @@ export function makeServer(options: TestServerOptions = {}): TestServer {
       compactionWaitMs: options.compactionWaitMs,
       chatPolicy: options.chatPolicy,
       companionStore: options.companionStore,
+      petsStore: options.petsStore,
       pushStore: options.pushStore,
       memoryStore: options.memoryStore,
       artifactStore: options.artifactStore,

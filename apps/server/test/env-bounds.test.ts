@@ -36,4 +36,34 @@ describe("BFF env bounds", () => {
     expect(text).toContain("CODE_STATUS_TIMEOUT_MS")
     expect(text).not.toContain("3600000")
   })
+
+  it("defaults the pet caps to 20 pets, 8 MiB per sheet and 64 MiB per user", () => {
+    const config = env({})
+    expect(config.PETS_MAX_PER_USER).toBe(20)
+    expect(config.PETS_MAX_SHEET_BYTES).toBe(8_388_608)
+    expect(config.PETS_MAX_BYTES_PER_USER).toBe(67_108_864)
+  })
+
+  it("clamps pet caps to their floors and ceilings without echoing values", () => {
+    const warnings: string[] = []
+    const config = env({
+      PETS_MAX_PER_USER: "5000",
+      PETS_MAX_SHEET_BYTES: "1",
+      PETS_MAX_BYTES_PER_USER: "99999999999",
+    }, warnings)
+    expect(config.PETS_MAX_PER_USER).toBe(1000)
+    expect(config.PETS_MAX_SHEET_BYTES).toBe(1024)
+    expect(config.PETS_MAX_BYTES_PER_USER).toBe(1024 * 1024 * 1024)
+    const text = warnings.join("\n")
+    expect(text).toContain("PETS_MAX_PER_USER")
+    expect(text).toContain("PETS_MAX_SHEET_BYTES")
+    expect(text).toContain("PETS_MAX_BYTES_PER_USER")
+    expect(text).not.toContain("99999999999")
+  })
+
+  it("warns when the per-user pet cap is below the sheet cap", () => {
+    const warnings: string[] = []
+    env({ PETS_MAX_SHEET_BYTES: "131072", PETS_MAX_BYTES_PER_USER: "65536" }, warnings)
+    expect(warnings.join("\n")).toContain("PETS_MAX_BYTES_PER_USER is below PETS_MAX_SHEET_BYTES")
+  })
 })

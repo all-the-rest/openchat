@@ -20,6 +20,7 @@ export const DELETE_ALL_DATA_AREAS = [
   "sessions",
   "schedules",
   "companions",
+  "pets",
   "chatFiles",
   "artifacts",
   "memory",
@@ -44,6 +45,8 @@ export interface DeleteAllDataDeleted {
   push: number
   /** BFF Companion records removed; their sessions were deleted above. */
   companions: number
+  /** BFF pet records removed; their sheet files were deleted with them. */
+  pets: number
 }
 
 export function emptyDeleteAllDataDeleted(): DeleteAllDataDeleted {
@@ -55,6 +58,7 @@ export function emptyDeleteAllDataDeleted(): DeleteAllDataDeleted {
     memory: false,
     push: 0,
     companions: 0,
+    pets: 0,
   }
 }
 

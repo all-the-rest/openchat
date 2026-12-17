@@ -5,6 +5,7 @@ import { isFakeScenario } from "@openchat/opencode"
 import { ARTIFACT_DIR_NAME, loadArtifactEnv } from "./env-artifacts"
 import { loadDocumentsEnv } from "./env-documents"
 import { loadMemoryEnv } from "./env-memory"
+import { loadPetsEnv, type PetsEnv } from "./env-pets"
 import { loadWorkspaceEnv, type WorkspaceFileEnv } from "./env-workspace"
 import { loadCredentialEnv } from "./env-auth"
 import { loadHansEnv, type HansEnv } from "./env-hans"
@@ -18,7 +19,7 @@ import { webDistDir } from "./static"
 export type BackendMode = "fake" | "live" | "hans"
 export type AuthMode = "session" | "basic"
 
-export interface EnvConfig extends WorkspaceFileEnv, HansEnv {
+export interface EnvConfig extends WorkspaceFileEnv, HansEnv, PetsEnv {
   HOST: string
   PORT: number
   WORKSPACE_DIR: string
@@ -254,6 +255,7 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
   )
   const workspaceDir = read(source, "WORKSPACE_DIR") ?? process.cwd()
   const workspaceFiles = loadWorkspaceEnv(source, warn)
+  const pets = loadPetsEnv(source, warn)
 
   if (authMode === "basic" && credentials.passwordHash) {
     throw new Error(
@@ -368,6 +370,7 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     FALLBACK_CHAIN_JSON: read(source, "FALLBACK_CHAIN_JSON") ?? "",
     FALLBACK_PAID_DAILY_TURNS: readFallbackPaidTurns(source, warn),
     FALLBACK_USAGE_DIR: read(source, "FALLBACK_USAGE_DIR") ?? join(workspaceDir, "chats", ".usage"),
+    ...pets,
     ...vapid,
   }
 }

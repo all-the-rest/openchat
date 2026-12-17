@@ -13,7 +13,7 @@ const OK: DeleteAllDataResponse = {
   ok: true,
   partial: false,
   deleted: {
-    sessions: 2, schedules: 1, companions: 1, chatFiles: 1,
+    sessions: 2, schedules: 1, companions: 1, pets: 1, chatFiles: 1,
     artifacts: 1, memory: true, push: 1,
   },
   failed: [],

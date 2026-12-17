@@ -8,6 +8,8 @@ import type { EnvConfig } from "./env"
 import { isChatFilesUploadPath } from "./chat-files-paths"
 import { jsonError, payloadTooLarge } from "./http"
 import { ARTIFACT_BODY_MAX_BYTES, ARTIFACT_DOCUMENTS_PATH, MAX_BODY_BYTES } from "./limits"
+import { PET_SHEET_BYTES_CEILING } from "./env-pets"
+import { isPetsUploadPath } from "./pets-paths"
 import type { FixedWindowThrottle } from "./throttle"
 import { TRANSCRIBE_PATH } from "./transcribe"
 
@@ -65,7 +67,8 @@ function isJsonEndpoint(c: Context): boolean {
   return (
     c.req.path !== LOGOUT_PATH &&
     c.req.path !== TRANSCRIBE_PATH &&
-    !isChatFilesUploadPath(c.req.path)
+    !isChatFilesUploadPath(c.req.path) &&
+    !isPetsUploadPath(c.req.path)
   )
 }
 
@@ -118,6 +121,9 @@ function bodyCap(pathname: string): number {
   // The route rejects above WORKSPACE_MAX_FILE_BYTES, which the env clamps to
   // this ceiling; the guard only keeps a huge declared length off the socket.
   if (isChatFilesUploadPath(pathname)) return CHAT_FILE_BODY_CEILING_BYTES
+  // Raw pet uploads bypass the JSON cap; the route enforces the configured
+  // (lower) sheet cap, this is only the largest cap an env value can allow.
+  if (isPetsUploadPath(pathname)) return PET_SHEET_BYTES_CEILING
   return MAX_BODY_BYTES
 }
 

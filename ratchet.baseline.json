@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3294,
-      "reason": "#66 Hans remote overlay: the merged three-file render adds 3 declared tests (active/parked service set, loopback-only published ports, BFF/Hans/STT network unions); +3 over the #96 floor (3291)."
+      "value": 3344,
+      "reason": "#89 slice A pet asset store adds 50 declared tests: contracts pet schema 10, server pet store 13, pet routes 22 (including the declared content-length regression), delete-all +1, env-bounds +3 and documents-internal +1; +50 over the #66 floor (3294)."
     },
     "ui-review-blockers": {
       "value": 0
