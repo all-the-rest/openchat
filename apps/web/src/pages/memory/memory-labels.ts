@@ -1,3 +1,4 @@
+import type { MemoryScope } from "@openchat/contracts"
 import { useT } from "../../i18n/provider"
 import { boundRawText } from "./memory-view"
 
@@ -54,6 +55,11 @@ export function kindLabel(t: T, value: string): string {
     default:
       return boundRawText(value)
   }
+}
+
+/** Owner (`shared`) and agent (`own`) scope labels (#101). */
+export function scopeLabel(t: T, scope: MemoryScope): string {
+  return scope === "own" ? t("memory.scope.own") : t("memory.scope.shared")
 }
 
 /** Prune candidate reasons are a fixed backend vocabulary; a missing reason reads localized "Unknown". */

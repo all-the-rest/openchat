@@ -1,7 +1,7 @@
 import { MEMORY_INDEX_MAX_TOKENS } from "@openchat/contracts"
 import type {
   MemoryArchiveQuery, MemoryAuditEntry, MemoryFact, MemoryFindRow,
-  MemoryIndexResult, MemoryStats, MemoryUpdateInput, MemoryWriteInput,
+  MemoryIndexResult, MemoryScope, MemoryStats, MemoryUpdateInput, MemoryWriteInput,
 } from "@openchat/contracts"
 import { createMemoryFiles, MEMORY_AUDIT_READ_LINES } from "./memory-files"
 import { searchArchive } from "./memory-archive"
@@ -96,11 +96,11 @@ export function createMemoryStore(options: MemoryStoreOptions) {
     return current().filter((fact) => fact.status === "active" && !isExpired(fact, at))
   }
 
-  /** Pure index computation: identical content to the stored file, no write. */
+  /** Pure index computation; own notes stay out of the global injected index (#101, #69). */
   function renderIndex(): MemoryIndexResult {
     const at = now().getTime()
     const rank = (fact: MemoryFact) => TRUST_RANK[fact.trust] * 10 - (at - Date.parse(fact.createdAt)) / DAY_MS / 30
-    const ranked = activeFacts(at).sort((a, b) => rank(b) - rank(a) || a.id.localeCompare(b.id))
+    const ranked = activeFacts(at).filter((fact) => fact.scope !== "own").sort((a, b) => rank(b) - rank(a) || a.id.localeCompare(b.id))
     // The index is injected into a prompt: mark it as data so a reader (and a
     // reviewer) can tell it apart from instructions. The cost of both markers
     // is charged to the token budget below.
@@ -159,7 +159,8 @@ export function createMemoryStore(options: MemoryStoreOptions) {
     }))
   }
 
-  function write(inputs: MemoryWriteInput[], actor: string): MemoryFact[] {
+  /** Scope comes from the trusted route, never a write input; direct users default to `shared`. */
+  function write(inputs: MemoryWriteInput[], actor: string, scope: MemoryScope = "shared"): MemoryFact[] {
     if (!Array.isArray(inputs)) throw new Error("memory write rejected: inputs must be an array")
     const reasons = inputs.map(validateInput).filter((reason): reason is string => reason !== null)
     if (reasons.length > 0) throw new Error(`memory write rejected: ${reasons[0]}`)
@@ -168,14 +169,14 @@ export function createMemoryStore(options: MemoryStoreOptions) {
     const created: MemoryFact[] = []
     const result: MemoryFact[] = []
     for (const input of inputs) {
-      // Facts are stored without the index delimiters, so dedupe compares the
-      // same sanitised form that lands on disk.
+      // Dedupe compares the sanitised on-disk form; scope is part of identity,
+      // so unknown legacy rows never answer a scoped write (#101).
       const text = sanitizeFactText(input.text)
       const topic = sanitizeFactText(input.topic)
       const duplicate = existing.find((fact) => fact.status === "active" && !isExpired(fact, at)
-        && fact.kind === input.kind && fact.topic === topic && fact.text === text)
+        && fact.kind === input.kind && fact.topic === topic && fact.text === text && fact.scope === scope)
       if (duplicate) { result.push(duplicate); continue }
-      const fact = buildFact({ ...input, text, topic }, newFactId(), at, actor)
+      const fact = buildFact({ ...input, text, topic }, newFactId(), at, actor, scope)
       created.push(fact)
       result.push(fact)
     }
@@ -187,7 +188,7 @@ export function createMemoryStore(options: MemoryStoreOptions) {
     return result
   }
 
-  function update(updates: MemoryUpdateInput[], actor: string): MemoryFact[] {
+  function update(updates: MemoryUpdateInput[], actor: string, scope: MemoryScope = "shared"): MemoryFact[] {
     if (!Array.isArray(updates)) throw new Error("memory update rejected: updates must be an array")
     const at = now().getTime()
     const byId = new Map(current().map((fact) => [fact.id, fact]))
@@ -232,13 +233,12 @@ export function createMemoryStore(options: MemoryStoreOptions) {
         source: old.source, trust, status: change.status ?? "active", supersedes,
         createdAt: new Date(at).toISOString(),
         lastConfirmedAt: change.confirm ? new Date(at).toISOString() : old.lastConfirmedAt,
-        expiresAt: expiryFor(trust, at), actor,
+        expiresAt: expiryFor(trust, at), actor, scope,
         ...(prepared.reason !== undefined ? { reason: prepared.reason } : {}),
       }
       const next: MemoryFact = { ...base, checksum: digest(base) }
-      // The superseding row records the actor of the change that replaced the
-      // old fact; the retired row keeps its original writer actor (if any)
-      // and its own earlier reason (if any).
+      // The superseding row carries the change's actor/scope; the retired row
+      // keeps its original actor/scope and earlier reason (if any).
       const retired = withChecksum({ ...old, status: "superseded" })
       records.push(retired, next)
       result.push(next)

@@ -137,9 +137,9 @@ describe("memory archive page (#74)", () => {
     expect(shared).toHaveTextContent("Changing a setting does not rewrite facts")
     const ownNotes = screen.getByTestId("memory-own-notes-card")
     expect(within(ownNotes).getByText("Agent's own notes")).toBeInTheDocument()
-    expect(ownNotes).toHaveTextContent("not marked separately in this store")
+    expect(ownNotes).toHaveTextContent("not injected into the chat memory index")
     expect(ownNotes).toHaveTextContent("only by deleting the agent, and that path is not available yet")
-    // No fact is filed under own notes: the rows live in the archive list only.
+    // The card stays explanatory; own rows get a separate section (#101).
     expect(within(ownNotes).queryByTestId("memory-row")).toBeNull()
     const context = screen.getByTestId("memory-context-card")
     expect(within(context).getByText("Conversation context")).toBeInTheDocument()

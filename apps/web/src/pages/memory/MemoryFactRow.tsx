@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { request } from "../../api/transport"
 import { useT } from "../../i18n/provider"
-import { kindLabel, statusLabel, trustLabel } from "./memory-labels"
+import { kindLabel, scopeLabel, statusLabel, trustLabel } from "./memory-labels"
 import {
   actorKind, boundRawActor, effectiveStatus,
 } from "./memory-view"
@@ -198,7 +198,11 @@ export function MemoryFactRow({ fact, actor, supersededBy, nowMs, onChanged, onD
           </span>
         ) : null}
       </td>
-      <td className="px-2 py-2">{statusLabel(t, effectiveStatus(fact, nowMs))}</td>
+      <td className="px-2 py-2">
+        {statusLabel(t, effectiveStatus(fact, nowMs))}
+        {/* Absent scope is unknown: render no badge at all, never a guess. */}
+        {fact.scope ? <span data-testid="memory-scope" className="ml-1 text-xs text-muted">{scopeLabel(t, fact.scope)}</span> : null}
+      </td>
       <td className="px-2 py-2">{trustLabel(t, fact.trust)}</td>
       <td className="px-2 py-2 text-xs" data-testid="memory-actor">
         {actorLabel(t, actor)}

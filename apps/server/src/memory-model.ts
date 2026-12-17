@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto"
 import { MEMORY_KINDS, MEMORY_REASON_MAX_CHARS } from "@openchat/contracts"
 import type {
-  MemoryAuditEntry, MemoryFact, MemoryTrust, MemoryWriteInput,
+  MemoryAuditEntry, MemoryFact, MemoryScope, MemoryTrust, MemoryWriteInput,
 } from "@openchat/contracts"
 
 /**
@@ -56,6 +56,11 @@ function canonical(value: unknown): string {
   return JSON.stringify(value) ?? "null"
 }
 
+/**
+ * Key-sorted digest over the fields actually present. An optional field such
+ * as `scope` is hashed only when the key exists, so a legacy row written before
+ * that field existed keeps its original checksum and verifies unchanged.
+ */
 export function digest(fact: Omit<MemoryFact, "checksum">): string {
   return createHash("sha256").update(canonical(fact)).digest("hex")
 }
@@ -105,7 +110,7 @@ export function pruneReason(
 }
 
 export function buildFact(
-  input: MemoryWriteInput, id: string, at: number, actor: string,
+  input: MemoryWriteInput, id: string, at: number, actor: string, scope: MemoryScope,
 ): MemoryFact {
   const trust = input.trust ?? "inferred"
   const base: Omit<MemoryFact, "checksum"> = {
@@ -114,7 +119,7 @@ export function buildFact(
     tags: input.tags ?? [], source: input.source ?? {}, trust,
     status: "active", supersedes: [], createdAt: new Date(at).toISOString(),
     lastConfirmedAt: new Date(at).toISOString(), expiresAt: input.expiresAt ?? expiryFor(trust, at),
-    actor,
+    actor, scope,
   }
   return { ...base, checksum: digest(base) }
 }

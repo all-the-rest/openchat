@@ -51,6 +51,9 @@ export function searchArchive(
     if (query.trust && fact.trust !== query.trust) return false
     const status = isExpired(fact, at) ? "expired" : fact.status
     if (query.status && status !== query.status) return false
+    // A legacy row has no scope, so it is unknown: it appears only in the
+    // unfiltered view, never under `shared` or `own` (#101).
+    if (query.scope && fact.scope !== query.scope) return false
     if (topicTag) {
       const topicHit = fact.topic.toLowerCase().includes(topicTag)
       const tagHit = fact.tags.some((tag) => tag.toLowerCase().includes(topicTag))

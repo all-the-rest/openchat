@@ -85,7 +85,7 @@ export const memory = {
   "memory.ownNotes.body": msg({
     id: "memory.ownNotes.body",
     message:
-      "Notes the agent keeps for itself are not marked separately in this store, so nothing is listed as an own note here. Each fact shows who recorded it, taken from the fact itself or, on older rows, from the audit trail.",
+      "Notes the agent keeps for itself are stamped as own notes and listed in their own section below. They are not injected into the chat memory index; full Companion isolation of the agent tool waits for #69.",
   }),
   "memory.ownNotes.deleteAgent": msg({
     id: "memory.ownNotes.deleteAgent",
@@ -117,6 +117,9 @@ export const memory = {
   "memory.filter.kindLabel": msg({ id: "memory.filter.kindLabel", message: "Kind" }),
   "memory.filter.trustLabel": msg({ id: "memory.filter.trustLabel", message: "Trust" }),
   "memory.filter.statusLabel": msg({ id: "memory.filter.statusLabel", message: "Status" }),
+  "memory.filter.scopeLabel": msg({ id: "memory.filter.scopeLabel", message: "Scope" }),
+  "memory.scope.own": msg({ id: "memory.scope.own", message: "Own note" }),
+  "memory.scope.shared": msg({ id: "memory.scope.shared", message: "Shared" }),
   "memory.filter.topicLabel": msg({
     id: "memory.filter.topicLabel",
     message: "Topic or tag",

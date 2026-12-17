@@ -3180,7 +3180,22 @@ msgstr "Notiz (optional)"
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.ownNotes.body"
-msgstr "Notizen, die der Agent für sich selbst aufbewahrt, sind in diesem Speicher nicht gesondert gekennzeichnet, daher wird hier nichts als eigene Notiz aufgeführt. Jeder Fakt zeigt, wer ihn erfasst hat — aus dem Fakt selbst oder bei älteren Zeilen aus dem Prüfprotokoll."
+msgstr "Notizen, die der Agent für sich behält, sind als eigene Notizen gekennzeichnet und stehen unten in einem eigenen Abschnitt. Sie werden nicht in den Gedächtnis-Index des Chats aufgenommen; die vollständige Trennung des Companion-Werkzeugs wartet auf #69."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.filter.scopeLabel"
+msgstr "Bereich"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.scope.own"
+msgstr "Eigene Notiz"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.scope.shared"
+msgstr "Gemeinsam"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts

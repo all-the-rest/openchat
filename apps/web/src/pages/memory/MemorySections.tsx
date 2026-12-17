@@ -1,7 +1,8 @@
-import type { MemoryAuditEntry } from "@openchat/contracts"
+import type { MemoryAuditEntry, MemoryFact } from "@openchat/contracts"
 import { Link } from "react-router-dom"
 import { useT } from "../../i18n/provider"
-import { boundRawText } from "./memory-view"
+import { statusLabel } from "./memory-labels"
+import { boundRawText, effectiveStatus } from "./memory-view"
 
 /**
  * Static sections of `/memory` (issue #74): the three distinction cards and
@@ -95,5 +96,42 @@ export function MemoryDistinctionCards() {
           </Link>
         </section>
       </div>
+  )
+}
+
+/**
+ * The always-on agent's own notes (#101). Only rendered when own-scoped rows
+ * are loaded; legacy rows with no scope are unknown and never guessed into it.
+ */
+export function OwnNotesSection({ facts, nowMs }: { facts: MemoryFact[]; nowMs: number }) {
+  const t = useT()
+  return (
+    <section data-testid="memory-own-notes" className="mt-8">
+      <h2 className="text-sm font-semibold text-secondary">{t("memory.ownNotes.heading")}</h2>
+      <p className="mt-1 text-sm text-muted">{t("memory.ownNotes.body")}</p>
+      <div role="region" tabIndex={0} aria-label={t("memory.ownNotes.heading")} className="mt-2 overflow-x-auto">
+        <table className="w-full border-collapse text-start text-sm">
+          <caption className="sr-only">{t("memory.ownNotes.heading")}</caption>
+          <thead>
+            <tr className="border-b border-subtle text-xs uppercase text-muted">
+              <Th label={t("memory.col.id")} />
+              <Th label={t("memory.col.topic")} />
+              <Th label={t("memory.col.text")} />
+              <Th label={t("memory.col.status")} />
+            </tr>
+          </thead>
+          <tbody>
+            {facts.map((fact) => (
+              <tr key={fact.id} className="border-b border-subtle">
+                <td className="break-words px-2 py-1 font-mono text-xs">{fact.id}</td>
+                <td className="px-2 py-1">{fact.topic}</td>
+                <td className="max-w-md px-2 py-1">{boundRawText(fact.text, 120)}</td>
+                <td className="px-2 py-1">{statusLabel(t, effectiveStatus(fact, nowMs))}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
   )
 }

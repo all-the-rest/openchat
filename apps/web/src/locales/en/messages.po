@@ -3180,7 +3180,22 @@ msgstr "Note (optional)"
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.ownNotes.body"
-msgstr "Notes the agent keeps for itself are not marked separately in this store, so nothing is listed as an own note here. Each fact shows who recorded it, taken from the fact itself or, on older rows, from the audit trail."
+msgstr "Notes the agent keeps for itself are stamped as own notes and listed in their own section below. They are not injected into the chat memory index; full Companion isolation of the agent tool waits for #69."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.filter.scopeLabel"
+msgstr "Scope"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.scope.own"
+msgstr "Own note"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.scope.shared"
+msgstr "Shared"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts

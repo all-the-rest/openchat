@@ -1,7 +1,7 @@
 import type { Hono } from "hono"
 import {
   MEMORY_ARCHIVE_SEARCH_MAX_LIMIT, MEMORY_ARCHIVE_SEARCH_MAX_OFFSET,
-  MEMORY_KINDS, MEMORY_REASON_MAX_CHARS, MEMORY_STATUS, MEMORY_TRUST,
+  MEMORY_KINDS, MEMORY_REASON_MAX_CHARS, MEMORY_SCOPES, MEMORY_STATUS, MEMORY_TRUST,
   memoryUpdateInputSchema,
 } from "@openchat/contracts"
 import type {
@@ -29,7 +29,7 @@ const INVALID_BODY_MESSAGE = "body must be a JSON object"
 
 const PATCH_FIELDS = ["text", "topic", "tags", "kind", "trust", "status", "confirm", "reason"]
 const ARCHIVE_QUERY_KEYS = new Set([
-  "search", "kind", "trust", "status", "topicTag", "limit", "offset",
+  "search", "kind", "trust", "status", "topicTag", "scope", "limit", "offset",
 ])
 const ARCHIVE_STATUS = [...MEMORY_STATUS, "expired"] as const
 
@@ -48,7 +48,7 @@ function parseArchiveQuery(url: string): Checked<MemoryArchiveQuery> {
   if (!search.ok) return search
   const topicTag = text("topicTag", 200)
   if (!topicTag.ok) return topicTag
-  const sorted = (key: "kind" | "trust" | "status", values: readonly string[]) => {
+  const sorted = (key: "kind" | "trust" | "status" | "scope", values: readonly string[]) => {
     const value = params.get(key)
     if (value === null || value === "") return ok(undefined)
     return values.includes(value) ? ok(value) : fail(`${key} is invalid`)
@@ -59,6 +59,8 @@ function parseArchiveQuery(url: string): Checked<MemoryArchiveQuery> {
   if (!trust.ok) return trust
   const status = sorted("status", ARCHIVE_STATUS)
   if (!status.ok) return status
+  const scope = sorted("scope", MEMORY_SCOPES)
+  if (!scope.ok) return scope
   const integer = (key: "limit" | "offset", min: number, max: number) => {
     const value = params.get(key)
     if (value === null || value === "") return ok(undefined)
@@ -77,6 +79,7 @@ function parseArchiveQuery(url: string): Checked<MemoryArchiveQuery> {
     ...(trust.value !== undefined ? { trust: trust.value as MemoryArchiveQuery["trust"] } : {}),
     ...(status.value !== undefined ? { status: status.value as MemoryArchiveQuery["status"] } : {}),
     ...(topicTag.value !== undefined ? { topicTag: topicTag.value } : {}),
+    ...(scope.value !== undefined ? { scope: scope.value as MemoryArchiveQuery["scope"] } : {}),
     ...(limit.value !== undefined ? { limit: limit.value } : {}),
     ...(offset.value !== undefined ? { offset: offset.value } : {}),
   } as MemoryArchiveQuery)
@@ -241,7 +244,9 @@ export function registerMemoryRoutes(
     const update = { id: c.req.param("id"), ...checked.value } as unknown as MemoryUpdateInput
     let updated: MemoryFact[]
     try {
-      updated = store.update([update], actor(c))
+      // Owner-facing writes are shared memory. `scope` is not a PATCH field
+      // and is stamped here from the trusted route, not from the body (#101).
+      updated = store.update([update], actor(c), "shared")
     } catch (error) {
       if (error instanceof MemoryStoreFullError) return jsonError(c, 507, MEMORY_STORE_FULL, MEMORY_STORE_FULL_MESSAGE)
       if (error instanceof Error && error.message.startsWith("memory update rejected:")) {
