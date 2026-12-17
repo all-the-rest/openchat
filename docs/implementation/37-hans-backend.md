@@ -24,9 +24,8 @@ decision 2026-12-17) with a config-migration review. Host surfaces this
 adapter does not yet consume remain documented follow-ups at their sites
 below: the central `_tag` error taxonomy with a distinct
 `AutomationsDisabled` 403 (hans#72; the client still keys on HTTP status
-and drops `_tag`), `session.updated` changed values (hans#73), the
-persisted tool-call `ok` flag (hans#74), and inventory `managedBy`
-(hans#80). v0.10.0 brought IANA timezones (hans#81), the attachments control
+and drops `_tag`), `session.updated` changed values (hans#73) and inventory
+`managedBy` (hans#80). v0.10.0 brought IANA timezones (hans#81), the attachments control
 plane, the sandboxed stdio MCP pool, retention and the browser
 sandbox/tools; v0.11.0 adds fail-closed config hot-reload and per-step
 context refresh (hans#97). None changes the adapter's current wire
@@ -211,10 +210,10 @@ maps trimmed content starting with `Error: ` to `status: "error"` with
 `error` only, and all other content to `status: "success"` with `output`
 only. A successful tool whose literal output starts with `Error: ` would be
 misclassified by this heuristic. Since v0.9.2 Hans persists the result flag
-as `ok` on tool rows written by turns (hans#74; additive null/absent for
-non-tool and pre-existing rows) — consuming it here to retire the heuristic
-is a documented follow-up. The live stream trusts the frame's `ok` boolean
-instead.
+as `ok` on tool rows written by turns (hans#74; omitted for non-tool and
+pre-existing rows). The transcript now prefers that flag and
+keeps the `Error:` heuristic only as the fallback for legacy rows without it.
+The live stream trusts the frame's `ok` boolean instead.
 
 ## Prompt turns and synthesized events
 

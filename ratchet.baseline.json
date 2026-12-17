@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3206,
-      "reason": "#109 delete-all-data adds 15 declared tests: server route/store cascade and web settings deletion tests. Base value 3191 is the Companion UI's reason."
+      "value": 3207,
+      "reason": "#64 tool-ok follow-up adds 1 declared test: the persisted ok flag wins over the content heuristic, with the legacy fallback pinned. Base value 3206 is #109's reason."
     },
     "ui-review-blockers": {
       "value": 0
