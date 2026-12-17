@@ -7,6 +7,7 @@ import { applyInitialMotion } from "./theme/motion"
 import { applyInitialTheme } from "./theme/provider"
 import "./styles.css"
 import "./styles/highlight.css"
+import "./styles/pet.css"
 import "katex/dist/katex.min.css"
 
 // Legacy sessionStorage drafts are migrated lazily on first read; non-empty

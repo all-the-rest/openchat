@@ -1,0 +1,56 @@
+/*
+ * PetSprite playback (#89). Geometry is supplied by the component as inline
+ * `--pet-*` custom properties; the atlas is 8 columns of 192×208 px cells and
+ * its background image is set inline from the `sheet` prop. Keeping playback
+ * here means state changes only swap variables: the fixed 192:208 box never
+ * shifts layout.
+ */
+.pet-sprite {
+  display: block;
+  flex: none;
+  width: var(--pet-size);
+  aspect-ratio: 192 / 208;
+  background-repeat: no-repeat;
+  background-size:
+    calc(var(--pet-cols) * var(--pet-size))
+    calc(var(--pet-rows) * var(--pet-size) * 208 / 192);
+  background-position:
+    calc(-1 * var(--pet-col, 0) * var(--pet-size))
+    calc(-1 * var(--pet-row) * var(--pet-size) * 208 / 192);
+  image-rendering: auto;
+}
+
+/*
+ * `steps(n, jump-none)` walks n cells over n equal slices: frame 0 … frame
+ * n-1, with the last frame held by `forwards` for one-shot playback. The
+ * horizontal walk stops at (n-1) cells, so trailing empty cells are unused.
+ */
+@keyframes pet-sprite-frames {
+  from {
+    background-position-x: 0px;
+  }
+  to {
+    background-position-x: calc((1 - var(--pet-frames)) * var(--pet-size));
+  }
+}
+
+.pet-sprite[data-animation="loop"],
+.pet-sprite[data-animation="once"] {
+  animation-name: pet-sprite-frames;
+  animation-duration: calc(var(--pet-frames) * 120ms);
+  animation-timing-function: steps(var(--pet-frames), jump-none);
+}
+
+.pet-sprite[data-animation="loop"] {
+  animation-iteration-count: infinite;
+}
+
+.pet-sprite[data-animation="once"] {
+  animation-iteration-count: 1;
+  animation-fill-mode: forwards;
+}
+
+/* Hidden tab or off-screen element: keep the current frame, burn no cycles. */
+.pet-sprite[data-paused="true"] {
+  animation-play-state: paused;
+}

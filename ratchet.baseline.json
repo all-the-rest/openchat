@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3028,
-      "reason": "#110 adds 8 declared tests: 1 Hans permission timestamp mapping test, 1 server aggregation passthrough test and 6 web age/expiry/normalization tests. Base value 3020 is #92's reason."
+      "value": 3047,
+      "reason": "#89 adds 19 declared tests: 7 pet-atlas unit tests and 12 PetSprite component tests. Base value 3028 is #110's reason."
     },
     "ui-review-blockers": {
       "value": 0
