@@ -21,26 +21,28 @@ export function actionFor(status: AppStatus, userManaged: boolean): AppAction | 
  * The operator-preconfigured Google sidecars (#87, locked decision 2;
  * `GOOGLE_SIDECAR_NAMES` in contracts is the one reserved-name set, also
  * enforced at create time). They are host-owned by definition: the Hans
- * inventory reporting them (no `managedBy: "api"`) is the truthful signal,
- * and neither a browser mark nor a stale localStorage entry can turn them
- * into removable user rows. When the host does not report them, no row
- * exists to mark at all.
+ * inventory reports them without `managedBy: "api"`, which is the truthful
+ * signal. When the host does not report them, no row exists at all.
  */
 
 /**
- * A row is user-managed only when the host positively marks it
- * (`managedBy: "api"`) or this browser marked it (created here; persisted
- * in `userServers.ts` because Hans' inventory emits no `managedBy` yet — hans#80).
- * Everything else — operator rows, the internal sidecar entries, live rows
- * with no owner field — fails closed as host-owned. The Google sidecars are
- * reserved host-owned regardless of any mark.
+ * A row is user-managed when the host reports `managedBy: "api"` — what
+ * Hans v0.9.2+ and the fake emit for API-created servers (hans#80). Only
+ * the pinned live list has no owner field at all: there a name mark from a
+ * create in this browser is the interim stand-in until the live list
+ * supplies an authoritative field (#67 removes that adapter). Marks are
+ * never consulted on Hans/fake rows. Everything else — operator rows, a
+ * different owner value, the internal sidecar entries, rows with neither
+ * signal — fails closed as host-owned. The Google sidecars are reserved
+ * host-owned regardless of any field or mark.
  */
 export function isUserManaged(
   server: AppServer,
+  liveMode: boolean,
   userMarked: ReadonlySet<string>,
 ): boolean {
   if (GOOGLE_SIDECAR_NAMES.has(server.name)) return false
-  return server.managedBy === "api" || userMarked.has(server.name)
+  return server.managedBy === "api" || (liveMode && userMarked.has(server.name))
 }
 
 function label(server: AppServer): string {
@@ -51,6 +53,7 @@ function ServerRow({
   server,
   busy,
   capabilities,
+  liveMode,
   userMarked,
   onAction,
   onRemove,
@@ -59,6 +62,7 @@ function ServerRow({
   server: AppServer
   busy: boolean
   capabilities: McpAdminCapabilities
+  liveMode: boolean
   userMarked: ReadonlySet<string>
   onAction(server: AppServer, action: AppAction): void
   onRemove(server: AppServer, opener: HTMLElement): void
@@ -66,11 +70,11 @@ function ServerRow({
 }) {
   const t = useT()
   const statusKey = STATUS_LABEL[server.status]
-  const userManaged = isUserManaged(server, userMarked)
-  // Browser-marked but not backend-reported: say so instead of implying
-  // host configuration (Hans emits no managedBy in its inventory yet).
-  // Reserved Google sidecars never read as browser-added (see above).
+  const userManaged = isUserManaged(server, liveMode, userMarked)
+  // A live row kept removable by the mark says so instead of implying host
+  // configuration. Reserved sidecars never read as browser-added.
   const browserMarked =
+    liveMode &&
     !GOOGLE_SIDECAR_NAMES.has(server.name) &&
     server.managedBy !== "api" &&
     userMarked.has(server.name)
@@ -177,6 +181,7 @@ export function ServerList({
   servers,
   busyName,
   capabilities,
+  liveMode,
   userMarked,
   onAction,
   onRemove,
@@ -187,7 +192,9 @@ export function ServerList({
   busyName: string | null
   /** Admin affordances this deployment can perform (capability honesty). */
   capabilities: McpAdminCapabilities
-  /** Names marked user-created (backend session + this browser; see userServers). */
+  /** Only the pinned live list needs the interim name mark. */
+  liveMode: boolean
+  /** Names created from this browser (live mode only; see userServers). */
   userMarked: ReadonlySet<string>
   onAction(server: AppServer, action: AppAction): void
   onRemove(server: AppServer, opener: HTMLElement): void
@@ -210,6 +217,7 @@ export function ServerList({
               server={server}
               busy={busyName !== null}
               capabilities={capabilities}
+              liveMode={liveMode}
               userMarked={userMarked}
               onAction={onAction}
               onRemove={onRemove}

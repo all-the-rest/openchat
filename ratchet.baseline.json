@@ -9,7 +9,7 @@
     },
     "test-count": {
       "value": 3207,
-      "reason": "#64 tool-ok follow-up adds 1 declared test: the persisted ok flag wins over the content heuristic, with the legacy fallback pinned. Base value 3206 is #109's reason."
+      "reason": "#64 managedBy follow-up replaces the interim browser-mark tests with host-field lifecycle tests and keeps a live-only mark test: net 0 vs the previous floor. Base value 3207 is the tool-ok follow-up's reason."
     },
     "ui-review-blockers": {
       "value": 0

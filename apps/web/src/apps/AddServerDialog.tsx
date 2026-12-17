@@ -50,7 +50,10 @@ export function AddServerDialog({
 }: {
   capabilities: McpAdminCapabilities
   onClose(): void
-  /** The server was stored; the parent records ownership and re-reads. */
+  /**
+   * The server was stored; the parent re-reads the list and, in live mode
+   * only, records the interim name mark (the live list has no owner field).
+   */
   onCreated(created: CreatedMcpServer): void
   /** A probe answered; the parent re-reads the host's new status (true = read ok). */
   onRefresh(): Promise<boolean>

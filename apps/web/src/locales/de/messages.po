@@ -369,11 +369,6 @@ msgstr "Hinzugefügt"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
-msgid "apps.browserMarkedNote"
-msgstr "Aus diesem Browser hinzugefügt."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
 msgid "apps.addUnsupported"
 msgstr "Server hinzufügen ist auf diesem Host nicht verfügbar."
 
@@ -1401,6 +1396,11 @@ msgstr "Abgeschlossen bedeutet hier nur, dass der Lauf beendet wurde. An dieser 
 #: src/i18n/messages/apps.ts
 msgid "apps.hostOwnedNote"
 msgstr "Vom Host-Betreiber konfiguriert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.browserMarkedNote"
+msgstr "Aus diesem Browser hinzugefügt."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
