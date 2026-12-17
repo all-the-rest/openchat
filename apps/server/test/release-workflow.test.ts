@@ -156,6 +156,7 @@ describe("release workflow", () => {
       "deploy/Dockerfile.code-host",
       "deploy/Dockerfile.artifact-host",
       "deploy/Dockerfile.documents",
+      "deploy/Dockerfile.documents-tool",
       "deploy/Dockerfile.opencode",
       "deploy/code-host/tools.Dockerfile",
     ]) {

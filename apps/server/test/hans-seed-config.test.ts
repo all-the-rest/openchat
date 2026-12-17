@@ -24,7 +24,12 @@ const ROOT = resolve(import.meta.dirname, "..", "..", "..")
 const SEED = join(ROOT, "deploy", "hans", "seed-hans-mcp.py")
 const ARTIFACT_TOKEN = "artifact-token-0123456789abcdef0123456789ab"
 const MEMORY_TOKEN = "memory-token-fedcba9876543210fedcba98765432"
-const TOKENS = { ARTIFACT_MCP_TOKEN: ARTIFACT_TOKEN, MEMORY_MCP_TOKEN: MEMORY_TOKEN }
+const DOCUMENTS_TOKEN = "documents-token-89abcdef0123456789abcdef01"
+const TOKENS = {
+  ARTIFACT_MCP_TOKEN: ARTIFACT_TOKEN,
+  MEMORY_MCP_TOKEN: MEMORY_TOKEN,
+  DOCUMENTS_MCP_TOKEN: DOCUMENTS_TOKEN,
+}
 
 const pythonAvailable =
   spawnSync("python3", ["--version"], { encoding: "utf8" }).status === 0
@@ -87,8 +92,10 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
     expect(result.status, result.stderr).toBe(0)
     expect(result.stdout).not.toContain(ARTIFACT_TOKEN)
     expect(result.stdout).not.toContain(MEMORY_TOKEN)
+    expect(result.stdout).not.toContain(DOCUMENTS_TOKEN)
     expect(result.stderr).not.toContain(ARTIFACT_TOKEN)
     expect(result.stderr).not.toContain(MEMORY_TOKEN)
+    expect(result.stderr).not.toContain(DOCUMENTS_TOKEN)
     expect(result.stderr).toContain("removed openchat-artifacts from the plan allowlist")
     expect(result.stderr).toContain("grants not managed here: *, mcp:python")
 
@@ -116,18 +123,33 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
       permission: "mcp:openchat-memory",
       auth: { kind: "bearer", value: MEMORY_TOKEN },
     })
+    const documents = config.mcp.servers.find((s) => s.name === "openchat-documents")
+    expect(documents).toMatchObject({
+      url: "http://documents-tool:8803/mcp",
+      permission: "mcp:openchat-documents",
+      auth: { kind: "bearer", value: DOCUMENTS_TOKEN },
+    })
 
     expect(config.mcp.agents.general).toContain("other-tool")
-    expect(config.mcp.agents.general).toEqual(
-      expect.arrayContaining(["openchat-artifacts", "openchat-memory"]),
-    )
-    expect(config.mcp.agents.build).toEqual(
-      expect.arrayContaining(["openchat-artifacts", "openchat-memory"]),
-    )
+    for (const agent of ["general", "build"] as const) {
+      expect(config.mcp.agents[agent]).toEqual(
+        expect.arrayContaining([
+          "openchat-artifacts",
+          "openchat-memory",
+          "openchat-documents",
+        ]),
+      )
+    }
     expect(config.mcp.agents.plan).toEqual(["other-tool"])
-    // Additive grants, warned about above; intended two are present.
+    // Additive grants, warned about above; the three intended ones are present.
     expect(config.roles?.openchat).toEqual(
-      expect.arrayContaining(["*", "mcp:python", "mcp:openchat-artifacts", "mcp:openchat-memory"]),
+      expect.arrayContaining([
+        "*",
+        "mcp:python",
+        "mcp:openchat-artifacts",
+        "mcp:openchat-memory",
+        "mcp:openchat-documents",
+      ]),
     )
   })
 
@@ -140,7 +162,11 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
     expect(seed(["--config", file]).status).toBe(0)
     const once = readFileSync(file, "utf8")
     const config = JSON.parse(once) as SeededConfig
-    expect(config.roles?.openchat).toEqual(["mcp:openchat-artifacts", "mcp:openchat-memory"])
+    expect(config.roles?.openchat).toEqual([
+      "mcp:openchat-artifacts",
+      "mcp:openchat-memory",
+      "mcp:openchat-documents",
+    ])
     expect(Object.keys(config.mcp.agents).sort()).toEqual(["build", "general"])
 
     const rerun = seed(["--config", file])
@@ -204,8 +230,10 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
     expect(result.stdout).toContain("ok")
     expect(result.stdout).not.toContain(ARTIFACT_TOKEN)
     expect(result.stdout).not.toContain(MEMORY_TOKEN)
+    expect(result.stdout).not.toContain(DOCUMENTS_TOKEN)
     expect(result.stderr).not.toContain(ARTIFACT_TOKEN)
     expect(result.stderr).not.toContain(MEMORY_TOKEN)
+    expect(result.stderr).not.toContain(DOCUMENTS_TOKEN)
     // Read-only: the file is byte-identical after verification.
     expect(readFileSync(file, "utf8")).toBe(seeded)
   })
@@ -231,6 +259,21 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
     expect(tokenResult.stderr).not.toContain(PLANTED)
     expect(tokenResult.stderr).not.toContain(ARTIFACT_TOKEN)
     expect(tokenResult.stderr).not.toContain(MEMORY_TOKEN)
+    expect(tokenResult.stderr).not.toContain(DOCUMENTS_TOKEN)
+    restore()
+
+    // The documents sidecar token drifts independently of the other two.
+    const documentsTokenDrift = JSON.parse(good) as SeededConfig
+    const documentsServer = documentsTokenDrift.mcp.servers.find(
+      (s) => s.name === "openchat-documents",
+    )!
+    ;(documentsServer.auth as { value: string }).value = PLANTED
+    writeFileSync(file, `${JSON.stringify(documentsTokenDrift, null, 2)}\n`)
+    const documentsTokenResult = driftCheck()
+    expect(documentsTokenResult.status).not.toBe(0)
+    expect(documentsTokenResult.stderr).toContain("auth token does not match DOCUMENTS_MCP_TOKEN")
+    expect(documentsTokenResult.stderr).not.toContain(PLANTED)
+    expect(documentsTokenResult.stderr).not.toContain(DOCUMENTS_TOKEN)
     restore()
 
     // Role grant removed.
@@ -244,13 +287,13 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
     expect(roleResult.stderr).toContain("missing grant mcp:openchat-memory")
     restore()
 
-    // A sidecar re-added to the plan allowlist.
+    // The documents sidecar re-added to the plan allowlist.
     const planDrift = JSON.parse(good) as SeededConfig
-    planDrift.mcp.agents.plan = ["openchat-artifacts"]
+    planDrift.mcp.agents.plan = ["openchat-documents"]
     writeFileSync(file, `${JSON.stringify(planDrift, null, 2)}\n`)
     const planResult = driftCheck()
     expect(planResult.status).not.toBe(0)
-    expect(planResult.stderr).toContain("plan allowlist must not contain openchat-artifacts")
+    expect(planResult.stderr).toContain("plan allowlist must not contain openchat-documents")
     restore()
 
     // Shared folder dropped from the sandbox block.
@@ -286,9 +329,23 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
     )
     restore()
 
+    // Role grant for documents removed.
+    const documentsRoleDrift = JSON.parse(good) as SeededConfig
+    documentsRoleDrift.roles!.openchat = documentsRoleDrift.roles!.openchat!.filter(
+      (grant) => grant !== "mcp:openchat-documents",
+    )
+    writeFileSync(file, `${JSON.stringify(documentsRoleDrift, null, 2)}\n`)
+    const documentsRoleResult = driftCheck()
+    expect(documentsRoleResult.status).not.toBe(0)
+    expect(documentsRoleResult.stderr).toContain("missing grant mcp:openchat-documents")
+    restore()
+
     // Environment token missing entirely.
     const envResult = driftCheck({ ARTIFACT_MCP_TOKEN: "" })
     expect(envResult.status).not.toBe(0)
     expect(envResult.stderr).toContain("ARTIFACT_MCP_TOKEN is not set")
+    const documentsEnvResult = driftCheck({ DOCUMENTS_MCP_TOKEN: "" })
+    expect(documentsEnvResult.status).not.toBe(0)
+    expect(documentsEnvResult.stderr).toContain("DOCUMENTS_MCP_TOKEN is not set")
   })
 })

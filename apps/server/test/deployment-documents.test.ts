@@ -57,8 +57,10 @@ describe("documents service boundaries", () => {
   it("takes its token from .env and never bakes one", () => {
     expect(block).toContain("DOCUMENTS_TOKEN: ${DOCUMENTS_TOKEN:?")
     expect(block).toContain("DOCUMENTS_PORT: \"8099\"")
+    // The BFF is now the only caller: it holds the service token for the
+    // internal documents route; `documents` holds it for /fill and /convert.
     const holders = SERVICES.filter(([, body]) => body.includes("DOCUMENTS_TOKEN")).map(([name]) => name)
-    expect(holders).toEqual(["documents"])
+    expect(holders).toEqual(["bff", "documents"])
   })
 
   it("runs read-only with a writable temp dir and no new privileges", () => {

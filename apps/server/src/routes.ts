@@ -1,15 +1,10 @@
 import type { Hono } from "hono"
-import { STT_MODEL_ID } from "@openchat/contracts"
 import type { ChatBackend } from "@openchat/opencode"
-import { FakeHostSwitch, SUPPORTED_OPENCODE_MAJOR_LABEL } from "@openchat/opencode"
+import { FakeHostSwitch } from "@openchat/opencode"
 import { loginRequestSchema } from "@openchat/contracts"
-import type {
-  AppsSurfaceInfo,
-  CodeSurfaceInfo,
-  DictationInfo,
-  InfoResponse,
-  LoginResponse,
-} from "@openchat/contracts"
+import type { LoginResponse } from "@openchat/contracts"
+import type { DocumentsClient } from "@openchat/python-tool/documents-client"
+import { createDocumentsClient } from "@openchat/python-tool/documents-client"
 import {
   clearSessionCookie,
   sessionCookie,
@@ -34,12 +29,14 @@ import { registerAppsRoutes } from "./apps"
 import { registerGoogleRoutes } from "./google"
 import { registerMcpRoutes } from "./mcp-routes"
 import { registerPolicyRoutes } from "./policy-routes"
-import { AppsCache, probeApps } from "./apps-cache"
+import { AppsCache } from "./apps-cache"
 import type { AppsProbe } from "./apps-cache"
 import { registerProviderRoutes } from "./providers"
-import { artifactsSurface, registerArtifactsRoutes } from "./artifacts"
+import { registerArtifactsRoutes } from "./artifacts"
 import type { ArtifactStatFsFn } from "./artifacts-internal"
 import { registerArtifactInternalRoute } from "./artifacts-internal"
+import { registerDocumentsInternalRoute } from "./documents-internal"
+import { registerInfoRoutes } from "./info-routes"
 import { registerChatFilesRoutes } from "./chat-files"
 import { createMemoryInvalidator } from "./memory-instructions"
 import { registerMemoryInternalRoute } from "./memory-route"
@@ -64,7 +61,6 @@ import { registerFakeControlsRoutes } from "./fake-controls"
 import { registerFakeHostRoute } from "./fake-host-route"
 import type { FixedWindowThrottle, VerificationGate } from "./throttle"
 import { registerTranscribeRoute } from "./transcribe"
-import { localModelAvailable } from "./models"
 import { registerTasksRoutes } from "./tasks"
 import { registerWorktreeRoutes } from "./worktrees"
 import { registerFallbackRoute } from "./fallback-route"
@@ -107,6 +103,8 @@ export interface RouteDeps {
   appsNow?: () => number
   /** Artifact creation throttle, per client address. */
   artifactsThrottle: FixedWindowThrottle
+  /** Documents service client; built from the server-only config by default. */
+  documentsClient?: DocumentsClient
   /** Worktree creation throttle, per client address. */
   worktreeThrottle: FixedWindowThrottle
   /** Injected clock for signed artifact URLs. */
@@ -202,54 +200,6 @@ function registerAuthRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
   app.post("/api/auth/logout", (c) => {
     c.header("Set-Cookie", clearSessionCookie(settings))
     return c.body(null, 204)
-  })
-}
-
-function registerInfoRoutes(app: Hono<AppEnv>, deps: RouteDeps, appsCache: AppsCache): void {
-  const { config, backend } = deps
-
-  app.get("/api/info", async (c) => {
-    // A partial or absent model set disables the on-device path without ever
-    // hiding the microphone when the server STT is configured.
-    const localAvailable = await localModelAvailable(config.STT_MODEL_DIR)
-    const serverAvailable = Boolean(config.STT_URL)
-    // The host may be unreachable (a dead tunnel is a normal operating state),
-    // so the three host calls settle independently: one answer proves the host
-    // is up, and a failed fragment degrades instead of failing the page load.
-    const appsProbe = probeApps(appsCache)
-    const [info, models, agents] = await Promise.allSettled([
-      backend.info(),
-      backend.listModels(),
-      backend.listAgents(),
-    ])
-    const appsAvailable = await appsProbe
-
-    const hostReachable =
-      info.status === "fulfilled" ||
-      models.status === "fulfilled" ||
-      agents.status === "fulfilled"
-
-    c.header("Cache-Control", "no-store")
-    return c.json({
-      host: { reachable: hostReachable },
-      server: info.status === "fulfilled" ? info.value : null,
-      models: models.status === "fulfilled" ? models.value : [],
-      agents: agents.status === "fulfilled" ? agents.value : [],
-      scenario: config.BACKEND_MODE === "fake" ? config.FAKE_SCENARIO : config.BACKEND_MODE,
-      dictation: {
-        enabled: serverAvailable || localAvailable,
-        maxSeconds: config.DICTATION_MAX_SECONDS,
-        maxBytes: config.DICTATION_MAX_BYTES,
-        local: { available: localAvailable, model: STT_MODEL_ID },
-        server: { available: serverAvailable },
-      } satisfies DictationInfo,
-      code: {
-        configured: Boolean(config.CODE_HOST_ORIGIN),
-        expectedVersion: SUPPORTED_OPENCODE_MAJOR_LABEL,
-      } satisfies CodeSurfaceInfo,
-      apps: { available: appsAvailable } satisfies AppsSurfaceInfo,
-      artifacts: artifactsSurface(config),
-    } satisfies InfoResponse)
   })
 }
 
@@ -356,6 +306,16 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     config: deps.config,
     store: memoryStore,
     invalidator: memoryInvalidator,
+  })
+  registerDocumentsInternalRoute(app, {
+    config: deps.config,
+    store: artifactStore,
+    documents:
+      deps.documentsClient ??
+      createDocumentsClient({
+        url: deps.config.DOCUMENTS_URL,
+        token: deps.config.DOCUMENTS_TOKEN,
+      }),
   })
   registerMemoryRoutes(app, {
     config: deps.config,

@@ -1,5 +1,5 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
-import { timingSafeEqual } from "node:crypto"
+import { createHash, timingSafeEqual } from "node:crypto"
 
 /**
  * Shared stateless MCP HTTP transport for the artifact/memory sidecars: one
@@ -61,9 +61,11 @@ function sendJson(response: ServerResponse, status: number, body: unknown): void
 function tokenValid(request: IncomingMessage, expected: string): boolean {
   const header = request.headers.authorization ?? ""
   const presented = header.startsWith("Bearer ") ? header.slice(7) : ""
-  const a = Buffer.from(presented)
-  const b = Buffer.from(expected)
-  return a.length === b.length && timingSafeEqual(a, b)
+  // Hash both sides first: comparing raw buffers would short-circuit on a
+  // length mismatch and leak the expected token's length by timing.
+  const a = createHash("sha256").update(presented).digest()
+  const b = createHash("sha256").update(expected).digest()
+  return timingSafeEqual(a, b)
 }
 
 async function readBody(request: IncomingMessage): Promise<string> {

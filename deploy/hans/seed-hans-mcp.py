@@ -1,36 +1,30 @@
 #!/usr/bin/env python3
-"""Seed the Hans MCP entries for the OpenChat HTTP sidecars (issue #65).
+"""Seed the Hans MCP entries for the OpenChat HTTP sidecars (#65/#107).
 
-Upserts two operator-file servers (`openchat-artifacts`, `openchat-memory`)
-as Hans `url` transports (`http://artifact-tool:8801/mcp`,
-`http://memory-tool:8802/mcp`) with bearer auth and a role permission, adds
-both to the `general` and `build` agent allowlists (never `plan`), and
-creates the `openchat` role holding both permissions. Existing entries are
-refreshed in place; unknown config keys are preserved; a stdio
-`command`/`args`/`env` on a replaced entry is dropped, never kept. The
-python tool is deliberately NOT registered: Hans MCP servers run outside
-the per-user sandbox, so an unsandboxed stdio python entry would break
-Hans' core guarantee (issue #65).
+Upserts three operator-file servers (`openchat-artifacts`, `openchat-memory`,
+`openchat-documents`) as Hans `url` transports on ports 8801/8802/8803 with
+bearer auth and role permissions. They are added to the `general` and `build`
+agent allowlists (never `plan`); the `openchat` role holds their permissions.
+Existing entries are refreshed in place, unknown config keys are preserved,
+and a replaced entry's stdio `command`/`args`/`env` is dropped. The python
+tool is deliberately NOT registered: Hans MCP servers run outside the
+per-user sandbox, so an unsandboxed stdio python entry would break Hans'
+core guarantee.
 
-Tokens come from the environment (`ARTIFACT_MCP_TOKEN`, `MEMORY_MCP_TOKEN`)
-and are never printed. The file is written atomically at mode 0600 (Hans
-refuses to start on a group/other-readable config). Creating the Hans
-service *user* is a separate owner step (`hans hash`, see the runbook);
-this script only prepares the role it must carry.
+Tokens come from `ARTIFACT_MCP_TOKEN`, `MEMORY_MCP_TOKEN` and
+`DOCUMENTS_MCP_TOKEN` and are never printed. The config is written atomically
+at mode 0600 (Hans refuses a group/other-readable config). Creating the Hans
+service *user* is a separate owner step (`hans hash`, see the runbook).
 
 Usage:
-  seed-hans-mcp.py --config /path/to/hans.json [--dry-run]
-                   [--shared-folder /workspace]...
-  seed-hans-mcp.py --config /path/to/hans.json --check
-                   [--shared-folder /workspace]...
+  seed-hans-mcp.py --config /path/to/hans.json [--dry-run] [--shared-folder DIR]...
+  seed-hans-mcp.py --config /path/to/hans.json --check [--shared-folder DIR]...
 
-`--check` is read-only verification: it compares the environment tokens
-and the seed expectations (servers, allowlists, role grants, shared
-folders, config mode) against the config and exits non-zero on any drift.
+`--check` is read-only and compares the environment tokens and seed
+expectations (servers, allowlists, role grants, shared folders, mode) against
+the config, exiting non-zero on drift. It is stricter than seeding: extra
+role grants, which the seeder preserves with a warning, count as drift.
 Messages name servers/keys/env vars only — token values are never printed.
-`--check` is deliberately stricter than seeding: role grants beyond the
-two intended permissions — which the seeder preserves with a warning —
-count as drift here, forcing review/removal instead of silent carry-over.
 """
 
 import argparse
@@ -56,6 +50,14 @@ SERVERS = [
         "description": "OpenChat agent memory via the BFF internal route.",
         "token_env": "MEMORY_MCP_TOKEN",
         "agent_permission": "mcp:openchat-memory",
+    },
+    {
+        "name": "openchat-documents",
+        "url": "http://documents-tool:8803/mcp",
+        "permission": "mcp:openchat-documents",
+        "description": "OpenChat documents via the BFF internal route.",
+        "token_env": "DOCUMENTS_MCP_TOKEN",
+        "agent_permission": "mcp:openchat-documents",
     },
 ]
 AGENTS = ("general", "build")

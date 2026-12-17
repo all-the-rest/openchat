@@ -82,6 +82,12 @@ services:
       # is an explicit whitelist: a knob documented in .env.example but missing
       # here never reaches the process.
       MEMORY_MAX_FACTS_BYTES: ${MEMORY_MAX_FACTS_BYTES:-8388608}
+      # Documents surface (issue #107): the BFF alone holds both the service
+      # token and the MCP sidecar's internal token. The service stays on the
+      # internal `backend` network; no template byte crosses the MCP call.
+      DOCUMENTS_URL: ${DOCUMENTS_URL:-http://documents:8099}
+      DOCUMENTS_TOKEN: ${DOCUMENTS_TOKEN:?set 32+ random characters in .env}
+      DOCUMENTS_INTERNAL_TOKEN: ${DOCUMENTS_INTERNAL_TOKEN:?set 32+ random characters in .env}
       CODE_HOST_ORIGIN: ${CODE_HOST_ORIGIN:-https://code.example.com}
       CODE_TICKET_SECRET: ${CODE_TICKET_SECRET:?set 32+ random bytes in .env}
       CODE_TICKET_TTL_SECONDS: ${CODE_TICKET_TTL_SECONDS:-60}

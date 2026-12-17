@@ -80,6 +80,8 @@ export interface AppOptions {
   worktreeThrottle?: FixedWindowThrottle
   /** Clock for signed artifact URLs; tests advance it. */
   artifactsNow?: () => number
+  /** Documents service client; injected so tests need no LibreOffice service. */
+  documentsClient?: import("@openchat/python-tool/documents-client").DocumentsClient
   /** Filesystem probe for the artifact write capacity guard; injectable in tests. */
   artifactsStatfs?: ArtifactStatFsFn
   /** Capacity threshold for the artifact write guard; injectable in tests. */
@@ -288,6 +290,7 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
     appsCacheMs: options.appsCacheMs,
     appsNow: options.appsNow,
     artifactsThrottle,
+    documentsClient: options.documentsClient,
     worktreeThrottle,
     artifactsNow: options.artifactsNow,
     artifactsStatfs: options.artifactsStatfs,

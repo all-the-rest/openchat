@@ -1,0 +1,50 @@
+# syntax=docker/dockerfile:1.7
+#
+# Documents MCP tool as an HTTP sidecar for the Hans backend (issue #107).
+#
+# The same `packages/documents-tool` entry Hans-era deployments run: with
+# OPENCHAT_MCP_HTTP_PORT set (the image default below) it serves the stateless
+# JSON-RPC HTTP endpoint Hans' `url` transport calls, instead of stdio inside
+# OpenCode. Calls still go through the BFF's `/internal/documents` route with
+# the shared internal token; the sidecar has no workspace mount and no
+# documents-service credential. No tool code runs inside the Hans process.
+#
+# Build from the repository root:
+#   docker build -f deploy/Dockerfile.documents-tool -t openchat-documents-tool .
+
+ARG NODE_IMAGE=node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+
+FROM ${NODE_IMAGE}
+WORKDIR /repo
+ENV CI=true \
+    NODE_ENV=production \
+    OPENCHAT_MCP_HTTP_PORT=8803
+# The version matches `packageManager` in package.json; corepack is deprecated
+# in Node 24 and its download is not reproducible inside a build.
+RUN npm install --global pnpm@11.23.0
+
+COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
+COPY apps/server/package.json ./apps/server/package.json
+COPY apps/web/package.json ./apps/web/package.json
+COPY apps/code-host/package.json ./apps/code-host/package.json
+COPY apps/artifact-host/package.json ./apps/artifact-host/package.json
+COPY packages/code-ticket/package.json ./packages/code-ticket/package.json
+COPY packages/contracts/package.json ./packages/contracts/package.json
+COPY packages/opencode/package.json ./packages/opencode/package.json
+COPY packages/artifact-tool/package.json ./packages/artifact-tool/package.json
+COPY packages/python-tool/package.json ./packages/python-tool/package.json
+COPY packages/memory-tool/package.json ./packages/memory-tool/package.json
+COPY packages/documents-tool/package.json ./packages/documents-tool/package.json
+COPY packages/mcp-http/package.json ./packages/mcp-http/package.json
+
+RUN pnpm install --frozen-lockfile --prod --filter @openchat/documents-tool...
+
+COPY tsconfig.base.json ./
+COPY packages/documents-tool ./packages/documents-tool
+COPY packages/mcp-http ./packages/mcp-http
+COPY packages/contracts ./packages/contracts
+COPY packages/python-tool ./packages/python-tool
+
+USER node
+EXPOSE 8803
+CMD ["packages/documents-tool/node_modules/.bin/tsx", "packages/documents-tool/src/index.ts"]

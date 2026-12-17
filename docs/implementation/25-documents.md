@@ -117,6 +117,17 @@ writes/stores only the PDF. Neither tool starts Python locally; both call the
 service with `DOCUMENTS_URL` / `DOCUMENTS_TOKEN`. `docx_fill`, `xlsx_write`,
 `pdf_from_markdown` and `read_document` are unchanged.
 
+**Hans backend (issue #107).** `packages/documents-tool` is the MCP transport
+for the same two tools; it exposes only `documents_fill` and `documents_convert`.
+Its `POST /internal/documents` call reaches a BFF route that repeats the python
+tool's validation, reads the template with the same guarded resolver, calls the
+service with the BFF-only `DOCUMENTS_TOKEN`, writes the outputs into the chat
+folder and stores the cards with the BFF's `ArtifactStore`. Template and output
+bytes never cross the MCP call; the sidecar has no workspace mount and no
+service credential. The python-runtime tools (`docx_from_text`, archives) stay
+in the sandboxed python tool only. See
+[`38-hans-deployment.md`](38-hans-deployment.md).
+
 ## Generated DOCX without a template (issue #22)
 
 `docx_from_text` builds a new document from structured data or from Markdown;
@@ -194,10 +205,11 @@ promised. Images in templates are not filled in v1. There is no template
 gallery, no global library and no content-control (`w:sdt`) authoring — Jinja
 tags are the authoring model. Generated files are written into the chat folder
 with the same 0600/no-follow rules as uploads; the BFF's `index.json` is not
-updated by the tool, so the artifact cards (not the folder listing) are the
-authoritative download surface until a bearer-authenticated internal chat-file
-write route exists. markitdown extraction stays in the agent image; the
-service has no `/extract`.
+updated by the tool, so the artifact cards (not the folder listing) remain the
+authoritative download surface. The bearer-authenticated `POST /internal/documents`
+route (issue #107) lets the BFF do that writing for the MCP sidecar as well;
+it still does not index the files. markitdown extraction stays in the agent
+image; the service has no `/extract`.
 
 The generated-DOCX tool makes its own omissions explicit, so a reader does not
 expect a word processor:
