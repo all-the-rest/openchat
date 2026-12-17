@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.2] - 2026-12-17
+
+### Added
+
+- prefer the persisted tool ok flag over the error heuristic (#122); rely on the host managedBy field for server ownership (#123); map only the tagged AutomationsDisabled 403 to unsupported (#124); forward session.updated values and apply pushed pause state (#125) (#64)
+- documents MCP sidecar over the BFF internal route (#126) (#107)
+
 ## [2.6.1] - 2026-12-17
 
 ### Added
