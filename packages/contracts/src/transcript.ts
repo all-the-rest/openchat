@@ -1,5 +1,6 @@
 import { z } from "zod"
 
+import { DOCUMENT_KINDS, type ArtifactDocumentSummary } from "./artifacts/document"
 import type { TokenUsage } from "./compaction"
 
 /** Roles that can appear in a transcript. */
@@ -40,7 +41,11 @@ export interface ErrorPart {
   retryable?: boolean
 }
 
-/** A produced artifact. No signed URL is persisted: the renderer re-reads it. */
+/**
+ * A produced artifact. No signed URL is persisted: the renderer re-reads it.
+ * A document artifact adds an immutable lineage summary; the renderer uses it
+ * to pick the read-only presentation without duplicating flat version fields.
+ */
 export interface ArtifactPart {
   type: "artifact"
   id: string
@@ -48,6 +53,7 @@ export interface ArtifactPart {
   title: string
   /** MIME sniffed at write time; absent on legacy HTML documents. */
   mime?: string
+  document?: ArtifactDocumentSummary
 }
 
 export type Part = TextPart | ReasoningPart | ToolPart | ErrorPart | ArtifactPart
@@ -78,6 +84,22 @@ export const toolPartSchema = z.object({
   endedAt: z.number().optional(),
 })
 
+export const artifactDocumentSummarySchema = z.object({
+  documentID: z.string(),
+  versionID: z.string(),
+  version: z.number().int().positive(),
+  kind: z.enum(DOCUMENT_KINDS),
+})
+
+export const artifactPartSchema = z.object({
+  type: z.literal("artifact"),
+  id: z.string(),
+  artifactID: z.string(),
+  title: z.string(),
+  mime: z.string().optional(),
+  document: artifactDocumentSummarySchema.optional(),
+})
+
 export const partSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("text"), id: z.string(), text: z.string() }),
   z.object({ type: z.literal("reasoning"), id: z.string(), text: z.string() }),
@@ -89,6 +111,7 @@ export const partSchema = z.discriminatedUnion("type", [
     code: z.string().optional(),
     retryable: z.boolean().optional(),
   }),
+  artifactPartSchema,
 ])
 
 export const tokenUsageSchema = z.object({

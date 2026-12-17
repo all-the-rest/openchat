@@ -1,4 +1,6 @@
 import type {
+  ArtifactDocumentSummary,
+  ArtifactPart,
   EventEnvelope,
   FormAnswer,
   FormField,
@@ -13,6 +15,7 @@ import type { FakeEvents } from "./fake-events"
 import type { FakeForms } from "./fake-forms"
 import { BackendError } from "./errors"
 import { clone } from "./fake-parts"
+import type { PartWriter } from "./fake-parts"
 import { FakePolicyStore } from "./fake-policy"
 import type { FakeSessionStore } from "./fake-sessions"
 import type { SessionState } from "./fake-state"
@@ -28,6 +31,7 @@ export abstract class FakeSessionLifecycle extends FakePolicyStore {
   protected abstract readonly clock: () => number
   protected abstract readonly forms: FakeForms
   protected abstract readonly compaction: FakeCompaction
+  protected abstract readonly parts: PartWriter
 
   /**
    * Fake-mode test seam (#76): emits one envelope on the same stream the BFF
@@ -131,6 +135,29 @@ export abstract class FakeSessionLifecycle extends FakePolicyStore {
   failNextCompaction(sessionID: string, times = 1): void {
     this.requireSession(sessionID)
     this.compaction.failNext(sessionID, times)
+  }
+
+  /**
+   * Fake-mode control (#96): attach a document artifact part to an existing
+   * assistant message and emit the same `session.artifact` envelope a real
+   * write produces. Without a real MCP transport this is the live-part seam.
+   */
+  addArtifactPart(
+    sessionID: string,
+    messageID: string,
+    spec: {
+      artifactID: string
+      title: string
+      mime?: string
+      document?: ArtifactDocumentSummary
+    },
+  ): ArtifactPart | null {
+    const state = this.requireSession(sessionID)
+    const message = state.messages.find((entry) => entry.id === messageID)
+    if (!message || message.role !== "assistant") return null
+    const part = this.parts.addArtifact(sessionID, message, spec)
+    state.info.updated = this.clock()
+    return clone(part)
   }
 
   /** Fake-mode probe: the stored value of one instruction entry. */

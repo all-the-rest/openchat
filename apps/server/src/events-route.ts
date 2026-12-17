@@ -12,6 +12,11 @@ export interface EventSource {
    * route can close a response whose pump is parked on backpressure.
    */
   subscribe(signal?: AbortSignal, onClose?: () => void): AsyncIterable<EventEnvelope>
+  /**
+   * Optional BFF-authored publication (document receipts). The observer owns
+   * the queue; a simpler test double may only need `subscribe`.
+   */
+  emit?(event: EventEnvelope): void
 }
 
 function sseHeaders(): Record<string, string> {

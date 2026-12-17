@@ -66,6 +66,7 @@ async function versionResponse(
     ...version,
     title: meta.title,
     bytes: meta.bytes,
+    ...(meta.mime ? { mime: meta.mime } : {}),
     ...signer.mint(base, version.contentID),
   }
 }
@@ -145,8 +146,14 @@ export function registerArtifactDocumentsRoutes(
       return c.json(empty)
     }
     const versions = await documents.listDocumentVersions()
+    // Additive reload filter: a web session asks only for its own versions.
+    // An empty/missing parameter keeps the full list (the dedicated read surface).
+    const sessionID = c.req.query("sessionID")
+    const visible = sessionID
+      ? versions.filter((version) => version.sessionID === sessionID)
+      : versions
     const responses = await Promise.all(
-      versions.map((version) =>
+      visible.map((version) =>
         versionResponse(version, config.ARTIFACT_HOST_URL, signer, artifacts),
       ),
     )

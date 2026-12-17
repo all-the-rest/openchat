@@ -369,6 +369,11 @@ msgstr "Added"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
+msgid "apps.browserMarkedNote"
+msgstr "Added from this browser."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
 msgid "apps.addUnsupported"
 msgstr "Adding servers is not available on this host."
 
@@ -443,14 +448,14 @@ msgid "memory.filter.all"
 msgstr "All"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
-msgid "settings.dataDeleteSuccess"
-msgstr "All server-side data was deleted. Reload this page to start fresh."
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.allModels"
 msgstr "All models"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/dataDeletion.ts
+msgid "settings.dataDeleteSuccess"
+msgstr "All server-side data was deleted. Reload this page to start fresh."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -698,7 +703,7 @@ msgid "artifacts.draftLabel"
 msgstr "Artifact result"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeleteArea.artifacts"
 msgstr "artifacts"
 
@@ -833,7 +838,7 @@ msgid "settings.backToSettings"
 msgstr "Back to settings"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeleteReminder"
 msgstr "Back up anything you want to keep first: download the memory export and save artifacts one by one in the Library."
 
@@ -1148,12 +1153,12 @@ msgid "chat.unpinDone"
 msgstr "Chat unpinned."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeleteArea.chatFiles"
 msgstr "chat working files"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeleteArea.sessions"
 msgstr "chats"
 
@@ -1358,7 +1363,7 @@ msgid "companion.profile.title"
 msgstr "Companion profile"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeleteArea.companions"
 msgstr "Companion records"
 
@@ -1396,11 +1401,6 @@ msgstr "Completed here only means the run finished. No result is attached to thi
 #: src/i18n/messages/apps.ts
 msgid "apps.hostOwnedNote"
 msgstr "Configured by the host operator."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.browserMarkedNote"
-msgstr "Added from this browser."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -1798,7 +1798,7 @@ msgid "settings.ruleDelete"
 msgstr "Delete"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeletePlaceholder"
 msgstr "DELETE"
 
@@ -1818,12 +1818,12 @@ msgid "tasks.action.delete"
 msgstr "Delete {title}"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeleteTitle"
 msgstr "Delete all data"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeleteButton"
 msgstr "Delete all data permanently"
 
@@ -1888,7 +1888,7 @@ msgid "tasks.action.deleted"
 msgstr "Deleted: {title}."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeletePending"
 msgstr "Deleting data…"
 
@@ -1898,7 +1898,7 @@ msgid "tasks.action.deleteNote"
 msgstr "Deleting removes this schedule for good. Pausing only stops future runs and keeps the schedule resumable."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeleteFailed"
 msgstr "Deletion could not be completed. Your instance is still usable; you can retry."
 
@@ -2118,7 +2118,7 @@ msgid "chat.download"
 msgstr "Download chat"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeleteMemoryLink"
 msgstr "Download memory export"
 
@@ -2693,6 +2693,11 @@ msgid "settings.hostReachable"
 msgstr "Host reachable"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "artifacts.documentKind.htmlEmail"
+msgstr "HTML email"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.add.urlHint"
 msgstr "HTTPS anywhere, or HTTP to a loopback or private-network address."
@@ -3023,6 +3028,11 @@ msgid "approvals.markHandledFor"
 msgstr "Mark handled, {tool}, in {session}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "artifacts.documentKind.markdown"
+msgstr "Markdown"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.ruleModeAskHint"
 msgstr "Matching actions always ask first."
@@ -3068,7 +3078,7 @@ msgid "tasks.create.serversFailed"
 msgstr "MCP servers could not be loaded."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeleteArea.memory"
 msgstr "memory"
 
@@ -3638,7 +3648,7 @@ msgid "tasks.activity.openConversation"
 msgstr "Open conversation: {title}"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeleteArtifactsLink"
 msgstr "Open Library to save artifacts"
 
@@ -4033,7 +4043,7 @@ msgid "notifications.master"
 msgstr "Push notifications"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeleteArea.push"
 msgstr "push subscriptions and preferences"
 
@@ -4188,7 +4198,7 @@ msgid "code.reload"
 msgstr "Reload"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeleteReload"
 msgstr "Reload now"
 
@@ -4588,7 +4598,7 @@ msgid "tasks.description"
 msgstr "Scheduled work and background jobs of this workspace."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeleteArea.schedules"
 msgstr "schedules"
 
@@ -4908,7 +4918,7 @@ msgid "memory.kind.snippet"
 msgstr "Snippet"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeletePartial"
 msgstr "Some areas could not be deleted: {areas}. The rest was deleted; retry after the cause is resolved."
 
@@ -5254,6 +5264,11 @@ msgstr "Testing…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
+msgid "artifacts.documentKind.text"
+msgstr "Text"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
 msgid "artifacts.draftText"
 msgstr "Text"
 
@@ -5476,6 +5491,16 @@ msgstr "The conversation could not be compacted."
 #: src/i18n/messages/approvals.ts
 msgid "approvals.decisionFailed"
 msgstr "The decision could not be sent. Try again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "artifacts.documentUntrusted"
+msgstr "The document link could not be verified."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "artifacts.documentSourceFailed"
+msgstr "The document source could not be loaded."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -5998,7 +6023,7 @@ msgid "apps.add.nameReserved"
 msgstr "This name is reserved for a host Google sidecar."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeleteWarning"
 msgstr "This permanently deletes all chats and their schedules, working files, artifacts, memory facts with their audit log and index, push subscriptions and preferences, and Companion records. It cannot be undone. Browser-local settings and host configuration are not affected."
 
@@ -6258,7 +6283,7 @@ msgid "settings.fallbackTurnsToday"
 msgstr "Turns today"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeleteLabel"
 msgstr "Type {token} to confirm"
 
@@ -6298,7 +6323,7 @@ msgid "memory.prune.reason.unknown"
 msgstr "Unknown"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeleteUnknownArea"
 msgstr "Unknown area"
 
@@ -6416,6 +6441,11 @@ msgstr "Variant: {variant}"
 #: src/i18n/messages/settings.ts
 msgid "settings.version"
 msgstr "Version"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "artifacts.documentVersionKind"
+msgstr "Version {version} · {kind}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts

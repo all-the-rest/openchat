@@ -34,6 +34,7 @@ import type { AppsProbe } from "./apps-cache"
 import { registerProviderRoutes } from "./providers"
 import { registerArtifactsRoutes } from "./artifacts"
 import { registerArtifactDocumentsRoutes } from "./artifacts-documents"
+import { registerArtifactDocumentsInternalRoute } from "./artifacts-documents-internal"
 import type { ArtifactStatFsFn } from "./artifacts-internal"
 import { registerArtifactInternalRoute } from "./artifacts-internal"
 import { registerDocumentsInternalRoute } from "./documents-internal"
@@ -310,6 +311,12 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     config: deps.config,
     store: artifactStore,
     createThrottle: deps.artifactsThrottle,
+    now: deps.artifactsNow,
+  })
+  registerArtifactDocumentsInternalRoute(app, {
+    config: deps.config,
+    store: artifactStore,
+    events: deps.events,
     now: deps.artifactsNow,
   })
   registerArtifactInternalRoute(app, {

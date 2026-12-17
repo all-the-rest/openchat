@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3344,
-      "reason": "#89 slice A pet asset store adds 50 declared tests: contracts pet schema 10, server pet store 13, pet routes 22 (including the declared content-length regression), delete-all +1, env-bounds +3 and documents-internal +1; +50 over the #66 floor (3294)."
+      "value": 3402,
+      "reason": "#96 slice 2 read-only document parts adds 58 declared tests over the #89 slice A floor (3344): part-schema pins, the internal bearer document route, durable/live part merge and fold, the inline renderer and viewer, the document API client, the MCP authoring tool, the fake producers, the Playwright document-parts spec and the review fix pins (structured conflict, tool reasons, E2E-only seeding)."
     },
     "ui-review-blockers": {
       "value": 0

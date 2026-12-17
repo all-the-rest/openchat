@@ -1,6 +1,19 @@
 import { createHash } from "node:crypto"
 import { buildDocument } from "../../../packages/artifact-tool/src/shell"
 
+export {
+  FAKE_DOCUMENT_ARTIFACT_ID,
+  FAKE_DOCUMENT_HTML,
+  FAKE_DOCUMENT_ID,
+  FAKE_DOCUMENT_MESSAGE_ID,
+  FAKE_DOCUMENT_SESSION_ID,
+  FAKE_DOCUMENT_TITLE,
+  FAKE_DOCUMENT_VERSION_ID,
+} from "../../../packages/opencode/src/fake-seed"
+
+/** Internal document writes in the fake-backend E2E use this fixed token. */
+export const E2E_DOCUMENT_TOKEN = "e2e-internal-document-token-0123456789abcdef"
+
 /**
  * One deterministic artifact for the E2E suite. The store is seeded before the
  * BFF and the artifact host start; neither process ever writes during a test.

@@ -75,6 +75,8 @@ export interface DocumentCreateRequest {
 export interface DocumentVersionResponse extends DocumentVersionRecord {
   title: string
   bytes: number
+  /** MIME of the stored bytes, so a reload can pick the same renderer. */
+  mime?: string
   url: string
   expiresAt: string
 }

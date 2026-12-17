@@ -1,5 +1,7 @@
 import { EVENT } from "@openchat/contracts"
 import type {
+  ArtifactDocumentSummary,
+  ArtifactPart,
   ErrorPart,
   EventEnvelope,
   Message,
@@ -56,6 +58,44 @@ export class PartWriter {
       startedAt: this.context.clock(),
     }
     message.parts.push(part)
+    return part
+  }
+
+  /**
+   * One document receipt on the same event stream a real MCP tool produces.
+   * The fake has no transport, so this is the live-part seam an E2E control
+   * drives; the stored bytes and durable reload come from the BFF store.
+   */
+  addArtifact(
+    sessionID: string,
+    message: Message,
+    spec: {
+      artifactID: string
+      title: string
+      mime?: string
+      document?: ArtifactDocumentSummary
+    },
+  ): ArtifactPart {
+    const part: ArtifactPart = {
+      type: "artifact",
+      // A document part's id is the opaque version id, so a live receipt and
+      // the durable reload of that version are one card (#96).
+      id: spec.document ? `artifact-${spec.document.versionID}` : this.context.nextID("part"),
+      artifactID: spec.artifactID,
+      title: spec.title,
+    }
+    if (spec.mime) part.mime = spec.mime
+    if (spec.document) part.document = spec.document
+    message.parts.push(part)
+    this.context.emit(EVENT.artifact, sessionID, {
+      sessionID,
+      messageID: message.id,
+      partID: part.id,
+      artifactID: spec.artifactID,
+      title: spec.title,
+      ...(spec.mime ? { mime: spec.mime } : {}),
+      ...(spec.document ? { document: spec.document } : {}),
+    }, false)
     return part
   }
 

@@ -63,6 +63,8 @@ export interface FakeBackendOptions {
   seedJobs?: readonly BackgroundJob[]
   /** Seeds one parent and one child chat, linked by `parentID`. */
   seedSubagents?: boolean
+  /** Seeds one chat with a read-only document part, for E2E (#96 slice 2). */
+  seedDocumentParts?: boolean
   /** Tokens each completed assistant turn reports. Defaults to 1 000. */
   usageTokens?: number
   /** False starts with no model, so first-run onboarding is reachable. */

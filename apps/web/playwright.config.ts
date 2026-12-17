@@ -11,7 +11,15 @@ import {
   E2E_ARTIFACT_ID,
   E2E_ARTIFACT_SIGNING_KEY,
   E2E_ARTIFACT_TITLE,
+  E2E_DOCUMENT_TOKEN,
   E2E_IMAGE_CREATED_AT,
+  FAKE_DOCUMENT_ARTIFACT_ID,
+  FAKE_DOCUMENT_HTML,
+  FAKE_DOCUMENT_ID,
+  FAKE_DOCUMENT_MESSAGE_ID,
+  FAKE_DOCUMENT_SESSION_ID,
+  FAKE_DOCUMENT_TITLE,
+  FAKE_DOCUMENT_VERSION_ID,
   E2E_IMAGE_ID,
   E2E_IMAGE_PNG,
   E2E_IMAGE_TITLE,
@@ -94,6 +102,37 @@ for (const media of [
   )
 }
 
+// One read-only document part fixture (#96 slice 2): the fake chat carries the
+// part, and this lineage record makes it durable across a page reload. The
+// bytes are a full static HTML document served by the same artifact host.
+const SEEDED_DOCUMENT_DIR = join(ARTIFACTS_DIR, FAKE_DOCUMENT_ARTIFACT_ID)
+mkdirSync(SEEDED_DOCUMENT_DIR, { recursive: true })
+writeFileSync(join(SEEDED_DOCUMENT_DIR, "index.html"), FAKE_DOCUMENT_HTML)
+writeFileSync(
+  join(SEEDED_DOCUMENT_DIR, "meta.json"),
+  JSON.stringify({
+    title: FAKE_DOCUMENT_TITLE,
+    bytes: Buffer.byteLength(FAKE_DOCUMENT_HTML),
+    createdAt: "2026-12-17T12:00:00.000Z",
+    mime: "text/html; charset=utf-8",
+  }),
+)
+writeFileSync(
+  join(SEEDED_DOCUMENT_DIR, "document.json"),
+  JSON.stringify([
+    {
+      versionID: FAKE_DOCUMENT_VERSION_ID,
+      documentID: FAKE_DOCUMENT_ID,
+      contentID: FAKE_DOCUMENT_ARTIFACT_ID,
+      version: 1,
+      kind: "html-email",
+      sessionID: FAKE_DOCUMENT_SESSION_ID,
+      messageID: FAKE_DOCUMENT_MESSAGE_ID,
+      createdAt: "2026-12-17T12:00:00.000Z",
+    },
+  ]),
+)
+
 const REUSE_EXISTING = !process.env.CI
 
 export default defineConfig({
@@ -147,9 +186,12 @@ export default defineConfig({
         // instead of shared by the whole parallel suite. See e2e/code.spec.ts.
         TRUST_PROXY: "1",
         // One seeded document; the same key and directory reach the real
-        // artifact host below.
+        // artifact host below. This is the only fake stack that seeds the
+        // document-part chat, because it seeds that part's bytes too.
         ARTIFACT_HOST_URL: E2E_ARTIFACT_HOST_URL,
         ARTIFACT_SIGNING_KEY: E2E_ARTIFACT_SIGNING_KEY,
+        ARTIFACT_INTERNAL_TOKEN: E2E_DOCUMENT_TOKEN,
+        FAKE_SEED_DOCUMENT_PARTS: "on",
         ARTIFACTS_DIR,
         MEMORY_INTERNAL_TOKEN: E2E_MEMORY_TOKEN,
         MEMORY_DATA_DIR,

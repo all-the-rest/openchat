@@ -87,6 +87,18 @@ export interface ArtifactWriteReceipt {
 }
 
 /**
+ * Receipt of `POST /internal/artifacts/documents`. The lineage summary is
+ * enough for the caller to name the version; no signed URL and no document
+ * bytes ever travel back to the tool.
+ */
+export interface ArtifactDocumentWriteReceipt {
+  artifactID: string
+  title: string
+  bytes: number
+  document: ArtifactDocumentSummary
+}
+
+/**
  * Artifact surface availability, delivered with `/api/info` so the client can
  * hide the artifact entry without a second request.
  */

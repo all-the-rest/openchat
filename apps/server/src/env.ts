@@ -35,6 +35,12 @@ export interface EnvConfig extends WorkspaceFileEnv, HansEnv, PetsEnv {
    * is reachable in a browser without a real provider.
    */
   FAKE_MODELS: boolean
+  /**
+   * Fake mode only: `on` seeds the document-part demo chat. The E2E stack also
+   * seeds its bytes and lineage on disk; off by default so a dev or screenshot
+   * fake server never shows a part whose source cannot load.
+   */
+  FAKE_SEED_DOCUMENT_PARTS: boolean
   OPENCODE_URL: string
   /** Built SPA directory served by the BFF; empty in development. */
   WEB_DIST_DIR: string
@@ -181,6 +187,14 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     warn("FAKE_MODELS must be on or off; using on")
   }
 
+  // Only the E2E stack sets this on: it seeds the matching artifact bytes and
+  // lineage before the BFF starts, so the chat's document part can load.
+  const fakeSeedDocumentPartsValue =
+    read(source, "FAKE_SEED_DOCUMENT_PARTS")?.toLowerCase() ?? "off"
+  if (fakeSeedDocumentPartsValue !== "on" && fakeSeedDocumentPartsValue !== "off") {
+    warn("FAKE_SEED_DOCUMENT_PARTS must be on or off; using off")
+  }
+
   const credentials = loadCredentialEnv({
     password: readSecret(source, "OPENCHAT_PASSWORD"),
     passwordHash: readSecret(source, "OPENCHAT_PASSWORD_HASH"),
@@ -325,6 +339,7 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     FAKE_SCENARIO: isFakeScenario(scenarioValue) ? scenarioValue : "default",
     FAKE_APPS: fakeAppsValue !== "off",
     FAKE_MODELS: fakeModelsValue !== "off",
+    FAKE_SEED_DOCUMENT_PARTS: fakeSeedDocumentPartsValue === "on",
     OPENCODE_URL: readOpencodeUrl(source),
     WEB_DIST_DIR: webDistDir(source),
     OPENCODE_USERNAME: read(source, "OPENCODE_USERNAME") ?? "opencode",

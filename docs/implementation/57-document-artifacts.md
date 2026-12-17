@@ -6,6 +6,10 @@ does not change the artifact host or the bridge, and does not produce transcript
 `ArtifactPart`s. The owner decisions are recorded in the issue comment dated
 2026-12-17.
 
+Slice 2 (agent authoring, live/durable `ArtifactPart` production and read-only
+inline/viewer rendering) continues in
+[`58-document-artifacts-parts.md`](58-document-artifacts-parts.md).
+
 ## Scope and invariants
 
 - **Kinds:** `html-email`, `markdown`, `text`. No other kind is accepted.

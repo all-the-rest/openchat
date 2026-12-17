@@ -8,20 +8,22 @@ import type {
 import { EVENT, messageText } from "@openchat/contracts"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { api } from "../api/client"
+import { documents } from "../api/documents"
 import { useEventStream } from "../api/events"
 import { ApiError } from "../api/transport"
 import { useSurfaceOrNull } from "../code/SurfaceProvider"
-import { SOURCE_LOCALE, translate, type MessageKey } from "../i18n"
+import { SOURCE_LOCALE } from "../i18n"
 import { useI18nOrNull } from "../i18n/provider"
 import { createID } from "../lib/ids"
 import { setStreamActive } from "../pwa/stream-guard"
 import { applyEvent, isTerminalEvent } from "../state/fold"
+import { mergeDocumentParts } from "../state/documentParts"
 import { completeModelValue, useCompletionOrNull } from "./completion"
 import { applyCompactionEvent, dropCompaction } from "./compaction"
 import { lastMessageUsage, readTokenUsage } from "./context-fill"
 import { applyInboxEvent } from "./inbox"
 import { noticeMessages } from "./notices"
-import { isPermissionDenial } from "./permissions"
+import { permissionDenialNotice } from "./permissionNotice"
 
 export type ChatError = "load" | "send" | "sendPaused" | "stop" | "cancel" | "compact" | null
 
@@ -101,12 +103,15 @@ export function useChatSession(sessionID: string, sessionPausedKnown = false): C
         // The inbox is a separate read: a failure there must not fail the
         // transcript, it only leaves the queued markers empty until the next
         // event or reload.
-        const [list, pending] = await Promise.all([
+        const [list, pending, versions] = await Promise.all([
           api.listMessages(target),
           api.listInbox(target).catch(() => [] as InboxEntry[]),
+          // Durable receipts: a reload after a missed SSE event still shows
+          // every document version the agent wrote for this session.
+          documents.listVersions(target).catch(() => []),
         ])
         if (activeSession.current !== target) return
-        setMessages(list)
+        setMessages(mergeDocumentParts(list, versions))
         setInbox(pending)
         setUsage(lastMessageUsage(list))
         setQueued(false)
@@ -185,29 +190,14 @@ export function useChatSession(sessionID: string, sessionPausedKnown = false): C
         if (id && tool) askedTools.current.set(id, tool)
       }
       if (event.type === EVENT.permissionReplied) {
-        const data = event.data
-        const requestID = typeof data.requestID === "string" ? data.requestID : ""
-        const tool = askedTools.current.get(requestID)
-        askedTools.current.delete(requestID)
-        // One notice per request id, even when two transports deliver the
-        // same reply; expiry/cancellation clear the card without a denial.
-        if (
-          requestID.length > 0 &&
-          isPermissionDenial(data) &&
-          !notedRequests.current.has(requestID)
-        ) {
-          notedRequests.current.add(requestID)
-          const key: MessageKey = tool ? "chat.permissionDenied" : "chat.permissionDeniedGeneric"
-          const note: Message = {
-            id: createID("msg"),
-            sessionID: activeSession.current,
-            role: "system",
-            parts: [{ type: "text", id: createID("part"), text: translate(locale, key, { tool: tool ?? "" }) }],
-            created: event.created,
-            status: "complete",
-          }
-          setMessages((current) => [...current, note])
-        }
+        const note = permissionDenialNotice(
+          event,
+          activeSession.current,
+          locale,
+          askedTools.current,
+          notedRequests.current,
+        )
+        if (note) setMessages((current) => [...current, note])
       }
       if (isTerminalEvent(event.type)) setSubmitting(false)
     })

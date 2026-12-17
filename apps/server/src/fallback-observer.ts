@@ -156,6 +156,15 @@ export class FallbackObserver {
     this.held.clear()
   }
 
+  /**
+   * Publishes a BFF-authored event (a document receipt) to the same browser
+   * stream the host events use. It bypasses the fallback engine: no model turn
+   * failed or succeeded here, so there is nothing to retry or record.
+   */
+  emit(event: EventEnvelope): void {
+    if (!this.stopped) this.publish(event)
+  }
+
   /** Browser-facing stream: host events after the engine's transformations. */
   subscribe(signal?: AbortSignal, onClose?: () => void): AsyncIterable<EventEnvelope> {
     const queue = new SubscriberQueue()

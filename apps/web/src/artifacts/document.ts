@@ -48,6 +48,12 @@ export interface ArtifactDocumentOptions {
    */
   artifactOrigin?: string | null
   artifactOriginSettled?: boolean
+  /**
+   * Bridge-free static document (an `html-email` document version): a loaded
+   * frame is final. No `artifact:ready` is expected, so no handshake grace and
+   * no one-shot recovery re-mint may run for it. The bridge contract is intact.
+   */
+  staticDocument?: boolean
 }
 
 export interface ArtifactDocument {
@@ -99,6 +105,7 @@ export function useArtifactDocument(options: ArtifactDocumentOptions): ArtifactD
     handshakeGraceMs,
     artifactOrigin = null,
     artifactOriginSettled = true,
+    staticDocument = false,
   } = options
   const [phase, setPhase] = useState<ArtifactPhase>("loading")
   const [meta, setMeta] = useState<ArtifactResponse | null>(null)
@@ -214,9 +221,15 @@ export function useArtifactDocument(options: ArtifactDocumentOptions): ArtifactD
     // not mounted yet, and timers must start at settle on the normal
     // load path rather than churn recover() across the flip.
     if (degraded || !artifactOriginSettled) return
-    // Images and PDFs are bytes, not documents with a bridge shim. Waiting for
-    // a handshake would show a false "loading" cover and then a stale panel.
-    if (artifactKind(meta.mime) !== "html") {
+    // Static documents and byte kinds have no bridge shim: accept a loaded
+    // frame at once instead of waiting a grace period that would re-mint the
+    // URL and end in the stale panel. HTML apps keep the documented handshake.
+    // An `html-email` document version is validated static markup with no
+    // bridge shim: the additive `document` summary on the metadata is the
+    // explicit bridge-free flag, so it skips the grace and the re-mint without
+    // any change to the bridge protocol or `bridge.ts`.
+    const bridgeFree = staticDocument || meta.document?.kind === "html-email"
+    if (bridgeFree || artifactKind(meta.mime) !== "html") {
       if (loaded && !legacy) setLegacy(true)
       return
     }
@@ -240,7 +253,7 @@ export function useArtifactDocument(options: ArtifactDocumentOptions): ArtifactD
       else void recover()
     }, handshakeGraceMs)
     return () => window.clearTimeout(timer)
-  }, [phase, frameFailed, meta, loaded, handshake, legacy, recover, loadTimeoutMs, handshakeGraceMs, degraded, artifactOriginSettled])
+  }, [phase, frameFailed, meta, loaded, handshake, legacy, recover, loadTimeoutMs, handshakeGraceMs, degraded, artifactOriginSettled, staticDocument])
 
   // Refresh shortly before the signature expires. The frame keeps its last
   // working URL if this read fails; a later reload asks again.

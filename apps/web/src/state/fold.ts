@@ -1,5 +1,4 @@
 import type {
-  ArtifactPart,
   ErrorPart,
   EventEnvelope,
   Message,
@@ -7,11 +6,19 @@ import type {
   Part,
   ReasoningPart,
   TextPart,
-  ToolPart,
-  ToolStatus,
 } from "@openchat/contracts"
 import { EVENT } from "@openchat/contracts"
 import { translate, type Locale } from "../i18n"
+import {
+  readArtifactPart,
+  readBoolean,
+  readModelID,
+  readNumber,
+  readSnapshotPart,
+  readString,
+  readToolPart,
+  mergeSnapshotParts,
+} from "./parts"
 
 /**
  * Fold one normalized event into the transcript (spec 03).
@@ -22,28 +29,6 @@ import { translate, type Locale } from "../i18n"
  * `locale` defaults to `en`, keeping two-argument callers compiling (the same
  * effect as an overload) while the SSE subscriber passes its active locale.
  */
-
-function readString(data: Record<string, unknown>, key: string): string | undefined {
-  const value = data[key]
-  return typeof value === "string" ? value : undefined
-}
-
-function readNumber(data: Record<string, unknown>, key: string): number | undefined {
-  const value = data[key]
-  return typeof value === "number" && Number.isFinite(value) ? value : undefined
-}
-
-function readBoolean(data: Record<string, unknown>, key: string): boolean | undefined {
-  const value = data[key]
-  return typeof value === "boolean" ? value : undefined
-}
-
-/** Reads the model id out of a `ModelRef`-shaped value without assuming its type. */
-function readModelID(value: unknown): string {
-  if (value === null || typeof value !== "object") return ""
-  const modelID = (value as Record<string, unknown>).modelID
-  return typeof modelID === "string" ? modelID : ""
-}
 
 function replaceMessage(messages: Message[], index: number, message: Message): Message[] {
   return messages.map((current, position) => (position === index ? message : current))
@@ -110,85 +95,6 @@ function appendDelta(
   return replaceMessage(messages, index, { ...message, parts })
 }
 
-const TOOL_STATUSES: readonly ToolStatus[] = ["queued", "running", "success", "error"]
-
-function readToolPart(value: unknown): ToolPart | null {
-  if (value === null || typeof value !== "object") return null
-  const raw = value as Record<string, unknown>
-  if (raw.type !== "tool") return null
-  const id = typeof raw.id === "string" ? raw.id : undefined
-  const name = typeof raw.name === "string" ? raw.name : undefined
-  const status =
-    typeof raw.status === "string" && TOOL_STATUSES.includes(raw.status as ToolStatus)
-      ? (raw.status as ToolStatus)
-      : undefined
-  if (!id || !name || !status) return null
-
-  const part: ToolPart = {
-    type: "tool",
-    id,
-    callID: typeof raw.callID === "string" ? raw.callID : id,
-    name,
-    status,
-  }
-  if (typeof raw.input === "string") part.input = raw.input
-  if (typeof raw.output === "string") part.output = raw.output
-  if (typeof raw.error === "string") part.error = raw.error
-  if (typeof raw.startedAt === "number") part.startedAt = raw.startedAt
-  if (typeof raw.endedAt === "number") part.endedAt = raw.endedAt
-  return part
-}
-
-function readSnapshotPart(value: unknown): Part | null {
-  if (value === null || typeof value !== "object") return null
-  const raw = value as Record<string, unknown>
-  if (typeof raw.id !== "string" || raw.id.length === 0) return null
-  const text = typeof raw.text === "string" ? raw.text : ""
-
-  if (raw.type === "text") return { type: "text", id: raw.id, text }
-  if (raw.type === "reasoning") return { type: "reasoning", id: raw.id, text }
-  if (raw.type === "tool") return readToolPart(raw)
-  if (raw.type === "artifact") {
-    if (typeof raw.artifactID !== "string" || typeof raw.title !== "string") return null
-    const part: ArtifactPart = {
-      type: "artifact",
-      id: raw.id,
-      artifactID: raw.artifactID,
-      title: raw.title,
-    }
-    if (typeof raw.mime === "string") part.mime = raw.mime
-    return part
-  }
-  if (raw.type === "error") {
-    const part: ErrorPart = {
-      type: "error",
-      id: raw.id,
-      message: typeof raw.message === "string" ? raw.message : "",
-    }
-    if (typeof raw.code === "string") part.code = raw.code
-    if (typeof raw.retryable === "boolean") part.retryable = raw.retryable
-    return part
-  }
-  return null
-}
-
-/**
- * Merges an authoritative message snapshot into the transcript: parts are
- * matched by id, existing ones are replaced and new ones appended. Parts that
- * the snapshot does not mention survive, so a partial snapshot never truncates
- * the transcript (spec 10 M).
- */
-function mergeSnapshotParts(current: Part[], snapshot: Part[]): Part[] {
-  if (snapshot.length === 0) return current
-  const merged = [...current]
-  for (const part of snapshot) {
-    const index = merged.findIndex((entry) => entry.id === part.id)
-    if (index === -1) merged.push(part)
-    else merged[index] = part
-  }
-  return merged
-}
-
 function applyToolUpdated(messages: Message[], event: EventEnvelope): Message[] {
   const messageID = readString(event.data, "messageID")
   const part = readToolPart(event.data.part)
@@ -217,6 +123,42 @@ function applyToolUpdated(messages: Message[], event: EventEnvelope): Message[] 
       : message.parts.map((entry, position) => (position === partIndex ? part : entry))
 
   return replaceMessage(messages, index, { ...message, parts })
+}
+
+/**
+ * A document receipt arrives from the BFF with sessionID and messageID but no
+ * model turn. The part id is the version id, so a replay or a durable reload of
+ * the same version can never add a second card. A receipt that arrives before
+ * its message creates the message shell; `message.completed` fills its text.
+ */
+function applyArtifactEvent(messages: Message[], event: EventEnvelope): Message[] {
+  const messageID = readString(event.data, "messageID")
+  // The BFF sends the part fields at the top level and calls the part id
+  // `partID`; a nested `part` (the fake writer) already carries `id`.
+  const payload =
+    event.data.part === undefined
+      ? { ...event.data, id: readString(event.data, "partID") }
+      : event.data.part
+  const part = readArtifactPart(payload)
+  if (!messageID || !part) return messages
+
+  const index = messages.findIndex((message) => message.id === messageID)
+  if (index === -1) {
+    return [
+      ...messages,
+      {
+        id: messageID,
+        sessionID: readString(event.data, "sessionID") ?? "",
+        role: "assistant",
+        parts: [part],
+        created: event.created,
+        status: "streaming",
+      },
+    ]
+  }
+  const message = messages[index]
+  if (!message || message.parts.some((entry) => entry.id === part.id)) return messages
+  return replaceMessage(messages, index, { ...message, parts: [...message.parts, part] })
 }
 
 function readMessageStatus(value: string | undefined): MessageStatus {
@@ -305,6 +247,9 @@ export function applyEvent(
 
     case EVENT.toolUpdated:
       return applyToolUpdated(messages, event)
+
+    case EVENT.artifact:
+      return applyArtifactEvent(messages, event)
 
     case EVENT.messageCompleted: {
       let messageID = readString(event.data, "messageID")

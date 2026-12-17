@@ -31,8 +31,11 @@ const backend: ChatBackend =
           scenario: config.FAKE_SCENARIO,
           workspace: config.WORKSPACE_DIR,
           appsAvailable: config.FAKE_APPS,
-          // The development and E2E sidebar always has one nested pair.
+          // The sidebar always has one nested pair. The document-part chat is
+          // E2E-only: that stack seeds its bytes and lineage before boot, so
+          // a plain dev or screenshot server never shows an unloadable part.
           seedSubagents: true,
+          seedDocumentParts: config.FAKE_SEED_DOCUMENT_PARTS,
           seedModels: config.FAKE_MODELS,
         }),
       )

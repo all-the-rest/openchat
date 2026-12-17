@@ -87,15 +87,31 @@ describe("MCP: server version", () => {
 })
 
 describe("MCP: tools", () => {
-  it("lists the one tool with its schema", async () => {
+  it("lists both tools with their schemas", async () => {
     const response = await handleRpc(rpc("tools/list"), call)
     const result = (response as { result?: unknown } | null)?.result as {
       tools: Array<typeof ARTIFACT_TOOL>
     }
-    expect(result.tools).toHaveLength(1)
-    expect(result.tools[0]?.name).toBe("openchat_app_write")
+    expect(result.tools.map((tool) => tool.name)).toEqual([
+      "openchat_app_write",
+      "openchat_document_write",
+    ])
     expect(result.tools[0]?.inputSchema.required).toEqual(["title", "code"])
     expect(result.tools[0]?.description).toContain("retry at most twice")
+    expect(result.tools[1]?.inputSchema.required).toEqual(["title", "kind", "content"])
+    expect(result.tools[1]?.description).toContain("retry at most twice")
+  })
+
+  it("passes the tool name to the dispatcher", async () => {
+    const seen: string[] = []
+    await handleRpc(rpc("tools/call", 8, {
+      name: "openchat_document_write",
+      arguments: { title: "t", kind: "text", content: "hello" },
+    }), async (_args, name) => {
+      seen.push(name ?? "")
+      return { text: "wrote it", isError: false }
+    })
+    expect(seen).toEqual(["openchat_document_write"])
   })
 
   it("passes the arguments through and returns text", async () => {

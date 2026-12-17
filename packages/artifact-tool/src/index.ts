@@ -2,6 +2,8 @@ import { loadToolEnv } from "./env"
 import { requireMcpHttpToken, serveMcpHttp } from "./http"
 import { serveStdio } from "./mcp"
 import type { ToolCallResult } from "./mcp"
+import { DOCUMENT_TOOL } from "./mcp"
+import { writeDocument } from "./document"
 import { writeApp } from "./tool"
 import type { ToolDeps } from "./tool"
 
@@ -24,7 +26,21 @@ function formatSuccess(receipt: {
 }
 
 function call(deps: ToolDeps) {
-  return async (args: unknown): Promise<ToolCallResult> => {
+  return async (args: unknown, name?: string): Promise<ToolCallResult> => {
+    if (name === DOCUMENT_TOOL.name) {
+      const result = await writeDocument(args, deps)
+      if (!result.ok) {
+        return {
+          text: `Document not written. Fix exactly this and retry at most twice: ${result.error}`,
+          isError: true,
+        }
+      }
+      const { artifactID, title, bytes, document } = result.value
+      return {
+        text: `Wrote "${title}" (artifact ${artifactID}, ${bytes} bytes, ${document.kind} version ${document.version}).`,
+        isError: false,
+      }
+    }
     const result = await writeApp(args, deps)
     if (!result.ok) {
       return {
