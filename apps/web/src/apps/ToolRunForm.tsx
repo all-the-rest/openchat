@@ -11,7 +11,7 @@ import {
   type RunFieldError,
   type ToolRunField,
   type ToolRunValues,
-} from "./toolRunForm"
+} from "./toolRunFormLogic"
 
 /** The last run outcome of one tool, as the host answered it (bounded text). */
 export interface ToolRunOutcome {

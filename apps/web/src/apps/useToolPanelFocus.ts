@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 
 /**
  * Focus parking for one busy tool-panel action: the activating control is
@@ -14,7 +14,10 @@ export function useToolPanelFocus() {
   const statusRef = useRef<HTMLParagraphElement>(null)
   const parkRef = useRef<string | null>(null)
 
-  useEffect(() => {
+  // Layout effect: focus must move in the same commit that toggles the
+  // control's disabled state, before a caller observing the new DOM state can
+  // read the focus.
+  useLayoutEffect(() => {
     if (busy !== null) {
       if (parkRef.current !== null) statusRef.current?.focus()
       return

@@ -145,7 +145,7 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
   const loginThrottle = options.loginThrottle ?? new FixedWindowThrottle()
   const verificationGate = options.verificationGate ?? new VerificationGate()
   const promptThrottle = new FixedWindowThrottle({
-    limit: PROMPT_LIMIT,
+    limit: options.config.PROMPT_THROTTLE_LIMIT,
     windowMs: PROMPT_WINDOW_MS,
   })
   const codeTicketThrottle =

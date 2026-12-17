@@ -31,7 +31,7 @@ test("clearing or sending a draft remains cleared after reload", async ({ page }
   const composer = page.getByTestId("composer")
 
   await composer.fill("clear this")
-  await composer.press("Control+a")
+  await composer.press("ControlOrMeta+a")
   await composer.press("Backspace")
   await expect.poll(() =>
     page.evaluate((id) => localStorage.getItem(`openchat.draft.${id}`), sessionID),

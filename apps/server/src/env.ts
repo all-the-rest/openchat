@@ -95,6 +95,8 @@ export interface EnvConfig extends WorkspaceFileEnv, HansEnv, PetsEnv {
    * many tokens. `0` disables the BFF-side guard and leaves compaction to the
    * host's own policy.
    */
+  /** Accepted prompts allowed per address inside one 60 s window. */
+  PROMPT_THROTTLE_LIMIT: number
   CHAT_CONTEXT_SOFT_CAP: number
   /** JSON array of `ModelRef`; empty means no fallback chain. Validated at startup. */
   FALLBACK_CHAIN_JSON: string
@@ -119,6 +121,7 @@ const DEFAULT_HOST = "127.0.0.1"
 const DEFAULT_PORT = 8787
 const DEFAULT_TTL_SECONDS = 604_800
 const DEFAULT_DICTATION_MAX_SECONDS = 120
+export const DEFAULT_PROMPT_THROTTLE_LIMIT = 30
 const DEFAULT_DICTATION_MAX_BYTES = 26_214_400
 /** Compact before the next prompt at 200k tokens unless the owner overrides it. */
 const DEFAULT_CONTEXT_SOFT_CAP = 200_000
@@ -361,6 +364,12 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     DOCUMENTS_URL: documents.url,
     DOCUMENTS_TOKEN: documents.serviceToken,
     DOCUMENTS_INTERNAL_TOKEN: documents.internalToken,
+    PROMPT_THROTTLE_LIMIT: readNumber(
+      source,
+      "PROMPT_THROTTLE_LIMIT",
+      DEFAULT_PROMPT_THROTTLE_LIMIT,
+      warn,
+    ),
     CHAT_CONTEXT_SOFT_CAP: readTokenCap(
       source,
       "CHAT_CONTEXT_SOFT_CAP",

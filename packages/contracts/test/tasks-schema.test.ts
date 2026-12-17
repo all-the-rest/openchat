@@ -102,9 +102,12 @@ describe("create schedule request", () => {
   })
 
   it("checks future instants against an injected now", () => {
-    const now = Date.parse("2027-01-01T00:00:00Z")
-    expect(isFutureInstant("2027-01-01T00:01", now)).toBe(true)
-    expect(isFutureInstant("2026-12-31T23:59", now)).toBe(false)
+    // Both values are local `datetime-local` text, so pick them around the
+    // same local wall-clock instant: the assertion must not depend on the
+    // machine's timezone offset (CI runs UTC, dev machines do not).
+    const now = Date.parse("2027-01-01T12:00")
+    expect(isFutureInstant("2027-01-01T12:01", now)).toBe(true)
+    expect(isFutureInstant("2027-01-01T11:59", now)).toBe(false)
     expect(isFutureInstant("not a date", now)).toBe(false)
   })
 

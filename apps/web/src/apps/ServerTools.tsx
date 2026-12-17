@@ -24,7 +24,7 @@ import {
 } from "./errors"
 import { ToolInventory, type ToolRunView } from "./ToolInventory"
 import { diffHasChanges, diffMcpTools } from "./toolDiff"
-import { formatToolRunResult } from "./toolRunForm"
+import { formatToolRunResult } from "./toolRunFormLogic"
 import { useToolPanelFocus } from "./useToolPanelFocus"
 import { useToolSync } from "./useToolSync"
 

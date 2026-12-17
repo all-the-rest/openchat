@@ -100,6 +100,7 @@ services:
       # default: no BFF-side compaction, no fallback chain, no paid-turn cap and
       # the ledger beside the chat files on the workspace disk.
       CHAT_CONTEXT_SOFT_CAP: ${CHAT_CONTEXT_SOFT_CAP:-200000}
+      PROMPT_THROTTLE_LIMIT: ${PROMPT_THROTTLE_LIMIT:-30}
       FALLBACK_CHAIN_JSON: ${FALLBACK_CHAIN_JSON:-}
       # Empty when unset so the BFF's own default (0, cap off) applies and the
       # deprecated name below can still take effect during an upgrade.

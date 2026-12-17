@@ -54,6 +54,12 @@ export function Transcript({
   const scrollRef = useRef<HTMLDivElement>(null)
   const pinnedRef = useRef(!highlightMessageID)
   const [pinned, setPinned] = useState(!highlightMessageID)
+  const sessionID = messages[0]?.sessionID ?? null
+  const sessionRef = useRef(sessionID)
+  // Scroll position at which the pinned state last put the view at the bottom.
+  // A smaller scrollTop in a layout effect means the reader scrolled away
+  // before React's scroll handler ran; the growth-settle must not re-pin them.
+  const pinnedTopRef = useRef(0)
   const [completed, setCompleted] = useState(false)
   const previousStreaming = useRef<Set<string>>(new Set())
   const windowed = useTranscriptWindow(
@@ -80,6 +86,7 @@ export function Transcript({
     windowed.syncScroll(true)
     // Instant scroll; reduced motion is the default for a chat transcript.
     element.scrollTop = element.scrollHeight
+    pinnedTopRef.current = element.scrollTop
     pinnedRef.current = true
     setPinned(true)
   }, [windowed.syncScroll])
@@ -93,6 +100,7 @@ export function Transcript({
       pinnedRef.current = next
       setPinned(next)
     }
+    if (next) pinnedTopRef.current = element.scrollTop
     windowed.syncScroll(next)
   }, [windowed.syncScroll])
 
@@ -101,12 +109,32 @@ export function Transcript({
   // changes so streaming/measurement never move their place.
   useLayoutEffect(() => {
     if (loading || failed) return
-    if (pinnedRef.current) windowed.syncScroll(true)
+    const element = scrollRef.current
+    if (sessionRef.current !== sessionID) {
+      sessionRef.current = sessionID
+      pinnedTopRef.current = element?.scrollTop ?? 0
+    } else if (
+      pinnedRef.current &&
+      element !== null &&
+      element.scrollTop < pinnedTopRef.current - PIN_THRESHOLD
+    ) {
+      // The reader scrolled up just before this commit; honour that instead
+      // of re-pinning on the content growth that triggered this layout pass.
+      pinnedRef.current = false
+      setPinned(false)
+      windowed.syncScroll(false)
+    } else if (pinnedRef.current) {
+      windowed.syncScroll(true)
+    }
     windowed.settleLayout(pinnedRef.current)
+    if (pinnedRef.current && element !== null) {
+      pinnedTopRef.current = element.scrollTop
+    }
   }, [
     messages,
     loading,
     failed,
+    sessionID,
     windowed.start,
     windowed.end,
     windowed.layoutTick,

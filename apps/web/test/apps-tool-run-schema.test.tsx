@@ -4,7 +4,7 @@ import {
   formatToolRunResult,
   initialRunValues,
   parseToolRunForm,
-} from "../src/apps/toolRunForm"
+} from "../src/apps/toolRunFormLogic"
 
 const schema = (properties: Record<string, unknown>, required: string[] = []) => ({
   type: "object",

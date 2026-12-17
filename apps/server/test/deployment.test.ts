@@ -144,6 +144,7 @@ describe("compose stack boundaries", () => {
     const expected: Array<[string, string]> = [
       ["MEMORY_MAX_FACTS_BYTES", "${MEMORY_MAX_FACTS_BYTES:-8388608}"],
       ["CHAT_CONTEXT_SOFT_CAP", "${CHAT_CONTEXT_SOFT_CAP:-200000}"],
+      ["PROMPT_THROTTLE_LIMIT", "${PROMPT_THROTTLE_LIMIT:-30}"],
       ["FALLBACK_CHAIN_JSON", "${FALLBACK_CHAIN_JSON:-}"],
       ["FALLBACK_PAID_DAILY_TURNS", "${FALLBACK_PAID_DAILY_TURNS:-}"],
       ["FALLBACK_USAGE_DIR", "${FALLBACK_USAGE_DIR:-/workspace/chats/.usage}"],
