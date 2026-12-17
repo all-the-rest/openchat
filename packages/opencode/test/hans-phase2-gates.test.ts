@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
 import type { FormRequest, PermissionDecision } from "@openchat/contracts"
+import { normalizePermissions } from "../src/hans-gates"
+import { identitySanitize } from "../src/hans-sanitize"
 import { waitFor } from "./live-helpers"
 import {
   hansBackend,
@@ -52,6 +54,8 @@ describe("Hans phase-2 gates and MCP", () => {
         tool: "shell",
         action: '{"tool":"shell","arguments":{"command":"ls"}}',
         resources: [],
+        createdAt: 1,
+        expiresAt: 2,
       },
       {
         id: "pmr_2",
@@ -59,6 +63,7 @@ describe("Hans phase-2 gates and MCP", () => {
         tool: "write_file",
         action: "Write file",
         resources: [],
+        createdAt: 1,
       },
     ])
     expect(await backend.listForms("s1")).toEqual([])
@@ -89,6 +94,32 @@ describe("Hans phase-2 gates and MCP", () => {
 
     await rejectsWith(backend.listPermissions("gone"), "not_found")
     await rejectsWith(backend.replyForm("s1", "settled", {}), "conflict")
+  })
+
+  it("maps only finite positive host timestamps onto permission rows", () => {
+    const rows = normalizePermissions(
+      [
+        { id: "ok", tool: "shell", detail: "Run", createdAt: 1_700_000_000_000, expiresAt: 1_700_000_060_000 },
+        { id: "zero", tool: "shell", detail: "Run", createdAt: 0, expiresAt: 0 },
+        { id: "negative", tool: "shell", detail: "Run", createdAt: -1, expiresAt: -2 },
+        { id: "not-number", tool: "shell", detail: "Run", createdAt: "1", expiresAt: null },
+        { id: "non-finite", tool: "shell", detail: "Run", createdAt: Number.NaN, expiresAt: Number.POSITIVE_INFINITY },
+        { id: "partial", tool: "shell", detail: "Run", expiresAt: 1 },
+        { id: "none", tool: "shell", detail: "Run" },
+      ],
+      "s1",
+      identitySanitize,
+    )
+    const base = { sessionID: "s1", tool: "shell", action: "Run", resources: [] }
+    expect(rows).toStrictEqual([
+      { ...base, id: "ok", createdAt: 1_700_000_000_000, expiresAt: 1_700_000_060_000 },
+      { ...base, id: "zero" },
+      { ...base, id: "negative" },
+      { ...base, id: "not-number" },
+      { ...base, id: "non-finite" },
+      { ...base, id: "partial", expiresAt: 1 },
+      { ...base, id: "none" },
+    ])
   })
 
   it("maps the MCP inventory, keeps permission rows and gates admin toggles", async () => {

@@ -228,6 +228,36 @@ describe("approval queue aggregation (#73)", () => {
     expect(body.handoffsSupported).toBe(true)
   })
 
+  it("preserves host-reported request timestamps through the aggregation", async () => {
+    type Backend = Parameters<typeof aggregatePendingApprovals>[0]
+    const session = (id: string, updated: number) =>
+      ({ id, updated, title: `Chat ${id}` }) as unknown as SessionInfo
+    const backend = {
+      listSessions: async () => [session("ses_1", 1)],
+      listPermissions: async (id: string) => [{
+        id: "per_1",
+        sessionID: id,
+        tool: "bash",
+        action: "Run it",
+        resources: [],
+        createdAt: 1_700_000_000_000,
+        expiresAt: 1_700_000_060_000,
+      }],
+      listSessionHandoffs: async () => [],
+    } as unknown as Backend
+    const body = await aggregatePendingApprovals(backend)
+    expect(body.requests).toEqual([{
+      id: "per_1",
+      sessionID: "ses_1",
+      tool: "bash",
+      action: "Run it",
+      resources: [],
+      createdAt: 1_700_000_000_000,
+      expiresAt: 1_700_000_060_000,
+      sessionTitle: "Chat ses_1",
+    }])
+  })
+
   it("bounds the aggregation by the deadline and counts unfinished chats failed", async () => {
     type Backend = Parameters<typeof aggregatePendingApprovals>[0]
     const session = (id: string, updated: number) =>

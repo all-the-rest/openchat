@@ -31,6 +31,12 @@ export const approvals = {
     id: "approvals.openChatFor",
     message: "Open chat {title}",
   }),
+  "approvals.requestAge": msg({ id: "approvals.requestAge", message: "Requested {age}" }),
+  "approvals.requestExpires": msg({
+    id: "approvals.requestExpires",
+    message: "Expires {left}",
+  }),
+  "approvals.requestExpired": msg({ id: "approvals.requestExpired", message: "Expired" }),
   "approvals.standingRuleNote": msg({
     id: "approvals.standingRuleNote",
     message:
