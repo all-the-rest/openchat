@@ -24,6 +24,12 @@
   const OFFLINE_HEADER = "x-openchat-offline"
   const PRECACHE_SET = new Set(PRECACHE)
 
+  // Build replaces this with the localized `push.title.*` catalog values
+  // (see `vite.config.ts`). The committed map only keeps the checked-in source
+  // testable; no notification body or event detail is ever sent by the server.
+  const PUSH_TITLES = JSON.parse('{"en":{"turn.finished":"Chat turn finished","turn.failed":"Chat turn failed","automation.finished":"Automation finished","automation.failed":"Automation failed","permission.requested":"Approval requested"},"de":{"turn.finished":"Chat-Turn beendet","turn.failed":"Chat-Turn fehlgeschlagen","automation.finished":"Automatisierung beendet","automation.failed":"Automatisierung fehlgeschlagen","permission.requested":"Freigabe angefordert"}}')
+  const PUSH_KINDS = new Set(Object.keys(PUSH_TITLES.en))
+
   function isApi(url) {
     return url.pathname === "/api" || url.pathname.startsWith(API_PREFIX)
   }
@@ -124,6 +130,73 @@
     if (data && data.type === "SKIP_WAITING") void scope.skipWaiting()
   }
 
+  /** Locale comes from the worker itself: the payload carries no user data. */
+  function titleFor(kind) {
+    const locale =
+      typeof scope.navigator !== "undefined" &&
+      typeof scope.navigator.language === "string" &&
+      scope.navigator.language.toLowerCase().startsWith("de")
+        ? "de"
+        : "en"
+    return PUSH_TITLES[locale]?.[kind] ?? PUSH_TITLES.en[kind] ?? "OpenChat"
+  }
+
+  /**
+   * Strict same-origin path. A single leading slash, no second slash (a
+   * protocol-relative URL), no backslash (browsers normalize it in http(s)
+   * URLs), query, fragment, percent or control characters.
+   */
+  function safeSameOriginPath(value) {
+    return typeof value === "string" && value.length <= 256 &&
+      /^\/(?!\/)[A-Za-z0-9/_-]*$/.test(value)
+      ? value
+      : "/"
+  }
+
+  /** Only {kind,url,tag} is accepted; anything else is ignored, never cached. */
+  function readPushData(event) {
+    try {
+      const data = typeof event.data?.json === "function"
+        ? event.data.json()
+        : JSON.parse(event.data?.text?.() ?? "{}")
+      if (!data || typeof data !== "object") return null
+      if (!PUSH_KINDS.has(data.kind)) return null
+      if (typeof data.url !== "string" || typeof data.tag !== "string") return null
+      return { kind: data.kind, url: safeSameOriginPath(data.url), tag: data.tag.slice(0, 32) }
+    } catch {
+      return null
+    }
+  }
+
+  function handlePush(event) {
+    const data = readPushData(event)
+    if (!data) return
+    event.waitUntil(
+      scope.registration.showNotification(titleFor(data.kind), {
+        tag: data.tag,
+        data: { url: data.url },
+        icon: "/icons/icon-192.png",
+      }),
+    )
+  }
+
+  async function focusOrOpen(path) {
+    const target = new URL(safeSameOriginPath(path), scope.location.origin).href
+    const clients = await scope.clients.matchAll({ type: "window", includeUncontrolled: true })
+    for (const client of clients) {
+      if (client.url.startsWith(scope.location.origin) && typeof client.focus === "function") {
+        if (typeof client.navigate === "function") await client.navigate(target)
+        return client.focus()
+      }
+    }
+    return scope.clients.openWindow(target)
+  }
+
+  function handleNotificationClick(event) {
+    event.notification.close()
+    event.waitUntil(focusOrOpen(event.notification.data?.url))
+  }
+
   const api = {
     VERSION,
     SHELL_CACHE,
@@ -138,6 +211,13 @@
     cacheFirst,
     handleFetch,
     handleMessage,
+    titleFor,
+    safeSameOriginPath,
+    readPushData,
+    handlePush,
+    focusOrOpen,
+    handleNotificationClick,
+    PUSH_TITLES,
   }
   // Exposed for the routing tests; harmless in a real worker.
   scope.__openchatSW = api
@@ -147,5 +227,7 @@
     scope.addEventListener("activate", (event) => event.waitUntil(activate()))
     scope.addEventListener("fetch", handleFetch)
     scope.addEventListener("message", handleMessage)
+    scope.addEventListener("push", handlePush)
+    scope.addEventListener("notificationclick", handleNotificationClick)
   }
 })(typeof self !== "undefined" ? self : globalThis)

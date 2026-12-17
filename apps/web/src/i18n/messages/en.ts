@@ -14,6 +14,7 @@ import { code } from "./code"
 import { dictation } from "./dictation"
 import { files } from "./files"
 import { memory } from "./memory"
+import { notifications } from "./notifications"
 import { onboarding } from "./onboarding"
 import { palette } from "./palette"
 import { pwa } from "./pwa"
@@ -37,6 +38,7 @@ export const messages = {
   ...dictation,
   ...files,
   ...memory,
+  ...notifications,
   ...onboarding,
   ...palette,
   ...pwa,

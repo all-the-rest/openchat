@@ -1,4 +1,5 @@
 import type {
+  EventEnvelope,
   FormAnswer,
   FormField,
   FormRequest,
@@ -27,6 +28,14 @@ export abstract class FakeSessionLifecycle extends FakePolicyStore {
   protected abstract readonly clock: () => number
   protected abstract readonly forms: FakeForms
   protected abstract readonly compaction: FakeCompaction
+
+  /**
+   * Fake-mode test seam (#76): emits one envelope on the same stream the BFF
+   * observer reads, so E2E can trigger each notification kind without a host.
+   */
+  emitTestEvent(type: string, sessionID: string, data: Record<string, unknown>): EventEnvelope {
+    return this.events.emit(type, sessionID, data, false)
+  }
 
   async listSessions(): Promise<SessionInfo[]> {
     return this.store.list()

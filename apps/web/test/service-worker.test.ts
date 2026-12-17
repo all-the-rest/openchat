@@ -14,6 +14,7 @@ interface FakeEvent {
   request?: Request
   mode?: string
   data?: unknown
+  notification?: { close(): void; data?: unknown }
   respondWith?: (result: Promise<Response> | Response) => void
   waitUntil?: (promise: Promise<unknown>) => void
 }
@@ -28,6 +29,13 @@ interface WorkerApi {
   install(): Promise<void>
   activate(): Promise<void>
   handleFetch(event: FakeEvent): void
+  titleFor(kind: string): string
+  safeSameOriginPath(value: unknown): string
+  readPushData(event: FakeEvent): unknown
+  handlePush(event: FakeEvent): void
+  focusOrOpen(path: string): Promise<unknown>
+  handleNotificationClick(event: FakeEvent): void
+  PUSH_TITLES: Record<string, Record<string, string>>
 }
 
 interface Harness {
@@ -39,6 +47,11 @@ interface Harness {
   fetchMock: ReturnType<typeof vi.fn>
   skipWaiting: ReturnType<typeof vi.fn>
   claim: ReturnType<typeof vi.fn>
+  showNotification: ReturnType<typeof vi.fn>
+  openWindow: ReturnType<typeof vi.fn>
+  clientsMatchAll: ReturnType<typeof vi.fn>
+  client: { url: string; focus: ReturnType<typeof vi.fn>; navigate: ReturnType<typeof vi.fn> }
+  scope: { navigator: { language: string } }
 }
 
 function keyOf(value: Request | string): string {
@@ -74,15 +87,25 @@ function loadWorker(online = true): Harness {
   const listeners = new Map<string, Listener[]>()
   const skipWaiting = vi.fn(async () => undefined)
   const claim = vi.fn(async () => undefined)
+  const showNotification = vi.fn(async () => undefined)
+  const openWindow = vi.fn(async () => undefined)
+  const client = {
+    url: `${ORIGIN}/c/ses_1`,
+    focus: vi.fn(async () => undefined),
+    navigate: vi.fn(async () => undefined),
+  }
+  const clientsMatchAll = vi.fn(async () => [client])
   const scope = {
     location: { origin: ORIGIN },
+    navigator: { language: "en-US" },
     addEventListener: (type: string, listener: Listener) => {
       const list = listeners.get(type) ?? []
       list.push(listener)
       listeners.set(type, list)
     },
     skipWaiting,
-    clients: { claim },
+    registration: { showNotification },
+    clients: { claim, matchAll: clientsMatchAll, openWindow },
   }
 
   const source = SOURCE.replace(
@@ -97,7 +120,11 @@ function loadWorker(online = true): Harness {
     fetch: fetchMock,
   })
   const api = (scope as unknown as { __openchatSW: WorkerApi }).__openchatSW
-  return { api, listeners, store, cachesOpen, cacheDelete, fetchMock, skipWaiting, claim }
+  return {
+    api, listeners, store, cachesOpen, cacheDelete, fetchMock, skipWaiting, claim,
+    showNotification, openWindow, clientsMatchAll, client,
+    scope: scope as unknown as { navigator: { language: string } },
+  }
 }
 
 interface FetchEventHarness {
@@ -121,7 +148,9 @@ function fetchEvent(request: Request): FetchEventHarness {
 describe("service worker routing", () => {
   it("registers install, activate, fetch and message handlers", () => {
     const { listeners } = loadWorker()
-    expect([...listeners.keys()].sort()).toEqual(["activate", "fetch", "install", "message"])
+    expect([...listeners.keys()].sort()).toEqual([
+      "activate", "fetch", "install", "message", "notificationclick", "push",
+    ])
   })
 
   it("classifies only API paths as API traffic", () => {
@@ -218,5 +247,95 @@ describe("service worker routing", () => {
     expect(skipWaiting).not.toHaveBeenCalled()
     message?.({ data: { type: "SKIP_WAITING" } })
     expect(skipWaiting).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe("push notifications", () => {
+  function pushEvent(data: unknown): FakeEvent {
+    return { data: { json: () => data }, waitUntil: () => undefined }
+  }
+
+  it("renders a localized generic title from the kind, never from payload text", () => {
+    const { api, scope } = loadWorker()
+    expect(api.titleFor("turn.finished")).toBe("Chat turn finished")
+    scope.navigator.language = "de-DE"
+    expect(api.titleFor("turn.failed")).toBe("Chat-Turn fehlgeschlagen")
+    expect(api.PUSH_TITLES.en?.["permission.requested"]).toBe("Approval requested")
+  })
+
+  it("accepts only {kind,url,tag} and collapses unsafe paths", () => {
+    const { api } = loadWorker()
+    expect(api.readPushData(pushEvent({
+      kind: "turn.finished", url: "/c/ses_1", tag: "tag", title: "secret", body: "secret",
+    }))).toEqual({ kind: "turn.finished", url: "/c/ses_1", tag: "tag" })
+    expect(api.readPushData(pushEvent({
+      kind: "unknown", url: "/c/ses_1", tag: "tag",
+    }))).toBeNull()
+    expect(api.readPushData(pushEvent({
+      kind: "turn.finished", url: "https://evil.test/x", tag: "tag",
+    }))).toEqual({ kind: "turn.finished", url: "/", tag: "tag" })
+    // Browsers normalize "\" to "/" in http(s) URLs: "/\evil.test/x" would
+    // become "//evil.test/x" and navigate cross-origin.
+    expect(api.readPushData(pushEvent({
+      kind: "turn.finished", url: "/\\evil.test/x", tag: "tag",
+    }))).toEqual({ kind: "turn.finished", url: "/", tag: "tag" })
+    expect(api.readPushData({ data: { text: () => "not json" } })).toBeNull()
+  })
+
+  it("shows a notification with the tag and path, without caching push data", async () => {
+    const { api, listeners, showNotification, cachesOpen } = loadWorker()
+    let background: Promise<unknown> | undefined
+    const event = pushEvent({ kind: "automation.failed", url: "/tasks", tag: "collapse-1" })
+    event.waitUntil = (promise) => { background = promise }
+    listeners.get("push")?.[0]?.(event)
+    await background
+
+    expect(showNotification).toHaveBeenCalledTimes(1)
+    expect(showNotification).toHaveBeenCalledWith("Automation failed", {
+      tag: "collapse-1",
+      data: { url: "/tasks" },
+      icon: "/icons/icon-192.png",
+    })
+    expect(cachesOpen).not.toHaveBeenCalled()
+  })
+
+  it("ignores a malformed push instead of showing an empty notification", () => {
+    const { listeners, showNotification } = loadWorker()
+    listeners.get("push")?.[0]?.(pushEvent({ kind: "turn.finished", title: "secret" }))
+    expect(showNotification).not.toHaveBeenCalled()
+  })
+
+  it("focuses and navigates an existing client, or opens the path in a new one", async () => {
+    const { api, listeners, client, openWindow, clientsMatchAll } = loadWorker()
+    let background: Promise<unknown> | undefined
+    const close = vi.fn()
+
+    const click = (url: string): FakeEvent => {
+      background = undefined
+      return {
+        notification: { close, data: { url } },
+        waitUntil: (promise) => { background = promise },
+      }
+    }
+    listeners.get("notificationclick")?.[0]?.(click("/c/ses_1"))
+    await background
+    expect(close).toHaveBeenCalledTimes(1)
+    expect(client.navigate).toHaveBeenCalledWith(`${ORIGIN}/c/ses_1`)
+    expect(client.focus).toHaveBeenCalledTimes(1)
+    expect(openWindow).not.toHaveBeenCalled()
+
+    clientsMatchAll.mockResolvedValueOnce([])
+    listeners.get("notificationclick")?.[0]?.(click("/tasks"))
+    await background
+    expect(openWindow).toHaveBeenCalledWith(`${ORIGIN}/tasks`)
+  })
+
+  it("collapses to the app root for an unsafe notification url", async () => {
+    const { api, clientsMatchAll, openWindow } = loadWorker()
+    clientsMatchAll.mockResolvedValue([])
+    await api.focusOrOpen("https://evil.test/x")
+    expect(openWindow).toHaveBeenCalledWith(`${ORIGIN}/`)
+    await api.focusOrOpen("/\\evil.test/x")
+    expect(openWindow).toHaveBeenLastCalledWith(`${ORIGIN}/`)
   })
 })

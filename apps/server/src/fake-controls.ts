@@ -1,10 +1,13 @@
 import type { Hono } from "hono"
-import type { BackgroundJob } from "@openchat/contracts"
+import { EVENT } from "@openchat/contracts"
+import type { BackgroundJob, PushKind } from "@openchat/contracts"
+import { isPushKind } from "@openchat/contracts"
 import { FakeBackend, FakeHostSwitch } from "@openchat/opencode"
 import type { ChatBackend } from "@openchat/opencode"
 import type { AppEnv } from "./app"
 import type { AppsCache } from "./apps-cache"
 import { BODY_TOO_LARGE, INVALID_JSON, jsonError, payloadTooLarge, readJson } from "./http"
+import type { FakePushSender } from "./push-sender"
 
 /**
  * Fake-mode browser test hooks, mounted only when `BACKEND_MODE=fake` alongside
@@ -28,6 +31,7 @@ export function registerFakeControlsRoutes(
   app: Hono<AppEnv>,
   backend: ChatBackend,
   cache?: AppsCache,
+  push?: FakePushSender,
 ): void {
   app.get("/api/__fake/prompt/:id", (c) => {
     c.header("Cache-Control", "no-store")
@@ -197,4 +201,68 @@ export function registerFakeControlsRoutes(
     }
     return c.json(fake.seedJob(job), 201)
   })
+
+  // Deterministic push triggers (#76). Each kind emits the same envelope a real
+  // host would, so the notifier's event mapping and preferences are exercised.
+  // Ids are fixed: repeated triggers of one kind dedupe in the notifier.
+  app.post("/api/__fake/push-trigger", async (c) => {
+    c.header("Cache-Control", "no-store")
+    const body = await readJson(c)
+    if (body === BODY_TOO_LARGE) return payloadTooLarge(c)
+    if (body === INVALID_JSON) {
+      return jsonError(c, 400, "invalid_request", "Invalid JSON body")
+    }
+    const record = body !== null && typeof body === "object"
+      ? (body as Record<string, unknown>)
+      : {}
+    if (!isPushKind(record.kind)) {
+      return jsonError(c, 400, "invalid_request", "kind must be a supported push kind")
+    }
+    const fake = probe(backend)
+    if (!fake) return jsonError(c, 404, "not_found", "No fake backend is attached")
+    const sessionID = "ses_push_fake"
+    fake.emitTestEvent(...pushTriggerEvent(record.kind, sessionID))
+    return c.json({ ok: true, kind: record.kind })
+  })
+
+  // Minimal delivery log: endpoint, kind, path and tag only — never content.
+  app.get("/api/__fake/push-sends", (c) => {
+    c.header("Cache-Control", "no-store")
+    return c.json({ sends: push?.sent ?? [] })
+  })
+
+  // Parallel E2E files share this BFF and its fake sender; a test that asserts
+  // its own deliveries clears the log first instead of counting foreign events.
+  app.delete("/api/__fake/push-sends", (c) => {
+    c.header("Cache-Control", "no-store")
+    push?.sent.splice(0)
+    return c.json({ ok: true })
+  })
+}
+
+/** Maps a push kind to a host envelope tuple for the fake trigger route. */
+function pushTriggerEvent(
+  kind: PushKind,
+  sessionID: string,
+): [string, string, Record<string, unknown>] {
+  switch (kind) {
+    case "turn.finished":
+      return [EVENT.executionSucceeded, sessionID, { sessionID, messageID: "msg_push_fake" }]
+    case "turn.failed":
+      return [EVENT.executionFailed, sessionID, { sessionID, messageID: "msg_push_fake" }]
+    case "automation.finished":
+      return [EVENT.automationRunFinished, sessionID, {
+        automationId: "aut_push_fake", run: 1, outcome: "success",
+      }]
+    case "automation.failed":
+      return [EVENT.automationRunFinished, sessionID, {
+        automationId: "aut_push_fake_failed", run: 1, outcome: "failed",
+      }]
+    case "permission.requested":
+      return [EVENT.permissionAsked, sessionID, {
+        sessionID, id: "per_push_fake", tool: "fake", action: "fake",
+      }]
+    default:
+      throw new Error("unsupported push kind")
+  }
 }

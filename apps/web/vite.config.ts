@@ -34,6 +34,33 @@ const WEB_DIR = dirname(fileURLToPath(import.meta.url))
 const DIST_DIR = join(WEB_DIR, "dist")
 const SW_SOURCE = join(WEB_DIR, "public", "sw.js")
 
+const PUSH_TITLE_KEYS = [
+  "push.title.turn.finished",
+  "push.title.turn.failed",
+  "push.title.automation.finished",
+  "push.title.automation.failed",
+  "push.title.permission.requested",
+] as const
+
+/**
+ * Generic notification titles come from the i18n catalogs, never from the push
+ * payload. The checked-in sw.js carries the same strings so it stays testable;
+ * the build replaces them with the compiled catalog values for en/de.
+ */
+function localizedPushTitles(): Record<string, Record<string, string>> {
+  const output: Record<string, Record<string, string>> = {}
+  for (const locale of ["en", "de"]) {
+    const po = readFileSync(join(WEB_DIR, "src", "locales", locale, "messages.po"), "utf8")
+    output[locale] = {}
+    for (const key of PUSH_TITLE_KEYS) {
+      const pattern = new RegExp(`msgid "${key.replace(/\./g, "\\.")}"\\nmsgstr "([^"]*)"`)
+      const short = key.slice("push.title.".length)
+      output[locale][short] = pattern.exec(po)?.[1] ?? ""
+    }
+  }
+  return output
+}
+
 /**
  * Injects a content-derived version and the exact precache list into the
  * hand-written service worker. Hashing the build manifest means the same source
@@ -67,7 +94,16 @@ function serviceWorkerVersion(): Plugin {
       let source = readFileSync(SW_SOURCE, "utf8")
       source = source.replace('const VERSION = "dev"', `const VERSION = ${JSON.stringify(version)}`)
       source = source.replace(/const PRECACHE = \[[^\]]*\]/, `const PRECACHE = ${JSON.stringify(precache)}`)
-      if (!source.includes(`const VERSION = "${version}"`) || source.includes('"dev"')) {
+      const titles = localizedPushTitles()
+      source = source.replace(
+        /const PUSH_TITLES = JSON\.parse\('[^']*'\)/,
+        `const PUSH_TITLES = ${JSON.stringify(titles)}`,
+      )
+      if (
+        !source.includes(`const VERSION = "${version}"`) ||
+        source.includes('"dev"') ||
+        !source.includes(`const PUSH_TITLES = ${JSON.stringify(titles)}`)
+      ) {
         throw new Error("service worker version injection failed: placeholders not found")
       }
       writeFileSync(join(DIST_DIR, "sw.js"), source)

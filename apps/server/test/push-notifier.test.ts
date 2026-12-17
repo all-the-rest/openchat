@@ -1,0 +1,179 @@
+import { mkdtemp, rm } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { EVENT } from "@openchat/contracts"
+import type { EventEnvelope } from "@openchat/contracts"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import type { EventSource } from "../src/events-route"
+import { mapEventToPush, PushNotifier } from "../src/push-notifier"
+import { createPushStore } from "../src/push-store"
+import { createFakeSender } from "../src/push-sender"
+
+const dirs: string[] = []
+afterEach(async () => {
+  for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true })
+})
+
+async function harness(enabled = true) {
+  const dir = await mkdtemp(join(tmpdir(), "openchat-push-notifier-"))
+  dirs.push(dir)
+  const store = createPushStore({ dir })
+  const sender = createFakeSender()
+  store.upsert("owner", {
+    endpoint: "https://push.test/a",
+    keys: { p256dh: "p", auth: "a" },
+  })
+  store.setPreferences("owner", {
+    enabled, turns: true, automations: true, permissions: true,
+  })
+  const notifier = new PushNotifier({
+    events: { subscribe: () => (async function* () {})() } satisfies EventSource,
+    store,
+    sender,
+    warn: () => {},
+  })
+  return { store, sender, notifier }
+}
+
+function event(type: string, data: Record<string, unknown>, id = "evt_1"): EventEnvelope {
+  return { id, created: 1_700_000_000_000, type, data }
+}
+
+describe("mapEventToPush", () => {
+  it("maps turn outcomes to a session path with no content", () => {
+    expect(mapEventToPush(event(EVENT.executionSucceeded, {
+      sessionID: "ses_1", messageID: "msg_1", text: "secret prompt",
+    }))).toEqual({
+      kind: "turn.finished", category: "turns", url: "/c/ses_1", id: "ses_1:msg_1",
+    })
+    expect(mapEventToPush(event(EVENT.executionFailed, {
+      sessionID: "ses_1", messageID: "msg_1", error: "secret output",
+    }))?.kind).toBe("turn.failed")
+  })
+
+  it("maps automation runs by outcome to /tasks", () => {
+    expect(mapEventToPush(event(EVENT.automationRunFinished, {
+      automationId: "aut_1", run: 3, outcome: "success", title: "secret title",
+    }))).toEqual({
+      kind: "automation.finished", category: "automations", url: "/tasks", id: "aut_1:3",
+    })
+    expect(mapEventToPush(event(EVENT.automationRunFinished, {
+      automationId: "aut_2", outcome: "failed",
+    }))?.kind).toBe("automation.failed")
+  })
+
+  it("maps a permission request from its id field", () => {
+    expect(mapEventToPush(event(EVENT.permissionAsked, {
+      sessionID: "ses_1", id: "per_1", tool: "secret tool", action: "secret action",
+    }))).toEqual({
+      kind: "permission.requested", category: "permissions", url: "/c/ses_1", id: "per_1",
+    })
+    // No producer emits `requestID` on `permission.asked`; do not invent one.
+    expect(mapEventToPush(event(EVENT.permissionAsked, {
+      sessionID: "ses_1", requestID: "per_2",
+    }))).toBeNull()
+  })
+
+  it("ignores events that are not triggers", () => {
+    expect(mapEventToPush(event(EVENT.textDelta, { sessionID: "ses_1" }))).toBeNull()
+    expect(mapEventToPush(event(EVENT.automationRunFinished, { outcome: "success" }))).toBeNull()
+  })
+})
+
+describe("PushNotifier", () => {
+  it("sends a minimal payload for each category when enabled", async () => {
+    const { notifier, sender } = await harness()
+    notifier.handle(event(EVENT.executionSucceeded, { sessionID: "ses_1", messageID: "msg_1" }))
+    notifier.handle(event(EVENT.automationRunFinished, { automationId: "aut_1", run: 1 }))
+    notifier.handle(event(EVENT.permissionAsked, { sessionID: "ses_1", id: "per_1" }))
+    await Promise.resolve()
+
+    expect(sender.sent.map((entry) => entry.payload.kind)).toEqual([
+      "turn.finished", "automation.finished", "permission.requested",
+    ])
+    for (const entry of sender.sent) {
+      expect(Object.keys(entry.payload).sort()).toEqual(["kind", "tag", "url"])
+    }
+  })
+
+  it("dedupes repeated event ids", async () => {
+    const { notifier, sender } = await harness()
+    const failed = event(EVENT.executionFailed, { sessionID: "ses_1", messageID: "msg_1" })
+    notifier.handle(failed)
+    notifier.handle(failed)
+    notifier.handle(event(EVENT.executionFailed, { sessionID: "ses_1", messageID: "msg_1" }, "evt_2"))
+    await Promise.resolve()
+    expect(sender.sent).toHaveLength(1)
+  })
+
+  it("respects the master toggle and each category preference", async () => {
+    const disabled = await harness(false)
+    disabled.notifier.handle(event(EVENT.executionSucceeded, { sessionID: "ses_1", messageID: "m" }))
+    await Promise.resolve()
+    expect(disabled.sender.sent).toHaveLength(0)
+
+    const narrowed = await harness()
+    narrowed.store.setPreferences("owner", {
+      enabled: true, turns: false, automations: true, permissions: false,
+    })
+    narrowed.notifier.handle(event(EVENT.executionSucceeded, { sessionID: "ses_1", messageID: "m" }))
+    narrowed.notifier.handle(event(EVENT.permissionAsked, { sessionID: "ses_1", id: "p" }))
+    narrowed.notifier.handle(event(EVENT.automationRunFinished, { automationId: "a", run: 1 }))
+    await Promise.resolve()
+    expect(narrowed.sender.sent.map((entry) => entry.payload.kind)).toEqual(["automation.finished"])
+  })
+
+  it("prunes an endpoint on 404/410 and warns on other failures", async () => {
+    const { notifier, sender, store } = await harness()
+    sender.statuses.set("https://push.test/a", 410)
+    notifier.handle(event(EVENT.executionSucceeded, { sessionID: "ses_1", messageID: "m1" }))
+    await Promise.resolve()
+    expect(store.all()).toEqual([])
+
+    store.upsert("owner", { endpoint: "https://push.test/a", keys: { p256dh: "p", auth: "a" } })
+    sender.statuses.set("https://push.test/a", 500)
+    const warn = vi.fn()
+    const failing = new PushNotifier({
+      events: { subscribe: () => (async function* () {})() } satisfies EventSource,
+      store, sender, warn,
+    })
+    failing.handle(event(EVENT.executionFailed, { sessionID: "ses_1", messageID: "m2" }))
+    await Promise.resolve()
+    await Promise.resolve()
+    expect(warn).toHaveBeenCalledWith("push delivery failed")
+    expect(store.all()).toHaveLength(1)
+  })
+
+  it("reconnects to the event stream after it ends", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "openchat-push-notifier-"))
+    dirs.push(dir)
+    const store = createPushStore({ dir })
+    store.upsert("owner", {
+      endpoint: "https://push.test/a",
+      keys: { p256dh: "p", auth: "a" },
+    })
+    store.setPreferences("owner", {
+      enabled: true, turns: true, automations: true, permissions: true,
+    })
+    const sender = createFakeSender()
+    let subscriptions = 0
+    const events: EventSource = {
+      subscribe: () => {
+        subscriptions += 1
+        return (async function* () {
+          if (subscriptions === 1) {
+            yield event(EVENT.executionSucceeded, { sessionID: "ses_1", messageID: "m" })
+          }
+        })()
+      },
+    }
+    const notifier = new PushNotifier({ events, store, sender, reconnectMs: 1 })
+    notifier.start()
+    for (let i = 0; i < 200 && subscriptions < 2; i += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 5))
+    }
+    notifier.stop()
+    expect(subscriptions).toBeGreaterThanOrEqual(2)
+    expect(sender.sent).toHaveLength(1)
+  })
+})

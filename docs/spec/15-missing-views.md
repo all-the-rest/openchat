@@ -5,7 +5,10 @@
 **Tracker:** MV-01 → #78, MV-02 → #79, MV-03+MV-04 → #80, MV-05 → #81,
 MV-06 → #82, MV-07 → #83, MV-08 → comment on #72, MV-09 → #84.
 Mobile-polish gaps (safe-area, 44 px targets, 360 px/keyboard tests) → #85;
-PWA share target + shortcuts → #86; Web Push already tracked in #76.
+PWA share target + shortcuts → #86; Web Push → #76 (implemented: the
+service worker's `push`/`notificationclick` handlers and the
+`/settings/notifications` sub-view are documented in
+`docs/implementation/54-web-push.md`).
 This file is the builder-facing
 contract: every requirement below is a view our own spec (02/04/07) or the
 route table already promises but the app does not render today. Evidence
