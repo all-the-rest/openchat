@@ -10,6 +10,8 @@ import { ARTIFACT_CREATE_LIMIT, ARTIFACT_CREATE_WINDOW_MS } from "./artifacts"
 import type { ArtifactStatFsFn } from "./artifacts-internal"
 import type { CodeProbe } from "./code"
 import { CODE_TICKET_LIMIT, CODE_TICKET_WINDOW_MS } from "./code"
+import { COMPANION_DIR_NAME, createCompanionStore } from "./companion-store"
+import type { CompanionStore } from "./companion-store"
 import type { EnvConfig } from "./env"
 import { jsonError } from "./http"
 import {
@@ -102,6 +104,8 @@ export interface AppOptions {
   /** Push store and sender; tests point these at a temp dir / in-process sender. */
   pushStore?: PushStore
   pushSender?: PushSender
+  /** Companion store; tests point it at a temp dir. */
+  companionStore?: CompanionStore
 }
 
 export interface AppVariables {
@@ -200,6 +204,9 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
   const pushStore =
     options.pushStore ??
     createPushStore({ dir: join(config.WORKSPACE_DIR, "chats", PUSH_DIR_NAME) })
+  const companionStore =
+    options.companionStore ??
+    createCompanionStore({ dir: join(config.WORKSPACE_DIR, "chats", COMPANION_DIR_NAME) })
   const fakeSender =
     !config.VAPID_PUBLIC_KEY && config.BACKEND_MODE === "fake" ? createFakeSender() : undefined
   const pushSender =
@@ -278,6 +285,7 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
     events: observer,
     warn,
     push: { store: pushStore, vapid: config, fakeMode: config.BACKEND_MODE === "fake", sender: pushSender, fakeSender },
+    companion: { backend, store: companionStore, workspace: config.WORKSPACE_DIR },
   })
 
   return Object.assign(app, {

@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3128,
-      "reason": "#72 IANA follow-up adds 7 declared tests: contract schema/validator, web schedule form, Hans surface pin and live read-side timezone pins. Base value 3121 is #76's reason."
+      "value": 3152,
+      "reason": "#69 Companion backend adds 24 declared tests: contract Companion schema tests and server Companion store/route tests (incl. the cap split, double freeze and mid-freeze failure). Base value 3128 is #72's reason."
     },
     "ui-review-blockers": {
       "value": 0
