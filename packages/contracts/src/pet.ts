@@ -65,12 +65,48 @@ export const petAtlasSchema = z
   })
   .strict()
 
+/**
+ * Host session ids are opaque to the BFF but become a persisted record field
+ * and a hashed path component, so they are bounded path-safe tokens.
+ */
+export const PET_SESSION_ID_MAX_LENGTH = 128
+const PET_SESSION_ID = /^[A-Za-z0-9_-]+$/
+
+export function isPetSessionID(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length >= 1 &&
+    value.length <= PET_SESSION_ID_MAX_LENGTH &&
+    PET_SESSION_ID.test(value)
+  )
+}
+
+/** BFF-generated directory id for one pet-creation session. */
+export const PET_CREATION_ID_MAX_LENGTH = 64
+const PET_CREATION_ID = /^[A-Za-z0-9_-]+$/
+
+export function isPetCreationID(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length >= 1 &&
+    value.length <= PET_CREATION_ID_MAX_LENGTH &&
+    PET_CREATION_ID.test(value)
+  )
+}
+
 export interface PetRecord {
   /** Opaque BFF id; never derived from the name or the file name. */
   id: string
   name: string
   description?: string
   atlas: PetAtlasMetadata
+  /**
+   * The pet-creation session this sheet was imported from. Set by the BFF from
+   * its own creation record, never by a client; absent for plain uploads. It is
+   * a historical provenance token: the session and its directory are reclaimed
+   * after a successful import, so it need not resolve later.
+   */
+  creationSessionID?: string
   createdAt: string
   updatedAt: string
 }
@@ -94,12 +130,42 @@ export const petUpdateSchema = z
 
 export type PetUpdate = z.infer<typeof petUpdateSchema>
 
+/**
+ * Import of the sheet a pet-creation session produced. The session id is not
+ * part of the request: the BFF reads it from its own creation record so a
+ * client can never claim an arbitrary provenance.
+ */
+export const petImportSchema = z
+  .object({
+    creationID: z
+      .string()
+      .min(1)
+      .max(PET_CREATION_ID_MAX_LENGTH)
+      .regex(PET_CREATION_ID),
+    name: z.string().min(1).max(80),
+    description: z.string().max(500).optional(),
+  })
+  .strict()
+
+export type PetImport = z.infer<typeof petImportSchema>
+
 export interface PetListResponse {
   pets: PetRecord[]
 }
 
+/** One started pet-creation session; both ids are opaque BFF/host tokens. */
+export interface PetCreationSessionResponse {
+  sessionID: string
+  creationID: string
+}
+
+export interface PetCreationDeleteResponse {
+  ok: true
+}
+
 export type PetCreateResponse = PetRecord
 export type PetUpdateResponse = PetRecord
+export type PetImportResponse = PetRecord
 
 export interface PetDeleteResponse {
   ok: true

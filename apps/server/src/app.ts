@@ -320,7 +320,7 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
     google: options.google,
     push: { store: pushStore, vapid: config, fakeMode: config.BACKEND_MODE === "fake", sender: pushSender, fakeSender },
     companion: { backend, store: companionStore, workspace: config.WORKSPACE_DIR },
-    pets: { store: petsStore, maxSheetBytes: config.PETS_MAX_SHEET_BYTES },
+    pets: { store: petsStore, maxSheetBytes: config.PETS_MAX_SHEET_BYTES, backend },
     memoryStore: options.memoryStore,
     artifactStore: options.artifactStore,
     chatFilesStore: options.chatFilesStore,

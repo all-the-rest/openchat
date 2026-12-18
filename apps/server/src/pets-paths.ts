@@ -8,3 +8,11 @@ export const PETS_UPLOAD_PATH = "/api/pets"
 export function isPetsUploadPath(pathname: string): boolean {
   return pathname === PETS_UPLOAD_PATH
 }
+
+/**
+ * Pet-creation sessions (#89, slice D) live beside the stored sheets under
+ * the same `.pets` root: `<pets>/.pets/creation/<user-key>/...`. Keeping the
+ * name here lets the store's delete-all and the creation module agree without
+ * importing each other.
+ */
+export const PETS_CREATION_DIR_NAME = "creation"

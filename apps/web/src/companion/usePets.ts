@@ -1,4 +1,4 @@
-import type { PetCreate, PetRecord, PetUpdate } from "@openchat/contracts"
+import type { PetCreate, PetImport, PetRecord, PetUpdate } from "@openchat/contracts"
 import { useSyncExternalStore } from "react"
 import { petsApi } from "../api/pets"
 import { DEFAULT_PET_SHEET, PRESET_PET_ID } from "./pet-state"
@@ -127,6 +127,13 @@ async function update(id: string, patch: PetUpdate): Promise<PetRecord> {
   return updated
 }
 
+/** Import of a pet-creation session's sheet; the BFF keeps the provenance. */
+async function importSheet(input: PetImport): Promise<PetRecord> {
+  const created = await petsApi.importPet(input)
+  await refresh()
+  return created
+}
+
 async function remove(id: string): Promise<void> {
   await petsApi.deletePet(id)
   if (state.activePetId === id) setActivePet(PRESET_PET_ID)
@@ -138,6 +145,7 @@ export interface PetsValue extends PetsState {
   setActivePet(id: string): void
   upload(file: Blob, input: PetCreate): Promise<PetRecord>
   update(id: string, patch: PetUpdate): Promise<PetRecord>
+  importSheet(input: PetImport): Promise<PetRecord>
   remove(id: string): Promise<void>
 }
 
@@ -154,6 +162,7 @@ export function usePets(): PetsValue {
     setActivePet,
     upload,
     update,
+    importSheet,
     remove,
   }
 }

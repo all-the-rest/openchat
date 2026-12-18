@@ -113,6 +113,11 @@ msgid "settings.modelsDefaultSet"
 msgstr "{model} is now the default for new chats on this browser."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.imported"
+msgstr "{name} was added to your pets."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/files.ts
 msgid "files.deleteBody"
 msgstr "{name} will be removed from this chat. This cannot be undone."
@@ -1703,6 +1708,11 @@ msgid "tasks.create.submit"
 msgstr "Create schedule"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.title"
+msgstr "Create with the assistant"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.create.submit"
 msgstr "Create worktree"
@@ -2168,6 +2178,11 @@ msgid "files.dismiss"
 msgstr "Dismiss"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.dismiss"
+msgstr "Dismiss"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
 msgid "install.dismiss"
 msgstr "Dismiss"
@@ -2371,6 +2386,11 @@ msgstr "Enter a duration such as 30 minutes."
 #: src/i18n/messages/apps.ts
 msgid "apps.add.headerNameRequired"
 msgstr "Enter a header name."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.nameRequired"
+msgstr "Enter a name for the pet."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -2916,6 +2936,16 @@ msgstr "Images could not be loaded."
 #: src/i18n/messages/artifacts.ts
 msgid "images.description"
 msgstr "Images your agent has written. Open one to view it in the viewer."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.import"
+msgstr "Import generated sheet"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.importing"
+msgstr "Importing…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -3898,6 +3928,11 @@ msgid "chat.formOpenExternal"
 msgstr "Open the external step"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.openSession"
+msgstr "Open the session"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.subagents.openThread"
 msgstr "Open thread"
@@ -4159,8 +4194,18 @@ msgstr "Pet actions"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
+msgid "pets.creation.unsupported"
+msgstr "Pet creation is not available on this server."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
 msgid "pets.upload.limitReached"
 msgstr "Pet limit reached. Delete one before uploading another."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.name"
+msgstr "Pet name"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
@@ -5273,6 +5318,11 @@ msgid "settings.instructionsHint"
 msgstr "Standing preferences for this agent, applied across chats. They never override the host's safety rules."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.start"
+msgstr "Start a creation session"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "library.newChat"
 msgstr "Start a new chat"
@@ -5291,6 +5341,11 @@ msgstr "Start a new chat"
 #: src/i18n/messages/shortcuts.ts
 msgid "shortcuts.list.newChat"
 msgstr "Start a new chat"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.description"
+msgstr "Start an assistant session that only sees the pet-creation skill. It draws a sprite sheet; you import the result here."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
@@ -5320,6 +5375,11 @@ msgstr "Started: {when}"
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.oauth.starting"
+msgstr "Starting…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.starting"
 msgstr "Starting…"
 
 #. js-lingui-explicit-id
@@ -5693,6 +5753,11 @@ msgid "artifacts.refreshFailed"
 msgstr "The artifact link could not be refreshed. Reload to get a fresh one."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.noSheet"
+msgstr "The assistant has not saved a sheet yet."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.branchFailed"
 msgstr "The branch could not be created."
@@ -6044,6 +6109,11 @@ msgstr "The pet could not be uploaded."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
+msgid "pets.creation.failed"
+msgstr "The pet-creation session could not be started or imported."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
 msgid "pets.loadFailed"
 msgstr "The pets could not be loaded."
 
@@ -6141,6 +6211,16 @@ msgstr "The server details were rejected. Check the fields and try again."
 #: src/i18n/messages/apps.ts
 msgid "apps.toolError.toolRejected"
 msgstr "The server rejected this change."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.dismissFailed"
+msgstr "The session could not be removed. Try again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.sessionHint"
+msgstr "The session is ready. Open it, describe your pet, and let the assistant save pet.png."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts

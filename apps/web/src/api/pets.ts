@@ -1,4 +1,10 @@
-import type { PetCreate, PetRecord, PetUpdate } from "@openchat/contracts"
+import type {
+  PetCreate,
+  PetCreationSessionResponse,
+  PetImport,
+  PetRecord,
+  PetUpdate,
+} from "@openchat/contracts"
 import { request } from "./transport"
 
 /**
@@ -41,6 +47,38 @@ export function petEndpoints(request: Request) {
         method: "PATCH",
         body: JSON.stringify(input),
       })
+    },
+
+    /**
+     * Starts a pet-creation session. The BFF chooses the session directory
+     * that contains only the pet-creation skill; the browser only receives
+     * the opaque ids.
+     */
+    startCreationSession(): Promise<PetCreationSessionResponse> {
+      return request<PetCreationSessionResponse>("/api/pets/creation-sessions", {
+        method: "POST",
+        body: JSON.stringify({}),
+      })
+    },
+
+    /** Imports the sheet a creation session produced; the BFF links it. */
+    importPet(input: PetImport): Promise<PetRecord> {
+      return request<PetRecord>("/api/pets/import", {
+        method: "POST",
+        body: JSON.stringify(input),
+      })
+    },
+
+    /** Drops a pending creation: its directory, marker and host session. */
+    dismissCreationSession(creationID: string): Promise<{ ok: true }> {
+      return request<{ ok: true }>(
+        `/api/pets/creation-sessions/${encodeURIComponent(creationID)}`,
+        {
+          method: "DELETE",
+          // The BFF requires a JSON content type on state-changing requests.
+          body: JSON.stringify({}),
+        },
+      )
     },
 
     deletePet(id: string): Promise<{ ok: true }> {

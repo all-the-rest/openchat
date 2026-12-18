@@ -71,12 +71,45 @@ describe("pets API client", () => {
     expect(JSON.parse(String(init.body))).toEqual({ name: "Mia 2" })
   })
 
+  it("starts a creation session with an empty JSON body", async () => {
+    const { request, pets } = setup()
+    request.mockResolvedValue({ sessionID: "ses_7", creationID: "cre_7" })
+    await expect(pets.startCreationSession()).resolves.toEqual({
+      sessionID: "ses_7",
+      creationID: "cre_7",
+    })
+    const [url, init] = request.mock.calls[0] ?? []
+    expect(url).toBe("/api/pets/creation-sessions")
+    expect(init.method).toBe("POST")
+    expect(JSON.parse(String(init.body))).toEqual({})
+  })
+
+  it("imports a generated sheet as JSON", async () => {
+    const { request, pets } = setup()
+    request.mockResolvedValue(pet)
+    await expect(pets.importPet({ creationID: "cre_7", name: "Mia" })).resolves.toEqual(pet)
+    const [url, init] = request.mock.calls[0] ?? []
+    expect(url).toBe("/api/pets/import")
+    expect(init.method).toBe("POST")
+    expect(JSON.parse(String(init.body))).toEqual({ creationID: "cre_7", name: "Mia" })
+  })
+
   it("deletes with the JSON content type the BFF requires", async () => {
     const { request, pets } = setup()
     request.mockResolvedValue({ ok: true })
     await expect(pets.deletePet("pet_1")).resolves.toEqual({ ok: true })
     const [url, init] = request.mock.calls[0] ?? []
     expect(url).toBe("/api/pets/pet_1")
+    expect(init.method).toBe("DELETE")
+    expect(JSON.parse(String(init.body))).toEqual({})
+  })
+
+  it("dismisses a creation session with an encoded id", async () => {
+    const { request, pets } = setup()
+    request.mockResolvedValue({ ok: true })
+    await expect(pets.dismissCreationSession("cre/1")).resolves.toEqual({ ok: true })
+    const [url, init] = request.mock.calls[0] ?? []
+    expect(url).toBe("/api/pets/creation-sessions/cre%2F1")
     expect(init.method).toBe("DELETE")
     expect(JSON.parse(String(init.body))).toEqual({})
   })
