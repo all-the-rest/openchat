@@ -138,8 +138,8 @@ describe("merged three-file Hans render", () => {
 
   it("unions the internal networks onto the BFF and keeps Hans off sttnet", () => {
     const nets = (name: string) => Object.keys(SERVICES[name]?.networks ?? {}).sort()
-    expect(nets("bff")).toEqual(["artifacts", "backend", "edge", "googlenet", "sidecars", "sttnet"])
-    expect(nets("hans")).toEqual(["backend", "googlenet", "sidecars"])
+    expect(nets("bff")).toEqual(["artifacts", "backend", "edge", "googlenet", "hansedge", "sidecars", "sttnet"])
+    expect(nets("hans")).toEqual(["backend", "googlenet", "hansedge", "sidecars"])
     expect(nets("documents")).toEqual(["backend"])
     for (const name of ["artifact-tool", "memory-tool", "documents-tool"]) {
       expect(nets(name)).toEqual(["sidecars"])

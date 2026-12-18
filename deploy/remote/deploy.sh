@@ -313,6 +313,7 @@ DOCUMENTS_MCP_TOKEN=\$(sed -n 's/^DOCUMENTS_MCP_TOKEN=//p' $(shquote "$envfile")
 GMAIL_MCP_TOKEN=\$(sed -n 's/^GMAIL_MCP_TOKEN=//p' $(shquote "$envfile")) \
 CALENDAR_MCP_TOKEN=\$(sed -n 's/^CALENDAR_MCP_TOKEN=//p' $(shquote "$envfile")) \
 GOOGLE_MCP_PORT=\$(sed -n 's/^GOOGLE_MCP_PORT=//p' $(shquote "$envfile")) \
+HANS_SSO_TRUSTED_PROXY=\$(sed -n 's/^HANS_SSO_TRUSTED_PROXY=//p' $(shquote "$envfile")) \
 python3 $(shquote "$SRC/deploy/hans/seed-hans-mcp.py") --config $(shquote "$config") --check"
   remote "set -eu; cd $(shquote "$SRC"); $(throwaway_admin) $stop_command; $seed_command"
 }

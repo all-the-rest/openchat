@@ -87,10 +87,15 @@ services:
     # mount it.
     environment:
       BACKEND_MODE: hans
-      HANS_URL: http://hans:8787
+      # `hans-sso` is a hansedge-scoped alias (see the hans service): resolving
+      # it can only yield the address on that segment, so the source IP Hans
+      # sees is always the static BFF address it trusts for the SSO header.
+      HANS_URL: http://hans-sso:8787
       HANS_USERNAME: ${HANS_USERNAME:-hans}
       HANS_PASSWORD: ${HANS_PASSWORD:?set the Hans service-user password in .env}
       HANS_MODEL: ${HANS_MODEL:-}
+      # Forwarded-user header name (#99); empty keeps the Basic credential.
+      HANS_SSO_HEADER: ${HANS_SSO_HEADER:-}
       # Dictation sidecar below (issue #88). Empty in .env takes this default;
       # set STT_URL explicitly to point at an external Whisper service instead
       # (then the `stt` service may stay unused). The /v1 suffix is required:
@@ -112,12 +117,16 @@ services:
       GOOGLE_INTERNAL_TOKEN: ${GOOGLE_INTERNAL_TOKEN:-}
     # Unions with the base networks: the BFF also joins the internal
     # `sidecars` network so the sidecars' /internal/* calls reach it
-    # without the sidecars sitting on `backend`, and the internal `sttnet`
-    # network so it alone can reach the dictation sidecar (issue #88).
+    # without the sidecars sitting on `backend`, the internal `sttnet`
+    # network so it alone can reach the dictation sidecar (issue #88), and
+    # the internal `hansedge` segment with a fixed address: Hans trusts the
+    # forwarded-user header only from exactly this peer (issue #99).
     networks:
-      - sidecars
-      - sttnet
-      - googlenet
+      sidecars:
+      sttnet:
+      googlenet:
+      hansedge:
+        ipv4_address: ${HANS_BFF_IP:-172.31.0.2}
 
   code-host:
     profiles:
@@ -196,9 +205,16 @@ services:
       start_period: 30s
       retries: 3
     networks:
-      - backend
-      - sidecars
-      - googlenet
+      backend:
+      sidecars:
+      googlenet:
+      # Dedicated BFF<->Hans segment (issue #99): the BFF reaches Hans here
+      # with its static address; no other service joins it. The `hans-sso`
+      # alias exists only on this segment, so the BFF's HANS_URL resolves to
+      # the Hans address here and its source is the trusted static BFF IP.
+      hansedge:
+        aliases:
+          - hans-sso
     logging:
       driver: json-file
       options:
@@ -533,6 +549,14 @@ volumes:
   google-data:
 
 networks:
+  # Internal, members bff + hans only (issue #99): Hans accepts the
+  # forwarded-user SSO header only from the BFF's static peer address
+  # (HANS_BFF_IP, see .env / deploy/env.example). No egress, no other member.
+  hansedge:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${HANS_EDGE_SUBNET:-172.31.0.0/24}
   # Internal: no default route, so neither sidecar can egress (its only
   # peer call is the BFF's /internal/* routes) and no `backend`/`edge`
   # member except hans+bff can reach them. Hans keeps egress via `backend`.
