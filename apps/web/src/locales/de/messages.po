@@ -1093,6 +1093,11 @@ msgid "pets.presetCatName"
 msgstr "Katze"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.profile.petTile"
+msgstr "Haustier ändern"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.tools.changed"
 msgstr "Geändert"
@@ -1280,6 +1285,11 @@ msgstr "Schließen"
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
 msgid "companion.profile.close"
+msgstr "Schließen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "companion.pets.close"
 msgstr "Schließen"
 
 #. js-lingui-explicit-id
@@ -1671,6 +1681,16 @@ msgstr "Aktualisierung nicht möglich — die zuletzt bekannten Freigaben werden
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.noSessions"
 msgstr "Erstelle zuerst einen Chat, dann kannst du eine Aufgabe planen."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "companion.pets.create"
+msgstr "Neues Haustier erstellen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "companion.pets.createSeed"
+msgstr "Erstelle ein neues Haustier für mich. Frag mich, wie es aussehen soll, erzeuge dann das Sprite-Sheet und sage mir, wo ich es finde."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
@@ -3413,6 +3433,11 @@ msgid "tasks.schedules.nextRun"
 msgstr "Nächster Lauf: {when}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "companion.pets.nickname"
+msgstr "Spitzname"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "session.emptyAllArchived"
 msgstr "Keine aktiven Chats. Archivierte Chats findest du in der Suche."
@@ -4124,6 +4149,11 @@ msgstr "Haustier"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
+msgid "companion.pets.title"
+msgstr "Haustier"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
 msgid "pets.row.menu"
 msgstr "Haustier-Aktionen"
 
@@ -4133,8 +4163,8 @@ msgid "pets.upload.limitReached"
 msgstr "Haustier-Limit erreicht. Lösche eines, bevor du ein weiteres hochlädst."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/companion.ts
-msgid "companion.profile.petTile"
+#: src/i18n/messages/pets.ts
+msgid "companion.pets.preview"
 msgstr "Haustier-Vorschau"
 
 #. js-lingui-explicit-id
@@ -4186,6 +4216,11 @@ msgstr "Präsentieren"
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.presentRegion"
 msgstr "Präsentiertes Artefakt"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "companion.pets.presets"
+msgstr "Vorlagen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
@@ -4808,6 +4843,11 @@ msgid "pets.edit.save"
 msgstr "Speichern"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "companion.pets.save"
+msgstr "Speichern"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.action.saveFact"
 msgstr "Fakt {id} speichern"
@@ -4850,6 +4890,11 @@ msgstr "Wird gespeichert…"
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
 msgid "pets.edit.saving"
+msgstr "Wird gespeichert…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "companion.pets.saving"
 msgstr "Wird gespeichert…"
 
 #. js-lingui-explicit-id
@@ -5989,6 +6034,11 @@ msgstr "Das Haustier konnte nicht gespeichert werden."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
+msgid "companion.pets.saveFailed"
+msgstr "Das Haustier konnte nicht gespeichert werden. Nichts wurde geändert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
 msgid "pets.upload.failed"
 msgstr "Das Haustier konnte nicht hochgeladen werden."
 
@@ -6995,6 +7045,11 @@ msgstr "Deine Nachricht wartet, bis der aktuelle Lauf abgeschlossen ist."
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
 msgid "pets.ownPets"
+msgstr "Deine Haustiere"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "companion.pets.ownPets"
 msgstr "Deine Haustiere"
 
 #. js-lingui-explicit-id

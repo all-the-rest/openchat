@@ -3,9 +3,8 @@ import { NavLink } from "react-router-dom"
 import { MoreIcon, PlusIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
 import { CompanionCreateDialog } from "./CompanionCreateDialog"
+import { CompanionPetSprite } from "./CompanionPetSprite"
 import { CompanionProfile } from "./CompanionProfile"
-import { DEFAULT_PET_SHEET } from "./pet-state"
-import { PetSprite } from "./PetSprite"
 import { COMPANION_CAP, useCompanions } from "./useCompanions"
 
 /**
@@ -57,7 +56,7 @@ export function CompanionEntry({ onNavigate }: { onNavigate?: () => void }) {
                   }`
                 }
               >
-                <PetSprite sheet={DEFAULT_PET_SHEET} state="idle" size={26} />
+                <CompanionPetSprite petID={companion.petID} state="idle" size={26} />
                 <span className="min-w-0 flex-1 truncate">{companion.displayName}</span>
               </NavLink>
               <button

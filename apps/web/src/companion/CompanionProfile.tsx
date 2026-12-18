@@ -1,11 +1,13 @@
 import type { Companion } from "@openchat/contracts"
 import { useEffect, useId, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import { useLocation, useNavigate } from "react-router-dom"
 import { useSessions } from "../chat/sessions"
 import { CloseIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
-import { PetSprite } from "./PetSprite"
-import { companionPetState, DEFAULT_PET_SHEET } from "./pet-state"
+import { CompanionPetSprite } from "./CompanionPetSprite"
+import { PetSelectionDialog } from "./PetSelectionDialog"
+import { companionPetState } from "./pet-state"
 import { useCompanions } from "./useCompanions"
 
 type ConfirmState = "menu" | "confirm"
@@ -38,6 +40,7 @@ export function CompanionProfile({
   const cancelRef = useRef<HTMLButtonElement>(null)
   const previousView = useRef<ConfirmState>("menu")
   const [view, setView] = useState<ConfirmState>("menu")
+  const [petDialog, setPetDialog] = useState(false)
   const [working, setWorking] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const workingRef = useRef(working)
@@ -72,6 +75,9 @@ export function CompanionProfile({
       // Any row's trigger owns its own toggle; treating it as an outside press
       // would close and immediately reopen the popover with several rows.
       if (target instanceof Element && target.closest('[data-testid="companion-profile-trigger"]')) return
+      // The pet dialog is portaled to the body, so its presses are outside the
+      // popover's DOM subtree but must not close the profile behind it.
+      if (target instanceof Element && target.closest("[data-pet-dialog]")) return
       onCloseRef.current()
     }
     document.addEventListener("pointerdown", onPointerDown)
@@ -131,16 +137,29 @@ export function CompanionProfile({
       {view === "menu" ? (
         <>
           <div className="flex items-center gap-3">
-            <span
-              role="img"
+            <button
+              type="button"
+              data-testid="companion-profile-pet"
               aria-label={t("companion.profile.petTile")}
+              onClick={() => setPetDialog(true)}
               className="flex size-14 shrink-0 items-center justify-center rounded-row border border-subtle bg-app"
             >
-              <PetSprite sheet={DEFAULT_PET_SHEET} state={companionPetState({ paused })} size={44} />
-            </span>
+              <CompanionPetSprite
+                petID={companion.petID}
+                state={companionPetState({ paused })}
+                size={44}
+              />
+            </button>
             <div className="min-w-0 flex-1">
               <h3 id={titleID} className="truncate text-sm font-semibold">
-                {companion.displayName}
+                <button
+                  type="button"
+                  data-testid="companion-profile-name"
+                  onClick={() => setPetDialog(true)}
+                  className="max-w-full truncate text-start hover:underline"
+                >
+                  {companion.displayName}
+                </button>
               </h3>
               <p className="truncate text-xs text-muted">
                 {t("companion.profile.conversation", { name: companion.displayName })}
@@ -241,6 +260,12 @@ export function CompanionProfile({
           </div>
         </div>
       )}
+      {petDialog
+        ? createPortal(
+            <PetSelectionDialog companion={companion} onClose={() => setPetDialog(false)} />,
+            document.body,
+          )
+        : null}
     </div>
   )
 }

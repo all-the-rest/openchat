@@ -59,6 +59,7 @@ describe("companion store", () => {
     const created = store.create("owner", {
       ...input("s-1"),
       petID: "cat-1",
+      petNickname: "Mimi",
       frozenScheduleIDs: ["job-1"],
     })
     const path = join(dir, COMPANION_STORE_FILE)

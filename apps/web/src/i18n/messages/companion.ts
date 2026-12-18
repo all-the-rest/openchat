@@ -90,7 +90,7 @@ export const companion = {
   }),
   "companion.profile.petTile": msg({
     id: "companion.profile.petTile",
-    message: "Pet preview",
+    message: "Change pet",
   }),
   "companion.profile.paused": msg({ id: "companion.profile.paused", message: "Paused" }),
   "companion.profile.frozen": msg({ id: "companion.profile.frozen", message: "Frozen" }),

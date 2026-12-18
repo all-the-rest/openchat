@@ -167,12 +167,37 @@ flat `companion.*` catalogue; compiled catalogs were regenerated with
 `test/companion-chat-actions.test.tsx`, plus the extended
 `test/app-shell.test.tsx`.
 
+## Wave 3 — pet selection (#89 slice C)
+
+The profile's pet tile and name button open one `PetSelectionDialog`
+(`apps/web/src/companion/PetSelectionDialog.tsx`): title + close in the header, a
+`Save` that appears only after a committed change, a non-interactive preview, a
+bounded nickname box, the preset grid and the owner's pet grid. A tile previews
+immediately and marks selection with a ring (no layout shift); closing discards
+the draft. Save sends the changed fields (`petID`, `petNickname`) through
+`PATCH /api/companions/:id`; the shared store replaces the row on success, and a
+failure keeps the dialog open with an inline error and no state change.
+
+Companion rows and the profile tile resolve their sheet through
+`sheetForPet`/`spriteVersionForPet` (`pet-state.ts`): the stored `petID` maps to
+the owner's BFF sheet, while unset, preset, unknown and foreign ids fall back to
+the shipped cat and never request another account's sheet. `petNickname` is a
+new optional `Companion` field (contract + update schema only, 0..80, empty
+clears it), kept separate from `displayName`; the store validates it on reload.
+
+The create action opens no form: it closes the dialog, writes the seed prompt
+to the Companion session's draft and publishes a one-shot fill
+(`apps/web/src/chat/composerFill.ts`) that the mounted `ChatComposerDock` hands
+to the existing `Composer.fillRequest`. Nothing is sent; an unmounted composer
+shows the stored draft when it opens.
+
 ## Explicitly later waves
 
 - Companion header cluster: centred profile trigger, four icon actions with
   explainable disabled call/customise controls, and the popover from the header.
-- Pet customisation/selection dialog, own-pet grid, create-pet composer seed and
-  `/settings/pets` management/upload (the profile tile is read-only here).
+- Pet customisation beyond the selection dialog: the header customise button,
+  the own-pet grid on the settings page and the pet-creation skill (#89 slices
+  B/C ship the dialog and `/settings/pets`; the skill is slice D).
 - Always-on auto-resume after an interrupt; deliberate stop still means
   destroying the Companion. No restart button in v1.
 - Per-Companion prompt layer: stored `systemPrompt` is not injected anywhere;

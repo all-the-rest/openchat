@@ -5,12 +5,13 @@
  * that page module inside the 400-line gate once it gains the side-panel
  * wiring; the former footer block renders here unchanged.
  */
-import { Suspense, lazy } from "react"
+import { Suspense, lazy, useEffect } from "react"
 import type { MessageKey } from "../i18n"
 import { useT } from "../i18n/provider"
 import { ErrorBanner } from "../components/ErrorBanner"
 import { FirstRunGate } from "../onboarding/FirstRunGate"
 import { Composer } from "./Composer"
+import { consumeComposerFill, useComposerFill } from "./composerFill"
 import { ConnectionNotice } from "./ConnectionNotice"
 import type { FormsValue } from "./forms"
 import { PermissionCard } from "./PermissionCard"
@@ -58,6 +59,13 @@ export function ChatComposerDock({
   onAttachmentsChanged: () => void
 }) {
   const t = useT()
+  const fill = useComposerFill(sessionID)
+  // The Composer applies a fill in its own effect of this commit (child
+  // effects run first), then the request is dropped so a remount cannot
+  // re-apply it over later edits. The stored draft keeps the text regardless.
+  useEffect(() => {
+    if (fill) consumeComposerFill(fill.nonce)
+  }, [fill])
   return (
     <div className="shrink-0 border-t border-subtle bg-app ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-3">
       <div className="mx-auto w-full max-w-[768px]">
@@ -88,6 +96,7 @@ export function ChatComposerDock({
             onAttachmentsChanged={onAttachmentsChanged}
             edit={editing}
             onCancelEdit={onCancelEdit}
+            fillRequest={fill ? { text: fill.text, nonce: fill.nonce } : null}
           />
         </FirstRunGate>
 

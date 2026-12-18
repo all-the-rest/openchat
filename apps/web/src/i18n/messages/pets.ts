@@ -119,4 +119,38 @@ export const pets = {
     id: "pets.upload.defaultName",
     message: "Pet",
   }),
+
+  "companion.pets.title": msg({ id: "companion.pets.title", message: "Pet" }),
+  "companion.pets.close": msg({ id: "companion.pets.close", message: "Close" }),
+  "companion.pets.preview": msg({
+    id: "companion.pets.preview",
+    message: "Pet preview",
+  }),
+  "companion.pets.nickname": msg({
+    id: "companion.pets.nickname",
+    message: "Nickname",
+  }),
+  "companion.pets.presets": msg({
+    id: "companion.pets.presets",
+    message: "Preset pets",
+  }),
+  "companion.pets.ownPets": msg({
+    id: "companion.pets.ownPets",
+    message: "Your pets",
+  }),
+  "companion.pets.create": msg({
+    id: "companion.pets.create",
+    message: "Create a new pet",
+  }),
+  "companion.pets.createSeed": msg({
+    id: "companion.pets.createSeed",
+    message:
+      "Create a new pet for me. Ask me what it should look like, then generate the sprite sheet and tell me where to find it.",
+  }),
+  "companion.pets.save": msg({ id: "companion.pets.save", message: "Save" }),
+  "companion.pets.saving": msg({ id: "companion.pets.saving", message: "Saving…" }),
+  "companion.pets.saveFailed": msg({
+    id: "companion.pets.saveFailed",
+    message: "The pet could not be saved. Nothing changed.",
+  }),
 } as const

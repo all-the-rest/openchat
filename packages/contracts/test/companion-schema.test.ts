@@ -32,4 +32,14 @@ describe("companion request schemas", () => {
     expect(companionUpdateSchema.safeParse({}).success).toBe(false)
     expect(companionUpdateSchema.safeParse({ agentID: "build" }).success).toBe(false)
   })
+
+  it("accepts a bounded pet nickname in updates, including empty to clear it", () => {
+    expect(companionUpdateSchema.safeParse({ petNickname: "Mimi" }).success).toBe(true)
+    expect(companionUpdateSchema.safeParse({ petNickname: "" }).success).toBe(true)
+    expect(companionUpdateSchema.safeParse({ petNickname: "x".repeat(81) }).success).toBe(false)
+    // The nickname is an update field, not a create field.
+    expect(companionCreateSchema.safeParse({ displayName: "Kai", petNickname: "Mimi" }).success).toBe(
+      false,
+    )
+  })
 })

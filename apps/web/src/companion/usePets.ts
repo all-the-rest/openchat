@@ -1,7 +1,7 @@
 import type { PetCreate, PetRecord, PetUpdate } from "@openchat/contracts"
 import { useSyncExternalStore } from "react"
 import { petsApi } from "../api/pets"
-import { DEFAULT_PET_SHEET } from "./pet-state"
+import { DEFAULT_PET_SHEET, PRESET_PET_ID } from "./pet-state"
 
 /**
  * Mirrors the BFF's `DEFAULT_MAX_PETS_PER_USER`. The BFF stays authoritative:
@@ -11,10 +11,9 @@ import { DEFAULT_PET_SHEET } from "./pet-state"
 export const PET_CAP = 20
 
 /** The one cleared preset; its sheet ships with the app. */
-export const PRESET_PET_ID = "preset:cat"
 export const PRESET_PET_SHEET = DEFAULT_PET_SHEET
 
-/** Browser-local active pet until the Companion selection seat lands (#89 slice C). */
+/** Browser-local default pet for the settings page; Companions use their stored petID. */
 export const ACTIVE_PET_STORAGE_KEY = "openchat.activePet"
 
 function readActivePet(): string {

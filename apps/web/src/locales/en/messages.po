@@ -1093,6 +1093,11 @@ msgid "pets.presetCatName"
 msgstr "Cat"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.profile.petTile"
+msgstr "Change pet"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.tools.changed"
 msgstr "Changed"
@@ -1280,6 +1285,11 @@ msgstr "Close"
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
 msgid "companion.profile.close"
+msgstr "Close"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "companion.pets.close"
 msgstr "Close"
 
 #. js-lingui-explicit-id
@@ -1671,6 +1681,16 @@ msgstr "Couldn't refresh — showing the last known approvals."
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.noSessions"
 msgstr "Create a chat before scheduling a task."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "companion.pets.create"
+msgstr "Create a new pet"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "companion.pets.createSeed"
+msgstr "Create a new pet for me. Ask me what it should look like, then generate the sprite sheet and tell me where to find it."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
@@ -3413,6 +3433,11 @@ msgid "tasks.schedules.nextRun"
 msgstr "Next run: {when}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "companion.pets.nickname"
+msgstr "Nickname"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "session.emptyAllArchived"
 msgstr "No active chats. Archived chats are in search."
@@ -4124,6 +4149,11 @@ msgstr "Pet"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
+msgid "companion.pets.title"
+msgstr "Pet"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
 msgid "pets.row.menu"
 msgstr "Pet actions"
 
@@ -4133,8 +4163,8 @@ msgid "pets.upload.limitReached"
 msgstr "Pet limit reached. Delete one before uploading another."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/companion.ts
-msgid "companion.profile.petTile"
+#: src/i18n/messages/pets.ts
+msgid "companion.pets.preview"
 msgstr "Pet preview"
 
 #. js-lingui-explicit-id
@@ -4186,6 +4216,11 @@ msgstr "Present"
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.presentRegion"
 msgstr "Presented artifact"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "companion.pets.presets"
+msgstr "Preset pets"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
@@ -4808,6 +4843,11 @@ msgid "pets.edit.save"
 msgstr "Save"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "companion.pets.save"
+msgstr "Save"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.action.saveFact"
 msgstr "Save fact {id}"
@@ -4850,6 +4890,11 @@ msgstr "Saving…"
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
 msgid "pets.edit.saving"
+msgstr "Saving…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "companion.pets.saving"
 msgstr "Saving…"
 
 #. js-lingui-explicit-id
@@ -5989,6 +6034,11 @@ msgstr "The pet could not be saved."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
+msgid "companion.pets.saveFailed"
+msgstr "The pet could not be saved. Nothing changed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
 msgid "pets.upload.failed"
 msgstr "The pet could not be uploaded."
 
@@ -6995,6 +7045,11 @@ msgstr "Your message is queued until the current run finishes."
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
 msgid "pets.ownPets"
+msgstr "Your pets"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "companion.pets.ownPets"
 msgstr "Your pets"
 
 #. js-lingui-explicit-id

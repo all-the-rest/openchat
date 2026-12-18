@@ -1,4 +1,4 @@
-import type { Companion } from "@openchat/contracts"
+import type { Companion, PetRecord } from "@openchat/contracts"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
@@ -11,15 +11,22 @@ const harness = vi.hoisted(() => ({
   sessions: [] as Array<{ id: string; paused?: boolean }>,
   refresh: vi.fn(),
   listCompanions: vi.fn(),
+  updateCompanion: vi.fn(),
   pauseCompanion: vi.fn(),
   resumeCompanion: vi.fn(),
   freezeCompanion: vi.fn(),
   unfreezeCompanion: vi.fn(),
   deleteCompanion: vi.fn(),
+  listPets: vi.fn(),
+  petSheetUrl: vi.fn((id: string) => `/api/pets/${encodeURIComponent(id)}/sheet`),
 }))
 
 vi.mock("../src/chat/sessions", () => ({
   useSessions: () => ({ sessions: harness.sessions, refresh: harness.refresh }),
+}))
+
+vi.mock("../src/api/pets", () => ({
+  petsApi: { listPets: harness.listPets, petSheetUrl: harness.petSheetUrl },
 }))
 
 vi.mock("../src/api/client", async (importOriginal) => {
@@ -37,6 +44,14 @@ function companion(overrides: Partial<Companion> = {}): Companion {
     updatedAt: "2026-12-17T00:00:00.000Z",
     ...overrides,
   }
+}
+
+const pet: PetRecord = {
+  id: "pet_1",
+  name: "Mia",
+  atlas: { width: 1536, height: 2288, version: 2 },
+  createdAt: "2026-12-17T00:00:00.000Z",
+  updatedAt: "2026-12-17T00:00:00.000Z",
 }
 
 function renderProfile(record = companion(), onClose = vi.fn()) {
@@ -62,6 +77,7 @@ beforeEach(() => {
   harness.sessions = []
   harness.refresh.mockReset().mockResolvedValue(undefined)
   harness.listCompanions.mockReset().mockResolvedValue([])
+  harness.updateCompanion.mockReset().mockResolvedValue(companion())
   harness.pauseCompanion.mockReset().mockResolvedValue({ ok: true })
   harness.resumeCompanion.mockReset().mockResolvedValue({ ok: true })
   harness.freezeCompanion.mockReset().mockResolvedValue(companion())
@@ -178,5 +194,60 @@ describe("companion profile menu", () => {
 
     finish(companion())
     await waitFor(() => expect(screen.getByTestId("companion-profile-freeze")).toBeEnabled())
+  })
+
+  it("renders the Companion's stored pet sheet in the tile", async () => {
+    harness.listPets.mockResolvedValue([pet])
+    renderProfile(companion({ petID: "pet_1" }))
+
+    const tile = await screen.findByTestId("companion-profile-pet")
+    const sprite = tile.querySelector(".pet-sprite") as HTMLElement
+    await waitFor(() =>
+      expect(sprite.style.backgroundImage).toContain("/api/pets/pet_1/sheet"),
+    )
+  })
+
+  it("falls back to the shipped cat for a pet this owner cannot resolve", async () => {
+    harness.listPets.mockResolvedValue([pet])
+    renderProfile(companion({ petID: "another-owner-pet" }))
+
+    const tile = await screen.findByTestId("companion-profile-pet")
+    const sprite = tile.querySelector(".pet-sprite") as HTMLElement
+    expect(sprite.style.backgroundImage).toContain("/pets/cat-spritesheet.png")
+    expect(harness.petSheetUrl).not.toHaveBeenCalledWith("another-owner-pet")
+  })
+
+  it("portals the dialog to the body and keeps the profile open on presses inside it", async () => {
+    const user = userEvent.setup()
+    renderProfile()
+
+    await user.click(await screen.findByTestId("companion-profile-pet"))
+    const dialog = await screen.findByTestId("pet-selection-dialog")
+    // The sidebar drawer carries a transform, so a fixed dialog must not be
+    // rendered inside it; the overlay is a direct child of the body.
+    expect(dialog.closest("[data-pet-dialog]")?.parentElement).toBe(document.body)
+
+    // A press inside the portaled overlay is outside the popover's DOM but
+    // must not close the profile (which would silently drop the draft).
+    await user.click(screen.getByTestId("pet-selection-nickname"))
+    expect(screen.getByTestId("companion-profile")).toBeInTheDocument()
+  })
+
+  it("opens the one selection dialog from the pet tile and from the name", async () => {
+    const user = userEvent.setup()
+    renderProfile()
+
+    await user.click(await screen.findByTestId("companion-profile-pet"))
+    expect(await screen.findByTestId("pet-selection-dialog")).toBeInTheDocument()
+
+    // Escape closes the dialog only; the profile popover stays open and focus
+    // returns to the tile that opened it.
+    await user.keyboard("{Escape}")
+    await waitFor(() => expect(screen.queryByTestId("pet-selection-dialog")).toBeNull())
+    expect(screen.getByTestId("companion-profile")).toBeInTheDocument()
+    expect(screen.getByTestId("companion-profile-pet")).toHaveFocus()
+
+    await user.click(screen.getByTestId("companion-profile-name"))
+    expect(await screen.findByTestId("pet-selection-dialog")).toBeInTheDocument()
   })
 })

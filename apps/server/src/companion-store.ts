@@ -46,6 +46,7 @@ function isCompanion(value: unknown): value is Companion {
     typeof row.createdAt === "string" &&
     typeof row.updatedAt === "string" &&
     (row.petID === undefined || typeof row.petID === "string") &&
+    (row.petNickname === undefined || typeof row.petNickname === "string") &&
     (row.systemPrompt === undefined || typeof row.systemPrompt === "string") &&
     (row.frozenScheduleIDs === undefined ||
       (Array.isArray(row.frozenScheduleIDs) &&
@@ -75,7 +76,7 @@ export interface CompanionStoreOptions {
 export type CompanionCreateInput = Omit<Companion, "id" | "createdAt" | "updatedAt">
 
 export type CompanionUpdateInput = Partial<
-  Pick<Companion, "displayName" | "petID" | "systemPrompt" | "frozenScheduleIDs">
+  Pick<Companion, "displayName" | "petID" | "petNickname" | "systemPrompt" | "frozenScheduleIDs">
 >
 
 export interface CompanionStore {
