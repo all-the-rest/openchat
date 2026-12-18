@@ -26,9 +26,17 @@ describe("Hans per-request identity (#99)", () => {
     expect(calls[0]?.get("authorization")).toBeNull()
   })
 
-  it("falls back to the service credential without a context (boot-time SSE)", async () => {
+  it("fails closed without a context when forwarding is on (no service fallback)", async () => {
     const calls: Headers[] = []
-    await client(calls, "X-OpenChat-User").requestJson("GET", "/api/sessions")
+    await expect(
+      client(calls, "X-OpenChat-User").requestJson("GET", "/api/sessions"),
+    ).rejects.toMatchObject({ code: "unavailable" })
+    expect(calls).toHaveLength(0)
+  })
+
+  it("keeps the service credential without a context when forwarding is off", async () => {
+    const calls: Headers[] = []
+    await client(calls).requestJson("GET", "/api/sessions")
     expect(calls[0]?.get("x-openchat-user")).toBeNull()
     expect(calls[0]?.get("authorization")).toMatch(/^Basic /)
   })

@@ -285,11 +285,14 @@ export class HansClient {
   ): Promise<Response> {
     const headers = new Headers()
     // Per-request identity (#99): Hans trusts the forwarded-user header only
-    // from the BFF's static peer address. Without a request context (global
-    // SSE at boot) the service credential stays, until that stream is
-    // per-user and allowBasicAuth can be turned off.
+    // from the BFF's static peer address. With forwarding enabled there is no
+    // service fallback: a call outside a request context is a bug and fails
+    // closed instead of authenticating as the service user.
     const forwardedUser = this.ssoHeader === undefined ? undefined : currentHansUser()
-    if (this.ssoHeader !== undefined && forwardedUser !== undefined) {
+    if (this.ssoHeader !== undefined) {
+      if (forwardedUser === undefined) {
+        throw new BackendError("unavailable", "Hans identity missing for this call")
+      }
       headers.set(this.ssoHeader, forwardedUser)
     } else {
       headers.set("authorization", this.authorization)
