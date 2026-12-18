@@ -1659,12 +1659,12 @@ msgstr "Conversation: {name}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
-msgid "document.emailCopied"
+msgid "artifacts.draftCopied"
 msgstr "Copied"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
-msgid "artifacts.draftCopied"
+msgid "document.emailCopied"
 msgstr "Copied"
 
 #. js-lingui-explicit-id
@@ -1679,12 +1679,12 @@ msgstr "Copied to clipboard"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
-msgid "document.emailCopy"
+msgid "artifacts.draftCopy"
 msgstr "Copy"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
-msgid "artifacts.draftCopy"
+msgid "document.emailCopy"
 msgstr "Copy"
 
 #. js-lingui-explicit-id
@@ -2378,6 +2378,11 @@ msgid "dictation.elapsed"
 msgstr "Elapsed {duration}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "auth.emailLabel"
+msgstr "Email"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "document.emailPreviewTitle"
 msgstr "Email preview"
@@ -2501,11 +2506,6 @@ msgstr "Enter the token or header value."
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.errorTimezone"
 msgstr "Enter UTC, a fixed offset such as +02:00, or an IANA name such as Europe/Vienna."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "auth.loginDescription"
-msgstr "Enter your username and password to open the workspace."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -5284,6 +5284,11 @@ msgstr "Sign in to open Code"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "auth.loginDescription"
+msgstr "Sign in with your email address and password."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "auth.signOut"
 msgstr "Sign out"
 
@@ -6988,11 +6993,6 @@ msgid "settings.agentsClearDefault"
 msgstr "Use the host default instead"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "auth.userLabel"
-msgstr "Username"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.timezoneHint"
 msgstr "UTC, a fixed offset such as +02:00, or an IANA name such as Europe/Vienna."
@@ -7160,7 +7160,7 @@ msgstr "Write tools ask before acting by default."
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "auth.invalidCredentials"
-msgstr "Wrong username or password. Try again."
+msgstr "Wrong email or password. Try again."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts

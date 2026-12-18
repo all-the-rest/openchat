@@ -172,8 +172,8 @@ describe("library/images routing in App", () => {
     mocks.auth.status = "unauthenticated"
     renderApp("/library")
 
-    expect(await screen.findByTestId("login-user")).toBeInTheDocument()
-    await user.type(screen.getByTestId("login-user"), "owner")
+    expect(await screen.findByTestId("login-email")).toBeInTheDocument()
+    await user.type(screen.getByTestId("login-email"), "owner@localhost")
     await user.type(screen.getByTestId("login-password"), "test-password")
     await user.click(screen.getByTestId("login-submit"))
 
@@ -186,8 +186,8 @@ describe("library/images routing in App", () => {
     mocks.auth.status = "unauthenticated"
     renderApp("/images")
 
-    expect(await screen.findByTestId("login-user")).toBeInTheDocument()
-    await user.type(screen.getByTestId("login-user"), "owner")
+    expect(await screen.findByTestId("login-email")).toBeInTheDocument()
+    await user.type(screen.getByTestId("login-email"), "owner@localhost")
     await user.type(screen.getByTestId("login-password"), "test-password")
     await user.click(screen.getByTestId("login-submit"))
 

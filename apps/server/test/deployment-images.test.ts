@@ -74,11 +74,20 @@ describe("image invariants", () => {
     const runtime = IMAGES.bff.slice(IMAGES.bff.lastIndexOf("FROM ${NODE_IMAGE} AS runtime"))
     expect(runtime).toMatch(/mkdir -p [^\n]*\/workspace\/\.memory/)
     expect(runtime).toMatch(/chown -R node:node [^\n]*\/workspace\/\.memory/)
-    expect(runtime).toMatch(/chmod 700 \/workspace\/\.memory/)
+    expect(runtime).toMatch(/chmod 700 [^\n]*\/workspace\/\.memory/)
     expect(runtime.indexOf("chown -R node:node")).toBeLessThan(runtime.indexOf("USER node"))
-    expect(runtime.indexOf("chmod 700 /workspace/.memory")).toBeLessThan(
-      runtime.indexOf("USER node"),
-    )
+    expect(runtime.indexOf("chmod 700")).toBeLessThan(runtime.indexOf("USER node"))
+  })
+
+  // The account volume is BFF-only: a fresh volume must be writable by node
+  // and 0700, and no other service mounts it (compose tests cover the mounts).
+  it("seeds the account volume with the BFF's ownership and a private mode", () => {
+    const runtime = IMAGES.bff.slice(IMAGES.bff.lastIndexOf("FROM ${NODE_IMAGE} AS runtime"))
+    expect(runtime).toMatch(/mkdir -p [^\n]*\/accounts/)
+    expect(runtime).toMatch(/chown -R node:node [^\n]*\/accounts/)
+    expect(runtime).toMatch(/chmod 700 \/accounts/)
+    expect(runtime.indexOf("chown -R node:node")).toBeLessThan(runtime.indexOf("USER node"))
+    expect(runtime.indexOf("chmod 700 /accounts")).toBeLessThan(runtime.indexOf("USER node"))
   })
 
   it("gives the tool runtime a shell toolchain and a non-privileged docker CLI", () => {

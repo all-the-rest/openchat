@@ -15,7 +15,7 @@ test("anonymous access requires login and lands on the empty landing page", asyn
 
   await page.goto("/")
   await expect(page).toHaveURL(/\/login$/)
-  await expect(page.getByTestId("login-user")).toBeVisible()
+  await expect(page.getByTestId("login-email")).toBeVisible()
   await expect(page.getByTestId("login-password")).toBeVisible()
 
   await login(page)
@@ -35,7 +35,7 @@ test("login and landing never download chat or renderer code", async ({ page }) 
   page.on("request", (request) => requests.push(new URL(request.url()).pathname))
 
   await page.goto("/")
-  await expect(page.getByTestId("login-user")).toBeVisible()
+  await expect(page.getByTestId("login-email")).toBeVisible()
   await login(page)
   await expect(
     page.getByRole("heading", { name: "What do you want to work on?" }),

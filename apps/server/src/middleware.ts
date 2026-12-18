@@ -1,8 +1,9 @@
 import type { Context } from "hono"
 import type { Hono } from "hono"
 import { CHAT_FILE_BODY_CEILING_BYTES } from "@openchat/contracts"
-import { authenticate, deriveSigningKey } from "./auth"
-import type { AuthSettings } from "./auth"
+import type { AccountStore } from "./account-store"
+import { authenticate } from "./auth"
+import type { AuthSettings, SessionAccount } from "./auth"
 import type { AppEnv } from "./app"
 import type { EnvConfig } from "./env"
 import { isChatFilesUploadPath } from "./chat-files-paths"
@@ -160,7 +161,7 @@ export function clientAddress(c: Context<AppEnv>, trustProxy: boolean): string {
 }
 
 export function authSettings(config: EnvConfig): AuthSettings {
-  const settings: Omit<AuthSettings, "signingKey"> = {
+  return {
     mode: config.AUTH_MODE,
     user: config.OPENCHAT_USER,
     password: config.OPENCHAT_PASSWORD,
@@ -169,8 +170,6 @@ export function authSettings(config: EnvConfig): AuthSettings {
     ttlSeconds: config.SESSION_TTL_SECONDS,
     secureCookie: config.COOKIE_SECURE,
   }
-  // Derived here, once per boot: bcrypt stays off the session-read path.
-  return { ...settings, signingKey: deriveSigningKey(settings) }
 }
 
 /**
@@ -196,10 +195,12 @@ export function registerRequestGuards(app: Hono<AppEnv>): void {
 export interface AuthGuardDeps {
   config: EnvConfig
   loginThrottle: FixedWindowThrottle
+  /** Account store; session mode loads the cookie's account from it. */
+  accounts?: AccountStore
 }
 
 export type AuthenticationCheck =
-  | { authenticated: true; user: string }
+  | { authenticated: true; user: string; account?: SessionAccount }
   | { authenticated: false; status: 401 }
   | { authenticated: false; status: 429; retryAfterSeconds: number }
 
@@ -230,13 +231,13 @@ export function checkAuthentication(
     }
   }
 
-  const user = authenticate(request, settings)
-  if (!user) {
+  const authenticated = authenticate(request, settings, deps.accounts)
+  if (!authenticated) {
     if (address !== undefined) deps.loginThrottle.record(address)
     return { authenticated: false, status: 401 }
   }
   if (address !== undefined) deps.loginThrottle.reset(address)
-  return { authenticated: true, user }
+  return { authenticated: true, user: authenticated.user, account: authenticated.account }
 }
 
 /**
@@ -305,6 +306,7 @@ export function registerAuthentication(
       return jsonError(c, 401, "unauthorized", "Authentication required")
     }
     c.set("user", result.user)
+    if (result.account) c.set("account", result.account)
     await next()
   })
 }

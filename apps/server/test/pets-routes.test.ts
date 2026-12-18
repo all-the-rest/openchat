@@ -67,7 +67,7 @@ async function fixture(options: {
     },
     petsStore: store,
   })
-  const cookie = await login(server, "secret-password", options.user ?? "owner")
+  const cookie = await login(server)
   return { ...server, store, cookie }
 }
 
@@ -252,7 +252,7 @@ describe("pet routes", () => {
     const owner = await fixture()
     const pet = await create(owner)
     const other = makeServer({ env: { OPENCHAT_USER: "other" }, petsStore: owner.store })
-    const otherCookie = await login(other, "secret-password", "other")
+    const otherCookie = await login(other)
     expect(await json<{ pets: PetRecord[] }>(
       await other.app.request("/api/pets", { headers: { cookie: otherCookie } }),
     )).toEqual({ pets: [] })
@@ -270,7 +270,7 @@ describe("pet routes", () => {
       expect(response.status).toBe(404)
       expect(await errorCode(response)).toBe("not_found")
     }
-    expect(owner.store.get("owner", pet.id)).toEqual(pet)
+    expect(owner.store.get(owner.principal, pet.id)).toEqual(pet)
   })
 
   it("answers 413 for a sheet above the configured cap", async () => {
@@ -278,7 +278,7 @@ describe("pet routes", () => {
     const response = await upload(server, { name: "Big", bytes: png({ size: 1025 }) })
     expect(response.status).toBe(413)
     expect(await errorCode(response)).toBe("payload_too_large")
-    expect(server.store.list("owner")).toEqual([])
+    expect(server.store.list(server.principal)).toEqual([])
   })
 
   it("answers 400 for an empty body", async () => {
@@ -346,7 +346,7 @@ describe("pet routes", () => {
       const response = await upload(server, options)
       expect(response.status).toBe(400)
     }
-    expect(server.store.list("owner")).toEqual([])
+    expect(server.store.list(server.principal)).toEqual([])
   })
 
   it("answers 409 when the per-user count cap is reached", async () => {
@@ -355,7 +355,7 @@ describe("pet routes", () => {
     const response = await upload(server, { name: "Second" })
     expect(response.status).toBe(409)
     expect(await errorCode(response)).toBe("pet_limit")
-    expect(server.store.list("owner")).toHaveLength(1)
+    expect(server.store.list(server.principal)).toHaveLength(1)
   })
 
   it("answers 409 when the per-user byte cap is reached", async () => {
@@ -381,10 +381,10 @@ describe("pet routes", () => {
     const response = await upload(server, { name: "Mochi", bytes: png({ width: 7 }) })
     expect(response.status).toBe(400)
     expect(await errorCode(response)).toBe("invalid_request")
-    expect(JSON.stringify(server.store.list("owner"))).not.toContain("tmp")
+    expect(JSON.stringify(server.store.list(server.principal))).not.toContain("tmp")
   })
 })
 
 function storeHas(server: Fixture, id: string): boolean {
-  return server.store.get("owner", id) !== undefined
+  return server.store.get(server.principal, id) !== undefined
 }

@@ -9,7 +9,10 @@ import { createApp } from "../src/app"
 import { FallbackEngine } from "../src/fallback-engine"
 import { PAID_TURN_CAP_ERROR } from "../src/prompt-route"
 import { UsageLedger } from "../src/usage-ledger"
-import { json, login, makeConfig, openEvents } from "./helpers"
+import { json, login, makeConfig, openEvents, testAccountStore } from "./helpers"
+
+/** One throwaway admin for every app in this file; login needs an account store. */
+const accounts = testAccountStore()
 
 const dirs: string[] = []
 
@@ -69,7 +72,7 @@ describe("server-owned fallback", () => {
       backend,
       ledger: { record, paidTurnsToday: async () => 0 },
     })
-    const app = createApp({
+    const app = createApp({ accountStore: accounts,
       config,
       backend,
       fallback: engine,
@@ -99,7 +102,7 @@ describe("server-owned fallback", () => {
       backend,
       ledger: { record: async () => {}, paidTurnsToday: async () => 0 },
     })
-    const app = createApp({
+    const app = createApp({ accountStore: accounts,
       config,
       backend,
       fallback: engine,
@@ -125,7 +128,7 @@ describe("server-owned fallback", () => {
     const config = makeConfig()
     const backend = new FakeBackend({ workspace: config.WORKSPACE_DIR })
     const subscribe = vi.spyOn(backend, "subscribe")
-    const app = createApp({ config, backend, chatPolicy: policy([FREE, PAID]) })
+    const app = createApp({ accountStore: accounts, config, backend, chatPolicy: policy([FREE, PAID]) })
 
     const signal = subscribe.mock.calls[0]?.[0] as AbortSignal | undefined
     expect(signal?.aborted).toBe(false)
@@ -138,7 +141,7 @@ describe("server-owned fallback", () => {
     const config = makeConfig()
     const backend = new FakeBackend({ workspace: config.WORKSPACE_DIR })
     const subscribe = vi.spyOn(backend, "subscribe")
-    const app = createApp({ config, backend, chatPolicy: policy([FREE, PAID]) })
+    const app = createApp({ accountStore: accounts, config, backend, chatPolicy: policy([FREE, PAID]) })
     const cookie = await login({ app, backend, config })
 
     const first = await openEvents({ app, backend, config }, cookie)
@@ -157,7 +160,7 @@ describe("paid daily cap admission", () => {
     const backend = new FakeBackend({ workspace: config.WORKSPACE_DIR })
     const ledger = new UsageLedger({ directory: await directory() })
     await ledger.record({ providerID: "paid", modelID: "gpt", turns: 1, costMicros: 0 })
-    const app = createApp({
+    const app = createApp({ accountStore: accounts,
       config,
       backend,
       usageLedger: ledger,
@@ -177,7 +180,7 @@ describe("paid daily cap admission", () => {
     const backend = new FakeBackend({ workspace: config.WORKSPACE_DIR })
     const ledger = new UsageLedger({ directory: await directory() })
     await ledger.record({ providerID: "paid", modelID: "gpt", turns: 1, costMicros: 0 })
-    const app = createApp({
+    const app = createApp({ accountStore: accounts,
       config,
       backend,
       usageLedger: ledger,

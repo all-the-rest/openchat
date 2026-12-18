@@ -80,7 +80,7 @@ hosting decision and is deliberately not part of this stack.
 
 ## Backup
 
-`backup.sh` archives five sources into **one** timestamped 0600 file outside
+`backup.sh` archives six sources into **one** timestamped 0600 file outside
 the stack:
 
 | Source | Host path | Why |
@@ -90,18 +90,19 @@ the stack:
 | `artifacts/` | `/opt/stacks/openchat/disks/artifacts` | user documents |
 | `workspace/` | `/opt/stacks/openchat/disks/workspace` | workspace and `chats/` working files (per-user chat tree) |
 | `memory/` | `/opt/stacks/openchat/disks/memory` | agent memory store (facts, notes) |
+| `accounts/` | the `${PROJECT}_accounts` Docker volume (BFF-only; `--accounts-dir` overrides) | account store, admin digest and principal-migration marker |
 
 The predecessor `opencode-config/`/`opencode-data/` sources are out of the
 active backup; they stay on the host only for rollback until #67 deletes their
 scripts. The archive contains `manifest.txt` (kind, bytes, file count and
-source per entry), `checksums.sha256` (one sha256 per payload file) and the five
+source per entry), `checksums.sha256` (one sha256 per payload file) and the six
 sources with their modes, so `.env` and `hans.json` stay `0600`. Beside the
 archive sit `<name>.sha256` (the archive's own digest) and
 `<name>.manifest.txt`. No value from `.env` or `hans.json` is read into the
 manifest or printed.
 
 ```bash
-# plan only: prints the five sources, sizes, free-space need and retention
+# plan only: prints the six sources, sizes, free-space need and retention
 /opt/stacks/openchat/bin/backup.sh --stack-dir /opt/stacks/openchat --dry-run
 
 # the real run (default --out-dir /var/backups/openchat, default --keep 14)
@@ -186,7 +187,7 @@ entry with the stable path:
    ls -la "$scratch"
    ```
 
-4. **Put the five sources back.** `rsync --delete` makes the target match the
+4. **Put the six sources back.** `rsync --delete` makes the target match the
    archive. The Hans state lives on its own disk, so mount the disks first and
    restore its 0600 config exactly (never widen a mode to make a restore pass):
 
@@ -198,6 +199,10 @@ entry with the stable path:
    rsync -a --delete "$scratch/artifacts/" /opt/stacks/openchat/disks/artifacts/
    rsync -a --delete "$scratch/workspace/" /opt/stacks/openchat/disks/workspace/
    rsync -a --delete "$scratch/memory/" /opt/stacks/openchat/disks/memory/
+   # accounts is a BFF-only Docker volume, not a host directory: stop the stack
+   # first, then restore into the volume mountpoint.
+   accounts=$(docker volume inspect openchat_accounts --format '{{ .Mountpoint }}')
+   rsync -a --delete "$scratch/accounts/" "$accounts/"
    rm -rf "$scratch"
    ```
 
@@ -302,7 +307,33 @@ owner action; `env-bootstrap.sh` deliberately refuses to overwrite the file.
 | `ARTIFACT_MCP_TOKEN` / `MEMORY_MCP_TOKEN` / `DOCUMENTS_MCP_TOKEN` / `GMAIL_MCP_TOKEN` / `CALENDAR_MCP_TOKEN` | Hans (`hans.json`), the three MCP sidecars and the Google service's two MCP paths | rotate in `.env`, then re-seed `hans.json` and pass `--check` with Hans stopped |
 | `HANS_PASSWORD` | bff, Hans service user | Basic credential used by the BFF; update the `users[]` hash in `hans.json` too |
 | `HANS_ADMIN_PASSWORD` | Hans `admin` account | first boot only; already cleared from `.env` after step 3 of the runbook |
-| `OPENCHAT_PASSWORD` / `OPENCHAT_PASSWORD_HASH` | bff | exactly one shape must be set; both or neither fails the boot; the Hans path generates a plaintext password |
+| `OPENCHAT_PASSWORD` / `OPENCHAT_PASSWORD_HASH` | bff | bootstrap credential only: seeds the first super-admin on a fresh store, never rewrites an existing account; exactly one shape must be set; the Hans path generates a plaintext password |
+| `OPENCHAT_ADMIN_EMAIL` | bff | login email of the bootstrap super-admin (default `${OPENCHAT_USER}@localhost`); renaming it later does not rename the stored account |
+
+To rotate an existing account's password, change it through the app rather
+than the environment: the store bumps that account's session epoch, so only
+its cookies are invalidated. The account route ships in slice C; until then,
+edit `accounts.json` by hand: replace the bcrypt hash and raise
+`sessionEpoch` by one in the same edit, then restart. A manual hash edit alone
+does not bump the epoch. Rotating `SESSION_SECRET` logs everyone out instead.
+`OPENCHAT_USER` is the legacy principal: Basic-mode login name and the source
+key of the one-time principal merge.
+
+After an upgrade, the legacy `OPENCHAT_USER` rows stay in `.push`,
+`.companions` and `.pets`; the first session-mode boot copies them into the
+first admin's id and records each completed merge in
+`$ACCOUNT_STORE_DIR/principal-migration.json` (default
+`/workspace/.accounts`, the BFF-only `/accounts` volume in Compose), so later
+boots do not merge again. A rollback to the previous image (or
+`AUTH_MODE=basic`) still sees them; rows written under the legacy key in that
+window are not merged automatically afterwards. Push preferences already
+stored for the admin id win; the legacy record stays readable under its own
+key.
+
+The account store itself moved out of the agent-shared `chats/.accounts`
+tree into that BFF-only volume. The first boot imports an existing legacy
+store once (a conflict stops the boot); a rollback image reads the old
+directory again and does not see accounts created after the move.
 
 ```bash
 cd /opt/stacks/openchat
@@ -387,7 +418,7 @@ Owner-run, because they need the live host, real images and a browser:
 
 | File | Pins |
 | --- | --- |
-| `deploy/remote/test/backup.test.sh` | dry-run writes nothing; five-source archive (`.env`, `hans-data`, artifacts, workspace, memory) with 0600 secrets and a secret-free manifest; sidecar digest; checksum mismatch detected; retention keeps N and spares foreign files; missing/symlinked source refused; inner symlink not followed; an unmounted hans-data image is refused instead of archiving an empty directory; a readable `hans.json` is warned about; restore-check leaves live data alone; `--out-dir` inside the stack refused |
+| `deploy/remote/test/backup.test.sh` | dry-run writes nothing; six-source archive (`.env`, `hans-data`, artifacts, workspace, memory, accounts) with 0600 secrets and a secret-free manifest; accounts volume resolved by name; sidecar digest; checksum mismatch detected; retention keeps N and spares foreign files; missing/symlinked source refused; inner symlink not followed; an unmounted hans-data image is refused instead of archiving an empty directory; a readable `hans.json` is warned about; restore-check leaves live data alone; `--out-dir` inside the stack refused |
 | `deploy/remote/test/status.test.sh` | one line per signal; the eight Hans services; healthz `mode:hans` and a 500, unhealthy/exited container, restart threshold, disk and RAM thresholds exit `1`; `--logs` tails only failing containers; no write under the stack |
 | `deploy/remote/test/upgrade.test.sh` | A → B → rollback; `--expect-version` rollback; a rollback to a volume-bound predecessor release warns about the pre-migration snapshot; deploy dry run plans tag and version |
 | `deploy/remote/test/opencode-data-preflight.test.sh` | deprecated predecessor script: refusal with the exact migration command; empty, missing and stamped volumes pass; a dry run performs the read-only checks and prints `would refuse: …` with exit 0 |

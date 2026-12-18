@@ -79,6 +79,12 @@ export interface PushNotifierDeps {
   events: EventSource
   store: PushStore
   sender: PushSender
+  /**
+   * Session-mode principal merge (#94): the legacy login keys whose rows were
+   * merged into `target`. The account id is authoritative once merged, so a
+   * legacy row is only the rollback copy and never delivers on its own.
+   */
+  mergedPrincipal?: { target: string; legacy: readonly string[] }
   /** Injection points for tests; defaults to production values. */
   reconnectMs?: number
   warn?: (message: string) => void
@@ -147,13 +153,32 @@ export class PushNotifier {
       if (oldest !== undefined) this.seen.delete(oldest)
     }
     const payload: PushPayload = buildPushPayload(trigger.kind, trigger.url, trigger.id)
-    for (const subscription of this.deps.store.all()) {
+    for (const subscription of this.deliveryRows()) {
       const preferences = this.deps.store.getPreferences(subscription.userId)
       if (!preferences.enabled || !preferences[trigger.category]) continue
       void this.deliver(subscription, payload).catch(() => {
         this.warn("push delivery failed")
       })
     }
+  }
+
+  /**
+   * One row per endpoint. After the one-time merge the account id owns the
+   * device: the legacy row is the rollback copy, so it is not a delivery
+   * source (an unsubscribed account row must not come back through it), and
+   * the account's row wins when both keys hold the same endpoint.
+   */
+  private deliveryRows(): PushSubscriptionRecord[] {
+    const merge = this.deps.mergedPrincipal
+    const byEndpoint = new Map<string, PushSubscriptionRecord>()
+    for (const row of this.deps.store.all()) {
+      if (merge?.legacy.includes(row.userId)) continue
+      const existing = byEndpoint.get(row.endpoint)
+      if (!existing || (merge && row.userId === merge.target)) {
+        byEndpoint.set(row.endpoint, row)
+      }
+    }
+    return [...byEndpoint.values()]
   }
 
   private async deliver(subscription: PushSubscriptionRecord, payload: PushPayload): Promise<void> {

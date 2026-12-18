@@ -28,7 +28,7 @@ async function fixture(options: { user?: string; maxPerUser?: number } = {}): Pr
     env: options.user ? { OPENCHAT_USER: options.user } : {},
     companionStore: store,
   })
-  const cookie = await login(server, "secret-password", options.user ?? "owner")
+  const cookie = await login(server)
   return { ...server, store, cookie }
 }
 
@@ -103,7 +103,7 @@ describe("companion routes", () => {
     expect(created).toHaveBeenCalledWith({
       title: "Kai", directory: server.config.WORKSPACE_DIR, agent: "general",
     })
-    expect(server.store.get("owner", record.id)).toEqual(record)
+    expect(server.store.get(server.principal, record.id)).toEqual(record)
     const listed = await json<{ companions: Companion[] }>(
       await server.app.request("/api/companions", { headers: auth(server.cookie) }),
     )
@@ -146,7 +146,7 @@ describe("companion routes", () => {
       method: "PATCH", headers: auth(server.cookie), body: JSON.stringify({}),
     })
     expect(patch.status).toBe(400)
-    expect(server.store.get("owner", record.id)).toEqual(record)
+    expect(server.store.get(server.principal, record.id)).toEqual(record)
   })
 
   it("answers 409 and deletes the session when the per-user cap is reached", async () => {
@@ -159,7 +159,7 @@ describe("companion routes", () => {
       error: { code: "companion_limit" },
     })
     expect(deleted).toHaveBeenCalledTimes(1)
-    expect(server.store.list("owner")).toHaveLength(1)
+    expect(server.store.list(server.principal)).toHaveLength(1)
   })
 
   it("answers 500 and deletes the session when the store write fails", async () => {
@@ -189,7 +189,7 @@ describe("companion routes", () => {
       method: "PATCH", headers: auth(server.cookie), body: JSON.stringify({ petID: "cat-2" }),
     })
     expect(renamed).toHaveBeenCalledTimes(1)
-    expect(server.store.get("owner", record.id)).toMatchObject({ petID: "cat-2" })
+    expect(server.store.get(server.principal, record.id)).toMatchObject({ petID: "cat-2" })
 
     const nicknamed = await server.app.request(`/api/companions/${record.id}`, {
       method: "PATCH", headers: auth(server.cookie), body: JSON.stringify({ petNickname: "Mimi" }),
@@ -199,7 +199,7 @@ describe("companion routes", () => {
     await server.app.request(`/api/companions/${record.id}`, {
       method: "PATCH", headers: auth(server.cookie), body: JSON.stringify({ petNickname: "" }),
     })
-    expect(server.store.get("owner", record.id)?.petNickname).toBe("")
+    expect(server.store.get(server.principal, record.id)?.petNickname).toBe("")
   })
 
   it("deletes the session with the record and treats a missing session as success", async () => {
@@ -211,21 +211,21 @@ describe("companion routes", () => {
     })
     expect(response.status).toBe(200)
     expect(deleted).toHaveBeenCalledWith(record.sessionID)
-    expect(server.store.get("owner", record.id)).toBeUndefined()
+    expect(server.store.get(server.principal, record.id)).toBeUndefined()
 
     const stale = await create(server, "Stale")
     deleted.mockRejectedValueOnce(new BackendError("not_found", "Session is gone"))
     expect((await server.app.request(`/api/companions/${stale.id}`, {
       method: "DELETE", headers: auth(server.cookie),
     })).status).toBe(200)
-    expect(server.store.get("owner", stale.id)).toBeUndefined()
+    expect(server.store.get(server.principal, stale.id)).toBeUndefined()
 
     const blocked = await create(server, "Blocked")
     deleted.mockRejectedValueOnce(new BackendError("unavailable", "Host is down"))
     expect((await server.app.request(`/api/companions/${blocked.id}`, {
       method: "DELETE", headers: auth(server.cookie),
     })).status).toBe(502)
-    expect(server.store.get("owner", blocked.id)).toEqual(blocked)
+    expect(server.store.get(server.principal, blocked.id)).toEqual(blocked)
   })
 
   it("pauses and resumes the long-lived session", async () => {
@@ -256,7 +256,7 @@ describe("companion routes", () => {
     expect(paused).toHaveBeenCalledWith(record.sessionID)
     expect(pauseSchedule.mock.calls.map(([id]) => id)).toEqual(["job-active"])
     expect(frozen.frozenScheduleIDs).toEqual(["job-active"])
-    expect(server.store.get("owner", record.id)?.frozenScheduleIDs).toEqual(["job-active"])
+    expect(server.store.get(server.principal, record.id)?.frozenScheduleIDs).toEqual(["job-active"])
 
     paused.mockClear()
     const resumed = vi.spyOn(server.backend, "resumeSession")
@@ -270,7 +270,7 @@ describe("companion routes", () => {
     expect(resumed).toHaveBeenCalledWith(record.sessionID)
     expect(paused).not.toHaveBeenCalled()
     expect(thawed.frozenScheduleIDs).toEqual([])
-    expect(server.store.get("owner", record.id)?.frozenScheduleIDs).toEqual([])
+    expect(server.store.get(server.principal, record.id)?.frozenScheduleIDs).toEqual([])
   })
 
   it("is idempotent across two freezes and records unique ids", async () => {
@@ -305,7 +305,7 @@ describe("companion routes", () => {
     // no ids to thaw - the owner recovers with /resume and /tasks (doc 55).
     expect(response.status).toBe(500)
     expect(paused).toHaveBeenCalledWith(record.sessionID)
-    expect(server.store.get("owner", record.id)?.frozenScheduleIDs).toBeUndefined()
+    expect(server.store.get(server.principal, record.id)?.frozenScheduleIDs).toBeUndefined()
   })
 
   it("records a schedule deleted while frozen without failing unfreeze", async () => {
@@ -315,13 +315,13 @@ describe("companion routes", () => {
     vi.spyOn(server.backend, "listSchedules").mockResolvedValue([schedule("job-1", "active")])
     vi.spyOn(server.backend, "pauseSchedule").mockImplementation(async () => schedule("job-1", "paused"))
     await post(server, `/api/companions/${record.id}/freeze`)
-    server.store.update("owner", record.id, { frozenScheduleIDs: ["job-1", "job-gone"] })
+    server.store.update(server.principal, record.id, { frozenScheduleIDs: ["job-1", "job-gone"] })
     vi.spyOn(server.backend, "resumeSchedule").mockImplementation(async (id) => {
       if (id === "job-gone") throw new BackendError("not_found", "Schedule is gone")
       return schedule(id, "active")
     })
     expect((await post(server, `/api/companions/${record.id}/unfreeze`)).status).toBe(200)
-    expect(server.store.get("owner", record.id)?.frozenScheduleIDs).toEqual([])
+    expect(server.store.get(server.principal, record.id)?.frozenScheduleIDs).toEqual([])
   })
 
   it("scopes every record route to its owner with a fixed 404", async () => {
@@ -331,7 +331,7 @@ describe("companion routes", () => {
       env: { OPENCHAT_USER: "other" },
       companionStore: owner.store,
     })
-    const otherCookie = await login(other, "secret-password", "other")
+    const otherCookie = await login(other)
     expect(await json<{ companions: Companion[] }>(
       await other.app.request("/api/companions", { headers: auth(otherCookie) }),
     )).toEqual({ companions: [] })
@@ -350,6 +350,6 @@ describe("companion routes", () => {
       expect(response.status).toBe(404)
       expect((await json<{ error: { code: string } }>(response)).error.code).toBe("not_found")
     }
-    expect(owner.store.get("owner", record.id)).toEqual(record)
+    expect(owner.store.get(owner.principal, record.id)).toEqual(record)
   })
 })

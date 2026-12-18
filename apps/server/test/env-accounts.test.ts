@@ -43,4 +43,52 @@ describe("admin email", () => {
       loadEnv({ source: { ...CREDENTIALS, OPENCHAT_USER: "bad user" }, warn: () => {} }),
     ).toThrow(/OPENCHAT_ADMIN_EMAIL/)
   })
+
+  it("does not validate the admin email in Basic mode", () => {
+    // Basic never reads the admin identity; the documented rollback must not
+    // be blocked by a leftover value.
+    const config = loadEnv({
+      source: { ...CREDENTIALS, AUTH_MODE: "basic", OPENCHAT_ADMIN_EMAIL: "not an address" },
+      warn: () => {},
+    })
+    expect(config.AUTH_MODE).toBe("basic")
+  })
+})
+
+describe("account store directory", () => {
+  it("defaults beside the workspace, never inside the agent-shared chats tree", () => {
+    const config = loadEnv({
+      source: { ...CREDENTIALS, WORKSPACE_DIR: "/workspace" },
+      warn: () => {},
+    })
+    expect(config.ACCOUNT_STORE_DIR).toBe("/workspace/.accounts")
+  })
+
+  it("honours ACCOUNT_STORE_DIR", () => {
+    const config = loadEnv({
+      source: { ...CREDENTIALS, ACCOUNT_STORE_DIR: "/accounts" },
+      warn: () => {},
+    })
+    expect(config.ACCOUNT_STORE_DIR).toBe("/accounts")
+  })
+})
+
+describe("legacy account import opt-out", () => {
+  const imported = (value?: string): boolean =>
+    loadEnv({
+      source: value === undefined ? CREDENTIALS : { ...CREDENTIALS, OPENCHAT_ACCOUNTS_IMPORT: value },
+      warn: () => {},
+    }).OPENCHAT_ACCOUNTS_IMPORT
+
+  it("imports by default", () => {
+    expect(imported()).toBe(true)
+    expect(imported("on")).toBe(true)
+    expect(imported("1")).toBe(true)
+  })
+
+  it("is off only for an explicit off value", () => {
+    for (const value of ["off", "OFF", "0", "false", "no"]) {
+      expect(imported(value), value).toBe(false)
+    }
+  })
 })

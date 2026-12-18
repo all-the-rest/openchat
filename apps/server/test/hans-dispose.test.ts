@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from "vitest"
 import { HansBackend } from "@openchat/opencode"
 import { createApp } from "../src/app"
 import { makeConfig } from "./helpers"
+import { testAccountStore } from "./helpers"
 
 describe("HansBackend disposal on app shutdown", () => {
   it("app.stop() aborts the Hans global-events fetch", async () => {
@@ -35,6 +36,7 @@ describe("HansBackend disposal on app shutdown", () => {
       config: makeConfig(),
       backend,
       warn: vi.fn(),
+      accountStore: testAccountStore(),
     })
     try {
       // The fallback observer subscribes at boot, which starts the one

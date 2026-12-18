@@ -9,7 +9,7 @@ import type { EnvConfig } from "../src/env"
 import { authSettings } from "../src/middleware"
 import { createNodeRequestHandler } from "../src/node-adapter"
 import { FixedWindowThrottle } from "../src/throttle"
-import { makeConfig } from "./helpers"
+import { makeConfig, testAccountStore } from "./helpers"
 
 /**
  * Fake node request: a real `Readable` the test pushes into by hand, so a
@@ -108,8 +108,12 @@ export function makeHarness(
   const config = makeConfig(options.env)
   const settings = authSettings(config)
   const loginThrottle = options.throttle ?? new FixedWindowThrottle()
+  const accounts = testAccountStore({
+    email: config.OPENCHAT_ADMIN_EMAIL,
+    passwordHash: config.OPENCHAT_PASSWORD_HASH || undefined,
+  })
   const backend = new FakeBackend({ delayMs: 0, workspace: config.WORKSPACE_DIR })
-  const app = createApp({ config, backend, authSettings: settings, loginThrottle })
+  const app = createApp({ config, backend, authSettings: settings, loginThrottle, accountStore: accounts })
   const fetchSpy = vi.fn(
     async (request: Request, env: { remoteAddress?: string }): Promise<Response> => {
       if (options.fetchImpl) return options.fetchImpl(request)
@@ -119,6 +123,7 @@ export function makeHarness(
   const handler = createNodeRequestHandler({
     config,
     settings,
+    accounts,
     loginThrottle,
     fetch: fetchSpy,
     bufferedBodyConcurrency: options.bufferedBodyConcurrency,
@@ -133,7 +138,7 @@ export async function loginCookie(app: Harness["app"]): Promise<string> {
   const response = await app.request("/api/auth/login", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ user: "owner", password: "secret-password" }),
+    body: JSON.stringify({ user: "owner@localhost", password: "secret-password" }),
   })
   expect(response.status).toBe(200)
   return (response.headers.get("set-cookie") ?? "").split(";")[0] ?? ""

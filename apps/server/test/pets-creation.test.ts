@@ -129,7 +129,7 @@ describe("pet-creation session routes", () => {
 
     const sessions = await server.backend.listSessions()
     const session = sessions.find((entry) => entry.id === creation.sessionID)
-    const directory = petCreationSessionDir(server.dir, "owner", creation.creationID)
+    const directory = petCreationSessionDir(server.dir, server.principal, creation.creationID)
     expect(session?.directory).toBe(directory)
 
     // The session directory contains only this project skill and no other
@@ -147,19 +147,19 @@ describe("pet-creation session routes", () => {
     // Modes: the session tree is owner-only, the skill and the BFF marker 0600.
     expect((await stat(directory)).mode & 0o777).toBe(0o700)
     expect((await stat(skillPath)).mode & 0o777).toBe(0o600)
-    const marker = join(petCreationUserRoot(server.dir, "owner"), `${creation.creationID}.json`)
+    const marker = join(petCreationUserRoot(server.dir, server.principal), `${creation.creationID}.json`)
     expect((await stat(marker)).mode & 0o777).toBe(0o600)
     expect(JSON.parse(await readFile(marker, "utf8"))).toEqual({
       version: 1,
       sessionID: creation.sessionID,
     })
     // The marker write is atomic: no temp file survives beside the record.
-    expect((await readdir(petCreationUserRoot(server.dir, "owner"))).sort()).toEqual(
+    expect((await readdir(petCreationUserRoot(server.dir, server.principal))).sort()).toEqual(
       [creation.creationID, `${creation.creationID}.json`].sort(),
     )
 
     // Starting a session never creates a pet.
-    expect(server.store.list("owner")).toEqual([])
+    expect(server.store.list(server.principal)).toEqual([])
   })
 
   it("keeps ordinary sessions in the shared workspace", async () => {
@@ -174,7 +174,7 @@ describe("pet-creation session routes", () => {
     const normal = await json<SessionInfo>(response)
     expect(normal.directory).toBe(server.config.WORKSPACE_DIR)
     expect(normal.directory).not.toBe(
-      petCreationSessionDir(server.dir, "owner", creation.creationID),
+      petCreationSessionDir(server.dir, server.principal, creation.creationID),
     )
     // The pet skill is not planted into any other session's workspace.
     expect(existsSync(join(normal.directory, ".opencode", "skills", "pet-creation"))).toBe(false)
@@ -183,7 +183,7 @@ describe("pet-creation session routes", () => {
   it("imports the generated sheet and records the creation session", async () => {
     const server = await fixture()
     const creation = await started(server)
-    const directory = petCreationSessionDir(server.dir, "owner", creation.creationID)
+    const directory = petCreationSessionDir(server.dir, server.principal, creation.creationID)
 
     // Nothing to import until the skill wrote the file.
     const missing = await importSheet(server, { creationID: creation.creationID, name: "Mochi" })
@@ -205,10 +205,10 @@ describe("pet-creation session routes", () => {
       creationSessionID: creation.sessionID,
       atlas: { width: 1536, height: 2288, version: 2 },
     })
-    expect(server.store.list("owner")).toEqual([record])
+    expect(server.store.list(server.principal)).toEqual([record])
     // The provenance is persisted, not only returned.
     const persisted = JSON.parse(await readFile(join(server.dir, "pets.json"), "utf8"))
-    expect(persisted.pets.owner[0].creationSessionID).toBe(creation.sessionID)
+    expect(persisted.pets[server.principal][0].creationSessionID).toBe(creation.sessionID)
     // The imported sheet is served like an uploaded one.
     const sheet = await server.app.request(`/api/pets/${record.id}/sheet`, {
       headers: { cookie: server.cookie },
@@ -220,7 +220,7 @@ describe("pet-creation session routes", () => {
     const server = await fixture()
     const creation = await started(server)
     await writeFile(
-      join(petCreationSessionDir(server.dir, "owner", creation.creationID), "pet.png"),
+      join(petCreationSessionDir(server.dir, server.principal, creation.creationID), "pet.png"),
       png({ height: 1872 }),
     )
     const record = await json<PetRecord>(
@@ -233,7 +233,7 @@ describe("pet-creation session routes", () => {
     const server = await fixture({ maxSheetBytes: 1024 })
     const creation = await started(server)
     const path = join(
-      petCreationSessionDir(server.dir, "owner", creation.creationID),
+      petCreationSessionDir(server.dir, server.principal, creation.creationID),
       "pet.png",
     )
 
@@ -249,21 +249,21 @@ describe("pet-creation session routes", () => {
     const oversized = await importSheet(server, { creationID: creation.creationID, name: "M" })
     expect(oversized.status).toBe(413)
     expect(await errorCode(oversized)).toBe("payload_too_large")
-    expect(server.store.list("owner")).toEqual([])
+    expect(server.store.list(server.principal)).toEqual([])
   })
 
   it("scopes creation sessions to their owner", async () => {
     const owner = await fixture()
     const creation = await started(owner)
     await writeFile(
-      join(petCreationSessionDir(owner.dir, "owner", creation.creationID), "pet.png"),
+      join(petCreationSessionDir(owner.dir, owner.principal, creation.creationID), "pet.png"),
       png(),
     )
     const other = makeServer({
       env: { OPENCHAT_USER: "other" },
       petsStore: owner.store,
     })
-    const otherCookie = await login(other, "secret-password", "other")
+    const otherCookie = await login(other)
     const response = await importSheet(
       other,
       { creationID: creation.creationID, name: "Stolen" },
@@ -271,7 +271,7 @@ describe("pet-creation session routes", () => {
     )
     expect(response.status).toBe(404)
     expect(await errorCode(response)).toBe("not_found")
-    expect(owner.store.list("other")).toEqual([])
+    expect(owner.store.list(other.principal)).toEqual([])
   })
 
   it("rejects unknown and malformed creation ids", async () => {
@@ -287,13 +287,13 @@ describe("pet-creation session routes", () => {
       const response = await importSheet(server, body)
       expect([400, 404]).toContain(response.status)
     }
-    expect(server.store.list("owner")).toEqual([])
+    expect(server.store.list(server.principal)).toEqual([])
   })
 
   it("ignores a tampered marker", async () => {
     const server = await fixture()
     const creation = await started(server)
-    const marker = join(petCreationUserRoot(server.dir, "owner"), `${creation.creationID}.json`)
+    const marker = join(petCreationUserRoot(server.dir, server.principal), `${creation.creationID}.json`)
     await writeFile(marker, JSON.stringify({ version: 1, sessionID: "../../escape" }))
     const response = await importSheet(server, { creationID: creation.creationID, name: "M" })
     expect(response.status).toBe(404)
@@ -314,8 +314,8 @@ describe("pet-creation session routes", () => {
   it("reclaims the creation directory, marker and session after an import", async () => {
     const server = await fixture()
     const creation = await started(server)
-    const directory = petCreationSessionDir(server.dir, "owner", creation.creationID)
-    const marker = join(petCreationUserRoot(server.dir, "owner"), `${creation.creationID}.json`)
+    const directory = petCreationSessionDir(server.dir, server.principal, creation.creationID)
+    const marker = join(petCreationUserRoot(server.dir, server.principal), `${creation.creationID}.json`)
     await writeFile(join(directory, "pet.png"), png())
 
     expect((await importSheet(server, { creationID: creation.creationID, name: "Mochi" })).status).toBe(201)
@@ -328,8 +328,8 @@ describe("pet-creation session routes", () => {
   it("dismisses a pending creation and its session, owner-scoped", async () => {
     const server = await fixture()
     const creation = await started(server)
-    const directory = petCreationSessionDir(server.dir, "owner", creation.creationID)
-    const marker = join(petCreationUserRoot(server.dir, "owner"), `${creation.creationID}.json`)
+    const directory = petCreationSessionDir(server.dir, server.principal, creation.creationID)
+    const marker = join(petCreationUserRoot(server.dir, server.principal), `${creation.creationID}.json`)
     const dismiss = (target: TestServer, cookie: string) =>
       target.app.request(`/api/pets/creation-sessions/${creation.creationID}`, {
         method: "DELETE",
@@ -338,7 +338,7 @@ describe("pet-creation session routes", () => {
       })
 
     const other = makeServer({ env: { OPENCHAT_USER: "other" }, petsStore: server.store })
-    const otherCookie = await login(other, "secret-password", "other")
+    const otherCookie = await login(other)
     expect((await dismiss(other, otherCookie)).status).toBe(404)
     expect(existsSync(directory)).toBe(true)
 
@@ -357,7 +357,7 @@ describe("pet-creation session routes", () => {
     // The skill alone fits; a large generated sheet in the pending area does
     // not, so another session is refused until it is imported or dismissed.
     await writeFile(
-      join(petCreationSessionDir(server.dir, "owner", creation.creationID), "pet.png"),
+      join(petCreationSessionDir(server.dir, server.principal, creation.creationID), "pet.png"),
       Buffer.alloc(8192),
     )
     const response = await start(server)

@@ -110,7 +110,7 @@ test("an unauthenticated deep link returns to /settings/notifications after logi
   await stubPush(page)
   await page.goto("/settings/notifications")
   await expect(page).toHaveURL(/\/login$/)
-  await page.getByTestId("login-user").fill("owner")
+  await page.getByTestId("login-email").fill("owner@localhost")
   await page.getByTestId("login-password").fill("test-password")
   await page.getByTestId("login-submit").click()
   await expect(page).toHaveURL(/\/settings\/notifications$/)

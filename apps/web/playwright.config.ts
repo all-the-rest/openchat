@@ -32,7 +32,13 @@ import { PWA_ORIGIN, PWA_PORT } from "./e2e/pwa-fixture"
 
 const WEB_DIR = dirname(fileURLToPath(import.meta.url))
 const REPO_ROOT = join(WEB_DIR, "..", "..")
-const WORKSPACE_DIR = mkdtempSync(join(tmpdir(), "openchat-e2e-"))
+// Every BFF bootstraps the account store and (once) merges legacy principals
+// in its workspace. Parallel servers pointed at one directory would race those
+// writes, so each stack below gets its own.
+function stackWorkspace(name: string): string {
+  return mkdtempSync(join(tmpdir(), `openchat-e2e-${name}-`))
+}
+const WORKSPACE_DIR = stackWorkspace("main")
 // The memory spec seeds facts through the internal route, so the main BFF
 // gets a fixed test token and its own throwaway store directory.
 const MEMORY_DATA_DIR = mkdtempSync(join(tmpdir(), "openchat-e2e-memory-"))
@@ -147,7 +153,7 @@ export default defineConfig({
         BACKEND_MODE: "fake",
         OPENCHAT_PASSWORD: "test-password",
         SESSION_SECRET: "test-secret",
-        WORKSPACE_DIR,
+        WORKSPACE_DIR: stackWorkspace("host-status"),
         OPENCODE_PASSWORD: "unused-in-fake-mode",
       },
     },
@@ -173,7 +179,7 @@ export default defineConfig({
         FAKE_MODELS: "off",
         OPENCHAT_PASSWORD: "test-password",
         SESSION_SECRET: "test-secret",
-        WORKSPACE_DIR,
+        WORKSPACE_DIR: stackWorkspace("onboarding"),
       },
     },
     {
@@ -198,7 +204,7 @@ export default defineConfig({
         BACKEND_MODE: "fake",
         OPENCHAT_PASSWORD: "test-password",
         SESSION_SECRET: "test-secret",
-        WORKSPACE_DIR,
+        WORKSPACE_DIR: stackWorkspace("pwa"),
       },
     },
     {
@@ -214,7 +220,7 @@ export default defineConfig({
         BACKEND_MODE: "fake",
         OPENCHAT_PASSWORD: "test-password",
         SESSION_SECRET: "test-secret",
-        WORKSPACE_DIR,
+        WORKSPACE_DIR: stackWorkspace("local-stt"),
         STT_MODEL_DIR: LOCAL_STT_MODEL_DIR,
       },
     },

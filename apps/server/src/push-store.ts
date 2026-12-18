@@ -7,7 +7,7 @@
  * can map accounts without a data migration; dedupe is by user + endpoint.
  */
 import { randomUUID } from "node:crypto"
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type {
   PushPreferences,
@@ -51,12 +51,28 @@ export interface PushStoreOptions {
 }
 
 export interface PushStore {
+  /**
+   * Set when an existing store file could not be read or parsed. The store
+   * still starts empty (a bad record must not wedge push), but the principal
+   * migration refuses to write its marker over unreadable legacy data.
+   */
+  readonly loadError?: string
   list(user: string): PushSubscriptionRecord[]
   all(): PushSubscriptionRecord[]
   upsert(user: string, input: PushSubscriptionInput): PushSubscriptionRecord
   remove(user: string, endpoint: string): boolean
   /** Delete-all (#109): drop one user's subscriptions and preferences. */
   clearUser(user: string): number
+  /**
+   * Merges one principal's subscriptions and preferences into another
+   * (#94 slice B: the legacy `OPENCHAT_USER` rows follow the first admin's
+   * id without leaving their own key). Subscriptions are matched by endpoint
+   * and the per-user cap is enforced: the target never exceeds it, and rows
+   * that do not fit stay under `from`. Preferences are copied only when the
+   * target has none; an existing target record wins and the legacy record
+   * stays readable under `from` (a rollback keeps its settings).
+   */
+  merge(from: string, to: string): number
   getPreferences(user: string): PushPreferences
   setPreferences(user: string, preferences: PushPreferences): PushPreferences
 }
@@ -66,33 +82,41 @@ export function createPushStore(options: PushStoreOptions): PushStore {
   const now = options.now ?? (() => new Date())
   const maxPerUser = options.maxPerUser ?? DEFAULT_MAX_PUSH_SUBSCRIPTIONS_PER_USER
   // A corrupt file starts empty: a bad record must never wedge subscriptions,
-  // and the next valid write replaces the file wholesale.
+  // and the next valid write replaces the file wholesale. The failure is still
+  // recorded so a one-time data migration does not mistake it for "no rows".
   let state: Persisted = empty()
-  if (existsSync(path)) {
-    try {
-      const parsed = JSON.parse(readFileSync(path, "utf8")) as Persisted
-      if (parsed && Array.isArray(parsed.subscriptions)) {
-        state = {
-          version: 1,
-          preferences: Object.fromEntries(
-            Object.entries(parsed.preferences ?? {})
-              .filter(([, value]) => value !== null && typeof value === "object")
-              .map(([user, value]) => {
-                const source = value as Partial<PushPreferences>
-                return [user, {
-                  enabled: source.enabled === true,
-                  turns: source.turns !== false,
-                  automations: source.automations !== false,
-                  permissions: source.permissions !== false,
-                } satisfies PushPreferences]
-              }),
-          ),
-          subscriptions: parsed.subscriptions.filter(
-            (row) => row && typeof row.endpoint === "string" && typeof row.userId === "string",
-          ),
-        }
-      }
-    } catch {
+  let loadError: string | undefined
+  // Read first, classify after: `existsSync` answers false for EACCES on the
+  // containing directory, which would silently look like an empty store.
+  try {
+    const parsed = JSON.parse(readFileSync(path, "utf8")) as Persisted
+    if (!parsed || !Array.isArray(parsed.subscriptions)) {
+      throw new Error("unexpected store shape")
+    }
+    state = {
+      version: 1,
+      preferences: Object.fromEntries(
+        Object.entries(parsed.preferences ?? {})
+          .filter(([, value]) => value !== null && typeof value === "object")
+          .map(([user, value]) => {
+            const source = value as Partial<PushPreferences>
+            return [user, {
+              enabled: source.enabled === true,
+              turns: source.turns !== false,
+              automations: source.automations !== false,
+              permissions: source.permissions !== false,
+            } satisfies PushPreferences]
+          }),
+      ),
+      subscriptions: parsed.subscriptions.filter(
+        (row) => row && typeof row.endpoint === "string" && typeof row.userId === "string",
+      ),
+    }
+  } catch (error) {
+    // ENOENT is the only "empty store" case; a permission, I/O or parse error
+    // is reported so a one-time data migration does not mistake it for "no rows".
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      loadError = PUSH_STORE_FILE
       state = empty()
     }
   }
@@ -108,6 +132,7 @@ export function createPushStore(options: PushStoreOptions): PushStore {
   }
 
   return {
+    loadError,
     list: (user) =>
       state.subscriptions
         .filter((row) => row.userId === user)
@@ -178,6 +203,36 @@ export function createPushStore(options: PushStoreOptions): PushStore {
       persist(next)
       state = next
       return removed
+    },
+    merge: (from, to) => {
+      if (!from || !to || from === to) return 0
+      const target = state.subscriptions.filter((row) => row.userId === to)
+      const known = new Set(target.map((row) => row.endpoint))
+      const room = Math.max(0, maxPerUser - target.length)
+      // Deterministic under a cap: the oldest devices migrate first.
+      const copied = state.subscriptions
+        .filter((row) => row.userId === from && !known.has(row.endpoint))
+        .sort((a, b) => a.createdAt.localeCompare(b.createdAt))
+        .slice(0, room)
+      const preferences = { ...state.preferences }
+      // Target precedence keeps a setting the admin changed from being
+      // re-applied; the legacy record is not deleted, so a rollback or
+      // Basic-mode boot still reads it.
+      if (from in preferences && !(to in preferences)) {
+        preferences[to] = preferences[from] as PushPreferences
+      }
+      if (copied.length === 0 && preferences[to] === state.preferences[to]) return 0
+      const next = {
+        ...state,
+        preferences,
+        subscriptions: [
+          ...state.subscriptions,
+          ...copied.map((row) => ({ ...row, userId: to })),
+        ],
+      }
+      persist(next)
+      state = next
+      return copied.length
     },
     getPreferences: (user) =>
       copyPreferences({ ...DEFAULT_PUSH_PREFERENCES, ...(state.preferences[user] ?? {}) }),

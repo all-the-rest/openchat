@@ -91,12 +91,15 @@ make_stack() {
     "$root/stack/disks/workspace/chats" \
     "$root/stack/disks/memory" \
     "$root/stack/disks/hans-data" \
+    "$root/stack/accounts" \
     "$root/stack/releases/20261118T120000Z"
   printf 'OPENCHAT_USER=owner\nSESSION_SECRET=SENTINEL_SECRET_VALUE\n' > "$root/stack/.env"
   chmod 600 "$root/stack/.env"
   printf '# artifact\n' > "$root/stack/disks/artifacts/doc.md"
   printf 'hello chat\n' > "$root/stack/disks/workspace/chats/message.txt"
   printf '{"id":"f1"}\n' > "$root/stack/disks/memory/facts.jsonl"
+  printf '{"version":1,"users":[]}\n' > "$root/stack/accounts/accounts.json"
+  printf '{"version":1,"merges":[]}\n' > "$root/stack/accounts/principal-migration.json"
   printf 'hans-data\n' > "$root/stack/disks/hans-data/.openchat-disk"
   printf '{"mcp":{"servers":[{"auth":{"value":"SENTINEL_HANS_SECRET"}}]}}\n' \
     > "$root/stack/disks/hans-data/hans.json"
@@ -107,7 +110,8 @@ make_stack() {
 }
 
 backup_in() {
-  bash "$BACKUP" --stack-dir "$1/stack" --out-dir "$1/out" "${@:2}"
+  bash "$BACKUP" --stack-dir "$1/stack" --out-dir "$1/out" \
+    --accounts-dir "$1/stack/accounts" "${@:2}"
 }
 
 # A fake binary stub: stub PATH_DIR NAME BODY [SHEBANG]

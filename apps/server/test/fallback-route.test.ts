@@ -9,7 +9,10 @@ import type { AppEnv } from "../src/app"
 import { createApp } from "../src/app"
 import { registerFallbackRoute } from "../src/fallback-route"
 import { UsageLedger } from "../src/usage-ledger"
-import { json, login, makeConfig } from "./helpers"
+import { json, login, makeConfig, testAccountStore } from "./helpers"
+
+/** One throwaway admin for every app in this file; login needs an account store. */
+const accounts = testAccountStore()
 
 const dirs: string[] = []
 
@@ -37,7 +40,7 @@ describe("GET /api/fallback", () => {
     const config = makeConfig()
     const backend = new FakeBackend({ workspace: config.WORKSPACE_DIR })
     const ledger = new UsageLedger({ directory: await directory() })
-    const app = createApp({ config, backend, usageLedger: ledger })
+    const app = createApp({ accountStore: accounts, config, backend, usageLedger: ledger })
     const cookie = await login({ app, backend, config })
 
     expect(await readFallback(app, cookie)).toEqual({
@@ -60,7 +63,7 @@ describe("GET /api/fallback", () => {
     })
     const backend = new FakeBackend({ workspace: config.WORKSPACE_DIR })
     const ledger = new UsageLedger({ directory: await directory() })
-    const app = createApp({ config, backend, usageLedger: ledger })
+    const app = createApp({ accountStore: accounts, config, backend, usageLedger: ledger })
     const cookie = await login({ app, backend, config })
 
     const body = await readFallback(app, cookie)
@@ -93,7 +96,7 @@ describe("GET /api/fallback", () => {
     const backend = new FakeBackend({ workspace: config.WORKSPACE_DIR })
     const ledger = new UsageLedger({ directory: await directory() })
     const warn = vi.fn()
-    const app = createApp({ config, backend, usageLedger: ledger, warn })
+    const app = createApp({ accountStore: accounts, config, backend, usageLedger: ledger, warn })
     const cookie = await login({ app, backend, config })
 
     const body = await readFallback(app, cookie)
@@ -118,7 +121,7 @@ describe("GET /api/fallback", () => {
     const config = makeConfig({ FALLBACK_CHAIN_JSON: raw })
     const backend = new FakeBackend({ workspace: config.WORKSPACE_DIR })
     const ledger = new UsageLedger({ directory: await directory() })
-    const app = createApp({ config, backend, usageLedger: ledger, warn: vi.fn() })
+    const app = createApp({ accountStore: accounts, config, backend, usageLedger: ledger, warn: vi.fn() })
     const cookie = await login({ app, backend, config })
 
     const body = await readFallback(app, cookie)
@@ -163,7 +166,7 @@ describe("GET /api/fallback", () => {
       costMicros: 0,
       isFree: true,
     })
-    const app = createApp({ config, backend, usageLedger: ledger })
+    const app = createApp({ accountStore: accounts, config, backend, usageLedger: ledger })
     const cookie = await login({ app, backend, config })
 
     const body = await readFallback(app, cookie)

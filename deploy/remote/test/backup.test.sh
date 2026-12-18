@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 #
 # Behaviour of deploy/remote/backup.sh against a temporary Hans stack:
-# dry-run writes nothing, the archive holds the five sources, the Hans disk is
+# dry-run writes nothing, the archive holds the six sources (including the
+# BFF-only account volume), the Hans disk is
 # .env-grade (0600, no secret value in the manifest), checksums are verified (and
 # a mismatch is caught), retention keeps N and only deletes its own files,
 # symlinks are not followed, and restore-check leaves live data alone.
@@ -21,6 +22,7 @@ test_dry_run_writes_nothing() {
   assert_contains "$OUTPUT" "would: include hans-data" "dry run"
   assert_contains "$OUTPUT" "would: include workspace" "dry run"
   assert_contains "$OUTPUT" "would: include memory" "dry run"
+  assert_contains "$OUTPUT" "would: include accounts" "dry run"
   assert_missing "$root/out"
   ok "dry run prints the plan and creates nothing"
 }
@@ -38,7 +40,8 @@ test_archive_contents_and_manifest() {
 
   listing=$(tar -tzf "$archive")
   for entry in manifest.txt checksums.sha256 .env hans-data/hans.json \
-      artifacts/doc.md workspace/chats/message.txt memory/facts.jsonl; do
+      artifacts/doc.md workspace/chats/message.txt memory/facts.jsonl \
+      accounts/accounts.json accounts/principal-migration.json; do
     assert_contains "$listing" "$entry" "archive listing"
   done
   assert_not_contains "$listing" "opencode-config" "archive listing"
@@ -59,6 +62,7 @@ test_archive_contents_and_manifest() {
   assert_contains "$manifest" "kind" "manifest"
   assert_contains "$manifest" "hans-data" "manifest"
   assert_contains "$manifest" "workspace" "manifest"
+  assert_contains "$manifest" "accounts" "manifest"
   stack_real=$(cd "$root/stack" && pwd -P)
   assert_contains "$manifest" "$stack_real/.env (mode 600)" "manifest"
   assert_not_contains "$manifest" "SENTINEL_SECRET_VALUE" "manifest"
@@ -75,7 +79,7 @@ test_archive_contents_and_manifest() {
   assert_not_contains "$OUTPUT" "SENTINEL_HANS_SECRET" "restore-check output"
   after=$(cd "$root/stack" && find . -type f -exec cksum {} + | LC_ALL=C sort)
   assert_eq "$after" "$before" "stack tree after restore-check"
-  ok "archive holds the five sources, 0600 secrets, a secret-free manifest; restore-check verifies it untouched"
+  ok "archive holds the six sources, 0600 secrets, a secret-free manifest; restore-check verifies it untouched"
 }
 
 test_checksum_mismatch_is_detected() {
@@ -126,6 +130,32 @@ test_retention_keeps_n_and_spares_foreign_files() {
   assert_missing "$root/out/openchat-backup-20261118T120002Z.tar.gz"
   assert_missing "$root/out/openchat-backup-20261118T120002Z.tar.gz.sha256"
   ok "retention keeps 2, removes older sidecars and spares foreign files"
+}
+
+test_resolves_the_accounts_volume() {
+  local root bin log archive listing; root=$(new_dir)
+  make_stack "$root"
+  bin="$root/bin"
+  log="$root/docker.log"
+  : > "$log"
+  stub_bin "$bin" docker '
+printf "docker %s\n" "$*" >> "$FAKE_LOG"
+if [ "$1" = volume ] && [ "$2" = inspect ]; then
+  printf "%s\n" "$FAKE_MOUNTPOINT"
+  exit 0
+fi
+exit 1
+'
+  run_capture env PATH="$bin:$PATH" FAKE_LOG="$log" \
+    FAKE_MOUNTPOINT="$root/stack/accounts" \
+    bash "$BACKUP" --stack-dir "$root/stack" --out-dir "$root/out" --stamp 20261118T120000Z
+  [ "$RUN_STATUS" -eq 0 ] ||
+    fail "backup without --accounts-dir exited $RUN_STATUS: $OUTPUT"
+  assert_contains "$(cat "$log")" "volume inspect openchat_accounts" "docker log"
+  archive="$root/out/openchat-backup-20261118T120000Z.tar.gz"
+  listing=$(tar -tzf "$archive")
+  assert_contains "$listing" "accounts/accounts.json" "archive listing"
+  ok "the accounts volume is resolved by name when no directory is given"
 }
 
 test_refuses_missing_or_symlinked_source() {
@@ -216,6 +246,7 @@ file_mode() {
 
 test_dry_run_writes_nothing
 test_archive_contents_and_manifest
+test_resolves_the_accounts_volume
 test_checksum_mismatch_is_detected
 test_retention_keeps_n_and_spares_foreign_files
 test_refuses_missing_or_symlinked_source

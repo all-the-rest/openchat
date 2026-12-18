@@ -11,7 +11,7 @@ import { createPetsStore, PETS_DIR_NAME } from "../src/pets-store"
 import type { PetsStore } from "../src/pets-store"
 import { createPushStore, PUSH_DIR_NAME } from "../src/push-store"
 import type { TestServer } from "./helpers"
-import { json, login, makeServer } from "./helpers"
+import { basicHeader, json, login, makeServer, TEST_PASSWORD_HASH } from "./helpers"
 import type { TestServerOptions } from "./helpers"
 
 const dirs: string[] = []
@@ -26,6 +26,7 @@ async function tempDir(prefix: string): Promise<string> {
 }
 
 interface Ctx {
+  principal: string
   server: TestServer
   cookie: string
   workspace: string
@@ -37,7 +38,10 @@ interface Ctx {
   warn: ReturnType<typeof vi.fn>
 }
 
-async function setup(options: Partial<TestServerOptions> = {}): Promise<Ctx> {
+async function setup(
+  options: Partial<TestServerOptions> = {},
+  basic = false,
+): Promise<Ctx> {
   const workspace = await tempDir("openchat-delete-workspace-")
   const memoryDir = await tempDir("openchat-delete-memory-")
   const artifactsDir = await tempDir("openchat-delete-artifacts-")
@@ -64,7 +68,8 @@ async function setup(options: Partial<TestServerOptions> = {}): Promise<Ctx> {
   })
   return {
     server,
-    cookie: await login(server),
+    cookie: basic ? "" : await login(server),
+    principal: server.principal,
     workspace,
     artifactsDir,
     memoryDir,
@@ -82,6 +87,14 @@ function deletion(server: TestServer, cookie: string, body: unknown, authorized 
       ...(authorized ? { cookie } : {}),
       "content-type": "application/json",
     },
+    body: JSON.stringify(body),
+  })
+}
+
+function deleteAs(server: TestServer, headers: Record<string, string>, body: unknown) {
+  return server.app.request("/api/data/delete", {
+    method: "POST",
+    headers: { ...headers, "content-type": "application/json" },
     body: JSON.stringify(body),
   })
 }
@@ -105,17 +118,17 @@ async function seedData(ctx: Ctx, sessions = 2): Promise<void> {
       })
     }
   }
-  ctx.companionStore.create("owner", {
+  ctx.companionStore.create(ctx.principal, {
     agentID: "general",
     sessionID: "companion-session",
     displayName: "Kai",
   })
-  ctx.petsStore.create("owner", {
+  ctx.petsStore.create(ctx.principal, {
     name: "Mochi",
     atlas: { width: 1536, height: 2288, version: 2 },
   }, Buffer.from("sheet-bytes"))
-  ctx.pushStore.upsert("owner", subscription("https://push.example/owner"))
-  ctx.pushStore.setPreferences("owner", {
+  ctx.pushStore.upsert(ctx.principal, subscription("https://push.example/owner"))
+  ctx.pushStore.setPreferences(ctx.principal, {
     enabled: true, turns: true, automations: false, permissions: true,
   })
   createMemoryStore({ dir: ctx.memoryDir }).write(
@@ -151,7 +164,7 @@ describe("POST /api/data/delete", () => {
     }
     // Nothing was touched by any refusal.
     expect(await ctx.server.backend.listSessions()).toHaveLength(2)
-    expect(ctx.companionStore.list("owner")).toHaveLength(1)
+    expect(ctx.companionStore.list(ctx.principal)).toHaveLength(1)
     expect(await readdir(join(ctx.workspace, "chats"))).not.toEqual([])
     expect(ctx.warn).not.toHaveBeenCalled()
   })
@@ -173,9 +186,9 @@ describe("POST /api/data/delete", () => {
       failed: [],
     })
     expect(await ctx.server.backend.listSessions()).toEqual([])
-    expect(ctx.companionStore.list("owner")).toEqual([])
-    expect(ctx.pushStore.list("owner")).toEqual([])
-    expect(ctx.pushStore.getPreferences("owner").enabled).toBe(false)
+    expect(ctx.companionStore.list(ctx.principal)).toEqual([])
+    expect(ctx.pushStore.list(ctx.principal)).toEqual([])
+    expect(ctx.pushStore.getPreferences(ctx.principal).enabled).toBe(false)
     expect(createMemoryStore({ dir: ctx.memoryDir }).facts()).toEqual([])
     expect(await new ArtifactStore({ dir: ctx.artifactsDir }).listAll()).toEqual([])
     expect(await readdir(join(ctx.workspace, "chats"))).toEqual([
@@ -246,6 +259,66 @@ describe("POST /api/data/delete", () => {
     expect(ctx.pushStore.getPreferences("other")).toEqual({
       enabled: true, turns: false, automations: false, permissions: false,
     })
+  })
+
+  it("clears the merged legacy principal for the merge target without double counting", async () => {
+    const ctx = await setup({ principalMerge: true })
+    const legacy = ctx.server.config.OPENCHAT_USER
+    expect(legacy).not.toBe(ctx.principal)
+    ctx.companionStore.create(legacy, {
+      agentID: "general", sessionID: "legacy-session", displayName: "Old",
+    })
+    ctx.petsStore.create(legacy, {
+      name: "Old pet",
+      atlas: { width: 1536, height: 1872, version: 1 },
+    }, Buffer.from("legacy-sheet"))
+    ctx.pushStore.upsert(legacy, subscription("https://push.example/legacy"))
+    // The one-time boot merge copies them under the admin id.
+    ctx.companionStore.merge(legacy, ctx.principal)
+    ctx.petsStore.merge(legacy, ctx.principal)
+    ctx.pushStore.merge(legacy, ctx.principal)
+
+    const response = await deletion(ctx.server, ctx.cookie, { confirm: "DELETE" })
+    expect(response.status).toBe(200)
+    const body = await json<DeleteAllDataResponse>(response)
+    // One logical row exists under both keys: it is counted once.
+    expect(body.deleted).toMatchObject({ companions: 1, pets: 1, push: 1 })
+    expect(ctx.companionStore.list(legacy)).toEqual([])
+    expect(ctx.petsStore.list(legacy)).toEqual([])
+    expect(ctx.pushStore.list(legacy)).toEqual([])
+  })
+
+  it("leaves the legacy principal for another account's delete-all", async () => {
+    const ctx = await setup({ principalMerge: true })
+    const legacy = ctx.server.config.OPENCHAT_USER
+    ctx.server.accounts.createUser({
+      email: "second@localhost",
+      passwordHash: TEST_PASSWORD_HASH,
+    })
+    const second = await login(ctx.server, "secret-password", "second@localhost")
+    ctx.pushStore.upsert(legacy, subscription("https://push.example/legacy"))
+
+    const response = await deletion(ctx.server, second, { confirm: "DELETE" })
+    expect(response.status).toBe(200)
+    // Only the merge target may destroy the rollback copy.
+    expect(ctx.pushStore.list(legacy)).toHaveLength(1)
+  })
+
+  it("clears both keys of the same human in Basic mode", async () => {
+    const ctx = await setup({ env: { AUTH_MODE: "basic" }, principalMerge: true }, true)
+    const legacy = ctx.server.config.OPENCHAT_USER
+    expect(legacy).not.toBe(ctx.principal)
+    ctx.pushStore.upsert(legacy, subscription("https://push.example/legacy"))
+    ctx.pushStore.merge(legacy, ctx.principal)
+
+    const response = await deleteAs(ctx.server, { authorization: basicHeader() }, {
+      confirm: "DELETE",
+    })
+    expect(response.status).toBe(200)
+    const body = await json<DeleteAllDataResponse>(response)
+    expect(body.deleted).toMatchObject({ push: 1 })
+    expect(ctx.pushStore.list(legacy)).toEqual([])
+    expect(ctx.pushStore.list(ctx.principal)).toEqual([])
   })
 
   it("rate limits repeated accepted attempts per address", async () => {

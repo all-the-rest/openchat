@@ -196,6 +196,7 @@ export interface SearchResponse {
 }
 
 export interface LoginResponse {
+  /** Visible identity: the account email in session mode, the env user in basic mode. */
   user: string
 }
 

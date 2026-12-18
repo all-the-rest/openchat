@@ -128,7 +128,10 @@ describe("memory prune apply (#102)", () => {
     // Plain prune leaves a deleted tombstone for the pruned id.
     expect(listed.facts.find((fact) => fact.id === old)?.status).toBe("deleted")
     const pruneAudit = listed.audit.filter((entry) => entry.action === "prune").at(-1)
-    expect(pruneAudit).toMatchObject({ actor: "owner", reason: "pruned 1 fact(s)" })
+    expect(pruneAudit).toMatchObject({
+      actor: server.accounts.users()[0]?.email,
+      reason: "pruned 1 fact(s)",
+    })
     expect(pruneAudit?.ids).toContain(old)
   })
 

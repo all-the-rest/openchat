@@ -1,24 +1,28 @@
-# 19 — Login: username, password and the bcrypt takeover path
+# 19 — Login: email, password and the bcrypt takeover path
 
-**Status:** 2026-11-18. Files: `packages/contracts/src/index.ts`
-(`loginRequestSchema`), `apps/server/src/auth.ts` (`verifyCredentials`),
-`apps/server/src/env-auth.ts`, `apps/server/src/routes.ts`,
+**Status:** 2026-12-18, #94 slice B. Files: `packages/contracts/src/index.ts`
+(`loginRequestSchema`), `apps/server/src/auth.ts` (session and Basic
+verification), `apps/server/src/auth-routes.ts` (login/me/logout),
+`apps/server/src/account-store.ts` (credential check), `apps/server/src/env-auth.ts`,
 `apps/web/src/pages/LoginPage.tsx`, `apps/web/src/auth/provider.tsx`.
 Deployment values live in [`14-deployment.md`](14-deployment.md) and stay
 owned there; this note covers the rule and the rotation story.
 
-## Why a username too
+## Why an email too
 
 The predecessor stack on the same host already asks for a user and a password,
 and its edge gate carries both. A login that accepts only a password would
 silently drop half of the credential pair during a takeover: two people sharing
-one password, or a typo in the username, would still authenticate. OpenChat is
-single-user, so the username is not a user directory — it is the identity the
-session is minted for and the first half of the check.
+one password, or a typo in the user, would still authenticate. The login name is
+the account email: the BFF looks it up in `accounts.json`, and neither the
+response nor its timing confirms whether an address exists. It is the first
+half of the check. The form labels it `Email` and sends whatever is typed
+(the server is the authority; Basic-mode deployments log in with
+`OPENCHAT_USER`, which is not an address).
 
 | Field | Bounds | Client |
 | --- | --- | --- |
-| `user` | 1–64 characters | visible label, `autocomplete="username"` |
+| `user` | 1–254 characters (the email) | visible `Email` label, `type="email"`, `autocomplete="username"` |
 | `password` | 1–256 characters | unchanged password field |
 
 Both are required by `loginRequestSchema`; a body without either answers 400
@@ -26,20 +30,28 @@ before the throttle or the password work runs.
 
 ## Verification
 
-`verifyCredentials(user, password, settings)` checks the username
-constant-time against `OPENCHAT_USER` and the password against exactly one
-source. The username result is **not** used to skip the password work: both
-checks always run and are combined at the end, so an unknown username costs the
-same bcrypt round as a known one with a wrong password. The route still records
-one failure per address in the existing fixed-window throttle (10 failures per
-minute), and a success clears the bucket. The 401 body is the same for a wrong
-username and a wrong password: neither half is confirmed.
+In session mode `AccountStore.verifyPassword(email, password)` normalizes the
+email and always runs one bcrypt compare. For an unknown email it compares
+against an existing stored hash (or a fixed cost-12 dummy when the store is
+empty), so an unknown address costs the same round as a known one with a wrong
+password. A disabled account answers `null` even with the right password. The
+401 body is the same for a wrong password, an unknown email and a disabled
+account: none of them is confirmed.
 
-Two password sources exist:
+The route records one failure per client address and one per account in
+fixed-window throttles (10 failures per minute each); a success clears both
+buckets. A concurrency gate caps simultaneous bcrypt runs so a burst cannot
+stall the single-threaded BFF.
+
+In Basic mode (`AUTH_MODE=basic`) the environment credential is still checked
+on every request: `OPENCHAT_USER` constant-time and the password against exactly
+one source. That path never reads the account store.
+
+Two environment password sources exist for bootstrap and Basic mode:
 
 | `OPENCHAT_PASSWORD` | `OPENCHAT_PASSWORD_HASH` | Result |
 | --- | --- | --- |
-| set | empty | constant-time plaintext compare (the original path) |
+| set | empty | constant-time plaintext compare (Basic mode), or bcrypt bootstrap hash |
 | empty | set | bcrypt compare (`$2a$`, `$2b$`, `$2y$`) |
 | set | set | startup error: one source must win, and neither may silently |
 | empty | empty | startup error: no credential at all |
@@ -48,8 +60,8 @@ The hash is validated at boot (prefix, cost 04–31, 60 characters), so a typo i
 a boot failure rather than a login that can never succeed. Verification uses
 `bcryptjs` (MIT, pure JavaScript, no postinstall or native toolchain), which
 also reads hashes produced by other stacks — including the predecessor's
-`$2a$14$…` value — without the plaintext. `AUTH_MODE=basic` is unchanged and
-still needs the plaintext pair; a hash with basic auth is refused at boot.
+`$2a$14$…` value — without the plaintext. `AUTH_MODE=basic` still needs the
+plaintext pair; a hash with basic auth is refused at boot.
 
 ## Docker Compose and the `$` in credentials
 
@@ -68,11 +80,18 @@ loudly instead of silently accepting no login.
 
 ## Rotation
 
-- **New password or hash:** replace the environment value and restart. Sessions
-  are signed with `SESSION_SECRET` and carry only the username and expiry, so
-  existing sessions stay valid.
-- **Rename `OPENCHAT_USER`:** every existing session becomes invalid because
-  cookie validation also compares the username.
+- **Account password:** change it through the app (account route, slice C).
+  The store writes the new hash and bumps that account's `sessionEpoch`, so
+  only that account's cookies are invalidated. The environment value is not
+  consulted again in session mode.
+- **Environment password or hash:** replace it and restart. It is the
+  bootstrap credential only: a fresh store seeds the first admin from it, an
+  existing account is never rewritten. Use it for Basic mode, where it is the
+  login credential on every request.
+- **`OPENCHAT_ADMIN_EMAIL`:** names the bootstrap login identity. Changing it
+  after the first boot does not rename the stored account.
+- **Disable an account:** `disable` sets `disabledAt` and bumps the epoch; its
+  cookies die on the next request.
 - **Invalidate every session now:** rotate `SESSION_SECRET`. All cookies fail
   signature verification at once; no per-session store exists to purge.
 

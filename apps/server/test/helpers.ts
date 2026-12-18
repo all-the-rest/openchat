@@ -1,4 +1,9 @@
 import type { Hono } from "hono"
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { hashSync } from "bcryptjs"
+import { afterEach } from "vitest"
 import type {
   BackgroundJob,
   EventEnvelope,
@@ -9,6 +14,8 @@ import type {
 import { FakeBackend } from "@openchat/opencode"
 import { createApp } from "../src/app"
 import type { AppEnv } from "../src/app"
+import { createAccountStore } from "../src/account-store"
+import type { AccountStore } from "../src/account-store"
 import type { CredentialVerifier } from "../src/auth"
 import type { ArtifactStore } from "../src/artifacts-store"
 import type { ChatFilesStore } from "../src/chat-files-store"
@@ -23,10 +30,71 @@ import type { EnvConfig } from "../src/env"
 import { createMemoryStore } from "../src/memory-store"
 import type { FixedWindowThrottle, VerificationGate } from "../src/throttle"
 
+/**
+ * bcrypt cost 4 digest of `secret-password` (the same vector `auth.test.ts`
+ * pins). Tests use a low cost so a login stays fast; production bootstraps at
+ * cost 12.
+ */
+export const TEST_PASSWORD_HASH =
+  "$2a$04$Yq4Me9RVGpnS4XyTf0tQPuN/p6CYrC22mxsDjzEp9Tpg3m6Qrlbpq"
+
+/** Test admin identity derived from the default `OPENCHAT_USER=owner`. */
+export const TEST_ADMIN_EMAIL = "owner@localhost"
+
+const cheapHashes = new Map<string, string>()
+
+/** Throwaway account directories made by this module, removed after each test. */
+const accountDirs: string[] = []
+afterEach(() => {
+  for (const dir of accountDirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+/** Cost-4 digest for a plaintext test password, cached per value. */
+function cheapHash(password: string): string {
+  const cached = cheapHashes.get(password)
+  if (cached) return cached
+  const digest = hashSync(password, 4)
+  cheapHashes.set(password, digest)
+  return digest
+}
+
+/**
+ * A throwaway account store with one super-admin, for tests that build the app
+ * themselves. Defaults to the identity `makeServer` would bootstrap.
+ */
+export function testAccountStore(
+  options: { email?: string; passwordHash?: string } = {},
+): AccountStore {
+  const dir = mkdtempSync(join(tmpdir(), "openchat-test-accounts-"))
+  accountDirs.push(dir)
+  const store = createAccountStore({ dir })
+  store.createUser({
+    email: options.email ?? TEST_ADMIN_EMAIL,
+    passwordHash: options.passwordHash ?? TEST_PASSWORD_HASH,
+    role: "super-admin",
+  })
+  return store
+}
+
 export interface TestServer {
   app: Hono<AppEnv>
   backend: FakeBackend
   config: EnvConfig
+  accounts: AccountStore
+  /** The bootstrap admin's id: the session principal the routes see. */
+  principal: string
+}
+
+/**
+ * What a helper actually needs from a server. Tests that build the app
+ * themselves pass a literal `{ app, backend, config }`, so only `app` is
+ * mandatory here; `login` additionally requires `config` for its default
+ * identity, expressed at that call site.
+ */
+export interface AppUnderTest {
+  app: Hono<AppEnv>
+  backend?: unknown
+  config?: EnvConfig
 }
 
 export interface TestServerOptions {
@@ -81,6 +149,10 @@ export interface TestServerOptions {
   verify?: CredentialVerifier
   /** Login concurrency gate; tests shrink it to one permit. */
   verificationGate?: VerificationGate
+  /** Account store; defaults to a throwaway store holding the config admin. */
+  accountStore?: AccountStore
+  /** Per-account login throttle; tests inject a clock-bound instance. */
+  accountThrottle?: FixedWindowThrottle
   /** Bounded compaction wait before a prompt; tests shorten it. */
   compactionWaitMs?: number
   /** Tokens each fake assistant turn reports. */
@@ -98,6 +170,8 @@ export interface TestServerOptions {
   chatFilesStore?: ChatFilesStore
   /** Delete-all throttle; injected by tests that check refusal paths. */
   dataDeleteThrottle?: FixedWindowThrottle
+  /** Wires the session-mode principal merge for legacy-key tests. */
+  principalMerge?: boolean
   /** Boot/audit warning sink; captured by deletion tests. */
   warn?: (message: string) => void
 }
@@ -137,10 +211,21 @@ export function makeServer(options: TestServerOptions = {}): TestServer {
     oauthDelayMs: options.oauthDelayMs,
     seedModels: options.seedModels,
   })
+  const accountStore =
+    options.accountStore ??
+    testAccountStore({
+      email: config.OPENCHAT_ADMIN_EMAIL,
+      passwordHash: config.OPENCHAT_PASSWORD_HASH || cheapHash(config.OPENCHAT_PASSWORD),
+    })
   return {
     app: createApp({
       config,
       backend,
+      accountStore,
+      principalMerge: options.principalMerge
+        ? { target: accountStore.users()[0]?.id ?? "", legacy: [config.OPENCHAT_USER] }
+        : undefined,
+      accountThrottle: options.accountThrottle,
       sttTimeoutMs: options.sttTimeoutMs,
       sseHeartbeatMs: options.sseHeartbeatMs,
       codeProbe: options.codeProbe,
@@ -173,13 +258,15 @@ export function makeServer(options: TestServerOptions = {}): TestServer {
     }),
     backend,
     config,
+    accounts: accountStore,
+    principal: accountStore.users()[0]?.id ?? "",
   }
 }
 
 export async function login(
-  server: TestServer,
+  server: AppUnderTest & { config: EnvConfig },
   password = "secret-password",
-  user = "owner",
+  user = server.config.OPENCHAT_ADMIN_EMAIL,
 ): Promise<string> {
   const response = await server.app.request("/api/auth/login", {
     method: "POST",
@@ -212,7 +299,7 @@ export interface SseClient {
  * response body stays open until `close()` aborts it.
  */
 export async function openEvents(
-  server: TestServer,
+  server: AppUnderTest,
   cookie: string,
 ): Promise<SseClient> {
   const abort = new AbortController()

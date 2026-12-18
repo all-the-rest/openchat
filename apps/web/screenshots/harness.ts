@@ -65,7 +65,7 @@ async function loginViaUi(page: Page, origin: string, landing: RegExp): Promise<
   await page.goto(`${origin}/login`)
   await expect(page).toHaveURL(/\/login$/)
   const main = page.getByRole("main")
-  await main.getByTestId("login-user").fill(uiReviewUser)
+  await main.getByTestId("login-email").fill(uiReviewUser)
   await main.getByTestId("login-password").fill(uiReviewPassword)
   await main.getByTestId("login-submit").click()
   await expect(page).toHaveURL(landing)

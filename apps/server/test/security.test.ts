@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest"
-import { basicHeader, json, login, makeConfig, makeServer } from "./helpers"
+import { basicHeader, json, login, makeConfig, makeServer, testAccountStore } from "./helpers"
 import { createApp } from "../src/app"
+import { FixedWindowThrottle } from "../src/throttle"
 import { FakeBackend } from "@openchat/opencode"
 
 const PASSWORD = "secret-password"
-const USER = "owner"
+/** Session login takes the account email; Basic still uses OPENCHAT_USER. */
+const USER = "owner@localhost"
 
 function loginRequest(headers: Record<string, string> = {}) {
   return {
@@ -185,7 +187,12 @@ describe("login throttle", () => {
   })
 
   it("counts attempts per trusted client address", async () => {
-    const server = makeServer({ env: { TRUST_PROXY: "1" } })
+    const server = makeServer({
+      env: { TRUST_PROXY: "1" },
+      // Isolates the address bucket: the account bucket would block the email
+      // after ten failures no matter which address sends them.
+      accountThrottle: new FixedWindowThrottle({ limit: 1000, windowMs: 60_000 }),
+    })
     for (let attempt = 1; attempt <= 10; attempt += 1) {
       const response = await server.app.request("/api/auth/login", badLoginRequest())
       expect(response.status).toBe(401)
@@ -198,7 +205,11 @@ describe("login throttle", () => {
   })
 
   it("ignores a spoofed forwarding header without TRUST_PROXY", async () => {
-    const server = makeServer()
+    const server = makeServer({
+      // Isolates the address bucket: an exhausted account bucket would answer
+      // 429 here even if the spoofed header did open a fresh address bucket.
+      accountThrottle: new FixedWindowThrottle({ limit: 1000, windowMs: 60_000 }),
+    })
     for (let attempt = 1; attempt <= 10; attempt += 1) {
       const response = await server.app.request("/api/auth/login", badLoginRequest())
       expect(response.status).toBe(401)
@@ -214,7 +225,10 @@ describe("login throttle", () => {
   })
 
   it("honours X-Real-IP with TRUST_PROXY", async () => {
-    const server = makeServer({ env: { TRUST_PROXY: "1" } })
+    const server = makeServer({
+      env: { TRUST_PROXY: "1" },
+      accountThrottle: new FixedWindowThrottle({ limit: 1000, windowMs: 60_000 }),
+    })
     for (let attempt = 1; attempt <= 10; attempt += 1) {
       const response = await server.app.request("/api/auth/login", badLoginRequest())
       expect(response.status).toBe(401)
@@ -233,6 +247,7 @@ describe("basic auth challenge", () => {
     const app = createApp({
       config,
       backend: new FakeBackend({ delayMs: 0, workspace: config.WORKSPACE_DIR }),
+      accountStore: testAccountStore(),
     })
 
     const missing = await app.request("/api/auth/me")

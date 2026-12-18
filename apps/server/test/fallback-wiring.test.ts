@@ -6,7 +6,10 @@ import type { PromptInput, PromptResult } from "@openchat/opencode"
 import { createApp } from "../src/app"
 import type { FallbackEngine } from "../src/fallback-engine"
 import { FallbackEngine as RealFallbackEngine } from "../src/fallback-engine"
-import { json, login, makeConfig, openEvents } from "./helpers"
+import { json, login, makeConfig, openEvents, testAccountStore } from "./helpers"
+
+/** One throwaway admin for every app in this file; login needs an account store. */
+const accounts = testAccountStore()
 
 function twoModelPolicy(): TurnPolicy {
   return {
@@ -108,7 +111,7 @@ describe("fallback wiring", () => {
     const config = makeConfig()
     const backend = new FakeBackend({ workspace: config.WORKSPACE_DIR })
     const { engine, begin, adopt } = recordingEngine()
-    const app = createApp({ config, backend, fallback: engine, chatPolicy: twoModelPolicy() })
+    const app = createApp({ accountStore: accounts, config, backend, fallback: engine, chatPolicy: twoModelPolicy() })
     const cookie = await login({ app, backend, config })
     const { id } = await createSession(app, cookie)
 
@@ -134,7 +137,7 @@ describe("fallback wiring", () => {
     const config = makeConfig()
     const backend = new FakeBackend({ workspace: config.WORKSPACE_DIR })
     const { engine, begin } = recordingEngine()
-    const app = createApp({ config, backend, fallback: engine, chatPolicy: twoModelPolicy() })
+    const app = createApp({ accountStore: accounts, config, backend, fallback: engine, chatPolicy: twoModelPolicy() })
     const cookie = await login({ app, backend, config })
     const { id } = await createSession(app, cookie)
 
@@ -174,7 +177,7 @@ describe("fallback wiring", () => {
     const config = makeConfig()
     const backend = new FakeBackend({ workspace: config.WORKSPACE_DIR })
     const { engine, record } = realEngine(backend)
-    const app = createApp({ config, backend, fallback: engine, chatPolicy: twoModelPolicy() })
+    const app = createApp({ accountStore: accounts, config, backend, fallback: engine, chatPolicy: twoModelPolicy() })
     const cookie = await login({ app, backend, config })
     const { id } = await createSession(app, cookie)
     const events = await openEvents({ app, backend, config }, cookie)
@@ -224,7 +227,7 @@ describe("fallback wiring", () => {
     const config = makeConfig()
     const backend = new LateResponseBackend({ workspace: config.WORKSPACE_DIR })
     const { engine, record } = realEngine(backend)
-    const app = createApp({ config, backend, fallback: engine, chatPolicy: twoModelPolicy() })
+    const app = createApp({ accountStore: accounts, config, backend, fallback: engine, chatPolicy: twoModelPolicy() })
     const cookie = await login({ app, backend, config })
     const { id } = await createSession(app, cookie)
     const events = await openEvents({ app, backend, config }, cookie)
@@ -247,7 +250,7 @@ describe("fallback wiring", () => {
     const config = makeConfig()
     const backend = new FakeBackend({ workspace: config.WORKSPACE_DIR })
     const { engine } = realEngine(backend)
-    const app = createApp({ config, backend, fallback: engine, chatPolicy: twoModelPolicy() })
+    const app = createApp({ accountStore: accounts, config, backend, fallback: engine, chatPolicy: twoModelPolicy() })
     const cookie = await login({ app, backend, config })
 
     const res = await prompt(app, cookie, "ses_missing", { text: "hello" })
@@ -259,7 +262,7 @@ describe("fallback wiring", () => {
     const config = makeConfig()
     const backend = new FakeBackend({ workspace: config.WORKSPACE_DIR })
     const { engine, observe, onFailure, onSuccess } = recordingEngine()
-    const app = createApp({ config, backend, fallback: engine, chatPolicy: twoModelPolicy() })
+    const app = createApp({ accountStore: accounts, config, backend, fallback: engine, chatPolicy: twoModelPolicy() })
     const cookie = await login({ app, backend, config })
     const { id } = await createSession(app, cookie)
 
@@ -299,7 +302,7 @@ describe("fallback wiring", () => {
       onSuccess: vi.fn(async () => []),
       activeCount: () => 0,
     } as unknown as FallbackEngine
-    const app = createApp({ config, backend, fallback: engine, chatPolicy: twoModelPolicy() })
+    const app = createApp({ accountStore: accounts, config, backend, fallback: engine, chatPolicy: twoModelPolicy() })
     const cookie = await login({ app, backend, config })
     const events = await openEvents({ app, backend, config }, cookie)
     // Drive the engine through a bare failure event via the fake `fallback:` prefix.
@@ -316,7 +319,7 @@ describe("fallback wiring", () => {
     const { engine } = realEngine(backend)
     const adopt = vi.spyOn(engine, "adopt")
     const abandon = vi.spyOn(engine, "abandon")
-    const app = createApp({ config, backend, fallback: engine, chatPolicy: twoModelPolicy() })
+    const app = createApp({ accountStore: accounts, config, backend, fallback: engine, chatPolicy: twoModelPolicy() })
     const cookie = await login({ app, backend, config })
     const { id } = await createSession(app, cookie)
 
@@ -340,7 +343,7 @@ describe("fallback wiring", () => {
     const { engine, record, paidTurnsToday } = realEngine(backend)
     const begin = vi.spyOn(engine, "begin")
     const observe = vi.spyOn(engine, "observe")
-    const app = createApp({
+    const app = createApp({ accountStore: accounts,
       config,
       backend,
       fallback: engine,
@@ -365,7 +368,7 @@ describe("fallback wiring", () => {
     const config = makeConfig({ FALLBACK_CHAIN_JSON: '{"apiKey":"sk-live-123"}' })
     const backend = new FakeBackend({ workspace: config.WORKSPACE_DIR })
     const warn = vi.fn()
-    createApp({ config, backend, warn })
+    createApp({ accountStore: accounts, config, backend, warn })
 
     expect(warn).toHaveBeenCalledTimes(1)
     const message = String(warn.mock.calls[0]?.[0] ?? "")
@@ -378,7 +381,7 @@ describe("fallback wiring", () => {
     const config = makeConfig()
     const backend = new FakeBackend({ workspace: config.WORKSPACE_DIR })
     const warn = vi.fn()
-    createApp({ config, backend, warn })
+    createApp({ accountStore: accounts, config, backend, warn })
     expect(warn).not.toHaveBeenCalled()
   })
 })

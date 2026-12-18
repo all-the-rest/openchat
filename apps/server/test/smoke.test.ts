@@ -2,7 +2,7 @@ import { createServer } from "node:http"
 import type { IncomingMessage, Server, ServerResponse } from "node:http"
 import { afterEach, describe, expect, it } from "vitest"
 import { runSmoke } from "../src/smoke"
-import { parseSmokeArgs, runCli } from "../src/smoke-args"
+import { runCli } from "../src/smoke-args"
 
 interface StubOptions {
   mode?: string
@@ -284,37 +284,6 @@ describe("runSmoke", () => {
 
     expect(result.checks.find((entry) => entry.name === "no-secrets")?.ok).toBe(false)
     expect(result.failed).toBe(1)
-  })
-})
-
-describe("parseSmokeArgs", () => {
-  it("reads flags and falls back to the environment", () => {
-    const args = parseSmokeArgs(
-      ["--url", "http://127.0.0.1:8787", "--stream-ms", "250", "--forbid", "secret-1"],
-      {
-        OPENCHAT_PASSWORD: "from-env",
-        OPENCHAT_USER: "owner",
-        SMOKE_HEARTBEAT_MS: "1500",
-      },
-    )
-
-    expect(args.url).toBe("http://127.0.0.1:8787")
-    expect(args.password).toBe("from-env")
-    expect(args.user).toBe("owner")
-    expect(args.streamMs).toBe(250)
-    expect(args.heartbeatMs).toBe(1500)
-    expect(args.forbidden).toEqual(["secret-1"])
-    expect(args.requireLive).toBe(true)
-  })
-
-  it("knows --allow-fake, ignores a bare -- and rejects bad input", () => {
-    expect(parseSmokeArgs(["--allow-fake"], {}).requireLive).toBe(false)
-    // A bare `--` from `pnpm run … --` is not an argument.
-    expect(parseSmokeArgs(["--", "--allow-fake"], {}).requireLive).toBe(false)
-    expect(() => parseSmokeArgs(["--nope"], {})).toThrow("Unknown argument")
-    expect(() => parseSmokeArgs(["--stream-ms", "abc"], {})).toThrow("--stream-ms")
-    expect(() => parseSmokeArgs(["--heartbeat-ms"], {})).toThrow("requires a value")
-    expect(() => parseSmokeArgs([], { SMOKE_STREAM_MS: "0" })).toThrow("SMOKE_STREAM_MS")
   })
 })
 

@@ -152,7 +152,9 @@ export const createSessionRequestSchema = z.object({
 })
 
 export const loginRequestSchema = z.object({
-  user: z.string().min(1).max(64),
+  // The login identifier is the account email; the field name stays `user` for
+  // API compatibility (owner decision in #94). 254 is the maximum address length.
+  user: z.string().min(1).max(254),
   password: z.string().min(1).max(256),
 })
 

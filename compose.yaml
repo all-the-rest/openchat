@@ -54,6 +54,8 @@ services:
       TRUST_PROXY: ${TRUST_PROXY:-0}
       AUTH_MODE: ${AUTH_MODE:-session}
       OPENCHAT_USER: ${OPENCHAT_USER:-owner}
+      # Empty keeps the derived ${OPENCHAT_USER}@localhost address.
+      OPENCHAT_ADMIN_EMAIL: ${OPENCHAT_ADMIN_EMAIL:-}
       # One credential in exactly one shape: a plaintext password, or a bcrypt
       # digest carried over from a predecessor. Both set, or neither, fails the
       # boot, so an unfilled .env never starts.
@@ -68,6 +70,11 @@ services:
       OPENCODE_USERNAME: ${OPENCODE_USERNAME:-opencode}
       OPENCODE_PASSWORD: ${OPENCODE_PASSWORD:?set the OpenCode Basic password in .env}
       WORKSPACE_DIR: /workspace
+      # BFF-only account store (#94): a dedicated volume, never the
+      # agent-shared chats tree. The boot imports an old chats/.accounts once;
+      # OPENCHAT_ACCOUNTS_IMPORT=off skips that import.
+      ACCOUNT_STORE_DIR: /accounts
+      OPENCHAT_ACCOUNTS_IMPORT: ${OPENCHAT_ACCOUNTS_IMPORT:-on}
       ARTIFACTS_DIR: /artifacts
       ARTIFACT_HOST_URL: ${ARTIFACT_HOST_URL:?set https://artifacts.example.com in .env}
       ARTIFACT_SIGNING_KEY: ${ARTIFACT_SIGNING_KEY:?set 32+ random bytes in .env}
@@ -120,6 +127,9 @@ services:
     volumes:
       # Read-write: the BFF is the only writer of artifact documents.
       - artifacts:/artifacts
+      # BFF-only account store (#94): the admin digest and the migration
+      # marker. Never mounted into the agent, toolbox or Hans containers.
+      - accounts:/accounts
       # The workspace belongs to OpenCode; the BFF only reads it.
       - workspace:/workspace:ro
       # Except the chat working files (issue #25): the BFF is their writer.
@@ -481,6 +491,9 @@ networks:
 volumes:
   # Written by the BFF only, mounted read-only into the artifact host.
   artifacts:
+  # Account store and migration marker (#94): written by the BFF only. No
+  # agent, toolbox or Hans container mounts it.
+  accounts:
   # Owned by OpenCode; read-only in the BFF, read-write in the toolbox.
   workspace:
   # Chat working files: written by the BFF, read and written by the agent.

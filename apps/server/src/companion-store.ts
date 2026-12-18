@@ -7,7 +7,7 @@
  * principal; the cap bounds what one account can create.
  */
 import { randomUUID } from "node:crypto"
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { Companion } from "@openchat/contracts"
 
@@ -80,6 +80,8 @@ export type CompanionUpdateInput = Partial<
 >
 
 export interface CompanionStore {
+  /** Set when an existing store file could not be read or parsed (see push). */
+  readonly loadError?: string
   list(user: string): Companion[]
   get(user: string, id: string): Companion | undefined
   create(user: string, input: CompanionCreateInput): Companion
@@ -87,6 +89,14 @@ export interface CompanionStore {
   remove(user: string, id: string): boolean
   /** Delete-all (#109): drop one user's records without touching other users. */
   clearUser(user: string): number
+  /**
+   * Merges one principal's records into another (#94 slice B: the legacy
+   * `OPENCHAT_USER` records follow the first admin's id without leaving their
+   * own key). Matched by record id and bounded by the per-user cap, so the
+   * target never exceeds it; existing target records stay first. The source
+   * records are kept, which keeps a rollback or Basic-mode boot working.
+   */
+  merge(from: string, to: string): number
 }
 
 export function createCompanionStore(options: CompanionStoreOptions): CompanionStore {
@@ -94,25 +104,33 @@ export function createCompanionStore(options: CompanionStoreOptions): CompanionS
   const now = options.now ?? (() => new Date())
   const maxPerUser = options.maxPerUser ?? DEFAULT_MAX_COMPANIONS_PER_USER
   // A corrupt file starts empty: a bad record must never wedge Companions, and
-  // the next valid write replaces the file wholesale.
+  // the next valid write replaces the file wholesale. The failure is recorded
+  // so a one-time data migration does not mistake it for "no rows".
   let state: Persisted = empty()
-  if (existsSync(path)) {
-    try {
-      const parsed = JSON.parse(readFileSync(path, "utf8")) as Partial<Persisted>
-      if (parsed && parsed.version === 1 && parsed.companions && typeof parsed.companions === "object") {
-        state = {
-          version: 1,
-          companions: Object.fromEntries(
-            Object.entries(parsed.companions)
-              .filter(([, rows]) => Array.isArray(rows))
-              .map(([user, rows]) => [
-                user,
-                (rows as unknown[]).filter(isCompanion).map(copy),
-              ]),
-          ),
-        }
-      }
-    } catch {
+  let loadError: string | undefined
+  // Read first, classify after: `existsSync` answers false for EACCES on the
+  // containing directory, which would silently look like an empty store.
+  try {
+    const parsed = JSON.parse(readFileSync(path, "utf8")) as Partial<Persisted>
+    if (!parsed || parsed.version !== 1 || !parsed.companions || typeof parsed.companions !== "object") {
+      throw new Error("unexpected store shape")
+    }
+    state = {
+      version: 1,
+      companions: Object.fromEntries(
+        Object.entries(parsed.companions)
+          .filter(([, rows]) => Array.isArray(rows))
+          .map(([user, rows]) => [
+            user,
+            (rows as unknown[]).filter(isCompanion).map(copy),
+          ]),
+      ),
+    }
+  } catch (error) {
+    // ENOENT is the only "empty store" case; a permission, I/O or parse error
+    // is reported so a one-time data migration does not mistake it for "no rows".
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      loadError = COMPANION_STORE_FILE
       state = empty()
     }
   }
@@ -134,6 +152,7 @@ export function createCompanionStore(options: CompanionStoreOptions): CompanionS
   }
 
   return {
+    loadError,
     list: (user) => (state.companions[user] ?? []).map(copy),
     get: (user, id) => {
       const found = (state.companions[user] ?? []).find((row) => row.id === id)
@@ -183,6 +202,21 @@ export function createCompanionStore(options: CompanionStoreOptions): CompanionS
       persist(next)
       state = next
       return owned.length
+    },
+    merge: (from, to) => {
+      if (!from || !to || from === to) return 0
+      const source = state.companions[from] ?? []
+      if (source.length === 0) return 0
+      const target = state.companions[to] ?? []
+      const known = new Set(target.map((row) => row.id))
+      const room = Math.max(0, maxPerUser - target.length)
+      const added = source.filter((row) => !known.has(row.id)).slice(0, room)
+      if (added.length === 0) return 0
+      const companions = { ...state.companions, [to]: [...target, ...added] }
+      const next = { ...state, companions }
+      persist(next)
+      state = next
+      return added.length
     },
   }
 }
