@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it } from "vitest"
 import { createApp } from "../src/app"
 import { createPushStore } from "../src/push-store"
 import { FAKE_VAPID_PUBLIC_KEY } from "../src/push-routes"
-import { json, login, makeConfig } from "./helpers"
+import { json, login, makeConfig, testAccountStore } from "./helpers"
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -21,9 +21,10 @@ async function server(mode: "fake" | "live" = "fake") {
   })
   const backend = new FakeBackend({ workspace: config.WORKSPACE_DIR })
   const store = createPushStore({ dir })
-  const app = createApp({ config, backend, pushStore: store })
+  const accounts = testAccountStore()
+  const app = createApp({ accountStore: accounts, config, backend, pushStore: store })
   const cookie = await login({ app, backend, config })
-  return { app, store, cookie }
+  return { app, store, cookie, user: accounts.users()[0]?.id ?? "" }
 }
 
 const subscription = {
@@ -62,7 +63,7 @@ describe("push routes", () => {
   })
 
   it("accepts a valid subscription, dedupes it and deletes by endpoint", async () => {
-    const { app, store, cookie } = await server()
+    const { app, store, cookie, user } = await server()
     for (let i = 0; i < 2; i += 1) {
       const response = await app.request("/api/push/subscriptions", {
         method: "POST", headers: auth(cookie), body: JSON.stringify(subscription),
@@ -73,7 +74,7 @@ describe("push routes", () => {
       })
     }
     expect(store.all()).toHaveLength(1)
-    expect(store.all()[0]).toMatchObject({ userId: "owner", endpoint: subscription.endpoint })
+    expect(store.all()[0]).toMatchObject({ userId: user, endpoint: subscription.endpoint })
 
     const removed = await app.request("/api/push/subscriptions", {
       method: "DELETE", headers: auth(cookie), body: JSON.stringify({ endpoint: subscription.endpoint }),
@@ -112,7 +113,7 @@ describe("push routes", () => {
   })
 
   it("reads and writes master and category preferences", async () => {
-    const { app, store, cookie } = await server()
+    const { app, store, cookie, user } = await server()
     expect(await json(await app.request("/api/push/preferences", { headers: { cookie } }))).toEqual({
       enabled: false, turns: true, automations: true, permissions: true,
     })
@@ -124,7 +125,7 @@ describe("push routes", () => {
     })
     expect(written.status).toBe(200)
     expect(await json(written)).toEqual(preferences)
-    expect(store.getPreferences("owner")).toEqual(preferences)
+    expect(store.getPreferences(user)).toEqual(preferences)
 
     const partial = await app.request("/api/push/preferences", {
       method: "PUT", headers: auth(cookie), body: JSON.stringify({ enabled: true }),

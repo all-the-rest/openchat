@@ -116,7 +116,7 @@ IdP infrastructure - not an IdP inside OpenChat, and not a second login form.
 | Threat | Mitigation |
 | --- | --- |
 | Forged identity header from the browser | Caddy strips client-supplied identity headers and is the BFF's only peer; the BFF overwrites `X-OpenChat-User` |
-| Stolen session cookie | `sessionEpoch` revocation, TTL, logout, per-session records; gate/outpost session invalidation is #112 decision 6 (open) |
+| Stolen session cookie | `sessionEpoch` revocation, TTL and logout (no server-side session record yet; epoch + TTL is the model); gate/outpost session invalidation is #112 decision 6 (open) |
 | Cross-user data access | Owner checks in every store plus a two-user E2E |
 | Cross-user event leakage | Per-session stream connection once Hans supports multiple streams (hans#109; spike first) |
 | Replayed Hans assertion | Private network and header stripping; no assertion leaves the host |

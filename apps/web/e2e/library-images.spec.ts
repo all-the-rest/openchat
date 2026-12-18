@@ -137,7 +137,7 @@ test("unauthenticated /images returns to /images after login", async ({ page }) 
   await page.goto("/images")
 
   await expect(page).toHaveURL(/\/login$/)
-  await page.getByTestId("login-user").fill("owner")
+  await page.getByTestId("login-email").fill("owner@localhost")
   await page.getByTestId("login-password").fill("test-password")
   await page.getByTestId("login-submit").click()
 

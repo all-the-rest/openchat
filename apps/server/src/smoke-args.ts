@@ -53,10 +53,16 @@ export function parseSmokeArgs(
   argv: string[],
   env: Record<string, string | undefined> = {},
 ): SmokeArgs {
+  // Basic mode logs in with OPENCHAT_USER; session mode with the admin email.
+  // Empty means unset (`||`): the env examples export the key empty. The
+  // session default mirrors the server's derived identity (env-accounts.ts):
+  // `${OPENCHAT_USER}@localhost`, never the bare user name.
+  const basic = env.AUTH_MODE === "basic"
+  const user = env.OPENCHAT_USER || DEFAULT_USER
   const args: SmokeArgs = {
     url: env.OPENCHAT_SMOKE_URL ?? "",
     password: env.OPENCHAT_PASSWORD ?? "",
-    user: env.OPENCHAT_USER ?? DEFAULT_USER,
+    user: basic ? user : env.OPENCHAT_ADMIN_EMAIL || `${user}@localhost`,
     streamMs: env.SMOKE_STREAM_MS
       ? positiveInt(env.SMOKE_STREAM_MS, "SMOKE_STREAM_MS", 1)
       : DEFAULT_STREAM_MS,

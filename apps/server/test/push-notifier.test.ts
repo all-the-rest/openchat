@@ -39,6 +39,33 @@ function event(type: string, data: Record<string, unknown>, id = "evt_1"): Event
   return { id, created: 1_700_000_000_000, type, data }
 }
 
+const MERGED_ENDPOINT = "https://push.test/merged"
+
+/** One device subscribed under both the legacy key and the merged account id. */
+async function mergedHarness() {
+  const dir = await mkdtemp(join(tmpdir(), "openchat-push-notifier-"))
+  dirs.push(dir)
+  const store = createPushStore({ dir })
+  const sender = createFakeSender()
+  const target = "u_admin"
+  const legacy = "owner"
+  const renamed = "renamed"
+  for (const user of [legacy, renamed, target]) {
+    store.upsert(user, { endpoint: MERGED_ENDPOINT, keys: { p256dh: "p", auth: "a" } })
+    store.setPreferences(user, {
+      enabled: true, turns: true, automations: true, permissions: true,
+    })
+  }
+  const notifier = new PushNotifier({
+    events: { subscribe: () => (async function* () {})() } satisfies EventSource,
+    store,
+    sender,
+    mergedPrincipal: { target, legacy: [legacy, renamed] },
+    warn: () => {},
+  })
+  return { store, sender, notifier, target }
+}
+
 describe("mapEventToPush", () => {
   it("maps turn outcomes to a session path with no content", () => {
     expect(mapEventToPush(event(EVENT.executionSucceeded, {
@@ -142,6 +169,43 @@ describe("PushNotifier", () => {
     await Promise.resolve()
     expect(warn).toHaveBeenCalledWith("push delivery failed")
     expect(store.all()).toHaveLength(1)
+  })
+
+  it("delivers once per endpoint after the principal merge", async () => {
+    const { notifier, sender } = await mergedHarness()
+    notifier.handle(event(EVENT.executionSucceeded, { sessionID: "ses_1", messageID: "m" }))
+    await Promise.resolve()
+
+    expect(sender.sent).toHaveLength(1)
+    // The account id is authoritative, even though every legacy key holds a row.
+    expect(sender.sent[0]?.userId).toBe("u_admin")
+  })
+
+  it("delivers as the legacy principal when no merge is wired (Basic mode)", async () => {
+    // Basic mode is the documented rollback: it authenticates as OPENCHAT_USER,
+    // so app.ts passes no mergedPrincipal and the legacy row must deliver.
+    const { notifier, sender } = await harness()
+    notifier.handle(event(EVENT.executionSucceeded, { sessionID: "ses_1", messageID: "m" }))
+    await Promise.resolve()
+
+    expect(sender.sent).toHaveLength(1)
+    expect(sender.sent[0]?.userId).toBe("owner")
+  })
+
+  it("stops delivery when the account unsubscribes or disables, despite the legacy row", async () => {
+    const { notifier, sender, store, target } = await mergedHarness()
+    store.remove(target, MERGED_ENDPOINT)
+    notifier.handle(event(EVENT.executionSucceeded, { sessionID: "ses_1", messageID: "m1" }))
+    await Promise.resolve()
+    expect(sender.sent).toHaveLength(0)
+
+    store.upsert(target, { endpoint: MERGED_ENDPOINT, keys: { p256dh: "p", auth: "a" } })
+    store.setPreferences(target, {
+      enabled: false, turns: true, automations: true, permissions: true,
+    })
+    notifier.handle(event(EVENT.executionSucceeded, { sessionID: "ses_1", messageID: "m2" }))
+    await Promise.resolve()
+    expect(sender.sent).toHaveLength(0)
   })
 
   it("reconnects to the event stream after it ends", async () => {

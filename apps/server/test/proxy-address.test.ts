@@ -125,7 +125,12 @@ describe("forwarded address through the routes", () => {
   })
 
   it("keeps two different last entries in separate buckets", async () => {
-    const server = makeServer({ env: { TRUST_PROXY: "1" } })
+    const server = makeServer({
+      env: { TRUST_PROXY: "1" },
+      // This test isolates the per-address bucket; the per-account throttle
+      // would otherwise block the same email after ten failures.
+      accountThrottle: new FixedWindowThrottle({ limit: 1000, windowMs: 60_000 }),
+    })
     for (let attempt = 0; attempt < 10; attempt += 1) {
       const response = await server.app.request(
         "/api/auth/login",

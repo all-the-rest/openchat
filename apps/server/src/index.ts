@@ -3,28 +3,104 @@ import { join } from "node:path"
 import { FakeBackend, FakeHostSwitch, HansBackend, LiveBackend } from "@openchat/opencode"
 import type { ChatBackend } from "@openchat/opencode"
 import { ACCOUNT_DIR_NAME, createAccountStore } from "./account-store"
+import type { AccountStore, AccountUser } from "./account-store"
+import { importLegacyAccountStore } from "./account-store-import"
 import { bootstrapAdminAccount } from "./account-bootstrap"
 import { createApp } from "./app"
 import { reportChatFileOrphans } from "./chat-files-audit"
+import { COMPANION_DIR_NAME, createCompanionStore } from "./companion-store"
 import { loadEnv } from "./env"
 import { authSettings } from "./middleware"
 import { createNodeRequestHandler } from "./node-adapter"
+import { PETS_DIR_NAME, createPetsStore } from "./pets-store"
+import {
+  migratePrincipalOnce,
+  mergedPrincipalFor,
+  readPrincipalMarker,
+  upgradePrincipalMarker,
+} from "./principal-migration"
+import { PUSH_DIR_NAME, createPushStore } from "./push-store"
 import { FixedWindowThrottle } from "./throttle"
 
 const config = loadEnv()
+const chatsDir = join(config.WORKSPACE_DIR, "chats")
+// The account store lives on a BFF-only volume, never in the agent-shared
+// chats tree (#94). The old location is imported once below.
+const accountDir = config.ACCOUNT_STORE_DIR
+const legacyAccountDir = join(chatsDir, ACCOUNT_DIR_NAME)
 
-// The account store lives beside the other workspace stores. Creating the
-// first super-admin is a boot action (like the chat-file audit below), not a
+// The account store is on its own BFF-only volume. Creating the first
+// super-admin is a boot action (like the chat-file audit below), not a
 // `createApp` side effect: tests and embedded uses of the app must never write
 // to a deployment's account store. A corrupt store throws here and stops the
 // boot instead of being re-bootstrapped.
-const accountStore = createAccountStore({
-  dir: join(config.WORKSPACE_DIR, "chats", ACCOUNT_DIR_NAME),
+//
+// Basic mode skips both: it authenticates from the environment only, and the
+// documented rollback must not be blocked by a corrupt store or a bad admin
+// email. Session mode never starts without the store.
+let accountStore: AccountStore | undefined
+let firstAdmin: AccountUser | undefined
+if (config.AUTH_MODE === "session") {
+  // One-time move off the agent-shared chats tree; a conflict stops the boot.
+  // OPENCHAT_ACCOUNTS_IMPORT=off skips it and boots with the fresh store.
+  importLegacyAccountStore({
+    targetDir: accountDir,
+    legacyDir: legacyAccountDir,
+    enabled: config.OPENCHAT_ACCOUNTS_IMPORT,
+    log: (message) => console.log(`[openchat] ${message}`),
+    warn: (message) => console.warn(`[openchat] ${message}`),
+  })
+  // A marker written before it recorded its source is attributed to the legacy
+  // principal, so the merge stays one-time and the notifier keeps its family.
+  upgradePrincipalMarker(accountDir, config.OPENCHAT_USER)
+  accountStore = createAccountStore({ dir: accountDir })
+  const bootstrapped = await bootstrapAdminAccount(accountStore, {
+    email: config.OPENCHAT_ADMIN_EMAIL,
+    password: config.OPENCHAT_PASSWORD,
+    passwordHash: config.OPENCHAT_PASSWORD_HASH,
+  })
+  /** The first admin: the bootstrap result, else the first stored super-admin. */
+  firstAdmin =
+    bootstrapped ??
+    accountStore.users().find((user) => user.role === "super-admin") ??
+    accountStore.users()[0]
+}
+
+// The stores that key records by principal are created here so the legacy
+// `OPENCHAT_USER` rows can be merged into the admin id once, before the app
+// serves. The legacy rows stay in place: a rollback or Basic-mode boot still
+// reads them. The marker beside the account store makes it one-time, so a
+// later delete under the account id is not undone by the next boot.
+const pushStore = createPushStore({ dir: join(chatsDir, PUSH_DIR_NAME) })
+const companionStore = createCompanionStore({ dir: join(chatsDir, COMPANION_DIR_NAME) })
+const petsStore = createPetsStore({
+  dir: join(chatsDir, PETS_DIR_NAME),
+  maxPerUser: config.PETS_MAX_PER_USER,
+  maxSheetBytes: config.PETS_MAX_SHEET_BYTES,
+  maxBytesPerUser: config.PETS_MAX_BYTES_PER_USER,
 })
-await bootstrapAdminAccount(accountStore, {
-  email: config.OPENCHAT_ADMIN_EMAIL,
-  password: config.OPENCHAT_PASSWORD,
-  passwordHash: config.OPENCHAT_PASSWORD_HASH,
+if (firstAdmin) {
+  const merged = migratePrincipalOnce(
+    config.OPENCHAT_USER,
+    firstAdmin.id,
+    { push: pushStore, companions: companionStore, pets: petsStore },
+    { markerDir: accountDir, warn: (message) => console.warn(`[openchat] ${message}`) },
+  )
+  if (merged) {
+    console.log(
+      `[openchat] merged the legacy principal: push=${merged.push} ` +
+        `companions=${merged.companions} pets=${merged.pets}`,
+    )
+  }
+}
+// Read-only (also in Basic mode, without loading the store): the marker tells
+// the notifier which account owns the legacy rows and delete-all whether the
+// caller may clear them. In session mode the target must be a live account.
+const marker = readPrincipalMarker(accountDir)
+const principalMerge = mergedPrincipalFor(marker, config.OPENCHAT_USER, (id) => {
+  if (!accountStore) return true
+  const account = accountStore.findById(id)
+  return account !== undefined && !account.disabledAt
 })
 
 const backend: ChatBackend =
@@ -62,11 +138,24 @@ const backend: ChatBackend =
 // basic-mode failure budget across two buckets.
 const settings = authSettings(config)
 const loginThrottle = new FixedWindowThrottle()
-const app = createApp({ config, backend, authSettings: settings, loginThrottle })
+const accountThrottle = new FixedWindowThrottle()
+const app = createApp({
+  config,
+  backend,
+  authSettings: settings,
+  accountStore,
+  principalMerge,
+  loginThrottle,
+  accountThrottle,
+  pushStore,
+  companionStore,
+  petsStore,
+})
 
 const handleRequest = createNodeRequestHandler({
   config,
   settings,
+  accounts: accountStore,
   loginThrottle,
   fetch: async (request, env) => app.fetch(request, env),
 })

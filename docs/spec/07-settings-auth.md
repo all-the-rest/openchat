@@ -3,14 +3,15 @@
 ## Auth model
 
 > v3.0 direction (ADR 0011, 2026-12-18): multi-user accounts and roles behind
-> the Authentik gate. The bullets below describe the current v2 single-user
-> state until #94 lands.
+> the Authentik gate. Slice B of #94 (accounts and login sessions) is
+> implemented; roles, invites and per-user data isolation follow in later
+> slices. See `docs/implementation/62-accounts.md` for the current state.
 
-- Exactly one user.
-- Credentials come from environment variables: `OPENCHAT_USER` (the
-  username embedded in the session), `OPENCHAT_PASSWORD` (the single
-  credential) and `SESSION_SECRET` (signs the cookie). There is no password
-  hash and no separate username field in the login form.
+- Login is by account email and password. In `AUTH_MODE=session` the BFF
+  serves the login form and a signed session cookie; `AUTH_MODE=basic` is the
+  rollback path and keeps `OPENCHAT_USER` / `OPENCHAT_PASSWORD`.
+- `SESSION_SECRET` signs the cookie, per account. The bootstrap super-admin
+  comes from `OPENCHAT_ADMIN_EMAIL` (default `${OPENCHAT_USER}@localhost`).
 - No registration, no password reset by email, no OAuth in v1.
 - Login form sets a signed, HttpOnly, SameSite=Lax session cookie. The cookie
   has a fixed lifetime (`SESSION_TTL_SECONDS`); there is no sliding renewal.
@@ -20,9 +21,9 @@
 
 ## Login screen
 
-- Minimal: product name, password, submit.
-- One generic error message; it never reveals whether the username or password
-  was wrong (there is only one password).
+- Minimal: product name, email, password, submit.
+- One generic error message; it never reveals whether the email or password
+  was wrong.
 - Rate limit: fixed window of 10 failed attempts per client address in 60
   seconds. Requests over the limit answer `429` with `Retry-After`. A
   successful login clears the window.

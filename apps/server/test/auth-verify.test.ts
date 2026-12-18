@@ -1,9 +1,12 @@
-import { describe, expect, it, vi } from "vitest"
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 /**
- * The password check must run even when the username does not match: an
- * unknown user has to cost the same bcrypt round as a known one, otherwise the
- * response time confirms which half of the credential was wrong.
+ * The password check must run even when the email is unknown: a made-up
+ * address has to cost the same bcrypt round as a real one, otherwise the
+ * response time confirms which accounts exist.
  *
  * `bcryptjs` is mocked here (and only here) so the assertion is "the check ran",
  * not a wall-clock measurement that a loaded CI box could occasionally miss.
@@ -11,76 +14,91 @@ import { describe, expect, it, vi } from "vitest"
 const { compare } = vi.hoisted(() => ({ compare: vi.fn(async () => false) }))
 vi.mock("bcryptjs", () => ({ compare }))
 
-import { verifyCredentials, type AuthSettings } from "../src/auth"
+import { createAccountStore } from "../src/account-store"
+import type { AccountStore } from "../src/account-store"
 
 const HASH = "$2a$04$Yq4Me9RVGpnS4XyTf0tQPuN/p6CYrC22mxsDjzEp9Tpg3m6Qrlbpq"
+const EMAIL = "owner@localhost"
 
-function settings(overrides: Partial<AuthSettings> = {}): AuthSettings {
-  return {
-    mode: "session",
-    user: "owner",
-    password: "",
-    passwordHash: HASH,
-    secret: "0123456789abcdef0123456789abcdef",
-    // These tests never sign a cookie; the field exists so the fixture is a
-    // complete `AuthSettings`.
-    signingKey: "test-signing-key",
-    ttlSeconds: 3600,
-    secureCookie: false,
-    ...overrides,
-  }
+const dirs: string[] = []
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+function storeWith(hash = HASH): AccountStore {
+  const dir = mkdtempSync(join(tmpdir(), "openchat-verify-"))
+  dirs.push(dir)
+  const store = createAccountStore({ dir })
+  store.createUser({ email: EMAIL, passwordHash: hash, role: "super-admin" })
+  return store
 }
 
-describe("verifyCredentials", () => {
-  it("runs the bcrypt check even when the username does not match", async () => {
+describe("AccountStore.verifyPassword", () => {
+  it("runs the bcrypt check even for an unknown email", async () => {
     compare.mockClear()
-    const result = await verifyCredentials("someone-else", "secret-password", settings())
+    const result = await storeWith().verifyPassword("nobody@localhost", "secret-password")
+
+    expect(result).toBeNull()
+    expect(compare).toHaveBeenCalledTimes(1)
+    // With a stored hash available the dummy compare reuses it, so the cost
+    // matches a real account instead of a separate fixed-cost constant.
+    expect(compare).toHaveBeenCalledWith("secret-password", HASH)
+  })
+
+  it("runs the bcrypt check for a known email with the wrong password", async () => {
+    compare.mockClear()
+    const result = await storeWith().verifyPassword(EMAIL, "wrong")
 
     expect(result).toBeNull()
     expect(compare).toHaveBeenCalledTimes(1)
   })
 
-  it("runs the bcrypt check for a matching username with the wrong password", async () => {
+  it("probes an unknown email at the strongest stored cost, not the first row", async () => {
     compare.mockClear()
-    const result = await verifyCredentials("owner", "wrong", settings())
+    const store = storeWith()
+    // A mixed store: an imported low-cost digest beside a production one.
+    const strong = `$2b$10$${"a".repeat(53)}`
+    store.createUser({ email: "strong@localhost", passwordHash: strong })
 
-    expect(result).toBeNull()
-    expect(compare).toHaveBeenCalledTimes(1)
+    await store.verifyPassword("nobody@localhost", "secret-password")
+
+    expect(compare).toHaveBeenCalledWith("secret-password", strong)
   })
 
-  it("returns the user only when both halves match", async () => {
+  it("returns the account only when the password matches", async () => {
     compare.mockClear()
     compare.mockResolvedValueOnce(true)
-    const result = await verifyCredentials("owner", "secret-password", settings())
+    const result = await storeWith().verifyPassword(EMAIL, "secret-password")
 
-    expect(result).toBe("owner")
+    expect(result).toMatchObject({ email: EMAIL, role: "super-admin" })
     expect(compare).toHaveBeenCalledTimes(1)
   })
 
-  it("denies instead of throwing on a malformed hash", async () => {
+  it("never authenticates an unknown email, even if the dummy compare matches", async () => {
+    compare.mockClear()
+    compare.mockResolvedValueOnce(true)
+    const result = await storeWith().verifyPassword("nobody@localhost", "secret-password")
+
+    expect(result).toBeNull()
+  })
+
+  it("denies instead of throwing when bcrypt rejects the stored hash", async () => {
     compare.mockClear()
     compare.mockRejectedValueOnce(new Error("Invalid salt version"))
-    // Configuration rejects this shape at boot; the verifier still has to deny
-    // if a hash reaches it, because a throw would be a different answer.
-    const result = await verifyCredentials(
-      "owner",
-      "secret-password",
-      settings({ passwordHash: "not-a-bcrypt-hash" }),
-    )
+    const result = await storeWith().verifyPassword(EMAIL, "secret-password")
 
     expect(result).toBeNull()
     expect(compare).toHaveBeenCalledTimes(1)
   })
 
-  it("does not hash when the deployment carries a plaintext credential", async () => {
+  it("answers null for a disabled account even with the right password", async () => {
     compare.mockClear()
-    const result = await verifyCredentials(
-      "owner",
-      "secret-password",
-      settings({ password: "secret-password", passwordHash: "" }),
-    )
+    compare.mockResolvedValue(true)
+    const store = storeWith()
+    const admin = store.users()[0]
+    if (!admin) throw new Error("test admin missing")
+    store.disable(admin.id)
 
-    expect(result).toBe("owner")
-    expect(compare).not.toHaveBeenCalled()
+    expect(await store.verifyPassword(EMAIL, "secret-password")).toBeNull()
   })
 })

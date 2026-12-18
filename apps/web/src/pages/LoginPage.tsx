@@ -110,30 +110,30 @@ export function LoginPage() {
   const auth = useAuth()
   const navigate = useNavigate()
   const location = useLocation()
-  const [user, setUser] = useState("")
+  const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [error, setError] = useState<"invalid" | "failed" | null>(null)
   const [pending, setPending] = useState(false)
-  const userRef = useRef<HTMLInputElement>(null)
+  const emailRef = useRef<HTMLInputElement>(null)
   const passwordRef = useRef<HTMLInputElement>(null)
 
   // First empty field on mount, read from the DOM so a browser-autofilled
-  // username skips the first control. Mount only; later keystrokes must not
+  // email skips the first control. Mount only; later keystrokes must not
   // move the caret.
   useEffect(() => {
-    const filled = (userRef.current?.value ?? "").length > 0
-    const target = filled ? passwordRef.current : userRef.current
+    const filled = (emailRef.current?.value ?? "").length > 0
+    const target = filled ? passwordRef.current : emailRef.current
     target?.focus()
   }, [])
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (user.length === 0 || password.length === 0 || pending) return
+    if (email.length === 0 || password.length === 0 || pending) return
 
     setPending(true)
     setError(null)
     try {
-      await auth.signIn(user, password)
+      await auth.signIn(email.trim(), password)
       const target = safeLoginReturnPath(location.state, location.search)
       // F1: an exact Google-callback target full-navigates to the BFF
       // handler (no SPA route exists for it); all other targets keep
@@ -167,24 +167,26 @@ export function LoginPage() {
           </p>
           <form
             onSubmit={(event) => void submit(event)}
+            noValidate
             className="w-full rounded-card border border-subtle bg-surface p-6 shadow-md"
           >
             <h1 className="text-xl font-semibold">{t("auth.loginTitle")}</h1>
             <p className="mt-1 text-sm text-muted">{t("auth.loginDescription")}</p>
 
-            <label htmlFor="login-user" className="mt-5 block text-sm font-medium">
-              {t("auth.userLabel")}
+            <label htmlFor="login-email" className="mt-5 block text-sm font-medium">
+              {t("auth.emailLabel")}
             </label>
             <input
-              id="login-user"
-              data-testid="login-user"
-              ref={userRef}
-              type="text"
+              id="login-email"
+              data-testid="login-email"
+              ref={emailRef}
+              type="email"
+              inputMode="email"
               autoComplete="username"
               autoCapitalize="none"
               spellCheck={false}
-              value={user}
-              onChange={(event) => setUser(event.target.value)}
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
               aria-invalid={error ? true : undefined}
               aria-describedby={error ? "login-error" : undefined}
               className="input field-input mt-1 w-full"
@@ -216,7 +218,7 @@ export function LoginPage() {
             <button
               type="submit"
               data-testid="login-submit"
-              disabled={user.length === 0 || password.length === 0 || pending}
+              disabled={email.length === 0 || password.length === 0 || pending}
               className="btn btn-primary mt-5 w-full pointer-coarse:min-h-11"
             >
               {pending ? t("auth.signingIn") : t("auth.signIn")}

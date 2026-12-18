@@ -1659,12 +1659,12 @@ msgstr "Unterhaltung: {name}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
-msgid "document.emailCopied"
+msgid "artifacts.draftCopied"
 msgstr "Kopiert"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
-msgid "artifacts.draftCopied"
+msgid "document.emailCopied"
 msgstr "Kopiert"
 
 #. js-lingui-explicit-id
@@ -1679,12 +1679,12 @@ msgstr "In die Zwischenablage kopiert"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
-msgid "document.emailCopy"
+msgid "artifacts.draftCopy"
 msgstr "Kopieren"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
-msgid "artifacts.draftCopy"
+msgid "document.emailCopy"
 msgstr "Kopieren"
 
 #. js-lingui-explicit-id
@@ -2378,6 +2378,11 @@ msgid "dictation.elapsed"
 msgstr "Dauer {duration}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "auth.emailLabel"
+msgstr "E-Mail-Adresse"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "document.emailPreviewTitle"
 msgstr "E-Mail-Vorschau"
@@ -2501,11 +2506,6 @@ msgstr "Gib den Token- oder Header-Wert ein."
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.errorTimezone"
 msgstr "Gib UTC, einen festen Versatz wie +02:00 oder einen IANA-Namen wie Europe/Vienna ein."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "auth.loginDescription"
-msgstr "Gib deinen Benutzernamen und dein Passwort ein, um den Arbeitsplatz zu öffnen."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -5284,6 +5284,11 @@ msgstr "Melde dich an, um Code zu öffnen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "auth.loginDescription"
+msgstr "Melde dich mit deiner E-Mail-Adresse und deinem Passwort an."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "auth.signOut"
 msgstr "Abmelden"
 
@@ -6988,11 +6993,6 @@ msgid "settings.agentsClearDefault"
 msgstr "Stattdessen Host-Standard verwenden"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "auth.userLabel"
-msgstr "Benutzername"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.timezoneHint"
 msgstr "UTC, ein fester Versatz wie +02:00 oder ein IANA-Name wie Europe/Vienna."
@@ -7160,7 +7160,7 @@ msgstr "Schreibende Werkzeuge fragen standardmäßig vor jeder Ausführung."
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "auth.invalidCredentials"
-msgstr "Benutzername oder Passwort falsch. Versuch es erneut."
+msgstr "E-Mail-Adresse oder Passwort falsch. Versuch es erneut."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts

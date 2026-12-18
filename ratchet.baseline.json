@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3814,
-      "reason": "#94 slice A account store and bootstrap add 14 counted tests over the #97 floor (3800): store load/validate, email normalization, invite single-use/expiry, sessionEpoch/disable, idempotent bootstrap and the admin-email env loader."
+      "value": 3873,
+      "reason": "#94 slice B account login and sessions plus the review rounds add 59 counted tests over the slice A floor (3814): login and throttles, per-account session keys and epoch revocation, one-time marker-guarded principal merge with caps and crash retry, fail-closed store loads, BFF-only account store with guarded import, store hardening, basic-mode boot."
     },
     "ui-review-blockers": {
       "value": 0

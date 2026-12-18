@@ -67,7 +67,7 @@ test("unauthenticated unknown deep link returns to the not-found view after logi
 
   // Logged out: diverted to the login form, original path preserved.
   await expect(page).toHaveURL(/\/login$/)
-  await page.getByTestId("login-user").fill("owner")
+  await page.getByTestId("login-email").fill("owner@localhost")
   await page.getByTestId("login-password").fill("test-password")
   await page.getByTestId("login-submit").click()
 

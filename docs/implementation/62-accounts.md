@@ -1,25 +1,44 @@
-# 62 — Account store and single-user bootstrap (#94, slice A)
+# 62 — Account store, bootstrap and login sessions (#94, slices A–B)
 
-Status: slice A of #94 (accounts, roles, per-user isolation). Owner decisions:
-issue #94 comments of 2026-12-17 and 2026-12-18; design and threat model in
-ADR 0011 (`docs/decisions/0011-bff-auth-sso-proxy.md`). Spec notes:
+Status: slices A and B of #94 (accounts, roles, per-user isolation). Owner
+decisions: issue #94 comments of 2026-12-17 and 2026-12-18; design and threat
+model in ADR 0011 (`docs/decisions/0011-bff-auth-sso-proxy.md`). Spec notes:
 `docs/spec/07-settings-auth.md`.
 
-Auth behaviour is **unchanged** in this slice: login still compares the
-environment credential in `apps/server/src/auth.ts`, and nothing reads the
-account store on the request path. Slice B wires login and sessions to it.
+Slice B wires login and the session cookie to the account store. Basic mode
+(`AUTH_MODE=basic`) is unchanged and still never reads the store.
 
 ## Store
 
 `apps/server/src/account-store.ts` owns one JSON file (`apps/server/src/account-bootstrap.ts`
 holds the first-boot admin creation):
 
-- Location: `WORKSPACE_DIR/chats/.accounts/accounts.json`, beside the push,
-  Companion and pet stores (`.push`, `.companions`, `.pets`). `WORKSPACE_DIR`
-  is the existing data-directory override; there is no separate path variable.
-- Directory `0700`, file `0600`. Every write goes to a sibling
-  `<file>.<pid>.<uuid>.tmp`, is `chmod`ed, then renamed over the record, so a
-  crash can never leave a half-written store.
+- Location: `ACCOUNT_STORE_DIR/accounts.json`. The default is
+  `WORKSPACE_DIR/.accounts`; `compose.yaml` sets `/accounts`, a dedicated
+  named volume mounted into the BFF only. The store used to live in the
+  agent-shared chats tree (`WORKSPACE_DIR/chats/.accounts`) where a
+  prompt-injected agent could rewrite the admin digest; no agent, toolbox,
+  sandbox or Hans container mounts the new volume.
+- One-time import: on the first boot with an empty target,
+  `apps/server/src/account-store-import.ts` copies an existing legacy
+  `chats/.accounts` store (and its principal-migration marker) and writes
+  `legacy-import.json`. After that the legacy directory is read-only history;
+  a rollback image keeps writing it, and those writes are deliberately never
+  re-imported. A non-empty target without the import record stops the boot
+  with a conflict instead of guessing which store is authoritative. The copied
+  store is validated before the record is written, so a corrupt legacy file
+  stays a retryable boot failure, not a completed import.
+- The legacy directory was agent-writable. A successful import warns with the
+  imported account emails and the super-admin count. If an untrusted agent ran
+  before the upgrade, verify those accounts and rotate their credentials.
+  `OPENCHAT_ACCOUNTS_IMPORT=off` skips the import and boots with the fresh
+  BFF-only store; the legacy directory stays untouched.
+- The volume is durable state like the workspace: `deploy/remote/backup.sh`
+  archives it (resolved from the `${PROJECT}_accounts` volume, or
+  `--accounts-dir`) together with the other sources.
+- Directory `0700`, file `0600`; a load tightens both if they are looser.
+  Every write goes to a sibling `<file>.<pid>.<uuid>.tmp`, is `chmod`ed, then
+  renamed over the record, so a crash can never leave a half-written store.
 - Schema: `{ "version": 1, "users": [...], "invites": [...] }`. The version is
   checked exactly; an unknown version is a boot failure, not a reset.
 - A **corrupt or unreadable** file throws `AccountStoreError`
@@ -36,9 +55,16 @@ base64url token), `role: "user"`, `expiresAt`, `createdBy` and optional
 `createInvite()` and never stored.
 
 The store API: `users`, `count`, `findById`, `findByEmail`, `createUser`,
-`verifyPassword`, `bumpSessionEpoch`, `disable`, `createInvite`, `invites`,
-`consumeInvite`. `consumeInvite` marks the invite used and creates its account
-in one write, so a crash cannot spend a token without creating the user.
+`verifyPassword`, `changePassword`, `bumpSessionEpoch`, `disable`,
+`createInvite`, `invites`, `consumeInvite`. `consumeInvite` marks the invite
+used and creates its account in one write, so a crash cannot spend a token
+without creating the user. `changePassword` stores the new hash and bumps the
+epoch in the same write; `disable` does the same with `disabledAt`.
+
+`verifyPassword` always runs one bcrypt compare: for an unknown email it
+compares against an existing stored hash (or a fixed cost-12 dummy when the
+store is empty), so the response time does not reveal whether an address
+exists. A bcrypt error on the stored value answers `null` instead of throwing.
 
 ## Bootstrap
 
@@ -56,20 +82,115 @@ in one write, so a crash cannot spend a token without creating the user.
 
 The bootstrap deliberately lives in the entry point, not in `createApp()`:
 `createApp()` is also built by tests and embedded uses, which must never write
-to a deployment's data directory. `createApp()` remains free of account
-side effects until slice B needs the store for login.
+to a deployment's data directory.
+
+## Login and sessions
+
+`apps/server/src/auth-routes.ts` owns `POST /api/auth/login`,
+`GET /api/auth/me` and `POST /api/auth/logout`.
+
+- Login takes `{ user, password }`; `user` is the email address (max 254
+  characters, trimmed and lower-case compared). A wrong password, an unknown
+  email and a disabled account all answer the same `401 invalid_credentials`
+  after the same bcrypt work.
+- Two fixed-window throttles protect it: per client address and per account.
+  The verification gate still caps concurrent bcrypt runs.
+- The session cookie is `oc_session` (`__Host-oc_session` with
+  `COOKIE_SECURE=1`): `HttpOnly`, `SameSite=Lax`, `Path=/`, no `Domain`. Its
+  value is `userId.sessionEpoch.expires.signature`.
+- The signature key is per account:
+  `HMAC(SESSION_SECRET, "openchat-session-key-v2\0" + userId)`, so one
+  account's cookie can never be replayed as another's.
+- Every authenticated request reloads the account by id and rejects a
+  missing, disabled or epoch-stale account. A password change, a disable or a
+  deleted account therefore revokes that account's cookies immediately;
+  `SESSION_SECRET` rotation revokes all of them.
+- The pre-account two-part cookie (`user.expires.signature`) fails closed; it
+  is not reinterpreted as the new format.
+- `/api/auth/me` and the login response return `{ user: email }` as the
+  display identity, while the request principal (`c.set("user")`) is the
+  account id. Downstream stores key their records by that id.
+- Logout clears the cookie; there is no server-side session record, so a
+  copied cookie stays valid until its expiry or the next epoch bump.
+
+Basic mode keeps verifying the environment credential (`OPENCHAT_USER` /
+`OPENCHAT_PASSWORD`) on every request, and its login route sets no cookie.
+It never consults the account store, so disabling an account has no effect on
+Basic-mode logins; remove the environment credential or disable it at the edge
+instead.
+
+## Legacy principal migration
+
+Before accounts, stores keyed rows by `OPENCHAT_USER` ("owner"). On the first
+session-mode boot after the upgrade, `apps/server/src/principal-migration.ts`
+merges `.push` subscriptions and preferences, `.companions` records and
+`.pets` records (including sheets and creation areas) from that legacy key into
+the first admin's id. The first admin is the bootstrap result, else the first
+stored super-admin, else the first user. Basic mode is skipped: it
+authenticates as `OPENCHAT_USER`, so its rows stay under that key.
+
+The merge is one-time per source principal, guarded by
+`principal-migration.json` beside the account store (`ACCOUNT_STORE_DIR`).
+Each completed merge records the source principal, the target account id and
+a timestamp. Merging on every boot would resurrect rows deleted under the
+account id and keep feeding the legacy push copies. A second boot reads the
+marker and does nothing; rows written under a legacy key after the merge (a
+rollback window) are not merged automatically. A changed `OPENCHAT_USER` is
+merged as a new source on the next boot, and every source merged into the
+same target is suppressed for delivery. The target is re-validated on every
+boot: when the account is gone or disabled, the marker grants no authority
+and the legacy rows deliver again instead of being stranded. The marker is
+written only after every store merged, so a crash retries the merge; it is
+idempotent by id (subscriptions by endpoint, Companion/pet records by id,
+files by path) and bounded by the per-user caps (push subscriptions,
+Companions, pets, pet bytes): the target never exceeds them and what does not
+fit stays under the legacy key, with a boot warning for the partial result.
+An unreadable marker stops the merge rather than risking a re-merge, and so
+does a store that failed to load: a corrupt push/Companion/pet file starts
+empty, and writing the marker then would permanently hide the rows still on
+disk. The boot warns, writes nothing, and retries after the operator repairs
+the file.
+
+The merge copies, it never deletes the source. In `.pets` the sheet and
+creation directories merge before the records are written. Push preferences
+are copied only when the admin id has none; an existing record wins and the
+legacy record stays readable under its own key (a field-wise union would keep
+re-enabling channels the admin turned off). The push notifier treats the
+account id as authoritative once merged: a legacy row never delivers on its
+own, so a device is notified once and an unsubscribed or disabled account row
+is not resurrected from the legacy copy.
+
+Rollback path: because the legacy rows and files remain, a rollback to the
+previous image or a boot with `AUTH_MODE=basic` still sees the old data. In
+Basic mode the push notifier is not given the merge, so the legacy row
+delivers as `OPENCHAT_USER` (the documented rollback logs in as that user).
+The one-directional parts are push preferences (the admin id's existing record
+wins) and rows written under the legacy key after the merge. Delete-all clears
+the whole family of the merge target in session mode (other accounts keep
+their rollback copy); in Basic mode the caller is one legacy principal and the
+target plus every legacy key of the same human is cleared. Merged rows shared
+by several keys are counted once in the response. Deleting a single merged row
+leaves the legacy copy until it is deleted under that key too.
+
+Rolling the *account store* back is separate: an old image reads
+`chats/.accounts` again, so accounts and password changes made after the move
+are invisible until the legacy directory is restored from a backup. The
+import never writes back; keep the legacy directory until the rollback window
+is closed.
 
 ## Environment
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `OPENCHAT_ADMIN_EMAIL` | `${OPENCHAT_USER}@localhost` | Login email of the bootstrap super-admin. Normalized (trim + lower-case); a value that is not one address fails the boot. |
+| `OPENCHAT_ADMIN_EMAIL` | `${OPENCHAT_USER}@localhost` | Login email of the bootstrap super-admin. Normalized (trim + lower-case); in session mode a value that is not one address fails the boot, Basic mode never reads it. |
+| `ACCOUNT_STORE_DIR` | `WORKSPACE_DIR/.accounts` | Directory of `accounts.json`, the principal-migration marker and the import record. `compose.yaml` sets `/accounts`, a BFF-only volume. |
+| `OPENCHAT_ACCOUNTS_IMPORT` | on | `off`/`0`/`false`/`no` skips the one-time import of a legacy `chats/.accounts` store and boots with the fresh BFF-only store. |
 
-`OPENCHAT_USER` stays the current login username and is only used here to
-derive the default email. An existing deployment can set
-`OPENCHAT_ADMIN_EMAIL` explicitly; leaving it empty keeps the derived value.
-`deploy/env.example`, `.env.example` and `deploy/remote/env-bootstrap.sh`
-document the key.
+`OPENCHAT_USER` is the legacy principal: the Basic-mode login name and the
+source key of the one-time migration. In session mode the login identity is
+the admin email. An existing deployment can set `OPENCHAT_ADMIN_EMAIL`
+explicitly; leaving it empty keeps the derived value. `deploy/env.example`,
+`.env.example` and `deploy/remote/env-bootstrap.sh` document the key.
 
 ## Security notes
 
@@ -78,22 +199,50 @@ document the key.
 - Emails are normalized before uniqueness checks, so `Owner@Example.com` and
   `owner@example.com` are one account.
 - `verifyPassword` answers `null` for a disabled account, and disabling bumps
-  the epoch once. A stale session value (old epoch) is rejected by the caller in
-  slice B.
+  the epoch once. The session reader rejects an old epoch or a disabled
+  account on every request.
 - Invites are single-use and expire after 7 days by default; consuming an
   unknown, used or expired token throws a distinct error code.
 
-## Not in this slice
+## Not in these slices
 
-Login/session rework, per-user signing keys, routes and UI, role gating, invite
-delivery, and per-user data ownership (slices B–F). The env credential remains
-the only login source.
+Roles and invite routes/UI, per-user data ownership of chats and the remaining
+stores, Hans principals and Authentik header mode (slices C–F).
 
 ## Tests
 
-- `apps/server/test/account-store.test.ts`: `0600` mode, atomic write failure,
-  corrupt/unknown-version file, email normalization and uniqueness, invite
-  hash-only storage/single use/expiry/used-by, epoch bump and disable,
-  bootstrap on first and second boot, no plaintext in the file.
+- `apps/server/test/account-store.test.ts`: `0600`/`0700` modes (write and
+  load-time tightening), atomic write failure, corrupt/unknown-version file,
+  email normalization and uniqueness, invite hash-only storage/single
+  use/expiry/used-by, epoch bump and disable, bootstrap on first and second
+  boot, no plaintext in the file.
+- `apps/server/test/auth-verify.test.ts`: the dummy bcrypt compare for an
+  unknown email, a wrong password, a bcrypt failure and a disabled account.
+- `apps/server/test/auth.test.ts`: email login, case/space normalization,
+  hardened cookie, generic error for wrong password and unknown email,
+  tampered and legacy-format cookies, logout, bcrypt prefix variants and
+  Basic mode.
+- `apps/server/test/account-session.test.ts`: epoch revocation, per-account
+  revocation on password change and disable, two accounts in one store and the
+  cookie value format.
+- `apps/server/test/principal-migration.test.ts`: one-time merge with the
+  marker, the legacy principal stays readable, a deleted account row is not
+  resurrected after a restart, per-user caps, a changed `OPENCHAT_USER`, a
+  disabled or deleted target, a crash-retry with a leftover sheet, an
+  unreadable marker and the no-op cases.
+- `apps/server/test/principal-migration-load-errors.test.ts`: an unreadable
+  store file or store directory leaves the marker absent and merges after
+  repair; all three per-user stores report the load error.
+- `apps/server/test/account-store-import.test.ts`: the one-time legacy import,
+  its record, the crash window, the conflict failure and the same-directory
+  no-op.
+- `apps/server/test/push-principal-mode.test.ts`: Basic mode delivers as
+  `OPENCHAT_USER` even when a merge is wired, session mode delivers once as the
+  account id.
+- `apps/server/test/directory-merge.test.ts`: recursive copy, no symlink
+  following (source or target), an interrupted copy leaves no partial file,
+  the byte budget copies whole files only, and the entry/depth walk bounds.
 - `apps/server/test/env-accounts.test.ts`: admin email derivation, explicit
-  override, normalization and refusal of an invalid value.
+  override, normalization, refusal of an invalid value in session mode,
+  tolerance of one in Basic mode, and the account store directory default and
+  override.

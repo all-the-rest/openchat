@@ -217,7 +217,8 @@ describe("memory provenance: routes and export", () => {
     expect(response.status).toBe(200)
     const fact = await json<MemoryFact>(response)
     expect(fact.id).not.toBe(id)
-    expect(fact.actor).toBe("owner")
+    // Provenance stays readable: the account email, never the opaque id.
+    expect(fact.actor).toBe(server.accounts.users()[0]?.email)
     expect(fact.reason).toBe("Owner correction")
     expect(fact.supersedes).toContain(id)
     const listed = await json<{ facts: MemoryFact[] }>(

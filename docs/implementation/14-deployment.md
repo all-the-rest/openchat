@@ -369,7 +369,7 @@ What Compose **cannot** do — owner/host work, stated plainly:
 | Disk quota for the artifact volume | Not expressible for a named volume | XFS project quota, ext4 `prjquota`, or a dedicated volume; monitor free space. |
 | dind image garbage | Nothing collects images | `deploy/host/dind-gc.sh` + its daily timer prune **inside** the rootless daemon (`DOCKER_HOST=tcp://dind:2375`), bounded by a 168 h retention and the 4 GiB loop. |
 | Kernel OOM score | Not expressible | `oom_score_adj` via the systemd unit if the BFF must survive the agent. |
-| Backups | Not in this file | `deploy/remote/backup.sh`: one timestamped archive of `opencode-data`, `opencode-config`, `workspace`, the artifact volume and `.env`, with manifest, checksums, retention and `--restore-check` ([`28-operations.md`](28-operations.md)). |
+| Backups | Not in this file | `deploy/remote/backup.sh`: one timestamped archive of `.env`, `hans-data`, `artifacts`, `workspace`, `memory` and the BFF-only `accounts` volume, with manifest, checksums, retention and `--restore-check` ([`28-operations.md`](28-operations.md)). |
 
 The predecessor kept `ram-watchdog.sh` and `dind-guard.sh` as host scripts. They
 stay host scripts: a container that watches its own cgroup cannot enforce a host
@@ -545,9 +545,9 @@ Before the old stack is removed, all of these must be true:
 6. `docker compose ps` shows every healthcheck healthy and no restart loop;
    `restart: unless-stopped` survived one manual `docker restart` of the BFF.
 7. A `deploy/swap.sh` round trip was rehearsed (candidate → rollback → candidate).
-8. `opencode-data`, `opencode-config`, `workspace`, the artifact volume and
-   `.env` are backed up **from the new stack**, and a restore into a scratch
-   directory was tested.
+8. `.env`, `hans-data`, `artifacts`, `workspace`, `memory` and the BFF-only
+   `accounts` volume are backed up **from the new stack**, and a restore into a
+   scratch directory was tested.
 9. The old edge config no longer proxies to the old stack, and its containers are
    stopped.
 

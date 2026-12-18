@@ -1,4 +1,4 @@
-import type { Hono } from "hono"
+import type { Context, Hono } from "hono"
 import {
   MEMORY_ARCHIVE_SEARCH_MAX_LIMIT, MEMORY_ARCHIVE_SEARCH_MAX_OFFSET,
   MEMORY_KINDS, MEMORY_REASON_MAX_CHARS, MEMORY_SCOPES, MEMORY_STATUS, MEMORY_TRUST,
@@ -117,7 +117,10 @@ export function registerMemoryRoutes(
   app: Hono<AppEnv>, deps: MemoryPublicRouteDeps,
 ): void {
   const { store, invalidator } = deps
-  const actor = (c: { get(key: "user"): string }): string => c.get("user") || "owner"
+  // Provenance stays readable: the account email in session mode, the env
+  // user in Basic mode. The opaque account id never reaches the /memory view.
+  const actor = (c: Context<AppEnv>): string =>
+    c.get("account")?.email || c.get("user") || "owner"
 
   app.get(PUBLIC_MEMORY_PATH, (c) => {
     const facts: MemoryFact[] = store.facts()

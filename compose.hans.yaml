@@ -82,6 +82,9 @@ services:
     depends_on:
       hans:
         condition: service_healthy
+    # The BFF-only `accounts` volume comes from the base file and stays on the
+    # BFF; Hans, its sandbox (the agent shell) and every sidecar must never
+    # mount it.
     environment:
       BACKEND_MODE: hans
       HANS_URL: http://hans:8787

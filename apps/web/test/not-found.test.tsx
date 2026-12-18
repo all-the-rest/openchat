@@ -267,10 +267,10 @@ describe("not-found routing in App (MV-06)", () => {
     renderApp("/no-such-page?from=roundtrip#part")
 
     // ProtectedShell diverted to the login form (from-state preserved).
-    expect(await screen.findByTestId("login-user")).toBeInTheDocument()
+    expect(await screen.findByTestId("login-email")).toBeInTheDocument()
     expect(screen.queryByTestId("not-found")).not.toBeInTheDocument()
 
-    await user.type(screen.getByTestId("login-user"), "owner")
+    await user.type(screen.getByTestId("login-email"), "owner@localhost")
     await user.type(screen.getByTestId("login-password"), "test-password")
     await user.click(screen.getByTestId("login-submit"))
 

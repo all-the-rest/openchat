@@ -57,10 +57,10 @@ function renderLogin(state?: unknown, search = "") {
 }
 
 async function signIn(user: ReturnType<typeof userEvent.setup>) {
-  await user.type(screen.getByTestId("login-user"), "owner")
+  await user.type(screen.getByTestId("login-email"), "owner@localhost")
   await user.type(screen.getByTestId("login-password"), "secret")
   await user.click(screen.getByTestId("login-submit"))
-  await waitFor(() => expect(auth.signIn).toHaveBeenCalledWith("owner", "secret"))
+  await waitFor(() => expect(auth.signIn).toHaveBeenCalledWith("owner@localhost", "secret"))
 }
 
 let restoreLocation: (() => void) | null = null
@@ -94,19 +94,49 @@ beforeEach(() => {
 })
 
 describe("login form", () => {
-  it("focuses the username field and sends both credentials", async () => {
+  it("focuses the email field and sends both credentials", async () => {
     const user = userEvent.setup()
     auth.signIn.mockResolvedValue(undefined)
 
     renderLogin()
-    expect(screen.getByTestId("login-user")).toHaveFocus()
-    expect(screen.getByTestId("login-user")).toHaveAttribute("autocomplete", "username")
+    expect(screen.getByTestId("login-email")).toHaveFocus()
+    expect(screen.getByTestId("login-email")).toHaveAttribute("type", "email")
+    expect(screen.getByTestId("login-email")).toHaveAttribute("autocomplete", "username")
     expect(screen.getByTestId("login-password")).toHaveAttribute(
       "autocomplete",
       "current-password",
     )
 
     await signIn(user)
+  })
+
+  it("submits a Basic-mode login name without an @", async () => {
+    const user = userEvent.setup()
+    auth.signIn.mockResolvedValue(undefined)
+    renderLogin()
+
+    // Basic mode authenticates as OPENCHAT_USER ("owner"), not an email; the
+    // client cannot know the mode, so it must not reject the value.
+    await user.type(screen.getByTestId("login-email"), "owner")
+    await user.type(screen.getByTestId("login-password"), "secret")
+    await user.click(screen.getByTestId("login-submit"))
+
+    await waitFor(() => expect(auth.signIn).toHaveBeenCalledWith("owner", "secret"))
+    expect(screen.queryByRole("alert")).toBeNull()
+  })
+
+  it("trims surrounding spaces before signing in", async () => {
+    const user = userEvent.setup()
+    auth.signIn.mockResolvedValue(undefined)
+    renderLogin()
+
+    await user.type(screen.getByTestId("login-email"), "  owner@localhost  ")
+    await user.type(screen.getByTestId("login-password"), "secret")
+    await user.click(screen.getByTestId("login-submit"))
+
+    await waitFor(() =>
+      expect(auth.signIn).toHaveBeenCalledWith("owner@localhost", "secret"),
+    )
   })
 
   it("keeps the submit button disabled until both fields are filled", async () => {
@@ -118,7 +148,7 @@ describe("login form", () => {
     expect(submit).toHaveClass("pointer-coarse:min-h-11")
     expect(submit).toBeDisabled()
 
-    await user.type(screen.getByTestId("login-user"), "owner")
+    await user.type(screen.getByTestId("login-email"), "owner@localhost")
     expect(submit).toBeDisabled()
 
     await user.type(screen.getByTestId("login-password"), "secret")
@@ -143,7 +173,7 @@ describe("login chrome", () => {
   it("routes both fields through the single-ring focus utility", () => {
     renderLogin()
 
-    for (const testID of ["login-user", "login-password"]) {
+    for (const testID of ["login-email", "login-password"]) {
       const field = screen.getByTestId(testID)
       expect(field).toHaveClass("field-input")
       // daisyUI 4's `input-bordered` would add a second edge around the ring.
@@ -161,13 +191,13 @@ describe("login error codes", () => {
     auth.signIn.mockRejectedValue(failure)
 
     renderLogin()
-    await user.type(screen.getByTestId("login-user"), "owner")
+    await user.type(screen.getByTestId("login-email"), "owner@localhost")
     await user.type(screen.getByTestId("login-password"), "secret")
     await user.click(screen.getByTestId("login-submit"))
 
-    await waitFor(() => expect(auth.signIn).toHaveBeenCalledWith("owner", "secret"))
+    await waitFor(() => expect(auth.signIn).toHaveBeenCalledWith("owner@localhost", "secret"))
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Wrong username or password. Try again.",
+      "Wrong email or password. Try again.",
     )
   })
 })
@@ -238,7 +268,7 @@ describe("login redirect", () => {
       // form still standing proves the router never navigated (the real
       // App has no callback route, so a router navigate would have
       // unmounted it onto the not-found catch-all and stranded the pair).
-      expect(screen.getByTestId("login-user")).toBeInTheDocument()
+      expect(screen.getByTestId("login-email")).toBeInTheDocument()
     },
   )
 
@@ -262,7 +292,7 @@ describe("login redirect", () => {
       await signIn(user)
 
       // Router navigate unmounts the login form onto the unmatched path.
-      await waitFor(() => expect(screen.queryByTestId("login-user")).toBeNull())
+      await waitFor(() => expect(screen.queryByTestId("login-email")).toBeNull())
       expect(assign).not.toHaveBeenCalled()
     },
   )

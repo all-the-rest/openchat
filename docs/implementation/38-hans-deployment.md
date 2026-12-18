@@ -414,6 +414,15 @@ step. The seeder preserves the value with a warning; without the variable
 `--check` fails, with it `--check` warns and passes: the override is always a
 visible decision, never a silent default (an unset key is always drift).
 
+**Account store (#94):** the account store, the principal-migration marker
+and the import record live on a dedicated BFF-only volume (`/accounts`,
+`ACCOUNT_STORE_DIR`). It is mounted into the BFF and nothing else: not Hans,
+not the sandboxed agent shell, not the toolbox or the MCP sidecars. The old
+`chats/.accounts` directory inside the shared workspace is imported once on
+first boot and then left as read-only history; a conflict stops the boot
+instead of guessing. See
+[`62-accounts.md`](62-accounts.md) for the rollback consequence.
+
 **Live checks the owner must run (cannot be proven from source):**
 1. **Nested mount:** whether the Landlock ruleset actually covers the nested
    `chat-files` bind at `/workspace/chats` inside the per-user workspace — a
@@ -550,9 +559,9 @@ driver as before, with these differences:
   hans-data disk's `hans.json`, reading only the five MCP token lines out of
   `.env`. The manual first-boot seeding in step 4 above still happens once,
   by hand, before the driver's verification step.
-- `backup.sh` archives `.env` + hans-data + artifacts + workspace + memory;
-  hans-data is `.env`-grade (0600, no secret in the manifest). `opencode-config`
-  and `opencode-data` are dropped from the active backup.
+- `backup.sh` archives `.env` + hans-data + artifacts + workspace + memory +
+  accounts; hans-data is `.env`-grade (0600, no secret in the manifest).
+  `opencode-config` and `opencode-data` are dropped from the active backup.
 - `Caddyfile.openchat` has `chat.` and `artifacts.` blocks only, no `code.`,
   no basic/forward auth, `handle /internal/* { respond 404 }` retained.
 
@@ -664,9 +673,10 @@ docker compose --profile opencode -f compose.yaml up -d
 ## Backup and upgrade
 
 - **Backup:** the Hans disk (`hans.json` + `hans.db` + sandboxes) is the whole
-  Hans state. `deploy/remote/backup.sh` now archives it alongside `.env`,
-  artifacts, workspace and memory; both secret-bearing sources stay 0600 and
-  no value from either enters the manifest. Run `--dry-run` then the archive,
+  Hans state. `deploy/remote/backup.sh` archives it alongside `.env`,
+  artifacts, workspace, memory and the BFF-only `accounts` volume; both
+  secret-bearing sources stay 0600 and no value from either enters the
+  manifest. Run `--dry-run` then the archive,
   and `--restore-check` before trusting it. The archive itself is 0600 and
   must live outside the stack (default `/var/backups/openchat`). Scheduling
   is owner-run; no timer is installed.

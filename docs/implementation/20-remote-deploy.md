@@ -41,7 +41,7 @@ routing probes against `caddy:2-alpine`.
 | Boot unit | `deploy/remote/openchat-disks.service` | mounts the images before Docker |
 | Boot guard | `deploy/remote/openchat-guard.sh` + `.service` | stops only this stack if a mount failed |
 | Retention | `deploy/remote/prune-releases.sh` | keeps `current`/`previous`, drops older releases, `src` and images |
-| Backup | `deploy/remote/backup.sh` | one 0600 archive of `.env`, the `.env`-grade `hans-data` disk, artifacts, workspace and memory; secret-free manifest, checksums, retention, `--restore-check`; no `opencode-config`/`opencode-data` on the Hans path |
+| Backup | `deploy/remote/backup.sh` | one 0600 archive of `.env`, the `.env`-grade `hans-data` disk, artifacts, workspace, memory and the BFF-only `accounts` volume; secret-free manifest, checksums, retention, `--restore-check`; no `opencode-config`/`opencode-data` on the Hans path |
 | Status | `deploy/remote/status.sh` | read-only probes: release, containers, uptime, `/healthz`, restarts, disk, RAM; non-zero when down |
 | Runbook | [`28-operations.md`](28-operations.md) | signals, backup/restore, upgrade and rollback, secret rotation, common failures |
 | Disk gate | `deploy/remote/compose.yaml` (`disks-ready`) | refuses to start services on an unmounted disk |

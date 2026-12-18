@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest"
 import { FakeBackend } from "@openchat/opencode"
 import { createApp } from "../src/app"
 import type { CredentialVerifier } from "../src/auth"
-import { VerificationGate } from "../src/throttle"
-import { basicHeader, json, login, makeConfig, makeServer } from "./helpers"
+import { FixedWindowThrottle, VerificationGate } from "../src/throttle"
+import { basicHeader, json, login, makeConfig, makeServer, testAccountStore } from "./helpers"
 
 const PASSWORD = "secret-password"
 
@@ -11,7 +11,7 @@ function loginRequest(password = PASSWORD) {
   return {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ user: "owner", password }),
+    body: JSON.stringify({ user: "owner@localhost", password }),
   }
 }
 
@@ -148,12 +148,40 @@ describe("login verification gate", () => {
   })
 })
 
+describe("per-account login throttle", () => {
+  it("blocks one email across addresses while another email still passes", async () => {
+    const server = makeServer({
+      env: { TRUST_PROXY: "1" },
+      // The production default: ten failures per account per window.
+      accountThrottle: new FixedWindowThrottle({ limit: 10, windowMs: 60_000 }),
+    })
+    const attempt = (address: string, user = "owner@localhost") =>
+      server.app.request("/api/auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-forwarded-for": address },
+        body: JSON.stringify({ user, password: "wrong" }),
+      })
+
+    // One failure per address: no address bucket can explain what follows.
+    for (let index = 1; index <= 10; index += 1) {
+      expect((await attempt(`203.0.113.${index}`)).status, `attempt ${index}`).toBe(401)
+    }
+    const blocked = await attempt("203.0.113.99")
+    expect(blocked.status).toBe(429)
+    expect(Number(blocked.headers.get("retry-after"))).toBeGreaterThan(0)
+
+    // A different email from a fresh address is not punished for that bucket.
+    expect((await attempt("203.0.113.100", "other@localhost")).status).toBe(401)
+  })
+})
+
 describe("basic auth throttle", () => {
   function basicApp() {
     const config = makeConfig({ AUTH_MODE: "basic" })
     return createApp({
       config,
       backend: new FakeBackend({ delayMs: 0, workspace: config.WORKSPACE_DIR }),
+      accountStore: testAccountStore(),
     })
   }
 

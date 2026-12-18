@@ -73,7 +73,11 @@ The order is fixed and documented so a partial cascade is predictable:
    order. The operation is bounded by the new empty content and never reads the
    old files; the next write recreates what it needs.
 6. **Push** (`push.clearUser(user)`): that principal's subscriptions and
-   preferences. No other user's rows are touched.
+   preferences, plus the other keys of the same human after the one-time
+   principal merge: in session mode the merge target clears its legacy keys;
+   in Basic mode the caller is one legacy key and clears the target and every
+   legacy key of the same human. Other accounts' rows are untouched, and a row
+   that exists under several keys is counted once.
 
 If one area fails, the remaining areas are still attempted. There is no
 transaction or rollback across areas: the report describes what actually
@@ -112,13 +116,17 @@ which area failed; the response is the honest source for that.
 
 ## Ownership note (#94)
 
-The route accepts the authenticated owner and scopes per-user stores to that
-principal. Today the deployment serves one user, so the global stores hold that
-owner's data. When #94 introduces real multi-user ownership, every area must be
-keyed by principal — including sessions, artifacts, chat files and memory — and
-the route must be limited to the owner or a super-admin as the issue specifies.
-The area codes and response shape are designed to survive that change without
-a client rewrite.
+The route accepts any authenticated account and scopes per-user stores to that
+principal. Slice B (accounts and login sessions) is implemented: session mode
+authenticates as the account id, Basic mode as `OPENCHAT_USER`, and the
+one-time principal merge means one human may own rows under several keys. The
+blast radius follows that: a merged row is deleted under every key of the
+family (the target and its legacy keys), which is exactly the rollback copy, so
+a later Basic-mode boot finds the data gone too. Other accounts' rows are never
+touched. Role-gating the route (owner or super-admin only) is still pending in
+slice C; today every authenticated account may call it for its own data.
+Sessions, artifacts, chat files and memory are still global stores, so
+deleting them affects the whole deployment, not one account.
 
 ## Files and tests
 

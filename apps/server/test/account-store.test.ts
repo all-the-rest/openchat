@@ -1,4 +1,4 @@
-import { chmodSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs"
+import { chmodSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -76,6 +76,49 @@ describe("account store", () => {
     expect(reloaded.findByEmail("OWNER@example.COM")?.id).toBe(user.id)
     expect(reloaded.findById(user.id)?.email).toBe("owner@example.com")
   })
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "tightens a loose directory and store file on load",
+    async () => {
+      const dir = await directory()
+      const store = createAccountStore({ dir })
+      store.createUser({ email: "owner@example.com", passwordHash: await digest() })
+      chmodSync(dir, 0o755)
+      chmodSync(storeFile(dir), 0o644)
+
+      createAccountStore({ dir })
+
+      expect(statSync(dir).mode & 0o777).toBe(0o700)
+      expect(statSync(storeFile(dir)).mode & 0o777).toBe(0o600)
+    },
+  )
+
+  it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
+    "tightens the directory even when the store file does not exist yet",
+    async () => {
+      const dir = await directory()
+      chmodSync(dir, 0o755)
+
+      const store = createAccountStore({ dir })
+
+      expect(store.count()).toBe(0)
+      expect(statSync(dir).mode & 0o777).toBe(0o700)
+    },
+  )
+
+  it.skipIf(process.platform === "win32")(
+    "refuses a symlinked store file instead of chmod'ing through it",
+    async () => {
+      const dir = await directory()
+      const target = join(await directory(), "elsewhere.json")
+      writeFileSync(target, JSON.stringify({ version: 1, users: [], invites: [] }))
+      chmodSync(target, 0o644)
+      symlinkSync(target, storeFile(dir))
+
+      expect(codeOf(() => createAccountStore({ dir }))).toBe("account_store_corrupt")
+      expect(statSync(target).mode & 0o777).toBe(0o644)
+    },
+  )
 
   it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
     "keeps the record intact when the atomic write fails",

@@ -1,32 +1,30 @@
 /**
  * BFF-owned pet store (#89, slice A).
  *
- * One 0600 JSON file in `chats/.pets` maps an authenticated principal to its
- * records; sheets live in `sheets/<user-key>/<pet-id>.png` (0700 dir, 0600
- * file). Both ids are derived here — the principal is hashed to a key and the
- * pet id is generated — so no request value ever becomes a path component.
- * Metadata writes go through a sibling temp file and rename; a corrupt record
- * file starts empty and is replaced wholesale by the next valid write.
+ * One 0600 JSON file in `chats/.pets` maps a principal to its records; sheets
+ * live in `sheets/<user-key>/<pet-id>.png`. Both ids are derived here, so no
+ * request value becomes a path component. Metadata writes go through a
+ * sibling temp file and rename; a corrupt file starts empty (the load error is
+ * reported) and is replaced wholesale by the next valid write.
  */
 import { createHash, randomUUID } from "node:crypto"
 import {
   chmodSync,
-  existsSync,
   mkdirSync,
   readFileSync,
-  readdirSync,
   renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs"
-import { dirname, join } from "node:path"
+import { join } from "node:path"
 import {
   isPetSessionID,
   validatePetAtlas,
   type PetAtlasMetadata,
   type PetRecord,
 } from "@openchat/contracts"
+import { copyFileAtomic, mergeDirectory, treeBytes } from "./directory-merge"
 import { PETS_CREATION_DIR_NAME } from "./pets-paths"
 
 export const PETS_DIR_NAME = ".pets"
@@ -69,34 +67,6 @@ function copy(value: PetRecord): PetRecord {
  * quota error.
  */
 const MAX_TREE_ENTRIES = 512
-
-/**
- * Summed file bytes below a directory; unreadable entries count as zero.
- * `budget` is shared across the recursion (see MAX_TREE_ENTRIES).
- */
-function treeBytes(directory: string, budget = { entries: MAX_TREE_ENTRIES }): number {
-  let entries
-  try {
-    entries = readdirSync(directory, { withFileTypes: true })
-  } catch {
-    return 0
-  }
-  let total = 0
-  for (const entry of entries) {
-    if (budget.entries <= 0) return Number.POSITIVE_INFINITY
-    budget.entries -= 1
-    const path = join(directory, entry.name)
-    if (entry.isDirectory()) total += treeBytes(path, budget)
-    else if (entry.isFile()) {
-      try {
-        total += statSync(path).size
-      } catch {
-        // A vanished file counts as zero, like a missing sheet.
-      }
-    }
-  }
-  return total
-}
 
 function isAtlas(value: unknown): value is PetAtlasMetadata {
   if (!value || typeof value !== "object") return false
@@ -168,6 +138,8 @@ export type PetUpdateInput = Partial<Pick<PetRecord, "name" | "description">>
 export interface PetsStore {
   /** The `.pets` directory: store file, sheets and creation sessions. */
   readonly dir: string
+  /** Set when an existing store file could not be read or parsed (see push). */
+  readonly loadError?: string
   list(user: string): PetRecord[]
   get(user: string, id: string): PetRecord | undefined
   create(user: string, input: PetCreateInput, sheet: Buffer): PetRecord
@@ -184,6 +156,15 @@ export interface PetsStore {
   assertCreationFits(user: string, extraBytes: number): void
   /** Delete-all (#109): drop one user's records and sheets. */
   clearUser(user: string): number
+  /**
+   * Merges one principal's records, sheets and creation area into another
+   * (#94 slice B: the legacy `OPENCHAT_USER` data follows the first admin's id
+   * without leaving its own key). Records are matched by id, files by path and
+   * the per-user record/byte caps are enforced: the target never exceeds them,
+   * and what does not fit stays under `from`. The source stays readable for a
+   * rollback or Basic-mode boot.
+   */
+  merge(from: string, to: string): number
 }
 
 export function createPetsStore(options: PetsStoreOptions): PetsStore {
@@ -194,32 +175,38 @@ export function createPetsStore(options: PetsStoreOptions): PetsStore {
   const maxSheetBytes = options.maxSheetBytes ?? DEFAULT_MAX_SHEET_BYTES
   const maxBytesPerUser = options.maxBytesPerUser ?? DEFAULT_MAX_BYTES_PER_USER
 
-  // A corrupt file starts empty: a bad record must never wedge pets, and the
-  // next valid write replaces the file wholesale.
+  // A corrupt file starts empty, but the failure is recorded: a one-time data
+  // migration must not mistake it for "no rows". Read first, classify after:
+  // `existsSync` is false for EACCES on the containing directory.
   let state: Persisted = empty()
-  if (existsSync(path)) {
-    try {
-      const parsed = JSON.parse(readFileSync(path, "utf8")) as Partial<Persisted>
-      if (
-        parsed &&
-        parsed.version === 1 &&
-        parsed.pets &&
-        typeof parsed.pets === "object" &&
-        !Array.isArray(parsed.pets)
-      ) {
-        state = {
-          version: 1,
-          pets: Object.fromEntries(
-            Object.entries(parsed.pets)
-              .filter(([, rows]) => Array.isArray(rows))
-              .map(([user, rows]) => [
-                user,
-                (rows as unknown[]).filter(isPetRecord).map(copy),
-              ]),
-          ),
-        }
-      }
-    } catch {
+  let loadError: string | undefined
+  try {
+    const parsed = JSON.parse(readFileSync(path, "utf8")) as Partial<Persisted>
+    if (
+      !parsed ||
+      parsed.version !== 1 ||
+      !parsed.pets ||
+      typeof parsed.pets !== "object" ||
+      Array.isArray(parsed.pets)
+    ) {
+      throw new Error("unexpected store shape")
+    }
+    state = {
+      version: 1,
+      pets: Object.fromEntries(
+        Object.entries(parsed.pets)
+          .filter(([, rows]) => Array.isArray(rows))
+          .map(([user, rows]) => [
+            user,
+            (rows as unknown[]).filter(isPetRecord).map(copy),
+          ]),
+      ),
+    }
+  } catch (error) {
+    // ENOENT is the only "empty store" case; a permission, I/O or parse error
+    // is reported so a one-time data migration does not mistake it for "no rows".
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
+      loadError = PETS_STORE_FILE
       state = empty()
     }
   }
@@ -279,6 +266,7 @@ export function createPetsStore(options: PetsStoreOptions): PetsStore {
 
   return {
     dir: options.dir,
+    loadError,
     list: (user) => (state.pets[user] ?? []).map(copy),
     get: (user, id) => {
       const found = (state.pets[user] ?? []).find((row) => row.id === id)
@@ -341,9 +329,10 @@ export function createPetsStore(options: PetsStoreOptions): PetsStore {
       }
     },
     assertCreationFits: (user, extraBytes) => {
-      // Sheets are counted by `usedBytes`; the pending creation area is walked
-      // here so generated-but-not-imported sheets cannot escape the same cap.
-      if (usedBytes(user) + treeBytes(creationRoot(user)) + extraBytes > maxBytesPerUser) {
+      // The pending creation area shares the cap: generated-but-not-imported
+      // sheets count too.
+      const creationBytes = treeBytes(creationRoot(user), { entries: MAX_TREE_ENTRIES })
+      if (usedBytes(user) + creationBytes + extraBytes > maxBytesPerUser) {
         throw new PetsStoreQuotaError(maxBytesPerUser)
       }
     },
@@ -358,12 +347,53 @@ export function createPetsStore(options: PetsStoreOptions): PetsStore {
       }
       // Also removes orphan sheets left by an interrupted write or reload.
       rmSync(userSheetDir(user), { recursive: true, force: true })
-      // Pet-creation session directories are the user's data too (#89 slice D).
-      rmSync(creationRoot(user), {
-        recursive: true,
-        force: true,
-      })
+      rmSync(creationRoot(user), { recursive: true, force: true })
       return owned.length
+    },
+    merge: (from, to) => {
+      if (!from || !to || from === to) return 0
+      const target = state.pets[to] ?? []
+      const known = new Set(target.map((row) => row.id))
+      let bytes =
+        usedBytes(to) + treeBytes(creationRoot(to), { entries: MAX_TREE_ENTRIES })
+      const accepted: PetRecord[] = []
+      for (const record of state.pets[from] ?? []) {
+        if (known.has(record.id)) continue
+        if (target.length + accepted.length >= maxPerUser) break
+        const sheet = sheetPath(from, record.id)
+        const size = statSync(sheet, { throwIfNoEntry: false })?.size ?? 0
+        // A sheet over the cap is not adopted; it stays under `from`.
+        if (size > maxSheetBytes) continue
+        // Whole records only: one that does not fit stays under `from`.
+        if (bytes + size > maxBytesPerUser) continue
+        if (size > 0) {
+          const destination = sheetPath(to, record.id)
+          const existing = statSync(destination, { throwIfNoEntry: false })
+          // An interrupted earlier merge may have left the sheet: accept it.
+          if (!existing?.isFile()) {
+            const copied = copyFileAtomic(sheet, destination)
+            // A failed copy aborts the merge; the marker stays unwritten.
+            if (!copied && statSync(destination, { throwIfNoEntry: false })?.isFile() !== true) {
+              throw new Error(`could not copy the pet sheet for ${record.id}`)
+            }
+          }
+        }
+        accepted.push(copy(record))
+        bytes += size
+      }
+      // The creation area shares the byte cap with the sheets.
+      mergeDirectory(creationRoot(from), creationRoot(to), {
+        maxBytes: maxBytesPerUser - bytes,
+      })
+      if (accepted.length === 0) return 0
+      try {
+        replace(to, [...target, ...accepted])
+      } catch (error) {
+        // No record points at the copied sheets: remove them again.
+        for (const record of accepted) rmSync(sheetPath(to, record.id), { force: true })
+        throw error
+      }
+      return accepted.length
     },
   }
 }

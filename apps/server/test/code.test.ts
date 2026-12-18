@@ -115,7 +115,7 @@ describe("ticket minting", () => {
     const token = url.searchParams.get("ticket") ?? ""
     const claims = readTicket(token, { secret: SECRET, codeHost: ORIGIN })
     expect(claims).not.toBeNull()
-    expect(claims?.sub).toBe("owner")
+    expect(claims?.sub).toBe(server.accounts.users()[0]?.id)
     const remaining = (claims?.exp ?? 0) - Math.floor(Date.now() / 1000)
     expect(remaining).toBeGreaterThan(0)
     expect(remaining).toBeLessThanOrEqual(30)
@@ -168,7 +168,7 @@ describe("ticket minting", () => {
     expect(second).not.toBe("")
     expect(first).not.toBe(second)
     expect(decodeClaims(first).jti).not.toBe(decodeClaims(second).jti)
-    expect(decodeClaims(first).sub).toBe("owner")
+    expect(decodeClaims(first).sub).toBe(server.accounts.users()[0]?.id)
     expect(decodeClaims(first).codeHost).toBe(ORIGIN)
 
     const status = await server.app.request("/api/code/status", { headers: { cookie } })

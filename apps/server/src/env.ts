@@ -199,7 +199,8 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     password: readSecret(source, "OPENCHAT_PASSWORD"),
     passwordHash: readSecret(source, "OPENCHAT_PASSWORD_HASH"),
   })
-  const accounts = loadAccountEnv(source)
+  const workspaceDir = read(source, "WORKSPACE_DIR") ?? process.cwd()
+  const accounts = loadAccountEnv(source, authMode, workspaceDir)
   let secret = read(source, "SESSION_SECRET")
   const cookieSecure = readBoolean(source, "COOKIE_SECURE")
   const allowInsecureCookie = readBoolean(source, "ALLOW_INSECURE_COOKIE")
@@ -267,7 +268,6 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     },
     { production: productionBoot },
   )
-  const workspaceDir = read(source, "WORKSPACE_DIR") ?? process.cwd()
   const workspaceFiles = loadWorkspaceEnv(source, warn)
   const pets = loadPetsEnv(source, warn)
 

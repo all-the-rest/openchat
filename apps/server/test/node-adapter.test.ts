@@ -102,11 +102,11 @@ describe("node adapter pre-buffering gate", () => {
       url: "/api/auth/login",
       headers: { "content-type": "application/json" },
     })
-    request.pushChunk(JSON.stringify({ user: "owner", password: "secret-password" }))
+    request.pushChunk(JSON.stringify({ user: "owner@localhost", password: "secret-password" }))
     request.finish()
     const response = await run(harness, request)
     expect(response.statusCode).toBe(200)
-    expect(response.json()).toEqual({ user: "owner" })
+    expect(response.json()).toEqual({ user: "owner@localhost" })
     expect(response.headerMap.get("set-cookie") ?? "").toContain("oc_session=")
     expect(harness.fetchSpy).toHaveBeenCalledTimes(1)
   })

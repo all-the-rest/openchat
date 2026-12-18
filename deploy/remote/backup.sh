@@ -1,10 +1,12 @@
 #!/usr/bin/env bash
 #
 # Backup and restore-check for the Hans-backed OpenChat stack (#9/#66), run as
-# root on the host. One timestamped archive outside the stack holds the five
+# root on the host. One timestamped archive outside the stack holds the six
 # sources a restore needs: .env (0600), hans-data (hans.json is secret-bearing:
 # provider keys and MCP bearer tokens — archive it .env-grade, 0600), artifacts,
-# workspace (with chats/) and memory. Inside: manifest.txt and checksums.sha256;
+# workspace (with chats/), memory and accounts (the BFF-only account store with
+# the admin digest and the principal-migration marker; resolved from the
+# ${PROJECT}_accounts Docker volume). Inside: manifest.txt and checksums.sha256;
 # beside it: <name>.sha256 and <name>.manifest.txt.
 #
 # The predecessor OpenCode config/state sources (opencode-config/, opencode-data)
@@ -27,6 +29,7 @@ PROG=$(basename "$0")
 STACK_DIR=/opt/stacks/openchat
 OUT_DIR=/var/backups/openchat
 PROJECT=openchat
+ACCOUNTS_DIR=""
 KEEP=14
 DRY_RUN=0
 RESTORE_CHECK=0
@@ -48,6 +51,7 @@ Options:
   --stack-dir DIR     stack root (default: /opt/stacks/openchat)
   --out-dir DIR       archive destination outside the stack (default: /var/backups/openchat)
   --project NAME      compose project name (default: openchat)
+  --accounts-dir DIR  account store source (default: the ${PROJECT}_accounts volume)
   --keep N            archives to keep, newest first (default: 14)
   --stamp TS          archive stamp, YYYYMMDDTHHMMSSZ (default: now)
   --restore-check     verify the newest archive in a temp dir; live data untouched
@@ -83,6 +87,7 @@ parse_args() {
       --stack-dir) require_value "$@"; STACK_DIR=$2; shift 2 ;;
       --out-dir) require_value "$@"; OUT_DIR=$2; shift 2 ;;
       --project) require_value "$@"; PROJECT=$2; shift 2 ;;
+      --accounts-dir) require_value "$@"; ACCOUNTS_DIR=$2; shift 2 ;;
       --keep) require_value "$@"; KEEP=$2; shift 2 ;;
       --stamp) require_value "$@"; STAMP=$2; shift 2 ;;
       --archive) require_value "$@"; ARCHIVE_ARG=$2; shift 2 ;;
@@ -97,6 +102,7 @@ parse_args() {
   done
   require_absolute --stack-dir "$STACK_DIR"
   require_absolute --out-dir "$OUT_DIR"
+  [ -z "$ACCOUNTS_DIR" ] || require_absolute --accounts-dir "$ACCOUNTS_DIR"
   case "$KEEP" in
     ""|*[!0-9]*) usage_error "--keep must be a positive integer: $KEEP" ;;
   esac
@@ -155,6 +161,20 @@ resolve_hans_disk() {
     [ "$mode" = 600 ] || warn "hans.json mode is $mode, expected 600"
   fi
   HANS_SOURCE=$disk
+}
+
+# The account store is a Docker named volume (BFF-only), not a host directory.
+# It holds the admin digest and the migration marker, so it is durable state:
+# resolve its mountpoint unless an operator or a test names one.
+resolve_accounts_source() {
+  local volume="${PROJECT}_accounts"
+  if [ -n "$ACCOUNTS_DIR" ]; then ACCOUNTS_SOURCE=$ACCOUNTS_DIR; return 0; fi
+  command -v docker >/dev/null 2>&1 ||
+    die "docker is required to locate the $volume volume; pass --accounts-dir"
+  ACCOUNTS_SOURCE=$(docker volume inspect "$volume" --format '{{ .Mountpoint }}' 2>/dev/null) ||
+    die "cannot inspect the $volume volume; start the stack once or pass --accounts-dir"
+  [ -n "$ACCOUNTS_SOURCE" ] ||
+    die "the $volume volume has no mountpoint; pass --accounts-dir"
 }
 
 canonical_path() {
@@ -230,7 +250,7 @@ create_backup() {
   local stamp archive_name archive_path tmp_archive stage checksum_lines mode
   local env_bytes hans_bytes hans_files
   local artifacts_bytes artifacts_files workspace_bytes workspace_files total
-  local memory_bytes memory_files
+  local memory_bytes memory_files accounts_bytes accounts_files
 
   resolve_stack
   check_out_dir
@@ -239,6 +259,8 @@ create_backup() {
   [ "$mode" = 600 ] || warn ".env mode is $mode, expected 600"
   resolve_hans_disk
   require_source "$HANS_SOURCE" "Hans state disk" dir
+  resolve_accounts_source
+  require_source "$ACCOUNTS_SOURCE" "account store volume" dir
   require_source "$STACK_DIR/disks/artifacts" "artifact store" dir
   require_source "$STACK_DIR/disks/workspace" "workspace and chat files" dir
   require_source "$STACK_DIR/disks/memory" "memory store" dir
@@ -252,7 +274,9 @@ create_backup() {
   workspace_files=$(tree_files "$STACK_DIR/disks/workspace")
   memory_bytes=$(tree_bytes "$STACK_DIR/disks/memory")
   memory_files=$(tree_files "$STACK_DIR/disks/memory")
-  total=$((env_bytes + hans_bytes + artifacts_bytes + workspace_bytes + memory_bytes))
+  accounts_bytes=$(tree_bytes "$ACCOUNTS_SOURCE")
+  accounts_files=$(tree_files "$ACCOUNTS_SOURCE")
+  total=$((env_bytes + hans_bytes + artifacts_bytes + workspace_bytes + memory_bytes + accounts_bytes))
 
   stamp=${STAMP:-$(date -u +%Y%m%dT%H%M%SZ)}
   archive_name="$PREFIX-$stamp.tar.gz"
@@ -266,6 +290,7 @@ create_backup() {
     plan "include artifacts ($artifacts_files files, $artifacts_bytes bytes) from $STACK_DIR/disks/artifacts"
     plan "include workspace ($workspace_files files, $workspace_bytes bytes) from $STACK_DIR/disks/workspace"
     plan "include memory ($memory_files files, $memory_bytes bytes) from $STACK_DIR/disks/memory"
+    plan "include accounts ($accounts_files files, $accounts_bytes bytes) from $ACCOUNTS_SOURCE"
     plan "require about $((total / 1024 + total / 20480 + 1)) KiB free in $OUT_DIR"
     plan "write manifest.txt and checksums.sha256 into the archive and beside it"
     prune_archives
@@ -279,6 +304,11 @@ create_backup() {
   MANIFEST_TMP="$stage/manifest.txt"
   # shellcheck disable=SC2064 # the path is fixed here on purpose
   trap "rm -rf '$stage'" EXIT
+  # The account volume is outside the stack tree, so stage it under its
+  # archive name. The store writes atomically (temp + rename), so a copy is
+  # either the old or the new file, never a torn one.
+  install -d -m 700 "$stage/accounts"
+  cp -a "$ACCOUNTS_SOURCE/." "$stage/accounts/"
 
   manifest_row() { printf '%-10s %-16s %14s %8s  %s\n' "$1" "$2" "$3" "$4" "$5"; }
   {
@@ -292,6 +322,7 @@ create_backup() {
     manifest_row dir artifacts "$artifacts_bytes" "$artifacts_files" "$STACK_DIR/disks/artifacts"
     manifest_row dir workspace "$workspace_bytes" "$workspace_files" "$STACK_DIR/disks/workspace"
     manifest_row dir memory "$memory_bytes" "$memory_files" "$STACK_DIR/disks/memory"
+    manifest_row volume accounts "$accounts_bytes" "$accounts_files" "$ACCOUNTS_SOURCE"
   } > "$MANIFEST_TMP"
 
   {
@@ -299,12 +330,14 @@ create_backup() {
         LC_ALL=C sort -z | xargs -0 -r "${HASH_CMD[@]}" )
     ( cd "$STACK_DIR/disks" && find hans-data artifacts workspace memory -type f -print0 |
         LC_ALL=C sort -z | xargs -0 -r "${HASH_CMD[@]}" )
+    ( cd "$stage" && find accounts -type f -print0 |
+        LC_ALL=C sort -z | xargs -0 -r "${HASH_CMD[@]}" )
   } > "$stage/checksums.sha256"
   checksum_lines=$(grep -c . "$stage/checksums.sha256" || true)
 
   tmp_archive="$OUT_DIR/.$archive_name.part"
   if ! tar -czf "$tmp_archive" \
-      -C "$stage" manifest.txt checksums.sha256 \
+      -C "$stage" manifest.txt checksums.sha256 accounts \
       -C "$STACK_DIR" .env \
       -C "$STACK_DIR/disks" hans-data artifacts workspace memory; then
     rm -f "$tmp_archive"
@@ -318,7 +351,7 @@ create_backup() {
   mv -f "$tmp_archive" "$archive_path"
   write_sidecars "$archive_path"
   note "backup: $archive_path ($(file_bytes "$archive_path") bytes, $checksum_lines checksums)"
-  note "sources: .env, hans-data (.env-grade 0600), artifacts, workspace, memory"
+  note "sources: .env, hans-data (.env-grade 0600), artifacts, workspace, memory, accounts"
   prune_archives
 }
 
@@ -328,7 +361,7 @@ archive_is_safe() {
   local listing
   listing=$(tar -tzf "$1" 2>/dev/null) || return 1
   printf '%s\n' "$listing" | grep -Eq '(^/|(^|/)\.\.(/|$))' && return 1
-  if printf '%s\n' "$listing" | cut -d/ -f1 | grep -Evq '^(manifest\.txt|checksums\.sha256|\.env|hans-data|artifacts|workspace|memory)$'; then
+  if printf '%s\n' "$listing" | cut -d/ -f1 | grep -Evq '^(manifest\.txt|checksums\.sha256|\.env|hans-data|artifacts|workspace|memory|accounts)$'; then
     return 1
   fi
   return 0

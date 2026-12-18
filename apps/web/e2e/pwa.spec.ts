@@ -121,8 +121,8 @@ test("unauthenticated share returns through login with content intact (#86)", as
 
   // ProtectedShell diverts to login; the requested share URL (query
   // included) is the post-login target.
-  await expect(page.getByTestId("login-user")).toBeVisible()
-  await page.getByTestId("login-user").fill("owner")
+  await expect(page.getByTestId("login-email")).toBeVisible()
+  await page.getByTestId("login-email").fill("owner@localhost")
   await page.getByTestId("login-password").fill("test-password")
   await page.getByTestId("login-submit").click()
 

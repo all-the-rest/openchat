@@ -56,6 +56,13 @@ export interface DataDeletionRouteDeps {
   forget: (sessionID: string) => void
   /** Destructive-action throttle; injected by tests with a clock. */
   throttle: FixedWindowThrottle
+  /**
+   * Session-mode principal merge (#94). When the caller is the merge target,
+   * delete-all also clears every legacy login key it inherited; other accounts
+   * must not destroy that rollback copy. In Basic mode the caller is one of the
+   * legacy principals, so the target's copies are cleared too.
+   */
+  principalMerge?: { target: string; legacy: string[] }
   warn?: (message: string) => void
 }
 
@@ -63,12 +70,46 @@ function isMissing(error: unknown): boolean {
   return error instanceof BackendError && error.code === "not_found"
 }
 
+/**
+ * Clears one principal, and the rest of the same human's keys when there are
+ * any: in session mode only the merge target may clear its legacy keys, in
+ * Basic mode the caller is one of the legacy keys and the target's copies go
+ * too. Every key of the family is cleared, including other legacy identities
+ * from an earlier `OPENCHAT_USER`, so a rename never strands rows. Rows are
+ * snapshotted before a clear, so a merged row that exists under several keys
+ * is reported once.
+ */
+function clearMerged<T>(
+  user: string,
+  merge: { target: string; legacy: string[] } | undefined,
+  rows: (principal: string) => T[],
+  key: (row: T) => string,
+  clear: (principal: string) => number,
+): number {
+  if (!merge) return clear(user)
+  const family = [merge.target, ...merge.legacy]
+  if (!family.includes(user)) return clear(user)
+  const known = new Set<string>()
+  let removed = 0
+  for (const principal of new Set(family)) {
+    for (const row of rows(principal)) {
+      const id = key(row)
+      if (known.has(id)) continue
+      known.add(id)
+      removed += 1
+    }
+    clear(principal)
+  }
+  return removed
+}
+
 export function registerDataDeletionRoutes(
   app: Hono<AppEnv>,
   deps: DataDeletionRouteDeps,
 ): void {
   const {
-    config, backend, memory, artifacts, chatFiles, push, companions, pets, forget, throttle, warn,
+    config, backend, memory, artifacts, chatFiles, push, companions, pets, forget, throttle,
+    principalMerge, warn,
   } = deps
 
   app.post("/api/data/delete", async (c) => {
@@ -137,16 +178,30 @@ export function registerDataDeletionRoutes(
     }
 
     // 2. BFF-owned records keyed by the authenticated principal. Companion host
-    //    sessions were removed in step 1; only the records remain here.
+    //    sessions were removed in step 1; only the records remain here. The
+    //    legacy key is cleared only when this caller may destroy it (the merge
+    //    target in session mode, either key in Basic mode).
     try {
-      deleted.companions = companions.clearUser(user)
+      deleted.companions = clearMerged(
+        user,
+        principalMerge,
+        (principal) => companions.list(principal),
+        (row) => row.id,
+        (principal) => companions.clearUser(principal),
+      )
     } catch {
       fail("companions")
     }
 
     // 2b. Pet records and their sheet files live under the same principal.
     try {
-      deleted.pets = pets.clearUser(user)
+      deleted.pets = clearMerged(
+        user,
+        principalMerge,
+        (principal) => pets.list(principal),
+        (row) => row.id,
+        (principal) => pets.clearUser(principal),
+      )
     } catch {
       fail("pets")
     }
@@ -181,7 +236,13 @@ export function registerDataDeletionRoutes(
 
     // 6. Push subscriptions and preferences for this principal only.
     try {
-      deleted.push = push.clearUser(user)
+      deleted.push = clearMerged(
+        user,
+        principalMerge,
+        (principal) => push.list(principal),
+        (row) => row.endpoint,
+        (principal) => push.clearUser(principal),
+      )
     } catch {
       fail("push")
     }

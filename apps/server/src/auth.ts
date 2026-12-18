@@ -1,5 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto"
-import { compare } from "bcryptjs"
+import type { AccountStore, AccountUser } from "./account-store"
 
 /**
  * The app session cookie. With `Secure` the name carries the `__Host-` prefix:
@@ -19,11 +19,6 @@ export interface AuthSettings {
   /** bcrypt hash (`$2a$`, `$2b$` or `$2y$`); empty for a plaintext deployment. */
   passwordHash: string
   secret: string
-  /**
-   * Cookie-signing key derived once per boot from `secret` and the credential.
-   * Never the raw secret, and never the credential itself.
-   */
-  signingKey: string
   ttlSeconds: number
   secureCookie: boolean
 }
@@ -36,32 +31,22 @@ export function constantTimeEqual(left: string, right: string): boolean {
 }
 
 /**
- * Domain separator for the derived cookie key. Changing it invalidates every
- * issued cookie, so it is versioned rather than renamed on a whim.
+ * Domain separator for the derived per-user cookie key. Changing it invalidates
+ * every issued cookie, so it is versioned rather than renamed on a whim. v1 was
+ * keyed by the single credential; v2 is keyed by the account id, so a cookie can
+ * never be replayed across accounts.
  */
-const SIGNING_KEY_LABEL = "openchat-session-key-v1"
+const SIGNING_KEY_LABEL = "openchat-session-key-v2"
 
 /**
- * Derives the cookie-signing key from `SESSION_SECRET` and the configured
- * credential (bcrypt hash, or the plaintext password where that is configured).
- * `SESSION_SECRET` is the HMAC key, the credential is the message, so the
- * resulting key never equals the secret and the bcrypt hash is not recoverable
- * from it.
- *
- * Because the cookie signature depends on the credential, changing the password
- * invalidates every cookie minted against the old one without a session store.
- * Rotating `SESSION_SECRET` still invalidates everything.
- *
- * Called from `authSettings`, which runs once per boot: not on the request path.
- * Basic mode sets no cookie, so the key is unused there, but deriving it keeps
- * both modes on one code path.
+ * Derives one account's cookie-signing key from `SESSION_SECRET` and its id.
+ * `SESSION_SECRET` is the HMAC key and the id the message, so the result never
+ * equals the secret and one account's key says nothing about another's. The id
+ * binds the key: a payload edited to another account's id fails the signature.
  */
-export function deriveSigningKey(
-  settings: Pick<AuthSettings, "secret" | "password" | "passwordHash">,
-): string {
-  const credential = settings.passwordHash || settings.password
-  return createHmac("sha256", settings.secret)
-    .update(`${SIGNING_KEY_LABEL}\u0000${credential}`)
+export function deriveUserSigningKey(secret: string, userId: string): string {
+  return createHmac("sha256", secret)
+    .update(`${SIGNING_KEY_LABEL}\u0000${userId}`)
     .digest("base64url")
 }
 
@@ -69,33 +54,52 @@ function sign(payload: string, key: string): string {
   return createHmac("sha256", key).update(payload).digest("base64url")
 }
 
+/**
+ * Mints the session payload `userId.sessionEpoch.expires` signed with that
+ * account's key. The epoch is embedded, so bumping it in the store revokes every
+ * cookie minted before, without a server-side session list.
+ */
 export function createSessionValue(
-  settings: AuthSettings,
+  settings: Pick<AuthSettings, "secret" | "ttlSeconds">,
+  account: Pick<AccountUser, "id" | "sessionEpoch">,
   now = Date.now(),
 ): string {
   const expires = Math.floor(now / 1000) + settings.ttlSeconds
-  const payload = `${settings.user}.${expires}`
-  return `${payload}.${sign(payload, settings.signingKey)}`
+  const payload = `${account.id}.${account.sessionEpoch}.${expires}`
+  return `${payload}.${sign(payload, deriveUserSigningKey(settings.secret, account.id))}`
 }
 
-/** Returns the user for a valid, unexpired cookie; otherwise `null`. */
+/**
+ * Returns the account for a valid, unexpired cookie; otherwise `null`.
+ *
+ * Fails closed on every shape it does not know: the pre-account cookie was
+ * `user.expires.signature` (two payload parts), so it can never be reinterpreted
+ * as an account cookie. A disabled account or a stale `sessionEpoch` (password
+ * change, admin disable) also answers `null`.
+ */
 export function readSessionValue(
   value: string,
-  settings: AuthSettings,
+  settings: Pick<AuthSettings, "secret">,
+  accounts: AccountStore,
   now = Date.now(),
-): string | null {
+): SessionAccount | null {
   const separator = value.lastIndexOf(".")
   if (separator <= 0) return null
   const payload = value.slice(0, separator)
   const signature = value.slice(separator + 1)
-  const expirySeparator = payload.lastIndexOf(".")
-  if (expirySeparator <= 0) return null
-  const user = payload.slice(0, expirySeparator)
-  const expires = Number(payload.slice(expirySeparator + 1))
-  if (!Number.isInteger(expires) || expires * 1000 <= now) return null
-  if (!constantTimeEqual(signature, sign(payload, settings.signingKey))) return null
-  if (!constantTimeEqual(user, settings.user)) return null
-  return user
+  const parts = payload.split(".")
+  if (parts.length !== 3) return null
+  const [userId, epochText, expiresText] = parts as [string, string, string]
+  const epoch = Number(epochText)
+  const expires = Number(expiresText)
+  if (!userId || !Number.isSafeInteger(epoch) || !Number.isInteger(expires)) return null
+  if (expires * 1000 <= now) return null
+  const expected = sign(payload, deriveUserSigningKey(settings.secret, userId))
+  if (!constantTimeEqual(signature, expected)) return null
+  const account = accounts.findById(userId)
+  if (!account || account.disabledAt) return null
+  if (account.sessionEpoch !== epoch) return null
+  return publicAccount(account)
 }
 
 /** The only cookie name the current configuration accepts. */
@@ -111,16 +115,20 @@ function cookieAttributes(settings: AuthSettings, maxAge: number): string {
   return attributes.join("; ")
 }
 
-export function sessionCookie(settings: AuthSettings, now = Date.now()): string {
+export function sessionCookie(
+  settings: AuthSettings,
+  account: Pick<AccountUser, "id" | "sessionEpoch">,
+  now = Date.now(),
+): string {
   const name = sessionCookieName(settings)
-  return `${name}=${createSessionValue(settings, now)}; ${cookieAttributes(settings, settings.ttlSeconds)}`
+  return `${name}=${createSessionValue(settings, account, now)}; ${cookieAttributes(settings, settings.ttlSeconds)}`
 }
 
 /**
- * Clears the cookie in this browser only. There is no server-side session
- * store, so a copied value keeps working until its TTL — but a password change
- * (or a `SESSION_SECRET` rotation) changes the derived signing key and
- * invalidates every cookie minted before it.
+ * Clears the cookie in this browser. There is no per-session server record, so a
+ * copied value keeps working until its TTL - but a password change or disable
+ * bumps the account's `sessionEpoch`, which invalidates every cookie minted
+ * before it for that account only.
  */
 export function clearSessionCookie(settings: AuthSettings): string {
   return `${sessionCookieName(settings)}=; ${cookieAttributes(settings, 0)}`
@@ -137,43 +145,6 @@ export function parseCookies(header: string | null): Record<string, string> {
     if (name) cookies[name] = value
   }
   return cookies
-}
-
-/**
- * Verifies a login attempt. The username is compared constant-time first, but
- * the password check always runs: a wrong username costs the same hash work as
- * a wrong password, and only the combined result decides. That keeps an
- * unknown user from answering measurably faster than a known one.
- *
- * A configured hash is verified with bcrypt; otherwise the plaintext compare
- * stays. The caller throttles failures, so this function only decides.
- */
-export async function verifyCredentials(
-  user: string,
-  password: string,
-  settings: AuthSettings,
-): Promise<string | null> {
-  const userMatches = constantTimeEqual(user, settings.user)
-  const passwordMatches = settings.passwordHash
-    ? await compareHash(password, settings.passwordHash)
-    : constantTimeEqual(password, settings.password)
-  return userMatches && passwordMatches ? settings.user : null
-}
-
-/** Injectable seam so tests can hold a verification open. */
-export type CredentialVerifier = (
-  user: string,
-  password: string,
-  settings: AuthSettings,
-) => Promise<string | null>
-
-/** `compare` throws on a malformed hash; a malformed hash must deny. */
-async function compareHash(password: string, hash: string): Promise<boolean> {
-  try {
-    return await compare(password, hash)
-  } catch {
-    return false
-  }
 }
 
 /** Validates `Authorization: Basic base64(user:password)`. */
@@ -199,21 +170,57 @@ export function verifyBasic(
 }
 
 /**
- * Resolves the authenticated user for a request. Session mode reads the
- * signed cookie only; basic mode reads the Authorization header only.
+ * The login verifier seam: tests inject one they can hold open or count. The
+ * default in `auth-routes.ts` is the account store's bcrypt check.
+ */
+export type CredentialVerifier = (
+  email: string,
+  password: string,
+) => Promise<AccountUser | null>
+
+/** What one authenticated request carries into the route handlers. */
+export interface AuthenticatedRequest {
+  /** The principal: the account id in session mode, the env user in basic mode. */
+  user: string
+  /** The loaded account; absent in basic mode, which stays environment-based. */
+  account?: SessionAccount
+}
+
+/**
+ * An account as the request context may see it: never the bcrypt digest.
+ * Routes only need identity and role, so the credential stays in the store.
+ */
+export type SessionAccount = Omit<AccountUser, "passwordHash">
+
+function publicAccount(account: AccountUser): SessionAccount {
+  const { passwordHash: _passwordHash, ...rest } = account
+  return rest
+}
+
+/**
+ * Resolves the authenticated principal for a request. Session mode reads the
+ * signed cookie only and loads the account (disabled/stale rejects included);
+ * basic mode reads the Authorization header against the environment credential
+ * only, exactly as before accounts existed.
  */
 export function authenticate(
   request: Request,
   settings: AuthSettings,
+  accounts: AccountStore | undefined,
   now = Date.now(),
-): string | null {
+): AuthenticatedRequest | null {
   if (settings.mode === "basic") {
-    return verifyBasic(request.headers.get("authorization"), settings)
+    const user = verifyBasic(request.headers.get("authorization"), settings)
+    return user === null ? null : { user }
   }
+  // Session mode is configured with an account store; without one nothing
+  // can be loaded, so the request fails closed.
+  if (!accounts) return null
   const cookies = parseCookies(request.headers.get("cookie"))
   // Only the active name authenticates: when Secure is on, a `oc_session`
   // cookie planted by an older release or a sibling subdomain is ignored.
   const value = cookies[sessionCookieName(settings)]
   if (!value) return null
-  return readSessionValue(value, settings, now)
+  const account = readSessionValue(value, settings, accounts, now)
+  return account === null ? null : { user: account.id, account }
 }

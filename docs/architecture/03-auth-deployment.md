@@ -46,10 +46,13 @@ Rules:
 
 ## Auth modes
 
-### Mode `basic` (prototype)
+### Mode `basic` (prototype / rollback)
 
-Caddy terminates HTTP Basic Auth for the whole site. The BFF trusts that it is
-only reachable through Caddy. Suitable for a quick single-user prototype.
+The BFF itself verifies the HTTP Basic header against `OPENCHAT_USER` and
+`OPENCHAT_PASSWORD` on every request; Caddy may terminate an additional Basic
+layer in front, but the BFF never trusts an unauthenticated request. Suitable
+for a quick single-user prototype and as the documented rollback when the
+account store is unavailable.
 
 - Pros: minimal code, no login form, no session store.
 - Cons: browser Basic Auth UX, no logout, credentials cached by the browser,
@@ -66,8 +69,9 @@ Auth as a second layer.
 ### Recommendation
 
 Start with `AUTH_MODE=basic` for the first prototype, then switch to `session`
-before exposing it beyond a trusted network. Both share the same credential
-source and can run together.
+before exposing it beyond a trusted network. Basic mode keeps verifying the
+environment credential on every request; session mode logs in against the
+account store, which the first boot seeds from the same environment credential.
 
 ## Configuration
 
@@ -76,7 +80,8 @@ AUTH_MODE=session            # basic | session
 HOST=127.0.0.1               # container: 0.0.0.0
 PORT=8787
 TRUST_PROXY=0                # 1 behind a proxy that sets X-Forwarded-For
-OPENCHAT_USER=owner
+OPENCHAT_USER=owner          # legacy principal; Basic-mode login name, migration source
+OPENCHAT_ADMIN_EMAIL=        # empty: ${OPENCHAT_USER}@localhost; session login email
 OPENCHAT_PASSWORD=...        # plaintext credential or OPENCHAT_PASSWORD_HASH
 SESSION_SECRET=...           # 32+ random bytes, base64
 SESSION_TTL_SECONDS=604800   # 7 days
@@ -86,6 +91,8 @@ OPENCODE_URL=http://opencode:4096
 OPENCODE_USERNAME=opencode   # forwarded only; 2.3.2 ignores credentials
 OPENCODE_PASSWORD=...        # forwarded only; no HTTP auth on 2.3.2
 WORKSPACE_DIR=/workspace
+ACCOUNT_STORE_DIR=/accounts  # BFF-only volume; default $WORKSPACE_DIR/.accounts
+OPENCHAT_ACCOUNTS_IMPORT=on  # off: skip the one-time legacy import
 ARTIFACT_HOST_URL=https://artifacts.example.com
 ARTIFACT_SIGNING_KEY=...     # 32+ random bytes, HMAC for artifact URLs
 ADMIN_PROXY=off              # config-only, not implemented (ADR-0005)
@@ -241,7 +248,8 @@ pnpm --filter @openchat/server run smoke:remote -- --heartbeat-ms 20000
 
 It logs in (session cookie with `HttpOnly`, `SameSite` and — over https —
 `Secure`; or `Authorization: Basic` when the deployment runs `AUTH_MODE=basic`;
-`--user`/`OPENCHAT_USER` default to `owner`), checks
+in Basic mode `--user` defaults to `OPENCHAT_USER`, else `owner`; in session
+mode to `OPENCHAT_ADMIN_EMAIL`, else `${OPENCHAT_USER}@localhost`), checks
 `/healthz`, `/api/info` and the event stream (retry frame, keepalive and
 headers), prints the measured time for each step, and fails if `mode` is not
 `live` or `hans`. It scans the four response bodies it reads for
@@ -335,13 +343,38 @@ artifact host if a use case requires them.
 - `HttpOnly`, `Secure`, `SameSite=Lax`, `Path=/`, **no `Domain` attribute**
   (host-only). Host-only is what keeps `chat.example.com` cookies off
   `artifacts.example.com`; never set a registrable-domain cookie.
-- Signed with `SESSION_SECRET`; rotate the secret to invalidate all sessions.
+- The value names the account (`u_…`), its session epoch and the expiry, and
+  is signed with a per-account key derived from `SESSION_SECRET`. The cookie
+  never contains the email or a password.
+- Every request reloads the account: a cookie for a deleted or disabled
+  account, or one minted before the current epoch, is rejected.
+- Revocation is per account: changing that account's password or disabling it
+  bumps its epoch, which invalidates only that account's cookies. Rotating
+  `SESSION_SECRET` invalidates every session.
 - TTL from `SESSION_TTL_SECONDS`; the lifetime is fixed, with no sliding
   renewal (deferred to the M7 deployment work in
   [`../spec/07-settings-auth.md`](../spec/07-settings-auth.md)).
-- Logout clears the cookie. There is no server-side session record yet, so a
-  copied cookie stays valid until its expiry; revoking sessions means rotating
-  `SESSION_SECRET`.
+- Logout clears the cookie. There is no server-side session record, so a
+  copied cookie stays valid until its expiry or the next epoch bump.
+
+### Rotating the bootstrap credential
+
+The environment credential is the bootstrap credential: it creates the first
+super-admin on a fresh store and is then no longer checked in session mode.
+To rotate it:
+
+1. Change `OPENCHAT_PASSWORD` (or `OPENCHAT_PASSWORD_HASH`) in the deployment
+   environment and restart. An existing account is not rewritten by boot.
+2. Sign in with the admin email and change the account password through the
+   account route (slice C). Only the store's `changePassword`, `disable` or
+   `bumpSessionEpoch` bump the epoch; editing the hash in
+   `$ACCOUNT_STORE_DIR/accounts.json` by hand does **not**. If you must edit
+   by hand, stop the BFF, raise `sessionEpoch` by one in the same edit, and
+   restart.
+3. Keep `SESSION_SECRET` unless you also want to invalidate every session.
+
+`OPENCHAT_ADMIN_EMAIL` names the login identity; changing it after the first
+boot does not rename the existing account.
 
 ## CSRF and abuse
 
@@ -461,6 +494,7 @@ services:
       PORT: 8787
       TRUST_PROXY: "1"
       OPENCHAT_USER: ${OPENCHAT_USER}
+      OPENCHAT_ADMIN_EMAIL: ${OPENCHAT_ADMIN_EMAIL:-}
       OPENCHAT_PASSWORD: ${OPENCHAT_PASSWORD:?set a non-default password}
       SESSION_SECRET: ${SESSION_SECRET:?set 32+ random bytes}
       SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-604800}
@@ -471,6 +505,10 @@ services:
       # forwarded for forward-compatibility only; ignored by OpenCode 2.3.2
       OPENCODE_PASSWORD: ${OPENCODE_PASSWORD:?set a random password}
       WORKSPACE_DIR: /workspace
+      # Account store and principal-migration marker (#94): a BFF-only volume,
+      # outside the agent-shared chats tree.
+      ACCOUNT_STORE_DIR: /accounts
+      OPENCHAT_ACCOUNTS_IMPORT: ${OPENCHAT_ACCOUNTS_IMPORT:-on}
       ARTIFACT_HOST_URL: https://artifacts.example.com
       ARTIFACT_SIGNING_KEY: ${ARTIFACT_SIGNING_KEY}
       ADMIN_PROXY: "off"
@@ -487,6 +525,10 @@ services:
       CODE_SURFACE: ${CODE_SURFACE:-off}
       CODE_HOST_URL: ${CODE_HOST_URL:-}
       CODE_TICKET_SECRET: ${CODE_TICKET_SECRET:-}
+    volumes:
+      # BFF-only: the account store, migration marker and import record.
+      # Never mounted into opencode, the code host or any agent container.
+      - accounts:/accounts
     networks: [frontend, backend, artifacts]
     depends_on: [opencode]
 
@@ -542,6 +584,7 @@ volumes:
   opencode-data:
   opencode-config:
   workspace:
+  accounts:
 ```
 
 The image name is intentionally not hard-coded: verify the published OpenCode
@@ -565,10 +608,13 @@ no provider keys and no session secret.
 - **Monitoring:** uptime, disk, error rate, stream disconnects.
 - **Kill switch:** stop the `opencode` service to disable all agent execution
   without taking the UI down.
-- **Incident:** rotate `SESSION_SECRET`, rotate the password, inspect audit
+- **Incident:** rotate `SESSION_SECRET`, change the affected account's
+  password (that bumps its epoch and revokes its cookies), inspect audit
   logs, check for unexpected shell/network activity.
 
 ## Out of scope
 
-Multi-user accounts, roles, OAuth, public sharing. The architecture leaves room
-for them, but the security model would need a redesign.
+Multi-user ownership of chats and per-user data isolation, roles and invite
+routes/UI (slices C–F of #94), OAuth sign-in providers and public sharing. The
+account store and session model are documented in
+[`../implementation/62-accounts.md`](../implementation/62-accounts.md).

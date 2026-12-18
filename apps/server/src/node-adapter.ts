@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http"
 import { Readable } from "node:stream"
 import type { AuthSettings } from "./auth"
+import type { AccountStore } from "./account-store"
 import { bodyCapForPath } from "./body-cap"
 import type { EnvConfig } from "./env"
 import { MAX_BODY_BYTES } from "./limits"
@@ -50,6 +51,8 @@ export const BUFFERED_BODY_TOTAL_TIMEOUT_MS = 300_000
 export interface NodeRequestHandlerOptions {
   config: EnvConfig
   settings: AuthSettings
+  /** Account store; the pre-buffer gate loads the session's account from it. */
+  accounts?: AccountStore
   loginThrottle: FixedWindowThrottle
   fetch: (request: Request, env: { remoteAddress?: string }) => Promise<Response>
   /** Simultaneous authenticated-pool buffered bodies; defaults to `BUFFERED_BODY_CONCURRENCY_LIMIT`. */
@@ -255,7 +258,7 @@ export function createNodeRequestHandler(
         const result = checkAuthentication(
           gateRequest,
           options.settings,
-          { config, loginThrottle: options.loginThrottle },
+          { config, loginThrottle: options.loginThrottle, accounts: options.accounts },
           request.socket.remoteAddress,
         )
         if (!result.authenticated) {

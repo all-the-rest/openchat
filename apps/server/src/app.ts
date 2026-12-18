@@ -2,7 +2,8 @@ import { join } from "node:path"
 import { Hono } from "hono"
 import { BackendError, HansBackend } from "@openchat/opencode"
 import type { ChatBackend } from "@openchat/opencode"
-import type { AuthSettings, CredentialVerifier } from "./auth"
+import type { AuthSettings, CredentialVerifier, SessionAccount } from "./auth"
+import type { AccountStore } from "./account-store"
 import { APPS_ACTION_LIMIT, APPS_ACTION_WINDOW_MS } from "./apps"
 import { AppsCache } from "./apps-cache"
 import type { AppsProbe } from "./apps-cache"
@@ -92,8 +93,19 @@ export interface AppOptions {
   google?: import("@openchat/opencode").GoogleConnectPort
   /** Shared auth settings; the node adapter injects the instance it pre-authenticates with. */
   authSettings?: AuthSettings
+  /** The account store: required for login and session checks, absent in Basic mode. */
+  accountStore?: AccountStore
+  /**
+   * Session-mode principal merge (#94): rows under every `legacy` principal
+   * were merged into `target`. The notifier treats the account as authoritative
+   * (session mode only), and delete-all clears the legacy keys only for that
+   * target (or in Basic mode, where the caller is one of the legacy principals).
+   */
+  principalMerge?: { target: string; legacy: string[] }
   /** Login throttle; injected so the node adapter shares the middleware bucket. */
   loginThrottle?: FixedWindowThrottle
+  /** Per-account login throttle; tests inject a clock-bound instance. */
+  accountThrottle?: FixedWindowThrottle
   /** Credential verifier; tests inject one they can hold open. */
   verify?: CredentialVerifier
   /** Login concurrency gate; tests shrink it to one permit. */
@@ -127,7 +139,10 @@ export interface AppOptions {
 }
 
 export interface AppVariables {
+  /** The principal: account id in session mode, env user in basic mode. */
   user: string
+  /** The loaded account in session mode; absent in basic mode. */
+  account?: SessionAccount
 }
 
 /**
@@ -144,7 +159,9 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
   const { config, backend } = options
   const version = options.version ?? SERVER_VERSION
   const settings = options.authSettings ?? authSettings(config)
+  const accountStore = options.accountStore
   const loginThrottle = options.loginThrottle ?? new FixedWindowThrottle()
+  const accountThrottle = options.accountThrottle ?? new FixedWindowThrottle()
   const verificationGate = options.verificationGate ?? new VerificationGate()
   const promptThrottle = new FixedWindowThrottle({
     limit: options.config.PROMPT_THROTTLE_LIMIT,
@@ -246,7 +263,15 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
     (config.VAPID_PUBLIC_KEY
       ? createWebPushSender(config)
       : (fakeSender ?? createNoopSender()))
-  const notifier = new PushNotifier({ events: observer, store: pushStore, sender: pushSender, warn })
+  const notifier = new PushNotifier({
+    events: observer,
+    store: pushStore,
+    sender: pushSender,
+    // Basic mode authenticates as the legacy principal: suppressing it there
+    // would silence the very user the rollback logs in as.
+    mergedPrincipal: settings.mode === "session" ? options.principalMerge : undefined,
+    warn,
+  })
   if (config.VAPID_PUBLIC_KEY || fakeSender) notifier.start()
 
   const app = new Hono<AppEnv>()
@@ -282,12 +307,15 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
   )
 
   registerRequestGuards(app)
-  registerAuthentication(app, settings, { config, loginThrottle })
+  registerAuthentication(app, settings, { config, loginThrottle, accounts: accountStore })
   registerRoutes(app, {
     config,
     backend,
     settings,
+    accounts: accountStore,
+    principalMerge: options.principalMerge,
     loginThrottle,
+    accountThrottle,
     verificationGate,
     verify: options.verify,
     promptThrottle,
