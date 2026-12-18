@@ -2,6 +2,7 @@ import type { Server } from "node:http"
 import { afterEach, describe, expect, it } from "vitest"
 import {
   createMcpHttpServer,
+  mcpHttpPath,
   requireMcpHttpToken,
   serveMcpHttp,
   type McpHttpOptions,
@@ -36,8 +37,8 @@ afterEach(async () => {
   }
 })
 
-async function start(token: string = TOKEN): Promise<string> {
-  const server = createMcpHttpServer(call, handleRpc, { token })
+async function start(options: McpHttpOptions = { token: TOKEN }): Promise<string> {
+  const server = createMcpHttpServer(call, handleRpc, options)
   servers.push(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
@@ -52,8 +53,13 @@ function rpc(method: string, params?: unknown, ...rest: [unknown?]) {
     : { jsonrpc: "2.0", id, method, params }
 }
 
-async function post(base: string, body: unknown, headers: Record<string, string> = {}) {
-  return fetch(`${base}/mcp`, {
+async function post(
+  base: string,
+  body: unknown,
+  headers: Record<string, string> = {},
+  path = "/mcp",
+) {
+  return fetch(`${base}${path}`, {
     method: "POST",
     headers: {
       "content-type": "application/json",
@@ -123,5 +129,31 @@ describe("shared MCP HTTP transport", () => {
     const base = await start()
     expect((await fetch(`${base}/healthz`)).status).toBe(200)
     expect((await fetch(`${base}/nope`)).status).toBe(404)
+  })
+
+  it("serves a custom path with its own bearer and leaves /mcp closed", async () => {
+    const base = await start({ token: TOKEN, path: "/gmail/mcp" })
+    expect(
+      (await post(base, rpc("ping"), { authorization: "Bearer wrong" }, "/gmail/mcp")).status,
+    ).toBe(401)
+    const answer = await post(base, rpc("ping"), {}, "/gmail/mcp")
+    expect(answer.status).toBe(200)
+    expect(await answer.json()).toMatchObject({ result: { pong: true } })
+    // The default path is not implicitly served by a custom-path handler.
+    expect((await post(base, rpc("ping"))).status).toBe(404)
+    expect((await fetch(`${base}/healthz`)).status).toBe(200)
+  })
+
+  it("validates the configured path at construction", () => {
+    expect(mcpHttpPath(undefined)).toBe("/mcp")
+    expect(mcpHttpPath(" /gmail/mcp ")).toBe("/gmail/mcp")
+    for (const bad of ["", "/", "mcp", "/mcp/", "/a b", "/mcp?x=1", "/mcp#x", "/a/../mcp"]) {
+      expect(() => mcpHttpPath(bad), bad).toThrow(
+        'MCP HTTP path must be an absolute path like "/mcp"',
+      )
+      expect(() => createMcpHttpServer(call, handleRpc, { token: TOKEN, path: bad })).toThrow(
+        'MCP HTTP path must be an absolute path like "/mcp"',
+      )
+    }
   })
 })

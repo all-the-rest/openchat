@@ -12,6 +12,7 @@ export type GoogleErrorCode =
   | "unavailable"
   | "not_configured"
   | "throttled"
+  | "not_found"
 
 export class GoogleError extends Error {
   constructor(
@@ -32,6 +33,8 @@ export function googleErrorStatus(code: GoogleErrorCode): number {
       return 409
     case "throttled":
       return 429
+    case "not_found":
+      return 404
     case "not_configured":
       return 501
     default:
@@ -50,4 +53,5 @@ export const GOOGLE_MESSAGES = {
   badCallback: "The Google callback was rejected",
   tokenStoreKey: "The Google token store cannot be decrypted (check GOOGLE_TOKEN_KEY)",
   tokenStoreMalformed: "The Google token store is malformed",
+  notFound: "The Google resource was not found",
 } as const

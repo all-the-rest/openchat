@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
-"""Seed the Hans MCP entries for the OpenChat HTTP sidecars (#65/#107).
+"""Seed the Hans MCP entries for the OpenChat HTTP sidecars (#65/#107/#106).
 
-Upserts three operator-file servers (`openchat-artifacts`, `openchat-memory`,
-`openchat-documents`) as Hans `url` transports on ports 8801/8802/8803 with
-bearer auth and role permissions. They are added to the `general` and `build`
-agent allowlists (never `plan`); the `openchat` role holds their permissions.
-Existing entries are refreshed in place, unknown config keys are preserved,
-and a replaced entry's stdio `command`/`args`/`env` is dropped. The python
-tool is deliberately NOT registered: Hans MCP servers run outside the
+Upserts five operator-file servers (`openchat-artifacts`, `openchat-memory`,
+`openchat-documents`, `openchat-gmail`, `openchat-calendar`) as Hans `url`
+transports on ports 8801/8802/8803 and the Google service's 8806 MCP paths,
+with bearer auth and role permissions. They are added to the `general` and
+`build` agent allowlists (never `plan`); the `openchat` role holds their
+permissions. Existing entries are refreshed in place, unknown config keys are
+preserved, and a replaced entry's stdio `command`/`args`/`env` is dropped. The
+python tool is deliberately NOT registered: Hans MCP servers run outside the
 per-user sandbox, so an unsandboxed stdio python entry would break Hans'
 core guarantee.
 
@@ -19,10 +20,11 @@ those are readable/writable by every Hans user with no per-user mapping.
 `--check` reports a non-empty `sandbox.sharedFolders` as drift so a shared
 folder can never be added silently.
 
-Tokens come from `ARTIFACT_MCP_TOKEN`, `MEMORY_MCP_TOKEN` and
-`DOCUMENTS_MCP_TOKEN` and are never printed. The config is written atomically
-at mode 0600 (Hans refuses a group/other-readable config). Creating the Hans
-service *user* is a separate owner step (`hans hash`, see the runbook).
+Tokens come from `ARTIFACT_MCP_TOKEN`, `MEMORY_MCP_TOKEN`,
+`DOCUMENTS_MCP_TOKEN`, `GMAIL_MCP_TOKEN` and `CALENDAR_MCP_TOKEN` and are
+never printed. The config is written atomically at mode 0600 (Hans refuses a
+group/other-readable config). Creating the Hans service *user* is a separate
+owner step (`hans hash`, see the runbook).
 
 Usage:
   seed-hans-mcp.py --config /path/to/hans.json [--dry-run]
@@ -41,6 +43,9 @@ import os
 import stat
 import sys
 import tempfile
+
+# The Google service MCP listener; compose forwards the same variable.
+GOOGLE_MCP_PORT = os.environ.get("GOOGLE_MCP_PORT") or "8806"
 
 SERVERS = [
     {
@@ -66,6 +71,22 @@ SERVERS = [
         "description": "OpenChat documents via the BFF internal route.",
         "token_env": "DOCUMENTS_MCP_TOKEN",
         "agent_permission": "mcp:openchat-documents",
+    },
+    {
+        "name": "openchat-gmail",
+        "url": f"http://google-service:{GOOGLE_MCP_PORT}/gmail/mcp",
+        "permission": "mcp:openchat-gmail",
+        "description": "OpenChat Gmail tools via the Google service MCP endpoint.",
+        "token_env": "GMAIL_MCP_TOKEN",
+        "agent_permission": "mcp:openchat-gmail",
+    },
+    {
+        "name": "openchat-calendar",
+        "url": f"http://google-service:{GOOGLE_MCP_PORT}/calendar/mcp",
+        "permission": "mcp:openchat-calendar",
+        "description": "OpenChat Calendar tools via the Google service MCP endpoint.",
+        "token_env": "CALENDAR_MCP_TOKEN",
+        "agent_permission": "mcp:openchat-calendar",
     },
 ]
 AGENTS = ("general", "build")

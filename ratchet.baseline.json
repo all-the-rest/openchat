@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3622,
-      "reason": "#89 slice D pet-creation skill adds 33 declared tests over the #106 slice A floor (3589): contracts pet import schema +2, pet store persistence +4 (incl. the creation-tree entry budget), creation/import/dismiss routes +13, web pets API +3, and the `/settings/pets` creation entry +11 (incl. the stale-pending 404 path)."
+      "value": 3678,
+      "reason": "#106 slice B Gmail/Calendar MCP tools adds 56 declared tests over the #89 slice D floor (3622): google-service Gmail/Calendar tool and MCP-server tests, the time helper, the mcp-http path routing, and the server compose/seed pins."
     },
     "ui-review-blockers": {
       "value": 0

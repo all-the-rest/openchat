@@ -212,7 +212,7 @@ describe("Google service shape (issue #106)", () => {
     expect(google).toMatch(/^ {4}mem_reservation: 64m$/m)
     expect(google).toMatch(/^ {4}cpus: 0\.5$/m)
     expect(google).toMatch(/^ {4}pids_limit: 128$/m)
-    expect(google).toMatch(/^ {4}expose:\n {6}- "8805"$/m)
+    expect(google).toMatch(/^ {4}expose:\n {6}- "8805"\n {6}- "8806"$/m)
     expect(google).toMatch(/http:\/\/127\.0\.0\.1:8805\/healthz/)
     // Non-root: the image ends as the unprivileged node user.
     expect(GOOGLE_DOCKERFILE).toMatch(/^USER node$/m)
@@ -227,9 +227,15 @@ describe("Google service shape (issue #106)", () => {
       "GOOGLE_CLIENT_SECRET",
       "GOOGLE_TOKEN_KEY",
       "GOOGLE_ALLOWED_ORIGINS",
+      "GMAIL_MCP_TOKEN",
+      "CALENDAR_MCP_TOKEN",
     ]) {
       expect(google, `${key} must be an interpolation`).toContain(`${key}: \${${key}:-}`)
     }
+    // Tool switches default to the safe value in the overlay.
+    expect(google).toContain("GMAIL_ALLOW_DIRECT_SEND: ${GMAIL_ALLOW_DIRECT_SEND:-false}")
+    expect(google).toContain("GOOGLE_DEFAULT_TIMEZONE: ${GOOGLE_DEFAULT_TIMEZONE:-Europe/Vienna}")
+    expect(google).toContain('GOOGLE_MCP_PORT: ${GOOGLE_MCP_PORT:-8806}')
     // No `:?` in the block: Compose interpolates every service before profile
     // selection, so a required Google variable would break `--profile hans`
     // (and `--profile "*" stop`). The service fails closed at boot instead.
@@ -243,7 +249,7 @@ describe("Google service shape (issue #106)", () => {
     expect(service("bff")).toContain("GOOGLE_SERVICE_URL: ${GOOGLE_SERVICE_URL:-}")
     expect(service("bff")).toContain("GOOGLE_INTERNAL_TOKEN: ${GOOGLE_INTERNAL_TOKEN:-}")
     // Templates stay empty references.
-    for (const key of ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_TOKEN_KEY", "GOOGLE_INTERNAL_TOKEN"]) {
+    for (const key of ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_TOKEN_KEY", "GOOGLE_INTERNAL_TOKEN", "GMAIL_MCP_TOKEN", "CALENDAR_MCP_TOKEN"]) {
       expect(ENV_TEMPLATE, `deploy template ${key}`).toMatch(new RegExp(`^${key}=$`, "m"))
       expect(ROOT_ENV_TEMPLATE, `root template ${key}`).toMatch(new RegExp(`^${key}=$`, "m"))
     }

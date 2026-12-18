@@ -1,18 +1,24 @@
 import { createAuditor } from "./audit"
 import { OAuthClient } from "./auth/oauth"
 import { StateStore } from "./auth/state-store"
+import { TokenSource } from "./auth/token-source"
 import { TokenStore } from "./auth/token-store"
 import { loadGoogleEnv } from "./env"
+import { CalendarApi } from "./google/calendar-api"
 import { GoogleApiClient } from "./google/client"
+import { GmailApi } from "./google/gmail-api"
 import { createGoogleApi, serveHttp } from "./http-api"
+import { calendarCall } from "./mcp/calendar"
+import { gmailCall } from "./mcp/gmail"
+import { serveGoogleMcp } from "./mcp/server"
 import { FixedWindowThrottle } from "./throttle"
 
 /**
- * Entrypoint of the Google service (#106, slice A): connect plumbing only.
- * It loads the fail-closed env, builds one token store (single writer), the
- * OAuth client and the internal API, then serves on the internal port. The
- * `TokenSource` boundary (decision 6) is consumed by the MCP tools of slice
- * B; no HTTP route hands out access tokens. No secret is ever logged.
+ * Entrypoint of the Google service (#106). It loads the fail-closed env,
+ * builds one token store (single writer), the OAuth client, the `TokenSource`
+ * boundary (decision 6: no HTTP route hands out access tokens) and serves two
+ * listeners: 8805 for `/internal/google/*` and 8806 for the Gmail/Calendar MCP
+ * paths, each with its own bearer. No secret is ever logged.
  */
 const env = loadGoogleEnv()
 const warn = (message: string) => console.warn(`[google-service] ${message}`)
@@ -37,6 +43,11 @@ const oauth = new OAuthClient({
   timeoutMs: env.HTTP_TIMEOUT_MS,
 })
 const apiClient = new GoogleApiClient()
+const tokens = new TokenSource({ store, oauth, skewMs: env.REFRESH_SKEW_MS, audit })
+const toolConfig = {
+  allowDirectSend: env.GMAIL_ALLOW_DIRECT_SEND,
+  defaultTimeZone: env.DEFAULT_TIMEZONE,
+}
 
 const app = createGoogleApi({
   internalToken: env.INTERNAL_TOKEN,
@@ -54,11 +65,29 @@ const app = createGoogleApi({
 const server = await serveHttp(app, env.PORT)
 console.log(`[google-service] listening on :${env.PORT}`)
 
+const mcpServer = await serveGoogleMcp(env.MCP_PORT, {
+  gmail: {
+    token: env.GMAIL_MCP_TOKEN,
+    call: gmailCall({ tokens, gmail: new GmailApi(apiClient), config: toolConfig, audit }),
+  },
+  calendar: {
+    token: env.CALENDAR_MCP_TOKEN,
+    call: calendarCall({ tokens, calendar: new CalendarApi(apiClient), config: toolConfig, audit }),
+  },
+})
+console.log(`[google-service] MCP listening on :${env.MCP_PORT}`)
+
 let shuttingDown = false
 function shutdown(): void {
   if (shuttingDown) return
   shuttingDown = true
-  server.close(() => process.exit(0))
+  let open = 2
+  const done = () => {
+    open -= 1
+    if (open === 0) process.exit(0)
+  }
+  server.close(done)
+  mcpServer.close(done)
 }
 process.once("SIGTERM", shutdown)
 process.once("SIGINT", shutdown)

@@ -2,18 +2,24 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import { createHash, timingSafeEqual } from "node:crypto"
 
 /**
- * Shared stateless MCP HTTP transport for the artifact/memory sidecars: one
- * JSON-RPC POST endpoint (`handleRpc` is injected per tool, so each package
+ * Shared stateless MCP HTTP transport for the artifact/memory/documents
+ * sidecars and the Google service's Gmail/Calendar endpoints: one JSON-RPC
+ * POST path per handler (`handleRpc` is injected per tool, so each package
  * keeps its own protocol surface) that Hans' `url` transport can call. No
  * session state is kept: Hans forwards an `Mcp-Session-Id` only when a server
  * issues one, and these servers never do. Reachable only on the compose
- * internal sidecar network (`compose.hans.yaml`).
+ * internal networks (`compose.hans.yaml`).
  *
  * The bearer token (Hans' configured `auth`) is REQUIRED by construction:
  * `McpHttpOptions.token` is a non-null string and construction throws on an
  * undefined/empty token, so there is no tokenless mode to fail open into.
  * Entrypoints additionally refuse to start without a 32+ character token via
  * `requireMcpHttpToken` below.
+ *
+ * One process may serve several MCP paths (the Google service does): build one
+ * request handler per path with `createMcpRequestHandler` and route requests
+ * by pathname. Each handler keeps its own token, so a bearer for one path is
+ * never accepted on another.
  */
 
 export const MCP_HTTP_PATH = "/mcp"
@@ -22,10 +28,19 @@ const MAX_BODY_BYTES = 4 * 1024 * 1024
 export interface McpHttpOptions {
   /** Bearer token Hans must present. Required; construction fails without one. */
   token: string
+  /**
+   * Exact POST path this handler answers, e.g. `/gmail/mcp`. Defaults to
+   * `MCP_HTTP_PATH` (`/mcp`), which keeps every existing sidecar unchanged.
+   * Must be an absolute path without a query, fragment or trailing slash.
+   */
+  path?: string
 }
 
 /** One tool's pure JSON-RPC handler: a parsed message + its call fn → response. */
 export type McpRpcHandler<Call> = (message: unknown, call: Call) => Promise<unknown>
+
+/** Node request listener for one MCP path (plus `/healthz`). */
+export type McpRequestHandler = (request: IncomingMessage, response: ServerResponse) => void
 
 /**
  * HTTP mode fails closed: the entrypoint must refuse to start without a real
@@ -47,6 +62,26 @@ function requireToken(options: McpHttpOptions): string {
     throw new Error("MCP HTTP bearer token is required")
   }
   return token
+}
+
+/**
+ * The exact MCP POST path. The default keeps today's `/mcp`; a custom path is
+ * validated (absolute, no query/fragment/whitespace, no trailing slash) so a
+ * typo fails at construction instead of silently answering 404 forever.
+ */
+export function mcpHttpPath(value: string | undefined): string {
+  if (value === undefined) return MCP_HTTP_PATH
+  const path = value.trim()
+  // Dot or empty segments would be normalized away by the URL parser and the
+  // handler would never match its own configured path.
+  const segments = path.startsWith("/") ? path.slice(1).split("/") : []
+  const badSegment = segments.some(
+    (segment) => segment === "" || segment === "." || segment === "..",
+  )
+  if (!path.startsWith("/") || path === "/" || badSegment || /[\s?#]/.test(path)) {
+    throw new Error('MCP HTTP path must be an absolute path like "/mcp"')
+  }
+  return path
 }
 
 function sendJson(response: ServerResponse, status: number, body: unknown): void {
@@ -79,20 +114,26 @@ async function readBody(request: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString("utf8")
 }
 
-export function createMcpHttpServer<Call>(
+/**
+ * One request listener for one MCP path: `/healthz`, bearer check, bounded
+ * JSON body, `handleRpc`, `202` for notifications. Unknown paths answer 404
+ * without touching the body.
+ */
+export function createMcpRequestHandler<Call>(
   call: Call,
   handleRpc: McpRpcHandler<Call>,
   options: McpHttpOptions,
-): Server {
+): McpRequestHandler {
   const token = requireToken(options)
-  return createServer((request, response) => {
+  const mcpPath = mcpHttpPath(options.path)
+  return (request, response) => {
     void (async () => {
       const path = new URL(request.url ?? "/", "http://127.0.0.1").pathname
       if (request.method === "GET" && path === "/healthz") {
         sendJson(response, 200, { ok: true })
         return
       }
-      if (request.method !== "POST" || path !== MCP_HTTP_PATH) {
+      if (request.method !== "POST" || path !== mcpPath) {
         sendJson(response, 404, { error: "not found" })
         return
       }
@@ -126,7 +167,15 @@ export function createMcpHttpServer<Call>(
     })().catch(() => {
       if (!response.headersSent) sendJson(response, 500, { error: "internal error" })
     })
-  })
+  }
+}
+
+export function createMcpHttpServer<Call>(
+  call: Call,
+  handleRpc: McpRpcHandler<Call>,
+  options: McpHttpOptions,
+): Server {
+  return createServer(createMcpRequestHandler(call, handleRpc, options))
 }
 
 /** Listens on all interfaces; the compose network, not the bind, is the boundary. */

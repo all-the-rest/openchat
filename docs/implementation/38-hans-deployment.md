@@ -22,7 +22,7 @@ the rollback path does not need one either.
 | Artifact sidecar image | `deploy/Dockerfile.artifact-tool`, `packages/artifact-tool/src/http.ts` | the artifact MCP tool over stateless HTTP JSON-RPC (shared transport in `packages/mcp-http`) |
 | Memory sidecar image | `deploy/Dockerfile.memory-tool`, `packages/memory-tool/src/http.ts` | the memory MCP tool over the same shared transport |
 | Documents sidecar image | `deploy/Dockerfile.documents-tool`, `packages/documents-tool/src/http.ts` | the two chat-file documents tools over that transport, with a BFF-owned `/internal/documents` implementation (issue #107) |
-| Hans MCP seed | `deploy/hans/seed-hans-mcp.py` | upserts the three `url` servers + `openchat` role into `hans.json`, once/refresh, mode 0600, tokens never printed; `--check` verifies drift read-only |
+| Hans MCP seed | `deploy/hans/seed-hans-mcp.py` | upserts five `url` servers (three sidecars, the Google service's Gmail/Calendar paths) + `openchat` role into `hans.json`, once/refresh, mode 0600, tokens never printed; `--check` verifies drift read-only |
 | Stack env template | `deploy/env.example` (Hans section) | every overlay variable; the root `.env.example` only documents the BFF-read subset |
 
 ## The overlay in one page
@@ -127,11 +127,14 @@ Compose refuses to interpolate a missing one:
   clear it from `.env` right after that first boot).
 - `HANS_PASSWORD` — password of the dedicated Hans service user the BFF
   authenticates as (step 4 creates that user with the same value).
-- `ARTIFACT_MCP_TOKEN`, `MEMORY_MCP_TOKEN`, `DOCUMENTS_MCP_TOKEN` — bearer
-  tokens Hans presents to the sidecars; generate with `openssl rand -hex 32`.
-  **Three separate token pairs:** each `*_MCP_TOKEN` is Hans → sidecar, each
-  `*_INTERNAL_TOKEN` is sidecar → BFF, and `DOCUMENTS_TOKEN` is BFF → the
-  headless documents service. A value must never be shared across those roles.
+- `ARTIFACT_MCP_TOKEN`, `MEMORY_MCP_TOKEN`, `DOCUMENTS_MCP_TOKEN`,
+  `GMAIL_MCP_TOKEN`, `CALENDAR_MCP_TOKEN` — bearer tokens Hans presents to
+  the sidecars and the Google MCP paths; generate with `openssl rand -hex 32`.
+  **Five separate token pairs:** each `*_MCP_TOKEN` is Hans → sidecar (Gmail
+  and Calendar are two paths of one `google-service`, and must differ from
+  each other), each `*_INTERNAL_TOKEN` is sidecar → BFF, and
+  `DOCUMENTS_TOKEN` is BFF → the headless documents service. A value must
+  never be shared across those roles.
 - `STT_URL` may stay empty: the overlay defaults it to
   `http://stt:8090/v1` (the in-stack whisper.cpp sidecar, issue #88). Set
   `STT_THREADS` to host cores minus one (minimum 1) — run `nproc` yourself
@@ -262,7 +265,7 @@ Edit `<MP>/hans.json` (keep mode 0600; Hans refuses a readable config):
   `apiKey` sits in this 0600 file only; admins can later rotate it live via
   `PUT /api/admin/providers/<modelId>/key` without a restart.
 
-Then seed the MCP entries (dry run first). Export **only** the three MCP
+Then seed the MCP entries (dry run first). Export **only** the five MCP
 token variables out of `.env` — never source the whole file into your shell
 (it would leave every stack secret in that shell's environment):
 
@@ -271,13 +274,15 @@ python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json --dry-run
 export ARTIFACT_MCP_TOKEN=$(sed -n 's/^ARTIFACT_MCP_TOKEN=//p' .env)
 export MEMORY_MCP_TOKEN=$(sed -n 's/^MEMORY_MCP_TOKEN=//p' .env)
 export DOCUMENTS_MCP_TOKEN=$(sed -n 's/^DOCUMENTS_MCP_TOKEN=//p' .env)
+export GMAIL_MCP_TOKEN=$(sed -n 's/^GMAIL_MCP_TOKEN=//p' .env)
+export CALENDAR_MCP_TOKEN=$(sed -n 's/^CALENDAR_MCP_TOKEN=//p' .env)
 python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json
 python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json --check
-unset ARTIFACT_MCP_TOKEN MEMORY_MCP_TOKEN DOCUMENTS_MCP_TOKEN
+unset ARTIFACT_MCP_TOKEN MEMORY_MCP_TOKEN DOCUMENTS_MCP_TOKEN GMAIL_MCP_TOKEN CALENDAR_MCP_TOKEN
 ```
 
 The `--check` run is the post-seed verification step: read-only, it compares
-the exported `.env` tokens and the seed expectations (all three `url` servers
+the exported `.env` tokens and the seed expectations (all five `url` servers
 with matching bearer `auth`, `general`/`build` allowlists with `plan` clean, the
 `openchat` role's grants, **no** `sandbox.sharedFolders`, and config mode
 0600) against `hans.json` and exits non-zero naming each drift — the token
@@ -289,13 +294,21 @@ shared-folder entry (which seeding strips with a warning) count as drift here.
 (The `sed` extraction is exact for the `openssl rand -hex 32` values step 1
 tells you to generate — hex only, no quoting or `$` to unescape.)
 
-This upserts `openchat-artifacts`, `openchat-memory` and `openchat-documents`
+This upserts `openchat-artifacts`, `openchat-memory`, `openchat-documents`,
+`openchat-gmail` and `openchat-calendar`
 as `url` servers with bearer `auth` and `mcp:openchat-*` permissions, allows them for the
 `general` and `build` agents (never `plan`), and creates the `openchat` role.
 There is no python server entry, by design. If the config already carries a
 `sandbox.sharedFolders` entry, the seeder removes it and says so: shared
 folders are readable **and writable** by every Hans user with no per-user
 mapping.
+
+**Upgrade from a pre-#106 stack:** add `GMAIL_MCP_TOKEN` and
+`CALENDAR_MCP_TOKEN` to `.env` (`openssl rand -hex 32` each, distinct), stop
+Hans, re-run the seeder once, then run `--check` again. The two Google rows
+only connect while the stack runs with `--profile google` (the
+`google-service` lives in that profile); without it Hans shows them as
+unreachable, which is expected, not drift.
 
 **Workspace decision (owner, 2026-12-17): per-user, no shared folders.** Hans'
 per-user workspace lives under `/data/sandboxes/<user>/workspace`. The agent
@@ -378,7 +391,8 @@ Then, in order:
    process lists while the command runs (it is not the plaintext password);
    rotate the admin password afterwards if that matters on your host.
 
-   All three servers should show connected with their tools; then ask the
+   All MCP servers should show connected with their tools (the two Google
+   rows only with `--profile google`); then ask the
    agent to write an artifact and a memory fact and confirm both land (artifact
    opens via its signed URL; the fact appears on the next memory read).
 4a. **Documents (issue #107 acceptance):** upload a `.docx`/`.dotx` into a
@@ -435,13 +449,13 @@ driver as before, with these differences:
   `opencode-data.img` are not created on this path. Sizes remain an owner
   decision re-measured before `up`.
 - `env-bootstrap.sh` generates `HANS_ADMIN_PASSWORD`, `HANS_USERNAME`,
-  `HANS_PASSWORD`, the three `*_MCP_TOKEN`, `DOCUMENTS_INTERNAL_TOKEN`, the
+  `HANS_PASSWORD`, the five `*_MCP_TOKEN`, `DOCUMENTS_INTERNAL_TOKEN`, the
   three BFF internal tokens and the STT knobs. There is no predecessor bcrypt
   or OpenCode carry-over; the generated `OPENCHAT_PASSWORD` is read from the
   0600 `.env` on the host. Hand-written values with `$` still need doubling.
 - `seed-config.sh` (OpenCode `opencode.json`) is deprecated. `deploy.sh`
   stops `hans` and runs `deploy/hans/seed-hans-mcp.py --check` against the
-  hans-data disk's `hans.json`, reading only the three MCP token lines out of
+  hans-data disk's `hans.json`, reading only the five MCP token lines out of
   `.env`. The manual first-boot seeding in step 4 above still happens once,
   by hand, before the driver's verification step.
 - `backup.sh` archives `.env` + hans-data + artifacts + workspace + memory;
@@ -583,7 +597,7 @@ docker compose --profile opencode -f compose.yaml up -d
 | Compose: `service "bff" depends on undefined service "hans"` | `--profile hans` missing (deliberate fail-closed). |
 | Chat/turns fail, BFF logs warn `Hans will answer 401` | `HANS_PASSWORD` ≠ the service user's password, or `HANS_USERNAME` mismatch. Re-check the `users[]` hash (step 4) and `.env`. |
 | `hans` container exits on boot | `docker compose --profile hans -f compose.yaml -f compose.hans.yaml logs hans` (throwaway exported, see step 3): config mode ≠ 0600, missing config without `HANS_ADMIN_PASSWORD`, service user naming the undefined `openchat` role (run the seed), or Landlock probe failure (step 3 — fix the host, do not downgrade the runtime). |
-| `GET /api/mcp/servers` shows a sidecar disconnected/`needs_auth` | Sidecar unhealthy, or bearer mismatch: `ARTIFACT_MCP_TOKEN`/`MEMORY_MCP_TOKEN`/`DOCUMENTS_MCP_TOKEN` in `.env` vs the `auth` values the seed wrote into `hans.json` (re-run the seed with the current `.env`). |
+| `GET /api/mcp/servers` shows a sidecar disconnected/`needs_auth` | Sidecar unhealthy, or bearer mismatch: `ARTIFACT_MCP_TOKEN`/`MEMORY_MCP_TOKEN`/`DOCUMENTS_MCP_TOKEN`/`GMAIL_MCP_TOKEN`/`CALENDAR_MCP_TOKEN` in `.env` vs the `auth` values the seed wrote into `hans.json` (re-run the seed with the current `.env`). |
 | Agent has no artifact/memory/documents tools | Server not allowlisted for the session's agent (`plan` never gets MCP), tools pending-review after a change (admin approves in the Hans inventory/`…/tools/:tool/approve`), or the service user's role lacks the `mcp:openchat-*` permissions (seed not run / role edited away). |
 | Artifact write answers 401/403 from the BFF | Sidecar's `ARTIFACT_INTERNAL_TOKEN` ≠ BFF's. Memory twin: `MEMORY_INTERNAL_TOKEN`. Documents twin: `DOCUMENTS_INTERNAL_TOKEN`; its service-side credential is `DOCUMENTS_TOKEN` and is never in the sidecar. |
 | Documents tool answers 503 | BFF has neither documents token (surface off by design) or only one in production (boot refuses). Fill both `DOCUMENTS_TOKEN` and `DOCUMENTS_INTERNAL_TOKEN` in `.env` and restart the BFF. |
