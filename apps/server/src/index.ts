@@ -1,6 +1,6 @@
 import { createServer } from "node:http"
 import { join } from "node:path"
-import { FakeBackend, FakeHostSwitch, HansBackend, LiveBackend } from "@openchat/opencode"
+import { FakeBackend, FakeHostSwitch, HansBackend, LiveBackend, runWithHansUser } from "@openchat/opencode"
 import type { ChatBackend } from "@openchat/opencode"
 import { ACCOUNT_DIR_NAME, createAccountStore } from "./account-store"
 import type { AccountStore, AccountUser } from "./account-store"
@@ -20,6 +20,7 @@ import {
   upgradePrincipalMarker,
 } from "./principal-migration"
 import { PUSH_DIR_NAME, createPushStore } from "./push-store"
+import { SessionOwners } from "./session-owners"
 import { FixedWindowThrottle } from "./throttle"
 
 const config = loadEnv()
@@ -140,6 +141,29 @@ const backend: ChatBackend =
 const settings = authSettings(config)
 const loginThrottle = new FixedWindowThrottle()
 const accountThrottle = new FixedWindowThrottle()
+// Shared by the app (authoritative session reads refresh it) and the boot
+// audit below.
+const sessionOwners = new SessionOwners()
+// Active principals warm their event hubs at boot (#99): automation events,
+// push and detached turns stay observed after a restart. Disabled accounts
+// are skipped; request authentication still warms others lazily.
+const warmPrincipals =
+  config.AUTH_MODE === "session"
+    ? (accountStore?.users().filter((user) => !user.disabledAt).map((user) => user.id) ?? [])
+    : [config.OPENCHAT_USER]
+// Without the forwarded header every request is the Hans service user, so all
+// per-principal hubs would replay the same stream. Keep the staged rollout
+// working, but say plainly that isolation needs the SSO header.
+if (
+  config.BACKEND_MODE === "hans" &&
+  config.AUTH_MODE === "session" &&
+  config.HANS_SSO_HEADER === "" &&
+  warmPrincipals.length > 1
+) {
+  console.warn(
+    "[openchat] multiple accounts without HANS_SSO_HEADER share the Hans service identity; per-user isolation needs the SSO header",
+  )
+}
 const app = createApp({
   config,
   backend,
@@ -151,6 +175,8 @@ const app = createApp({
   pushStore,
   companionStore,
   petsStore,
+  sessionOwners,
+  warmPrincipals,
 })
 
 const handleRequest = createNodeRequestHandler({
@@ -163,15 +189,41 @@ const handleRequest = createNodeRequestHandler({
 
 // Read-only boot audit: names chat directories without a session and files
 // without metadata. It never deletes, and a host that cannot list sessions
-// (offline at boot) must not block the listen.
-void backend
-  .listSessions()
-  .then((sessions) =>
-    reportChatFileOrphans({
-      workspaceDir: config.WORKSPACE_DIR,
-      sessionIDs: sessions.map((session) => session.id),
-    }),
-  )
+// (offline at boot) must not block the listen. Hans scopes session reads to
+// the authenticated owner, so every principal is listed in its own identity
+// context; the registry learns who owns what, and the audit runs once over
+// the union (per-principal reports would call every other user's live chat an
+// orphan). A failed listing skips the report rather than misreport.
+const bootPrincipals =
+  config.AUTH_MODE === "session"
+    ? (accountStore?.users().map((user) => user.id) ?? [])
+    : [config.OPENCHAT_USER]
+void Promise.allSettled(
+  bootPrincipals.map(async (principal) => {
+    const sessions = await runWithHansUser(principal, () => backend.listSessions())
+    for (const session of sessions) {
+      // A request that already touched the chat is authoritative; the boot
+      // listing only fills gaps.
+      if (sessionOwners.owner(session.id) === undefined) {
+        sessionOwners.record(session.id, principal)
+      }
+    }
+    return sessions.map((session) => session.id)
+  }),
+)
+  .then((results) => {
+    if (bootPrincipals.length === 0) return
+    if (results.some((result) => result.status === "rejected")) {
+      // One unreadable principal disables the union report; say so instead of
+      // silently skipping the audit for everyone.
+      console.warn("[openchat] boot session listing failed; chat-file orphan report skipped")
+      return
+    }
+    const sessionIDs = results.flatMap((result) =>
+      result.status === "fulfilled" ? result.value : [],
+    )
+    return reportChatFileOrphans({ workspaceDir: config.WORKSPACE_DIR, sessionIDs })
+  })
   .catch(() => undefined)
 
 const server = createServer((request, response) => {
@@ -186,8 +238,8 @@ const server = createServer((request, response) => {
   })
 })
 
-// The observer owns a host subscription and reconnect timers; a discarded app
-// instance must stop them, not just close the listener.
+// The principal hubs own host subscriptions and reconnect timers; a discarded
+// app instance must stop them, not just close the listener.
 let shuttingDown = false
 function shutdown(): void {
   if (shuttingDown) return

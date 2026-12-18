@@ -129,7 +129,10 @@ describe("server-owned fallback", () => {
     const backend = new FakeBackend({ workspace: config.WORKSPACE_DIR })
     const subscribe = vi.spyOn(backend, "subscribe")
     const app = createApp({ accountStore: accounts, config, backend, chatPolicy: policy([FREE, PAID]) })
+    const cookie = await login({ app, backend, config })
 
+    // Hubs are created by the first authenticated request, not at boot.
+    await app.request("/api/sessions", { headers: { cookie } })
     const signal = subscribe.mock.calls[0]?.[0] as AbortSignal | undefined
     expect(signal?.aborted).toBe(false)
     app.stop()

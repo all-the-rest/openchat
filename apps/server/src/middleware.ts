@@ -198,6 +198,11 @@ export interface AuthGuardDeps {
   loginThrottle: FixedWindowThrottle
   /** Account store; session mode loads the cookie's account from it. */
   accounts?: AccountStore
+  /**
+   * Called for every authenticated request before its handler: the app keeps
+   * one lazily created event hub per principal (#99).
+   */
+  ensurePrincipal?: (principal: string) => void
 }
 
 export type AuthenticationCheck =
@@ -311,6 +316,11 @@ export function registerAuthentication(
     // Per-request Hans identity (#99): every Hans call made while serving
     // this request carries the authenticated principal. Inbound browser
     // headers are never consulted, so a client cannot inject identity.
-    await runWithHansUser(result.user, next)
+    await runWithHansUser(result.user, async () => {
+      // The principal's event hub must exist before its routes run: the SSE
+      // route subscribes to it and the hub's observer drives fallback.
+      deps.ensurePrincipal?.(result.user)
+      await next()
+    })
   })
 }

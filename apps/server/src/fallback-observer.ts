@@ -3,7 +3,7 @@
  *
  * The fallback engine must see every session's events even when no browser is
  * attached: a turn that finishes after the tab closed still needs its ledger
- * row and its one retry. `start` opens exactly one host subscription at boot,
+ * row and its one retry. `start` opens exactly one host subscription per hub,
  * feeds the engine, and fans the resulting stream out to the SSE route. A
  * dropped host stream is logged once and retried; `warn` never receives a
  * prompt, a model id or a path, only a fixed message.
@@ -114,7 +114,7 @@ export class FallbackObserver {
   private reconnectTimer?: ReturnType<typeof setTimeout>
   private wakeReconnect?: () => void
   /**
-   * Whether a browser stream may be held open. Optimistic at boot (the last
+   * Whether a browser stream may be held open. Optimistic at start (the last
    * known state was a live host, and a page load is slower than a refused
    * connect); false from the moment the host stream drops until a new one has
    * survived `UPSTREAM_SETTLE_MS`.

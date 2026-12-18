@@ -97,7 +97,7 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
   private readonly activeRuns = new Map<string, HansRun>()
   private readonly acceptedRuns = new Set<string>()
   private readonly sessionAgents = new Map<string, string>()
-  private automationsInFlight?: Promise<unknown>
+  private readonly automationsInFlight = new Map<string, Promise<unknown>>()
   private commandCounter = 0
 
   constructor(options: HansBackendOptions) {
@@ -364,12 +364,17 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
   }
 
   private fetchAutomations(): Promise<unknown> {
-    const existing = this.automationsInFlight
+    // Owner-scoped endpoint: one in-flight request per principal, or a
+    // concurrent second user would receive the first user's answer (#99).
+    const principal = currentHansUser() ?? ""
+    const existing = this.automationsInFlight.get(principal)
     if (existing) return existing
     const request = this.client.requestJson<unknown>("GET", "/api/automations")
-    this.automationsInFlight = request
+    this.automationsInFlight.set(principal, request)
     const clear = () => {
-      if (this.automationsInFlight === request) this.automationsInFlight = undefined
+      if (this.automationsInFlight.get(principal) === request) {
+        this.automationsInFlight.delete(principal)
+      }
     }
     request.then(clear, clear)
     return request

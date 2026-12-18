@@ -4,7 +4,6 @@ import { join } from "node:path"
 import { EVENT } from "@openchat/contracts"
 import type { EventEnvelope } from "@openchat/contracts"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import type { EventSource } from "../src/events-route"
 import { mapEventToPush, PushNotifier } from "../src/push-notifier"
 import { createPushStore } from "../src/push-store"
 import { createFakeSender } from "../src/push-sender"
@@ -13,6 +12,8 @@ const dirs: string[] = []
 afterEach(async () => {
   for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true })
 })
+
+const emptyEvents = { subscribe: () => (async function* () {})() }
 
 async function harness(enabled = true) {
   const dir = await mkdtemp(join(tmpdir(), "openchat-push-notifier-"))
@@ -27,7 +28,8 @@ async function harness(enabled = true) {
     enabled, turns: true, automations: true, permissions: true,
   })
   const notifier = new PushNotifier({
-    events: { subscribe: () => (async function* () {})() } satisfies EventSource,
+    events: emptyEvents,
+    principal: "owner",
     store,
     sender,
     warn: () => {},
@@ -56,14 +58,16 @@ async function mergedHarness() {
       enabled: true, turns: true, automations: true, permissions: true,
     })
   }
+  const mergedPrincipal = { target, legacy: [legacy, renamed] }
   const notifier = new PushNotifier({
-    events: { subscribe: () => (async function* () {})() } satisfies EventSource,
+    events: emptyEvents,
+    principal: target,
     store,
     sender,
-    mergedPrincipal: { target, legacy: [legacy, renamed] },
+    mergedPrincipal,
     warn: () => {},
   })
-  return { store, sender, notifier, target }
+  return { store, sender, notifier, target, mergedPrincipal }
 }
 
 describe("mapEventToPush", () => {
@@ -161,7 +165,8 @@ describe("PushNotifier", () => {
     sender.statuses.set("https://push.test/a", 500)
     const warn = vi.fn()
     const failing = new PushNotifier({
-      events: { subscribe: () => (async function* () {})() } satisfies EventSource,
+      events: emptyEvents,
+      principal: "owner",
       store, sender, warn,
     })
     failing.handle(event(EVENT.executionFailed, { sessionID: "ses_1", messageID: "m2" }))
@@ -192,20 +197,55 @@ describe("PushNotifier", () => {
     expect(sender.sent[0]?.userId).toBe("owner")
   })
 
-  it("stops delivery when the account unsubscribes or disables, despite the legacy row", async () => {
+  it("stops delivery when the account disables, despite the legacy rows", async () => {
     const { notifier, sender, store, target } = await mergedHarness()
-    store.remove(target, MERGED_ENDPOINT)
-    notifier.handle(event(EVENT.executionSucceeded, { sessionID: "ses_1", messageID: "m1" }))
-    await Promise.resolve()
-    expect(sender.sent).toHaveLength(0)
-
-    store.upsert(target, { endpoint: MERGED_ENDPOINT, keys: { p256dh: "p", auth: "a" } })
     store.setPreferences(target, {
       enabled: false, turns: true, automations: true, permissions: true,
     })
     notifier.handle(event(EVENT.executionSucceeded, { sessionID: "ses_1", messageID: "m2" }))
     await Promise.resolve()
+    // The account row wins the endpoint dedupe, so its preferences decide.
     expect(sender.sent).toHaveLength(0)
+  })
+
+  it("delivers an event only to the hub principal's devices", async () => {
+    const { notifier, sender, store, target } = await mergedHarness()
+    // A second account with its own device: nothing on this hub may reach it.
+    store.upsert("u_other", { endpoint: "https://push.test/other", keys: { p256dh: "p", auth: "a" } })
+    store.setPreferences("u_other", {
+      enabled: true, turns: true, automations: true, permissions: true,
+    })
+
+    notifier.handle(event(EVENT.executionSucceeded, { sessionID: "ses_1", messageID: "m" }))
+    await Promise.resolve()
+
+    expect(sender.sent.map((entry) => entry.userId)).toEqual([target])
+    expect(sender.sent.map((entry) => entry.endpoint)).toEqual([MERGED_ENDPOINT])
+  })
+
+  it("does not deliver the merged family's rows on another principal's hub", async () => {
+    const { store, sender, mergedPrincipal } = await mergedHarness()
+    store.upsert("u_other", {
+      endpoint: "https://push.test/other",
+      keys: { p256dh: "p", auth: "a" },
+    })
+    store.setPreferences("u_other", {
+      enabled: true, turns: true, automations: true, permissions: true,
+    })
+    const notifier = new PushNotifier({
+      events: emptyEvents,
+      principal: "u_other",
+      store,
+      sender,
+      mergedPrincipal,
+      warn: () => {},
+    })
+
+    notifier.handle(event(EVENT.executionSucceeded, { sessionID: "ses_1", messageID: "m" }))
+    await Promise.resolve()
+
+    // The account and its legacy keys are another user's devices.
+    expect(sender.sent.map((entry) => entry.userId)).toEqual(["u_other"])
   })
 
   it("reconnects to the event stream after it ends", async () => {
@@ -221,7 +261,7 @@ describe("PushNotifier", () => {
     })
     const sender = createFakeSender()
     let subscriptions = 0
-    const events: EventSource = {
+    const events = {
       subscribe: () => {
         subscriptions += 1
         return (async function* () {
@@ -231,7 +271,7 @@ describe("PushNotifier", () => {
         })()
       },
     }
-    const notifier = new PushNotifier({ events, store, sender, reconnectMs: 1 })
+    const notifier = new PushNotifier({ events, principal: "owner", store, sender, reconnectMs: 1 })
     notifier.start()
     for (let i = 0; i < 200 && subscriptions < 2; i += 1) {
       await new Promise((resolve) => setTimeout(resolve, 5))

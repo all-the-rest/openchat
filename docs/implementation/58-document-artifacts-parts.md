@@ -16,7 +16,7 @@ issue #96 and are not re-litigated here.
 | Receipt contract | `packages/contracts/src/artifacts/index.ts` | `ArtifactDocumentWriteReceipt`: lineage summary, no signed URL, no bytes. |
 | Agent write route | `apps/server/src/artifacts-documents-internal.ts` | `POST /internal/artifacts/documents`, bearer token, separate throttle, one live event on success. |
 | Durable reload | `apps/server/src/artifacts-documents.ts` | `GET /api/artifacts/documents?sessionID=...` filters the authoritative version list; each response now carries the blob's `mime`. |
-| Event publication | `apps/server/src/fallback-observer.ts` | Public `emit()` publishes BFF-authored events on the existing browser stream without involving the fallback engine. |
+| Event publication | `apps/server/src/principal-events.ts` | `emitForSession()` resolves the session owner and publishes BFF-authored events on that principal's browser stream without involving the fallback engine. |
 | Web state | `apps/web/src/state/parts.ts`, `fold.ts`, `documentParts.ts` | Shared payload readers, the artifact fold case and a pure merge of durable versions into messages. |
 | Web reads | `apps/web/src/api/documents.ts` | Typed session-scoped version read; `api/client.ts` is untouched. |
 | Inline renderer | `apps/web/src/artifacts/DocumentPart.tsx` | Read-only framed html-email or escaped markdown/text source with a version/kind line. |

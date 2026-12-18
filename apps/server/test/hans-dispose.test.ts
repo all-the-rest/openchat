@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest"
 import { HansBackend } from "@openchat/opencode"
 import { createApp } from "../src/app"
-import { makeConfig } from "./helpers"
+import { login, makeConfig } from "./helpers"
 import { testAccountStore } from "./helpers"
 
 describe("HansBackend disposal on app shutdown", () => {
@@ -32,15 +32,18 @@ describe("HansBackend disposal on app shutdown", () => {
       workspace: "/workspace",
       fetchImpl,
     })
+    const config = makeConfig()
     const app = createApp({
-      config: makeConfig(),
+      config,
       backend,
       warn: vi.fn(),
       accountStore: testAccountStore(),
     })
     try {
-      // The fallback observer subscribes at boot, which starts the one
-      // Hans global-events stream.
+      // Hubs are lazy now: the first authenticated request creates this
+      // principal's observer, which opens the Hans global-events stream.
+      const cookie = await login({ app, backend, config })
+      await app.request("/api/sessions", { headers: { cookie } })
       await vi.waitFor(() => expect(globalCalls).toBeGreaterThan(0))
       expect(globalSignal?.aborted).toBe(false)
       app.stop()

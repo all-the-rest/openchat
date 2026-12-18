@@ -78,9 +78,10 @@ export interface HansClientOptions {
   /**
    * SSO header name (issue #99). When set, calls made inside a
    * `runWithHansUser` context carry the authenticated principal in this
-   * header instead of the Basic credential. Calls without a context (the
-   * boot-time global SSE subscription) keep the service credential until
-   * that stream is per-user.
+   * header instead of the Basic credential. Production always runs Hans work
+   * in a principal context (request routes, per-principal event hubs, the
+   * per-principal boot audit); a call outside one fails closed rather than
+   * authenticating as the service user.
    */
   ssoHeader?: string
   /** Total deadline for non-stream requests, including body reads. */
@@ -286,7 +287,7 @@ export class HansClient {
     const headers = new Headers()
     // Per-request identity (#99): Hans trusts the forwarded-user header only
     // from the BFF's static peer address. With forwarding enabled there is no
-    // service fallback: a call outside a request context is a bug and fails
+    // service fallback: a call outside a principal context is a bug and fails
     // closed instead of authenticating as the service user.
     const forwardedUser = this.ssoHeader === undefined ? undefined : currentHansUser()
     if (this.ssoHeader !== undefined) {

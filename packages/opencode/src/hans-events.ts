@@ -7,8 +7,9 @@ import { currentHansUser } from "./hans-identity"
  *
  * Issue #99: subscribers are bucketed by the authenticated principal of the
  * async context, so one user's Hans events can never reach another user's
- * stream. Calls outside a request (tests, boot) share the service bucket,
- * which is the only bucket when no SSO identity is configured.
+ * stream. Calls outside a principal context (tests, the fake backend) share
+ * the empty bucket, which is the only bucket when no SSO identity is
+ * configured.
  */
 export class HansEvents {
   private readonly subscribers = new Map<string, Set<EventQueue<EventEnvelope>>>()

@@ -52,8 +52,12 @@ const OVERSIZED_MESSAGE = "The stored document exceeds the size limit"
 
 export interface ArtifactDocumentsInternalDeps {
   config: EnvConfig
-  /** Server-owned stream; a successful document write publishes one part. */
-  events?: { emit?(event: EventEnvelope): void }
+  /**
+   * Server-owned stream; a successful document write publishes one part to
+   * the principal that owns the session. This route carries no identity
+   * context, so it never emits to a principal directly.
+   */
+  events?: { emitForSession?(event: EventEnvelope): void }
   store?: ArtifactStore
   documentStore?: ArtifactDocumentStore
   /** Separate throttle from the browser and legacy internal write routes. */
@@ -165,7 +169,9 @@ export function registerArtifactDocumentsInternalRoute(
         mime: documentMime(version.kind as DocumentKind),
         document,
       }
-      deps.events?.emit?.({
+      // The session owner's hub is resolved from the session id: this route
+      // has a bearer token, not a Hans identity.
+      deps.events?.emitForSession?.({
         id: `evt-${randomUUID()}`,
         created: now(),
         type: EVENT.artifact,

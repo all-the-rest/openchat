@@ -1,7 +1,7 @@
 import type { EventEnvelope } from "@openchat/contracts"
 import { EVENT } from "@openchat/contracts"
 import { FakeBackend } from "@openchat/opencode"
-import { HANS_OBSERVER_USER, currentHansUser, runWithHansUser } from "@openchat/opencode"
+import { currentHansUser, runWithHansUser } from "@openchat/opencode"
 import { describe, expect, it, vi } from "vitest"
 
 import type { FallbackEngine } from "../src/fallback-engine"
@@ -44,11 +44,11 @@ describe("FallbackObserver", () => {
       engine: stubEngine(),
     })
 
-    // The server starts it as the dedicated observer principal; the
-    // subscription then inherits that identity for its Hans stream.
-    runWithHansUser(HANS_OBSERVER_USER, () => observer.start())
+    // Each principal's hub starts its observer inside that identity context;
+    // the subscription then inherits it for its Hans stream.
+    runWithHansUser("alice", () => observer.start())
 
-    expect(seen).toBe(HANS_OBSERVER_USER)
+    expect(seen).toBe("alice")
     observer.stop()
   })
 

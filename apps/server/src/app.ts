@@ -1,7 +1,6 @@
 import { join } from "node:path"
 import { Hono } from "hono"
 import { BackendError, HansBackend } from "@openchat/opencode"
-import { HANS_OBSERVER_USER, runWithHansUser } from "@openchat/opencode"
 import type { ChatBackend } from "@openchat/opencode"
 import type { AuthSettings, CredentialVerifier, SessionAccount } from "./auth"
 import type { AccountStore } from "./account-store"
@@ -28,7 +27,6 @@ import {
   registerRequestGuards,
 } from "./middleware"
 import { PROVIDER_CONNECT_LIMIT, PROVIDER_CONNECT_WINDOW_MS } from "./providers"
-import { PushNotifier } from "./push-notifier"
 import { createPushStore, PUSH_DIR_NAME } from "./push-store"
 import type { PushStore } from "./push-store"
 import { createFakeSender, createNoopSender, createWebPushSender } from "./push-sender"
@@ -40,8 +38,9 @@ import { STT_TIMEOUT_MS } from "./transcribe"
 import { WORKTREE_CREATE_LIMIT, WORKTREE_CREATE_WINDOW_MS } from "./worktrees"
 import { UsageLedger } from "./usage-ledger"
 import { FallbackEngine } from "./fallback-engine"
-import { FallbackObserver } from "./fallback-observer"
 import { FallbackChainError, resolveChatPolicy, validateChainJson } from "./fallback-config"
+import { PrincipalEvents } from "./principal-events"
+import { SessionOwners } from "./session-owners"
 import type { TurnPolicy } from "@openchat/contracts"
 
 export const SERVER_VERSION = "2.6.4"
@@ -137,6 +136,10 @@ export interface AppOptions {
   chatFilesStore?: ChatFilesStore
   /** Delete-all throttle; tests inject a clock-bound instance. */
   dataDeleteThrottle?: FixedWindowThrottle
+  /** Session-owner registry; the node adapter seeds it from the boot audit. */
+  sessionOwners?: SessionOwners
+  /** Enabled accounts whose event hubs start at boot (#99); requests warm the rest. */
+  warmPrincipals?: string[]
 }
 
 export interface AppVariables {
@@ -156,7 +159,9 @@ export interface AppBindings {
 
 export type AppEnv = { Bindings: AppBindings; Variables: AppVariables }
 
-export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } {
+export function createApp(
+  options: AppOptions,
+): Hono<AppEnv> & { stop(): void; sessionOwners: SessionOwners } {
   const { config, backend } = options
   const version = options.version ?? SERVER_VERSION
   const settings = options.authSettings ?? authSettings(config)
@@ -234,16 +239,7 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
     ledger: usageLedger,
     warn,
   })
-  // The server, not a browser tab, owns fallback observation: one host
-  // subscription at boot feeds every session's outcome and retry. The SSE
-  // route only forwards the merged stream this observer publishes.
-  // It runs as the dedicated observer principal (#99), a provisioned Hans
-  // admin: user-facing calls carry the real user, the observer keeps the
-  // complete view that a detached turn needs.
-  const observer = new FallbackObserver({ backend, engine: fallback, warn })
-  runWithHansUser(HANS_OBSERVER_USER, () => observer.start())
-
-  // Push shares the server-owned event stream, so a closed browser tab does
+  // Push shares each principal's event stream, so a closed browser tab does
   // not stop notifications. Without VAPID a live host disables it honestly;
   // fake mode gets a deterministic in-process sender for E2E.
   const pushStore =
@@ -267,16 +263,31 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
     (config.VAPID_PUBLIC_KEY
       ? createWebPushSender(config)
       : (fakeSender ?? createNoopSender()))
-  const notifier = new PushNotifier({
-    events: observer,
-    store: pushStore,
-    sender: pushSender,
+
+  // Session ownership routes BFF-authored events (document receipts) to the
+  // right principal; the node adapter seeds it and requests refresh it.
+  const sessionOwners = options.sessionOwners ?? new SessionOwners()
+
+  // One hub per principal, created in that principal's identity context: its
+  // Hans stream and fallback retries then run as that user (#99), and the SSE
+  // route forwards only that user's merged stream.
+  const principalEvents = new PrincipalEvents({
+    backend,
+    engine: fallback,
+    owners: sessionOwners,
     // Basic mode authenticates as the legacy principal: suppressing it there
     // would silence the very user the rollback logs in as.
-    mergedPrincipal: settings.mode === "session" ? options.principalMerge : undefined,
+    push:
+      config.VAPID_PUBLIC_KEY || fakeSender
+        ? {
+            store: pushStore,
+            sender: pushSender,
+            mergedPrincipal:
+              settings.mode === "session" ? options.principalMerge : undefined,
+          }
+        : undefined,
     warn,
   })
-  if (config.VAPID_PUBLIC_KEY || fakeSender) notifier.start()
 
   const app = new Hono<AppEnv>()
 
@@ -311,7 +322,14 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
   )
 
   registerRequestGuards(app)
-  registerAuthentication(app, settings, { config, loginThrottle, accounts: accountStore })
+  registerAuthentication(app, settings, {
+    config,
+    loginThrottle,
+    accounts: accountStore,
+    // Hubs are lazy: an authenticated request is the signal that this
+    // principal is (again) active, and the SSE route needs the hub ready.
+    ensurePrincipal: (principal) => principalEvents.ensure(principal),
+  })
   registerRoutes(app, {
     config,
     backend,
@@ -347,7 +365,7 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
     chainInvalidCode,
     usageLedger,
     ledgerError: () => fallback.ledgerError?.() === true,
-    events: observer,
+    events: principalEvents,
     warn,
     google: options.google,
     push: { store: pushStore, vapid: config, fakeMode: config.BACKEND_MODE === "fake", sender: pushSender, fakeSender },
@@ -360,12 +378,19 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
     companionStore,
     petsStore,
     dataDeleteThrottle,
+    sessionOwners,
   })
 
+  // Boot warm-up (#99): enabled accounts keep automation events, push and
+  // detached turns observed after a restart, before any request.
+  for (const principal of options.warmPrincipals ?? []) principalEvents.ensure(principal)
+
   return Object.assign(app, {
+    sessionOwners,
     stop: () => {
-      notifier.stop()
-      observer.stop()
+      // Every hub owns an observer and maybe a notifier with host
+      // subscriptions and reconnect timers; stopping the app must end them.
+      principalEvents.stop()
       // The Hans adapter owns a background global-events loop outside the
       // port; shutting the app down must dispose it too (instanceof keeps
       // this composition-root choice out of the ChatBackend port).

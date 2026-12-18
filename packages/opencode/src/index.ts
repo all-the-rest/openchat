@@ -367,7 +367,7 @@ export { LiveBackend } from "./live"
 export type { LiveBackendOptions } from "./live"
 export { HansBackend } from "./hans"
 export type { HansBackendOptions } from "./hans"
-export { runWithHansUser, currentHansUser, HANS_OBSERVER_USER } from "./hans-identity"
+export { runWithHansUser, currentHansUser } from "./hans-identity"
 
 export {
   matchesSupportedMajor,

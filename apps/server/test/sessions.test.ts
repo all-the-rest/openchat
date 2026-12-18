@@ -136,4 +136,25 @@ describe("sessions", () => {
     expect(stream.events).toEqual([])
     await stream.close()
   })
+
+  it("records a session owner only from a backend read, never from a path", async () => {
+    const server = makeServer()
+    const cookie = await login(server)
+    const created = await json<SessionInfo>(
+      await server.app.request("/api/sessions", {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ title: "Owned" }),
+      }),
+    )
+    expect(server.app.sessionOwners.owner(created.id)).toBeDefined()
+
+    // A request path for a session the handler does not return must not claim
+    // it: otherwise any authenticated user could reroute another user's
+    // document receipts (and evict the registry) before the 404.
+    await server.app.request("/api/sessions/ses_foreign/messages", {
+      headers: { cookie },
+    })
+    expect(server.app.sessionOwners.owner("ses_foreign")).toBeUndefined()
+  })
 })
