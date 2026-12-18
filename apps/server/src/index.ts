@@ -1,6 +1,9 @@
 import { createServer } from "node:http"
+import { join } from "node:path"
 import { FakeBackend, FakeHostSwitch, HansBackend, LiveBackend } from "@openchat/opencode"
 import type { ChatBackend } from "@openchat/opencode"
+import { ACCOUNT_DIR_NAME, createAccountStore } from "./account-store"
+import { bootstrapAdminAccount } from "./account-bootstrap"
 import { createApp } from "./app"
 import { reportChatFileOrphans } from "./chat-files-audit"
 import { loadEnv } from "./env"
@@ -9,6 +12,20 @@ import { createNodeRequestHandler } from "./node-adapter"
 import { FixedWindowThrottle } from "./throttle"
 
 const config = loadEnv()
+
+// The account store lives beside the other workspace stores. Creating the
+// first super-admin is a boot action (like the chat-file audit below), not a
+// `createApp` side effect: tests and embedded uses of the app must never write
+// to a deployment's account store. A corrupt store throws here and stops the
+// boot instead of being re-bootstrapped.
+const accountStore = createAccountStore({
+  dir: join(config.WORKSPACE_DIR, "chats", ACCOUNT_DIR_NAME),
+})
+await bootstrapAdminAccount(accountStore, {
+  email: config.OPENCHAT_ADMIN_EMAIL,
+  password: config.OPENCHAT_PASSWORD,
+  passwordHash: config.OPENCHAT_PASSWORD_HASH,
+})
 
 const backend: ChatBackend =
   config.BACKEND_MODE === "live"

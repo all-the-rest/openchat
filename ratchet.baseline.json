@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3800,
-      "reason": "#97 execution boundaries add 17 declared tests over the #96 slice 5 floor (3798): derived openchat-hans image contract, sidecar hardening invariants, internal token scope and sandbox seed checks."
+      "value": 3814,
+      "reason": "#94 slice A account store and bootstrap add 14 counted tests over the #97 floor (3800): store load/validate, email normalization, invite single-use/expiry, sessionEpoch/disable, idempotent bootstrap and the admin-email env loader."
     },
     "ui-review-blockers": {
       "value": 0
