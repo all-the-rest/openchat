@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest"
 import {
+  isPetCreationID,
+  isPetSessionID,
   petAtlasSchema,
   petCreateSchema,
+  petImportSchema,
   petUpdateSchema,
   PET_ATLAS_COLUMNS,
   PET_ATLAS_HEIGHTS,
@@ -62,6 +65,40 @@ describe("pet request schemas", () => {
     expect(petUpdateSchema.safeParse({ name: "New", description: "Text" }).success).toBe(true)
     for (const body of [{}, { atlas: {} }, { name: "New", id: "other" }, { name: "" }]) {
       expect(petUpdateSchema.safeParse(body).success).toBe(false)
+    }
+  })
+
+  it("validates the import request strictly", () => {
+    expect(petImportSchema.safeParse({ creationID: "abc-1", name: "Mochi" }).success).toBe(true)
+    expect(
+      petImportSchema.safeParse({
+        creationID: "abc-1",
+        name: "Mochi",
+        description: "A cat.",
+      }).success,
+    ).toBe(true)
+    for (const body of [
+      {},
+      { creationID: "abc", name: "" },
+      { creationID: "../pets", name: "Mochi" },
+      { creationID: "x".repeat(65), name: "Mochi" },
+      { creationID: "abc", name: "Mochi", sessionID: "ses_claimed" },
+      { creationID: "abc", name: "Mochi", atlas: { width: 1536, height: 2288, version: 2 } },
+    ]) {
+      expect(petImportSchema.safeParse(body).success).toBe(false)
+    }
+  })
+})
+
+describe("pet creation ids", () => {
+  it("accepts bounded path-safe tokens only", () => {
+    for (const value of ["ses_1", "abc-DEF_9", "a"]) expect(isPetSessionID(value)).toBe(true)
+    for (const value of ["", "a/b", "../x", "a b", "x".repeat(129), 42, null, undefined]) {
+      expect(isPetSessionID(value)).toBe(false)
+    }
+    expect(isPetCreationID("3f0c9a1e-2b4d-4c5e-8f6a-7b8c9d0e1f2a")).toBe(true)
+    for (const value of ["", "../x", "a/b", "x".repeat(65), 7]) {
+      expect(isPetCreationID(value)).toBe(false)
     }
   })
 })

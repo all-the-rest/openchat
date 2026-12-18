@@ -14,6 +14,7 @@ import {
   PETS_STORE_FILE,
   petUserKey,
 } from "../src/pets-store"
+import { PETS_CREATION_DIR_NAME } from "../src/pets-paths"
 
 const dirs: string[] = []
 afterEach(async () => {
@@ -175,6 +176,62 @@ describe("pets store", () => {
     const store = createPetsStore({ dir: await tempDir(), now: clock })
     expect(store.readSheet("owner", "../pets.json")).toBeUndefined()
     expect(store.readSheet("owner", "a/b")).toBeUndefined()
+  })
+
+  it("persists a creation session id and drops an invalid one on reload", async () => {
+    const dir = await tempDir()
+    const store = createPetsStore({ dir, now: clock })
+    const created = store.create(
+      "owner",
+      { ...input(), creationSessionID: "ses_abc-1" },
+      sheet(),
+    )
+    expect(created.creationSessionID).toBe("ses_abc-1")
+    expect(createPetsStore({ dir }).get("owner", created.id)).toEqual(created)
+
+    await writeFile(
+      join(dir, PETS_STORE_FILE),
+      JSON.stringify({
+        version: 1,
+        pets: { owner: [{ ...created, creationSessionID: "../../escape" }] },
+      }),
+      "utf8",
+    )
+    expect(createPetsStore({ dir }).list("owner")).toEqual([])
+  })
+
+  it("counts the pending creation area against the per-user byte cap", async () => {
+    const dir = await tempDir()
+    const store = createPetsStore({ dir, maxBytesPerUser: 100, now: clock })
+    const creation = join(dir, PETS_CREATION_DIR_NAME, petUserKey("owner"), "creation-1")
+    await mkdir(creation, { recursive: true })
+    await writeFile(join(creation, "pet.png"), Buffer.alloc(90))
+    expect(() => store.assertCreationFits("owner", 20)).toThrow(PetsStoreQuotaError)
+    expect(() => store.assertCreationFits("other", 20)).not.toThrow()
+  })
+
+  it("fails closed when the creation tree exceeds the entry budget", async () => {
+    const dir = await tempDir()
+    const store = createPetsStore({ dir, now: clock })
+    const creation = join(dir, PETS_CREATION_DIR_NAME, petUserKey("owner"), "creation-1")
+    await mkdir(creation, { recursive: true })
+    // Empty files cost no bytes, so only an entry budget bounds the walk.
+    await Promise.all(
+      Array.from({ length: 600 }, (_, index) => writeFile(join(creation, `f${index}`), "")),
+    )
+    expect(() => store.assertCreationFits("owner", 0)).toThrow(PetsStoreQuotaError)
+  })
+
+  it("clears the user's pet-creation sessions with the rest of their data", async () => {
+    const dir = await tempDir()
+    const store = createPetsStore({ dir, now: clock })
+    const mine = join(dir, PETS_CREATION_DIR_NAME, petUserKey("owner"))
+    const theirs = join(dir, PETS_CREATION_DIR_NAME, petUserKey("other"))
+    await mkdir(mine, { recursive: true })
+    await mkdir(theirs, { recursive: true })
+    store.clearUser("owner")
+    expect(existsSync(mine)).toBe(false)
+    expect(existsSync(theirs)).toBe(true)
   })
 
   it("rolls back a sheet whose record write fails", async () => {

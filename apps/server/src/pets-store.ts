@@ -14,13 +14,20 @@ import {
   existsSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
   renameSync,
   rmSync,
   statSync,
   writeFileSync,
 } from "node:fs"
 import { dirname, join } from "node:path"
-import { validatePetAtlas, type PetAtlasMetadata, type PetRecord } from "@openchat/contracts"
+import {
+  isPetSessionID,
+  validatePetAtlas,
+  type PetAtlasMetadata,
+  type PetRecord,
+} from "@openchat/contracts"
+import { PETS_CREATION_DIR_NAME } from "./pets-paths"
 
 export const PETS_DIR_NAME = ".pets"
 export const PETS_STORE_FILE = "pets.json"
@@ -54,6 +61,43 @@ function copy(value: PetRecord): PetRecord {
   return { ...value, atlas: { ...value.atlas } }
 }
 
+/**
+ * Entry budget for the creation-tree walk. The byte cap does not bound the
+ * entry count (empty files cost nothing), so an agent-written tree with very
+ * many entries must not make the start route unresponsive. Once the budget is
+ * spent the walk reports an unbounded size and the caller fails closed with the
+ * quota error.
+ */
+const MAX_TREE_ENTRIES = 512
+
+/**
+ * Summed file bytes below a directory; unreadable entries count as zero.
+ * `budget` is shared across the recursion (see MAX_TREE_ENTRIES).
+ */
+function treeBytes(directory: string, budget = { entries: MAX_TREE_ENTRIES }): number {
+  let entries
+  try {
+    entries = readdirSync(directory, { withFileTypes: true })
+  } catch {
+    return 0
+  }
+  let total = 0
+  for (const entry of entries) {
+    if (budget.entries <= 0) return Number.POSITIVE_INFINITY
+    budget.entries -= 1
+    const path = join(directory, entry.name)
+    if (entry.isDirectory()) total += treeBytes(path, budget)
+    else if (entry.isFile()) {
+      try {
+        total += statSync(path).size
+      } catch {
+        // A vanished file counts as zero, like a missing sheet.
+      }
+    }
+  }
+  return total
+}
+
 function isAtlas(value: unknown): value is PetAtlasMetadata {
   if (!value || typeof value !== "object") return false
   const atlas = value as Partial<PetAtlasMetadata>
@@ -72,6 +116,7 @@ function isPetRecord(value: unknown): value is PetRecord {
     typeof row.name === "string" &&
     (row.description === undefined || typeof row.description === "string") &&
     isAtlas(row.atlas) &&
+    (row.creationSessionID === undefined || isPetSessionID(row.creationSessionID)) &&
     typeof row.createdAt === "string" &&
     typeof row.updatedAt === "string"
   )
@@ -114,10 +159,15 @@ export interface PetsStoreOptions {
   maxBytesPerUser?: number
 }
 
-export type PetCreateInput = Pick<PetRecord, "name" | "description" | "atlas">
+export type PetCreateInput = Pick<
+  PetRecord,
+  "name" | "description" | "atlas" | "creationSessionID"
+>
 export type PetUpdateInput = Partial<Pick<PetRecord, "name" | "description">>
 
 export interface PetsStore {
+  /** The `.pets` directory: store file, sheets and creation sessions. */
+  readonly dir: string
   list(user: string): PetRecord[]
   get(user: string, id: string): PetRecord | undefined
   create(user: string, input: PetCreateInput, sheet: Buffer): PetRecord
@@ -125,6 +175,13 @@ export interface PetsStore {
   remove(user: string, id: string): boolean
   /** Raw sheet bytes for a record the caller has already checked ownership of. */
   readSheet(user: string, id: string): Buffer | undefined
+  /**
+   * Refuses a new pet-creation session when the principal's stored sheets,
+   * pending creation area and `extraBytes` would cross the per-user cap.
+   * Throws `PetsStoreQuotaError`; the creation area is bounded by the same
+   * cap as the sheets.
+   */
+  assertCreationFits(user: string, extraBytes: number): void
   /** Delete-all (#109): drop one user's records and sheets. */
   clearUser(user: string): number
 }
@@ -169,6 +226,10 @@ export function createPetsStore(options: PetsStoreOptions): PetsStore {
 
   function userSheetDir(user: string): string {
     return join(sheetsDir, petUserKey(user))
+  }
+
+  function creationRoot(user: string): string {
+    return join(options.dir, PETS_CREATION_DIR_NAME, petUserKey(user))
   }
 
   function sheetPath(user: string, id: string): string {
@@ -217,6 +278,7 @@ export function createPetsStore(options: PetsStoreOptions): PetsStore {
   }
 
   return {
+    dir: options.dir,
     list: (user) => (state.pets[user] ?? []).map(copy),
     get: (user, id) => {
       const found = (state.pets[user] ?? []).find((row) => row.id === id)
@@ -278,6 +340,13 @@ export function createPetsStore(options: PetsStoreOptions): PetsStore {
         return undefined
       }
     },
+    assertCreationFits: (user, extraBytes) => {
+      // Sheets are counted by `usedBytes`; the pending creation area is walked
+      // here so generated-but-not-imported sheets cannot escape the same cap.
+      if (usedBytes(user) + treeBytes(creationRoot(user)) + extraBytes > maxBytesPerUser) {
+        throw new PetsStoreQuotaError(maxBytesPerUser)
+      }
+    },
     clearUser: (user) => {
       const owned = state.pets[user] ?? []
       if (user in state.pets) {
@@ -289,6 +358,11 @@ export function createPetsStore(options: PetsStoreOptions): PetsStore {
       }
       // Also removes orphan sheets left by an interrupted write or reload.
       rmSync(userSheetDir(user), { recursive: true, force: true })
+      // Pet-creation session directories are the user's data too (#89 slice D).
+      rmSync(creationRoot(user), {
+        recursive: true,
+        force: true,
+      })
       return owned.length
     },
   }

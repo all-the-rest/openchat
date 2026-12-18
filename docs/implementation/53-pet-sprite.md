@@ -96,9 +96,9 @@ the default/test asset and is precached by the service worker via `/pets/*.png`.
 The third-party-character sheet and all reference preset artwork stay out of the
 repository permanently. Pets are per-user uploadable CSS-sprite assets stored
 BFF-side, never in the client bundle; BFF-side upload validation and storage
-ship as slice A of #89 (below), and the `/settings/pets` management home plus
-the profile/selection UI as slices B/C. The pet-creation skill (available only
-in pet-creation sessions) remains the last slice. No i18n strings are added
+ship as slice A of #89 (below), the `/settings/pets` management home plus the
+profile/selection UI as slices B/C, and the pet-creation skill as slice D
+(below). No i18n strings are added
 here because this component renders no text.
 
 ## Tests
@@ -171,3 +171,54 @@ is reported in the 207 `failed` list. No id, path or file byte is logged.
 cover schema bounds and strictness, both atlas versions, store CRUD/modes/
 corrupt-file recovery/caps/rollback/`clearUser`, and every route status above;
 the delete-all and env-bounds suites were extended for the new area and caps.
+
+## Pet-creation skill (slice D)
+
+"Create with the assistant" on `/settings/pets` starts a host session whose
+workspace is a dedicated directory containing only this project skill:
+
+```text
+chats/.pets/creation/<user-key>/<creation-id>/
+  .opencode/skills/pet-creation/SKILL.md
+  pet.png                        # written later by the skill
+chats/.pets/creation/<user-key>/<creation-id>.json   # 0600 marker
+```
+
+It is a scoping hint, not an isolation boundary: OpenCode also discovers skills
+from ancestor `.opencode` directories and from the global config, so a
+deployment's other skills stay visible to that session.
+
+`POST /api/pets/creation-sessions` provisions the directory (0700, `SKILL.md`
+0600), creates the session through `ChatBackend.createSession` with that
+directory, and writes the sibling marker (temp file + rename) with the host
+session id; it answers `201 { sessionID, creationID }`. The browser never
+chooses the directory and no prompt is injected: the owner chats normally. The
+skill is a `SKILL.md` prompt file, not a tool. It describes the 1536-wide RGBA
+atlas (1536×2288 or 1536×1872), the row/state table and the frame counts, and
+tells the agent to save `pet.png` in the session directory while leaving import
+to the owner. Starting a session never creates a pet. The markdown is embedded
+in the server bundle (`pets-creation-skill.ts`) because the shipped BFF is one
+`index.mjs` and a separate asset would not survive the image build.
+
+`POST /api/pets/import { creationID, name, description? }` reads the marker
+(the session id is BFF-supplied, never client-claimed), reads `pet.png`
+(size-checked from the directory entry before reading), validates it with the
+same signature/IHDR/atlas checks as an upload, and creates the pet record with
+`creationSessionID` set. That field is persisted in `pets.json` and validated
+on reload like every other record field; an upload never sets it.
+
+The creation area is reclaimed, not accumulated: after a successful import the
+directory, marker and host session are removed (best effort), and
+`DELETE /api/pets/creation-sessions/:creationID` does the same for a dismissed
+creation. The same per-user byte cap that bounds the sheets also bounds the
+pending creation area (`assertCreationFits`, which walks it), so an abandoned
+session cannot grow without limit; delete-all removes the user's creation
+directories with the rest of the pet data.
+
+Hans owns one shared workspace for every session (`createSession` ignores
+`directory`), so the start route answers `501 unsupported` there instead of
+silently exposing every workspace skill to the pet session. The web entry keeps
+the pending session in `localStorage` (`openchat.petCreation`) so the link
+survives the trip into the chat and a reload; only one pending session is kept
+at a time and the stored ids are validated on read. The generated sheet is
+imported explicitly from the page.

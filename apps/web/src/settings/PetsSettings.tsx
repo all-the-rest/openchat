@@ -5,6 +5,7 @@ import { PRESET_PET_ID } from "../companion/pet-state"
 import { PRESET_PET_SHEET, usePets } from "../companion/usePets"
 import { useT } from "../i18n/provider"
 import { PetEditDialog } from "./PetEditDialog"
+import { PetCreation } from "./PetCreation"
 import { PetRow } from "./PetRow"
 import { PetUpload } from "./PetUpload"
 import { useHeadingFocus } from "./useSettleFocus"
@@ -37,6 +38,8 @@ export function PetsSettings() {
       </div>
 
       <PetUpload />
+
+      <PetCreation />
 
       <section aria-label={t("pets.presets")}>
         <h3 className={HEADING}>{t("pets.presets")}</h3>

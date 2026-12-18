@@ -113,6 +113,11 @@ msgid "settings.modelsDefaultSet"
 msgstr "{model} ist jetzt der Standard für neue Chats auf diesem Browser."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.imported"
+msgstr "{name} wurde zu deinen Haustieren hinzugefügt."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/files.ts
 msgid "files.deleteBody"
 msgstr "{name} wird aus diesem Chat entfernt. Das lässt sich nicht rückgängig machen."
@@ -1703,6 +1708,11 @@ msgid "tasks.create.submit"
 msgstr "Zeitplan anlegen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.title"
+msgstr "Mit dem Assistenten erstellen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.create.submit"
 msgstr "Worktree anlegen"
@@ -2168,6 +2178,11 @@ msgid "files.dismiss"
 msgstr "Ausblenden"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.dismiss"
+msgstr "Verwerfen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
 msgid "install.dismiss"
 msgstr "Ausblenden"
@@ -2371,6 +2386,11 @@ msgstr "Gib eine Dauer wie 30 Minuten ein."
 #: src/i18n/messages/apps.ts
 msgid "apps.add.headerNameRequired"
 msgstr "Gib einen Header-Namen ein."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.nameRequired"
+msgstr "Gib einen Namen für das Haustier ein."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -2916,6 +2936,16 @@ msgstr "Bilder konnten nicht geladen werden."
 #: src/i18n/messages/artifacts.ts
 msgid "images.description"
 msgstr "Bilder, die dein Agent geschrieben hat. Öffne eines, um es im Betrachter zu sehen."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.import"
+msgstr "Erzeugtes Sheet importieren"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.importing"
+msgstr "Wird importiert…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -3898,6 +3928,11 @@ msgid "chat.formOpenExternal"
 msgstr "Externen Schritt öffnen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.openSession"
+msgstr "Sitzung öffnen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.subagents.openThread"
 msgstr "Thread öffnen"
@@ -4159,8 +4194,18 @@ msgstr "Haustier-Aktionen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
+msgid "pets.creation.unsupported"
+msgstr "Die Haustier-Erstellung ist auf diesem Server nicht verfügbar."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
 msgid "pets.upload.limitReached"
 msgstr "Haustier-Limit erreicht. Lösche eines, bevor du ein weiteres hochlädst."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.name"
+msgstr "Name des Haustiers"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
@@ -5273,6 +5318,11 @@ msgid "settings.instructionsHint"
 msgstr "Dauerhafte Präferenzen für diesen Agenten, gelten in allen Chats. Sie überschreiben niemals die Sicherheitsregeln des Hosts."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.start"
+msgstr "Erstellungs-Sitzung starten"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "library.newChat"
 msgstr "Neuen Chat starten"
@@ -5291,6 +5341,11 @@ msgstr "Neuen Chat starten"
 #: src/i18n/messages/shortcuts.ts
 msgid "shortcuts.list.newChat"
 msgstr "Neuen Chat starten"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.description"
+msgstr "Startet eine Assistenten-Sitzung mit dem Haustier-Skill. Sie zeichnet ein Sprite-Sheet; das Ergebnis importierst du hier."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
@@ -5320,6 +5375,11 @@ msgstr "Gestartet: {when}"
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.oauth.starting"
+msgstr "Wird gestartet…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.starting"
 msgstr "Wird gestartet…"
 
 #. js-lingui-explicit-id
@@ -5693,6 +5753,11 @@ msgid "artifacts.refreshFailed"
 msgstr "Der Artefakt-Link konnte nicht erneuert werden. Lade neu, um einen frischen zu bekommen."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.noSheet"
+msgstr "Der Assistent hat noch kein Sheet gespeichert."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.branchFailed"
 msgstr "Der Zweig konnte nicht erstellt werden."
@@ -6044,6 +6109,11 @@ msgstr "Das Haustier konnte nicht hochgeladen werden."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
+msgid "pets.creation.failed"
+msgstr "Die Erstellungs-Sitzung konnte nicht gestartet oder importiert werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
 msgid "pets.loadFailed"
 msgstr "Die Haustiere konnten nicht geladen werden."
 
@@ -6141,6 +6211,16 @@ msgstr "Die Serverdaten wurden abgelehnt. Prüfe die Felder und versuche es erne
 #: src/i18n/messages/apps.ts
 msgid "apps.toolError.toolRejected"
 msgstr "Der Server hat diese Änderung abgelehnt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.dismissFailed"
+msgstr "Die Sitzung konnte nicht entfernt werden. Versuche es erneut."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.creation.sessionHint"
+msgstr "Die Sitzung ist bereit. Öffne sie, beschreibe dein Haustier und lass den Assistenten pet.png speichern."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts

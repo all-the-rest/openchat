@@ -120,6 +120,70 @@ export const pets = {
     message: "Pet",
   }),
 
+  "pets.creation.title": msg({
+    id: "pets.creation.title",
+    message: "Create with the assistant",
+  }),
+  "pets.creation.description": msg({
+    id: "pets.creation.description",
+    message:
+      "Start an assistant session with the pet-creation skill. It draws a sprite sheet; you import the result here.",
+  }),
+  "pets.creation.start": msg({
+    id: "pets.creation.start",
+    message: "Start a creation session",
+  }),
+  "pets.creation.starting": msg({
+    id: "pets.creation.starting",
+    message: "Starting…",
+  }),
+  "pets.creation.sessionHint": msg({
+    id: "pets.creation.sessionHint",
+    message:
+      "The session is ready. Open it, describe your pet, and let the assistant save pet.png.",
+  }),
+  "pets.creation.openSession": msg({
+    id: "pets.creation.openSession",
+    message: "Open the session",
+  }),
+  "pets.creation.name": msg({ id: "pets.creation.name", message: "Pet name" }),
+  "pets.creation.nameRequired": msg({
+    id: "pets.creation.nameRequired",
+    message: "Enter a name for the pet.",
+  }),
+  "pets.creation.import": msg({
+    id: "pets.creation.import",
+    message: "Import generated sheet",
+  }),
+  "pets.creation.importing": msg({
+    id: "pets.creation.importing",
+    message: "Importing…",
+  }),
+  "pets.creation.dismiss": msg({
+    id: "pets.creation.dismiss",
+    message: "Dismiss",
+  }),
+  "pets.creation.dismissFailed": msg({
+    id: "pets.creation.dismissFailed",
+    message: "The session could not be removed. Try again.",
+  }),
+  "pets.creation.imported": msg({
+    id: "pets.creation.imported",
+    message: "{name} was added to your pets.",
+  }),
+  "pets.creation.noSheet": msg({
+    id: "pets.creation.noSheet",
+    message: "The assistant has not saved a sheet yet.",
+  }),
+  "pets.creation.unsupported": msg({
+    id: "pets.creation.unsupported",
+    message: "Pet creation is not available on this server.",
+  }),
+  "pets.creation.failed": msg({
+    id: "pets.creation.failed",
+    message: "The pet-creation session could not be started or imported.",
+  }),
+
   "companion.pets.title": msg({ id: "companion.pets.title", message: "Pet" }),
   "companion.pets.close": msg({ id: "companion.pets.close", message: "Close" }),
   "companion.pets.preview": msg({
