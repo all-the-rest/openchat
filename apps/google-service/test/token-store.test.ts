@@ -42,6 +42,15 @@ describe("TokenStore", () => {
     expect(loaded).toEqual(tokens({ updatedAt: 42 }))
   })
 
+  it("round-trips the Desktop client marker and treats old records as web", async () => {
+    const dir = tempDir()
+    const store = makeStore(dir)
+    await store.save(tokens({ client: "desktop" }))
+    expect((await store.load())?.client).toBe("desktop")
+    await store.save(tokens())
+    expect((await store.load())?.client).toBeUndefined()
+  })
+
   it("answers null before the first connect", async () => {
     expect(await makeStore(tempDir()).load()).toBeNull()
   })

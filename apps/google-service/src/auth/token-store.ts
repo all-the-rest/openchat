@@ -1,6 +1,7 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto"
 import { chmod, mkdir, open, readFile, rename, unlink } from "node:fs/promises"
 import { dirname } from "node:path"
+import type { OAuthClientKind } from "./oauth"
 import { GOOGLE_MESSAGES, GoogleError } from "../errors"
 
 /**
@@ -28,6 +29,11 @@ export interface StoredTokens {
   account: string | null
   /** Persisted after `invalid_grant` (or a missing scope); cleared on reconnect. */
   needsAuth: boolean
+  /**
+   * OAuth client that minted the grant: absent (or `web`) for the browser
+   * callback, `desktop` for a CLI import. Refreshes must use the same client.
+   */
+  client?: OAuthClientKind
   updatedAt: number
 }
 
@@ -74,6 +80,13 @@ function parsePayload(text: string): StoredTokens {
   if (typeof record.needsAuth !== "boolean" || typeof record.updatedAt !== "number") {
     throw malformed()
   }
+  if (
+    record.client !== undefined &&
+    record.client !== "web" &&
+    record.client !== "desktop"
+  ) {
+    throw malformed()
+  }
   return {
     refreshToken: requireNullableString(record.refreshToken),
     accessToken: requireNullableString(record.accessToken),
@@ -81,6 +94,7 @@ function parsePayload(text: string): StoredTokens {
     scopes: scopes as string[],
     account: requireNullableString(record.account),
     needsAuth: record.needsAuth,
+    ...(record.client === "desktop" ? { client: "desktop" as const } : {}),
     updatedAt: record.updatedAt,
   }
 }

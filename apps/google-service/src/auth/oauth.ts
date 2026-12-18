@@ -24,6 +24,14 @@ export const GOOGLE_SCOPES = [
 
 export type FetchLike = (input: string | URL | Request, init?: RequestInit) => Promise<Response>
 
+/** Which OAuth client minted a grant; refresh tokens are bound to it. */
+export type OAuthClientKind = "web" | "desktop"
+
+/** The refresh seam: web tokens by default, imported ones with the Desktop client. */
+export interface OAuthRefresher {
+  refresh(refreshToken: string, client?: OAuthClientKind): Promise<TokenGrant>
+}
+
 export interface TokenGrant {
   accessToken: string
   /** Present on the first consent; refresh answers usually omit it. */
@@ -201,5 +209,32 @@ export class OAuthClient {
   async revoke(token: string): Promise<void> {
     const response = await this.postForm(this.revokeUrl, { token })
     if (!response.ok) throw new GoogleError("unavailable", GOOGLE_MESSAGES.unavailable)
+  }
+}
+
+/**
+ * The two OAuth clients of one service process (#106 slice C): the Web client
+ * for the browser callback and the optional Desktop client for imported CLI
+ * consents. Refresh tokens only work with the client that minted them, so the
+ * stored grant's `client` picks here. A missing Desktop client is a fixed
+ * `not_configured`, never a silent fallback to the Web client.
+ */
+export class OAuthClientSet implements OAuthRefresher {
+  private readonly web: OAuthClient
+  private readonly desktop: OAuthClient | null
+
+  constructor(clients: { web: OAuthClient; desktop?: OAuthClient | null }) {
+    this.web = clients.web
+    this.desktop = clients.desktop ?? null
+  }
+
+  client(kind: OAuthClientKind): OAuthClient {
+    const client = kind === "desktop" ? this.desktop : this.web
+    if (client === null) throw new GoogleError("not_configured", GOOGLE_MESSAGES.notConfigured)
+    return client
+  }
+
+  refresh(refreshToken: string, client: OAuthClientKind = "web"): Promise<TokenGrant> {
+    return this.client(client).refresh(refreshToken)
   }
 }

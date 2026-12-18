@@ -1,9 +1,9 @@
 # 09 — Google Service
 
-**Status:** slices A and B implemented (#106, 2026-12-18): token store,
-OAuth plumbing, the BFF service client, the deployment skeleton and the
-Gmail/Calendar MCP tools. The CLI consent/import fallback (slice C) is not
-built yet. Operator runbook and Google Cloud Console steps:
+**Status:** slices A, B and C implemented (#106, 2026-12-18): token store,
+OAuth plumbing, the BFF service client, the deployment skeleton, the
+Gmail/Calendar MCP tools and the CLI consent/import fallback. Operator
+runbook and Google Cloud Console steps:
 `docs/implementation/09-google.md`.
 
 ## Context
@@ -19,6 +19,7 @@ browser ──connect──▶ BFF /api/auth/google/*  (session, state-cookie bi
                           │   else the backend's fake/Hans port)
                           ▼
                    google-service  /internal/google/{status,login-url,callback,disconnect}
+                          │         /internal/google/import  ◀── google-cli (import --stdin)
                           │
                           ├──▶ Google OAuth (auth, token, revoke endpoints)
                           ├──▶ google-data volume  (AES-256-GCM token file, 0600)
@@ -30,12 +31,19 @@ origin and forwards exactly `{code, state}` to the service. The service owns
 `state`, the PKCE verifier, the code exchange and the token store; the
 browser-facing redirect vocabulary is unchanged.
 
+The CLI fallback covers an instance without a reachable public callback:
+the owner-machine `google-consent` script (Desktop client, one-shot
+`127.0.0.1` listener, PKCE, single-use state) writes a `0600` token file and
+`google-cli import --stdin` inside the service container posts it to the
+import route. The web callback stays the primary path.
+
 ## Trust boundaries
 
 | Boundary | Who may cross | Enforced by |
 | --- | --- | --- |
 | Browser → BFF | session cookie; `code`/`state` on the callback | existing BFF auth, state-cookie hash binding, throttles |
 | BFF → service | shared `GOOGLE_INTERNAL_TOKEN` | constant-time bearer compare on `/internal/google/*` |
+| CLI → import route | `GOOGLE_INTERNAL_TOKEN` + single-use import token | constant-time compares; the pending token is claimed by atomic rename before any Google call |
 | Hans → MCP paths | `GMAIL_MCP_TOKEN` on `/gmail/mcp`, `CALENDAR_MCP_TOKEN` on `/calendar/mcp` | hash-then-constant-time bearer compare per path (shared transport) |
 | Service → Google | the service's egress only | `google-egress` network (no other container joins it) |
 | Service → token file | the single writer | `google-data` volume mounted only in the service, 0600 file |
@@ -55,6 +63,7 @@ All routes require `Authorization: Bearer <GOOGLE_INTERNAL_TOKEN>` and answer
 | `POST /internal/google/login-url` | `{redirectUri}` | `{url}`; mints 256-bit `state` + PKCE S256 verifier (10 min, single use) |
 | `POST /internal/google/callback` | `{code, state}` | `{ok:true}`; consumes the state **before** the exchange, stores the grant |
 | `POST /internal/google/disconnect` | `{}` | `{ok:true}`; revokes at Google (body, not URL) and deletes locally even if revoking fails |
+| `POST /internal/google/import` | `{refreshToken}` + `X-Import-Token` header | `{ok:true}`; consumes the pending import token **before** refreshing with the Desktop client, resolves the account and stores the grant. `400` for a missing import token header, `401` for an unknown/expired/replayed one, `501` without the Desktop client |
 
 Errors are `{error:{code}}` with a fixed code (`invalid_request`,
 `invalid_grant`, `needs_auth`, `unavailable`, `not_configured`, `throttled`);
@@ -98,6 +107,29 @@ Gmail `search_emails`, `get_email`, `create_draft`, `send_email`,
   deployed callback is always https.
 - PKCE verifier and state live only in the service's memory; neither is
   logged. A replay (even parallel) finds the consumed entry gone.
+- A stored grant records which OAuth client minted it (`web` for the browser
+  callback, `desktop` for a CLI import). Refresh tokens are bound to that
+  client, so `TokenSource` and the import route refresh with the matching
+  client; without a configured Desktop pair an import answers
+  `not_configured` instead of silently trying the Web client.
+
+## CLI consent and import (slice C)
+
+- `google-consent` runs on the owner's machine with the Desktop client: a
+  one-shot HTTP listener on `127.0.0.1` (random port, `0.0.0.0`/`[::]`/`::1`
+  and every non-loopback redirect refused), PKCE S256, `access_type=offline`,
+  `prompt=consent`, 256-bit state compared constant-time and accepted once,
+  then one code exchange with the same redirect URI and verifier. The
+  refresh token goes into a `0600` file (atomic write); it is never printed,
+  logged or put in argv. A timeout bounds the wait.
+- `google-cli mint-import-token` writes a 256-bit single-use import token
+  (10-minute TTL, `0600`) next to the token store; the value is never
+  printed. `google-cli import --stdin` reads the consent JSON from stdin and
+  calls the import route of the running service (the service remains the
+  only writer of the token store).
+- The import route claims the pending token by atomic rename before the
+  Google call, so a replay (even parallel) finds nothing, and compares
+  constant-time. A failed refresh consumes the token too (mint again).
 
 ## Token store
 
@@ -154,4 +186,4 @@ port (fake in tests, Hans on the Hans backend).
 | --- | --- | --- |
 | A | token store, OAuth/state/PKCE, internal API, BFF client, deployment skeleton | implemented |
 | B | Gmail/Calendar MCP tools, `mcp-http` path option, second listener 8806 | implemented |
-| C | CLI consent (Desktop client, loopback) + single-use import token | pending |
+| C | CLI consent (Desktop client, loopback) + single-use import token | implemented |

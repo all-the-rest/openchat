@@ -9,11 +9,23 @@ import {
   shortScope,
   validateRedirectUri,
   type OAuthClient,
+  type OAuthRefresher,
 } from "../auth/oauth"
 import type { StateStore } from "../auth/state-store"
 import type { TokenStore } from "../auth/token-store"
+import type { ImportTokenStore } from "../import/import-token"
 import type { FixedWindowThrottle } from "../throttle"
 import { bearerToken, constantTimeTokenEqual } from "./auth"
+
+/**
+ * CLI-fallback import (#106 slice C, decision 8): the pending single-use
+ * token, plus the refresher that redeems an imported refresh token with the
+ * Desktop client (it was minted there; the Web client cannot refresh it).
+ */
+export interface GoogleImportDeps {
+  tokens: ImportTokenStore
+  oauth: OAuthRefresher
+}
 
 /**
  * `/internal/google/*` (#106): the BFF-facing surface.
@@ -32,6 +44,8 @@ export interface InternalGoogleDeps {
   store: TokenStore
   state: StateStore
   oauth: OAuthClient
+  /** Absent in tests that do not touch the import route. */
+  import?: GoogleImportDeps
   apiClient: GoogleApiClient
   audit: Auditor
   loginThrottle: FixedWindowThrottle
@@ -44,6 +58,12 @@ const MAX_CODE_LENGTH = 4096
 const MIN_STATE_LENGTH = 8
 const MAX_STATE_LENGTH = 256
 const MAX_BODY_CHARS = 16 * 1024
+/** A Google refresh token is opaque; the bounds are shape, not content. */
+const MIN_REFRESH_TOKEN_LENGTH = 10
+const MAX_REFRESH_TOKEN_LENGTH = 4096
+/** The minted import token is 43 base64url chars; leave room for rotation. */
+const MIN_IMPORT_TOKEN_LENGTH = 16
+const MAX_IMPORT_TOKEN_LENGTH = 512
 const BAD_CHARS = /[\s\u0000-\u001f\u007f]/
 
 function fail(c: Context, error: GoogleError): Response {
@@ -222,6 +242,82 @@ export function registerInternalGoogleRoutes(app: Hono, deps: InternalGoogleDeps
     }
     await deps.store.delete()
     deps.audit("oauth", "disconnected")
+    c.header("Cache-Control", "no-store")
+    return c.json({ ok: true })
+  })
+
+  /**
+   * CLI-fallback import: one refresh token, behind the single-use import
+   * token. The pending token is consumed before the Google call, so a
+   * failure (network included) can never be retried with the same import
+   * token - the operator mints a new one. The answer is `{ok}` only; the
+   * refresh token is never echoed.
+   */
+  app.post("/internal/google/import", async (c) => {
+    const limited = throttled(c, deps.callbackThrottle)
+    if (limited) return limited
+    const body = await readBody(c)
+    if (body === null || Object.keys(body).some((key) => key !== "refreshToken")) {
+      return fail(c, invalid())
+    }
+    const refreshToken = bounded(
+      body.refreshToken,
+      MIN_REFRESH_TOKEN_LENGTH,
+      MAX_REFRESH_TOKEN_LENGTH,
+    )
+    const presented = bounded(
+      c.req.header("x-import-token"),
+      MIN_IMPORT_TOKEN_LENGTH,
+      MAX_IMPORT_TOKEN_LENGTH,
+    )
+    if (refreshToken === null || presented === null) return fail(c, invalid())
+    if (deps.import === undefined) {
+      deps.audit("import", "denied")
+      return fail(c, new GoogleError("not_configured", GOOGLE_MESSAGES.notConfigured))
+    }
+    const outcome = await deps.import.tokens.consume(presented)
+    if (outcome !== "ok") {
+      deps.audit("import", "denied")
+      c.header("WWW-Authenticate", 'Bearer realm="google-service"')
+      c.header("Cache-Control", "no-store")
+      return c.json({ error: { code: "unauthorized" } }, 401)
+    }
+    let grant
+    try {
+      grant = await deps.import.oauth.refresh(refreshToken, "desktop")
+    } catch (error) {
+      if (error instanceof GoogleError && error.code === "unavailable") {
+        deps.audit("import", "unavailable")
+        return fail(c, error)
+      }
+      if (error instanceof GoogleError && error.code === "not_configured") {
+        deps.audit("import", "denied")
+        return fail(c, error)
+      }
+      // invalid_grant / invalid_request: one fixed refusal, no upstream text.
+      deps.audit("import", "invalid")
+      return fail(c, invalid())
+    }
+    const scopes = grant.scopes.length > 0 ? grant.scopes : [...GOOGLE_SCOPES]
+    const granted = new Set(scopes.map(shortScope))
+    if (!GOOGLE_SCOPES.every((scope) => granted.has(shortScope(scope)))) {
+      deps.audit("import", "invalid")
+      return fail(c, invalid())
+    }
+    const account = await fetchAccountLabel(deps.apiClient, grant.accessToken)
+    // Serialized read-modify-write: a concurrent TokenSource update is never
+    // lost, and the imported grant replaces whatever was stored before.
+    await deps.store.update(() => ({
+      refreshToken,
+      accessToken: grant.accessToken,
+      accessExpiresAt: now() + grant.expiresInSeconds * 1000,
+      scopes,
+      account,
+      needsAuth: false,
+      client: "desktop",
+      updatedAt: now(),
+    }))
+    deps.audit("import", "ok")
     c.header("Cache-Control", "no-store")
     return c.json({ ok: true })
   })

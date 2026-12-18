@@ -3,6 +3,7 @@ import {
   GOOGLE_AUTH_URL,
   GOOGLE_SCOPES,
   OAuthClient,
+  OAuthClientSet,
   buildLoginUrl,
   shortScope,
   validateRedirectUri,
@@ -168,6 +169,49 @@ describe("OAuthClient", () => {
     await expect(client(fetchImpl).revoke("refresh-1")).rejects.toMatchObject({
       code: "unavailable",
     })
+  })
+})
+
+describe("OAuthClientSet", () => {
+  function clientWith(id: string, fetchImpl: typeof fetch): OAuthClient {
+    return new OAuthClient({
+      clientId: id,
+      clientSecret: `${id}-secret`,
+      fetch: fetchImpl,
+      tokenUrl: "https://oauth.test/token",
+    })
+  }
+
+  function grantFetch(seen: string[]): typeof fetch {
+    return (async (_url: string | URL | Request, init?: RequestInit) => {
+      seen.push(new URLSearchParams(String(init?.body)).get("client_id") ?? "")
+      return new Response(JSON.stringify({ access_token: "access-1", expires_in: 3600 }))
+    }) as typeof fetch
+  }
+
+  it("refreshes web grants with the Web client and imported ones with the Desktop client", async () => {
+    const seen: string[] = []
+    const fetchImpl = grantFetch(seen)
+    const clients = new OAuthClientSet({
+      web: clientWith("web-id", fetchImpl),
+      desktop: clientWith("desktop-id", fetchImpl),
+    })
+    await clients.refresh("refresh-1")
+    await clients.refresh("refresh-1", "desktop")
+    expect(seen).toEqual(["web-id", "desktop-id"])
+  })
+
+  it("refuses a Desktop refresh when the Desktop client is not configured", () => {
+    const clients = new OAuthClientSet({ web: clientWith("web-id", grantFetch([])) })
+    const error = (() => {
+      try {
+        clients.client("desktop")
+        return null
+      } catch (caught) {
+        return caught as GoogleError
+      }
+    })()
+    expect(error?.code).toBe("not_configured")
   })
 })
 

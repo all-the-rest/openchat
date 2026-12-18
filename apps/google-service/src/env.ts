@@ -1,4 +1,5 @@
 import { readFileSync, statSync } from "node:fs"
+import { resolveImportTokenFile, resolveTokenFile } from "./paths"
 import { DEFAULT_TIME_ZONE, isValidTimeZone } from "./time"
 
 /**
@@ -23,6 +24,11 @@ export interface GoogleServiceEnv {
   TOKEN_FILE: string
   CLIENT_ID: string
   CLIENT_SECRET: string
+  /** Desktop OAuth client for imported (CLI-consent) refresh tokens; pair or null. */
+  DESKTOP_CLIENT_ID: string | null
+  DESKTOP_CLIENT_SECRET: string | null
+  /** Pending single-use import token (CLI fallback), 0600 on google-data. */
+  IMPORT_TOKEN_FILE: string
   /** Exact origins the BFF callback may live on. */
   ALLOWED_ORIGINS: string[]
   /** Bearer the BFF presents on `/internal/google/*`. */
@@ -46,7 +52,6 @@ export interface GoogleEnvOptions {
 
 const DEFAULT_PORT = 8805
 const DEFAULT_MCP_PORT = 8806
-const DEFAULT_TOKEN_FILE = "/data/google/tokens.json"
 const DEFAULT_HTTP_TIMEOUT_MS = 10_000
 /** Login URLs live 10 minutes; state is single-use within that window. */
 const DEFAULT_STATE_TTL_MS = 10 * 60_000
@@ -108,6 +113,25 @@ function readMcpToken(source: Record<string, string | undefined>, key: string): 
     throw new Error(`${key} must be at least ${MIN_MCP_TOKEN_LENGTH} characters`)
   }
   return value
+}
+
+/**
+ * Optional Desktop client of the CLI fallback: both values or neither.
+ * Refresh tokens are bound to the OAuth client that minted them, so an
+ * imported grant must be refreshed with this client, not the Web one.
+ */
+function readDesktopClient(
+  source: Record<string, string | undefined>,
+): { clientId: string | null; clientSecret: string | null } {
+  const id = source.GOOGLE_DESKTOP_CLIENT_ID?.trim() ?? ""
+  const secret = source.GOOGLE_DESKTOP_CLIENT_SECRET?.trim() ?? ""
+  if (id.length === 0 && secret.length === 0) return { clientId: null, clientSecret: null }
+  if (id.length === 0 || secret.length === 0) {
+    throw new Error(
+      "GOOGLE_DESKTOP_CLIENT_ID and GOOGLE_DESKTOP_CLIENT_SECRET are required together",
+    )
+  }
+  return { clientId: id, clientSecret: secret }
 }
 
 function readTimeZone(source: Record<string, string | undefined>): string {
@@ -263,6 +287,7 @@ export function loadGoogleEnv(
     throw new Error("GMAIL_MCP_TOKEN and CALENDAR_MCP_TOKEN must differ")
   }
   const credentials = readClientCredentials(source, production, options)
+  const desktop = readDesktopClient(source)
   const allowedOrigins = parseAllowedOrigins(
     source.GOOGLE_ALLOWED_ORIGINS ?? "",
     production,
@@ -273,9 +298,12 @@ export function loadGoogleEnv(
     GMAIL_MCP_TOKEN: gmailToken,
     CALENDAR_MCP_TOKEN: calendarToken,
     TOKEN_KEY: tokenKey,
-    TOKEN_FILE: source.GOOGLE_TOKEN_FILE?.trim() || DEFAULT_TOKEN_FILE,
+    TOKEN_FILE: resolveTokenFile(source),
+    IMPORT_TOKEN_FILE: resolveImportTokenFile(source),
     CLIENT_ID: credentials.clientId,
     CLIENT_SECRET: credentials.clientSecret,
+    DESKTOP_CLIENT_ID: desktop.clientId,
+    DESKTOP_CLIENT_SECRET: desktop.clientSecret,
     ALLOWED_ORIGINS: allowedOrigins,
     INTERNAL_TOKEN: internalToken,
     HTTP_TIMEOUT_MS: readNumber(source, "GOOGLE_HTTP_TIMEOUT_MS", DEFAULT_HTTP_TIMEOUT_MS),

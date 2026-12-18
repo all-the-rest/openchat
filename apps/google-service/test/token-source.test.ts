@@ -87,6 +87,32 @@ describe("TokenSource", () => {
     expect(saved?.refreshToken).toBe("refresh-1")
   })
 
+  it("refreshes an imported grant with the Desktop client", async () => {
+    const seen: Array<string | undefined> = []
+    const oauth: OAuthRefresher = {
+      refresh: async (_token, client) => {
+        seen.push(client)
+        return {
+          accessToken: "access-2",
+          refreshToken: null,
+          expiresInSeconds: 3600,
+          scopes: [...GOOGLE_SCOPES],
+        }
+      },
+    }
+    const { source } = await makeSource(stored({ client: "desktop", accessExpiresAt: NOW }), oauth)
+    expect(await source.accessToken()).toBe("access-2")
+    expect(seen).toEqual(["desktop"])
+  })
+
+  it("keeps not_configured instead of hiding it behind unavailable", async () => {
+    const oauth = refresher(async () => {
+      throw new GoogleError("not_configured", "The Google OAuth client is not configured")
+    })
+    const { source } = await makeSource(stored({ accessExpiresAt: NOW }), oauth)
+    await expect(source.accessToken()).rejects.toMatchObject({ code: "not_configured" })
+  })
+
   it("shares one refresh between concurrent callers (single flight)", async () => {
     let release: (() => void) | undefined
     const gate = new Promise<void>((resolve) => {

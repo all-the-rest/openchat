@@ -30,3 +30,5 @@ ui-review/
 # Python bytecode from local doc/python-tool test runs — build artefacts.
 __pycache__/
 *.pyc
+# Consent script output; carries a refresh token.
+google-refresh-token.json
