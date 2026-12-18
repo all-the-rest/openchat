@@ -1,6 +1,7 @@
 import { join } from "node:path"
 import { Hono } from "hono"
 import { BackendError, HansBackend } from "@openchat/opencode"
+import { HANS_OBSERVER_USER, runWithHansUser } from "@openchat/opencode"
 import type { ChatBackend } from "@openchat/opencode"
 import type { AuthSettings, CredentialVerifier, SessionAccount } from "./auth"
 import type { AccountStore } from "./account-store"
@@ -236,8 +237,11 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
   // The server, not a browser tab, owns fallback observation: one host
   // subscription at boot feeds every session's outcome and retry. The SSE
   // route only forwards the merged stream this observer publishes.
+  // It runs as the dedicated observer principal (#99), a provisioned Hans
+  // admin: user-facing calls carry the real user, the observer keeps the
+  // complete view that a detached turn needs.
   const observer = new FallbackObserver({ backend, engine: fallback, warn })
-  observer.start()
+  runWithHansUser(HANS_OBSERVER_USER, () => observer.start())
 
   // Push shares the server-owned event stream, so a closed browser tab does
   // not stop notifications. Without VAPID a live host disables it honestly;

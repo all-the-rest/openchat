@@ -22,3 +22,11 @@ export function runWithHansUser<T>(user: string, fn: () => T): T {
 export function currentHansUser(): string | undefined {
   return storage.getStore()?.user
 }
+
+/**
+ * The server-owned observer's Hans principal (issue #99). It is provisioned as
+ * a Hans admin so the boot-time fallback observation keeps seeing every
+ * session, while user-facing calls carry the real user. Separate from any
+ * OpenChat account id.
+ */
+export const HANS_OBSERVER_USER = "openchat-observer"

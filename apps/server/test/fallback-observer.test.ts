@@ -1,6 +1,7 @@
 import type { EventEnvelope } from "@openchat/contracts"
 import { EVENT } from "@openchat/contracts"
 import { FakeBackend } from "@openchat/opencode"
+import { HANS_OBSERVER_USER, currentHansUser, runWithHansUser } from "@openchat/opencode"
 import { describe, expect, it, vi } from "vitest"
 
 import type { FallbackEngine } from "../src/fallback-engine"
@@ -32,6 +33,25 @@ async function until(predicate: () => boolean, ms = 2000): Promise<void> {
 }
 
 describe("FallbackObserver", () => {
+  it("subscribes under the principal context it is started in (#99)", () => {
+    let seen: string | undefined
+    const subscribe = vi.fn(() => {
+      seen = currentHansUser()
+      return emptyStream()
+    })
+    const observer = new FallbackObserver({
+      backend: { subscribe },
+      engine: stubEngine(),
+    })
+
+    // The server starts it as the dedicated observer principal; the
+    // subscription then inherits that identity for its Hans stream.
+    runWithHansUser(HANS_OBSERVER_USER, () => observer.start())
+
+    expect(seen).toBe(HANS_OBSERVER_USER)
+    observer.stop()
+  })
+
   it("opens exactly one host subscription even when start is called twice", () => {
     const subscribe = vi.fn(() => emptyStream())
     const observer = new FallbackObserver({
