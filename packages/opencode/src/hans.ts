@@ -23,7 +23,8 @@ import { HansClient } from "./hans-client"
 import type { FetchLike } from "./hans-client"
 import { HansEvents } from "./hans-events"
 import { HansGlobalEventsConsumer } from "./hans-global-events"
-import type { HansGlobalEventsDelay } from "./hans-global-events"
+import type { HansGlobalEventsDelay, HansGlobalEventsOptions } from "./hans-global-events"
+import { currentHansUser } from "./hans-identity"
 import { HansModelCatalogue } from "./hans-models"
 import { HansPhase3Surface } from "./hans-phase3"
 import { HansRun } from "./hans-run"
@@ -90,7 +91,9 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
   private readonly model?: string
   private readonly catalogue: HansModelCatalogue
   private readonly events: HansEvents
-  private readonly globalEvents: HansGlobalEventsConsumer
+  /** One global stream per principal (#99); created lazily in its context. */
+  private readonly globalEvents = new Map<string, HansGlobalEventsConsumer>()
+  private readonly globalEventsOptions: HansGlobalEventsOptions
   private readonly activeRuns = new Map<string, HansRun>()
   private readonly acceptedRuns = new Set<string>()
   private readonly sessionAgents = new Map<string, string>()
@@ -115,18 +118,18 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
     this.model = model && model.length > 0 ? model : undefined
     this.catalogue = new HansModelCatalogue(this.client, this.model)
     this.events = events
-    this.globalEvents = new HansGlobalEventsConsumer(
-      client,
-      (type, data) => events.emit(type, data),
-      {
-        delay: options.globalEventsDelay,
-        random: options.globalEventsRandom,
-        now: options.globalEventsNow,
-      },
-    )
+    this.globalEventsOptions = {
+      delay: options.globalEventsDelay,
+      random: options.globalEventsRandom,
+      now: options.globalEventsNow,
+    }
   }
 
-  dispose(): void { this.globalEvents.dispose() } // server shutdown (app.stop) calls this
+  dispose(): void {
+    // server shutdown (app.stop) calls this
+    for (const consumer of this.globalEvents.values()) consumer.dispose()
+    this.globalEvents.clear()
+  }
 
   private trackSession(
     raw: unknown,
@@ -333,9 +336,31 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
   }
 
   subscribe(signal?: AbortSignal): AsyncIterable<EventEnvelope> {
-    // First live subscriber starts the one global stream (lazy, resilient).
-    if (!signal?.aborted) this.globalEvents.ensureStarted()
-    return this.events.subscribe(signal)
+    // First live subscriber of a principal starts that principal's global
+    // stream (lazy, resilient). The stream inherits the caller's identity.
+    const principal = currentHansUser() ?? ""
+    if (!signal?.aborted) this.globalEventsFor(principal).ensureStarted()
+    return this.events.subscribe(signal, () => this.stopGlobalEvents(principal))
+  }
+
+  private globalEventsFor(principal: string): HansGlobalEventsConsumer {
+    let consumer = this.globalEvents.get(principal)
+    if (consumer === undefined) {
+      consumer = new HansGlobalEventsConsumer(
+        this.client,
+        (type, data) => this.events.emit(type, data),
+        this.globalEventsOptions,
+      )
+      this.globalEvents.set(principal, consumer)
+    }
+    return consumer
+  }
+
+  private stopGlobalEvents(principal: string): void {
+    const consumer = this.globalEvents.get(principal)
+    if (consumer === undefined) return
+    this.globalEvents.delete(principal)
+    consumer.dispose()
   }
 
   private fetchAutomations(): Promise<unknown> {
