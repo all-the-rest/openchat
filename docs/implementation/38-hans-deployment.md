@@ -378,6 +378,30 @@ preserves) count as drift here.
 (The `sed` extraction is exact for the `openssl rand -hex 32` values step 1
 tells you to generate — hex only, no quoting or `$` to unescape.)
 
+### Per-user Hans principals from the account store (#99)
+
+Hans authenticates a forwarded SSO header only for users that exist in
+`hans.json`. Once the BFF forwards identities (and only then), provision them
+from the BFF account store (`accounts.json` in the `accounts` volume, mode
+0600) with the same seeder:
+
+```sh
+python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json \
+  --accounts <accounts-volume-mountpoint>/accounts.json --check   # read-only first
+python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json \
+  --accounts <accounts-volume-mountpoint>/accounts.json
+```
+
+Every enabled account becomes a Hans user named by its opaque id (`u_...`,
+reserved for this seeder): role `admin` for a super-admin, `openchat`
+otherwise, with a scrypt hash of a random discarded password (SSO users never
+log in with a password). Disabled or deleted accounts are removed from the
+config on the next run; unmanaged users (`hans`, `admin`) are never touched.
+The run is idempotent and `--check` reports missing, role-drifted or orphaned
+managed users. This is still an owner-run step: `deploy.sh` does not pass
+`--accounts` yet, and enabling the header trust
+(`HANS_SSO_TRUSTED_PROXY`, `HANS_SSO_HEADER`) stays a separate decision.
+
 This upserts `openchat-artifacts`, `openchat-memory`, `openchat-documents`,
 `openchat-gmail` and `openchat-calendar`
 as `url` servers with bearer `auth` and `mcp:openchat-*` permissions, allows them for the

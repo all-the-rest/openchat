@@ -33,6 +33,7 @@ owner step (`hans hash`, see the runbook).
 Usage:
   seed-hans-mcp.py --config /path/to/hans.json [--dry-run]
   seed-hans-mcp.py --config /path/to/hans.json --check
+  seed-hans-mcp.py --config /path/to/hans.json --accounts /path/to/accounts.json
 
 `--check` is read-only and compares the environment tokens and seed
 expectations (servers, allowlists, role grants, no shared folders, sandbox
@@ -43,12 +44,27 @@ and so does any other stdio MCP entry (`command`/`args`): Hans runs MCP
 servers outside the per-user sandbox, so a stdio server is unsandboxed code
 execution no matter who added it. Messages name servers/keys/env vars only —
 token values are never printed.
+
+`--accounts` provisions the per-user Hans principals from the BFF account
+store (#99): every enabled OpenChat account becomes a Hans user named by its
+opaque account id (`u_...`, reserved for this seeder), role `admin` for a
+super-admin and `openchat` otherwise, with a scrypt hash of a random password
+that is discarded (SSO users never log in with a password). Managed users of
+disabled or deleted accounts are removed from the config; unmanaged users
+(the `hans` service user, `admin`) are never touched. Existing hashes are kept,
+so repeated runs are idempotent. With `--check` the same comparison is
+read-only and reports drift.
 """
 
 import argparse
+import base64
+import hashlib
 import json
 import os
+import re
+import secrets
 import stat
+import subprocess
 import sys
 import tempfile
 
@@ -100,6 +116,18 @@ SERVERS = [
 AGENTS = ("general", "build")
 ROLE = "openchat"
 
+# Per-user Hans provisioning (#99). The OpenChat account id is the Hans
+# principal (`u_<random>`; every `u_` user is managed here).
+MANAGED_USER_PREFIX = "u_"
+ADMIN_ROLE = "admin"
+# Hans' scrypt parameters (hans/src/auth.rs): cost 1<<14, r=8, p=1, 32-byte key.
+SCRYPT_N = 1 << 14
+SCRYPT_R = 8
+SCRYPT_P = 1
+SCRYPT_DKLEN = 32
+SCRYPT_HASH = re.compile(r"^scrypt\$16384\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{43}$")
+ACCOUNT_ID = re.compile(r"^u_[A-Za-z0-9_-]{8,64}$")
+
 
 def die(message: str) -> None:
     print(f"seed-hans-mcp: {message}", file=sys.stderr)
@@ -120,6 +148,144 @@ def ensure_list(parent: dict, key: str, values: list[str]) -> bool:
             current.append(value)
             changed = True
     return changed
+
+
+def hans_password_hash() -> str:
+    """A Hans-compatible scrypt hash for a random, discarded password.
+
+    SSO users never log in with a password; the hash only satisfies Hans'
+    user schema. The plaintext is never stored or printed.
+    """
+    salt = base64.urlsafe_b64encode(secrets.token_bytes(16)).rstrip(b"=").decode("ascii")
+    derived = _scrypt(secrets.token_hex(32).encode(), salt.encode())
+    return (
+        f"scrypt${SCRYPT_N}${salt}$"
+        + base64.urlsafe_b64encode(derived).rstrip(b"=").decode("ascii")
+    )
+
+
+def _scrypt(password: bytes, salt: bytes) -> bytes:
+    """RFC 7914 with Hans' parameters; `openssl kdf` when Python lacks scrypt.
+
+    Some Python builds link a TLS library without scrypt (macOS/LibreSSL), so
+    the OpenSSL CLI is a fallback. Both compute the same function.
+    """
+    params = {"n": SCRYPT_N, "r": SCRYPT_R, "p": SCRYPT_P, "dklen": SCRYPT_DKLEN}
+    try:
+        return hashlib.scrypt(password, salt=salt, **params)
+    except AttributeError:
+        pass
+    try:
+        result = subprocess.run(
+            [
+                "openssl", "kdf", "-keylen", str(SCRYPT_DKLEN),
+                "-kdfopt", f"hexpass:{password.hex()}",
+                "-kdfopt", f"hexsalt:{salt.hex()}",
+                "-kdfopt", f"n:{SCRYPT_N}",
+                "-kdfopt", f"r:{SCRYPT_R}",
+                "-kdfopt", f"p:{SCRYPT_P}",
+                "SCRYPT",
+            ],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError) as error:
+        die(f"cannot compute scrypt (no hashlib.scrypt and openssl kdf failed: {error})")
+    return bytes.fromhex(result.stdout.strip().replace(":", ""))
+
+
+def account_users(path: str) -> dict[str, str]:
+    """Enabled OpenChat accounts as Hans username -> Hans role."""
+    with open(path, encoding="utf-8") as handle:
+        record = json.load(handle)
+    rows = record.get("users") if isinstance(record, dict) else None
+    if not isinstance(rows, list):
+        die(f"{path}: account store has no users list")
+    wanted: dict[str, str] = {}
+    for row in rows:
+        if not isinstance(row, dict):
+            die(f"{path}: a user row is not an object")
+        username = row.get("id")
+        if not isinstance(username, str) or ACCOUNT_ID.fullmatch(username) is None:
+            die(f"{path}: a user id is not a managed principal")
+        if row.get("disabledAt"):
+            continue
+        if username in wanted:
+            die(f"{path}: duplicate user id {username}")
+        wanted[username] = ADMIN_ROLE if row.get("role") == "super-admin" else ROLE
+    return wanted
+
+
+def seed_accounts(config: dict, path: str) -> bool:
+    """Upsert one Hans user per enabled OpenChat account; drop disabled ones."""
+    wanted = account_users(path)
+    users = config.get("users")
+    if users is None:
+        users = []
+        config["users"] = users
+    if not isinstance(users, list):
+        die("config key 'users' is not a list; refusing to guess")
+    changed = False
+    kept = []
+    by_name: dict[str, dict] = {}
+    for entry in users:
+        name = entry.get("username") if isinstance(entry, dict) else None
+        if isinstance(name, str) and name.startswith(MANAGED_USER_PREFIX) and name not in wanted:
+            # Disabled or deleted in OpenChat: the principal must not survive.
+            continue
+        kept.append(entry)
+        if isinstance(name, str) and name not in by_name:
+            by_name[name] = entry
+    if len(kept) != len(users):
+        users.clear()
+        users.extend(kept)
+        changed = True
+    for name, role in sorted(wanted.items()):
+        entry = by_name.get(name)
+        if entry is None:
+            users.append({"username": name, "passwordHash": hans_password_hash(), "role": role})
+            changed = True
+            continue
+        if entry.get("role") != role:
+            entry["role"] = role
+            changed = True
+        password_hash = entry.get("passwordHash")
+        if not isinstance(password_hash, str) or SCRYPT_HASH.fullmatch(password_hash) is None:
+            entry["passwordHash"] = hans_password_hash()
+            changed = True
+    return changed
+
+
+def check_accounts(config: dict, path: str) -> list[str]:
+    """Drift between the account store and the managed Hans users."""
+    wanted = account_users(path)
+    users = config.get("users")
+    if not isinstance(users, list):
+        return ["config key 'users' is missing or not a list"]
+    problems: list[str] = []
+    by_name: dict[str, dict] = {}
+    for entry in users:
+        name = entry.get("username") if isinstance(entry, dict) else None
+        if isinstance(name, str):
+            if name in by_name:
+                problems.append(f"duplicate Hans user {name}")
+            else:
+                by_name[name] = entry
+    for name, role in sorted(wanted.items()):
+        entry = by_name.get(name)
+        if entry is None:
+            problems.append(f"Hans user {name} for an enabled OpenChat account is missing")
+            continue
+        if entry.get("role") != role:
+            problems.append(f"Hans user {name} role is not {role}")
+        password_hash = entry.get("passwordHash")
+        if not isinstance(password_hash, str) or SCRYPT_HASH.fullmatch(password_hash) is None:
+            problems.append(f"Hans user {name} has no valid scrypt password hash")
+    for name in sorted(by_name):
+        if name.startswith(MANAGED_USER_PREFIX) and name not in wanted:
+            problems.append(f"Hans user {name} belongs to no enabled OpenChat account")
+    return problems
 
 
 def seed(config: dict, tokens: dict[str, str]) -> bool:
@@ -404,6 +570,10 @@ def check(config: dict, tokens: dict[str, str], config_path: str) -> list[str]:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--config", required=True, help="path to hans.json")
+    parser.add_argument(
+        "--accounts",
+        help="path to the BFF account store (accounts.json): upsert one Hans user per enabled OpenChat account and drop managed users of disabled accounts",
+    )
     parser.add_argument("--dry-run", action="store_true", help="print the plan, write nothing")
     parser.add_argument(
         "--check",
@@ -430,6 +600,8 @@ def main() -> None:
     names = ", ".join(spec["name"] for spec in SERVERS)
     if args.check:
         problems = check(config, tokens, args.config)
+        if args.accounts:
+            problems.extend(check_accounts(config, args.accounts))
         if problems:
             for problem in problems:
                 print(f"seed-hans-mcp: drift: {problem}", file=sys.stderr)
@@ -441,10 +613,18 @@ def main() -> None:
         print(f"would: upsert url MCP servers [{names}] with bearer auth + role {ROLE!r}")
         print(f"would: allowlist [{names}] for agents {AGENTS} (never plan)")
         print("would: use Hans per-user workspaces (no sandbox.sharedFolders)")
+        if args.accounts:
+            wanted = account_users(args.accounts)
+            print(
+                f"would: upsert {len(wanted)} Hans user(s) from {args.accounts} "
+                "(random discarded passwords) and drop disabled managed users"
+            )
         print(f"would: write {args.config} at mode 0600 (tokens from environment)")
         return
 
     changed = seed(config, tokens)
+    if args.accounts and seed_accounts(config, args.accounts):
+        changed = True
 
     directory = os.path.dirname(os.path.abspath(args.config))
     fd, tmp = tempfile.mkstemp(prefix="hans-seed-", dir=directory)
