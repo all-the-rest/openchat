@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3432,
-      "reason": "#89 slice B pets settings page adds 30 declared tests over the #96 slice 2 floor (3402): 25 unit tests (pets API client 7, settings page 12, edit dialog 6 including focus restore) and 5 Playwright pets specs."
+      "value": 3473,
+      "reason": "#96 slice 3 review fixes add 7 declared tests over the 3466 commit: 6 document-editor error/tab tests (source error, read-only retry, empty draft, kept conflict, conflict source error, tab semantics) and 1 panel test for the dirty-draft prompt before another document opens."
     },
     "ui-review-blockers": {
       "value": 0

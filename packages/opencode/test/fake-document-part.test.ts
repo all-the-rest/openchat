@@ -7,6 +7,9 @@ import {
   FAKE_DOCUMENT_MESSAGE_ID,
   FAKE_DOCUMENT_SESSION_ID,
   FAKE_DOCUMENT_VERSION_ID,
+  FAKE_EDITOR_ARTIFACT_ID,
+  FAKE_EDITOR_MESSAGE_ID,
+  FAKE_EDITOR_SESSION_ID,
 } from "../src/fake-seed"
 
 const summary = {
@@ -45,6 +48,27 @@ describe("fake document parts", () => {
       document: { version: 1, kind: "html-email" },
     })
     expect(part?.id).toBe(`artifact-${FAKE_DOCUMENT_VERSION_ID}`)
+  })
+
+  it("seeds the editable markdown chat separately, without parts on the slice-2 chat", async () => {
+    const backend = new FakeBackend({ delayMs: 0, now: () => 1000, seedDocumentParts: true })
+    const sessions = await backend.listSessions()
+    expect(sessions.some((session) => session.id === FAKE_EDITOR_SESSION_ID)).toBe(true)
+
+    const messages = await backend.listMessages(FAKE_EDITOR_SESSION_ID)
+    const part = messages
+      .find((message) => message.id === FAKE_EDITOR_MESSAGE_ID)
+      ?.parts.find((entry) => entry.type === "artifact")
+    expect(part).toMatchObject({
+      type: "artifact",
+      artifactID: FAKE_EDITOR_ARTIFACT_ID,
+      document: { version: 1, kind: "markdown" },
+    })
+
+    const htmlParts = (await backend.listMessages(FAKE_DOCUMENT_SESSION_ID))
+      .flatMap((message) => message.parts)
+      .filter((entry) => entry.type === "artifact")
+    expect(htmlParts).toHaveLength(1)
   })
 
   it("emits a live artifact event and stores the part on an assistant message", async () => {

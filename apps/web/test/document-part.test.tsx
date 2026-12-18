@@ -1,11 +1,12 @@
 import type { ArtifactPart, ArtifactResponse } from "@openchat/contracts"
-import { render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import type { ReactNode } from "react"
 import { MemoryRouter } from "react-router-dom"
 import { I18nProvider } from "../src/i18n/provider"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { SurfaceProvider } from "../src/code/SurfaceProvider"
 import { DocumentPart } from "../src/artifacts/DocumentPart"
+import { DocumentPanelProvider } from "../src/artifacts/documentPanel"
 import { TranscriptArtifact } from "../src/artifacts/TranscriptArtifact"
 
 const mocks = vi.hoisted(() => ({ info: vi.fn(), artifact: vi.fn(), artifactDownload: vi.fn() }))
@@ -127,5 +128,18 @@ describe("read-only document part", () => {
     expect(await screen.findByTestId("document-part")).toBeTruthy()
     expect(mocks.artifact).toHaveBeenCalledTimes(1)
     expect(mocks.artifact).toHaveBeenCalledWith(ID)
+  })
+
+  it("offers Edit inside the side panel without re-reading the metadata", async () => {
+    const onOpen = vi.fn()
+    renderView(
+      <DocumentPanelProvider onOpen={onOpen}>
+        <DocumentPart part={part({ document: summary })} />
+      </DocumentPanelProvider>,
+    )
+    await screen.findByTestId("document-part-source")
+    fireEvent.click(screen.getByTestId("document-part-edit"))
+    expect(onOpen).toHaveBeenCalledTimes(1)
+    expect(mocks.artifact).toHaveBeenCalledTimes(1)
   })
 })

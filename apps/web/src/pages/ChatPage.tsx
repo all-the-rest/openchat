@@ -363,6 +363,7 @@ export function ChatPage({ sessionID, sessionActions = "session" }: ChatPageProp
               <SubagentRunList jobs={subagents.jobs} sessions={sessions} sessionID={sessionId} />
             </Suspense>
           }
+          onOpenDocument={sidePanel.openDocument}
         />
 
         <ChatComposerDock

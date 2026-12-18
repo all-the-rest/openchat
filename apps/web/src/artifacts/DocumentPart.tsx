@@ -6,17 +6,21 @@ import { useT } from "../i18n/provider"
 import { isTrustedArtifactUrl } from "./media"
 import { ArtifactFrame } from "./parts"
 import { documentKindKey } from "./documentKind"
+import { useDocumentPanel } from "./documentPanel"
 
 /**
  * Read-only renderer for a document `artifact` part. html-email is a static
  * document on the artifact host, framed with the same origin pin as the viewer;
- * markdown and text are escaped source in a capped region — no compilation and
- * no editor in this slice. The part carries no signed URL, so each mount reads
- * the metadata again.
+ * markdown and text are escaped source in a capped region. The Edit action
+ * appears only inside a transcript that owns the session side panel and only
+ * for markdown/text: html-email stays read-only (the email form is a later
+ * slice). The part carries no signed URL, so each mount reads the metadata
+ * again.
  */
 export function DocumentPart({ part }: { part: ArtifactPart }) {
   const t = useT()
   const artifactOrigin = useArtifactOriginPin()
+  const openDocument = useDocumentPanel()
   const document = part.document
   const [meta, setMeta] = useState<ArtifactResponse | null>(null)
   const [failed, setFailed] = useState(false)
@@ -63,6 +67,8 @@ export function DocumentPart({ part }: { part: ArtifactPart }) {
 
   if (!document) return null
   const kind = document.kind as DocumentKind
+  const editable =
+    openDocument !== null && (kind === "markdown" || kind === "text")
   const metaLine = t("artifacts.documentVersionKind", {
     version: String(document.version),
     kind: t(documentKindKey(kind)),
@@ -70,7 +76,27 @@ export function DocumentPart({ part }: { part: ArtifactPart }) {
   const header = (
     <div className="flex flex-wrap items-baseline justify-between gap-2">
       <h3 className="truncate text-sm font-semibold">{part.title}</h3>
-      <p className="text-xs text-muted">{metaLine}</p>
+      <div className="flex items-center gap-2">
+        <p className="text-xs text-muted">{metaLine}</p>
+        {editable ? (
+          <button
+            type="button"
+            data-testid="document-part-edit"
+            onClick={() =>
+              openDocument?.({
+                documentID: document.documentID,
+                versionID: document.versionID,
+                contentID: part.artifactID,
+                kind,
+                title: part.title,
+              })
+            }
+            className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
+          >
+            {t("document.edit")}
+          </button>
+        ) : null}
+      </div>
     </div>
   )
   const status = failed ? t("artifacts.missingBody") : t("artifacts.viewerLoading")

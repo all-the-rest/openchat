@@ -198,6 +198,11 @@ msgid "chat.contextUsage"
 msgstr "{used} / {limit} ({percent}%)"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.byteCount"
+msgstr "{used} of {max}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/files.ts
 msgid "files.quota"
 msgstr "{used} of {total} used ({percent}%)"
@@ -829,6 +834,11 @@ msgstr "Back to chat"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
+msgid "document.backToFiles"
+msgstr "Back to files"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
 msgid "images.back"
 msgstr "Back to images"
 
@@ -940,6 +950,11 @@ msgstr "Cancel"
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.google.cancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.cancel"
 msgstr "Cancel"
 
 #. js-lingui-explicit-id
@@ -1718,6 +1733,16 @@ msgid "shortcuts.keys.surface"
 msgstr "Ctrl/Cmd + Shift + M"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.current"
+msgstr "Current"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.currentVersion"
+msgstr "Current version"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.instructionsUnsupported"
 msgstr "Custom instructions are not available on this host."
@@ -2058,6 +2083,16 @@ msgid "apps.disabledNote"
 msgstr "Disabled in the host configuration."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.discard"
+msgstr "Discard"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.discardPrompt"
+msgstr "Discard your unsaved changes?"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.disconnect"
 msgstr "Disconnect"
@@ -2116,6 +2151,21 @@ msgstr "Dismiss"
 #: src/i18n/messages/pwa.ts
 msgid "install.dismiss"
 msgstr "Dismiss"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.panelTitle"
+msgstr "Document"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.sourceLabel"
+msgstr "Document source"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.viewTabs"
+msgstr "Document view"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -2213,6 +2263,11 @@ msgid "tasks.runs.duration"
 msgstr "Duration: {duration}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.edit"
+msgstr "Edit"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.edit"
 msgstr "Edit"
@@ -2251,6 +2306,11 @@ msgstr "Editing a message. Sending creates a new branch."
 #: src/i18n/messages/dictation.ts
 msgid "dictation.elapsed"
 msgstr "Elapsed {duration}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.emailReadOnly"
+msgstr "Email documents are read-only here."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/code.ts
@@ -2898,6 +2958,16 @@ msgid "chat.jumpToLatest"
 msgstr "Jump to latest message"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.keepEditing"
+msgstr "Keep editing"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.saveOnTop"
+msgstr "Keep my text and save on top"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/shortcuts.ts
 msgid "shortcuts.title"
 msgstr "Keyboard shortcuts"
@@ -2968,6 +3038,11 @@ msgid "tasks.create.eventHint"
 msgstr "Listing events only shows what could be watched. Nothing is monitored until you create the schedule."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.loadCurrent"
+msgstr "Load current version"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
 msgid "companion.create.agentLoading"
 msgstr "Loading agents…"
@@ -3001,6 +3076,11 @@ msgstr "Loading Companion…"
 #: src/i18n/messages/companion.ts
 msgid "companion.entry.loading"
 msgstr "Loading Companions…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.loading"
+msgstr "Loading document…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -3506,6 +3586,11 @@ msgstr "No tools were discovered."
 #: src/i18n/messages/artifacts.ts
 msgid "images.emptyUntrustedTitle"
 msgstr "No trusted images to show"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.upToDate"
+msgstr "No unsaved changes"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
@@ -4108,6 +4193,11 @@ msgid "pets.presets"
 msgstr "Presets"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.preview"
+msgstr "Preview"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.prune.note"
 msgstr "Preview never deletes facts. Applying a prune asks for confirmation, removes the listed candidates and cannot be undone here."
@@ -4458,6 +4548,26 @@ msgid "chat.permissionResources"
 msgstr "Resources: {resources}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.restore"
+msgstr "Restore"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.restoreConfirm"
+msgstr "Restore as new version"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.restoreAction"
+msgstr "Restore version {version}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.restorePrompt"
+msgstr "Restore version {version} as a new version?"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.toolRun.resultTitle"
 msgstr "Result"
@@ -4678,6 +4788,11 @@ msgid "apps.autoHint"
 msgstr "Runs automatically when relevant"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.save"
+msgstr "Save"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.renameSave"
 msgstr "Save"
@@ -4708,6 +4823,11 @@ msgid "settings.ruleSave"
 msgstr "Save rule"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.savedVersion"
+msgstr "Saved as version {version}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.instructionsSavedStale"
 msgstr "Saved, but the current instructions couldn't be reloaded."
@@ -4721,6 +4841,11 @@ msgstr "Saved, but the list couldn't be refreshed."
 #: src/i18n/messages/settings.ts
 msgid "settings.instructionsSaved"
 msgstr "Saved."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.saving"
+msgstr "Saving…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
@@ -5076,6 +5201,11 @@ msgstr "Some chats couldn't be checked — counts may be incomplete."
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.error.unknown"
 msgstr "Something went wrong. Try again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.source"
+msgstr "Source"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -5654,6 +5784,21 @@ msgstr "The description is too long (max. 500 characters)."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
+msgid "document.conflictTitle"
+msgstr "The document changed"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.saveFailed"
+msgstr "The document could not be saved. Try again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.emptyDraft"
+msgstr "The document is empty. Write something before saving."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
 msgid "artifacts.documentUntrusted"
 msgstr "The document link could not be verified."
 
@@ -5661,6 +5806,11 @@ msgstr "The document link could not be verified."
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.documentSourceFailed"
 msgstr "The document source could not be loaded."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.saveRejected"
+msgstr "The document was rejected. Check its size and content."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -6066,6 +6216,11 @@ msgstr "The value is too long (max 4096 characters)."
 #: src/i18n/messages/apps.ts
 msgid "apps.add.authValueInvalid"
 msgstr "The value must not contain control characters."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.readOnlyLineage"
+msgstr "The version history could not be loaded. Showing the source read-only."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
@@ -6543,6 +6698,11 @@ msgid "chat.unpin"
 msgstr "Unpin chat"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.unsaved"
+msgstr "Unsaved changes"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/render.ts
 msgid "render.unknownPart"
 msgstr "Unsupported content: {type}"
@@ -6649,8 +6809,28 @@ msgstr "Version"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
+msgid "document.conflictBody"
+msgstr "Version {current} is now current; your draft is based on version {parent}."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.versionItem"
+msgstr "Version {version}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.versionLine"
+msgstr "Version {version} · {count, plural, one {# version} other {# versions}}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
 msgid "artifacts.documentVersionKind"
 msgstr "Version {version} · {kind}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.versionsTitle"
+msgstr "Versions"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -6796,6 +6976,11 @@ msgstr "You said"
 #: src/i18n/messages/notifications.ts
 msgid "notifications.denied"
 msgstr "Your browser blocks notifications for this site. Allow them in the browser's site settings, then turn this back on."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.yourDraft"
+msgstr "Your draft"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts

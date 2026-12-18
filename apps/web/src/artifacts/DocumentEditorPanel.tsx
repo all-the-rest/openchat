@@ -1,0 +1,274 @@
+import { ARTIFACT_MAX_BYTES } from "@openchat/contracts"
+import { lazy, Suspense, useId, useState, type KeyboardEvent } from "react"
+import { useI18n, useT } from "../i18n/provider"
+import { DocumentConflict } from "./DocumentConflict"
+import { DocumentVersions } from "./DocumentVersions"
+import { documentKindKey } from "./documentKind"
+import { formatBytes } from "./files"
+import type { DocumentEditor } from "./useDocumentEditor"
+
+// The Markdown renderer is already in the chat graph; importing it again
+// from this lazy panel chunk reshapes the bundle's chunk graph (the route
+// entry stops being a direct dynamic import). The preview is only mounted on
+// its tab, so it loads on demand.
+const Markdown = lazy(() =>
+  import("../render/Markdown").then((module) => ({ default: module.Markdown })),
+)
+
+const ENCODER = new TextEncoder()
+
+type EditorTab = "source" | "preview"
+
+/**
+ * The `document` view of the session side panel: a labelled source editor with
+ * a Source/Preview tab (markdown through the existing renderer, text as a
+ * `<pre>`), a UTF-8 byte counter against the shared 1 MiB cap, the save/status
+ * toolbar, the conflict card and the version list.
+ *
+ * html-email refuses editing here: the email host-card form is a later slice,
+ * so the panel shows a read-only notice and never a textarea or a save button.
+ * A failed lineage read shows the clicked source read-only for the same reason.
+ */
+export function DocumentEditorPanel({ editor }: { editor: DocumentEditor }) {
+  const t = useT()
+  const { locale } = useI18n()
+  const [tab, setTab] = useState<EditorTab>("source")
+  const sourceID = useId()
+  const counterID = useId()
+  const sourceTabID = useId()
+  const previewTabID = useId()
+  const sourcePanelID = useId()
+  const previewPanelID = useId()
+  const tabID = (entry: EditorTab) => (entry === "source" ? sourceTabID : previewTabID)
+  const panelID = (entry: EditorTab) => (entry === "source" ? sourcePanelID : previewPanelID)
+
+  // Arrow keys move between the tabs (the WAI-ARIA tabs pattern); each tab
+  // stays the only tab in the roving tab order.
+  const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return
+    event.preventDefault()
+    const order: EditorTab[] = ["source", "preview"]
+    const focused = order.findIndex((entry) => tabID(entry) === (event.target as HTMLElement).id)
+    const from = focused === -1 ? order.indexOf(tab) : focused
+    const delta = event.key === "ArrowRight" ? 1 : -1
+    const next = order[(from + delta + order.length) % order.length] as EditorTab
+    setTab(next)
+    document.getElementById(tabID(next))?.focus()
+  }
+
+  if (!editor.target) return null
+
+  const kind = editor.head?.kind ?? editor.target.kind
+  if (kind === "html-email") {
+    return (
+      <section aria-label={editor.target.title} className="flex flex-col gap-2">
+        <p className="text-sm" data-testid="document-email-read-only">
+          {t("document.emailReadOnly")}
+        </p>
+        <p className="text-xs text-muted">
+          {t("artifacts.documentVersionKind", {
+            version: String(editor.head?.version ?? editor.target.versionID),
+            kind: t(documentKindKey(kind)),
+          })}
+        </p>
+      </section>
+    )
+  }
+
+  if (editor.readOnly) {
+    return (
+      <section aria-label={editor.target.title} className="flex flex-col gap-2">
+        <p className="text-sm" data-testid="document-read-only">
+          {t("document.readOnlyLineage")}
+        </p>
+        {editor.readOnlySource === null ? (
+          <p data-testid="document-read-only-error" className="text-xs text-muted">
+            {t("artifacts.documentSourceFailed")}
+          </p>
+        ) : (
+          <pre
+            data-testid="document-read-only-source"
+            className="max-h-64 overflow-y-auto whitespace-pre-wrap break-words rounded-card border border-subtle bg-app p-2 text-xs"
+          >
+            {editor.readOnlySource}
+          </pre>
+        )}
+        <button
+          type="button"
+          data-testid="document-retry"
+          onClick={() => editor.retry()}
+          className="btn btn-ghost btn-sm self-start pointer-coarse:min-h-11"
+        >
+          {t("artifacts.retry")}
+        </button>
+      </section>
+    )
+  }
+
+  if (editor.loading && editor.head === null) {
+    return (
+      <p role="status" className="text-sm text-muted">
+        {t("document.loading")}
+      </p>
+    )
+  }
+
+  if (editor.sourceError) {
+    return (
+      <section aria-label={editor.target.title} className="flex flex-col gap-2">
+        <p className="text-sm" data-testid="document-source-error">
+          {t("artifacts.documentSourceFailed")}
+        </p>
+        <button
+          type="button"
+          data-testid="document-retry"
+          onClick={() => editor.retry()}
+          className="btn btn-ghost btn-sm self-start pointer-coarse:min-h-11"
+        >
+          {t("artifacts.retry")}
+        </button>
+      </section>
+    )
+  }
+
+  const bytes = ENCODER.encode(editor.draft).byteLength
+  const overCap = bytes > ARTIFACT_MAX_BYTES
+  const emptyDraft = editor.draft.trim().length === 0
+  const head = editor.head
+  const versionLine = head
+    ? t("document.versionLine", {
+        version: String(head.version),
+        count: String(editor.versions.length),
+      })
+    : null
+
+  const status = editor.saveFailure
+    ? t(editor.saveFailure === "invalid" ? "document.saveRejected" : "document.saveFailed")
+    : editor.savedVersion !== null
+      ? t("document.savedVersion", { version: String(editor.savedVersion) })
+      : editor.dirty
+        ? t("document.unsaved")
+        : t("document.upToDate")
+
+  return (
+    <section aria-label={editor.target.title} className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-xs text-muted" data-testid="document-version-line">
+          {versionLine}
+        </p>
+        <div
+          role="tablist"
+          aria-label={t("document.viewTabs")}
+          className="tabs tabs-box tabs-xs"
+          onKeyDown={onTabKeyDown}
+        >
+          {(["source", "preview"] as const).map((entry) => (
+            <button
+              key={entry}
+              id={tabID(entry)}
+              type="button"
+              role="tab"
+              aria-selected={tab === entry}
+              aria-controls={panelID(entry)}
+              tabIndex={tab === entry ? 0 : -1}
+              data-testid={`document-tab-${entry}`}
+              onClick={() => setTab(entry)}
+              className="tab pointer-coarse:min-h-11"
+            >
+              {t(entry === "source" ? "document.source" : "document.preview")}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div
+        role="tabpanel"
+        id={sourcePanelID}
+        aria-labelledby={sourceTabID}
+        hidden={tab !== "source"}
+      >
+        {tab === "source" ? (
+          <label htmlFor={sourceID} className="flex flex-col gap-1">
+            <span className="text-xs font-medium">{t("document.sourceLabel")}</span>
+            <textarea
+              id={sourceID}
+              data-testid="document-editor-source"
+              value={editor.draft}
+              aria-describedby={counterID}
+              spellCheck={false}
+              onChange={(event) => editor.setDraft(event.target.value)}
+              className="textarea min-h-64 w-full resize-y font-mono text-xs leading-relaxed"
+            />
+          </label>
+        ) : null}
+      </div>
+
+      <div
+        role="tabpanel"
+        id={previewPanelID}
+        aria-labelledby={previewTabID}
+        hidden={tab !== "preview"}
+      >
+        {tab === "preview" ? (
+          kind === "markdown" ? (
+            <div
+              data-testid="document-editor-preview"
+              className="max-h-96 overflow-y-auto rounded-card border border-subtle bg-app p-3 text-sm"
+            >
+              <Suspense fallback={null}><Markdown text={editor.draft} /></Suspense>
+            </div>
+          ) : (
+            <pre
+              data-testid="document-editor-preview"
+              className="max-h-96 overflow-y-auto whitespace-pre-wrap break-words rounded-card border border-subtle bg-app p-3 text-xs"
+            >
+              {editor.draft}
+            </pre>
+          )
+        ) : null}
+      </div>
+
+      <p
+        id={counterID}
+        data-testid="document-byte-counter"
+        className={`text-xs ${overCap ? "text-error" : "text-muted"}`}
+      >
+        {t("document.byteCount", {
+          used: formatBytes(bytes, locale),
+          max: formatBytes(ARTIFACT_MAX_BYTES, locale),
+        })}
+      </p>
+
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          data-testid="document-save"
+          disabled={
+            !editor.dirty || editor.saving || overCap || emptyDraft || editor.conflict !== null
+          }
+          onClick={() => void editor.save()}
+          className="btn btn-primary btn-sm pointer-coarse:min-h-11"
+        >
+          {editor.saving ? t("document.saving") : t("document.save")}
+        </button>
+        <span role="status" aria-live="polite" className="text-xs text-muted">
+          {status}
+        </span>
+      </div>
+
+      {emptyDraft ? (
+        <p data-testid="document-empty-hint" className="text-xs text-muted">
+          {t("document.emptyDraft")}
+        </p>
+      ) : null}
+
+      <DocumentConflict editor={editor} />
+
+      <DocumentVersions
+        versions={editor.versions}
+        restoring={editor.saving}
+        onRestore={(version) => void editor.restore(version)}
+      />
+    </section>
+  )
+}
