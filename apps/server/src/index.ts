@@ -116,6 +116,7 @@ const backend: ChatBackend =
           baseUrl: config.HANS_URL,
           username: config.HANS_USERNAME,
           password: config.HANS_PASSWORD,
+          ssoHeader: config.HANS_SSO_HEADER || undefined,
           workspace: config.WORKSPACE_DIR,
           model: config.HANS_MODEL || undefined,
         })

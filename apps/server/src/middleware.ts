@@ -1,6 +1,7 @@
 import type { Context } from "hono"
 import type { Hono } from "hono"
 import { CHAT_FILE_BODY_CEILING_BYTES } from "@openchat/contracts"
+import { runWithHansUser } from "@openchat/opencode"
 import type { AccountStore } from "./account-store"
 import { authenticate } from "./auth"
 import type { AuthSettings, SessionAccount } from "./auth"
@@ -307,6 +308,9 @@ export function registerAuthentication(
     }
     c.set("user", result.user)
     if (result.account) c.set("account", result.account)
-    await next()
+    // Per-request Hans identity (#99): every Hans call made while serving
+    // this request carries the authenticated principal. Inbound browser
+    // headers are never consulted, so a client cannot inject identity.
+    await runWithHansUser(result.user, next)
   })
 }

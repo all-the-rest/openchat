@@ -57,6 +57,8 @@ export interface HansBackendOptions {
   username: string
   password: string
   workspace: string
+  /** SSO header name for per-request identity (issue #99); empty = off. */
+  ssoHeader?: string
   /** Legacy `HANS_MODEL`: empty-catalogue fallback + default preference, never a lock. */
   model?: string
   /** Total deadline for non-stream requests incl. body reads. Default 30 s. */
@@ -100,6 +102,7 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
       baseUrl: options.baseUrl,
       username: options.username,
       password: options.password,
+      ssoHeader: options.ssoHeader,
       requestTimeoutMs: options.requestTimeoutMs,
       streamIdleTimeoutMs: options.streamIdleTimeoutMs,
       fetchImpl: options.fetchImpl,
