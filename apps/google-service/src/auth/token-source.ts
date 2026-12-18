@@ -1,7 +1,14 @@
 import { GOOGLE_MESSAGES, GoogleError } from "../errors"
 import type { Auditor } from "../audit"
-import { GOOGLE_SCOPES, shortScope, type TokenGrant } from "./oauth"
+import {
+  GOOGLE_SCOPES,
+  shortScope,
+  type OAuthRefresher,
+  type TokenGrant,
+} from "./oauth"
 import type { StoredTokens, TokenStore } from "./token-store"
+
+export type { OAuthRefresher } from "./oauth"
 
 /**
  * The token boundary of the Google service (#106, decision 6: no access-token
@@ -17,10 +24,6 @@ import type { StoredTokens, TokenStore } from "./token-store"
  * - network errors and Google 5xx/429 stay `unavailable` and never persist
  *   `needsAuth` — a transient outage must not force a reconnect.
  */
-export interface OAuthRefresher {
-  refresh(refreshToken: string): Promise<TokenGrant>
-}
-
 export interface TokenSourceOptions {
   store: TokenStore
   oauth: OAuthRefresher
@@ -85,7 +88,7 @@ export class TokenSource {
     }
     let grant: TokenGrant
     try {
-      grant = await this.oauth.refresh(refreshToken)
+      grant = await this.oauth.refresh(refreshToken, tokens.client ?? "web")
     } catch (error) {
       if (error instanceof GoogleError && error.code === "invalid_grant") {
         await this.persistNeedsAuth()
@@ -94,8 +97,15 @@ export class TokenSource {
       }
       // Network, timeout, 5xx and anything unexpected: unavailable, and the
       // stored grant stays untouched so a later attempt can still refresh.
+      // A missing client configuration keeps its own code so the real cause
+      // is not hidden behind "unavailable".
       this.audit?.("token", "unavailable")
-      if (error instanceof GoogleError && error.code === "unavailable") throw error
+      if (
+        error instanceof GoogleError &&
+        (error.code === "unavailable" || error.code === "not_configured")
+      ) {
+        throw error
+      }
       throw unavailable()
     }
     if (grant.scopes.length > 0) {

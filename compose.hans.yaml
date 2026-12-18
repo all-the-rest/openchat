@@ -455,11 +455,18 @@ services:
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       # Optional 0600 JSON client file instead of the pair above (never both).
       GOOGLE_CLIENT_FILE: ${GOOGLE_CLIENT_FILE:-}
+      # Desktop OAuth client for the CLI-fallback import: the consent script
+      # mints the grant with it and the service refreshes it with the same one.
+      GOOGLE_DESKTOP_CLIENT_ID: ${GOOGLE_DESKTOP_CLIENT_ID:-}
+      GOOGLE_DESKTOP_CLIENT_SECRET: ${GOOGLE_DESKTOP_CLIENT_SECRET:-}
       # 32 random bytes, base64 (`openssl rand -base64 32`): encrypts the store.
       GOOGLE_TOKEN_KEY: ${GOOGLE_TOKEN_KEY:-}
       # Optional 0600 key file instead of the value above (never both).
       GOOGLE_TOKEN_KEY_FILE: ${GOOGLE_TOKEN_KEY_FILE:-}
       GOOGLE_TOKEN_FILE: /data/google/tokens.json
+      # Pending single-use import token (CLI fallback); empty = next to the
+      # token file on the same volume. Never printed.
+      GOOGLE_IMPORT_TOKEN_FILE: ${GOOGLE_IMPORT_TOKEN_FILE:-}
       # Exact BFF origins allowed as the OAuth callback (comma-separated);
       # each one must be registered in Google Console.
       GOOGLE_ALLOWED_ORIGINS: ${GOOGLE_ALLOWED_ORIGINS:-}

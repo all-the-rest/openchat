@@ -53,6 +53,7 @@ describe("loadGoogleEnv", () => {
       /must differ/,
     ],
     ["a half client pair", base({ GOOGLE_CLIENT_SECRET: undefined }), /GOOGLE_CLIENT_ID/],
+    ["a half Desktop client pair", base({ GOOGLE_DESKTOP_CLIENT_ID: "desktop-id" }), /GOOGLE_DESKTOP_CLIENT_SECRET/],
     ["no allowed origins", base({ GOOGLE_ALLOWED_ORIGINS: undefined }), /GOOGLE_ALLOWED_ORIGINS/],
     ["an origin with a path", base({ GOOGLE_ALLOWED_ORIGINS: "https://chat.example.com/apps" }), /GOOGLE_ALLOWED_ORIGINS/],
     ["an origin with a query", base({ GOOGLE_ALLOWED_ORIGINS: "https://chat.example.com?x=1" }), /GOOGLE_ALLOWED_ORIGINS/],
@@ -62,6 +63,26 @@ describe("loadGoogleEnv", () => {
     ["an unknown time zone", base({ GOOGLE_DEFAULT_TIMEZONE: "Mars/Olympus" }), /GOOGLE_DEFAULT_TIMEZONE/],
   ])("refuses %s", (_label, source, pattern) => {
     expect(() => loadGoogleEnv(source)).toThrow(pattern)
+  })
+
+  it("reads the optional Desktop client pair and derives the import token file", () => {
+    const env = loadGoogleEnv(
+      base({
+        GOOGLE_DESKTOP_CLIENT_ID: "desktop-id",
+        GOOGLE_DESKTOP_CLIENT_SECRET: "desktop-secret",
+      }),
+    )
+    expect(env.DESKTOP_CLIENT_ID).toBe("desktop-id")
+    expect(env.DESKTOP_CLIENT_SECRET).toBe("desktop-secret")
+    expect(env.IMPORT_TOKEN_FILE).toBe("/data/google/import-token.json")
+    const custom = loadGoogleEnv(
+      base({
+        GOOGLE_TOKEN_FILE: "/data/other/tokens.json",
+        GOOGLE_IMPORT_TOKEN_FILE: "/data/other/pending.json",
+      }),
+    )
+    expect(custom.IMPORT_TOKEN_FILE).toBe("/data/other/pending.json")
+    expect(loadGoogleEnv(base()).DESKTOP_CLIENT_ID).toBeNull()
   })
 
   it("requires https origins in production", () => {

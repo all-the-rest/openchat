@@ -7,9 +7,10 @@ it was migrated from `hans#82`-`hans#86` to issue #106 (owner decision
 2026-12-17). Slice A (#106) ships the `google-service` connect plumbing:
 the encrypted token store, OAuth state/PKCE endpoints, the BFF service
 client and the deployment skeleton. Slice B (#106) ships the Gmail and
-Calendar MCP tools on the service's second listener (8806). The CLI
-consent/import fallback (slice C) is still pending. Architecture:
-`docs/architecture/09-google.md`.
+Calendar MCP tools on the service's second listener (8806). Slice C (#106)
+ships the CLI consent/import fallback: the owner-machine consent script,
+the single-use import token and `POST /internal/google/import`.
+Architecture: `docs/architecture/09-google.md`.
 
 **Owner rule.** All Google OAuth logic, token storage and sidecar code
 belongs to this OpenChat repo (#106, migrated from the Hans repo). Hans
@@ -31,7 +32,8 @@ documentation. Tokens never touch the BFF or the browser at any point.
 | Calendar MCP tools (`calendar.events`, `calendar.calendarlist.readonly`) | OpenChat #106 (migrated from `hans#83`) | yes (slice B) |
 | Encrypted token store (AES-256-GCM, `0600`) | OpenChat `apps/google-service` | **yes (slice A)**; no access-token HTTP route in v1 (the `TokenSource` module is the boundary) |
 | OAuth endpoints (`login-url`, `callback`, `status`, `disconnect`) | OpenChat `apps/google-service` | **yes (slice A, `/internal/google/*`)** |
-| CLI fallback consent script (Desktop client, loopback) | OpenChat #106 (migrated from `hans#86`) | **to build (slice C)** |
+| CLI fallback consent script (Desktop client, loopback) | OpenChat `apps/google-service/src/cli` (migrated from `hans#86`) | **yes (slice C)** |
+| Import endpoint (`POST /internal/google/import`, single-use token) | OpenChat `apps/google-service` | **yes (slice C)** |
 
 A host without any Google port answers `501 unsupported` and the card simply
 does not render — the same posture as the `/apps` tools toggle on the live
@@ -217,7 +219,8 @@ The Google service reads these; the BFF reads only `GOOGLE_SERVICE_URL` and
 | --- | --- |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Web OAuth client (step 4 above) |
 | `GOOGLE_CLIENT_FILE` | Optional 0600 JSON client file on `google-data` instead of the pair above (never both) |
-| `GOOGLE_DESKTOP_CLIENT_ID` / `GOOGLE_DESKTOP_CLIENT_SECRET` | Desktop client for the CLI fallback (slice C) |
+| `GOOGLE_DESKTOP_CLIENT_ID` / `GOOGLE_DESKTOP_CLIENT_SECRET` | Desktop client (step 5). Used twice: by `google-consent` on the owner machine to mint the grant, and by the service to refresh it (a refresh token only works with the client that minted it). Without the pair an import answers `not_configured` |
+| `GOOGLE_IMPORT_TOKEN_FILE` | Pending single-use import token (0600 on `google-data`; empty = `import-token.json` next to the token file). Written by `google-cli mint-import-token`, consumed by the import route |
 | `GOOGLE_ALLOWED_ORIGINS` | Comma-separated exact callback origins; each must be registered in Google Console. Replaces the old single `GOOGLE_REDIRECT_URI`: the BFF derives `origin + /api/auth/google/callback` per request |
 | `GOOGLE_SERVICE_URL` | BFF → service base URL (`http://google-service:8805` with the google profile); set together with the token below or neither |
 | `GOOGLE_INTERNAL_TOKEN` | Shared BFF ↔ service bearer, 32+ characters |
@@ -321,15 +324,41 @@ Hans-side and the server never claims one.
 
 ## CLI fallback (no public callback domain, slice C)
 
-For a host reachable only over a private network/tunnel, the first consent
-can run without the public callback: the Google service's CLI script
-(Desktop client, loopback redirect on the owner's machine) completes
-consent locally and transfers the refresh token to the server over the
-internal channel — never through the BFF or a browser. Slice C will ship it
-(`POST /internal/google/import` behind a single-use 10-minute import token;
-fallback `cli import --stdin` through `docker compose exec -T`; the script
-writes a 0600 file and prints no token). The domain callback above stays the
-primary path; the fallback exists so a tunnel-only setup is not blocked.
+For a host reachable only over a private network/tunnel, the first consent can
+run without the public callback. The web callback above stays the primary
+path; the fallback exists so a tunnel-only setup is not blocked.
+
+1. **Owner machine (needs a browser):**
+   `GOOGLE_DESKTOP_CLIENT_ID=… GOOGLE_DESKTOP_CLIENT_SECRET=… pnpm --filter
+   @openchat/google-service consent --out google-refresh-token.json`
+   (or `--client-file client_secret_*.json` with the downloaded Desktop
+   client). The script listens once on a random `127.0.0.1` port (PKCE S256,
+   `access_type=offline`, `prompt=consent`, constant-time single-use state),
+   opens Google's consent page, exchanges the code and writes
+   `google-refresh-token.json` (`0600`). It prints no token and accepts no
+   token argument; `0.0.0.0`, `[::]`, `::1` and any non-loopback redirect are
+   refused.
+2. **Copy that file to the server** (it is a secret: `scp` over the private
+   channel, then remove it locally).
+3. **Inside the service container, mint the import token:**
+   `docker compose --profile hans --profile google exec -T google-service
+   pnpm --dir apps/google-service cli mint-import-token`
+   This writes the single-use token (10-minute TTL, 0600) next to the token
+   store. It prints no value.
+4. **Import:**
+   `docker compose --profile hans --profile google exec -T google-service
+   pnpm --dir apps/google-service cli import --stdin < google-refresh-token.json`
+   The CLI reads the consent JSON from stdin, posts exactly `{refreshToken}`
+   to `POST /internal/google/import` with the internal bearer and the import
+   token, and prints one fixed result line. The service consumes the import
+   token before any Google call, refreshes the grant with the Desktop client,
+   checks the three scopes, resolves the account label and stores the grant
+   (single writer). A replay or an expired token answers `401`; a failed
+   refresh burns the token - mint a new one.
+
+The import token lives only in its 0600 file on `google-data`; it is never
+printed to stdout/stderr or passed in argv. `/apps` then shows the imported
+account as connected (the card reads the same status route).
 
 ## Manual test checklist
 
@@ -366,40 +395,39 @@ the public origin) for the tool steps:
 
 ## Known gaps (honest list)
 
-1. **#106 slice C pending.** Slices A and B shipped the token store, OAuth
-   endpoints, the BFF service client, the deployment skeleton and the
-   Gmail/Calendar MCP tools; the CLI consent/import script (slice C) is
-   still to build.
-2. **Live backend.** OpenCode has no Google surface; all four port methods
+1. **Live backend.** OpenCode has no Google surface; all four port methods
    answer `unsupported` there by design.
-3. **No agent-chat deep link.** Omitted until an agent conversation route
+2. **No agent-chat deep link.** Omitted until an agent conversation route
    exists (#69); see the flow section.
-4. **Single account.** One owner Google account per deployment (locked);
+3. **Single account.** One owner Google account per deployment (locked);
    multi-account/multi-user Google login is out of scope.
-5. **Manual checklist is operator-run.** The connect→search→draft→
+4. **Manual checklist is operator-run.** The connect→search→draft→
    approve/send→event→patch→delete walk is a host-only check; CI covers the
    OpenChat half against the fake (unit + `apps.spec.ts` E2E) and the Google
    service against stubbed Google endpoints.
-6. **Parallel-replay residual (service single-use is the wall).** Two
+5. **Parallel-replay residual (service single-use is the wall).** Two
    parallel authenticated callbacks carrying the same code+state can both
    pass the BFF cookie check (the check is not atomic consumption); the
    residual relies entirely on the Google service consuming the pair
    **single-use** before the exchange - pinned in its tests. The second
    exchange is refused service-side (`invalid`).
-7. **State entropy is service-side.** The BFF shape-checks `state`
+6. **State entropy is service-side.** The BFF shape-checks `state`
    (length/characters) and cookie-binds its hash, but cannot verify
    entropy: the Google service mints 256-bit CSPRNG state, single-use,
    10-minute TTL (contract table above).
-8. **Callback URL retention.** `code`+`state` ride the callback query (and
+7. **Callback URL retention.** `code`+`state` ride the callback query (and
    the login bounce's `from` value): they persist in browser history and
    may appear in reverse-proxy access logs (owner-only in this
    deployment). Automatic single-use consumption bounds the *usable*
    exposure: the bounce flow's post-login full navigation re-hits the
    callback at once and the handler consumes the pair then (an abandoned
    flow's pair dies with the host-side expiry), and a replayed pair is
-   refused `invalid` host-side — but the URLs themselves stay in history
+   refused `invalid` host-side - but the URLs themselves stay in history
    and any access log regardless. BFF audit lines never log them and
    redirects carry `Referrer-Policy: no-referrer`.
+8. **CLI import is a manual copy step.** The consent file is a secret that the
+   operator moves to the host by hand (no automatic transfer); it is written
+   `0600` and must be deleted after the import.
 
 ## Tests (OpenChat half)
 
@@ -414,6 +442,20 @@ the public origin) for the tool steps:
   bearer, status shapes without token fields, login-url validation,
   callback single use before exchange, replay, fixed errors, disconnect
   deletes even on revoke failure, account fallback), secret redaction.
+- `apps/google-service` CLI fallback (slice C): import token (mint into
+  0600, single use, replay, expiry, parallel redemption exactly once,
+  replacement on re-mint, malformed file, no content in refusals); import
+  route (internal bearer, bounded token header, stores with the Desktop
+  client and resolves the account, status follows, replay/expiry, consumed
+  before a failed refresh, scope refusal, omitted scopes stay least
+  privilege, `not_configured` without the Desktop pair, never echoes a
+  token); consent script (loopback-only redirect refusals incl. `0.0.0.0`
+  and `[::]`, one request, constant-time single-use state, PKCE S256 at the
+  exchange, offline/consent URL, declined consent, missing refresh token,
+  timeout, 0600 file, no token in logs, no token argument); CLI (`import
+  --stdin` posts exactly the refresh token with both bearers, malformed
+  stdin refused, missing pending token, fixed service refusal, mint prints
+  no value, help without secrets).
 - `apps/google-service` MCP (slice B): per-path bearer on one listener,
   tool-list isolation, unknown tool, isError envelope; Gmail tools
   (validation before Google, metadata-only search, Markdown/HTML

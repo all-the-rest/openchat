@@ -5,15 +5,17 @@ import { randomBytes } from "node:crypto"
 import { FixedWindowThrottle } from "../src/throttle"
 import { StateStore } from "../src/auth/state-store"
 import { TokenStore } from "../src/auth/token-store"
-import { OAuthClient } from "../src/auth/oauth"
+import { OAuthClient, OAuthClientSet } from "../src/auth/oauth"
 import { GoogleApiClient } from "../src/google/client"
 import { createGoogleApi } from "../src/http-api"
+import { ImportTokenStore } from "../src/import/import-token"
 import type { InternalGoogleDeps } from "../src/internal/routes"
 import type { Auditor } from "../src/audit"
 
 /** Shared fixture for the internal-API tests: real stores, stub Google fetch. */
 export const INTERNAL_TOKEN = "internal-token-0123456789abcdef0123456789"
 export const CLIENT_ID = "test-client-id"
+export const DESKTOP_CLIENT_ID = "test-desktop-client-id"
 export const ALLOWED_ORIGIN = "https://chat.example.com"
 export const REDIRECT_URI = `${ALLOWED_ORIGIN}/api/auth/google/callback`
 export const TOKEN_URL = "https://oauth.test/token"
@@ -30,6 +32,7 @@ export interface Harness {
   deps: InternalGoogleDeps
   store: TokenStore
   state: StateStore
+  importTokens: ImportTokenStore
   tokenCalls: FetchCall[]
   apiCalls: FetchCall[]
   audit: string[]
@@ -88,6 +91,19 @@ export async function makeHarness(options: HarnessOptions = {}): Promise<Harness
     revokeUrl: REVOKE_URL,
     timeoutMs: 1_000,
   })
+  const desktopOAuth = new OAuthClient({
+    clientId: DESKTOP_CLIENT_ID,
+    clientSecret: "test-desktop-client-secret",
+    fetch: async (url, init) => {
+      const call = { url: String(url), init }
+      tokenCalls.push(call)
+      return tokenResponder(call)
+    },
+    tokenUrl: TOKEN_URL,
+    revokeUrl: REVOKE_URL,
+    timeoutMs: 1_000,
+  })
+  const importTokens = new ImportTokenStore({ file: join(dir, "data", "import-token.json"), now })
   const apiClient = new GoogleApiClient({
     fetch: async (url, init) => {
       const call = { url: String(url), init }
@@ -106,6 +122,7 @@ export async function makeHarness(options: HarnessOptions = {}): Promise<Harness
     store,
     state,
     oauth,
+    import: { tokens: importTokens, oauth: new OAuthClientSet({ web: oauth, desktop: desktopOAuth }) },
     apiClient,
     audit: auditor,
     loginThrottle: new FixedWindowThrottle({ limit: 10, windowMs: 60_000, now }),
@@ -118,6 +135,7 @@ export async function makeHarness(options: HarnessOptions = {}): Promise<Harness
     deps,
     store,
     state,
+    importTokens,
     tokenCalls,
     apiCalls,
     audit,

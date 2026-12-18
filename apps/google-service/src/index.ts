@@ -1,5 +1,5 @@
 import { createAuditor } from "./audit"
-import { OAuthClient } from "./auth/oauth"
+import { OAuthClient, OAuthClientSet } from "./auth/oauth"
 import { StateStore } from "./auth/state-store"
 import { TokenSource } from "./auth/token-source"
 import { TokenStore } from "./auth/token-store"
@@ -8,6 +8,7 @@ import { CalendarApi } from "./google/calendar-api"
 import { GoogleApiClient } from "./google/client"
 import { GmailApi } from "./google/gmail-api"
 import { createGoogleApi, serveHttp } from "./http-api"
+import { ImportTokenStore } from "./import/import-token"
 import { calendarCall } from "./mcp/calendar"
 import { gmailCall } from "./mcp/gmail"
 import { serveGoogleMcp } from "./mcp/server"
@@ -42,8 +43,19 @@ const oauth = new OAuthClient({
   clientSecret: env.CLIENT_SECRET,
   timeoutMs: env.HTTP_TIMEOUT_MS,
 })
+// The Desktop client is optional: it only exists for imported CLI consents.
+const desktopOAuth =
+  env.DESKTOP_CLIENT_ID !== null && env.DESKTOP_CLIENT_SECRET !== null
+    ? new OAuthClient({
+        clientId: env.DESKTOP_CLIENT_ID,
+        clientSecret: env.DESKTOP_CLIENT_SECRET,
+        timeoutMs: env.HTTP_TIMEOUT_MS,
+      })
+    : null
+const oauthSet = new OAuthClientSet({ web: oauth, desktop: desktopOAuth })
+const importTokens = new ImportTokenStore({ file: env.IMPORT_TOKEN_FILE })
 const apiClient = new GoogleApiClient()
-const tokens = new TokenSource({ store, oauth, skewMs: env.REFRESH_SKEW_MS, audit })
+const tokens = new TokenSource({ store, oauth: oauthSet, skewMs: env.REFRESH_SKEW_MS, audit })
 const toolConfig = {
   allowDirectSend: env.GMAIL_ALLOW_DIRECT_SEND,
   defaultTimeZone: env.DEFAULT_TIMEZONE,
@@ -56,6 +68,7 @@ const app = createGoogleApi({
   store,
   state,
   oauth,
+  import: { tokens: importTokens, oauth: oauthSet },
   apiClient,
   audit,
   loginThrottle: new FixedWindowThrottle({ limit: 10, windowMs: 60_000 }),
