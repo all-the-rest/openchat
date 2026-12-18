@@ -6,6 +6,8 @@ function base(overrides: Record<string, string | undefined> = {}): Record<string
   return {
     GOOGLE_TOKEN_KEY: randomBytes(32).toString("base64"),
     GOOGLE_INTERNAL_TOKEN: "internal-token-0123456789abcdef0123456789",
+    GMAIL_MCP_TOKEN: "gmail-mcp-token-0123456789abcdef0123456789",
+    CALENDAR_MCP_TOKEN: "calendar-mcp-token-0123456789abcdef012345",
     GOOGLE_CLIENT_ID: "client-id",
     GOOGLE_CLIENT_SECRET: "client-secret",
     GOOGLE_ALLOWED_ORIGINS: "https://chat.example.com",
@@ -17,21 +19,47 @@ describe("loadGoogleEnv", () => {
   it("loads the documented defaults", () => {
     const env = loadGoogleEnv(base())
     expect(env.PORT).toBe(8805)
+    expect(env.MCP_PORT).toBe(8806)
     expect(env.TOKEN_FILE).toBe("/data/google/tokens.json")
     expect(env.ALLOWED_ORIGINS).toEqual(["https://chat.example.com"])
     expect(env.TOKEN_KEY.length).toBe(32)
     expect(env.STATE_TTL_MS).toBe(10 * 60_000)
+    expect(env.GMAIL_ALLOW_DIRECT_SEND).toBe(false)
+    expect(env.DEFAULT_TIMEZONE).toBe("Europe/Vienna")
+  })
+
+  it("reads the MCP listener port, the send gate and the time zone", () => {
+    const env = loadGoogleEnv(
+      base({
+        GOOGLE_MCP_PORT: "9000",
+        GMAIL_ALLOW_DIRECT_SEND: "true",
+        GOOGLE_DEFAULT_TIMEZONE: "UTC",
+      }),
+    )
+    expect(env.MCP_PORT).toBe(9000)
+    expect(env.GMAIL_ALLOW_DIRECT_SEND).toBe(true)
+    expect(env.DEFAULT_TIMEZONE).toBe("UTC")
   })
 
   it.each([
     ["a missing token key", base({ GOOGLE_TOKEN_KEY: undefined }), /GOOGLE_TOKEN_KEY/],
     ["a short token key", base({ GOOGLE_TOKEN_KEY: randomBytes(16).toString("base64") }), /GOOGLE_TOKEN_KEY/],
     ["a short internal token", base({ GOOGLE_INTERNAL_TOKEN: "short" }), /GOOGLE_INTERNAL_TOKEN/],
+    ["a missing Gmail MCP token", base({ GMAIL_MCP_TOKEN: undefined }), /GMAIL_MCP_TOKEN/],
+    ["a short Calendar MCP token", base({ CALENDAR_MCP_TOKEN: "short" }), /CALENDAR_MCP_TOKEN/],
+    [
+      "the same Gmail and Calendar MCP token",
+      base({ CALENDAR_MCP_TOKEN: "gmail-mcp-token-0123456789abcdef0123456789" }),
+      /must differ/,
+    ],
     ["a half client pair", base({ GOOGLE_CLIENT_SECRET: undefined }), /GOOGLE_CLIENT_ID/],
     ["no allowed origins", base({ GOOGLE_ALLOWED_ORIGINS: undefined }), /GOOGLE_ALLOWED_ORIGINS/],
     ["an origin with a path", base({ GOOGLE_ALLOWED_ORIGINS: "https://chat.example.com/apps" }), /GOOGLE_ALLOWED_ORIGINS/],
     ["an origin with a query", base({ GOOGLE_ALLOWED_ORIGINS: "https://chat.example.com?x=1" }), /GOOGLE_ALLOWED_ORIGINS/],
-    ["an invalid port", base({ GOOGLE_INTERNAL_PORT: "99999" }), /GOOGLE_INTERNAL_PORT/],
+    ["an invalid internal port", base({ GOOGLE_INTERNAL_PORT: "99999" }), /GOOGLE_INTERNAL_PORT/],
+    ["an invalid MCP port", base({ GOOGLE_MCP_PORT: "0" }), /GOOGLE_MCP_PORT/],
+    ["an invalid direct-send flag", base({ GMAIL_ALLOW_DIRECT_SEND: "yes" }), /GMAIL_ALLOW_DIRECT_SEND/],
+    ["an unknown time zone", base({ GOOGLE_DEFAULT_TIMEZONE: "Mars/Olympus" }), /GOOGLE_DEFAULT_TIMEZONE/],
   ])("refuses %s", (_label, source, pattern) => {
     expect(() => loadGoogleEnv(source)).toThrow(pattern)
   })

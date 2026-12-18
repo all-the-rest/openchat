@@ -16,7 +16,8 @@
 #                                      clear from .env afterwards per runbook)
 #   new -> ARTIFACT_INTERNAL_TOKEN, MEMORY_INTERNAL_TOKEN, DOCUMENTS_TOKEN,
 #           DOCUMENTS_INTERNAL_TOKEN, ARTIFACT_MCP_TOKEN, MEMORY_MCP_TOKEN,
-#           DOCUMENTS_MCP_TOKEN       `openssl rand -hex 32`
+#           DOCUMENTS_MCP_TOKEN, GMAIL_MCP_TOKEN, CALENDAR_MCP_TOKEN
+#                                      `openssl rand -hex 32`
 #   fixed -> origins, HANS_USERNAME, STT_THREADS/STT_CPUS
 #
 # There is deliberately NO predecessor bcrypt digest and no OpenCode carry-over
@@ -101,13 +102,15 @@ main() {
     note "env:   OPENCHAT_PASSWORD, HANS_ADMIN_PASSWORD, HANS_PASSWORD,"
     note "env:   ARTIFACT_INTERNAL_TOKEN, MEMORY_INTERNAL_TOKEN, DOCUMENTS_TOKEN,"
     note "env:   DOCUMENTS_INTERNAL_TOKEN, ARTIFACT_MCP_TOKEN, MEMORY_MCP_TOKEN,"
-    note "env:   DOCUMENTS_MCP_TOKEN"
+    note "env:   DOCUMENTS_MCP_TOKEN, GMAIL_MCP_TOKEN, CALENDAR_MCP_TOKEN"
+    note "env: an older file may lack GMAIL_MCP_TOKEN/CALENDAR_MCP_TOKEN: add them"
+    note "env: by hand, then re-seed hans.json once (docs/implementation/38-hans-deployment.md)"
     return 0
   fi
 
   if [ "$DRY_RUN" -eq 1 ]; then
     note "would: write $env_file (0600) with APP_ORIGIN=https://chat.$DOMAIN and generated secrets"
-    note "would: generate Hans service/admin passwords, three MCP bearer tokens,"
+    note "would: generate Hans service/admin passwords, five MCP bearer tokens,"
     note "would: generate the four BFF internal/service tokens and STT knobs"
     note "would: NOT read $PREDECESSOR_ENV (deprecated on the Hans path)"
     return 0
@@ -154,6 +157,8 @@ main() {
     printf 'ARTIFACT_MCP_TOKEN=%s\n' "$(openssl rand -hex 32)"
     printf 'MEMORY_MCP_TOKEN=%s\n' "$(openssl rand -hex 32)"
     printf 'DOCUMENTS_MCP_TOKEN=%s\n' "$(openssl rand -hex 32)"
+    printf 'GMAIL_MCP_TOKEN=%s\n' "$(openssl rand -hex 32)"
+    printf 'CALENDAR_MCP_TOKEN=%s\n' "$(openssl rand -hex 32)"
     printf 'STT_URL=\n'
     printf 'STT_API_KEY=\n'
     # Owner re-measures nproc/MemAvailable before first up (runbook step 0);
@@ -175,6 +180,7 @@ main() {
   note "env:       DOCUMENTS_TOKEN DOCUMENTS_INTERNAL_TOKEN HANS_ADMIN_PASSWORD"
   note "env:       HANS_USERNAME HANS_PASSWORD HANS_MODEL HANS_IMAGE"
   note "env:       ARTIFACT_MCP_TOKEN MEMORY_MCP_TOKEN DOCUMENTS_MCP_TOKEN"
+  note "env:       GMAIL_MCP_TOKEN CALENDAR_MCP_TOKEN"
   note "env:       STT_URL STT_API_KEY STT_THREADS STT_CPUS"
 }
 

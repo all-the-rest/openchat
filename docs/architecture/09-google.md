@@ -1,9 +1,9 @@
 # 09 — Google Service
 
-**Status:** slice A implemented (#106, 2026-12-18): token store, OAuth
-plumbing, the BFF service client and the deployment skeleton. The Gmail and
-Calendar MCP tools (slice B) and the CLI consent/import fallback (slice C)
-are not built yet. Operator runbook and Google Cloud Console steps:
+**Status:** slices A and B implemented (#106, 2026-12-18): token store,
+OAuth plumbing, the BFF service client, the deployment skeleton and the
+Gmail/Calendar MCP tools. The CLI consent/import fallback (slice C) is not
+built yet. Operator runbook and Google Cloud Console steps:
 `docs/implementation/09-google.md`.
 
 ## Context
@@ -22,7 +22,7 @@ browser ──connect──▶ BFF /api/auth/google/*  (session, state-cookie bi
                           │
                           ├──▶ Google OAuth (auth, token, revoke endpoints)
                           ├──▶ google-data volume  (AES-256-GCM token file, 0600)
-                          └──▶ (slice B) /gmail/mcp, /calendar/mcp  ◀── Hans
+                          └──▶ /gmail/mcp, /calendar/mcp  ◀── Hans
 ```
 
 The BFF callback (`GET /api/auth/google/callback`) stays on the public
@@ -36,6 +36,7 @@ browser-facing redirect vocabulary is unchanged.
 | --- | --- | --- |
 | Browser → BFF | session cookie; `code`/`state` on the callback | existing BFF auth, state-cookie hash binding, throttles |
 | BFF → service | shared `GOOGLE_INTERNAL_TOKEN` | constant-time bearer compare on `/internal/google/*` |
+| Hans → MCP paths | `GMAIL_MCP_TOKEN` on `/gmail/mcp`, `CALENDAR_MCP_TOKEN` on `/calendar/mcp` | hash-then-constant-time bearer compare per path (shared transport) |
 | Service → Google | the service's egress only | `google-egress` network (no other container joins it) |
 | Service → token file | the single writer | `google-data` volume mounted only in the service, 0600 file |
 
@@ -58,6 +59,30 @@ All routes require `Authorization: Bearer <GOOGLE_INTERNAL_TOKEN>` and answer
 Errors are `{error:{code}}` with a fixed code (`invalid_request`,
 `invalid_grant`, `needs_auth`, `unavailable`, `not_configured`, `throttled`);
 upstream Google text never crosses.
+
+## MCP endpoints (slice B)
+
+One listener on `8806` in the same process, two paths with independent
+bearers: `/gmail/mcp` and `/calendar/mcp`. The shared
+`packages/mcp-http` transport gained a request-handler factory with a
+`path` option (default `/mcp`, so the existing sidecars are unchanged);
+each path keeps its own tool list, so a Gmail call can never dispatch a
+Calendar tool or accept the Calendar bearer.
+
+Tools (details and safety rules in `docs/implementation/09-google.md`):
+Gmail `search_emails`, `get_email`, `create_draft`, `send_email`,
+`modify_email_labels`, `trash_email`; Calendar `list_calendars`,
+`list_events`, `create_event`, `update_event` (`events.patch` only),
+`delete_event`.
+
+- Every tool validates arguments before asking `TokenSource` for a token.
+- Results are bounded: no token, no upstream body, no attachment bytes.
+- `send_email` never sends while `GMAIL_ALLOW_DIRECT_SEND` is off (fixed
+  `send_disabled` pointing at `create_draft`).
+- `trash_email` and `delete_event` are the only deletion paths; Gmail
+  permanent delete is not exposed.
+- Reminders always carry `useDefault:false`; `sendUpdates` defaults to
+  `none`; the approval gate is Hans-side.
 
 ## OAuth and state
 
@@ -111,7 +136,8 @@ status; no `openid`/`email`/`userinfo` scope is added.
 
 `compose.hans.yaml` (profile `google`, in addition to `hans`):
 
-- `google-service`, one process, internal API on 8805, no published port;
+- `google-service`, one process, internal API on 8805 and the MCP paths on
+  8806, no published port;
 - `googlenet` (internal): hans, bff, google-service;
 - `google-egress` (non-internal): google-service only;
 - `google-data` volume mounted only in google-service;
@@ -127,5 +153,5 @@ port (fake in tests, Hans on the Hans backend).
 | Slice | Scope | State |
 | --- | --- | --- |
 | A | token store, OAuth/state/PKCE, internal API, BFF client, deployment skeleton | implemented |
-| B | Gmail/Calendar MCP tools, `mcp-http` path option, second listener 8806 | pending |
+| B | Gmail/Calendar MCP tools, `mcp-http` path option, second listener 8806 | implemented |
 | C | CLI consent (Desktop client, loopback) + single-use import token | pending |

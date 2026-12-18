@@ -1,4 +1,5 @@
 import { readFileSync, statSync } from "node:fs"
+import { DEFAULT_TIME_ZONE, isValidTimeZone } from "./time"
 
 /**
  * Configuration of the Google service (#106), read once at boot.
@@ -11,7 +12,12 @@ import { readFileSync, statSync } from "node:fs"
  */
 export interface GoogleServiceEnv {
   PORT: number
-  /** AES-256-GCM key, exactly 32 bytes. */
+  /** MCP listener (Gmail + Calendar paths); always authenticated. */
+  MCP_PORT: number
+  /** Per-path MCP bearers; Hans presents them, the seed writes the same values. */
+  GMAIL_MCP_TOKEN: string
+  CALENDAR_MCP_TOKEN: string
+  /** Token key, exactly 32 bytes. */
   TOKEN_KEY: Buffer
   /** Encrypted token file (created 0600 by the service). */
   TOKEN_FILE: string
@@ -25,6 +31,10 @@ export interface GoogleServiceEnv {
   STATE_TTL_MS: number
   REFRESH_SKEW_MS: number
   PRODUCTION: boolean
+  /** `send_email` may call Gmail directly; off by default. */
+  GMAIL_ALLOW_DIRECT_SEND: boolean
+  /** IANA zone for calendar inputs without an offset. */
+  DEFAULT_TIMEZONE: string
 }
 
 export interface GoogleEnvOptions {
@@ -35,6 +45,7 @@ export interface GoogleEnvOptions {
 }
 
 const DEFAULT_PORT = 8805
+const DEFAULT_MCP_PORT = 8806
 const DEFAULT_TOKEN_FILE = "/data/google/tokens.json"
 const DEFAULT_HTTP_TIMEOUT_MS = 10_000
 /** Login URLs live 10 minutes; state is single-use within that window. */
@@ -42,6 +53,7 @@ const DEFAULT_STATE_TTL_MS = 10 * 60_000
 /** Refresh an access token this long before Google's expiry. */
 const DEFAULT_REFRESH_SKEW_MS = 60_000
 const MIN_INTERNAL_TOKEN_LENGTH = 32
+const MIN_MCP_TOKEN_LENGTH = 32
 const TOKEN_KEY_BYTES = 32
 
 function required(source: Record<string, string | undefined>, key: string): string {
@@ -50,12 +62,16 @@ function required(source: Record<string, string | undefined>, key: string): stri
   return value
 }
 
-function readPort(source: Record<string, string | undefined>): number {
-  const raw = source.GOOGLE_INTERNAL_PORT?.trim() ?? ""
-  if (raw.length === 0) return DEFAULT_PORT
+function readPort(
+  source: Record<string, string | undefined>,
+  key: string,
+  fallback: number,
+): number {
+  const raw = source[key]?.trim() ?? ""
+  if (raw.length === 0) return fallback
   const port = Number(raw)
   if (!Number.isInteger(port) || port < 1 || port > 65535) {
-    throw new Error("GOOGLE_INTERNAL_PORT must be a port number")
+    throw new Error(`${key} must be a port number`)
   }
   return port
 }
@@ -70,6 +86,37 @@ function readNumber(
   const value = Number(raw)
   if (!Number.isFinite(value) || value <= 0) throw new Error(`${key} must be a positive number`)
   return value
+}
+
+/** Strict `true`/`false` (`1`/`0` also accepted); empty keeps the fallback. */
+function readBoolean(
+  source: Record<string, string | undefined>,
+  key: string,
+  fallback: boolean,
+): boolean {
+  const raw = source[key]?.trim().toLowerCase() ?? ""
+  if (raw.length === 0) return fallback
+  if (raw === "true" || raw === "1") return true
+  if (raw === "false" || raw === "0") return false
+  throw new Error(`${key} must be true or false`)
+}
+
+/** One MCP bearer: required, 32+ characters, never echoed. */
+function readMcpToken(source: Record<string, string | undefined>, key: string): string {
+  const value = required(source, key)
+  if (value.length < MIN_MCP_TOKEN_LENGTH) {
+    throw new Error(`${key} must be at least ${MIN_MCP_TOKEN_LENGTH} characters`)
+  }
+  return value
+}
+
+function readTimeZone(source: Record<string, string | undefined>): string {
+  const raw = source.GOOGLE_DEFAULT_TIMEZONE?.trim() ?? ""
+  const zone = raw.length === 0 ? DEFAULT_TIME_ZONE : raw
+  if (!isValidTimeZone(zone)) {
+    throw new Error("GOOGLE_DEFAULT_TIMEZONE must be an IANA time zone")
+  }
+  return zone
 }
 
 /** 32 bytes from base64; the decoded length is checked, the value is not echoed. */
@@ -210,13 +257,21 @@ export function loadGoogleEnv(
   if (internalToken.length < MIN_INTERNAL_TOKEN_LENGTH) {
     throw new Error(`GOOGLE_INTERNAL_TOKEN must be at least ${MIN_INTERNAL_TOKEN_LENGTH} characters`)
   }
+  const gmailToken = readMcpToken(source, "GMAIL_MCP_TOKEN")
+  const calendarToken = readMcpToken(source, "CALENDAR_MCP_TOKEN")
+  if (gmailToken === calendarToken) {
+    throw new Error("GMAIL_MCP_TOKEN and CALENDAR_MCP_TOKEN must differ")
+  }
   const credentials = readClientCredentials(source, production, options)
   const allowedOrigins = parseAllowedOrigins(
     source.GOOGLE_ALLOWED_ORIGINS ?? "",
     production,
   )
   return {
-    PORT: readPort(source),
+    PORT: readPort(source, "GOOGLE_INTERNAL_PORT", DEFAULT_PORT),
+    MCP_PORT: readPort(source, "GOOGLE_MCP_PORT", DEFAULT_MCP_PORT),
+    GMAIL_MCP_TOKEN: gmailToken,
+    CALENDAR_MCP_TOKEN: calendarToken,
     TOKEN_KEY: tokenKey,
     TOKEN_FILE: source.GOOGLE_TOKEN_FILE?.trim() || DEFAULT_TOKEN_FILE,
     CLIENT_ID: credentials.clientId,
@@ -227,5 +282,7 @@ export function loadGoogleEnv(
     STATE_TTL_MS: readNumber(source, "GOOGLE_STATE_TTL_MS", DEFAULT_STATE_TTL_MS),
     REFRESH_SKEW_MS: readNumber(source, "GOOGLE_REFRESH_SKEW_MS", DEFAULT_REFRESH_SKEW_MS),
     PRODUCTION: production,
+    GMAIL_ALLOW_DIRECT_SEND: readBoolean(source, "GMAIL_ALLOW_DIRECT_SEND", false),
+    DEFAULT_TIMEZONE: readTimeZone(source),
   }
 }

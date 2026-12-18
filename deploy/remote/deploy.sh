@@ -298,7 +298,7 @@ bootstrap_env() {
 # see the finished hans.json, so this is a VERIFICATION step: the owner booted
 # Hans once and seeded the config per runbook step 4. Stop Hans first (the
 # config is edited with hans stopped), then run `--check`, reading only the
-# three MCP token lines out of .env — never the whole file. Drain the seeder's
+# five MCP token lines out of .env — never the whole file. Drain the seeder's
 # exit code so a drifted config fails the deploy loudly and prints no token.
 seed_hans_config() {
   step "Hans MCP seed verification (hans stopped)"
@@ -308,6 +308,9 @@ seed_hans_config() {
   seed_command="ARTIFACT_MCP_TOKEN=\$(sed -n 's/^ARTIFACT_MCP_TOKEN=//p' $(shquote "$envfile")) \
 MEMORY_MCP_TOKEN=\$(sed -n 's/^MEMORY_MCP_TOKEN=//p' $(shquote "$envfile")) \
 DOCUMENTS_MCP_TOKEN=\$(sed -n 's/^DOCUMENTS_MCP_TOKEN=//p' $(shquote "$envfile")) \
+GMAIL_MCP_TOKEN=\$(sed -n 's/^GMAIL_MCP_TOKEN=//p' $(shquote "$envfile")) \
+CALENDAR_MCP_TOKEN=\$(sed -n 's/^CALENDAR_MCP_TOKEN=//p' $(shquote "$envfile")) \
+GOOGLE_MCP_PORT=\$(sed -n 's/^GOOGLE_MCP_PORT=//p' $(shquote "$envfile")) \
 python3 $(shquote "$SRC/deploy/hans/seed-hans-mcp.py") --config $(shquote "$config") --check"
   remote "set -eu; cd $(shquote "$SRC"); $(throwaway_admin) $stop_command; $seed_command"
 }

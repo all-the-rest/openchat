@@ -1,10 +1,11 @@
 # syntax=docker/dockerfile:1.7
 #
-# Google service (issue #106, slice A): OAuth/token plumbing and the internal
-# API the BFF calls. One process, one internal listener on 8805; the token
-# store is the only writer of the `google-data` volume and every token stays
-# inside this container. The image runs as the unprivileged `node` user and
-# pre-creates /data so a fresh named volume inherits that ownership.
+# Google service (issue #106): OAuth/token plumbing, the internal API the BFF
+# calls and the Gmail/Calendar MCP listener. One process, two internal
+# listeners (8805 API, 8806 MCP); the token store is the only writer of the
+# `google-data` volume and every token stays inside this container. The image
+# runs as the unprivileged `node` user and pre-creates /data so a fresh named
+# volume inherits that ownership.
 #
 # Build from the repository root:
 #   docker build -f deploy/Dockerfile.google-service -t openchat-google-service .
@@ -40,11 +41,12 @@ RUN pnpm install --frozen-lockfile --prod --filter @openchat/google-service...
 COPY tsconfig.base.json ./
 COPY apps/google-service ./apps/google-service
 COPY packages/contracts ./packages/contracts
+COPY packages/mcp-http ./packages/mcp-http
 
 # A fresh named volume is seeded from this directory: owner `node`, mode 0700,
 # so the single writer can create the 0600 token file without root.
 RUN mkdir -p /data/google && chown -R node:node /data && chmod 700 /data/google
 
 USER node
-EXPOSE 8805
+EXPOSE 8805 8806
 CMD ["apps/google-service/node_modules/.bin/tsx", "apps/google-service/src/index.ts"]

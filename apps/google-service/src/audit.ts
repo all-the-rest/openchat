@@ -3,7 +3,7 @@
  * `google <area> result=<word>` where both parts come from closed unions, so
  * an address, subject, scope list, code or token can never reach a log.
  */
-export type AuditArea = "oauth" | "token" | "api" | "import"
+export type AuditArea = "oauth" | "token" | "api" | "import" | "gmail" | "calendar"
 export type AuditResult =
   | "started"
   | "connected"
@@ -15,6 +15,9 @@ export type AuditResult =
   | "denied"
   | "invalid"
   | "ok"
+  | "sent"
+  | "trashed"
+  | "deleted"
 
 export function auditLine(area: AuditArea, result: AuditResult): string {
   return `google ${area} result=${result}`

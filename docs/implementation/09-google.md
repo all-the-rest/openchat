@@ -6,9 +6,10 @@ rows, this runbook). The Google half now also belongs to this OpenChat repo:
 it was migrated from `hans#82`-`hans#86` to issue #106 (owner decision
 2026-12-17). Slice A (#106) ships the `google-service` connect plumbing:
 the encrypted token store, OAuth state/PKCE endpoints, the BFF service
-client and the deployment skeleton. The Gmail/Calendar MCP tools (slice B)
-and the CLI consent/import fallback (slice C) are still pending, so no mail
-or calendar tool exists yet. Architecture: `docs/architecture/09-google.md`.
+client and the deployment skeleton. Slice B (#106) ships the Gmail and
+Calendar MCP tools on the service's second listener (8806). The CLI
+consent/import fallback (slice C) is still pending. Architecture:
+`docs/architecture/09-google.md`.
 
 **Owner rule.** All Google OAuth logic, token storage and sidecar code
 belongs to this OpenChat repo (#106, migrated from the Hans repo). Hans
@@ -26,8 +27,8 @@ documentation. Tokens never touch the BFF or the browser at any point.
 | BFF callback `GET /api/auth/google/callback` (code+state forward, state-cookie binding) | OpenChat | yes |
 | Connect card in `/apps` (five states, confirm dialog, scope labels en/de) | OpenChat `apps/web/src/apps/GoogleConnectCard.tsx` | yes |
 | Host-owned `gmail-mcp` / `calendar-mcp` rows when inventory reports them | OpenChat | yes (rows appear only when Hans reports them) |
-| Gmail MCP tools (`gmail.modify`) | OpenChat #106 (migrated from `hans#82`) | **to build (slice B)** |
-| Calendar MCP tools (`calendar.events`, `calendar.calendarlist.readonly`) | OpenChat #106 (migrated from `hans#83`) | **to build (slice B)** |
+| Gmail MCP tools (`gmail.modify`) | OpenChat #106 (migrated from `hans#82`) | yes (slice B) |
+| Calendar MCP tools (`calendar.events`, `calendar.calendarlist.readonly`) | OpenChat #106 (migrated from `hans#83`) | yes (slice B) |
 | Encrypted token store (AES-256-GCM, `0600`) | OpenChat `apps/google-service` | **yes (slice A)**; no access-token HTTP route in v1 (the `TokenSource` module is the boundary) |
 | OAuth endpoints (`login-url`, `callback`, `status`, `disconnect`) | OpenChat `apps/google-service` | **yes (slice A, `/internal/google/*`)** |
 | CLI fallback consent script (Desktop client, loopback) | OpenChat #106 (migrated from `hans#86`) | **to build (slice C)** |
@@ -35,8 +36,9 @@ documentation. Tokens never touch the BFF or the browser at any point.
 A host without any Google port answers `501 unsupported` and the card simply
 does not render — the same posture as the `/apps` tools toggle on the live
 backend. Nothing here is a dead button. With the Google service configured
-the card renders and the connect/disconnect flow works; only the Gmail and
-Calendar tool rows wait for slice B.
+the card renders and the connect/disconnect flow works; the Gmail and
+Calendar tools are served by the same process on its MCP listener (8806)
+once Hans is seeded with their URLs.
 
 ## Flow
 
@@ -221,8 +223,10 @@ The Google service reads these; the BFF reads only `GOOGLE_SERVICE_URL` and
 | `GOOGLE_INTERNAL_TOKEN` | Shared BFF ↔ service bearer, 32+ characters |
 | `GOOGLE_TOKEN_KEY` | Token-store encryption key: 32 random bytes, base64 (`openssl rand -base64 32`). Never printed or committed. `GOOGLE_TOKEN_KEY_FILE` is the 0600 file alternative (never both) |
 | `GOOGLE_TOKEN_FILE` | Encrypted token file on `google-data` (mode `0600`, atomic write); empty = service default `/data/google/tokens.json` |
-| `GMAIL_ALLOW_DIRECT_SEND` | Keep `false`: sends draft or asks approval, never direct-send (slice B) |
-| `GOOGLE_DEFAULT_TIMEZONE` | Fallback for calendar inputs without an offset (default `Europe/Vienna`, slice B) |
+| `GMAIL_ALLOW_DIRECT_SEND` | Direct sending for `send_email`. Keep `false` (default): the tool then answers a fixed `send_disabled` error that points at `create_draft` and performs no Google call. Approval gates live in the host, never in the sidecar |
+| `GMAIL_MCP_TOKEN` / `CALENDAR_MCP_TOKEN` | Per-path MCP bearers Hans presents to `/gmail/mcp` and `/calendar/mcp` (must differ from each other); `deploy/hans/seed-hans-mcp.py` writes the same values into `hans.json` |
+| `GOOGLE_MCP_PORT` | MCP listener port of the Google service (default `8806`) |
+| `GOOGLE_DEFAULT_TIMEZONE` | Fallback for calendar inputs without an offset (default `Europe/Vienna`) |
 
 ## Compose shape (implemented)
 
@@ -234,9 +238,9 @@ start it):
   google-service) and the non-internal `google-egress` (members:
   google-service only). No published port; egress to Google exists only on
   this one service.
-- One process, two listeners planned: `8805` for `/internal/google/*` and
-  `/healthz` (slice A), `8806` for `/gmail/mcp` and `/calendar/mcp` with
-  per-path bearers `GMAIL_MCP_TOKEN`/`CALENDAR_MCP_TOKEN` (slice B).
+- One process, two listeners: `8805` for `/internal/google/*` and
+  `/healthz`, `8806` for `/gmail/mcp` and `/calendar/mcp` with per-path
+  bearers `GMAIL_MCP_TOKEN`/`CALENDAR_MCP_TOKEN`.
 - The dedicated `google-data` volume is mounted only in `google-service`
   (`GOOGLE_TOKEN_FILE`, `GOOGLE_CLIENT_FILE` at 0600). The BFF, Hans and the
   other sidecars never mount it; `GOOGLE_TOKEN_KEY` stays env or a 0600 file.
@@ -260,6 +264,44 @@ Fake-only corollary: the fake control `setGoogleSidecars(false)` drops only
 the exact seeded row objects it inserted (tracked by identity), never a
 same-named row of another origin.
 
+## MCP tools (slice B)
+
+One listener on `8806`, two JSON-RPC paths, each with its own bearer:
+`/gmail/mcp` (`GMAIL_MCP_TOKEN`) and `/calendar/mcp` (`CALENDAR_MCP_TOKEN`).
+A bearer of one path is rejected on the other; `/healthz` is unauthenticated
+like the other sidecars. Both speak the same stateless subset as the
+artifact/memory/documents sidecars (`initialize`, `ping`, `tools/list`,
+`tools/call`) over the shared `packages/mcp-http` transport with a per-path
+`path` option.
+
+Gmail (`gmail.modify`):
+
+| Tool | Behaviour |
+| --- | --- |
+| `search_emails` | Gmail query syntax; compact metadata (id, threadId, from, to, subject, date), 1–50 results, never a body |
+| `get_email` | One message as Markdown; text preferred, HTML reduced to text, 20000-char truncation, attachments by name/type/size only (never data) |
+| `create_draft` | RFC 2822 plain-text draft; no send |
+| `send_email` | Direct send only with `GMAIL_ALLOW_DIRECT_SEND=true`; otherwise a fixed `send_disabled` pointing at `create_draft`, no Google call |
+| `modify_email_labels` | Add/remove labels; TRASH/DRAFT/SENT refused |
+| `trash_email` | Gmail trash only; permanent delete is never exposed |
+
+Calendar (`calendar.events`, `calendar.calendarlist.readonly`):
+
+| Tool | Behaviour |
+| --- | --- |
+| `list_calendars` | Bounded display fields (id, summary, primary, timeZone, accessRole) |
+| `list_events` | Required RFC 3339 range (explicit offset, at most 366 days, maxResults ≤ 100), `singleEvents=true`, `orderBy=startTime` |
+| `create_event` | All-day date, offset date-time or naive date-time (default zone); reminders `useDefault:false`; `sendUpdates` default `none`; attendees validated |
+| `update_event` | `events.patch` only, with the provided keys; unspecified fields survive |
+| `delete_event` | Exactly one event; `sendUpdates` default `none` |
+
+Every tool validates its arguments completely before it asks the token
+source, so a bad call never reaches Google. Results never carry a token,
+upstream error text or attachment bytes; failures are fixed codes
+(`invalid_request`, `needs_auth`, `not_found`, `unavailable`, `throttled`).
+MCP annotations mark send/trash/delete as destructive; the approval gate is
+Hans-side and the server never claims one.
+
 ## First connect
 
 1. Open `/apps` on the chat origin — the Google card shows **Not connected**.
@@ -268,9 +310,10 @@ same-named row of another origin.
    scopes → Google redirects to `https://<domain>/api/auth/google/callback`
    → you land back on `/apps` **connected**, with your account address and
    the three permission labels.
-3. Ask the agent to search your mail (Gmail tools) — **after slice B**; the
-   connect flow itself (steps 1, 2, 4) works with slice A. Writes
-   (`send_email`, calendar creates with attendees) follow the permission gates.
+3. Ask the agent to search your mail or list your calendar (Gmail/Calendar
+   tools). Writes (`send_email`, calendar creates with attendees) follow the
+   permission gates; direct mail sending stays off unless the owner enables
+   `GMAIL_ALLOW_DIRECT_SEND`.
 4. **Disconnect Google** (confirmation dialog) revokes the grant at Google
    and deletes the stored tokens; the card returns to **Not connected**.
    If Google later reports the refresh token dead (`invalid_grant`), the
@@ -290,20 +333,20 @@ primary path; the fallback exists so a tunnel-only setup is not blocked.
 
 ## Manual test checklist
 
-Connect/disconnect (slice A) can be walked today. With MCP Inspector or curl
-against the service internal routes (operator-run, host only — never through
-the public origin) for the tool steps (slice B):
+Connect/disconnect and the MCP tools can be walked today. Use MCP Inspector
+or curl against the MCP listener (operator-run, host only — never through
+the public origin) for the tool steps:
 
 1. Connect (card) → status shows `connected`, your account, three scopes.
-2. `search_emails` for a known subject → compact metadata only. (slice B)
-3. `create_draft` → draft exists in Gmail. (slice B)
-4. `send_email` with direct send off → approval asked / draft created,
-   nothing sent without approval. (slice B)
+2. `search_emails` for a known subject → compact metadata only.
+3. `create_draft` → draft exists in Gmail.
+4. `send_email` with direct send off → the fixed `send_disabled` error names
+   `create_draft`; nothing is sent.
 5. `create_event` with a popup reminder (`useDefault: false`) → event
-   with reminder override; `send_updates` defaults to `none`. (slice B)
+   with reminder override; `send_updates` defaults to `none`.
 6. `update_event` (patch) changing only the description → attendees and
-   reminders survive untouched. (slice B)
-7. `delete_event` → event gone. (slice B)
+   reminders survive untouched.
+7. `delete_event` → event gone.
 8. Disconnect in `/apps` → status `disconnected`; tool calls then fail
    closed with the fixed needs-auth signal, no token text anywhere.
 
@@ -323,12 +366,10 @@ the public origin) for the tool steps (slice B):
 
 ## Known gaps (honest list)
 
-1. **#106 slices B/C pending.** Slice A shipped the token store, OAuth
-   endpoints, the BFF service client and the deployment skeleton; the
-   Gmail/Calendar MCP tools (slice B) and the CLI consent/import script
-   (slice C) are still to build. The connect flow works; mail and calendar
-   tools do not exist yet. The fake backend still exercises every UI state
-   and the full BFF callback round trip without a Google account.
+1. **#106 slice C pending.** Slices A and B shipped the token store, OAuth
+   endpoints, the BFF service client, the deployment skeleton and the
+   Gmail/Calendar MCP tools; the CLI consent/import script (slice C) is
+   still to build.
 2. **Live backend.** OpenCode has no Google surface; all four port methods
    answer `unsupported` there by design.
 3. **No agent-chat deep link.** Omitted until an agent conversation route
@@ -336,7 +377,7 @@ the public origin) for the tool steps (slice B):
 4. **Single account.** One owner Google account per deployment (locked);
    multi-account/multi-user Google login is out of scope.
 5. **Manual checklist is operator-run.** The connect→search→draft→
-   approve/send→event→patch→delete walk needs slice B; CI covers the
+   approve/send→event→patch→delete walk is a host-only check; CI covers the
    OpenChat half against the fake (unit + `apps.spec.ts` E2E) and the Google
    service against stubbed Google endpoints.
 6. **Parallel-replay residual (service single-use is the wall).** Two
@@ -373,6 +414,14 @@ the public origin) for the tool steps (slice B):
   bearer, status shapes without token fields, login-url validation,
   callback single use before exchange, replay, fixed errors, disconnect
   deletes even on revoke failure, account fallback), secret redaction.
+- `apps/google-service` MCP (slice B): per-path bearer on one listener,
+  tool-list isolation, unknown tool, isError envelope; Gmail tools
+  (validation before Google, metadata-only search, Markdown/HTML
+  reduction/truncation/attachments, RFC 2822 draft, send gate, label
+  refusals, trash only, fixed upstream errors); Calendar tools (range
+  bounds, `singleEvents`/`orderBy`, all-day/offset/naive across DST,
+  reminders `useDefault:false`, `sendUpdates`, attendees, patch-only
+  update, single-event delete); time helper DST cases; env MCP tokens.
 - `apps/server`: the Google service client (forwarding, timeout, fixed
   upstream errors, no upstream body), `redirectUri` forwarding to the port,
   compose/Dockerfile pins.

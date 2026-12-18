@@ -299,7 +299,7 @@ owner action; `env-bootstrap.sh` deliberately refuses to overwrite the file.
 | `DOCUMENTS_TOKEN` | documents service, bff | document jobs fail until both sides carry the new value |
 | `DOCUMENTS_INTERNAL_TOKEN` | bff, documents-tool sidecar | the documents tool fails with `401` until both sides carry the new value |
 | `MEMORY_INTERNAL_TOKEN` | bff, memory-tool sidecar | the agent's memory tool fails with `401` until both sides carry the new value |
-| `ARTIFACT_MCP_TOKEN` / `MEMORY_MCP_TOKEN` / `DOCUMENTS_MCP_TOKEN` | Hans (`hans.json`), the three MCP sidecars | rotate in `.env`, then re-seed `hans.json` and pass `--check` with Hans stopped |
+| `ARTIFACT_MCP_TOKEN` / `MEMORY_MCP_TOKEN` / `DOCUMENTS_MCP_TOKEN` / `GMAIL_MCP_TOKEN` / `CALENDAR_MCP_TOKEN` | Hans (`hans.json`), the three MCP sidecars and the Google service's two MCP paths | rotate in `.env`, then re-seed `hans.json` and pass `--check` with Hans stopped |
 | `HANS_PASSWORD` | bff, Hans service user | Basic credential used by the BFF; update the `users[]` hash in `hans.json` too |
 | `HANS_ADMIN_PASSWORD` | Hans `admin` account | first boot only; already cleared from `.env` after step 3 of the runbook |
 | `OPENCHAT_PASSWORD` / `OPENCHAT_PASSWORD_HASH` | bff | exactly one shape must be set; both or neither fails the boot; the Hans path generates a plaintext password |
@@ -328,10 +328,10 @@ OPENCHAT_TAG=$(cat current/tag) COMPOSE_PROFILES=hans \
   --file current/compose.yaml up -d --force-recreate bff artifact-host
 ```
 
-The three `*_MCP_TOKEN` values are baked into the seeded `hans.json`. Rotate
+The five `*_MCP_TOKEN` values are baked into the seeded `hans.json`. Rotate
 them in `.env`, then stop Hans and re-run the seeder and its `--check` against
 the mounted `disks/hans-data/hans.json` (the driver's seed step does exactly
-this during a deploy). Export only those three token lines — never source the
+this during a deploy). Export only those five token lines — never source the
 whole `.env`. `*_INTERNAL_TOKEN` values need no config edit: they are read by
 the BFF and their sidecar from `.env` at container start.
 

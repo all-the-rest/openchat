@@ -42,8 +42,9 @@
 #      OAuth/token holder: it joins the internal `googlenet` (hans, bff,
 #      google-service) plus the egress-capable `google-egress` (it only), keeps
 #      its token store on the dedicated `google-data` volume, and publishes no
-#      port. Enable it with `--profile hans --profile google` when real Google
-#      credentials exist.
+#      port. It serves the internal API on 8805 and the Gmail/Calendar MCP
+#      paths on 8806. Enable it with `--profile hans --profile google` when
+#      real Google credentials exist.
 #
 # Hans image: the pinned published image `ghcr.io/all-the-rest/hans:0.11.1`
 # is the default, with `pull_policy: missing` so Compose pulls it only when
@@ -405,16 +406,16 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # Google service (issue #106, slice A): OAuth/token plumbing and the
-  # internal `/internal/google/*` API. Profile `google` (in addition to
-  # `hans`): it needs real Google OAuth credentials, so the ordinary Hans
-  # stack must not start it and fail on missing secrets. One process and one
-  # internal listener for now; the Gmail/Calendar MCP listener arrives with
-  # slice B. The BFF reaches it on the internal `googlenet`; only this
-  # service also joins the egress-capable `google-egress` for HTTPS to
-  # Google. No published port. The dedicated `google-data` volume (token
-  # file, client file) is mounted here and nowhere else, as the single
-  # writer.
+  # Google service (issue #106): OAuth/token plumbing, the internal
+  # `/internal/google/*` API and the Gmail/Calendar MCP endpoints. Profile
+  # `google` (in addition to `hans`): it needs real Google OAuth credentials,
+  # so the ordinary Hans stack must not start it and fail on missing secrets.
+  # One process, two internal listeners: 8805 (API) and 8806 (MCP paths
+  # /gmail/mcp and /calendar/mcp, each with its own bearer). The BFF reaches it
+  # on the internal `googlenet`; only this service also joins the
+  # egress-capable `google-egress` for HTTPS to Google. No published port. The
+  # dedicated `google-data` volume (token file, client file) is mounted here
+  # and nowhere else, as the single writer.
   google-service:
     profiles:
       - google
@@ -434,15 +435,20 @@ services:
     pids_limit: 128
     expose:
       - "8805"
+      - "8806"
     environment:
       NODE_ENV: production
       GOOGLE_INTERNAL_PORT: "8805"
+      GOOGLE_MCP_PORT: ${GOOGLE_MCP_PORT:-8806}
       # Every Google value defaults to empty: Compose interpolates all
       # services before profile selection, so a `:?` here would break even
       # `--profile hans config`. The service itself fails closed at boot
       # (loadGoogleEnv) when the `google` profile is enabled without them.
       # Shared with the BFF; the service refuses anything but the exact bearer.
       GOOGLE_INTERNAL_TOKEN: ${GOOGLE_INTERNAL_TOKEN:-}
+      # Per-path MCP bearers Hans presents (seed writes the same values).
+      GMAIL_MCP_TOKEN: ${GMAIL_MCP_TOKEN:-}
+      CALENDAR_MCP_TOKEN: ${CALENDAR_MCP_TOKEN:-}
       # Web OAuth client (Google Cloud Console, owner-run). Secrets are
       # interpolations from the host .env, never values in this file.
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
@@ -457,6 +463,10 @@ services:
       # Exact BFF origins allowed as the OAuth callback (comma-separated);
       # each one must be registered in Google Console.
       GOOGLE_ALLOWED_ORIGINS: ${GOOGLE_ALLOWED_ORIGINS:-}
+      # Direct mail sending is off unless the owner turns it on deliberately.
+      GMAIL_ALLOW_DIRECT_SEND: ${GMAIL_ALLOW_DIRECT_SEND:-false}
+      # Fallback zone for calendar inputs without an offset.
+      GOOGLE_DEFAULT_TIMEZONE: ${GOOGLE_DEFAULT_TIMEZONE:-Europe/Vienna}
     volumes:
       - google-data:/data
     healthcheck:
@@ -495,8 +505,8 @@ networks:
   sttnet:
     internal: true
   # Internal, members hans + bff + google-service (issue #106): the BFF calls
-  # /internal/google/*, Hans will call the MCP paths (slice B), and the
-  # service reaches nothing here but those peers.
+  # /internal/google/*, Hans calls the MCP paths, and the service reaches
+  # nothing here but those peers.
   googlenet:
     internal: true
   # The one egress-capable network, google-service only: outbound HTTPS to

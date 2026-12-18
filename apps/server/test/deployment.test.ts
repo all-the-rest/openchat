@@ -257,7 +257,7 @@ describe("compose stack boundaries", () => {
     // the default stack, and the templates carry empty references only.
     expect(COMPOSE).not.toContain("google-service")
     expect(COMPOSE).not.toContain("google-data")
-    for (const key of ["GOOGLE_CLIENT_SECRET", "GOOGLE_TOKEN_KEY", "GOOGLE_INTERNAL_TOKEN"]) {
+    for (const key of ["GOOGLE_CLIENT_SECRET", "GOOGLE_TOKEN_KEY", "GOOGLE_INTERNAL_TOKEN", "GMAIL_MCP_TOKEN", "CALENDAR_MCP_TOKEN"]) {
       expect(ENV_TEMPLATE).toMatch(new RegExp(`^${key}=$`, "m"))
     }
   })

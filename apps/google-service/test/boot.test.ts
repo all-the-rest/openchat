@@ -29,6 +29,8 @@ function boot(tokenFile: string, key: Buffer) {
       NODE_ENV: "test",
       GOOGLE_TOKEN_KEY: key.toString("base64"),
       GOOGLE_INTERNAL_TOKEN: "internal-token-0123456789abcdef0123456789",
+      GMAIL_MCP_TOKEN: "gmail-mcp-token-0123456789abcdef0123456789",
+      CALENDAR_MCP_TOKEN: "calendar-mcp-token-0123456789abcdef012345",
       GOOGLE_CLIENT_ID: "client-id",
       GOOGLE_CLIENT_SECRET: "client-secret",
       GOOGLE_ALLOWED_ORIGINS: "https://chat.example.com",
