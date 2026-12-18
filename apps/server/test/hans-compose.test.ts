@@ -67,8 +67,8 @@ describe("Hans overlay shape", () => {
       expect(block, `${name} must not publish a port`).not.toMatch(/^ {4}ports:/m)
     }
     const hans = service("hans")
-    expect(hans).toMatch(/^\s*- backend$/m)
-    expect(hans).toMatch(/^\s*- sidecars$/m)
+    expect(hans).toMatch(/^ {6}backend:$/m)
+    expect(hans).toMatch(/^ {6}sidecars:$/m)
     // The overlay unions this with the base BFF networks (edge/backend/artifacts).
     expect(service("bff")).toMatch(/^ {6}sidecars:$/m)
   })
@@ -83,7 +83,11 @@ describe("Hans overlay shape", () => {
     expect(service("bff")).toMatch(
       /^ {6}hansedge:\n {8}ipv4_address: \$\{HANS_BFF_IP:-172\.31\.0\.2\}$/m,
     )
-    expect(service("hans")).toMatch(/^\s*- hansedge$/m)
+    // The BFF reaches Hans through the hansedge-scoped alias, never through
+    // the multi-network container name: only that route has the trusted source.
+    expect(service("bff")).toMatch(/^ {6}HANS_URL: http:\/\/hans-sso:8787$/m)
+    expect(service("bff")).toMatch(/^ {6}HANS_SSO_HEADER: \$\{HANS_SSO_HEADER:-\}$/m)
+    expect(service("hans")).toMatch(/^ {6}hansedge:\n {8}aliases:\n {10}- hans-sso$/m)
     expect(service("hans")).not.toMatch(/^ {4}ports:/m)
     // Only the BFF and Hans join the trusted segment.
     const members = [...SERVICES.keys()].filter((name) => service(name).includes("hansedge"))

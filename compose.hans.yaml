@@ -87,10 +87,15 @@ services:
     # mount it.
     environment:
       BACKEND_MODE: hans
-      HANS_URL: http://hans:8787
+      # `hans-sso` is a hansedge-scoped alias (see the hans service): resolving
+      # it can only yield the address on that segment, so the source IP Hans
+      # sees is always the static BFF address it trusts for the SSO header.
+      HANS_URL: http://hans-sso:8787
       HANS_USERNAME: ${HANS_USERNAME:-hans}
       HANS_PASSWORD: ${HANS_PASSWORD:?set the Hans service-user password in .env}
       HANS_MODEL: ${HANS_MODEL:-}
+      # Forwarded-user header name (#99); empty keeps the Basic credential.
+      HANS_SSO_HEADER: ${HANS_SSO_HEADER:-}
       # Dictation sidecar below (issue #88). Empty in .env takes this default;
       # set STT_URL explicitly to point at an external Whisper service instead
       # (then the `stt` service may stay unused). The /v1 suffix is required:
@@ -200,12 +205,16 @@ services:
       start_period: 30s
       retries: 3
     networks:
-      - backend
-      - sidecars
-      - googlenet
+      backend:
+      sidecars:
+      googlenet:
       # Dedicated BFF<->Hans segment (issue #99): the BFF reaches Hans here
-      # with its static address; no other service joins it.
-      - hansedge
+      # with its static address; no other service joins it. The `hans-sso`
+      # alias exists only on this segment, so the BFF's HANS_URL resolves to
+      # the Hans address here and its source is the trusted static BFF IP.
+      hansedge:
+        aliases:
+          - hans-sso
     logging:
       driver: json-file
       options:
