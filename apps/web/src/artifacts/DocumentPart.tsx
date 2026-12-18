@@ -12,10 +12,9 @@ import { useDocumentPanel } from "./documentPanel"
  * Read-only renderer for a document `artifact` part. html-email is a static
  * document on the artifact host, framed with the same origin pin as the viewer;
  * markdown and text are escaped source in a capped region. The Edit action
- * appears only inside a transcript that owns the session side panel and only
- * for markdown/text: html-email stays read-only (the email form is a later
- * slice). The part carries no signed URL, so each mount reads the metadata
- * again.
+ * appears only inside a transcript that owns the session side panel; html-email
+ * opens the side panel's host card, never a frame editor. The part carries no
+ * signed URL, so each mount reads the metadata again.
  */
 export function DocumentPart({ part }: { part: ArtifactPart }) {
   const t = useT()
@@ -67,8 +66,7 @@ export function DocumentPart({ part }: { part: ArtifactPart }) {
 
   if (!document) return null
   const kind = document.kind as DocumentKind
-  const editable =
-    openDocument !== null && (kind === "markdown" || kind === "text")
+  const editable = openDocument !== null
   const metaLine = t("artifacts.documentVersionKind", {
     version: String(document.version),
     kind: t(documentKindKey(kind)),

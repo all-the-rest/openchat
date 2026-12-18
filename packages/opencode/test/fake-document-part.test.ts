@@ -11,6 +11,10 @@ import {
   FAKE_EDITOR_DOCUMENT_ID,
   FAKE_EDITOR_MESSAGE_ID,
   FAKE_EDITOR_SESSION_ID,
+  FAKE_EMAIL_ARTIFACT_ID,
+  FAKE_EMAIL_DOCUMENT_ID,
+  FAKE_EMAIL_MESSAGE_ID,
+  FAKE_EMAIL_SESSION_ID,
   FAKE_REVISION_ARTIFACT_ID,
   FAKE_REVISION_DOCUMENT_ID,
   FAKE_REVISION_MESSAGE_ID,
@@ -93,6 +97,20 @@ describe("fake document parts", () => {
     // The editor spec mutates its lineage serially; this one must stay apart.
     expect(part?.document?.documentID).toBe(FAKE_REVISION_DOCUMENT_ID)
     expect(part?.document?.documentID).not.toBe(FAKE_EDITOR_DOCUMENT_ID)
+  })
+
+  it("seeds the email host-card chat with its own html-email lineage", async () => {
+    const backend = new FakeBackend({ delayMs: 0, now: () => 1000, seedDocumentParts: true })
+    const messages = await backend.listMessages(FAKE_EMAIL_SESSION_ID)
+    const part = messages
+      .find((message) => message.id === FAKE_EMAIL_MESSAGE_ID)
+      ?.parts.find((entry) => entry.type === "artifact")
+    expect(part).toMatchObject({
+      type: "artifact",
+      artifactID: FAKE_EMAIL_ARTIFACT_ID,
+      document: { version: 1, kind: "html-email" },
+    })
+    expect(part?.document?.documentID).toBe(FAKE_EMAIL_DOCUMENT_ID)
   })
 
   it("emits a live artifact event and stores the part on an assistant message", async () => {

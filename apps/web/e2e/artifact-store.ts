@@ -27,6 +27,13 @@ import {
   FAKE_EDITOR_SESSION_ID,
   FAKE_EDITOR_TITLE,
   FAKE_EDITOR_VERSION_ID,
+  FAKE_EMAIL_ARTIFACT_ID,
+  FAKE_EMAIL_DOCUMENT_ID,
+  FAKE_EMAIL_HTML,
+  FAKE_EMAIL_MESSAGE_ID,
+  FAKE_EMAIL_SESSION_ID,
+  FAKE_EMAIL_TITLE,
+  FAKE_EMAIL_VERSION_ID,
   FAKE_REVISION_ARTIFACT_ID,
   FAKE_REVISION_DOCUMENT_ID,
   FAKE_REVISION_MARKDOWN,
@@ -172,6 +179,30 @@ export function seedArtifactStore(dir: string): void {
       sessionID: FAKE_REVISION_SESSION_ID,
       messageID: FAKE_REVISION_MESSAGE_ID,
       createdAt: "2026-12-17T12:02:00.000Z",
+    },
+  ])
+
+  // The slice-5 email host card gets its own html-email lineage: the email
+  // spec edits and saves its head, so it must never share bytes with the
+  // inline slice-2 part chat or the markdown edits.
+  seedArtifact(dir, {
+    id: FAKE_EMAIL_ARTIFACT_ID,
+    title: FAKE_EMAIL_TITLE,
+    createdAt: "2026-12-17T12:03:00.000Z",
+    file: "index.html",
+    bytes: FAKE_EMAIL_HTML,
+    mime: "text/html; charset=utf-8",
+  })
+  seedLineage(dir, FAKE_EMAIL_ARTIFACT_ID, [
+    {
+      versionID: FAKE_EMAIL_VERSION_ID,
+      documentID: FAKE_EMAIL_DOCUMENT_ID,
+      contentID: FAKE_EMAIL_ARTIFACT_ID,
+      version: 1,
+      kind: "html-email",
+      sessionID: FAKE_EMAIL_SESSION_ID,
+      messageID: FAKE_EMAIL_MESSAGE_ID,
+      createdAt: "2026-12-17T12:03:00.000Z",
     },
   ])
 }

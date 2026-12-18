@@ -165,7 +165,7 @@ export function fakeDocumentPartSession(workspace: string, created: number): Ses
  * matching source bytes and one lineage record, so the side panel opens a real
  * head instead of a dangling part.
  */
-function markdownDocumentSession(options: {
+function documentSession(options: {
   workspace: string
   created: number
   sessionID: string
@@ -174,7 +174,11 @@ function markdownDocumentSession(options: {
   documentID: string
   versionID: string
   artifactID: string
+  kind?: "html-email" | "markdown" | "text"
+  mime?: string
 }): SessionState {
+  const kind = options.kind ?? "markdown"
+  const mime = options.mime ?? "text/markdown; charset=utf-8"
   const info: SessionInfo = {
     id: options.sessionID,
     title: options.title,
@@ -190,12 +194,12 @@ function markdownDocumentSession(options: {
     id: `artifact-${options.versionID}`,
     artifactID: options.artifactID,
     title: options.title,
-    mime: "text/markdown; charset=utf-8",
+    mime,
     document: {
       documentID: options.documentID,
       versionID: options.versionID,
       version: 1,
-      kind: "markdown",
+      kind,
     },
   }
   const suffix = info.id.replace(/^ses_/, "")
@@ -229,7 +233,7 @@ export const FAKE_EDITOR_ARTIFACT_ID = createHash("sha256")
   .digest("hex")
 
 export function fakeDocumentEditorSession(workspace: string, created: number): SessionState {
-  return markdownDocumentSession({
+  return documentSession({
     workspace,
     created,
     sessionID: FAKE_EDITOR_SESSION_ID,
@@ -257,7 +261,7 @@ export const FAKE_REVISION_ARTIFACT_ID = createHash("sha256")
   .digest("hex")
 
 export function fakeDocumentRevisionSession(workspace: string, created: number): SessionState {
-  return markdownDocumentSession({
+  return documentSession({
     workspace,
     created,
     sessionID: FAKE_REVISION_SESSION_ID,
@@ -266,6 +270,45 @@ export function fakeDocumentRevisionSession(workspace: string, created: number):
     documentID: FAKE_REVISION_DOCUMENT_ID,
     versionID: FAKE_REVISION_VERSION_ID,
     artifactID: FAKE_REVISION_ARTIFACT_ID,
+  })
+}
+
+/** The slice-5 html-email chat: its own lineage, edited by the email spec. */
+export const FAKE_EMAIL_SESSION_ID = "ses_document_email"
+export const FAKE_EMAIL_MESSAGE_ID = "msg_document_email_assistant"
+export const FAKE_EMAIL_DOCUMENT_ID = "123e4567-e89b-12d3-a456-426614174030"
+export const FAKE_EMAIL_VERSION_ID = "123e4567-e89b-12d3-a456-426614174031"
+export const FAKE_EMAIL_TITLE = "Weekly update"
+export const FAKE_EMAIL_HTML = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Weekly update</title>
+<style>h1 { color: #1f2937 } p { margin: 0 0 8px }</style>
+</head>
+<body style="font-family: sans-serif">
+<h1>Weekly update</h1>
+<p>First paragraph.</p>
+<p>Second paragraph.</p>
+</body>
+</html>
+`
+export const FAKE_EMAIL_ARTIFACT_ID = createHash("sha256")
+  .update(FAKE_EMAIL_HTML)
+  .digest("hex")
+
+export function fakeDocumentEmailSession(workspace: string, created: number): SessionState {
+  return documentSession({
+    workspace,
+    created,
+    sessionID: FAKE_EMAIL_SESSION_ID,
+    title: FAKE_EMAIL_TITLE,
+    messageID: FAKE_EMAIL_MESSAGE_ID,
+    documentID: FAKE_EMAIL_DOCUMENT_ID,
+    versionID: FAKE_EMAIL_VERSION_ID,
+    artifactID: FAKE_EMAIL_ARTIFACT_ID,
+    kind: "html-email",
+    mime: "text/html; charset=utf-8",
   })
 }
 
@@ -283,6 +326,7 @@ export function seedFakeChats(
     store.seed(fakeDocumentPartSession(workspace, created))
     store.seed(fakeDocumentEditorSession(workspace, created + 2))
     store.seed(fakeDocumentRevisionSession(workspace, created + 4))
+    store.seed(fakeDocumentEmailSession(workspace, created + 6))
   }
 }
 

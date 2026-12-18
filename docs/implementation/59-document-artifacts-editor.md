@@ -26,9 +26,11 @@ and are not re-litigated here.
   save on top".
 - **Restore writes forward.** Restoring an old version saves its content as a
   new version on the head; history is never rewritten.
-- **html-email is refused.** The email host card is a later slice: the panel
-  shows a read-only notice, never a textarea or a save button, and the part
-  offers no Edit action for it.
+- **html-email is refused *in this slice*.** The email host card is a later
+  slice: this panel shows a read-only notice for it, never a textarea or a save
+  button, and the part offers no Edit action for it. Slice 5 shipped the host
+  card and the Edit action; see
+  [`61-document-artifacts-email.md`](61-document-artifacts-email.md).
 
 ## What ships
 
@@ -130,7 +132,8 @@ Playwright specs here), with the reason recorded in `ratchet.baseline.json`.
 
 - The chat revision loop (quote/reference into the composer, agent reads the
   edited version) and inline receipts for owner saves: slice 4.
-- The email host-card form, present/export polish: slice 5.
+- The email host-card form, present/export polish: slice 5, shipped in
+  [`61-document-artifacts-email.md`](61-document-artifacts-email.md).
 - html-email editing, WYSIWYG, autosave, collaborative editing, version
   deletion and version diff.
 - Bridge or artifact-host changes; the host stays read-only.

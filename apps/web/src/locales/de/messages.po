@@ -888,6 +888,11 @@ msgid "worktrees.create.from"
 msgstr "Basis (optional)"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.emailBcc"
+msgstr "Bcc"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.add.authBearer"
 msgstr "Bearer-Token"
@@ -901,6 +906,11 @@ msgstr "Beta"
 #: src/i18n/messages/apps.ts
 msgid "apps.toolMode.block"
 msgstr "Blockieren"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.emailBody"
+msgstr "Inhalt (HTML)"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
@@ -1101,6 +1111,11 @@ msgstr "Abgebrochen"
 #: src/i18n/messages/pets.ts
 msgid "pets.presetCatName"
 msgstr "Katze"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.emailCc"
+msgstr "Cc"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
@@ -1644,6 +1659,11 @@ msgstr "Unterhaltung: {name}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
+msgid "document.emailCopied"
+msgstr "Kopiert"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
 msgid "artifacts.draftCopied"
 msgstr "Kopiert"
 
@@ -1659,6 +1679,11 @@ msgstr "In die Zwischenablage kopiert"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
+msgid "document.emailCopy"
+msgstr "Kopieren"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
 msgid "artifacts.draftCopy"
 msgstr "Kopieren"
 
@@ -1671,6 +1696,11 @@ msgstr "Code kopieren"
 #: src/i18n/messages/palette.ts
 msgid "palette.action.copyAnswer"
 msgstr "Aktuelle Antwort kopieren"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.emailCopyFailed"
+msgstr "Kopieren fehlgeschlagen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -2349,8 +2379,13 @@ msgstr "Dauer {duration}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
-msgid "document.emailReadOnly"
-msgstr "E-Mail-Dokumente sind hier schreibgeschützt."
+msgid "document.emailPreviewTitle"
+msgstr "E-Mail-Vorschau"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.emailPreviewTabs"
+msgstr "E-Mail-Vorschau und Quelltext"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/code.ts
@@ -3891,6 +3926,11 @@ msgstr "Gespräch öffnen"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.openConversation"
 msgstr "Unterhaltung öffnen: {title}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.emailOpenInApp"
+msgstr "Im Mailprogramm öffnen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/dataDeletion.ts
@@ -5523,6 +5563,11 @@ msgid "chat.subagents.unavailable"
 msgstr "Subagenten-Status ist derzeit nicht verfügbar."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.emailSubject"
+msgstr "Betreff"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.compactNowHint"
 msgstr "Ältere Turns zusammenfassen, um Kontext freizugeben."
@@ -6463,6 +6508,11 @@ msgid "dictation.error.outOfMemory"
 msgstr "Dem Browser fehlt Speicher für die lokale Erkennung."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.emailUnreadable"
+msgstr "Dieses E-Mail-Dokument hat keinen lesbaren Body-Abschnitt."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/render.ts
 msgid "render.retryable"
 msgstr "Dieser Fehler kann erneut versucht werden."
@@ -6636,6 +6686,11 @@ msgstr "Zeitplan"
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.draftTitle"
 msgstr "Titel"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.emailTo"
+msgstr "An"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/render.ts

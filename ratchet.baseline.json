@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3752,
-      "reason": "#106 slice C CLI consent and import adds 47 declared tests over the #96 slice 4 floor (3705): google-service consent flow, import token and route, stdin CLI, plus env/oauth/token-store/token-source cases (including the preserved not_configured code)."
+      "value": 3783,
+      "reason": "#96 slice 5 email host card adds 31 declared tests over the #106 slice C floor (3752): email-document parsing/rebuild 18 (incl. the title-terminator and entity round trips), email editor 11, fake-seed isolation +1, email E2E +2, minus the removed html-email refusal test."
     },
     "ui-review-blockers": {
       "value": 0
