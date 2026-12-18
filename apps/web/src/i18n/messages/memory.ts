@@ -90,7 +90,7 @@ export const memory = {
   "memory.ownNotes.deleteAgent": msg({
     id: "memory.ownNotes.deleteAgent",
     message:
-      "Removing a fact here deletes it from shared memory. The agent's own notes, where it keeps any, are removed entirely only by deleting the agent, and that path is not available yet.",
+      "Deleting a fact here removes that fact, not the agent's own notes. The agent's own notes are removed by deleting the agent or all data; the delete-agent path is not available yet.",
   }),
   "memory.context.heading": msg({
     id: "memory.context.heading",
@@ -225,7 +225,17 @@ export const memory = {
   }),
   "memory.shared.externally": msg({
     id: "memory.shared.externally",
-    message: "This store does not record when a fact was used outside your chats, so no fact is marked here for that.",
+    message:
+      "This store does not record when a fact was used outside your chats, so no fact is marked here for that. A missing marker does not mean a fact was never shared.",
+  }),
+  "memory.dataNotice": msg({
+    id: "memory.dataNotice",
+    message:
+      "Deleting all data in Settings → Data also erases memory: every fact, the audit log and the index. It affects the whole deployment, not just this account, so export first if you want to keep a copy.",
+  }),
+  "memory.dataNoticeLink": msg({
+    id: "memory.dataNoticeLink",
+    message: "Open data settings",
   }),
   "memory.filter.showingWindow": msg({
     id: "memory.filter.showingWindow",

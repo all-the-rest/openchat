@@ -115,10 +115,10 @@ afterEach(() => {
   vi.unstubAllGlobals()
 })
 
-function renderPage() {
+function renderPage(locale: "en" | "de" = "en") {
   return render(
     <ThemeProvider initialTheme="dark">
-      <I18nProvider initialLocale="en">
+      <I18nProvider initialLocale={locale}>
         <MemoryRouter initialEntries={["/memory"]}>
           <Routes>
             <Route path="/memory" element={<MemoryPage />} />
@@ -135,10 +135,12 @@ describe("memory archive page (#74)", () => {
     const shared = await screen.findByTestId("memory-shared-card")
     expect(within(shared).getByText("Shared memory")).toBeInTheDocument()
     expect(shared).toHaveTextContent("Changing a setting does not rewrite facts")
+    expect(shared).toHaveTextContent("A missing marker does not mean a fact was never shared")
     const ownNotes = screen.getByTestId("memory-own-notes-card")
     expect(within(ownNotes).getByText("Agent's own notes")).toBeInTheDocument()
     expect(ownNotes).toHaveTextContent("not injected into the chat memory index")
-    expect(ownNotes).toHaveTextContent("only by deleting the agent, and that path is not available yet")
+    expect(ownNotes).toHaveTextContent("deleting the agent or all data")
+    expect(ownNotes).toHaveTextContent("delete-agent path is not available yet")
     // The card stays explanatory; own rows get a separate section (#101).
     expect(within(ownNotes).queryByTestId("memory-row")).toBeNull()
     const context = screen.getByTestId("memory-context-card")
@@ -146,6 +148,25 @@ describe("memory archive page (#74)", () => {
     expect(context).toHaveTextContent("not stored memory")
     expect(within(context).getByTestId("memory-context-search")).toHaveAttribute(
       "href", "/search?scope=all",
+    )
+  })
+
+  it("warns that deleting all data erases memory and links the data settings", async () => {
+    renderPage()
+    const notice = await screen.findByTestId("memory-data-notice")
+    expect(notice).toHaveTextContent("also erases memory")
+    expect(notice).toHaveTextContent("whole deployment, not just this account")
+    expect(within(notice).getByTestId("memory-data-settings-link")).toHaveAttribute(
+      "href", "/settings/data",
+    )
+  })
+
+  it("renders the delete-all warning in German", async () => {
+    renderPage("de")
+    const notice = await screen.findByTestId("memory-data-notice")
+    expect(notice).toHaveTextContent("Das Löschen aller Daten unter Einstellungen → Daten")
+    expect(within(notice).getByTestId("memory-data-settings-link")).toHaveTextContent(
+      "Dateneinstellungen öffnen",
     )
   })
 
