@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.3] - 2026-12-18
+
+### Added
+
+- Hans compose/remote overlay and VPS reactivation runbook (#129) (#66)
+- BFF pet asset store and routes (#89 slice A) (#130); pets settings management page (#89 slice B) (#132); pet selection dialog and per-Companion sheet (#89 slice C) (#134); pet-creation skill session and explicit import (#89 slice D) (#136) (#89)
+- add document model and lineage (slice 1 of #96) (#128); read-only document parts end to end (#96 slice 2) (#131); document editor with versions and conflicts (#96 slice 3) (#133); chat revision loop and agent document read tool (#96 slice 4) (#138); email host card and a11y polish (#96 slice 5) (#140) (#96)
+- Google service slice A - token store, OAuth plumbing, BFF client (#135); Gmail and Calendar MCP tools on the service MCP listener (#137); CLI consent and single-use import for the Google service (#106) (#139) (#106)
+
+### Fixed
+
+- remove flaky test races and macOS setup breaks
+
+### Documentation
+
+- drop the CodeGraph permission example
+
 ## [2.6.2] - 2026-12-17
 
 ### Added
