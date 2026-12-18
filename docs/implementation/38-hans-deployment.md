@@ -395,7 +395,10 @@ python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json \
 Every enabled account becomes a Hans user named by its opaque id (`u_...`,
 reserved for this seeder): role `admin` for a super-admin, `openchat`
 otherwise, with a scrypt hash of a random discarded password (SSO users never
-log in with a password). Disabled or deleted accounts are removed from the
+log in with a password). The server-owned fallback observer
+(`openchat-observer`, see #149) is provisioned as a Hans admin in the same
+step, so it keeps the complete event view while user calls carry the real
+user. Disabled or deleted accounts are removed from the
 config on the next run; unmanaged users (`hans`, `admin`) are never touched.
 The run is idempotent and `--check` reports missing, role-drifted or orphaned
 managed users. This is still an owner-run step: `deploy.sh` does not pass

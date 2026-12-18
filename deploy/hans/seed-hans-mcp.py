@@ -49,7 +49,8 @@ token values are never printed.
 store (#99): every enabled OpenChat account becomes a Hans user named by its
 opaque account id (`u_...`, reserved for this seeder), role `admin` for a
 super-admin and `openchat` otherwise, with a scrypt hash of a random password
-that is discarded (SSO users never log in with a password). Managed users of
+that is discarded (SSO users never log in with a password); the server-owned
+observer `openchat-observer` is provisioned as a Hans admin. Managed users of
 disabled or deleted accounts are removed from the config; unmanaged users
 (the `hans` service user, `admin`) are never touched. Existing hashes are kept,
 so repeated runs are idempotent. With `--check` the same comparison is
@@ -120,6 +121,9 @@ ROLE = "openchat"
 # principal (`u_<random>`; every `u_` user is managed here).
 MANAGED_USER_PREFIX = "u_"
 ADMIN_ROLE = "admin"
+# The server-owned fallback observer (#99): a Hans admin that keeps the
+# complete event view while user calls carry the real user.
+OBSERVER_USER = "openchat-observer"
 # Hans' scrypt parameters (hans/src/auth.rs): cost 1<<14, r=8, p=1, 32-byte key.
 SCRYPT_N = 1 << 14
 SCRYPT_R = 8
@@ -217,6 +221,23 @@ def account_users(path: str) -> dict[str, str]:
     return wanted
 
 
+def upsert_user(users: list, by_name: dict[str, dict], name: str, role: str) -> bool:
+    """Ensure one Hans user with the role and a usable scrypt hash."""
+    entry = by_name.get(name)
+    if entry is None:
+        users.append({"username": name, "passwordHash": hans_password_hash(), "role": role})
+        return True
+    changed = False
+    if entry.get("role") != role:
+        entry["role"] = role
+        changed = True
+    password_hash = entry.get("passwordHash")
+    if not isinstance(password_hash, str) or SCRYPT_HASH.fullmatch(password_hash) is None:
+        entry["passwordHash"] = hans_password_hash()
+        changed = True
+    return changed
+
+
 def seed_accounts(config: dict, path: str) -> bool:
     """Upsert one Hans user per enabled OpenChat account; drop disabled ones."""
     wanted = account_users(path)
@@ -242,18 +263,10 @@ def seed_accounts(config: dict, path: str) -> bool:
         users.extend(kept)
         changed = True
     for name, role in sorted(wanted.items()):
-        entry = by_name.get(name)
-        if entry is None:
-            users.append({"username": name, "passwordHash": hans_password_hash(), "role": role})
+        if upsert_user(users, by_name, name, role):
             changed = True
-            continue
-        if entry.get("role") != role:
-            entry["role"] = role
-            changed = True
-        password_hash = entry.get("passwordHash")
-        if not isinstance(password_hash, str) or SCRYPT_HASH.fullmatch(password_hash) is None:
-            entry["passwordHash"] = hans_password_hash()
-            changed = True
+    if upsert_user(users, by_name, OBSERVER_USER, ADMIN_ROLE):
+        changed = True
     return changed
 
 
@@ -285,6 +298,15 @@ def check_accounts(config: dict, path: str) -> list[str]:
     for name in sorted(by_name):
         if name.startswith(MANAGED_USER_PREFIX) and name not in wanted:
             problems.append(f"Hans user {name} belongs to no enabled OpenChat account")
+    observer = by_name.get(OBSERVER_USER)
+    if observer is None:
+        problems.append(f"Hans user {OBSERVER_USER} (server observer) is missing")
+    elif observer.get("role") != ADMIN_ROLE:
+        problems.append(f"Hans user {OBSERVER_USER} role is not {ADMIN_ROLE}")
+    elif not isinstance(observer.get("passwordHash"), str) or (
+        SCRYPT_HASH.fullmatch(observer["passwordHash"]) is None
+    ):
+        problems.append(f"Hans user {OBSERVER_USER} has no valid scrypt password hash")
     return problems
 
 
