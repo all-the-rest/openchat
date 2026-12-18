@@ -1,9 +1,10 @@
-import { mkdtemp, readdir, rm } from "node:fs/promises"
+import { createHash } from "node:crypto"
+import { mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Hono } from "hono"
 import { afterEach, describe, expect, it } from "vitest"
-import { EVENT } from "@openchat/contracts"
+import { ARTIFACT_MAX_BYTES, EVENT } from "@openchat/contracts"
 import type { ArtifactDocumentWriteReceipt, EventEnvelope } from "@openchat/contracts"
 import type { AppEnv } from "../src/app"
 import { registerArtifactDocumentsInternalRoute } from "../src/artifacts-documents-internal"
@@ -77,6 +78,15 @@ async function post(app: Hono<AppEnv>, body: unknown, options: {
     headers,
     body: typeof body === "string" ? body : JSON.stringify(body),
   })
+}
+
+function get(
+  app: Hono<AppEnv>,
+  path: string,
+  auth: string | null = `Bearer ${TOKEN}`,
+): Promise<Response> {
+  const headers: Record<string, string> = auth === null ? {} : { authorization: auth }
+  return Promise.resolve(app.request(path, { headers }))
 }
 
 describe("internal document route", () => {
@@ -222,5 +232,108 @@ describe("internal document route", () => {
     const app = harness(await documentDir())
     const response = await post(app, draft(), { auth: null, contentType: "application/json" })
     expect(response.status).toBe(401)
+  })
+})
+
+describe("internal document read route", () => {
+  it("reads the head by default and a named version on request", async () => {
+    const app = harness(await documentDir())
+    const first = (await (await post(app, draft())).json()) as ArtifactDocumentWriteReceipt
+    const second = (await (await post(app, draft({
+      content: "# second",
+      documentID: first.document.documentID,
+      parentVersionID: first.document.versionID,
+    }))).json()) as ArtifactDocumentWriteReceipt
+    const path = `${PATH}/${first.document.documentID}`
+
+    const head = await get(app, path)
+    expect(head.status).toBe(200)
+    expect(head.headers.get("cache-control")).toBe("no-store")
+    expect(await head.json()).toMatchObject({
+      documentID: first.document.documentID,
+      versionID: second.document.versionID,
+      version: 2,
+      parentVersionID: first.document.versionID,
+      kind: "markdown",
+      title: "Quarterly mail",
+      content: "# second",
+      head: { versionID: second.document.versionID, version: 2 },
+    })
+
+    const named = await get(app, `${path}?version=1`)
+    expect(named.status).toBe(200)
+    expect(await named.json()).toMatchObject({
+      versionID: first.document.versionID,
+      version: 1,
+      content: "# hello",
+      head: { versionID: second.document.versionID, version: 2 },
+    })
+  })
+
+  it("answers fixed 404 errors for an unknown document or version", async () => {
+    const app = harness(await documentDir())
+    const written = (await (await post(app, draft())).json()) as ArtifactDocumentWriteReceipt
+
+    const unknownDocument = await get(app, `${PATH}/123e4567-e89b-12d3-a456-426614174000`)
+    expect(unknownDocument.status).toBe(404)
+    expect(await unknownDocument.json()).toEqual({
+      error: { code: "document_unknown", message: "Document not found" },
+    })
+
+    const malformedDocument = await get(app, `${PATH}/not-a-document`)
+    expect(malformedDocument.status).toBe(404)
+    expect((await malformedDocument.json()).error.code).toBe("document_unknown")
+
+    const unknownVersion = await get(app, `${PATH}/${written.document.documentID}?version=7`)
+    expect(unknownVersion.status).toBe(404)
+    expect(await unknownVersion.json()).toEqual({
+      error: { code: "version_unknown", message: "Version not found" },
+    })
+  })
+
+  it("rejects an invalid version query, a bad token and an unconfigured surface", async () => {
+    const app = harness(await documentDir())
+    const written = (await (await post(app, draft())).json()) as ArtifactDocumentWriteReceipt
+    const path = `${PATH}/${written.document.documentID}`
+    for (const query of ["0", "-1", "abc", "1.5"]) {
+      expect((await get(app, `${path}?version=${query}`)).status).toBe(400)
+    }
+    expect((await get(app, path, `Bearer wrong`)).status).toBe(401)
+    expect((await get(app, path, null)).status).toBe(401)
+
+    const unconfigured = harness(await documentDir(), {
+      env: { ARTIFACT_SIGNING_KEY: undefined },
+    })
+    expect((await get(unconfigured, path)).status).toBe(503)
+  })
+
+  it("refuses a stored blob above the content cap", async () => {
+    const dir = await documentDir()
+    const app = harness(dir)
+    const bytes = Buffer.from("x".repeat(ARTIFACT_MAX_BYTES + 1))
+    const contentID = createHash("sha256").update(bytes).digest("hex")
+    const documentID = "123e4567-e89b-12d3-a456-426614174000"
+    await mkdir(join(dir, contentID), { recursive: true })
+    await writeFile(join(dir, contentID, "artifact.bin"), bytes)
+    await writeFile(join(dir, contentID, "meta.json"), JSON.stringify({
+      title: "Huge",
+      bytes: bytes.byteLength,
+      createdAt: new Date(NOW).toISOString(),
+      mime: "text/plain; charset=utf-8",
+    }))
+    await writeFile(join(dir, contentID, "document.json"), JSON.stringify([
+      {
+        versionID: "123e4567-e89b-12d3-a456-426614174001",
+        documentID,
+        contentID,
+        version: 1,
+        kind: "text",
+        createdAt: new Date(NOW).toISOString(),
+      },
+    ]))
+
+    const response = await get(app, `${PATH}/${documentID}`)
+    expect(response.status).toBe(413)
+    expect((await response.json()).error.code).toBe("payload_too_large")
   })
 })

@@ -2,8 +2,8 @@ import { loadToolEnv } from "./env"
 import { requireMcpHttpToken, serveMcpHttp } from "./http"
 import { serveStdio } from "./mcp"
 import type { ToolCallResult } from "./mcp"
-import { DOCUMENT_TOOL } from "./mcp"
-import { writeDocument } from "./document"
+import { DOCUMENT_READ_TOOL, DOCUMENT_TOOL } from "./mcp"
+import { readDocument, writeDocument } from "./document"
 import { writeApp } from "./tool"
 import type { ToolDeps } from "./tool"
 
@@ -27,6 +27,22 @@ function formatSuccess(receipt: {
 
 function call(deps: ToolDeps) {
   return async (args: unknown, name?: string): Promise<ToolCallResult> => {
+    if (name === DOCUMENT_READ_TOOL.name) {
+      const result = await readDocument(args, deps)
+      if (!result.ok) {
+        return {
+          text: `Document not read. Fix exactly this and retry at most twice: ${result.error}`,
+          isError: true,
+        }
+      }
+      const { title, kind, version, versionID, content, head } = result.value
+      return {
+        text:
+          `Read "${title}" (${kind} version ${version} ${versionID}; ` +
+          `head ${head.version} ${head.versionID}). Source:\n\n${content}`,
+        isError: false,
+      }
+    }
     if (name === DOCUMENT_TOOL.name) {
       const result = await writeDocument(args, deps)
       if (!result.ok) {

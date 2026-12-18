@@ -1,5 +1,8 @@
 import { ARTIFACT_MAX_BYTES } from "@openchat/contracts"
 import { lazy, Suspense, useId, useState, type KeyboardEvent } from "react"
+import { readDraft } from "../chat/drafts"
+import { documentReference, insertDocumentReference } from "../chat/document-ref"
+import { requestComposerText } from "../chat/composerFill"
 import { useI18n, useT } from "../i18n/provider"
 import { DocumentConflict } from "./DocumentConflict"
 import { DocumentVersions } from "./DocumentVersions"
@@ -29,12 +32,21 @@ type EditorTab = "source" | "preview"
  * so the panel shows a read-only notice and never a textarea or a save button.
  * A failed lineage read shows the clicked source read-only for the same reason.
  */
-export function DocumentEditorPanel({ editor }: { editor: DocumentEditor }) {
+export function DocumentEditorPanel({
+  editor,
+  sessionID,
+}: {
+  editor: DocumentEditor
+  /** Owner of the composer draft the revision reference is inserted into. */
+  sessionID: string
+}) {
   const t = useT()
   const { locale } = useI18n()
   const [tab, setTab] = useState<EditorTab>("source")
+  const [instruction, setInstruction] = useState("")
   const sourceID = useId()
   const counterID = useId()
+  const instructionID = useId()
   const sourceTabID = useId()
   const previewTabID = useId()
   const sourcePanelID = useId()
@@ -150,6 +162,29 @@ export function DocumentEditorPanel({ editor }: { editor: DocumentEditor }) {
         ? t("document.unsaved")
         : t("document.upToDate")
 
+  /**
+   * The revision loop's user half: one visible block naming the document and
+   * its head version goes into the composer draft. Nothing is sent, and the
+   * token the agent reads is exactly the text the owner sees.
+   */
+  const askRevision = () => {
+    const target = editor.target
+    if (!target || !head) return
+    const reference = { documentID: target.documentID, version: head.version }
+    const request = t("document.revisionRequest", {
+      title: target.title,
+      reference: documentReference(reference),
+    })
+    const trimmed = instruction.trim()
+    const block = trimmed.length > 0 ? `${request}\n\n${trimmed}` : request
+    const draft = readDraft(sessionID)
+    const next = insertDocumentReference(draft, reference, block)
+    requestComposerText(sessionID, next)
+    // A repeated click on the same reference is a no-op: keep the typed
+    // instruction so it is not silently dropped.
+    if (next !== draft) setInstruction("")
+  }
+
   return (
     <section aria-label={editor.target.title} className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -261,6 +296,34 @@ export function DocumentEditorPanel({ editor }: { editor: DocumentEditor }) {
           {t("document.emptyDraft")}
         </p>
       ) : null}
+
+      <div className="flex flex-col gap-1.5 border-t border-subtle pt-3">
+        <label htmlFor={instructionID} className="text-xs font-medium">
+          {t("document.revisionInstruction")}
+        </label>
+        <div className="flex flex-wrap items-center gap-2">
+          <input
+            id={instructionID}
+            data-testid="document-revision-instruction"
+            value={instruction}
+            onChange={(event) => setInstruction(event.target.value)}
+            className="input input-sm min-w-0 flex-1"
+          />
+          <button
+            type="button"
+            data-testid="document-ask-revision"
+            onClick={askRevision}
+            className="btn btn-ghost btn-sm pointer-coarse:min-h-11"
+          >
+            {t("document.askRevision")}
+          </button>
+        </div>
+        {editor.dirty ? (
+          <p className="text-xs text-muted" data-testid="document-revision-hint">
+            {t("document.revisionSavedOnly")}
+          </p>
+        ) : null}
+      </div>
 
       <DocumentConflict editor={editor} />
 

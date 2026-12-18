@@ -27,7 +27,9 @@ table, conflict rules and test inventory; the routes below keep their old shape.
 The read-only chat parts are in
 [`58-document-artifacts-parts.md`](58-document-artifacts-parts.md), the
 side-panel editor, save-back, versions and conflict UI in
-[`59-document-artifacts-editor.md`](59-document-artifacts-editor.md).
+[`59-document-artifacts-editor.md`](59-document-artifacts-editor.md), and the
+chat revision loop with the agent read tool in
+[`60-document-artifacts-revision.md`](60-document-artifacts-revision.md).
 
 ## What ships
 

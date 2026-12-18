@@ -87,7 +87,7 @@ describe("MCP: server version", () => {
 })
 
 describe("MCP: tools", () => {
-  it("lists both tools with their schemas", async () => {
+  it("lists all three tools with their schemas", async () => {
     const response = await handleRpc(rpc("tools/list"), call)
     const result = (response as { result?: unknown } | null)?.result as {
       tools: Array<typeof ARTIFACT_TOOL>
@@ -95,11 +95,14 @@ describe("MCP: tools", () => {
     expect(result.tools.map((tool) => tool.name)).toEqual([
       "openchat_app_write",
       "openchat_document_write",
+      "openchat_document_read",
     ])
     expect(result.tools[0]?.inputSchema.required).toEqual(["title", "code"])
     expect(result.tools[0]?.description).toContain("retry at most twice")
     expect(result.tools[1]?.inputSchema.required).toEqual(["title", "kind", "content"])
     expect(result.tools[1]?.description).toContain("retry at most twice")
+    expect(result.tools[2]?.inputSchema.required).toEqual(["documentID"])
+    expect(result.tools[2]?.description).toContain("head")
   })
 
   it("passes the tool name to the dispatcher", async () => {

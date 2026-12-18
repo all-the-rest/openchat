@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3678,
-      "reason": "#106 slice B Gmail/Calendar MCP tools adds 56 declared tests over the #89 slice D floor (3622): google-service Gmail/Calendar tool and MCP-server tests, the time helper, the mcp-http path routing, and the server compose/seed pins."
+      "value": 3705,
+      "reason": "#96 slice 4 chat revision loop adds 27 declared tests over the #106 slice B floor (3678): read tool 8, server read route 4, reference helper 10, panel action 3, fake-seed isolation 1, revision E2E 1."
     },
     "ui-review-blockers": {
       "value": 0

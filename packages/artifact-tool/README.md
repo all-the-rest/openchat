@@ -1,10 +1,14 @@
 # @openchat/artifact-tool
 
-The MCP server that writes interactive apps. One tool, `openchat_app_write`:
-it validates one Preact JSX module, compiles it into a self-contained document
-and stores that document through the BFF. See
+The MCP server for OpenChat's artifacts. `openchat_app_write` validates one
+Preact JSX module, compiles it into a self-contained document and stores it
+through the BFF. `openchat_document_write` stores one immutable document
+version, and `openchat_document_read` reads a version's source (the head by
+default) plus the lineage position. See
 [`docs/implementation/09-artifacts.md`](../../docs/implementation/09-artifacts.md)
-for the contract, the validator table and the compiler deviation.
+for the contract, the validator table and the compiler deviation, and
+[`60-document-artifacts-revision.md`](../../docs/implementation/60-document-artifacts-revision.md)
+for the document read tool.
 
 ```
 model ──tools/call──▶ this server ──POST /internal/artifacts──▶ BFF store

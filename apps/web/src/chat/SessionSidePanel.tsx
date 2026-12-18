@@ -108,7 +108,7 @@ export function SessionSidePanelView({ panel }: { panel: SessionSidePanelControl
           </div>
         </div>
       ) : null}
-      <DocumentEditorPanel editor={panel.document} />
+      <DocumentEditorPanel editor={panel.document} sessionID={panel.sessionID} />
     </>
   ) : panel.files.status === "error" ? (
     <div className="flex flex-col items-start gap-2 text-sm text-muted">

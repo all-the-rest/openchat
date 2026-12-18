@@ -1,40 +1,15 @@
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs"
+import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { defineConfig } from "@playwright/test"
 import {
-  E2E_ARTIFACT_CREATED_AT,
   E2E_ARTIFACT_FRAME_ANCESTORS,
   E2E_ARTIFACT_HOST_URL,
-  E2E_ARTIFACT_HTML,
-  E2E_ARTIFACT_ID,
   E2E_ARTIFACT_SIGNING_KEY,
-  E2E_ARTIFACT_TITLE,
   E2E_DOCUMENT_TOKEN,
-  E2E_IMAGE_CREATED_AT,
-  FAKE_DOCUMENT_ARTIFACT_ID,
-  FAKE_DOCUMENT_HTML,
-  FAKE_DOCUMENT_ID,
-  FAKE_DOCUMENT_MESSAGE_ID,
-  FAKE_DOCUMENT_SESSION_ID,
-  FAKE_DOCUMENT_TITLE,
-  FAKE_DOCUMENT_VERSION_ID,
-  FAKE_EDITOR_ARTIFACT_ID,
-  FAKE_EDITOR_DOCUMENT_ID,
-  FAKE_EDITOR_MARKDOWN,
-  FAKE_EDITOR_MESSAGE_ID,
-  FAKE_EDITOR_SESSION_ID,
-  FAKE_EDITOR_TITLE,
-  FAKE_EDITOR_VERSION_ID,
-  E2E_IMAGE_ID,
-  E2E_IMAGE_PNG,
-  E2E_IMAGE_TITLE,
-  E2E_PDF,
-  E2E_PDF_CREATED_AT,
-  E2E_PDF_ID,
-  E2E_PDF_TITLE,
 } from "./e2e/artifact-fixture"
+import { seedArtifactStore } from "./e2e/artifact-store"
 import { CODE_STUB_ORIGIN, CODE_STUB_SECRET } from "./e2e/code-stub"
 import {
   HOST_STATUS_BFF_ORIGIN,
@@ -62,114 +37,10 @@ const WORKSPACE_DIR = mkdtempSync(join(tmpdir(), "openchat-e2e-"))
 // gets a fixed test token and its own throwaway store directory.
 const MEMORY_DATA_DIR = mkdtempSync(join(tmpdir(), "openchat-e2e-memory-"))
 
-// Seed the artifact store before the BFF and host start. Content-addressed like
-// the real store, so `/api/artifacts` lists exactly one deterministic document
-// and the artifact host serves it over a signed URL without any network.
+// Seed the artifact store before the BFF and host start. Content-addressed
+// like the real store; the fixture module owns every deterministic entry.
 const ARTIFACTS_DIR = mkdtempSync(join(tmpdir(), "openchat-e2e-artifacts-"))
-const SEEDED_ARTIFACT_DIR = join(ARTIFACTS_DIR, E2E_ARTIFACT_ID)
-mkdirSync(SEEDED_ARTIFACT_DIR, { recursive: true })
-writeFileSync(join(SEEDED_ARTIFACT_DIR, "index.html"), E2E_ARTIFACT_HTML)
-writeFileSync(
-  join(SEEDED_ARTIFACT_DIR, "meta.json"),
-  JSON.stringify({
-    title: E2E_ARTIFACT_TITLE,
-    bytes: Buffer.byteLength(E2E_ARTIFACT_HTML),
-    createdAt: E2E_ARTIFACT_CREATED_AT,
-  }),
-)
-// One image and one PDF join the document, seeded the same way: id-named
-// directory, exact bytes and a sidecar carrying the sniffed MIME.
-for (const media of [
-  {
-    id: E2E_IMAGE_ID,
-    bytes: E2E_IMAGE_PNG,
-    title: E2E_IMAGE_TITLE,
-    mime: "image/png",
-    createdAt: E2E_IMAGE_CREATED_AT,
-  },
-  {
-    id: E2E_PDF_ID,
-    bytes: E2E_PDF,
-    title: E2E_PDF_TITLE,
-    mime: "application/pdf",
-    createdAt: E2E_PDF_CREATED_AT,
-  },
-]) {
-  const directory = join(ARTIFACTS_DIR, media.id)
-  mkdirSync(directory, { recursive: true })
-  writeFileSync(join(directory, "artifact.bin"), media.bytes)
-  writeFileSync(
-    join(directory, "meta.json"),
-    JSON.stringify({
-      title: media.title,
-      bytes: media.bytes.byteLength,
-      createdAt: media.createdAt,
-      mime: media.mime,
-    }),
-  )
-}
-
-// One read-only document part fixture (#96 slice 2): the fake chat carries the
-// part, and this lineage record makes it durable across a page reload. The
-// bytes are a full static HTML document served by the same artifact host.
-const SEEDED_DOCUMENT_DIR = join(ARTIFACTS_DIR, FAKE_DOCUMENT_ARTIFACT_ID)
-mkdirSync(SEEDED_DOCUMENT_DIR, { recursive: true })
-writeFileSync(join(SEEDED_DOCUMENT_DIR, "index.html"), FAKE_DOCUMENT_HTML)
-writeFileSync(
-  join(SEEDED_DOCUMENT_DIR, "meta.json"),
-  JSON.stringify({
-    title: FAKE_DOCUMENT_TITLE,
-    bytes: Buffer.byteLength(FAKE_DOCUMENT_HTML),
-    createdAt: "2026-12-17T12:00:00.000Z",
-    mime: "text/html; charset=utf-8",
-  }),
-)
-writeFileSync(
-  join(SEEDED_DOCUMENT_DIR, "document.json"),
-  JSON.stringify([
-    {
-      versionID: FAKE_DOCUMENT_VERSION_ID,
-      documentID: FAKE_DOCUMENT_ID,
-      contentID: FAKE_DOCUMENT_ARTIFACT_ID,
-      version: 1,
-      kind: "html-email",
-      sessionID: FAKE_DOCUMENT_SESSION_ID,
-      messageID: FAKE_DOCUMENT_MESSAGE_ID,
-      createdAt: "2026-12-17T12:00:00.000Z",
-    },
-  ]),
-)
-
-// One editable markdown fixture (#96 slice 3) in its own chat: source bytes in
-// `artifact.bin`, one lineage record. The side panel reads and saves against
-// this store, so the editor E2E needs no second stack.
-const SEEDED_EDITOR_DIR = join(ARTIFACTS_DIR, FAKE_EDITOR_ARTIFACT_ID)
-mkdirSync(SEEDED_EDITOR_DIR, { recursive: true })
-writeFileSync(join(SEEDED_EDITOR_DIR, "artifact.bin"), FAKE_EDITOR_MARKDOWN)
-writeFileSync(
-  join(SEEDED_EDITOR_DIR, "meta.json"),
-  JSON.stringify({
-    title: FAKE_EDITOR_TITLE,
-    bytes: Buffer.byteLength(FAKE_EDITOR_MARKDOWN),
-    createdAt: "2026-12-17T12:01:00.000Z",
-    mime: "text/markdown; charset=utf-8",
-  }),
-)
-writeFileSync(
-  join(SEEDED_EDITOR_DIR, "document.json"),
-  JSON.stringify([
-    {
-      versionID: FAKE_EDITOR_VERSION_ID,
-      documentID: FAKE_EDITOR_DOCUMENT_ID,
-      contentID: FAKE_EDITOR_ARTIFACT_ID,
-      version: 1,
-      kind: "markdown",
-      sessionID: FAKE_EDITOR_SESSION_ID,
-      messageID: FAKE_EDITOR_MESSAGE_ID,
-      createdAt: "2026-12-17T12:01:00.000Z",
-    },
-  ]),
-)
+seedArtifactStore(ARTIFACTS_DIR)
 
 const REUSE_EXISTING = !process.env.CI
 

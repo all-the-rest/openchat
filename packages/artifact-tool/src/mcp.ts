@@ -148,7 +148,38 @@ export const DOCUMENT_TOOL = {
   },
 } as const
 
-const TOOL_NAMES: readonly string[] = [ARTIFACT_TOOL.name, DOCUMENT_TOOL.name]
+/**
+ * The third tool reads one stored version so a revision request is answered
+ * from the real source. The composer reference (`@doc:<id>@v<n>`) names both
+ * ids; the answer also names the head for the follow-up write.
+ */
+export const DOCUMENT_READ_TOOL = {
+  name: "openchat_document_read",
+  title: "Read a document version",
+  description: [
+    "Read one stored document version's source: pass `documentID` and optionally `version`.",
+    "The composer reference `@doc:<documentID>@v<version>` maps to these arguments (the `v` number is `version`).",
+    "Without `version` the current head is read; the answer always names the head version id.",
+    "Use it before revising a document the user referenced; base the next write on the head",
+    "(`documentID` + `parentVersionID` = head version id) so a concurrent edit is a conflict, not an overwrite.",
+    "Never guess document text. Returns { documentID, versionID, version, kind, title, content, head }.",
+  ].join(" "),
+  inputSchema: {
+    type: "object",
+    properties: {
+      documentID: { type: "string", description: "Opaque lineage id from a reference or receipt." },
+      version: {
+        type: "integer",
+        minimum: 1,
+        description: "1-based version; omit for the current head.",
+      },
+    },
+    required: ["documentID"],
+    additionalProperties: false,
+  },
+} as const
+
+const TOOL_NAMES: readonly string[] = [ARTIFACT_TOOL.name, DOCUMENT_TOOL.name, DOCUMENT_READ_TOOL.name]
 
 function failure(id: JsonRpcId, code: number, message: string): JsonRpcFailure {
   return { jsonrpc: "2.0", id, error: { code, message } }
@@ -204,7 +235,11 @@ export async function handleRpc(
     case "ping":
       return { jsonrpc: "2.0", id, result: {} }
     case "tools/list":
-      return { jsonrpc: "2.0", id, result: { tools: [ARTIFACT_TOOL, DOCUMENT_TOOL] } }
+      return {
+        jsonrpc: "2.0",
+        id,
+        result: { tools: [ARTIFACT_TOOL, DOCUMENT_TOOL, DOCUMENT_READ_TOOL] },
+      }
     case "tools/call": {
       const name = typeof params.name === "string" ? params.name : ""
       if (!TOOL_NAMES.includes(name)) {
