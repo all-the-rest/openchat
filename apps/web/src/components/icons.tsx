@@ -343,3 +343,57 @@ export function DownloadIcon(props: IconProps) {
     </Icon>
   )
 }
+
+/** Handset: the Companion header's call action (no backend in v1). */
+export function PhoneIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M5 4h3l1.5 4-2 1.5a12 12 0 0 0 5 5L14 12.5 18 14v3a2 2 0 0 1-2 2A14 14 0 0 1 3 6a2 2 0 0 1 2-2Z" />
+    </Icon>
+  )
+}
+
+/** Pulse line: the Companion activity action. */
+export function ActivityIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M3 12h4l2.5-6 4 12 2.5-6h5" />
+    </Icon>
+  )
+}
+
+/** Sliders: customise the Companion. */
+export function SlidersIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 6h9" />
+      <circle cx="16" cy="6" r="3" />
+      <path d="M4 12h3" />
+      <circle cx="10" cy="12" r="3" />
+      <path d="M16 12h4" />
+      <path d="M4 18h11" />
+      <circle cx="18" cy="18" r="3" />
+    </Icon>
+  )
+}
+
+/** Pencil: the small edit affordance on the profile's pet tile. */
+export function PencilIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 20h4l10-10a2.1 2.1 0 0 0-4-4L4 16v4Z" />
+      <path d="m12.5 6.5 5 5" />
+    </Icon>
+  )
+}
+
+/** Globe: the agent's browser row and its open action. */
+export function GlobeIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <circle cx="12" cy="12" r="9" />
+      <path d="M3 12h18" />
+      <path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18Z" />
+    </Icon>
+  )
+}

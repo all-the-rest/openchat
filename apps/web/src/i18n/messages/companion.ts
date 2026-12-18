@@ -109,6 +109,52 @@ export const companion = {
   }),
   "companion.profile.close": msg({ id: "companion.profile.close", message: "Close" }),
 
+  "companion.header.profile": msg({
+    id: "companion.header.profile",
+    message: "Open Companion profile",
+  }),
+  "companion.customise.title": msg({
+    id: "companion.customise.title",
+    message: "Customise companion",
+  }),
+  "companion.header.call": msg({ id: "companion.header.call", message: "Call Companion" }),
+  "companion.header.activity": msg({
+    id: "companion.header.activity",
+    message: "Companion activity",
+  }),
+  "companion.header.more": msg({
+    id: "companion.header.more",
+    message: "More Companion actions",
+  }),
+  "companion.header.menuLabel": msg({
+    id: "companion.header.menuLabel",
+    message: "Companion actions",
+  }),
+  "companion.header.callUnavailable": msg({
+    id: "companion.header.callUnavailable",
+    message: "Calling is not available yet: the host offers no call backend.",
+  }),
+  "companion.header.activityUnavailable": msg({
+    id: "companion.header.activityUnavailable",
+    message: "Activity is not available yet: the activity drawer is a later wave.",
+  }),
+  "companion.header.browser": msg({
+    id: "companion.header.browser",
+    message: "{name}'s browser",
+  }),
+  "companion.header.browserUnavailable": msg({
+    id: "companion.header.browserUnavailable",
+    message: "The browser view is not available yet: the host offers no browser pane.",
+  }),
+  "companion.header.channel": msg({
+    id: "companion.header.channel",
+    message: "Contact through a channel",
+  }),
+  "companion.header.channelUnavailable": msg({
+    id: "companion.header.channelUnavailable",
+    message: "Channel contact is not available in this version.",
+  }),
+
   "companion.delete.title": msg({
     id: "companion.delete.title",
     message: "Delete companion?",

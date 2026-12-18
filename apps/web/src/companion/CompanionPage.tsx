@@ -1,6 +1,7 @@
 import { Link, useParams } from "react-router-dom"
 import { useT } from "../i18n/provider"
 import { ChatPage } from "../pages/ChatPage"
+import { CompanionHeader } from "./CompanionHeader"
 import { useCompanions } from "./useCompanions"
 
 /**
@@ -51,6 +52,13 @@ export function CompanionPage() {
   }
 
   // Externally managed: the host session menu must not act on the Companion's
-  // session behind the BFF record. Lifecycle lives in CompanionProfile.
-  return <ChatPage sessionID={companion.sessionID} sessionActions="companion" />
+  // session behind the BFF record. Lifecycle lives in CompanionProfile, which
+  // the header cluster opens.
+  return (
+    <ChatPage
+      sessionID={companion.sessionID}
+      sessionActions="companion"
+      header={<CompanionHeader companion={companion} />}
+    />
+  )
 }

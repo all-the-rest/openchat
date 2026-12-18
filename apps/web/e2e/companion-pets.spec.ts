@@ -173,3 +173,147 @@ test("the create action seeds the composer and sends nothing", async ({ page }) 
   await expect(page.getByTestId("message-assistant")).toHaveCount(0)
   expect(external).toEqual([])
 })
+
+test("the header never lets the actions overlap the trigger", async ({ page }) => {
+  const external = guardExternalRequests(page)
+  await openApp(page)
+  const name = uniqueCompanionName("Long name")
+  await seedCompanion(page.request, name)
+  await page.reload()
+
+  await companionRow(page, name).click()
+  await expect(page.getByTestId("companion-header")).toBeVisible()
+
+  const header = page.getByTestId("companion-header")
+  const trigger = page.getByTestId("companion-header-profile")
+  const call = page.getByTestId("companion-header-call")
+  for (const width of [320, 390, 768, 1024]) {
+    await page.setViewportSize({ width, height: 800 })
+    // The responsive shell animates the sidebar around the lg breakpoint, so
+    // a single measurement right after the resize can catch a mid-transition
+    // layout - poll until it settles instead.
+    await expect
+      .poll(
+        async () => {
+          const triggerBox = await trigger.boundingBox()
+          const callBox = await call.boundingBox()
+          expect(triggerBox, `trigger box at ${width}px`).not.toBeNull()
+          expect(callBox, `call box at ${width}px`).not.toBeNull()
+          return (triggerBox?.x ?? 0) + (triggerBox?.width ?? 0) - (callBox?.x ?? 0)
+        },
+        { message: `trigger overlaps the actions at ${width}px` },
+      )
+      .toBeLessThanOrEqual(0.5)
+    if (width >= 640) {
+      await expect
+        .poll(
+          async () => {
+            const headerBox = await header.boundingBox()
+            const triggerBox = await trigger.boundingBox()
+            const headerCentre = (headerBox?.x ?? 0) + (headerBox?.width ?? 0) / 2
+            const triggerCentre = (triggerBox?.x ?? 0) + (triggerBox?.width ?? 0) / 2
+            return Math.abs(headerCentre - triggerCentre)
+          },
+          { message: `centred at ${width}px` },
+        )
+        .toBeLessThan(2)
+    }
+  }
+  expect(external).toEqual([])
+})
+
+test("the Companion header opens the profile, explains disabled actions and returns focus", async ({ page }) => {
+  const external = guardExternalRequests(page)
+  await openApp(page)
+  const name = uniqueCompanionName("Header")
+  await seedCompanion(page.request, name)
+  await page.reload()
+
+  await companionRow(page, name).click()
+  await expect(page.getByTestId("companion-header")).toBeVisible()
+
+  const trigger = page.getByTestId("companion-header-profile")
+  // The trigger is centred in the header, independent of the trailing cluster.
+  // Poll: the shell's sidebar transition can still be running after load.
+  await expect
+    .poll(async () => {
+      const headerBox = await page.getByTestId("companion-header").boundingBox()
+      const triggerBox = await trigger.boundingBox()
+      expect(headerBox).not.toBeNull()
+      expect(triggerBox).not.toBeNull()
+      const headerCentre = (headerBox?.x ?? 0) + (headerBox?.width ?? 0) / 2
+      const triggerCentre = (triggerBox?.x ?? 0) + (triggerBox?.width ?? 0) / 2
+      return Math.abs(headerCentre - triggerCentre)
+    })
+    .toBeLessThan(2)
+
+  await trigger.click()
+  await expect(page.getByTestId("companion-profile")).toBeVisible()
+  await page.keyboard.press("Escape")
+  await expect(page.getByTestId("companion-profile")).toHaveCount(0)
+  await expect(trigger).toBeFocused()
+
+  const call = page.getByTestId("companion-header-call")
+  await expect(call).toHaveAttribute("aria-disabled", "true")
+  await expect(call).toHaveAccessibleDescription(
+    "Calling is not available yet: the host offers no call backend.",
+  )
+
+  const more = page.getByTestId("companion-header-more")
+  await more.click()
+  await expect(page.getByTestId("companion-more-menu")).toBeVisible()
+  await expect(page.getByTestId("companion-more-browser")).toContainText(`${name}'s browser`)
+  await page.keyboard.press("Escape")
+  await expect(page.getByTestId("companion-more-menu")).toHaveCount(0)
+  await expect(more).toBeFocused()
+  expect(external).toEqual([])
+})
+
+async function openHeaderProfile(page: Page, name: string): Promise<void> {
+  await companionRow(page, name).click()
+  await expect(page.getByTestId("companion-header")).toBeVisible()
+  await page.getByTestId("companion-header-profile").click()
+  await expect(page.getByTestId("companion-profile")).toBeVisible()
+}
+
+/** The 288 px popover and its pet tile stay on screen at both narrow widths. */
+async function expectProfileContained(page: Page): Promise<void> {
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 800 })
+    await expect(page.getByTestId("companion-profile")).toBeVisible()
+    const box = await page.getByTestId("companion-profile").boundingBox()
+    expect(box, `profile box at ${width}px`).not.toBeNull()
+    expect(box?.x ?? -1, `profile left edge at ${width}px`).toBeGreaterThanOrEqual(0)
+    expect((box?.x ?? 0) + (box?.width ?? 0), `profile right edge at ${width}px`).toBeLessThanOrEqual(width)
+    const pet = await page.getByTestId("companion-profile-pet").boundingBox()
+    expect(pet?.x ?? -1, `pet tile reachable at ${width}px`).toBeGreaterThanOrEqual(0)
+  }
+}
+
+test("the header profile stays inside a narrow viewport", async ({ page }) => {
+  const external = guardExternalRequests(page)
+  await openApp(page)
+  const name = uniqueCompanionName("Narrow")
+  await seedCompanion(page.request, name)
+  await page.reload()
+
+  await openHeaderProfile(page, name)
+  await expectProfileContained(page)
+  expect(external).toEqual([])
+})
+
+test.describe("narrow viewport with a coarse pointer", () => {
+  test.use({ hasTouch: true })
+
+  test("the header profile stays inside a narrow viewport", async ({ page }) => {
+    const external = guardExternalRequests(page)
+    await openApp(page)
+    const name = uniqueCompanionName("Coarse")
+    await seedCompanion(page.request, name)
+    await page.reload()
+
+    await openHeaderProfile(page, name)
+    await expectProfileContained(page)
+    expect(external).toEqual([])
+  })
+})

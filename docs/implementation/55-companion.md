@@ -147,9 +147,8 @@ flat `companion.*` catalogue; compiled catalogs were regenerated with
   same Companion `sessionID` set, using the shared store (no second fetch).
   **Other session pickers (command palette, search sources, `/tasks`
   destinations) still list Companion sessions** until the server tags them.
-- **Profile location:** the lifecycle menu opens from the sidebar row. The
-  Companion header cluster (profile trigger, call/activity/customise/more with
-  disabled controls) is a later wave; no header was faked on the chat route.
+- **Profile location:** the lifecycle menu opens from the sidebar row; wave 4
+  also opens the same profile from the Companion header cluster (see below).
 - **Pet art:** rows and the profile tile render the shipped default sheet
   (`/pets/cat-spritesheet.png`, #89). There is no per-Companion `petID`
   resolution, upload, picker or edit affordance yet.
@@ -191,11 +190,46 @@ to the Companion session's draft and publishes a one-shot fill
 to the existing `Composer.fillRequest`. Nothing is sent; an unmounted composer
 shows the stored draft when it opens.
 
+## Wave 4 - Companion header cluster (#69)
+
+The Companion conversation route now owns its header instead of the generic
+session header. `ChatPage` takes one optional `header` slot; `CompanionPage`
+passes `CompanionHeader`, and ordinary chats keep their existing header. The
+reused chat body is unchanged. On the Companion route the pinned header also
+replaces the files/side-panel toggle, context meter, completion pickers and
+subagent status; those stay on ordinary chats.
+
+- **Centred profile trigger:** pet glyph + truncated display name in the middle
+  seat, opening the shipped `CompanionProfile` (no second popover
+  implementation) with `align="center"` and `headerMode`. `Escape` closes it,
+  focus returns to the trigger, and arrow keys walk its controls. The trigger
+  marker keeps a click on the trigger from closing and immediately reopening.
+- **Four named icon actions** (36 px desktop, 44 px coarse target): call,
+  activity, customise, more. Call and activity have no backend and render
+  `aria-disabled` with an `aria-describedby` explanation instead of hidden or
+  dead-looking controls; they stay focusable so the reason is announced.
+- **Customise** opens the shipped `PetSelectionDialog` - the one customisation
+  surface, now with several triggers.
+- **Activity** is disabled with its reason: the activity drawer is a later wave
+  (#72/#75).
+- **More menu:** open browser (disabled, no browser pane), Companion profile,
+  and pause/resume through the BFF. Restart is omitted per the owner decision
+  (always-on continues automatically); delete stays in the profile
+  confirmation.
+- **Profile popover extras** (header only): call, channel and browser rows,
+  each disabled with its reason and naming the Companion's browser. No
+  last-active line: no backend reports activity time (`updatedAt` is a write
+  time). The pet tile carries the pencil edit badge.
+- **Narrow widths:** at `sm` and up both side seats reserve the action
+  cluster's width, so the trigger is truly centred and the icons cannot
+  overlap it. Below `sm` the trigger takes the first column, truncates, and the
+  actions stay in the second column - at 320 px a centred trigger and four
+  coarse-pointer targets cannot coexist.
+
 ## Explicitly later waves
 
-- Companion header cluster: centred profile trigger, four icon actions with
-  explainable disabled call/customise controls, and the popover from the header.
-- Pet customisation beyond the selection dialog: the header customise button,
+- Pet customisation beyond the selection dialog: the full customisation surface
+  behind the header customise button (which opens the shipped selection dialog),
   the own-pet grid on the settings page and the pet-creation skill (#89 slices
   B/C ship the dialog and `/settings/pets`; the skill is slice D).
 - Always-on auto-resume after an interrupt; deliberate stop still means
