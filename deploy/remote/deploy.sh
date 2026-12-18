@@ -6,16 +6,17 @@
 # run on the target, from the synced release source tree. One run: sync, install
 # the boot unit and mount the size-capped ext4 images (2/4/1 GiB plus the Hans
 # data disk), bootstrap .env once, verify the Hans MCP seed with Hans stopped,
-# build seven images, render the release from THREE compose files
+# build eight images, render the release from THREE compose files
 # (`config --no-interpolate`, no secret in a file), validate and swap, and
 # install the Caddy fragment last: a failed deploy never takes the existing
 # sites down and no certificate is requested for a dead upstream.
 #
-# Hans replaces OpenCode on this path: COMPOSE_PROFILES=hans, the published
-# pinned HANS_IMAGE is pulled (never built), and code-host/toolbox/dind/opencode
-# are parked in compose.yaml for rollback (#67 removes them). There is no
-# --with-dind and no code. origin. Production access is owner-only: this driver
-# is code, never run by an agent or CI.
+# Hans replaces OpenCode on this path: COMPOSE_PROFILES=hans, the derived
+# `openchat-hans` image is built over the pinned Hans release (HANS_IMAGE is
+# only the base override), and code-host/toolbox/dind/opencode are parked in
+# compose.yaml for rollback (#67 removes them). There is no --with-dind and no
+# code. origin. Production access is owner-only: this driver is code, never
+# run by an agent or CI.
 #
 # Every value in a remote command is validated and quoted (ssh-safe.sh). No
 # secret is accepted as an argument or printed: secrets live only in the
@@ -49,6 +50,7 @@ REQUIRED_FILES=(
   deploy/Dockerfile.documents deploy/Dockerfile.artifact-tool
   deploy/Dockerfile.memory-tool deploy/Dockerfile.documents-tool
   deploy/Dockerfile.stt
+  deploy/hans/Dockerfile deploy/hans/constraints.txt deploy/hans/requirements.lock
   deploy/remote/compose.yaml deploy/remote/Caddyfile.openchat
   deploy/remote/mount-disks.sh deploy/remote/env-bootstrap.sh
   deploy/remote/env-value.sh deploy/remote/caddy.sh
@@ -317,8 +319,9 @@ python3 $(shquote "$SRC/deploy/hans/seed-hans-mcp.py") --config $(shquote "$conf
 
 build_images() {
   step "build images on the host"
-  # Hans is the pinned published image: pulled by Compose, never built here.
-  local services="bff artifact-host documents artifact-tool memory-tool documents-tool stt"
+  # Hans is the derived deployment image (issue #97): built here from
+  # deploy/hans/Dockerfile over the pinned base, like every openchat-* image.
+  local services="bff artifact-host documents artifact-tool memory-tool documents-tool stt hans"
   remote_compose build $services
 }
 

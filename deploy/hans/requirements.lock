@@ -1,0 +1,58 @@
+# Full pip closure of the sandboxed Python toolset in the derived Hans image
+# (issue #97). Generated from the built image with
+#   python3 -m pip freeze --path /usr/local/lib/python3.11/dist-packages
+# on Debian bookworm / Python 3.11 and installed with `--no-deps`, so every
+# distribution the imports need must be listed here: a new import without a
+# regenerated lock fails in the sandbox at runtime, not silently at build.
+#
+# Direct intent (with the extras that select the format readers) lives in
+# constraints.txt: markitdown[docx,pptx,pdf], python-docx, openpyxl, pypdf,
+# Pillow. The xlsx extra is deliberately absent: openpyxl is installed
+# directly, while markitdown's xlsx extra would pull pandas (markitdown core
+# already brings magika -> onnxruntime and numpy). soupsieve is a transitive
+# pin held above the DoS-advisory fixes (constraints.txt): keep it when
+# regenerating.
+#
+# Accepted gaps, deliberate for now:
+# - apt packages (python3, python3-pip and their Debian dependencies) are not
+#   pinned; they follow the base image's Debian release;
+# - the Hans base is a tag, not a digest (a digest pin is deferred).
+#
+# Regenerate after changing constraints.txt:
+#   docker build -f deploy/hans/Dockerfile -t openchat-hans .
+#   docker run --rm --entrypoint sh openchat-hans -c \
+#     'python3 -m pip freeze --path /usr/local/lib/python3.11/dist-packages'
+beautifulsoup4==4.15.0
+certifi==2026.11.20
+cffi==2.1.1
+charset-normalizer==3.5.3
+click==8.5.1
+cobble==0.1.4
+cryptography==51.0.1
+defusedxml==0.7.1
+et_xmlfile==2.0.0
+flatbuffers==26.12.11
+idna==3.22
+lxml==6.2.1
+magika==1.0.3
+mammoth==1.13.1
+markdownify==1.2.4
+markitdown==0.1.10
+numpy==2.4.6
+onnxruntime==1.32.0
+openpyxl==3.1.5
+packaging==26.4
+pdfminer.six==20260107
+pdfplumber==0.11.11
+pillow==13.0.0
+protobuf==7.37.0
+pycparser==3.12
+pypdf==7.4.1
+pypdfium2==5.15.2
+python-docx==1.2.0
+python-pptx==1.0.2
+requests==2.34.2
+soupsieve==4.1.5
+typing_extensions==4.16.0
+urllib3==2.8.1
+xlsxwriter==3.3.6

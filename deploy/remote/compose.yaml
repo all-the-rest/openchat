@@ -17,9 +17,9 @@
 #      listener; nothing here publishes to the internet. Only `chat.` and
 #      `artifacts.` are proxied on Hans — there is no code site (issue #66).
 #   2. Every OpenChat image comes from the local build of this source tree
-#      (`openchat-*:${OPENCHAT_TAG}`). Hans itself is the pinned published
-#      image from compose.hans.yaml (`HANS_IMAGE`, `pull_policy: missing`, no
-#      build context) — this file restates it so either overlay review sees it.
+#      (`openchat-*:${OPENCHAT_TAG}`), including the derived Hans deployment
+#      image `openchat-hans` (issue #97: deploy/hans/Dockerfile over the
+#      pinned Hans release; `HANS_IMAGE` there overrides only the base).
 #   3. Storage is bounded. Memory gets a per-service limit that fits beside the
 #      predecessor stack, and the large directories are mounted from ext4
 #      images the deploy script creates, mounts and size-caps (artifacts 2 GiB,
@@ -162,12 +162,11 @@ services:
       backend: {}
 
   hans:
-    # The pinned published image, no build context and `pull_policy: missing`
-    # are declared in compose.hans.yaml and inherited by this three-file
-    # render. They are restated here so a review of this file alone still sees
-    # the pin. Never `latest`, never a local build on the deploy path.
-    image: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.11.1}
-    pull_policy: missing
+    # The derived deployment image (issue #97) is built from
+    # compose.hans.yaml's Dockerfile over the pinned Hans release. The base pin
+    # and build args live there; this restates only the local tag so a review
+    # of this file alone sees no floating or `latest` reference.
+    image: openchat-hans:${OPENCHAT_TAG:-local}
     mem_limit: 2g
     mem_reservation: 512m
     depends_on:

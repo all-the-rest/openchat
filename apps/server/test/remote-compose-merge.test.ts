@@ -25,6 +25,7 @@ interface Mount {
 
 interface Service {
   image?: string
+  build?: { args?: Record<string, string> }
   mem_limit?: string
   volumes?: Mount[]
   networks?: Record<string, unknown>
@@ -98,9 +99,10 @@ const GOOGLE_OPTIONAL = ["google-service"]
 /** Targets whose active storage must come from a loopback ext4 image. */
 const DISK_TARGETS = ["/artifacts", "/workspace", "/workspace/.memory", "/data"]
 
-/** Images that may stay external: the pinned Hans release, the stock gate,
- * dind and the predecessor OpenCode image. Everything else is built here. */
-const UPSTREAM = new Set(["dind", "disks-ready", "hans", "opencode"])
+/** Images that may stay external: the stock gate, dind and the predecessor
+ * OpenCode image. Everything else, including the derived Hans image, is built
+ * here. */
+const UPSTREAM = new Set(["dind", "disks-ready", "opencode"])
 
 describe("merged three-file Hans render", () => {
   it("renders the expected active set and parks the predecessor services", () => {
@@ -238,7 +240,7 @@ describe("merged three-file Hans render", () => {
     }
   })
 
-  it("builds application images here and keeps Hans/gate/dind/upstream external", () => {
+  it("builds application images here and keeps gate/dind/upstream external", () => {
     const fromTree = /^openchat-[a-z-]+:\$\{OPENCHAT_TAG(:-local)?\}$/
     for (const [name, service] of Object.entries(SERVICES)) {
       if (UPSTREAM.has(name)) {
@@ -247,6 +249,11 @@ describe("merged three-file Hans render", () => {
       }
       expect(service.image, `${name} must come from the local build`).toMatch(fromTree)
     }
-    expect(SERVICES.hans?.image).toContain("ghcr.io/all-the-rest/hans:0.11.1")
+    // The derived Hans image is built from the pinned release, never pulled
+    // as the service image: the pin is a build arg of the local build.
+    expect(SERVICES.hans?.image).toBe("openchat-hans:${OPENCHAT_TAG:-local}")
+    expect(SERVICES.hans?.build?.args?.HANS_BASE_IMAGE).toBe(
+      "${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.11.1}",
+    )
   })
 })

@@ -1,10 +1,11 @@
-# 38 — Hans deployment: compose overlay, MCP sidecars, VPS runbook (issues #65/#66/#107)
+# 38 — Hans deployment: compose overlay, MCP sidecars, VPS runbook (issues #65/#66/#97/#107)
 
-**Status:** 2026-12-17. Artifacts for switching a deployment to
+**Status:** 2026-12-18. Artifacts for switching a deployment to
 `BACKEND_MODE=hans` (the adapter is documented in
 [`37-hans-backend.md`](37-hans-backend.md)): the `compose.hans.yaml` overlay,
 HTTP MCP sidecars for the artifact, memory and documents tools, a Hans config
-seed script, and this owner-run runbook.
+seed script, the derived `openchat-hans` deployment image (python3 for the
+sandboxed shell, issue #97), and this owner-run runbook.
 
 **Execution boundary.** No production access exists from agent or CI
 environments, and none is needed: every command below is run by the owner
@@ -17,7 +18,8 @@ the rollback path does not need one either.
 
 | Piece | Path | What it is |
 | --- | --- | --- |
-| Hans overlay | `compose.hans.yaml` | `hans` service + artifact/memory/documents sidecars + `stt` dictation sidecar (profile `hans`), `bff` switched to `BACKEND_MODE=hans`, `code-host` parked |
+| Hans overlay | `compose.hans.yaml` | `hans` service + artifact/memory/documents sidecars + `stt` dictation sidecar (profile `hans`), `bff` switched to `BACKEND_MODE=hans`, `code-host` parked, hardened sidecars (issue #97) |
+| Derived Hans image | `deploy/hans/Dockerfile`, `deploy/hans/requirements.lock`, `deploy/hans/constraints.txt` | `openchat-hans`: the pinned Hans release plus python3 and the locked document toolset for the *sandboxed* shell (issue #97; never an MCP server) |
 | STT sidecar image | `deploy/Dockerfile.stt` | whisper.cpp server built from pinned source with the sha256-verified ggml model baked in (issue #88; contract and sizing in [`03-dictation.md`](03-dictation.md)) |
 | Artifact sidecar image | `deploy/Dockerfile.artifact-tool`, `packages/artifact-tool/src/http.ts` | the artifact MCP tool over stateless HTTP JSON-RPC (shared transport in `packages/mcp-http`) |
 | Memory sidecar image | `deploy/Dockerfile.memory-tool`, `packages/memory-tool/src/http.ts` | the memory MCP tool over the same shared transport |
@@ -46,8 +48,9 @@ the rollback path does not need one either.
 - The **python tool is not registered** on Hans (issue #65 decision): Hans
   MCP servers run outside the per-user sandbox with the server process
   environment, so a stdio python entry would execute model-supplied Python
-  unsandboxed. The agent's own sandboxed `shell` remains the only Python
-  path on this backend. The `documents` service from the base file still
+  unsandboxed. The agent's own sandboxed `shell` is the only Python path on
+  this backend, and the derived `openchat-hans` image (issue #97) supplies
+  `python3` + `markitdown` to it. The `documents` service from the base file still
   runs on `backend` with its own `DOCUMENTS_TOKEN`; the BFF is its only
   caller. The documents sidecar has **no workspace mount and no service
   token**: it forwards a template path and placeholder values, and the BFF
@@ -66,34 +69,110 @@ the rollback path does not need one either.
 - The memory caps follow the sibling pattern (`hans` 2g/512m reservation —
   owner-adjustable; the single binary plus its sandboxed commands share the
   container cgroup).
+- Every sidecar is hardened (issue #97): `cap_drop: [ALL]`, no-new-privileges,
+  Docker's default seccomp profile, read-only rootfs + bounded `/tmp` tmpfs,
+  resource caps, and only the internal network it needs. See "Sidecar
+  hardening" below; the `hans` service is deliberately exempt (the supervisor
+  hands sandbox commands their per-user UIDs).
 
-### Hans image: pinned published image, no local build
+### Hans image: derived `openchat-hans` over the pinned release
 
-Hans v0.11.1 is published at `ghcr.io/all-the-rest/hans:0.11.1`; the
-overlay defaults `HANS_IMAGE` to that pinned reference and deliberately has
-**no `build:`** context, so a deploy cannot silently diverge from the pinned
-release. The pin is always raised to the latest release (owner decision
-2026-12-17): review Hans' config migrations and re-run the adapter follow-ups
-in [`37-hans-backend.md`](37-hans-backend.md) before deploying a bump.
+The `hans` service runs the derived deployment image `openchat-hans` (issue
+#97), built from `deploy/hans/Dockerfile`:
 
+```dockerfile
+ARG HANS_BASE_IMAGE=ghcr.io/all-the-rest/hans:0.11.1
+FROM ${HANS_BASE_IMAGE}
+# … python3 + pip, then the full locked closure with --no-deps …
 ```
-image: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.11.1}
-pull_policy: missing
+
+- **Base pin.** `compose.hans.yaml` passes
+  `HANS_BASE_IMAGE: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.11.1}` to the
+  build, so `HANS_IMAGE` is only a base-image override (for example a local
+  Hans checkout built as `<tag>`), never the service image. The pin is always
+  raised to the latest release (owner decision 2026-12-17): review Hans'
+  config migrations and re-run the adapter follow-ups in
+  [`37-hans-backend.md`](37-hans-backend.md) before deploying a bump. Never
+  point it at `latest` or an invented registry tag;
+  `apps/server/test/hans-image.test.ts` keeps the compose pin, the
+  Dockerfile default and this document equal.
+- **Toolset.** `deploy/hans/constraints.txt` is the direct intent:
+  `markitdown` (docx/pptx/pdf extras), `python-docx`, `openpyxl`, `pypdf` and
+  `Pillow`. `deploy/hans/requirements.lock` is the full pip closure, every
+  distribution `==`, generated from the built image; the Dockerfile installs
+  it with `--no-deps` into the system dist-packages, with no apt package
+  beyond `python3`/`python3-pip`. The set can grow by editing the intent,
+  regenerating the lock and rebuilding. xlsx is deliberately not an extra:
+  `openpyxl` is installed directly, and markitdown's xlsx extra pulls pandas
+  (markitdown core already brings magika → onnxruntime and numpy). Accepted
+  gaps: apt packages are not pinned, and the base is a tag, not a digest.
+- **Sandbox PATH.** The Hans sandbox clears the environment and fixes PATH to
+  the image's system path (whose first entries are `/usr/local/sbin` and
+  `/usr/local/bin`); `/opt` is readable but off PATH. pip's console scripts
+  land in `/usr/local/bin`, and the image adds
+  `/usr/local/bin/python3 -> /usr/bin/python3`, so both `python3` and
+  `markitdown` resolve inside the sandbox. There is deliberately no venv.
+- **Security.** No secrets, no ports, no `USER` change and no runtime
+  network: the image only adds packages. Python stays out of MCP and runs
+  only through the native sandboxed shell (Landlock/seccomp, per-user UID,
+  workspace + tmp, no network by default).
+
+The image is built with the stack and tagged
+`openchat-hans:${OPENCHAT_TAG:-local}`; there is no `pull_policy` for it
+because the service image is local:
+
+```sh
+docker compose --profile hans -f compose.yaml -f compose.hans.yaml build hans
 ```
 
-`pull_policy: missing` pulls the image only when it is absent locally and
-never pulls over a locally present one. **Local-build override:** to run a
-Hans you built yourself, build your own tag from a Hans checkout
-(`docker build -t <tag> ../hans`), set `HANS_IMAGE` to that tag in `.env`,
-and record the Hans commit in your deploy notes. Never point this at
-`latest` or an invented registry URL; the adapter/overlay pair is only
-verified against the pinned release.
+## Sidecar hardening (issue #97)
+
+Every MCP sidecar (`artifact-tool`, `memory-tool`, `documents-tool`, the
+Google service) and the `stt` sidecar runs with:
+
+| Control | Value | Why |
+| --- | --- | --- |
+| Capabilities | `cap_drop: [ALL]`, no `cap_add` | none of them needs a Linux capability: they run as non-root, bind high ports and write only their own volume/tmpfs |
+| Privilege escalation | `no-new-privileges:true` | setuid binaries cannot gain privileges |
+| seccomp | Docker's default runtime profile (no `seccomp=` override anywhere) | the default blocks the dangerous syscall set; an override could only weaken it |
+| Root filesystem | `read_only: true` + a bounded `/tmp` tmpfs (16 MiB; Google and `stt` as documented at their service) | nothing writes to the image |
+| Resources | `mem_limit`, `mem_reservation`, `pids_limit`, `cpus` | bounded blast radius |
+| Network | only the internal network it needs: `sidecars`; `googlenet` + `google-egress` for the Google service; `sttnet` for `stt`. Never `backend`/`edge`, never a published port | reachable only by its intended peers |
+
+The `hans` service is deliberately **not** `cap_drop: [ALL]`: the supervisor
+runs as root to hand every sandbox command its own per-user UID, so it needs
+setuid/setgid/chown. Landlock and seccomp constrain what those commands may
+do. `apps/server/test/hans-sidecar-hardening.test.ts` pins these static facts
+and `apps/server/test/remote-compose-merge.test.ts` the merged render.
+
+## Execution boundaries (issue #97)
+
+Who may execute what. The "never" column is as load-bearing as the allowed
+one.
+
+| Executor | May run | Never | Enforced by |
+| --- | --- | --- | --- |
+| Sandboxed agent shell (Hans) | shell commands as the per-user UID, including `python3`/`markitdown` from the derived image; workspace + `/tmp`; no network by default | another user's tree, the host, or the sidecars; unsandboxed execution | Hans `sandbox` config, `HANS_SANDBOX_RUNTIME=landlock` (compose), `hans sandbox probe` (runbook step 3) |
+| Hans supervisor / MCP client | outbound HTTP to the URL sidecars with their bearer tokens | any stdio MCP server; executing tool code in its own process | `hans.json` seeded URL-only (`deploy/hans/seed-hans-mcp.py`), `apps/server/test/hans-seed-config.test.ts` |
+| Artifact MCP sidecar | `POST /internal/artifacts*` (artifact and document cards) on the BFF with `ARTIFACT_INTERNAL_TOKEN` | the memory/documents routes, the documents service, workspace files | `artifacts-internal.test.ts`, `artifacts-documents-internal.test.ts`, `internal-token-scope.test.ts` |
+| Memory MCP sidecar | `POST /internal/memory` with `MEMORY_INTERNAL_TOKEN` | the artifact/documents routes | `memory-route.test.ts`, `internal-token-scope.test.ts` |
+| Documents MCP sidecar | `POST /internal/documents` with `DOCUMENTS_INTERNAL_TOKEN` | the artifact/memory routes, `DOCUMENTS_TOKEN`, workspace bytes | `documents-internal.test.ts`, `internal-token-scope.test.ts` |
+| Headless documents service | fill/convert work for the BFF, on `backend` (a bridge shared with Hans and the BFF) | serving a caller without `DOCUMENTS_TOKEN`: any `backend` peer can reach the port, but only the BFF holds the token | `compose.yaml` (`documents`, `DOCUMENTS_TOKEN`), `packages/python-tool/test/env-documents.test.ts`, `remote-compose-merge.test.ts` |
+| Google service | HTTPS to Google on `google-egress`; Gmail/Calendar MCP paths with per-path bearers | any other network or peer | `compose.hans.yaml` (`google-service`), `hans-compose.test.ts` |
+| Derived-image Python | only inside the sandboxed-shell row above | MCP registration, unsandboxed execution, network | `apps/server/test/hans-image.test.ts`, `hans-seed-config.test.ts` |
+
+Cross-route token denial is pinned with four equal-length, distinct secrets in
+`apps/server/test/internal-token-scope.test.ts`: the artifact, memory and
+documents MCP tokens are refused on each other's routes, and the documents
+service token opens none of the three MCP routes. The documents MCP token's
+own-route acceptance lives in `documents-internal.test.ts`.
 
 ## Prerequisites (owner to confirm on the host)
 
 - Docker with Compose v2 (`docker compose version`), network access to pull
-  the pinned Hans image, and enough RAM/disk for the stack (a local-build
-  override additionally needs the Hans build's own headroom).
+  the pinned Hans base image and the pinned PyPI packages at build time, and
+  enough RAM/disk for the stack (the derived Hans build additionally needs
+  apt/pip headroom).
 - This repo at the commit you intend to run. (A sibling Hans checkout is
   only needed for the local-build override above.)
 - Landlock available to containers on the host kernel — verified by the
@@ -155,17 +234,17 @@ live in `/data/hans.json` — step 4.
 
 ```sh
 git pull            # record the HEAD you deploy
-docker pull ghcr.io/all-the-rest/hans:0.11.1  # pinned default; skip only under the HANS_IMAGE local-build override
-docker compose --profile hans -f compose.yaml -f compose.hans.yaml build artifact-tool memory-tool documents-tool bff artifact-host stt
+docker compose --profile hans -f compose.yaml -f compose.hans.yaml build hans artifact-tool memory-tool documents-tool bff artifact-host stt
 ```
 
-Hans is pulled, never built by this overlay (`pull_policy: missing` also
-pulls it on `up` when absent); building the sidecars builds only their three
-tool packages plus the shared MCP transport package. The documents wrapper
-also reuses the python tool's validation, template and rendering modules —
-no sandboxed interpreter is installed in the sidecar. Building `stt`
-additionally compiles the pinned whisper.cpp and downloads + sha256-verifies
-the ggml model (a model-pin mismatch fails this build loudly — by design).
+Building `hans` pulls the pinned base image and layers python3 + the pinned
+toolset on it (`deploy/hans/Dockerfile`); building the sidecars builds only
+their three tool packages plus the shared MCP transport package. The
+documents wrapper also reuses the python tool's validation, template and
+rendering modules — no sandboxed interpreter is installed in the sidecar.
+Building `stt` additionally compiles the pinned whisper.cpp and downloads +
+sha256-verifies the ggml model (a model-pin mismatch fails this build loudly
+— by design).
 
 ### 3. First boot: create the Hans config, then prove the sandbox
 
@@ -284,12 +363,17 @@ unset ARTIFACT_MCP_TOKEN MEMORY_MCP_TOKEN DOCUMENTS_MCP_TOKEN GMAIL_MCP_TOKEN CA
 The `--check` run is the post-seed verification step: read-only, it compares
 the exported `.env` tokens and the seed expectations (all five `url` servers
 with matching bearer `auth`, `general`/`build` allowlists with `plan` clean, the
-`openchat` role's grants, **no** `sandbox.sharedFolders`, and config mode
-0600) against `hans.json` and exits non-zero naming each drift — the token
-values themselves are never printed. Re-run it after any manual `hans.json`
-edit or token rotation in `.env` instead of trusting the file by eye. Note
-`--check` is deliberately stricter than the seeder: extra role grants and any
-shared-folder entry (which seeding strips with a warning) count as drift here.
+`openchat` role's grants, **no** `sandbox.sharedFolders`,
+`sandbox.allowNetwork: false` (Hans' own default is true; `true` passes only
+with `HANS_ALLOW_NETWORK=1` exported, and then with a warning), no stdio MCP
+entry, and config mode 0600) against `hans.json` and exits non-zero naming each
+drift — the token values themselves are never printed. Re-run it after any
+manual `hans.json` edit or token rotation in `.env` instead of trusting the
+file by eye. Note `--check` is deliberately stricter than the seeder: extra
+role grants, any shared-folder entry (which seeding strips with a warning), an
+unset `allowNetwork` (Hans' open default), an explicit `true` without the
+`HANS_ALLOW_NETWORK=1` declaration and any stdio server (which seeding
+preserves) count as drift here.
 
 (The `sed` extraction is exact for the `openssl rand -hex 32` values step 1
 tells you to generate — hex only, no quoting or `$` to unescape.)
@@ -301,7 +385,10 @@ as `url` servers with bearer `auth` and `mcp:openchat-*` permissions, allows the
 There is no python server entry, by design. If the config already carries a
 `sandbox.sharedFolders` entry, the seeder removes it and says so: shared
 folders are readable **and writable** by every Hans user with no per-user
-mapping.
+mapping. The seeder also writes `sandbox.allowNetwork: false` when the key is
+absent (Hans' code default is true); an explicit owner value is preserved with
+a warning, and `--check` refuses it unless `HANS_ALLOW_NETWORK=1` is exported
+(then it warns and passes) while an unset key is always drift.
 
 **Upgrade from a pre-#106 stack:** add `GMAIL_MCP_TOKEN` and
 `CALENDAR_MCP_TOKEN` to `.env` (`openssl rand -hex 32` each, distinct), stop
@@ -320,7 +407,12 @@ source (`disks/workspace/chats`) is bound into BFF and Hans at
 `/workspace/chats/<session>/files/...` on both sides. Multi-user layout is
 #94/#99. Never set `sandbox.sharedFolders`, and never use `chmod 0777`: align
 the BFF uid with the Hans per-user uid, or set POSIX ACLs that survive Hans'
-chown of the per-user tree.
+chown of the per-user tree. **Operator override:** if a diagnosed need
+requires sandbox network access, set `sandbox.allowNetwork: true` in
+`hans.json` **and** export `HANS_ALLOW_NETWORK=1` for the `--check`/deploy
+step. The seeder preserves the value with a warning; without the variable
+`--check` fails, with it `--check` warns and passes: the override is always a
+visible decision, never a silent default (an unset key is always drift).
 
 **Live checks the owner must run (cannot be proven from source):**
 1. **Nested mount:** whether the Landlock ruleset actually covers the nested
@@ -439,10 +531,10 @@ driver as before, with these differences:
 - `deploy.sh` exports `COMPOSE_PROFILES=hans` and renders **three** files —
   `compose.yaml`, `compose.hans.yaml` and `deploy/remote/compose.yaml` — with
   `config --no-interpolate` (no secret baked into a release). It builds
-  `bff artifact-host documents artifact-tool memory-tool documents-tool stt`;
-  Hans is the pinned published image (pulled, never built). There is no
-  `--with-dind`, no code-host, no `code.` origin. `--hans-data-size` replaces
-  `--opencode-data-size`.
+  `bff artifact-host documents artifact-tool memory-tool documents-tool stt
+  hans`; the Hans image is the derived `openchat-hans` build over the pinned
+  release (issue #97). There is no `--with-dind`, no code-host, no `code.`
+  origin. `--hans-data-size` replaces `--opencode-data-size`.
 - `mount-disks.sh` creates four loopback disks — artifacts 2 GiB, workspace
   4 GiB, memory 1 GiB and **hans-data** (default 2 GiB) — with the
   `disks-ready` gate and `openchat-guard.sh` markers for all four. dind and
@@ -489,7 +581,7 @@ docker exec caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfi
 Rootless Docker or user-namespace remapping is a precondition: if container
 root maps to host root, **stop** and fix the host before `up`. Never widen
 permissions to work around it. The dry run prints `would: …` for sync, disks,
-`.env`, the Hans seed `--check`, the seven builds, the three-file render,
+`.env`, the Hans seed `--check`, the eight builds, the three-file render,
 `swap.sh`, Caddy and the cache trim, and ends with
 `dry run: nothing was synced, built, started, mounted or reloaded`. Any secret
 argument is a usage error; no value is printed. Record the planned sizes and
@@ -578,17 +670,17 @@ docker compose --profile opencode -f compose.yaml up -d
   and `--restore-check` before trusting it. The archive itself is 0600 and
   must live outside the stack (default `/var/backups/openchat`). Scheduling
   is owner-run; no timer is installed.
-- **Upgrade:** pull this repo (record the HEAD), pull the pinned Hans image
-  (`docker pull ghcr.io/all-the-rest/hans:0.11.1`, or the tag your
-  `HANS_IMAGE` override names — a Hans version bump is an overlay edit to
-  the pin, reviewed like code, and always raises it to the latest release),
-  rebuild the OpenChat images (`build
-  artifact-tool memory-tool documents-tool bff artifact-host stt`), re-render
-  (`config --services`), then
-  `up -d`. Re-run the seed script after a Hans upgrade before starting
-  (idempotent; refreshes entries if the URL/auth shape changed), followed
-  by its `--check` verification. Re-run `hans sandbox probe` after any
-  kernel/Docker upgrade.
+- **Upgrade:** pull this repo (record the HEAD). A Hans version bump is an
+  edit to the base pin in `compose.hans.yaml` **and**
+  `deploy/hans/Dockerfile` (plus this document), reviewed like code and
+  always raising it to the latest release. Note that `HANS_IMAGE` now names
+  the **base** image of the derived build, not the service image. Then
+  rebuild the OpenChat images
+  (`build hans artifact-tool memory-tool documents-tool bff artifact-host
+  stt`), re-render (`config --services`), then `up -d`. Re-run the seed
+  script after a Hans upgrade before starting (idempotent; refreshes entries
+  if the URL/auth shape changed), followed by its `--check` verification.
+  Re-run `hans sandbox probe` after any kernel/Docker upgrade.
 
 ## Troubleshooting
 
@@ -601,6 +693,7 @@ docker compose --profile opencode -f compose.yaml up -d
 | Agent has no artifact/memory/documents tools | Server not allowlisted for the session's agent (`plan` never gets MCP), tools pending-review after a change (admin approves in the Hans inventory/`…/tools/:tool/approve`), or the service user's role lacks the `mcp:openchat-*` permissions (seed not run / role edited away). |
 | Artifact write answers 401/403 from the BFF | Sidecar's `ARTIFACT_INTERNAL_TOKEN` ≠ BFF's. Memory twin: `MEMORY_INTERNAL_TOKEN`. Documents twin: `DOCUMENTS_INTERNAL_TOKEN`; its service-side credential is `DOCUMENTS_TOKEN` and is never in the sidecar. |
 | Documents tool answers 503 | BFF has neither documents token (surface off by design) or only one in production (boot refuses). Fill both `DOCUMENTS_TOKEN` and `DOCUMENTS_INTERNAL_TOKEN` in `.env` and restart the BFF. |
+| `python3`/`markitdown` missing in the agent shell | The derived image was not rebuilt (or `HANS_IMAGE` overrides the base with a non-Debian Hans build): `docker compose … build hans` and check `image: openchat-hans` in `ps`. |
 | Agent cannot write chat files in `/workspace/chats` | Per-user workspace live-check from step 4 first: does the Landlock ruleset cover the nested `chat-files` bind inside the per-user tree, and do the BFF/Hans UIDs (or surviving ACLs after Hans chown) agree? Do not add `sandbox.sharedFolders` or `chmod 777` to work around it. |
 | Chat UI works, model never replies | Provider is `none` (fresh config) or `provider` block is wrong — check `GET /api/me` provider status as admin and the `provider` keys in `hans.json`. |
 | `hans sandbox probe` → `"ok": false` | Kernel/Docker profile blocks Landlock. Stop; fix the host. Production must not fall back to `local` (see step 3). |
@@ -615,9 +708,12 @@ docker compose --profile opencode -f compose.yaml up -d
    python-runtime tools (`docx_from_text`, archives) remain unavailable on
    Hans by design; per-user ownership stays #97 and the editable-documents UI
    stays #96.
-2. **Python tool.** Dropped on Hans (above). Sandboxed `shell` python is
-   the agent's only path; whether the Hans image even ships a Python
-   interpreter for it is owner-to-confirm on the built image.
+2. **Python tool.** Dropped as an MCP tool on Hans (above). The derived
+   `openchat-hans` image now ships `python3` + the document toolset, so the
+   sandboxed `shell` has Python (issue #97). The image build was checked by
+   hand (imports + `markitdown` under a cleared environment); whether the
+   deployed Landlock ruleset lets a sandbox command read those paths is an
+   owner live check on the host, like the workspace checks in step 4.
 3. **Remote overlay rework — resolved (issue #66).** The driver, disks, env
    bootstrap, backup and Caddy fragment now render the Hans stack: three
    compose files, `hans-data` disk, generated `HANS_*`/MCP tokens and a
@@ -626,10 +722,14 @@ docker compose --profile opencode -f compose.yaml up -d
    (`migrate-opencode-data.sh`, `opencode-data-preflight.sh`, `seed-config.sh`)
    stay on disk, deprecated, through the rollback window; #67 deletes them.
    No hand-edited token is needed after bootstrap.
-4. **Published Hans image.** Resolved: the overlay pins
-   `ghcr.io/all-the-rest/hans:0.11.1` by default with no local build context
-   (see "Hans image" above). The pin is always raised to the latest release
-   deliberately, then the adapter pair is re-verified on the host.
+4. **Hans image.** Resolved as the derived `openchat-hans` image over the
+   pinned `ghcr.io/all-the-rest/hans:0.11.1` (see "Hans image" above). The
+   base pin is always raised to the latest release deliberately, then the
+   adapter pair is re-verified on the host. Raise it in every file that names
+   it at once: `compose.hans.yaml`, `deploy/hans/Dockerfile`, docs 37/38,
+   `deploy/env.example`, `.env.example`, and the test constants in
+   `apps/server/test/hans-image.test.ts`, `hans-compose.test.ts` and
+   `remote-compose-merge.test.ts` (those tests fail otherwise).
 5. **Rootless Docker / user namespaces** (container-root ≠ host-root) are a
    documented precondition with a `docker info` check in the VPS runbook step
    0 — fail closed if container root maps to host root. It remains an owner
@@ -647,12 +747,17 @@ docker compose --profile opencode -f compose.yaml up -d
    (`apps/server/test/hans-seed-config.test.ts`: url-only entries, bearer
    auth, allowlists with `plan` stripped, role permissions, 0600 mode,
    idempotent rerun, unknown-key preservation, duplicate-name refusals,
-   shared-folder stripping, token-free drift failures); the overlay's pinned image and
-   internal sidecar network are pinned in
-   `apps/server/test/hans-compose.test.ts` (which also pins the `stt`
-   sidecar's unpublished `sttnet`-only internal shape (members bff+stt) and
-   the Dockerfile↔doc03 model
-   sha256/commit match); a live Hans handshake against the
-   sidecars is an owner-run step-6 check, not CI. The `stt` latency
-   acceptance on the target host is likewise an owner-run check
-   ([`03-dictation.md`](03-dictation.md), "Owner smoke").
+   shared-folder stripping, token-free drift failures, and any stdio MCP
+   server as drift); the derived image (`hans-image.test.ts`: base-pin
+   equality with compose, the full pip lock, `/usr/local/bin` resolution,
+   inherited runtime contract); the overlay's sidecar hardening (derived
+   sidecar set) in `apps/server/test/hans-sidecar-hardening.test.ts`;
+   internal networks and the `stt` sidecar's unpublished `sttnet`-only
+   internal shape (members bff+stt) in `apps/server/test/hans-compose.test.ts`
+   (which also pins the Dockerfile↔doc03 model sha256/commit match);
+   cross-route token scoping in
+   `apps/server/test/internal-token-scope.test.ts`; and the merged
+   three-file render in `apps/server/test/remote-compose-merge.test.ts`. A
+   live Hans handshake against the sidecars is an owner-run step-6 check,
+   not CI. The `stt` latency acceptance on the target host is likewise an
+   owner-run check ([`03-dictation.md`](03-dictation.md), "Owner smoke").

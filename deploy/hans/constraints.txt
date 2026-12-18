@@ -1,0 +1,21 @@
+# Direct intent for the sandboxed Python toolset in the derived Hans image
+# (issue #97): the packages the agent shell is promised, with the extras that
+# select markitdown's format readers. The image installs the full closure from
+# requirements.lock with `--no-deps`; this file stays the readable "what and
+# why", and hans-image.test.ts keeps every pin here equal to its lock entry.
+#
+# xlsx is deliberately not an extra: openpyxl is installed directly for
+# spreadsheet work, while markitdown's xlsx extra pulls pandas (markitdown
+# core already brings magika -> onnxruntime and numpy).
+markitdown[docx,pptx,pdf]==0.1.10
+python-docx==1.2.0
+openpyxl==3.1.5
+pypdf==7.4.1
+Pillow==13.0.0
+# Transitive, pinned for the soupsieve DoS advisories (issue #97 review).
+# 2.10 is affected; GHSA-6655-6qjp-jx7x and GHSA-7g44-g9rc-x53w are fixed in
+# 3.0.2, GHSA-mmhr-3c5m-f64f only in 4.0.0. Every 3.0.2+ release declares
+# Python >=3.11.5 and the Hans base is bookworm's 3.11.2, so the lock install
+# uses --ignore-requires-python (soupsieve is pure Python; the image smoke
+# covers beautifulsoup4/markitdown).
+soupsieve==4.1.5

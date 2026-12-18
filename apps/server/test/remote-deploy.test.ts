@@ -205,9 +205,11 @@ describe("remote overlay", () => {
     expect(gate).toMatch(/disks\/artifacts:\/disks\/artifacts:ro/)
   })
 
-  it("pins the published Hans image and leaves profiles to the deploy script", () => {
-    expect(REMOTE).toContain("${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.11.1}")
-    expect(REMOTE).toContain("pull_policy: missing")
+  it("keeps Hans on the local-build tag and leaves profiles to the deploy script", () => {
+    // The base pin is a build arg in compose.hans.yaml (hans-image.test pins
+    // it); this overlay must not pull the service image over the local build.
+    expect(REMOTE).toContain("image: openchat-hans:${OPENCHAT_TAG:-local}")
+    expect(REMOTE).not.toMatch(/pull_policy|ghcr\.io\/all-the-rest\/hans/)
     expect(REMOTE).not.toMatch(/^\s+profiles:/m)
     expect(DEPLOY).toContain("COMPOSE_PROFILES")
     expect(DEPLOY).toContain("printf 'hans'")

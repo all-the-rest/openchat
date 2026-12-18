@@ -1,17 +1,16 @@
 import { readFileSync } from "node:fs"
-import { join, resolve } from "node:path"
+import { join } from "node:path"
 import { describe, expect, it } from "vitest"
+import { HANS_COMPOSE, ROOT, SERVICES, service, serviceBlocks } from "./hans-compose-fixtures"
 
 /**
  * Static invariants of the Hans compose overlay (`compose.hans.yaml`): the
- * pinned published Hans image with no local build context, and the internal
+ * derived `openchat-hans` build over the pinned release, the internal
  * `sidecars` network that keeps the MCP sidecars off `backend` while Hans
- * keeps provider egress there. Text-level like `deployment.test.ts`; it
- * cannot prove a container starts.
+ * keeps provider egress there, and the documents/Google/STT service shapes.
+ * Text-level like `deployment.test.ts`; it cannot prove a container starts.
  */
 
-const ROOT = resolve(import.meta.dirname, "..", "..", "..")
-const HANS_COMPOSE = readFileSync(join(ROOT, "compose.hans.yaml"), "utf8")
 const ENV_TEMPLATE = readFileSync(join(ROOT, "deploy/env.example"), "utf8")
 const ROOT_ENV_TEMPLATE = readFileSync(join(ROOT, ".env.example"), "utf8")
 const BASE_COMPOSE = readFileSync(join(ROOT, "compose.yaml"), "utf8")
@@ -25,40 +24,6 @@ const DICTATION_DOC = readFileSync(
   "utf8",
 )
 
-/** Compose service blocks, keyed by name, as raw text. */
-function serviceBlocks(source: string): Map<string, string> {
-  const blocks = new Map<string, string[]>()
-  let inServices = false
-  let current: string | undefined
-
-  for (const line of source.split("\n")) {
-    if (/^[A-Za-z]/.test(line)) {
-      inServices = line.startsWith("services:")
-      current = undefined
-      continue
-    }
-    if (!inServices) continue
-    const header = /^ {2}([A-Za-z0-9_-]+):\s*$/.exec(line)
-    const name = header?.[1]
-    if (name !== undefined) {
-      current = name
-      blocks.set(name, [])
-      continue
-    }
-    if (current !== undefined) blocks.get(current)?.push(line)
-  }
-
-  return new Map([...blocks].map(([name, lines]) => [name, lines.join("\n")]))
-}
-
-const SERVICES = serviceBlocks(HANS_COMPOSE)
-
-function service(name: string): string {
-  const block = SERVICES.get(name)
-  if (block === undefined) throw new Error(`compose.hans.yaml has no service ${name}`)
-  return block
-}
-
 const BASE_SERVICES = serviceBlocks(BASE_COMPOSE)
 
 function baseService(name: string): string {
@@ -68,11 +33,18 @@ function baseService(name: string): string {
 }
 
 describe("Hans overlay shape", () => {
-  it("pins the published Hans image with no local build context", () => {
+  it("builds the derived openchat-hans image over the pinned Hans release", () => {
     const hans = service("hans")
-    expect(hans).toContain("image: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.11.1}")
-    expect(hans).not.toMatch(/^ {4}build:/m)
-    expect(hans).toMatch(/^ {4}pull_policy: missing$/m)
+    expect(hans).toMatch(
+      /^ {4}build:\n {6}context: \.\n {6}dockerfile: deploy\/hans\/Dockerfile$/m,
+    )
+    expect(hans).toContain(
+      "HANS_BASE_IMAGE: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.11.1}",
+    )
+    expect(hans).toContain("image: openchat-hans:${OPENCHAT_TAG:-local}")
+    // Never pull the locally built tag (a squatted registry name), always
+    // build; the base image is pulled by the build itself.
+    expect(hans).toMatch(/^ {4}pull_policy: build$/m)
     expect(hans).not.toMatch(/HANS_BUILD_CONTEXT/)
     expect(ENV_TEMPLATE).not.toMatch(/HANS_BUILD_CONTEXT/)
     expect(ROOT_ENV_TEMPLATE).not.toMatch(/HANS_BUILD_CONTEXT/)

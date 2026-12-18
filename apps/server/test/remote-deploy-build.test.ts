@@ -4,10 +4,9 @@ import { describe, expect, it } from "vitest"
 import { ROOT } from "./remote-deploy-fixtures"
 
 /**
- * The deploy driver's build set and its disk hygiene (issue #44/#66): on the
- * Hans path the six OpenChat images plus `stt` are built, Hans itself is a
- * pinned published image (pulled, never built), and the shared BuildKit cache
- * is trimmed after a swap.
+ * The deploy driver's build set and its disk hygiene (issue #44/#66/#97): on
+ * the Hans path the six OpenChat images plus `stt` and the derived `hans`
+ * image are built, and the shared BuildKit cache is trimmed after a swap.
  */
 
 const DEPLOY_SH = join(ROOT, "deploy", "remote", "deploy.sh")
@@ -25,9 +24,9 @@ describe("image build set", () => {
 
     expect(plain.status).toBe(0)
     expect(plain.stdout).toContain(
-      "'build' 'bff' 'artifact-host' 'documents' 'artifact-tool' 'memory-tool' 'documents-tool' 'stt'\n",
+      "'build' 'bff' 'artifact-host' 'documents' 'artifact-tool' 'memory-tool' 'documents-tool' 'stt' 'hans'\n",
     )
-    // The parked predecessor images are not built; Hans is pulled, not built.
+    // The parked predecessor images are not built.
     for (const parked of ["opencode", "code-host", "toolbox", "dind"]) {
       expect(plain.stdout, `${parked} must not be built`).not.toContain(`'build' '${parked}'`)
     }
