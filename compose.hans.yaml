@@ -112,12 +112,16 @@ services:
       GOOGLE_INTERNAL_TOKEN: ${GOOGLE_INTERNAL_TOKEN:-}
     # Unions with the base networks: the BFF also joins the internal
     # `sidecars` network so the sidecars' /internal/* calls reach it
-    # without the sidecars sitting on `backend`, and the internal `sttnet`
-    # network so it alone can reach the dictation sidecar (issue #88).
+    # without the sidecars sitting on `backend`, the internal `sttnet`
+    # network so it alone can reach the dictation sidecar (issue #88), and
+    # the internal `hansedge` segment with a fixed address: Hans trusts the
+    # forwarded-user header only from exactly this peer (issue #99).
     networks:
-      - sidecars
-      - sttnet
-      - googlenet
+      sidecars:
+      sttnet:
+      googlenet:
+      hansedge:
+        ipv4_address: ${HANS_BFF_IP:-172.31.0.2}
 
   code-host:
     profiles:
@@ -199,6 +203,9 @@ services:
       - backend
       - sidecars
       - googlenet
+      # Dedicated BFF<->Hans segment (issue #99): the BFF reaches Hans here
+      # with its static address; no other service joins it.
+      - hansedge
     logging:
       driver: json-file
       options:
@@ -533,6 +540,14 @@ volumes:
   google-data:
 
 networks:
+  # Internal, members bff + hans only (issue #99): Hans accepts the
+  # forwarded-user SSO header only from the BFF's static peer address
+  # (HANS_BFF_IP, see .env / deploy/env.example). No egress, no other member.
+  hansedge:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${HANS_EDGE_SUBNET:-172.31.0.0/24}
   # Internal: no default route, so neither sidecar can egress (its only
   # peer call is the BFF's /internal/* routes) and no `backend`/`edge`
   # member except hans+bff can reach them. Hans keeps egress via `backend`.

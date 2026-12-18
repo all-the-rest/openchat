@@ -70,7 +70,30 @@ describe("Hans overlay shape", () => {
     expect(hans).toMatch(/^\s*- backend$/m)
     expect(hans).toMatch(/^\s*- sidecars$/m)
     // The overlay unions this with the base BFF networks (edge/backend/artifacts).
-    expect(service("bff")).toMatch(/^\s*- sidecars$/m)
+    expect(service("bff")).toMatch(/^ {6}sidecars:$/m)
+  })
+
+  it("gives the BFF a static address on a dedicated internal hansedge segment", () => {
+    // Issue #99: Hans trusts the forwarded-user header only from the BFF's
+    // exact peer address, so the BFF<->Hans segment is private and the BFF
+    // address is fixed while Hans stays unpublished.
+    expect(HANS_COMPOSE).toMatch(
+      /^ {2}hansedge:\n {4}internal: true\n {4}ipam:\n {6}config:\n {8}- subnet: \$\{HANS_EDGE_SUBNET:-172\.31\.0\.0\/24\}$/m,
+    )
+    expect(service("bff")).toMatch(
+      /^ {6}hansedge:\n {8}ipv4_address: \$\{HANS_BFF_IP:-172\.31\.0\.2\}$/m,
+    )
+    expect(service("hans")).toMatch(/^\s*- hansedge$/m)
+    expect(service("hans")).not.toMatch(/^ {4}ports:/m)
+    // Only the BFF and Hans join the trusted segment.
+    const members = [...SERVICES.keys()].filter((name) => service(name).includes("hansedge"))
+    expect(members).toEqual(["bff", "hans"])
+    // The documented trusted-proxy value pairs with the static address; the
+    // deploy reads it from .env, so enabling stays an explicit operator step.
+    expect(ENV_TEMPLATE).toContain("HANS_SSO_TRUSTED_PROXY=172.31.0.2/32")
+    expect(
+      readFileSync(join(ROOT, "deploy/remote/deploy.sh"), "utf8"),
+    ).toContain("HANS_SSO_TRUSTED_PROXY=\\$(sed -n")
   })
 })
 
@@ -158,7 +181,7 @@ describe("Google service shape (issue #106)", () => {
       .map(([name]) => name)
     expect(egressMembers).toEqual(["google-service"])
     const internalMembers = [...SERVICES]
-      .filter(([, block]) => /^\s*- googlenet$/m.test(block))
+      .filter(([, block]) => /^\s*(?:- googlenet|googlenet:)$/m.test(block))
       .map(([name]) => name)
       .sort()
     expect(internalMembers).toEqual(["bff", "google-service", "hans"])
@@ -254,7 +277,7 @@ describe("STT sidecar shape (issue #88)", () => {
         return m?.[1] === undefined ? [] : [m[1]]
       })
     expect(sttNetworks).toEqual(["sttnet"])
-    expect(service("bff")).toMatch(/^\s*- sttnet$/m)
+    expect(service("bff")).toMatch(/^ {6}sttnet:$/m)
     expect(service("hans")).not.toMatch(/^\s*- sttnet$/m)
     // Throwing lookup: a renamed/absent documents block fails here instead
     // of passing vacuously on an empty string.
