@@ -76,7 +76,7 @@ export class HansPhase3Surface extends HansPhase2Surface {
     return getHansGoogleStatus(this.client)
   }
 
-  async googleLoginUrl(): Promise<GoogleLoginUrl> {
+  async googleLoginUrl(_options?: { redirectUri?: string }): Promise<GoogleLoginUrl> {
     return getHansGoogleLoginUrl(this.client)
   }
 

@@ -16,6 +16,10 @@ const ENV_TEMPLATE = readFileSync(join(ROOT, "deploy/env.example"), "utf8")
 const ROOT_ENV_TEMPLATE = readFileSync(join(ROOT, ".env.example"), "utf8")
 const BASE_COMPOSE = readFileSync(join(ROOT, "compose.yaml"), "utf8")
 const STT_DOCKERFILE = readFileSync(join(ROOT, "deploy/Dockerfile.stt"), "utf8")
+const GOOGLE_DOCKERFILE = readFileSync(
+  join(ROOT, "deploy/Dockerfile.google-service"),
+  "utf8",
+)
 const DICTATION_DOC = readFileSync(
   join(ROOT, "docs/implementation/03-dictation.md"),
   "utf8",
@@ -156,6 +160,93 @@ describe("documents MCP sidecar shape (issue #107)", () => {
     expect(baseService("documents")).toMatch(/^ {4}expose:\n {6}- "8099"$/m)
     // The stale "no MCP entry reaches documents" claim is gone.
     expect(HANS_COMPOSE).not.toContain("no MCP entry reaches it on Hans")
+  })
+})
+
+describe("Google service shape (issue #106)", () => {
+  it("runs profile-gated and unpublished on googlenet plus the egress-only google-egress", () => {
+    const google = service("google-service")
+    expect(google).toMatch(/^ {4}profiles:\n {6}- google$/m)
+    expect(google).not.toMatch(/^ {4}ports:/m)
+    // Exact network set, parsed from the block (not just named exclusions).
+    const lines = google.split("\n")
+    const at = lines.findIndex((line) => /^ {4}networks:$/.test(line))
+    expect(at, "google-service declares networks").toBeGreaterThanOrEqual(0)
+    const networks = lines.slice(at + 1).flatMap((line) => {
+      const match = /^ {6}- (\S+)$/.exec(line)
+      return match?.[1] === undefined ? [] : [match[1]]
+    })
+    expect(networks).toEqual(["googlenet", "google-egress"])
+    expect(HANS_COMPOSE).toMatch(/^ {2}googlenet:\n {4}internal: true$/m)
+    // Egress is the exception: non-internal, and only the Google service
+    // joins it. No other service may reach the internet through it.
+    expect(HANS_COMPOSE).not.toMatch(/^ {2}google-egress:\n {4}internal: true$/m)
+    const egressMembers = [...SERVICES]
+      .filter(([, block]) => /^\s*- google-egress$/m.test(block))
+      .map(([name]) => name)
+    expect(egressMembers).toEqual(["google-service"])
+    const internalMembers = [...SERVICES]
+      .filter(([, block]) => /^\s*- googlenet$/m.test(block))
+      .map(([name]) => name)
+      .sort()
+    expect(internalMembers).toEqual(["bff", "google-service", "hans"])
+  })
+
+  it("is the only mounter of the dedicated google-data volume", () => {
+    expect(service("google-service")).toMatch(/^\s*- google-data:\/data$/m)
+    const mounters = [...SERVICES]
+      .filter(([, block]) => /^\s*- google-data:/m.test(block))
+      .map(([name]) => name)
+    expect(mounters).toEqual(["google-service"])
+    expect(HANS_COMPOSE).toMatch(/^ {2}google-data:\s*$/m)
+    expect(service("bff")).not.toContain("google-data")
+    expect(service("hans")).not.toContain("google-data")
+  })
+
+  it("is hardened like its siblings and exposes only the internal API port", () => {
+    const google = service("google-service")
+    expect(google).toMatch(/^ {4}read_only: true$/m)
+    expect(google).toMatch(/^ {6}- \/tmp:size=16m,mode=1777$/m)
+    expect(google).toMatch(/^ {4}security_opt:\n {6}- no-new-privileges:true$/m)
+    expect(google).toMatch(/^ {4}mem_limit: 256m$/m)
+    expect(google).toMatch(/^ {4}mem_reservation: 64m$/m)
+    expect(google).toMatch(/^ {4}cpus: 0\.5$/m)
+    expect(google).toMatch(/^ {4}pids_limit: 128$/m)
+    expect(google).toMatch(/^ {4}expose:\n {6}- "8805"$/m)
+    expect(google).toMatch(/http:\/\/127\.0\.0\.1:8805\/healthz/)
+    // Non-root: the image ends as the unprivileged node user.
+    expect(GOOGLE_DOCKERFILE).toMatch(/^USER node$/m)
+    expect(HANS_COMPOSE).toContain("dockerfile: deploy/Dockerfile.google-service")
+  })
+
+  it("takes every Google secret from the environment, never a literal", () => {
+    const google = service("google-service")
+    for (const key of [
+      "GOOGLE_INTERNAL_TOKEN",
+      "GOOGLE_CLIENT_ID",
+      "GOOGLE_CLIENT_SECRET",
+      "GOOGLE_TOKEN_KEY",
+      "GOOGLE_ALLOWED_ORIGINS",
+    ]) {
+      expect(google, `${key} must be an interpolation`).toContain(`${key}: \${${key}:-}`)
+    }
+    // No `:?` in the block: Compose interpolates every service before profile
+    // selection, so a required Google variable would break `--profile hans`
+    // (and `--profile "*" stop`). The service fails closed at boot instead.
+    expect(google).not.toMatch(/\$\{GOOGLE_[A-Z_]+:\?/)
+    expect(google).toMatch(/GOOGLE_TOKEN_KEY: \$\{GOOGLE_TOKEN_KEY:-\}$/m)
+    expect(google).not.toMatch(/GOOGLE_TOKEN_KEY: [A-Za-z0-9+/=]{20,}/)
+    // The optional client file is forwarded like the pair it replaces.
+    expect(google).toContain("GOOGLE_CLIENT_FILE: ${GOOGLE_CLIENT_FILE:-}")
+    expect(google).toContain("GOOGLE_TOKEN_KEY_FILE: ${GOOGLE_TOKEN_KEY_FILE:-}")
+    // The BFF only routes to the service when both halves are set.
+    expect(service("bff")).toContain("GOOGLE_SERVICE_URL: ${GOOGLE_SERVICE_URL:-}")
+    expect(service("bff")).toContain("GOOGLE_INTERNAL_TOKEN: ${GOOGLE_INTERNAL_TOKEN:-}")
+    // Templates stay empty references.
+    for (const key of ["GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_TOKEN_KEY", "GOOGLE_INTERNAL_TOKEN"]) {
+      expect(ENV_TEMPLATE, `deploy template ${key}`).toMatch(new RegExp(`^${key}=$`, "m"))
+      expect(ROOT_ENV_TEMPLATE, `root template ${key}`).toMatch(new RegExp(`^${key}=$`, "m"))
+    }
   })
 })
 

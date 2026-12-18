@@ -92,6 +92,8 @@ const ACTIVE = [
 ]
 /** Predecessor services parked in `compose.yaml` for rollback (#67 removes). */
 const PARKED = ["code-host", "dind", "opencode", "toolbox"]
+/** Optional Google service: rendered but started only with `--profile google` (#106). */
+const GOOGLE_OPTIONAL = ["google-service"]
 
 /** Targets whose active storage must come from a loopback ext4 image. */
 const DISK_TARGETS = ["/artifacts", "/workspace", "/workspace/.memory", "/data"]
@@ -102,11 +104,13 @@ const UPSTREAM = new Set(["dind", "disks-ready", "hans", "opencode"])
 
 describe("merged three-file Hans render", () => {
   it("renders the expected active set and parks the predecessor services", () => {
-    expect(Object.keys(SERVICES).sort()).toEqual([...ACTIVE, ...PARKED].sort())
+    expect(Object.keys(SERVICES).sort()).toEqual([...ACTIVE, ...PARKED, ...GOOGLE_OPTIONAL].sort())
     // No parked service carries the `hans` profile, so `up` never starts them.
     for (const name of PARKED) {
       expect(SERVICES[name]?.profiles, `${name} must stay parked`).not.toContain("hans")
     }
+    // The Google service needs real credentials, so `hans` alone never starts it.
+    expect(SERVICES["google-service"]?.profiles).toEqual(["google"])
     // The sidecars and stt are profile-gated; hans mode cannot start without
     // the profile (the BFF's depends_on would fail closed).
     for (const name of ["artifact-tool", "memory-tool", "documents-tool", "stt", "hans"]) {
@@ -125,20 +129,22 @@ describe("merged three-file Hans render", () => {
         expect(`${name} ${String(port)}`).toMatch(/^[^ ]+ 127\.0\.0\.1:/)
       }
     }
-    for (const name of ["hans", "artifact-tool", "memory-tool", "documents-tool", "stt"]) {
+    for (const name of ["hans", "artifact-tool", "memory-tool", "documents-tool", "stt", "google-service"]) {
       expect(SERVICES[name]?.ports, `${name} must not publish a port`).toBeUndefined()
     }
   })
 
   it("unions the internal networks onto the BFF and keeps Hans off sttnet", () => {
     const nets = (name: string) => Object.keys(SERVICES[name]?.networks ?? {}).sort()
-    expect(nets("bff")).toEqual(["artifacts", "backend", "edge", "sidecars", "sttnet"])
-    expect(nets("hans")).toEqual(["backend", "sidecars"])
+    expect(nets("bff")).toEqual(["artifacts", "backend", "edge", "googlenet", "sidecars", "sttnet"])
+    expect(nets("hans")).toEqual(["backend", "googlenet", "sidecars"])
     expect(nets("documents")).toEqual(["backend"])
     for (const name of ["artifact-tool", "memory-tool", "documents-tool"]) {
       expect(nets(name)).toEqual(["sidecars"])
     }
     expect(nets("stt")).toEqual(["sttnet"])
+    // The only egress-capable network is joined by the Google service alone.
+    expect(nets("google-service")).toEqual(["google-egress", "googlenet"])
   })
 
   it("limits every service, including one added to the base file later", () => {

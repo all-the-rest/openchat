@@ -99,6 +99,9 @@ jobs:
           # Documents MCP sidecar for the Hans backend (issue #107).
           - image: documents-tool
             dockerfile: deploy/Dockerfile.documents-tool
+          # Google service: OAuth/token plumbing + internal API (issue #106).
+          - image: google-service
+            dockerfile: deploy/Dockerfile.google-service
           # The derived OpenCode image: official 2.3.2 base plus git, ripgrep,
           # the Docker CLI and the artifact tool. Not a republish of upstream.
           - image: opencode

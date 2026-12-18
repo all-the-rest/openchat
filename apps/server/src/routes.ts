@@ -27,6 +27,7 @@ import { registerSessionRoutes } from "./sessions"
 import { registerPromptRoute } from "./prompt-route"
 import { registerAppsRoutes } from "./apps"
 import { registerGoogleRoutes } from "./google"
+import { createGoogleServiceFromEnv } from "./google-service-client"
 import { registerMcpRoutes } from "./mcp-routes"
 import { registerPolicyRoutes } from "./policy-routes"
 import { AppsCache } from "./apps-cache"
@@ -133,6 +134,12 @@ export interface RouteDeps {
   events: import("./events-route").EventSource
   /** Fixed-line audit sink (Google OAuth outcomes carry no content). */
   warn?: (message: string) => void
+  /**
+   * Google connect port override (#106). The default selects the internal
+   * Google service when `GOOGLE_SERVICE_URL` + `GOOGLE_INTERNAL_TOKEN` are
+   * configured, else the backend's own Google surface (fake/Hans).
+   */
+  google?: import("@openchat/opencode").GoogleConnectPort
   /** Push surface: store, VAPID config and the injected sender. */
   push: PushRouteDeps & { sender: PushSender; fakeSender?: FakePushSender }
   /** Companion surface: BFF record store plus the session/schedule port. */
@@ -289,7 +296,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     actionThrottle: deps.appsActionThrottle,
   })
   registerGoogleRoutes(app, {
-    backend: deps.backend,
+    google: deps.google ?? createGoogleServiceFromEnv() ?? deps.backend,
     config: deps.config,
     cache: appsCache,
     warn: deps.warn,

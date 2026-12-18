@@ -54,6 +54,7 @@ folder (plus architecture and features).
 | [`architecture/05-testing.md`](architecture/05-testing.md) | Fake backend, zero-quota tests, E2E |
 | [`architecture/06-code-surface.md`](architecture/06-code-surface.md) | Code host, ticket flow, CSP |
 | [`architecture/07-artifact-runtime.md`](architecture/07-artifact-runtime.md) | Interactive apps: tool, build, shell |
+| [`architecture/09-google.md`](architecture/09-google.md) | Google service: OAuth, token store, trust boundaries, deployment |
 
 ## Other
 
@@ -68,6 +69,7 @@ folder (plus architecture and features).
 | [`research/chatgpt-android-views.md`](research/chatgpt-android-views.md) | Android app views and mobile completeness (OBS-060 … OBS-062) |
 | [`implementation/01-m1-m2.md`](implementation/01-m1-m2.md) | What runs today: API, scenarios, renderers, tests, limits |
 | [`implementation/02-ui-review.md`](implementation/02-ui-review.md) | First visual pass at four breakpoints; findings and coverage |
+| [`implementation/09-google.md`](implementation/09-google.md) | Google connect: port/BFF contract, Google service, operator runbook |
 | [`implementation/14-deployment.md`](implementation/14-deployment.md) | Compose stack, tool runtime, guards, cutover |
 | [`implementation/16-release.md`](implementation/16-release.md) | Version source, changelog, images, release and rollback |
 | [`implementation/37-hans-backend.md`](implementation/37-hans-backend.md) | Hans backend behind `ChatBackend`: endpoint map, normalized events, tracked gaps |

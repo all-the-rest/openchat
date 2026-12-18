@@ -19,12 +19,15 @@ export interface GoogleConnectPort {
    */
   googleStatus(): Promise<GoogleStatus>
   /**
-   * Builds the Google authorization URL host-side (Hans owns `state` + PKCE,
-   * 10-minute single-use; `access_type=offline`, `prompt=consent`). The
-   * browser is redirected to the returned URL verbatim. Throws `unsupported`
-   * where the host has no Google surface.
+   * Builds the Google authorization URL server-side (#106 owns `state` +
+   * PKCE, 10-minute single-use; `access_type=offline`, `prompt=consent`).
+   * `redirectUri` is the BFF callback derived from the request origin; the
+   * service validates it against its allowed origins. Adapters that build the
+   * URL themselves (Hans) accept and ignore it. The browser is redirected to
+   * the returned URL verbatim. Throws `unsupported` where the host has no
+   * Google surface.
    */
-  googleLoginUrl(): Promise<GoogleLoginUrl>
+  googleLoginUrl(options?: { redirectUri?: string }): Promise<GoogleLoginUrl>
   /**
    * Forwards the one-time `{code, state}` pair from the BFF callback to the
    * host, which exchanges it server-side. Tokens never cross this port.

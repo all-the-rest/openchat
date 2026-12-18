@@ -81,6 +81,7 @@ describe("app boundaries", () => {
       "artifact-host",
       "code-host",
       "documents",
+      "google-service",
       "server",
       "web",
     ])

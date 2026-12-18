@@ -119,7 +119,7 @@ export class FakeMcpSurface extends FakeTaskStore {
     return this.google.status()
   }
 
-  async googleLoginUrl(): Promise<GoogleLoginUrl> {
+  async googleLoginUrl(_options?: { redirectUri?: string }): Promise<GoogleLoginUrl> {
     return this.google.loginUrl()
   }
 

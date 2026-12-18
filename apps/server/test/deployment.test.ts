@@ -251,10 +251,21 @@ describe("compose stack boundaries", () => {
     expect(ROOT_ENV_TEMPLATE).toMatch(/^DOCUMENTS_MCP_TOKEN=$/m)
     expect(ROOT_ENV_TEMPLATE).toContain("POST /internal/documents")
   })
+
+  it("keeps the Google service out of the base stack and its secrets as references", () => {
+    // The Google service is an optional Hans-overlay profile, never part of
+    // the default stack, and the templates carry empty references only.
+    expect(COMPOSE).not.toContain("google-service")
+    expect(COMPOSE).not.toContain("google-data")
+    for (const key of ["GOOGLE_CLIENT_SECRET", "GOOGLE_TOKEN_KEY", "GOOGLE_INTERNAL_TOKEN"]) {
+      expect(ENV_TEMPLATE).toMatch(new RegExp(`^${key}=$`, "m"))
+    }
+  })
 })
 
 const REMOTE_COMPOSE = readFileSync(join(ROOT, "deploy/remote/compose.yaml"), "utf8")
 const REMOTE_SERVICES = serviceBlocks(REMOTE_COMPOSE)
+
 
 describe("remote overlay storage", () => {
   function remote(name: string): string {

@@ -88,6 +88,8 @@ export interface AppOptions {
   artifactsStatfs?: ArtifactStatFsFn
   /** Capacity threshold for the artifact write guard; injectable in tests. */
   artifactsFullThreshold?: number
+  /** Google connect port override (#106); defaults to the internal service when configured. */
+  google?: import("@openchat/opencode").GoogleConnectPort
   /** Shared auth settings; the node adapter injects the instance it pre-authenticates with. */
   authSettings?: AuthSettings
   /** Login throttle; injected so the node adapter shares the middleware bucket. */
@@ -315,6 +317,7 @@ export function createApp(options: AppOptions): Hono<AppEnv> & { stop(): void } 
     ledgerError: () => fallback.ledgerError?.() === true,
     events: observer,
     warn,
+    google: options.google,
     push: { store: pushStore, vapid: config, fakeMode: config.BACKEND_MODE === "fake", sender: pushSender, fakeSender },
     companion: { backend, store: companionStore, workspace: config.WORKSPACE_DIR },
     pets: { store: petsStore, maxSheetBytes: config.PETS_MAX_SHEET_BYTES },

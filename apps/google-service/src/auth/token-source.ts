@@ -1,0 +1,145 @@
+import { GOOGLE_MESSAGES, GoogleError } from "../errors"
+import type { Auditor } from "../audit"
+import { GOOGLE_SCOPES, shortScope, type TokenGrant } from "./oauth"
+import type { StoredTokens, TokenStore } from "./token-store"
+
+/**
+ * The token boundary of the Google service (#106, decision 6: no access-token
+ * HTTP route in v1). Every Google API call inside this process asks the
+ * `TokenSource` for a short-lived access token:
+ *
+ * - scope check first: a stored grant that misses one of the three required
+ *   scopes is persisted as `needsAuth` and refused without a network call;
+ * - cached access tokens are reused until `skewMs` before expiry;
+ * - concurrent callers share one refresh (single flight), so a burst never
+ *   burns the refresh grant several times;
+ * - `invalid_grant` (dead/revoked grant) is persisted as `needsAuth`;
+ * - network errors and Google 5xx/429 stay `unavailable` and never persist
+ *   `needsAuth` — a transient outage must not force a reconnect.
+ */
+export interface OAuthRefresher {
+  refresh(refreshToken: string): Promise<TokenGrant>
+}
+
+export interface TokenSourceOptions {
+  store: TokenStore
+  oauth: OAuthRefresher
+  now?: () => number
+  skewMs?: number
+  requiredScopes?: readonly string[]
+  audit?: Auditor
+}
+
+function needsAuth(): GoogleError {
+  return new GoogleError("needs_auth", GOOGLE_MESSAGES.needsAuth)
+}
+
+function unavailable(): GoogleError {
+  return new GoogleError("unavailable", GOOGLE_MESSAGES.unavailable)
+}
+
+export class TokenSource {
+  private readonly store: TokenStore
+  private readonly oauth: OAuthRefresher
+  private readonly now: () => number
+  private readonly skewMs: number
+  private readonly requiredScopes: readonly string[]
+  private readonly audit?: Auditor
+  private inflight: Promise<string> | null = null
+
+  constructor(options: TokenSourceOptions) {
+    this.store = options.store
+    this.oauth = options.oauth
+    this.now = options.now ?? (() => Date.now())
+    this.skewMs = options.skewMs ?? 60_000
+    this.requiredScopes = options.requiredScopes ?? GOOGLE_SCOPES
+    this.audit = options.audit
+  }
+
+  /** True when every required scope is in the stored grant. */
+  scopesCovered(tokens: StoredTokens): boolean {
+    const granted = new Set(tokens.scopes.map(shortScope))
+    return this.requiredScopes.every((scope) => granted.has(shortScope(scope)))
+  }
+
+  private async persistNeedsAuth(): Promise<void> {
+    await this.store.update((current) =>
+      current === null
+        ? null
+        : { ...current, needsAuth: true, accessToken: null, accessExpiresAt: null },
+    )
+  }
+
+  private async requireScopes(tokens: StoredTokens): Promise<void> {
+    if (this.scopesCovered(tokens)) return
+    await this.persistNeedsAuth()
+    this.audit?.("token", "needs_auth")
+    throw needsAuth()
+  }
+
+  private async refresh(tokens: StoredTokens): Promise<string> {
+    const refreshToken = tokens.refreshToken
+    if (refreshToken === null) {
+      await this.persistNeedsAuth()
+      throw needsAuth()
+    }
+    let grant: TokenGrant
+    try {
+      grant = await this.oauth.refresh(refreshToken)
+    } catch (error) {
+      if (error instanceof GoogleError && error.code === "invalid_grant") {
+        await this.persistNeedsAuth()
+        this.audit?.("token", "needs_auth")
+        throw needsAuth()
+      }
+      // Network, timeout, 5xx and anything unexpected: unavailable, and the
+      // stored grant stays untouched so a later attempt can still refresh.
+      this.audit?.("token", "unavailable")
+      if (error instanceof GoogleError && error.code === "unavailable") throw error
+      throw unavailable()
+    }
+    if (grant.scopes.length > 0) {
+      const granted = new Set(grant.scopes.map(shortScope))
+      const missing = this.requiredScopes.some((scope) => !granted.has(shortScope(scope)))
+      if (missing) {
+        await this.persistNeedsAuth()
+        this.audit?.("token", "needs_auth")
+        throw needsAuth()
+      }
+    }
+    const expiresAt = this.now() + grant.expiresInSeconds * 1000
+    await this.store.update((current) => {
+      if (current === null) return null
+      return {
+        ...current,
+        accessToken: grant.accessToken,
+        accessExpiresAt: expiresAt,
+        refreshToken: grant.refreshToken ?? current.refreshToken,
+        scopes: grant.scopes.length > 0 ? grant.scopes : current.scopes,
+        needsAuth: false,
+      }
+    })
+    this.audit?.("token", "refreshed")
+    return grant.accessToken
+  }
+
+  /** One fresh-or-cached access token; throws `needs_auth`/`unavailable`. */
+  async accessToken(): Promise<string> {
+    const tokens = await this.store.load()
+    if (tokens === null || tokens.needsAuth) throw needsAuth()
+    await this.requireScopes(tokens)
+    if (
+      tokens.accessToken !== null &&
+      tokens.accessExpiresAt !== null &&
+      tokens.accessExpiresAt - this.skewMs > this.now()
+    ) {
+      return tokens.accessToken
+    }
+    if (this.inflight !== null) return this.inflight
+    const run = this.refresh(tokens).finally(() => {
+      if (this.inflight === run) this.inflight = null
+    })
+    this.inflight = run
+    return run
+  }
+}

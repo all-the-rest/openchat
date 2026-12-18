@@ -1,0 +1,153 @@
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { randomBytes } from "node:crypto"
+import { afterEach, describe, expect, it } from "vitest"
+import { GOOGLE_SCOPES } from "../src/auth/oauth"
+import { TokenSource, type OAuthRefresher } from "../src/auth/token-source"
+import { TokenStore, type StoredTokens } from "../src/auth/token-store"
+import { GoogleError } from "../src/errors"
+
+const dirs: string[] = []
+afterEach(() => {
+  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
+})
+
+const NOW = 1_700_000_000_000
+
+function stored(overrides: Partial<StoredTokens> = {}): StoredTokens {
+  return {
+    refreshToken: "refresh-1",
+    accessToken: "access-cached",
+    accessExpiresAt: NOW + 10 * 60_000,
+    scopes: [...GOOGLE_SCOPES],
+    account: "owner@example.com",
+    needsAuth: false,
+    updatedAt: 0,
+    ...overrides,
+  }
+}
+
+async function makeSource(
+  seed: StoredTokens,
+  refresher: OAuthRefresher,
+): Promise<{ source: TokenSource; store: TokenStore }> {
+  const dir = mkdtempSync(join(tmpdir(), "google-token-source-"))
+  dirs.push(dir)
+  const store = new TokenStore({ file: join(dir, "tokens.json"), key: randomBytes(32) })
+  await store.save(seed)
+  return {
+    source: new TokenSource({ store, oauth: refresher, now: () => NOW, skewMs: 60_000 }),
+    store,
+  }
+}
+
+function refresher(answer: () => Promise<{
+  accessToken: string
+  refreshToken: string | null
+  expiresInSeconds: number
+  scopes: string[]
+}>): OAuthRefresher & { calls: number } {
+  const stub = {
+    calls: 0,
+    refresh(_token: string) {
+      stub.calls += 1
+      return answer()
+    },
+  }
+  return stub
+}
+
+describe("TokenSource", () => {
+  it("reuses a cached access token outside the skew window", async () => {
+    const oauth = refresher(async () => {
+      throw new Error("must not refresh")
+    })
+    const { source } = await makeSource(stored(), oauth)
+    expect(await source.accessToken()).toBe("access-cached")
+    expect(oauth.calls).toBe(0)
+  })
+
+  it("refreshes inside the skew window and persists the new expiry", async () => {
+    const oauth = refresher(async () => ({
+      accessToken: "access-2",
+      refreshToken: null,
+      expiresInSeconds: 3600,
+      scopes: [...GOOGLE_SCOPES],
+    }))
+    const { source, store } = await makeSource(
+      stored({ accessExpiresAt: NOW + 30_000 }),
+      oauth,
+    )
+    expect(await source.accessToken()).toBe("access-2")
+    expect(oauth.calls).toBe(1)
+    const saved = await store.load()
+    expect(saved?.accessToken).toBe("access-2")
+    expect(saved?.accessExpiresAt).toBe(NOW + 3600_000)
+    expect(saved?.refreshToken).toBe("refresh-1")
+  })
+
+  it("shares one refresh between concurrent callers (single flight)", async () => {
+    let release: (() => void) | undefined
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const oauth = refresher(async () => {
+      await gate
+      return {
+        accessToken: "access-2",
+        refreshToken: null,
+        expiresInSeconds: 3600,
+        scopes: [...GOOGLE_SCOPES],
+      }
+    })
+    const { source } = await makeSource(stored({ accessExpiresAt: NOW }), oauth)
+    const first = source.accessToken()
+    const second = source.accessToken()
+    release?.()
+    expect(await Promise.all([first, second])).toEqual(["access-2", "access-2"])
+    expect(oauth.calls).toBe(1)
+  })
+
+  it("persists needs_auth on invalid_grant", async () => {
+    const oauth = refresher(async () => {
+      throw new GoogleError("invalid_grant", "fixed")
+    })
+    const { source, store } = await makeSource(stored({ accessExpiresAt: NOW }), oauth)
+    await expect(source.accessToken()).rejects.toMatchObject({ code: "needs_auth" })
+    expect((await store.load())?.needsAuth).toBe(true)
+  })
+
+  it("stays unavailable on a network/5xx error without persisting needs_auth", async () => {
+    const oauth = refresher(async () => {
+      throw new GoogleError("unavailable", "fixed")
+    })
+    const { source, store } = await makeSource(stored({ accessExpiresAt: NOW }), oauth)
+    await expect(source.accessToken()).rejects.toMatchObject({ code: "unavailable" })
+    const saved = await store.load()
+    expect(saved?.needsAuth).toBe(false)
+    expect(saved?.refreshToken).toBe("refresh-1")
+  })
+
+  it("refuses a stored grant that misses a required scope without any call", async () => {
+    const oauth = refresher(async () => {
+      throw new Error("must not refresh")
+    })
+    const { source, store } = await makeSource(stored({ scopes: ["gmail.modify"] }), oauth)
+    await expect(source.accessToken()).rejects.toMatchObject({ code: "needs_auth" })
+    expect(oauth.calls).toBe(0)
+    expect((await store.load())?.needsAuth).toBe(true)
+  })
+
+  it("persists needs_auth when the refresh answer narrows the scopes", async () => {
+    const oauth = refresher(async () => ({
+      accessToken: "access-2",
+      refreshToken: null,
+      expiresInSeconds: 3600,
+      scopes: ["https://www.googleapis.com/auth/gmail.modify"],
+    }))
+    const { source, store } = await makeSource(stored({ accessExpiresAt: NOW }), oauth)
+    await expect(source.accessToken()).rejects.toMatchObject({ code: "needs_auth" })
+    expect((await store.load())?.needsAuth).toBe(true)
+  })
+})
