@@ -2,6 +2,10 @@
 
 ## Auth model
 
+> v3.0 direction (ADR 0011, 2026-12-18): multi-user accounts and roles behind
+> the Authentik gate. The bullets below describe the current v2 single-user
+> state until #94 lands.
+
 - Exactly one user.
 - Credentials come from environment variables: `OPENCHAT_USER` (the
   username embedded in the session), `OPENCHAT_PASSWORD` (the single
@@ -30,7 +34,8 @@
 
 ## Settings sections
 
-This is a self-hosted single-user product, not a hosted account. Settings are a
+This is a self-hosted product (single-user in v2; v3.0 adds accounts, #94), not a
+hosted account. Settings are a
 secondary surface, and v1 needs far fewer of them than the reference. Account
 profile, billing, parental controls and usage plans are reference-only and
 **not** requirements. `/apps` already ships (#15; spec 02) as a read-only
@@ -234,8 +239,11 @@ signal). No dead buttons are rendered for either. See
 
 Account profile, display name, email and username, password reset by email,
 plan/billing, parental controls, trust contacts, usage quotas and marketing
-preferences remain out of scope. None of them exists in a single-user
+preferences remain out of scope for v2. None of them exists in a single-user
 self-hosted deployment; rendering them would be decoration without a backend.
+v3.0's account work (#94, ADR 0011) adds email as the login identifier,
+invites and roles - not the reference's billing, parental or marketing
+surfaces.
 
 Bounded parity exceptions (proposed only; see spec 02/06 and the parity notes
 below): the pets management page, cloud-computer grant rows, browser controls
@@ -243,7 +251,7 @@ and plugin/MCP management are observed parity surfaces for their specific
 builder issues **only when the host/backend supports them**. They are not
 claimed to exist today; where the backend is absent they render honest
 `unsupported`/blocked states and no dead controls. The product stays
-single-user and self-hosted. Channel setup (Slack, email, SMS, iOS widgets),
+self-hosted; v2 is single-user, v3.0 adds accounts (#94). Channel setup (Slack, email, SMS, iOS widgets),
 voice calls and third-party branding remain non-goals unless separately
 justified.
 
@@ -288,7 +296,9 @@ avoids reimplementing provider management while keeping one source of truth.
 
 The M1/M2 auth model is one password compared in constant time. The following
 hardening is deliberately deferred to the M7 deployment milestone and is **not
-implemented** today; do not configure these variables yet:
+implemented** today; do not configure these variables yet. v3.0's auth work
+(#94, ADR 0011) supersedes this deferral for the auth items below, so it
+describes the v2 state only:
 
 - A separate username field and hashed credentials (`AUTH_USER`,
   `AUTH_PASSWORD_HASH` with bcrypt/argon2).

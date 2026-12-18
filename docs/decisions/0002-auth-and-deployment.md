@@ -1,6 +1,8 @@
 # ADR 0002 — Auth and Deployment
 
-**Status:** accepted (2026-11-17)
+**Status:** accepted (2026-11-17); the multi-user out-of-scope statement and
+the single-user rationale (no roles, invitations or password reset) are
+superseded by ADR 0011 (2026-12-18)
 **Deciders:** owner, orchestrator
 
 ## Context

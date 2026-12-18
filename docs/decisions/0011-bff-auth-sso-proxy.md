@@ -1,8 +1,11 @@
 # ADR 0011 — BFF-Owned Multi-User Auth with a Trusted SSO Proxy to Hans
 
-**Status:** accepted for v3.0 (owner decision 2026-12-17; design-first)
+**Status:** accepted for v3.0 (owner decision 2026-12-17; design-first; amended
+2026-12-18: the Authentik gate is the v3.0 login path)
 **Deciders:** owner, orchestrator
-**Tracks:** #94 (accounts/roles), #98 (this decision), #99 (Hans SSO-proxy path)
+**Tracks:** #94 (accounts/roles), #98 (this decision), #99 (Hans SSO-proxy
+path), #112 (Authentik gate)
+**Supersedes:** the multi-user out-of-scope statement of ADR 0002
 
 ## Context
 
@@ -10,40 +13,59 @@ OpenChat is single-user today (ADR 0002): one BFF session login, one Hans
 service-user credential held server-side. v3.0 adds accounts, roles and
 per-user isolation (#94). Hans already isolates sandbox commands per user
 (Landlock + dedicated UIDs) and can accept an SSO header from a trusted proxy
-(#99). An external identity provider was evaluated and rejected by the owner
-(Pocket ID is off the table), as was an `code-auth`-style sidecar. The public
-exposure rule is unchanged: only the OpenChat origin is public, authentication
-stays inside the BFF.
+(#99). A new external identity provider was evaluated and rejected by the
+owner (Pocket ID is off the table), as was a `code-auth`-style sidecar;
+reusing the owner's existing Authentik gate is the later option 4. The public
+exposure rule is unchanged: only the OpenChat origin is public. On 2026-12-18
+the owner chose the existing Authentik gate in front of OpenChat as the v3.0
+browser login path (#112): the gate authenticates the browser, and OpenChat
+maps the forwarded identity to a BFF account. Authentik is the owner's central
+IdP infrastructure - not an IdP inside OpenChat, and not a second login form.
 
 ## Options
 
 1. **External IdP** (e.g. Pocket ID) in front of OpenChat and Hans.
    Rejected by the owner: another public auth component and service to run.
+   (2026-12-18: reusing the owner's existing Authentik gate is a different
+   case - see option 4.)
 2. **Per-user Hans Basic credentials** held by the BFF.
    Rejected: the BFF would store every user's Hans password and rotate them;
    no per-user header/SSO path, and Basic stays enabled.
-3. **BFF-owned auth + trusted SSO proxy header to Hans** (chosen).
+3. **BFF-owned auth + trusted SSO proxy header to Hans** (chosen for the
+   BFF-to-Hans hop).
    The BFF authenticates the OpenChat user and asserts that identity to Hans
    over a private network.
+4. **Authentik gate in front, mapped to BFF accounts** (chosen 2026-12-18 for
+   the browser hop). The gate authenticates the browser; the BFF trusts its
+   identity header only from the gate (`AUTH_MODE=header`) and maps it to an
+   account. No second login form, no OpenChat-side IdP. Combined with option 3
+   for the BFF-to-Hans hop.
 
 ## Decision
 
-1. The **BFF is the authentication authority** for OpenChat users: accounts,
-   roles (`super-admin`, `user`), invites, password login (bcrypt), a `0600`
-   JSON store, `sessionEpoch` invalidation and login throttling (#94).
+1. The **BFF owns OpenChat's accounts and sessions**: accounts, roles
+   (`super-admin`, `user`), invites, a `0600` JSON store, `sessionEpoch`
+   invalidation and throttling (#94). In v3.0 the browser identity comes from
+   the Authentik gate (`AUTH_MODE=header`, #112) and is mapped to an account;
+   the BFF trusts that header only from the gate. Password login stays only as
+   the current single-user state until the gate is live - v3.0 plans no second
+   password fallback.
 2. The BFF acts as a **trusted proxy** on the internal `hans-auth` network
    (members: BFF and Hans only) from a **stable IP**. On every request,
-   including SSE streams, it asserts the authenticated OpenChat username in
-   `X-OpenChat-User` (#99). In SSO mode there is **no static Hans service-user
-   credential and no service-user fallback**; Hans users are owner-seeded.
+   including SSE streams, it asserts the BFF user id of the authenticated
+   account in `X-OpenChat-User` (#99). In SSO mode there is **no static Hans
+   service-user credential and no service-user fallback**; Hans users are
+   owner-seeded.
 3. Hans runs with **`allowBasicAuth=false`** behind that trusted header. The
    ingress **strips** `X-OpenChat-User` (and any Hans auth header) from client
    requests; it is never accepted from the public edge.
 4. **Hans users are seeded by the owner** from the runbook, not created by the
    agent at runtime. An existing single-user deployment boots as one
    `super-admin`.
-5. **No external IdP, no `code-auth` sidecar, no public auth component.** SSO
-   via a future IdP can be added behind the BFF later without changing Hans.
+5. **No IdP inside OpenChat, no `code-auth` sidecar, no new public auth
+   component.** The Authentik gate is the owner's existing edge identity
+   source; OpenChat adds no auth surface of its own. The BFF-to-Hans SSO path
+   is independent of the browser hop.
 
 ## Consequences
 
@@ -57,6 +79,56 @@ stays inside the BFF.
 - Hans Basic auth is disabled in SSO mode, so the runbook must verify the
   header path (including SSE) before cutover and keep a rollback to the
   previous release.
-- Invariants, threat-model detail and Option C (BFF-signed assertion / new
-  Hans auth mode) remain deferred; this ADR records the chosen boundary, not
-  the full security proof.
+- v3.0's browser login depends on the Authentik gate being productive (owner
+  infrastructure). Until then the single-user password login remains; the
+  gate must strip any client-supplied identity header and the BFF must trust
+  the header only from the gate's address.
+- Per-user event streams need Hans support for multiple concurrent streams
+  (all-the-rest/hans#109); until then Basic auth remains the rollback.
+
+## Threat model
+
+**Invariants**
+
+1. `X-OpenChat-User` (and any Hans auth header) is accepted only on the
+   BFF-to-Hans hop. The BFF strips or overwrites any inbound `X-OpenChat-User`
+   on all routes, and Caddy refuses `/internal/*` at the edge.
+2. The BFF trusts the browser identity only as delivered by its reverse proxy
+   (Caddy): the Authentik outpost is a forward-auth subrequest and does not
+   rewrite the main request, and Caddy strips client-supplied identity
+   headers. Whether Caddy and the BFF also share a gate secret is an open
+   #112 decision.
+3. Every BFF store row carries an owner; a request can read or write only rows
+   of its own account, and role checks gate admin routes.
+4. In SSO mode no static Hans service-user credential exists; Hans runs with
+   `allowBasicAuth=false` and `trustedProxies` is exactly the BFF's static
+   `/32`.
+5. The `hans-auth` network is internal-only with exactly the BFF and Hans as
+   members.
+6. A missing or unparseable identity fails closed (401/403), never as an
+   anonymous or default user. Cookies are `HttpOnly`, `SameSite=Lax`, signed
+   and `Secure` in production over HTTPS.
+7. Secrets (session secret, Hans admin password, internal tokens) live in
+   `0600` files or the environment - never in the client, argv or logs.
+
+**Threats and mitigations**
+
+| Threat | Mitigation |
+| --- | --- |
+| Forged identity header from the browser | Caddy strips client-supplied identity headers and is the BFF's only peer; the BFF overwrites `X-OpenChat-User` |
+| Stolen session cookie | `sessionEpoch` revocation, TTL, logout, per-session records; gate/outpost session invalidation is #112 decision 6 (open) |
+| Cross-user data access | Owner checks in every store plus a two-user E2E |
+| Cross-user event leakage | Per-session stream connection once Hans supports multiple streams (hans#109; spike first) |
+| Replayed Hans assertion | Private network and header stripping; no assertion leaves the host |
+| MCP abuse or sidecar compromise | URL-only sidecars, no stdio, scoped internal tokens, principal enforcement (#97) |
+| Gate outage or bypass | Fail closed; the BFF is reachable only through the gate. Whether the health probe stays reachable is an open #112 decision |
+| Mixed deployment during rollout or rollback | One documented cutover order; roll back to the previous release image; the BFF fails closed on an unexpected identity mode |
+| Secret leakage | Owner-run seeds, no secrets in argv or logs |
+
+**Residual risk:** a BFF compromise is an all-user compromise - it holds every
+session and the Hans proxy identity.
+
+**Deferred:** Option C (BFF-signed assertion, new Hans auth mode), to revisit
+when the BFF and Hans no longer share a trusted host or network, or when Hans
+adds a signed-assertion mode; and Hans-native multi-stream support
+(all-the-rest/hans#109).
