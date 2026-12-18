@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3783,
-      "reason": "#96 slice 5 email host card adds 31 declared tests over the #106 slice C floor (3752): email-document parsing/rebuild 18 (incl. the title-terminator and entity round trips), email editor 11, fake-seed isolation +1, email E2E +2, minus the removed html-email refusal test."
+      "value": 3800,
+      "reason": "#97 execution boundaries add 17 declared tests over the #96 slice 5 floor (3798): derived openchat-hans image contract, sidecar hardening invariants, internal token scope and sandbox seed checks."
     },
     "ui-review-blockers": {
       "value": 0

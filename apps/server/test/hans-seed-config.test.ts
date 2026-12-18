@@ -77,7 +77,7 @@ interface SeededConfig {
   users?: unknown
   provider?: Record<string, unknown>
   customTop?: unknown
-  sandbox?: { sharedFolders?: string[] }
+  sandbox?: { sharedFolders?: string[]; allowNetwork?: boolean }
   roles?: Record<string, string[]>
   mcp: {
     servers: Record<string, unknown>[]
@@ -118,8 +118,10 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
     expect(config.customTop).toEqual({ keep: true })
     expect(config.provider?.customProviderKey).toBe("keep-me")
     expect(config.users).toEqual([{ username: "admin", role: "admin" }])
-    // Per-user workspaces only: no shared folder survives seeding.
+    // Per-user workspaces only: no shared folder survives seeding; the sandbox
+    // network is turned off because the key was absent (Hans defaults to on).
     expect(config.sandbox?.sharedFolders).toBeUndefined()
+    expect(config.sandbox?.allowNetwork).toBe(false)
 
     for (const server of config.mcp.servers) {
       expect(server).not.toHaveProperty("command")
@@ -163,6 +165,33 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
     expect(rerun.status, rerun.stderr).toBe(0)
     expect(rerun.stdout).toContain("kept")
     expect(readFileSync(file, "utf8")).toBe(once)
+  })
+
+  it("registers no python or headless-documents MCP server and no stdio entry", () => {
+    const dir = temp("openchat-hans-seed-invariants-")
+    const file = writeConfig(dir, { users: [{ username: "admin", role: "admin" }] })
+    expect(seed(["--config", file]).status).toBe(0)
+    const config = JSON.parse(readFileSync(file, "utf8")) as SeededConfig
+
+    // Exactly the five url-only HTTP entries: no command/args/env anywhere.
+    expect(config.mcp.servers.map((server) => server.name).sort()).toEqual([...NAMES].sort())
+    for (const server of config.mcp.servers) {
+      expect(server).not.toHaveProperty("command")
+      expect(server).not.toHaveProperty("args")
+      expect(server).not.toHaveProperty("env")
+      expect(String(server.url)).toMatch(/^http:\/\//)
+    }
+    // Python never becomes an MCP server; the only documents entry is the
+    // hardened URL sidecar, never the headless documents service (8099).
+    const registrations = config.mcp.servers.map(
+      (server) => `${String(server.name)} ${String(server.url)}`,
+    )
+    expect(registrations.filter((entry) => /python/i.test(entry))).toEqual([])
+    expect(registrations.filter((entry) => /documents:\d+/.test(entry))).toEqual([])
+    expect(config.mcp.servers.find((server) => server.name === "openchat-documents")?.url).toBe(
+      "http://documents-tool:8803/mcp",
+    )
+    expect(config.roles?.openchat).not.toContain("mcp:python")
   })
 
   it("refuses duplicate server names without writing", () => {
@@ -321,6 +350,20 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
     expect(authResult.stderr).toContain(
       "mcp server openchat-artifacts auth carries unexpected key(s): type",
     )
+    restore()
+
+    // An operator-added stdio server (e.g. python) is drift even though the
+    // seeder deliberately preserves unknown entries: Hans runs MCP servers
+    // outside the per-user sandbox, so stdio means unsandboxed code execution.
+    const stdioDrift = JSON.parse(good) as SeededConfig
+    stdioDrift.mcp.servers.push({ name: "python", command: "python3", args: ["-m", "mcp"] })
+    // No `name`: the scan must still see a bare stdio entry.
+    stdioDrift.mcp.servers.push({ command: "python3" })
+    writeFileSync(file, `${JSON.stringify(stdioDrift, null, 2)}\n`)
+    const stdioResult = driftCheck()
+    expect(stdioResult.status).not.toBe(0)
+    expect(stdioResult.stderr).toContain("mcp server python carries stdio command/args")
+    expect(stdioResult.stderr).toContain("mcp server <unnamed> carries stdio command")
     restore()
 
     // Role grant for documents removed.

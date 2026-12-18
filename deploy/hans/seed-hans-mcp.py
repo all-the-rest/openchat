@@ -18,7 +18,11 @@ tree and are bound at `/workspace/chats/<session>/files/...` in both the BFF
 and Hans. This seeder deliberately does **not** set `sandbox.sharedFolders`:
 those are readable/writable by every Hans user with no per-user mapping.
 `--check` reports a non-empty `sandbox.sharedFolders` as drift so a shared
-folder can never be added silently.
+folder can never be added silently. The sandbox network is turned off
+(`sandbox.allowNetwork: false`) when the key is absent: Hans' code default is
+`true`, so an explicit owner override is preserved by the seeder, and
+`--check` refuses it unless `HANS_ALLOW_NETWORK=1` is set (then it warns and
+passes). An unset key or a non-boolean value is always drift.
 
 Tokens come from `ARTIFACT_MCP_TOKEN`, `MEMORY_MCP_TOKEN`,
 `DOCUMENTS_MCP_TOKEN`, `GMAIL_MCP_TOKEN` and `CALENDAR_MCP_TOKEN` and are
@@ -31,10 +35,14 @@ Usage:
   seed-hans-mcp.py --config /path/to/hans.json --check
 
 `--check` is read-only and compares the environment tokens and seed
-expectations (servers, allowlists, role grants, no shared folders, mode)
-against the config, exiting non-zero on drift. It is stricter than seeding:
-extra role grants, which the seeder preserves with a warning, count as drift.
-Messages name servers/keys/env vars only — token values are never printed.
+expectations (servers, allowlists, role grants, no shared folders, sandbox
+network off unless `HANS_ALLOW_NETWORK=1`, mode) against the config, exiting
+non-zero on drift. It is stricter than seeding:
+extra role grants, which the seeder preserves with a warning, count as drift,
+and so does any other stdio MCP entry (`command`/`args`): Hans runs MCP
+servers outside the per-user sandbox, so a stdio server is unsandboxed code
+execution no matter who added it. Messages name servers/keys/env vars only —
+token values are never printed.
 """
 
 import argparse
@@ -222,10 +230,30 @@ def seed(config: dict, tokens: dict[str, str]) -> bool:
     if ensure_list(roles, ROLE, intended):
         changed = True
 
+    # Sandbox network: Hans' code default is allowNetwork=true (its owner
+    # decision, not ours). The OpenChat stack keeps the sandbox offline unless
+    # the owner opts in explicitly; an explicit value is preserved, never
+    # flipped here, and --check reports anything but false.
+    sandbox = config.get("sandbox")
+    if sandbox is None:
+        sandbox = {}
+        config["sandbox"] = sandbox
+        changed = True
+    if not isinstance(sandbox, dict):
+        die("config key 'sandbox' is not an object; refusing to guess")
+    if "allowNetwork" not in sandbox:
+        sandbox["allowNetwork"] = False
+        changed = True
+    elif sandbox["allowNetwork"] is not False:
+        print(
+            "warning: sandbox.allowNetwork is not false; keeping the owner's value "
+            "(--check fails unless HANS_ALLOW_NETWORK=1)",
+            file=sys.stderr,
+        )
+
     # Per-user workspaces only: a shared folder would be rw for every Hans
     # user. Strip it from the config and say so; never add one here.
-    sandbox = config.get("sandbox")
-    if isinstance(sandbox, dict) and sandbox.get("sharedFolders"):
+    if sandbox.get("sharedFolders"):
         removed = sandbox.pop("sharedFolders")
         changed = True
         print(
@@ -288,6 +316,22 @@ def check(config: dict, tokens: dict[str, str], config_path: str) -> list[str]:
         elif auth.get("value") != tokens[spec["token_env"]]:
             problems.append(f"mcp server {spec['name']} auth token does not match {spec['token_env']}")
 
+    # Any stdio entry is drift, including an operator-added one the seeder
+    # deliberately preserves: Hans runs MCP servers outside the sandbox.
+    seeded_names = {spec["name"] for spec in SERVERS}
+    for entry in servers:
+        if not isinstance(entry, dict):
+            continue
+        raw_name = entry.get("name")
+        name = raw_name if isinstance(raw_name, str) else "<unnamed>"
+        if name in seeded_names:
+            continue  # reported above with the seeded-server wording
+        stdio = [key for key in ("command", "args") if key in entry]
+        if stdio:
+            problems.append(
+                f"mcp server {name} carries stdio {'/'.join(stdio)}; Hans MCP servers must be url-only"
+            )
+
     agents = mcp.get("agents") if isinstance(mcp, dict) else None
     if not isinstance(agents, dict):
         problems.append("config key 'mcp.agents' is missing or not an object")
@@ -325,9 +369,35 @@ def check(config: dict, tokens: dict[str, str], config_path: str) -> list[str]:
             )
 
     sandbox = config.get("sandbox")
-    shared = sandbox.get("sharedFolders") if isinstance(sandbox, dict) else None
+    if not isinstance(sandbox, dict):
+        problems.append("config key 'sandbox' is missing or not an object")
+        sandbox = {}
+    shared = sandbox.get("sharedFolders")
     if shared:
         problems.append("sandbox.sharedFolders is set; per-user workspaces only")
+    # Hans defaults this to true: an unset key is as open as an explicit true.
+    # An explicit `true` is a visible owner decision (the seeder warns on it),
+    # not drift; an unset key or a non-boolean value is.
+    if "allowNetwork" not in sandbox:
+        problems.append("sandbox.allowNetwork is unset; Hans defaults to true, expected false")
+    elif sandbox["allowNetwork"] is True:
+        if os.environ.get("HANS_ALLOW_NETWORK") == "1":
+            print(
+                "warning: sandbox.allowNetwork is true and HANS_ALLOW_NETWORK=1; "
+                "the sandbox shell has outbound network access",
+                file=sys.stderr,
+            )
+        else:
+            problems.append(
+                "sandbox.allowNetwork is true; declare the override with "
+                "HANS_ALLOW_NETWORK=1 or set it to false"
+            )
+    elif sandbox["allowNetwork"] is not False:
+        problems.append(
+            "sandbox.allowNetwork is "
+            + json.dumps(sandbox["allowNetwork"])
+            + "; expected a boolean"
+        )
     return problems
 
 

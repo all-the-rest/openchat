@@ -45,19 +45,28 @@
 #      port. It serves the internal API on 8805 and the Gmail/Calendar MCP
 #      paths on 8806. Enable it with `--profile hans --profile google` when
 #      real Google credentials exist.
+#   7. Every sidecar is hardened (issue #97): `cap_drop: [ALL]`,
+#      no-new-privileges, Docker's default seccomp profile (never a
+#      `seccomp=unconfined` override), a read-only rootfs with a bounded /tmp
+#      tmpfs, and mem/pids/CPU caps. None publishes a port or joins
+#      `backend`/`edge`; the Google service is the only sidecar with an
+#      egress network (google-egress, for Google HTTPS). The `hans` service is
+#      NOT capped this way: it stays root to hand sandbox commands per-user
+#      UIDs, and Landlock/seccomp constrain what those commands may do.
 #
-# Hans image: the pinned published image `ghcr.io/all-the-rest/hans:0.11.1`
-# is the default, with `pull_policy: missing` so Compose pulls it only when
-# absent locally and never over a local image. Hans changes fast: always
-# raise this pin to the latest release when touching the overlay (owner
-# decision 2026-12-17), review Hans' config migrations and re-run the
-# adapter follow-ups documented in docs/implementation/37-hans-backend.md.
-# There is deliberately no `build:` context: deploys cannot silently
-# diverge from the pinned release. To run a locally built Hans instead,
-# build your own tag from a Hans checkout (`docker build -t <tag> ../hans`)
-# and set HANS_IMAGE to that tag. Never point this at `latest`, an invented
-# registry tag, or a floating local build you have not recorded; the
-# adapter/overlay pair is verified against the pinned release.
+# Hans image: `openchat-hans` is a derived deployment image (issue #97).
+# deploy/hans/Dockerfile builds FROM the pinned Hans release
+# `ghcr.io/all-the-rest/hans:0.11.1` and adds python3 plus a curated
+# document toolset for the *sandboxed* agent shell; python is never an MCP
+# server. HANS_IMAGE is the base-image override, defaulting to that pin.
+# Hans changes fast: always raise this pin to the latest release when
+# touching the overlay (owner decision 2026-12-17), review Hans' config
+# migrations and re-run the adapter follow-ups documented in
+# docs/implementation/37-hans-backend.md. To build against a locally built
+# Hans, build your own tag from a Hans checkout (`docker build -t <tag>
+# ../hans`) and set HANS_IMAGE to it. Never point this at `latest`, an
+# invented registry tag, or a floating local build you have not recorded;
+# the adapter/overlay pair is verified against the pinned release.
 #
 # The supervisor runs as root inside the container so sandbox commands get
 # dedicated per-user UIDs (the Hans image contract); Landlock still applies.
@@ -114,9 +123,20 @@ services:
   hans:
     profiles:
       - hans
-    image: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.11.1}
-    # Explicit: pull only when absent locally, never over a local override.
-    pull_policy: missing
+    # Derived deployment image (issue #97): python3 + the curated document
+    # toolset over the pinned Hans release, for the sandboxed agent shell.
+    # HANS_IMAGE overrides only the BASE image; the pin default lives here
+    # and in the Dockerfile, kept equal by hans-image.test.ts.
+    build:
+      context: .
+      dockerfile: deploy/hans/Dockerfile
+      args:
+        HANS_BASE_IMAGE: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.11.1}
+    image: openchat-hans:${OPENCHAT_TAG:-local}
+    # Never pull the local tag: a fresh host would otherwise try the registry
+    # first (the name is squattable on Docker Hub) before building. `build`
+    # makes Compose build this image instead of pulling it.
+    pull_policy: build
     restart: unless-stopped
     mem_limit: 2g
     mem_reservation: 512m
@@ -195,6 +215,8 @@ services:
       - /tmp:size=16m,mode=1777
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     mem_limit: 256m
     mem_reservation: 64m
     cpus: 0.5
@@ -242,6 +264,8 @@ services:
       - /tmp:size=16m,mode=1777
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     mem_limit: 256m
     mem_reservation: 64m
     cpus: 0.5
@@ -293,6 +317,8 @@ services:
       - /tmp:size=16m,mode=1777
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     mem_limit: 256m
     mem_reservation: 64m
     cpus: 0.5
@@ -359,6 +385,8 @@ services:
       - /tmp:size=128m,mode=1777
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     mem_limit: 1g
     mem_reservation: 512m
     # CPU quota must cover STT_THREADS (default 3): raise both together on
@@ -429,6 +457,8 @@ services:
       - /tmp:size=16m,mode=1777
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
     mem_limit: 256m
     mem_reservation: 64m
     cpus: 0.5
