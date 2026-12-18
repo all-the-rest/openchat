@@ -8,6 +8,7 @@ import { useI18n, useT } from "../i18n/provider"
 import { useTheme } from "../theme/provider"
 import { useArtifactBridge } from "./bridge"
 import type { ArtifactResult } from "./bridge"
+import { documentKindKey } from "./documentKind"
 import { ARTIFACT_HANDSHAKE_GRACE_MS, useArtifactDocument } from "./document"
 import { artifactFilename, formatArtifactDate, formatBytes, saveBlob } from "./files"
 import { ArtifactCard } from "./ArtifactCard"
@@ -151,10 +152,18 @@ export function ArtifactViewer({
   }
 
   const metaLine = meta
-    ? t("artifacts.meta", {
-        size: formatBytes(meta.bytes, locale),
-        date: formatArtifactDate(meta.createdAt, locale),
-      })
+    ? [
+        t("artifacts.meta", {
+          size: formatBytes(meta.bytes, locale),
+          date: formatArtifactDate(meta.createdAt, locale),
+        }),
+        meta.document
+          ? t("artifacts.documentVersionKind", {
+              version: String(meta.document.version),
+              kind: t(documentKindKey(meta.document.kind)),
+            })
+          : null,
+      ].filter((line): line is string => line !== null).join(" · ")
     : null
 
   const verified = bridge.status === "ready" || legacy

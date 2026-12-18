@@ -47,6 +47,8 @@ export interface TestServerOptions {
   seedJobs?: readonly BackgroundJob[]
   /** Seeds the parent/child subagent pair in the fake backend. */
   seedSubagents?: boolean
+  /** Seeds one chat with a read-only document part (#96 slice 2). */
+  seedDocumentParts?: boolean
   /** Code host health probe; keeps tests off the network. */
   codeProbe?: CodeProbe
   codeStatusCacheMs?: number
@@ -129,6 +131,7 @@ export function makeServer(options: TestServerOptions = {}): TestServer {
     onAppAction: options.onAppAction,
     seedJobs: options.seedJobs,
     seedSubagents: options.seedSubagents,
+    seedDocumentParts: options.seedDocumentParts,
     usageTokens: options.usageTokens,
     now: options.now,
     oauthDelayMs: options.oauthDelayMs,

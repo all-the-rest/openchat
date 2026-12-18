@@ -66,14 +66,17 @@ function invalid(reason: string): DocumentCreateResult {
   return { ok: false, code: "artifacts_invalid", reason }
 }
 
+/** The stored/read MIME of one kind; shared with the event producer. */
+export function documentMime(kind: DocumentKind): string {
+  if (kind === "html-email") return ARTIFACT_HTML_MIME
+  return kind === "markdown" ? MARKDOWN_MIME : TEXT_MIME
+}
+
 function blobLayout(kind: DocumentKind): { mime: string; file: string } {
-  if (kind === "html-email") return { mime: ARTIFACT_HTML_MIME, file: ARTIFACT_DOCUMENT_FILE }
+  if (kind === "html-email") return { mime: documentMime(kind), file: ARTIFACT_DOCUMENT_FILE }
   // Markdown and text stay source-only: their bytes are served as text, never
   // compiled into HTML by this slice.
-  return {
-    mime: kind === "markdown" ? MARKDOWN_MIME : TEXT_MIME,
-    file: ARTIFACT_MEDIA_FILE,
-  }
+  return { mime: documentMime(kind), file: ARTIFACT_MEDIA_FILE }
 }
 
 export class ArtifactDocumentStore {

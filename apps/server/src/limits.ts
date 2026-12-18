@@ -17,6 +17,8 @@ export const ARTIFACT_BODY_MAX_BYTES = 2 * ARTIFACT_MAX_BYTES + 4 * 1024
 
 /** Session-guarded document save route; carries the same 1 MiB source bytes. */
 export const ARTIFACT_DOCUMENTS_PATH = "/api/artifacts/documents"
+/** Agent write path; never `/internal/documents`, which is office conversion. */
+export const INTERNAL_ARTIFACT_DOCUMENTS_PATH = "/internal/artifacts/documents"
 
 export function isBodyTooLarge(buffer: ArrayBuffer, maxBytes = MAX_BODY_BYTES): boolean {
   return buffer.byteLength > maxBytes

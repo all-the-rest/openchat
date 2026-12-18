@@ -1,5 +1,7 @@
-import type { Message, SessionInfo } from "@openchat/contracts"
-import type { SessionState } from "./fake-state"
+import { createHash } from "node:crypto"
+import type { ArtifactPart, Message, SessionInfo } from "@openchat/contracts"
+import type { FakeBackendOptions, SessionState } from "./fake-state"
+import type { FakeSessionStore } from "./fake-sessions"
 
 /** Fixed ids so an E2E test can address the pair without depending on order. */
 export const FAKE_SUBAGENT_PARENT_ID = "ses_subagent_parent"
@@ -94,6 +96,80 @@ export function subagentSeedSessions(workspace: string, created: number): Sessio
   ]
 }
 
+
+/**
+ * One deterministic document-part fixture (#96 slice 2), seeded only when the
+ * caller asks for it: the Playwright stack also seeds the same bytes under
+ * `FAKE_DOCUMENT_ARTIFACT_ID` and one lineage record, so the part loads on a
+ * fresh chat. A dev or screenshot fake server leaves this chat out.
+ */
+export const FAKE_DOCUMENT_SESSION_ID = "ses_document_parts"
+export const FAKE_DOCUMENT_MESSAGE_ID = "msg_document_parts_assistant"
+export const FAKE_DOCUMENT_ID = "123e4567-e89b-12d3-a456-426614174000"
+export const FAKE_DOCUMENT_VERSION_ID = "123e4567-e89b-12d3-a456-426614174001"
+export const FAKE_DOCUMENT_TITLE = "Document part fixture"
+export const FAKE_DOCUMENT_HTML =
+  "<!doctype html><html><head><title>Document part fixture</title></head>" +
+  "<body><h1>Document part fixture</h1></body></html>"
+export const FAKE_DOCUMENT_ARTIFACT_ID = createHash("sha256")
+  .update(FAKE_DOCUMENT_HTML)
+  .digest("hex")
+
+export function fakeDocumentPartSession(workspace: string, created: number): SessionState {
+  const info: SessionInfo = {
+    id: FAKE_DOCUMENT_SESSION_ID,
+    title: FAKE_DOCUMENT_TITLE,
+    directory: workspace,
+    created,
+    updated: created + 1,
+    pinned: false,
+    archived: false,
+    paused: false,
+  }
+  const part: ArtifactPart = {
+    type: "artifact",
+    id: `artifact-${FAKE_DOCUMENT_VERSION_ID}`,
+    artifactID: FAKE_DOCUMENT_ARTIFACT_ID,
+    title: FAKE_DOCUMENT_TITLE,
+    mime: "text/html; charset=utf-8",
+    document: {
+      documentID: FAKE_DOCUMENT_ID,
+      versionID: FAKE_DOCUMENT_VERSION_ID,
+      version: 1,
+      kind: "html-email",
+    },
+  }
+  return {
+    info,
+    messages: [
+      message("msg_document_parts_user", info.id, "user", "Write the mail.", created),
+      {
+        id: FAKE_DOCUMENT_MESSAGE_ID,
+        sessionID: info.id,
+        role: "assistant",
+        parts: [
+          { type: "text", id: "part_document_note", text: "Done." },
+          part,
+        ],
+        created: created + 1,
+        status: "complete",
+      },
+    ],
+  }
+}
+
+/** The fake's optional demo chats, kept here so `fake.ts` fits its budget. */
+export function seedFakeChats(
+  store: FakeSessionStore,
+  options: FakeBackendOptions,
+  workspace: string,
+  created: number,
+): void {
+  if (options.seedSubagents) {
+    for (const session of subagentSeedSessions(workspace, created)) store.seed(session)
+  }
+  if (options.seedDocumentParts) store.seed(fakeDocumentPartSession(workspace, created))
+}
 
 /** Upper bound for the fake long-transcript fixture (#92). */
 export const LONG_TRANSCRIPT_MAX = 500

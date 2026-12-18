@@ -49,7 +49,7 @@ import type {
   RecordedPrompt,
   RunState,
 } from "./fake-state"
-import { longTranscriptMessages, subagentSeedSessions } from "./fake-seed"
+import { longTranscriptMessages, seedFakeChats } from "./fake-seed"
 
 export type { FakeBackendOptions, RecordedPrompt } from "./fake-state"
 
@@ -75,7 +75,7 @@ export class FakeBackend extends FakeSessionLifecycle implements ChatBackend {
   private readonly recorded = new Map<string, RecordedPrompt>()
   /** Sessions whose scripted `fallback:` failure has already fired once. */
   private readonly fallbackFired = new Set<string>()
-  private readonly parts: PartWriter
+  protected readonly parts: PartWriter
 
   constructor(options: FakeBackendOptions = {}) {
     super({
@@ -128,11 +128,9 @@ export class FakeBackend extends FakeSessionLifecycle implements ChatBackend {
       },
       usage: (sid) => this.compaction.noteRun(sid),
     })
-    if (options.seedSubagents) {
-      for (const session of subagentSeedSessions(this.workspace, this.clock())) {
-        this.store.seed(session)
-      }
-    }
+    // The development and E2E sidebar always has one nested pair and one chat
+    // with a read-only document part (#96 slice 2).
+    seedFakeChats(this.store, options, this.workspace, this.clock())
   }
 
   async info(): Promise<ServerInfo> {

@@ -53,7 +53,8 @@ export interface ToolCallResult {
   isError: boolean
 }
 
-export type ToolHandler = (args: unknown) => Promise<ToolCallResult>
+/** `name` is supplied by `tools/call`; handlers that serve one tool ignore it. */
+export type ToolHandler = (args: unknown, name?: string) => Promise<ToolCallResult>
 
 export type JsonRpcId = string | number | null
 
@@ -114,6 +115,41 @@ export const ARTIFACT_TOOL = {
   },
 } as const
 
+/**
+ * The second tool writes an immutable document version. It takes source, not
+ * code: the server-side validator is the same one the browser route uses, and
+ * html-email bytes are a full validated document with no bridge or script.
+ */
+export const DOCUMENT_TOOL = {
+  name: "openchat_document_write",
+  title: "Write a document version",
+  description: [
+    "Store one immutable document version: html-email, markdown or text.",
+    "Pass `title`, `kind`, `content` and optionally `documentID` + `parentVersionID` to continue a lineage.",
+    "html-email must be a full <!doctype html> document without scripts, forms, remote references or event handlers.",
+    "Pass `sessionID` and `messageID` so the write becomes a live transcript part; omit them for a silent save.",
+    "A stale parent is a conflict, never an overwrite: read the current version and retry at most twice.",
+    "Fix exactly what the error names; after two retries explain the document in text.",
+    "Receipt: { artifactID, title, bytes, document: { documentID, versionID, version, kind } }.",
+  ].join(" "),
+  inputSchema: {
+    type: "object",
+    properties: {
+      title: { type: "string", description: "Plain-text title, at most 120 characters.", maxLength: 120 },
+      kind: { type: "string", enum: ["html-email", "markdown", "text"] },
+      content: { type: "string", description: "Document source, at most 1 MiB of UTF-8." },
+      documentID: { type: "string", description: "Opaque lineage id from a previous receipt." },
+      parentVersionID: { type: "string", description: "Head version id this edit is based on." },
+      sessionID: { type: "string", description: "Session for the live transcript part." },
+      messageID: { type: "string", description: "Message for the live transcript part." },
+    },
+    required: ["title", "kind", "content"],
+    additionalProperties: false,
+  },
+} as const
+
+const TOOL_NAMES: readonly string[] = [ARTIFACT_TOOL.name, DOCUMENT_TOOL.name]
+
 function failure(id: JsonRpcId, code: number, message: string): JsonRpcFailure {
   return { jsonrpc: "2.0", id, error: { code, message } }
 }
@@ -168,13 +204,14 @@ export async function handleRpc(
     case "ping":
       return { jsonrpc: "2.0", id, result: {} }
     case "tools/list":
-      return { jsonrpc: "2.0", id, result: { tools: [ARTIFACT_TOOL] } }
+      return { jsonrpc: "2.0", id, result: { tools: [ARTIFACT_TOOL, DOCUMENT_TOOL] } }
     case "tools/call": {
-      if (params.name !== ARTIFACT_TOOL.name) {
+      const name = typeof params.name === "string" ? params.name : ""
+      if (!TOOL_NAMES.includes(name)) {
         return failure(id, -32602, "Unknown tool")
       }
       try {
-        const result = await call(isRecord(params.arguments) ? params.arguments : {})
+        const result = await call(isRecord(params.arguments) ? params.arguments : {}, name)
         return { jsonrpc: "2.0", id, result: toolContent(result) }
       } catch {
         return {

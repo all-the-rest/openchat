@@ -52,7 +52,10 @@ describe("artifact MCP HTTP transport (issue #65)", () => {
     const listedBody = (await listed.json()) as {
       result: { tools: { name: string }[] }
     }
-    expect(listedBody.result.tools.map((tool) => tool.name)).toEqual(["openchat_app_write"])
+    expect(listedBody.result.tools.map((tool) => tool.name)).toEqual([
+      "openchat_app_write",
+      "openchat_document_write",
+    ])
   })
 
   it("forwards tools/call to the handler", async () => {

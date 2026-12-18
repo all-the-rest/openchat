@@ -1,0 +1,167 @@
+import { z } from "zod"
+
+import type { ArtifactDocumentSummary } from "./artifacts/document"
+import type { ToolPart } from "./transcript"
+import type { FallbackReason, ModelRef } from "./turn-policy"
+
+/**
+ * Contract event names. Fake/live normalize the core set; the
+ * updated/deleted/subagent and automation extensions are Hans-emitted.
+ */
+export const EVENT = {
+  sessionCreated: "session.created",
+  sessionUpdated: "session.updated",
+  sessionDeleted: "session.deleted",
+  sessionSubagent: "session.subagent",
+  automationDelivered: "automation.delivered",
+  automationRunFinished: "automation.run.finished",
+  executionStarted: "session.execution.started",
+  executionSucceeded: "session.execution.succeeded",
+  executionFailed: "session.execution.failed",
+  textDelta: "session.text.delta",
+  reasoningDelta: "session.reasoning.delta",
+  toolUpdated: "session.tool.updated",
+  messageCompleted: "session.message.completed",
+  inboxEnqueued: "session.inbox.enqueued",
+  inboxDelivered: "session.inbox.delivered",
+  inboxCancelled: "session.inbox.cancelled",
+  inboxDeliveryChanged: "session.inbox.delivery.changed",
+  interrupted: "session.interrupted",
+  usageUpdated: "session.usage.updated",
+  usageRecorded: "session.usage.recorded",
+  retryScheduled: "session.retry.scheduled",
+  compactionStarted: "session.compaction.started",
+  compactionDelta: "session.compaction.delta",
+  compactionEnded: "session.compaction.ended",
+  compactionFailed: "session.compaction.failed",
+  permissionAsked: "permission.asked",
+  permissionReplied: "permission.replied",
+  formCreated: "form.created",
+  formReplied: "form.replied",
+  formCancelled: "form.cancelled",
+  error: "session.error",
+  fallbackNotice: "chat.fallback.notice",
+  turnOutcome: "turn.outcome",
+  /** A document artifact version written by the agent; carries no signed URL. */
+  artifact: "session.artifact",
+} as const
+
+export type EventType = (typeof EVENT)[keyof typeof EVENT]
+
+export interface DurableRef {
+  aggregateID: string
+  seq: number
+  version: number
+}
+
+export interface EventEnvelope {
+  id: string
+  created: number
+  type: string
+  data: Record<string, unknown>
+  durable?: DurableRef
+}
+
+export interface TextDeltaData {
+  sessionID: string
+  messageID: string
+  partID: string
+  delta: string
+}
+
+export interface ReasoningDeltaData extends TextDeltaData {}
+
+export interface ToolUpdatedData {
+  sessionID: string
+  messageID: string
+  part: ToolPart
+}
+
+export interface ExecutionData {
+  sessionID: string
+  messageID: string
+}
+
+export interface SessionErrorData {
+  sessionID: string
+  messageID?: string
+  message: string
+  code?: string
+  retryable?: boolean
+}
+
+export interface FallbackNoticeData {
+  sessionID: string
+  messageID?: string
+  from: ModelRef
+  to: ModelRef
+  reason?: FallbackReason
+  attempts: number
+}
+
+export interface TurnOutcomeData {
+  sessionID: string
+  requested: ModelRef
+  answered?: ModelRef
+  fellBack: boolean
+  reason?: FallbackReason
+  attempts: number
+  costMicros?: number
+}
+
+/**
+ * One live artifact receipt. `partID` is the opaque version id, so a replayed
+ * event cannot add a second part. The renderer re-reads the metadata; only the
+ * content-addressed id and the additive lineage summary travel on the wire.
+ */
+export interface ArtifactEventData {
+  sessionID: string
+  messageID: string
+  partID: string
+  artifactID: string
+  title: string
+  mime?: string
+  document?: ArtifactDocumentSummary
+}
+
+/** Scripted fake scenarios; `rich` exercises the M2 renderers. */
+export type FakeScenario =
+  | "default"
+  | "rich"
+  | "reasoning"
+  | "tools"
+  | "error"
+  | "abort"
+  | "slow"
+  /** Retryable failures before and after a streamed delta. */
+  | "fallback" | "fallback-text"
+
+export const promptRequestSchema = z.object({
+  text: z.string().min(1).max(32_000),
+  /** `queue` accepts a prompt while a run is active instead of rejecting it. */
+  delivery: z.literal("queue").optional(),
+  model: z.string().min(1).max(200).optional(),
+  variant: z.string().min(1).max(200).optional(),
+  agent: z.string().min(1).max(200).optional(),
+})
+
+export const createSessionRequestSchema = z.object({
+  title: z.string().min(1).max(120).optional(),
+  model: z.string().min(1).max(200).optional(),
+  agent: z.string().min(1).max(200).optional(),
+})
+
+export const loginRequestSchema = z.object({
+  user: z.string().min(1).max(64),
+  password: z.string().min(1).max(256),
+})
+
+export const eventEnvelopeSchema = z.object({
+  id: z.string(),
+  created: z.number(),
+  type: z.string(),
+  data: z.record(z.string(), z.unknown()),
+  durable: z
+    .object({ aggregateID: z.string(), seq: z.number(), version: z.number() })
+    .optional(),
+})

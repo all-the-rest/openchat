@@ -1,7 +1,7 @@
 import type { Hono } from "hono"
 import { EVENT } from "@openchat/contracts"
-import type { BackgroundJob, PushKind } from "@openchat/contracts"
-import { isPushKind } from "@openchat/contracts"
+import type { ArtifactDocumentSummary, BackgroundJob, PushKind } from "@openchat/contracts"
+import { isDocumentKind, isPushKind } from "@openchat/contracts"
 import { FakeBackend, FakeHostSwitch } from "@openchat/opencode"
 import type { ChatBackend } from "@openchat/opencode"
 import type { AppEnv } from "./app"
@@ -36,6 +36,56 @@ export function registerFakeControlsRoutes(
   app.get("/api/__fake/prompt/:id", (c) => {
     c.header("Cache-Control", "no-store")
     return c.json(probe(backend)?.recordedPrompt(c.req.param("id")) ?? null)
+  })
+
+  // #96 slice 2: attach one document artifact part to a fake assistant
+  // message. The fake has no MCP transport; this drives the same live event a
+  // real `openchat_document_write` produces, with BFF-owned bytes and reload.
+  app.post("/api/__fake/artifact-part", async (c) => {
+    c.header("Cache-Control", "no-store")
+    const body = await readJson(c)
+    if (body === BODY_TOO_LARGE) return payloadTooLarge(c)
+    if (body === INVALID_JSON) {
+      return jsonError(c, 400, "invalid_request", "Invalid JSON body")
+    }
+    const record = body !== null && typeof body === "object"
+      ? (body as Record<string, unknown>)
+      : {}
+    const sessionID = text(record.sessionID)
+    const messageID = text(record.messageID)
+    const artifactID = text(record.artifactID)
+    const title = text(record.title)
+    if (!sessionID || !messageID || !artifactID || !title) {
+      return jsonError(c, 400, "invalid_request", "sessionID, messageID, artifactID and title are required")
+    }
+    const raw = record.document
+    let document: ArtifactDocumentSummary | undefined
+    if (raw !== null && typeof raw === "object" && !Array.isArray(raw)) {
+      const summary = raw as Record<string, unknown>
+      if (
+        typeof summary.documentID === "string" && summary.documentID.length > 0 &&
+        typeof summary.versionID === "string" && summary.versionID.length > 0 &&
+        typeof summary.version === "number" && Number.isSafeInteger(summary.version) && summary.version > 0 &&
+        isDocumentKind(summary.kind)
+      ) {
+        document = {
+          documentID: summary.documentID,
+          versionID: summary.versionID,
+          version: summary.version,
+          kind: summary.kind,
+        }
+      }
+    }
+    const fake = probe(backend)
+    if (!fake) return jsonError(c, 404, "not_found", "No fake backend is attached")
+    const part = fake.addArtifactPart(sessionID, messageID, {
+      artifactID,
+      title,
+      ...(typeof record.mime === "string" ? { mime: record.mime } : {}),
+      ...(document ? { document } : {}),
+    })
+    if (!part) return jsonError(c, 400, "invalid_request", "Unknown assistant message")
+    return c.json(part, 201)
   })
 
   app.get("/api/__fake/compactions/:id", (c) => {

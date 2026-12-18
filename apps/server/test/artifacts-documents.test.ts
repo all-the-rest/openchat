@@ -254,6 +254,30 @@ describe("document reads and legacy routes", () => {
     expect(all.map((version) => version.version)).toEqual([3, 2, 1])
   })
 
+  it("filters the durable list by sessionID without changing the full list", async () => {
+    const { server, cookie } = await ready()
+    const first = await json<DocumentVersionResponse>(await post(server, cookie, draft({
+      sessionID: "ses_1",
+    })))
+    const other = await json<DocumentVersionResponse>(await post(server, cookie, draft({
+      content: "# other session",
+      sessionID: "ses_2",
+    })))
+    const mine = await json<DocumentVersionResponse[]>(
+      await server.app.request(`${PATH}?sessionID=ses_1`, { headers: { cookie } }),
+    )
+    expect(mine.map((version) => version.versionID)).toEqual([first.versionID])
+    const all = await json<DocumentVersionResponse[]>(
+      await server.app.request(PATH, { headers: { cookie } }),
+    )
+    expect(all.map((version) => version.versionID).sort())
+      .toEqual([first.versionID, other.versionID].sort())
+    const none = await json<DocumentVersionResponse[]>(
+      await server.app.request(`${PATH}?sessionID=ses_3`, { headers: { cookie } }),
+    )
+    expect(none).toEqual([])
+  })
+
   it("returns an empty lineage for an unknown id and 400 for a hostile one", async () => {
     const { server, cookie } = await ready()
     const unknown = await server.app.request(

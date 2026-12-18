@@ -5,6 +5,8 @@ import {
   E2E_ARTIFACT_HTML,
   E2E_ARTIFACT_ID,
   E2E_ARTIFACT_TITLE,
+  E2E_PDF_TITLE,
+  FAKE_DOCUMENT_TITLE,
 } from "./artifact-fixture"
 import { guardExternalRequests, login } from "./helpers"
 
@@ -30,8 +32,12 @@ test("lists the seeded artifact, opens it sandboxed and downloads its bytes", as
   await page.getByTestId("nav-library").click()
   await expect(page).toHaveURL(/\/library$/)
   await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible()
-  // The seeded HTML and PDF are documents; the seeded PNG sits in the gallery.
-  await expect(page.getByTestId("library-document-item")).toHaveCount(2)
+  // The seeded HTML, PDF and document-part fixture are documents; the seeded
+  // PNG sits in the gallery. Assert by title: the document-parts spec writes
+  // an extra version into a new content directory, so exact counts can race.
+  for (const title of [E2E_ARTIFACT_TITLE, E2E_PDF_TITLE, FAKE_DOCUMENT_TITLE]) {
+    await expect(page.getByRole("link", { name: `Open ${title}` }).first()).toBeVisible()
+  }
   await expect(page.getByTestId("artifact-gallery-item")).toHaveCount(1)
 
   await page.getByRole("link", { name: `Open ${E2E_ARTIFACT_TITLE}` }).click()

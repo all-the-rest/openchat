@@ -1,5 +1,10 @@
 import { isArtifactId } from "@openchat/contracts/artifacts/id"
-import type { ArtifactInternalCreateRequest, ArtifactWriteReceipt } from "@openchat/contracts"
+import { isVersionID } from "@openchat/contracts/artifacts/document"
+import type {
+  ArtifactDocumentWriteReceipt,
+  ArtifactInternalCreateRequest,
+  ArtifactWriteReceipt,
+} from "@openchat/contracts"
 
 /**
  * The one HTTP call the tool makes: `POST /internal/artifacts` on the BFF with
@@ -23,6 +28,9 @@ export type PostResult =
   | { ok: false; error: string }
 
 const WRITE_PATH = "/internal/artifacts"
+const DOCUMENT_WRITE_PATH = "/internal/artifacts/documents"
+const CONFLICT =
+  "conflict: the base version is stale; read the current version and retry at most twice"
 const UNREACHABLE = "unreachable: the BFF did not answer; check OPENCHAT_BFF_URL"
 const UNEXPECTED_BODY = "internal: the BFF answered an unexpected body"
 const REDIRECTED = "internal: the BFF redirected the write"
@@ -161,5 +169,114 @@ export async function postDocument(
     return { ok: false, error: UNEXPECTED_BODY }
   }
   if (!isReceipt(parsed)) return { ok: false, error: UNEXPECTED_BODY }
+  return { ok: true, receipt: parsed }
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+/**
+ * A conflict answer carries both sides; only the opaque current version id is
+ * useful to the agent. Everything else in the body stays unread: no document
+ * text, title, token or BFF phrase is ever forwarded.
+ */
+function conflictVersionID(body: unknown): string | undefined {
+  if (!isRecord(body)) return undefined
+  const current = body.current
+  if (!isRecord(current)) return undefined
+  const versionID = current.versionID
+  return isVersionID(versionID) ? versionID : undefined
+}
+
+/** Maps the status and, for a conflict, the structured current head only. */
+export function documentStatusError(status: number, body?: unknown): string {
+  if (status === 400) return "invalid: the document failed validation"
+  if (status === 409) {
+    const current = conflictVersionID(body)
+    return current ? `${CONFLICT}; current version is ${current}` : CONFLICT
+  }
+  return statusError(status)
+}
+
+export function documentWriteUrl(bffUrl: string): string {
+  return `${bffUrl.replace(/\/+$/, "")}${DOCUMENT_WRITE_PATH}`
+}
+
+function isDocumentReceipt(value: unknown): value is ArtifactDocumentWriteReceipt {
+  if (!isReceipt(value)) return false
+  const record = value as unknown as Record<string, unknown>
+  const document = record.document
+  if (document === null || typeof document !== "object") return false
+  const summary = document as Record<string, unknown>
+  return (
+    typeof summary.documentID === "string" &&
+    summary.documentID.length > 0 &&
+    typeof summary.versionID === "string" &&
+    summary.versionID.length > 0 &&
+    Number.isSafeInteger(summary.version) &&
+    (summary.version as number) > 0 &&
+    ["html-email", "markdown", "text"].includes(String(summary.kind))
+  )
+}
+
+export type DocumentPostResult =
+  | { ok: true; receipt: ArtifactDocumentWriteReceipt }
+  | { ok: false; error: string }
+
+/**
+ * The document write half: one redirect-free POST with the same bearer token,
+ * fixed errors and a receipt that carries no signed URL or document bytes.
+ */
+export async function postDocumentVersion(
+  options: BffOptions,
+  body: {
+    title: string
+    kind: "html-email" | "markdown" | "text"
+    content: string
+    documentID?: string
+    parentVersionID?: string
+    sessionID?: string
+    messageID?: string
+  },
+): Promise<DocumentPostResult> {
+  const fetchImpl = options.fetch ?? globalThis.fetch
+  let response: Response
+  try {
+    response = await fetchImpl(documentWriteUrl(options.bffUrl), {
+      method: "POST",
+      redirect: "manual",
+      credentials: "omit",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json",
+        authorization: `Bearer ${options.token}`,
+      },
+      body: JSON.stringify(body),
+    })
+  } catch {
+    return { ok: false, error: UNREACHABLE }
+  }
+  if (response.status >= 300 && response.status < 400) {
+    return { ok: false, error: REDIRECTED }
+  }
+  if (response.status !== 201) {
+    let body: unknown
+    if (response.status === 409) {
+      try {
+        body = await response.json()
+      } catch {
+        body = undefined
+      }
+    }
+    return { ok: false, error: documentStatusError(response.status, body) }
+  }
+  let parsed: unknown
+  try {
+    parsed = (await response.json()) as unknown
+  } catch {
+    return { ok: false, error: UNEXPECTED_BODY }
+  }
+  if (!isDocumentReceipt(parsed)) return { ok: false, error: UNEXPECTED_BODY }
   return { ok: true, receipt: parsed }
 }
