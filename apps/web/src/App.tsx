@@ -8,6 +8,7 @@ import {
   DataSettings,
   ModelsSettings,
   NotificationsSettings,
+  PetsSettings,
   SettingsIndex,
   SettingsLayout,
 } from "./settings/SettingsRoutes"
@@ -284,6 +285,7 @@ function AppRoutes() {
           <Route path="appearance" element={<LazyRoute><AppearanceSettings /></LazyRoute>} />
           <Route path="data" element={<LazyRoute><DataSettings /></LazyRoute>} />
           <Route path="connectors" element={<LazyRoute><ConnectorsSettings /></LazyRoute>} />
+          <Route path="pets" element={<LazyRoute><PetsSettings /></LazyRoute>} />
           <Route path="notifications" element={<LazyRoute><NotificationsSettings /></LazyRoute>} />
           <Route path="*" element={<Navigate to="/settings" replace />} />
         </Route>

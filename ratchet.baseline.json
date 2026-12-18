@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3402,
-      "reason": "#96 slice 2 read-only document parts adds 58 declared tests over the #89 slice A floor (3344): part-schema pins, the internal bearer document route, durable/live part merge and fold, the inline renderer and viewer, the document API client, the MCP authoring tool, the fake producers, the Playwright document-parts spec and the review fix pins (structured conflict, tool reasons, E2E-only seeding)."
+      "value": 3432,
+      "reason": "#89 slice B pets settings page adds 30 declared tests over the #96 slice 2 floor (3402): 25 unit tests (pets API client 7, settings page 12, edit dialog 6 including focus restore) and 5 Playwright pets specs."
     },
     "ui-review-blockers": {
       "value": 0

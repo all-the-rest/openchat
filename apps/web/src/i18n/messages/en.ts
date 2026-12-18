@@ -19,6 +19,7 @@ import { memory } from "./memory"
 import { notifications } from "./notifications"
 import { onboarding } from "./onboarding"
 import { palette } from "./palette"
+import { pets } from "./pets"
 import { pwa } from "./pwa"
 import { render } from "./render"
 import { search } from "./search"
@@ -45,6 +46,7 @@ export const messages = {
   ...notifications,
   ...onboarding,
   ...palette,
+  ...pets,
   ...pwa,
   ...render,
   ...settings,

@@ -1,0 +1,122 @@
+/**
+ * Pet management (#89, slice B). Explicit ids keep the public `t("key")` API
+ * stable; the German text lives in `src/locales/de/messages.po`.
+ */
+import { msg } from "@lingui/core/macro"
+
+export const pets = {
+  "pets.title": msg({ id: "pets.title", message: "Pets" }),
+  "pets.description": msg({
+    id: "pets.description",
+    message:
+      "Manage the pets your Companion can use. Uploaded sprite sheets are stored on the server, never in the app.",
+  }),
+  "pets.presets": msg({ id: "pets.presets", message: "Presets" }),
+  "pets.presetCatName": msg({ id: "pets.presetCatName", message: "Cat" }),
+  "pets.presetCatDescription": msg({
+    id: "pets.presetCatDescription",
+    message: "The default OpenChat cat.",
+  }),
+  "pets.ownPets": msg({ id: "pets.ownPets", message: "Your pets" }),
+  "pets.loading": msg({ id: "pets.loading", message: "Loading pets…" }),
+  "pets.loadFailed": msg({
+    id: "pets.loadFailed",
+    message: "The pets could not be loaded.",
+  }),
+  "pets.retry": msg({ id: "pets.retry", message: "Retry" }),
+  "pets.empty": msg({ id: "pets.empty", message: "No pets uploaded yet." }),
+  "pets.activeHint": msg({
+    id: "pets.activeHint",
+    message: "The active pet is remembered in this browser.",
+  }),
+
+  "pets.row.actions": msg({
+    id: "pets.row.actions",
+    message: "Actions for {name}",
+  }),
+  "pets.row.menu": msg({ id: "pets.row.menu", message: "Pet actions" }),
+  "pets.row.edit": msg({ id: "pets.row.edit", message: "Edit" }),
+  "pets.row.download": msg({
+    id: "pets.row.download",
+    message: "Download sprite sheet",
+  }),
+  "pets.row.delete": msg({ id: "pets.row.delete", message: "Delete" }),
+
+  "pets.delete.confirmTitle": msg({
+    id: "pets.delete.confirmTitle",
+    message: "Delete this pet?",
+  }),
+  "pets.delete.confirmBody": msg({
+    id: "pets.delete.confirmBody",
+    message: "The sprite sheet and its details are removed. This cannot be undone.",
+  }),
+  "pets.delete.cancel": msg({ id: "pets.delete.cancel", message: "Cancel" }),
+  "pets.delete.confirm": msg({ id: "pets.delete.confirm", message: "Delete" }),
+  "pets.delete.deleting": msg({ id: "pets.delete.deleting", message: "Deleting…" }),
+  "pets.delete.failed": msg({
+    id: "pets.delete.failed",
+    message: "The pet could not be deleted. Nothing changed.",
+  }),
+
+  "pets.edit.title": msg({ id: "pets.edit.title", message: "Edit pet" }),
+  "pets.edit.name": msg({ id: "pets.edit.name", message: "Name" }),
+  "pets.edit.nameRequired": msg({
+    id: "pets.edit.nameRequired",
+    message: "Enter a name.",
+  }),
+  "pets.edit.description": msg({
+    id: "pets.edit.description",
+    message: "Description (optional)",
+  }),
+  "pets.edit.counter": msg({
+    id: "pets.edit.counter",
+    message: "{count}/500 characters",
+  }),
+  "pets.edit.overLimit": msg({
+    id: "pets.edit.overLimit",
+    message: "The description is too long (max. 500 characters).",
+  }),
+  "pets.edit.cancel": msg({ id: "pets.edit.cancel", message: "Cancel" }),
+  "pets.edit.save": msg({ id: "pets.edit.save", message: "Save" }),
+  "pets.edit.saving": msg({ id: "pets.edit.saving", message: "Saving…" }),
+  "pets.edit.failed": msg({
+    id: "pets.edit.failed",
+    message: "The pet could not be saved.",
+  }),
+
+  "pets.upload.button": msg({ id: "pets.upload.button", message: "Upload a pet" }),
+  "pets.upload.pending": msg({ id: "pets.upload.pending", message: "Uploading…" }),
+  "pets.upload.hint": msg({
+    id: "pets.upload.hint",
+    message: "PNG sprite sheet, 1536 px wide, up to 8 MiB.",
+  }),
+  "pets.upload.invalidType": msg({
+    id: "pets.upload.invalidType",
+    message: "Choose a PNG sprite sheet.",
+  }),
+  "pets.upload.tooLarge": msg({
+    id: "pets.upload.tooLarge",
+    message: "The sprite sheet is too large (max. 8 MiB).",
+  }),
+  "pets.upload.invalidSheet": msg({
+    id: "pets.upload.invalidSheet",
+    message:
+      "The sprite sheet is not a supported pet atlas (1536×2288 or 1536×1872, RGBA).",
+  }),
+  "pets.upload.failed": msg({
+    id: "pets.upload.failed",
+    message: "The pet could not be uploaded.",
+  }),
+  "pets.upload.limitReached": msg({
+    id: "pets.upload.limitReached",
+    message: "Pet limit reached. Delete one before uploading another.",
+  }),
+  "pets.upload.storageFull": msg({
+    id: "pets.upload.storageFull",
+    message: "Pet storage is full. Delete one before uploading another.",
+  }),
+  "pets.upload.defaultName": msg({
+    id: "pets.upload.defaultName",
+    message: "Pet",
+  }),
+} as const

@@ -93,6 +93,11 @@ msgid "search.resultCount"
 msgstr "{count} found for “{query}”."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.edit.counter"
+msgstr "{count}/500 characters"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.jobs.kind"
 msgstr "{kind}: {title}"
@@ -301,6 +306,11 @@ msgstr "Actions"
 #: src/i18n/messages/palette.ts
 msgid "palette.actions"
 msgstr "Actions"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.row.actions"
+msgstr "Actions for {name}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -993,6 +1003,16 @@ msgid "memory.prune.applyCancel"
 msgstr "Cancel"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.delete.cancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.edit.cancel"
+msgstr "Cancel"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.instructionsCancel"
 msgstr "Cancel"
@@ -1051,6 +1071,11 @@ msgstr "Cancelled"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.runs.outcomeCancelled"
 msgstr "Cancelled"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.presetCatName"
+msgstr "Cat"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -1201,6 +1226,11 @@ msgstr "Choose a future date and time."
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.errorEndDate"
 msgstr "Choose a future end date."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.upload.invalidType"
+msgstr "Choose a PNG sprite sheet."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -1793,6 +1823,16 @@ msgid "memory.delete"
 msgstr "Delete"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.row.delete"
+msgstr "Delete"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.delete.confirm"
+msgstr "Delete"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.ruleDelete"
 msgstr "Delete"
@@ -1873,6 +1913,11 @@ msgid "files.deleteTitle"
 msgstr "Delete this file?"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.delete.confirmTitle"
+msgstr "Delete this pet?"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.ruleDeleteConfirm"
 msgstr "Delete this rule?"
@@ -1896,6 +1941,11 @@ msgstr "Deleting data…"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.action.deleteNote"
 msgstr "Deleting removes this schedule for good. Pausing only stops future runs and keeps the schedule resumable."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.delete.deleting"
+msgstr "Deleting…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/dataDeletion.ts
@@ -1940,6 +1990,11 @@ msgstr "Deprecated"
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.add.description"
+msgstr "Description (optional)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.edit.description"
 msgstr "Description (optional)"
 
 #. js-lingui-explicit-id
@@ -2123,6 +2178,11 @@ msgid "settings.dataDeleteMemoryLink"
 msgstr "Download memory export"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.row.download"
+msgstr "Download sprite sheet"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
 msgid "dictation.download.title"
 msgstr "Download the speech model?"
@@ -2158,6 +2218,11 @@ msgid "memory.edit"
 msgstr "Edit"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.row.edit"
+msgstr "Edit"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.ruleEdit"
 msgstr "Edit"
@@ -2171,6 +2236,11 @@ msgstr "Edit fact {id}"
 #: src/i18n/messages/chat.ts
 msgid "chat.editMessage"
 msgstr "Edit message"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.edit.title"
+msgstr "Edit pet"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -2230,6 +2300,11 @@ msgstr "Enter a name."
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
 msgid "companion.create.nameRequired"
+msgstr "Enter a name."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.edit.nameRequired"
 msgstr "Enter a name."
 
 #. js-lingui-explicit-id
@@ -2958,6 +3033,11 @@ msgid "chat.loading"
 msgstr "Loading messages…"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.loading"
+msgstr "Loading pets…"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.loading"
 msgstr "Loading providers…"
@@ -3011,6 +3091,11 @@ msgstr "Loading…"
 #: src/i18n/messages/shell.ts
 msgid "nav.main"
 msgstr "Main navigation"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.description"
+msgstr "Manage the pets your Companion can use. Uploaded sprite sheets are stored on the server, never in the app."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -3165,6 +3250,11 @@ msgstr "Name"
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
 msgid "companion.create.nameLabel"
+msgstr "Name"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.edit.name"
 msgstr "Name"
 
 #. js-lingui-explicit-id
@@ -3351,6 +3441,11 @@ msgstr "No model is available yet. Connect a provider to start chatting."
 #: src/i18n/messages/settings.ts
 msgid "settings.modelsEmpty"
 msgstr "No models are reported by the host. Configure a model on the host."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.empty"
+msgstr "No pets uploaded yet."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -3938,9 +4033,34 @@ msgid "settings.personalization"
 msgstr "Personalization"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.upload.defaultName"
+msgstr "Pet"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.row.menu"
+msgstr "Pet actions"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.upload.limitReached"
+msgstr "Pet limit reached. Delete one before uploading another."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
 msgid "companion.profile.petTile"
 msgstr "Pet preview"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.upload.storageFull"
+msgstr "Pet storage is full. Delete one before uploading another."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.title"
+msgstr "Pets"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -3956,6 +4076,11 @@ msgstr "Pin chat"
 #: src/i18n/messages/chat.ts
 msgid "session.pinned"
 msgstr "Pinned"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.upload.hint"
+msgstr "PNG sprite sheet, 1536 px wide, up to 8 MiB."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -3976,6 +4101,11 @@ msgstr "Present"
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.presentRegion"
 msgstr "Presented artifact"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.presets"
+msgstr "Presets"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -4428,6 +4558,11 @@ msgid "firstRun.retry"
 msgstr "Retry"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.retry"
+msgstr "Retry"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
 msgid "search.retry"
 msgstr "Retry"
@@ -4553,6 +4688,11 @@ msgid "memory.save"
 msgstr "Save"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.edit.save"
+msgstr "Save"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.action.saveFact"
 msgstr "Save fact {id}"
@@ -4581,6 +4721,11 @@ msgstr "Saved, but the list couldn't be refreshed."
 #: src/i18n/messages/settings.ts
 msgid "settings.instructionsSaved"
 msgstr "Saved."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.edit.saving"
+msgstr "Saving…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -5308,6 +5453,11 @@ msgid "tasks.action.failed"
 msgstr "The action failed. The schedule did not change."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.activeHint"
+msgstr "The active pet is remembered in this browser."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.formExternalHint"
 msgstr "The agent completes this step on another page."
@@ -5493,6 +5643,16 @@ msgid "approvals.decisionFailed"
 msgstr "The decision could not be sent. Try again."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.presetCatDescription"
+msgstr "The default OpenChat cat."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.edit.overLimit"
+msgstr "The description is too long (max. 500 characters)."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.documentUntrusted"
 msgstr "The document link could not be verified."
@@ -5668,6 +5828,26 @@ msgid "apps.toolError.policyConflict"
 msgstr "The permission could not be changed."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.delete.failed"
+msgstr "The pet could not be deleted. Nothing changed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.edit.failed"
+msgstr "The pet could not be saved."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.upload.failed"
+msgstr "The pet could not be uploaded."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.loadFailed"
+msgstr "The pets could not be loaded."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.loadFailed"
 msgstr "The provider list could not be loaded."
@@ -5776,6 +5956,21 @@ msgstr "The sign-in expired. Start again."
 #: src/i18n/messages/dictation.ts
 msgid "dictation.error.modelDownloadFailed"
 msgstr "The speech model could not be downloaded. Check the connection to this server and try again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.delete.confirmBody"
+msgstr "The sprite sheet and its details are removed. This cannot be undone."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.upload.invalidSheet"
+msgstr "The sprite sheet is not a supported pet atlas (1536×2288 or 1536×1872, RGBA)."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.upload.tooLarge"
+msgstr "The sprite sheet is too large (max. 8 MiB)."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -6363,6 +6558,11 @@ msgid "notifications.pending"
 msgstr "Updating…"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.upload.button"
+msgstr "Upload a pet"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "composer.attachmentFailed"
 msgstr "Upload failed."
@@ -6375,6 +6575,11 @@ msgstr "Uploaded"
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "composer.attachmentUploading"
+msgstr "Uploading…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.upload.pending"
 msgstr "Uploading…"
 
 #. js-lingui-explicit-id
@@ -6601,6 +6806,11 @@ msgstr "Your message could not be sent."
 #: src/i18n/messages/chat.ts
 msgid "chat.queuedHint"
 msgstr "Your message is queued until the current run finishes."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pets.ts
+msgid "pets.ownPets"
+msgstr "Your pets"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts

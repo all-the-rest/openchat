@@ -17,6 +17,7 @@ export const SETTINGS_SECTIONS: readonly Section[] = [
   { to: "/settings/appearance", label: "settings.navAppearance" },
   { to: "/settings/data", label: "settings.navData" },
   { to: "/settings/connectors", label: "settings.navConnectors" },
+  { to: "/settings/pets", label: "pets.title" },
   { to: "/settings/notifications", label: "notifications.title" },
 ]
 
