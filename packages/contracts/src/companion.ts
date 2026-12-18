@@ -18,6 +18,11 @@ export interface Companion {
   sessionID: string
   displayName: string
   petID?: string
+  /**
+   * Owner-chosen nickname of this Companion's pet (#89). Optional and separate
+   * from `displayName`, which names the Companion itself and the session.
+   */
+  petNickname?: string
   /** BFF-held prompt text; injection into the host is a later wave. */
   systemPrompt?: string
   /** Schedule ids paused by a freeze, so unfreeze resumes exactly those. */
@@ -41,6 +46,8 @@ export const companionUpdateSchema = z
   .object({
     displayName: z.string().min(1).max(80).optional(),
     petID: z.string().min(1).max(64).optional(),
+    // Empty clears the nickname; the pet itself stays selected.
+    petNickname: z.string().max(80).optional(),
     systemPrompt: z.string().max(8000).optional(),
   })
   .strict()

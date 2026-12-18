@@ -1,9 +1,9 @@
 # 53 — PetSprite rendering engine (#89)
 
-Status: implemented on issue #89 as a standalone, props-driven engine. It is
-not mounted in the app yet; #69 integrates it into the Companion entry, profile,
-selection/customization dialog and settings tiles. The Playwright/sidebar
-acceptance from the issue is deferred to that integration.
+Status: implemented on issue #89 as a standalone, props-driven engine and
+mounted in the Companion rows, the profile, the pet-selection dialog and the
+`/settings/pets` tiles (#89 slices B/C). Playwright coverage lives with those
+surfaces.
 
 Spec: `docs/spec/05-rendering.md`, `07-settings-auth.md` (Appearance motion),
 `08-design-tokens.md`, `09-accessibility.md`; owner decisions in issue #89
@@ -96,10 +96,9 @@ the default/test asset and is precached by the service worker via `/pets/*.png`.
 The third-party-character sheet and all reference preset artwork stay out of the
 repository permanently. Pets are per-user uploadable CSS-sprite assets stored
 BFF-side, never in the client bundle; BFF-side upload validation and storage
-ship as slice A of #89 (below). The `/settings/pets` management home,
-profile/selection UI and the pet-creation skill (available only in
-pet-creation sessions) remain later #89 slices alongside the #69 profile
-integration, as is the Playwright/sidebar acceptance. No i18n strings are added
+ship as slice A of #89 (below), and the `/settings/pets` management home plus
+the profile/selection UI as slices B/C. The pet-creation skill (available only
+in pet-creation sessions) remains the last slice. No i18n strings are added
 here because this component renders no text.
 
 ## Tests

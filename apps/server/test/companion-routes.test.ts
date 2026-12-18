@@ -190,6 +190,16 @@ describe("companion routes", () => {
     })
     expect(renamed).toHaveBeenCalledTimes(1)
     expect(server.store.get("owner", record.id)).toMatchObject({ petID: "cat-2" })
+
+    const nicknamed = await server.app.request(`/api/companions/${record.id}`, {
+      method: "PATCH", headers: auth(server.cookie), body: JSON.stringify({ petNickname: "Mimi" }),
+    })
+    expect(nicknamed.status).toBe(200)
+    expect(await json<Companion>(nicknamed)).toMatchObject({ petNickname: "Mimi" })
+    await server.app.request(`/api/companions/${record.id}`, {
+      method: "PATCH", headers: auth(server.cookie), body: JSON.stringify({ petNickname: "" }),
+    })
+    expect(server.store.get("owner", record.id)?.petNickname).toBe("")
   })
 
   it("deletes the session with the record and treats a missing session as success", async () => {

@@ -1,4 +1,4 @@
-import type { Companion, CompanionCreate } from "@openchat/contracts"
+import type { Companion, CompanionCreate, CompanionUpdate } from "@openchat/contracts"
 import { useSyncExternalStore } from "react"
 import { api } from "../api/client"
 
@@ -88,6 +88,16 @@ async function remove(id: string): Promise<void> {
   await load()
 }
 
+/**
+ * Patch one Companion. Nothing is published before the BFF answers, so a
+ * failed update leaves the shared list exactly as it was.
+ */
+async function update(id: string, patch: CompanionUpdate): Promise<Companion> {
+  const updated = await api.updateCompanion(id, patch)
+  replace(updated)
+  return updated
+}
+
 async function pause(id: string): Promise<void> {
   await api.pauseCompanion(id)
 }
@@ -111,6 +121,7 @@ async function unfreeze(id: string): Promise<Companion> {
 export interface CompanionsValue extends CompanionState {
   reload(): Promise<void>
   create(input: CompanionCreate): Promise<Companion>
+  update(id: string, patch: CompanionUpdate): Promise<Companion>
   remove(id: string): Promise<void>
   pause(id: string): Promise<void>
   resume(id: string): Promise<void>
@@ -129,6 +140,7 @@ export function useCompanions(): CompanionsValue {
     ...current,
     reload: load,
     create,
+    update,
     remove,
     pause,
     resume,

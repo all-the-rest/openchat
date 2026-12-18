@@ -1,4 +1,4 @@
-import type { Companion } from "@openchat/contracts"
+import type { Companion, PetRecord } from "@openchat/contracts"
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
@@ -12,12 +12,18 @@ const mocks = vi.hoisted(() => ({
   listCompanions: vi.fn(),
   agents: vi.fn(),
   createCompanion: vi.fn(),
+  listPets: vi.fn(),
+  petSheetUrl: vi.fn((id: string) => `/api/pets/${encodeURIComponent(id)}/sheet`),
 }))
 
 vi.mock("../src/api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/api/client")>()
   return { ...actual, api: mocks }
 })
+
+vi.mock("../src/api/pets", () => ({
+  petsApi: { listPets: mocks.listPets, petSheetUrl: mocks.petSheetUrl },
+}))
 
 vi.mock("../src/chat/sessions", () => ({
   useSessions: () => ({ sessions: [], refresh: vi.fn() }),
@@ -32,6 +38,14 @@ function companion(id: string, name: string): Companion {
     createdAt: "2026-12-17T00:00:00.000Z",
     updatedAt: "2026-12-17T00:00:00.000Z",
   }
+}
+
+const pet: PetRecord = {
+  id: "pet_1",
+  name: "Mia",
+  atlas: { width: 1536, height: 2288, version: 2 },
+  createdAt: "2026-12-17T00:00:00.000Z",
+  updatedAt: "2026-12-17T00:00:00.000Z",
 }
 
 function renderEntry(route = "/agent/c1") {
@@ -53,6 +67,8 @@ beforeEach(() => {
   mocks.listCompanions.mockReset().mockResolvedValue([])
   mocks.agents.mockReset().mockResolvedValue([{ id: "general", name: "General" }])
   mocks.createCompanion.mockReset()
+  mocks.listPets.mockReset().mockResolvedValue([])
+  mocks.petSheetUrl.mockReset().mockImplementation((id: string) => `/api/pets/${id}/sheet`)
 })
 
 afterEach(() => {
@@ -72,6 +88,25 @@ describe("companion sidebar entry", () => {
     expect(first).toHaveClass("bg-selected")
     expect(second).not.toHaveClass("bg-selected")
     expect(screen.getAllByTestId("companion-profile-trigger")).toHaveLength(2)
+  })
+
+  it("renders each Companion's resolved pet sheet and the preset fallback", async () => {
+    mocks.listCompanions.mockResolvedValue([
+      { ...companion("c1", "Mia"), petID: "pet_1" },
+      { ...companion("c2", "Otto"), petID: "another-owner-pet" },
+    ])
+    mocks.listPets.mockResolvedValue([pet])
+    renderEntry()
+
+    const rows = await screen.findAllByTestId("companion-row")
+    const sprite = (id: string) => {
+      const row = rows.find((entry) => entry.dataset.companionId === id)
+      return row?.querySelector(".pet-sprite") as HTMLElement
+    }
+    await waitFor(() =>
+      expect(sprite("c1").style.backgroundImage).toContain("/api/pets/pet_1/sheet"),
+    )
+    expect(sprite("c2").style.backgroundImage).toContain("/pets/cat-spritesheet.png")
   })
 
   it("closes the open profile from its own trigger with several rows", async () => {
@@ -108,6 +143,7 @@ describe("companion sidebar entry", () => {
     expect(screen.queryByTestId("companion-row")).toBeNull()
     expect(screen.queryByTestId("companion-list")).toBeNull()
     expect(screen.getByTestId("chat-route")).toBeVisible()
+    expect(mocks.listPets).not.toHaveBeenCalled()
   })
 
   it("adds the row only after the BFF answers", async () => {
