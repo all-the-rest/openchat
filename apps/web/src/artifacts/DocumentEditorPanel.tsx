@@ -6,7 +6,7 @@ import { requestComposerText } from "../chat/composerFill"
 import { useI18n, useT } from "../i18n/provider"
 import { DocumentConflict } from "./DocumentConflict"
 import { DocumentVersions } from "./DocumentVersions"
-import { documentKindKey } from "./documentKind"
+import { EmailDocumentFields } from "./EmailDocumentFields"
 import { formatBytes } from "./files"
 import type { DocumentEditor } from "./useDocumentEditor"
 
@@ -28,9 +28,10 @@ type EditorTab = "source" | "preview"
  * `<pre>`), a UTF-8 byte counter against the shared 1 MiB cap, the save/status
  * toolbar, the conflict card and the version list.
  *
- * html-email refuses editing here: the email host-card form is a later slice,
- * so the panel shows a read-only notice and never a textarea or a save button.
- * A failed lineage read shows the clicked source read-only for the same reason.
+ * html-email swaps only the editing surface: `EmailDocumentFields` edits the
+ * subject and body of the same draft, so save, conflict and versions stay the
+ * one shared path below. A failed lineage read shows the clicked source
+ * read-only.
  */
 export function DocumentEditorPanel({
   editor,
@@ -71,21 +72,7 @@ export function DocumentEditorPanel({
   if (!editor.target) return null
 
   const kind = editor.head?.kind ?? editor.target.kind
-  if (kind === "html-email") {
-    return (
-      <section aria-label={editor.target.title} className="flex flex-col gap-2">
-        <p className="text-sm" data-testid="document-email-read-only">
-          {t("document.emailReadOnly")}
-        </p>
-        <p className="text-xs text-muted">
-          {t("artifacts.documentVersionKind", {
-            version: String(editor.head?.version ?? editor.target.versionID),
-            kind: t(documentKindKey(kind)),
-          })}
-        </p>
-      </section>
-    )
-  }
+  const email = kind === "html-email"
 
   if (editor.readOnly) {
     return (
@@ -191,78 +178,90 @@ export function DocumentEditorPanel({
         <p className="text-xs text-muted" data-testid="document-version-line">
           {versionLine}
         </p>
-        <div
-          role="tablist"
-          aria-label={t("document.viewTabs")}
-          className="tabs tabs-box tabs-xs"
-          onKeyDown={onTabKeyDown}
-        >
-          {(["source", "preview"] as const).map((entry) => (
-            <button
-              key={entry}
-              id={tabID(entry)}
-              type="button"
-              role="tab"
-              aria-selected={tab === entry}
-              aria-controls={panelID(entry)}
-              tabIndex={tab === entry ? 0 : -1}
-              data-testid={`document-tab-${entry}`}
-              onClick={() => setTab(entry)}
-              className="tab pointer-coarse:min-h-11"
-            >
-              {t(entry === "source" ? "document.source" : "document.preview")}
-            </button>
-          ))}
-        </div>
+        {email ? null : (
+          <div
+            role="tablist"
+            aria-label={t("document.viewTabs")}
+            className="tabs tabs-box tabs-xs"
+            onKeyDown={onTabKeyDown}
+          >
+            {(["source", "preview"] as const).map((entry) => (
+              <button
+                key={entry}
+                id={tabID(entry)}
+                type="button"
+                role="tab"
+                aria-selected={tab === entry}
+                aria-controls={panelID(entry)}
+                tabIndex={tab === entry ? 0 : -1}
+                data-testid={`document-tab-${entry}`}
+                onClick={() => setTab(entry)}
+                className="tab pointer-coarse:min-h-11"
+              >
+                {t(entry === "source" ? "document.source" : "document.preview")}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
 
-      <div
-        role="tabpanel"
-        id={sourcePanelID}
-        aria-labelledby={sourceTabID}
-        hidden={tab !== "source"}
-      >
-        {tab === "source" ? (
-          <label htmlFor={sourceID} className="flex flex-col gap-1">
-            <span className="text-xs font-medium">{t("document.sourceLabel")}</span>
-            <textarea
-              id={sourceID}
-              data-testid="document-editor-source"
-              value={editor.draft}
-              aria-describedby={counterID}
-              spellCheck={false}
-              onChange={(event) => editor.setDraft(event.target.value)}
-              className="textarea min-h-64 w-full resize-y font-mono text-xs leading-relaxed"
-            />
-          </label>
-        ) : null}
-      </div>
+      {email ? (
+        <EmailDocumentFields
+          key={editor.target.documentID}
+          draft={editor.draft}
+          onChange={editor.setDraft}
+          describedBy={counterID}
+        />
+      ) : (
+        <>
+          <div
+            role="tabpanel"
+            id={sourcePanelID}
+            aria-labelledby={sourceTabID}
+            hidden={tab !== "source"}
+          >
+            {tab === "source" ? (
+              <label htmlFor={sourceID} className="flex flex-col gap-1">
+                <span className="text-xs font-medium">{t("document.sourceLabel")}</span>
+                <textarea
+                  id={sourceID}
+                  data-testid="document-editor-source"
+                  value={editor.draft}
+                  aria-describedby={counterID}
+                  spellCheck={false}
+                  onChange={(event) => editor.setDraft(event.target.value)}
+                  className="textarea min-h-64 w-full resize-y font-mono text-xs leading-relaxed"
+                />
+              </label>
+            ) : null}
+          </div>
 
-      <div
-        role="tabpanel"
-        id={previewPanelID}
-        aria-labelledby={previewTabID}
-        hidden={tab !== "preview"}
-      >
-        {tab === "preview" ? (
-          kind === "markdown" ? (
-            <div
-              data-testid="document-editor-preview"
-              className="max-h-96 overflow-y-auto rounded-card border border-subtle bg-app p-3 text-sm"
-            >
-              <Suspense fallback={null}><Markdown text={editor.draft} /></Suspense>
-            </div>
-          ) : (
-            <pre
-              data-testid="document-editor-preview"
-              className="max-h-96 overflow-y-auto whitespace-pre-wrap break-words rounded-card border border-subtle bg-app p-3 text-xs"
-            >
-              {editor.draft}
-            </pre>
-          )
-        ) : null}
-      </div>
-
+          <div
+            role="tabpanel"
+            id={previewPanelID}
+            aria-labelledby={previewTabID}
+            hidden={tab !== "preview"}
+          >
+            {tab === "preview" ? (
+              kind === "markdown" ? (
+                <div
+                  data-testid="document-editor-preview"
+                  className="max-h-96 overflow-y-auto rounded-card border border-subtle bg-app p-3 text-sm"
+                >
+                  <Suspense fallback={null}><Markdown text={editor.draft} /></Suspense>
+                </div>
+              ) : (
+                <pre
+                  data-testid="document-editor-preview"
+                  className="max-h-96 overflow-y-auto whitespace-pre-wrap break-words rounded-card border border-subtle bg-app p-3 text-xs"
+                >
+                  {editor.draft}
+                </pre>
+              )
+            ) : null}
+          </div>
+        </>
+      )}
       <p
         id={counterID}
         data-testid="document-byte-counter"
@@ -297,33 +296,35 @@ export function DocumentEditorPanel({
         </p>
       ) : null}
 
-      <div className="flex flex-col gap-1.5 border-t border-subtle pt-3">
-        <label htmlFor={instructionID} className="text-xs font-medium">
-          {t("document.revisionInstruction")}
-        </label>
-        <div className="flex flex-wrap items-center gap-2">
-          <input
-            id={instructionID}
-            data-testid="document-revision-instruction"
-            value={instruction}
-            onChange={(event) => setInstruction(event.target.value)}
-            className="input input-sm min-w-0 flex-1"
-          />
-          <button
-            type="button"
-            data-testid="document-ask-revision"
-            onClick={askRevision}
-            className="btn btn-ghost btn-sm pointer-coarse:min-h-11"
-          >
-            {t("document.askRevision")}
-          </button>
+      {email ? null : (
+        <div className="flex flex-col gap-1.5 border-t border-subtle pt-3">
+          <label htmlFor={instructionID} className="text-xs font-medium">
+            {t("document.revisionInstruction")}
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            <input
+              id={instructionID}
+              data-testid="document-revision-instruction"
+              value={instruction}
+              onChange={(event) => setInstruction(event.target.value)}
+              className="input input-sm min-w-0 flex-1"
+            />
+            <button
+              type="button"
+              data-testid="document-ask-revision"
+              onClick={askRevision}
+              className="btn btn-ghost btn-sm pointer-coarse:min-h-11"
+            >
+              {t("document.askRevision")}
+            </button>
+          </div>
+          {editor.dirty ? (
+            <p className="text-xs text-muted" data-testid="document-revision-hint">
+              {t("document.revisionSavedOnly")}
+            </p>
+          ) : null}
         </div>
-        {editor.dirty ? (
-          <p className="text-xs text-muted" data-testid="document-revision-hint">
-            {t("document.revisionSavedOnly")}
-          </p>
-        ) : null}
-      </div>
+      )}
 
       <DocumentConflict editor={editor} />
 

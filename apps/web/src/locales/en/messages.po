@@ -888,6 +888,11 @@ msgid "worktrees.create.from"
 msgstr "Base (optional)"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.emailBcc"
+msgstr "Bcc"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.add.authBearer"
 msgstr "Bearer token"
@@ -901,6 +906,11 @@ msgstr "Beta"
 #: src/i18n/messages/apps.ts
 msgid "apps.toolMode.block"
 msgstr "Block"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.emailBody"
+msgstr "Body (HTML)"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
@@ -1101,6 +1111,11 @@ msgstr "Cancelled"
 #: src/i18n/messages/pets.ts
 msgid "pets.presetCatName"
 msgstr "Cat"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.emailCc"
+msgstr "Cc"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
@@ -1644,6 +1659,11 @@ msgstr "Conversation: {name}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
+msgid "document.emailCopied"
+msgstr "Copied"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
 msgid "artifacts.draftCopied"
 msgstr "Copied"
 
@@ -1659,6 +1679,11 @@ msgstr "Copied to clipboard"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
+msgid "document.emailCopy"
+msgstr "Copy"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
 msgid "artifacts.draftCopy"
 msgstr "Copy"
 
@@ -1671,6 +1696,11 @@ msgstr "Copy code"
 #: src/i18n/messages/palette.ts
 msgid "palette.action.copyAnswer"
 msgstr "Copy current answer"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.emailCopyFailed"
+msgstr "Copy failed"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -2349,8 +2379,13 @@ msgstr "Elapsed {duration}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
-msgid "document.emailReadOnly"
-msgstr "Email documents are read-only here."
+msgid "document.emailPreviewTitle"
+msgstr "Email preview"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.emailPreviewTabs"
+msgstr "Email preview and source"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/code.ts
@@ -3891,6 +3926,11 @@ msgstr "Open conversation"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.openConversation"
 msgstr "Open conversation: {title}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.emailOpenInApp"
+msgstr "Open in mail app"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/dataDeletion.ts
@@ -5523,6 +5563,11 @@ msgid "chat.subagents.unavailable"
 msgstr "Subagent status is unavailable right now."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.emailSubject"
+msgstr "Subject"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.compactNowHint"
 msgstr "Summarise older turns to free context."
@@ -6463,6 +6508,11 @@ msgid "dictation.error.outOfMemory"
 msgstr "This device has not enough memory for the local speech model. Try again or use the server path."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.emailUnreadable"
+msgstr "This email document has no readable body section."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/render.ts
 msgid "render.retryable"
 msgstr "This error can be retried."
@@ -6636,6 +6686,11 @@ msgstr "Timing"
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.draftTitle"
 msgstr "Title"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.emailTo"
+msgstr "To"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/render.ts

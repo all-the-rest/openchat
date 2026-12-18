@@ -95,14 +95,18 @@ describe("document panel seam", () => {
     expect(await screen.findByTestId("document-part-edit")).toBeInTheDocument()
   })
 
-  it("keeps html-email read-only even inside the panel", async () => {
+  it("offers Edit for html-email inside the panel too", async () => {
+    const user = userEvent.setup()
+    const onOpen = vi.fn()
     renderView(
-      <DocumentPanelProvider onOpen={vi.fn()}>
+      <DocumentPanelProvider onOpen={onOpen}>
         <DocumentPart part={part({ document: { ...summary, kind: "html-email" } })} />
       </DocumentPanelProvider>,
     )
-    await waitFor(() => expect(mocks.artifact).toHaveBeenCalled())
-    expect(screen.queryByTestId("document-part-edit")).toBeNull()
+    await user.click(await screen.findByTestId("document-part-edit"))
+    expect(onOpen).toHaveBeenCalledWith(
+      expect.objectContaining({ documentID: summary.documentID, kind: "html-email" }),
+    )
   })
 
   it("has no Edit action without a panel provider", async () => {

@@ -1,7 +1,6 @@
 import { expect, test, type Page } from "@playwright/test"
 import {
   E2E_DOCUMENT_TOKEN,
-  FAKE_DOCUMENT_SESSION_ID,
   FAKE_EDITOR_DOCUMENT_ID,
   FAKE_EDITOR_MARKDOWN,
   FAKE_EDITOR_SESSION_ID,
@@ -14,7 +13,7 @@ import { guardExternalRequests, login } from "./helpers"
  * Slice 3 end to end against the fake backend and the real document store:
  * the side-panel editor saves, a stale save conflicts instead of overwriting,
  * "save on top" retries against the head, and restore writes a new version.
- * html-email never offers Edit, and the full-screen sheet returns focus.
+ * The full-screen sheet returns focus to the Edit action at 390 px.
  */
 const CHAT_URL = `/c/${FAKE_EDITOR_SESSION_ID}`
 const INTERNAL_URL = "http://127.0.0.1:8787/internal/artifacts/documents"
@@ -80,18 +79,11 @@ test("a stale save conflicts, saves on top and restores an old version", async (
   expect(external).toEqual([])
 })
 
-test("html-email has no Edit action and the full-screen sheet returns focus", async ({
-  page,
-}) => {
+test("the full-screen sheet returns focus to the Edit action", async ({ page }) => {
   const external = guardExternalRequests(page)
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/")
   await login(page)
-
-  await page.goto(`/c/${FAKE_DOCUMENT_SESSION_ID}`)
-  const emailPart = page.getByTestId("document-part").first()
-  await expect(emailPart).toBeVisible()
-  await expect(emailPart.getByTestId("document-part-edit")).toHaveCount(0)
 
   await page.goto(CHAT_URL)
   const edit = page.getByTestId("document-part-edit").first()

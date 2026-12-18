@@ -195,16 +195,6 @@ describe("document editor", () => {
     expect(preview.textContent).toBe("<b>plain</b>")
   })
 
-  it("refuses html-email: a notice instead of a textarea or save", async () => {
-    renderEditor({
-      target: { ...TARGET, kind: "html-email" },
-      api: endpoints({ listDocumentVersions: vi.fn(async () => [version({ kind: "html-email" })]) }),
-    })
-    expect(await screen.findByTestId("document-email-read-only")).toBeInTheDocument()
-    expect(screen.queryByTestId("document-editor-source")).toBeNull()
-    expect(screen.queryByTestId("document-save")).toBeNull()
-  })
-
   it("falls back to the clicked source read-only when the lineage read fails", async () => {
     renderEditor({ api: endpoints({ listDocumentVersions: vi.fn(async () => []) }) })
     expect(await screen.findByTestId("document-read-only")).toBeInTheDocument()
