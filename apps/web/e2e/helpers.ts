@@ -18,11 +18,33 @@ export function guardExternalRequests(page: Page): string[] {
   return external
 }
 
+/**
+ * Fills and submits the login form until the server accepts it. The login
+ * concurrency gate answers 429 while two bcrypt checks are in flight, which
+ * four parallel workers routinely hit - only a 429 is retried.
+ */
+export async function submitLogin(page: Page): Promise<void> {
+  for (let attempt = 1; ; attempt += 1) {
+    await page.getByTestId("login-email").fill("owner@localhost")
+    await page.getByTestId("login-password").fill("test-password")
+    const response = page.waitForResponse(
+      (candidate) =>
+        candidate.url().endsWith("/api/auth/login") &&
+        candidate.request().method() === "POST",
+    )
+    await page.getByTestId("login-submit").click()
+    const status = (await response).status()
+    if (status === 200) return
+    if (status !== 429 || attempt >= 10) {
+      throw new Error(`login failed with HTTP ${status}`)
+    }
+    await page.waitForTimeout(250 * attempt)
+  }
+}
+
 /** Signs in with the fixed fake-backend credentials and waits for the landing page. */
 export async function login(page: Page): Promise<void> {
-  await page.getByTestId("login-email").fill("owner@localhost")
-  await page.getByTestId("login-password").fill("test-password")
-  await page.getByTestId("login-submit").click()
+  await submitLogin(page)
   await expect(page).toHaveURL(/\/$/)
 }
 
@@ -32,6 +54,12 @@ export async function login(page: Page): Promise<void> {
  * (`aria-current="page"`) identifies the one this test just created.
  */
 export async function startChat(page: Page): Promise<string> {
+  // The initial transcript load replaces the message list when it resolves
+  // (useChatSession). A message sent before that would vanish from the store,
+  // so wait for the response before the test types.
+  const transcript = page.waitForResponse((response) =>
+    /\/api\/sessions\/[^/]+\/messages$/.test(new URL(response.url()).pathname),
+  )
   await page.getByTestId("new-chat").click()
   await expect(page).toHaveURL(/\/c\/[^/]+$/)
 
@@ -39,6 +67,7 @@ export async function startChat(page: Page): Promise<string> {
   await expect(
     page.locator('[data-testid="session-item"][aria-current="page"]'),
   ).toHaveAttribute("href", `/c/${sessionID}`)
+  await transcript
   return sessionID
 }
 

@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { guardExternalRequests, login } from "./helpers"
+import { guardExternalRequests, login, submitLogin } from "./helpers"
 
 async function expectNoHorizontalOverflow(page: import("@playwright/test").Page) {
   const overflow = await page.evaluate(() => ({
@@ -67,9 +67,7 @@ test("unauthenticated unknown deep link returns to the not-found view after logi
 
   // Logged out: diverted to the login form, original path preserved.
   await expect(page).toHaveURL(/\/login$/)
-  await page.getByTestId("login-email").fill("owner@localhost")
-  await page.getByTestId("login-password").fill("test-password")
-  await page.getByTestId("login-submit").click()
+  await submitLogin(page)
 
   await expect(page.getByRole("heading", { name: "Page not found", level: 1 })).toBeVisible()
   // Final URL retains pathname, search and hash — not just the pathname.
