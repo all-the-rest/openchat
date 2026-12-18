@@ -738,6 +738,11 @@ msgid "settings.ruleModeAsk"
 msgstr "Zuerst fragen (ask)"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.askRevision"
+msgstr "Überarbeitung anfragen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.assistantSaid"
 msgstr "Antwort des Assistenten"
@@ -3813,6 +3818,11 @@ msgid "approvals.truncated"
 msgstr "Es wurden nur die {count} zuletzt aktualisierten Chats geprüft. Ältere Chats können noch wartende Anfragen haben."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.revisionSavedOnly"
+msgstr "Nur die gespeicherte Version wird referenziert – ungespeicherte Änderungen bleiben im Editor."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.ruleModeExplicitOnly"
 msgstr "Nur auf Anweisung (explicit-only)"
@@ -4796,6 +4806,11 @@ msgstr "Transkription erneut versuchen"
 #: src/i18n/messages/apps.ts
 msgid "apps.tools.reviewTitle"
 msgstr "Werkzeugänderungen prüfen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.revisionRequest"
+msgstr "\"{title}\" überarbeiten ({reference})."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -7011,6 +7026,11 @@ msgstr "Wöchentliche Aufräum-Prüfung: In den letzten 7 Tagen wurde keine Aufr
 #: src/i18n/messages/chat.ts
 msgid "landing.heading"
 msgstr "Woran möchtest du arbeiten?"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.revisionInstruction"
+msgstr "Was soll geändert werden? (optional)"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts

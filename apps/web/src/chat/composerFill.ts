@@ -33,9 +33,18 @@ function publish(next: ComposerFill | null): void {
 export function requestComposerFill(sessionID: string, text: string): void {
   if (!sessionID) return
   const existing = readDraft(sessionID)
-  const next = existing ? `${existing}\n\n${text}` : text
-  writeDraft(sessionID, next)
-  publish({ sessionID, text: next, nonce: nextNonce++ })
+  requestComposerText(sessionID, existing ? `${existing}\n\n${text}` : text)
+}
+
+/**
+ * Replaces `sessionID`'s draft with already-composed text and asks its mounted
+ * composer to show it. The caller owns the merge (e.g. an idempotent insert);
+ * this function never guesses intent from the previous draft.
+ */
+export function requestComposerText(sessionID: string, text: string): void {
+  if (!sessionID) return
+  writeDraft(sessionID, text)
+  publish({ sessionID, text, nonce: nextNonce++ })
 }
 
 /** Drops an applied request so a remount cannot re-apply it over later edits. */

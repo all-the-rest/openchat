@@ -738,6 +738,11 @@ msgid "settings.ruleModeAsk"
 msgstr "Ask first (ask)"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.askRevision"
+msgstr "Ask for a revision"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.assistantSaid"
 msgstr "Assistant answer"
@@ -3813,6 +3818,11 @@ msgid "approvals.truncated"
 msgstr "Only the {count} most recently updated chats were checked. Older chats may still have waiting requests."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.revisionSavedOnly"
+msgstr "Only the saved version is referenced - unsaved edits stay in the editor."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.ruleModeExplicitOnly"
 msgstr "Only when told (explicit-only)"
@@ -4796,6 +4806,11 @@ msgstr "Retry transcription"
 #: src/i18n/messages/apps.ts
 msgid "apps.tools.reviewTitle"
 msgstr "Review tool changes"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.revisionRequest"
+msgstr "Revise \"{title}\" ({reference})."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -7011,6 +7026,11 @@ msgstr "Weekly prune check: no prune preview has been run in the last 7 days. Pr
 #: src/i18n/messages/chat.ts
 msgid "landing.heading"
 msgstr "What do you want to work on?"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.revisionInstruction"
+msgstr "What should change? (optional)"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts

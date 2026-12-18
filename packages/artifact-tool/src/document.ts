@@ -6,8 +6,8 @@ import {
   isVersionID,
   validateDocumentContent,
 } from "@openchat/contracts/artifacts/document"
-import { postDocumentVersion } from "./bff"
-import type { BffOptions } from "./bff"
+import { getDocumentVersion, postDocumentVersion } from "./bff"
+import type { BffOptions, DocumentSource } from "./bff"
 
 /**
  * `openchat_document_write`: validate the source locally, then store one
@@ -107,4 +107,38 @@ export async function writeDocument(
   const posted = await postDocumentVersion(deps, parsed.value)
   if (!posted.ok) return { ok: false, error: posted.error }
   return { ok: true, value: posted.receipt }
+}
+
+export type DocumentReadToolResult =
+  | { ok: true; value: DocumentSource }
+  | { ok: false; error: string }
+
+/**
+ * `openchat_document_read`: the head (or one named 1-based version) of a
+ * lineage. The source comes from the BFF, never from the model's memory; the
+ * result also names the head so the next write can use it as the parent.
+ */
+export async function readDocument(
+  input: unknown,
+  deps: DocumentToolDeps,
+): Promise<DocumentReadToolResult> {
+  if (input === null || typeof input !== "object" || Array.isArray(input)) {
+    return { ok: false, error: "input: expected a JSON object" }
+  }
+  const raw = input as Record<string, unknown>
+  if (!isDocumentID(raw.documentID)) return { ok: false, error: DOCUMENT_REASONS.document }
+  let version: number | undefined
+  if (raw.version !== undefined) {
+    if (
+      typeof raw.version !== "number" ||
+      !Number.isSafeInteger(raw.version) ||
+      raw.version < 1
+    ) {
+      return { ok: false, error: DOCUMENT_REASONS.version }
+    }
+    version = raw.version
+  }
+  const read = await getDocumentVersion(deps, raw.documentID, version)
+  if (!read.ok) return { ok: false, error: read.error }
+  return { ok: true, value: read.source }
 }

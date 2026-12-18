@@ -16,8 +16,13 @@ import type {
   DocumentConflictResponse,
   EventEnvelope,
 } from "@openchat/contracts"
-import { EVENT } from "@openchat/contracts"
-import type { ArtifactDocumentSummary, DocumentKind } from "@openchat/contracts/artifacts/document"
+import { ARTIFACT_MAX_BYTES, EVENT } from "@openchat/contracts"
+import type {
+  ArtifactDocumentSourceResponse,
+  ArtifactDocumentSummary,
+  DocumentKind,
+} from "@openchat/contracts/artifacts/document"
+import { isDocumentID } from "@openchat/contracts/artifacts/document"
 import type { AppEnv } from "./app"
 import { artifactsAvailable } from "./artifacts"
 import { bearerMatches } from "./artifacts-internal"
@@ -40,6 +45,10 @@ import { ARTIFACT_CREATE_LIMIT, ARTIFACT_CREATE_WINDOW_MS } from "./artifacts"
 const UNAVAILABLE_MESSAGE = "Artifact storage is not configured"
 const TOO_MANY_MESSAGE = "Too many artifacts"
 const INVALID_BODY_MESSAGE = "body must be a JSON object"
+const UNKNOWN_DOCUMENT_MESSAGE = "Document not found"
+const UNKNOWN_VERSION_MESSAGE = "Version not found"
+const INVALID_VERSION_MESSAGE = "version must be a positive integer"
+const OVERSIZED_MESSAGE = "The stored document exceeds the size limit"
 
 export interface ArtifactDocumentsInternalDeps {
   config: EnvConfig
@@ -164,5 +173,68 @@ export function registerArtifactDocumentsInternalRoute(
       })
     }
     return c.json(receipt, 201)
+  })
+
+  /**
+   * The read half of the authoring tool: one version's source plus its lineage
+   * position. `version` selects a 1-based version; omitted, the head is read.
+   * It shares the write route's bearer check and store, and has no throttle:
+   * the budget belongs to writes.
+   */
+  app.get(`${INTERNAL_ARTIFACT_DOCUMENTS_PATH}/:documentID`, async (c) => {
+    c.header("Cache-Control", "no-store")
+    if (!artifactsAvailable(config) || token.length === 0) {
+      return jsonError(c, 503, "artifacts_unavailable", UNAVAILABLE_MESSAGE)
+    }
+    if (!bearerMatches(c.req.header("authorization"), token)) {
+      return jsonError(c, 401, "unauthorized", "Authentication required")
+    }
+
+    const documentID = c.req.param("documentID") ?? ""
+    if (!isDocumentID(documentID)) {
+      return jsonError(c, 404, "document_unknown", UNKNOWN_DOCUMENT_MESSAGE)
+    }
+    const rawVersion = c.req.query("version")
+    let requested: number | undefined
+    if (rawVersion !== undefined) {
+      const parsed = /^\d+$/.test(rawVersion) ? Number(rawVersion) : Number.NaN
+      if (!Number.isSafeInteger(parsed) || parsed < 1) {
+        return jsonError(c, 400, "artifacts_invalid", INVALID_VERSION_MESSAGE)
+      }
+      requested = parsed
+    }
+
+    const records = await documents.readDocumentVersions(documentID)
+    const head = records[0] ?? null
+    if (!head) return jsonError(c, 404, "document_unknown", UNKNOWN_DOCUMENT_MESSAGE)
+    const selected = requested === undefined
+      ? head
+      : records.find((record) => record.version === requested) ?? null
+    if (!selected) return jsonError(c, 404, "version_unknown", UNKNOWN_VERSION_MESSAGE)
+
+    const meta = await artifacts.get(selected.contentID)
+    const bytes = await artifacts.read(selected.contentID)
+    if (!meta || !bytes) {
+      return jsonError(c, 404, "document_unknown", UNKNOWN_DOCUMENT_MESSAGE)
+    }
+    // Every version passed the 1 MiB validator; a larger blob from outside
+    // that path is refused instead of being streamed back.
+    if (bytes.byteLength > ARTIFACT_MAX_BYTES) {
+      return jsonError(c, 413, "payload_too_large", OVERSIZED_MESSAGE)
+    }
+    const response: ArtifactDocumentSourceResponse = {
+      documentID: selected.documentID,
+      versionID: selected.versionID,
+      version: selected.version,
+      ...(selected.parentVersionID ? { parentVersionID: selected.parentVersionID } : {}),
+      kind: selected.kind,
+      title: meta.title,
+      contentID: selected.contentID,
+      bytes: meta.bytes,
+      ...(meta.mime ? { mime: meta.mime } : {}),
+      content: bytes.toString("utf8"),
+      head: { versionID: head.versionID, version: head.version },
+    }
+    return c.json(response)
   })
 }

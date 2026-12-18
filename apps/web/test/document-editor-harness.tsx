@@ -109,7 +109,7 @@ export function EditorHarness({
     editor.open(target)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [target])
-  return <DocumentEditorPanel editor={editor} />
+  return <DocumentEditorPanel editor={editor} sessionID="ses_1" />
 }
 
 export function renderEditor(props: Parameters<typeof EditorHarness>[0] = {}) {

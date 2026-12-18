@@ -106,4 +106,11 @@ export const artifacts = {
   "document.discardPrompt": msg({ id: "document.discardPrompt", message: "Discard your unsaved changes?" }),
   "document.discard": msg({ id: "document.discard", message: "Discard" }),
   "document.keepEditing": msg({ id: "document.keepEditing", message: "Keep editing" }),
+  "document.askRevision": msg({ id: "document.askRevision", message: "Ask for a revision" }),
+  "document.revisionSavedOnly": msg({
+    id: "document.revisionSavedOnly",
+    message: "Only the saved version is referenced - unsaved edits stay in the editor.",
+  }),
+  "document.revisionInstruction": msg({ id: "document.revisionInstruction", message: "What should change? (optional)" }),
+  "document.revisionRequest": msg({ id: "document.revisionRequest", message: "Revise \"{title}\" ({reference})." }),
 } as const

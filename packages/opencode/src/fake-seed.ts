@@ -159,11 +159,65 @@ export function fakeDocumentPartSession(workspace: string, created: number): Ses
 }
 
 /**
- * One editable markdown document (#96 slice 3), under the same opt-in flag: a
- * separate chat keeps the slice-2 html-email part untouched. The Playwright
- * stack stores the matching source bytes and one lineage record, so the side
- * panel opens a real head instead of a dangling part.
+ * One editable markdown document chat (#96 slices 3 and 4), under the same
+ * opt-in flag: each chat owns its own lineage so the serial editor E2E and the
+ * revision-loop E2E never share a head. The Playwright stack stores the
+ * matching source bytes and one lineage record, so the side panel opens a real
+ * head instead of a dangling part.
  */
+function markdownDocumentSession(options: {
+  workspace: string
+  created: number
+  sessionID: string
+  title: string
+  messageID: string
+  documentID: string
+  versionID: string
+  artifactID: string
+}): SessionState {
+  const info: SessionInfo = {
+    id: options.sessionID,
+    title: options.title,
+    directory: options.workspace,
+    created: options.created,
+    updated: options.created + 1,
+    pinned: false,
+    archived: false,
+    paused: false,
+  }
+  const part: ArtifactPart = {
+    type: "artifact",
+    id: `artifact-${options.versionID}`,
+    artifactID: options.artifactID,
+    title: options.title,
+    mime: "text/markdown; charset=utf-8",
+    document: {
+      documentID: options.documentID,
+      versionID: options.versionID,
+      version: 1,
+      kind: "markdown",
+    },
+  }
+  const suffix = info.id.replace(/^ses_/, "")
+  return {
+    info,
+    messages: [
+      message(`msg_${suffix}_user`, info.id, "user", "Draft the notes.", options.created),
+      {
+        id: options.messageID,
+        sessionID: info.id,
+        role: "assistant",
+        parts: [
+          { type: "text", id: `part_${suffix}_note`, text: "Here is the draft." },
+          part,
+        ],
+        created: options.created + 1,
+        status: "complete",
+      },
+    ],
+  }
+}
+
 export const FAKE_EDITOR_SESSION_ID = "ses_document_editor"
 export const FAKE_EDITOR_MESSAGE_ID = "msg_document_editor_assistant"
 export const FAKE_EDITOR_DOCUMENT_ID = "123e4567-e89b-12d3-a456-426614174010"
@@ -175,46 +229,44 @@ export const FAKE_EDITOR_ARTIFACT_ID = createHash("sha256")
   .digest("hex")
 
 export function fakeDocumentEditorSession(workspace: string, created: number): SessionState {
-  const info: SessionInfo = {
-    id: FAKE_EDITOR_SESSION_ID,
-    title: FAKE_EDITOR_TITLE,
-    directory: workspace,
+  return markdownDocumentSession({
+    workspace,
     created,
-    updated: created + 1,
-    pinned: false,
-    archived: false,
-    paused: false,
-  }
-  const part: ArtifactPart = {
-    type: "artifact",
-    id: `artifact-${FAKE_EDITOR_VERSION_ID}`,
-    artifactID: FAKE_EDITOR_ARTIFACT_ID,
+    sessionID: FAKE_EDITOR_SESSION_ID,
     title: FAKE_EDITOR_TITLE,
-    mime: "text/markdown; charset=utf-8",
-    document: {
-      documentID: FAKE_EDITOR_DOCUMENT_ID,
-      versionID: FAKE_EDITOR_VERSION_ID,
-      version: 1,
-      kind: "markdown",
-    },
-  }
-  return {
-    info,
-    messages: [
-      message("msg_document_editor_user", info.id, "user", "Draft the notes.", created),
-      {
-        id: FAKE_EDITOR_MESSAGE_ID,
-        sessionID: info.id,
-        role: "assistant",
-        parts: [
-          { type: "text", id: "part_document_editor_note", text: "Here is the draft." },
-          part,
-        ],
-        created: created + 1,
-        status: "complete",
-      },
-    ],
-  }
+    messageID: FAKE_EDITOR_MESSAGE_ID,
+    documentID: FAKE_EDITOR_DOCUMENT_ID,
+    versionID: FAKE_EDITOR_VERSION_ID,
+    artifactID: FAKE_EDITOR_ARTIFACT_ID,
+  })
+}
+
+/**
+ * The slice-4 revision-loop chat: same shape, separate ids. The editor spec
+ * mutates its lineage serially (conflict, save-on-top, restore), so the
+ * revision spec must never see that head.
+ */
+export const FAKE_REVISION_SESSION_ID = "ses_document_revision"
+export const FAKE_REVISION_MESSAGE_ID = "msg_document_revision_assistant"
+export const FAKE_REVISION_DOCUMENT_ID = "123e4567-e89b-12d3-a456-426614174020"
+export const FAKE_REVISION_VERSION_ID = "123e4567-e89b-12d3-a456-426614174021"
+export const FAKE_REVISION_TITLE = "Revision loop fixture"
+export const FAKE_REVISION_MARKDOWN = "# Revision loop fixture\n\nFirst paragraph.\n"
+export const FAKE_REVISION_ARTIFACT_ID = createHash("sha256")
+  .update(FAKE_REVISION_MARKDOWN)
+  .digest("hex")
+
+export function fakeDocumentRevisionSession(workspace: string, created: number): SessionState {
+  return markdownDocumentSession({
+    workspace,
+    created,
+    sessionID: FAKE_REVISION_SESSION_ID,
+    title: FAKE_REVISION_TITLE,
+    messageID: FAKE_REVISION_MESSAGE_ID,
+    documentID: FAKE_REVISION_DOCUMENT_ID,
+    versionID: FAKE_REVISION_VERSION_ID,
+    artifactID: FAKE_REVISION_ARTIFACT_ID,
+  })
 }
 
 /** The fake's optional demo chats, kept here so `fake.ts` fits its budget. */
@@ -230,6 +282,7 @@ export function seedFakeChats(
   if (options.seedDocumentParts) {
     store.seed(fakeDocumentPartSession(workspace, created))
     store.seed(fakeDocumentEditorSession(workspace, created + 2))
+    store.seed(fakeDocumentRevisionSession(workspace, created + 4))
   }
 }
 

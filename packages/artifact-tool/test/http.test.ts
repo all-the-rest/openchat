@@ -55,6 +55,7 @@ describe("artifact MCP HTTP transport (issue #65)", () => {
     expect(listedBody.result.tools.map((tool) => tool.name)).toEqual([
       "openchat_app_write",
       "openchat_document_write",
+      "openchat_document_read",
     ])
   })
 

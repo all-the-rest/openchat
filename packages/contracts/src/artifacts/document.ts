@@ -81,6 +81,27 @@ export interface DocumentVersionResponse extends DocumentVersionRecord {
   expiresAt: string
 }
 
+/**
+ * Answer of `GET /internal/artifacts/documents/:documentID`: one version's
+ * source plus the lineage position. `head` always names the current head, so a
+ * caller that read an old version can still base its next write on the head.
+ */
+export interface ArtifactDocumentSourceResponse {
+  documentID: string
+  versionID: string
+  version: number
+  parentVersionID?: string
+  kind: DocumentKind
+  title: string
+  /** SHA-256 of the stored bytes, i.e. the artifact id. */
+  contentID: string
+  bytes: number
+  mime?: string
+  /** The exact stored UTF-8 source, at most `ARTIFACT_MAX_BYTES`. */
+  content: string
+  head: { versionID: string; version: number }
+}
+
 /** A conflict carries both sides so a client can show them side by side. */
 export interface DocumentConflictResponse {
   error: { code: "artifact_conflict"; message: string }
@@ -109,6 +130,7 @@ export const DOCUMENT_REASONS = {
   control: "content must not contain control characters",
   document: "documentID must be a valid id",
   parent: "parentVersionID must be a valid id",
+  version: "version must be a positive integer",
   session: "sessionID must be a string",
   message: "messageID must be a string",
   title: "title must be a string",

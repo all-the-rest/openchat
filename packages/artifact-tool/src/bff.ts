@@ -1,5 +1,7 @@
 import { isArtifactId } from "@openchat/contracts/artifacts/id"
-import { isVersionID } from "@openchat/contracts/artifacts/document"
+import { isDocumentID, isVersionID } from "@openchat/contracts/artifacts/document"
+import type { DocumentKind } from "@openchat/contracts/artifacts/document"
+import { ARTIFACT_MAX_BYTES } from "@openchat/contracts"
 import type {
   ArtifactDocumentWriteReceipt,
   ArtifactInternalCreateRequest,
@@ -279,4 +281,114 @@ export async function postDocumentVersion(
   }
   if (!isDocumentReceipt(parsed)) return { ok: false, error: UNEXPECTED_BODY }
   return { ok: true, receipt: parsed }
+}
+
+/** One version's source plus the lineage position, as the read route returns it. */
+export interface DocumentSource {
+  documentID: string
+  versionID: string
+  version: number
+  parentVersionID?: string
+  kind: DocumentKind
+  title: string
+  contentID: string
+  bytes: number
+  mime?: string
+  content: string
+  head: { versionID: string; version: number }
+}
+
+export type DocumentReadResult =
+  | { ok: true; source: DocumentSource }
+  | { ok: false; error: string }
+
+const UNKNOWN_DOCUMENT = "not_found: the document does not exist"
+const UNKNOWN_VERSION = "not_found: the version does not exist"
+const OVERSIZED = `size: the document exceeds ${ARTIFACT_MAX_BYTES} bytes`
+
+export function documentReadUrl(
+  bffUrl: string,
+  documentID: string,
+  version?: number,
+): string {
+  const base = `${bffUrl.replace(/\/+$/, "")}${DOCUMENT_WRITE_PATH}/${encodeURIComponent(documentID)}`
+  return version === undefined ? base : `${base}?version=${version}`
+}
+
+function isDocumentSource(value: unknown): value is DocumentSource {
+  if (!isRecord(value)) return false
+  if (!isDocumentID(value.documentID) || !isVersionID(value.versionID)) return false
+  if (!Number.isSafeInteger(value.version) || (value.version as number) < 1) return false
+  if (!["html-email", "markdown", "text"].includes(String(value.kind))) return false
+  if (typeof value.title !== "string" || typeof value.content !== "string") return false
+  if (typeof value.contentID !== "string" || !isArtifactId(value.contentID)) return false
+  if (!Number.isSafeInteger(value.bytes) || (value.bytes as number) < 0) return false
+  const head = value.head
+  return (
+    isRecord(head) &&
+    isVersionID(head.versionID) &&
+    Number.isSafeInteger(head.version) &&
+    (head.version as number) > 0
+  )
+}
+
+/**
+ * The document read half: one redirect-free GET with the same bearer token.
+ * Only the fixed error code of a 404 body is read; no BFF phrase, title or
+ * source ever reaches the model through an error.
+ */
+export async function getDocumentVersion(
+  options: BffOptions,
+  documentID: string,
+  version?: number,
+): Promise<DocumentReadResult> {
+  const fetchImpl = options.fetch ?? globalThis.fetch
+  let response: Response
+  try {
+    response = await fetchImpl(documentReadUrl(options.bffUrl, documentID, version), {
+      method: "GET",
+      redirect: "manual",
+      credentials: "omit",
+      headers: {
+        accept: "application/json",
+        authorization: `Bearer ${options.token}`,
+      },
+    })
+  } catch {
+    return { ok: false, error: UNREACHABLE }
+  }
+  if (response.status >= 300 && response.status < 400) {
+    return { ok: false, error: READ_REDIRECTED }
+  }
+  if (response.status === 404) {
+    let code: unknown
+    try {
+      const body: unknown = await response.json()
+      code = isRecord(body) && isRecord(body.error) ? body.error.code : undefined
+    } catch {
+      code = undefined
+    }
+    return { ok: false, error: code === "version_unknown" ? UNKNOWN_VERSION : UNKNOWN_DOCUMENT }
+  }
+  if (response.status !== 200) {
+    // Read-path phrasing: the shared mapping names the write path.
+    if (response.status === 400) {
+      return { ok: false, error: "internal: the BFF rejected the document read request" }
+    }
+    if (response.status === 413) {
+      return { ok: false, error: "size: the stored document exceeds the BFF body limit" }
+    }
+    return { ok: false, error: statusError(response.status) }
+  }
+  let parsed: unknown
+  try {
+    parsed = (await response.json()) as unknown
+  } catch {
+    return { ok: false, error: UNEXPECTED_BODY }
+  }
+  if (!isDocumentSource(parsed)) return { ok: false, error: UNEXPECTED_BODY }
+  if (new TextEncoder().encode(parsed.content).byteLength > ARTIFACT_MAX_BYTES) {
+    return { ok: false, error: OVERSIZED }
+  }
+  return { ok: true, source: parsed }
 }
