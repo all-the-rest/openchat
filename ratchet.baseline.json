@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3509,
-      "reason": "#89 slice C Companion pet selection adds 36 declared tests over the #96 slice 3 floor (3473): pet selection dialog, companion entry/profile sheet resolution, pet-state, composer fill (including the append-not-replace case), the companion petNickname contract/store/routes, the portaled-dialog press guard, and 4 Playwright companion-pet specs."
+      "value": 3589,
+      "reason": "#106 slice A Google connect plumbing adds 80 declared tests over the #89 slice C floor (3509): 65 in the new @openchat/google-service suite (token store, state/PKCE, login URL, token refresh/revocation, internal routes, callback guards, boot check, env, Google client, HTTP body cap) and 15 in apps/server test files (BFF service client 10, compose +4, deployment +1)."
     },
     "ui-review-blockers": {
       "value": 0

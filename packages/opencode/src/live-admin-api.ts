@@ -174,7 +174,7 @@ export class LiveAdminApi extends LiveTaskApi {
     throw new BackendError("unsupported", "The OpenCode host has no Google connect API")
   }
 
-  async googleLoginUrl(): Promise<GoogleLoginUrl> {
+  async googleLoginUrl(_options?: { redirectUri?: string }): Promise<GoogleLoginUrl> {
     throw new BackendError("unsupported", "The OpenCode host has no Google connect API")
   }
 

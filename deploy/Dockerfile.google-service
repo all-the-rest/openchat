@@ -1,0 +1,50 @@
+# syntax=docker/dockerfile:1.7
+#
+# Google service (issue #106, slice A): OAuth/token plumbing and the internal
+# API the BFF calls. One process, one internal listener on 8805; the token
+# store is the only writer of the `google-data` volume and every token stays
+# inside this container. The image runs as the unprivileged `node` user and
+# pre-creates /data so a fresh named volume inherits that ownership.
+#
+# Build from the repository root:
+#   docker build -f deploy/Dockerfile.google-service -t openchat-google-service .
+
+ARG NODE_IMAGE=node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+
+FROM ${NODE_IMAGE}
+WORKDIR /repo
+ENV CI=true \
+    NODE_ENV=production \
+    GOOGLE_INTERNAL_PORT=8805
+# The version matches `packageManager` in package.json; corepack is deprecated
+# in Node 24 and its download is not reproducible inside a build.
+RUN npm install --global pnpm@11.23.0
+
+COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
+COPY apps/server/package.json ./apps/server/package.json
+COPY apps/web/package.json ./apps/web/package.json
+COPY apps/code-host/package.json ./apps/code-host/package.json
+COPY apps/artifact-host/package.json ./apps/artifact-host/package.json
+COPY apps/google-service/package.json ./apps/google-service/package.json
+COPY packages/code-ticket/package.json ./packages/code-ticket/package.json
+COPY packages/contracts/package.json ./packages/contracts/package.json
+COPY packages/opencode/package.json ./packages/opencode/package.json
+COPY packages/artifact-tool/package.json ./packages/artifact-tool/package.json
+COPY packages/python-tool/package.json ./packages/python-tool/package.json
+COPY packages/memory-tool/package.json ./packages/memory-tool/package.json
+COPY packages/documents-tool/package.json ./packages/documents-tool/package.json
+COPY packages/mcp-http/package.json ./packages/mcp-http/package.json
+
+RUN pnpm install --frozen-lockfile --prod --filter @openchat/google-service...
+
+COPY tsconfig.base.json ./
+COPY apps/google-service ./apps/google-service
+COPY packages/contracts ./packages/contracts
+
+# A fresh named volume is seeded from this directory: owner `node`, mode 0700,
+# so the single writer can create the 0600 token file without root.
+RUN mkdir -p /data/google && chown -R node:node /data && chmod 700 /data/google
+
+USER node
+EXPOSE 8805
+CMD ["apps/google-service/node_modules/.bin/tsx", "apps/google-service/src/index.ts"]

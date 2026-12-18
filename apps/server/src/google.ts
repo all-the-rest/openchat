@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import type { Context, Hono } from "hono"
 import { BackendError } from "@openchat/opencode"
-import type { ChatBackend } from "@openchat/opencode"
+import type { GoogleConnectPort } from "@openchat/opencode"
 import type { AppEnv } from "./app"
 import type { AppsCache } from "./apps-cache"
 import { constantTimeEqual, parseCookies } from "./auth"
@@ -11,17 +11,18 @@ import { GOOGLE_CALLBACK_PATH, clientAddress } from "./middleware"
 import { FixedWindowThrottle } from "./throttle"
 
 /**
- * Google connect BFF surface (#87). Hans owns the OAuth logic and the token
- * store (hans#84/hans#85); this file is the thin, security-shaped proxy:
+ * Google connect BFF surface (#87). The OpenChat Google service owns the
+ * OAuth logic and the encrypted token store (#106); this file is the thin,
+ * security-shaped proxy:
  *
  * - `GET /api/auth/google/status` and `POST .../login-url` / `.../disconnect`
  *   forward to the port and let `BackendError` map onto the global status
  *   table (`unsupported` → 501 hides the card).
  * - The public callback `GET /api/auth/google/callback` accepts ONLY
  *   `code` + `state` (+ Google's `error`), forwards that pair single-use to
- *   Hans, and redirects the browser to a fixed `/apps` outcome. Tokens never
- *   touch this process or the browser; upstream text never crosses — every
- *   outcome is one of a fixed set of redirect codes.
+ *   the Google service, and redirects the browser to a fixed `/apps` outcome.
+ *   Tokens never touch this process or the browser; upstream text never
+ *   crosses — every outcome is one of a fixed set of redirect codes.
  *
  * Login CSRF binding: login-url sets a path-scoped, HttpOnly cookie holding
  * `sha256(state)` (never the state itself). The callback compares hashes
@@ -55,7 +56,8 @@ const GOOGLE_HOST = "accounts.google.com"
 const GOOGLE_AUTH_PATH = "/o/oauth2/v2/auth"
 
 export interface GoogleRouteDeps {
-  backend: ChatBackend
+  /** Google connect port: the internal service when configured, else the backend. */
+  google: GoogleConnectPort
   config: EnvConfig
   cache: AppsCache
   /** Fixed-line audit sink (`google oauth … result=<code>` only). */
@@ -251,7 +253,7 @@ function callbackOutcomeCode(error: unknown): string {
 
 /** Registers the Google connect routes; the auth middleware has run. */
 export function registerGoogleRoutes(app: Hono<AppEnv>, deps: GoogleRouteDeps): void {
-  const { backend, config } = deps
+  const { google, config } = deps
   const actionThrottle = new FixedWindowThrottle({
     limit: GOOGLE_ACTION_LIMIT,
     windowMs: GOOGLE_ACTION_WINDOW_MS,
@@ -282,17 +284,22 @@ export function registerGoogleRoutes(app: Hono<AppEnv>, deps: GoogleRouteDeps): 
 
   app.get("/api/auth/google/status", async (c) => {
     c.header("Cache-Control", "no-store")
-    return c.json(await backend.googleStatus())
+    return c.json(await google.googleStatus())
   })
 
   app.post("/api/auth/google/login-url", async (c) => {
     const limited = throttleGuard(c, actionThrottle, "Too many Google connect attempts")
     if (limited) return limited
-    const { url } = await backend.googleLoginUrl()
+    const origin = requestOrigin(c, config)
+    // The service builds `state` + PKCE server-side; the BFF only supplies the
+    // callback it derived from this request, so Google returns to this origin.
+    const { url } = await google.googleLoginUrl(
+      origin === null ? undefined : { redirectUri: `${origin}${GOOGLE_CALLBACK_PATH}` },
+    )
     const state = allowedLoginState(
       url,
       config.BACKEND_MODE === "fake",
-      requestOrigin(c, config),
+      origin,
     )
     if (state === null) {
       return jsonError(c, 502, "google_unavailable", "The Google connect is unavailable")
@@ -307,7 +314,7 @@ export function registerGoogleRoutes(app: Hono<AppEnv>, deps: GoogleRouteDeps): 
   app.post("/api/auth/google/disconnect", async (c) => {
     const limited = throttleGuard(c, actionThrottle, "Too many Google connect attempts")
     if (limited) return limited
-    await backend.disconnectGoogle()
+    await google.disconnectGoogle()
     deps.cache.invalidate()
     audit("disconnected")
     return c.json({ ok: true })
@@ -348,7 +355,7 @@ export function registerGoogleRoutes(app: Hono<AppEnv>, deps: GoogleRouteDeps): 
 
     try {
       // Exactly {code, state} crosses — never a token, never anything else.
-      await backend.exchangeGoogleCallback({ code, state })
+      await google.exchangeGoogleCallback({ code, state })
     } catch (error) {
       const outcome = callbackOutcomeCode(error)
       audit(outcome)

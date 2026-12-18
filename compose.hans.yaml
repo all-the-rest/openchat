@@ -38,6 +38,12 @@
 #      deliberately does not depend on it: dictation is optional, so a broken
 #      sidecar must degrade to the existing 502 stt_failed UI error, never
 #      block chat startup.
+#   6. `google-service` (profile `google`, issue #106) is the only Google
+#      OAuth/token holder: it joins the internal `googlenet` (hans, bff,
+#      google-service) plus the egress-capable `google-egress` (it only), keeps
+#      its token store on the dedicated `google-data` volume, and publishes no
+#      port. Enable it with `--profile hans --profile google` when real Google
+#      credentials exist.
 #
 # Hans image: the pinned published image `ghcr.io/all-the-rest/hans:0.11.1`
 # is the default, with `pull_policy: missing` so Compose pulls it only when
@@ -86,6 +92,11 @@ services:
       # carries neither one (issue #107).
       DOCUMENTS_URL: ${DOCUMENTS_URL:-http://documents:8099}
       DOCUMENTS_TOKEN: ${DOCUMENTS_TOKEN:?set 32+ random characters in .env}
+      # Google service (issue #106): set both to route the BFF's Google
+      # connect surface through the internal service. Unset keeps the
+      # backend's own Google port (fake in tests, Hans on this backend).
+      GOOGLE_SERVICE_URL: ${GOOGLE_SERVICE_URL:-}
+      GOOGLE_INTERNAL_TOKEN: ${GOOGLE_INTERNAL_TOKEN:-}
     # Unions with the base networks: the BFF also joins the internal
     # `sidecars` network so the sidecars' /internal/* calls reach it
     # without the sidecars sitting on `backend`, and the internal `sttnet`
@@ -93,6 +104,7 @@ services:
     networks:
       - sidecars
       - sttnet
+      - googlenet
 
   code-host:
     profiles:
@@ -162,6 +174,7 @@ services:
     networks:
       - backend
       - sidecars
+      - googlenet
     logging:
       driver: json-file
       options:
@@ -392,8 +405,82 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Google service (issue #106, slice A): OAuth/token plumbing and the
+  # internal `/internal/google/*` API. Profile `google` (in addition to
+  # `hans`): it needs real Google OAuth credentials, so the ordinary Hans
+  # stack must not start it and fail on missing secrets. One process and one
+  # internal listener for now; the Gmail/Calendar MCP listener arrives with
+  # slice B. The BFF reaches it on the internal `googlenet`; only this
+  # service also joins the egress-capable `google-egress` for HTTPS to
+  # Google. No published port. The dedicated `google-data` volume (token
+  # file, client file) is mounted here and nowhere else, as the single
+  # writer.
+  google-service:
+    profiles:
+      - google
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.google-service
+    image: openchat-google-service:${OPENCHAT_TAG:-local}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    mem_limit: 256m
+    mem_reservation: 64m
+    cpus: 0.5
+    pids_limit: 128
+    expose:
+      - "8805"
+    environment:
+      NODE_ENV: production
+      GOOGLE_INTERNAL_PORT: "8805"
+      # Every Google value defaults to empty: Compose interpolates all
+      # services before profile selection, so a `:?` here would break even
+      # `--profile hans config`. The service itself fails closed at boot
+      # (loadGoogleEnv) when the `google` profile is enabled without them.
+      # Shared with the BFF; the service refuses anything but the exact bearer.
+      GOOGLE_INTERNAL_TOKEN: ${GOOGLE_INTERNAL_TOKEN:-}
+      # Web OAuth client (Google Cloud Console, owner-run). Secrets are
+      # interpolations from the host .env, never values in this file.
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      # Optional 0600 JSON client file instead of the pair above (never both).
+      GOOGLE_CLIENT_FILE: ${GOOGLE_CLIENT_FILE:-}
+      # 32 random bytes, base64 (`openssl rand -base64 32`): encrypts the store.
+      GOOGLE_TOKEN_KEY: ${GOOGLE_TOKEN_KEY:-}
+      # Optional 0600 key file instead of the value above (never both).
+      GOOGLE_TOKEN_KEY_FILE: ${GOOGLE_TOKEN_KEY_FILE:-}
+      GOOGLE_TOKEN_FILE: /data/google/tokens.json
+      # Exact BFF origins allowed as the OAuth callback (comma-separated);
+      # each one must be registered in Google Console.
+      GOOGLE_ALLOWED_ORIGINS: ${GOOGLE_ALLOWED_ORIGINS:-}
+    volumes:
+      - google-data:/data
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:8805/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 15s
+      retries: 3
+    networks:
+      - googlenet
+      - google-egress
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
   hans-data:
+  google-data:
 
 networks:
   # Internal: no default route, so neither sidecar can egress (its only
@@ -407,3 +494,11 @@ networks:
   # — may share a network with it. `internal: true` also removes its egress.
   sttnet:
     internal: true
+  # Internal, members hans + bff + google-service (issue #106): the BFF calls
+  # /internal/google/*, Hans will call the MCP paths (slice B), and the
+  # service reaches nothing here but those peers.
+  googlenet:
+    internal: true
+  # The one egress-capable network, google-service only: outbound HTTPS to
+  # Google. No ports are published on it and no other container joins it.
+  google-egress: {}
