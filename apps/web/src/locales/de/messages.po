@@ -198,6 +198,11 @@ msgid "chat.contextUsage"
 msgstr "{used} / {limit} ({percent} %)"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.byteCount"
+msgstr "{used} von {max}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/files.ts
 msgid "files.quota"
 msgstr "{used} von {total} belegt ({percent} %)"
@@ -829,6 +834,11 @@ msgstr "Zurück zum Chat"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
+msgid "document.backToFiles"
+msgstr "Zurück zu den Dateien"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
 msgid "images.back"
 msgstr "Zurück zu den Bildern"
 
@@ -940,6 +950,11 @@ msgstr "Abbrechen"
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.google.cancel"
+msgstr "Abbrechen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.cancel"
 msgstr "Abbrechen"
 
 #. js-lingui-explicit-id
@@ -1718,6 +1733,16 @@ msgid "shortcuts.keys.surface"
 msgstr "Strg/Cmd + Umschalt + M"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.current"
+msgstr "Aktuell"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.currentVersion"
+msgstr "Aktuelle Version"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.instructionsUnsupported"
 msgstr "Eigene Anweisungen sind auf diesem Host nicht verfügbar."
@@ -2058,6 +2083,16 @@ msgid "apps.disabledNote"
 msgstr "In der Host-Konfiguration deaktiviert."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.discard"
+msgstr "Verwerfen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.discardPrompt"
+msgstr "Ungespeicherte Änderungen verwerfen?"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.disconnect"
 msgstr "Trennen"
@@ -2116,6 +2151,21 @@ msgstr "Ausblenden"
 #: src/i18n/messages/pwa.ts
 msgid "install.dismiss"
 msgstr "Ausblenden"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.panelTitle"
+msgstr "Dokument"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.sourceLabel"
+msgstr "Dokumentquelle"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.viewTabs"
+msgstr "Dokumentansicht"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -2213,6 +2263,11 @@ msgid "tasks.runs.duration"
 msgstr "Dauer: {duration}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.edit"
+msgstr "Bearbeiten"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.edit"
 msgstr "Bearbeiten"
@@ -2251,6 +2306,11 @@ msgstr "Nachricht wird bearbeitet. Senden erstellt einen neuen Zweig."
 #: src/i18n/messages/dictation.ts
 msgid "dictation.elapsed"
 msgstr "Dauer {duration}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.emailReadOnly"
+msgstr "E-Mail-Dokumente sind hier schreibgeschützt."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/code.ts
@@ -2898,6 +2958,16 @@ msgid "chat.jumpToLatest"
 msgstr "Zur neuesten Nachricht springen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.keepEditing"
+msgstr "Weiter bearbeiten"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.saveOnTop"
+msgstr "Meinen Text behalten und obenauf speichern"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/shortcuts.ts
 msgid "shortcuts.title"
 msgstr "Tastenkürzel"
@@ -2968,6 +3038,11 @@ msgid "tasks.create.eventHint"
 msgstr "Das Auflisten zeigt nur, was beobachtet werden könnte. Nichts wird überwacht, bis du den Zeitplan erstellst."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.loadCurrent"
+msgstr "Aktuelle Version laden"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
 msgid "companion.create.agentLoading"
 msgstr "Agenten werden geladen…"
@@ -3001,6 +3076,11 @@ msgstr "Begleiter wird geladen…"
 #: src/i18n/messages/companion.ts
 msgid "companion.entry.loading"
 msgstr "Begleiter werden geladen…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.loading"
+msgstr "Dokument wird geladen…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -3506,6 +3586,11 @@ msgstr "Es wurden keine Werkzeuge erkannt."
 #: src/i18n/messages/artifacts.ts
 msgid "images.emptyUntrustedTitle"
 msgstr "Keine vertrauenswürdigen Bilder"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.upToDate"
+msgstr "Keine ungespeicherten Änderungen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
@@ -4108,6 +4193,11 @@ msgid "pets.presets"
 msgstr "Vorlagen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.preview"
+msgstr "Vorschau"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.prune.note"
 msgstr "Die Vorschau löscht niemals Fakten. Das Anwenden eines Aufräumvorgangs verlangt eine Bestätigung, entfernt die aufgeführten Kandidaten und kann hier nicht rückgängig gemacht werden."
@@ -4458,6 +4548,26 @@ msgid "chat.permissionResources"
 msgstr "Ressourcen: {resources}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.restore"
+msgstr "Wiederherstellen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.restoreConfirm"
+msgstr "Als neue Version wiederherstellen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.restoreAction"
+msgstr "Version {version} wiederherstellen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.restorePrompt"
+msgstr "Version {version} als neue Version wiederherstellen?"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.toolRun.resultTitle"
 msgstr "Ergebnis"
@@ -4678,6 +4788,11 @@ msgid "apps.autoHint"
 msgstr "Läuft automatisch, wenn relevant"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.save"
+msgstr "Speichern"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.renameSave"
 msgstr "Speichern"
@@ -4708,6 +4823,11 @@ msgid "settings.ruleSave"
 msgstr "Regel speichern"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.savedVersion"
+msgstr "Als Version {version} gespeichert"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.instructionsSavedStale"
 msgstr "Gespeichert, aber die aktuellen Anweisungen konnten nicht neu geladen werden."
@@ -4721,6 +4841,11 @@ msgstr "Gespeichert, aber die Liste konnte nicht aktualisiert werden."
 #: src/i18n/messages/settings.ts
 msgid "settings.instructionsSaved"
 msgstr "Gespeichert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.saving"
+msgstr "Wird gespeichert…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
@@ -5076,6 +5201,11 @@ msgstr "Einige Chats konnten nicht geprüft werden — die Zahlen können unvoll
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.error.unknown"
 msgstr "Etwas ist schiefgelaufen. Versuch es erneut."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.source"
+msgstr "Quelle"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -5654,6 +5784,21 @@ msgstr "Die Beschreibung ist zu lang (max. 500 Zeichen)."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
+msgid "document.conflictTitle"
+msgstr "Das Dokument wurde geändert"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.saveFailed"
+msgstr "Das Dokument konnte nicht gespeichert werden. Versuche es erneut."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.emptyDraft"
+msgstr "Das Dokument ist leer. Schreibe etwas, bevor du speicherst."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
 msgid "artifacts.documentUntrusted"
 msgstr "Der Dokumentlink konnte nicht verifiziert werden."
 
@@ -5661,6 +5806,11 @@ msgstr "Der Dokumentlink konnte nicht verifiziert werden."
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.documentSourceFailed"
 msgstr "Die Dokumentquelle konnte nicht geladen werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.saveRejected"
+msgstr "Das Dokument wurde abgelehnt. Prüfe Größe und Inhalt."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -6066,6 +6216,11 @@ msgstr "Der Wert ist zu lang (max. 4096 Zeichen)."
 #: src/i18n/messages/apps.ts
 msgid "apps.add.authValueInvalid"
 msgstr "Der Wert darf keine Steuerzeichen enthalten."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.readOnlyLineage"
+msgstr "Der Versionsverlauf konnte nicht geladen werden. Die Quelle wird schreibgeschützt angezeigt."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
@@ -6543,6 +6698,11 @@ msgid "chat.unpin"
 msgstr "Chat lösen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.unsaved"
+msgstr "Ungespeicherte Änderungen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/render.ts
 msgid "render.unknownPart"
 msgstr "Nicht unterstützter Inhalt: {type}"
@@ -6649,8 +6809,28 @@ msgstr "Version"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
+msgid "document.conflictBody"
+msgstr "Version {current} ist jetzt aktuell; dein Entwurf basiert auf Version {parent}."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.versionItem"
+msgstr "Version {version}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.versionLine"
+msgstr "Version {version} · {count, plural, one {# Version} other {# Versionen}}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
 msgid "artifacts.documentVersionKind"
 msgstr "Version {version} · {kind}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.versionsTitle"
+msgstr "Versionen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -6796,6 +6976,11 @@ msgstr "Du hast gesagt"
 #: src/i18n/messages/notifications.ts
 msgid "notifications.denied"
 msgstr "Dein Browser blockiert Benachrichtigungen für diese Website. Erlaube sie in den Browsereinstellungen für diese Website und schalte dies dann wieder ein."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/artifacts.ts
+msgid "document.yourDraft"
+msgstr "Dein Entwurf"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts

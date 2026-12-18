@@ -1,5 +1,7 @@
 import type { CompactionNotice, Message } from "@openchat/contracts"
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import { DocumentPanelProvider } from "../artifacts/documentPanel"
+import type { OpenDocument } from "../artifacts/documentPanel"
 import { ChatHero } from "../components/ChatHero"
 import { ArrowDownIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
@@ -30,6 +32,8 @@ export interface TranscriptProps {
   highlightMessageID?: string
   /** Delegated subagent rows shown below the parent transcript (#93). */
   subagentRuns?: ReactNode
+  /** Opens a document part in the session side panel; absent = no Edit action. */
+  onOpenDocument?: OpenDocument
 }
 
 const PIN_THRESHOLD = 64
@@ -49,6 +53,7 @@ export function Transcript({
   branchCounts,
   highlightMessageID,
   subagentRuns,
+  onOpenDocument,
 }: TranscriptProps) {
   const t = useT()
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -230,54 +235,56 @@ export function Transcript({
             <ChatHero level="h2" />
           ) : (
             <div data-testid="transcript-messages" className="flex flex-col gap-6">
-              {windowed.start > 0 ? (
-                <div
-                  aria-hidden="true"
-                  data-transcript-spacer="top"
-                  style={{ height: windowed.topHeight }}
-                />
-              ) : null}
-              {messages.slice(windowed.start, windowed.end).map((message, offset) => {
-                const position = windowed.start + offset + 1
-                return (
-                  <TranscriptRow
-                    key={message.id}
-                    id={message.id}
-                    onHeight={windowed.recordHeight}
-                  >
-                    <MessageItem
-                      message={message}
-                      highlighted={message.id === highlightMessageID}
-                      position={position}
-                      setSize={messages.length}
-                      onContinue={
-                        !anyStreaming &&
-                        message.role === "assistant" &&
-                        message.id === lastAssistantID
-                          ? onContinue
-                          : undefined
-                      }
-                      onRetry={
-                        !anyStreaming &&
-                        message.role === "assistant" &&
-                        message.id === lastAssistantID
-                          ? onRetryLast
-                          : undefined
-                      }
-                      onEdit={message.role === "user" ? onEditMessage : undefined}
-                      onBranch={message.role === "user" ? onBranchMessage : undefined}
-                      branchCount={branchCounts?.get(message.id) ?? 0}
-                    />
-                  </TranscriptRow>
-                )
-              })}
-              {windowed.end < messages.length ? (
-                <div
-                  aria-hidden="true"
-                  data-transcript-spacer="bottom"
-                  style={{ height: windowed.bottomHeight }}
-                />
-              ) : null}
+              <DocumentPanelProvider onOpen={onOpenDocument ?? null}>
+                {windowed.start > 0 ? (
+                  <div
+                    aria-hidden="true"
+                    data-transcript-spacer="top"
+                    style={{ height: windowed.topHeight }}
+                  />
+                ) : null}
+                {messages.slice(windowed.start, windowed.end).map((message, offset) => {
+                  const position = windowed.start + offset + 1
+                  return (
+                    <TranscriptRow
+                      key={message.id}
+                      id={message.id}
+                      onHeight={windowed.recordHeight}
+                    >
+                      <MessageItem
+                        message={message}
+                        highlighted={message.id === highlightMessageID}
+                        position={position}
+                        setSize={messages.length}
+                        onContinue={
+                          !anyStreaming &&
+                          message.role === "assistant" &&
+                          message.id === lastAssistantID
+                            ? onContinue
+                            : undefined
+                        }
+                        onRetry={
+                          !anyStreaming &&
+                          message.role === "assistant" &&
+                          message.id === lastAssistantID
+                            ? onRetryLast
+                            : undefined
+                        }
+                        onEdit={message.role === "user" ? onEditMessage : undefined}
+                        onBranch={message.role === "user" ? onBranchMessage : undefined}
+                        branchCount={branchCounts?.get(message.id) ?? 0}
+                      />
+                    </TranscriptRow>
+                  )
+                })}
+                {windowed.end < messages.length ? (
+                  <div
+                    aria-hidden="true"
+                    data-transcript-spacer="bottom"
+                    style={{ height: windowed.bottomHeight }}
+                  />
+                ) : null}
+              </DocumentPanelProvider>
             </div>
           )}
           {!loading && !failed ? subagentRuns : null}

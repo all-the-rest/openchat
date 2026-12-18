@@ -24,6 +24,10 @@ slice 1.
 `text` versions with lineage in an optional `document.json` sidecar. See
 [`57-document-artifacts.md`](57-document-artifacts.md) for the kinds, validation
 table, conflict rules and test inventory; the routes below keep their old shape.
+The read-only chat parts are in
+[`58-document-artifacts-parts.md`](58-document-artifacts-parts.md), the
+side-panel editor, save-back, versions and conflict UI in
+[`59-document-artifacts-editor.md`](59-document-artifacts-editor.md).
 
 ## What ships
 

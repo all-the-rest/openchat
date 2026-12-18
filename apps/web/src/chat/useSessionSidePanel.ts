@@ -38,10 +38,14 @@
  */
 import { useCallback, useEffect, useId, useRef, useState, type RefObject } from "react"
 import type { KeyboardEvent as ReactKeyboardEvent } from "react"
+import type { DocumentOpenTarget } from "../artifacts/documentPanel"
+import { useDocumentEditor } from "../artifacts/useDocumentEditor"
 import { useMediaQuery } from "../lib/useMediaQuery"
 import { useChatFiles } from "./useChatFiles"
 
 export type SessionSidePanelPresentation = "rail" | "sheet" | "fullscreen"
+/** One seat, two views: the chat's files or the document editor. */
+export type SessionSidePanelViewName = "files" | "document"
 
 /** Desktop seat first (`lg`), then the tablet sheet (`sm`); below that, full-screen. */
 const RAIL_QUERY = "(min-width: 1024px)"
@@ -62,8 +66,16 @@ export function useSessionSidePanel({
   fallbackRef?: RefObject<HTMLElement | null>
 }) {
   const files = useChatFiles(sessionID, version)
+  const editor = useDocumentEditor({ sessionID })
   const [open, setOpen] = useState(false)
+  const [view, setView] = useState<SessionSidePanelViewName>("files")
+  // Inline close confirmation while the editor has unsaved text (spec 14 P-06).
+  const [discardPrompt, setDiscardPrompt] = useState(false)
   const toggleRef = useRef<HTMLButtonElement>(null)
+  const triggerRef = useRef<HTMLElement | null>(null)
+  const pendingOpenRef = useRef<{ target: DocumentOpenTarget; trigger: HTMLElement | null } | null>(
+    null,
+  )
   const panelRef = useRef<HTMLElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const panelID = useId()
@@ -76,22 +88,99 @@ export function useSessionSidePanel({
   // must not resurrect a toggle under the new one (the ChatFiles guard).
   const loaded = files.data !== null && files.loadedSession === sessionID
   const count = loaded ? (files.data?.files.length ?? 0) : 0
-  const showToggle = loaded && count > 0
+  // A document target keeps the toggle alive even when the chat has no files.
+  const showToggle = editor.target !== null || (loaded && count > 0)
 
-  const closePanel = useCallback(
+  const hidePanel = useCallback(
     (restoreFocus: boolean) => {
       setOpen(false)
+      setDiscardPrompt(false)
+      pendingOpenRef.current = null
       if (!restoreFocus) return
-      if (toggleRef.current) toggleRef.current.focus()
+      // The Edit action that opened the editor is the honest return target;
+      // the toggle is the next best seat, the heading the last fallback.
+      const trigger = triggerRef.current
+      triggerRef.current = null
+      if (trigger?.isConnected) trigger.focus()
+      else if (toggleRef.current) toggleRef.current.focus()
       else fallbackRef?.current?.focus()
     },
     [fallbackRef],
   )
 
+  /** A user-initiated close: never discards unsaved text without an answer. */
+  const closePanel = useCallback(
+    (restoreFocus: boolean) => {
+      if (view === "document" && editor.dirty) {
+        setDiscardPrompt(true)
+        return
+      }
+      hidePanel(restoreFocus)
+    },
+    [view, editor.dirty, hidePanel],
+  )
+
   const onToggle = useCallback(() => {
-    if (open) closePanel(false)
-    else setOpen(true)
-  }, [open, closePanel])
+    if (!open) {
+      triggerRef.current = toggleRef.current
+      setOpen(true)
+      return
+    }
+    // The toggle folds the panel away; a draft survives and comes back.
+    hidePanel(false)
+  }, [open, hidePanel])
+
+  /** Opens (or returns to) the document view for one transcript part. */
+  const openDocument = useCallback(
+    (target: DocumentOpenTarget) => {
+      const active = globalThis.document.activeElement
+      const trigger = active instanceof HTMLElement ? active : null
+      const sameLineage = editor.target?.documentID === target.documentID
+      // A dirty draft is never dropped silently by opening another document:
+      // the same Discard/Keep-editing question as a close comes first.
+      if (editor.dirty && !sameLineage) {
+        pendingOpenRef.current = { target, trigger }
+        setView("document")
+        setDiscardPrompt(true)
+        setOpen(true)
+        return
+      }
+      triggerRef.current = trigger
+      // A prompt that is no longer shown must not leave a pending open behind:
+      // a later Discard would otherwise open a document the user dismissed.
+      pendingOpenRef.current = null
+      editor.open(target)
+      setView("document")
+      setDiscardPrompt(false)
+      setOpen(true)
+    },
+    [editor.dirty, editor.target, editor.open],
+  )
+
+  const showFiles = useCallback(() => setView("files"), [])
+
+  const discardAndClose = useCallback(() => {
+    editor.discard()
+    const pending = pendingOpenRef.current
+    pendingOpenRef.current = null
+    setDiscardPrompt(false)
+    if (pending) {
+      triggerRef.current = pending.trigger
+      editor.open(pending.target)
+      setView("document")
+      setOpen(true)
+      return
+    }
+    hidePanel(true)
+  }, [editor.discard, editor.open, hidePanel])
+
+  const keepEditing = useCallback(() => {
+    pendingOpenRef.current = null
+    setDiscardPrompt(false)
+    const field = panelRef.current?.querySelector<HTMLTextAreaElement>("textarea")
+    if (field) field.focus()
+    else headingRef.current?.focus()
+  }, [])
 
   // Displaced-only focus settlement: move focus to `target` only when it
   // is lost to an unmount in progress — nowhere (<body>/null), on a
@@ -121,18 +210,23 @@ export function useSessionSidePanel({
       previousSession.current = sessionID
       if (fallbackRef) focusIfDisplaced(fallbackRef)
       setOpen(false)
+      setView("files")
+      setDiscardPrompt(false)
+      pendingOpenRef.current = null
     }
   }, [sessionID, fallbackRef, focusIfDisplaced])
 
   // The last file was deleted (or a refresh came back empty) while open: the
   // toggle unmounts with the count, so settle focus on the chat heading —
   // displaced-only, never over focus the user moved elsewhere (the
-  // composer) while the delete/reload was in flight.
+  // composer) while the delete/reload was in flight. A document target keeps
+  // the panel alive without files.
   useEffect(() => {
     if (!open || files.status !== "ready" || !loaded || count > 0) return
+    if (editor.target !== null) return
     if (fallbackRef) focusIfDisplaced(fallbackRef)
     setOpen(false)
-  }, [open, files.status, loaded, count, fallbackRef, focusIfDisplaced])
+  }, [open, files.status, loaded, count, editor.target, fallbackRef, focusIfDisplaced])
 
   // Focus the heading on open and whenever the seat crosses while open —
   // the previous seat's focused element unmounts on the crossing. While
@@ -154,11 +248,16 @@ export function useSessionSidePanel({
       // A non-modal rail only answers Escape from inside itself.
       if (presentation === "rail" && !panelRef.current?.contains(document.activeElement)) return
       event.preventDefault()
+      // Escape on the inline discard confirmation answers it, not the panel.
+      if (discardPrompt) {
+        keepEditing()
+        return
+      }
       closePanel(true)
     }
     document.addEventListener("keydown", onKeyDown)
     return () => document.removeEventListener("keydown", onKeyDown)
-  }, [open, presentation, files.pendingDelete, files.deleting, closePanel])
+  }, [open, presentation, files.pendingDelete, files.deleting, closePanel, discardPrompt, keepEditing])
 
   // Modal seats own Tab (ArchiveSessionDialog/AddMenu sheet): cycle inside.
   // While the delete confirmation is up it traps Tab itself, so defer to it.
@@ -225,6 +324,7 @@ export function useSessionSidePanel({
     sessionID,
     files,
     open,
+    view,
     presentation,
     count,
     showToggle,
@@ -237,6 +337,12 @@ export function useSessionSidePanel({
     closePanel,
     onPanelKeyDown,
     onDeleted,
+    document: editor,
+    openDocument,
+    showFiles,
+    discardPrompt,
+    discardAndClose,
+    keepEditing,
   }
 }
 

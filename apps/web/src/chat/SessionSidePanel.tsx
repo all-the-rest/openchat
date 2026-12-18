@@ -9,8 +9,9 @@
  * the hook module; everything here is presentation plus the panel's own
  * scroll area (the transcript's scroller is never touched).
  */
-import { ChevronDownIcon, CloseIcon, PaperclipIcon } from "../components/icons"
+import { ArtifactsIcon, ChevronDownIcon, CloseIcon, PaperclipIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
+import { DocumentEditorPanel } from "../artifacts/DocumentEditorPanel"
 import { ChatFilesContent, ChatFilesError } from "./ChatFiles"
 import type { SessionSidePanelControls } from "./useSessionSidePanel"
 
@@ -18,11 +19,16 @@ import type { SessionSidePanelControls } from "./useSessionSidePanel"
  * The header toggle. Honest absence: with no loaded files (still loading,
  * empty, or a failed read with nothing stale to show) it renders nothing,
  * exactly as the inline block used to — there is no disabled empty panel.
+ * A document target keeps it alive without files and names the document.
  * The count is the loaded list's length; no extra read is invented for it.
  */
 export function SessionSidePanelToggle({ panel }: { panel: SessionSidePanelControls }) {
   const t = useT()
   if (!panel.showToggle) return null
+  const documentView = panel.view === "document" && panel.document.target !== null
+  const label = documentView
+    ? (panel.document.target?.title ?? t("document.panelTitle"))
+    : t("files.title")
   return (
     <button
       type="button"
@@ -31,15 +37,24 @@ export function SessionSidePanelToggle({ panel }: { panel: SessionSidePanelContr
       aria-expanded={panel.open}
       aria-controls={panel.open ? panel.panelID : undefined}
       aria-haspopup={panel.presentation === "rail" ? undefined : "dialog"}
-      title={t("files.panelTitle")}
+      title={documentView ? label : t("files.panelTitle")}
       onClick={panel.onToggle}
       className="btn btn-ghost btn-sm min-h-11 shrink-0 gap-1.5 lg:min-h-0 lg:pointer-coarse:min-h-11"
     >
-      <PaperclipIcon className="size-4" />
-      <span>{t("files.title")}</span>{" "}
-      <span data-testid="session-files-count" className="badge badge-ghost badge-sm">
-        {panel.count}
-      </span>
+      {documentView ? (
+        <ArtifactsIcon className="size-4" />
+      ) : (
+        <PaperclipIcon className="size-4" />
+      )}
+      <span className="max-w-40 truncate">{label}</span>
+      {documentView ? null : (
+        <>
+          {" "}
+          <span data-testid="session-files-count" className="badge badge-ghost badge-sm">
+            {panel.count}
+          </span>
+        </>
+      )}
     </button>
   )
 }
@@ -59,30 +74,64 @@ export function SessionSidePanelView({ panel }: { panel: SessionSidePanelControl
     presentation === "rail"
       ? "pointer-coarse:min-h-11 pointer-coarse:min-w-11"
       : "min-h-11 min-w-11"
+  const documentView = panel.view === "document"
+  const panelTitle = documentView
+    ? (panel.document.target?.title ?? t("document.panelTitle"))
+    : t("files.panelTitle")
 
-  const body =
-    panel.files.status === "error" ? (
-      <div className="flex flex-col items-start gap-2 text-sm text-muted">
-        <p>{t("files.loadFailed")}</p>
-        <button
-          type="button"
-          onClick={panel.files.retryLoad}
-          className={`btn btn-ghost btn-sm ${touchTarget}`}
+  const body = documentView ? (
+    <>
+      {panel.discardPrompt ? (
+        <div
+          role="alert"
+          data-testid="document-discard-prompt"
+          className="mb-3 flex flex-col gap-2 rounded-card border border-subtle bg-surface p-3"
         >
-          {t("files.retry")}
-        </button>
-      </div>
-    ) : panel.files.data && panel.files.loadedSession === panel.sessionID ? (
-      <div className="flex flex-col gap-1.5">
-        <ChatFilesContent
-          sessionID={panel.sessionID}
-          files={panel.files}
-          showHeading={false}
-          embedded
-          onDeleted={panel.onDeleted}
-        />
-      </div>
-    ) : null
+          <p className="text-sm">{t("document.discardPrompt")}</p>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              data-testid="document-discard"
+              onClick={panel.discardAndClose}
+              className={`btn btn-error btn-sm ${touchTarget}`}
+            >
+              {t("document.discard")}
+            </button>
+            <button
+              type="button"
+              data-testid="document-keep-editing"
+              onClick={panel.keepEditing}
+              className={`btn btn-ghost btn-sm ${touchTarget}`}
+            >
+              {t("document.keepEditing")}
+            </button>
+          </div>
+        </div>
+      ) : null}
+      <DocumentEditorPanel editor={panel.document} />
+    </>
+  ) : panel.files.status === "error" ? (
+    <div className="flex flex-col items-start gap-2 text-sm text-muted">
+      <p>{t("files.loadFailed")}</p>
+      <button
+        type="button"
+        onClick={panel.files.retryLoad}
+        className={`btn btn-ghost btn-sm ${touchTarget}`}
+      >
+        {t("files.retry")}
+      </button>
+    </div>
+  ) : panel.files.data && panel.files.loadedSession === panel.sessionID ? (
+    <div className="flex flex-col gap-1.5">
+      <ChatFilesContent
+        sessionID={panel.sessionID}
+        files={panel.files}
+        showHeading={false}
+        embedded
+        onDeleted={panel.onDeleted}
+      />
+    </div>
+  ) : null
 
   const header = (
     <div
@@ -110,8 +159,20 @@ export function SessionSidePanelView({ panel }: { panel: SessionSidePanelControl
         tabIndex={-1}
         className="min-w-0 flex-1 truncate text-sm font-semibold outline-none"
       >
-        {t("files.panelTitle")}
+        {panelTitle}
       </h2>
+      {documentView && panel.count > 0 ? (
+        <button
+          type="button"
+          data-testid="session-document-back"
+          aria-label={t("document.backToFiles")}
+          title={t("document.backToFiles")}
+          onClick={panel.showFiles}
+          className={`btn btn-ghost btn-sm btn-square shrink-0 ${touchTarget}`}
+        >
+          <PaperclipIcon className="size-4" />
+        </button>
+      ) : null}
       {presentation === "fullscreen" ? null : (
         <button
           type="button"

@@ -158,6 +158,65 @@ export function fakeDocumentPartSession(workspace: string, created: number): Ses
   }
 }
 
+/**
+ * One editable markdown document (#96 slice 3), under the same opt-in flag: a
+ * separate chat keeps the slice-2 html-email part untouched. The Playwright
+ * stack stores the matching source bytes and one lineage record, so the side
+ * panel opens a real head instead of a dangling part.
+ */
+export const FAKE_EDITOR_SESSION_ID = "ses_document_editor"
+export const FAKE_EDITOR_MESSAGE_ID = "msg_document_editor_assistant"
+export const FAKE_EDITOR_DOCUMENT_ID = "123e4567-e89b-12d3-a456-426614174010"
+export const FAKE_EDITOR_VERSION_ID = "123e4567-e89b-12d3-a456-426614174011"
+export const FAKE_EDITOR_TITLE = "Editable document fixture"
+export const FAKE_EDITOR_MARKDOWN = "# Editable document fixture\n\nFirst paragraph.\n"
+export const FAKE_EDITOR_ARTIFACT_ID = createHash("sha256")
+  .update(FAKE_EDITOR_MARKDOWN)
+  .digest("hex")
+
+export function fakeDocumentEditorSession(workspace: string, created: number): SessionState {
+  const info: SessionInfo = {
+    id: FAKE_EDITOR_SESSION_ID,
+    title: FAKE_EDITOR_TITLE,
+    directory: workspace,
+    created,
+    updated: created + 1,
+    pinned: false,
+    archived: false,
+    paused: false,
+  }
+  const part: ArtifactPart = {
+    type: "artifact",
+    id: `artifact-${FAKE_EDITOR_VERSION_ID}`,
+    artifactID: FAKE_EDITOR_ARTIFACT_ID,
+    title: FAKE_EDITOR_TITLE,
+    mime: "text/markdown; charset=utf-8",
+    document: {
+      documentID: FAKE_EDITOR_DOCUMENT_ID,
+      versionID: FAKE_EDITOR_VERSION_ID,
+      version: 1,
+      kind: "markdown",
+    },
+  }
+  return {
+    info,
+    messages: [
+      message("msg_document_editor_user", info.id, "user", "Draft the notes.", created),
+      {
+        id: FAKE_EDITOR_MESSAGE_ID,
+        sessionID: info.id,
+        role: "assistant",
+        parts: [
+          { type: "text", id: "part_document_editor_note", text: "Here is the draft." },
+          part,
+        ],
+        created: created + 1,
+        status: "complete",
+      },
+    ],
+  }
+}
+
 /** The fake's optional demo chats, kept here so `fake.ts` fits its budget. */
 export function seedFakeChats(
   store: FakeSessionStore,
@@ -168,7 +227,10 @@ export function seedFakeChats(
   if (options.seedSubagents) {
     for (const session of subagentSeedSessions(workspace, created)) store.seed(session)
   }
-  if (options.seedDocumentParts) store.seed(fakeDocumentPartSession(workspace, created))
+  if (options.seedDocumentParts) {
+    store.seed(fakeDocumentPartSession(workspace, created))
+    store.seed(fakeDocumentEditorSession(workspace, created + 2))
+  }
 }
 
 /** Upper bound for the fake long-transcript fixture (#92). */

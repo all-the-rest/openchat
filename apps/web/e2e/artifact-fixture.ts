@@ -9,6 +9,13 @@ export {
   FAKE_DOCUMENT_SESSION_ID,
   FAKE_DOCUMENT_TITLE,
   FAKE_DOCUMENT_VERSION_ID,
+  FAKE_EDITOR_ARTIFACT_ID,
+  FAKE_EDITOR_DOCUMENT_ID,
+  FAKE_EDITOR_MARKDOWN,
+  FAKE_EDITOR_MESSAGE_ID,
+  FAKE_EDITOR_SESSION_ID,
+  FAKE_EDITOR_TITLE,
+  FAKE_EDITOR_VERSION_ID,
 } from "../../../packages/opencode/src/fake-seed"
 
 /** Internal document writes in the fake-backend E2E use this fixed token. */

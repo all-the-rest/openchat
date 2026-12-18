@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { useRef } from "react"
 import { vi } from "vitest"
+import type { DocumentOpenTarget } from "../src/artifacts/documentPanel"
 import {
   SessionSidePanelLoadError,
   SessionSidePanelToggle,
@@ -17,6 +18,24 @@ export const SHEET_Q = "(min-width: 640px)"
 export const RAIL = { [RAIL_Q]: true, [SHEET_Q]: true }
 export const SHEET = { [RAIL_Q]: false, [SHEET_Q]: true }
 export const FULLSCREEN = { [RAIL_Q]: false, [SHEET_Q]: false }
+
+/** The part a panel test opens; ids are opaque like the BFF's. */
+export const DOCUMENT_TARGET: DocumentOpenTarget = {
+  documentID: "123e4567-e89b-12d3-a456-426614174000",
+  versionID: "123e4567-e89b-12d3-a456-426614174001",
+  contentID: "a".repeat(64),
+  kind: "markdown",
+  title: "Quarterly notes",
+}
+
+/** A second lineage, for the "never drop a dirty draft silently" case. */
+export const OTHER_DOCUMENT_TARGET: DocumentOpenTarget = {
+  documentID: "123e4567-e89b-12d3-a456-426614174010",
+  versionID: "123e4567-e89b-12d3-a456-426614174011",
+  contentID: "b".repeat(64),
+  kind: "markdown",
+  title: "Roadmap",
+}
 
 export function panelFile(name: string): ChatFileInfo {
   return {
@@ -99,8 +118,15 @@ export function stubMatchMediaLive(initial: Record<string, boolean>) {
 /** Mirrors the ChatPage seats: heading fallback, header toggle, error
  * strip, main column stand-ins, then the panel view. The sessionID prop
  * lets a test switch chats mid-flight (`rerenderPanel`), as the router
- * would in ChatPage. */
-function Harness({ sessionID = SESSION }: { sessionID?: string }) {
+ * would in ChatPage; `withDocument` renders the Edit-action stand-in a
+ * transcript document part would be. */
+function Harness({
+  sessionID = SESSION,
+  withDocument = false,
+}: {
+  sessionID?: string
+  withDocument?: boolean
+}) {
   const headingRef = useRef<HTMLHeadingElement>(null)
   const panel = useSessionSidePanel({ sessionID, fallbackRef: headingRef })
   return (
@@ -117,21 +143,47 @@ function Harness({ sessionID = SESSION }: { sessionID?: string }) {
         After
       </button>
       <textarea data-testid="composer-stub" aria-label="Composer" defaultValue="" />
+      {withDocument ? (
+        <>
+          <button
+            type="button"
+            data-testid="open-document"
+            onClick={() => panel.openDocument(DOCUMENT_TARGET)}
+          >
+            Open document
+          </button>
+          <button
+            type="button"
+            data-testid="open-document-other"
+            onClick={() => panel.openDocument(OTHER_DOCUMENT_TARGET)}
+          >
+            Open other document
+          </button>
+        </>
+      ) : null}
       <SessionSidePanelView panel={panel} />
     </>
   )
 }
 
-export function panelTree(sessionID: string = SESSION, locale: "en" | "de" = "en") {
+export function panelTree(
+  sessionID: string = SESSION,
+  locale: "en" | "de" = "en",
+  withDocument = false,
+) {
   return (
     <I18nProvider initialLocale={locale}>
-      <Harness sessionID={sessionID} />
+      <Harness sessionID={sessionID} withDocument={withDocument} />
     </I18nProvider>
   )
 }
 
-export function renderPanel(locale: "en" | "de" = "en", sessionID: string = SESSION) {
-  return render(panelTree(sessionID, locale))
+export function renderPanel(
+  locale: "en" | "de" = "en",
+  sessionID: string = SESSION,
+  withDocument = false,
+) {
+  return render(panelTree(sessionID, locale, withDocument))
 }
 
 /** Re-renders the harness under another session, the routed ChatPage switch. */
@@ -139,8 +191,9 @@ export function rerenderPanel(
   view: ReturnType<typeof renderPanel>,
   sessionID: string,
   locale: "en" | "de" = "en",
+  withDocument = false,
 ) {
-  view.rerender(panelTree(sessionID, locale))
+  view.rerender(panelTree(sessionID, locale, withDocument))
 }
 
 export async function openPanel(user: ReturnType<typeof userEvent.setup>) {
