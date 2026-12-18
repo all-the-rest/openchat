@@ -3,6 +3,7 @@ import { join } from "node:path"
 import type { FakeScenario } from "@openchat/contracts"
 import { isFakeScenario } from "@openchat/opencode"
 import { ARTIFACT_DIR_NAME, loadArtifactEnv } from "./env-artifacts"
+import { loadAccountEnv, type AccountEnv } from "./env-accounts"
 import { loadDocumentsEnv } from "./env-documents"
 import { loadMemoryEnv } from "./env-memory"
 import { loadPetsEnv, type PetsEnv } from "./env-pets"
@@ -19,7 +20,7 @@ import { webDistDir } from "./static"
 export type BackendMode = "fake" | "live" | "hans"
 export type AuthMode = "session" | "basic"
 
-export interface EnvConfig extends WorkspaceFileEnv, HansEnv, PetsEnv {
+export interface EnvConfig extends WorkspaceFileEnv, HansEnv, PetsEnv, AccountEnv {
   HOST: string
   PORT: number
   WORKSPACE_DIR: string
@@ -96,13 +97,9 @@ export interface EnvConfig extends WorkspaceFileEnv, HansEnv, PetsEnv {
   DOCUMENTS_URL: string
   DOCUMENTS_TOKEN: string
   DOCUMENTS_INTERNAL_TOKEN: string
-  /**
-   * Compact before admitting a prompt once a session's context reaches this
-   * many tokens. `0` disables the BFF-side guard and leaves compaction to the
-   * host's own policy.
-   */
   /** Accepted prompts allowed per address inside one 60 s window. */
   PROMPT_THROTTLE_LIMIT: number
+  /** `0` disables the BFF-side guard and leaves compaction to the host policy. */
   CHAT_CONTEXT_SOFT_CAP: number
   /** JSON array of `ModelRef`; empty means no fallback chain. Validated at startup. */
   FALLBACK_CHAIN_JSON: string
@@ -202,10 +199,10 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     password: readSecret(source, "OPENCHAT_PASSWORD"),
     passwordHash: readSecret(source, "OPENCHAT_PASSWORD_HASH"),
   })
+  const accounts = loadAccountEnv(source)
   let secret = read(source, "SESSION_SECRET")
   const cookieSecure = readBoolean(source, "COOKIE_SECURE")
   const allowInsecureCookie = readBoolean(source, "ALLOW_INSECURE_COOKIE")
-  const production = source.NODE_ENV === "production"
 
   const codeHostOrigin = readCodeHostOrigin(source)
   let codeTicketSecret = readSecret(source, "CODE_TICKET_SECRET")
@@ -216,7 +213,7 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     warn,
   )
   if (codeTicketTtl > MAX_CODE_TICKET_TTL_SECONDS) {
-    if (production) {
+    if (productionBoot) {
       throw new Error(
         `CODE_TICKET_TTL_SECONDS must not exceed ${MAX_CODE_TICKET_TTL_SECONDS} seconds ` +
           "when NODE_ENV=production",
@@ -229,11 +226,11 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     codeTicketTtl = MAX_CODE_TICKET_TTL_SECONDS
   }
   if (codeHostOrigin) {
-    if (production && new URL(codeHostOrigin).protocol !== "https:") {
+    if (productionBoot && new URL(codeHostOrigin).protocol !== "https:") {
       throw new Error("CODE_HOST_ORIGIN must use https when NODE_ENV=production")
     }
     if (!codeTicketSecret) {
-      if (production) {
+      if (productionBoot) {
         throw new Error(
           "CODE_TICKET_SECRET must be set when CODE_HOST_ORIGIN is configured " +
             "and NODE_ENV=production",
@@ -252,7 +249,7 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
       signingKey: readSecret(source, "ARTIFACT_SIGNING_KEY"),
       internalToken: readSecret(source, "ARTIFACT_INTERNAL_TOKEN"),
     },
-    { production, warn },
+    { production: productionBoot, warn },
   )
   const memory = loadMemoryEnv(
     {
@@ -260,7 +257,7 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
       internalToken: readSecret(source, "MEMORY_INTERNAL_TOKEN"),
       maxFactsBytes: read(source, "MEMORY_MAX_FACTS_BYTES"),
     },
-    { production, warn },
+    { production: productionBoot, warn },
   )
   const documents = loadDocumentsEnv(
     {
@@ -268,7 +265,7 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
       serviceToken: readSecret(source, "DOCUMENTS_TOKEN"),
       internalToken: readSecret(source, "DOCUMENTS_INTERNAL_TOKEN"),
     },
-    { production },
+    { production: productionBoot },
   )
   const workspaceDir = read(source, "WORKSPACE_DIR") ?? process.cwd()
   const workspaceFiles = loadWorkspaceEnv(source, warn)
@@ -280,7 +277,7 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     )
   }
 
-  if (source.NODE_ENV === "production") {
+  if (productionBoot) {
     // Refusals name the variable only; a secret value must never reach a log.
     if (!secret) {
       throw new Error("SESSION_SECRET must be set when NODE_ENV=production")
@@ -395,6 +392,7 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     FALLBACK_PAID_DAILY_TURNS: readFallbackPaidTurns(source, warn),
     FALLBACK_USAGE_DIR: read(source, "FALLBACK_USAGE_DIR") ?? join(workspaceDir, "chats", ".usage"),
     ...pets,
+    ...accounts,
     ...vapid,
   }
 }

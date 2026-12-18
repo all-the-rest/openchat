@@ -131,6 +131,8 @@ main() {
     printf 'ARTIFACT_PORT=4100\n'
     printf 'AUTH_MODE=session\n'
     printf 'OPENCHAT_USER=owner\n'
+    # Optional: the boot derives <OPENCHAT_USER>@localhost when it stays empty.
+    printf 'OPENCHAT_ADMIN_EMAIL=\n'
     # A fresh plaintext credential: the digest path is gone. The owner reads
     # the generated value from this 0600 file on the host (never from output).
     printf 'OPENCHAT_PASSWORD=%s\n' "$(openssl rand -base64 24)"
@@ -173,7 +175,7 @@ main() {
   note "env: read OPENCHAT_PASSWORD from the 0600 file on the host for the first login"
   note "env: clear HANS_ADMIN_PASSWORD from .env after the first boot proves the sandbox"
   note "env: keys: APP_ORIGIN ARTIFACT_HOST_URL BFF_PORT ARTIFACT_PORT AUTH_MODE"
-  note "env:       OPENCHAT_USER OPENCHAT_PASSWORD OPENCHAT_PASSWORD_HASH SESSION_SECRET"
+  note "env:       OPENCHAT_USER OPENCHAT_ADMIN_EMAIL OPENCHAT_PASSWORD OPENCHAT_PASSWORD_HASH SESSION_SECRET"
   note "env:       SESSION_TTL_SECONDS COOKIE_SECURE ALLOW_INSECURE_COOKIE TRUST_PROXY"
   note "env:       CODE_TICKET_SECRET CODE_TICKET_TTL_SECONDS CODE_SESSION_TTL_SECONDS"
   note "env:       ARTIFACT_SIGNING_KEY ARTIFACT_INTERNAL_TOKEN MEMORY_INTERNAL_TOKEN"
