@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.4] - 2026-12-18
+
+### Added
+
+- account store and single-user bootstrap (#143); account-backed login, session records and revocation (#94 slice B) (#144) (#94, #145)
+- derived sandbox image and MCP execution boundaries (#142) (#97)
+
+### Documentation
+
+- record the Authentik gate as the v3.0 login path (#141) (#98)
+
 ## [2.6.3] - 2026-12-18
 
 ### Added
