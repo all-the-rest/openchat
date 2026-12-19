@@ -69,7 +69,6 @@ export function MemoryDistinctionCards() {
           <h2 className="text-sm font-semibold text-secondary">{t("memory.shared.heading")}</h2>
           <p className="mt-1 text-sm text-muted">{t("memory.shared.body")}</p>
           <p className="mt-2 text-sm text-muted">{t("memory.shared.window")}</p>
-          <p className="mt-2 text-sm text-muted">{t("memory.shared.externally")}</p>
         </section>
         <section
           data-testid="memory-own-notes-card"

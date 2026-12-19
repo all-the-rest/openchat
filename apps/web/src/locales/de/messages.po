@@ -6683,11 +6683,6 @@ msgid "search.disabledHint"
 msgstr "Diese Quelle ist auf dem Host nicht eingerichtet und wurde nicht abgefragt."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/memory.ts
-msgid "memory.shared.externally"
-msgstr "Dieser Speicher erfasst nicht, wann ein Fakt außerhalb deiner Chats verwendet wurde, daher ist hier kein Fakt dafür gekennzeichnet. Eine fehlende Kennzeichnung bedeutet nicht, dass ein Fakt nie geteilt wurde."
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.waitingApproval"
 msgstr "Diese Aufgabe wartet auf eine Freigabe."

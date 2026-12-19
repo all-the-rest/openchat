@@ -299,8 +299,7 @@ that it affects the whole deployment rather than one account, and links to
 `/settings/data`; the export is the mitigation and sits beside it. The
 own-notes card no longer implies the delete-agent path is the only complete
 removal: it names deleting the agent or all data and still says the
-delete-agent path is not available. The shared-externally copy keeps the
-honesty rule that a missing marker does not mean a fact was never shared.
+delete-agent path is not available.
 
 ## Deferrals (issue #74 stays open for these)
 

@@ -6683,11 +6683,6 @@ msgid "search.disabledHint"
 msgstr "This source is not configured on the host and was not queried."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/memory.ts
-msgid "memory.shared.externally"
-msgstr "This store does not record when a fact was used outside your chats, so no fact is marked here for that. A missing marker does not mean a fact was never shared."
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.waitingApproval"
 msgstr "This task is waiting for an approval."
