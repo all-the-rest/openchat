@@ -107,6 +107,11 @@ export interface AccountStore {
    * change revokes every cookie minted against the old one.
    */
   changePassword(id: string, passwordHash: string): AccountUser | undefined
+  /**
+   * Replaces the role and persists it. The caller guards who may assign what
+   * (super-admin only) and that the last super-admin is never demoted.
+   */
+  setRole(id: string, role: AccountRole): AccountUser | undefined
   /** Sets `disabledAt` and bumps the epoch once; a second call is a no-op. */
   disable(id: string): AccountUser | undefined
   createInvite(input: { createdBy: string; ttlSeconds?: number }): CreatedInvite
@@ -230,6 +235,8 @@ export function createAccountStore(options: AccountStoreOptions): AccountStore {
         updatedAt: now().toISOString(),
       }))
     },
+    setRole: (id, role) =>
+      updateUser(id, (user) => ({ ...user, role, updatedAt: now().toISOString() })),
     disable: (id) => {
       const found = state.users.find((row) => row.id === id)
       if (!found) return undefined
