@@ -87,7 +87,7 @@ describe("documents image invariants", () => {
 
   it("installs a fully pinned lock at build time and verifies the imports", () => {
     expect(IMAGE).toContain("COPY apps/documents/requirements.lock")
-    expect(IMAGE).toMatch(/pip install --no-cache-dir -r \/app\/requirements\.lock/)
+    expect(IMAGE).toMatch(/pip install --no-cache-dir --require-hashes -r \/app\/requirements\.lock/)
     expect(IMAGE).toContain("docxtpl")
     expect(IMAGE).not.toContain("markitdown")
     expect(IMAGE).not.toMatch(/pip install(?!.*requirements\.lock)/)

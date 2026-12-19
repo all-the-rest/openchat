@@ -147,7 +147,8 @@ services:
     image: openchat-hans:${OPENCHAT_TAG:-local}
     # Never pull the local tag: a fresh host would otherwise try the registry
     # first (the name is squattable on Docker Hub) before building. `build`
-    # makes Compose build this image instead of pulling it.
+    # makes Compose build this image instead of pulling it; a rollback reuses
+    # an already-built tag with `docker compose up --no-build`.
     pull_policy: build
     restart: unless-stopped
     mem_limit: 2g

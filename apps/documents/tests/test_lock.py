@@ -12,11 +12,20 @@ LOCK = os.path.join(ROOT, "requirements.lock")
 LINE = re.compile(r"^[a-z0-9][a-z0-9._-]*==[A-Za-z0-9][A-Za-z0-9._+!-]*$")
 
 
+def pinned_packages() -> list[str]:
+    """Requirement lines only: comments and --hash continuations are skipped."""
+    with open(LOCK, encoding="utf-8") as handle:
+        lines = handle.read().splitlines()
+    return [
+        line.rstrip(" \\")
+        for line in lines
+        if line and not line.startswith("#") and not line.strip().startswith("--hash=")
+    ]
+
+
 class TestLock(unittest.TestCase):
     def test_every_dependency_line_is_pinned(self) -> None:
-        with open(LOCK, encoding="utf-8") as handle:
-            lines = handle.read().splitlines()
-        packages = [line for line in lines if line and not line.startswith("#")]
+        packages = pinned_packages()
         self.assertGreaterEqual(len(packages), 8)
         for line in packages:
             self.assertRegex(line, LINE, line)
@@ -26,13 +35,7 @@ class TestLock(unittest.TestCase):
             self.assertIn(required, names)
 
     def test_markitdown_stays_in_the_alpine_agent_image(self) -> None:
-        with open(LOCK, encoding="utf-8") as handle:
-            packages = [
-                line
-                for line in handle.read().splitlines()
-                if line and not line.startswith("#")
-            ]
-        for line in packages:
+        for line in pinned_packages():
             self.assertNotIn("markitdown", line)
             self.assertNotIn("onnxruntime", line)
             self.assertNotIn("numpy", line)

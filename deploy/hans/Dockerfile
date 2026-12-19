@@ -44,7 +44,7 @@ RUN apt-get update \
  # >=3.11.5, while this base is bookworm's 3.11.2. It is the only fixed release
  # line for the DoS advisories; the smoke test covers beautifulsoup4.
  && python3 -m pip install --no-cache-dir --break-system-packages --no-deps \
-      --ignore-requires-python -r /tmp/requirements.lock \
+      --require-hashes --ignore-requires-python -r /tmp/requirements.lock \
  && rm -f /tmp/requirements.lock \
  # The sandbox PATH starts at /usr/local/sbin:/usr/local/bin; this symlink
  # keeps `python3` resolvable there even if a future PATH drops /usr/bin.

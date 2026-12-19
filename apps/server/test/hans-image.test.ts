@@ -29,9 +29,14 @@ function literal(value: string): RegExp {
   return new RegExp(value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))
 }
 
-/** Lock lines without comments/blank lines. */
+/** Lock lines without comments/blank lines or hash continuations. */
 function lockEntries(): string[] {
-  return LOCK.split("\n").filter((line) => line.trim() !== "" && !line.startsWith("#"))
+  return LOCK.split("\n")
+    .filter((line) => {
+      const trimmed = line.trim()
+      return trimmed !== "" && !line.startsWith("#") && !trimmed.startsWith("--hash=")
+    })
+    .map((line) => line.replace(/\s*\\$/, ""))
 }
 
 function normalize(entry: string): string {
