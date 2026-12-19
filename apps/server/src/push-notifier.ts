@@ -1,16 +1,16 @@
 /**
  * Server-owned notification fan-out (#76).
  *
- * One subscription to the merged BFF event stream feeds every browser/device,
- * so a closed tab still receives a notification. Triggers are mapped from event
- * ids only: no prompt, message, output, permission detail or title ever enters
- * the push payload. A bounded id set suppresses duplicate reports and retries.
+ * Each principal's hub runs one notifier subscribed to that principal's merged
+ * BFF event stream, so a closed tab still receives a notification and no
+ * event can reach another user's devices. Triggers are mapped from event ids
+ * only: no prompt, message, output, permission detail or title ever enters the
+ * push payload. A bounded id set suppresses duplicate reports and retries.
  */
 import { EVENT } from "@openchat/contracts"
 import type {
   EventEnvelope, PushCategory, PushKind, PushPayload, PushSubscriptionRecord,
 } from "@openchat/contracts"
-import type { EventSource } from "./events-route"
 import type { PushStore } from "./push-store"
 import { buildPushPayload } from "./push-sender"
 import type { PushSender } from "./push-sender"
@@ -76,7 +76,14 @@ export function mapEventToPush(event: EventEnvelope): PushTrigger | null {
 }
 
 export interface PushNotifierDeps {
-  events: EventSource
+  /** The hub's browser-facing stream (its observer for this principal). */
+  events: { subscribe(signal?: AbortSignal): AsyncIterable<EventEnvelope> }
+  /**
+   * The principal this notifier's hub belongs to. Only this principal's
+   * subscription rows may be delivered to; an event on one hub must never
+   * notify another user's devices.
+   */
+  principal: string
   store: PushStore
   sender: PushSender
   /**
@@ -163,18 +170,21 @@ export class PushNotifier {
   }
 
   /**
-   * One row per endpoint. After the one-time merge the account id owns the
-   * device: the legacy row is the rollback copy, so it is not a delivery
-   * source (an unsubscribed account row must not come back through it), and
-   * the account's row wins when both keys hold the same endpoint.
+   * One row per endpoint, scoped to this notifier's principal. The
+   * principal's own rows always count. The merged legacy rows count only on
+   * the account's own hub (never on another user's), and the account row wins
+   * when both keys hold the same endpoint.
    */
   private deliveryRows(): PushSubscriptionRecord[] {
     const merge = this.deps.mergedPrincipal
+    const principal = this.deps.principal
+    const includeLegacy = merge !== undefined && merge.target === principal
     const byEndpoint = new Map<string, PushSubscriptionRecord>()
     for (const row of this.deps.store.all()) {
-      if (merge?.legacy.includes(row.userId)) continue
+      const own = row.userId === principal
+      if (!own && !(includeLegacy && merge.legacy.includes(row.userId))) continue
       const existing = byEndpoint.get(row.endpoint)
-      if (!existing || (merge && row.userId === merge.target)) {
+      if (!existing || (own && existing.userId !== principal)) {
         byEndpoint.set(row.endpoint, row)
       }
     }

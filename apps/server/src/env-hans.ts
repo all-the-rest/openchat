@@ -18,6 +18,12 @@ export interface HansEnv {
    * never locks prompt validation when catalogue entries exist.
    */
   HANS_MODEL: string
+  /**
+   * Forwarded-user header for SSO (issue #99), e.g. `X-OpenChat-User`.
+   * Empty = off: the BFF keeps the service credential. Must equal the
+   * header name seeded into Hans (`sso.headers`).
+   */
+  HANS_SSO_HEADER: string
 }
 
 function readHansUrl(source: Record<string, string | undefined>): string {
@@ -61,5 +67,20 @@ export function loadHansEnv(
     HANS_USERNAME: read(source, "HANS_USERNAME") ?? "hans",
     HANS_PASSWORD: password,
     HANS_MODEL: read(source, "HANS_MODEL") ?? "",
+    HANS_SSO_HEADER: readSsoHeader(source),
   }
+}
+
+/**
+ * The forwarded-user header name must be a single RFC 7230 token: Hans
+ * rejects anything else, and a value with whitespace or a comma could smuggle
+ * a second header. Empty means SSO forwarding is off.
+ */
+function readSsoHeader(source: Record<string, string | undefined>): string {
+  const raw = read(source, "HANS_SSO_HEADER")?.trim() ?? ""
+  if (raw === "") return ""
+  if (!/^[A-Za-z0-9!#$%&'*+.^_`|~-]+$/.test(raw)) {
+    throw new Error("HANS_SSO_HEADER must be a single HTTP header token")
+  }
+  return raw
 }

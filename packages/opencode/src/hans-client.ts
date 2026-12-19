@@ -10,6 +10,7 @@ import {
   DEFAULT_STREAM_IDLE_TIMEOUT_MS,
   readHansSse,
 } from "./hans-sse"
+import { currentHansUser } from "./hans-identity"
 
 /** A Hans HTTP failure that still carries the status for per-route mapping. */
 export class HansHttpError extends BackendError {
@@ -74,6 +75,15 @@ export interface HansClientOptions {
   baseUrl: string
   username: string
   password: string
+  /**
+   * SSO header name (issue #99). When set, calls made inside a
+   * `runWithHansUser` context carry the authenticated principal in this
+   * header instead of the Basic credential. Production always runs Hans work
+   * in a principal context (request routes, per-principal event hubs, the
+   * per-principal boot audit); a call outside one fails closed rather than
+   * authenticating as the service user.
+   */
+  ssoHeader?: string
   /** Total deadline for non-stream requests, including body reads. */
   requestTimeoutMs?: number
   /** Idle deadline for turn streams; resets on every chunk/frame. */
@@ -207,6 +217,7 @@ async function readCappedText(
 export class HansClient {
   private readonly baseUrl: string
   private readonly authorization: string
+  private readonly ssoHeader?: string
   private readonly fetchImpl: FetchLike
   private readonly requestTimeoutMs: number
   readonly streamIdleTimeoutMs: number
@@ -219,6 +230,7 @@ export class HansClient {
     this.baseUrl = normalizeHansBaseUrl(options.baseUrl)
     const token = base64(`${options.username}:${options.password}`)
     this.authorization = `Basic ${token}`
+    this.ssoHeader = options.ssoHeader?.trim() || undefined
     const sanitizer = createSanitizer([this.authorization, token, options.password])
     this.sanitize = sanitizer
     this.sanitizeStream = sanitizer.sanitizeStream
@@ -273,7 +285,19 @@ export class HansClient {
     signal?: AbortSignal,
   ): Promise<Response> {
     const headers = new Headers()
-    headers.set("authorization", this.authorization)
+    // Per-request identity (#99): Hans trusts the forwarded-user header only
+    // from the BFF's static peer address. With forwarding enabled there is no
+    // service fallback: a call outside a principal context is a bug and fails
+    // closed instead of authenticating as the service user.
+    const forwardedUser = this.ssoHeader === undefined ? undefined : currentHansUser()
+    if (this.ssoHeader !== undefined) {
+      if (forwardedUser === undefined) {
+        throw new BackendError("unavailable", "Hans identity missing for this call")
+      }
+      headers.set(this.ssoHeader, forwardedUser)
+    } else {
+      headers.set("authorization", this.authorization)
+    }
     headers.set("accept", accept)
     if (body !== undefined) headers.set("content-type", "application/json")
     let response: Response

@@ -15,6 +15,7 @@ describe("Hans backend env", () => {
     expect(config.HANS_USERNAME).toBe("hans")
     expect(config.HANS_PASSWORD).toBe("")
     expect(config.HANS_MODEL).toBe("")
+    expect(config.HANS_SSO_HEADER).toBe("")
     expect(warnings).toContain(
       "BACKEND_MODE=hans without HANS_PASSWORD; Hans will answer 401",
     )
@@ -30,6 +31,7 @@ describe("Hans backend env", () => {
         HANS_USERNAME: "openchat-svc",
         HANS_PASSWORD: "p@ss word",
         HANS_MODEL: " fake-model ",
+        HANS_SSO_HEADER: " X-OpenChat-User ",
       },
       warn: (message) => warnings.push(message),
     })
@@ -37,7 +39,19 @@ describe("Hans backend env", () => {
     expect(config.HANS_USERNAME).toBe("openchat-svc")
     expect(config.HANS_PASSWORD).toBe("p@ss word")
     expect(config.HANS_MODEL).toBe("fake-model")
+    expect(config.HANS_SSO_HEADER).toBe("X-OpenChat-User")
     expect(warnings.some((warning) => warning.includes("HANS_PASSWORD"))).toBe(false)
+  })
+
+  it("rejects an SSO header name that is not a single HTTP token", () => {
+    for (const value of ["X OpenChat User", "X-OpenChat-User, X-Other", "X-OpenChat-User:"]) {
+      expect(() =>
+        loadEnv({
+          source: { ...CREDENTIALS, BACKEND_MODE: "hans", HANS_SSO_HEADER: value },
+          warn: () => {},
+        }),
+      ).toThrow(/HANS_SSO_HEADER must be a single HTTP header token/)
+    }
   })
 
   it("throws for an unknown BACKEND_MODE instead of coercing fake", () => {

@@ -59,7 +59,9 @@ function harness(dir: string, options: {
     config,
     now: () => NOW,
     throttle: options.throttle ?? new FixedWindowThrottle({ limit: 20, windowMs: 60_000 }),
-    events: options.emitted ? { emit: (event) => options.emitted?.push(event) } : undefined,
+    events: options.emitted
+      ? { emitForSession: (event) => options.emitted?.push(event) }
+      : undefined,
   })
   return app
 }

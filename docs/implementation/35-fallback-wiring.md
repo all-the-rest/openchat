@@ -104,31 +104,36 @@ retired retry id is ignored, and an id that already belongs to another tracked
 turn is never reassigned. Terminal events keep the rule above: message id when
 known, else the FIFO head.
 
-## Ownership (`fallback-observer.ts`)
+## Ownership (`principal-events.ts`, `fallback-observer.ts`)
 
-One `FallbackObserver` opens the host subscription at boot and feeds every
-event to the engine whether or not a browser is attached, so a turn that
-finishes after the tab closed still settles its ledger row and its one retry.
-The `/api/events` route only subscribes to the observer's merged stream and
-forwards it; it owns no fallback state. A drop of the host stream is logged
-once, retried, and closes the browser streams: that close is the outage signal
-the status banner probes on. Until a new host stream has stayed up for
-`UPSTREAM_SETTLE_MS` (250 ms), a new browser subscription is handed an already
-ended stream, so an EventSource retry cannot sit on a dead upstream and hide
-the recovery.
+`PrincipalEvents` keeps one hub per principal, created lazily by the first
+authenticated request and kept for the process lifetime. A hub is created
+inside `runWithHansUser(principal, ...)`, so its `FallbackObserver` host
+subscription, its reconnect loop and its retry prompts all carry that
+principal's Hans identity. Hans scopes its event bus and session reads per
+owner, so one shared observer could only ever see a single user's turns. The
+hub feeds every event to the engine whether or not a browser is attached, so a
+turn that finishes after the tab closed still settles its ledger row and its
+one retry. The `/api/events` route only subscribes to the authenticated
+principal's hub and forwards its merged stream; it owns no fallback state. A
+drop of a hub's host stream is logged once, retried, and closes that
+principal's browser streams: that close is the outage signal the status banner
+probes on. Until a new host stream has stayed up for `UPSTREAM_SETTLE_MS`
+(250 ms), a new browser subscription is handed an already ended stream, so an
+EventSource retry cannot sit on a dead upstream and hide the recovery.
 
 `/api/events` applies real backpressure: it writes the next event only while
 `ReadableStreamDefaultController.desiredSize` is positive and resumes from
-`pull()`. A stalled tab therefore leaves events in the observer's
+`pull()`. A stalled tab therefore leaves events in the hub observer's
 `SubscriberQueue` instead of the response buffer; at 256 queued events the
 queue closes and the EventSource reconnects, which is the documented bound.
 Heartbeats are written only when capacity is available, so they cannot bypass
 the bound or park the pump forever.
 
 `createApp` returns the Hono app extended with `stop()`. `index.ts` calls it on
-`SIGTERM`/`SIGINT`, which aborts the one host subscription and clears the
-reconnect/settle timers; tests and a hot reload can discard an app instance
-without leaving a subscription behind.
+`SIGTERM`/`SIGINT`, which stops every hub (aborting its host subscription and
+clearing its reconnect/settle timers); tests and a hot reload can discard an
+app instance without leaving a subscription behind.
 
 On
 `session.execution.failed` the engine classifies the failure and calls
@@ -147,9 +152,9 @@ When the decision is `true`, the engine:
    retry actually completes.
 
 A synchronous per-session "retrying" guard is set before the first `await` and
-cleared on every exit path. With the observer owning the only host
-subscription there is no second observer of the same failure; a duplicate
-report for a turn already retrying is suppressed instead of forwarded twice.
+cleared on every exit path. Each failure is observed once by its owner's hub,
+so there is no second observer of the same failure; a duplicate report for a
+turn already retrying is suppressed instead of forwarded twice.
 
 Per the owner decision, **there is no history rewrite**: the failed turn stays
 visible and the retry appends a new attempt on the next model. The host appends

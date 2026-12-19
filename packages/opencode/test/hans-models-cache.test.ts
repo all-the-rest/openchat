@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { currentHansUser, runWithHansUser } from "../src/hans-identity"
 import {
   hansBackend,
   jsonResponse,
@@ -138,5 +139,34 @@ describe("Hans model catalogue cache", () => {
       "invalid",
     )
     expect(missing.message).toContain("nope")
+  })
+
+  it("keeps one catalogue cache per principal", async () => {
+    const { backend, calls } = hansBackend(
+      (call) => {
+        if (call.url.endsWith("/api/models")) {
+          const who = currentHansUser() ?? "none"
+          return jsonResponse({
+            data: [{ id: `model-${who}`, label: who, default: true }],
+            default: `model-${who}`,
+          })
+        }
+        return jsonResponse({}, 404)
+      },
+      { model: undefined },
+    )
+    const reads = () => calls.filter((call) => call.url.endsWith("/api/models")).length
+
+    // Hans scopes the catalogue per user; a shared promise would show bob
+    // alice's default model (and validate his prompts against her ids).
+    const alice = await runWithHansUser("alice", () => backend.hostDefaultModel())
+    const bob = await runWithHansUser("bob", () => backend.hostDefaultModel())
+    expect(alice?.id).toBe("model-alice")
+    expect(bob?.id).toBe("model-bob")
+    expect(reads()).toBe(2)
+
+    // The second read per principal is cached, not refetched.
+    expect(await runWithHansUser("alice", () => backend.hostDefaultModel())).toEqual(alice)
+    expect(reads()).toBe(2)
   })
 })

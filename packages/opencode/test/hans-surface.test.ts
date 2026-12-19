@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { BackendError } from "../src/errors"
+import { currentHansUser, runWithHansUser } from "../src/hans-identity"
 import { waitFor } from "./live-helpers"
 import {
   SESSION_ROW,
@@ -359,5 +360,26 @@ describe("HansBackend schedules on automations", () => {
       jsonResponse({ _tag: "ForbiddenError", message: "admin role required" }, 403),
     )
     await rejectsWith(forbidden.listSchedules("s1"), "unavailable")
+  })
+
+  it("keeps concurrent automation listings per principal", async () => {
+    const seen: string[] = []
+    const { backend } = hansBackend((call) => {
+      if (call.method === "GET" && call.url.endsWith("/api/automations")) {
+        const who = currentHansUser() ?? ""
+        seen.push(who)
+        return new Promise<Response>((resolve) =>
+          setTimeout(() => resolve(jsonResponse({ data: [] })), 20),
+        )
+      }
+      return jsonResponse({}, 404)
+    })
+    // Overlap both reads: a single in-flight promise would hand bob alice's
+    // owner-scoped automation list.
+    await Promise.all([
+      runWithHansUser("alice", () => backend.listSchedules("s1")),
+      runWithHansUser("bob", () => backend.listSchedules("s1")),
+    ])
+    expect(seen.sort()).toEqual(["alice", "bob"])
   })
 })

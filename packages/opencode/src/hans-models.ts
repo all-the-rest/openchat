@@ -1,5 +1,6 @@
 import type { ModelInfo } from "@openchat/contracts"
 import type { HansClient } from "./hans-client"
+import { currentHansUser } from "./hans-identity"
 import { hansModelInfo } from "./hans-normalize"
 import { asRecord, finiteNumber, idText } from "./hans-records"
 import type { Sanitize } from "./hans-sanitize"
@@ -67,7 +68,12 @@ export function normalizeModelCatalogue(
  * from that catalogue even if `HANS_MODEL` is set.
  */
 export class HansModelCatalogue {
-  private cached?: Promise<ModelInfo[]>
+  /**
+   * One cache per principal: Hans scopes `/api/models` to the authenticated
+   * user, so a shared promise would hand user B the default and the valid ids
+   * of user A (#99).
+   */
+  private readonly cached = new Map<string, Promise<ModelInfo[]>>()
 
   constructor(
     private readonly client: HansClient,
@@ -75,17 +81,17 @@ export class HansModelCatalogue {
   ) {}
 
   private cacheLoad(force: boolean): Promise<ModelInfo[]> {
-    if (!force && this.cached) return this.cached
+    const principal = currentHansUser() ?? ""
+    const existing = this.cached.get(principal)
+    if (!force && existing) return existing
     const request = this.fetchRaw()
-    this.cached = request
-    request.then(
-      (models) => {
-        if (models.length === 0 && this.cached === request) this.cached = undefined
-      },
-      () => {
-        if (this.cached === request) this.cached = undefined
-      },
-    )
+    this.cached.set(principal, request)
+    const clear = () => {
+      if (this.cached.get(principal) === request) this.cached.delete(principal)
+    }
+    request.then((models) => {
+      if (models.length === 0) clear()
+    }, clear)
     return request
   }
 
