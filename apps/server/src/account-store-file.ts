@@ -25,7 +25,7 @@ const DIR_MODE = 0o700
 const FILE_MODE = 0o600
 const INVITE_HASH = /^[0-9a-f]{64}$/
 
-export type AccountRole = "super-admin" | "user"
+export type AccountRole = "super-admin" | "admin" | "user"
 
 export interface AccountUser {
   /** Opaque stable id (`u_<random>`); also the future Hans principal. */
@@ -76,7 +76,7 @@ function isTimestamp(value: unknown): value is string {
 }
 
 function isRole(value: unknown): value is AccountRole {
-  return value === "super-admin" || value === "user"
+  return value === "super-admin" || value === "admin" || value === "user"
 }
 
 function isUser(value: unknown): value is AccountUser {

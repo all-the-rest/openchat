@@ -44,7 +44,8 @@ IdP infrastructure - not an IdP inside OpenChat, and not a second login form.
 ## Decision
 
 1. The **BFF owns OpenChat's accounts and sessions**: accounts, roles
-   (`super-admin`, `user`), invites, a `0600` JSON store, `sessionEpoch`
+   (`super-admin`, `admin`, `user`; `admin` added 2026-12-19: administration
+   limited relative to `super-admin`), invites, a `0600` JSON store, `sessionEpoch`
    invalidation and throttling (#94). In v3.0 the browser identity comes from
    the Authentik gate (`AUTH_MODE=header`, #112) and is mapped to an account;
    the BFF trusts that header only from the gate. Password login stays only as
