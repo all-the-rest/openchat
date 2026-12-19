@@ -310,7 +310,7 @@ seed_hans_config() {
   local envfile="$STACK_DIR/.env" config="$STACK_DIR/disks/hans-data/hans.json"
   local stop_command seed_command
   stop_command=$(compose_remote stop hans)
-  seed_command="ARTIFACT_MCP_TOKEN=\$(sed -n 's/^ARTIFACT_MCP_TOKEN=//p' $(shquote "$envfile")) \
+  seed_command="export ARTIFACT_MCP_TOKEN=\$(sed -n 's/^ARTIFACT_MCP_TOKEN=//p' $(shquote "$envfile")) \
 MEMORY_MCP_TOKEN=\$(sed -n 's/^MEMORY_MCP_TOKEN=//p' $(shquote "$envfile")) \
 DOCUMENTS_MCP_TOKEN=\$(sed -n 's/^DOCUMENTS_MCP_TOKEN=//p' $(shquote "$envfile")) \
 GMAIL_MCP_TOKEN=\$(sed -n 's/^GMAIL_MCP_TOKEN=//p' $(shquote "$envfile")) \

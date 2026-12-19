@@ -223,6 +223,18 @@ describe("deploy script", { timeout: 60_000 }, () => {
     }
     expect(result.stdout).toContain("== Hans MCP seed verification (hans stopped)")
     expect(result.stdout).toContain("--check")
+    // The token values must be exported into the remote python process; shell
+    // variables assigned without `export` never reach `os.environ`.
+    for (const key of [
+      "ARTIFACT_MCP_TOKEN",
+      "MEMORY_MCP_TOKEN",
+      "DOCUMENTS_MCP_TOKEN",
+      "GMAIL_MCP_TOKEN",
+      "CALENDAR_MCP_TOKEN",
+    ]) {
+      expect(DEPLOY).toContain(`${key}=\\$(sed -n 's/^${key}=//p'`)
+    }
+    expect(DEPLOY).toContain('seed_command="export ARTIFACT_MCP_TOKEN=')
     expect(result.stdout).toContain("dry run: nothing was synced")
     expect(result.stdout).not.toContain("OPENCHAT_PASSWORD_HASH=")
   })
