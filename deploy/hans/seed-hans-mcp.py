@@ -30,6 +30,12 @@ never printed. The config is written atomically at mode 0600 (Hans refuses a
 group/other-readable config). Creating the Hans service *user* is a separate
 owner step (`hans hash`, see the runbook).
 
+When `HANS_SSO_TRUSTED_PROXY` is set (the BFF's stable /32), the seeder also
+upserts the SSO header block (#99): `sso.mode=header`, exactly one header
+(`X-OpenChat-User`), `sso.trustedProxies` = that IP and `allowBasicAuth=false`
+(Hans then accepts only proxy-header logins from that peer). Unset leaves the
+block untouched, so password deployments keep working.
+
 Usage:
   seed-hans-mcp.py --config /path/to/hans.json [--dry-run]
   seed-hans-mcp.py --config /path/to/hans.json --check
@@ -49,8 +55,7 @@ token values are never printed.
 store (#99): every enabled OpenChat account becomes a Hans user named by its
 opaque account id (`u_...`, reserved for this seeder), role `admin` for a
 super-admin and `openchat` otherwise, with a scrypt hash of a random password
-that is discarded (SSO users never log in with a password); the server-owned
-observer `openchat-observer` is provisioned as a Hans admin. Managed users of
+that is discarded (SSO users never log in with a password). Managed users of
 disabled or deleted accounts are removed from the config; unmanaged users
 (the `hans` service user, `admin`) are never touched. Existing hashes are kept,
 so repeated runs are idempotent. With `--check` the same comparison is
@@ -117,13 +122,15 @@ SERVERS = [
 AGENTS = ("general", "build")
 ROLE = "openchat"
 
+# SSO header mode (#99). The BFF forwards the authenticated OpenChat user in
+# this header; Hans trusts it only from the BFF's stable peer IP.
+SSO_HEADER = "X-OpenChat-User"
+SSO_TRUSTED_PROXY_ENV = "HANS_SSO_TRUSTED_PROXY"
+
 # Per-user Hans provisioning (#99). The OpenChat account id is the Hans
 # principal (`u_<random>`; every `u_` user is managed here).
 MANAGED_USER_PREFIX = "u_"
 ADMIN_ROLE = "admin"
-# The server-owned fallback observer (#99): a Hans admin that keeps the
-# complete event view while user calls carry the real user.
-OBSERVER_USER = "openchat-observer"
 # Hans' scrypt parameters (hans/src/auth.rs): cost 1<<14, r=8, p=1, 32-byte key.
 SCRYPT_N = 1 << 14
 SCRYPT_R = 8
@@ -151,6 +158,41 @@ def ensure_list(parent: dict, key: str, values: list[str]) -> bool:
         if value not in current:
             current.append(value)
             changed = True
+    return changed
+
+
+def seed_sso(config: dict) -> bool:
+    """Upsert the SSO header block (#99) when HANS_SSO_TRUSTED_PROXY is set.
+
+    mode "header", exactly one header name, trustedProxies = the BFF's stable
+    /32, basic auth off (Hans only honours Basic when allowBasicAuth is true
+    and SSO is off). Without the env var the block is left untouched, so
+    existing password deployments keep working.
+    """
+    trusted = os.environ.get(SSO_TRUSTED_PROXY_ENV, "").strip()
+    if not trusted:
+        return False
+    sso = config.get("sso")
+    if sso is None:
+        sso = {}
+        config["sso"] = sso
+    if not isinstance(sso, dict):
+        die("config key 'sso' is not an object; refusing to guess")
+    desired = {
+        "mode": "header",
+        "headers": [SSO_HEADER],
+        "trustedProxies": [trusted],
+        "allowBasicAuth": False,
+    }
+    changed = False
+    for key, value in desired.items():
+        if sso.get(key) != value:
+            sso[key] = value
+            changed = True
+    # Hans refuses `sso.header` and `sso.headers` together; drop the legacy key.
+    if "header" in sso:
+        del sso["header"]
+        changed = True
     return changed
 
 
@@ -265,8 +307,6 @@ def seed_accounts(config: dict, path: str) -> bool:
     for name, role in sorted(wanted.items()):
         if upsert_user(users, by_name, name, role):
             changed = True
-    if upsert_user(users, by_name, OBSERVER_USER, ADMIN_ROLE):
-        changed = True
     return changed
 
 
@@ -298,15 +338,6 @@ def check_accounts(config: dict, path: str) -> list[str]:
     for name in sorted(by_name):
         if name.startswith(MANAGED_USER_PREFIX) and name not in wanted:
             problems.append(f"Hans user {name} belongs to no enabled OpenChat account")
-    observer = by_name.get(OBSERVER_USER)
-    if observer is None:
-        problems.append(f"Hans user {OBSERVER_USER} (server observer) is missing")
-    elif observer.get("role") != ADMIN_ROLE:
-        problems.append(f"Hans user {OBSERVER_USER} role is not {ADMIN_ROLE}")
-    elif not isinstance(observer.get("passwordHash"), str) or (
-        SCRYPT_HASH.fullmatch(observer["passwordHash"]) is None
-    ):
-        problems.append(f"Hans user {OBSERVER_USER} has no valid scrypt password hash")
     return problems
 
 
@@ -450,6 +481,8 @@ def seed(config: dict, tokens: dict[str, str]) -> bool:
             + " (per-user workspaces only; shared folders are rw for every user)",
             file=sys.stderr,
         )
+    if seed_sso(config):
+        changed = True
     return changed
 
 
@@ -586,6 +619,37 @@ def check(config: dict, tokens: dict[str, str], config_path: str) -> list[str]:
             + json.dumps(sandbox["allowNetwork"])
             + "; expected a boolean"
         )
+    problems.extend(check_sso(config))
+    return problems
+
+
+def check_sso(config: dict) -> list[str]:
+    """Drift in the SSO block (#99), only when configured or present."""
+    problems: list[str] = []
+    trusted = os.environ.get(SSO_TRUSTED_PROXY_ENV, "").strip()
+    sso = config.get("sso")
+    if not trusted and sso is None:
+        return problems
+    if not isinstance(sso, dict):
+        problems.append("config key 'sso' is not an object")
+        return problems
+    if not trusted:
+        problems.append(
+            f"config has an 'sso' block but {SSO_TRUSTED_PROXY_ENV} is not set"
+        )
+        return problems
+    if sso.get("mode") != "header":
+        problems.append('sso.mode is not "header"')
+    if "header" in sso:
+        problems.append("sso.header (legacy) must not be set; use sso.headers")
+    if sso.get("headers") != [SSO_HEADER]:
+        problems.append(f"sso.headers is not exactly [{SSO_HEADER!r}]")
+    if sso.get("trustedProxies") != [trusted]:
+        problems.append(
+            f"sso.trustedProxies does not match {SSO_TRUSTED_PROXY_ENV}={trusted}"
+        )
+    if sso.get("allowBasicAuth") is not False:
+        problems.append("sso.allowBasicAuth must be false (password login is off in SSO mode)")
     return problems
 
 
@@ -635,6 +699,14 @@ def main() -> None:
         print(f"would: upsert url MCP servers [{names}] with bearer auth + role {ROLE!r}")
         print(f"would: allowlist [{names}] for agents {AGENTS} (never plan)")
         print("would: use Hans per-user workspaces (no sandbox.sharedFolders)")
+        trusted = os.environ.get(SSO_TRUSTED_PROXY_ENV, "").strip()
+        if trusted:
+            print(
+                f"would: set sso.mode=header, sso.headers=[{SSO_HEADER!r}], "
+                f"sso.trustedProxies=[{trusted}], sso.allowBasicAuth=false"
+            )
+        else:
+            print(f"would: leave the sso block untouched ({SSO_TRUSTED_PROXY_ENV} not set)")
         if args.accounts:
             wanted = account_users(args.accounts)
             print(

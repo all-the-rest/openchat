@@ -395,15 +395,14 @@ python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json \
 Every enabled account becomes a Hans user named by its opaque id (`u_...`,
 reserved for this seeder): role `admin` for a super-admin, `openchat`
 otherwise, with a scrypt hash of a random discarded password (SSO users never
-log in with a password). The server-owned fallback observer
-(`openchat-observer`, see #149) is provisioned as a Hans admin in the same
-step, so it keeps the complete event view while user calls carry the real
-user. Disabled or deleted accounts are removed from the
-config on the next run; unmanaged users (`hans`, `admin`) are never touched.
-The run is idempotent and `--check` reports missing, role-drifted or orphaned
-managed users. This is still an owner-run step: `deploy.sh` does not pass
-`--accounts` yet, and enabling the header trust
-(`HANS_SSO_TRUSTED_PROXY`, `HANS_SSO_HEADER`) stays a separate decision.
+log in with a password). There is no separate observer user: the BFF keeps one
+event hub per principal (#99), and each hub runs as its own user. Disabled or
+deleted accounts are removed from the config on the next run; unmanaged users
+(`hans`, `admin`) are never touched. The run is idempotent and `--check`
+reports missing, role-drifted or orphaned managed users. `deploy.sh` runs the
+same check with `--accounts` when the accounts volume is mounted, so a deploy
+cannot enable the header trust while principals are missing; enabling
+`HANS_SSO_TRUSTED_PROXY`/`HANS_SSO_HEADER` stays a separate owner decision.
 
 This upserts `openchat-artifacts`, `openchat-memory`, `openchat-documents`,
 `openchat-gmail` and `openchat-calendar`

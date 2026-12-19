@@ -76,12 +76,9 @@ describe.skipIf(!pythonAvailable)("Hans per-user provisioning", { timeout: 60_00
     }
     expect(config.users.map((user) => user.username).sort()).toEqual([
       "admin",
-      "openchat-observer",
       "u_alpha12345678",
       "u_beta123456789",
     ])
-    // The server-owned observer keeps the complete view as a Hans admin.
-    expect(config.users.find((user) => user.username === "openchat-observer")!.role).toBe("admin")
     const alpha = config.users.find((user) => user.username === "u_alpha12345678")!
     expect(alpha.role).toBe("admin")
     expect(config.users.find((user) => user.username === "u_beta123456789")!.role).toBe("openchat")
@@ -108,7 +105,6 @@ describe.skipIf(!pythonAvailable)("Hans per-user provisioning", { timeout: 60_00
     const finalConfig = JSON.parse(readFileSync(file, "utf8")) as typeof config
     expect(finalConfig.users.map((user) => user.username).sort()).toEqual([
       "admin",
-      "openchat-observer",
       "u_alpha12345678",
     ])
   })
