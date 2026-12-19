@@ -263,6 +263,19 @@ function googleCallbackLoginLocation(rawUrl: string, fallbackPath: string): stri
 }
 
 /**
+ * Admin gate for management routes (slice C): only `super-admin` and `admin`
+ * accounts pass. Basic mode has no account - the single environment
+ * credential is the owner, so it stays allowed there.
+ */
+export function requireAdmin(c: Context<AppEnv>): Response | null {
+  const account = c.get("account")
+  if (account && account.role !== "super-admin" && account.role !== "admin") {
+    return jsonError(c, 403, "forbidden", "Administrator role required")
+  }
+  return null
+}
+
+/**
  * `AUTH_MODE=basic` is kept for scripted deployments (a cron job or a health
  * probe that can send an `Authorization` header); production runs session mode.
  * Basic verifies the header on every `/api/*` request, so it shares the login
