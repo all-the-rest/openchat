@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react"
+import { scopedStorage } from "../storage/scope"
 
 export type Theme = "dark" | "light"
 
@@ -45,7 +46,7 @@ export function isThemeSetting(value: unknown): value is ThemeSetting {
 export function resolveThemeSetting(): ThemeSetting {
   if (typeof window === "undefined") return "system"
   try {
-    const stored = window.localStorage.getItem(THEME_STORAGE_KEY)
+    const stored = scopedStorage.getItem(THEME_STORAGE_KEY)
     if (isThemeSetting(stored)) return stored
   } catch {
     // Ignore unavailable storage.
@@ -106,7 +107,7 @@ export function ThemeProvider({ children, initialTheme }: ThemeProviderProps) {
     setThemeState(resolved)
     applyTheme(resolved)
     try {
-      window.localStorage.setItem(THEME_STORAGE_KEY, next)
+      scopedStorage.setItem(THEME_STORAGE_KEY, next)
     } catch {
       // Persisting is best effort.
     }

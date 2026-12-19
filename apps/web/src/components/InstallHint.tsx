@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { useT } from "../i18n/provider"
 import { useMediaQuery } from "../lib/useMediaQuery"
+import { scopedStorage } from "../storage/scope"
 
 /** The Chromium install prompt; absent on browsers that cannot install. */
 interface InstallPromptEvent extends Event {
@@ -13,7 +14,7 @@ const STANDALONE_QUERY = "(display-mode: standalone)"
 
 function readDismissed(): boolean {
   try {
-    return window.localStorage.getItem(DISMISS_KEY) === "1"
+    return scopedStorage.getItem(DISMISS_KEY) === "1"
   } catch {
     return false
   }
@@ -21,7 +22,7 @@ function readDismissed(): boolean {
 
 function rememberDismissed(): void {
   try {
-    window.localStorage.setItem(DISMISS_KEY, "1")
+    scopedStorage.setItem(DISMISS_KEY, "1")
   } catch {
     // Best effort: the hint stays dismissed for this page view regardless.
   }

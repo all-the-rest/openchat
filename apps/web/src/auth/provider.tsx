@@ -8,15 +8,19 @@ import {
   useState,
   type ReactNode,
 } from "react"
+import type { AccountRole } from "@openchat/contracts"
 import { api, ApiError } from "../api/client"
 import { clearLastUser, readLastUser, writeLastUser } from "./last-user"
 import { getOfflineSnapshot } from "../pwa/offline"
+import { migrateLegacyStorage, setStorageScope } from "../storage/scope"
 
 export type AuthStatus = "loading" | "authenticated" | "unauthenticated" | "error"
 
 export interface AuthValue {
   status: AuthStatus
   user: string | null
+  /** The account's role; null while signed out or in Basic mode. */
+  role: AccountRole | null
   signIn(user: string, password: string): Promise<void>
   signOut(): Promise<void>
   retry(): Promise<void>
@@ -27,6 +31,7 @@ const AuthContext = createContext<AuthValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("loading")
   const [user, setUser] = useState<string | null>(null)
+  const [role, setRole] = useState<AccountRole | null>(null)
   // Bumped by every state-changing auth action; a slower, older request must
   // not apply its answer over a newer one (e.g. the mount-time /me 401 landing
   // after a successful sign-in would bounce the user back to /login).
@@ -39,13 +44,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       const me = await api.me()
       if (generation.current !== run) return
       writeLastUser(me.user)
+      setStorageScope(me.user)
+      if (me.role === "super-admin") migrateLegacyStorage()
       setUser(me.user)
+      setRole(me.role ?? null)
       setStatus("authenticated")
     } catch (error) {
       if (generation.current !== run) return
       if (error instanceof ApiError && error.isUnauthorized) {
         clearLastUser()
+        setStorageScope(null)
         setUser(null)
+        setRole(null)
         setStatus("unauthenticated")
         return
       }
@@ -70,7 +80,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const result = await api.login(user, password)
     generation.current += 1
     writeLastUser(result.user)
+    setStorageScope(result.user)
+    if (result.role === "super-admin") migrateLegacyStorage()
     setUser(result.user)
+    setRole(result.role ?? null)
     setStatus("authenticated")
   }, [])
 
@@ -82,14 +95,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       generation.current += 1
       clearLastUser()
+      setStorageScope(null)
       setUser(null)
+      setRole(null)
       setStatus("unauthenticated")
     }
   }, [])
 
   const value = useMemo<AuthValue>(
-    () => ({ status, user, signIn, signOut, retry: bootstrap }),
-    [status, user, signIn, signOut, bootstrap],
+    () => ({ status, user, role, signIn, signOut, retry: bootstrap }),
+    [status, user, role, signIn, signOut, bootstrap],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

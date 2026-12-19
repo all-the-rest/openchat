@@ -18,6 +18,18 @@ export function guardExternalRequests(page: Page): string[] {
   return external
 }
 
+/** The fixed fake-backend login the e2e harness seeds. */
+export const E2E_EMAIL = "owner@localhost"
+
+/**
+ * The account-scoped `localStorage` key the web app writes once signed in
+ * (#94): `openchat.user:<email>:<key>`. Specs that inspect storage directly
+ * must use it, never the bare key.
+ */
+export function storedKey(key: string, email: string = E2E_EMAIL): string {
+  return `openchat.user:${email}:${key}`
+}
+
 /**
  * Fills and submits the login form until the server accepts it. The login
  * concurrency gate answers 429 while two bcrypt checks are in flight, which

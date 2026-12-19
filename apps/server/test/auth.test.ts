@@ -30,7 +30,7 @@ describe("session auth", () => {
     })
 
     expect(response.status).toBe(200)
-    expect(await json(response)).toEqual({ user: EMAIL })
+    expect(await json(response)).toEqual({ user: EMAIL, role: "super-admin" })
 
     const cookie = response.headers.get("set-cookie") ?? ""
     expect(cookie).toContain("oc_session=")
@@ -56,7 +56,7 @@ describe("session auth", () => {
     })
     expect(response.status).toBe(200)
     // Identity comes from the session, never from an inbound header.
-    expect(await json(response)).toEqual({ user: EMAIL })
+    expect(await json(response)).toEqual({ user: EMAIL, role: "super-admin" })
   })
 
   it("normalizes email case and surrounding spaces at login", async () => {
@@ -67,7 +67,7 @@ describe("session auth", () => {
       body: JSON.stringify({ user: " Owner@LocalHost ", password: "secret-password" }),
     })
     expect(response.status).toBe(200)
-    expect(await json(response)).toEqual({ user: EMAIL })
+    expect(await json(response)).toEqual({ user: EMAIL, role: "super-admin" })
   })
 
   it("uses the __Host- name with Secure when COOKIE_SECURE=1", async () => {
@@ -99,7 +99,7 @@ describe("session auth", () => {
 
     const accepted = await server.app.request("/api/auth/me", { headers: { cookie } })
     expect(accepted.status).toBe(200)
-    expect(await json(accepted)).toEqual({ user: EMAIL })
+    expect(await json(accepted)).toEqual({ user: EMAIL, role: "super-admin" })
   })
 
   it("returns the account email for a valid cookie and 401 without one", async () => {
@@ -108,7 +108,7 @@ describe("session auth", () => {
 
     const me = await server.app.request("/api/auth/me", { headers: { cookie } })
     expect(me.status).toBe(200)
-    expect(await json(me)).toEqual({ user: EMAIL })
+    expect(await json(me)).toEqual({ user: EMAIL, role: "super-admin" })
 
     const anonymous = await server.app.request("/api/auth/me")
     expect(anonymous.status).toBe(401)
@@ -223,7 +223,7 @@ describe("bcrypt password hash", () => {
     const server = hashServer(variant)
     const cookie = await login(server)
     const me = await server.app.request("/api/auth/me", { headers: { cookie } })
-    expect(await json(me)).toEqual({ user: EMAIL })
+    expect(await json(me)).toEqual({ user: EMAIL, role: "super-admin" })
   })
 
   it("rejects a wrong password and a wrong email with the same answer", async () => {

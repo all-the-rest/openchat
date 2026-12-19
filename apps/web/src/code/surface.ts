@@ -1,3 +1,5 @@
+import { scopedStorage } from "../storage/scope"
+
 /**
  * Chat | Code surface selection (spec 13).
  *
@@ -16,7 +18,7 @@ export function isSurface(value: unknown): value is Surface {
 function defaultStorage(): Storage | null {
   if (typeof window === "undefined") return null
   try {
-    return window.localStorage
+    return scopedStorage
   } catch {
     return null
   }

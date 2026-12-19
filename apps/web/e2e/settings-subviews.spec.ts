@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { guardExternalRequests, login, submitLogin } from "./helpers"
+import { guardExternalRequests, login, storedKey, submitLogin } from "./helpers"
 
 /**
  * Settings sub-views (#78, MV-01) against the fake backend: deep-link return
@@ -73,7 +73,9 @@ test("the reduced-motion toggle collapses computed transition durations", async 
   await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced")
   expect(parseFloat(await probeDuration())).toBeLessThan(0.01)
   await expect
-    .poll(() => page.evaluate(() => window.localStorage.getItem("openchat.motion")))
+    .poll(() =>
+      page.evaluate((key) => window.localStorage.getItem(key), storedKey("openchat.motion")),
+    )
     .toBe("reduce")
 
   await page.getByTestId("motion-setting").selectOption("no-preference")
@@ -92,7 +94,9 @@ test("the models default for new chats persists across a reload", async ({ page 
     .getByRole("button", { name: /Use as default for new chats on this browser.*Fake Echo/ })
     .click()
   await expect
-    .poll(() => page.evaluate(() => window.localStorage.getItem("openchat.completion")))
+    .poll(() =>
+      page.evaluate((key) => window.localStorage.getItem(key), storedKey("openchat.completion")),
+    )
     .toContain("fake/echo")
 
   await page.reload()

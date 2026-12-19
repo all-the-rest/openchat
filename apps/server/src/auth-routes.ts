@@ -122,14 +122,19 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
     loginThrottle.reset(address)
     accountThrottle.reset(accountKey)
     c.header("Set-Cookie", sessionCookie(settings, account))
-    return c.json({ user: account.email } satisfies LoginResponse)
+    return c.json({ user: account.email, role: account.role } satisfies LoginResponse)
   })
 
-  app.get("/api/auth/me", (c) =>
+  app.get("/api/auth/me", (c) => {
     // The visible identity is the account email; the session principal itself
-    // is the opaque account id and stays server-side.
-    c.json({ user: c.get("account")?.email ?? c.get("user") } satisfies LoginResponse),
-  )
+    // is the opaque account id and stays server-side. Basic mode has no
+    // account, so it carries no role.
+    const account = c.get("account")
+    return c.json({
+      user: account?.email ?? c.get("user"),
+      ...(account ? { role: account.role } : {}),
+    } satisfies LoginResponse)
+  })
 
   app.post("/api/auth/logout", (c) => {
     c.header("Set-Cookie", clearSessionCookie(settings))

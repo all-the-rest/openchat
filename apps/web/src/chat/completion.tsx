@@ -16,6 +16,7 @@ import {
   writeFavorites,
   type ModelFavorite,
 } from "./favorites"
+import { scopedStorage } from "../storage/scope"
 
 /** Per-browser default for every new chat; a chat never overrides it. */
 export const COMPLETION_STORAGE_KEY = "openchat.completion"
@@ -31,7 +32,7 @@ const EMPTY: Completion = { model: null, variant: null, agent: null }
 
 export function readCompletion(): Completion {
   try {
-    const raw = window.localStorage.getItem(COMPLETION_STORAGE_KEY)
+    const raw = scopedStorage.getItem(COMPLETION_STORAGE_KEY)
     if (!raw) return { ...EMPTY }
     const value: unknown = JSON.parse(raw)
     if (value === null || typeof value !== "object") return { ...EMPTY }
@@ -50,7 +51,7 @@ export function readCompletion(): Completion {
 /** Best effort: private browsing may refuse storage without failing the UI. */
 export function writeCompletion(value: Completion): void {
   try {
-    window.localStorage.setItem(COMPLETION_STORAGE_KEY, JSON.stringify(value))
+    scopedStorage.setItem(COMPLETION_STORAGE_KEY, JSON.stringify(value))
   } catch {
     // The in-memory choice still applies to this tab.
   }

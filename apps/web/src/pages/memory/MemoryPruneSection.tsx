@@ -4,6 +4,7 @@ import { request } from "../../api/transport"
 import { useT } from "../../i18n/provider"
 import { pruneReasonLabel } from "./memory-labels"
 import { Th } from "./MemorySections"
+import { scopedStorage } from "../../storage/scope"
 
 /**
  * Prune preview, owner-confirmed apply and the weekly dry-run reminder
@@ -30,7 +31,7 @@ type PruneStatus = "idle" | "loading" | "ready" | "error"
 
 export function pruneReminderDue(now = Date.now()): boolean {
   try {
-    const raw = window.localStorage.getItem(PRUNE_REMINDER_KEY)
+    const raw = scopedStorage.getItem(PRUNE_REMINDER_KEY)
     if (raw === null) return true
     const savedAt = Number(raw)
     if (!Number.isFinite(savedAt)) return true
@@ -42,7 +43,7 @@ export function pruneReminderDue(now = Date.now()): boolean {
 
 export function rememberPrunePreview(now = Date.now()): void {
   try {
-    window.localStorage.setItem(PRUNE_REMINDER_KEY, String(now))
+    scopedStorage.setItem(PRUNE_REMINDER_KEY, String(now))
   } catch { /* local browser state only */ }
 }
 

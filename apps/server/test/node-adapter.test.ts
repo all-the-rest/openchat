@@ -106,7 +106,7 @@ describe("node adapter pre-buffering gate", () => {
     request.finish()
     const response = await run(harness, request)
     expect(response.statusCode).toBe(200)
-    expect(response.json()).toEqual({ user: "owner@localhost" })
+    expect(response.json()).toEqual({ user: "owner@localhost", role: "super-admin" })
     expect(response.headerMap.get("set-cookie") ?? "").toContain("oc_session=")
     expect(harness.fetchSpy).toHaveBeenCalledTimes(1)
   })

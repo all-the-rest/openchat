@@ -1,3 +1,5 @@
+import { scopedStorage } from "../storage/scope"
+
 /**
  * Draft storage keys and default browser stores (spec 13: switching surfaces
  * must not lose a prompt; doc 50: persistence across reload/reopen).
@@ -20,7 +22,7 @@ export function draftStorageKey(sessionID: string): string {
 export function localDraftStorage(): Storage | null {
   if (typeof window === "undefined") return null
   try {
-    return window.localStorage
+    return scopedStorage
   } catch {
     return null
   }

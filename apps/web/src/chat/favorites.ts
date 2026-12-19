@@ -1,4 +1,5 @@
 import type { ModelInfo } from "@openchat/contracts"
+import { scopedStorage } from "../storage/scope"
 
 /** One browser key holds the whole favourite list, never one key per star. */
 export const FAVORITES_STORAGE_KEY = "openchat.modelFavorites"
@@ -17,7 +18,7 @@ export function favoriteKey(favorite: ModelFavorite): string {
 /** Reads and validates the persisted list, dropping malformed and duplicate rows. */
 export function readFavorites(): ModelFavorite[] {
   try {
-    const raw = window.localStorage.getItem(FAVORITES_STORAGE_KEY)
+    const raw = scopedStorage.getItem(FAVORITES_STORAGE_KEY)
     if (!raw) return []
     const value: unknown = JSON.parse(raw)
     if (!Array.isArray(value)) return []
@@ -43,7 +44,7 @@ export function readFavorites(): ModelFavorite[] {
 /** Best effort: private browsing may refuse storage without failing the UI. */
 export function writeFavorites(favorites: readonly ModelFavorite[]): void {
   try {
-    window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favorites))
+    scopedStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify(favorites))
   } catch {
     // The in-memory list still applies to this tab.
   }

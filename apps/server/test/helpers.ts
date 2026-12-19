@@ -242,7 +242,10 @@ export function makeServer(options: TestServerOptions = {}): TestServer {
       artifactsThrottle: options.artifactsThrottle,
       artifactsNow: options.artifactsNow,
       worktreeThrottle: options.worktreeThrottle,
-      artifactsStatfs: options.artifactsStatfs,
+      // A roomy disk by default: the host's free space must not decide a
+      // test. The capacity guard's tests inject their own probe.
+      artifactsStatfs:
+        options.artifactsStatfs ?? (async () => ({ blocks: 1000, bavail: 900 })),
       artifactsFullThreshold: options.artifactsFullThreshold,
       verify: options.verify,
       verificationGate: options.verificationGate,

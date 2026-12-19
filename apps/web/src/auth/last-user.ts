@@ -4,7 +4,7 @@
  * response and never grants access: the session cookie still gates every API
  * call. Cleared on sign-out.
  */
-const LAST_USER_KEY = "openchat.lastUser"
+export const LAST_USER_KEY = "openchat.lastUser"
 
 export function readLastUser(): string | null {
   try {
