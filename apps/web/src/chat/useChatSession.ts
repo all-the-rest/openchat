@@ -24,6 +24,7 @@ import { lastMessageUsage, readTokenUsage } from "./context-fill"
 import { applyInboxEvent } from "./inbox"
 import { noticeMessages } from "./notices"
 import { permissionDenialNotice } from "./permissionNotice"
+import { mergeWhileLoading } from "./transcript-merge"
 
 export type ChatError = "load" | "send" | "sendPaused" | "stop" | "cancel" | "compact" | null
 
@@ -80,6 +81,10 @@ export function useChatSession(sessionID: string, sessionPausedKnown = false): C
   const locale = useI18nOrNull()?.locale ?? SOURCE_LOCALE
   const askedTools = useRef(new Map<string, string>())
   const notedRequests = useRef(new Set<string>())
+  // The rendered list; a late load diffs against it so local changes made
+  // meanwhile survive (#145).
+  const messagesRef = useRef<Message[]>(messages)
+  messagesRef.current = messages
 
   const activeSession = useRef(sessionID)
   activeSession.current = sessionID
@@ -97,6 +102,8 @@ export function useChatSession(sessionID: string, sessionPausedKnown = false): C
       // reconnect that lands during the initial load is covered by it.
       if (inFlight.current === target) return
 
+      // Local changes while this load runs are newer than its response.
+      const before = messagesRef.current
       inFlight.current = target
       if (!options.silent) setLoading(true)
       try {
@@ -111,7 +118,8 @@ export function useChatSession(sessionID: string, sessionPausedKnown = false): C
           documents.listVersions(target).catch(() => []),
         ])
         if (activeSession.current !== target) return
-        setMessages(mergeDocumentParts(list, versions))
+        const snapshot = mergeDocumentParts(list, versions)
+        setMessages((current) => mergeWhileLoading(before, current, snapshot))
         setInbox(pending)
         setUsage(lastMessageUsage(list))
         setQueued(false)
@@ -138,6 +146,8 @@ export function useChatSession(sessionID: string, sessionPausedKnown = false): C
     setCompactions([])
     setError(null)
     setLoadedID(null)
+    // A load for the new session must not diff against the old list (#145).
+    messagesRef.current = []
     void reload()
   }, [reload])
 

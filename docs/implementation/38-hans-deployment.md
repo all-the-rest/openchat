@@ -403,6 +403,8 @@ reports missing, role-drifted or orphaned managed users. `deploy.sh` runs the
 same check with `--accounts` when the accounts volume is mounted, so a deploy
 cannot enable the header trust while principals are missing; enabling
 `HANS_SSO_TRUSTED_PROXY`/`HANS_SSO_HEADER` stays a separate owner decision.
+The cutover, its two-user acceptance and the rollback are documented in
+`63-hans-sso-activation.md`.
 
 This upserts `openchat-artifacts`, `openchat-memory`, `openchat-documents`,
 `openchat-gmail` and `openchat-calendar`
