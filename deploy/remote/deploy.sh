@@ -302,6 +302,9 @@ bootstrap_env() {
 # config is edited with hans stopped), then run `--check`, reading only the
 # five MCP token lines out of .env — never the whole file. Drain the seeder's
 # exit code so a drifted config fails the deploy loudly and prints no token.
+# The BFF account store is passed too when its volume exists: enabling the
+# header trust without a Hans user per account would lock users out, so a
+# missing accounts.json with HANS_SSO_TRUSTED_PROXY set is a hard error.
 seed_hans_config() {
   step "Hans MCP seed verification (hans stopped)"
   local envfile="$STACK_DIR/.env" config="$STACK_DIR/disks/hans-data/hans.json"
@@ -314,7 +317,11 @@ GMAIL_MCP_TOKEN=\$(sed -n 's/^GMAIL_MCP_TOKEN=//p' $(shquote "$envfile")) \
 CALENDAR_MCP_TOKEN=\$(sed -n 's/^CALENDAR_MCP_TOKEN=//p' $(shquote "$envfile")) \
 GOOGLE_MCP_PORT=\$(sed -n 's/^GOOGLE_MCP_PORT=//p' $(shquote "$envfile")) \
 HANS_SSO_TRUSTED_PROXY=\$(sed -n 's/^HANS_SSO_TRUSTED_PROXY=//p' $(shquote "$envfile")) \
-python3 $(shquote "$SRC/deploy/hans/seed-hans-mcp.py") --config $(shquote "$config") --check"
+accounts=\$(docker volume inspect $(shquote "${PROJECT}_accounts") --format '{{.Mountpoint}}' 2>/dev/null || true); \
+if [ -n \"\$accounts\" ] && [ -f \"\$accounts/accounts.json\" ]; then set -- --accounts \"\$accounts/accounts.json\"; \
+elif [ -n \"\$HANS_SSO_TRUSTED_PROXY\" ]; then echo 'HANS_SSO_TRUSTED_PROXY is set but the BFF account store has no accounts.json to verify the Hans users against' >&2; exit 1; \
+else set --; fi; \
+python3 $(shquote "$SRC/deploy/hans/seed-hans-mcp.py") --config $(shquote "$config") --check \"\$@\""
   remote "set -eu; cd $(shquote "$SRC"); $(throwaway_admin) $stop_command; $seed_command"
 }
 
