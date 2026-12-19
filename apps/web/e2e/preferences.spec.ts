@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { guardExternalRequests, login, startChat } from "./helpers"
+import { guardExternalRequests, login, startChat, storedKey } from "./helpers"
 
 const THEME_NAMES = { dark: "openchat", light: "openchat-light" } as const
 const OTHER_THEME = { dark: "light", light: "dark" } as const
@@ -33,7 +33,9 @@ test("locale and theme preferences switch the document", async ({ page }) => {
     .poll(() => page.evaluate(() => document.documentElement.style.colorScheme))
     .toBe("dark")
   await expect
-    .poll(() => page.evaluate(() => window.localStorage.getItem("openchat.theme")))
+    .poll(() =>
+      page.evaluate((key) => window.localStorage.getItem(key), storedKey("openchat.theme")),
+    )
     .toBe("dark")
 
   await page.getByTestId("theme-toggle").click()
@@ -42,7 +44,9 @@ test("locale and theme preferences switch the document", async ({ page }) => {
     .poll(() => page.evaluate(() => document.documentElement.style.colorScheme))
     .toBe("light")
   await expect
-    .poll(() => page.evaluate(() => window.localStorage.getItem("openchat.theme")))
+    .poll(() =>
+      page.evaluate((key) => window.localStorage.getItem(key), storedKey("openchat.theme")),
+    )
     .toBe("light")
 
   expect(external).toEqual([])

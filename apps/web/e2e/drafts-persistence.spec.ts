@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { guardExternalRequests, login, startChat } from "./helpers"
+import { guardExternalRequests, login, startChat, storedKey } from "./helpers"
 
 test("a session draft survives reload and is available on first load in another tab", async ({
   page,
@@ -34,7 +34,7 @@ test("clearing or sending a draft remains cleared after reload", async ({ page }
   await composer.press("ControlOrMeta+a")
   await composer.press("Backspace")
   await expect.poll(() =>
-    page.evaluate((id) => localStorage.getItem(`openchat.draft.${id}`), sessionID),
+    page.evaluate((key) => localStorage.getItem(key), storedKey(`openchat.draft.${sessionID}`)),
   ).toBeNull()
   await page.reload()
   await expect(page.getByTestId("composer")).toHaveValue("")
@@ -43,7 +43,7 @@ test("clearing or sending a draft remains cleared after reload", async ({ page }
   await page.getByTestId("send").click()
   await expect(page.getByTestId("composer")).toHaveValue("")
   await expect.poll(() =>
-    page.evaluate((id) => localStorage.getItem(`openchat.draft.${id}`), sessionID),
+    page.evaluate((key) => localStorage.getItem(key), storedKey(`openchat.draft.${sessionID}`)),
   ).toBeNull()
   await page.reload()
   await expect(page.getByTestId("composer")).toHaveValue("")

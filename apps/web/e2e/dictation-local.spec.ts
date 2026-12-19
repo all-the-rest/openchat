@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test"
 import { STT_MODEL_TOTAL_BYTES, STT_MODEL_VERSION } from "@openchat/contracts"
-import { guardExternalRequests, login, startChat } from "./helpers"
+import { guardExternalRequests, login, startChat, storedKey } from "./helpers"
 import { LOCAL_STT_BFF_PORT, LOCAL_STT_WEB_PORT } from "./local-stt-fixture"
 
 /** Must match the fake worker below; no real weights or network are involved. */
@@ -13,9 +13,9 @@ test.describe("on-device dictation", () => {
     // Injected test hook: only the speech worker is replaced, in this browser
     // context. There is no production hook that bypasses the model.
     await page.addInitScript(
-      ({ version, bytes }) => {
+      ({ version, bytes, consentKey }) => {
         localStorage.setItem(
-          "openchat.stt.consent",
+          consentKey,
           JSON.stringify({ version, decision: "accepted", totalBytes: bytes }),
         )
         const RealWorker = window.Worker
@@ -45,7 +45,11 @@ test.describe("on-device dictation", () => {
         }
         ;(window as unknown as { Worker: typeof Worker }).Worker = stubWorker as unknown as typeof Worker
       },
-      { version: STT_MODEL_VERSION, bytes: STT_MODEL_TOTAL_BYTES },
+      {
+        version: STT_MODEL_VERSION,
+        bytes: STT_MODEL_TOTAL_BYTES,
+        consentKey: storedKey("openchat.stt.consent"),
+      },
     )
 
     const external = guardExternalRequests(page)

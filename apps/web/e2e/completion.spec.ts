@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { guardExternalRequests, login, startChat } from "./helpers"
+import { guardExternalRequests, login, startChat, storedKey } from "./helpers"
 
 const BFF = "http://localhost:8787"
 
@@ -82,7 +82,7 @@ test("settings persist across a reload", async ({ page }) => {
 
   await expect(page.locator("html")).toHaveAttribute("lang", "de")
   await expect.poll(() =>
-    page.evaluate(() => window.localStorage.getItem("openchat.completion")),
+    page.evaluate((key) => window.localStorage.getItem(key), storedKey("openchat.completion")),
   ).toContain("fake/echo")
   // Browser-default marker copy since #78 (settings.modelsBrowserDefault).
   await expect(page.getByText("Standard auf diesem Browser", { exact: true })).toBeVisible()
