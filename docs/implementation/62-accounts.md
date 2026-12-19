@@ -244,7 +244,10 @@ explicitly; leaving it empty keeps the derived value. `deploy/env.example`,
 ## Not in these slices
 
 Roles and invite routes/UI, per-user data ownership of chats and the remaining
-stores, Hans principals and Authentik header mode (slices C–F).
+stores, Hans principals and Authentik header mode (slices C–F). Header mode is
+now implemented under #112: accounts gained an optional `externalId` that maps
+the stable hashed `X-Authentik-Uid`; see
+[`19-login.md`](19-login.md) and ADR 0011.
 
 ## Tests
 

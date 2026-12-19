@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react"
 import { Navigate, useLocation, useNavigate } from "react-router-dom"
 import { ApiError } from "../api/client"
-import { useAuth } from "../auth/provider"
+import { reloadForGate, useAuth } from "../auth/provider"
 import { LocaleSelect, ThemeToggle } from "../components/controls"
 import { useT } from "../i18n/provider"
 
@@ -105,6 +105,38 @@ export function LoginReturnRedirect() {
   return <Navigate to={target ?? "/"} replace />
 }
 
+/**
+ * Header mode has no password screen. Reaching /login means the SPA lost its
+ * identity; a document reload of `/` re-runs the edge gate instead. Exported
+ * so the shell's "sign in again" affordance can reuse the same view.
+ */
+export function HeaderSignInPage() {
+  const t = useT()
+  return (
+    <main className="flex min-h-dvh flex-col bg-app text-base-content">
+      <div className="flex justify-end gap-2 p-4">
+        <LocaleSelect />
+        <ThemeToggle />
+      </div>
+      <div className="flex flex-1 items-center justify-center px-4 pb-20">
+        <div className="w-full max-w-sm rounded-card border border-subtle bg-surface p-6 text-center shadow-md">
+          <p className="mb-6 text-2xl font-semibold">{t("app.name")}</p>
+          <h1 className="text-xl font-semibold">{t("auth.headerTitle")}</h1>
+          <p className="mt-1 text-sm text-muted">{t("auth.headerDescription")}</p>
+          <button
+            type="button"
+            data-testid="login-header-sign-in"
+            onClick={reloadForGate}
+            className="btn btn-primary mt-5 w-full pointer-coarse:min-h-11"
+          >
+            {t("auth.headerSignIn")}
+          </button>
+        </div>
+      </div>
+    </main>
+  )
+}
+
 export function LoginPage() {
   const t = useT()
   const auth = useAuth()
@@ -152,6 +184,9 @@ export function LoginPage() {
       setPending(false)
     }
   }
+
+  // Header mode never shows a password form: the IdP gate owns login.
+  if (auth.authMode === "header") return <HeaderSignInPage />
 
   return (
     <main className="flex min-h-dvh flex-col bg-app text-base-content">

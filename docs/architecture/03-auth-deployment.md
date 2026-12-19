@@ -66,17 +66,34 @@ Auth as a second layer.
 - Pros: logout, TTL, rate limiting, better UX, no password on every request.
 - Cons: a little more code and a session secret.
 
+### Mode `header` (production v3.0)
+
+Caddy's `forward_auth` gate on the **chat origin only** authenticates the
+browser against Authentik. The BFF accepts the copied identity header only from
+its direct proxy peer and maps the stable hashed uid (`X-Authentik-Uid`) to an
+`externalId` on a local account. No password form, no cookie, no Basic
+fallback, no JIT account. Onboarding stays invite-only; sign-out navigates to
+the IdP end-session URL. See
+[`decisions/0011-bff-auth-sso-proxy.md`](../decisions/0011-bff-auth-sso-proxy.md)
+and issue #112. OpenChat remains authoritative for Hans users; the separate
+BFF→Hans SSO bridge (`HANS_SSO_HEADER`) stays inactive.
+
+- Pros: one browser login, no password in the app, central session revocation.
+- Cons: the BFF must be unreachable except through the gate; a gate outage
+  blocks new logins. `/healthz` is the one exempt probe path.
+
 ### Recommendation
 
-Start with `AUTH_MODE=basic` for the first prototype, then switch to `session`
-before exposing it beyond a trusted network. Basic mode keeps verifying the
-environment credential on every request; session mode logs in against the
-account store, which the first boot seeds from the same environment credential.
+Start with `AUTH_MODE=basic` for a local prototype, then switch to `session`
+before exposing it beyond a trusted network. Production v3.0 selects `header`
+once the Authentik IdP and outpost are verified. Basic and session stay in the
+code as rollback targets; switching back is an env flip plus a Caddy fragment
+swap, not a data migration.
 
 ## Configuration
 
 ```env
-AUTH_MODE=session            # basic | session
+AUTH_MODE=session            # session | basic | header (header = production v3.0)
 HOST=127.0.0.1               # container: 0.0.0.0
 PORT=8787
 TRUST_PROXY=0                # 1 behind a proxy that sets X-Forwarded-For
@@ -85,7 +102,13 @@ OPENCHAT_ADMIN_EMAIL=        # empty: ${OPENCHAT_USER}@localhost; session login 
 OPENCHAT_PASSWORD=...        # plaintext credential or OPENCHAT_PASSWORD_HASH
 SESSION_SECRET=...           # 32+ random bytes, base64
 SESSION_TTL_SECONDS=604800   # 7 days
-COOKIE_SECURE=1              # required in production
+COOKIE_SECURE=1              # session mode only; not required in header mode
+# Header-mode trust boundary: lowercase identity header, direct proxy peer,
+# and the IdP end-session URL. All three are validated at boot.
+AUTH_IDENTITY_HEADER=x-authentik-uid
+AUTH_HEADER_TRUSTED_PROXY=172.18.0.7/32   # Caddy on webnet, not XFF
+AUTHENTIK_END_SESSION_URL=https://auth.all-the.rest/application/o/logout/
+OPENCHAT_ADMIN_EXTERNAL_ID=  # owner's hashed uid, binds the first super-admin
 CODE_HOST_ORIGIN=             # empty: Code surface off; else bare https origin
 OPENCODE_URL=http://opencode:4096
 OPENCODE_USERNAME=opencode   # forwarded only; 2.3.2 ignores credentials

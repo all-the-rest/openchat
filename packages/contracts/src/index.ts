@@ -196,8 +196,10 @@ export interface SearchResponse {
   groups: SearchGroup[]
 }
 
+export type AuthMode = "session" | "basic" | "header"
+
 export interface LoginResponse {
-  /** Visible identity: the account email in session mode, the env user in basic mode. */
+  /** Visible identity: the account email in session/header mode, the env user in basic mode. */
   user: string
   /**
    * The account's role (#94). Absent in Basic mode, where the single
@@ -205,6 +207,16 @@ export interface LoginResponse {
    * to offer; the BFF enforces every permission.
    */
   role?: AccountRole
+  /**
+   * Present on `/api/auth/me` in header mode so the SPA knows to hide the
+   * password form and to reload `/` on a denial instead of showing /login.
+   */
+  authMode?: AuthMode
+}
+
+/** Header-mode sign-out: the SPA navigates to this Authentik end-session URL. */
+export interface LogoutResponse {
+  url: string
 }
 
 /** Role of an account in session mode (#94). */

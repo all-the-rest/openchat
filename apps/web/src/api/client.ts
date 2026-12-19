@@ -1,5 +1,6 @@
 import { companionEndpoints } from "./companions"
 import { accountEndpoints } from "./accounts"
+import { authEndpoints } from "./auth"
 import { googleEndpoints } from "./google"
 import { mcpAppEndpoints } from "./mcpApps"
 import { policyEndpoints } from "./policy"
@@ -24,8 +25,6 @@ import type {
   FormRequest,
   InboxEntry,
   InfoResponse,
-  InviteAcceptRequest,
-  LoginResponse,
   Message,
   AgentInfo,
   ModelInfo,
@@ -64,6 +63,7 @@ const artifactPath = (id: string) => `/api/artifacts/${encodeURIComponent(id)}`
 
 export const api = {
   ...accountEndpoints(request),
+  ...authEndpoints(request),
   ...companionEndpoints(request),
   ...googleEndpoints(request),
   ...providerEndpoints(request),
@@ -71,29 +71,6 @@ export const api = {
   ...mcpAppEndpoints(request),
   ...policyEndpoints(request),
   ...taskEndpoints(request),
-
-  me(): Promise<LoginResponse> {
-    return request<LoginResponse>("/api/auth/me")
-  },
-
-  login(user: string, password: string): Promise<LoginResponse> {
-    return request<LoginResponse>("/api/auth/login", {
-      method: "POST",
-      body: JSON.stringify({ user, password }),
-    })
-  },
-
-  logout(): Promise<void> {
-    return request<void>("/api/auth/logout", { method: "POST" })
-  },
-
-  /** Public, one-time invite acceptance; the cookie is set by the BFF. */
-  acceptInvite(body: InviteAcceptRequest): Promise<LoginResponse> {
-    return request<LoginResponse>("/api/auth/invite/accept", {
-      method: "POST",
-      body: JSON.stringify(body),
-    })
-  },
 
   /** Destructive owner action (#109); a 207 carries the per-area outcome. */
   deleteAllData(): Promise<DeleteAllDataResponse> {

@@ -275,8 +275,10 @@ export function createNodeRequestHandler(
             respondJsonError(
               response,
               401,
-              "unauthorized",
-              "Authentication required",
+              result.code ?? "unauthorized",
+              options.settings.mode === "header"
+                ? "No account for this identity"
+                : "Authentication required",
               options.settings.mode === "basic"
                 ? { "WWW-Authenticate": 'Basic realm="OpenChat"' }
                 : {},

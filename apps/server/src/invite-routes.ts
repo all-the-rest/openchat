@@ -10,8 +10,10 @@
  *
  * Kept out of `auth-routes.ts` so both files stay within the length budget.
  */
+import { randomBytes } from "node:crypto"
 import type { Hono } from "hono"
 import {
+  inviteAcceptHeaderRequestSchema,
   inviteAcceptRequestSchema,
   inviteCreateRequestSchema,
 } from "@openchat/contracts"
@@ -22,6 +24,7 @@ import { AccountStoreError } from "./account-store-error"
 import { normalizeEmail } from "./account-email"
 import { sessionCookie } from "./auth"
 import type { AuthSettings, SessionAccount } from "./auth"
+import { readTrustedIdentity } from "./header-auth"
 import type { AppEnv } from "./app"
 import type { EnvConfig } from "./env"
 import {
@@ -62,8 +65,39 @@ function invalidInvite(c: Parameters<typeof jsonError>[0]): Response {
   return jsonError(c, 400, "invite_invalid", "This invitation is invalid, expired or already used.")
 }
 
+/** Stable answers for the two store conflicts; all other errors look like a bad invite. */
+function acceptFailure(c: Parameters<typeof jsonError>[0], error: unknown): Response {
+  if (error instanceof AccountStoreError) {
+    if (error.code === "email_taken") {
+      return jsonError(c, 409, "conflict", "An account with this email already exists")
+    }
+    if (error.code === "external_id_taken") {
+      return jsonError(c, 409, "conflict", "This sign-in already has an account")
+    }
+  }
+  return invalidInvite(c)
+}
+
 export function registerInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps): void {
   const { config, settings, accounts, loginThrottle, accountThrottle, verificationGate } = deps
+
+  /** Downstream mapping after acceptance; identical in both account modes. */
+  const provision = async (account: SessionAccount): Promise<boolean> => {
+    if (!deps.provisionAccount || !accounts) return true
+    const actorId = accounts
+      .users()
+      .find((user) => user.role === "super-admin" && !user.disabledAt)?.id
+    if (!actorId) return false
+    try {
+      const { passwordHash: _passwordHash, ...safeAccount } =
+        account as import("./account-store").AccountUser
+      await deps.provisionAccount(safeAccount, actorId)
+      return true
+    } catch {
+      // Never echo the upstream error, token or account id.
+      return false
+    }
+  }
 
   /**
    * Admin-only mint. The token is returned in this single response and never
@@ -90,17 +124,62 @@ export function registerInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps): 
   })
 
   /**
-   * Public accept route. It reuses the login protections: per-address and
-   * per-email throttles, a failed attempt counted before the bcrypt work, and
-   * the shared concurrency gate around hashing. The session cookie is set only
-   * after provisioning succeeds, so a downstream failure cannot leave the
-   * browser holding a session for a half-provisioned account.
+   * Public accept route. Session mode keeps the password form and the login
+   * throttles. Header mode binds the trusted identity (hashed uid) to the new
+   * account instead: there is no password oracle, so no failure throttle — the
+   * invite token remains the only gate on onboarding and the identity comes
+   * from the direct socket peer, never from a client header the browser chose.
    */
   app.post(INVITE_ACCEPT_PATH, async (c) => {
     if (!accounts) return jsonError(c, 404, "not_found", "No account store in this mode")
     const body = await readJson(c)
     if (body === BODY_TOO_LARGE) return payloadTooLarge(c)
     if (body === INVALID_JSON) return jsonError(c, 400, "invalid_request", "Invalid JSON body")
+
+    if (settings.mode === "header") {
+      const parsed = inviteAcceptHeaderRequestSchema.safeParse(body)
+      if (!parsed.success) {
+        return jsonError(c, 400, "invalid_request", invalidMessage(parsed.error))
+      }
+      const identity = readTrustedIdentity(c.req.raw, settings, c.env?.remoteAddress)
+      if (!identity) {
+        // The gate is the login; without its header there is nothing to bind.
+        return jsonError(c, 401, "identity_required", "A trusted sign-in is required")
+      }
+      if (!verificationGate.tryAcquire()) {
+        c.header("Retry-After", "1")
+        return jsonError(c, 429, "server_busy", "Too many concurrent attempts")
+      }
+      // One unknown, random credential: the store still requires a bcrypt
+      // digest, but no login can ever supply this value in header mode. It is
+      // never logged and is replaced by the gate on every request.
+      let passwordHash: string
+      try {
+        passwordHash = await hashAccountPassword(randomBytes(32).toString("base64url"))
+      } finally {
+        verificationGate.release()
+      }
+      let account: SessionAccount
+      try {
+        account = accounts.consumeInvite(parsed.data.token, {
+          email: parsed.data.email,
+          passwordHash,
+          externalId: identity,
+        })
+      } catch (error) {
+        return acceptFailure(c, error)
+      }
+      if (!(await provision(account))) {
+        return jsonError(c, 503, PROVISION_ERROR_CODE, PROVISION_ERROR_MESSAGE)
+      }
+      // No cookie: subsequent requests authenticate with the gate's header.
+      return c.json({
+        user: account.email,
+        role: account.role,
+        authMode: "header" as const,
+      } satisfies LoginResponse)
+    }
+
     const parsed = inviteAcceptRequestSchema.safeParse(body)
     if (!parsed.success) {
       return jsonError(c, 400, "invalid_request", invalidMessage(parsed.error))
@@ -139,31 +218,13 @@ export function registerInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps): 
     try {
       account = accounts.consumeInvite(token, { email, passwordHash })
     } catch (error) {
-      if (error instanceof AccountStoreError && error.code === "email_taken") {
-        return jsonError(c, 409, "conflict", "An account with this email already exists")
-      }
-      // unknown / used / expired / bad email: one answer, no store detail.
-      return invalidInvite(c)
+      return acceptFailure(c, error)
     }
     loginThrottle.reset(address)
     accountThrottle.reset(accountKey)
 
-    if (deps.provisionAccount) {
-      const actorId = accounts
-        .users()
-        .find((user) => user.role === "super-admin" && !user.disabledAt)?.id
-      if (!actorId) {
-        return jsonError(c, 503, PROVISION_ERROR_CODE, PROVISION_ERROR_MESSAGE)
-      }
-      try {
-        const { passwordHash: _passwordHash, ...safeAccount } =
-          account as import("./account-store").AccountUser
-        await deps.provisionAccount(safeAccount, actorId)
-      } catch {
-        // The account and its one-time consume remain for out-of-band
-        // reconciliation. Never echo the upstream error, token or account id.
-        return jsonError(c, 503, PROVISION_ERROR_CODE, PROVISION_ERROR_MESSAGE)
-      }
+    if (!(await provision(account))) {
+      return jsonError(c, 503, PROVISION_ERROR_CODE, PROVISION_ERROR_MESSAGE)
     }
 
     c.header("Set-Cookie", sessionCookie(settings, account))

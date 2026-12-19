@@ -27,6 +27,12 @@ export interface AdminBootstrapInput {
   password: string
   /** Environment bcrypt digest; preferred over hashing the plaintext. */
   passwordHash: string
+  /**
+   * Stable gate identity for the first admin (header mode). Owner-configured,
+   * never auto-created: without it the bootstrap admin is unreachable through
+   * the Authentik gate on a fresh deployment.
+   */
+  externalId?: string
   /** Cost for hashing a plaintext password; tests lower it. */
   bcryptCost?: number
 }
@@ -50,5 +56,10 @@ export async function bootstrapAdminAccount(
   }
   const passwordHash =
     input.passwordHash || (await hashAccountPassword(input.password, input.bcryptCost))
-  return store.createUser({ email: input.email, passwordHash, role: "super-admin" })
+  return store.createUser({
+    email: input.email,
+    passwordHash,
+    role: "super-admin",
+    ...(input.externalId ? { externalId: input.externalId } : {}),
+  })
 }

@@ -9,7 +9,7 @@
  */
 import type { Hono } from "hono"
 import { loginRequestSchema } from "@openchat/contracts"
-import type { LoginResponse } from "@openchat/contracts"
+import type { LoginResponse, LogoutResponse } from "@openchat/contracts"
 import { clearSessionCookie, constantTimeEqual, sessionCookie } from "./auth"
 import type { AuthSettings, CredentialVerifier } from "./auth"
 import type { AccountStore } from "./account-store"
@@ -78,6 +78,12 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
   }
 
   app.post("/api/auth/login", async (c) => {
+    // Header mode has no password: the gate is the only login. The route stays
+    // registered (404, not a missing path) so a stale SPA learns the difference
+    // from a network error and hides its form via `/api/auth/me`.
+    if (settings.mode === "header") {
+      return jsonError(c, 404, "not_found", "Login is disabled in header mode")
+    }
     const body = await readJson(c)
     if (body === BODY_TOO_LARGE) return payloadTooLarge(c)
     if (body === INVALID_JSON) {
@@ -157,15 +163,22 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
   app.get("/api/auth/me", (c) => {
     // The visible identity is the account email; the session principal itself
     // is the opaque account id and stays server-side. Basic mode has no
-    // account, so it carries no role.
+    // account, so it carries no role. Header mode adds its mode so the SPA can
+    // hide the password form and reload the gate instead of showing /login.
     const account = c.get("account")
     return c.json({
       user: account?.email ?? c.get("user"),
       ...(account ? { role: account.role } : {}),
+      ...(settings.mode === "header" ? { authMode: "header" as const } : {}),
     } satisfies LoginResponse)
   })
 
   app.post("/api/auth/logout", (c) => {
+    if (settings.mode === "header") {
+      // There is no local cookie to clear: ending the Authentik session is the
+      // only sign-out. The SPA navigates to this URL; the BFF never logs it.
+      return c.json({ url: config.AUTHENTIK_END_SESSION_URL } satisfies LogoutResponse)
+    }
     c.header("Set-Cookie", clearSessionCookie(settings))
     return c.body(null, 204)
   })

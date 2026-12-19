@@ -10,9 +10,16 @@
 - Login is by account email and password. In `AUTH_MODE=session` the BFF
   serves the login form and a signed session cookie; `AUTH_MODE=basic` is the
   rollback path and keeps `OPENCHAT_USER` / `OPENCHAT_PASSWORD`.
+- Production v3.0 uses `AUTH_MODE=header`: the Authentik IdP behind Caddy's
+  `forward_auth` is the only browser login, and the BFF maps the stable hashed
+  `X-Authentik-Uid` to an account's `externalId`. There is no password form in
+  that mode. Session/basic stay for local use and rollback (#112; ADR 0011).
 - `SESSION_SECRET` signs the cookie, per account. The bootstrap super-admin
-  comes from `OPENCHAT_ADMIN_EMAIL` (default `${OPENCHAT_USER}@localhost`).
-- No registration, no password reset by email, no OAuth in v1.
+  comes from `OPENCHAT_ADMIN_EMAIL` (default `${OPENCHAT_USER}@localhost`). In
+  header mode `OPENCHAT_ADMIN_EXTERNAL_ID` binds that first admin instead.
+- No self-registration, no password reset by email, no OAuth in v1. Onboarding
+  is invite-only; in header mode accepting an invite binds the current trusted
+  identity (no JIT account creation).
 - Login form sets a signed, HttpOnly, SameSite=Lax session cookie. The cookie
   has a fixed lifetime (`SESSION_TTL_SECONDS`); there is no sliding renewal.
 - Session TTL is configurable; logout clears the cookie.

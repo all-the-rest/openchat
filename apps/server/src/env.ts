@@ -8,7 +8,14 @@ import { loadDocumentsEnv } from "./env-documents"
 import { loadMemoryEnv } from "./env-memory"
 import { loadPetsEnv, type PetsEnv } from "./env-pets"
 import { loadWorkspaceEnv, type WorkspaceFileEnv } from "./env-workspace"
-import { loadCredentialEnv } from "./env-auth"
+import {
+  assertProductionCookiePolicy,
+  loadAuthHeaderEnv,
+  loadLoginCredentials,
+  parseAuthMode,
+  type AuthHeaderEnv,
+  type AuthMode,
+} from "./env-browser-auth"
 import { loadHansEnv, type HansEnv } from "./env-hans"
 import { loadVapidEnv } from "./env-vapid"
 import { readCodeHostOrigin, readOpencodeUrl } from "./env-urls"
@@ -18,9 +25,14 @@ import { sttModelDir } from "./models"
 import { webDistDir } from "./static"
 
 export type BackendMode = "fake" | "live" | "hans"
-export type AuthMode = "session" | "basic"
+export type { AuthMode } from "./env-browser-auth"
 
-export interface EnvConfig extends WorkspaceFileEnv, HansEnv, PetsEnv, AccountEnv {
+export interface EnvConfig
+  extends WorkspaceFileEnv,
+    HansEnv,
+    PetsEnv,
+    AccountEnv,
+    AuthHeaderEnv {
   HOST: string
   PORT: number
   WORKSPACE_DIR: string
@@ -150,8 +162,11 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     throw new Error("BACKEND_MODE must be fake, live or hans")
   }
   const backendMode: BackendMode = modeValue === "live" ? "live" : modeValue === "hans" ? "hans" : "fake"
-  const authMode: AuthMode = read(source, "AUTH_MODE") === "basic" ? "basic" : "session"
   const productionBoot = source.NODE_ENV === "production"
+  const authMode = parseAuthMode(source, productionBoot, warn)
+  // A malformed header-mode value is always a boot failure, never a widened
+  // trust boundary; values are parsed in every mode for rollback.
+  const authHeaders = loadAuthHeaderEnv(source, authMode, warn)
 
   if (backendMode === "fake" && productionBoot) {
     throw new Error("BACKEND_MODE=fake is not allowed with NODE_ENV=production")
@@ -195,10 +210,7 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     warn("FAKE_SEED_DOCUMENT_PARTS must be on or off; using off")
   }
 
-  const credentials = loadCredentialEnv({
-    password: readSecret(source, "OPENCHAT_PASSWORD"),
-    passwordHash: readSecret(source, "OPENCHAT_PASSWORD_HASH"),
-  })
+  const credentials = loadLoginCredentials(source, authMode)
   const workspaceDir = read(source, "WORKSPACE_DIR") ?? process.cwd()
   const accounts = loadAccountEnv(source, authMode, workspaceDir)
   let secret = read(source, "SESSION_SECRET")
@@ -271,27 +283,15 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
   const workspaceFiles = loadWorkspaceEnv(source, warn)
   const pets = loadPetsEnv(source, warn)
 
-  if (authMode === "basic" && credentials.passwordHash) {
-    throw new Error(
-      "AUTH_MODE=basic requires OPENCHAT_PASSWORD; HTTP Basic cannot verify a bcrypt hash",
-    )
-  }
-
-  if (productionBoot) {
-    // Refusals name the variable only; a secret value must never reach a log.
-    if (!secret) {
-      throw new Error("SESSION_SECRET must be set when NODE_ENV=production")
-    }
-    if (authMode === "session" && !cookieSecure && !allowInsecureCookie) {
-      throw new Error(
-        "COOKIE_SECURE=1 is required when NODE_ENV=production with AUTH_MODE=session " +
-          "(or set AUTH_MODE=basic or ALLOW_INSECURE_COOKIE=1)",
-      )
-    }
-    if (authMode === "session" && !cookieSecure) {
-      warn("ALLOW_INSECURE_COOKIE=1: the session cookie is sent without Secure")
-    }
-  }
+  // Refusals name the variable only; a secret value must never reach a log.
+  assertProductionCookiePolicy(
+    authMode,
+    productionBoot,
+    secret,
+    cookieSecure,
+    allowInsecureCookie,
+    warn,
+  )
 
   if (!secret) {
     secret = randomBytes(32).toString("base64url")
@@ -352,6 +352,7 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     SESSION_TTL_SECONDS: readNumber(source, "SESSION_TTL_SECONDS", DEFAULT_TTL_SECONDS, warn),
     COOKIE_SECURE: cookieSecure,
     TRUST_PROXY: readBoolean(source, "TRUST_PROXY"),
+    ...authHeaders,
     STT_URL: read(source, "STT_URL") ?? "",
     STT_API_KEY: readSecret(source, "STT_API_KEY") ?? "",
     STT_MODEL_DIR: sttModelDir(source),

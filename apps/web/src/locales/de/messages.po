@@ -1368,6 +1368,11 @@ msgid "invites.acceptDescription"
 msgstr "Wähle deine E-Mail-Adresse und ein Passwort, um dieser Installation beizutreten."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.headerAcceptDescription"
+msgstr "Wähle deine E-Mail-Adresse, um dieser Installation mit deiner aktuellen Anmeldung beizutreten."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.filter.clear"
 msgstr "Filter zurücksetzen"
@@ -1864,6 +1869,11 @@ msgstr "Freigabe-Link erstellen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/invites.ts
+msgid "invites.headerAccept"
+msgstr "Konto erstellen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
 msgid "invites.accept"
 msgstr "Konto erstellen"
 
@@ -1901,6 +1911,11 @@ msgstr "Worktree anlegen"
 #: src/i18n/messages/memory.ts
 msgid "memory.col.created"
 msgstr "Erstellt"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.headerAccepting"
+msgstr "Konto wird erstellt…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/invites.ts
@@ -3843,6 +3858,11 @@ msgid "settings.modelsEmpty"
 msgstr "Der Host meldet keine Modelle. Konfigurieren Sie ein Modell auf dem Host."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.headerIdentityHint"
+msgstr "Kein Passwort nötig: Dieses Konto wird mit deiner aktuellen Anmeldung verknüpft."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
 msgid "pets.empty"
 msgstr "Noch keine Haustiere hochgeladen."
@@ -5563,6 +5583,11 @@ msgid "auth.signIn"
 msgstr "Anmelden"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "auth.headerSignIn"
+msgstr "Erneut anmelden"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/code.ts
 msgid "code.signIn"
 msgstr "Bei Code anmelden"
@@ -5591,6 +5616,11 @@ msgstr "Anmeldung fehlgeschlagen"
 #: src/i18n/messages/chat.ts
 msgid "auth.loginFailed"
 msgstr "Anmeldung fehlgeschlagen. Versuch es erneut."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "auth.headerTitle"
+msgstr "Anmeldung erforderlich"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -7601,3 +7631,18 @@ msgstr "Deine Haustiere"
 #: src/i18n/messages/apps.ts
 msgid "apps.error.sessionExpired"
 msgstr "Deine Sitzung ist abgelaufen. Melde dich erneut an."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.identityRequired"
+msgstr "Deine Anmeldung konnte nicht überprüft werden. Lade die Seite neu und melde dich erneut an."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.connectionExpiredSignIn"
+msgstr "Deine Anmeldung ist abgelaufen. Melde dich erneut an, um Live-Updates fortzusetzen."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "auth.headerDescription"
+msgstr "Deine Anmeldung ist abgelaufen. Fahre fort, um dich erneut anzumelden."

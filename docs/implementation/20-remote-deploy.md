@@ -82,15 +82,54 @@ owner executes the deploy there, never an agent or CI.
   (default 2G) replaces `--opencode-data-size`; no `opencode-data.img` or dind
   disk is created on this path.
 - **Caddy: two origins.** `Caddyfile.openchat` proxies `chat.` and `artifacts.`
-  only. The `code.` block is absent (leave it dark), there is no `basic_auth`
-  or `forward_auth`, and `handle /internal/* { respond 404 }` stays so the
-  MCP sidecars' BFF-direct routes are never published. Only `openchat-bff` and
-  `openchat-artifact-host` are edge aliases. `caddy validate` must print
+  only. The `code.` block is absent (leave it dark) and there is no
+  `basic_auth`. The chat origin carries the Authentik `forward_auth` gate (#112);
+  the artifact origin does not. `handle /internal/* { respond 404 }` stays so
+  the MCP sidecars' BFF-direct routes are never published. Only `openchat-bff`
+  and `openchat-artifact-host` are edge aliases. `caddy validate` must print
   `Valid configuration` before a fragment moves into place.
+
+### Header-mode cutover (#112)
+
+Production selects `AUTH_MODE=header`: Caddy's `forward_auth` gate at
+`authentik:9000` (`/outpost.goauthentik.io/auth/caddy`) is the only browser
+login, and the BFF maps the copied, stable hashed `X-Authentik-Uid` to an
+account's `externalId`. `env-bootstrap.sh` now writes the header keys with
+`AUTH_MODE=header` onto a fresh stack; on an existing stack the owner adds them
+by hand. Before first boot in header mode set `OPENCHAT_ADMIN_EXTERNAL_ID` to
+the owner's uid, otherwise a brand-new store has no reachable account (there is
+no JIT creation and login is disabled). `HANS_SSO_HEADER` and
+`HANS_SSO_TRUSTED_PROXY` stay empty — the BFF→Hans bridge is independent and
+inactive; see `docs/implementation/63-hans-sso-activation.md` for that blocker.
+
+Cutover order:
+
+1. Confirm `AUTH_HEADER_TRUSTED_PROXY` is Caddy's direct address on `webnet`
+   (the BFF reads the socket peer, never `X-Forwarded-For`) and that
+   `AUTHENTIK_END_SESSION_URL` is the verified absolute https logout endpoint.
+2. Keep `OPENCHAT_PASSWORD`/hash, `SESSION_SECRET` and `COOKIE_SECURE` in the
+   host-only `.env` even though header mode does not use them — they are the
+   rollback values.
+3. `deploy/remote/caddy.sh` stages the rendered fragment, runs `caddy validate`,
+   and only then moves it and reloads Caddy. This activates the chat gate.
+4. Set `AUTH_MODE=header` (and the external-id bootstrap on a fresh store) in
+   `.env` and restart `bff`. The password form disappears and sign-out goes to
+   the IdP end-session URL.
+
+Rollback is the reverse: drop `forward_auth` from the chat block via the same
+staged `caddy.sh`, set `AUTH_MODE=session`, restart `bff`; the password form and
+cookie return with no data migration. `code.`/`artifacts.` are untouched in
+both directions. The stage-validate-move-reload property of `caddy.sh` is
+pinned by tests and must stay intact.
 - **Secrets are generated, never carried over.** `env-bootstrap.sh` writes a
   0600 `.env` once with `HANS_ADMIN_PASSWORD`, `HANS_PASSWORD`, three
   `*_MCP_TOKEN`, `DOCUMENTS_INTERNAL_TOKEN`, the BFF internal tokens and the
-  STT knobs. Hand-written values containing `$` still need `$$` escaping below.
+  STT knobs. It also writes the header-mode auth keys (`AUTH_MODE=header`,
+  `AUTH_IDENTITY_HEADER`, `AUTH_HEADER_TRUSTED_PROXY`,
+  `AUTHENTIK_END_SESSION_URL`, an empty `OPENCHAT_ADMIN_EXTERNAL_ID`) while
+  keeping the session-mode password/secret values for rollback; see
+  "Header-mode cutover" below. Hand-written values containing `$` still need
+  `$$` escaping in the deploy driver.
 
 ## One deploy, step by step
 
@@ -572,7 +611,10 @@ block has no `encode` and no cache header: the upstream's
 `Cache-Control: no-store` and CSP stay authoritative, and a signed document must
 not be kept past its signature's expiry. `header_up X-Forwarded-For
 {remote_host}` overwrites, never appends, because the BFF runs `TRUST_PROXY=1`.
-There is no `basic_auth` and no `forward_auth`: the app's own login is the gate.
+There is no `basic_auth`. In the predecessor/session deployment described in
+this section the app's own login is the gate; in production `#112` the chat
+block adds the Authentik `forward_auth` gate described in "Header-mode cutover"
+above, while the artifact origin stays ungated.
 
 **The internal write route is not published.** `POST /internal/artifacts`
 accepts artifact writes and checks only the bearer token, so the internet must

@@ -12,6 +12,23 @@ function jsonResponse(body: unknown, status = 200): Response {
   })
 }
 
+let restoreLocation: (() => void) | null = null
+
+/** jsdom has no real navigation; record `assign` calls instead. */
+function stubAssign(): ReturnType<typeof vi.fn> {
+  const original = window.location
+  const assign = vi.fn()
+  Object.defineProperty(window, "location", {
+    configurable: true,
+    value: { ...original, href: original.href, assign },
+  })
+  restoreLocation = () => {
+    Object.defineProperty(window, "location", { configurable: true, value: original })
+    sessionStorage.clear()
+  }
+  return assign
+}
+
 /** Minimal consumer: exposes the state and triggers the login. */
 function Probe() {
   const auth = useAuth()
@@ -19,8 +36,12 @@ function Probe() {
     <div>
       <p data-testid="status">{auth.status}</p>
       <p data-testid="user">{auth.user ?? "anonymous"}</p>
+      <p data-testid="mode">{auth.authMode ?? "none"}</p>
       <button type="button" onClick={() => void auth.signIn("owner", "secret")}>
         sign in
+      </button>
+      <button type="button" onClick={() => void auth.signOut()}>
+        sign out
       </button>
     </div>
   )
@@ -41,6 +62,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  restoreLocation?.()
+  restoreLocation = null
   vi.unstubAllGlobals()
 })
 
@@ -94,5 +117,81 @@ describe("AuthProvider", () => {
     )
     expect(screen.getByTestId("status")).toHaveTextContent("authenticated")
     expect(screen.getByTestId("user")).toHaveTextContent("owner")
+  })
+
+  it("records header mode from /me so the SPA can hide the password form", async () => {
+    fetchMock.mockImplementation((url: string) => {
+      if (url === "/api/auth/me") {
+        return Promise.resolve(
+          jsonResponse({ user: "owner@localhost", role: "user", authMode: "header" }),
+        )
+      }
+      return Promise.reject(new Error(`unexpected request: ${url}`))
+    })
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    )
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("authenticated"))
+    expect(screen.getByTestId("mode")).toHaveTextContent("header")
+  })
+
+  it("full-reloads / once on a header denial instead of opening the login form", async () => {
+    const assign = stubAssign()
+    fetchMock.mockImplementation((url: string) => {
+      if (url === "/api/auth/me") {
+        return Promise.resolve(
+          jsonResponse({ error: { code: "no_account_for_identity", message: "no account" } }, 401),
+        )
+      }
+      return Promise.reject(new Error(`unexpected request: ${url}`))
+    })
+
+    const first = render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    )
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("/"))
+    expect(screen.getByTestId("status")).toHaveTextContent("unauthenticated")
+    expect(screen.getByTestId("mode")).toHaveTextContent("header")
+
+    // A dead gate must not cause an endless reload loop on the next mount.
+    first.unmount()
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    )
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("unauthenticated"))
+    expect(assign).toHaveBeenCalledTimes(1)
+  })
+
+  it("navigates to the end-session URL on header-mode sign-out", async () => {
+    const assign = stubAssign()
+    const user = userEvent.setup()
+    const END = "https://auth.example.com/application/o/logout/"
+    fetchMock.mockImplementation((url: string) => {
+      if (url === "/api/auth/me") {
+        return Promise.resolve(
+          jsonResponse({ user: "owner@localhost", role: "user", authMode: "header" }),
+        )
+      }
+      if (url === "/api/auth/logout") return Promise.resolve(jsonResponse({ url: END }))
+      return Promise.reject(new Error(`unexpected request: ${url}`))
+    })
+
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    )
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("authenticated"))
+    await user.click(screen.getByRole("button", { name: "sign out" }))
+
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(END))
+    expect(screen.getByTestId("status")).toHaveTextContent("unauthenticated")
+    expect(screen.getByTestId("user")).toHaveTextContent("anonymous")
   })
 })

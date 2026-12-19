@@ -4,8 +4,9 @@
 2026-12-18: Authentik gate selected as the primary browser-login path; amended
 2026-12-19: both session and header modes remain for rollback/local use, but
 production selects the Authentik header mode at auth.all-the.rest; OpenChat
-owns accounts and maps the stable Authentik sub/UUID to them; 3.0 waits for
-verified header-mode behaviour)
+owns accounts and maps the stable hashed `X-Authentik-Uid` to them; amended
+2026-12-19: header mode implemented in code, pending the production cutover
+verification recorded in `docs/implementation/20-remote-deploy.md`)
 **Deciders:** owner, orchestrator
 **Tracks:** #94 (accounts/roles), #98 (this decision), #99 (Hans SSO-proxy
 path), #112 (Authentik gate)
@@ -25,8 +26,10 @@ the owner chose that gate as the v3.0 browser login path (#112). On 2026-12-19
 the owner clarified that both auth modes may remain in the code, but production
 uses Authentik SSO at auth.all-the.rest as the only browser login. OpenChat,
 not Authentik, remains the authoritative user store for Hans; the forwarded
-stable sub/UUID is mapped to an OpenChat account. The internal BFF-to-Hans
-trusted-header bridge is independent of that browser hop.
+stable HASHED uid (`X-Authentik-Uid`, the closest thing to a sub that crosses
+the wire) is mapped to an OpenChat account's `externalId`. Username and email
+are display metadata only. The internal BFF-to-Hans trusted-header bridge is
+independent of that browser hop.
 
 ## Options
 
@@ -54,8 +57,10 @@ trusted-header bridge is independent of that browser hop.
     limited relative to `super-admin`), invites, a `0600` JSON store, `sessionEpoch`
     invalidation and throttling (#94). Production v3.0 authenticates browsers
     through the Authentik gate (`AUTH_MODE=header`, #112), mapping the stable
-    `sub`/UUID to one of these accounts; there is no password form in that
-    mode. `AUTH_MODE=session` remains for local development and rollback only.
+    hashed uid (the `X-Authentik-Uid` header) to one of these accounts through
+    its `externalId`; there is no password form in that mode and no JIT account
+    creation — onboarding remains invite-only. `AUTH_MODE=session` and `basic`
+    remain in the code for local development and rollback only.
 2. The BFF acts as a **trusted proxy** on the internal `hans-auth` network
    (members: BFF and Hans only) from a **stable IP**. On every request,
    including SSE streams, it asserts the BFF user id of the authenticated
@@ -72,8 +77,10 @@ trusted-header bridge is independent of that browser hop.
      `super-admin`.
   5. **No IdP inside OpenChat and no `code-auth` sidecar.** The external
      Authentik gate at auth.all-the.rest is the production browser identity
-     source; OpenChat maps its stable `sub` to a local account and remains the
-     authority for Hans users. The private BFF-to-Hans SSO path is independent.
+     source; OpenChat maps its stable hashed uid to a local `externalId` and
+     remains the authority for Hans users. The private BFF-to-Hans SSO path is
+     independent and stays inactive (`HANS_SSO_HEADER` empty) until the owner's
+     migration decision is unblocked.
 
 ## Consequences
 
@@ -103,9 +110,11 @@ trusted-header bridge is independent of that browser hop.
    on all routes, and Caddy refuses `/internal/*` at the edge.
 2. The BFF trusts the browser identity only as delivered by its reverse proxy
    (Caddy): the Authentik outpost is a forward-auth subrequest and does not
-   rewrite the main request, and Caddy strips client-supplied identity
-   headers. Whether Caddy and the BFF also share a gate secret is an open
-   #112 decision.
+   Caddy deletes client-supplied `X-Authentik-*`/`Remote-*` headers, copies only
+   three gate values, and the BFF requires the DIRECT socket peer to be inside
+   `AUTH_HEADER_TRUSTED_PROXY` (`X-Forwarded-For` is never consulted for
+   identity). A shared Caddy/BFF gate secret remains an open defence-in-depth
+   decision.
 3. Every BFF store row carries an owner; a request can read or write only rows
    of its own account, and role checks gate admin routes.
 4. In SSO mode no static Hans service-user credential exists; Hans runs with
@@ -129,7 +138,7 @@ trusted-header bridge is independent of that browser hop.
 | Cross-user event leakage | Per-session stream connection once Hans supports multiple streams (hans#109; spike first) |
 | Replayed Hans assertion | Private network and header stripping; no assertion leaves the host |
 | MCP abuse or sidecar compromise | URL-only sidecars, no stdio, scoped internal tokens, principal enforcement (#97) |
-| Gate outage or bypass | Fail closed; the BFF is reachable only through the gate. Whether the health probe stays reachable is an open #112 decision |
+| Gate outage or bypass | Fail closed; the BFF is reachable only through the gate. `/healthz` is the one documented exemption so the deploy status probe works; `/internal/*` is 404 at the edge |
 | Mixed deployment during rollout or rollback | One documented cutover order; roll back to the previous release image; the BFF fails closed on an unexpected identity mode |
 | Secret leakage | Owner-run seeds, no secrets in argv or logs |
 

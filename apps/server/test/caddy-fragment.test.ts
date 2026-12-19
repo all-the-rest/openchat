@@ -4,10 +4,11 @@ import { describe, expect, it } from "vitest"
 import { ROOT, block } from "./remote-deploy-fixtures"
 
 /**
- * The edge fragment as text (Hans path, #66). Structural pins only — what a
- * later edit could silently undo: the two origins, the SSE path in a handle
- * without `encode`, the internal write route refused at the edge, no second
- * auth layer and no parked `code.` site.
+ * The edge fragment as text (Hans path, #66, #112). Structural pins only — what
+ * a later edit could silently undo: the two origins, the Authentik gate scoped
+ * to chat, forged identity headers stripped before the gate, the SSE path in a
+ * handle without `encode`, the internal write route refused at the edge, and no
+ * gate on the artifact origin or a parked `code.` site.
  *
  * `caddy validate` and the routing probe are recorded in
  * docs/implementation/20-remote-deploy.md; they need the image, not this test.
@@ -17,6 +18,13 @@ const CADDY = readFileSync(join(ROOT, "deploy", "remote", "Caddyfile.openchat"),
 
 function site(host: string): string {
   return block(CADDY, `${host}.__OPENCHAT_DOMAIN__ {`, "\n}")
+}
+
+/** `x-authentik-uid` → `X-Authentik-Uid`, the Caddy header spelling. */
+function titleHeader(value: string): string {
+  return value.replace(/(^|-)([a-z])/g, (_match, separator: string, letter: string) =>
+    `${separator}${letter.toUpperCase()}`,
+  )
 }
 
 describe("Caddy fragment", () => {
@@ -60,7 +68,56 @@ describe("Caddy fragment", () => {
     expect(CADDY).toContain("handle /internal/*")
   })
 
-  it("declares only the chat and artifact origins, with app-level auth", () => {
+  it("gates the chat origin only, copying the stable uid and stripping forgeries", () => {
+    const chat = site("chat")
+    const artifacts = site("artifacts")
+
+    // One gate, inside the chat site block. The matcher exempts the status
+    // probe and the container-only internal routes; every other chat path
+    // (including SSE and the SPA shell) runs through it.
+    expect(chat.match(/^\s*forward_auth\b/gm)).toHaveLength(1)
+    expect(chat).toContain("forward_auth @gate_exempt authentik:9000")
+    expect(chat).toContain("uri /outpost.goauthentik.io/auth/caddy")
+    expect(chat).toContain("not path /healthz /internal/*")
+
+    const copied = block(chat, "\tcopy_headers {", "\n\t\t}")
+    for (const header of ["X-Authentik-Uid", "X-Authentik-Username", "X-Authentik-Email"]) {
+      expect(copied).toContain(header)
+    }
+    // Groups are authorization data and must stay with the IdP: the BFF does
+    // not map them to roles, so they are never copied.
+    expect(copied).not.toContain("X-Authentik-Groups")
+
+    // Every identity header a client could plant is deleted before the gate.
+    // The deleted uid is exactly the one the BFF is configured to read.
+    for (const header of [
+      "request_header -X-Authentik-Uid",
+      "request_header -X-Authentik-Username",
+      "request_header -X-Authentik-Email",
+      "request_header -X-Authentik-Groups",
+      "request_header -Remote-User",
+      "request_header -Remote-Name",
+      "request_header -Remote-Email",
+      "request_header -Remote-Groups",
+    ]) {
+      expect(chat).toContain(`\t${header}`)
+    }
+    const bffIdentityHeader = readFileSync(
+      join(ROOT, "deploy", "env.example"),
+      "utf8",
+    ).match(/^AUTH_IDENTITY_HEADER=([a-z-]+)$/m)?.[1]
+    expect(bffIdentityHeader).toBe("x-authentik-uid")
+    expect(chat).toContain(`\trequest_header -${titleHeader(bffIdentityHeader ?? "")}`)
+
+    // The gate is scoped: artifacts has no forward_auth, no header stripping
+    // and no basic auth anywhere in the fragment.
+    expect(artifacts).not.toContain("forward_auth")
+    expect(artifacts).not.toContain("X-Authentik-")
+    expect(CADDY).not.toMatch(/^\s*basic_auth\b/m)
+    expect(CADDY).toContain("X-Frame-Options \"DENY\"")
+  })
+
+  it("declares only the chat and artifact origins and keeps the XFF overwrite", () => {
     for (const host of ["chat", "artifacts"]) {
       expect(CADDY).toContain(`${host}.__OPENCHAT_DOMAIN__ {`)
     }
@@ -69,8 +126,5 @@ describe("Caddy fragment", () => {
     expect(CADDY).not.toContain("openchat-code-host")
     expect(CADDY.match(/flush_interval -1/g)).toHaveLength(2)
     expect(CADDY.match(/header_up X-Forwarded-For \{remote_host\}/g)).toHaveLength(2)
-    expect(CADDY).not.toMatch(/^\s*basic_auth\b/m)
-    expect(CADDY).not.toMatch(/^\s*forward_auth\b/m)
-    expect(CADDY).toContain("X-Frame-Options \"DENY\"")
   })
 })

@@ -9,6 +9,8 @@
 export type AccountStoreErrorCode =
   | "account_store_corrupt"
   | "email_taken"
+  | "external_id_taken"
+  | "invalid_external_id"
   | "invalid_email"
   | "invalid_password_hash"
   | "invite_invalid"

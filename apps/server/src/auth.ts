@@ -1,5 +1,6 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto"
 import type { AccountStore, AccountUser } from "./account-store"
+import { readTrustedIdentity } from "./header-auth"
 
 /**
  * The app session cookie. With `Secure` the name carries the `__Host-` prefix:
@@ -11,8 +12,15 @@ import type { AccountStore, AccountUser } from "./account-store"
 export const SESSION_COOKIE = "oc_session"
 export const SECURE_SESSION_COOKIE = "__Host-oc_session"
 
+/**
+ * Stable code for every header-mode denial. One code for a missing header, an
+ * untrusted peer and an unmapped identity means a client cannot tell which
+ * check failed; there is no password to probe in this mode.
+ */
+export const HEADER_AUTH_FAILURE_CODE = "no_account_for_identity"
+
 export interface AuthSettings {
-  mode: "session" | "basic"
+  mode: "session" | "basic" | "header"
   user: string
   /** Plaintext credential; empty when `passwordHash` is configured. */
   password: string
@@ -21,6 +29,10 @@ export interface AuthSettings {
   secret: string
   ttlSeconds: number
   secureCookie: boolean
+  /** Lowercase name of the gate's identity header (header mode only). */
+  identityHeader: string
+  /** Direct socket peer the identity header may come from (header mode only). */
+  trustedProxy: string
 }
 
 /** Hashes both inputs to a fixed length before the constant-time compare. */
@@ -198,17 +210,42 @@ function publicAccount(account: AccountUser): SessionAccount {
 }
 
 /**
+ * Maps one trusted identity to its OpenChat account. OpenChat is the
+ * authoritative user store: an identity that has no account (or whose account
+ * was disabled) is refused. There is no JIT creation here — onboarding stays
+ * invite-only.
+ */
+export function findIdentityAccount(
+  identity: string,
+  accounts: AccountStore | undefined,
+): SessionAccount | null {
+  if (!accounts || !identity) return null
+  const account = accounts.findByExternalId(identity)
+  if (!account || account.disabledAt) return null
+  return publicAccount(account)
+}
+
+/**
  * Resolves the authenticated principal for a request. Session mode reads the
- * signed cookie only and loads the account (disabled/stale rejects included);
- * basic mode reads the Authorization header against the environment credential
- * only, exactly as before accounts existed.
+ * signed cookie only; basic mode reads the Authorization header against the
+ * environment credential; header mode reads ONLY the configured identity
+ * header from the DIRECT socket peer and maps it to an account. Modes never
+ * fall into each other: no cookie or Basic credential is consulted in header
+ * mode, and no identity header is consulted in the other two.
  */
 export function authenticate(
   request: Request,
   settings: AuthSettings,
   accounts: AccountStore | undefined,
   now = Date.now(),
+  remoteAddress?: string,
 ): AuthenticatedRequest | null {
+  if (settings.mode === "header") {
+    const identity = readTrustedIdentity(request, settings, remoteAddress)
+    if (!identity) return null
+    const account = findIdentityAccount(identity, accounts)
+    return account === null ? null : { user: account.id, account }
+  }
   if (settings.mode === "basic") {
     const user = verifyBasic(request.headers.get("authorization"), settings)
     return user === null ? null : { user }

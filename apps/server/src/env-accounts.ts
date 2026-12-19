@@ -31,15 +31,16 @@ export interface AccountEnv {
 
 export function loadAccountEnv(
   source: EnvSource,
-  mode: "session" | "basic" = "session",
+  mode: "session" | "basic" | "header" = "session",
   workspaceDir = process.cwd(),
 ): AccountEnv {
   const user = read(source, "OPENCHAT_USER") ?? "owner"
   const configured = read(source, "OPENCHAT_ADMIN_EMAIL")
   const email = normalizeEmail(configured ?? `${user}@localhost`)
   // Basic mode never reads the admin identity, so a bad value must not block
-  // the documented rollback path; session mode bootstraps the first admin.
-  if (mode === "session" && !isValidEmail(email)) {
+  // the documented rollback path; session and header modes bootstrap the first
+  // admin from it.
+  if (mode !== "basic" && !isValidEmail(email)) {
     // Names the variable only; the supplied value is never echoed.
     throw new Error(
       "OPENCHAT_ADMIN_EMAIL must be one email address " +

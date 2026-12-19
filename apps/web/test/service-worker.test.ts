@@ -80,9 +80,13 @@ function loadWorker(online = true): Harness {
     keys: async () => ["openchat-shell-dev", "openchat-shell-old", "unrelated"],
     delete: cacheDelete,
   }
-  const fetchMock = vi.fn(async (_request: Request) => {
+  const fetchMock = vi.fn(async (request: Request) => {
     if (!online) throw new TypeError("Failed to fetch")
-    return new Response("network")
+    const response = new Response("network")
+    // Real Responses carry their final URL; the harness must too so the
+    // redirected/cross-origin precache guard can be exercised.
+    Object.defineProperty(response, "url", { value: request.url })
+    return response
   })
   const listeners = new Map<string, Listener[]>()
   const skipWaiting = vi.fn(async () => undefined)
@@ -114,6 +118,7 @@ function loadWorker(online = true): Harness {
   )
   runInNewContext(source, {
     self: scope,
+    Request,
     Response,
     URL,
     caches,
@@ -215,6 +220,24 @@ describe("service worker routing", () => {
     expect(cachesOpen).toHaveBeenCalledWith("openchat-shell-dev")
     expect(store.size).toBe(api.PRECACHE.length)
     expect(skipWaiting).not.toHaveBeenCalled()
+  })
+
+  it("never caches a gate redirect or an IdP login page as the shell", async () => {
+    const { api, fetchMock, store } = loadWorker()
+    fetchMock.mockImplementation(async (request: Request) => {
+      const response = new Response("<html>Authentik login</html>")
+      Object.defineProperty(response, "url", {
+        value: "https://auth.all-the.rest/login",
+      })
+      Object.defineProperty(response, "redirected", { value: true })
+      expect(request.url).toBeTruthy()
+      return response
+    })
+
+    await api.install()
+    expect(store.size).toBe(0)
+    expect(store.get(keyOf("/"))).toBeUndefined()
+    expect(store.get(keyOf("/index.html"))).toBeUndefined()
   })
 
   it("activate deletes only stale versions and claims clients", async () => {

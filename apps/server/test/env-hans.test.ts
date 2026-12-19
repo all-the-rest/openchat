@@ -106,6 +106,24 @@ describe("Hans backend env", () => {
     expect(warnings).toEqual([])
   })
 
+  it("allows trusted-header SSO with browser header mode", () => {
+    const config = loadHansEnv(
+      {
+        ...CREDENTIALS,
+        BACKEND_MODE: "hans",
+        HANS_SSO_HEADER: "X-OpenChat-User",
+      },
+      {
+        backendMode: "hans",
+        authMode: "header",
+        production: true,
+        warn: () => undefined,
+      },
+    )
+    expect(config.HANS_SSO_HEADER).toBe("X-OpenChat-User")
+    expect(config.HANS_PASSWORD).toBe("")
+  })
+
   it("fails closed when trusted-header SSO is paired with Basic account mode", () => {
     expect(() =>
       loadEnv({
@@ -118,7 +136,7 @@ describe("Hans backend env", () => {
         },
         warn: () => undefined,
       }),
-    ).toThrow(/HANS_SSO_HEADER requires AUTH_MODE=session/)
+    ).toThrow(/HANS_SSO_HEADER requires AUTH_MODE=session or header/)
   })
 
   it("fails the boot for a malformed or credential-bearing HANS_URL", () => {

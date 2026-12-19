@@ -95,10 +95,49 @@ loudly instead of silently accepting no login.
 - **Invalidate every session now:** rotate `SESSION_SECRET`. All cookies fail
   signature verification at once; no per-session store exists to purge.
 
-## The edge stays a gate, not the login
+## Header mode: the IdP is the login (#112)
 
-Caddy terminates TLS and routes the app and the optional Code and artifact
-hosts. It does not authenticate: the login form, the throttle, the signed
-cookie and the bcrypt compare are the application's, so the same rules hold
-behind a tunnel or a direct loopback port. A basic-auth gate in front of the
-app is allowed as a second layer but is never the only check.
+With `AUTH_MODE=header` there is no password form anywhere. Caddy's
+`forward_auth` gate on the chat origin runs Authentik first and copies three
+headers; the BFF reads only `AUTH_IDENTITY_HEADER` (default
+`x-authentik-uid`) and only when the DIRECT socket peer is inside
+`AUTH_HEADER_TRUSTED_PROXY`. `X-Forwarded-For` is never used to decide identity.
+`X-Authentik-Uid` is a **stable hashed identifier** — the closest thing to the
+Authentik sub that is on the wire. Username and email are display metadata;
+they never key an account.
+
+The value is trimmed and bounded (256 bytes, no control bytes or commas) and
+looked up by `AccountUser.externalId`. A missing value, an untrusted peer, a
+disabled account or an unmapped identity all answer the same stable 401 code
+`no_account_for_identity`. There is no cookie, no Basic fallback and no login
+throttle in this mode: with no password there is no oracle to throttle.
+
+Onboarding stays invite-only. `POST /api/auth/invite/accept` takes `{token,
+email}` and binds the trusted identity to the freshly created account; there is
+no JIT creation for an identity without a valid invite. `POST /api/auth/login`
+answers 404, and `POST /api/auth/logout` returns the
+`AUTHENTIK_END_SESSION_URL` that the SPA navigates to. `/api/auth/me` carries
+`authMode: "header"` so the UI hides the form; a 401 with the header-mode code
+makes the SPA full-reload `/` once so the gate can re-authenticate.
+
+A fresh header-mode deployment needs `OPENCHAT_ADMIN_EXTERNAL_ID`: the
+bootstrap super-admin has no other way to be reached through the gate. It is an
+explicit owner mapping, not JIT provisioning. On an existing store it may stay
+empty.
+
+### Rollback
+
+Keep `OPENCHAT_PASSWORD` (or its hash), `SESSION_SECRET` and `COOKIE_SECURE` in
+the host `.env` even while header mode runs. Rollback is: remove `forward_auth`
+from the chat block via `deploy/remote/caddy.sh` (staged validate + reload),
+set `AUTH_MODE=session`, and restart `bff`. The password form and cookie return;
+`code.`/`artifacts.` are untouched in both directions. See
+[`20-remote-deploy.md`](20-remote-deploy.md) for the cutover order.
+
+## The edge is a gate, not the second login
+
+Caddy terminates TLS and routes the app and the optional artifact host. In
+session/basic modes it does not authenticate: the login form, the throttle, the
+signed cookie and the bcrypt compare are the application's, so the same rules
+hold behind a tunnel or a direct loopback port. In header mode the gate is the
+only browser login and the BFF deliberately refuses every other credential.

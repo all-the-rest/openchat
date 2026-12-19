@@ -7,12 +7,15 @@
 # #66) and the adapter has no Code surface. Do not proxy `code.` to an absent
 # service; leave it dark at the edge.
 #
-# Authentication is the application's own login screen (user + password). There
-# is deliberately no `basic_auth` and no `forward_auth` in this file:
-#   * the BFF verifies the credential and mints a host-only session cookie;
-#   * the artifact origin authorizes every request by the signature in the URL.
-# An edge credential would be a second, separately rotatable secret with a
-# second failure mode, not a security gain over the app's own gate.
+# Authentication: the chat origin sits behind the Authentik outpost gate
+# (forward_auth). The BFF then maps X-Authentik-Uid — a STABLE HASHED identity,
+# the closest thing to the Authentik sub that crosses the wire — to one of its
+# own accounts. X-Authentik-Username / -Email are display metadata only and
+# never key an account. Client-supplied identity headers are stripped first.
+# There is deliberately no `basic_auth` and no gate on the artifact origin:
+# its URLs are signed and short-lived, and it has no cookie or account.
+# AUTH_MODE=session keeps the app's own login form for local use and rollback;
+# the gate and that form are never both active on the same origin.
 #
 # `openchat-bff` and `openchat-artifact-host` are the network aliases the remote
 # compose overlay sets on the external `webnet` network; Docker's DNS resolves
@@ -39,6 +42,42 @@ chat.__OPENCHAT_DOMAIN__ {
 		X-Frame-Options "DENY"
 		Cross-Origin-Opener-Policy "same-origin"
 	}
+	# Delete every client-supplied identity header BEFORE the gate subrequest.
+	# This is the same explicit `request_header -Field` strip the owner's live
+	# Authentik gates use; a wildcard would be harder to audit. The three
+	# headers the gate copies below are overwritten, never appended.
+	request_header -X-Authentik-Username
+	request_header -X-Authentik-Uid
+	request_header -X-Authentik-Email
+	request_header -X-Authentik-Groups
+	request_header -X-Authentik-Entitlements
+	request_header -X-Authentik-Name
+	request_header -X-Authentik-Jwt
+	request_header -X-Authentik-Logout
+	request_header -Remote-User
+	request_header -Remote-Email
+	request_header -Remote-Name
+	request_header -Remote-Groups
+	request_header -Remote-Sub
+	# The whole chat origin is gated except the status probe (the deploy scripts
+	# read /healthz without an Authentik session) and /internal/* (container-
+	# to-container, refused at the edge below without an auth round-trip).
+	# Only the stable hashed uid keys an account; name/email are copied for the
+	# UI but are never used as an identity by the BFF.
+	@gate_exempt {
+		not path /healthz /internal/*
+	}
+	forward_auth @gate_exempt authentik:9000 {
+		uri /outpost.goauthentik.io/auth/caddy
+		copy_headers {
+			X-Authentik-Uid
+			X-Authentik-Username
+			X-Authentik-Email
+		}
+	}
+	# Gate redirects must carry Cache-Control: no-store from the outpost. The
+	# service worker is the second line of defence: it never caches a redirected
+	# or cross-origin response as the chat shell (see apps/web/public/sw.js).
 	# SSE is the one response that must not be compressed: gzip/zstd hold a
 	# stream until a block fills, so a token would sit in the compressor.
 	# Response matchers cannot negate (`not header …` inside `encode` is

@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto"
 import { createServer } from "node:http"
 import { join } from "node:path"
 import { FakeBackend, FakeHostSwitch, HansBackend, LiveBackend, runWithHansUser } from "@openchat/opencode"
@@ -38,10 +39,11 @@ const legacyAccountDir = join(chatsDir, ACCOUNT_DIR_NAME)
 //
 // Basic mode skips both: it authenticates from the environment only, and the
 // documented rollback must not be blocked by a corrupt store or a bad admin
-// email. Session mode never starts without the store.
+// email. Session and header modes never start without the store — header mode
+// maps the gate identity onto one of these accounts.
 let accountStore: AccountStore | undefined
 let firstAdmin: AccountUser | undefined
-if (config.AUTH_MODE === "session") {
+if (config.AUTH_MODE === "session" || config.AUTH_MODE === "header") {
   // One-time move off the agent-shared chats tree; a conflict stops the boot.
   // OPENCHAT_ACCOUNTS_IMPORT=off skips it and boots with the fresh store.
   importLegacyAccountStore({
@@ -57,8 +59,14 @@ if (config.AUTH_MODE === "session") {
   accountStore = createAccountStore({ dir: accountDir })
   const bootstrapped = await bootstrapAdminAccount(accountStore, {
     email: config.OPENCHAT_ADMIN_EMAIL,
-    password: config.OPENCHAT_PASSWORD,
+    // Header mode has no login credential; the store still needs a digest, so
+    // an unknown random value is used. It is never logged or accepted by a
+    // route (login is disabled in that mode).
+    password:
+      config.OPENCHAT_PASSWORD ||
+      (config.AUTH_MODE === "header" ? randomBytes(32).toString("base64url") : ""),
     passwordHash: config.OPENCHAT_PASSWORD_HASH,
+    externalId: config.OPENCHAT_ADMIN_EXTERNAL_ID,
   })
   /** The first admin: the bootstrap result, else the first stored super-admin. */
   firstAdmin =

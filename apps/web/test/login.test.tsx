@@ -7,16 +7,22 @@ import { I18nProvider } from "../src/i18n/provider"
 import { LoginPage, LoginReturnRedirect } from "../src/pages/LoginPage"
 import { ThemeProvider } from "../src/theme/provider"
 
-const auth = vi.hoisted(() => ({ signIn: vi.fn() }))
+const auth = vi.hoisted(() => ({
+  signIn: vi.fn(),
+  authMode: undefined as string | undefined,
+  reloadForGate: vi.fn(),
+}))
 
 vi.mock("../src/auth/provider", () => ({
   useAuth: () => ({
     status: "unauthenticated",
     user: null,
+    authMode: auth.authMode,
     signIn: auth.signIn,
     signOut: vi.fn(),
     retry: vi.fn(),
   }),
+  reloadForGate: () => auth.reloadForGate(),
 }))
 
 function AgentsProbe() {
@@ -91,9 +97,22 @@ afterEach(() => {
 
 beforeEach(() => {
   auth.signIn.mockReset()
+  auth.reloadForGate.mockReset()
+  auth.authMode = undefined
 })
 
 describe("login form", () => {
+  it("shows the gate re-entry view instead of a password form in header mode", async () => {
+    const user = userEvent.setup()
+    auth.authMode = "header"
+    renderLogin()
+
+    expect(screen.queryByTestId("login-email")).toBeNull()
+    expect(screen.queryByTestId("login-password")).toBeNull()
+    await user.click(screen.getByTestId("login-header-sign-in"))
+    expect(auth.reloadForGate).toHaveBeenCalledTimes(1)
+  })
+
   it("focuses the email field and sends both credentials", async () => {
     const user = userEvent.setup()
     auth.signIn.mockResolvedValue(undefined)

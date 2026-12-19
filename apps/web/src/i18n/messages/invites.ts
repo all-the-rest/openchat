@@ -36,6 +36,23 @@ export const invites = {
     id: "invites.acceptDescription",
     message: "Choose your email and password to join this deployment.",
   }),
+  "invites.headerAcceptDescription": msg({
+    id: "invites.headerAcceptDescription",
+    message: "Choose your email to join this deployment with your current sign-in.",
+  }),
+  "invites.headerIdentityHint": msg({
+    id: "invites.headerIdentityHint",
+    message: "No password needed: this account is linked to your current sign-in.",
+  }),
+  "invites.headerAccept": msg({ id: "invites.headerAccept", message: "Create account" }),
+  "invites.headerAccepting": msg({
+    id: "invites.headerAccepting",
+    message: "Creating account…",
+  }),
+  "invites.identityRequired": msg({
+    id: "invites.identityRequired",
+    message: "Your sign-in could not be verified. Reload the page and sign in again.",
+  }),
   "invites.emailLabel": msg({ id: "invites.emailLabel", message: "Email" }),
   "invites.passwordLabel": msg({ id: "invites.passwordLabel", message: "Password" }),
   "invites.passwordHint": msg({

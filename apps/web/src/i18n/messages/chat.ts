@@ -19,6 +19,12 @@ export const chat = {
   "auth.loginFailed": msg({ id: "auth.loginFailed", message: "Sign-in failed. Try again." }),
   "auth.bootFailed": msg({ id: "auth.bootFailed", message: "The app could not reach the server." }),
   "auth.retry": msg({ id: "auth.retry", message: "Retry" }),
+  "auth.headerTitle": msg({ id: "auth.headerTitle", message: "Sign-in required" }),
+  "auth.headerDescription": msg({
+    id: "auth.headerDescription",
+    message: "Your sign-in has expired. Continue to sign in again.",
+  }),
+  "auth.headerSignIn": msg({ id: "auth.headerSignIn", message: "Sign in again" }),
 
   "session.untitled": msg({ id: "session.untitled", message: "Untitled" }),
   "session.listLabel": msg({ id: "session.listLabel", message: "Chat sessions" }),
@@ -56,6 +62,10 @@ export const chat = {
   "chat.sendFailed": msg({ id: "chat.sendFailed", message: "Your message could not be sent." }),
   "chat.stopFailed": msg({ id: "chat.stopFailed", message: "The run could not be stopped." }),
   "chat.connectionLost": msg({ id: "chat.connectionLost", message: "Connection lost — reconnecting…" }),
+  "chat.connectionExpiredSignIn": msg({
+    id: "chat.connectionExpiredSignIn",
+    message: "Your sign-in expired. Sign in again to resume live updates.",
+  }),
   "chat.reconnected": msg({ id: "chat.reconnected", message: "Reconnected" }),
   "chat.dismiss": msg({ id: "chat.dismiss", message: "Dismiss" }),
   "chat.statusReady": msg({ id: "chat.statusReady", message: "Ready" }),

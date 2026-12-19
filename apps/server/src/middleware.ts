@@ -4,7 +4,7 @@ import { CHAT_FILE_BODY_CEILING_BYTES } from "@openchat/contracts"
 import { runWithHansUser } from "@openchat/opencode"
 import { isPublicSharePath } from "./share-routes"
 import type { AccountStore } from "./account-store"
-import { authenticate } from "./auth"
+import { authenticate, HEADER_AUTH_FAILURE_CODE } from "./auth"
 import type { AuthSettings, SessionAccount } from "./auth"
 import type { AppEnv } from "./app"
 import type { EnvConfig } from "./env"
@@ -176,6 +176,8 @@ export function authSettings(config: EnvConfig): AuthSettings {
     secret: config.SESSION_SECRET,
     ttlSeconds: config.SESSION_TTL_SECONDS,
     secureCookie: config.COOKIE_SECURE,
+    identityHeader: config.AUTH_IDENTITY_HEADER,
+    trustedProxy: config.AUTH_HEADER_TRUSTED_PROXY,
   }
 }
 
@@ -213,7 +215,7 @@ export interface AuthGuardDeps {
 
 export type AuthenticationCheck =
   | { authenticated: true; user: string; account?: SessionAccount }
-  | { authenticated: false; status: 401 }
+  | { authenticated: false; status: 401; code?: string }
   | { authenticated: false; status: 429; retryAfterSeconds: number }
 
 /**
@@ -243,10 +245,23 @@ export function checkAuthentication(
     }
   }
 
-  const authenticated = authenticate(request, settings, deps.accounts)
+  // Header mode has no password oracle, so it shares neither the address
+  // throttle nor the client-controlled XFF key. The only address it reads is
+  // the direct socket peer passed in by the node adapter/Hono binding.
+  const authenticated = authenticate(
+    request,
+    settings,
+    deps.accounts,
+    undefined,
+    settings.mode === "header" ? remoteAddress : undefined,
+  )
   if (!authenticated) {
     if (address !== undefined) deps.loginThrottle.record(address)
-    return { authenticated: false, status: 401 }
+    return {
+      authenticated: false,
+      status: 401,
+      ...(settings.mode === "header" ? { code: HEADER_AUTH_FAILURE_CODE } : {}),
+    }
   }
   if (address !== undefined) deps.loginThrottle.reset(address)
   return { authenticated: true, user: authenticated.user, account: authenticated.account }
@@ -344,7 +359,12 @@ export function registerAuthentication(
       if (settings.mode === "basic") {
         c.header("WWW-Authenticate", 'Basic realm="OpenChat"')
       }
-      return jsonError(c, 401, "unauthorized", "Authentication required")
+      return jsonError(
+        c,
+        401,
+        result.code ?? "unauthorized",
+        settings.mode === "header" ? "No account for this identity" : "Authentication required",
+      )
     }
     c.set("user", result.user)
     if (result.account) c.set("account", result.account)

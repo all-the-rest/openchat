@@ -4,6 +4,7 @@ import type { ReactNode } from "react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { EventStreamProvider } from "../src/api/events"
+import { setAuthMode } from "../src/auth/header-mode"
 import { ConnectionNotice } from "../src/chat/ConnectionNotice"
 import { SessionsProvider } from "../src/chat/sessions"
 import { I18nProvider } from "../src/i18n/provider"
@@ -120,6 +121,7 @@ function renderLanding() {
 }
 
 beforeEach(() => {
+  setAuthMode(null)
   FakeEventSource.instances = []
   vi.stubGlobal("EventSource", FakeEventSource)
   for (const mock of Object.values(mocks)) mock.mockReset()
@@ -133,10 +135,25 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  setAuthMode(null)
   vi.unstubAllGlobals()
 })
 
 describe("connection recovery notice", () => {
+  it("asks for a fresh sign-in on an SSE failure in header mode", async () => {
+    setAuthMode("header")
+    renderChat()
+    await waitFor(() => expect(mocks.listMessages).toHaveBeenCalledTimes(1))
+
+    act(() => source().emit("open"))
+    act(() => source().emit("error"))
+
+    const lost = await screen.findByTestId("connection-lost")
+    expect(lost).toHaveTextContent("Your sign-in expired. Sign in again")
+    expect(screen.getByTestId("connection-sign-in")).toHaveTextContent("Sign in again")
+    expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull()
+  })
+
   it("announces the outage, the recovery, and reloads the session exactly once", async () => {
     renderChat()
     await waitFor(() => expect(mocks.listMessages).toHaveBeenCalledTimes(1))

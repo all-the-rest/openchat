@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react"
 import { useEventStream } from "../api/events"
+import { isHeaderMode, reloadForGate } from "../auth/header-mode"
 import { AlertIcon, CheckIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
 
@@ -19,6 +20,7 @@ export function ConnectionNotice({
   reconnectedMs?: number
 } = {}) {
   const t = useT()
+  const headerMode = isHeaderMode()
   const { connection, reconnect } = useEventStream()
   const [reconnected, setReconnected] = useState(false)
   const [dismissed, setDismissed] = useState<Notice>(null)
@@ -52,10 +54,23 @@ export function ConnectionNotice({
         className="mb-2 flex w-full items-center gap-3 rounded-card border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-warning"
       >
         <AlertIcon className="size-4 shrink-0" />
-        <p className="flex-1">{t("chat.connectionLost")}</p>
-        <button type="button" onClick={dismiss} className="btn btn-ghost btn-xs text-warning pointer-coarse:min-h-11">
-          {t("chat.dismiss")}
-        </button>
+        <p className="flex-1">
+          {headerMode ? t("chat.connectionExpiredSignIn") : t("chat.connectionLost")}
+        </p>
+        {headerMode ? (
+          <button
+            type="button"
+            data-testid="connection-sign-in"
+            onClick={reloadForGate}
+            className="btn btn-ghost btn-xs text-warning pointer-coarse:min-h-11"
+          >
+            {t("auth.headerSignIn")}
+          </button>
+        ) : (
+          <button type="button" onClick={dismiss} className="btn btn-ghost btn-xs text-warning pointer-coarse:min-h-11">
+            {t("chat.dismiss")}
+          </button>
+        )}
       </div>
     )
   }

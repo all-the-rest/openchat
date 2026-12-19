@@ -53,6 +53,17 @@ services:
       # The edge-proxy deployment sets TRUST_PROXY=1 in .env instead.
       TRUST_PROXY: ${TRUST_PROXY:-0}
       AUTH_MODE: ${AUTH_MODE:-session}
+      # Browser header mode (#112): Caddy copies the stable hashed uid, the
+      # BFF accepts it only from its direct peer (Caddy on webnet), and sign-out
+      # navigates to the Authentik end-session URL. Empty by default so older
+      # stacks keep the local session login; header mode refuses to boot without
+      # these two values.
+      AUTH_IDENTITY_HEADER: ${AUTH_IDENTITY_HEADER:-x-authentik-uid}
+      AUTH_HEADER_TRUSTED_PROXY: ${AUTH_HEADER_TRUSTED_PROXY:-}
+      AUTHENTIK_END_SESSION_URL: ${AUTHENTIK_END_SESSION_URL:-}
+      # Owner-provided gate identity for the first super-admin in header mode.
+      # Optional: an existing account store already has an admin.
+      OPENCHAT_ADMIN_EXTERNAL_ID: ${OPENCHAT_ADMIN_EXTERNAL_ID:-}
       OPENCHAT_USER: ${OPENCHAT_USER:-owner}
       # Empty keeps the derived ${OPENCHAT_USER}@localhost address.
       OPENCHAT_ADMIN_EMAIL: ${OPENCHAT_ADMIN_EMAIL:-}

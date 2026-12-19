@@ -105,6 +105,8 @@ describe("session value format", () => {
     secret: "0123456789abcdef0123456789abcdef",
     ttlSeconds: 3600,
     secureCookie: false,
+    identityHeader: "x-authentik-uid",
+    trustedProxy: "172.18.0.7/32",
   }
 
   function store(): AccountStore {

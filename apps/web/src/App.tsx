@@ -1,5 +1,5 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom"
-import { lazy, type ReactNode } from "react"
+import { lazy } from "react"
 import { ArtifactsAlias, ImagesPage, LibraryPage } from "./artifacts/LibraryRoutes"
 import { LazyRoute } from "./components/LazyRoute"
 import {
@@ -19,15 +19,20 @@ import { CompletionProvider } from "./chat/completion"
 import { AppShell } from "./components/AppShell"
 import { EventStreamProvider } from "./api/events"
 import { SessionsProvider } from "./chat/sessions"
-import { SurfaceHome, SurfaceProvider, useSurface } from "./code/SurfaceProvider"
+import { SurfaceHome, SurfaceProvider } from "./code/SurfaceProvider"
+import { AppsRoute, ArtifactsRoute, CodeRoute } from "./code/SurfaceRoutes"
 import { I18nProvider, useT } from "./i18n/provider"
 import { LandingPage } from "./pages/LandingPage"
 import { AcceptInvitePage } from "./pages/AcceptInvitePage"
-import { LoginPage, LoginReturnRedirect } from "./pages/LoginPage"
+import { HeaderSignInPage, LoginPage, LoginReturnRedirect } from "./pages/LoginPage"
 import { NotFoundPage } from "./pages/NotFoundPage"
 import { SharePage } from "./pages/SharePage"
 import { MotionProvider } from "./theme/motion"
 import { ThemeProvider } from "./theme/provider"
+
+// The surface-gated route elements live in `code/SurfaceRoutes` (line ceiling);
+// re-exported here because tests and pages import them from `App`.
+export { AppsRoute, ArtifactsRoute, CodeRoute }
 
 /**
  * Route-level split (issue #26). Login and the landing page stay in the entry
@@ -40,7 +45,6 @@ const CompanionPage = lazy(() => import("./companion/CompanionPage").then((m) =>
 const SearchPage = lazy(() =>
   import("./search/SearchPage").then((m) => ({ default: m.SearchPage })),
 )
-const AppsPage = lazy(() => import("./apps/AppsPage").then((m) => ({ default: m.AppsPage })))
 const ArtifactViewer = lazy(() =>
   import("./artifacts/ArtifactViewer").then((m) => ({ default: m.ArtifactViewer })),
 )
@@ -70,6 +74,10 @@ function ProtectedShell() {
   const location = useLocation()
 
   if (auth.status !== "authenticated") {
+    // Header mode has no local login: show the gate re-entry view instead of a
+    // password form. The provider also full-reloads `/` once so the edge gate
+    // can re-authenticate; this view is the visible fallback while that runs.
+    if (auth.authMode === "header") return <HeaderSignInPage />
     return (
       <Navigate
         to="/login"
@@ -90,65 +98,6 @@ function ProtectedShell() {
       </CompletionProvider>
     </SurfaceProvider>
   )
-}
-
-/**
- * `/code` is unavailable unless `/api/info` reports a configured Code host;
- * a direct visit falls back to chat, exactly like the hidden switch. The page
- * itself is hosted by `CodeSurfaceHost` outside the route switch, so this
- * element only gates the route and renders nothing once the surface is ready;
- * that is what keeps the frame mounted across a Chat round trip.
- */
-export function CodeRoute() {
-  const { configured } = useSurface()
-
-  if (configured === false) return <Navigate to="/" replace />
-  if (configured !== true) {
-    return (
-      <div className="flex min-h-0 flex-1 items-center justify-center">
-        <span className="loading loading-spinner loading-md" aria-hidden="true" />
-      </div>
-    )
-  }
-  return null
-}
-
-/**
- * `/apps` is unavailable unless `/api/info` reports an app surface; a direct
- * visit falls back to chat, exactly like an unconfigured `/code`.
- */
-export function AppsRoute() {
-  const { appsAvailable } = useSurface()
-
-  if (appsAvailable === false) return <Navigate to="/" replace />
-  if (appsAvailable !== true) {
-    return (
-      <div className="flex min-h-0 flex-1 items-center justify-center">
-        <span className="loading loading-spinner loading-md" aria-hidden="true" />
-      </div>
-    )
-  }
-  return <AppsPage />
-}
-
-/**
- * `/library`, `/images`, the `/artifacts` alias and `/artifacts/:id` exist
- * only when `/api/info` reports the artifact surface. An unconfigured
- * deployment has no entry and no route: a direct visit falls back to chat,
- * exactly like `/apps`.
- */
-export function ArtifactsRoute({ children }: { children: ReactNode }) {
-  const { artifactsAvailable } = useSurface()
-
-  if (artifactsAvailable === false) return <Navigate to="/" replace />
-  if (artifactsAvailable !== true) {
-    return (
-      <div className="flex min-h-0 flex-1 items-center justify-center">
-        <span className="loading loading-spinner loading-md" aria-hidden="true" />
-      </div>
-    )
-  }
-  return <>{children}</>
 }
 
 function BootScreen() {

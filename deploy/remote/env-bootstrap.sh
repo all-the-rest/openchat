@@ -105,6 +105,9 @@ main() {
     note "env:   DOCUMENTS_MCP_TOKEN, GMAIL_MCP_TOKEN, CALENDAR_MCP_TOKEN"
     note "env: an older file may lack GMAIL_MCP_TOKEN/CALENDAR_MCP_TOKEN: add them"
     note "env: by hand, then re-seed hans.json once (docs/implementation/38-hans-deployment.md)"
+    note "env: an older file also lacks the AUTH_IDENTITY_HEADER /"
+    note "env: AUTH_HEADER_TRUSTED_PROXY / AUTHENTIK_END_SESSION_URL /"
+    note "env: OPENCHAT_ADMIN_EXTERNAL_ID keys; add them before switching to header mode"
     return 0
   fi
 
@@ -129,7 +132,17 @@ main() {
     printf 'ARTIFACT_HOST_URL=https://artifacts.%s\n' "$DOMAIN"
     printf 'BFF_PORT=8787\n'
     printf 'ARTIFACT_PORT=4100\n'
-    printf 'AUTH_MODE=session\n'
+    # Browser login is the Authentik gate on the chat origin (#112). The BFF
+    # accepts the stable hashed uid only from Caddy's direct address on webnet.
+    # Session-mode values below are kept so rollback is a one-line env flip.
+    printf '# Browser login: Authentik gate. Set OPENCHAT_ADMIN_EXTERNAL_ID to the\n'
+    printf '# owner'\''s X-Authentik-Uid BEFORE first boot, or nobody can reach a fresh\n'
+    printf '# header-mode store. Rollback: AUTH_MODE=session (keep the values below).\n'
+    printf 'AUTH_MODE=header\n'
+    printf 'AUTH_IDENTITY_HEADER=x-authentik-uid\n'
+    printf 'AUTH_HEADER_TRUSTED_PROXY=172.18.0.7/32\n'
+    printf 'AUTHENTIK_END_SESSION_URL=https://auth.all-the.rest/application/o/logout/\n'
+    printf 'OPENCHAT_ADMIN_EXTERNAL_ID=\n'
     printf 'OPENCHAT_USER=owner\n'
     # Optional: the boot derives <OPENCHAT_USER>@localhost when it stays empty.
     printf 'OPENCHAT_ADMIN_EMAIL=\n'
@@ -175,6 +188,8 @@ main() {
   note "env: read OPENCHAT_PASSWORD from the 0600 file on the host for the first login"
   note "env: clear HANS_ADMIN_PASSWORD from .env after the first boot proves the sandbox"
   note "env: keys: APP_ORIGIN ARTIFACT_HOST_URL BFF_PORT ARTIFACT_PORT AUTH_MODE"
+  note "env:       AUTH_IDENTITY_HEADER AUTH_HEADER_TRUSTED_PROXY AUTHENTIK_END_SESSION_URL"
+  note "env:       OPENCHAT_ADMIN_EXTERNAL_ID (set to the owner's uid before first boot)"
   note "env:       OPENCHAT_USER OPENCHAT_ADMIN_EMAIL OPENCHAT_PASSWORD OPENCHAT_PASSWORD_HASH SESSION_SECRET"
   note "env:       SESSION_TTL_SECONDS COOKIE_SECURE ALLOW_INSECURE_COOKIE TRUST_PROXY"
   note "env:       CODE_TICKET_SECRET CODE_TICKET_TTL_SECONDS CODE_SESSION_TTL_SECONDS"

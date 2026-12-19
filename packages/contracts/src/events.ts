@@ -161,12 +161,24 @@ export const loginRequestSchema = z.object({
 /** Admin invite creation; the BFF mints the token and owns the lifetime. */
 export const inviteCreateRequestSchema = z.object({}).strict()
 
-/** Body of the public, one-time invite acceptance route. */
+/** Body of the public, one-time invite acceptance route (session mode). */
 export const inviteAcceptRequestSchema = z.object({
   token: z.string().min(20).max(128),
   email: z.string().min(1).max(254),
   password: z.string().min(8).max(256),
 })
+
+/**
+ * Header-mode acceptance has no password: the account is bound to the trusted
+ * identity the gate already authenticated. The token still gates onboarding —
+ * no identity without a valid invite is ever auto-created.
+ */
+export const inviteAcceptHeaderRequestSchema = z.object({
+  token: z.string().min(20).max(128),
+  email: z.string().min(1).max(254),
+})
+
+export type InviteAcceptHeaderRequest = z.infer<typeof inviteAcceptHeaderRequestSchema>
 
 export const eventEnvelopeSchema = z.object({
   id: z.string(),

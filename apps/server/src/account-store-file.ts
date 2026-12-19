@@ -32,6 +32,12 @@ export interface AccountUser {
   id: string
   /** Login identity: trimmed, lower-cased, unique. */
   email: string
+  /**
+   * Stable external identity (the hashed Authentik uid in header mode).
+   * Optional because session/basic accounts have none. Unique when present;
+   * it is the account key for the trusted gate, never a login name.
+   */
+  externalId?: string
   /** bcrypt digest only; the store never sees a plaintext password. */
   passwordHash: string
   role: AccountRole
@@ -79,6 +85,20 @@ function isRole(value: unknown): value is AccountRole {
   return value === "super-admin" || value === "admin" || value === "user"
 }
 
+/**
+ * The external identity is one printable, non-empty token. Control bytes would
+ * let a value smuggle a second identity; the 256-byte bound matches the header
+ * reader's ceiling. Trimmed before it reaches the store.
+ */
+export function isValidExternalId(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value.length > 0 &&
+    value.length <= 256 &&
+    /^[\x21-\x7e]+$/.test(value)
+  )
+}
+
 function isUser(value: unknown): value is AccountUser {
   if (!value || typeof value !== "object") return false
   const row = value as Partial<AccountUser>
@@ -88,6 +108,7 @@ function isUser(value: unknown): value is AccountUser {
     typeof row.email === "string" &&
     row.email === normalizeEmail(row.email) &&
     isValidEmail(row.email) &&
+    (row.externalId === undefined || isValidExternalId(row.externalId)) &&
     typeof row.passwordHash === "string" &&
     isBcryptHash(row.passwordHash) &&
     isRole(row.role) &&
@@ -131,11 +152,18 @@ function validate(parsed: unknown): PersistedAccountStore {
   if (!record.invites.every(isInvite)) throw corruptAccountStore("an invite row is malformed")
   const ids = new Set<string>()
   const emails = new Set<string>()
+  const externalIds = new Set<string>()
   for (const user of record.users) {
     if (ids.has(user.id)) throw corruptAccountStore("duplicate user id")
     if (emails.has(user.email)) throw corruptAccountStore("duplicate user email")
     ids.add(user.id)
     emails.add(user.email)
+    if (user.externalId !== undefined) {
+      if (externalIds.has(user.externalId)) {
+        throw corruptAccountStore("duplicate external identity")
+      }
+      externalIds.add(user.externalId)
+    }
   }
   return {
     version: ACCOUNT_STORE_VERSION,

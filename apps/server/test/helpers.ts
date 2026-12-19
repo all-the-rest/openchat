@@ -6,7 +6,6 @@ import { hashSync } from "bcryptjs"
 import { afterEach } from "vitest"
 import type {
   BackgroundJob,
-  EventEnvelope,
   FakeScenario,
   SearchSource,
   SessionInfo,
@@ -64,7 +63,7 @@ function cheapHash(password: string): string {
  * themselves. Defaults to the identity `makeServer` would bootstrap.
  */
 export function testAccountStore(
-  options: { email?: string; passwordHash?: string } = {},
+  options: { email?: string; passwordHash?: string; externalId?: string } = {},
 ): AccountStore {
   const dir = mkdtempSync(join(tmpdir(), "openchat-test-accounts-"))
   accountDirs.push(dir)
@@ -73,6 +72,7 @@ export function testAccountStore(
     email: options.email ?? TEST_ADMIN_EMAIL,
     passwordHash: options.passwordHash ?? TEST_PASSWORD_HASH,
     role: "super-admin",
+    ...(options.externalId ? { externalId: options.externalId } : {}),
   })
   return store
 }
@@ -308,92 +308,7 @@ export async function createSession(
   return (await response.json()) as SessionInfo
 }
 
-export interface SseClient {
-  events: EventEnvelope[]
-  /** Raw response text, including comment and retry frames. */
-  rawText(): string
-  /** Waits until an event matching the predicate has arrived. */
-  waitFor(predicate: (event: EventEnvelope) => boolean): Promise<EventEnvelope>
-  waitForCount(type: string, count: number): Promise<void>
-  close(): Promise<void>
-}
-
-/**
- * Opens `/api/events` and collects parsed envelopes in the background. The
- * response body stays open until `close()` aborts it.
- */
-export async function openEvents(
-  server: AppUnderTest,
-  cookie: string,
-): Promise<SseClient> {
-  const abort = new AbortController()
-  const response = await server.app.request("/api/events", {
-    headers: { cookie },
-    signal: abort.signal,
-  })
-  if (response.status !== 200) throw new Error(`SSE failed with ${response.status}`)
-  const body = response.body
-  if (!body) throw new Error("SSE response has no body")
-
-  const reader = body.getReader()
-  const decoder = new TextDecoder()
-  const events: EventEnvelope[] = []
-  let raw = ""
-  let buffer = ""
-  let closed = false
-
-  const pump = (async () => {
-    try {
-      while (!closed) {
-        const { done, value } = await reader.read()
-        if (done) break
-        const chunk = decoder.decode(value, { stream: true })
-        raw += chunk
-        buffer += chunk
-        let separator = buffer.indexOf("\n\n")
-        while (separator >= 0) {
-          const frame = buffer.slice(0, separator)
-          buffer = buffer.slice(separator + 2)
-          for (const line of frame.split("\n")) {
-            if (line.startsWith("data: ")) {
-              events.push(JSON.parse(line.slice("data: ".length)) as EventEnvelope)
-            }
-          }
-          separator = buffer.indexOf("\n\n")
-        }
-      }
-    } catch {
-      // Aborting the request tears the stream down.
-    }
-  })()
-
-  const waitFor = async (
-    predicate: (event: EventEnvelope) => boolean,
-  ): Promise<EventEnvelope> => {
-    const deadline = Date.now() + 2000
-    while (Date.now() <= deadline) {
-      const found = events.find(predicate)
-      if (found) return found
-      await new Promise((resolve) => setTimeout(resolve, 5))
-    }
-    throw new Error(
-      `Timed out waiting for an SSE event; received: ${events.map((event) => event.type).join(", ")}`,
-    )
-  }
-
-  const waitForCount = async (type: string, count: number): Promise<void> => {
-    await waitFor(() => events.filter((event) => event.type === type).length >= count)
-  }
-
-  const close = async (): Promise<void> => {
-    closed = true
-    abort.abort()
-    await reader.cancel().catch(() => {})
-    await pump.catch(() => {})
-  }
-
-  return { events, rawText: () => raw, waitFor, waitForCount, close }
-}
+export { openEvents, type SseClient } from "./sse-client"
 
 export async function json<T>(response: Response): Promise<T> {
   return (await response.json()) as T

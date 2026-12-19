@@ -16,6 +16,7 @@ import {
   ACCOUNT_STORE_VERSION,
   copyInvite,
   copyUser,
+  isValidExternalId,
   loadAccountState,
   persistAccountState,
 } from "./account-store-file"
@@ -78,6 +79,8 @@ export interface CreateUserInput {
   /** bcrypt digest; a plaintext value is refused. */
   passwordHash: string
   role?: AccountRole
+  /** Stable gate identity (hashed Authentik uid); unique when present. */
+  externalId?: string
 }
 
 export interface CreatedInvite {
@@ -89,6 +92,8 @@ export interface CreatedInvite {
 export interface ConsumeInviteInput {
   email: string
   passwordHash: string
+  /** Bound at acceptance in header mode from the trusted identity header. */
+  externalId?: string
 }
 
 export interface AccountStore {
@@ -97,6 +102,8 @@ export interface AccountStore {
   count(): number
   findById(id: string): AccountUser | undefined
   findByEmail(email: string): AccountUser | undefined
+  /** The account bound to a trusted gate identity; never auto-created. */
+  findByExternalId(externalId: string): AccountUser | undefined
   createUser(input: CreateUserInput): AccountUser
   /** bcrypt compare; a match on a disabled account still answers null. */
   verifyPassword(email: string, password: string): Promise<AccountUser | null>
@@ -155,10 +162,18 @@ export function createAccountStore(options: AccountStoreOptions): AccountStore {
     if (state.users.some((row) => row.email === email)) {
       throw new AccountStoreError("email_taken", "an account with this email exists")
     }
+    const externalId = input.externalId?.trim() ?? ""
+    if (externalId !== "" && !isValidExternalId(externalId)) {
+      throw new AccountStoreError("invalid_external_id", "externalId must be one bounded token")
+    }
+    if (externalId && state.users.some((row) => row.externalId === externalId)) {
+      throw new AccountStoreError("external_id_taken", "an account for this identity exists")
+    }
     const timestamp = now().toISOString()
     return {
       id: newUserId(),
       email,
+      ...(externalId ? { externalId } : {}),
       passwordHash: input.passwordHash,
       role: input.role ?? "user",
       sessionEpoch: 1,
@@ -195,6 +210,10 @@ export function createAccountStore(options: AccountStoreOptions): AccountStore {
     findByEmail: (email) => {
       const normalized = normalizeEmail(email)
       const found = state.users.find((row) => row.email === normalized)
+      return found ? copyUser(found) : undefined
+    },
+    findByExternalId: (externalId) => {
+      const found = state.users.find((row) => row.externalId === externalId)
       return found ? copyUser(found) : undefined
     },
     createUser: (input) => {

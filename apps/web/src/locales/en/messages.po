@@ -1368,6 +1368,11 @@ msgid "invites.acceptDescription"
 msgstr "Choose your email and password to join this deployment."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.headerAcceptDescription"
+msgstr "Choose your email to join this deployment with your current sign-in."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.filter.clear"
 msgstr "Clear filters"
@@ -1864,6 +1869,11 @@ msgstr "Create a share link"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/invites.ts
+msgid "invites.headerAccept"
+msgstr "Create account"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
 msgid "invites.accept"
 msgstr "Create account"
 
@@ -1901,6 +1911,11 @@ msgstr "Create worktree"
 #: src/i18n/messages/memory.ts
 msgid "memory.col.created"
 msgstr "Created"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.headerAccepting"
+msgstr "Creating account…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/invites.ts
@@ -3843,6 +3858,11 @@ msgid "settings.modelsEmpty"
 msgstr "No models are reported by the host. Configure a model on the host."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.headerIdentityHint"
+msgstr "No password needed: this account is linked to your current sign-in."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
 msgid "pets.empty"
 msgstr "No pets uploaded yet."
@@ -5563,6 +5583,11 @@ msgid "auth.signIn"
 msgstr "Sign in"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "auth.headerSignIn"
+msgstr "Sign in again"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/code.ts
 msgid "code.signIn"
 msgstr "Sign in to Code"
@@ -5591,6 +5616,11 @@ msgstr "Sign-in failed"
 #: src/i18n/messages/chat.ts
 msgid "auth.loginFailed"
 msgstr "Sign-in failed. Try again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "auth.headerTitle"
+msgstr "Sign-in required"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -7601,3 +7631,18 @@ msgstr "Your pets"
 #: src/i18n/messages/apps.ts
 msgid "apps.error.sessionExpired"
 msgstr "Your session has expired. Sign in again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.identityRequired"
+msgstr "Your sign-in could not be verified. Reload the page and sign in again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.connectionExpiredSignIn"
+msgstr "Your sign-in expired. Sign in again to resume live updates."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "auth.headerDescription"
+msgstr "Your sign-in has expired. Continue to sign in again."

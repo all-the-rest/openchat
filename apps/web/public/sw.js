@@ -55,9 +55,35 @@
     })
   }
 
+  /** A gate redirect or an IdP login page must never become the offline shell. */
+  function safePrecacheResponse(request, response) {
+    return (
+      response.ok &&
+      !response.redirected &&
+      response.url === new URL(request.url, scope.location.origin).href &&
+      new URL(response.url).origin === scope.location.origin
+    )
+  }
+
   async function install() {
     const cache = await caches.open(SHELL_CACHE)
-    await cache.addAll(PRECACHE)
+    // `addAll` follows redirects and would cache whatever came back — with an
+    // Authentik gate that can be the IdP login page stored as `/`. Fetch each
+    // entry and cache only a same-origin, non-redirected, ok response.
+    await Promise.all(
+      PRECACHE.map(async (path) => {
+        try {
+          const url = new URL(path, scope.location.origin)
+          const response = await fetch(new Request(url, { cache: "reload" }))
+          if (safePrecacheResponse(new Request(url), response)) {
+            await cache.put(url.href, response)
+          }
+        } catch {
+          // One missing asset must not fail the install; navigation falls back
+          // to whatever shell entries did load.
+        }
+      }),
+    )
     // Deliberately no skipWaiting: the app shows an update notice and only the
     // user's explicit reload activates this worker.
   }
@@ -101,7 +127,7 @@
     const cached = await cache.match(request)
     if (cached) return cached
     const response = await fetch(request)
-    if (response.ok && isCacheable(request, new URL(request.url))) {
+    if (safePrecacheResponse(request, response) && isCacheable(request, new URL(request.url))) {
       await cache.put(request, response.clone())
     }
     return response

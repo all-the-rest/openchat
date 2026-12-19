@@ -20,7 +20,7 @@ export interface HansEnv {
   HANS_MODEL: string
   /**
    * Forwarded-user header for SSO (issue #99), e.g. `X-OpenChat-User`.
-    * Empty = off: the BFF uses the service credential. When set, the BFF
+   * Empty = off: the BFF uses the service credential. When set, the BFF
     * forwards each account id and does not need a service-user password.
     * Must equal the header name seeded into Hans (`sso.headers`).
    */
@@ -52,15 +52,18 @@ export function loadHansEnv(
   source: Record<string, string | undefined>,
   options: {
     backendMode: string
-    authMode: "session" | "basic"
+    authMode: "session" | "basic" | "header"
     warn: (message: string) => void
     production?: boolean
   },
 ): HansEnv {
   const password = readSecret(source, "HANS_PASSWORD") ?? ""
   const ssoHeader = readSsoHeader(source)
-  if (options.backendMode === "hans" && ssoHeader && options.authMode !== "session") {
-    throw new Error("HANS_SSO_HEADER requires AUTH_MODE=session")
+  // Header account mode also carries a per-request mapped account, so it is a
+  // valid source for the BFF→Hans identity. Basic mode has no account to assert
+  // and stays the one forbidden pairing.
+  if (options.backendMode === "hans" && ssoHeader && options.authMode === "basic") {
+    throw new Error("HANS_SSO_HEADER requires AUTH_MODE=session or header")
   }
   if (options.backendMode === "hans" && !password && !ssoHeader) {
     // Password mode refuses to boot without its service credential; trusted

@@ -2,7 +2,7 @@ import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import type { InviteAcceptRequest, LoginResponse } from "@openchat/contracts"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { ApiError } from "../src/api/client"
 import { I18nProvider } from "../src/i18n/provider"
 import {
@@ -11,6 +11,17 @@ import {
   type AcceptInvitePageProps,
 } from "../src/pages/AcceptInvitePage"
 import { ThemeProvider } from "../src/theme/provider"
+
+const authMock = vi.hoisted(() => ({
+  authMode: undefined as string | undefined,
+  reloadForGate: vi.fn(),
+}))
+
+vi.mock("../src/auth/provider", () => ({
+  useAuthOrNull: () =>
+    authMock.authMode ? { authMode: authMock.authMode, retry: vi.fn() } : null,
+  reloadForGate: () => authMock.reloadForGate(),
+}))
 
 const TOKEN = "abcDEF0123456789_-abcDEF0123456789_-abcDEF012"
 const accepted: LoginResponse = { user: "new@example.com", role: "user" }
@@ -51,7 +62,47 @@ async function fillAndSubmit(): Promise<void> {
   await user.click(screen.getByTestId("accept-invite-submit"))
 }
 
+beforeEach(() => {
+  authMock.authMode = undefined
+  authMock.reloadForGate.mockReset()
+})
+
 describe("accept-invite screen", () => {
+  it("binds the current identity without a password form in header mode", async () => {
+    authMock.authMode = "header"
+    const client = clientFor()
+    const onAccepted = vi.fn(async () => undefined)
+    renderPage({ client, onAccepted })
+
+    expect(screen.queryByTestId("accept-invite-password")).toBeNull()
+    expect(screen.getByTestId("accept-invite-identity-hint")).toBeVisible()
+
+    const user = userEvent.setup()
+    await user.type(screen.getByTestId("accept-invite-email"), "new@example.com")
+    await user.click(screen.getByTestId("accept-invite-submit"))
+
+    expect(client.acceptInvite).toHaveBeenCalledWith({
+      token: TOKEN,
+      email: "new@example.com",
+    })
+    expect(onAccepted).toHaveBeenCalledTimes(1)
+    expect(await screen.findByText("Inside the app")).toBeInTheDocument()
+  })
+
+  it("explains a missing trusted identity instead of showing a password form", async () => {
+    authMock.authMode = "header"
+    const client = clientFor(new ApiError(401, "upstream detail", "identity_required"))
+    renderPage({ client })
+
+    const user = userEvent.setup()
+    await user.type(screen.getByTestId("accept-invite-email"), "new@example.com")
+    await user.click(screen.getByTestId("accept-invite-submit"))
+
+    const error = await screen.findByTestId("accept-invite-error")
+    expect(error).toHaveTextContent("could not be verified")
+    expect(error).not.toHaveTextContent("upstream detail")
+  })
+
   it("refuses an incomplete link without calling the BFF", () => {
     const client = clientFor()
     renderPage({ client }, "/accept-invite")

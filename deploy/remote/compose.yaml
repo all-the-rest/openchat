@@ -84,6 +84,19 @@ services:
       disks-ready:
         condition: service_completed_successfully
     environment:
+      # Browser header mode (#112): restated here so the merged remote render
+      # shows the full auth contract next to the overlay's memory/disk pins.
+      # Values come from the host-only .env; empty keeps the session rollback.
+      AUTH_MODE: ${AUTH_MODE:-session}
+      AUTH_IDENTITY_HEADER: ${AUTH_IDENTITY_HEADER:-x-authentik-uid}
+      AUTH_HEADER_TRUSTED_PROXY: ${AUTH_HEADER_TRUSTED_PROXY:-}
+      AUTHENTIK_END_SESSION_URL: ${AUTHENTIK_END_SESSION_URL:-}
+      OPENCHAT_ADMIN_EXTERNAL_ID: ${OPENCHAT_ADMIN_EXTERNAL_ID:-}
+      # Session-mode rollback values stay in .env even while header mode runs.
+      OPENCHAT_PASSWORD: ${OPENCHAT_PASSWORD:-}
+      OPENCHAT_PASSWORD_HASH: ${OPENCHAT_PASSWORD_HASH:-}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      COOKIE_SECURE: ${COOKIE_SECURE:-1}
       # The soft cap is a deployment knob, not a build constant: 0 turns the
       # BFF-side compaction off for hosts that only want the host policy.
       CHAT_CONTEXT_SOFT_CAP: ${CHAT_CONTEXT_SOFT_CAP:-200000}
