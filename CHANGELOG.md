@@ -5,6 +5,25 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.6.5] - 2026-12-19
+
+### Added
+
+- companion header cluster with honest action states (#69) (#147) (#69)
+- delete-all notice and accurate archive copy (#74) (#152) (#74)
+- dedicated hansedge network with a static BFF address (#99) (#148); forward and isolate the authenticated user per request (#99) (#149) (#99)
+- provision per-user principals from the account store (#99) (#150)
+- seed SSO header block with drift check (#99) (#146)
+
+### Fixed
+
+- keep local changes across an in-flight transcript load (#145) (#155) (#145)
+- keep the sidebar usable on short viewports (#156) (#157) (#156)
+
+### Documentation
+
+- SSO activation, two-user acceptance and rollback runbook (#99) (#153)
+
 ## [2.6.4] - 2026-12-18
 
 ### Added
