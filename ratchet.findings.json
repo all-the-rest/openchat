@@ -96,6 +96,54 @@
       "note": "The idle mic is a bare glyph in a transparent circle while the send control beside it is a filled disc, so the mic reads as decoration rather than a control at 390 and 1440 px. The recording pill itself is clean (clock, meter, stop, cancel). Fix: give the idle mic the same soft surface as the send button, or make both ghost. Evidence: ui-review/empty/desktop/landing.png, ui-review/empty/mobile/landing.png",
       "status_since": "2026-11-18",
       "regression_test": "apps/web/test/dictation.test.tsx — the idle mic carries the soft surface and recording does not"
+    },
+    {
+      "id": "UI-9",
+      "title": "Two adjacent identical ellipsis buttons open different controls in the mobile chat header",
+      "severity": "medium",
+      "status": "fixed",
+      "owner": "orchestrator",
+      "ticket": "#166",
+      "path": "apps/web/src/chat/ChatHeaderActions.tsx",
+      "note": "The secondary-controls trigger and the session menu were both an ellipsis, so users could not tell them apart. Fix: the secondary-controls trigger uses the sliders glyph; the session menu keeps the ellipsis. Found in the Astra review of 2026-12-19.",
+      "status_since": "2026-12-19",
+      "regression_test": "apps/web/test/mobile-flow.test.tsx — the header overflow trigger renders the sliders glyph"
+    },
+    {
+      "id": "UI-10",
+      "title": "Model and agent selectors both read Default below XL with no visible label",
+      "severity": "medium",
+      "status": "fixed",
+      "owner": "orchestrator",
+      "ticket": "#166",
+      "path": "apps/web/src/chat/CompletionPicker.tsx",
+      "note": "The explanatory summary only appears at XL widths. Fix: short translated labels Model and Agent render below XL, each only alongside its available picker. Found in the Astra review of 2026-12-19.",
+      "status_since": "2026-12-19",
+      "regression_test": "apps/web/test/completion.test.tsx — picker labels render below XL and never orphaned"
+    },
+    {
+      "id": "UI-11",
+      "title": "Companion call and activity icons are barely visible on light backgrounds",
+      "severity": "low",
+      "status": "fixed",
+      "owner": "orchestrator",
+      "ticket": "#166",
+      "path": "apps/web/src/companion/CompanionHeader.tsx",
+      "note": "Icon color and button opacity stacked, washing the unavailable controls out. Fix: one muted foreground on the icon; aria-disabled and the explanations stay. Found in the Astra review of 2026-12-19.",
+      "status_since": "2026-12-19",
+      "regression_test": "apps/web/test/companion-header.test.tsx — unavailable controls use the muted icon without stacked opacity"
+    },
+    {
+      "id": "UI-12",
+      "title": "Model or agent label rendered without its picker below XL",
+      "severity": "low",
+      "status": "fixed",
+      "owner": "orchestrator",
+      "ticket": "#166",
+      "path": "apps/web/src/chat/CompletionPicker.tsx",
+      "note": "When only one catalogue was available, both labels still rendered, leaving an orphaned label. Fix: each label renders only with its picker. Found in Astra round 2 (2026-12-19, APPROVED with this non-blocking finding).",
+      "status_since": "2026-12-19",
+      "regression_test": "apps/web/test/completion.test.tsx — an unavailable picker takes its label with it"
     }
   ]
 }

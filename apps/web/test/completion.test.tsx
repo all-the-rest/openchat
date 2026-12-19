@@ -79,6 +79,9 @@ describe("completion pickers", () => {
     )
     expect(screen.queryByTestId("model-select")).not.toBeInTheDocument()
     expect(screen.getByTestId("agent-select")).toBeInTheDocument()
+    // The label belongs to its picker: no orphaned "Model" below xl.
+    expect(screen.queryByTestId("completion-model-label")).not.toBeInTheDocument()
+    expect(screen.getByTestId("completion-agent-label")).toBeInTheDocument()
   })
 
   it("hides everything while the catalogues are still loading", () => {
