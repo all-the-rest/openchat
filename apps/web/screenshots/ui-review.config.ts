@@ -1,17 +1,5 @@
-// UI-review route manifest — the single source of truth for which pages get
-// screenshotted and in which states. Edit this file to add/remove routes; the
-// generic spec picks the changes up automatically.
-//
-// The app is single-tenant and single-user: every authenticated route logs in
-// through the real login form with the development password. Data comes from
-// the fake backend (`BACKEND_MODE=fake`), so seeds are deterministic and cost no
-// provider quota.
-//
-// Sessions are NOT created here. The `seed` Playwright project
-// (`screenshots/seed.setup.ts`) creates the four scenarios once per run and
-// writes their IDs to `UI_REVIEW_SEEDS`; this manifest only reads that file.
-// One seed set for the whole run is what keeps the sidebar identical in every
-// capture while the four viewport projects run in parallel.
+// UI-review route manifest: captured pages/states. Auth routes use the real
+// login form; the seed project writes session IDs once per run.
 
 import { type Page } from "@playwright/test"
 import { readFileSync } from "node:fs"
@@ -30,13 +18,7 @@ export type UiReviewState = "filled" | "empty"
 export type UiReviewViewport = "mobile" | "tablet" | "desktop" | "wide"
 export type UiReviewAuth = "user" | "none"
 
-/**
- * Extra state a capture can add on top of `state` + `viewport`.
- *
- * `theme` and `locale` are written to `localStorage` through `addInitScript`
- * before the app mounts (`THEME_STORAGE_KEY` / `LOCALE_STORAGE_KEY`), so the
- * first paint already uses them. `action` runs against the loaded page.
- */
+/** `theme`/`locale` seed localStorage before mount; `action` runs after load. */
 export type UiReviewTheme = "dark" | "light"
 export type UiReviewLocale = "en" | "de"
 export type UiReviewVariantAction = "open-drawer" | "expand-tool" | "start-dictation"
@@ -119,11 +101,7 @@ export const uiReviewPassword = "test-password"
 export const uiReviewSeedFileEnv = "UI_REVIEW_SEEDS"
 export const uiReviewSeedFileDefault = "test-results/ui-review-seeds.json"
 
-/**
- * Absolute path of the seed file. `playwright.screenshots.config.ts` always
- * sets the variable to an absolute path, so every process resolves the same
- * file; the relative default only applies to a manual invocation.
- */
+/** Absolute seed path; the config sets it so every process reads the same file. */
 export function uiReviewSeedFilePath(): string {
   const configured = process.env[uiReviewSeedFileEnv] ?? uiReviewSeedFileDefault
   return isAbsolute(configured) ? configured : resolve(process.cwd(), configured)
@@ -135,17 +113,7 @@ const ALL_VIEWPORTS: UiReviewViewport[] = ["mobile", "tablet", "desktop", "wide"
 
 let seedFileCache: UiReviewSeedFile | undefined
 
-/**
- * Read the seed file written by the `seed` project (`screenshots/seeds.ts`).
- *
- * Memoised per process: the setup project finishes before any viewport project
- * starts, so each worker reads the file once and every test in the run sees the
- * same four sessions. A missing seed file is a hard error rather than a silent
- * re-create, which would add duplicate sessions to the captured sidebar. The
- * `seed` project runs whenever a viewport project is selected (`--project
- * <name>` included), but a `--grep` that drops the setup test can reuse the
- * previous run's file, so run the whole set.
- */
+/** Memoised read of the setup project's seed file; missing seeds are an error. */
 function loadSeeds(): UiReviewSeedFile {
   if (seedFileCache) return seedFileCache
   const file = uiReviewSeedFilePath()
@@ -204,13 +172,7 @@ const chatTranscript: UiReviewNavStep[] = [
 const searchQuery = "/search?scope=all&q=opencode"
 const searchNoHits = "/search?scope=all&q=nothing"
 
-/**
- * Variants only where they change what a reviewer can judge. The base captures
- * stay light (Playwright's default `prefers-color-scheme: light`), so `dark` has
- * signal; theme and locale are captured at the two layout extremes rather than
- * all four widths, because tablet (820) and wide (1920) reuse the desktop
- * column and only differ in surrounding space.
- */
+/** Theme/locale variants at the layout extremes; base captures stay light. */
 const DARK: UiReviewVariant = { name: "dark", theme: "dark", viewports: ["mobile", "desktop"] }
 const GERMAN: UiReviewVariant = { name: "de", locale: "de", viewports: ["mobile", "desktop"] }
 
@@ -225,6 +187,44 @@ export const uiReviewConfig: UiReviewConfig = {
     wide: { width: 1920, height: 1080 },
   },
   routes: [
+    {
+      name: "accept-invite",
+      path: "/accept-invite",
+      expectedTitle: APP_TITLE,
+      states: ["empty"],
+      auth: "none",
+      viewports: ALL_VIEWPORTS,
+      note: "Public one-time invite form. The demo token lives in the URL fragment and is never sent to the BFF.",
+      nav: [
+        {
+          kind: "goto",
+          path: "/accept-invite#token=demoInviteToken0123456789",
+          reason: "Invite acceptance is only reachable through the mailed link.",
+        },
+      ],
+      variants: [DARK, GERMAN],
+    },
+    {
+      name: "accounts-invite",
+      path: "/settings/accounts",
+      expectedTitle: APP_TITLE,
+      states: ["empty"],
+      auth: "user",
+      viewports: ["mobile", "desktop"],
+      note: "Super-admin account settings after revealing a fresh one-time invite link.",
+      nav: [
+        {
+          kind: "goto",
+          path: "/settings/accounts",
+          reason: "Admin-only deep link; the sidebar entry sits in a collapsed menu on mobile.",
+        },
+        { kind: "click", scope: "main", role: "button", testid: "invite-create" },
+      ],
+      waitForContentReady: async (page) => {
+        await page.getByTestId("invite-url").waitFor({ state: "visible" })
+      },
+      variants: [DARK, GERMAN],
+    },
     {
       name: "login",
       path: "/login",

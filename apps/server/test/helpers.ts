@@ -148,6 +148,7 @@ export interface TestServerOptions {
   artifactsFullThreshold?: number
   /** Credential verifier; tests inject one they can hold open. */
   verify?: CredentialVerifier
+  provisionAccount?: import("../src/auth-routes").ProvisionAccount
   /** Login concurrency gate; tests shrink it to one permit. */
   verificationGate?: VerificationGate
   /** Account store; defaults to a throwaway store holding the config admin. */
@@ -248,6 +249,7 @@ export function makeServer(options: TestServerOptions = {}): TestServer {
         options.artifactsStatfs ?? (async () => ({ blocks: 1000, bavail: 900 })),
       artifactsFullThreshold: options.artifactsFullThreshold,
       verify: options.verify,
+      provisionAccount: options.provisionAccount,
       verificationGate: options.verificationGate,
       compactionWaitMs: options.compactionWaitMs,
       chatPolicy: options.chatPolicy,

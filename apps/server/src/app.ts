@@ -108,6 +108,8 @@ export interface AppOptions {
   accountThrottle?: FixedWindowThrottle
   /** Credential verifier; tests inject one they can hold open. */
   verify?: CredentialVerifier
+  /** Downstream account mapping after invite acceptance; optional in isolation. */
+  provisionAccount?: import("./auth-routes").ProvisionAccount
   /** Login concurrency gate; tests shrink it to one permit. */
   verificationGate?: VerificationGate
   /** Bounded wait for a compaction decision before a prompt; tests shorten it. */
@@ -116,10 +118,7 @@ export interface AppOptions {
   fallback?: FallbackEngine
   /** Injected resolved chat policy; tests narrow the chain. */
   chatPolicy?: TurnPolicy
-  /**
-   * Ledger `/api/fallback` reads. Defaults to the engine's ledger; tests point
-   * it at a temporary directory instead of the deployment's usage path.
-   */
+  /** Ledger `/api/fallback` reads; tests point it at a temp directory. */
   usageLedger?: UsageLedger
   /** Boot warning sink; tests capture it, production defaults to `console.warn`. */
   warn?: (message: string) => void
@@ -340,6 +339,7 @@ export function createApp(
     accountThrottle,
     verificationGate,
     verify: options.verify,
+    provisionAccount: options.provisionAccount,
     promptThrottle,
     sttTimeoutMs: options.sttTimeoutMs ?? STT_TIMEOUT_MS,
     sseHeartbeatMs: options.sseHeartbeatMs ?? SSE_HEARTBEAT_MS,
@@ -381,8 +381,7 @@ export function createApp(
     sessionOwners,
   })
 
-  // Boot warm-up (#99): enabled accounts keep automation events, push and
-  // detached turns observed after a restart, before any request.
+  // Boot warm-up (#99): enabled accounts keep events observed after a restart.
   for (const principal of options.warmPrincipals ?? []) principalEvents.ensure(principal)
 
   return Object.assign(app, {

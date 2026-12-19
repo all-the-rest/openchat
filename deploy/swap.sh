@@ -291,7 +291,7 @@ rollback() {
   note_pre_migration_target "$target"
   printf '%s: validation failed, rolling back to %s\n' "$PROG" "$target" >&2
   ln -sfn "$target" "$STACK_DIR/current"
-  if ! compose_from "$target" up -d --wait --wait-timeout 120 --remove-orphans; then
+  if ! compose_from "$target" up -d --no-build --wait --wait-timeout 120 --remove-orphans; then
     printf '%s: rollback recreate failed; the stack needs manual attention\n' "$PROG" >&2
     return 1
   fi

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react"
-import type { AccountRole, AccountSummary } from "@openchat/contracts"
+import type { AccountRole, AccountSummary, InviteCreateResponse } from "@openchat/contracts"
 import { api } from "../api/client"
 import { useAuthOrNull } from "../auth/provider"
 import { useT } from "../i18n/provider"
@@ -11,6 +11,7 @@ export interface AccountsApi {
   accounts(): Promise<{ accounts: AccountSummary[] }>
   setAccountRole(id: string, role: AccountRole): Promise<unknown>
   setAccountDisabled(id: string, disabled: boolean): Promise<unknown>
+  createInvite(): Promise<InviteCreateResponse>
 }
 
 export interface AccountsSettingsProps {
@@ -52,6 +53,12 @@ export function AccountsSettings({ client = api, viewer }: AccountsSettingsProps
   const [busyId, setBusyId] = useState<string | null>(null)
   const [failedId, setFailedId] = useState<string | null>(null)
   const [confirmId, setConfirmId] = useState<string | null>(null)
+  // The raw invite URL lives in component state only: never storage or logs,
+  // and it disappears on reload. The BFF keeps just the token digest.
+  const [inviteUrl, setInviteUrl] = useState<string | null>(null)
+  const [inviteCopied, setInviteCopied] = useState(false)
+  const [inviteBusy, setInviteBusy] = useState(false)
+  const [inviteError, setInviteError] = useState<"failed" | "copyFailed" | null>(null)
 
   const reload = useCallback(async (): Promise<void> => {
     setLoadFailed(false)
@@ -81,6 +88,38 @@ export function AccountsSettings({ client = api, viewer }: AccountsSettingsProps
       setFailedId(id)
     } finally {
       setBusyId(null)
+    }
+  }
+
+  /** Reveals the one-time link in memory; a later click replaces it. */
+  async function create(): Promise<void> {
+    setInviteBusy(true)
+    setInviteError(null)
+    setInviteCopied(false)
+    try {
+      const { token } = await client.createInvite()
+      // Fragments are not sent in HTTP requests or Referer headers, keeping
+      // the one-time credential out of proxy access logs.
+      const url = `${window.location.origin}/accept-invite#token=${encodeURIComponent(token)}`
+      setInviteUrl(url)
+    } catch {
+      setInviteUrl(null)
+      setInviteError("failed")
+    } finally {
+      setInviteBusy(false)
+    }
+  }
+
+  async function copy(): Promise<void> {
+    if (!inviteUrl) return
+    try {
+      await navigator.clipboard.writeText(inviteUrl)
+      setInviteCopied(true)
+      setInviteError(null)
+    } catch {
+      // Keep the link visible so it can still be selected by hand.
+      setInviteCopied(false)
+      setInviteError("copyFailed")
     }
   }
 
@@ -154,6 +193,60 @@ export function AccountsSettings({ client = api, viewer }: AccountsSettingsProps
         {t("accounts.title")}
       </h2>
       <p className="mt-1 text-sm text-secondary">{t("accounts.description")}</p>
+
+      {isAdmin ? (
+        <div className="mt-4 rounded-card border border-subtle bg-surface p-4" data-testid="accounts-invite">
+          <h3 className="text-sm font-semibold">{t("invites.createTitle")}</h3>
+          <p className="mt-1 text-xs text-muted">{t("invites.createDescription")}</p>
+          <button
+            type="button"
+            data-testid="invite-create"
+            disabled={inviteBusy}
+            aria-busy={inviteBusy}
+            onClick={() => void create()}
+            className="btn btn-sm mt-3 min-h-11 pointer-coarse:min-h-11 lg:min-h-0"
+          >
+            {inviteBusy
+              ? t("invites.creating")
+              : t(inviteUrl ? "invites.createAnother" : "invites.create")}
+          </button>
+
+          {inviteUrl ? (
+            <div className="mt-3" data-testid="invite-reveal">
+              <div role="status" className="alert alert-warning text-xs">
+                {t("invites.revealNotice")}
+              </div>
+              <div className="join mt-2 w-full">
+                <input
+                  readOnly
+                  aria-label={t("invites.revealTitle")}
+                  data-testid="invite-url"
+                  value={inviteUrl}
+                  onFocus={(event) => event.currentTarget.select()}
+                  className="input join-item min-w-0 flex-1 overflow-x-auto font-mono"
+                />
+                <button
+                  type="button"
+                  data-testid="invite-copy"
+                  onClick={() => void copy()}
+                  className="btn join-item"
+                >
+                  {t(inviteCopied ? "invites.copied" : "invites.copy")}
+                </button>
+              </div>
+              <span role="status" aria-live="polite" className="sr-only">
+                {inviteCopied ? t("invites.copied") : ""}
+              </span>
+            </div>
+          ) : null}
+
+          {inviteError ? (
+            <p role="alert" className="mt-2 text-sm text-error" data-testid="invite-error">
+              {t(inviteError === "copyFailed" ? "invites.copyFailed" : "invites.createFailed")}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
 
       {!isAdmin ? (
         <p className="mt-4 text-sm text-secondary" data-testid="accounts-forbidden">

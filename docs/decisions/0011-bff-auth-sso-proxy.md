@@ -1,7 +1,11 @@
 # ADR 0011 — BFF-Owned Multi-User Auth with a Trusted SSO Proxy to Hans
 
 **Status:** accepted for v3.0 (owner decision 2026-12-17; design-first; amended
-2026-12-18: the Authentik gate is the v3.0 login path)
+2026-12-18: Authentik gate selected as the primary browser-login path; amended
+2026-12-19: both session and header modes remain for rollback/local use, but
+production selects the Authentik header mode at auth.all-the.rest; OpenChat
+owns accounts and maps the stable Authentik sub/UUID to them; 3.0 waits for
+verified header-mode behaviour)
 **Deciders:** owner, orchestrator
 **Tracks:** #94 (accounts/roles), #98 (this decision), #99 (Hans SSO-proxy
 path), #112 (Authentik gate)
@@ -15,12 +19,14 @@ per-user isolation (#94). Hans already isolates sandbox commands per user
 (Landlock + dedicated UIDs) and can accept an SSO header from a trusted proxy
 (#99). A new external identity provider was evaluated and rejected by the
 owner (Pocket ID is off the table), as was a `code-auth`-style sidecar;
-reusing the owner's existing Authentik gate is the later option 4. The public
+reusing the owner's existing Authentik gate is option 4. The public
 exposure rule is unchanged: only the OpenChat origin is public. On 2026-12-18
-the owner chose the existing Authentik gate in front of OpenChat as the v3.0
-browser login path (#112): the gate authenticates the browser, and OpenChat
-maps the forwarded identity to a BFF account. Authentik is the owner's central
-IdP infrastructure - not an IdP inside OpenChat, and not a second login form.
+the owner chose that gate as the v3.0 browser login path (#112). On 2026-12-19
+the owner clarified that both auth modes may remain in the code, but production
+uses Authentik SSO at auth.all-the.rest as the only browser login. OpenChat,
+not Authentik, remains the authoritative user store for Hans; the forwarded
+stable sub/UUID is mapped to an OpenChat account. The internal BFF-to-Hans
+trusted-header bridge is independent of that browser hop.
 
 ## Options
 
@@ -44,13 +50,12 @@ IdP infrastructure - not an IdP inside OpenChat, and not a second login form.
 ## Decision
 
 1. The **BFF owns OpenChat's accounts and sessions**: accounts, roles
-   (`super-admin`, `admin`, `user`; `admin` added 2026-12-19: administration
-   limited relative to `super-admin`), invites, a `0600` JSON store, `sessionEpoch`
-   invalidation and throttling (#94). In v3.0 the browser identity comes from
-   the Authentik gate (`AUTH_MODE=header`, #112) and is mapped to an account;
-   the BFF trusts that header only from the gate. Password login stays only as
-   the current single-user state until the gate is live - v3.0 plans no second
-   password fallback.
+    (`super-admin`, `admin`, `user`; `admin` added 2026-12-19: administration
+    limited relative to `super-admin`), invites, a `0600` JSON store, `sessionEpoch`
+    invalidation and throttling (#94). Production v3.0 authenticates browsers
+    through the Authentik gate (`AUTH_MODE=header`, #112), mapping the stable
+    `sub`/UUID to one of these accounts; there is no password form in that
+    mode. `AUTH_MODE=session` remains for local development and rollback only.
 2. The BFF acts as a **trusted proxy** on the internal `hans-auth` network
    (members: BFF and Hans only) from a **stable IP**. On every request,
    including SSE streams, it asserts the BFF user id of the authenticated
@@ -60,13 +65,15 @@ IdP infrastructure - not an IdP inside OpenChat, and not a second login form.
 3. Hans runs with **`allowBasicAuth=false`** behind that trusted header. The
    ingress **strips** `X-OpenChat-User` (and any Hans auth header) from client
    requests; it is never accepted from the public edge.
-4. **Hans users are seeded by the owner** from the runbook, not created by the
-   agent at runtime. An existing single-user deployment boots as one
-   `super-admin`.
-5. **No IdP inside OpenChat, no `code-auth` sidecar, no new public auth
-   component.** The Authentik gate is the owner's existing edge identity
-   source; OpenChat adds no auth surface of its own. The BFF-to-Hans SSO path
-   is independent of the browser hop.
+  4. Hans users are explicitly synchronized with the Hans 0.14 user-admin API
+     from OpenChat accounts. Each account id is both the Hans username and
+     stable `externalId`; automatic SSO account creation remains disabled.
+     The first account of an existing single-user deployment is a
+     `super-admin`.
+  5. **No IdP inside OpenChat and no `code-auth` sidecar.** The external
+     Authentik gate at auth.all-the.rest is the production browser identity
+     source; OpenChat maps its stable `sub` to a local account and remains the
+     authority for Hans users. The private BFF-to-Hans SSO path is independent.
 
 ## Consequences
 

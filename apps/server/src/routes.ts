@@ -9,6 +9,7 @@ import type { AccountStore } from "./account-store"
 import type { AppEnv } from "./app"
 import type { EnvConfig } from "./env"
 import { registerAuthRoutes } from "./auth-routes"
+import type { ProvisionAccount } from "./auth-routes"
 import { registerCatalogRoutes, registerFormRoutes, registerPermissionRoutes } from "./completion-routes"
 import { registerSessionRoutes } from "./sessions"
 import { registerPromptRoute } from "./prompt-route"
@@ -79,6 +80,8 @@ export interface RouteDeps {
   verificationGate: VerificationGate
   /** Injected by tests to hold a verification open; defaults to the store. */
   verify?: CredentialVerifier
+  /** Downstream account mapping after invite acceptance; optional in isolation. */
+  provisionAccount?: ProvisionAccount
   promptThrottle: FixedWindowThrottle
   /** Upstream STT deadline; injectable so tests need not wait 30 s. */
   sttTimeoutMs: number

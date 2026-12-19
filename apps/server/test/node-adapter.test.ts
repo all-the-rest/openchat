@@ -111,6 +111,22 @@ describe("node adapter pre-buffering gate", () => {
     expect(harness.fetchSpy).toHaveBeenCalledTimes(1)
   })
 
+  it("leaves invite acceptance reachable unauthenticated", async () => {
+    const harness = makeHarness()
+    const request = new FakeRequest({
+      method: "POST",
+      url: "/api/auth/invite/accept",
+      headers: { "content-type": "application/json" },
+    })
+    request.pushChunk(JSON.stringify({ token: "x", email: "a@example.com", password: "short" }))
+    request.finish()
+    const response = await run(harness, request)
+    // 400 from the route's schema, not 401 from the pre-buffer auth gate.
+    expect(response.statusCode).toBe(400)
+    expect(response.json()).toMatchObject({ error: { code: "invalid_request" } })
+    expect(harness.fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
   it("does not pre-authenticate internal token routes", async () => {
     const harness = makeHarness({
       fetchImpl: () => new Response(JSON.stringify({ ok: true }), { status: 200 }),

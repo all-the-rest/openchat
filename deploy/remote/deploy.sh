@@ -297,19 +297,19 @@ bootstrap_env() {
 }
 
 # The python seeder is the only config path on Hans (no opencode.json). It must
-# see the finished hans.json, so this is a VERIFICATION step: the owner booted
-# Hans once and seeded the config per runbook step 4. Stop Hans first (the
-# config is edited with hans stopped), then run `--check`, reading only the
+# see the finished hans.json. Stop Hans first (the config is edited with Hans
+# stopped), then run the idempotent seed migration followed by `--check`, reading only the
 # five MCP token lines out of .env — never the whole file. Drain the seeder's
 # exit code so a drifted config fails the deploy loudly and prints no token.
 # The BFF account store is passed too when its volume exists: enabling the
 # header trust without a Hans user per account would lock users out, so a
 # missing accounts.json with HANS_SSO_TRUSTED_PROXY set is a hard error.
 seed_hans_config() {
-  step "Hans MCP seed verification (hans stopped)"
+  step "Hans MCP config migration and verification (hans stopped)"
   local envfile="$STACK_DIR/.env" config="$STACK_DIR/disks/hans-data/hans.json"
-  local stop_command seed_command
+  local stop_command seed_command restore_command seed_script
   stop_command=$(compose_remote stop hans)
+  seed_script=$(shquote "$SRC/deploy/hans/seed-hans-mcp.py")
   seed_command="export ARTIFACT_MCP_TOKEN=\$(sed -n 's/^ARTIFACT_MCP_TOKEN=//p' $(shquote "$envfile")) \
 MEMORY_MCP_TOKEN=\$(sed -n 's/^MEMORY_MCP_TOKEN=//p' $(shquote "$envfile")) \
 DOCUMENTS_MCP_TOKEN=\$(sed -n 's/^DOCUMENTS_MCP_TOKEN=//p' $(shquote "$envfile")) \
@@ -322,8 +322,17 @@ accounts=\$(docker volume inspect $(shquote "${PROJECT}_accounts") --format '{{.
 if [ -n \"\$accounts\" ] && [ -f \"\$accounts/accounts.json\" ]; then set -- --accounts \"\$accounts/accounts.json\"; \
 elif [ -n \"\$HANS_SSO_TRUSTED_PROXY\" ]; then echo 'HANS_SSO_TRUSTED_PROXY is set but the BFF account store has no accounts.json to verify the Hans users against' >&2; exit 1; \
 else set --; fi; \
-python3 $(shquote "$SRC/deploy/hans/seed-hans-mcp.py") --config $(shquote "$config") --check \"\$@\""
-  remote "set -eu; cd $(shquote "$SRC"); $(throwaway_admin) $stop_command; $seed_command"
+  python3 $seed_script --config $(shquote "$config") \"\$@\" && \
+  python3 $seed_script --config $(shquote "$config") --check \"\$@\""
+  restore_command="OPENCHAT_TAG=\$(cat $(shquote "$STACK_DIR/current/tag")) COMPOSE_PROFILES=hans docker compose \
+    --project-name $(shquote "$PROJECT") --env-file $(shquote "$envfile") \
+    --file $(shquote "$STACK_DIR/current/compose.yaml") up -d --no-build --wait --wait-timeout 120 hans"
+  remote "set -eu; cd $(shquote "$SRC"); $(throwaway_admin); $stop_command; \
+    if ! { $seed_command; }; then \
+      echo 'Hans config verification failed; restarting the current release' >&2; \
+      $restore_command || echo 'WARNING: current Hans could not be restarted; manual recovery required' >&2; \
+      exit 1; \
+    fi"
 }
 
 build_images() {

@@ -391,6 +391,6 @@ describe("swap script shape", () => {
     expect(SWAP).toContain("$PROBE_URL/healthz")
     expect(SWAP).toContain("$PROBE_URL/api/info")
     expect(SWAP).toMatch(/ln -sfn "\$target" "\$STACK_DIR\/current"/)
-    expect(SWAP).toMatch(/compose_from "\$target" up -d --wait/)
+    expect(SWAP).toMatch(/compose_from "\$target" up -d --no-build --wait/)
   })
 })

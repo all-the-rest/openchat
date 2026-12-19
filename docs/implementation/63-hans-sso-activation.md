@@ -110,21 +110,23 @@ With two browser profiles A and B:
 Only after this passes is the Basic fallback considered retired, and #99 can
 be closed.
 
-## Existing sessions
+## Existing sessions — migration is not supported yet
 
 Before SSO, every session belongs to the Hans service user `hans`. After the
-cutover, `listSessions(u_...)` returns only the new owner's sessions, so the
-old history disappears from the UI (Hans' read scope is owner/public/grant;
-the admin role does not bypass it). Decide before the cutover:
+cutover, `listSessions(u_...)` returns only that account's sessions, so the old
+history is not shown in OpenChat. Hans encrypts owner-scoped session fields
+(including titles, prompts and messages) using the username as part of the
+encryption context. Updating `sessions.username` in SQLite is therefore
+**not** a migration: it makes encrypted data unreadable and leaves other
+owner-scoped records and filesystem workspaces inconsistent.
 
-- **Migrate** (keeps history): stop Hans, back up `hans.db`, then reassign the
-  owner in the database, e.g.
-  `UPDATE sessions SET username = '<u_...>' WHERE username = 'hans';`
-  Consider the other owner-keyed tables (`session_shares`, `sandbox_uids`,
-  `sandbox_bindings`, `audit_log`). This is an owner-run DB change on a
-  backed-up file, never from an agent.
-- **Accept** (old history stays with the `hans` login and is not shown to the
-  account).
+There is currently no supported Hans API/CLI to migrate a user's full history
+and data to another principal. Do not edit `hans.db` directly, even with a
+backup. For a cutover that preserves history, stop here until a migration
+procedure is implemented and tested against a copy of the production database.
+Otherwise, keep the old `hans` data intact and understand that it remains
+unavailable to the new account. The selected owner decision is to migrate, so
+the SSO cutover is blocked until that safe procedure exists.
 
 ## Rollback
 

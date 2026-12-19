@@ -16,6 +16,7 @@ import { companion } from "./companion"
 import { dataDeletion } from "./dataDeletion"
 import { dictation } from "./dictation"
 import { files } from "./files"
+import { invites } from "./invites"
 import { memory } from "./memory"
 import { notifications } from "./notifications"
 import { onboarding } from "./onboarding"
@@ -46,6 +47,7 @@ export const messages = {
   ...chat,
   ...dictation,
   ...files,
+  ...invites,
   ...memory,
   ...notifications,
   ...onboarding,

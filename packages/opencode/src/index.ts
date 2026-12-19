@@ -166,11 +166,27 @@ export interface PromptResult {
   queued?: boolean
 }
 
+/** BFF account identity synchronized with Hans' explicit user-admin API. */
+export interface HansProvisionedAccount {
+  id: string
+  role: "super-admin" | "admin" | "user"
+  disabled: boolean
+}
+
 /**
  * The single port the BFF talks to. The fake and the live adapter both
  * implement it; keeping the surface small keeps both adapters honest.
  */
 export interface ChatBackend extends GoogleConnectPort {
+  /**
+   * Ensures the account has the corresponding Hans principal. Only the Hans
+   * adapter implements this; callers provide the enabled super-admin actor
+   * used for the trusted-header admin request.
+   */
+  provisionAccount?(
+    account: HansProvisionedAccount,
+    actorID: string,
+  ): Promise<void>
   info(): Promise<ServerInfo>
   listSessions(): Promise<SessionInfo[]>
   createSession(input: CreateSessionInput): Promise<SessionInfo>

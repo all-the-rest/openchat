@@ -227,7 +227,7 @@ describe("merged three-file Hans render", () => {
     expect(env.FALLBACK_USAGE_DIR).toBe("${FALLBACK_USAGE_DIR:-/workspace/chats/.usage}")
     // Hans mode and its service user are wired, with no secret value inlined.
     expect(env.BACKEND_MODE).toBe("hans")
-    expect(env.HANS_PASSWORD).toMatch(/^\$\{HANS_PASSWORD:\?/)
+    expect(env.HANS_PASSWORD).toBe("${HANS_PASSWORD:-}")
   })
 
   it("keeps every credential in the merged environment a reference, never a value", () => {

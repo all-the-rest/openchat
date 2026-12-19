@@ -185,13 +185,24 @@ def seed_sso(config: dict) -> bool:
 
     mode "header", exactly one header name, trustedProxies = the BFF's stable
     /32, basic auth off (Hans only honours Basic when allowBasicAuth is true
-    and SSO is off). Without the env var the block is left untouched, so
-    existing password deployments keep working.
+    and SSO is off). Without the env var the authentication mode is left
+    untouched; unsafe automatic account creation is still disabled.
     """
     trusted = os.environ.get(SSO_TRUSTED_PROXY_ENV, "").strip()
-    if not trusted:
-        return False
     sso = config.get("sso")
+    if not trusted:
+        if sso is None:
+            return False
+        if not isinstance(sso, dict):
+            die("config key 'sso' is not an object; refusing to guess")
+        # Hans 0.14 acts on this setting. This deployment keeps account
+        # creation explicit even when SSO is activated in a later operation.
+        if sso.get("autoCreateUsers") is True:
+            sso["autoCreateUsers"] = False
+            return True
+        if "autoCreateUsers" in sso and sso["autoCreateUsers"] is not False:
+            die("config key 'sso.autoCreateUsers' is not a boolean false; refusing to guess")
+        return False
     if sso is None:
         sso = {}
         config["sso"] = sso
@@ -202,6 +213,7 @@ def seed_sso(config: dict) -> bool:
         "headers": [SSO_HEADER],
         "trustedProxies": [trusted],
         "allowBasicAuth": False,
+        "autoCreateUsers": False,
     }
     changed = False
     for key, value in desired.items():
@@ -260,33 +272,41 @@ def _scrypt(password: bytes, salt: bytes) -> bytes:
     return bytes.fromhex(result.stdout.strip().replace(":", ""))
 
 
-def account_users(path: str) -> dict[str, str]:
-    """Enabled OpenChat accounts as Hans username -> Hans role."""
+def account_users(path: str) -> dict[str, tuple[str, bool]]:
+    """OpenChat account ids as Hans username -> (Hans role, disabled)."""
     with open(path, encoding="utf-8") as handle:
         record = json.load(handle)
     rows = record.get("users") if isinstance(record, dict) else None
     if not isinstance(rows, list):
         die(f"{path}: account store has no users list")
-    wanted: dict[str, str] = {}
+    wanted: dict[str, tuple[str, bool]] = {}
     for row in rows:
         if not isinstance(row, dict):
             die(f"{path}: a user row is not an object")
         username = row.get("id")
         if not isinstance(username, str) or ACCOUNT_ID.fullmatch(username) is None:
             die(f"{path}: a user id is not a managed principal")
-        if row.get("disabledAt"):
-            continue
         if username in wanted:
             die(f"{path}: duplicate user id {username}")
-        wanted[username] = ADMIN_ROLE if row.get("role") == "super-admin" else ROLE
+        wanted[username] = (
+            ADMIN_ROLE if row.get("role") == "super-admin" else ROLE,
+            bool(row.get("disabledAt")),
+        )
     return wanted
 
 
-def upsert_user(users: list, by_name: dict[str, dict], name: str, role: str) -> bool:
-    """Ensure one Hans user with the role and a usable scrypt hash."""
+def upsert_user(
+    users: list, by_name: dict[str, dict], name: str, role: str, disabled: bool
+) -> bool:
+    """Ensure one Hans user with the role, enabled state and usable scrypt hash."""
     entry = by_name.get(name)
     if entry is None:
-        users.append({"username": name, "passwordHash": hans_password_hash(), "role": role})
+        users.append({
+            "username": name,
+            "passwordHash": hans_password_hash(),
+            "role": role,
+            "disabled": disabled,
+        })
         return True
     changed = False
     if entry.get("role") != role:
@@ -296,11 +316,14 @@ def upsert_user(users: list, by_name: dict[str, dict], name: str, role: str) -> 
     if not isinstance(password_hash, str) or SCRYPT_HASH.fullmatch(password_hash) is None:
         entry["passwordHash"] = hans_password_hash()
         changed = True
+    if entry.get("disabled", False) is not disabled:
+        entry["disabled"] = disabled
+        changed = True
     return changed
 
 
 def seed_accounts(config: dict, path: str) -> bool:
-    """Upsert one Hans user per enabled OpenChat account; drop disabled ones."""
+    """Upsert one Hans user per OpenChat account, preserving disable state."""
     wanted = account_users(path)
     users = config.get("users")
     if users is None:
@@ -314,7 +337,7 @@ def seed_accounts(config: dict, path: str) -> bool:
     for entry in users:
         name = entry.get("username") if isinstance(entry, dict) else None
         if isinstance(name, str) and name.startswith(MANAGED_USER_PREFIX) and name not in wanted:
-            # Disabled or deleted in OpenChat: the principal must not survive.
+            # A deleted BFF account is no longer an authorized principal.
             continue
         kept.append(entry)
         if isinstance(name, str) and name not in by_name:
@@ -323,8 +346,8 @@ def seed_accounts(config: dict, path: str) -> bool:
         users.clear()
         users.extend(kept)
         changed = True
-    for name, role in sorted(wanted.items()):
-        if upsert_user(users, by_name, name, role):
+    for name, (role, disabled) in sorted(wanted.items()):
+        if upsert_user(users, by_name, name, role, disabled):
             changed = True
     return changed
 
@@ -344,13 +367,16 @@ def check_accounts(config: dict, path: str) -> list[str]:
                 problems.append(f"duplicate Hans user {name}")
             else:
                 by_name[name] = entry
-    for name, role in sorted(wanted.items()):
+    for name, (role, disabled) in sorted(wanted.items()):
         entry = by_name.get(name)
         if entry is None:
-            problems.append(f"Hans user {name} for an enabled OpenChat account is missing")
+            problems.append(f"Hans user {name} for an OpenChat account is missing")
             continue
         if entry.get("role") != role:
             problems.append(f"Hans user {name} role is not {role}")
+        if bool(entry.get("disabled", False)) is not disabled:
+            status = "disabled" if disabled else "enabled"
+            problems.append(f"Hans user {name} is not {status} like its OpenChat account")
         password_hash = entry.get("passwordHash")
         if not isinstance(password_hash, str) or SCRYPT_HASH.fullmatch(password_hash) is None:
             problems.append(f"Hans user {name} has no valid scrypt password hash")
@@ -360,11 +386,12 @@ def check_accounts(config: dict, path: str) -> list[str]:
     return problems
 
 
-def seed_limits(config: dict) -> bool:
+def seed_limits(config: dict, sso_active: bool) -> bool:
     """Guarantee the BFF Basic-auth path has at least 600 logins/minute (#185).
 
     Only `loginPerMinute` is raised when absent or too low; a higher
     owner-selected value and every unrelated limit key are left untouched.
+    Header SSO disables Basic auth, so it does not need the higher budget.
     """
     changed = False
     limits = config.get("limits")
@@ -374,6 +401,8 @@ def seed_limits(config: dict) -> bool:
         changed = True
     if not isinstance(limits, dict):
         die("config key 'limits' is not an object; refusing to guess")
+    if sso_active:
+        return changed
     if LOGIN_PER_MINUTE_KEY not in limits:
         limits[LOGIN_PER_MINUTE_KEY] = MIN_LOGIN_PER_MINUTE
         return True
@@ -385,7 +414,9 @@ def seed_limits(config: dict) -> bool:
             f"config key 'limits.loginPerMinute' is outside 0..{MAX_LOGIN_PER_MINUTE}; "
             "refusing to guess"
         )
-    if value < MIN_LOGIN_PER_MINUTE:
+    # Hans defines zero as an explicit "disable rate limiting" sentinel.
+    # Preserve that owner policy; otherwise raise nonzero budgets to the floor.
+    if value != 0 and value < MIN_LOGIN_PER_MINUTE:
         limits[LOGIN_PER_MINUTE_KEY] = MIN_LOGIN_PER_MINUTE
         return True
     return changed
@@ -533,12 +564,13 @@ def seed(config: dict, tokens: dict[str, str]) -> bool:
         )
     if seed_sso(config):
         changed = True
-    if seed_limits(config):
+    sso_active = bool(os.environ.get(SSO_TRUSTED_PROXY_ENV, "").strip())
+    if seed_limits(config, sso_active):
         changed = True
     return changed
 
 
-def check_limits(config: dict) -> list[str]:
+def check_limits(config: dict, sso_active: bool) -> list[str]:
     """Drift in the login budget the BFF Basic-auth path consumes (#185).
 
     Messages name keys and numbers only: no environment token is printed.
@@ -547,6 +579,8 @@ def check_limits(config: dict) -> list[str]:
     if not isinstance(limits, dict):
         return ["config key 'limits' is missing or not an object"]
     if LOGIN_PER_MINUTE_KEY not in limits:
+        if sso_active:
+            return []
         return [
             f"limits.{LOGIN_PER_MINUTE_KEY} is unset; expected at least {MIN_LOGIN_PER_MINUTE}"
         ]
@@ -561,7 +595,7 @@ def check_limits(config: dict) -> list[str]:
             f"limits.{LOGIN_PER_MINUTE_KEY} is outside 0..{MAX_LOGIN_PER_MINUTE}; "
             "expected an integer in that range"
         ]
-    if value < MIN_LOGIN_PER_MINUTE:
+    if not sso_active and value != 0 and value < MIN_LOGIN_PER_MINUTE:
         return [
             f"limits.{LOGIN_PER_MINUTE_KEY} is {value}; "
             f"expected at least {MIN_LOGIN_PER_MINUTE}"
@@ -702,7 +736,9 @@ def check(config: dict, tokens: dict[str, str], config_path: str) -> list[str]:
             + json.dumps(sandbox["allowNetwork"])
             + "; expected a boolean"
         )
-    problems.extend(check_limits(config))
+    problems.extend(
+        check_limits(config, bool(os.environ.get(SSO_TRUSTED_PROXY_ENV, "").strip()))
+    )
     problems.extend(check_sso(config))
     return problems
 
@@ -717,6 +753,9 @@ def check_sso(config: dict) -> list[str]:
     if not isinstance(sso, dict):
         problems.append("config key 'sso' is not an object")
         return problems
+    auto_create = sso.get("autoCreateUsers", False)
+    if auto_create is not False:
+        problems.append("sso.autoCreateUsers must be false or unset (explicit user provisioning only)")
     if not trusted:
         # Hans 0.13 first boot writes an inactive default block (`mode: "off"`,
         # empty trustedProxies). That is not a configured SSO gate, so password
@@ -789,11 +828,14 @@ def main() -> None:
         print(f"would: upsert url MCP servers [{names}] with bearer auth + role {ROLE!r}")
         print(f"would: allowlist [{names}] for agents {AGENTS} (never plan)")
         print("would: use Hans per-user workspaces (no sandbox.sharedFolders)")
-        print(
-            f"would: ensure limits.loginPerMinute >= {MIN_LOGIN_PER_MINUTE} "
-            "(BFF Basic-auth calls consume this bucket when SSO is off)"
-        )
         trusted = os.environ.get(SSO_TRUSTED_PROXY_ENV, "").strip()
+        if trusted:
+            print("would: keep login rate policy (Basic auth is disabled in trusted-header SSO mode)")
+        else:
+            print(
+                f"would: ensure limits.loginPerMinute is 0 (unlimited) or >= {MIN_LOGIN_PER_MINUTE} "
+                "(BFF Basic-auth calls consume this bucket when SSO is off)"
+            )
         if trusted:
             print(
                 f"would: set sso.mode=header, sso.headers=[{SSO_HEADER!r}], "
@@ -805,7 +847,7 @@ def main() -> None:
             wanted = account_users(args.accounts)
             print(
                 f"would: upsert {len(wanted)} Hans user(s) from {args.accounts} "
-                "(random discarded passwords) and drop disabled managed users"
+                "(random discarded passwords; mirror disabled state)"
             )
         print(f"would: write {args.config} at mode 0600 (tokens from environment)")
         return

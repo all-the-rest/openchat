@@ -90,11 +90,31 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed login limit", { timeout: 60_000
   })
 
   it("preserves a higher owner-selected loginPerMinute, up to Hans' 1,000,000 maximum", () => {
-    for (const loginPerMinute of [600, 601, 1_000_000]) {
+    for (const loginPerMinute of [0, 600, 601, 1_000_000]) {
       const file = writeConfig({ limits: { loginPerMinute, messagesPerMinute: 2 } })
       const result = seed(["--config", file])
       expect(result.status, result.stderr).toBe(0)
       expect(read(file).limits).toEqual({ loginPerMinute, messagesPerMinute: 2 })
+    }
+  })
+
+  it("does not raise the Basic-auth budget when trusted-header SSO is active", () => {
+    const env = { HANS_SSO_TRUSTED_PROXY: "172.16.0.3/32" }
+    for (const limits of [{ loginPerMinute: 10 }, {}]) {
+      const file = writeConfig({
+        limits,
+        sso: {
+          mode: "header",
+          headers: ["X-OpenChat-User"],
+          trustedProxies: ["172.16.0.3/32"],
+          allowBasicAuth: false,
+          autoCreateUsers: false,
+        },
+      })
+      const seeded = seed(["--config", file], env)
+      expect(seeded.status, seeded.stderr).toBe(0)
+      expect(read(file).limits).toEqual(limits)
+      expect(seed(["--config", file, "--check"], env).status).toBe(0)
     }
   })
 
@@ -153,9 +173,9 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed login limit", { timeout: 60_000
 
     for (const [value, message] of [
       [10, "limits.loginPerMinute is 10; expected at least 600"],
+      [-1, "limits.loginPerMinute is outside 0..1000000"],
       ["600", "limits.loginPerMinute is a str"],
       [true, "limits.loginPerMinute is a bool"],
-      [-1, "limits.loginPerMinute is outside 0..1000000"],
       [1_000_001, "limits.loginPerMinute is outside 0..1000000"],
     ] as const) {
       write(file, { ...base, limits: { ...base.limits, loginPerMinute: value } })
@@ -170,6 +190,9 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed login limit", { timeout: 60_000
     write(file, base)
     expect(readFileSync(file, "utf8")).toBe(good)
     expect(seed(["--config", file, "--check"]).status).toBe(0)
+
+    write(file, { ...base, limits: { ...base.limits, loginPerMinute: 0 } })
+    expect(seed(["--config", file, "--check"]).status).toBe(0)
   })
 
   it("--dry-run announces the floor without writing the config", () => {
@@ -177,7 +200,7 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed login limit", { timeout: 60_000
     const before = readFileSync(file, "utf8")
     const result = seed(["--config", file, "--dry-run"], {})
     expect(result.status, result.stderr).toBe(0)
-    expect(result.stdout).toContain("would: ensure limits.loginPerMinute >= 600")
+    expect(result.stdout).toContain("would: ensure limits.loginPerMinute is 0 (unlimited) or >= 600")
     expectTokenFree(result)
     expect(readFileSync(file, "utf8")).toBe(before)
   })

@@ -25,6 +25,7 @@ import { HansEvents } from "./hans-events"
 import { HansGlobalEventsConsumer } from "./hans-global-events"
 import type { HansGlobalEventsDelay, HansGlobalEventsOptions } from "./hans-global-events"
 import { currentHansUser } from "./hans-identity"
+import { provisionHansAccount } from "./hans-user-admin"
 import { HansModelCatalogue } from "./hans-models"
 import { HansPhase3Surface } from "./hans-phase3"
 import { HansRun } from "./hans-run"
@@ -160,6 +161,13 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
       mode: "hans",
       workspace: this.workspace,
     }
+  }
+
+  async provisionAccount(
+    account: Parameters<NonNullable<ChatBackend["provisionAccount"]>>[0],
+    actorID: string,
+  ): Promise<void> {
+    await provisionHansAccount(this.client, account, actorID)
   }
 
   async listSessions(): Promise<SessionInfo[]> {

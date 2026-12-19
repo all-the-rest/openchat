@@ -234,6 +234,22 @@ export interface AccountUpdateResponse {
   disabled?: boolean
 }
 
+/**
+ * Result of `POST /api/accounts/invites`. The raw token is returned exactly
+ * once; the BFF persists only its hash. Callers build the invite URL from it.
+ */
+export interface InviteCreateResponse {
+  token: string
+  expiresAt: string
+}
+
+/** Body of `POST /api/auth/invite/accept` (a public, one-time action). */
+export interface InviteAcceptRequest {
+  token: string
+  email: string
+  password: string
+}
+
 export interface PromptResponse {
   ok: true
   messageID: string

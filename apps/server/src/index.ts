@@ -135,6 +135,38 @@ const backend: ChatBackend =
         }),
       )
 
+// Hans 0.14's explicit user-admin API is the live source of the 1:1
+// OpenChat-account mapping. Reconcile before serving requests: SSO has no
+// auto-create fallback, and a missing Hans principal must never share a
+// service identity or appear healthy to the browser.
+if (
+  config.BACKEND_MODE === "hans" &&
+  config.AUTH_MODE === "session" &&
+  config.HANS_SSO_HEADER &&
+  accountStore &&
+  backend.provisionAccount
+) {
+  const actor = accountStore.users().find(
+    (user) => user.role === "super-admin" && !user.disabledAt,
+  )
+  if (!actor) throw new Error("Hans account reconciliation needs an enabled super-admin")
+  try {
+    for (const account of accountStore.users()) {
+      await backend.provisionAccount(
+        {
+          id: account.id,
+          role: account.role,
+          disabled: Boolean(account.disabledAt),
+        },
+        actor.id,
+      )
+    }
+  } catch {
+    console.error("[openchat] Hans account reconciliation failed; refusing to start")
+    throw new Error("Hans account reconciliation failed")
+  }
+}
+
 // One settings/throttle pair for both the app (middleware + login route) and
 // the node adapter's pre-buffering gate: a second throttle would split the
 // basic-mode failure budget across two buckets.
@@ -170,6 +202,22 @@ const app = createApp({
   authSettings: settings,
   accountStore,
   principalMerge,
+  ...(config.BACKEND_MODE === "hans" &&
+    config.AUTH_MODE === "session" &&
+    config.HANS_SSO_HEADER &&
+    backend.provisionAccount
+    ? {
+        provisionAccount: (account: import("./auth").SessionAccount, actorId: string) =>
+          backend.provisionAccount!(
+            {
+              id: account.id,
+              role: account.role,
+              disabled: Boolean(account.disabledAt),
+            },
+            actorId,
+          ),
+      }
+    : {}),
   loginThrottle,
   accountThrottle,
   pushStore,

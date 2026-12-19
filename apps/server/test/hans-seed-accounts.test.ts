@@ -46,7 +46,7 @@ function writeConfig(dir: string, config: unknown): string {
 }
 
 describe.skipIf(!pythonAvailable)("Hans per-user provisioning", { timeout: 60_000 }, () => {
-  it("provisions Hans users from the account store and drops disabled ones", () => {
+  it("provisions one Hans user per account and mirrors disabled state", () => {
     const dir = temp("openchat-hans-accounts-")
     const file = writeConfig(dir, { users: [{ username: "admin", role: "admin" }] })
     expect(seed(["--config", file]).status).toBe(0)
@@ -72,20 +72,33 @@ describe.skipIf(!pythonAvailable)("Hans per-user provisioning", { timeout: 60_00
     const seeded = seed(["--config", file, "--accounts", accountsFile])
     expect(seeded.status, seeded.stderr).toBe(0)
     const config = JSON.parse(readFileSync(file, "utf8")) as {
-      users: { username: string; role: string; passwordHash?: string }[]
+      users: { username: string; role: string; passwordHash?: string; disabled?: boolean }[]
     }
     expect(config.users.map((user) => user.username).sort()).toEqual([
       "admin",
       "u_alpha12345678",
       "u_beta123456789",
+      "u_gamma12345678",
     ])
     const alpha = config.users.find((user) => user.username === "u_alpha12345678")!
     expect(alpha.role).toBe("admin")
     expect(config.users.find((user) => user.username === "u_beta123456789")!.role).toBe("openchat")
+    expect(config.users.find((user) => user.username === "u_gamma12345678")!.disabled).toBe(true)
     // Hans-compatible scrypt shape: 16-byte salt, 32-byte key, cost 16384.
     expect(alpha.passwordHash).toMatch(/^scrypt\$16384\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{43}$/)
 
     expect(seed(["--config", file, "--accounts", accountsFile, "--check"]).status).toBe(0)
+    alpha.disabled = true
+    writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`)
+    const disabledDrift = seed(["--config", file, "--accounts", accountsFile, "--check"])
+    expect(disabledDrift.status).not.toBe(0)
+    expect(disabledDrift.stderr).toContain("Hans user u_alpha12345678 is not enabled like its OpenChat account")
+    expect(seed(["--config", file, "--accounts", accountsFile]).status).toBe(0)
+    expect(
+      (JSON.parse(readFileSync(file, "utf8")) as typeof config).users.find(
+        (user) => user.username === "u_alpha12345678",
+      )!.disabled,
+    ).toBe(false)
     // Idempotent: a second run keeps the generated hash.
     expect(seed(["--config", file, "--accounts", accountsFile]).status).toBe(0)
     const again = JSON.parse(readFileSync(file, "utf8")) as typeof config
@@ -93,19 +106,21 @@ describe.skipIf(!pythonAvailable)("Hans per-user provisioning", { timeout: 60_00
       alpha.passwordHash,
     )
 
-    // Disabling an account is drift; the next seed removes the Hans principal.
+    // Disabling an account is drift; the next seed disables the Hans principal.
     writeAccounts([
       account("u_alpha12345678", "super-admin"),
       account("u_beta123456789", "user", "2026-12-18T00:00:00Z"),
     ])
     const drift = seed(["--config", file, "--accounts", accountsFile, "--check"])
     expect(drift.status).not.toBe(0)
-    expect(drift.stderr).toContain("Hans user u_beta123456789 belongs to no enabled OpenChat account")
+    expect(drift.stderr).toContain("Hans user u_beta123456789 is not disabled like its OpenChat account")
     expect(seed(["--config", file, "--accounts", accountsFile]).status).toBe(0)
     const finalConfig = JSON.parse(readFileSync(file, "utf8")) as typeof config
     expect(finalConfig.users.map((user) => user.username).sort()).toEqual([
       "admin",
       "u_alpha12345678",
+      "u_beta123456789",
     ])
+    expect(finalConfig.users.find((user) => user.username === "u_beta123456789")!.disabled).toBe(true)
   })
 })

@@ -164,7 +164,7 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     }
     warn("BACKEND_MODE=live without OPENCODE_PASSWORD; OpenCode will answer 401")
   }
-  const hans = loadHansEnv(source, { backendMode, warn, production: productionBoot })
+  const hans = loadHansEnv(source, { backendMode, authMode, warn, production: productionBoot })
   // A partial VAPID trio is a typo, never a mode. Messages name variables only;
   // neither key nor subject may reach a log.
   const vapid = loadVapidEnv(source)

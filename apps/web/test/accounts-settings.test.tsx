@@ -22,6 +22,7 @@ function fakeClient(rows: AccountSummary[] = ROWS): AccountsApi {
     accounts: vi.fn(async () => ({ accounts: rows })),
     setAccountRole: vi.fn(async () => ({})),
     setAccountDisabled: vi.fn(async () => ({})),
+    createInvite: vi.fn(async () => ({ token: "token", expiresAt: "2026-12-20T00:00:00.000Z" })),
   }
 }
 

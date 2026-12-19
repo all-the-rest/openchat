@@ -73,4 +73,22 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed SSO check", { timeout: 60_000 }
       "config has an active 'sso' block but HANS_SSO_TRUSTED_PROXY is not set",
     )
   })
+
+  it("disables Hans 0.14 automatic SSO account creation and checks drift", () => {
+    const file = writeConfig({
+      users: [{ username: "admin", role: "admin" }],
+      sso: { mode: "off", trustedProxies: [], autoCreateUsers: true },
+    })
+    const seeded = seed(["--config", file])
+    expect(seeded.status, seeded.stderr).toBe(0)
+    const config = JSON.parse(readFileSync(file, "utf8")) as SeededConfig
+    expect(config.sso?.autoCreateUsers).toBe(false)
+    expect(seed(["--config", file, "--check"]).status).toBe(0)
+
+    config.sso!.autoCreateUsers = "yes"
+    writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`)
+    const drift = seed(["--config", file, "--check"])
+    expect(drift.status).not.toBe(0)
+    expect(drift.stderr).toContain("sso.autoCreateUsers must be false or unset")
+  })
 })

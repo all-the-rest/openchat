@@ -19,6 +19,11 @@ import { TRANSCRIBE_PATH } from "./transcribe"
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"])
 export const LOGIN_PATH = "/api/auth/login"
 /**
+ * Invite acceptance is the second public credential route: a visitor has no
+ * session yet, so the guard must let it reach its own throttle and token check.
+ */
+export const INVITE_ACCEPT_PATH = "/api/auth/invite/accept"
+/**
  * Google OAuth callback (#87). Owned here so the node adapter's gate and
  * the Google routes share one spelling without an import cycle
  * (`google.ts` imports `clientAddress` from this module).
@@ -297,7 +302,7 @@ export function registerAuthentication(
   deps: AuthGuardDeps,
 ): void {
   app.use("/api/*", async (c, next) => {
-    if (c.req.path === LOGIN_PATH) {
+    if (c.req.path === LOGIN_PATH || c.req.path === INVITE_ACCEPT_PATH) {
       await next()
       return
     }

@@ -10,7 +10,7 @@ export interface HansEnv {
   HANS_URL: string
   /** Hans service-user name; must match a configured Hans user. */
   HANS_USERNAME: string
-  /** Basic-auth password for that Hans service user; server-side only. */
+  /** Basic-auth password for that Hans service user; unused in SSO mode. */
   HANS_PASSWORD: string
   /**
    * Legacy model fallback/default preference; deprecated in favour of Hans'
@@ -20,8 +20,9 @@ export interface HansEnv {
   HANS_MODEL: string
   /**
    * Forwarded-user header for SSO (issue #99), e.g. `X-OpenChat-User`.
-   * Empty = off: the BFF keeps the service credential. Must equal the
-   * header name seeded into Hans (`sso.headers`).
+    * Empty = off: the BFF uses the service credential. When set, the BFF
+    * forwards each account id and does not need a service-user password.
+    * Must equal the header name seeded into Hans (`sso.headers`).
    */
   HANS_SSO_HEADER: string
 }
@@ -49,15 +50,24 @@ function readHansUrl(source: Record<string, string | undefined>): string {
 
 export function loadHansEnv(
   source: Record<string, string | undefined>,
-  options: { backendMode: string; warn: (message: string) => void; production?: boolean },
+  options: {
+    backendMode: string
+    authMode: "session" | "basic"
+    warn: (message: string) => void
+    production?: boolean
+  },
 ): HansEnv {
   const password = readSecret(source, "HANS_PASSWORD") ?? ""
-  if (options.backendMode === "hans" && !password) {
-    // Production refuses to boot credential-less (Compose also requires it);
-    // development keeps the warn-only behavior so a local Hans can be probed.
+  const ssoHeader = readSsoHeader(source)
+  if (options.backendMode === "hans" && ssoHeader && options.authMode !== "session") {
+    throw new Error("HANS_SSO_HEADER requires AUTH_MODE=session")
+  }
+  if (options.backendMode === "hans" && !password && !ssoHeader) {
+    // Password mode refuses to boot without its service credential; trusted
+    // SSO mode has no Basic-auth fallback and intentionally needs no password.
     if (options.production) {
       throw new Error(
-        "HANS_PASSWORD must be set when BACKEND_MODE=hans and NODE_ENV=production",
+        "HANS_PASSWORD must be set when BACKEND_MODE=hans and HANS_SSO_HEADER is empty in production",
       )
     }
     options.warn("BACKEND_MODE=hans without HANS_PASSWORD; Hans will answer 401")
@@ -67,7 +77,7 @@ export function loadHansEnv(
     HANS_USERNAME: read(source, "HANS_USERNAME") ?? "hans",
     HANS_PASSWORD: password,
     HANS_MODEL: read(source, "HANS_MODEL") ?? "",
-    HANS_SSO_HEADER: readSsoHeader(source),
+    HANS_SSO_HEADER: ssoHeader,
   }
 }
 

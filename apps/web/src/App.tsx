@@ -22,6 +22,7 @@ import { SessionsProvider } from "./chat/sessions"
 import { SurfaceHome, SurfaceProvider, useSurface } from "./code/SurfaceProvider"
 import { I18nProvider, useT } from "./i18n/provider"
 import { LandingPage } from "./pages/LandingPage"
+import { AcceptInvitePage } from "./pages/AcceptInvitePage"
 import { LoginPage, LoginReturnRedirect } from "./pages/LoginPage"
 import { NotFoundPage } from "./pages/NotFoundPage"
 import { SharePage } from "./pages/SharePage"
@@ -202,6 +203,8 @@ function AppRoutes() {
           auth.status === "authenticated" ? <LoginReturnRedirect /> : <LoginPage />
         }
       />
+      {/* Invitation-only onboarding: public, but no free signup path. */}
+      <Route path="/accept-invite" element={<AcceptInvitePage />} />
       {/* Public chat share link (#58): outside the shell, no login ask. */}
       <Route
         path="/shared/:token"

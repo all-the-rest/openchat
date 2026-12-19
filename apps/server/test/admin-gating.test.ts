@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { json, login, makeServer, TEST_PASSWORD_HASH } from "./helpers"
 
 /**
@@ -104,6 +104,68 @@ describe("admin gating (slice C)", () => {
     })
     expect(response.status).toBe(409)
     expect(server.accounts.findById(last?.id ?? "")?.role).toBe("super-admin")
+  })
+
+  it("counts only enabled super-admins when protecting the last role authority", async () => {
+    const server = makeServer()
+    const second = server.accounts.createUser({
+      email: "disabled-super@example.com",
+      passwordHash: TEST_PASSWORD_HASH,
+      role: "super-admin",
+    })
+    server.accounts.disable(second.id)
+    const last = server.accounts.users().find((user) => user.role === "super-admin" && !user.disabledAt)
+    const cookie = await login(server)
+    const response = await server.app.request(`/api/accounts/${last?.id}/role`, {
+      method: "PATCH",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ role: "admin" }),
+    })
+    expect(response.status).toBe(409)
+    expect(server.accounts.findById(last?.id ?? "")?.role).toBe("super-admin")
+  })
+
+  it("synchronizes role and disabled changes before committing the BFF state", async () => {
+    const provisionAccount = vi.fn(async () => undefined)
+    const server = makeServer({ provisionAccount })
+    const target = server.accounts.createUser({
+      email: "sync-target@example.com",
+      passwordHash: TEST_PASSWORD_HASH,
+    })
+    const cookie = await login(server)
+
+    const roleResponse = await server.app.request(`/api/accounts/${target.id}/role`, {
+      method: "PATCH",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ role: "admin" }),
+    })
+    expect(roleResponse.status).toBe(200)
+    expect(provisionAccount).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: target.id, role: "admin" }),
+      server.principal,
+    )
+
+    provisionAccount.mockRejectedValueOnce(new Error("upstream-secret"))
+    const failedDisable = await server.app.request(`/api/accounts/${target.id}/disabled`, {
+      method: "PATCH",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ disabled: true }),
+    })
+    expect(failedDisable.status).toBe(503)
+    expect(server.accounts.findById(target.id)?.disabledAt).toBeUndefined()
+    expect((await failedDisable.text()).toLowerCase()).not.toContain("upstream-secret")
+
+    const disabled = await server.app.request(`/api/accounts/${target.id}/disabled`, {
+      method: "PATCH",
+      headers: { cookie, "content-type": "application/json" },
+      body: JSON.stringify({ disabled: true }),
+    })
+    expect(disabled.status).toBe(200)
+    expect(server.accounts.findById(target.id)?.disabledAt).toBeTruthy()
+    expect(provisionAccount).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: target.id, role: "admin", disabledAt: expect.any(String) }),
+      server.principal,
+    )
   })
 
   it("lists accounts without credentials and lets admins only reach regular users", async () => {

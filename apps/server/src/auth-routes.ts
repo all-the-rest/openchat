@@ -13,6 +13,8 @@ import type { LoginResponse } from "@openchat/contracts"
 import { clearSessionCookie, constantTimeEqual, sessionCookie } from "./auth"
 import type { AuthSettings, CredentialVerifier } from "./auth"
 import type { AccountStore } from "./account-store"
+import { registerInviteRoutes } from "./invite-routes"
+import type { ProvisionAccount } from "./invite-routes"
 import { normalizeEmail } from "./account-email"
 import type { AppEnv } from "./app"
 import type { EnvConfig } from "./env"
@@ -29,6 +31,8 @@ import type { FixedWindowThrottle, VerificationGate } from "./throttle"
 
 /** Fixed `Retry-After` for a login rejected by the concurrency gate. */
 export const LOGIN_BUSY_RETRY_AFTER_SECONDS = 1
+const PROVISION_ERROR_MESSAGE = "Account setup is temporarily unavailable. Please try again later."
+const PROVISION_ERROR_CODE = "provisioning_unavailable"
 
 export interface AuthRouteDeps {
   config: EnvConfig
@@ -43,7 +47,14 @@ export interface AuthRouteDeps {
   verificationGate: VerificationGate
   /** Injected by tests to hold a verification open; defaults to the store. */
   verify?: CredentialVerifier
+  /**
+   * Optional downstream mapping of a newly accepted account, run before a
+   * session cookie is issued. The app selects the enabled super-admin actor.
+   */
+  provisionAccount?: ProvisionAccount
 }
+
+export type { ProvisionAccount } from "./invite-routes"
 
 export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void {
   const { config, settings, accounts, loginThrottle, accountThrottle, verificationGate } = deps
@@ -51,6 +62,20 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
     deps.verify ??
     ((email, password) =>
       accounts ? accounts.verifyPassword(email, password) : Promise.resolve(null))
+  const provision = async (account: import("./auth").SessionAccount): Promise<boolean> => {
+    if (!deps.provisionAccount || !accounts) return true
+    const actorId = accounts
+      .users()
+      .find((user) => user.role === "super-admin" && !user.disabledAt)?.id
+    if (!actorId) return false
+    try {
+      await deps.provisionAccount(account, actorId)
+      return true
+    } catch {
+      console.warn("[openchat] downstream account provisioning failed")
+      return false
+    }
+  }
 
   app.post("/api/auth/login", async (c) => {
     const body = await readJson(c)
@@ -119,6 +144,10 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
     if (!account) {
       return jsonError(c, 401, "invalid_credentials", "Invalid user or password")
     }
+    const { passwordHash: _passwordHash, ...safeAccount } = account
+    if (!(await provision(safeAccount))) {
+      return jsonError(c, 503, PROVISION_ERROR_CODE, PROVISION_ERROR_MESSAGE)
+    }
     loginThrottle.reset(address)
     accountThrottle.reset(accountKey)
     c.header("Set-Cookie", sessionCookie(settings, account))
@@ -163,9 +192,13 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
     if (
       target.role === "super-admin" &&
       role !== "super-admin" &&
-      accounts.users().filter((user) => user.role === "super-admin").length <= 1
+      accounts.users().filter((user) => user.role === "super-admin" && !user.disabledAt).length <= 1
     ) {
       return jsonError(c, 409, "conflict", "The last super-admin cannot be demoted")
+    }
+    const { passwordHash: _passwordHash, ...safeTarget } = target
+    if (!(await provision({ ...safeTarget, role }))) {
+      return jsonError(c, 503, PROVISION_ERROR_CODE, PROVISION_ERROR_MESSAGE)
     }
     const updated = accounts.setRole(target.id, role)
     return c.json({ id: updated?.id, role: updated?.role })
@@ -224,7 +257,13 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
     ) {
       return jsonError(c, 409, "conflict", "The last enabled super-admin cannot be disabled")
     }
+    const { passwordHash: _passwordHash, ...safeTarget } = target
+    if (!(await provision({ ...safeTarget, disabledAt: disabled ? new Date().toISOString() : undefined }))) {
+      return jsonError(c, 503, PROVISION_ERROR_CODE, PROVISION_ERROR_MESSAGE)
+    }
     const updated = disabled ? accounts.disable(target.id) : accounts.enable(target.id)
     return c.json({ id: updated?.id, role: updated?.role, disabled: Boolean(updated?.disabledAt) })
   })
+
+  registerInviteRoutes(app, deps)
 }

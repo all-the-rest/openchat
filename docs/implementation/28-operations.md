@@ -53,7 +53,7 @@ Example of a healthy stack:
 release    ok   current -> releases/20261217T120000Z (tag 20261217T120000Z)
 containers ok   8/8 running, 8 healthy
 uptime     ok   Up 3 days (healthy); restarts 0
-healthz    ok   200 ok:true, mode hans, version 0.14.0
+healthz    ok   200 ok:true, mode hans, BFF version 2.6.5 (Hans backend 0.14.0)
 restarts   ok    artifact-host=0 artifact-tool=0 bff=0 documents=0 documents-tool=0 hans=0 memory-tool=0 stt=0
 disk       ok   warn 85%, crit 95%: / 41% (26.0/48.0 GiB free), stack 41% ...
 ram        ok   2740 MiB of 3900 MiB available (70%)
@@ -238,7 +238,12 @@ rotated since, rotate again after the restore (next section).
 This stack has no registry: an upgrade is a git checkout plus a host-side
 rebuild. `deploy.sh --tag` selects the image tag, `--expect-version` makes the
 swap fail unless `/healthz` reports that version, and `deploy.sh` rolls back to
-`previous` by itself when validation fails.
+`previous` by itself when validation fails. Before swapping, the driver stops
+Hans, applies the current idempotent config seeder (including migrations such
+as `limits.loginPerMinute`), and runs its read-only check. If this phase fails,
+it restarts Hans from the current release without rebuilding. Do not manually
+run the check-only command before the driver; use the driver's seed-and-check
+step so older configurations are migrated safely.
 
 ```bash
 # on the laptop, from a clean checkout

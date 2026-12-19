@@ -358,10 +358,22 @@ Edit `<MP>/hans.json` (keep mode 0600; Hans refuses a readable config):
   fail on an undeclared `true`. The default `sso` block (`mode: "off"`, empty
   `trustedProxies`) is inactive and passes for password deployments.
 - **BFF authentication rate.** Hans charges every Basic-authenticated request
-  against the per-IP `limits.loginPerMinute` bucket. The BFF uses Basic auth
-  for each Hans API call while SSO remains disabled, so the seeder requires a
-  value of at least 600/minute (10/second) to keep ordinary app traffic from
-  receiving Hans 429 responses. Higher owner-selected values are preserved.
+  against a per-peer-IP `limits.loginPerMinute` token bucket. The BFF uses
+  Basic auth for each Hans API call while trusted-header SSO is disabled, so the seeder
+  requires at least 600/minute to keep ordinary app traffic from receiving
+  Hans 429 responses. This permits an initial burst of 600 requests per peer,
+  then refills at 10/second; it is not a strict 10/second cap. Every peer that
+  can reach Hans gets this budget (the BFF and the three MCP sidecars on the
+  internal `sidecars` network). Hans is not host-published; the credential and
+  API remain on internal Docker networks. Higher owner-selected values are
+  preserved; Hans' explicit `0` sentinel (unlimited) is also preserved. In
+  trusted-header SSO mode Basic auth is disabled, so this higher floor is not
+  required and the configured rate limit is left unchanged.
+- **Explicit Hans user provisioning.** `sso.autoCreateUsers` is absent or
+  `false`; the seeder turns an existing `true` off and the check rejects any
+  non-false value. The BFF account store remains the provisioning authority.
+  During the rollback window to Hans 0.13, do not disable Hans users through
+  Hans' new v0.14 admin API: v0.13 does not enforce the `disabled` field.
 
 Then seed the MCP entries (dry run first). Export **only** the five MCP
 token variables out of `.env` — never source the whole file into your shell
@@ -391,8 +403,9 @@ manual `hans.json` edit or token rotation in `.env` instead of trusting the
 file by eye. Note `--check` is deliberately stricter than the seeder: extra
 role grants, any shared-folder entry (which seeding strips with a warning), an
 unset `allowNetwork` (Hans' open default), an explicit `true` without the
-`HANS_ALLOW_NETWORK=1` declaration, `limits.loginPerMinute` below 600 and any
-stdio server (which seeding preserves) count as drift here.
+`HANS_ALLOW_NETWORK=1` declaration, a nonzero `limits.loginPerMinute` below
+600, `sso.autoCreateUsers` other than false/unset and any stdio server (which
+seeding preserves) count as drift here.
 
 (The `sed` extraction is exact for the `openssl rand -hex 32` values step 1
 tells you to generate — hex only, no quoting or `$` to unescape.)
@@ -606,10 +619,12 @@ driver as before, with these differences:
   or OpenCode carry-over; the generated `OPENCHAT_PASSWORD` is read from the
   0600 `.env` on the host. Hand-written values with `$` still need doubling.
 - `seed-config.sh` (OpenCode `opencode.json`) is deprecated. `deploy.sh`
-  stops `hans` and runs `deploy/hans/seed-hans-mcp.py --check` against the
-  hans-data disk's `hans.json`, reading only the five MCP token lines out of
-  `.env`. The manual first-boot seeding in step 4 above still happens once,
-  by hand, before the driver's verification step.
+  stops `hans`, applies the idempotent `deploy/hans/seed-hans-mcp.py`
+  migration, then runs `--check` against the hans-data disk's `hans.json`,
+  reading only the five MCP token lines out of `.env`. If seeding or checking
+  fails, it restarts Hans from the current release without rebuilding. Manual
+  first-boot seeding in step 4 remains useful for initial setup, but is no
+  longer a prerequisite to upgrading an existing deployment.
 - `backup.sh` archives `.env` + hans-data + artifacts + workspace + memory +
   accounts; hans-data is `.env`-grade (0600, no secret in the manifest).
   `opencode-config` and `opencode-data` are dropped from the active backup.

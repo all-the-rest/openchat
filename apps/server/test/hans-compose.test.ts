@@ -87,6 +87,7 @@ describe("Hans overlay shape", () => {
     // the multi-network container name: only that route has the trusted source.
     expect(service("bff")).toMatch(/^ {6}HANS_URL: http:\/\/hans-sso:8787$/m)
     expect(service("bff")).toMatch(/^ {6}HANS_SSO_HEADER: \$\{HANS_SSO_HEADER:-\}$/m)
+    expect(service("bff")).toMatch(/^ {6}HANS_PASSWORD: \$\{HANS_PASSWORD:-\}$/m)
     expect(service("hans")).toMatch(/^ {6}hansedge:\n {8}aliases:\n {10}- hans-sso$/m)
     expect(service("hans")).not.toMatch(/^ {4}ports:/m)
     // Only the BFF and Hans join the trusted segment.

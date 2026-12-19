@@ -5,7 +5,7 @@ import type { AccountStore } from "./account-store"
 import { bodyCapForPath } from "./body-cap"
 import type { EnvConfig } from "./env"
 import { MAX_BODY_BYTES } from "./limits"
-import { GOOGLE_CALLBACK_PATH, LOGIN_PATH, checkAuthentication } from "./middleware"
+import { GOOGLE_CALLBACK_PATH, INVITE_ACCEPT_PATH, LOGIN_PATH, checkAuthentication } from "./middleware"
 import { serveModelFile } from "./models"
 import { pumpResponseBody } from "./pump"
 import { isPublicSharePath } from "./share-routes"
@@ -107,9 +107,9 @@ function decodedPathname(pathname: string): string {
   }
 }
 
-/** Whether the pre-buffer gate guards this decoded path (login + GET callback exempt). */
+/** Whether the pre-buffer gate guards this decoded path (public credential routes + GET callback exempt). */
 function isGatedApiPath(decoded: string): boolean {
-  return decoded !== LOGIN_PATH && (decoded === "/api" || decoded.startsWith("/api/"))
+  return decoded !== LOGIN_PATH && decoded !== INVITE_ACCEPT_PATH && (decoded === "/api" || decoded.startsWith("/api/"))
 }
 
 function respondJsonError(

@@ -24,6 +24,7 @@ import type {
   FormRequest,
   InboxEntry,
   InfoResponse,
+  InviteAcceptRequest,
   LoginResponse,
   Message,
   AgentInfo,
@@ -86,6 +87,14 @@ export const api = {
     return request<void>("/api/auth/logout", { method: "POST" })
   },
 
+  /** Public, one-time invite acceptance; the cookie is set by the BFF. */
+  acceptInvite(body: InviteAcceptRequest): Promise<LoginResponse> {
+    return request<LoginResponse>("/api/auth/invite/accept", {
+      method: "POST",
+      body: JSON.stringify(body),
+    })
+  },
+
   /** Destructive owner action (#109); a 207 carries the per-area outcome. */
   deleteAllData(): Promise<DeleteAllDataResponse> {
     const body = JSON.stringify({ confirm: DELETE_ALL_DATA_CONFIRM })
@@ -101,10 +110,7 @@ export const api = {
     return request<FallbackStatusResponse>("/api/fallback")
   },
 
-  /**
-   * VAPID public key for `pushManager.subscribe`. Empty means the host has no
-   * VAPID configuration; the settings page then explains push is unavailable.
-   */
+  /** VAPID key for `pushManager.subscribe`; empty means push is unavailable. */
   vapidPublicKey(): Promise<PushPublicKeyResponse> {
     return request<PushPublicKeyResponse>("/api/push/vapid-public-key")
   },
@@ -149,10 +155,7 @@ export const api = {
     return unwrapList<AgentInfo>(body, "agents")
   },
 
-  /**
-   * Mints a single-use Code-host entry URL. `next` is a path on the Code host;
-   * the BFF sanitises it and the Code host validates it again.
-   */
+  /** Single-use Code-host entry URL; `next` is validated on both sides. */
   codeTicket(next: string): Promise<CodeTicketResponse> {
     const params = new URLSearchParams({ next })
     return request<CodeTicketResponse>(`/api/code/ticket?${params.toString()}`)
@@ -209,10 +212,7 @@ export const api = {
     return request<ChatFilesResponse>(`${sessionPath(sessionID)}/files`)
   },
 
-  /**
-   * Same-origin URL for a chat file. The BFF answers with an attachment, so a
-   * plain link downloads the bytes without a script-built blob.
-   */
+  /** Same-origin chat-file URL; the BFF answers with an attachment. */
   chatFileDownloadUrl(sessionID: string, name: string): string {
     return `${sessionPath(sessionID)}/files/${encodeURIComponent(name)}`
   },

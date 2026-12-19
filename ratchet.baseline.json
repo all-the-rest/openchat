@@ -8,7 +8,7 @@
       "value": 0
     },
     "test-count": {
-      "value": 3997,
+      "value": 4025,
       "reason": "Test count grew with #185 Hans Basic-auth rate-limit coverage; baseline follows the current suite."
     },
     "ui-review-blockers": {

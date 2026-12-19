@@ -293,6 +293,16 @@ msgid "worktrees.create.exists"
 msgstr "Für diesen Branch existiert bereits ein Worktree."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.acceptTitle"
+msgstr "Einladung annehmen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.unavailable"
+msgstr "Die Kontoeinrichtung ist vorübergehend nicht verfügbar. Bitte später erneut versuchen."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.google.account"
 msgstr "Konto: {account}"
@@ -903,6 +913,11 @@ msgid "settings.backToSettings"
 msgstr "Zurück zu den Einstellungen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.backToLogin"
+msgstr "Zurück zur Anmeldung"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeleteReminder"
 msgstr "Sichere zuerst, was du behalten möchtest: lade den Memory-Export herunter und speichere Artefakte einzeln in der Bibliothek."
@@ -1348,6 +1363,11 @@ msgid "notifications.description"
 msgstr "Wähle, welche abgeschlossenen Ereignisse dieses Gerät erreichen."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.acceptDescription"
+msgstr "Wähle deine E-Mail-Adresse und ein Passwort, um dieser Installation beizutreten."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.filter.clear"
 msgstr "Filter zurücksetzen"
@@ -1728,11 +1748,6 @@ msgid "companion.profile.conversation"
 msgstr "Unterhaltung: {name}"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/share.ts
-msgid "share.copied"
-msgstr "Kopiert"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.draftCopied"
 msgstr "Kopiert"
@@ -1743,19 +1758,24 @@ msgid "document.emailCopied"
 msgstr "Kopiert"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.copied"
+msgstr "Kopiert"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/render.ts
 msgid "render.copied"
+msgstr "Kopiert"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.copied"
 msgstr "Kopiert"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.copied"
 msgstr "In die Zwischenablage kopiert"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/share.ts
-msgid "share.copy"
-msgstr "Kopieren"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -1765,6 +1785,16 @@ msgstr "Kopieren"
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "document.emailCopy"
+msgstr "Kopieren"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.copy"
+msgstr "Kopieren"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.copy"
 msgstr "Kopieren"
 
 #. js-lingui-explicit-id
@@ -1783,9 +1813,19 @@ msgid "document.emailCopyFailed"
 msgstr "Kopieren fehlgeschlagen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.copyFailed"
+msgstr "Kopieren fehlgeschlagen. Link fokussieren, um ihn auszuwählen, und dann manuell kopieren."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.copyMessage"
 msgstr "Nachricht kopieren"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.revealNotice"
+msgstr "Kopiere diesen Link jetzt. Er wird nur einmal angezeigt. Eine weitere Einladung ersetzt diesen angezeigten Link; die vorherige Einladung bleibt bis zum Ablauf gültig."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -1813,14 +1853,34 @@ msgid "companion.pets.createSeed"
 msgstr "Erstelle ein neues Haustier für mich. Frag mich, wie es aussehen soll, erzeuge dann das Sprite-Sheet und sage mir, wo ich es finde."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.createDescription"
+msgstr "Erstelle einen einmaligen Link, mit dem jemand als Benutzer dieser Installation beitreten kann."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/share.ts
 msgid "share.create"
 msgstr "Freigabe-Link erstellen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.accept"
+msgstr "Konto erstellen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.createAnother"
+msgstr "Weitere Einladung erstellen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
 msgid "companion.create.submit"
 msgstr "Begleiter erstellen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.create"
+msgstr "Einladung erstellen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -1843,8 +1903,18 @@ msgid "memory.col.created"
 msgstr "Erstellt"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.accepting"
+msgstr "Konto wird erstellt…"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
 msgid "companion.create.submitting"
+msgstr "Wird erstellt…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.creating"
 msgstr "Wird erstellt…"
 
 #. js-lingui-explicit-id
@@ -2496,6 +2566,11 @@ msgstr "Dauer {duration}"
 #: src/i18n/messages/chat.ts
 msgid "auth.emailLabel"
 msgstr "E-Mail-Adresse"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.emailLabel"
+msgstr "E-Mail"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -3153,6 +3228,16 @@ msgid "language.label"
 msgstr "Sprache der Oberfläche"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.revealTitle"
+msgstr "Einladungslink"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.createTitle"
+msgstr "Benutzer einladen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.missingBody"
 msgstr "Es wurde möglicherweise gelöscht. Die Liste zeigt, was noch gespeichert ist."
@@ -3373,11 +3458,6 @@ msgid "worktrees.loading"
 msgstr "Worktrees werden geladen…"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/share.ts
-msgid "share.loading"
-msgstr "Wird geladen…"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/code.ts
 msgid "code.state.loading"
 msgstr "Wird geladen…"
@@ -3385,6 +3465,11 @@ msgstr "Wird geladen…"
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.loading"
+msgstr "Wird geladen…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.loading"
 msgstr "Wird geladen…"
 
 #. js-lingui-explicit-id
@@ -4258,6 +4343,11 @@ msgid "auth.passwordPlaceholder"
 msgstr "Passwort"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.passwordLabel"
+msgstr "Passwort"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.context.body"
 msgstr "Vergangene Chats lassen sich wieder nachschlagen, sind aber Kontext und kein gespeichertes Gedächtnis. Sie werden nicht in die Fakten unten kopiert."
@@ -4893,11 +4983,6 @@ msgid "chat.resume"
 msgstr "Chat fortsetzen"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/share.ts
-msgid "share.retry"
-msgstr "Erneut versuchen"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/accounts.ts
 msgid "accounts.retry"
 msgstr "Erneut versuchen"
@@ -4975,6 +5060,11 @@ msgstr "Erneut versuchen"
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.fallbackRetry"
+msgstr "Erneut versuchen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.retry"
 msgstr "Erneut versuchen"
 
 #. js-lingui-explicit-id
@@ -5943,6 +6033,11 @@ msgid "dictation.download.body"
 msgstr "Das {size} große Modell läuft nur auf diesem Gerät. Audio verlässt es nie."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.failed"
+msgstr "Das Konto konnte nicht erstellt werden."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.error.failed"
 msgstr "Die Aktion ist fehlgeschlagen."
@@ -6331,6 +6426,11 @@ msgstr "Die Anweisungen konnten nicht geladen werden."
 #: src/i18n/messages/settings.ts
 msgid "settings.instructionsFailed"
 msgstr "Die Anweisungen konnten nicht gespeichert werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.createFailed"
+msgstr "Die Einladung konnte nicht erstellt werden."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/share.ts
@@ -6793,6 +6893,16 @@ msgid "notifications.notConfigured"
 msgstr "Für diesen Host sind keine Push-Benachrichtigungen konfiguriert. Bitte die Betreiber, VAPID-Schlüssel einzurichten."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.invalid"
+msgstr "Diese Einladung ist ungültig, abgelaufen oder wurde bereits verwendet."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.missingToken"
+msgstr "Dieser Einladungslink ist unvollständig."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/share.ts
 msgid "share.expiresNote"
 msgstr "Dieser Link läuft am {date} ab."
@@ -6956,6 +7066,11 @@ msgstr "Token-Nutzung"
 #: src/i18n/messages/chat.ts
 msgid "usage.notReported"
 msgstr "Für diesen Chat wurde keine Token-Nutzung gemeldet."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.rateLimited"
+msgstr "Zu viele Versuche. Bitte später erneut versuchen."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -7193,6 +7308,11 @@ msgid "usage.trigger"
 msgstr "Token"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.passwordTooShort"
+msgstr "Bitte ein Passwort mit mindestens 8 Zeichen verwenden."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.add.privateNetworkHint"
 msgstr "Verwende nur eine interne Adresse oder einen Tunnel. MCP-Server niemals öffentlich im Internet bereitstellen."
@@ -7206,6 +7326,11 @@ msgstr "Als Standard-Agent auf diesem Browser verwenden"
 #: src/i18n/messages/settings.ts
 msgid "settings.modelsUseDefault"
 msgstr "Als Standard für neue Chats auf diesem Browser verwenden"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.passwordHint"
+msgstr "Mindestens 8 Zeichen verwenden."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -7413,13 +7538,13 @@ msgid "auth.invalidCredentials"
 msgstr "E-Mail-Adresse oder Passwort falsch. Versuch es erneut."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/share.ts
-msgid "share.roleUser"
+#: src/i18n/messages/accounts.ts
+msgid "accounts.you"
 msgstr "Du"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/accounts.ts
-msgid "accounts.you"
+#: src/i18n/messages/share.ts
+msgid "share.roleUser"
 msgstr "Du"
 
 #. js-lingui-explicit-id

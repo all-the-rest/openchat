@@ -1,4 +1,9 @@
-import type { AccountListResponse, AccountRole, AccountUpdateResponse } from "@openchat/contracts"
+import type {
+  AccountListResponse,
+  AccountRole,
+  AccountUpdateResponse,
+  InviteCreateResponse,
+} from "@openchat/contracts"
 
 /** The shared JSON transport from `client.ts`; injected like the other splits. */
 type Request = <T>(path: string, init?: RequestInit) => Promise<T>
@@ -27,6 +32,17 @@ export function accountEndpoints(request: Request) {
       return request<AccountUpdateResponse>(`${accountPath(id)}/disabled`, {
         method: "PATCH",
         body: JSON.stringify({ disabled }),
+      })
+    },
+
+    /**
+     * Mints a one-time invite. The raw token exists only in this response; the
+     * caller must show it to the admin immediately and never store it.
+     */
+    createInvite(): Promise<InviteCreateResponse> {
+      return request<InviteCreateResponse>("/api/accounts/invites", {
+        method: "POST",
+        body: "{}",
       })
     },
   }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { loadEnv } from "../src/env"
+import { loadHansEnv } from "../src/env-hans"
 
 const CREDENTIALS = { OPENCHAT_PASSWORD: "dev-password" }
 
@@ -82,6 +83,42 @@ describe("Hans backend env", () => {
         warn: () => {},
       }),
     ).toThrow(/HANS_PASSWORD must be set/)
+  })
+
+  it("allows passwordless production Hans config when the trusted identity header is enabled", () => {
+    const warnings: string[] = []
+    const config = loadHansEnv(
+      {
+        ...CREDENTIALS,
+        NODE_ENV: "production",
+        BACKEND_MODE: "hans",
+        HANS_SSO_HEADER: "X-OpenChat-User",
+      },
+      {
+        backendMode: "hans",
+        authMode: "session",
+        production: true,
+        warn: (message) => warnings.push(message),
+      },
+    )
+    expect(config.HANS_PASSWORD).toBe("")
+    expect(config.HANS_SSO_HEADER).toBe("X-OpenChat-User")
+    expect(warnings).toEqual([])
+  })
+
+  it("fails closed when trusted-header SSO is paired with Basic account mode", () => {
+    expect(() =>
+      loadEnv({
+        source: {
+          ...CREDENTIALS,
+          BACKEND_MODE: "hans",
+          AUTH_MODE: "basic",
+          HANS_SSO_HEADER: "X-OpenChat-User",
+          HANS_PASSWORD: "service-password",
+        },
+        warn: () => undefined,
+      }),
+    ).toThrow(/HANS_SSO_HEADER requires AUTH_MODE=session/)
   })
 
   it("fails the boot for a malformed or credential-bearing HANS_URL", () => {

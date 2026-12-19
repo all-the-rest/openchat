@@ -221,8 +221,10 @@ describe("deploy script", { timeout: 60_000 }, () => {
     for (const step of ["rsync", "mount-disks.sh", "env-bootstrap.sh", "seed-hans-mcp.py", "swap.sh", "caddy.sh"]) {
       expect(result.stdout, `dry run must show ${step}`).toContain(step)
     }
-    expect(result.stdout).toContain("== Hans MCP seed verification (hans stopped)")
+    expect(result.stdout).toContain("== Hans MCP config migration and verification (hans stopped)")
     expect(result.stdout).toContain("--check")
+    expect(result.stdout).toContain("restarting the current release")
+    expect(result.stdout).toContain("--no-build")
     // The token values must be exported into the remote python process; shell
     // variables assigned without `export` never reach `os.environ`.
     for (const key of [

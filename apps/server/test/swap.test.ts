@@ -199,7 +199,7 @@ describe.skipIf(IS_WINDOWS)("deploy/swap.sh", { timeout: 20_000 }, () => {
 
     const calls = dockerCalls(test.log)
     expect(calls.at(-1)).toContain("releases/r1/compose.yaml")
-    expect(calls.at(-1)).toContain("up -d --wait")
+    expect(calls.at(-1)).toContain("up -d --no-build --wait")
   })
 
   it("rolls back when compose refuses to start the candidate", () => {
@@ -233,7 +233,7 @@ describe.skipIf(IS_WINDOWS)("deploy/swap.sh", { timeout: 20_000 }, () => {
     const rollback = calls.at(-1)
     expect(rollback).toMatch(/^OPENCHAT_TAG=1\.0\.0 /)
     expect(rollback).toContain("releases/r1/compose.yaml")
-    expect(rollback).toContain("up -d --wait")
+    expect(rollback).toContain("up -d --no-build --wait")
     expect(rollback).toContain("--remove-orphans")
   })
 
