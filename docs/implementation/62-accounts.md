@@ -119,6 +119,24 @@ It never consults the account store, so disabling an account has no effect on
 Basic-mode logins; remove the environment credential or disable it at the edge
 instead.
 
+## Administration API
+
+`auth-routes.ts` also owns the account administration surface:
+
+- `GET /api/accounts` (admin or super-admin) lists `{ id, email, role,
+  disabledAt, createdAt }`; the password digest and the session epoch are
+  never returned.
+- `PATCH /api/accounts/:id/role` `{ role }` (super-admin only) assigns a role;
+  the last super-admin can never be demoted.
+- `PATCH /api/accounts/:id/disabled` `{ disabled }` disables or re-enables an
+  account. A disabled account's cookies are rejected on the next request, and
+  its login answers the same `401` as a wrong password. An `admin` may only
+  change regular `user` accounts; a `super-admin` may change everyone else.
+  Nobody may change their own account, and the last enabled super-admin can
+  never be disabled.
+- There is no invite or account-creation route yet: accounts still come from
+  the bootstrap or the store API.
+
 ## Legacy principal migration
 
 Before accounts, stores keyed rows by `OPENCHAT_USER` ("owner"). On the first

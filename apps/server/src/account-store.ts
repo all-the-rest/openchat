@@ -114,6 +114,8 @@ export interface AccountStore {
   setRole(id: string, role: AccountRole): AccountUser | undefined
   /** Sets `disabledAt` and bumps the epoch once; a second call is a no-op. */
   disable(id: string): AccountUser | undefined
+  /** Clears `disabledAt`; an already-enabled account is returned unchanged. */
+  enable(id: string): AccountUser | undefined
   createInvite(input: { createdBy: string; ttlSeconds?: number }): CreatedInvite
   invites(): AccountInvite[]
   /** Marks the invite used and creates its account in one atomic write. */
@@ -248,6 +250,15 @@ export function createAccountStore(options: AccountStoreOptions): AccountStore {
         sessionEpoch: user.sessionEpoch + 1,
         updatedAt: timestamp,
       }))
+    },
+    enable: (id) => {
+      const found = state.users.find((row) => row.id === id)
+      if (!found) return undefined
+      if (!found.disabledAt) return copyUser(found)
+      return updateUser(id, (user) => {
+        const { disabledAt: _disabledAt, ...rest } = user
+        return { ...rest, updatedAt: now().toISOString() }
+      })
     },
     createInvite: (input) => {
       const token = randomBytes(INVITE_TOKEN_BYTES).toString("base64url")
