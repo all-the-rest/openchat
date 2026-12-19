@@ -117,16 +117,23 @@ which area failed; the response is the honest source for that.
 ## Ownership note (#94)
 
 The route accepts any authenticated account and scopes per-user stores to that
-principal. Slice B (accounts and login sessions) is implemented: session mode
-authenticates as the account id, Basic mode as `OPENCHAT_USER`, and the
-one-time principal merge means one human may own rows under several keys. The
-blast radius follows that: a merged row is deleted under every key of the
-family (the target and its legacy keys), which is exactly the rollback copy, so
-a later Basic-mode boot finds the data gone too. Other accounts' rows are never
-touched. Role-gating the route (owner or super-admin only) is still pending in
-slice C; today every authenticated account may call it for its own data.
-Sessions, artifacts, chat files and memory are still global stores, so
-deleting them affects the whole deployment, not one account.
+principal. Session mode authenticates as the account id, Basic mode as
+`OPENCHAT_USER`, and the one-time principal merge means one human may own rows
+under several keys. The blast radius follows that: a merged row is deleted
+under every key of the family (the target and its legacy keys), which is
+exactly the rollback copy, so a later Basic-mode boot finds the data gone too.
+Other accounts' rows are never touched.
+
+Since slice D the cascade itself is role-aware. A super-admin (and Basic mode,
+which has one owner credential and no account) runs the full cascade,
+including the deployment-wide artifacts and memory stores. A regular account
+deletes only its own rows: sessions as the host scopes them, the chat-file
+directories of those sessions, push subscriptions and preferences, Companion
+records and pets. Artifacts and memory have no per-user attribution yet (that
+lands with #74C and slice F), so they are reported in the response's `skipped`
+list instead of being cleared - a member's delete-all can never destroy
+another account's data. The UI shows the skipped areas with the administrator
+as their owner.
 
 ## Files and tests
 

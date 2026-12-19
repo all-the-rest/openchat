@@ -47,6 +47,8 @@ function fixture(): Fixture {
   stub(bin, "mountpoint", MOUNTPOINT_STUB)
   stub(bin, "chown", CHOWN_STUB)
   stub(bin, "truncate", TRUNCATE_STUB)
+  // The space check must not depend on the host's free disk.
+  stub(bin, "df", "echo 'Filesystem 1024-blocks Used Available Capacity Mounted on'\necho 'fake 1073741824 1 1073741823 1% /'")
   const log = join(root, "disk.log")
   writeFileSync(log, "")
   return { stack, log, env: { PATH: `${bin}:${process.env.PATH ?? ""}`, DISK_LOG: log } }

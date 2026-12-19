@@ -184,6 +184,7 @@ describe("POST /api/data/delete", () => {
         artifacts: 1, memory: true, push: 1,
       },
       failed: [],
+      skipped: [],
     })
     expect(await ctx.server.backend.listSessions()).toEqual([])
     expect(ctx.companionStore.list(ctx.principal)).toEqual([])
@@ -232,6 +233,32 @@ describe("POST /api/data/delete", () => {
     expect(body.ok).toBe(false)
     expect(body.failed).toEqual(["pets"])
     expect(body.deleted).toMatchObject({ sessions: 2, companions: 1, pets: 0 })
+  })
+
+  it("leaves deployment-wide artifacts and memory to the administrator", async () => {
+    const ctx = await setup()
+    await seedData(ctx)
+    ctx.server.accounts.createUser({
+      email: "member@example.com",
+      passwordHash: TEST_PASSWORD_HASH,
+      role: "user",
+    })
+    const memberCookie = await login(ctx.server, "secret-password", "member@example.com")
+
+    const response = await deletion(ctx.server, memberCookie, { confirm: "DELETE" })
+    expect(response.status).toBe(200)
+    const body = await json<DeleteAllDataResponse>(response)
+    expect(body).toMatchObject({
+      ok: false,
+      partial: false,
+      failed: [],
+      skipped: ["artifacts", "memory"],
+      deleted: { artifacts: 0, memory: false },
+    })
+    // The shared stores still hold the data; the member's own rows went.
+    expect(createMemoryStore({ dir: ctx.memoryDir }).facts()).not.toEqual([])
+    expect(await new ArtifactStore({ dir: ctx.artifactsDir }).listAll()).not.toEqual([])
+    expect(ctx.pushStore.list(ctx.principal)).toHaveLength(1)
   })
 
   it("never deletes another user's pets, companion records, subscriptions or preferences", async () => {

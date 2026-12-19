@@ -52,6 +52,11 @@ export const dataDeletion = {
     message:
       "Some areas could not be deleted: {areas}. The rest was deleted; retry after the cause is resolved.",
   }),
+  "settings.dataDeleteSkipped": msg({
+    id: "settings.dataDeleteSkipped",
+    message:
+      "Your own data was deleted. Deployment-wide areas were left for the administrator: {areas}.",
+  }),
   "settings.dataDeleteFailed": msg({
     id: "settings.dataDeleteFailed",
     message: "Deletion could not be completed. Your instance is still usable; you can retry.",

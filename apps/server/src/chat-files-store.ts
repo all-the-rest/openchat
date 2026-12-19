@@ -207,12 +207,15 @@ export class ChatFilesStore {
   /**
    * Delete-all (#109): remove every session's directory (files plus
    * `index.json`) under `chats/`, keeping the bookkeeping directories above.
+   * With `only` (#94, slice D) exactly those sessions are removed, so a
+   * per-user cascade never touches another account's chats.
    * Each candidate is resolved and checked to be a real directory directly
    * inside the chats root before removal, so a symlink or an escaping path can
    * never turn this into a write outside the workspace. Stops on the first
    * failure and reports what was already removed.
    */
-  async deleteAll(): Promise<ChatFilesDeleteAllResult> {
+  async deleteAll(only?: Iterable<string>): Promise<ChatFilesDeleteAllResult> {
+    const keep = only === undefined ? undefined : new Set(only)
     return this.run(async (): Promise<ChatFilesDeleteAllResult> => {
       let rootReal: string
       let entries: Dirent[]
@@ -226,6 +229,7 @@ export class ChatFilesStore {
       for (const entry of entries) {
         if (!entry.isDirectory() || !isSafeSessionID(entry.name)) continue
         if ((CHAT_BOOKKEEPING_DIRS as readonly string[]).includes(entry.name)) continue
+        if (keep !== undefined && !keep.has(entry.name)) continue
         const candidate = join(rootReal, entry.name)
         try {
           const stat = await lstat(candidate)

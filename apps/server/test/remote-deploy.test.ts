@@ -1,8 +1,6 @@
 import { spawnSync } from "node:child_process"
 import {
-  chmodSync,
   existsSync,
-  mkdirSync,
   mkdtempSync,
   readFileSync,
   readdirSync,
@@ -337,43 +335,6 @@ describe("env bootstrap", { timeout: 60_000 }, () => {
       bash([join(ROOT, "deploy", "remote", "env-bootstrap.sh"), "--stack-dir", stack, "--domain", "example.test"]).status,
     ).toBe(0)
     expect(readFileSync(file, "utf8")).toBe(before)
-  })
-})
-
-describe("size-capped disks", { timeout: 60_000 }, () => {
-  it("prints the 2/4/1/2 GiB plan, the temp images and the ownership step", () => {
-    const stack = temp("openchat-disks-")
-    const result = bash([DISKS, "--stack-dir", stack, "--dry-run"])
-    expect(result.status, result.stderr).toBe(0)
-    expect(result.stdout).toContain("would: truncate -s 2G") // artifacts + hans-data
-    expect(result.stdout).toContain("would: truncate -s 4G") // workspace
-    expect(result.stdout).toContain("would: truncate -s 1G") // memory
-    expect(result.stdout).toContain("artifacts.img.tmp")
-    expect(result.stdout).toContain("memory.img.tmp")
-    expect(result.stdout).toContain("hans-data.img.tmp")
-    expect(result.stdout).toContain("would: mkfs.ext4 -F -q")
-    expect(result.stdout).toContain("would: chown 1000:1000")
-    expect(result.stdout).toContain("would: chmod 700")
-    expect(result.stdout).toContain(".openchat-disk")
-    // No dind or opencode-data image on the Hans first-deploy path.
-    expect(result.stdout).not.toContain("dind.img")
-    expect(result.stdout).not.toContain("opencode-data.img")
-    expect(existsSync(join(stack, "disks", "artifacts.img"))).toBe(false)
-    expect(existsSync(join(stack, "disks", "artifacts.img.tmp"))).toBe(false)
-    expect(result.stdout).toContain("10.0 GiB reserve")
-  })
-
-  it("reads the recorded layout on a later run and refuses a busy unmount", () => {
-    const stack = temp("openchat-disks-")
-    mkdirSync(join(stack, "disks"), { recursive: true })
-    writeFileSync(join(stack, "disks", "layout"), "artifacts=3G\nworkspace=4G\nmemory=1G\nhans-data=2G\nreserve=10G\n")
-    const result = bash([DISKS, "--stack-dir", stack, "--dry-run"])
-    expect(result.status, result.stderr).toBe(0)
-    expect(result.stdout).toContain("would: truncate -s 3G")
-
-    const script = readFileSync(DISKS, "utf8")
-    expect(script).toContain("compose_running")
-    expect(script).toContain("stop it before --umount")
   })
 })
 

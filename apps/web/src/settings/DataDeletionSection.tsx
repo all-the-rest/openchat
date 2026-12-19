@@ -32,14 +32,17 @@ export function DataDeletionSection() {
   const [value, setValue] = useState("")
   const [phase, setPhase] = useState<Phase>("idle")
   const [failed, setFailed] = useState<DeleteAllDataArea[]>([])
+  const [skipped, setSkipped] = useState<DeleteAllDataArea[]>([])
   const pending = phase === "pending"
 
   const run = async () => {
     if (pending || value !== DELETE_ALL_DATA_CONFIRM) return
     setPhase("pending")
     setFailed([])
+    setSkipped([])
     try {
       const response = await api.deleteAllData()
+      setSkipped(response.skipped ?? [])
       if (response.ok && !response.partial) {
         setPhase("success")
       } else {
@@ -54,6 +57,9 @@ export function DataDeletionSection() {
   const areaNames = failed
     .map((area) => t(AREA_LABELS[area] ?? "settings.dataDeleteUnknownArea"))
     .join(", ")
+  const skippedNames = skipped
+    .map((area) => t(AREA_LABELS[area] ?? "settings.dataDeleteUnknownArea"))
+    .join(", ")
 
   const message =
     phase === "pending"
@@ -61,7 +67,9 @@ export function DataDeletionSection() {
       : phase === "success"
         ? t("settings.dataDeleteSuccess")
         : phase === "partial"
-          ? t("settings.dataDeletePartial", { areas: areaNames })
+          ? failed.length > 0
+            ? t("settings.dataDeletePartial", { areas: areaNames })
+            : t("settings.dataDeleteSkipped", { areas: skippedNames })
           : phase === "error"
             ? t("settings.dataDeleteFailed")
             : ""
