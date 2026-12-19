@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react"
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
 import { messageText, type Message } from "@openchat/contracts"
 import { api } from "../api/client"
@@ -56,13 +56,15 @@ export interface ChatPageProps {
   sessionID?: string
   /** `companion` suppresses the host session menu; CompanionProfile owns it. */
   sessionActions?: "session" | "companion"
+  /** Replaces the whole header content (the Companion header cluster, #69). */
+  header?: ReactNode
 }
 
 /**
  * The URL stays `/agent/:companionId` while the reused chat works on the
  * Companion's long-lived session. All chat logic reads `sessionId` below.
  */
-export function ChatPage({ sessionID, sessionActions = "session" }: ChatPageProps = {}) {
+export function ChatPage({ sessionID, sessionActions = "session", header }: ChatPageProps = {}) {
   const t = useT()
   const wide = useMediaQuery(WIDE_QUERY)
   const roomy = useMediaQuery(ROOMY_QUERY)
@@ -269,71 +271,75 @@ export function ChatPage({ sessionID, sessionActions = "session" }: ChatPageProp
     <div className="flex min-h-0 flex-1">
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="flex min-h-[52px] shrink-0 items-center gap-3 border-b border-subtle bg-app ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))]">
-          <div className="min-w-0 flex-1">
-            {branchParent ? (
-              <Link
-                to={`/c/${branchParent.id}`}
-                data-testid="branch-parent-link"
-                className="flex min-w-0 items-center gap-1 text-xs text-muted hover:text-base-content"
-              >
-                <ChevronDownIcon className="size-3 shrink-0 rotate-90" />
-                <span className="truncate">
-                  {t("session.branchOf", {
-                    title: branchParent.title || t("session.untitled"),
-                  })}
-                </span>
-              </Link>
-            ) : parent ? (
-              <Link
-                to={`/c/${parent.id}`}
-                data-testid="parent-link"
-                className="flex min-w-0 items-center gap-1 text-xs text-muted hover:text-base-content"
-              >
-                <ChevronDownIcon className="size-3 shrink-0 rotate-90" />
-                <span className="truncate">
-                  {t("session.backToParent", {
-                    title: parent.title || t("session.untitled"),
-                  })}
-                </span>
-              </Link>
-            ) : null}
-            <h1
-              ref={headingRef}
-              tabIndex={-1}
-              className="truncate text-lg font-semibold outline-none"
-            >
-              {title}
-              {session?.paused ? <PausedBadge /> : null}
-            </h1>
-          </div>
-          {wide && !squeezedByRail ? secondaryControls : <ChatHeaderActions>{secondaryControls}</ChatHeaderActions>}
-          <Suspense fallback={null}>
-            <SessionSidePanelToggle panel={sidePanel} />
-          </Suspense>
-          {sessionActions === "session" ? (
-            <ChatMenuSlot
-              title={title}
-              created={session?.created}
-              messages={chat.messages}
-              onCompact={() => void chat.compactNow()}
-              compactDisabled={chat.running || chat.streaming}
-              onRename={renameChat}
-              onDelete={deleteChat}
-              pinned={session?.pinned ?? false}
-              pinSupported={surface?.serverMode !== "live"}
-              archived={session?.archived ?? false}
-              paused={session?.paused ?? false}
-              pauseSupported={surface?.serverMode !== "live" && !pauseWithdrawn}
-              pauseRetryAfter={pauseRetryAfter}
-              onSetPaused={applyPaused}
-              onSetPinned={setPinned}
-              onArchive={archiveChat}
-              onUnarchive={unarchiveChat}
-            />
-          ) : null}
-          <Suspense fallback={null}>
-            <SubagentStatus state={subagents} sessions={sessions} />
-          </Suspense>
+          {header ?? (
+            <>
+              <div className="min-w-0 flex-1">
+                {branchParent ? (
+                  <Link
+                    to={`/c/${branchParent.id}`}
+                    data-testid="branch-parent-link"
+                    className="flex min-w-0 items-center gap-1 text-xs text-muted hover:text-base-content"
+                  >
+                    <ChevronDownIcon className="size-3 shrink-0 rotate-90" />
+                    <span className="truncate">
+                      {t("session.branchOf", {
+                        title: branchParent.title || t("session.untitled"),
+                      })}
+                    </span>
+                  </Link>
+                ) : parent ? (
+                  <Link
+                    to={`/c/${parent.id}`}
+                    data-testid="parent-link"
+                    className="flex min-w-0 items-center gap-1 text-xs text-muted hover:text-base-content"
+                  >
+                    <ChevronDownIcon className="size-3 shrink-0 rotate-90" />
+                    <span className="truncate">
+                      {t("session.backToParent", {
+                        title: parent.title || t("session.untitled"),
+                      })}
+                    </span>
+                  </Link>
+                ) : null}
+                <h1
+                  ref={headingRef}
+                  tabIndex={-1}
+                  className="truncate text-lg font-semibold outline-none"
+                >
+                  {title}
+                  {session?.paused ? <PausedBadge /> : null}
+                </h1>
+              </div>
+              {wide && !squeezedByRail ? secondaryControls : <ChatHeaderActions>{secondaryControls}</ChatHeaderActions>}
+              <Suspense fallback={null}>
+                <SessionSidePanelToggle panel={sidePanel} />
+              </Suspense>
+              {sessionActions === "session" ? (
+                <ChatMenuSlot
+                  title={title}
+                  created={session?.created}
+                  messages={chat.messages}
+                  onCompact={() => void chat.compactNow()}
+                  compactDisabled={chat.running || chat.streaming}
+                  onRename={renameChat}
+                  onDelete={deleteChat}
+                  pinned={session?.pinned ?? false}
+                  pinSupported={surface?.serverMode !== "live"}
+                  archived={session?.archived ?? false}
+                  paused={session?.paused ?? false}
+                  pauseSupported={surface?.serverMode !== "live" && !pauseWithdrawn}
+                  pauseRetryAfter={pauseRetryAfter}
+                  onSetPaused={applyPaused}
+                  onSetPinned={setPinned}
+                  onArchive={archiveChat}
+                  onUnarchive={unarchiveChat}
+                />
+              ) : null}
+              <Suspense fallback={null}>
+                <SubagentStatus state={subagents} sessions={sessions} />
+              </Suspense>
+            </>
+          )}
         </header>
 
         <Suspense fallback={null}>

@@ -62,6 +62,7 @@ export function CompanionEntry({ onNavigate }: { onNavigate?: () => void }) {
               <button
                 type="button"
                 data-testid="companion-profile-trigger"
+                data-companion-profile-trigger=""
                 aria-label={t("companion.entry.profile", { name: companion.displayName })}
                 aria-expanded={profileID === companion.id}
                 aria-controls={profileID === companion.id ? panelID : undefined}

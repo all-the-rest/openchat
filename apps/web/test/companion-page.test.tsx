@@ -1,6 +1,7 @@
 import type { Companion } from "@openchat/contracts"
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import type { ReactNode } from "react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { CompanionPage } from "../src/companion/CompanionPage"
@@ -13,7 +14,7 @@ const harness = vi.hoisted(() => ({
     failed: false,
     reload: vi.fn(),
   },
-  chatProps: [] as Array<{ sessionID?: string; sessionActions?: string }>,
+  chatProps: [] as Array<{ sessionID?: string; sessionActions?: string; header?: ReactNode }>,
 }))
 
 vi.mock("../src/companion/useCompanions", () => ({
@@ -21,7 +22,7 @@ vi.mock("../src/companion/useCompanions", () => ({
 }))
 
 vi.mock("../src/pages/ChatPage", () => ({
-  ChatPage: (props: { sessionID?: string; sessionActions?: string }) => {
+  ChatPage: (props: { sessionID?: string; sessionActions?: string; header?: ReactNode }) => {
     harness.chatProps.push(props)
     return <div data-testid="chat-for">{props.sessionID}</div>
   },
@@ -74,6 +75,8 @@ describe("companion conversation route", () => {
 
     expect(screen.getByTestId("chat-for")).toHaveTextContent("ses_long_lived")
     expect(harness.chatProps[0]?.sessionActions).toBe("companion")
+    // The Companion header cluster replaces the generic header content.
+    expect(harness.chatProps[0]?.header).toBeTruthy()
     expect(screen.queryByText("companion chat")).toBeNull()
   })
 

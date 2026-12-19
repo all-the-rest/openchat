@@ -123,6 +123,11 @@ msgid "files.deleteBody"
 msgstr "{name} will be removed from this chat. This cannot be undone."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.header.browser"
+msgstr "{name}'s browser"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.action.connectDone"
 msgstr "{server} connected."
@@ -336,6 +341,11 @@ msgstr "Active"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.title"
 msgstr "Activity"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.header.activityUnavailable"
+msgstr "Activity is not available yet: the activity drawer is a later wave."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -958,6 +968,16 @@ msgid "apps.google.scope.calendarList"
 msgstr "Calendar: read the calendar list"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.header.call"
+msgstr "Call Companion"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.header.callUnavailable"
+msgstr "Calling is not available yet: the host offers no call backend."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.remove.cancel"
 msgstr "Cancel"
@@ -1126,6 +1146,11 @@ msgstr "Change pet"
 #: src/i18n/messages/apps.ts
 msgid "apps.tools.changed"
 msgstr "Changed"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.header.channelUnavailable"
+msgstr "Channel contact is not available in this version."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
@@ -1409,6 +1434,16 @@ msgstr "Companion"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
+msgid "companion.header.menuLabel"
+msgstr "Companion actions"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.header.activity"
+msgstr "Companion activity"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
 msgid "companion.create.limitReached"
 msgstr "Companion limit reached. Remove one before creating another."
 
@@ -1611,6 +1646,11 @@ msgstr "Connection method"
 #: src/i18n/messages/settings.ts
 msgid "settings.navConnectors"
 msgstr "Connectors"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.header.channel"
+msgstr "Contact through a channel"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -1831,6 +1871,11 @@ msgstr "Custom rules are not available on this host."
 #: src/i18n/messages/approvals.ts
 msgid "approvals.rulesLink"
 msgstr "Custom rules live in Settings."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.customise.title"
+msgstr "Customise companion"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -3413,6 +3458,11 @@ msgid "settings.modelsDescription"
 msgstr "Models reported by the host. Provider credentials are configured on the host and never shown here."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.header.more"
+msgstr "More Companion actions"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.search.truncated"
 msgstr "More matching facts exist than are shown; narrow the filters or use a more specific search."
@@ -3926,6 +3976,11 @@ msgstr "Open command palette"
 #: src/i18n/messages/companion.ts
 msgid "companion.entry.label"
 msgstr "Open Companion"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.header.profile"
+msgstr "Open Companion profile"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -5836,6 +5891,11 @@ msgstr "The assistant has not saved a sheet yet."
 #: src/i18n/messages/chat.ts
 msgid "chat.branchFailed"
 msgstr "The branch could not be created."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.header.browserUnavailable"
+msgstr "The browser view is not available yet: the host offers no browser pane."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts

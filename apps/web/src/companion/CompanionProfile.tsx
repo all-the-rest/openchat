@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { useLocation, useNavigate } from "react-router-dom"
 import { useSessions } from "../chat/sessions"
-import { CloseIcon } from "../components/icons"
+import { CloseIcon, GlobeIcon, MessageIcon, PencilIcon, PhoneIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
 import { CompanionPetSprite } from "./CompanionPetSprite"
 import { PetSelectionDialog } from "./PetSelectionDialog"
@@ -12,20 +12,30 @@ import { useCompanions } from "./useCompanions"
 
 type ConfirmState = "menu" | "confirm"
 
+/** Disabled actions stay in the tab order so their reason is announced. */
+const UNAVAILABLE = "opacity-60 cursor-not-allowed"
+
 /**
- * Popover menu anchored to a Companion row. Lifecycle actions come from the
- * wave-1 BFF routes; there is no restart button and no guessed state. Failed
- * actions keep the menu open and report the error without changing state.
+ * Popover menu anchored to a Companion row or to the Companion header's
+ * profile trigger. Lifecycle actions come from the wave-1 BFF routes; there is
+ * no restart button and no guessed state. Failed actions keep the menu open and
+ * report the error without changing state.
  */
 export function CompanionProfile({
   companion,
   onClose,
   panelID,
+  align = "start",
+  headerMode = false,
 }: {
   companion: Companion
   onClose(): void
   /** Anchored panel id, also used as the trigger's `aria-controls`. */
   panelID?: string
+  /** Header use centres the popover under the centred trigger. */
+  align?: "start" | "center"
+  /** Adds the header popover's pinned contact/browser rows. */
+  headerMode?: boolean
 }) {
   const t = useT()
   const navigate = useNavigate()
@@ -34,6 +44,9 @@ export function CompanionProfile({
   const { pause, resume, freeze, unfreeze, remove } = useCompanions()
   const titleID = useId()
   const generatedPanelID = useId()
+  const callHintID = useId()
+  const channelHintID = useId()
+  const browserHintID = useId()
   const panelRef = useRef<HTMLDivElement>(null)
   const returnFocus = useRef<HTMLElement | null>(null)
   const deleteRef = useRef<HTMLButtonElement>(null)
@@ -74,7 +87,7 @@ export function CompanionProfile({
       if (panelRef.current?.contains(target)) return
       // Any row's trigger owns its own toggle; treating it as an outside press
       // would close and immediately reopen the popover with several rows.
-      if (target instanceof Element && target.closest('[data-testid="companion-profile-trigger"]')) return
+      if (target instanceof Element && target.closest("[data-companion-profile-trigger]")) return
       // The pet dialog is portaled to the body, so its presses are outside the
       // popover's DOM subtree but must not close the profile behind it.
       if (target instanceof Element && target.closest("[data-pet-dialog]")) return
@@ -129,9 +142,35 @@ export function CompanionProfile({
       aria-modal="false"
       aria-labelledby={titleID}
       data-testid="companion-profile"
-      className="absolute start-0 top-full z-40 mt-1 w-72 rounded-card border border-subtle bg-surface p-3 shadow-lg"
+      data-align={align}
+      className={`absolute top-full z-40 mt-1 w-72 rounded-card border border-subtle bg-surface p-3 shadow-lg ${
+        align === "center" ? "start-0 sm:start-1/2 sm:-translate-x-1/2" : "start-0"
+      }`}
       onKeyDown={(event) => {
-        if (event.key === "Escape") close()
+        if (event.key === "Escape") {
+          close()
+          return
+        }
+        // Arrow keys walk the popover's controls; the pet dialog is portaled,
+        // so its inputs are not inside the panel and keep their own keys.
+        if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return
+        const active = event.target
+        if (!(active instanceof HTMLElement) || !panelRef.current?.contains(active)) return
+        const items = Array.from(
+          panelRef.current.querySelectorAll<HTMLElement>("button:not([disabled])"),
+        )
+        const index = items.indexOf(active)
+        if (index === -1) return
+        event.preventDefault()
+        const next =
+          event.key === "ArrowDown"
+            ? (index + 1) % items.length
+            : event.key === "ArrowUp"
+              ? (index - 1 + items.length) % items.length
+              : event.key === "Home"
+                ? 0
+                : items.length - 1
+        items[next]?.focus()
       }}
     >
       {view === "menu" ? (
@@ -142,13 +181,19 @@ export function CompanionProfile({
               data-testid="companion-profile-pet"
               aria-label={t("companion.profile.petTile")}
               onClick={() => setPetDialog(true)}
-              className="flex size-14 shrink-0 items-center justify-center rounded-row border border-subtle bg-app"
+              className="relative flex size-14 shrink-0 items-center justify-center rounded-row border border-subtle bg-app"
             >
               <CompanionPetSprite
                 petID={companion.petID}
                 state={companionPetState({ paused })}
                 size={44}
               />
+              <span
+                aria-hidden="true"
+                className="absolute -bottom-1 -end-1 flex size-5 items-center justify-center rounded-full border border-subtle bg-surface text-secondary"
+              >
+                <PencilIcon className="size-3" />
+              </span>
             </button>
             <div className="min-w-0 flex-1">
               <h3 id={titleID} className="truncate text-sm font-semibold">
@@ -178,6 +223,55 @@ export function CompanionProfile({
               <CloseIcon className="size-4" />
             </button>
           </div>
+          {headerMode ? (
+            <div className="mt-3 flex flex-col gap-1 border-t border-subtle pt-2">
+              {/* No last-active line: no backend reports activity time, and
+                  updatedAt is a write time, not activity. */}
+              <div className="flex gap-1">
+                <button
+                  type="button"
+                  data-testid="companion-profile-call"
+                  aria-disabled="true"
+                  aria-describedby={callHintID}
+                  className={`btn btn-ghost btn-sm min-w-0 flex-1 justify-start gap-2 pointer-coarse:min-h-11 ${UNAVAILABLE}`}
+                >
+                  <PhoneIcon className="size-4 shrink-0" />
+                  <span className="truncate">{t("companion.header.call")}</span>
+                </button>
+                <button
+                  type="button"
+                  data-testid="companion-profile-channel"
+                  aria-disabled="true"
+                  aria-describedby={channelHintID}
+                  className={`btn btn-ghost btn-sm min-w-0 flex-1 justify-start gap-2 pointer-coarse:min-h-11 ${UNAVAILABLE}`}
+                >
+                  <MessageIcon className="size-4 shrink-0" />
+                  <span className="truncate">{t("companion.header.channel")}</span>
+                </button>
+              </div>
+              <button
+                type="button"
+                data-testid="companion-profile-browser"
+                aria-disabled="true"
+                aria-describedby={browserHintID}
+                className={`btn btn-ghost btn-sm justify-start gap-2 pointer-coarse:min-h-11 ${UNAVAILABLE}`}
+              >
+                <GlobeIcon className="size-4 shrink-0" />
+                <span className="truncate">
+                  {t("companion.header.browser", { name: companion.displayName })}
+                </span>
+              </button>
+              <p id={callHintID} className="sr-only">
+                {t("companion.header.callUnavailable")}
+              </p>
+              <p id={channelHintID} className="sr-only">
+                {t("companion.header.channelUnavailable")}
+              </p>
+              <p id={browserHintID} className="sr-only">
+                {t("companion.header.browserUnavailable")}
+              </p>
+            </div>
+          ) : null}
           <div className="mt-3 flex flex-col gap-1">
             <button
               type="button"
