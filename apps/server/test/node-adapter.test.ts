@@ -128,6 +128,30 @@ describe("node adapter pre-buffering gate", () => {
     expect(harness.fetchSpy).toHaveBeenCalledTimes(1)
   })
 
+  it("leaves the public share read unauthenticated but gates the owner routes", async () => {
+    const harness = makeHarness({
+      fetchImpl: () =>
+        new Response(JSON.stringify({ error: { code: "share_unknown" } }), { status: 404 }),
+    })
+    const read = new FakeRequest({ method: "GET", url: "/api/share/token-1" })
+    read.finish()
+    const readResponse = await run(harness, read)
+    expect(readResponse.statusCode).toBe(404)
+    expect(harness.fetchSpy).toHaveBeenCalledTimes(1)
+
+    // Same prefix family, but the owner's revoke is a session route.
+    const revoke = new FakeRequest({
+      method: "DELETE",
+      url: "/api/shares/s1",
+      headers: { "content-type": "application/json" },
+    })
+    revoke.pushChunk("{}")
+    revoke.finish()
+    const denied = await run(harness, revoke)
+    expect(denied.statusCode).toBe(401)
+    expect(harness.fetchSpy).toHaveBeenCalledTimes(1)
+  })
+
   it("bounces an unauthenticated GET Google callback to /login and exchanges after re-login", async () => {
     const harness = makeHarness()
     const cookie = await loginCookie(harness.app)

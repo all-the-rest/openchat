@@ -2,6 +2,7 @@ import type { Context } from "hono"
 import type { Hono } from "hono"
 import { CHAT_FILE_BODY_CEILING_BYTES } from "@openchat/contracts"
 import { runWithHansUser } from "@openchat/opencode"
+import { isPublicSharePath } from "./share-routes"
 import type { AccountStore } from "./account-store"
 import { authenticate } from "./auth"
 import type { AuthSettings, SessionAccount } from "./auth"
@@ -297,6 +298,13 @@ export function registerAuthentication(
 ): void {
   app.use("/api/*", async (c, next) => {
     if (c.req.path === LOGIN_PATH) {
+      await next()
+      return
+    }
+    // A shared chat is a bearer-token read, not a session: the token is the
+    // credential and the route resolves it itself (#58). Only the exact
+    // public prefix is exempt, never the owner's /api/shares routes.
+    if (isPublicSharePath(c.req.method, c.req.path)) {
       await next()
       return
     }

@@ -8,6 +8,7 @@ import { MAX_BODY_BYTES } from "./limits"
 import { GOOGLE_CALLBACK_PATH, LOGIN_PATH, checkAuthentication } from "./middleware"
 import { serveModelFile } from "./models"
 import { pumpResponseBody } from "./pump"
+import { isPublicSharePath } from "./share-routes"
 import { serveStatic } from "./static"
 import type { FixedWindowThrottle } from "./throttle"
 import { TRANSCRIBE_PATH } from "./transcribe"
@@ -252,7 +253,8 @@ export function createNodeRequestHandler(
       const decodedPath = decodedPathname(url.pathname)
       const gated =
         isGatedApiPath(decodedPath) &&
-        !(method === "GET" && decodedPath === GOOGLE_CALLBACK_PATH)
+        !(method === "GET" && decodedPath === GOOGLE_CALLBACK_PATH) &&
+        !isPublicSharePath(method, decodedPath)
       if (gated) {
         const gateRequest = new Request(url, { method, headers })
         const result = checkAuthentication(

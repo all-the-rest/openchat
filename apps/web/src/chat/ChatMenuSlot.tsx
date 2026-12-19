@@ -9,13 +9,23 @@ import type { ChatMenu } from "./ChatMenu"
 const LazyChatMenu = lazy(() =>
   import("./ChatMenu").then((module) => ({ default: module.ChatMenu })),
 )
+const LazyShareChatButton = lazy(() =>
+  import("./ShareChatButton").then((module) => ({ default: module.ShareChatButton })),
+)
 
 type ChatMenuProps = ComponentProps<typeof ChatMenu>
 
-export function ChatMenuSlot(props: ChatMenuProps) {
+export function ChatMenuSlot({ shareSessionID, ...props }: ChatMenuProps & { shareSessionID?: string }) {
   return (
-    <Suspense fallback={null}>
-      <LazyChatMenu {...props} />
-    </Suspense>
+    <>
+      {shareSessionID ? (
+        <Suspense fallback={null}>
+          <LazyShareChatButton sessionID={shareSessionID} />
+        </Suspense>
+      ) : null}
+      <Suspense fallback={null}>
+        <LazyChatMenu {...props} />
+      </Suspense>
+    </>
   )
 }

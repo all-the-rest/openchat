@@ -24,6 +24,7 @@ import { pets } from "./pets"
 import { pwa } from "./pwa"
 import { render } from "./render"
 import { search } from "./search"
+import { share } from "./share"
 import { settings } from "./settings"
 import { shell } from "./shell"
 import { shortcuts } from "./shortcuts"
@@ -38,6 +39,7 @@ export const messages = {
   ...companion,
   ...dataDeletion,
   ...search,
+  ...share,
   ...apps,
   ...approvals,
   ...artifacts,

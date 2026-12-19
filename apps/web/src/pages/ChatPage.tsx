@@ -316,6 +316,7 @@ export function ChatPage({ sessionID, sessionActions = "session", header }: Chat
               </Suspense>
               {sessionActions === "session" ? (
                 <ChatMenuSlot
+                  shareSessionID={session?.id}
                   title={title}
                   created={session?.created}
                   messages={chat.messages}

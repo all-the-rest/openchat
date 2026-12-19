@@ -773,6 +773,11 @@ msgid "document.askRevision"
 msgstr "Überarbeitung anfragen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.roleAssistant"
+msgstr "Assistent"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.assistantSaid"
 msgstr "Antwort des Assistenten"
@@ -1723,6 +1728,11 @@ msgid "companion.profile.conversation"
 msgstr "Unterhaltung: {name}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.copied"
+msgstr "Kopiert"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.draftCopied"
 msgstr "Kopiert"
@@ -1741,6 +1751,11 @@ msgstr "Kopiert"
 #: src/i18n/messages/chat.ts
 msgid "chat.copied"
 msgstr "In die Zwischenablage kopiert"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.copy"
+msgstr "Kopieren"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -1796,6 +1811,11 @@ msgstr "Neues Haustier erstellen"
 #: src/i18n/messages/pets.ts
 msgid "companion.pets.createSeed"
 msgstr "Erstelle ein neues Haustier für mich. Frag mich, wie es aussehen soll, erzeuge dann das Sprite-Sheet und sage mir, wo ich es finde."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.create"
+msgstr "Freigabe-Link erstellen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
@@ -3138,6 +3158,11 @@ msgid "artifacts.missingBody"
 msgstr "Es wurde möglicherweise gelöscht. Die Liste zeigt, was noch gespeichert ist."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.unknownBody"
+msgstr "Er ist möglicherweise abgelaufen oder wurde zurückgezogen, oder der Chat wurde gelöscht."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.export.artifactNote"
 msgstr "Die Dateien liegen in diesem Chat."
@@ -3346,6 +3371,11 @@ msgstr "Werkzeuge werden geladen…"
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.loading"
 msgstr "Worktrees werden geladen…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.loading"
+msgstr "Wird geladen…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/code.ts
@@ -4548,6 +4578,11 @@ msgid "apps.toolClass.read"
 msgstr "lesen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.readOnly"
+msgstr "Schreibgeschützte Ansicht. Nachrichten werden als Text ohne Werkzeuge oder Anhänge gezeigt."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.verifyHint"
 msgstr "Liest den Modellkatalog erneut. Hier wird nichts zwischengespeichert."
@@ -4858,6 +4893,11 @@ msgid "chat.resume"
 msgstr "Chat fortsetzen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.retry"
+msgstr "Erneut versuchen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/accounts.ts
 msgid "accounts.retry"
 msgstr "Erneut versuchen"
@@ -4978,9 +5018,19 @@ msgid "document.revisionRequest"
 msgstr "\"{title}\" überarbeiten ({reference})."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.revoke"
+msgstr "Link zurückziehen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/accounts.ts
 msgid "accounts.role"
 msgstr "Rolle"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.rotate"
+msgstr "Link erneuern"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -5338,6 +5388,21 @@ msgid "nav.settings"
 msgstr "Einstellungen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.trigger"
+msgstr "Chat teilen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.urlLabel"
+msgstr "Freigabe-Link"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.panelLabel"
+msgstr "Diesen Chat teilen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.scope.shared"
 msgstr "Gemeinsam"
@@ -5351,6 +5416,11 @@ msgstr "Gemeinsames Gedächtnis"
 #: src/i18n/messages/pwa.ts
 msgid "pwa.shareFilled"
 msgstr "Geteilter Text wurde zu deinem Entwurf hinzugefügt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.activeUntil"
+msgstr "Geteilt bis {date}."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -6263,6 +6333,11 @@ msgid "settings.instructionsFailed"
 msgstr "Die Anweisungen konnten nicht gespeichert werden."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.urlOnce"
+msgstr "Der Link wird nur einmal angezeigt. Erneuere ihn, um einen neuen zu erhalten."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.shared.window"
 msgstr "Die Liste unten zeigt die neuesten geladenen Fakten; ältere Fakten fehlen möglicherweise."
@@ -6431,6 +6506,16 @@ msgstr "Die Sitzung konnte nicht entfernt werden. Versuche es erneut."
 #: src/i18n/messages/pets.ts
 msgid "pets.creation.sessionHint"
 msgstr "Die Sitzung ist bereit. Öffne sie, beschreibe dein Haustier und lass den Assistenten pet.png speichern."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.actionFailed"
+msgstr "Die Freigabe-Aktion ist fehlgeschlagen."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.loadFailed"
+msgstr "Der geteilte Chat konnte nicht geladen werden."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -6628,6 +6713,11 @@ msgid "notifications.unsupported"
 msgstr "Dieser Browser oder diese Verbindung kann keine Push-Benachrichtigungen empfangen (sichere Verbindung, Service Worker und Push-API erforderlich)."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.noLink"
+msgstr "Dieser Chat ist noch nicht geteilt."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.pauseComposerHint"
 msgstr "Dieser Chat ist pausiert. Setze ihn über das Chat-Menü fort, um Nachrichten zu senden."
@@ -6701,6 +6791,16 @@ msgstr "Dieser Host speichert keinen Laufverlauf."
 #: src/i18n/messages/notifications.ts
 msgid "notifications.notConfigured"
 msgstr "Für diesen Host sind keine Push-Benachrichtigungen konfiguriert. Bitte die Betreiber, VAPID-Schlüssel einzurichten."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.expiresNote"
+msgstr "Dieser Link läuft am {date} ab."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.unknownTitle"
+msgstr "Dieser Link ist nicht verfügbar"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -7311,6 +7411,11 @@ msgstr "Schreibende Werkzeuge fragen standardmäßig vor jeder Ausführung."
 #: src/i18n/messages/chat.ts
 msgid "auth.invalidCredentials"
 msgstr "E-Mail-Adresse oder Passwort falsch. Versuch es erneut."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/share.ts
+msgid "share.roleUser"
+msgstr "Du"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/accounts.ts

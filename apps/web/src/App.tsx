@@ -51,6 +51,9 @@ const TasksPage = lazy(() => import("./tasks/TasksPage").then((m) => ({ default:
 const WorktreesPage = lazy(() =>
   import("./worktrees/WorktreesPage").then((m) => ({ default: m.WorktreesPage })),
 )
+const SharedChatPage = lazy(() =>
+  import("./pages/SharedChatPage").then((m) => ({ default: m.SharedChatPage })),
+)
 
 /**
  * The post-login return target (#78): pathname + search + hash, so a deep
@@ -197,6 +200,15 @@ function AppRoutes() {
           // full-navigates to the BFF instead of router-navigating onto the
           // not-found catch-all (the SPA has no callback route).
           auth.status === "authenticated" ? <LoginReturnRedirect /> : <LoginPage />
+        }
+      />
+      {/* Public chat share link (#58): outside the shell, no login ask. */}
+      <Route
+        path="/shared/:token"
+        element={
+          <LazyRoute>
+            <SharedChatPage />
+          </LazyRoute>
         }
       />
       <Route element={<ProtectedShell />}>
