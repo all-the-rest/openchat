@@ -22,7 +22,16 @@ const QUOTA_CHAT = "This chat's file quota is exhausted"
 const QUOTA_TOTAL = "The workspace file quota is exhausted"
 const CONFLICT = "A file with this name already exists"
 const UNKNOWN = "Unknown file"
+const UNKNOWN_SESSION = "Unknown chat"
 const IO = "The file could not be stored"
+
+/**
+ * The BFF's proof that the caller owns this chat (#94, slice D). The file
+ * routes bypass the host, so ownership cannot be left to it; the callback
+ * answers from the session-owner registry (verified against the host when the
+ * id is unknown). Absent only in isolated store tests.
+ */
+export type SessionAccess = (c: Context<AppEnv>, sessionID: string) => Promise<boolean>
 
 /** RFC 6266/5987: an ASCII fallback plus the exact UTF-8 name. */
 function contentDisposition(name: string): string {
@@ -57,6 +66,7 @@ export function registerChatFilesRoutes(
   app: Hono<AppEnv>,
   config: EnvConfig,
   sharedStore?: ChatFilesStore,
+  canAccess?: SessionAccess,
 ): void {
   const store = sharedStore ?? new ChatFilesStore({
     workspaceDir: config.WORKSPACE_DIR,
@@ -76,11 +86,22 @@ export function registerChatFilesRoutes(
     return null
   }
 
+  /**
+   * A chat the caller does not own is answered exactly like a missing file:
+   * the route must not confirm that another account's session id exists.
+   */
+  const denied = async (c: Context<AppEnv>, sessionID: string): Promise<Response | null> => {
+    if (!canAccess || (await canAccess(c, sessionID))) return null
+    return jsonError(c, 404, "session_unknown", UNKNOWN_SESSION)
+  }
+
   app.get("/api/sessions/:id/files", async (c) => {
     c.header("Cache-Control", "no-store")
     const sessionID = c.req.param("id") ?? ""
     const invalid = rejected(c, sessionID)
     if (invalid) return invalid
+    const forbidden = await denied(c, sessionID)
+    if (forbidden) return forbidden
     return c.json({ files: await store.list(sessionID), quota: await store.usage(sessionID) })
   })
 
@@ -90,6 +111,8 @@ export function registerChatFilesRoutes(
     const name = c.req.param("name") ?? ""
     const invalid = rejected(c, sessionID, name)
     if (invalid) return invalid
+    const forbidden = await denied(c, sessionID)
+    if (forbidden) return forbidden
     const found = await store.read(sessionID, name)
     if (!found) return jsonError(c, 404, "file_unknown", UNKNOWN)
     c.header("Content-Type", found.file.mime)
@@ -115,6 +138,8 @@ export function registerChatFilesRoutes(
     const name = c.req.query("name") ?? ""
     const invalid = rejected(c, sessionID, name)
     if (invalid) return invalid
+    const forbidden = await denied(c, sessionID)
+    if (forbidden) return forbidden
     const bytes = Buffer.from(await c.req.arrayBuffer())
     if (bytes.byteLength > config.WORKSPACE_MAX_FILE_BYTES) {
       return payloadTooLarge(c, config.WORKSPACE_MAX_FILE_BYTES)
@@ -144,6 +169,8 @@ export function registerChatFilesRoutes(
     const name = c.req.param("name") ?? ""
     const invalid = rejected(c, sessionID, name)
     if (invalid) return invalid
+    const forbidden = await denied(c, sessionID)
+    if (forbidden) return forbidden
     const result = await store.remove(sessionID, name)
     if (result === "not-found") return jsonError(c, 404, "file_unknown", UNKNOWN)
     return c.body(null, 204)

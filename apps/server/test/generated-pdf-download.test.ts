@@ -5,7 +5,7 @@ import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import type { ChatFileInfo } from "@openchat/contracts"
 import { ChatFilesStore } from "../src/chat-files-store"
-import { json, login, makeServer } from "./helpers"
+import { createSession, json, login, makeServer } from "./helpers"
 
 const dirs: string[] = []
 
@@ -19,7 +19,7 @@ afterEach(async () => {
   for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true })
 })
 
-const SESSION = "ses_generated_pdf"
+const SESSION = "ses_1"
 
 function filesPath(sessionID = SESSION): string {
   return `/api/sessions/${sessionID}/files`
@@ -72,6 +72,7 @@ describe("generated PDF download", () => {
     const dir = await workspace()
     const server = makeServer({ env: { WORKSPACE_DIR: dir } })
     const cookie = await login(server)
+    await createSession(server, cookie)
     const store = new ChatFilesStore({
       workspaceDir: dir,
       quotaPerChatBytes: server.config.WORKSPACE_QUOTA_PER_CHAT_BYTES,
@@ -108,6 +109,7 @@ describe("generated PDF download", () => {
     const dir = await workspace()
     const server = makeServer({ env: { WORKSPACE_DIR: dir } })
     const cookie = await login(server)
+    await createSession(server, cookie)
 
     const created = await server.app.request(`${filesPath()}?name=report.pdf`, {
       method: "POST",

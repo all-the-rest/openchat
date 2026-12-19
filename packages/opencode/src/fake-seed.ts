@@ -328,6 +328,11 @@ export function seedFakeChats(
     store.seed(fakeDocumentRevisionSession(workspace, created + 4))
     store.seed(fakeDocumentEmailSession(workspace, created + 6))
   }
+  for (const id of options.seedSessionIDs ?? []) {
+    const info = { id, title: id, directory: workspace, created, updated: created,
+      pinned: false, archived: false, paused: false }
+    store.seed({ info, messages: [] })
+  }
 }
 
 /** Upper bound for the fake long-transcript fixture (#92). */
