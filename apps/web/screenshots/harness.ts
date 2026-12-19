@@ -9,6 +9,7 @@
 
 import { expect } from "@playwright/test"
 import type { Page } from "@playwright/test"
+import { submitLogin } from "../e2e/helpers"
 import { LOCALE_STORAGE_KEY } from "../src/i18n"
 import { THEME_STORAGE_KEY } from "../src/theme/provider"
 import { captureSections } from "./capture"
