@@ -34,6 +34,11 @@ export interface SessionRouteDeps {
   memory: SessionMemory
   /** Drops server-owned turn state once the chat no longer exists. */
   forget?: (sessionID: string) => void
+  /**
+   * Records that the backend just returned this session to this principal
+   * (#99). Only authoritative reads call it - a request path is never a claim.
+   */
+  noteOwner?: (sessionID: string, principal: string) => void
   /** Shared apps-action budget (10/60 s per address) for pause/resume. */
   actionThrottle: FixedWindowThrottle
 }
@@ -48,6 +53,9 @@ export function registerSessionRoutes(app: Hono<AppEnv>, deps: SessionRouteDeps)
 
   app.get("/api/sessions", async (c) => {
     const sessions = await backend.listSessions()
+    // Hans returned exactly this principal's sessions, so this is an
+    // authoritative owner record (a document receipt may resolve it later).
+    for (const session of sessions) deps.noteOwner?.(session.id, c.get("user"))
     // Sessions created in the Code UI (or by the host) never pass through the
     // create route below. Listing sessions is the bounded discovery point that
     // plants the memory index into those sessions; a session that already got
@@ -73,6 +81,9 @@ export function registerSessionRoutes(app: Hono<AppEnv>, deps: SessionRouteDeps)
       model: parsed.data.model,
       agent: parsed.data.agent,
     })
+    // The host created it for this principal; record it before any turn can
+    // author a document receipt for it.
+    deps.noteOwner?.(session.id, c.get("user"))
     try {
       // The injected index is a convenience, never a reason to fail a create:
       // store and host errors are both ignored here.

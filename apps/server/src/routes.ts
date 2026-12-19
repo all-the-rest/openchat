@@ -58,6 +58,7 @@ import { registerWorktreeRoutes } from "./worktrees"
 import { registerFallbackRoute } from "./fallback-route"
 import { registerBranchRoute } from "./branch-route"
 import type { UsageLedger } from "./usage-ledger"
+import type { SessionOwners } from "./session-owners"
 
 export interface RouteDeps {
   config: EnvConfig
@@ -121,6 +122,8 @@ export interface RouteDeps {
   ledgerError?: () => boolean
   /** Server-owned merged event stream for the SSE route. */
   events: import("./events-route").EventSource
+  /** Session → principal registry; a deleted chat is forgotten here too. */
+  sessionOwners?: SessionOwners
   /** Fixed-line audit sink (Google OAuth outcomes carry no content). */
   warn?: (message: string) => void
   /**
@@ -190,7 +193,15 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     config: deps.config,
     backend: deps.backend,
     memory: { store: memoryStore, invalidator: memoryInvalidator },
-    forget: (id) => deps.fallback?.forget(id),
+    forget: (id) => {
+      deps.fallback?.forget(id)
+      // A deleted session can never own an event again; its entry would only
+      // keep a stale principal alive in the bounded registry.
+      deps.sessionOwners?.forget(id)
+    },
+    // Only a session the backend returned to this principal is recorded; a
+    // request path alone never claims an owner (#99).
+    noteOwner: (id, principal) => deps.sessionOwners?.record(id, principal),
     actionThrottle: deps.appsActionThrottle,
   })
   registerBranchRoute(app, { backend: deps.backend, noteSession: (id) => memoryInvalidator.noteSession(id) })
@@ -303,7 +314,10 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     push: pushStore,
     companions: companionStore,
     pets: petsStore,
-    forget: (id) => deps.fallback?.forget(id),
+    forget: (id) => {
+      deps.fallback?.forget(id)
+      deps.sessionOwners?.forget(id)
+    },
     throttle: deps.dataDeleteThrottle,
     principalMerge: deps.principalMerge,
     warn: deps.warn,

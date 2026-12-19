@@ -44,6 +44,21 @@ describe("session auth", () => {
     expect(decodeURIComponent(cookie)).not.toContain("secret-password")
   })
 
+  it("ignores a client-supplied forwarded-user header", async () => {
+    const server = makeServer()
+    const cookie = await login(server)
+    const response = await server.app.request("/api/auth/me", {
+      headers: {
+        cookie,
+        "X-OpenChat-User": "admin",
+        "X-Authentik-Username": "admin",
+      },
+    })
+    expect(response.status).toBe(200)
+    // Identity comes from the session, never from an inbound header.
+    expect(await json(response)).toEqual({ user: EMAIL })
+  })
+
   it("normalizes email case and surrounding spaces at login", async () => {
     const server = makeServer()
     const response = await server.app.request("/api/auth/login", {

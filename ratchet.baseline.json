@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 3894,
-      "reason": "#69 wave 4 Companion header cluster adds 21 counted tests over the 2.6.4 floor (3873): header cluster route scoping, profile trigger, honest disabled controls, popover keyboard/focus/containment, narrow-width overlap guards, plus E2E header tests."
+      "value": 3905,
+      "reason": "#74 memory archive parity adds two tests (delete-all notice, archive copy accuracy) over the 3903 counted at the branch base: the archive sections, filters, supersession chain, provenance and export already shipped with #49/#100-#102/#115."
     },
     "ui-review-blockers": {
       "value": 0

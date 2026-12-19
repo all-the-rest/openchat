@@ -77,7 +77,7 @@ export function testAccountStore(
 }
 
 export interface TestServer {
-  app: Hono<AppEnv>
+  app: ReturnType<typeof createApp>
   backend: FakeBackend
   config: EnvConfig
   accounts: AccountStore

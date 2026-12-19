@@ -23,8 +23,10 @@ function scriptedSource(count: number) {
     data: { index },
   }))
   let pulled = 0
+  const principals: string[] = []
   const source: EventSource = {
-    subscribe() {
+    subscribe(principal) {
+      principals.push(principal)
       let index = 0
       return {
         [Symbol.asyncIterator]() {
@@ -42,11 +44,17 @@ function scriptedSource(count: number) {
       }
     },
   }
-  return { source, pulled: () => pulled }
+  return { source, pulled: () => pulled, principals }
 }
 
-function appWith(source: EventSource) {
+function appWith(source: EventSource, principal = "alice") {
   const app = new Hono<AppEnv>()
+  // The route runs after the auth middleware in the real app; mirror only the
+  // variable it reads.
+  app.use("*", async (c, next) => {
+    c.set("user", principal)
+    await next()
+  })
   registerEventRoute(app, {
     events: source,
     sseHeartbeatMs: 60_000,
@@ -77,7 +85,7 @@ function boundedSource(limit: number) {
   }
 
   const source: EventSource = {
-    subscribe(_signal, onClose) {
+    subscribe(_principal, _signal, onClose) {
       notifyClose = onClose
       return {
         [Symbol.asyncIterator]: () => ({
@@ -122,6 +130,14 @@ function boundedSource(limit: number) {
 }
 
 describe("SSE backpressure", () => {
+  it("subscribes to the authenticated principal's stream", async () => {
+    const { source, principals } = scriptedSource(1)
+    const response = await appWith(source, "u_admin").request("/api/events")
+
+    expect(principals).toEqual(["u_admin"])
+    await response.body?.cancel()
+  })
+
   it("writes only on a read and resumes the pump for the next event", async () => {
     const { source, pulled } = scriptedSource(3)
     const response = await appWith(source).request("/api/events")

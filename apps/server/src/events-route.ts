@@ -4,19 +4,32 @@ import type { AppEnv } from "./app"
 import type { RouteDeps } from "./routes"
 import { SSE_RETRY_FRAME } from "./sse"
 
-/** The already-merged event stream a browser receives. */
+/**
+ * The already-merged event stream a browser receives. It is principal-aware:
+ * every user has their own hub, so a stream is always opened for the
+ * authenticated principal of the request (#99).
+ */
 export interface EventSource {
   /**
    * `onClose` fires when the producer ends this subscription itself — the
    * observer's bounded queue overflowing, a host drop, or an abort — so the
    * route can close a response whose pump is parked on backpressure.
    */
-  subscribe(signal?: AbortSignal, onClose?: () => void): AsyncIterable<EventEnvelope>
+  subscribe(
+    principal: string,
+    signal?: AbortSignal,
+    onClose?: () => void,
+  ): AsyncIterable<EventEnvelope>
   /**
-   * Optional BFF-authored publication (document receipts). The observer owns
+   * Optional BFF-authored publication to one principal's stream. The hub owns
    * the queue; a simpler test double may only need `subscribe`.
    */
-  emit?(event: EventEnvelope): void
+  emit?(principal: string, event: EventEnvelope): void
+  /**
+   * Optional BFF-authored publication routed by the event's session owner,
+   * for producers that carry no identity context (document receipts).
+   */
+  emitForSession?(event: EventEnvelope): void
 }
 
 function sseHeaders(): Record<string, string> {
@@ -29,10 +42,11 @@ function sseHeaders(): Record<string, string> {
 }
 
 /**
- * The one SSE proxy. It forwards the server-owned event stream unchanged, adds
- * a retry frame and a heartbeat, and tears its subscriber down with the
- * response. Fallback observation and retries live in `FallbackObserver`, so a
- * closed browser tab cannot stop a ledger row or a retry.
+ * The one SSE proxy. It forwards the authenticated principal's server-owned
+ * event stream unchanged, adds a retry frame and a heartbeat, and tears its
+ * subscriber down with the response. Fallback observation and retries live in
+ * the per-principal hubs, so a closed browser tab cannot stop a ledger row or
+ * a retry.
  */
 export function registerEventRoute(app: Hono<AppEnv>, deps: RouteDeps): void {
   const { events, sseHeartbeatMs } = deps
@@ -57,7 +71,10 @@ export function registerEventRoute(app: Hono<AppEnv>, deps: RouteDeps): void {
     // Ending the response here is what makes the EventSource reconnect; the
     // pump may be parked on backpressure and needs the wake-up. `cleanup` is
     // idempotent, so a second call after an abort is harmless.
-    const subscription = events.subscribe(lifecycle.signal, () => {
+    // The auth middleware ran before this route and set the principal; the
+    // subscription must open that principal's hub, never a shared one.
+    const principal = c.get("user")
+    const subscription = events.subscribe(principal, lifecycle.signal, () => {
       cleanup()
       resumePump?.()
     })
