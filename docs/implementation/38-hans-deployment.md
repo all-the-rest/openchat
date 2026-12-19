@@ -81,13 +81,13 @@ The `hans` service runs the derived deployment image `openchat-hans` (issue
 #97), built from `deploy/hans/Dockerfile`:
 
 ```dockerfile
-ARG HANS_BASE_IMAGE=ghcr.io/all-the-rest/hans:0.13.0@sha256:6d46a4176d020df1b3c2e7aa5ac986be8f510e8216f699fbf289d85e78054435
+ARG HANS_BASE_IMAGE=ghcr.io/all-the-rest/hans:0.14.0@sha256:3c90a86de4d554aea597e55204de09e143d1a31118875de63cdfe82827c2e357
 FROM ${HANS_BASE_IMAGE}
 # … python3 + pip, then the full locked closure with --no-deps --require-hashes …
 ```
 
 - **Base pin.** `compose.hans.yaml` passes
-  `HANS_BASE_IMAGE: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.13.0@sha256:6d46a4176d020df1b3c2e7aa5ac986be8f510e8216f699fbf289d85e78054435}` to the
+  `HANS_BASE_IMAGE: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.14.0@sha256:3c90a86de4d554aea597e55204de09e143d1a31118875de63cdfe82827c2e357}` to the
   build, so `HANS_IMAGE` is only a base-image override (for example a local
   Hans checkout built as `<tag>`), never the service image. The pin is always
   raised to the latest release (owner decision 2026-12-17): review Hans'
@@ -357,6 +357,11 @@ Edit `<MP>/hans.json` (keep mode 0600; Hans refuses a readable config):
   override (`HANS_ALLOW_NETWORK=1`, see below); the seed `--check` and deploy
   fail on an undeclared `true`. The default `sso` block (`mode: "off"`, empty
   `trustedProxies`) is inactive and passes for password deployments.
+- **BFF authentication rate.** Hans charges every Basic-authenticated request
+  against the per-IP `limits.loginPerMinute` bucket. The BFF uses Basic auth
+  for each Hans API call while SSO remains disabled, so the seeder requires a
+  value of at least 600/minute (10/second) to keep ordinary app traffic from
+  receiving Hans 429 responses. Higher owner-selected values are preserved.
 
 Then seed the MCP entries (dry run first). Export **only** the five MCP
 token variables out of `.env` — never source the whole file into your shell
@@ -386,8 +391,8 @@ manual `hans.json` edit or token rotation in `.env` instead of trusting the
 file by eye. Note `--check` is deliberately stricter than the seeder: extra
 role grants, any shared-folder entry (which seeding strips with a warning), an
 unset `allowNetwork` (Hans' open default), an explicit `true` without the
-`HANS_ALLOW_NETWORK=1` declaration and any stdio server (which seeding
-preserves) count as drift here.
+`HANS_ALLOW_NETWORK=1` declaration, `limits.loginPerMinute` below 600 and any
+stdio server (which seeding preserves) count as drift here.
 
 (The `sed` extraction is exact for the `openssl rand -hex 32` values step 1
 tells you to generate — hex only, no quoting or `$` to unescape.)
@@ -779,7 +784,7 @@ docker compose --profile opencode -f compose.yaml up -d
    stay on disk, deprecated, through the rollback window; #67 deletes them.
    No hand-edited token is needed after bootstrap.
 4. **Hans image.** Resolved as the derived `openchat-hans` image over the
-   pinned `ghcr.io/all-the-rest/hans:0.13.0@sha256:6d46a4176d020df1b3c2e7aa5ac986be8f510e8216f699fbf289d85e78054435` (see "Hans image" above). The
+   pinned `ghcr.io/all-the-rest/hans:0.14.0@sha256:3c90a86de4d554aea597e55204de09e143d1a31118875de63cdfe82827c2e357` (see "Hans image" above). The
    base pin is always raised to the latest release deliberately, then the
    adapter pair is re-verified on the host. Raise it in every file that names
    it at once: `compose.hans.yaml`, `deploy/hans/Dockerfile`, docs 37/38,

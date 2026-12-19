@@ -24,6 +24,15 @@ folder can never be added silently. The sandbox network is turned off
 `--check` refuses it unless `HANS_ALLOW_NETWORK=1` is set (then it warns and
 passes). An unset key or a non-boolean value is always drift.
 
+Live verification (#185): with SSO off, Hans spends `limits.loginPerMinute` on
+every BFF Basic-authenticated API request. The default 10/min returned 502
+("Hans backend rate limit exceeded") on ordinary `/api` calls; 600/min passed
+the full live check. The seeder guarantees at least 600 login attempts per
+minute (Hans 0.14 accepts 0..1,000,000), preserving a higher owner-selected
+value and every other limit key; `--check` reports an absent, invalid or
+below-600 value as drift. The floor applies in both auth modes: this seeder
+never enables SSO or sets `sso.autoCreateUsers`.
+
 Tokens come from `ARTIFACT_MCP_TOKEN`, `MEMORY_MCP_TOKEN`,
 `DOCUMENTS_MCP_TOKEN`, `GMAIL_MCP_TOKEN` and `CALENDAR_MCP_TOKEN` and are
 never printed. The config is written atomically at mode 0600 (Hans refuses a
@@ -43,8 +52,9 @@ Usage:
 
 `--check` is read-only and compares the environment tokens and seed
 expectations (servers, allowlists, role grants, no shared folders, sandbox
-network off unless `HANS_ALLOW_NETWORK=1`, mode) against the config, exiting
-non-zero on drift. It is stricter than seeding:
+network off unless `HANS_ALLOW_NETWORK=1`, `limits.loginPerMinute` at least
+600, mode) against the config, exiting non-zero on drift. It is stricter than
+seeding:
 extra role grants, which the seeder preserves with a warning, count as drift,
 and so does any other stdio MCP entry (`command`/`args`): Hans runs MCP
 servers outside the per-user sandbox, so a stdio server is unsandboxed code
@@ -138,6 +148,15 @@ SCRYPT_P = 1
 SCRYPT_DKLEN = 32
 SCRYPT_HASH = re.compile(r"^scrypt\$16384\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{43}$")
 ACCOUNT_ID = re.compile(r"^u_[A-Za-z0-9_-]{8,64}$")
+
+# BFF-to-Hans Basic-auth login budget (#185). With SSO off, each BFF API call
+# authenticates again and spends one `limits.loginPerMinute` token; the Hans
+# default of 10/min returned 502 "Hans backend rate limit exceeded" on ordinary
+# /api/agents, /api/providers and session/share checks. 600/min passed the full
+# live check. Hans 0.14 accepts 0..1,000,000 for this value.
+MIN_LOGIN_PER_MINUTE = 600
+MAX_LOGIN_PER_MINUTE = 1_000_000
+LOGIN_PER_MINUTE_KEY = "loginPerMinute"
 
 
 def die(message: str) -> None:
@@ -341,6 +360,37 @@ def check_accounts(config: dict, path: str) -> list[str]:
     return problems
 
 
+def seed_limits(config: dict) -> bool:
+    """Guarantee the BFF Basic-auth path has at least 600 logins/minute (#185).
+
+    Only `loginPerMinute` is raised when absent or too low; a higher
+    owner-selected value and every unrelated limit key are left untouched.
+    """
+    changed = False
+    limits = config.get("limits")
+    if limits is None:
+        limits = {}
+        config["limits"] = limits
+        changed = True
+    if not isinstance(limits, dict):
+        die("config key 'limits' is not an object; refusing to guess")
+    if LOGIN_PER_MINUTE_KEY not in limits:
+        limits[LOGIN_PER_MINUTE_KEY] = MIN_LOGIN_PER_MINUTE
+        return True
+    value = limits[LOGIN_PER_MINUTE_KEY]
+    if isinstance(value, bool) or not isinstance(value, int):
+        die("config key 'limits.loginPerMinute' is not an integer; refusing to guess")
+    if not 0 <= value <= MAX_LOGIN_PER_MINUTE:
+        die(
+            f"config key 'limits.loginPerMinute' is outside 0..{MAX_LOGIN_PER_MINUTE}; "
+            "refusing to guess"
+        )
+    if value < MIN_LOGIN_PER_MINUTE:
+        limits[LOGIN_PER_MINUTE_KEY] = MIN_LOGIN_PER_MINUTE
+        return True
+    return changed
+
+
 def seed(config: dict, tokens: dict[str, str]) -> bool:
     changed = False
     mcp = config.get("mcp")
@@ -483,7 +533,40 @@ def seed(config: dict, tokens: dict[str, str]) -> bool:
         )
     if seed_sso(config):
         changed = True
+    if seed_limits(config):
+        changed = True
     return changed
+
+
+def check_limits(config: dict) -> list[str]:
+    """Drift in the login budget the BFF Basic-auth path consumes (#185).
+
+    Messages name keys and numbers only: no environment token is printed.
+    """
+    limits = config.get("limits")
+    if not isinstance(limits, dict):
+        return ["config key 'limits' is missing or not an object"]
+    if LOGIN_PER_MINUTE_KEY not in limits:
+        return [
+            f"limits.{LOGIN_PER_MINUTE_KEY} is unset; expected at least {MIN_LOGIN_PER_MINUTE}"
+        ]
+    value = limits[LOGIN_PER_MINUTE_KEY]
+    if isinstance(value, bool) or not isinstance(value, int):
+        return [
+            f"limits.{LOGIN_PER_MINUTE_KEY} is a {type(value).__name__}; "
+            f"expected an integer in 0..{MAX_LOGIN_PER_MINUTE}"
+        ]
+    if not 0 <= value <= MAX_LOGIN_PER_MINUTE:
+        return [
+            f"limits.{LOGIN_PER_MINUTE_KEY} is outside 0..{MAX_LOGIN_PER_MINUTE}; "
+            "expected an integer in that range"
+        ]
+    if value < MIN_LOGIN_PER_MINUTE:
+        return [
+            f"limits.{LOGIN_PER_MINUTE_KEY} is {value}; "
+            f"expected at least {MIN_LOGIN_PER_MINUTE}"
+        ]
+    return []
 
 
 def check(config: dict, tokens: dict[str, str], config_path: str) -> list[str]:
@@ -619,6 +702,7 @@ def check(config: dict, tokens: dict[str, str], config_path: str) -> list[str]:
             + json.dumps(sandbox["allowNetwork"])
             + "; expected a boolean"
         )
+    problems.extend(check_limits(config))
     problems.extend(check_sso(config))
     return problems
 
@@ -670,7 +754,7 @@ def main() -> None:
     parser.add_argument(
         "--check",
         action="store_true",
-        help="verify only: exit non-zero on drift between env/expectations and config (writes nothing; stricter than seeding: extra role grants and shared folders are drift)",
+        help="verify only: exit non-zero on drift between env/expectations and config (writes nothing; stricter than seeding: extra role grants, shared folders and a low login rate limit are drift)",
     )
     args = parser.parse_args()
 
@@ -705,6 +789,10 @@ def main() -> None:
         print(f"would: upsert url MCP servers [{names}] with bearer auth + role {ROLE!r}")
         print(f"would: allowlist [{names}] for agents {AGENTS} (never plan)")
         print("would: use Hans per-user workspaces (no sandbox.sharedFolders)")
+        print(
+            f"would: ensure limits.loginPerMinute >= {MIN_LOGIN_PER_MINUTE} "
+            "(BFF Basic-auth calls consume this bucket when SSO is off)"
+        )
         trusted = os.environ.get(SSO_TRUSTED_PROXY_ENV, "").strip()
         if trusted:
             print(
