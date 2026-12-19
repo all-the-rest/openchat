@@ -26,7 +26,7 @@ const SCRIPT = join(ROOT, "deploy/swap.sh")
 const IS_WINDOWS = process.platform === "win32"
 
 const DOCKER_STUB = `#!/usr/bin/env bash
-printf '%s\\n' "$*" >> "$DOCKER_LOG"
+printf 'OPENCHAT_TAG=%s %s\\n' "\${OPENCHAT_TAG:-}" "$*" >> "$DOCKER_LOG"
 exit "\${STUB_DOCKER_EXIT:-0}"
 `
 
@@ -86,6 +86,7 @@ function fixture(): Fixture {
   for (const release of ["r1", "r2"]) {
     mkdirSync(join(stack, "releases", release), { recursive: true })
     writeFileSync(join(stack, "releases", release, "compose.yaml"), "services: {}\n")
+    writeFileSync(join(stack, "releases", release, "tag"), `${release.slice(1)}.0.0\n`)
   }
   mkdirSync(bin, { recursive: true })
   writeFileSync(join(stack, ".env"), "OPENCHAT_PASSWORD=placeholder\n")
@@ -208,6 +209,32 @@ describe.skipIf(IS_WINDOWS)("deploy/swap.sh", { timeout: 20_000 }, () => {
     const failed = test.run(["--release", test.release("r2")], { STUB_DOCKER_EXIT: "1" })
     expect(failed.status).toBe(1)
     expect(readlinkSync(join(test.stack, "current"))).toBe("releases/r1")
+  })
+
+  it("pins each release to its own tag and removes candidate orphans on rollback", () => {
+    const test = fixture()
+    // The deploy driver exports the candidate's tag; the release tag file wins.
+    expect(
+      test.run(["--release", test.release("r1")], { OPENCHAT_TAG: "candidate" }).status,
+    ).toBe(0)
+    expect(dockerCalls(test.log)[0]).toMatch(/^OPENCHAT_TAG=1\.0\.0 /)
+    writeFileSync(test.log, "")
+
+    const failed = test.run(["--release", test.release("r2"), "--timeout", "1"], {
+      OPENCHAT_TAG: "candidate",
+      STUB_FAIL_CALLS: "2",
+      CURL_COUNTER: join(test.root, "curl-rollback-tag.count"),
+    })
+
+    expect(failed.status).toBe(1)
+    expect(readlinkSync(join(test.stack, "current"))).toBe("releases/r1")
+    const calls = dockerCalls(test.log)
+    expect(calls.some((call) => call.startsWith("OPENCHAT_TAG=2.0.0 "))).toBe(true)
+    const rollback = calls.at(-1)
+    expect(rollback).toMatch(/^OPENCHAT_TAG=1\.0\.0 /)
+    expect(rollback).toContain("releases/r1/compose.yaml")
+    expect(rollback).toContain("up -d --wait")
+    expect(rollback).toContain("--remove-orphans")
   })
 
   it("fails the version check without a swap when the running release reports another version", () => {

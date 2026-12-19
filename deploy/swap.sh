@@ -143,8 +143,30 @@ compose_file_for() {
 }
 
 compose_from() {
-  local release=$1
+  local release=$1 tag="" tag_file="$STACK_DIR/$1/tag"
   shift
+  # Pin the image tag to the release's own tag file: the driver exports the
+  # candidate's OPENCHAT_TAG, and a rollback must recreate the previous
+  # release from its own images, not the failed candidate's.
+  if [ -f "$tag_file" ]; then
+    IFS= read -r tag < "$tag_file" || true
+    tag=${tag%$'\r'}
+  fi
+  if [ -z "$tag" ]; then
+    tag=${OPENCHAT_TAG:-}
+  fi
+  case "$tag" in
+    "") ;;
+    *[!A-Za-z0-9._-]*) die "invalid image tag in $tag_file" ;;
+  esac
+  if [ -n "$tag" ]; then
+    env "OPENCHAT_TAG=$tag" docker compose \
+      --project-name "$PROJECT" \
+      --env-file "$ENV_FILE" \
+      --file "$(compose_file_for "$release")" \
+      "$@"
+    return
+  fi
   docker compose \
     --project-name "$PROJECT" \
     --env-file "$ENV_FILE" \
@@ -269,7 +291,7 @@ rollback() {
   note_pre_migration_target "$target"
   printf '%s: validation failed, rolling back to %s\n' "$PROG" "$target" >&2
   ln -sfn "$target" "$STACK_DIR/current"
-  if ! compose_from "$target" up -d --wait --wait-timeout 120; then
+  if ! compose_from "$target" up -d --wait --wait-timeout 120 --remove-orphans; then
     printf '%s: rollback recreate failed; the stack needs manual attention\n' "$PROG" >&2
     return 1
   fi

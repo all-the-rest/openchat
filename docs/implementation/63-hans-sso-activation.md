@@ -10,7 +10,7 @@ Hans and the deploy driver are already shipped.
 |---|---|---|
 | `HANS_SSO_HEADER` | BFF env (host `.env`, renders into compose) | The BFF sends the authenticated principal in this header instead of Basic. A Hans call without a principal context fails closed. Must equal the header seeded into Hans (`X-OpenChat-User`). |
 | `HANS_SSO_TRUSTED_PROXY` | host `.env`, read by `deploy.sh` for the seed check | Hans accepts the header only from this `/32`. The seeder writes `sso.mode=header`, `sso.headers=[X-OpenChat-User]`, `trustedProxies=[<value>]` and `allowBasicAuth=false`. |
-| `HANS_BFF_IP` | host `.env`, read by compose | Static BFF address on `hansedge` (default `172.31.0.2`). Must be the IP inside `HANS_SSO_TRUSTED_PROXY`. |
+| `HANS_BFF_IP` | host `.env`, read by compose | Static BFF address on `hansedge` (default `172.31.0.3`). Must be the IP inside `HANS_SSO_TRUSTED_PROXY`. |
 | `HANS_EDGE_SUBNET` | host `.env`, read by compose | Optional override (default `172.31.0.0/24`) only on a Docker network collision. Keep `HANS_BFF_IP` inside it. |
 | `--accounts <file>` | owner-run seeder; `deploy.sh` passes it automatically | One Hans user per enabled OpenChat account (`u_...`). |
 
@@ -47,7 +47,7 @@ docker network inspect openchat_hansedge \
   --format '{{range .Containers}}{{.Name}} {{.IPv4Address}}{{"\n"}}{{end}}'
 ```
 
-Exactly `bff` (172.31.0.2/24) and `hans`; Hans publishes no port. The BFF's
+Exactly `bff` (172.31.0.3/24) and `hans`; Hans publishes no port. The BFF's
 Hans URL is the hansedge-scoped alias `hans-sso`, so its source address is
 always the trusted static IP.
 
@@ -68,9 +68,9 @@ python3 deploy/hans/seed-hans-mcp.py --config "$CONFIG" --accounts "$ACCOUNTS"
 ## 2. Seed the SSO block (Hans still stopped)
 
 ```sh
-HANS_SSO_TRUSTED_PROXY=172.31.0.2/32 \
+HANS_SSO_TRUSTED_PROXY=172.31.0.3/32 \
   python3 deploy/hans/seed-hans-mcp.py --config "$CONFIG" --accounts "$ACCOUNTS"
-HANS_SSO_TRUSTED_PROXY=172.31.0.2/32 \
+HANS_SSO_TRUSTED_PROXY=172.31.0.3/32 \
   python3 deploy/hans/seed-hans-mcp.py --config "$CONFIG" --accounts "$ACCOUNTS" --check
 ```
 
@@ -80,8 +80,8 @@ The second command must exit 0. It verifies both blocks, the trusted proxy,
 ## 3. Put the switches into the host `.env`
 
 ```sh
-HANS_BFF_IP=172.31.0.2
-HANS_SSO_TRUSTED_PROXY=172.31.0.2/32
+HANS_BFF_IP=172.31.0.3
+HANS_SSO_TRUSTED_PROXY=172.31.0.3/32
 HANS_SSO_HEADER=X-OpenChat-User
 ```
 
@@ -138,7 +138,7 @@ the admin role does not bypass it). Decide before the cutover:
 ## Routine drift check
 
 ```sh
-HANS_SSO_TRUSTED_PROXY=172.31.0.2/32 \
+HANS_SSO_TRUSTED_PROXY=172.31.0.3/32 \
   python3 deploy/hans/seed-hans-mcp.py --config "$CONFIG" --accounts "$ACCOUNTS" --check
 ```
 

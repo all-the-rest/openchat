@@ -126,7 +126,7 @@ services:
       sttnet:
       googlenet:
       hansedge:
-        ipv4_address: ${HANS_BFF_IP:-172.31.0.2}
+        ipv4_address: ${HANS_BFF_IP:-172.31.0.3}
 
   code-host:
     profiles:
@@ -553,6 +553,8 @@ networks:
   # Internal, members bff + hans only (issue #99): Hans accepts the
   # forwarded-user SSO header only from the BFF's static peer address
   # (HANS_BFF_IP, see .env / deploy/env.example). No egress, no other member.
+  # BFF uses `.3` so Hans, which starts first via depends_on, gets `.2`
+  # dynamically on a fresh network instead of colliding with the static BFF.
   hansedge:
     internal: true
     ipam:

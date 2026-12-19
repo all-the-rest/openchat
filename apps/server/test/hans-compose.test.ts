@@ -81,7 +81,7 @@ describe("Hans overlay shape", () => {
       /^ {2}hansedge:\n {4}internal: true\n {4}ipam:\n {6}config:\n {8}- subnet: \$\{HANS_EDGE_SUBNET:-172\.31\.0\.0\/24\}$/m,
     )
     expect(service("bff")).toMatch(
-      /^ {6}hansedge:\n {8}ipv4_address: \$\{HANS_BFF_IP:-172\.31\.0\.2\}$/m,
+      /^ {6}hansedge:\n {8}ipv4_address: \$\{HANS_BFF_IP:-172\.31\.0\.3\}$/m,
     )
     // The BFF reaches Hans through the hansedge-scoped alias, never through
     // the multi-network container name: only that route has the trusted source.
@@ -94,7 +94,7 @@ describe("Hans overlay shape", () => {
     expect(members).toEqual(["bff", "hans"])
     // The documented trusted-proxy value pairs with the static address; the
     // deploy reads it from .env, so enabling stays an explicit operator step.
-    expect(ENV_TEMPLATE).toContain("HANS_SSO_TRUSTED_PROXY=172.31.0.2/32")
+    expect(ENV_TEMPLATE).toContain("HANS_SSO_TRUSTED_PROXY=172.31.0.3/32")
     expect(
       readFileSync(join(ROOT, "deploy/remote/deploy.sh"), "utf8"),
     ).toContain("HANS_SSO_TRUSTED_PROXY=\\$(sed -n")
