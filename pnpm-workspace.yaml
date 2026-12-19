@@ -7,3 +7,7 @@ allowBuilds:
   sharp: true
   onnxruntime-node: false
   protobufjs: false
+
+overrides:
+  dompurify: ^3.5.1
+  katex: 0.19.1
