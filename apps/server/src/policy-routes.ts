@@ -8,7 +8,7 @@ import {
 } from "@openchat/contracts"
 import type { AppEnv } from "./app"
 import type { EnvConfig } from "./env"
-import { clientAddress } from "./middleware"
+import { clientAddress, requireAdmin } from "./middleware"
 import type { FixedWindowThrottle } from "./throttle"
 import {
   BODY_TOO_LARGE,
@@ -58,6 +58,8 @@ export function registerPolicyRoutes(app: Hono<AppEnv>, deps: PolicyRouteDeps): 
   })
 
   app.put("/api/agents/:id/instructions", async (c) => {
+    const denied = requireAdmin(c)
+    if (denied) return denied
     const limited = throttleGuard(c, deps)
     if (limited) return limited
     const body = await readJson(c)
@@ -79,6 +81,8 @@ export function registerPolicyRoutes(app: Hono<AppEnv>, deps: PolicyRouteDeps): 
   })
 
   app.post("/api/rules", async (c) => {
+    const denied = requireAdmin(c)
+    if (denied) return denied
     const limited = throttleGuard(c, deps)
     if (limited) return limited
     const body = await readJson(c)
@@ -94,6 +98,8 @@ export function registerPolicyRoutes(app: Hono<AppEnv>, deps: PolicyRouteDeps): 
   })
 
   app.patch("/api/rules/:id", async (c) => {
+    const denied = requireAdmin(c)
+    if (denied) return denied
     const limited = throttleGuard(c, deps)
     if (limited) return limited
     const body = await readJson(c)
@@ -109,6 +115,8 @@ export function registerPolicyRoutes(app: Hono<AppEnv>, deps: PolicyRouteDeps): 
   })
 
   app.delete("/api/rules/:id", async (c) => {
+    const denied = requireAdmin(c)
+    if (denied) return denied
     const limited = throttleGuard(c, deps)
     if (limited) return limited
     await backend.deleteRule(c.req.param("id"))

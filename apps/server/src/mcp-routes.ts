@@ -17,7 +17,7 @@ import {
   payloadTooLarge,
   readJson,
 } from "./http"
-import { clientAddress } from "./middleware"
+import { clientAddress, requireAdmin } from "./middleware"
 import type { FixedWindowThrottle } from "./throttle"
 
 export interface McpRouteDeps {
@@ -62,6 +62,8 @@ export function registerMcpRoutes(app: Hono<AppEnv>, deps: McpRouteDeps): void {
   const { backend } = deps
 
   app.post("/api/apps", async (c) => {
+    const denied = requireAdmin(c)
+    if (denied) return denied
     const limited = throttleGuard(c, deps)
     if (limited) return limited
     const body = await readJson(c)
@@ -79,12 +81,16 @@ export function registerMcpRoutes(app: Hono<AppEnv>, deps: McpRouteDeps): void {
   })
 
   app.post("/api/apps/:name/test", async (c) => {
+    const denied = requireAdmin(c)
+    if (denied) return denied
     const limited = throttleGuard(c, deps)
     if (limited) return limited
     return c.json(await backend.testMcpServer(c.req.param("name")))
   })
 
   app.post("/api/apps/:name/reconnect", async (c) => {
+    const denied = requireAdmin(c)
+    if (denied) return denied
     const limited = throttleGuard(c, deps)
     if (limited) return limited
     const result = await backend.reconnectMcpServer(c.req.param("name"))
@@ -93,6 +99,8 @@ export function registerMcpRoutes(app: Hono<AppEnv>, deps: McpRouteDeps): void {
   })
 
   app.delete("/api/apps/:name", async (c) => {
+    const denied = requireAdmin(c)
+    if (denied) return denied
     const limited = throttleGuard(c, deps)
     if (limited) return limited
     await backend.deleteMcpServer(c.req.param("name"))
@@ -101,24 +109,32 @@ export function registerMcpRoutes(app: Hono<AppEnv>, deps: McpRouteDeps): void {
   })
 
   app.get("/api/apps/:name/tools", async (c) => {
+    const denied = requireAdmin(c)
+    if (denied) return denied
     const limited = throttleGuard(c, deps)
     if (limited) return limited
     return c.json(await backend.listMcpTools(c.req.param("name")))
   })
 
   app.get("/api/apps/:name/events", async (c) => {
+    const denied = requireAdmin(c)
+    if (denied) return denied
     const limited = throttleGuard(c, deps)
     if (limited) return limited
     return c.json(await backend.listMcpServerEvents(c.req.param("name")))
   })
 
   app.post("/api/apps/:name/tools/refresh", async (c) => {
+    const denied = requireAdmin(c)
+    if (denied) return denied
     const limited = throttleGuard(c, deps)
     if (limited) return limited
     return c.json(await backend.refreshMcpTools(c.req.param("name")))
   })
 
   app.post("/api/apps/:name/tools/approve", async (c) => {
+    const denied = requireAdmin(c)
+    if (denied) return denied
     const limited = throttleGuard(c, deps)
     if (limited) return limited
     const body = await readJson(c)
@@ -134,6 +150,8 @@ export function registerMcpRoutes(app: Hono<AppEnv>, deps: McpRouteDeps): void {
   })
 
   app.patch("/api/apps/:name/tools/:tool", async (c) => {
+    const denied = requireAdmin(c)
+    if (denied) return denied
     const limited = throttleGuard(c, deps)
     if (limited) return limited
     const body = await readJson(c)
@@ -155,6 +173,8 @@ export function registerMcpRoutes(app: Hono<AppEnv>, deps: McpRouteDeps): void {
   })
 
   app.post("/api/apps/:name/tools/:tool/run", async (c) => {
+    const denied = requireAdmin(c)
+    if (denied) return denied
     const limited = throttleGuard(c, deps)
     if (limited) return limited
     const body = await readJson(c)
