@@ -1,4 +1,5 @@
 import { companionEndpoints } from "./companions"
+import { accountEndpoints } from "./accounts"
 import { googleEndpoints } from "./google"
 import { mcpAppEndpoints } from "./mcpApps"
 import { policyEndpoints } from "./policy"
@@ -55,13 +56,13 @@ function unwrapList<T>(value: unknown, key: string): T[] {
 }
 
 const sessionPath = (sessionID: string) => `/api/sessions/${encodeURIComponent(sessionID)}`
-
 /** Server names come from the host, so they are encoded like any path segment. */
 const appPath = (name: string) => `/api/apps/${encodeURIComponent(name)}`
 
 const artifactPath = (id: string) => `/api/artifacts/${encodeURIComponent(id)}`
 
 export const api = {
+  ...accountEndpoints(request),
   ...companionEndpoints(request),
   ...googleEndpoints(request),
   ...providerEndpoints(request),

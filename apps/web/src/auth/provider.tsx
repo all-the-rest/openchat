@@ -115,3 +115,8 @@ export function useAuth(): AuthValue {
   if (!value) throw new Error("useAuth must be used inside AuthProvider")
   return value
 }
+
+/** For optional consumers (the settings nav) that also render outside a provider. */
+export function useAuthOrNull(): AuthValue | null {
+  return useContext(AuthContext)
+}

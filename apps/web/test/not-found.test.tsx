@@ -47,6 +47,8 @@ vi.mock("../src/api/client", () => ({
 vi.mock("../src/auth/provider", () => ({
   AuthProvider: ({ children }: { children: ReactNode }) => children,
   useAuth: () => mocks.auth,
+  // The settings nav asks optionally; no management role here.
+  useAuthOrNull: () => null,
 }))
 
 vi.mock("../src/chat/sessions", () => ({

@@ -6,6 +6,7 @@
  * it imports) into the PO catalogs under `src/locales`. Never edit the compiled
  * `messages.ts` output by hand.
  */
+import { accounts } from "./accounts"
 import { approvals } from "./approvals"
 import { apps } from "./apps"
 import { artifacts } from "./artifacts"
@@ -30,6 +31,7 @@ import { tasks } from "./tasks"
 import { worktrees } from "./worktrees"
 
 export const messages = {
+  ...accounts,
   ...shell,
   ...shortcuts,
   ...code,

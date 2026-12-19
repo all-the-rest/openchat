@@ -34,3 +34,6 @@ export const PetsSettings = lazy(() =>
 export const NotificationsSettings = lazy(() =>
   import("./NotificationsSettings").then((m) => ({ default: m.NotificationsSettings })),
 )
+export const AccountsSettings = lazy(() =>
+  import("./AccountsSettings").then((m) => ({ default: m.AccountsSettings })),
+)

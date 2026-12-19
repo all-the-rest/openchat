@@ -209,6 +209,30 @@ export interface LoginResponse {
 /** Role of an account in session mode (#94). */
 export type AccountRole = "super-admin" | "admin" | "user"
 
+/**
+ * One account row of the administration surface (#94). The password digest
+ * and the session epoch are never part of it.
+ */
+export interface AccountSummary {
+  id: string
+  email: string
+  role: AccountRole
+  /** ISO timestamp while disabled, null while active. */
+  disabledAt: string | null
+  createdAt: string
+}
+
+export interface AccountListResponse {
+  accounts: AccountSummary[]
+}
+
+/** Answer of a role or disabled change: only the changed fields. */
+export interface AccountUpdateResponse {
+  id?: string
+  role?: AccountRole
+  disabled?: boolean
+}
+
 export interface PromptResponse {
   ok: true
   messageID: string
