@@ -1,6 +1,6 @@
 import type { PermissionDecision, PermissionRequest } from "@openchat/contracts"
 import { EVENT } from "@openchat/contracts"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { api } from "../api/client"
 import { useEventStreamOrNull } from "../api/events"
 
@@ -33,14 +33,30 @@ export function usePermissions(sessionID: string): PermissionValue {
   const [busy, setBusy] = useState(false)
   const [failure, setFailure] = useState(false)
   const stream = useEventStreamOrNull()
+  // Requests answered while the initial list is in flight: the list snapshot
+  // may still contain them, so the merge below must not resurrect them.
+  const repliedDuringLoad = useRef(new Set<string>())
 
   useEffect(() => {
     let active = true
+    repliedDuringLoad.current = new Set()
     setRequests([])
     setFailure(false)
     void api.listPermissions(sessionID)
       .then((list) => {
-        if (active) setRequests(list)
+        if (!active) return
+        // The snapshot predates any ask that arrived meanwhile: merge it with
+        // the event-added requests instead of replacing them, or a permission
+        // raised during the load would silently vanish.
+        const replied = repliedDuringLoad.current
+        setRequests((current) => {
+          const merged = list.filter((entry) => !replied.has(entry.id))
+          for (const entry of current) {
+            if (replied.has(entry.id)) continue
+            if (!merged.some((candidate) => candidate.id === entry.id)) merged.push(entry)
+          }
+          return merged
+        })
       })
       .catch(() => {
         if (active) setRequests([])
@@ -71,7 +87,10 @@ export function usePermissions(sessionID: string): PermissionValue {
       }
       if (event.type === EVENT.permissionReplied) {
         const requestID = typeof data.requestID === "string" ? data.requestID : ""
-        if (requestID) setRequests((current) => current.filter((entry) => entry.id !== requestID))
+        if (requestID) {
+          repliedDuringLoad.current.add(requestID)
+          setRequests((current) => current.filter((entry) => entry.id !== requestID))
+        }
       }
     })
   }, [stream, sessionID])

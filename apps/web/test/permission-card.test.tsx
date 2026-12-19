@@ -12,6 +12,7 @@ import { SessionsProvider } from "../src/chat/sessions"
 import { I18nProvider } from "../src/i18n/provider"
 import { ChatPage } from "../src/pages/ChatPage"
 import { ThemeProvider } from "../src/theme/provider"
+import { FakeEventSource, latestEventSource } from "./fake-event-source"
 
 const mocks = vi.hoisted(() => ({
   listMessages: vi.fn(async () => []),
@@ -35,36 +36,8 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../src/api/client", () => ({ api: mocks }))
 
-type Listener = (event: MessageEvent) => void
-
-class FakeEventSource {
-  static instances: FakeEventSource[] = []
-  private listeners = new Map<string, Set<Listener>>()
-
-  constructor() {
-    FakeEventSource.instances.push(this)
-  }
-  addEventListener(type: string, listener: Listener): void {
-    const set = this.listeners.get(type) ?? new Set<Listener>()
-    set.add(listener)
-    this.listeners.set(type, set)
-  }
-  removeEventListener(type: string, listener: Listener): void {
-    this.listeners.get(type)?.delete(listener)
-  }
-  close(): void {}
-  emit(type: string, data: Record<string, unknown>, id = `evt_${type}`): void {
-    const envelope = { id, created: 1, type, data }
-    for (const listener of this.listeners.get(type) ?? []) {
-      listener({ data: JSON.stringify(envelope) } as MessageEvent)
-    }
-  }
-}
-
 function source(): FakeEventSource {
-  const found = FakeEventSource.instances.at(-1)
-  if (!found) throw new Error("EventSource was not created")
-  return found
+  return latestEventSource()
 }
 
 const request = {

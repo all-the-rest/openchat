@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react"
+import { act, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { AuthProvider, useAuth } from "../src/auth/provider"
@@ -62,5 +62,37 @@ describe("AuthProvider", () => {
     const loginCall = fetchMock.mock.calls.find(([url]) => url === "/api/auth/login")
     const init = loginCall?.[1] as RequestInit | undefined
     expect(JSON.parse(String(init?.body))).toEqual({ user: "owner", password: "secret" })
+  })
+
+  it("ignores a stale bootstrap answer that lands after a successful sign-in", async () => {
+    // The mount-time /me request can answer 401 long after the login POST
+    // succeeded; applying it would bounce the user back to /login.
+    const user = userEvent.setup()
+    let resolveMe: (response: Response) => void = () => {}
+    fetchMock.mockImplementation((url: string) => {
+      if (url === "/api/auth/me") {
+        return new Promise<Response>((resolve) => {
+          resolveMe = resolve
+        })
+      }
+      if (url === "/api/auth/login") return Promise.resolve(jsonResponse({ user: "owner" }))
+      return Promise.reject(new Error(`unexpected request: ${url}`))
+    })
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    )
+
+    await user.click(screen.getByRole("button", { name: "sign in" }))
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("authenticated"))
+
+    await act(async () =>
+      resolveMe(
+        jsonResponse({ error: { code: "unauthorized", message: "Authentication required" } }, 401),
+      ),
+    )
+    expect(screen.getByTestId("status")).toHaveTextContent("authenticated")
+    expect(screen.getByTestId("user")).toHaveTextContent("owner")
   })
 })
