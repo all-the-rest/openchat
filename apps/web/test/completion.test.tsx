@@ -50,6 +50,9 @@ describe("completion pickers", () => {
 
     expect(screen.getByTestId("model-select")).toBeInTheDocument()
     expect(screen.getByTestId("agent-select")).toBeInTheDocument()
+    // Below xl the summary is hidden, so each select keeps a visible label.
+    expect(screen.getByTestId("completion-model-label")).toHaveClass("xl:hidden")
+    expect(screen.getByTestId("completion-agent-label")).toHaveClass("xl:hidden")
     expect(screen.getByTestId("completion-active")).toHaveTextContent(
       "Model: Default · Agent: Default",
     )

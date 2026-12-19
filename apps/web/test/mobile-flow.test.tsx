@@ -266,6 +266,8 @@ describe("narrow chat header", () => {
       expect(container).toBeInTheDocument()
       const trigger = screen.getByTestId("chat-header-more")
       expect(trigger).toHaveAttribute("aria-expanded", "false")
+      // UI-9: a sliders glyph (with paths), not a second identical ellipsis.
+      expect(trigger.querySelector("svg path")).not.toBeNull()
 
       await user.click(trigger)
       expect(screen.getByTestId("chat-header-actions-panel")).toBeInTheDocument()

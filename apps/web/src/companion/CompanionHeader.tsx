@@ -25,8 +25,9 @@ import { useCompanions } from "./useCompanions"
 
 /** ≈36 px desktop, with the spec 09 coarse-pointer 44 px target kept. */
 const ICON_BUTTON = "btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-/** Disabled actions stay focusable so their explanation is announced. */
-const UNAVAILABLE = "opacity-60 cursor-not-allowed"
+/** Disabled actions stay focusable so their explanation is announced; the
+ * muted icon color marks the state without stacking opacity on the button. */
+const UNAVAILABLE = "cursor-not-allowed"
 const MENU_ITEM = [
   "flex w-full items-center gap-2 rounded-row px-2 py-1.5 text-start text-sm pointer-coarse:min-h-11",
   "text-secondary focus-visible:bg-hover",
@@ -210,7 +211,7 @@ export function CompanionHeader({ companion }: { companion: Companion }) {
             title={t("companion.header.callUnavailable")}
             className={`${ICON_BUTTON} ${UNAVAILABLE}`}
           >
-            <PhoneIcon className="size-4" />
+            <PhoneIcon className="size-4 text-muted" />
           </button>
           <button
             type="button"
@@ -221,7 +222,7 @@ export function CompanionHeader({ companion }: { companion: Companion }) {
             title={t("companion.header.activityUnavailable")}
             className={`${ICON_BUTTON} ${UNAVAILABLE}`}
           >
-            <ActivityIcon className="size-4" />
+            <ActivityIcon className="size-4 text-muted" />
           </button>
           <button
             type="button"
