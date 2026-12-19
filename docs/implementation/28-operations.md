@@ -53,7 +53,7 @@ Example of a healthy stack:
 release    ok   current -> releases/20261217T120000Z (tag 20261217T120000Z)
 containers ok   8/8 running, 8 healthy
 uptime     ok   Up 3 days (healthy); restarts 0
-healthz    ok   200 ok:true, mode hans, version 0.11.1
+healthz    ok   200 ok:true, mode hans, version 0.12.0
 restarts   ok    artifact-host=0 artifact-tool=0 bff=0 documents=0 documents-tool=0 hans=0 memory-tool=0 stt=0
 disk       ok   warn 85%, crit 95%: / 41% (26.0/48.0 GiB free), stack 41% ...
 ram        ok   2740 MiB of 3900 MiB available (70%)

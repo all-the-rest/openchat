@@ -18,16 +18,15 @@ contracts, port methods, Hans/fake/live adapters and BFF routes are wired,
 and every UI view is a later wave. The deferred browser surface (#66) stays
 an honest gap; Hans v0.10.0 added the fail-closed browser sandbox and the
 headless browser tools, which #75 consumes once the UI slice is built.
-The deployment pin is Hans **v0.11.1** (the base image of the derived
+The deployment pin is Hans **v0.12.0** (the base image of the derived
 `openchat-hans` build, `compose.hans.yaml` default `HANS_IMAGE`), and it is
 always raised to the latest release (owner
-decision 2026-12-17) with a config-migration review. v0.11.1 is an additive
-bugfix on top of v0.11.0 (in-place automation edits, owner-visible
-`permission.rule_allowed`, bounded job metadata, model-specific prompt
-guidance): no config-schema migration and no adapter wire change, so the
-follow-up list below is unchanged. The adapter drops the two new event types
-it has no contract for (`permission.rule_allowed`, job metadata on `job.*`
-frames); nothing in the method map changes. Host surfaces this
+decision 2026-12-17) with a config-migration review. v0.12.0 is a minor
+release on top of v0.11.1: per-user MCP servers, session/automation MCP
+subsets and pinning, agent-proposed MCP configuration with owner
+confirmation, an optional per-session owner system prompt, the persistent
+per-user browser profile and a CDP peer check. The adapter drops event
+types it has no contract for and nothing in the method map changes. Host surfaces this
 adapter does not yet consume remain documented follow-ups at their sites
 below. The central `_tag` taxonomy (hans#72) is consumed only where it
 adds information beyond the HTTP status: a 403 tagged
