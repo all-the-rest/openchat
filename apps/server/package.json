@@ -15,7 +15,7 @@
     "lint": "tsc --noEmit",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "build:image": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node24 --outfile=dist/index.mjs --log-level=warning --legal-comments=none"
+    "build:image": "esbuild src/index.ts --bundle --platform=node --format=esm --target=node24 --outfile=dist/index.mjs --banner:js=\"import { createRequire as __openchatCreateRequire } from 'node:module'; const require = __openchatCreateRequire(import.meta.url);\" --log-level=warning --legal-comments=none"
   },
   "dependencies": {
     "@openchat/code-ticket": "workspace:*",

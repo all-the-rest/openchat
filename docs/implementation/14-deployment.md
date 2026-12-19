@@ -85,7 +85,10 @@ FROM ${NODE_IMAGE} AS runtime    # tini, USER node, HEALTHCHECK
 - **No dev dependencies in the runtime layer.** `build:image` bundles
   `src/index.ts` with esbuild into one ESM file, so the runtime stage contains no
   `node_modules` at all — not a pruned tree, none. The invariant test asserts the
-  runtime stage contains no install command.
+  runtime stage contains no install command. The ESM bundle carries a
+  `createRequire(import.meta.url)` banner so bundled CJS dependencies (for
+  example `debug` under `web-push`) can still `require` Node builtins; without
+  it they crash at boot with `Dynamic require of "tty" is not supported`.
 - **Signals.** `tini` is PID 1 and the entry point is exec-form, so `docker stop`
   reaches Node as SIGTERM and the SSE streams close instead of the process being
   killed after the grace period.
