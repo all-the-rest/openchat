@@ -79,3 +79,31 @@ jobs:
           version: v0.8.0
           tier: fast
           args: --no-ratchet
+
+  hans-image:
+    name: hans-image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      # Builds the derived Hans image only when its own files changed: the
+      # Dockerfile is proven by a real build instead of text assertions. The
+      # pinned base is the public Hans release on ghcr, so no login is needed.
+      - name: Check for Hans image changes
+        id: changed
+        run: |
+          if [ -n "${{ github.base_ref }}" ]; then
+            git fetch --depth=1 origin "${{ github.base_ref }}"
+            range="origin/${{ github.base_ref }}...HEAD"
+          else
+            range="HEAD^ HEAD"
+          fi
+          if git diff --name-only "$range" -- deploy/hans | grep -q .; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "build=false" >> "$GITHUB_OUTPUT"
+          fi
+      - if: steps.changed.outputs.build == 'true'
+        run: docker build --file deploy/hans/Dockerfile --tag openchat-hans:ci .

@@ -50,7 +50,7 @@ FROM ${PYTHON_IMAGE} AS python-wheels
 RUN apk add --no-cache python3 py3-pip
 COPY packages/python-env/requirements.lock /wheels/requirements.lock
 RUN python3 -m pip download --disable-pip-version-check --no-deps \
-      --only-binary :all: --dest /wheels \
+      --require-hashes --only-binary :all: --dest /wheels \
       -r /wheels/requirements.lock
 
 FROM ${NODE_IMAGE} AS tool
@@ -123,7 +123,7 @@ RUN --mount=type=bind,from=python-wheels,source=/wheels,target=/wheels \
  && test -f /usr/share/fonts/dejavu/DejaVuSansMono.ttf \
  && grep -v '^#' /tmp/apk-packages.txt | xargs apk add --no-cache \
  && python3 -m pip install --disable-pip-version-check --break-system-packages \
-      --no-index --find-links /wheels --no-deps --no-cache-dir \
+      --no-index --find-links /wheels --no-deps --no-cache-dir --require-hashes \
       -r /wheels/requirements.lock \
  && python3 --version \
  && python3 -c "import docx, openpyxl, reportlab, PIL, markitdown, magika, onnxruntime, pandas; print('imports ok', markitdown.__version__, magika.__version__, onnxruntime.__version__)" \

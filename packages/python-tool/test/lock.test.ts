@@ -22,7 +22,11 @@ function requirements(text: string): string[] {
   return text
     .split("\n")
     .map((line) => line.trim())
-    .filter((line) => line.length > 0 && !line.startsWith("#"))
+    .filter(
+      (line) =>
+        line.length > 0 && !line.startsWith("#") && !line.startsWith("--hash="),
+    )
+    .map((line) => line.replace(/\s*\\$/, ""))
 }
 
 const LOCKED = requirements(LOCK)

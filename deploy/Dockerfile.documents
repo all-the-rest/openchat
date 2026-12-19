@@ -28,7 +28,7 @@ RUN apt-get update \
 
 WORKDIR /app
 COPY apps/documents/requirements.lock /app/requirements.lock
-RUN pip install --no-cache-dir -r /app/requirements.lock \
+RUN pip install --no-cache-dir --require-hashes -r /app/requirements.lock \
  && python -c "import docxtpl, docx, pypdf, PIL, jinja2; print('documents deps ok')"
 
 COPY apps/documents/documents /app/documents

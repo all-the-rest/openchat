@@ -98,6 +98,10 @@ describe("Hans overlay shape", () => {
     expect(
       readFileSync(join(ROOT, "deploy/remote/deploy.sh"), "utf8"),
     ).toContain("HANS_SSO_TRUSTED_PROXY=\\$(sed -n")
+    // A declared network override must reach the remote seed check too.
+    expect(
+      readFileSync(join(ROOT, "deploy/remote/deploy.sh"), "utf8"),
+    ).toContain("HANS_ALLOW_NETWORK=\\$(sed -n")
   })
 })
 

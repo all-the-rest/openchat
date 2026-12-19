@@ -317,6 +317,7 @@ GMAIL_MCP_TOKEN=\$(sed -n 's/^GMAIL_MCP_TOKEN=//p' $(shquote "$envfile")) \
 CALENDAR_MCP_TOKEN=\$(sed -n 's/^CALENDAR_MCP_TOKEN=//p' $(shquote "$envfile")) \
 GOOGLE_MCP_PORT=\$(sed -n 's/^GOOGLE_MCP_PORT=//p' $(shquote "$envfile")) \
 HANS_SSO_TRUSTED_PROXY=\$(sed -n 's/^HANS_SSO_TRUSTED_PROXY=//p' $(shquote "$envfile")) \
+HANS_ALLOW_NETWORK=\$(sed -n 's/^HANS_ALLOW_NETWORK=//p' $(shquote "$envfile")) \
 accounts=\$(docker volume inspect $(shquote "${PROJECT}_accounts") --format '{{.Mountpoint}}' 2>/dev/null || true); \
 if [ -n \"\$accounts\" ] && [ -f \"\$accounts/accounts.json\" ]; then set -- --accounts \"\$accounts/accounts.json\"; \
 elif [ -n \"\$HANS_SSO_TRUSTED_PROXY\" ]; then echo 'HANS_SSO_TRUSTED_PROXY is set but the BFF account store has no accounts.json to verify the Hans users against' >&2; exit 1; \

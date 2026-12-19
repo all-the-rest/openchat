@@ -83,7 +83,7 @@ The `hans` service runs the derived deployment image `openchat-hans` (issue
 ```dockerfile
 ARG HANS_BASE_IMAGE=ghcr.io/all-the-rest/hans:0.12.0
 FROM ${HANS_BASE_IMAGE}
-# … python3 + pip, then the full locked closure with --no-deps …
+# … python3 + pip, then the full locked closure with --no-deps --require-hashes …
 ```
 
 - **Base pin.** `compose.hans.yaml` passes
@@ -118,8 +118,10 @@ FROM ${HANS_BASE_IMAGE}
   workspace + tmp, no network by default).
 
 The image is built with the stack and tagged
-`openchat-hans:${OPENCHAT_TAG:-local}`; there is no `pull_policy` for it
-because the service image is local:
+`openchat-hans:${OPENCHAT_TAG:-local}`; the service sets
+`pull_policy: build` so Compose builds the local tag instead of pulling a
+squattable registry name. A rollback reuses an already-built tag with
+`docker compose up --no-build`:
 
 ```sh
 docker compose --profile hans -f compose.yaml -f compose.hans.yaml build hans
