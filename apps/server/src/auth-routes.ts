@@ -24,7 +24,7 @@ import {
   payloadTooLarge,
   readJson,
 } from "./http"
-import { clientAddress } from "./middleware"
+import { clientAddress, requireSuperAdmin } from "./middleware"
 import type { FixedWindowThrottle, VerificationGate } from "./throttle"
 
 /** Fixed `Retry-After` for a login rejected by the concurrency gate. */
@@ -134,5 +134,35 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
   app.post("/api/auth/logout", (c) => {
     c.header("Set-Cookie", clearSessionCookie(settings))
     return c.body(null, 204)
+  })
+
+  /**
+   * Role assignment (#94, slice C): super-admin only. The role is read from
+   * the store on every request, so a demotion applies from that account's
+   * next request without an epoch bump - but the last super-admin can never
+   * be demoted, or the deployment would lose its only role authority.
+   */
+  app.patch("/api/accounts/:id/role", async (c) => {
+    const denied = requireSuperAdmin(c)
+    if (denied) return denied
+    if (!accounts) return jsonError(c, 404, "not_found", "No account store in this mode")
+    const body = await readJson(c)
+    if (body === BODY_TOO_LARGE) return payloadTooLarge(c)
+    if (body === INVALID_JSON) return jsonError(c, 400, "invalid_request", "Invalid JSON body")
+    const role = (body as { role?: unknown }).role
+    if (role !== "super-admin" && role !== "admin" && role !== "user") {
+      return jsonError(c, 400, "invalid_request", "role must be super-admin, admin or user")
+    }
+    const target = accounts.findById(c.req.param("id"))
+    if (!target) return jsonError(c, 404, "not_found", "Account not found")
+    if (
+      target.role === "super-admin" &&
+      role !== "super-admin" &&
+      accounts.users().filter((user) => user.role === "super-admin").length <= 1
+    ) {
+      return jsonError(c, 409, "conflict", "The last super-admin cannot be demoted")
+    }
+    const updated = accounts.setRole(target.id, role)
+    return c.json({ id: updated?.id, role: updated?.role })
   })
 }

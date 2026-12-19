@@ -275,6 +275,15 @@ export function requireAdmin(c: Context<AppEnv>): Response | null {
   return null
 }
 
+/** The narrower gate for deployment-level actions such as role assignment. */
+export function requireSuperAdmin(c: Context<AppEnv>): Response | null {
+  const account = c.get("account")
+  if (account && account.role !== "super-admin") {
+    return jsonError(c, 403, "forbidden", "Super-admin role required")
+  }
+  return null
+}
+
 /**
  * `AUTH_MODE=basic` is kept for scripted deployments (a cron job or a health
  * probe that can send an `Authorization` header); production runs session mode.
