@@ -4,6 +4,7 @@ import { ArtifactsAlias, ImagesPage, LibraryPage } from "./artifacts/LibraryRout
 import {
   AgentsSettings,
   AppearanceSettings,
+  AccountsSettings,
   ConnectorsSettings,
   DataSettings,
   ModelsSettings,
@@ -287,6 +288,7 @@ function AppRoutes() {
           <Route path="connectors" element={<LazyRoute><ConnectorsSettings /></LazyRoute>} />
           <Route path="pets" element={<LazyRoute><PetsSettings /></LazyRoute>} />
           <Route path="notifications" element={<LazyRoute><NotificationsSettings /></LazyRoute>} />
+          <Route path="accounts" element={<LazyRoute><AccountsSettings /></LazyRoute>} />
           <Route path="*" element={<Navigate to="/settings" replace />} />
         </Route>
         <Route

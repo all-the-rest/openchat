@@ -7,6 +7,9 @@ import { worktreeEndpoints } from "./worktrees"
 import { taskEndpoints } from "./tasks"
 import { DELETE_ALL_DATA_CONFIRM } from "@openchat/contracts"
 import type {
+  AccountListResponse,
+  AccountRole,
+  AccountUpdateResponse,
   AppsResponse,
   ArtifactResponse,
   ChatFileInfo,
@@ -83,6 +86,27 @@ export const api = {
 
   logout(): Promise<void> {
     return request<void>("/api/auth/logout", { method: "POST" })
+  },
+
+  /** Account administration (#94): readable by admins and super-admins. */
+  accounts(): Promise<AccountListResponse> {
+    return request<AccountListResponse>("/api/accounts")
+  },
+
+  /** Super-admin only; the last super-admin can never be demoted. */
+  setAccountRole(id: string, role: AccountRole): Promise<AccountUpdateResponse> {
+    return request<AccountUpdateResponse>(`/api/accounts/${encodeURIComponent(id)}/role`, {
+      method: "PATCH",
+      body: JSON.stringify({ role }),
+    })
+  },
+
+  /** Disables or re-enables one account; its live cookies die immediately. */
+  setAccountDisabled(id: string, disabled: boolean): Promise<AccountUpdateResponse> {
+    return request<AccountUpdateResponse>(`/api/accounts/${encodeURIComponent(id)}/disabled`, {
+      method: "PATCH",
+      body: JSON.stringify({ disabled }),
+    })
   },
 
   /** Destructive owner action (#109); a 207 carries the per-area outcome. */

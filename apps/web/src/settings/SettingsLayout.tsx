@@ -1,5 +1,7 @@
 import { useEffect } from "react"
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom"
+import type { AccountRole } from "@openchat/contracts"
+import { useAuthOrNull } from "../auth/provider"
 import { useT } from "../i18n/provider"
 import type { MessageKey } from "../i18n"
 
@@ -7,9 +9,11 @@ interface Section {
   to: string
   label: MessageKey
   end?: boolean
+  /** Only for accounts with a management role (#94). */
+  adminOnly?: boolean
 }
 
-/** The settings sub-views (MV-01 plus notifications, #76) and the overview (#78). */
+/** The settings sub-views (MV-01 plus notifications, #76), the overview (#78) and accounts (#94). */
 export const SETTINGS_SECTIONS: readonly Section[] = [
   { to: "/settings", label: "settings.navOverview", end: true },
   { to: "/settings/models", label: "settings.navModels" },
@@ -19,7 +23,14 @@ export const SETTINGS_SECTIONS: readonly Section[] = [
   { to: "/settings/connectors", label: "settings.navConnectors" },
   { to: "/settings/pets", label: "pets.title" },
   { to: "/settings/notifications", label: "notifications.title" },
+  { to: "/settings/accounts", label: "accounts.title", adminOnly: true },
 ]
+
+/** Admin-only sections need a management role; Basic mode has none. */
+export function visibleSections(role: AccountRole | null): readonly Section[] {
+  if (role === "admin" || role === "super-admin") return SETTINGS_SECTIONS
+  return SETTINGS_SECTIONS.filter((section) => !section.adminOnly)
+}
 
 const LINK =
   "flex min-h-11 items-center rounded-row px-3 py-2 text-sm text-secondary hover:bg-hover lg:min-h-0 lg:pointer-coarse:min-h-11"
@@ -36,6 +47,7 @@ export function SettingsLayout() {
   const t = useT()
   const location = useLocation()
   const navigate = useNavigate()
+  const sections = visibleSections(useAuthOrNull()?.role ?? null)
 
   // `/settings/#custom-rules` (trailing slash) is the same legacy link.
   const path = location.pathname.replace(/\/+$/, "") || "/"
@@ -66,7 +78,7 @@ export function SettingsLayout() {
           aria-label={t("settings.title")}
           className="mt-4 flex flex-wrap gap-1 lg:mt-6 lg:flex-col lg:flex-nowrap"
         >
-          {SETTINGS_SECTIONS.map((section) => (
+          {sections.map((section) => (
             <NavLink
               key={section.to}
               to={section.to}

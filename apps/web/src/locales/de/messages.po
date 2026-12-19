@@ -298,6 +298,16 @@ msgid "apps.google.account"
 msgstr "Konto: {account}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.title"
+msgstr "Konten"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.loadFailed"
+msgstr "Konten konnten nicht geladen werden."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.ruleModeAuto"
 msgstr "Frei ausführen (auto)"
@@ -326,6 +336,11 @@ msgstr "Aktionen"
 #: src/i18n/messages/pets.ts
 msgid "pets.row.actions"
 msgstr "Aktionen für {name}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.active"
+msgstr "Aktiv"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -411,6 +426,11 @@ msgstr "Server hinzufügen ist auf diesem Host nicht verfügbar."
 #: src/i18n/messages/apps.ts
 msgid "apps.add.submitting"
 msgstr "Wird hinzugefügt…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.roleAdmin"
+msgstr "Admin"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -976,6 +996,11 @@ msgstr "Begleiter anrufen"
 #: src/i18n/messages/companion.ts
 msgid "companion.header.callUnavailable"
 msgstr "Anrufen ist noch nicht verfügbar: Der Host bietet kein Anruf-Backend."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.cancel"
+msgstr "Abbrechen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -2188,6 +2213,21 @@ msgid "worktrees.directory"
 msgstr "Verzeichnis"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.disable"
+msgstr "Deaktivieren"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.confirmDisable"
+msgstr "{email} deaktivieren? Das Konto wird sofort abgemeldet."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.disabled"
+msgstr "Deaktiviert"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.toolDisabled"
 msgstr "Deaktiviert"
@@ -2451,6 +2491,11 @@ msgstr "E-Mail-Vorschau und Quelltext"
 #: src/i18n/messages/code.ts
 msgid "code.state.blocked"
 msgstr "Einbetten blockiert"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.enable"
+msgstr "Aktivieren"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -3188,6 +3233,11 @@ msgid "document.loadCurrent"
 msgstr "Aktuelle Version laden"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.loading"
+msgstr "Konten werden geladen…"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
 msgid "companion.create.agentLoading"
 msgstr "Agenten werden geladen…"
@@ -3906,6 +3956,11 @@ msgstr "Ein Eintrag der Kette ist ungültig oder doppelt."
 #: src/i18n/messages/search.ts
 msgid "search.description"
 msgstr "Eine Suche über Chats, Workspace, Web und Apps."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.forbidden"
+msgstr "Nur Admins können Konten verwalten."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
@@ -4803,6 +4858,11 @@ msgid "chat.resume"
 msgstr "Chat fortsetzen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.retry"
+msgstr "Erneut versuchen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
 msgid "approvals.retry"
 msgstr "Erneut versuchen"
@@ -4916,6 +4976,11 @@ msgstr "Werkzeugänderungen prüfen"
 #: src/i18n/messages/artifacts.ts
 msgid "document.revisionRequest"
 msgstr "\"{title}\" überarbeiten ({reference})."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.role"
+msgstr "Rolle"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -5648,6 +5713,11 @@ msgid "chat.compactionSummaryLabel"
 msgstr "Zusammenfassung"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.roleSuperAdmin"
+msgstr "Super-Admin"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.status.superseded"
 msgstr "Ersetzt"
@@ -5906,6 +5976,11 @@ msgstr "Die Kette muss ein JSON-Array mit höchstens 5 Einträgen sein."
 #: src/i18n/messages/settings.ts
 msgid "settings.fallbackInvalidChainJson"
 msgstr "Die Ketten-Einstellung ist kein gültiges JSON."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.actionFailed"
+msgstr "Die Änderung ist fehlgeschlagen."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -7058,6 +7133,11 @@ msgid "settings.agentsClearDefault"
 msgstr "Stattdessen Host-Standard verwenden"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.roleUser"
+msgstr "Benutzer"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.timezoneHint"
 msgstr "UTC, ein fester Versatz wie +02:00 oder ein IANA-Name wie Europe/Vienna."
@@ -7158,6 +7238,11 @@ msgid "approvals.emptyBody"
 msgstr "Wenn ein Tool vor der Ausführung fragt, erscheint die Anfrage hier und in seinem Chat."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.description"
+msgstr "Wer sich bei dieser Installation anmelden darf und was er tun kann."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.editReasonPlaceholder"
 msgstr "Warum wird dieser Fakt geändert? (optional)"
@@ -7226,6 +7311,11 @@ msgstr "Schreibende Werkzeuge fragen standardmäßig vor jeder Ausführung."
 #: src/i18n/messages/chat.ts
 msgid "auth.invalidCredentials"
 msgstr "E-Mail-Adresse oder Passwort falsch. Versuch es erneut."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.you"
+msgstr "Du"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts

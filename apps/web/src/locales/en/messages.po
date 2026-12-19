@@ -298,6 +298,16 @@ msgid "apps.google.account"
 msgstr "Account: {account}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.title"
+msgstr "Accounts"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.loadFailed"
+msgstr "Accounts could not be loaded."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.ruleModeAuto"
 msgstr "Act freely (auto)"
@@ -326,6 +336,11 @@ msgstr "Actions"
 #: src/i18n/messages/pets.ts
 msgid "pets.row.actions"
 msgstr "Actions for {name}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.active"
+msgstr "Active"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -411,6 +426,11 @@ msgstr "Adding servers is not available on this host."
 #: src/i18n/messages/apps.ts
 msgid "apps.add.submitting"
 msgstr "Adding…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.roleAdmin"
+msgstr "Admin"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -976,6 +996,11 @@ msgstr "Call Companion"
 #: src/i18n/messages/companion.ts
 msgid "companion.header.callUnavailable"
 msgstr "Calling is not available yet: the host offers no call backend."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.cancel"
+msgstr "Cancel"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -2188,6 +2213,21 @@ msgid "worktrees.directory"
 msgstr "Directory"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.disable"
+msgstr "Disable"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.confirmDisable"
+msgstr "Disable {email}? The account is signed out immediately."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.disabled"
+msgstr "Disabled"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.toolDisabled"
 msgstr "Disabled"
@@ -2451,6 +2491,11 @@ msgstr "Email preview and source"
 #: src/i18n/messages/code.ts
 msgid "code.state.blocked"
 msgstr "Embedding blocked"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.enable"
+msgstr "Enable"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -3188,6 +3233,11 @@ msgid "document.loadCurrent"
 msgstr "Load current version"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.loading"
+msgstr "Loading accounts…"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
 msgid "companion.create.agentLoading"
 msgstr "Loading agents…"
@@ -3906,6 +3956,11 @@ msgstr "One chain entry is invalid or duplicated."
 #: src/i18n/messages/search.ts
 msgid "search.description"
 msgstr "One query across chats, workspace, web and apps."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.forbidden"
+msgstr "Only admins can manage accounts."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
@@ -4803,6 +4858,11 @@ msgid "chat.resume"
 msgstr "Resume chat"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.retry"
+msgstr "Retry"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
 msgid "approvals.retry"
 msgstr "Retry"
@@ -4916,6 +4976,11 @@ msgstr "Review tool changes"
 #: src/i18n/messages/artifacts.ts
 msgid "document.revisionRequest"
 msgstr "Revise \"{title}\" ({reference})."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.role"
+msgstr "Role"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -5648,6 +5713,11 @@ msgid "chat.compactionSummaryLabel"
 msgstr "Summary"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.roleSuperAdmin"
+msgstr "Super admin"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.status.superseded"
 msgstr "Superseded"
@@ -5906,6 +5976,11 @@ msgstr "The chain must be a JSON array with at most 5 entries."
 #: src/i18n/messages/settings.ts
 msgid "settings.fallbackInvalidChainJson"
 msgstr "The chain setting is not valid JSON."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.actionFailed"
+msgstr "The change failed."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -7058,6 +7133,11 @@ msgid "settings.agentsClearDefault"
 msgstr "Use the host default instead"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.roleUser"
+msgstr "User"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.timezoneHint"
 msgstr "UTC, a fixed offset such as +02:00, or an IANA name such as Europe/Vienna."
@@ -7158,6 +7238,11 @@ msgid "approvals.emptyBody"
 msgstr "When a tool asks before acting, the request appears here and in its chat."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.description"
+msgstr "Who can sign in to this deployment and what they may do."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.editReasonPlaceholder"
 msgstr "Why is this fact being changed? (optional)"
@@ -7226,6 +7311,11 @@ msgstr "Write tools ask before acting by default."
 #: src/i18n/messages/chat.ts
 msgid "auth.invalidCredentials"
 msgstr "Wrong email or password. Try again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/accounts.ts
+msgid "accounts.you"
+msgstr "You"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
