@@ -351,6 +351,12 @@ Edit `<MP>/hans.json` (keep mode 0600; Hans refuses a readable config):
   config has `"type": "none"`: the UI works, no model replies. The
   `apiKey` sits in this 0600 file only; admins can later rotate it live via
   `PUT /api/admin/providers/<modelId>/key` without a restart.
+- **Sandbox network.** Hans 0.13 first boot writes an explicit
+  `sandbox.allowNetwork: true` (its open default). Set it to `false` while
+  editing `hans.json` unless outbound access is a deliberate, declared
+  override (`HANS_ALLOW_NETWORK=1`, see below); the seed `--check` and deploy
+  fail on an undeclared `true`. The default `sso` block (`mode: "off"`, empty
+  `trustedProxies`) is inactive and passes for password deployments.
 
 Then seed the MCP entries (dry run first). Export **only** the five MCP
 token variables out of `.env` — never source the whole file into your shell
@@ -422,9 +428,13 @@ There is no python server entry, by design. If the config already carries a
 `sandbox.sharedFolders` entry, the seeder removes it and says so: shared
 folders are readable **and writable** by every Hans user with no per-user
 mapping. The seeder also writes `sandbox.allowNetwork: false` when the key is
-absent (Hans' code default is true); an explicit owner value is preserved with
-a warning, and `--check` refuses it unless `HANS_ALLOW_NETWORK=1` is exported
-(then it warns and passes) while an unset key is always drift.
+absent (Hans' code default is true); a fresh Hans 0.13 config already carries
+an explicit `true`, so set it by hand in step 4. An explicit owner value is
+preserved with a warning, and `--check` refuses an explicit `true` unless
+`HANS_ALLOW_NETWORK=1` is exported (then it warns and passes) while an unset
+key is always drift. For the `sso` block, `--check` accepts Hans' inactive
+default (`mode: "off"`, no trusted proxies) when `HANS_SSO_TRUSTED_PROXY` is
+unset and rejects any active block.
 
 **Upgrade from a pre-#106 stack:** add `GMAIL_MCP_TOKEN` and
 `CALENDAR_MCP_TOKEN` to `.env` (`openssl rand -hex 32` each, distinct), stop

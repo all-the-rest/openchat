@@ -634,8 +634,14 @@ def check_sso(config: dict) -> list[str]:
         problems.append("config key 'sso' is not an object")
         return problems
     if not trusted:
+        # Hans 0.13 first boot writes an inactive default block (`mode: "off"`,
+        # empty trustedProxies). That is not a configured SSO gate, so password
+        # deployments pass --check; an active block without the trusted proxy
+        # is still drift.
+        if sso.get("mode") == "off" and not sso.get("trustedProxies"):
+            return problems
         problems.append(
-            f"config has an 'sso' block but {SSO_TRUSTED_PROXY_ENV} is not set"
+            f"config has an active 'sso' block but {SSO_TRUSTED_PROXY_ENV} is not set"
         )
         return problems
     if sso.get("mode") != "header":
