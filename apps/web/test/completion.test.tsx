@@ -50,6 +50,9 @@ describe("completion pickers", () => {
 
     expect(screen.getByTestId("model-select")).toBeInTheDocument()
     expect(screen.getByTestId("agent-select")).toBeInTheDocument()
+    // Below xl the summary is hidden, so each select keeps a visible label.
+    expect(screen.getByTestId("completion-model-label")).toHaveClass("xl:hidden")
+    expect(screen.getByTestId("completion-agent-label")).toHaveClass("xl:hidden")
     expect(screen.getByTestId("completion-active")).toHaveTextContent(
       "Model: Default · Agent: Default",
     )
@@ -76,6 +79,9 @@ describe("completion pickers", () => {
     )
     expect(screen.queryByTestId("model-select")).not.toBeInTheDocument()
     expect(screen.getByTestId("agent-select")).toBeInTheDocument()
+    // The label belongs to its picker: no orphaned "Model" below xl.
+    expect(screen.queryByTestId("completion-model-label")).not.toBeInTheDocument()
+    expect(screen.getByTestId("completion-agent-label")).toBeInTheDocument()
   })
 
   it("hides everything while the catalogues are still loading", () => {

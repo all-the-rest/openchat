@@ -23,10 +23,16 @@ export function guardExternalRequests(page: Page): string[] {
  * concurrency gate answers 429 while two bcrypt checks are in flight, which
  * four parallel workers routinely hit - only a 429 is retried.
  */
-export async function submitLogin(page: Page): Promise<void> {
+export async function submitLogin(
+  page: Page,
+  credentials: { email: string; password: string } = {
+    email: "owner@localhost",
+    password: "test-password",
+  },
+): Promise<void> {
   for (let attempt = 1; ; attempt += 1) {
-    await page.getByTestId("login-email").fill("owner@localhost")
-    await page.getByTestId("login-password").fill("test-password")
+    await page.getByTestId("login-email").fill(credentials.email)
+    await page.getByTestId("login-password").fill(credentials.password)
     const response = page.waitForResponse(
       (candidate) =>
         candidate.url().endsWith("/api/auth/login") &&

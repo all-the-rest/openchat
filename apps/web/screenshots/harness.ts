@@ -9,6 +9,7 @@
 
 import { expect } from "@playwright/test"
 import type { Page } from "@playwright/test"
+import { submitLogin } from "../e2e/helpers"
 import { LOCALE_STORAGE_KEY } from "../src/i18n"
 import { THEME_STORAGE_KEY } from "../src/theme/provider"
 import { captureSections } from "./capture"
@@ -64,10 +65,9 @@ async function withInstantScrollBehavior(page: Page, capture: () => Promise<void
 async function loginViaUi(page: Page, origin: string, landing: RegExp): Promise<void> {
   await page.goto(`${origin}/login`)
   await expect(page).toHaveURL(/\/login$/)
-  const main = page.getByRole("main")
-  await main.getByTestId("login-email").fill(uiReviewUser)
-  await main.getByTestId("login-password").fill(uiReviewPassword)
-  await main.getByTestId("login-submit").click()
+  // Same bounded 429 retry as the e2e specs: the bcrypt concurrency gate is
+  // routinely hit under the parallel workers.
+  await submitLogin(page, { email: uiReviewUser, password: uiReviewPassword })
   await expect(page).toHaveURL(landing)
   await waitForAppSettled(page)
 }

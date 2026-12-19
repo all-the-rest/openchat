@@ -59,8 +59,21 @@ export function CompletionPickers() {
 
   return (
     <div className="flex shrink-0 items-center gap-2">
-      <ModelSelect />
-      <AgentSelect />
+      {/* Below xl the full summary is hidden, so each control keeps a short
+          visible label: both selects would otherwise just read "Default".
+          A label renders only together with its picker. */}
+      {hasModels ? (
+        <>
+          <span data-testid="completion-model-label" className="text-xs text-muted xl:hidden">{t("chat.modelLabel")}</span>
+          <ModelSelect />
+        </>
+      ) : null}
+      {hasAgents ? (
+        <>
+          <span data-testid="completion-agent-label" className="text-xs text-muted xl:hidden">{t("chat.agentLabel")}</span>
+          <AgentSelect />
+        </>
+      ) : null}
       <span data-testid="completion-active" className="hidden text-xs text-muted xl:inline">
         {activeText}
       </span>

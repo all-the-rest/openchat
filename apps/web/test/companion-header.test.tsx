@@ -184,6 +184,11 @@ describe("Companion header cluster", () => {
     const activity = screen.getByTestId("companion-header-activity")
     expect(call).toHaveAttribute("aria-disabled", "true")
     expect(activity).toHaveAttribute("aria-disabled", "true")
+    // UI-11: one muted foreground treatment; opacity is not stacked on top.
+    expect(call.querySelector("svg")).toHaveClass("text-muted")
+    expect(activity.querySelector("svg")).toHaveClass("text-muted")
+    expect(call).not.toHaveClass("opacity-60")
+    expect(activity).not.toHaveClass("opacity-60")
     expect(call).toHaveAccessibleDescription(
       "Calling is not available yet: the host offers no call backend.",
     )

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
-import { MoreIcon } from "../components/icons"
+import { SlidersIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
 
 /**
@@ -54,7 +54,7 @@ export function ChatHeaderActions({ children }: { children: ReactNode }) {
         onClick={() => setOpen((value) => !value)}
         className="btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11"
       >
-        <MoreIcon className="size-4" />
+        <SlidersIcon className="size-4" />
       </button>
       {open ? (
         <div
