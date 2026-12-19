@@ -1,4 +1,4 @@
-import type { Message } from "@openchat/contracts"
+import { messageText, type Message } from "@openchat/contracts"
 
 /**
  * Reconciles an in-flight transcript load with local changes (#145).
@@ -11,8 +11,15 @@ import type { Message } from "@openchat/contracts"
  * `loaded`:
  *
  * - added locally: kept (appended in local order when the snapshot lacks it),
- * - changed locally: the local version wins (it is newer than the snapshot),
- * - removed locally: stays removed even if the snapshot still has it.
+ * - changed locally: the local version wins unless the snapshot is terminal
+ *   and the local copy still streams (a reload is also the resync path after
+ *   missed events, so "local" is not strictly newer - the completion event of
+ *   a local stream may never arrive),
+ * - removed locally: stays removed even if the snapshot still has it,
+ * - a locally added user message whose persisted copy the snapshot already
+ *   contains is dropped: the optimistic copy has a client id and the
+ *   persisted one a server id, so they are matched by text (a resend of
+ *   identical text reconciles one copy per snapshot copy, never more).
  *
  * Without local changes this is exactly the snapshot.
  */
@@ -33,6 +40,16 @@ export function mergeWhileLoading(
   }
   if (changes.size === 0) return loaded.slice()
 
+  // Persisted user messages the snapshot gained since the load started: the
+  // server copies of optimistic sends. Counted per text so several identical
+  // sends reconcile against several copies.
+  const persistedUsers = new Map<string, number>()
+  for (const message of loaded) {
+    if (message.role !== "user" || beforeByID.has(message.id)) continue
+    const text = messageText(message)
+    persistedUsers.set(text, (persistedUsers.get(text) ?? 0) + 1)
+  }
+
   const merged: Message[] = []
   for (const message of loaded) {
     if (!changes.has(message.id)) {
@@ -41,7 +58,9 @@ export function mergeWhileLoading(
     }
     const change = changes.get(message.id)
     changes.delete(message.id)
-    if (change) merged.push(change)
+    if (!change) continue
+    const superseded = message.status !== "streaming" && change.status === "streaming"
+    merged.push(superseded ? message : change)
   }
   // Locally added (or changed) messages the snapshot does not know yet keep
   // their local order at the end; removed ones are already gone.
@@ -49,7 +68,16 @@ export function mergeWhileLoading(
     const change = changes.get(message.id)
     if (change === undefined) continue
     changes.delete(message.id)
-    if (change) merged.push(change)
+    if (!change) continue
+    if (change.role === "user") {
+      const text = messageText(change)
+      const copies = persistedUsers.get(text) ?? 0
+      if (copies > 0) {
+        persistedUsers.set(text, copies - 1)
+        continue
+      }
+    }
+    merged.push(change)
   }
   return merged
 }
