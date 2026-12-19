@@ -1,4 +1,4 @@
-import type { Hono } from "hono"
+import type { Context, Hono } from "hono"
 import type { ChatBackend } from "@openchat/opencode"
 import { FakeHostSwitch } from "@openchat/opencode"
 import type { DocumentsClient } from "@openchat/python-tool/documents-client"
@@ -181,6 +181,26 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
   const petsStore = deps.petsStore ?? deps.pets.store
   const memoryInvalidator = createMemoryInvalidator(deps.backend, memoryStore)
 
+  /**
+   * Session ownership for the chat-file routes (#94, slice D): they bypass
+   * the host, so the BFF itself must prove the caller owns the chat. The
+   * registry answers for every session this process has seen; an unknown id
+   * is verified against the caller's own session list - the host scopes that
+   * list to the authenticated principal, so a hit proves ownership.
+   */
+  const canAccessSession = async (c: Context<AppEnv>, sessionID: string): Promise<boolean> => {
+    const user = c.get("user")
+    const owner = deps.sessionOwners?.owner(sessionID)
+    if (owner !== undefined) return owner === user
+    try {
+      const found = (await deps.backend.listSessions()).some((session) => session.id === sessionID)
+      if (found) deps.sessionOwners?.record(sessionID, user)
+      return found
+    } catch {
+      return false
+    }
+  }
+
   registerAuthRoutes(app, deps)
   registerInfoRoutes(app, deps, appsCache)
   registerCatalogRoutes(app, deps.backend)
@@ -291,7 +311,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     backends: deps.backend,
     invalidator: memoryInvalidator,
   })
-  registerChatFilesRoutes(app, deps.config, chatFilesStore)
+  registerChatFilesRoutes(app, deps.config, chatFilesStore, canAccessSession)
   registerSearchRoute(app, deps.backend)
   registerTranscribeRoute(app, deps)
   registerTasksRoutes(app, { backend: deps.backend })

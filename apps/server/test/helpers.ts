@@ -9,6 +9,7 @@ import type {
   EventEnvelope,
   FakeScenario,
   SearchSource,
+  SessionInfo,
   TurnPolicy,
 } from "@openchat/contracts"
 import { FakeBackend } from "@openchat/opencode"
@@ -282,6 +283,24 @@ export async function login(
 
 export function basicHeader(user = "owner", password = "secret-password"): string {
   return `Basic ${btoa(`${user}:${password}`)}`
+}
+
+/**
+ * Creates one chat through the real route. Chat-file routes prove session
+ * ownership (#94), so a test that touches them needs an existing session.
+ */
+export async function createSession(
+  server: { app: AppUnderTest["app"] },
+  cookie: string,
+  title = "Chat",
+): Promise<SessionInfo> {
+  const response = await server.app.request("/api/sessions", {
+    method: "POST",
+    headers: { cookie, "content-type": "application/json" },
+    body: JSON.stringify({ title }),
+  })
+  if (response.status !== 200) throw new Error(`Create session failed with ${response.status}`)
+  return (await response.json()) as SessionInfo
 }
 
 export interface SseClient {

@@ -3,17 +3,19 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import type { ChatFileInfo } from "@openchat/contracts"
-import { json, login, makeServer } from "./helpers"
+import { createSession, json, login, makeServer } from "./helpers"
 import type { TestServer } from "./helpers"
 
 const dirs: string[] = []
-const SESSION = "ses_sniff"
+const SESSION = "ses_1"
 
 async function fixture() {
   const dir = await mkdtemp(join(tmpdir(), "openchat-sniff-"))
   dirs.push(dir)
   const server = makeServer({ env: { WORKSPACE_DIR: dir } })
-  return { server, cookie: await login(server), dir }
+  const cookie = await login(server)
+  await createSession(server, cookie)
+  return { server, cookie, dir }
 }
 
 afterEach(async () => {
@@ -113,6 +115,7 @@ describe("upload sniffing: rejected", () => {
     dirs.push(dir)
     const server = makeServer({ env: { WORKSPACE_DIR: dir, WORKSPACE_MAX_FILE_BYTES: "4" } })
     const cookie = await login(server)
+    await createSession(server, cookie)
     const response = await upload(server, cookie, "five.txt", "12345")
     expect(response.status).toBe(413)
     expect(await json(response)).toMatchObject({ error: { code: "payload_too_large" } })

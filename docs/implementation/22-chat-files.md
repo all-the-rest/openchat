@@ -29,6 +29,13 @@ then reports the files that are left without metadata.
 ## Endpoints
 
 All four are session-scoped and sit behind the existing `/api/*` auth guard.
+Since #94 (slice D) they also prove session ownership in the BFF: these routes
+bypass the host, so the caller must be the session's owner. The owner comes
+from the session-owner registry; an id the registry has not seen is verified
+against the caller's own session list, which the host scopes to the
+authenticated principal. Another account's chat answers `404 session_unknown`,
+exactly like an unknown chat, so the route never confirms that a session id
+exists.
 
 | Route | Result |
 | --- | --- |

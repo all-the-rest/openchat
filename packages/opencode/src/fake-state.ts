@@ -65,6 +65,8 @@ export interface FakeBackendOptions {
   seedSubagents?: boolean
   /** Seeds one chat with a read-only document part, for E2E (#96 slice 2). */
   seedDocumentParts?: boolean
+  /** Seeds empty chats with these exact ids, for tests that pin a session id. */
+  seedSessionIDs?: readonly string[]
   /** Tokens each completed assistant turn reports. Defaults to 1 000. */
   usageTokens?: number
   /** False starts with no model, so first-run onboarding is reachable. */

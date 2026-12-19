@@ -18,7 +18,7 @@ import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import type { ChatFileInfo, ChatFilesResponse } from "@openchat/contracts"
 import { deleteChatFiles } from "../src/chat-files-audit"
-import { json, login, makeServer } from "./helpers"
+import { createSession, json, login, makeServer } from "./helpers"
 import type { TestServer } from "./helpers"
 
 const dirs: string[] = []
@@ -33,7 +33,9 @@ afterEach(async () => {
   for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true })
 })
 
-const SESSION = "ses_files_1"
+const SESSION = "ses_1"
+const SESSION_2 = "ses_2"
+const SESSION_3 = "ses_3"
 
 /** Minimal ZIP-based Office bytes: a PK header and a `word/` entry name. */
 const DOCX_BYTES = Buffer.concat([
@@ -49,7 +51,10 @@ async function serverWith(overrides: Record<string, string> = {}): Promise<{
 }> {
   const dir = await workspace()
   const server = makeServer({ env: { WORKSPACE_DIR: dir, ...overrides } })
-  return { server, cookie: await login(server), dir }
+  const cookie = await login(server)
+  // Chat-file routes require an existing, owned chat (#94).
+  for (const title of ["one", "two", "three"]) await createSession(server, cookie, title)
+  return { server, cookie, dir }
 }
 
 function filesPath(sessionID = SESSION): string {
@@ -144,14 +149,14 @@ describe("chat files: round trip", () => {
   it("keeps every file of one chat while another chat stays empty", async () => {
     const { server, cookie } = await serverWith()
     await upload(server, cookie, "a.txt", "alpha")
-    await upload(server, cookie, "b.txt", "bravo", "ses_files_2")
+    await upload(server, cookie, "b.txt", "bravo", SESSION_2)
 
     const first = await json<ChatFilesResponse>(await list(server, cookie))
-    const second = await json<ChatFilesResponse>(await list(server, cookie, "ses_files_2"))
+    const second = await json<ChatFilesResponse>(await list(server, cookie, SESSION_2))
     expect(first.files.map((file) => file.name)).toEqual(["a.txt"])
     expect(second.files.map((file) => file.name)).toEqual(["b.txt"])
 
-    const crossRead = await server.app.request(`${filesPath("ses_files_2")}/a.txt`, {
+    const crossRead = await server.app.request(`${filesPath(SESSION_2)}/a.txt`, {
       headers: { cookie },
     })
     expect(crossRead.status).toBe(404)
@@ -288,10 +293,10 @@ describe("chat files: quota", () => {
       WORKSPACE_QUOTA_TOTAL_BYTES: "6",
     })
     expect((await upload(server, cookie, "one.txt", "12345")).status).toBe(201)
-    const rejected = await upload(server, cookie, "two.txt", "123456", "ses_files_2")
+    const rejected = await upload(server, cookie, "two.txt", "123456", SESSION_2)
     expect(rejected.status).toBe(413)
     expect(await json(rejected)).toMatchObject({ error: { code: "quota_exceeded" } })
-    await expect(lstat(join(dir, "chats", "ses_files_2"))).rejects.toThrow()
+    await expect(lstat(join(dir, "chats", SESSION_2))).rejects.toThrow()
   })
 
   it("rejects a file above WORKSPACE_MAX_FILE_BYTES with 413", async () => {
@@ -306,14 +311,14 @@ describe("chat files: delete", () => {
   it("removes only the deleted chat's directory", async () => {
     const { server, cookie, dir } = await serverWith()
     await upload(server, cookie, "a.txt", "alpha")
-    await upload(server, cookie, "b.txt", "bravo", "ses_files_2")
-    await upload(server, cookie, "c.txt", "charlie", "ses_files_3")
+    await upload(server, cookie, "b.txt", "bravo", SESSION_2)
+    await upload(server, cookie, "c.txt", "charlie", SESSION_3)
 
     expect(await deleteChatFiles(dir, SESSION)).toBe(true)
 
     const remaining = await readdir(join(dir, "chats"))
-    expect(remaining.sort()).toEqual(["ses_files_2", "ses_files_3"])
-    expect((await json<ChatFilesResponse>(await list(server, cookie, "ses_files_2"))).files).toHaveLength(1)
+    expect(remaining.sort()).toEqual([SESSION_2, SESSION_3])
+    expect((await json<ChatFilesResponse>(await list(server, cookie, SESSION_2))).files).toHaveLength(1)
   })
 
   it("does not follow a chat directory that was replaced by a symlink", async () => {

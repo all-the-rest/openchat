@@ -112,7 +112,13 @@ export function makeHarness(
     email: config.OPENCHAT_ADMIN_EMAIL,
     passwordHash: config.OPENCHAT_PASSWORD_HASH || undefined,
   })
-  const backend = new FakeBackend({ delayMs: 0, workspace: config.WORKSPACE_DIR })
+  const backend = new FakeBackend({
+    delayMs: 0,
+    workspace: config.WORKSPACE_DIR,
+    // Chat-file routes prove session ownership (#94); the harness uploads to
+    // this pinned id, so the fake must know the chat.
+    seedSessionIDs: [UPLOAD_SESSION_ID],
+  })
   const app = createApp({ config, backend, authSettings: settings, loginThrottle, accountStore: accounts })
   const fetchSpy = vi.fn(
     async (request: Request, env: { remoteAddress?: string }): Promise<Response> => {
@@ -151,7 +157,8 @@ export async function run(harness: Harness, request: FakeRequest): Promise<FakeR
   return response
 }
 
-export const UPLOAD_PATH = "/api/sessions/ses_adapter/files?name=hello.txt"
+export const UPLOAD_SESSION_ID = "ses_adapter"
+export const UPLOAD_PATH = `/api/sessions/${UPLOAD_SESSION_ID}/files?name=hello.txt`
 
 export function uploadRequest(headers: Record<string, string> = {}): FakeRequest {
   return new FakeRequest({
