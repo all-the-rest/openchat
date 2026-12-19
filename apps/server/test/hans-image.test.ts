@@ -22,7 +22,7 @@ const DOC37 = readFileSync(join(ROOT, "docs/implementation/37-hans-backend.md"),
 const ENV_TEMPLATE = readFileSync(join(ROOT, "deploy/env.example"), "utf8")
 const ROOT_ENV_TEMPLATE = readFileSync(join(ROOT, ".env.example"), "utf8")
 
-const PIN = "ghcr.io/all-the-rest/hans:0.11.1"
+const PIN = "ghcr.io/all-the-rest/hans:0.12.0"
 const VERSION = PIN.slice(PIN.lastIndexOf(":") + 1)
 
 function literal(value: string): RegExp {
