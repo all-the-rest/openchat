@@ -198,7 +198,16 @@ export interface SearchResponse {
 export interface LoginResponse {
   /** Visible identity: the account email in session mode, the env user in basic mode. */
   user: string
+  /**
+   * The account's role (#94). Absent in Basic mode, where the single
+   * environment credential has no account. The UI uses it only to decide what
+   * to offer; the BFF enforces every permission.
+   */
+  role?: AccountRole
 }
+
+/** Role of an account in session mode (#94). */
+export type AccountRole = "super-admin" | "admin" | "user"
 
 export interface PromptResponse {
   ok: true

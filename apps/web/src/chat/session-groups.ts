@@ -1,4 +1,5 @@
 import type { SessionInfo } from "@openchat/contracts"
+import { scopedStorage } from "../storage/scope"
 
 /** Per-browser expansion of the subagent groups in the sidebar. */
 export const EXPANDED_SESSIONS_STORAGE_KEY = "openchat.sidebar.expanded"
@@ -57,7 +58,7 @@ export function groupSessions(sessions: readonly SessionInfo[]): SessionGroup[] 
 export function readExpandedSessions(): Set<string> {
   if (typeof window === "undefined") return new Set()
   try {
-    const raw = window.localStorage.getItem(EXPANDED_SESSIONS_STORAGE_KEY)
+    const raw = scopedStorage.getItem(EXPANDED_SESSIONS_STORAGE_KEY)
     if (!raw) return new Set()
     const value: unknown = JSON.parse(raw)
     if (!Array.isArray(value)) return new Set()
@@ -70,7 +71,7 @@ export function readExpandedSessions(): Set<string> {
 export function readPinnedCollapsed(): boolean {
   if (typeof window === "undefined") return false
   try {
-    return window.localStorage.getItem(PINNED_COLLAPSED_STORAGE_KEY) === "1"
+    return scopedStorage.getItem(PINNED_COLLAPSED_STORAGE_KEY) === "1"
   } catch {
     return false
   }
@@ -79,7 +80,7 @@ export function readPinnedCollapsed(): boolean {
 /** Best effort: private browsing may refuse storage without failing the UI. */
 export function writePinnedCollapsed(collapsed: boolean): void {
   try {
-    window.localStorage.setItem(PINNED_COLLAPSED_STORAGE_KEY, collapsed ? "1" : "0")
+    scopedStorage.setItem(PINNED_COLLAPSED_STORAGE_KEY, collapsed ? "1" : "0")
   } catch {
     // The in-memory collapse still applies to this tab.
   }
@@ -88,7 +89,7 @@ export function writePinnedCollapsed(collapsed: boolean): void {
 /** Best effort: private browsing may refuse storage without failing the UI. */
 export function writeExpandedSessions(ids: ReadonlySet<string>): void {
   try {
-    window.localStorage.setItem(EXPANDED_SESSIONS_STORAGE_KEY, JSON.stringify([...ids].sort()))
+    scopedStorage.setItem(EXPANDED_SESSIONS_STORAGE_KEY, JSON.stringify([...ids].sort()))
   } catch {
     // The in-memory expansion still applies to this tab.
   }

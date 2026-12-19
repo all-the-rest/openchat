@@ -3,6 +3,7 @@ import { cleanup } from "@testing-library/react"
 import { afterEach, vi } from "vitest"
 import { reportNetworkSuccess } from "../src/pwa/offline"
 import { setStreamActive } from "../src/pwa/stream-guard"
+import { setStorageScope } from "../src/storage/scope"
 
 // Component tests exercise UI behaviour, not transport. Without a stub, jsdom's
 // failed relative fetches would legitimately flip the shell's offline signal.
@@ -15,6 +16,7 @@ afterEach(() => {
   cleanup()
   reportNetworkSuccess()
   setStreamActive(false)
+  setStorageScope(null)
   window.localStorage.clear()
   window.sessionStorage.clear()
   document.documentElement.removeAttribute("data-theme")

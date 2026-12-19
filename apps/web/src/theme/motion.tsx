@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from "react"
+import { scopedStorage } from "../storage/scope"
 
 /**
  * Reduced-motion setting (#78): `auto` follows the OS `prefers-reduced-motion`
@@ -44,7 +45,7 @@ function prefersReducedMotion(): boolean {
 export function resolveMotionSetting(): MotionSetting {
   if (typeof window === "undefined") return "auto"
   try {
-    const stored = window.localStorage.getItem(MOTION_STORAGE_KEY)
+    const stored = scopedStorage.getItem(MOTION_STORAGE_KEY)
     if (isMotionSetting(stored)) return stored
   } catch {
     // Ignore unavailable storage.
@@ -81,7 +82,7 @@ export function MotionProvider({ children }: { children: ReactNode }) {
     setReduced(resolved)
     applyMotion(resolved)
     try {
-      window.localStorage.setItem(MOTION_STORAGE_KEY, next)
+      scopedStorage.setItem(MOTION_STORAGE_KEY, next)
     } catch {
       // Persisting is best effort.
     }

@@ -1,3 +1,5 @@
+import { scopedStorage } from "../storage/scope"
+
 /**
  * Browser-persisted marks of servers added from this browser — live mode only.
  *
@@ -28,7 +30,7 @@ function isBoundedName(entry: unknown): entry is string {
 /** Names marked in this browser profile; empty when storage is unavailable. */
 export function loadUserServerMarks(): ReadonlySet<string> {
   try {
-    const raw = window.localStorage.getItem(STORAGE_KEY)
+    const raw = scopedStorage.getItem(STORAGE_KEY)
     if (raw === null) return new Set()
     const parsed: unknown = JSON.parse(raw)
     if (!Array.isArray(parsed)) return new Set()
@@ -41,7 +43,7 @@ export function loadUserServerMarks(): ReadonlySet<string> {
 /** Persists the mark set (names only). A full/blocked store drops the marks. */
 export function saveUserServerMarks(marks: ReadonlySet<string>): void {
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...marks]))
+    scopedStorage.setItem(STORAGE_KEY, JSON.stringify([...marks]))
   } catch {
     // Storage unavailable (private mode, quota): marks simply do not persist.
   }

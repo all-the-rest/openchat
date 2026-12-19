@@ -1,4 +1,4 @@
-# 62 — Account store, bootstrap and login sessions (#94, slices A–B)
+# 62 — Account store, bootstrap, login sessions and administration (#94, slices A–C)
 
 Status: slices A and B of #94 (accounts, roles, per-user isolation). Owner
 decisions: issue #94 comments of 2026-12-17 and 2026-12-18; design and threat
@@ -137,6 +137,25 @@ instead.
 - There is no invite or account-creation route yet: accounts still come from
   the bootstrap or the store API.
 
+## Browser storage scope
+
+A shared browser must not show one account's client-side data to another.
+`apps/web/src/storage/scope.ts` wraps `localStorage`: after sign-in every key
+is written as `openchat.user:<email>:<key>`. The scope starts from the last
+signed-in user (`openchat.lastUser`, a hint only) so the first paint already
+reads the right namespace, and is corrected by `/api/auth/me` or the login
+response. Signed out, keys stay plain, so the login screen and device-level
+state (the `openchat.lastUser` prefill itself) work unchanged. The scope is UX
+isolation, not a security boundary: the session cookie still gates every API
+call.
+
+On the first super-admin sign-in after the upgrade the legacy global keys are
+moved into that account's namespace once (marker
+`openchat.storage-migrated` in the same namespace) and removed. A regular
+account signing in first leaves them for the admin, since they are not that
+account's data. `LoginResponse` carries the account's `role` so the client can
+decide this; Basic mode has no account and no role.
+
 ## Legacy principal migration
 
 Before accounts, stores keyed rows by `OPENCHAT_USER` ("owner"). On the first
@@ -257,6 +276,9 @@ stores, Hans principals and Authentik header mode (slices C–F).
 - `apps/server/test/push-principal-mode.test.ts`: Basic mode delivers as
   `OPENCHAT_USER` even when a merge is wired, session mode delivers once as the
   account id.
+- `apps/web/test/storage-scope.test.ts`: plain keys while signed out,
+  per-account namespacing, `clear()`/enumeration never reaching another
+  account, the one-time migration marker and the untouched login prefill.
 - `apps/server/test/directory-merge.test.ts`: recursive copy, no symlink
   following (source or target), an interrupted copy leaves no partial file,
   the byte budget copies whole files only, and the entry/depth walk bounds.

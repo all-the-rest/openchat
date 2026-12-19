@@ -6,6 +6,7 @@ import { ApiError } from "../api/transport"
 import { usePets } from "../companion/usePets"
 import type { MessageKey } from "../i18n"
 import { useT } from "../i18n/provider"
+import { scopedStorage } from "../storage/scope"
 
 /**
  * "Create with the assistant" (#89, slice D): starts a host session whose
@@ -27,7 +28,7 @@ export interface PendingCreation {
 
 function readPending(): PendingCreation | null {
   try {
-    const raw = window.localStorage.getItem(PET_CREATION_STORAGE_KEY)
+    const raw = scopedStorage.getItem(PET_CREATION_STORAGE_KEY)
     if (!raw) return null
     const parsed = JSON.parse(raw) as Partial<PendingCreation>
     // Stored values are untrusted input like any other: a tampered entry must
@@ -42,8 +43,8 @@ function readPending(): PendingCreation | null {
 
 function persistPending(value: PendingCreation | null): void {
   try {
-    if (value) window.localStorage.setItem(PET_CREATION_STORAGE_KEY, JSON.stringify(value))
-    else window.localStorage.removeItem(PET_CREATION_STORAGE_KEY)
+    if (value) scopedStorage.setItem(PET_CREATION_STORAGE_KEY, JSON.stringify(value))
+    else scopedStorage.removeItem(PET_CREATION_STORAGE_KEY)
   } catch {
     // Best effort: the in-memory state still drives this mount.
   }

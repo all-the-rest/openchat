@@ -17,6 +17,7 @@ import {
   type MessageKey,
   type MessageVars,
 } from "./index"
+import { scopedStorage } from "../storage/scope"
 
 export interface I18nValue {
   locale: Locale
@@ -42,7 +43,7 @@ export function I18nProvider({ children, initialLocale, locale: localeProp }: I1
   const setLocale = useCallback((next: Locale) => {
     setLocaleState(next)
     try {
-      window.localStorage.setItem(LOCALE_STORAGE_KEY, next)
+      scopedStorage.setItem(LOCALE_STORAGE_KEY, next)
     } catch {
       // Persisting is best effort; the UI still switches.
     }

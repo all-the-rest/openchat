@@ -12,6 +12,7 @@ import {
   STT_MODEL_TOTAL_BYTES,
   sttCacheKey,
 } from "@openchat/contracts"
+import { scopedStorage } from "../storage/scope"
 
 const CONSENT_KEY = "openchat.stt.consent"
 const CACHE_PREFIX = "openchat-stt-"
@@ -28,7 +29,7 @@ export interface ConsentState {
 
 function storage(): Storage | null {
   try {
-    return typeof localStorage === "undefined" ? null : localStorage
+    return typeof window === "undefined" ? null : scopedStorage
   } catch {
     return null
   }

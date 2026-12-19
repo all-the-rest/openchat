@@ -2,6 +2,7 @@ import { I18n, type Messages } from "@lingui/core"
 import { messages as deMessages } from "../locales/de/messages"
 import { messages as enMessages } from "../locales/en/messages"
 import type { MessageKey, MessageVars } from "./messages/en"
+import { scopedStorage } from "../storage/scope"
 
 export type { MessageKey, MessageVars }
 
@@ -42,7 +43,7 @@ export function isLocale(value: unknown): value is Locale {
 export function resolveLocale(): Locale {
   if (typeof window === "undefined") return SOURCE_LOCALE
   try {
-    const stored = window.localStorage.getItem(LOCALE_STORAGE_KEY)
+    const stored = scopedStorage.getItem(LOCALE_STORAGE_KEY)
     if (isLocale(stored)) return stored
   } catch {
     // Storage may be unavailable (private mode, blocked cookies); fall through.

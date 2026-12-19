@@ -2,6 +2,7 @@ import type { PetCreate, PetImport, PetRecord, PetUpdate } from "@openchat/contr
 import { useSyncExternalStore } from "react"
 import { petsApi } from "../api/pets"
 import { DEFAULT_PET_SHEET, PRESET_PET_ID } from "./pet-state"
+import { scopedStorage } from "../storage/scope"
 
 /**
  * Mirrors the BFF's `DEFAULT_MAX_PETS_PER_USER`. The BFF stays authoritative:
@@ -18,7 +19,7 @@ export const ACTIVE_PET_STORAGE_KEY = "openchat.activePet"
 
 function readActivePet(): string {
   try {
-    return window.localStorage.getItem(ACTIVE_PET_STORAGE_KEY) ?? PRESET_PET_ID
+    return scopedStorage.getItem(ACTIVE_PET_STORAGE_KEY) ?? PRESET_PET_ID
   } catch {
     return PRESET_PET_ID
   }
@@ -26,7 +27,7 @@ function readActivePet(): string {
 
 function persistActivePet(id: string): void {
   try {
-    window.localStorage.setItem(ACTIVE_PET_STORAGE_KEY, id)
+    scopedStorage.setItem(ACTIVE_PET_STORAGE_KEY, id)
   } catch {
     // Persisting is best effort; the in-memory choice still applies.
   }
