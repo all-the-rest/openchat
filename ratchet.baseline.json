@@ -8,7 +8,7 @@
       "value": 0
     },
     "test-count": {
-      "value": 3955,
+      "value": 3964,
       "reason": "Test count grew with #154/#162 (transcript merge and race regressions), #159/#160 (permission and auth races) and #101/#164 (memory marker removal): baseline tightened from 3905 to the current 3939."
     },
     "ui-review-blockers": {

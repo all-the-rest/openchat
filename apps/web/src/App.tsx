@@ -1,6 +1,7 @@
 import { Navigate, Route, Routes, useLocation } from "react-router-dom"
-import { lazy, Suspense, type ReactNode } from "react"
+import { lazy, type ReactNode } from "react"
 import { ArtifactsAlias, ImagesPage, LibraryPage } from "./artifacts/LibraryRoutes"
+import { LazyRoute } from "./components/LazyRoute"
 import {
   AgentsSettings,
   AppearanceSettings,
@@ -50,15 +51,6 @@ const TasksPage = lazy(() => import("./tasks/TasksPage").then((m) => ({ default:
 const WorktreesPage = lazy(() =>
   import("./worktrees/WorktreesPage").then((m) => ({ default: m.WorktreesPage })),
 )
-
-/**
- * Suspense boundary for one lazily imported route. It sits inside the shell
- * (the route element is the `Outlet` content), so navigating to a lazy route
- * keeps the sidebar and app bar mounted and only the content area waits.
- */
-function LazyRoute({ children }: { children: ReactNode }) {
-  return <Suspense fallback={<RouteFallback />}>{children}</Suspense>
-}
 
 /**
  * The post-login return target (#78): pathname + search + hash, so a deep
@@ -182,15 +174,6 @@ function BootError({ onRetry }: { onRetry(): Promise<void> }) {
         </button>
       </div>
     </main>
-  )
-}
-
-/** Placeholder while a lazily imported route chunk is in flight. */
-function RouteFallback() {
-  return (
-    <div data-testid="route-loading" className="flex min-h-0 flex-1 items-center justify-center">
-      <span className="loading loading-spinner loading-md" aria-hidden="true" />
-    </div>
   )
 }
 

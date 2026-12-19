@@ -1,4 +1,5 @@
 import { companionEndpoints } from "./companions"
+import { accountEndpoints } from "./accounts"
 import { googleEndpoints } from "./google"
 import { mcpAppEndpoints } from "./mcpApps"
 import { policyEndpoints } from "./policy"
@@ -7,9 +8,6 @@ import { worktreeEndpoints } from "./worktrees"
 import { taskEndpoints } from "./tasks"
 import { DELETE_ALL_DATA_CONFIRM } from "@openchat/contracts"
 import type {
-  AccountListResponse,
-  AccountRole,
-  AccountUpdateResponse,
   AppsResponse,
   ArtifactResponse,
   ChatFileInfo,
@@ -58,13 +56,13 @@ function unwrapList<T>(value: unknown, key: string): T[] {
 }
 
 const sessionPath = (sessionID: string) => `/api/sessions/${encodeURIComponent(sessionID)}`
-
 /** Server names come from the host, so they are encoded like any path segment. */
 const appPath = (name: string) => `/api/apps/${encodeURIComponent(name)}`
 
 const artifactPath = (id: string) => `/api/artifacts/${encodeURIComponent(id)}`
 
 export const api = {
+  ...accountEndpoints(request),
   ...companionEndpoints(request),
   ...googleEndpoints(request),
   ...providerEndpoints(request),
@@ -86,27 +84,6 @@ export const api = {
 
   logout(): Promise<void> {
     return request<void>("/api/auth/logout", { method: "POST" })
-  },
-
-  /** Account administration (#94): readable by admins and super-admins. */
-  accounts(): Promise<AccountListResponse> {
-    return request<AccountListResponse>("/api/accounts")
-  },
-
-  /** Super-admin only; the last super-admin can never be demoted. */
-  setAccountRole(id: string, role: AccountRole): Promise<AccountUpdateResponse> {
-    return request<AccountUpdateResponse>(`/api/accounts/${encodeURIComponent(id)}/role`, {
-      method: "PATCH",
-      body: JSON.stringify({ role }),
-    })
-  },
-
-  /** Disables or re-enables one account; its live cookies die immediately. */
-  setAccountDisabled(id: string, disabled: boolean): Promise<AccountUpdateResponse> {
-    return request<AccountUpdateResponse>(`/api/accounts/${encodeURIComponent(id)}/disabled`, {
-      method: "PATCH",
-      body: JSON.stringify({ disabled }),
-    })
   },
 
   /** Destructive owner action (#109); a 207 carries the per-area outcome. */
