@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { login, makeServer, TEST_PASSWORD_HASH } from "./helpers"
+import { json, login, makeServer, TEST_PASSWORD_HASH } from "./helpers"
 
 /**
  * Slice C of #94: app and policy management is admin-only in the BFF, not
@@ -104,5 +104,73 @@ describe("admin gating (slice C)", () => {
     })
     expect(response.status).toBe(409)
     expect(server.accounts.findById(last?.id ?? "")?.role).toBe("super-admin")
+  })
+
+  it("lists accounts without credentials and lets admins only reach regular users", async () => {
+    const server = makeServer()
+    const member = server.accounts.createUser({
+      email: "member@example.com",
+      passwordHash: TEST_PASSWORD_HASH,
+    })
+    const secondAdmin = server.accounts.createUser({
+      email: "admin2@example.com",
+      passwordHash: TEST_PASSWORD_HASH,
+      role: "admin",
+    })
+    const thirdAdmin = server.accounts.createUser({
+      email: "admin3@example.com",
+      passwordHash: TEST_PASSWORD_HASH,
+      role: "admin",
+    })
+    const superCookie = await login(server)
+    const adminCookie = await login(server, "secret-password", "admin2@example.com")
+    const memberCookie = await login(server, "secret-password", "member@example.com")
+    const setDisabled = (cookie: string, id: string, disabled: boolean) =>
+      server.app.request(`/api/accounts/${id}/disabled`, {
+        method: "PATCH",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ disabled }),
+      })
+
+    const list = await server.app.request("/api/accounts", { headers: { cookie: adminCookie } })
+    expect(list.status).toBe(200)
+    const body = await json<{ accounts: Array<Record<string, unknown>> }>(list)
+    expect(body.accounts).toHaveLength(4)
+    for (const row of body.accounts) {
+      expect(row).not.toHaveProperty("passwordHash")
+      expect(row).not.toHaveProperty("sessionEpoch")
+    }
+
+    expect((await setDisabled(adminCookie, member.id, true)).status).toBe(200)
+    // The disabled account's live cookie dies with the next request...
+    expect(
+      (await server.app.request("/api/auth/me", { headers: { cookie: memberCookie } })).status,
+    ).toBe(401)
+    // ...and a fresh login is refused as well.
+    await expect(login(server, "secret-password", "member@example.com")).rejects.toThrow()
+
+    // An admin may not administer another admin or a super-admin.
+    expect((await setDisabled(adminCookie, thirdAdmin.id, true)).status).toBe(403)
+    const superAdmin = server.accounts.users().find((user) => user.role === "super-admin")
+    expect((await setDisabled(adminCookie, superAdmin?.id ?? "", true)).status).toBe(403)
+    // A super-admin may.
+    expect((await setDisabled(superCookie, thirdAdmin.id, true)).status).toBe(200)
+    // Nobody changes their own account.
+    expect((await setDisabled(superCookie, superAdmin?.id ?? "", true)).status).toBe(409)
+    expect((await setDisabled(adminCookie, secondAdmin.id, true)).status).toBe(409)
+
+    // Re-enabling restores the login.
+    expect((await setDisabled(superCookie, member.id, false)).status).toBe(200)
+    expect(await login(server, "secret-password", "member@example.com")).toMatch(/oc_session=/)
+
+    // Bad input is refused before the store is touched.
+    expect(
+      (await server.app.request(`/api/accounts/${member.id}/disabled`, {
+        method: "PATCH",
+        headers: { cookie: superCookie, "content-type": "application/json" },
+        body: JSON.stringify({ disabled: "yes" }),
+      })).status,
+    ).toBe(400)
+    expect((await setDisabled(superCookie, "u_missing", true)).status).toBe(404)
   })
 })

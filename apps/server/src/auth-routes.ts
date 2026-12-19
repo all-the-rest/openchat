@@ -24,7 +24,7 @@ import {
   payloadTooLarge,
   readJson,
 } from "./http"
-import { clientAddress, requireSuperAdmin } from "./middleware"
+import { clientAddress, requireAdmin, requireSuperAdmin } from "./middleware"
 import type { FixedWindowThrottle, VerificationGate } from "./throttle"
 
 /** Fixed `Retry-After` for a login rejected by the concurrency gate. */
@@ -164,5 +164,62 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
     }
     const updated = accounts.setRole(target.id, role)
     return c.json({ id: updated?.id, role: updated?.role })
+  })
+
+  /**
+   * Account overview for the administration surface (#94, slice C). Admins and
+   * super-admins may read it; the password digest and the session epoch are
+   * never part of the answer.
+   */
+  app.get("/api/accounts", (c) => {
+    const denied = requireAdmin(c)
+    if (denied) return denied
+    if (!accounts) return jsonError(c, 404, "not_found", "No account store in this mode")
+    return c.json({
+      accounts: accounts.users().map(({ id, email, role, disabledAt, createdAt }) => ({
+        id, email, role, disabledAt: disabledAt ?? null, createdAt,
+      })),
+    })
+  })
+
+  /**
+   * Enables or disables one account (#94, slice C). A disabled account's
+   * cookies are rejected on the next request (the middleware checks
+   * `disabledAt`, and the disable also bumps the epoch).
+   *
+   * Who may act on whom: an admin only on regular users, a super-admin on
+   * everyone else. Nobody changes their own account, and the last enabled
+   * super-admin can never be disabled - the deployment would lose its only
+   * role authority.
+   */
+  app.patch("/api/accounts/:id/disabled", async (c) => {
+    const denied = requireAdmin(c)
+    if (denied) return denied
+    if (!accounts) return jsonError(c, 404, "not_found", "No account store in this mode")
+    const actor = c.get("account")
+    const body = await readJson(c)
+    if (body === BODY_TOO_LARGE) return payloadTooLarge(c)
+    if (body === INVALID_JSON) return jsonError(c, 400, "invalid_request", "Invalid JSON body")
+    const disabled = (body as { disabled?: unknown }).disabled
+    if (typeof disabled !== "boolean") {
+      return jsonError(c, 400, "invalid_request", "disabled must be a boolean")
+    }
+    const target = accounts.findById(c.req.param("id"))
+    if (!target) return jsonError(c, 404, "not_found", "Account not found")
+    if (target.id === actor?.id) {
+      return jsonError(c, 409, "conflict", "You cannot change your own account")
+    }
+    if (actor?.role === "admin" && target.role !== "user") {
+      return jsonError(c, 403, "forbidden", "Only a super-admin may administer this account")
+    }
+    if (
+      disabled &&
+      target.role === "super-admin" &&
+      accounts.users().filter((user) => user.role === "super-admin" && !user.disabledAt).length <= 1
+    ) {
+      return jsonError(c, 409, "conflict", "The last enabled super-admin cannot be disabled")
+    }
+    const updated = disabled ? accounts.disable(target.id) : accounts.enable(target.id)
+    return c.json({ id: updated?.id, role: updated?.role, disabled: Boolean(updated?.disabledAt) })
   })
 }
