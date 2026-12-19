@@ -5,6 +5,7 @@ import {
   issueExpiredSessionGoogleCallback,
   login,
   resetFakeGoogle,
+  submitLogin,
   serverRow,
   statusOf,
 } from "./helpers"
@@ -290,9 +291,7 @@ test.describe.serial("the fake inventory and its actions", () => {
       await expect(page).toHaveURL(/\/login\?from=/)
       expect(new URL(page.url()).searchParams.get("from")).toBe(callbackUrl)
       await expect(page.getByTestId("login-email")).toBeVisible()
-      await page.getByTestId("login-email").fill("owner@localhost")
-      await page.getByTestId("login-password").fill("test-password")
-      await page.getByTestId("login-submit").click()
+      await submitLogin(page)
       await expect(page).toHaveURL(/\/apps\?google=connected$/)
       await expect(page.getByTestId("apps-notice")).toHaveText("Google connected.")
       const card = page.getByTestId("apps-google-card")

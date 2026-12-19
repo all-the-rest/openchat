@@ -31,6 +31,12 @@ function Probe() {
   )
 }
 
+/** Same hook, but the session can be switched between renders. */
+function SwitchProbe({ id }: { id: string }) {
+  const chat = useChatSession(id)
+  return <p data-testid="texts">{chat.messages.map((message) => messageText(message)).join("|")}</p>
+}
+
 beforeEach(() => {
   for (const mock of Object.values(mocks)) mock.mockReset()
   mocks.listMessages.mockResolvedValue([])
@@ -39,8 +45,7 @@ beforeEach(() => {
 })
 
 describe("in-flight transcript load", () => {
-  it("keeps a message sent while the initial load is in flight", async () => {
-    let resolveLoad!: (messages: Message[]) => void
+  it("keeps a message sent while the initial load is in flight", async () => {    let resolveLoad!: (messages: Message[]) => void
     mocks.listMessages.mockReturnValueOnce(
       new Promise<Message[]>((resolve) => {
         resolveLoad = resolve
@@ -73,5 +78,51 @@ describe("in-flight transcript load", () => {
     // replacing the list would fail the second (#145).
     expect(await screen.findByText("loaded answer")).toBeInTheDocument()
     expect(screen.getByText("sent during load")).toBeInTheDocument()
+  })
+
+  it("does not apply a stale load after an A → B → A switch", async () => {
+    // A's first load is still in flight when the user returns to A: its late
+    // response must not overwrite the newer load, and its finally must not
+    // clear the newer load's guard (#154 M3).
+    const loads: Array<(messages: Message[]) => void> = []
+    mocks.listMessages.mockImplementation(
+      () =>
+        new Promise<Message[]>((resolve) => {
+          loads.push(resolve)
+        }),
+    )
+    const answer = (text: string): Message => ({
+      id: "msg_a",
+      sessionID: "ses_a",
+      role: "assistant",
+      parts: [{ type: "text", id: "part_a", text }],
+      created: 1,
+      status: "complete",
+    })
+    const { rerender } = render(
+      <EventStreamProvider>
+        <SwitchProbe id="ses_a" />
+      </EventStreamProvider>,
+    )
+    await waitFor(() => expect(loads).toHaveLength(1))
+    rerender(
+      <EventStreamProvider>
+        <SwitchProbe id="ses_b" />
+      </EventStreamProvider>,
+    )
+    await waitFor(() => expect(loads).toHaveLength(2))
+    rerender(
+      <EventStreamProvider>
+        <SwitchProbe id="ses_a" />
+      </EventStreamProvider>,
+    )
+    await waitFor(() => expect(loads).toHaveLength(3))
+
+    // The stale A1 answer resolves first, the current A2 one after it. Without
+    // the generation guard A1 applies, and A2's merge then prefers the "stale"
+    // local copy over its own snapshot - the user is left with outdated text.
+    await act(async () => loads[0]!([answer("stale")]))
+    await act(async () => loads[2]!([answer("fresh")]))
+    expect(screen.getByTestId("texts")).toHaveTextContent("fresh")
   })
 })

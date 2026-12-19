@@ -264,7 +264,7 @@ describe("library page", () => {
 
     providers("/library", <LibraryPage />)
     await screen.findAllByTestId("library-document-item")
-    expect(screen.getByTestId("library-scroll").scrollTop).toBe(140)
+    await waitFor(() => expect(screen.getByTestId("library-scroll").scrollTop).toBe(140))
   })
 
   it("focuses the heading on a fresh direct arrival", async () => {
@@ -280,7 +280,7 @@ describe("library page", () => {
     providers("/library", <LibraryPage />)
     const items = await screen.findAllByTestId("library-document-item")
     await waitFor(() => expect(items[0]).toHaveFocus())
-    expect(screen.getByTestId("library-scroll").scrollTop).toBe(140)
+    await waitFor(() => expect(screen.getByTestId("library-scroll").scrollTop).toBe(140))
   })
 
   it("falls back to the heading (no jump to top) when scroll restores without an opener", async () => {
@@ -289,7 +289,7 @@ describe("library page", () => {
     await screen.findAllByTestId("library-document-item")
     const heading = screen.getByRole("heading", { level: 1, name: "Library" })
     await waitFor(() => expect(heading).toHaveFocus())
-    expect(screen.getByTestId("library-scroll").scrollTop).toBe(140)
+    await waitFor(() => expect(screen.getByTestId("library-scroll").scrollTop).toBe(140))
   })
 })
 
@@ -367,7 +367,7 @@ describe("images page", () => {
     providers("/images", <ImagesPage />)
     const item = await screen.findByTestId("artifact-gallery-item")
     await waitFor(() => expect(item).toHaveFocus())
-    expect(screen.getByTestId("images-scroll").scrollTop).toBe(120)
+    await waitFor(() => expect(screen.getByTestId("images-scroll").scrollTop).toBe(120))
   })
 
   it("focuses the heading on a fresh direct arrival", async () => {

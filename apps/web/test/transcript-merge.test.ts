@@ -14,6 +14,10 @@ function message(id: string, text: string, status: Message["status"] = "complete
   }
 }
 
+function userMessage(id: string, text: string): Message {
+  return { ...message(id, text), role: "user" }
+}
+
 describe("mergeWhileLoading", () => {
   it("returns the snapshot unchanged when nothing changed locally", () => {
     const before = [message("m1", "loaded")]
@@ -55,5 +59,38 @@ describe("mergeWhileLoading", () => {
       first,
       second,
     ])
+  })
+
+  it("drops an optimistic user message the snapshot already persisted", () => {
+    // The optimistic copy has a client id, the persisted one a server id:
+    // without the text match the user message would appear twice, after the
+    // answer (#154 M1).
+    const before = [userMessage("u1", "earlier")]
+    const optimistic = userMessage("local", "sent during load")
+    const persisted = userMessage("u_server", "sent during load")
+    const answer = message("a1", "the answer")
+    const loaded = [before[0]!, persisted, answer]
+    expect(mergeWhileLoading(before, [...before, optimistic], loaded)).toEqual(loaded)
+  })
+
+  it("reconciles one optimistic copy per identical snapshot copy", () => {
+    const before: Message[] = []
+    const first = userMessage("local1", "same text")
+    const second = userMessage("local2", "same text")
+    const persisted = userMessage("u_server", "same text")
+    // Only one copy is persisted: the second send must stay visible.
+    expect(mergeWhileLoading(before, [first, second], [persisted])).toEqual([
+      persisted,
+      second,
+    ])
+  })
+
+  it("prefers a terminal snapshot over a local still-streaming copy", () => {
+    // A reload is also the resync path after missed events: the local stream
+    // may never complete, so a finished snapshot wins (#154 M2).
+    const before = [message("m1", "", "streaming")]
+    const local = message("m1", "partial", "streaming")
+    const loaded = message("m1", "complete answer", "complete")
+    expect(mergeWhileLoading(before, [local], [loaded])).toEqual([loaded])
   })
 })

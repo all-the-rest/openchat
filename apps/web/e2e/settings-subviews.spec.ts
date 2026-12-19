@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test"
-import { guardExternalRequests, login } from "./helpers"
+import { guardExternalRequests, login, submitLogin } from "./helpers"
 
 /**
  * Settings sub-views (#78, MV-01) against the fake backend: deep-link return
@@ -22,9 +22,9 @@ test("an unauthenticated deep link to /settings/models returns there after login
   const external = guardExternalRequests(page)
   await page.goto("/settings/models")
   await expect(page).toHaveURL(/\/login$/)
-  await page.getByTestId("login-email").fill("owner@localhost")
-  await page.getByTestId("login-password").fill("test-password")
-  await page.getByTestId("login-submit").click()
+  // The login concurrency gate answers 429 under parallel workers; the
+  // helper retries exactly that (a raw click would leave the page on /login).
+  await submitLogin(page)
   await expect(page).toHaveURL(/\/settings\/models$/)
   await expect(page.getByTestId("settings-models")).toBeVisible()
   expect(external).toEqual([])

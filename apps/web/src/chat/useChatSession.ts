@@ -24,45 +24,10 @@ import { lastMessageUsage, readTokenUsage } from "./context-fill"
 import { applyInboxEvent } from "./inbox"
 import { noticeMessages } from "./notices"
 import { permissionDenialNotice } from "./permissionNotice"
+import type { ChatError, ChatSessionValue } from "./session-value"
 import { mergeWhileLoading } from "./transcript-merge"
 
-export type ChatError = "load" | "send" | "sendPaused" | "stop" | "cancel" | "compact" | null
-
-export interface ChatSessionValue {
-  messages: Message[]
-  loading: boolean
-  /** True once this session's transcript has been read at least once. */
-  ready: boolean
-  error: ChatError
-  submitting: boolean
-  streaming: boolean
-  stopped: boolean
-  running: boolean
-  /** A prompt was accepted into the queue of the active run (spec 10 B). */
-  queued: boolean
-  /** Pending turns restored from the inbox or announced by the event stream. */
-  inbox: InboxEntry[]
-  /** The last token usage the host reported for this session. */
-  usage: TokenUsage | null
-  /** Compaction attempts observed in this session, oldest first. */
-  compactions: CompactionNotice[]
-  lastAssistantStatus: MessageStatus | null
-  canRetry: boolean
-  send: (text: string) => Promise<void>
-  stop: () => Promise<void>
-  /** Asks the host to compact now; the event stream renders the outcome. */
-  compactNow: () => Promise<void>
-  /** Drops a failed section and asks for compaction again. */
-  retryCompaction: (noticeID: string) => Promise<void>
-  /** Drops one pending turn from the host queue. */
-  cancelQueued: (messageID: string) => Promise<void>
-  reload: (options?: { silent?: boolean }) => Promise<void>
-  /** Asks the assistant to continue a stopped or completed answer. */
-  continueRun: () => Promise<void>
-  /** Re-sends the text of the most recent user message. */
-  retryLast: () => Promise<void>
-  clearError: () => void
-}
+export type { ChatError, ChatSessionValue } from "./session-value"
 
 export function useChatSession(sessionID: string, sessionPausedKnown = false): ChatSessionValue {
   const [messages, setMessages] = useState<Message[]>([])
@@ -94,6 +59,10 @@ export function useChatSession(sessionID: string, sessionPausedKnown = false): C
   knownPaused.current = sessionPausedKnown
 
   const inFlight = useRef<string | null>(null)
+  // One counter per started load: a load started in A, left and returned to A
+  // passes the session check with a stale snapshot, and its `finally` would
+  // clear the newer load's guard. Only the newest run may apply.
+  const loadGeneration = useRef(0)
 
   const reload = useCallback(
     async (options: { silent?: boolean } = {}) => {
@@ -104,6 +73,7 @@ export function useChatSession(sessionID: string, sessionPausedKnown = false): C
 
       // Local changes while this load runs are newer than its response.
       const before = messagesRef.current
+      const run = ++loadGeneration.current
       inFlight.current = target
       if (!options.silent) setLoading(true)
       try {
@@ -117,7 +87,7 @@ export function useChatSession(sessionID: string, sessionPausedKnown = false): C
           // every document version the agent wrote for this session.
           documents.listVersions(target).catch(() => []),
         ])
-        if (activeSession.current !== target) return
+        if (activeSession.current !== target || loadGeneration.current !== run) return
         const snapshot = mergeDocumentParts(list, versions)
         setMessages((current) => mergeWhileLoading(before, current, snapshot))
         setInbox(pending)
@@ -126,11 +96,11 @@ export function useChatSession(sessionID: string, sessionPausedKnown = false): C
         setError(null)
         setLoadedID(target)
       } catch {
-        if (activeSession.current !== target) return
+        if (activeSession.current !== target || loadGeneration.current !== run) return
         if (!options.silent) setError("load")
       } finally {
-        if (inFlight.current === target) inFlight.current = null
-        if (activeSession.current === target) setLoading(false)
+        if (loadGeneration.current === run) inFlight.current = null
+        if (activeSession.current === target && loadGeneration.current === run) setLoading(false)
       }
     },
     [sessionID],
