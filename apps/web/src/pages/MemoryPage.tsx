@@ -1,5 +1,6 @@
 import type { MemoryAuditEntry, MemoryFact } from "@openchat/contracts"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { Link } from "react-router-dom"
 import { request } from "../api/transport"
 import { useT } from "../i18n/provider"
 import { MemoryFactRow } from "./memory/MemoryFactRow"
@@ -187,6 +188,15 @@ export function MemoryPage() {
           {t("memory.export")}
         </a>
       </div>
+      {/* Delete-all (#109) is the only complete removal path today: it wipes
+          facts, audit and index for the deployment. Export is the mitigation,
+          so the warning sits next to it. */}
+      <p data-testid="memory-data-notice" className="mt-2 max-w-3xl text-xs text-muted">
+        {t("memory.dataNotice")}{" "}
+        <Link to="/settings/data" data-testid="memory-data-settings-link" className="underline">
+          {t("memory.dataNoticeLink")}
+        </Link>
+      </p>
 
       <p role="status" data-testid="memory-showing" className="mt-3 text-xs text-muted">
         {countText}

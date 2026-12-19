@@ -2023,6 +2023,16 @@ msgid "tasks.action.deleted"
 msgstr "Deleted: {title}."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.ownNotes.deleteAgent"
+msgstr "Removing a fact here deletes it from shared memory. The agent's own notes, where it keeps any, are removed entirely only by deleting the agent or all data; the delete-agent path is not available yet."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.dataNotice"
+msgstr "Deleting all data in Settings → Data also erases memory: every fact, the audit log and the index. It affects the whole deployment, not just this account, so export first if you want to keep a copy."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeletePending"
 msgstr "Deleting data…"
@@ -3928,6 +3938,11 @@ msgid "tasks.activity.openConversation"
 msgstr "Open conversation: {title}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.dataNoticeLink"
+msgstr "Open data settings"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "document.emailOpenInApp"
 msgstr "Open in mail app"
@@ -4621,11 +4636,6 @@ msgstr "Removed tools are no longer available and cannot be approved."
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.remove.body"
 msgstr "Removing {directory} deletes the working directory; the branch itself stays."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/memory.ts
-msgid "memory.ownNotes.deleteAgent"
-msgstr "Removing a fact here deletes it from shared memory. The agent's own notes, where it keeps any, are removed entirely only by deleting the agent, and that path is not available yet."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -6615,7 +6625,7 @@ msgstr "This source is not configured on the host and was not queried."
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.shared.externally"
-msgstr "This store does not record when a fact was used outside your chats, so no fact is marked here for that."
+msgstr "This store does not record when a fact was used outside your chats, so no fact is marked here for that. A missing marker does not mean a fact was never shared."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts

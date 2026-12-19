@@ -71,6 +71,10 @@ test("memory archive: cards, superseded filter, chain jump and prune preview", a
     "href", "/search?scope=all",
   )
 
+  // Internal-route writes are own-scoped, so the read-only own-notes section
+  // presents them next to the archive table (two views of the same facts).
+  await expect(page.getByTestId("memory-own-notes")).toBeVisible()
+
   // The superseded row is findable through the archive status filter.
   await page.getByTestId("memory-filter-status").selectOption("superseded")
   const supersededRow = page.locator('[data-testid="memory-row"]', {
@@ -115,6 +119,13 @@ test("memory archive: cards, superseded filter, chain jump and prune preview", a
     "Prune applied: 1 fact removed.",
   )
   await expect(page.getByTestId("memory-prune-candidate")).toHaveCount(0)
+
+  // The delete-all warning links to the data settings, where memory is wiped.
+  await expect(page.getByTestId("memory-data-notice")).toContainText(
+    "also erases memory",
+  )
+  await page.getByTestId("memory-data-settings-link").click()
+  await expect(page.getByTestId("data-delete-section")).toBeVisible()
 
   expect(external).toEqual([])
 })

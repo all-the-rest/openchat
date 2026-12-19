@@ -43,9 +43,9 @@ hosts differ only in index injection (below). The MCP thin client is
   shared, injected facts, not private notes. So the own-notes card says
   exactly that, the facts stay one archive list with per-row actors, and
   nothing is classified by kind or by guessing an actor. The card also states
-  the honest removal path: deleting a fact here removes it from shared
-  memory; the agent's own notes are fully removed only by deleting the agent,
-  and that path is not available yet.
+  the honest removal path: deleting a fact here removes that fact; the agent's
+  own notes are removed by deleting the agent or all data (Settings → Data),
+  and the delete-agent path is not available yet.
 - **Archive filters are client-side** over the `GET /api/memory` rows (all
   statuses already come back together): kind, trust, effective status
   (time-expired actives count as `expired`, the store's own read-time rule),
@@ -291,12 +291,24 @@ implementation assumption is therefore **internal = `own`, public = `shared`**:
   waits for #69; until then the card says so honestly. Nothing in this wave
   invents an approval link, an automations list or a delete-agent endpoint.
 
+## Delete-all notice (data-deletion follow-up, #109)
+
+`/memory` states next to the export button that deleting all data in
+Settings → Data also erases memory (every fact, the audit log and the index),
+that it affects the whole deployment rather than one account, and links to
+`/settings/data`; the export is the mitigation and sits beside it. The
+own-notes card no longer implies the delete-agent path is the only complete
+removal: it names deleting the agent or all data and still says the
+delete-agent path is not available. The shared-externally copy keeps the
+honesty rule that a missing marker does not mean a fact was never shared.
+
 ## Deferrals (issue #74 stays open for these)
 
 - **Own-notes listing:** now satisfied for rows the server actually stamped as
   `own` (#101). The older honesty card described a store with no marker; its
   copy now points at the own-notes section. Deleting those notes entirely
-  still needs the #69 agent profile/delete-agent path (see the #101 section).
+  still needs the #69 agent profile/delete-agent path (see the #101 section);
+  deleting all data in Settings → Data also removes them.
 - **Shared-externally marker:** nothing records an approved external use of
   a fact, and the approvals queue holds host permission requests, not per-fact
   uses. No marker was inferred from queue heuristics; this needs a backend

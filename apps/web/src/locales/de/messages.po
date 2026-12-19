@@ -2023,6 +2023,16 @@ msgid "tasks.action.deleted"
 msgstr "Gelöscht: {title}."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.ownNotes.deleteAgent"
+msgstr "Einen Fakt hier zu löschen entfernt diesen Fakt, nicht die eigenen Notizen des Agenten. Die eigenen Notizen des Agenten werden durch Löschen des Agenten oder aller Daten entfernt; den Weg über den Agenten gibt es noch nicht."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.dataNotice"
+msgstr "Das Löschen aller Daten unter Einstellungen → Daten löscht auch das Gedächtnis: jeden Fakt, das Audit-Log und den Index. Das betrifft die gesamte Installation, nicht nur dieses Konto – exportiere vorher, wenn du eine Kopie behalten willst."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeletePending"
 msgstr "Daten werden gelöscht…"
@@ -3928,6 +3938,11 @@ msgid "tasks.activity.openConversation"
 msgstr "Unterhaltung öffnen: {title}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/memory.ts
+msgid "memory.dataNoticeLink"
+msgstr "Dateneinstellungen öffnen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "document.emailOpenInApp"
 msgstr "Im Mailprogramm öffnen"
@@ -4621,11 +4636,6 @@ msgstr "Entfernte Werkzeuge sind nicht mehr verfügbar und können nicht freigeg
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.remove.body"
 msgstr "Das Entfernen von {directory} löscht das Arbeitsverzeichnis; der Branch selbst bleibt."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/memory.ts
-msgid "memory.ownNotes.deleteAgent"
-msgstr "Einen Fakt hier zu entfernen, löscht ihn aus dem gemeinsamen Gedächtnis. Die eigenen Notizen des Agenten werden, wo er welche führt, vollständig nur entfernt, indem der Agent gelöscht wird, und dieser Weg ist noch nicht verfügbar."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -6615,7 +6625,7 @@ msgstr "Diese Quelle ist auf dem Host nicht eingerichtet und wurde nicht abgefra
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.shared.externally"
-msgstr "Dieser Speicher erfasst nicht, wann ein Fakt außerhalb deiner Chats verwendet wurde, daher ist hier kein Fakt dafür gekennzeichnet."
+msgstr "Dieser Speicher erfasst nicht, wann ein Fakt außerhalb deiner Chats verwendet wurde, daher ist hier kein Fakt dafür gekennzeichnet. Eine fehlende Kennzeichnung bedeutet nicht, dass ein Fakt nie geteilt wurde."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
