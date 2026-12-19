@@ -48,7 +48,7 @@ holds the first-boot admin creation):
 
 `User` rows carry `id` (`u_<random>`), case-normalized unique `email`, a bcrypt
 `passwordHash` (the store refuses anything that is not a bcrypt digest),
-`role` (`super-admin|user`), optional `disabledAt`, numeric `sessionEpoch` and
+`role` (`super-admin|admin|user`), optional `disabledAt`, numeric `sessionEpoch` and
 `createdAt`/`updatedAt`. `Invite` rows carry `tokenHash` (sha256 of a 32-byte
 base64url token), `role: "user"`, `expiresAt`, `createdBy` and optional
 `usedAt`/`usedBy`. The raw invite token is returned once by

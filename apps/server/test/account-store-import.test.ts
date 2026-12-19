@@ -75,7 +75,7 @@ describe("legacy account store import", () => {
     expect(warnings).toHaveLength(1)
     expect(warnings[0]).toContain("owner@example.com")
     expect(warnings[0]).toContain("member@example.com")
-    expect(warnings[0]).toContain("2 account(s), 1 super-admin(s)")
+    expect(warnings[0]).toContain("2 account(s), 1 admin(s)")
     expect(warnings[0]).toContain("rotate their credentials")
 
     // A later boot, or a rollback image that writes the legacy store again,

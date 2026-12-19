@@ -77,6 +77,19 @@ describe("account store", () => {
     expect(reloaded.findById(user.id)?.email).toBe("owner@example.com")
   })
 
+  it("accepts the admin role and keeps it across a reload", async () => {
+    const dir = await directory()
+    const store = createAccountStore({ dir })
+    const admin = store.createUser({
+      email: "Admin@Example.com",
+      passwordHash: await digest(),
+      role: "admin",
+    })
+    expect(admin.role).toBe("admin")
+    const reloaded = createAccountStore({ dir })
+    expect(reloaded.findById(admin.id)?.role).toBe("admin")
+  })
+
   it.skipIf(process.platform === "win32" || process.getuid?.() === 0)(
     "tightens a loose directory and store file on load",
     async () => {

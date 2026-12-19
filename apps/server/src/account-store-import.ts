@@ -136,10 +136,10 @@ export function importLegacyAccountStore(
   options.log?.(`imported the account store from ${legacy}`)
 
   const users = store.users()
-  const admins = users.filter((user) => user.role === "super-admin").length
+  const admins = users.filter((user) => user.role !== "user").length
   const emails = users.map((user) => user.email).join(", ") || "no accounts"
   options.warn?.(
-    `imported ${users.length} account(s), ${admins} super-admin(s) from the ` +
+    `imported ${users.length} account(s), ${admins} admin(s) from the ` +
       `agent-writable legacy store ${legacy}: ${emails}. Verify these accounts; ` +
       "if an untrusted agent could write that directory, rotate their credentials.",
   )
