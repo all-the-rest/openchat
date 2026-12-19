@@ -135,7 +135,6 @@ describe("memory archive page (#74)", () => {
     const shared = await screen.findByTestId("memory-shared-card")
     expect(within(shared).getByText("Shared memory")).toBeInTheDocument()
     expect(shared).toHaveTextContent("Changing a setting does not rewrite facts")
-    expect(shared).toHaveTextContent("A missing marker does not mean a fact was never shared")
     const ownNotes = screen.getByTestId("memory-own-notes-card")
     expect(within(ownNotes).getByText("Agent's own notes")).toBeInTheDocument()
     expect(ownNotes).toHaveTextContent("not injected into the chat memory index")

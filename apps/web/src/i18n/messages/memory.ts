@@ -223,11 +223,6 @@ export const memory = {
     id: "memory.shared.window",
     message: "The list below shows the newest loaded facts; older facts may not be loaded.",
   }),
-  "memory.shared.externally": msg({
-    id: "memory.shared.externally",
-    message:
-      "This store does not record when a fact was used outside your chats, so no fact is marked here for that. A missing marker does not mean a fact was never shared.",
-  }),
   "memory.dataNotice": msg({
     id: "memory.dataNotice",
     message:
