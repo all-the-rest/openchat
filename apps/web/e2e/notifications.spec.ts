@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { guardExternalRequests, login } from "./helpers"
+import { guardExternalRequests, login, submitLogin } from "./helpers"
 
 /**
  * Notification settings states (#76) against the fake BFF. Browser push APIs
@@ -110,9 +110,7 @@ test("an unauthenticated deep link returns to /settings/notifications after logi
   await stubPush(page)
   await page.goto("/settings/notifications")
   await expect(page).toHaveURL(/\/login$/)
-  await page.getByTestId("login-email").fill("owner@localhost")
-  await page.getByTestId("login-password").fill("test-password")
-  await page.getByTestId("login-submit").click()
+  await submitLogin(page)
   await expect(page).toHaveURL(/\/settings\/notifications$/)
   await expect(page.getByTestId("notifications-settings")).toBeVisible()
   expect(external).toEqual([])

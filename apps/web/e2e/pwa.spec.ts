@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { expect, test, type Page } from "@playwright/test"
-import { guardExternalRequests, login, startChat } from "./helpers"
+import { guardExternalRequests, login, startChat, submitLogin } from "./helpers"
 import { PWA_ORIGIN } from "./pwa-fixture"
 
 /**
@@ -122,9 +122,7 @@ test("unauthenticated share returns through login with content intact (#86)", as
   // ProtectedShell diverts to login; the requested share URL (query
   // included) is the post-login target.
   await expect(page.getByTestId("login-email")).toBeVisible()
-  await page.getByTestId("login-email").fill("owner@localhost")
-  await page.getByTestId("login-password").fill("test-password")
-  await page.getByTestId("login-submit").click()
+  await submitLogin(page)
 
   await expect(page).toHaveURL(/\/$/)
   await expect(page.getByTestId("composer")).toHaveValue(SHARE_DRAFT)

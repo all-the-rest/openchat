@@ -6,7 +6,7 @@ import {
   E2E_IMAGE_TITLE,
   E2E_ARTIFACT_SIGNING_KEY,
 } from "./artifact-fixture"
-import { guardExternalRequests, login } from "./helpers"
+import { guardExternalRequests, login, submitLogin } from "./helpers"
 
 /**
  * `/library` and `/images` (#83) against the fake backend plus the seeded
@@ -137,9 +137,7 @@ test("unauthenticated /images returns to /images after login", async ({ page }) 
   await page.goto("/images")
 
   await expect(page).toHaveURL(/\/login$/)
-  await page.getByTestId("login-email").fill("owner@localhost")
-  await page.getByTestId("login-password").fill("test-password")
-  await page.getByTestId("login-submit").click()
+  await submitLogin(page)
 
   await expect(page).toHaveURL(/\/images$/)
   await expect(page.getByRole("heading", { level: 1, name: "Images" })).toBeVisible()
