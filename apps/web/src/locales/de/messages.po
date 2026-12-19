@@ -7263,6 +7263,11 @@ msgid "chat.queuedHint"
 msgstr "Deine Nachricht wartet, bis der aktuelle Lauf abgeschlossen ist."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/dataDeletion.ts
+msgid "settings.dataDeleteSkipped"
+msgstr "Deine eigenen Daten wurden gelöscht. Bereiche der gesamten Installation wurden für den Administrator belassen: {areas}."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
 msgid "pets.ownPets"
 msgstr "Deine Haustiere"

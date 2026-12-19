@@ -7263,6 +7263,11 @@ msgid "chat.queuedHint"
 msgstr "Your message is queued until the current run finishes."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/dataDeletion.ts
+msgid "settings.dataDeleteSkipped"
+msgstr "Your own data was deleted. Deployment-wide areas were left for the administrator: {areas}."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
 msgid "pets.ownPets"
 msgstr "Your pets"

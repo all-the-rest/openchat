@@ -63,11 +63,17 @@ export function emptyDeleteAllDataDeleted(): DeleteAllDataDeleted {
 }
 
 export interface DeleteAllDataResponse {
-  /** True only when every area completed; false for a partial cascade. */
+  /** True only when every area completed and none was skipped. */
   ok: boolean
   /** True when at least one area failed (HTTP 207). */
   partial: boolean
   deleted: DeleteAllDataDeleted
   /** Area codes that did not complete. Empty on a full success. */
   failed: DeleteAllDataArea[]
+  /**
+   * Deployment-wide areas left for the administrator (#94): a regular account
+   * cannot yet attribute them to one user, so its delete-all never clears
+   * another user's data. Empty for a super-admin or in Basic mode.
+   */
+  skipped: DeleteAllDataArea[]
 }

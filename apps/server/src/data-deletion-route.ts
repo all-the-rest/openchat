@@ -139,6 +139,15 @@ export function registerDataDeletionRoutes(
     const deleted = emptyDeleteAllDataDeleted()
     const failed = new Set<DeleteAllDataArea>()
     const fail = (area: DeleteAllDataArea): void => { failed.add(area) }
+    const skipped: DeleteAllDataArea[] = []
+    // Deployment-wide stores have no per-user attribution yet (#94, slice D
+    // and F): only the super-admin may clear them, or a regular account's
+    // delete-all would destroy every other account's data. Basic mode has one
+    // owner credential and no account, so it keeps the full cascade.
+    const account = c.get("account")
+    const isSuperAdmin = account === undefined || account.role === "super-admin"
+    /** The caller's own sessions, or null when the host list failed. */
+    let ownedSessions: string[] | null = null
 
     // 1. Sessions first. Schedules are deleted before their session on hosts
     //    that do not cascade them; a `not_found` means the host already did it
@@ -146,6 +155,7 @@ export function registerDataDeletionRoutes(
     //    cannot leave the rest of the cascade unattempted.
     try {
       const sessions = await backend.listSessions()
+      ownedSessions = sessions.map((session) => session.id)
       for (const session of sessions) {
         try {
           const schedules = await backend.listSchedules(session.id)
@@ -206,32 +216,48 @@ export function registerDataDeletionRoutes(
       fail("pets")
     }
 
-    // 3. Per-session working files and indexes. The chat-files store keeps
-    //    `.usage`, `.push` and `.companions` directories; the latter two were
-    //    cleared by their own stores.
+    // 3. Per-session working files and indexes. A super-admin keeps the full
+    //    cascade; a regular account only removes directories of its own
+    //    sessions (the host scopes that list). Without the list nothing can be
+    //    attributed to the caller, and removing the whole tree would take
+    //    other accounts' chats.
     try {
-      const result = await chatFiles.deleteAll()
-      deleted.chatFiles = result.removed
-      if (!result.ok) fail("chatFiles")
+      if (!isSuperAdmin && ownedSessions === null) {
+        fail("chatFiles")
+      } else {
+        const result = await chatFiles.deleteAll(
+          isSuperAdmin ? undefined : (ownedSessions ?? []),
+        )
+        deleted.chatFiles = result.removed
+        if (!result.ok) fail("chatFiles")
+      }
     } catch {
       fail("chatFiles")
     }
 
     // 4. Artifacts: one whole directory is the atomic delete unit.
-    try {
-      const result = await artifacts.deleteAll()
-      deleted.artifacts = result.removed
-      if (!result.ok) fail("artifacts")
-    } catch {
-      fail("artifacts")
+    if (isSuperAdmin) {
+      try {
+        const result = await artifacts.deleteAll()
+        deleted.artifacts = result.removed
+        if (!result.ok) fail("artifacts")
+      } catch {
+        fail("artifacts")
+      }
+    } else {
+      skipped.push("artifacts")
     }
 
     // 5. Memory facts, audit log and index, in that order.
-    try {
-      memory.wipe()
-      deleted.memory = true
-    } catch {
-      fail("memory")
+    if (isSuperAdmin) {
+      try {
+        memory.wipe()
+        deleted.memory = true
+      } catch {
+        fail("memory")
+      }
+    } else {
+      skipped.push("memory")
     }
 
     // 6. Push subscriptions and preferences for this principal only.
@@ -254,7 +280,13 @@ export function registerDataDeletionRoutes(
     const partial = failed.size > 0
     c.header("Cache-Control", "no-store")
     return c.json(
-      { ok: !partial, partial, deleted, failed: [...failed] } satisfies DeleteAllDataResponse,
+      {
+        ok: !partial && skipped.length === 0,
+        partial,
+        deleted,
+        failed: [...failed],
+        skipped,
+      } satisfies DeleteAllDataResponse,
       partial ? 207 : 200,
     )
   })

@@ -17,6 +17,7 @@ const OK: DeleteAllDataResponse = {
     artifacts: 1, memory: true, push: 1,
   },
   failed: [],
+  skipped: [],
 }
 
 function wrap(locale: Locale = "en") {
@@ -88,6 +89,7 @@ describe("settings data deletion", () => {
       partial: true,
       deleted: { ...OK.deleted, memory: false, push: 0 },
       failed: ["memory", "push", "mystery"],
+      skipped: [],
     })
     wrap()
     await user.type(screen.getByTestId("data-delete-confirm"), "DELETE")
@@ -98,6 +100,27 @@ describe("settings data deletion", () => {
     expect(status).toHaveTextContent("push subscriptions and preferences")
     expect(status).toHaveTextContent("Unknown area")
     expect(status).not.toHaveTextContent("mystery")
+    expect(screen.queryByTestId("data-delete-reload")).toBeNull()
+  })
+
+  it("reports deployment-wide areas as skipped instead of claiming a full delete", async () => {
+    const user = userEvent.setup()
+    mocks.deleteAllData.mockResolvedValueOnce({
+      ok: false,
+      partial: false,
+      deleted: { ...OK.deleted, artifacts: 0, memory: false },
+      failed: [],
+      skipped: ["artifacts", "memory"],
+    })
+    wrap()
+    await user.type(screen.getByTestId("data-delete-confirm"), "DELETE")
+    await user.click(screen.getByTestId("data-delete-button"))
+
+    const status = await screen.findByRole("alert")
+    expect(status).toHaveTextContent("artifacts")
+    expect(status).toHaveTextContent("memory")
+    expect(status).toHaveTextContent("left for the administrator")
+    expect(status).not.toHaveTextContent("All server-side data was deleted")
     expect(screen.queryByTestId("data-delete-reload")).toBeNull()
   })
 
