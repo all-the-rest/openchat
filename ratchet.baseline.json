@@ -8,7 +8,7 @@
       "value": 0
     },
     "test-count": {
-      "value": 3873,
+      "value": 3875,
       "reason": "#94 slice B account login and sessions plus the review rounds add 59 counted tests over the slice A floor (3814): login and throttles, per-account session keys and epoch revocation, one-time marker-guarded principal merge with caps and crash retry, fail-closed store loads, BFF-only account store with guarded import, store hardening, basic-mode boot."
     },
     "ui-review-blockers": {
