@@ -22,8 +22,9 @@ const DOC37 = readFileSync(join(ROOT, "docs/implementation/37-hans-backend.md"),
 const ENV_TEMPLATE = readFileSync(join(ROOT, "deploy/env.example"), "utf8")
 const ROOT_ENV_TEMPLATE = readFileSync(join(ROOT, ".env.example"), "utf8")
 
-const PIN = "ghcr.io/all-the-rest/hans:0.12.0"
-const VERSION = PIN.slice(PIN.lastIndexOf(":") + 1)
+const PIN = "ghcr.io/all-the-rest/hans:0.12.0@sha256:09b5c66e47a14556f1d4558cea89439a66b00a5635ef2bb1a62ce1513d79f0f8"
+/** `…/hans:0.12.0@sha256:…` -> `0.12.0`. Bump tag and digest together. */
+const VERSION = PIN.replace(/@sha256:[0-9a-f]+$/, "").split(":")[1]
 
 function literal(value: string): RegExp {
   return new RegExp(value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"))

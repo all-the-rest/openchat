@@ -81,13 +81,13 @@ The `hans` service runs the derived deployment image `openchat-hans` (issue
 #97), built from `deploy/hans/Dockerfile`:
 
 ```dockerfile
-ARG HANS_BASE_IMAGE=ghcr.io/all-the-rest/hans:0.12.0
+ARG HANS_BASE_IMAGE=ghcr.io/all-the-rest/hans:0.12.0@sha256:09b5c66e47a14556f1d4558cea89439a66b00a5635ef2bb1a62ce1513d79f0f8
 FROM ${HANS_BASE_IMAGE}
 # … python3 + pip, then the full locked closure with --no-deps --require-hashes …
 ```
 
 - **Base pin.** `compose.hans.yaml` passes
-  `HANS_BASE_IMAGE: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.12.0}` to the
+  `HANS_BASE_IMAGE: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.12.0@sha256:09b5c66e47a14556f1d4558cea89439a66b00a5635ef2bb1a62ce1513d79f0f8}` to the
   build, so `HANS_IMAGE` is only a base-image override (for example a local
   Hans checkout built as `<tag>`), never the service image. The pin is always
   raised to the latest release (owner decision 2026-12-17): review Hans'
@@ -96,6 +96,12 @@ FROM ${HANS_BASE_IMAGE}
   point it at `latest` or an invented registry tag;
   `apps/server/test/hans-image.test.ts` keeps the compose pin, the
   Dockerfile default and this document equal.
+- **Digest.** The pin carries the manifest digest next to the tag, so a
+  re-pushed tag cannot change what is built. To bump: pick the release tag,
+  read its digest (`docker manifest inspect --verbose <image>` or the
+  `Docker-Content-Digest` header of the registry manifest) and replace the
+  full `tag@sha256:…` string in every file that names it (the test lists
+  them).
 - **Toolset.** `deploy/hans/constraints.txt` is the direct intent:
   `markitdown` (docx/pptx/pdf extras), `python-docx`, `openpyxl`, `pypdf` and
   `Pillow`. `deploy/hans/requirements.lock` is the full pip closure, every
@@ -763,7 +769,7 @@ docker compose --profile opencode -f compose.yaml up -d
    stay on disk, deprecated, through the rollback window; #67 deletes them.
    No hand-edited token is needed after bootstrap.
 4. **Hans image.** Resolved as the derived `openchat-hans` image over the
-   pinned `ghcr.io/all-the-rest/hans:0.12.0` (see "Hans image" above). The
+   pinned `ghcr.io/all-the-rest/hans:0.12.0@sha256:09b5c66e47a14556f1d4558cea89439a66b00a5635ef2bb1a62ce1513d79f0f8` (see "Hans image" above). The
    base pin is always raised to the latest release deliberately, then the
    adapter pair is re-verified on the host. Raise it in every file that names
    it at once: `compose.hans.yaml`, `deploy/hans/Dockerfile`, docs 37/38,
