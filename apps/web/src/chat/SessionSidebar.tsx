@@ -148,7 +148,7 @@ export function SessionSidebar({
   return (
     <aside
       id="app-sidebar"
-      className="flex h-dvh w-[340px] max-w-[85vw] flex-col border-e border-subtle bg-sidebar ps-[env(safe-area-inset-left)] pe-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
+      className="flex h-dvh w-[340px] max-w-[85vw] flex-col overflow-y-auto border-e border-subtle bg-sidebar ps-[env(safe-area-inset-left)] pe-[env(safe-area-inset-right)] pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)]"
     >
       <div className="flex items-center gap-2 px-3 pb-2 pt-3">
         <span className="min-w-0 flex-1 truncate text-sm font-semibold">{t("app.name")}</span>
@@ -182,7 +182,7 @@ export function SessionSidebar({
         </div>
       ) : null}
 
-      <nav aria-label={t("nav.main")} className="mt-4 flex min-h-0 flex-1 flex-col">
+      <nav aria-label={t("nav.main")} className="mt-4 flex flex-col">
         <div className="flex flex-col gap-0.5 px-2 pb-2">
           <NavLink
             to="/tasks"
@@ -296,7 +296,7 @@ export function SessionSidebar({
             />
           </div>
         ) : null}
-        <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+        <div className="px-2 pb-2">
           {loading ? (
             <p className="px-2 py-1 text-xs text-muted">{t("session.loading")}</p>
           ) : failed ? (
@@ -377,7 +377,7 @@ export function SessionSidebar({
         </div>
       </nav>
 
-      <div className="flex items-center gap-2 border-t border-subtle p-3">
+      <div className="sticky bottom-0 mt-auto flex items-center gap-2 border-t border-subtle bg-sidebar p-3">
         <LocaleSelect />
         <ThemeToggle />
         <span className="flex-1" />
