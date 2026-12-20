@@ -2,10 +2,10 @@
 
 ## Auth model
 
-> v3.0 direction (ADR 0011, 2026-12-18): multi-user accounts and roles behind
-> the Authentik gate. Slice B of #94 (accounts and login sessions) is
-> implemented; roles, invites and per-user data isolation follow in later
-> slices. See `docs/implementation/62-accounts.md` for the current state.
+> v3.0 (ADR 0011, 2026-12-18): multi-user accounts and roles are implemented
+> and enabled. Production logs in through the Authentik gate
+> (`AUTH_MODE=header`); `session` and `basic` stay available for local use and
+> rollback. See `docs/implementation/62-accounts.md` for the current state.
 
 - Login is by account email and password. In `AUTH_MODE=session` the BFF
   serves the login form and a signed session cookie; `AUTH_MODE=basic` is the

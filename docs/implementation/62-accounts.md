@@ -1,11 +1,13 @@
-# 62 — Account store, bootstrap, login sessions and administration (#94, slices A–C)
+# 62 — Accounts, login, roles and per-user isolation (#94)
 
-Status: slices A and B of #94 (accounts, roles, per-user isolation). Owner
-decisions: issue #94 comments of 2026-12-17 and 2026-12-18; design and threat
-model in ADR 0011 (`docs/decisions/0011-bff-auth-sso-proxy.md`). Spec notes:
+Status: #94 is implemented and enabled - accounts, login sessions, roles,
+invites, admin gating, revocation, principal migration and per-user stores
+(slices A–F), plus Authentik header mode under #112. Owner decisions: issue
+#94 comments of 2026-12-17 and 2026-12-18; design and threat model in ADR 0011
+(`docs/decisions/0011-bff-auth-sso-proxy.md`). Spec notes:
 `docs/spec/07-settings-auth.md`.
 
-Slice B wires login and the session cookie to the account store. Basic mode
+Login and the session cookie are backed by the account store. Basic mode
 (`AUTH_MODE=basic`) is unchanged and still never reads the store.
 
 ## Store
@@ -258,12 +260,23 @@ empty keeps the derived value. `deploy/env.example`, `.env.example` and
 - Invites are single-use and expire after 7 days by default; consuming an
   unknown, used or expired token throws a distinct error code.
 
-## Not in these slices
+## Remaining gaps
 
-Roles and invite routes/UI, per-user data ownership of chats and the remaining
-stores, Hans principals and Authentik header mode (slices C–F). Header mode is
-now implemented under #112: accounts gained an optional `externalId` that maps
-the stable hashed `X-Authentik-Uid`; see
+- **Agent-side internal routes have no end-user identity.** The MCP sidecars
+  (`memory-tool`, `artifact-tool`, `documents-tool`) authenticate with their
+  shared internal bearer token; they carry no account or session. A call
+  without a principal context resolves to the owner's store
+  (`owner-stores.ts`), so an agent turn for a regular account reads and writes
+  the owner's agent memory and the legacy artifact/documents store. Closing
+  this needs identity propagation from Hans into the sidecars (or per-user
+  sidecar credentials) and is a design change, not a route fix.
+- **Real-Hans two-user E2E.** The server suite proves the BFF half against the
+  fake host (principal propagation, BFF-owned stores, SSE hubs); Hans' own
+  ownership filter is Hans' tested contract (Hans `docs/privacy.md`). The
+  acceptance run against a deployed two-user Hans remains to be recorded.
+
+Header mode is implemented under #112: accounts gained an optional
+`externalId` that maps the stable hashed `X-Authentik-Uid`; see
 [`19-login.md`](19-login.md) and ADR 0011.
 
 ## Tests
@@ -306,3 +319,10 @@ the stable hashed `X-Authentik-Uid`; see
   override, normalization, refusal of an invalid value in session mode,
   tolerance of one in Basic mode, and the account store directory default and
   override.
+- `apps/server/test/two-user-isolation.test.ts`: two logged-in accounts over
+  one app - sessions and schedules stay with their owner (a foreign id answers
+  404 on read, rename, delete, create, pause and runs, and nothing is mutated),
+  chat files stay behind the session owner, memory reads/edits/deletes/exports
+  only the caller's store, and one account's event never reaches the other's
+  SSE stream. The host is the fake backend plus an ownership stand-in, not
+  Hans; the test comment states that limit.
