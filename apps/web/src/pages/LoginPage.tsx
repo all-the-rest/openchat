@@ -250,10 +250,14 @@ export function LoginPage() {
               </p>
             ) : null}
 
+            {/* `pending` is aria-only: a disabled submit drops keyboard focus
+                to <body> when sign-in fails. The submit guard re-checks it. */}
             <button
               type="submit"
               data-testid="login-submit"
-              disabled={email.length === 0 || password.length === 0 || pending}
+              disabled={email.length === 0 || password.length === 0}
+              aria-disabled={pending || undefined}
+              aria-busy={pending}
               className="btn btn-primary mt-5 w-full pointer-coarse:min-h-11"
             >
               {pending ? t("auth.signingIn") : t("auth.signIn")}

@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react"
+import { act, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
@@ -148,8 +148,11 @@ describe("connection recovery notice", () => {
     act(() => source().emit("open"))
     act(() => source().emit("error"))
 
-    const lost = await screen.findByTestId("connection-lost")
-    expect(lost).toHaveTextContent("Your sign-in expired. Sign in again")
+    await waitFor(() =>
+      expect(screen.getByTestId("connection-lost")).toHaveTextContent(
+        "Your sign-in expired. Sign in again",
+      ),
+    )
     expect(screen.getByTestId("connection-sign-in")).toHaveTextContent("Sign in again")
     expect(screen.queryByRole("button", { name: "Dismiss" })).toBeNull()
   })
@@ -157,21 +160,21 @@ describe("connection recovery notice", () => {
   it("announces the outage, the recovery, and reloads the session exactly once", async () => {
     renderChat()
     await waitFor(() => expect(mocks.listMessages).toHaveBeenCalledTimes(1))
-    expect(screen.queryByTestId("connection-lost")).toBeNull()
+    expect(screen.getByTestId("connection-lost")).toBeEmptyDOMElement()
 
     // The first open is the initial connection, not a reconnect.
     act(() => source().emit("open"))
     act(() => source().emit("error"))
 
-    const lost = await screen.findByTestId("connection-lost")
-    expect(lost).toHaveAttribute("role", "alert")
-    expect(lost).toHaveTextContent("Connection lost — reconnecting…")
+    const lost = screen.getByTestId("connection-lost")
+    expect(lost).toHaveAttribute("aria-live", "assertive")
+    await waitFor(() => expect(lost).toHaveTextContent("Connection lost — reconnecting…"))
 
     act(() => source().emit("open"))
 
-    const back = await screen.findByTestId("connection-reconnected")
-    expect(back).toHaveAttribute("role", "status")
-    expect(back).toHaveTextContent("Reconnected")
+    const back = screen.getByTestId("connection-reconnected")
+    expect(back).toHaveAttribute("aria-live", "polite")
+    await waitFor(() => expect(back).toHaveTextContent("Reconnected"))
 
     await waitFor(() => expect(mocks.listMessages).toHaveBeenCalledTimes(2))
     expect(mocks.listMessages).toHaveBeenCalledTimes(2)
@@ -184,16 +187,17 @@ describe("connection recovery notice", () => {
 
     act(() => source().emit("open"))
     act(() => source().emit("error"))
-    expect(await screen.findByTestId("connection-lost")).toBeInTheDocument()
+    const lost = screen.getByTestId("connection-lost")
+    await waitFor(() => expect(lost).toHaveTextContent("Connection lost"))
 
     await user.click(screen.getByRole("button", { name: "Dismiss" }))
-    expect(screen.queryByTestId("connection-lost")).toBeNull()
+    expect(lost).toBeEmptyDOMElement()
 
     act(() => source().emit("open"))
     await waitFor(() => expect(mocks.listMessages).toHaveBeenCalledTimes(2))
 
     act(() => source().emit("error"))
-    expect(await screen.findByTestId("connection-lost")).toBeInTheDocument()
+    await waitFor(() => expect(lost).toHaveTextContent("Connection lost"))
   })
 
   it("keeps the reconnected hint only for a short while", async () => {
@@ -210,13 +214,16 @@ describe("connection recovery notice", () => {
 
     // The first open is the initial connection, not a reconnect.
     act(() => source().emit("open"))
-    expect(screen.queryByTestId("connection-reconnected")).toBeNull()
+    expect(screen.getByTestId("connection-reconnected")).toBeEmptyDOMElement()
 
     act(() => source().emit("open"))
-    expect(await screen.findByTestId("connection-reconnected")).toBeInTheDocument()
-    await waitFor(() => expect(screen.queryByTestId("connection-reconnected")).toBeNull(), {
-      timeout: 2_000,
-    })
+    await waitFor(() =>
+      expect(screen.getByTestId("connection-reconnected")).toHaveTextContent("Reconnected"),
+    )
+    await waitFor(
+      () => expect(screen.getByTestId("connection-reconnected")).toBeEmptyDOMElement(),
+      { timeout: 2_000 },
+    )
   })
 
   it("keeps the reconnected hint while its dismiss button has focus", async () => {
@@ -231,7 +238,8 @@ describe("connection recovery notice", () => {
 
     act(() => source().emit("open"))
     act(() => source().emit("open"))
-    const back = await screen.findByTestId("connection-reconnected")
+    const back = screen.getByTestId("connection-reconnected")
+    await waitFor(() => expect(back).toHaveTextContent("Reconnected"))
     const dismiss = back.querySelector("button")
     if (!dismiss) throw new Error("dismiss button missing")
     act(() => dismiss.focus())
@@ -240,10 +248,101 @@ describe("connection recovery notice", () => {
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 400))
     })
-    expect(screen.getByTestId("connection-reconnected")).toBeInTheDocument()
+    expect(back).toHaveTextContent("Reconnected")
 
     await userEvent.setup().click(screen.getByRole("button", { name: "Dismiss" }))
-    expect(screen.queryByTestId("connection-reconnected")).toBeNull()
+    expect(back).toBeEmptyDOMElement()
+  })
+
+  it("keeps both live regions mounted and changes only their text", async () => {
+    renderChat()
+    await waitFor(() => expect(mocks.listMessages).toHaveBeenCalledTimes(1))
+
+    const alertRegion = screen.getByTestId("connection-lost")
+    const statusRegion = screen.getByTestId("connection-reconnected")
+    expect(alertRegion).toHaveAttribute("aria-live", "assertive")
+    expect(statusRegion).toHaveAttribute("aria-live", "polite")
+    expect(alertRegion).toBeEmptyDOMElement()
+
+    act(() => source().emit("open"))
+    act(() => source().emit("error"))
+    await waitFor(() => expect(alertRegion).toHaveTextContent("Connection lost"))
+    expect(statusRegion).toBeEmptyDOMElement()
+
+    act(() => source().emit("open"))
+    await waitFor(() => expect(statusRegion).toHaveTextContent("Reconnected"))
+    // The same region nodes survive the switch; only their children change.
+    expect(screen.getByTestId("connection-lost")).toBe(alertRegion)
+    expect(screen.getByTestId("connection-reconnected")).toBe(statusRegion)
+    expect(alertRegion).toBeEmptyDOMElement()
+  })
+
+  it("keeps focus on the notice action when the notice switches", async () => {
+    renderChat()
+    await waitFor(() => expect(mocks.listMessages).toHaveBeenCalledTimes(1))
+
+    act(() => source().emit("open"))
+    act(() => source().emit("error"))
+    const lost = screen.getByTestId("connection-lost")
+    await waitFor(() => expect(lost).toHaveTextContent("Connection lost"))
+    const lostDismiss = within(lost).getByRole("button", { name: "Dismiss" })
+    act(() => lostDismiss.focus())
+    expect(lostDismiss).toHaveFocus()
+
+    act(() => source().emit("open"))
+    const back = screen.getByTestId("connection-reconnected")
+    await waitFor(() => expect(back).toHaveTextContent("Reconnected"))
+    expect(within(back).getByRole("button", { name: "Dismiss" })).toHaveFocus()
+  })
+
+  it("moves focus to the reconnect action when a focused sign-in button is replaced", async () => {
+    setAuthMode("header")
+    renderChat()
+    await waitFor(() => expect(mocks.listMessages).toHaveBeenCalledTimes(1))
+
+    act(() => source().emit("open"))
+    act(() => source().emit("error"))
+    const signIn = await screen.findByTestId("connection-sign-in")
+    act(() => signIn.focus())
+    expect(signIn).toHaveFocus()
+
+    act(() => source().emit("open"))
+    const back = screen.getByTestId("connection-reconnected")
+    await waitFor(() => expect(back).toHaveTextContent("Reconnected"))
+    expect(within(back).getByRole("button", { name: "Dismiss" })).toHaveFocus()
+  })
+
+  it("returns focus to the composer after dismissing the notice", async () => {
+    const user = userEvent.setup()
+    renderChat()
+    await waitFor(() => expect(mocks.listMessages).toHaveBeenCalledTimes(1))
+
+    act(() => source().emit("open"))
+    act(() => source().emit("error"))
+    await waitFor(() =>
+      expect(screen.getByTestId("connection-lost")).toHaveTextContent("Connection lost"),
+    )
+
+    const composer = screen.getByTestId("composer")
+    act(() => composer.focus())
+    await user.tab({ shift: true })
+    expect(screen.getByRole("button", { name: "Dismiss" })).toHaveFocus()
+
+    await user.click(screen.getByRole("button", { name: "Dismiss" }))
+    expect(composer).toHaveFocus()
+  })
+
+  it("does not steal focus when a notice appears while the composer has it", async () => {
+    renderChat()
+    await waitFor(() => expect(mocks.listMessages).toHaveBeenCalledTimes(1))
+
+    const composer = screen.getByTestId("composer")
+    act(() => composer.focus())
+    act(() => source().emit("error"))
+    await waitFor(() =>
+      expect(screen.getByTestId("connection-lost")).toHaveTextContent("Connection lost"),
+    )
+    expect(composer).toHaveFocus()
   })
 
   it("shows the outage notice on the landing page without an active session", async () => {
@@ -251,7 +350,27 @@ describe("connection recovery notice", () => {
 
     act(() => source().emit("error"))
 
-    const lost = await screen.findByTestId("connection-lost")
-    expect(lost).toHaveTextContent("Connection lost — reconnecting…")
+    await waitFor(() =>
+      expect(screen.getByTestId("connection-lost")).toHaveTextContent(
+        "Connection lost — reconnecting…",
+      ),
+    )
+  })
+
+  it("keeps the empty notice regions out of the landing column", async () => {
+    renderLanding()
+    const lost = screen.getByTestId("connection-lost")
+    const back = screen.getByTestId("connection-reconnected")
+
+    // Empty regions are out of flow, so the column's flex gap does not count
+    // them as items.
+    expect(lost).toHaveClass("empty:absolute")
+    expect(back).toHaveClass("empty:absolute")
+
+    act(() => source().emit("error"))
+    await waitFor(() => expect(lost).toHaveTextContent("Connection lost"))
+    // A visible notice is one normal flex item again.
+    expect(lost).not.toHaveClass("empty:absolute")
+    expect(back).toHaveClass("empty:absolute")
   })
 })
