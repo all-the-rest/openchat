@@ -445,6 +445,9 @@ as `url` servers with bearer `auth` and `mcp:openchat-*` permissions, allows the
 `openchat` role (it is created empty, and grants an earlier seed wrote there are
 removed): the sidecar token identifies no user, so an internal route cannot yet
 isolate accounts, and only Hans' built-in `admin` role (wildcard) may call them.
+When `--accounts` shows more than one enabled account, the seeder also removes
+the five servers from the `general`/`build` agent allowlists, because no user
+boundary exists at the tool; a single enabled account keeps them.
 There is no python server entry, by design. If the config already carries a
 `sandbox.sharedFolders` entry, the seeder removes it and says so: shared
 folders are readable **and writable** by every Hans user with no per-user

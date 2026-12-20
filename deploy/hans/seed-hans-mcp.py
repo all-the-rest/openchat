@@ -150,6 +150,8 @@ BFF_IP_DEFAULT = "172.31.0.3"
 # principal (`u_<random>`; every `u_` user is managed here).
 MANAGED_USER_PREFIX = "u_"
 ADMIN_ROLE = "admin"
+# Hans defines these itself and refuses any config definition of them.
+BUILTIN_ROLES = ("user", "admin")
 # Hans' scrypt parameters (hans/src/auth.rs): cost 1<<14, r=8, p=1, 32-byte key.
 SCRYPT_N = 1 << 14
 SCRYPT_R = 8
@@ -342,6 +344,12 @@ def account_users(path: str) -> dict[str, tuple[str, bool]]:
     return wanted
 
 
+def has_multiple_enabled_accounts(path: str) -> bool:
+    """True when more than one account can sign in: the sidecar tools then
+    cannot isolate users and are removed from the agent allowlists."""
+    return sum(1 for _role, disabled in account_users(path).values() if not disabled) > 1
+
+
 def upsert_user(
     users: list, by_name: dict[str, dict], name: str, role: str, disabled: bool
 ) -> bool:
@@ -469,7 +477,7 @@ def seed_limits(config: dict, sso_active: bool) -> bool:
     return changed
 
 
-def seed(config: dict, tokens: dict[str, str]) -> bool:
+def seed(config: dict, tokens: dict[str, str], multi_account: bool = False) -> bool:
     changed = False
     mcp = config.get("mcp")
     if mcp is None:
@@ -537,6 +545,24 @@ def seed(config: dict, tokens: dict[str, str]) -> bool:
         die("config key 'mcp.agents' is not an object; refusing to guess")
     names = [spec["name"] for spec in SERVERS]
     for agent in AGENTS:
+        if multi_account:
+            # The sidecar token identifies no user, so with more than one
+            # enabled account these tools cannot tell whose data they touch.
+            allowlist = agents.get(agent)
+            if not isinstance(allowlist, list):
+                agents[agent] = []
+                changed = True
+                continue
+            stripped = [name for name in names if name in allowlist]
+            if stripped:
+                agents[agent] = [name for name in allowlist if name not in names]
+                changed = True
+                print(
+                    f"warning: removed {', '.join(sorted(stripped))} from agent {agent!r} "
+                    "(more than one enabled account; the sidecar token carries no user principal)",
+                    file=sys.stderr,
+                )
+            continue
         if ensure_list(agents, agent, names):
             changed = True
     # "Never plan" must hold after seeding a pre-existing config too: strip
@@ -563,22 +589,38 @@ def seed(config: dict, tokens: dict[str, str]) -> bool:
     # The sidecars authenticate with one shared bearer token and carry no user
     # principal, so an internal route cannot tell whose store to open. Hans'
     # built-in `admin` role already holds the wildcard permission (and v0.14
-    # refuses to redefine it), so the interim rule is the other way round: the
-    # regular `openchat` role gets none of the sidecar permissions, and grants
-    # an earlier seed wrote there are removed. Only admins can call the tools.
+    # refuses to redefine it), so the interim rule is the other way round: no
+    # custom role gets the sidecar permissions, and grants an earlier seed
+    # wrote there are removed. Only admins can call the tools.
     managed = [spec["agent_permission"] for spec in SERVERS]
-    if ensure_list(roles, ROLE, []):
+    # A definition of a built-in role makes Hans refuse to start. An earlier
+    # seed wrote one for `admin`; repair it on sight (the built-in already has
+    # the wildcard, so nothing is lost).
+    for builtin in BUILTIN_ROLES:
+        if builtin in roles:
+            roles.pop(builtin)
+            changed = True
+            print(
+                f"warning: removed the definition of built-in role {builtin!r} "
+                "(Hans refuses to redefine it)",
+                file=sys.stderr,
+            )
+    if ROLE not in roles:
+        roles[ROLE] = []
         changed = True
-    legacy = roles[ROLE]
-    removed = [item for item in legacy if item in managed]
-    if removed:
-        roles[ROLE] = [item for item in legacy if item not in managed]
-        changed = True
-        print(
-            f"warning: removed {', '.join(sorted(removed))} from role {ROLE!r} "
-            "(the sidecar token carries no user principal)",
-            file=sys.stderr,
-        )
+    for name in sorted(roles):
+        grants = roles[name]
+        if not isinstance(grants, list):
+            die(f"config key 'roles.{name}' is not a list; refusing to guess")
+        removed = [item for item in grants if item in managed]
+        if removed:
+            roles[name] = [item for item in grants if item not in managed]
+            changed = True
+            print(
+                f"warning: removed {', '.join(sorted(removed))} from role {name!r} "
+                "(the sidecar token carries no user principal)",
+                file=sys.stderr,
+            )
 
     # Sandbox network: Hans' code default is allowNetwork=true (its owner
     # decision, not ours). The OpenChat stack keeps the sandbox offline unless
@@ -653,7 +695,7 @@ def check_limits(config: dict, sso_active: bool) -> list[str]:
     return []
 
 
-def check(config: dict, tokens: dict[str, str], config_path: str) -> list[str]:
+def check(config: dict, tokens: dict[str, str], config_path: str, multi_account: bool = False) -> list[str]:
     """Compare config against env tokens + seed expectations. Token-free problems."""
     problems: list[str] = []
     mode = stat.S_IMODE(os.stat(config_path).st_mode)
@@ -731,7 +773,12 @@ def check(config: dict, tokens: dict[str, str], config_path: str) -> list[str]:
             problems.append(f"agent {agent} allowlist is missing")
             continue
         for name in names:
-            if name not in allowlist:
+            if multi_account and name in allowlist:
+                problems.append(
+                    f"agent {agent} allowlist must not contain {name} while more than one "
+                    "account is enabled (the sidecar token carries no user principal)"
+                )
+            if not multi_account and name not in allowlist:
                 problems.append(f"agent {agent} allowlist is missing {name}")
     plan = agents.get("plan")
     if isinstance(plan, list):
@@ -740,17 +787,23 @@ def check(config: dict, tokens: dict[str, str], config_path: str) -> list[str]:
                 problems.append(f"agent plan allowlist must not contain {name}")
 
     roles = config.get("roles")
-    palette = roles.get(ROLE) if isinstance(roles, dict) else None
-    if not isinstance(palette, list):
+    if not isinstance(roles, dict):
+        problems.append("config key 'roles' is missing or not an object")
+        roles = {}
+    for builtin in BUILTIN_ROLES:
+        if builtin in roles:
+            problems.append(f"role {builtin!r} is built-in and must not be defined")
+    if ROLE not in roles:
         problems.append(f"role {ROLE!r} is missing")
-    else:
-        managed = {spec["agent_permission"] for spec in SERVERS}
-        residual = sorted(
-            {item for item in palette if isinstance(item, str) and item in managed}
-        )
+    managed = {spec["agent_permission"] for spec in SERVERS}
+    for name, grants in roles.items():
+        if not isinstance(grants, list):
+            problems.append(f"role {name!r} is not a list")
+            continue
+        residual = sorted({item for item in grants if isinstance(item, str) and item in managed})
         if residual:
             problems.append(
-                f"role {ROLE!r} grants sidecar permission(s) "
+                f"role {name!r} grants sidecar permission(s) "
                 + ", ".join(residual)
                 + " (the token carries no user principal; only admins may call them)"
             )
@@ -863,8 +916,9 @@ def main() -> None:
         die("config root is not a JSON object; refusing to guess")
 
     names = ", ".join(spec["name"] for spec in SERVERS)
+    multi_account = has_multiple_enabled_accounts(args.accounts) if args.accounts else False
     if args.check:
-        problems = check(config, tokens, args.config)
+        problems = check(config, tokens, args.config, multi_account)
         if args.accounts:
             problems.extend(check_accounts(config, args.accounts))
         if problems:
@@ -876,7 +930,10 @@ def main() -> None:
 
     if args.dry_run:
         print(f"would: upsert url MCP servers [{names}] with bearer auth (admin-only via Hans' built-in wildcard)")
-        print(f"would: allowlist [{names}] for agents {AGENTS} (never plan)")
+        if multi_account:
+            print(f"would: remove [{names}] from the agent allowlists (more than one enabled account)")
+        else:
+            print(f"would: allowlist [{names}] for agents {AGENTS} (never plan)")
         print("would: use Hans per-user workspaces (no sandbox.sharedFolders)")
         trusted = os.environ.get(SSO_TRUSTED_PROXY_ENV, "").strip()
         if trusted:
@@ -902,7 +959,7 @@ def main() -> None:
         print(f"would: write {args.config} at mode 0600 (tokens from environment)")
         return
 
-    changed = seed(config, tokens)
+    changed = seed(config, tokens, multi_account)
     if args.accounts and seed_accounts(config, args.accounts):
         changed = True
 

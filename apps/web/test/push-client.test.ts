@@ -72,7 +72,7 @@ describe("push client helpers", () => {
       browser({ currentEndpoint: async () => "https://push.test/a", unsubscribe }),
     )
     expect(unsubscribePush).toHaveBeenCalledWith("https://push.test/a")
-    expect(unsubscribe).toHaveBeenCalledWith("https://push.test/a")
+    expect(unsubscribe).toHaveBeenCalledWith("https://push.test/a", expect.any(Function))
   })
 
   it("gives push cleanup a deadline instead of blocking sign-out", async () => {
@@ -104,5 +104,26 @@ describe("push client helpers", () => {
     await new Promise((resolve) => setTimeout(resolve, 20))
     expect(unsubscribePush).not.toHaveBeenCalled()
     expect(unsubscribe).not.toHaveBeenCalled()
+  })
+
+  it("passes the expiry into the browser unsubscribe", async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    const unsubscribe = vi.fn(async (_endpoint: string, cancelled?: () => boolean) => {
+      await gate
+      // The real implementation refuses when the cleanup has expired.
+      return !cancelled?.()
+    })
+    await clearPushSubscription(
+      api({ unsubscribePush: async () => ({}) }),
+      browser({ currentEndpoint: async () => "https://push.test/a", unsubscribe }),
+      10,
+    )
+    // The worker becomes ready after the deadline: the real unsubscribe checks
+    // the same callback before touching the subscription.
+    release()
+    await expect(unsubscribe.mock.results[0]?.value).resolves.toBe(false)
   })
 })

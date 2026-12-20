@@ -27,7 +27,12 @@ export interface PushBrowser {
   requestPermission(): Promise<NotificationPermission>
   subscribe(publicKey: string): Promise<PushSubscriptionInput>
   currentEndpoint(): Promise<string | null>
-  unsubscribe(endpoint: string): Promise<boolean>
+  /**
+   * Drops the subscription for `endpoint`. `cancelled` is checked after every
+   * await, immediately before the destructive call: a sign-out cleanup that
+   * timed out must never unsubscribe a later account's subscription.
+   */
+  unsubscribe(endpoint: string, cancelled?: () => boolean): Promise<boolean>
 }
 
 /** Converts the VAPID public key to the Uint8Array PushManager expects. */
@@ -79,10 +84,11 @@ export function browserPushEnv(): PushBrowser {
       const subscription = await registration.pushManager.getSubscription()
       return subscription?.endpoint ?? null
     },
-    async unsubscribe(endpoint) {
+    async unsubscribe(endpoint, cancelled = () => false) {
       const registration = await navigator.serviceWorker.ready
+      if (cancelled()) return false
       const subscription = await registration.pushManager.getSubscription()
-      if (!subscription || subscription.endpoint !== endpoint) return false
+      if (cancelled() || !subscription || subscription.endpoint !== endpoint) return false
       return await subscription.unsubscribe()
     },
   }
@@ -143,7 +149,7 @@ export async function clearPushSubscription(
       if (!endpoint || expired) return
       await client.unsubscribePush(endpoint).catch(() => undefined)
       if (expired) return
-      await browser.unsubscribe(endpoint)
+      await browser.unsubscribe(endpoint, () => expired)
     })()
     await Promise.race([cleanup, deadline])
   } catch {
