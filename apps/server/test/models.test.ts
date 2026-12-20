@@ -132,13 +132,17 @@ describe("/models/ static route", () => {
   it("streams downloads and caps the open streams", async () => {
     const dir = modelDir()
     const url = "http://localhost:8787/models/whisper-base/config.json"
+    // A tiny fixture is read into the web stream's buffer and closed at once,
+    // releasing the slot before the next call. Model weights are large, so use
+    // a file bigger than the stream buffer to keep the download open until it
+    // is actually consumed.
+    const content = Buffer.alloc(1024 * 1024, 7)
+    writeFileSync(join(dir, "whisper-base/config.json"), content)
     const limiter = { active: 0, max: 1 }
 
     const first = await serveModelFile(dir, new Request(url), limiter)
     expect(first?.status).toBe(200)
-    expect(first?.headers.get("content-length")).toBe(
-      String(Buffer.byteLength("fixture:whisper-base/config.json")),
-    )
+    expect(first?.headers.get("content-length")).toBe(String(content.length))
     expect(limiter.active).toBe(1)
 
     const busy = await serveModelFile(dir, new Request(url), limiter)
@@ -150,7 +154,7 @@ describe("/models/ static route", () => {
     expect(head?.status).toBe(200)
     expect(head?.body).toBeNull()
 
-    expect(await first?.text()).toBe("fixture:whisper-base/config.json")
+    expect(Buffer.from(await first!.arrayBuffer()).equals(content)).toBe(true)
     await vi.waitFor(() => expect(limiter.active).toBe(0))
   })
 })
