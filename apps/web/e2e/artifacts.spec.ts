@@ -65,7 +65,7 @@ test("lists the seeded artifact, opens it sandboxed and downloads its bytes", as
   expect(external).toEqual([])
 })
 
-test("presents the artifact, leaves with Escape and resets in place", async ({ page }) => {
+test("presents the artifact, leaves with Escape and resets at the same URL", async ({ page }) => {
   const external = guardExternalRequests(page)
   await page.goto("/")
   await login(page)
@@ -76,9 +76,7 @@ test("presents the artifact, leaves with Escape and resets in place", async ({ p
   const firstSrc = await frame.getAttribute("src")
   const artifact = page.frameLocator('[data-testid="artifact-frame"]')
   await expect(artifact.getByRole("heading", { name: E2E_ARTIFACT_TITLE })).toBeVisible()
-  // A reported height only arrives after the shim accepted `artifact:init`,
-  // so the handshake is done and Reset will take the bridge path instead of
-  // remounting the frame.
+  // A reported height only arrives after the shim accepted `artifact:init`.
   await expect(frame).toHaveAttribute("style", /height: \d+px/)
 
   await page.getByTestId("artifact-present").click()
@@ -91,15 +89,11 @@ test("presents the artifact, leaves with Escape and resets in place", async ({ p
   await expect(page.getByTestId("artifact-present-layer")).toHaveCount(0)
   await expect(page.getByTestId("artifact-present")).toBeFocused()
 
-  // Two probes tell the in-place path apart from the remount fallback: React
-  // would recreate the iframe element on a remount, and only a reload replaces
-  // the document inside it.
-  await frame.evaluate((element) => element.setAttribute("data-probe", "same-node"))
-  await artifact.locator("body").evaluate((body) => {
-    body.setAttribute("data-probe", "first-document")
-  })
+  // A probe on the current frame element: a reset must replace it, because the
+  // parent cannot verify which document the next load belongs to.
+  await frame.evaluate((element) => element.setAttribute("data-probe", "first-frame"))
 
-  // Reset restarts the app with the same signed URL: no metadata read, no new
+  // Reset restarts the app at the same signed URL: no metadata read, no new
   // signature, no navigation away from the artifact origin.
   let reads = 0
   page.on("request", (request) => {
@@ -109,10 +103,9 @@ test("presents the artifact, leaves with Escape and resets in place", async ({ p
   await page.getByTestId("artifact-reset").click()
   await expect(page.getByTestId("artifact-frame")).toHaveAttribute("src", firstSrc ?? "")
   await expect(page.getByTestId("artifact-frame")).toHaveAttribute("src", SIGNED_URL)
-  // Same element (no remount), fresh document (the shim reloaded it), and the
-  // app is rendered again.
-  await expect(frame).toHaveAttribute("data-probe", "same-node")
-  await expect(artifact.locator("body")).not.toHaveAttribute("data-probe", "first-document")
+  // A fresh frame element and a fresh handshake, not the old document.
+  await expect(page.locator('[data-testid="artifact-frame"][data-probe]')).toHaveCount(0)
+  await expect(page.getByTestId("artifact-frame")).toHaveAttribute("style", /height: \d+px/)
   await expect(artifact.getByRole("heading", { name: E2E_ARTIFACT_TITLE })).toBeVisible()
   expect(reads).toBe(0)
 

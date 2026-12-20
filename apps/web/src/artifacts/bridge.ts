@@ -62,12 +62,6 @@ export interface ArtifactBridge {
   nonce: string
   /** Call from the iframe's `load` handler; posts `artifact:init`. */
   onLoad(): void
-  /**
-   * Ask a ready artifact to restart itself (`artifact:reset`). Returns
-   * `false` when the frame never completed the handshake, so the viewer can
-   * remount it with the same URL instead.
-   */
-  reset(): boolean
 }
 
 /**
@@ -150,8 +144,6 @@ export function useArtifactBridge(options: ArtifactBridgeOptions): ArtifactBridg
   /** Loads seen on the current frame element; a second one is a navigation. */
   const loads = useRef(0)
   const loadedFrame = useRef<HTMLIFrameElement | null>(null)
-  /** The shim reloads itself after `artifact:reset`, so that load is expected. */
-  const resetPending = useRef(false)
   /** Set when the frame navigated on its own: the nonce is no longer valid. */
   const invalidated = useRef(false)
   const onResult = useRef(options.onResult)
@@ -168,7 +160,6 @@ export function useArtifactBridge(options: ArtifactBridgeOptions): ArtifactBridg
     lastResultAt.current = Number.NEGATIVE_INFINITY
     loads.current = 0
     loadedFrame.current = null
-    resetPending.current = false
     invalidated.current = false
     setStatus("idle")
     setHeight(null)
@@ -198,16 +189,14 @@ export function useArtifactBridge(options: ArtifactBridgeOptions): ArtifactBridg
     // means it navigated (an artifact can set location.href or use a meta
     // refresh), so whatever is there now is not the document that was granted
     // the nonce: stop, and never re-seed the nonce into it. A new element (a
-    // re-minted viewer) or the reload after an explicit reset starts over.
+    // re-minted viewer or a reset) starts over.
     const frame = frameRef.current
     if (loadedFrame.current !== frame) {
       loadedFrame.current = frame
       loads.current = 0
     }
     loads.current += 1
-    const afterReset = resetPending.current
-    resetPending.current = false
-    if (loads.current > 1 && !afterReset) {
+    if (loads.current > 1) {
       // Revoke the nonce for the rest of this epoch: late messages from the
       // navigated document must not be accepted either.
       invalidated.current = true
@@ -221,22 +210,6 @@ export function useArtifactBridge(options: ArtifactBridgeOptions): ArtifactBridg
     setStatus("waiting")
     postInit(0)
   }, [clearTimers, postInit])
-
-  const reset = useCallback(() => {
-    if (statusRef.current !== "ready" || invalidated.current) return false
-    const frame = frameRef.current
-    if (!frame?.contentWindow) return false
-    frame.contentWindow.postMessage({ type: "artifact:reset", nonce }, "*")
-    // The shim reloads its document; allow exactly that one load. The timer
-    // drops the allowance if the artifact ignores the reset and navigates.
-    resetPending.current = true
-    const timer = window.setTimeout(() => {
-      timers.current.delete(timer)
-      resetPending.current = false
-    }, ARTIFACT_INIT_TIMEOUT_MS)
-    timers.current.add(timer)
-    return true
-  }, [frameRef, nonce])
 
   useEffect(() => {
     const onMessage = (event: MessageEvent) => {
@@ -276,5 +249,5 @@ export function useArtifactBridge(options: ArtifactBridgeOptions): ArtifactBridg
     return () => window.removeEventListener("message", onMessage)
   }, [clearTimers, frameRef, nonce])
 
-  return { status, height, nonce, onLoad, reset }
+  return { status, height, nonce, onLoad }
 }

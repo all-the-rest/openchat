@@ -128,11 +128,11 @@ export function ArtifactViewer({
     return () => window.removeEventListener("keydown", onKeyDown)
   }, [present])
 
-  // Reset restarts the app in place. A ready artifact is asked over the
-  // bridge (`artifact:reset`, same nonce, same URL); a document without the
-  // shim is remounted with the same URL. Neither mints a new signature.
+  // Reset restarts the app by remounting the frame at the same signed URL
+  // with a fresh epoch and nonce. Keeping the bridge nonce across a reset
+  // would seed it into whichever document loads next, and the parent cannot
+  // tell that document from the original one. No new signature is minted.
   const reset = () => {
-    if (bridge.reset()) return
     doc.onFrameReset()
     setEpoch((value) => value + 1)
   }

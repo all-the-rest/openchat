@@ -84,4 +84,25 @@ describe("push client helpers", () => {
     )
     expect(state).toBeUndefined()
   })
+
+  it("never unsubscribes after the deadline", async () => {
+    let release!: (endpoint: string) => void
+    const unsubscribePush = vi.fn(async () => ({}))
+    const unsubscribe = vi.fn(async () => true)
+    await clearPushSubscription(
+      api({ unsubscribePush }),
+      browser({
+        currentEndpoint: () => new Promise<string>((resolve) => {
+          release = resolve
+        }),
+        unsubscribe,
+      }),
+      10,
+    )
+    // The worker becomes ready only after sign-out moved on.
+    release("https://push.test/late")
+    await new Promise((resolve) => setTimeout(resolve, 20))
+    expect(unsubscribePush).not.toHaveBeenCalled()
+    expect(unsubscribe).not.toHaveBeenCalled()
+  })
 })

@@ -37,7 +37,7 @@ the one the shim stored.
 | artifact → app | `artifact:ready` | `{ nonce }` | Once the shim accepted `init`; stops the repost timer. |
 | artifact → app | `artifact:resize` | `{ height, nonce }` | From the `ResizeObserver` on `#root`, or `openchat.setHeight(px)`. |
 | artifact → app | `artifact:result` | `{ title?, text?, data?, nonce }` | `openchat.result(payload)`; becomes a draft, never markup. |
-| app → artifact | `artifact:reset` | `{ nonce }` | The viewer's reset action when the handshake completed; the shim reloads its own document. |
+| app → artifact | `artifact:reset` | `{ nonce }` | Legacy shim support only: the current viewer remounts the frame instead and no longer sends it. |
 
 There is no `artifact:error` message: neither architecture document names one,
 so the viewer drops unknown types rather than inventing a channel. A broken
@@ -59,10 +59,9 @@ load timeout.
 - The nonce is 16 random bytes as 32 hex characters (`crypto.getRandomValues`).
   It is not a credential: it proves "this is the frame I created", nothing more.
   It is scoped to the viewer epoch (`useMemo(…, [epoch])`), not to one document:
-  an in-place reset reloads the document and keeps the nonce, and a new URL on
-  the same epoch (pre-expiry refresh, recovery, retry) reuses it too. A reset
-  that remounts the frame bumps the epoch and mints a new one, so the old
-  frame's messages die.
+  a new URL on the same epoch (pre-expiry refresh, recovery, retry) reuses it,
+  while a reset remounts the frame, bumps the epoch and mints a new one, so the
+  old frame's messages die.
 - Everything else is dropped without a response: a foreign source, a wrong
   nonce, an unknown type, a malformed body.
 
@@ -125,13 +124,13 @@ was using.
 The viewer's Reset control (`artifact-reset` test id, `artifacts.reset`
 catalogue key) restarts the app **without minting**:
 
-1. If the frame completed the handshake, the viewer posts `artifact:reset` with
-   the current nonce. The shim reloads its own document, the iframe fires
-   `load`, and the viewer sends `artifact:init` again with the same nonce. The
-   signed URL is untouched.
-2. If the frame never answered `ready` (plain HTML, or a document without the
-   shim), the viewer remounts the iframe with the same `src`. No metadata read,
-   no new signature, no navigation away from the artifact origin.
+1. The viewer always remounts the iframe with the same `src` and a fresh
+   epoch, so the bridge mints a new nonce. No metadata read, no new signature,
+   no navigation away from the artifact origin.
+2. The in-place shim path (`artifact:reset`) is no longer used: after such a
+   reset the parent cannot tell the reloaded original document from a document
+   the artifact navigated to, and would hand the nonce to the latter. The shim
+   still honours the message for an older viewer.
 
 Present mode, the title chrome and the download path are unaffected. The
 pre-expiry refresh still replaces the URL when the signature ages out; that is

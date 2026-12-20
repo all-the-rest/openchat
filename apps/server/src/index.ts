@@ -4,6 +4,7 @@ import { join } from "node:path"
 import { FakeBackend, FakeHostSwitch, HansBackend, LiveBackend, runWithHansUser } from "@openchat/opencode"
 import type { ChatBackend } from "@openchat/opencode"
 import { usesAccountIdentities } from "./account-auth"
+import { sharesOneHansIdentity } from "./principal-isolation"
 import { ACCOUNT_DIR_NAME, createAccountStore } from "./account-store"
 import type { AccountStore, AccountUser } from "./account-store"
 import { importLegacyAccountStore } from "./account-store-import"
@@ -207,16 +208,19 @@ const warmPrincipals = usesAccountIdentities(config.AUTH_MODE)
   ? (accountStore?.users().filter((user) => !user.disabledAt).map((user) => user.id) ?? [])
   : [config.OPENCHAT_USER]
 // Without the forwarded header every request is the Hans service user, so all
-// per-principal hubs would replay the same stream. Keep the staged rollout
-// working, but say plainly that isolation needs the SSO header.
+// per-principal hubs would replay the same stream. One account can still use
+// that shared identity; a second one cannot be told apart, so boot refuses it
+// instead of warning and continuing (#187, Astra review).
 if (
-  config.BACKEND_MODE === "hans" &&
-  usesAccountIdentities(config.AUTH_MODE) &&
-  config.HANS_SSO_HEADER === "" &&
-  warmPrincipals.length > 1
+  sharesOneHansIdentity({
+    backendMode: config.BACKEND_MODE,
+    mode: config.AUTH_MODE,
+    ssoHeader: config.HANS_SSO_HEADER,
+    enabledAccounts: warmPrincipals.length,
+  })
 ) {
-  console.warn(
-    "[openchat] multiple accounts without HANS_SSO_HEADER share the Hans service identity; per-user isolation needs the SSO header",
+  throw new Error(
+    "[openchat] multiple accounts without HANS_SSO_HEADER share one Hans identity; enable SSO or keep one enabled account",
   )
 }
 const app = createApp({

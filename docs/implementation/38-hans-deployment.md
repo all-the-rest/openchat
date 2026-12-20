@@ -441,9 +441,10 @@ The cutover, its two-user acceptance and the rollback are documented in
 This upserts `openchat-artifacts`, `openchat-memory`, `openchat-documents`,
 `openchat-gmail` and `openchat-calendar`
 as `url` servers with bearer `auth` and `mcp:openchat-*` permissions, allows them for the
-`general` and `build` agents (never `plan`), and grants those permissions to the
-`admin` role only: the sidecar token identifies no user, so an internal route
-cannot yet isolate accounts, and the `openchat` role keeps no MCP grants.
+`general` and `build` agents (never `plan`), and keeps those permissions out of the
+`openchat` role (it is created empty, and grants an earlier seed wrote there are
+removed): the sidecar token identifies no user, so an internal route cannot yet
+isolate accounts, and only Hans' built-in `admin` role (wildcard) may call them.
 There is no python server entry, by design. If the config already carries a
 `sandbox.sharedFolders` entry, the seeder removes it and says so: shared
 folders are readable **and writable** by every Hans user with no per-user
@@ -768,7 +769,7 @@ docker compose --profile opencode -f compose.yaml up -d
 | Chat/turns fail, BFF logs warn `Hans will answer 401` | `HANS_PASSWORD` ≠ the service user's password, or `HANS_USERNAME` mismatch. Re-check the `users[]` hash (step 4) and `.env`. |
 | `hans` container exits on boot | `docker compose --profile hans -f compose.yaml -f compose.hans.yaml logs hans` (throwaway exported, see step 3): config mode ≠ 0600, missing config without `HANS_ADMIN_PASSWORD`, service user naming the undefined `openchat` role (run the seed), or Landlock probe failure (step 3 — fix the host, do not downgrade the runtime). |
 | `GET /api/mcp/servers` shows a sidecar disconnected/`needs_auth` | Sidecar unhealthy, or bearer mismatch: `ARTIFACT_MCP_TOKEN`/`MEMORY_MCP_TOKEN`/`DOCUMENTS_MCP_TOKEN`/`GMAIL_MCP_TOKEN`/`CALENDAR_MCP_TOKEN` in `.env` vs the `auth` values the seed wrote into `hans.json` (re-run the seed with the current `.env`). |
-| Agent has no artifact/memory/documents tools | Server not allowlisted for the session's agent (`plan` never gets MCP), tools pending-review after a change (admin approves in the Hans inventory/`…/tools/:tool/approve`), or the account's Hans role lacks the `mcp:openchat-*` permissions (seed not run / role edited away; until the sidecar propagates a user principal only `admin`, i.e. OpenChat super-admins, gets them). |
+| Agent has no artifact/memory/documents tools | Server not allowlisted for the session's agent (`plan` never gets MCP), tools pending-review after a change (admin approves in the Hans inventory/`…/tools/:tool/approve`), or the account's Hans role lacks the `mcp:openchat-*` permissions: only Hans' built-in `admin` role (OpenChat super-admins) may call them until the sidecar propagates a user principal, and the seed removes any such grant from the `openchat` role. |
 | Artifact write answers 401/403 from the BFF | Sidecar's `ARTIFACT_INTERNAL_TOKEN` ≠ BFF's. Memory twin: `MEMORY_INTERNAL_TOKEN`. Documents twin: `DOCUMENTS_INTERNAL_TOKEN`; its service-side credential is `DOCUMENTS_TOKEN` and is never in the sidecar. |
 | Documents tool answers 503 | BFF has neither documents token (surface off by design) or only one in production (boot refuses). Fill both `DOCUMENTS_TOKEN` and `DOCUMENTS_INTERNAL_TOKEN` in `.env` and restart the BFF. |
 | `python3`/`markitdown` missing in the agent shell | The derived image was not rebuilt (or `HANS_IMAGE` overrides the base with a non-Debian Hans build): `docker compose … build hans` and check `image: openchat-hans` in `ps`. |

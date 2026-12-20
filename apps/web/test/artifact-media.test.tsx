@@ -53,6 +53,20 @@ describe("artifact URL trust", () => {
     expect(isTrustedArtifactUrl(URL, ID, ORIGIN)).toBe(true)
   })
 
+  it("accepts the owner-namespaced form a non-owner's signed URL uses", () => {
+    const namespace = "0123456789abcdef0123456789abcdef"
+    const at = (path: string) => `${ORIGIN}${path}?exp=1763488800&sig=${SIG}`
+    expect(isTrustedArtifactUrl(at(`/a/o/${namespace}/${ID}`), ID, ORIGIN)).toBe(true)
+    // The id is still the last segment and still checked.
+    expect(isTrustedArtifactUrl(at(`/a/o/${namespace}/${OTHER}`), ID, ORIGIN)).toBe(false)
+    // A namespace is 32 lowercase hex, never a lookalike. (`..` is normalized
+    // away by the URL parser into the legacy path, whose signature cannot
+    // verify at the host, so it is not a shape the check has to reject.)
+    for (const bad of ["A".repeat(32), "a".repeat(31), "a".repeat(33)]) {
+      expect(isTrustedArtifactUrl(at(`/a/o/${bad}/${ID}`), ID, ORIGIN)).toBe(false)
+    }
+  })
+
   it.each([
     ["another artifact's id", `${ORIGIN}/a/${OTHER}?exp=1763488800&sig=${SIG}`, ID, ORIGIN],
     ["a third-party origin", `https://cdn.example.net/a/${ID}?exp=1763488800&sig=${SIG}`, ID, ORIGIN],

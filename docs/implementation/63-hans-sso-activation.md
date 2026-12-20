@@ -16,6 +16,10 @@ Hans and the deploy driver are already shipped.
 
 Couplings that make the order mandatory:
 
+- Without `HANS_SSO_HEADER` the BFF refuses a second enabled account (at
+  boot, on invite acceptance and on re-enable): every account would share the
+  one Hans service identity. Keep exactly one enabled account until the
+  cutover.
 - `HANS_SSO_TRUSTED_PROXY` in `.env` makes the next `deploy.sh` seed
   verification require a matching `sso` block in `hans.json` (`check_sso`).
   Seed the block first, or in the same maintenance window.

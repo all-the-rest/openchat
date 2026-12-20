@@ -1,8 +1,13 @@
 import type { ArtifactResponse } from "@openchat/contracts"
 import { isArtifactImageMime, ARTIFACT_PDF_MIME } from "@openchat/contracts/artifacts/mime"
 
-/** A fresh signed URL is always absolute http(s) with no embedded credentials. */
-const SIGNED_PATH = /\/a\/([0-9a-f]{64})$/
+/**
+ * A fresh signed URL is always absolute http(s) with no embedded credentials.
+ * A non-owner's document carries one extra segment, the 32-hex owner
+ * namespace the BFF signed (`/a/o/<namespace>/<id>`); the legacy owner's
+ * stays `/a/<id>`.
+ */
+const SIGNED_PATH = /\/a\/(?:o\/([0-9a-f]{32})\/)?([0-9a-f]{64})$/
 const EXPIRY = /^[0-9]{1,15}$/
 const SIGNATURE = /^[A-Za-z0-9_-]{43}$/
 
@@ -42,7 +47,7 @@ export function isTrustedArtifactUrl(
   }
   const path = parsed.pathname.replace(/\/+$/, "")
   const match = SIGNED_PATH.exec(path)
-  if (!match || match[1] !== id) return false
+  if (!match || match[2] !== id) return false
   return (
     EXPIRY.test(parsed.searchParams.get("exp") ?? "") &&
     SIGNATURE.test(parsed.searchParams.get("sig") ?? "")

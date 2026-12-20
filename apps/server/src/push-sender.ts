@@ -17,6 +17,8 @@ export const PUSH_TTL_SECONDS = 60
 const MAX_TAG_BYTES = 32
 /** A push service answers within this; a stuck socket must not hold a turn. */
 export const PUSH_SEND_TIMEOUT_MS = 10_000
+/** One delivery tries at most this many validated addresses. */
+export const PUSH_MAX_ADDRESSES = 4
 /** The response body is meaningless to us; read at most this much of it. */
 export const PUSH_RESPONSE_MAX_BYTES = 64 * 1024
 /** web-push fills these for node's https client; fetch owns them itself. */
@@ -41,10 +43,33 @@ export function pinnedLookup(address: string): LookupFunction {
   }
 }
 
+/** A deadline that expired, distinguished from an endpoint that is not public. */
+class PushDeadlineError extends Error {}
+
+/**
+ * Resolves or rejects when the shared deadline expires. The losing operation
+ * is not cancelled (a DNS lookup has no abort), but no caller waits for it.
+ */
+export function withDeadline<T>(work: Promise<T>, deadline: number): Promise<T> {
+  const remaining = deadline - Date.now()
+  if (remaining <= 0) return Promise.reject(new PushDeadlineError("push delivery deadline exceeded"))
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const timeout = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(
+      () => reject(new PushDeadlineError("push delivery deadline exceeded")),
+      remaining,
+    )
+  })
+  return Promise.race([work, timeout]).finally(() => {
+    if (timer !== undefined) clearTimeout(timer)
+  })
+}
+
 function sendPinned(
   url: URL,
   address: string,
   init: { method: string; headers: Headers; body?: Uint8Array },
+  timeoutMs: number,
 ): Promise<number> {
   const host = url.hostname.replace(/^\[|\]$/g, "")
   return new Promise((resolve, reject) => {
@@ -56,7 +81,7 @@ function sendPinned(
         method: init.method,
         headers: Object.fromEntries(init.headers),
         servername: isIP(host) === 0 ? host : undefined,
-        signal: AbortSignal.timeout(PUSH_SEND_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
         lookup: pinnedLookup(address),
       },
       (response) => {
@@ -138,11 +163,18 @@ export function createWebPushSender(vapid: {
         JSON.stringify(payload),
         { TTL: PUSH_TTL_SECONDS, topic: payload.tag },
       )
+      // One budget for resolution and every connection attempt: a host with
+      // many unreachable addresses must not multiply the wait.
+      const deadline = Date.now() + PUSH_SEND_TIMEOUT_MS
       let url: URL
       let addresses: readonly string[]
       try {
-        ({ url, addresses } = await resolvePublicEndpoint(details.endpoint))
-      } catch {
+        ;({ url, addresses } = await withDeadline(
+          resolvePublicEndpoint(details.endpoint),
+          deadline,
+        ))
+      } catch (failure) {
+        if (failure instanceof PushDeadlineError) throw failure
         // Not a public push service: refuse without touching the network.
         return { status: 403, gone: false }
       }
@@ -154,13 +186,16 @@ export function createWebPushSender(vapid: {
       const body = details.body as unknown as Uint8Array | undefined
       if (body) headers.set("content-length", String(body.byteLength))
       let lastError: unknown
-      for (const address of addresses) {
+      for (const address of addresses.slice(0, PUSH_MAX_ADDRESSES)) {
+        const remaining = deadline - Date.now()
+        if (remaining <= 0) break
         try {
-          const status = await sendPinned(url, address, {
-            method: details.method,
-            headers,
-            body,
-          })
+          const status = await sendPinned(
+            url,
+            address,
+            { method: details.method, headers, body },
+            remaining,
+          )
           return { status, gone: isGoneStatus(status) }
         } catch (failure) {
           // A dual-stack host may list an unreachable family first; only the
@@ -168,7 +203,7 @@ export function createWebPushSender(vapid: {
           lastError = failure
         }
       }
-      throw lastError ?? new Error("push delivery failed")
+      throw lastError ?? new PushDeadlineError("push delivery deadline exceeded")
     },
   }
 }

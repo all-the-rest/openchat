@@ -560,14 +560,25 @@ def seed(config: dict, tokens: dict[str, str]) -> bool:
         changed = True
     if not isinstance(roles, dict):
         die("config key 'roles' is not an object; refusing to guess")
-    intended = [spec["agent_permission"] for spec in SERVERS]
     # The sidecars authenticate with one shared bearer token and carry no user
-    # principal, so an internal route cannot tell whose store to open. Until
-    # that principal is propagated, only the admin role may call them. The
-    # admin role is Hans' general role: other grants in it are not ours to
-    # judge, so only the missing ones are added (and checked for drift).
-    if ensure_list(roles, ADMIN_ROLE, intended):
+    # principal, so an internal route cannot tell whose store to open. Hans'
+    # built-in `admin` role already holds the wildcard permission (and v0.14
+    # refuses to redefine it), so the interim rule is the other way round: the
+    # regular `openchat` role gets none of the sidecar permissions, and grants
+    # an earlier seed wrote there are removed. Only admins can call the tools.
+    managed = [spec["agent_permission"] for spec in SERVERS]
+    if ensure_list(roles, ROLE, []):
         changed = True
+    legacy = roles[ROLE]
+    removed = [item for item in legacy if item in managed]
+    if removed:
+        roles[ROLE] = [item for item in legacy if item not in managed]
+        changed = True
+        print(
+            f"warning: removed {', '.join(sorted(removed))} from role {ROLE!r} "
+            "(the sidecar token carries no user principal)",
+            file=sys.stderr,
+        )
 
     # Sandbox network: Hans' code default is allowNetwork=true (its owner
     # decision, not ours). The OpenChat stack keeps the sandbox offline unless
@@ -729,14 +740,20 @@ def check(config: dict, tokens: dict[str, str], config_path: str) -> list[str]:
                 problems.append(f"agent plan allowlist must not contain {name}")
 
     roles = config.get("roles")
-    palette = roles.get(ADMIN_ROLE) if isinstance(roles, dict) else None
+    palette = roles.get(ROLE) if isinstance(roles, dict) else None
     if not isinstance(palette, list):
-        problems.append(f"role {ADMIN_ROLE!r} is missing")
+        problems.append(f"role {ROLE!r} is missing")
     else:
-        intended = [spec["agent_permission"] for spec in SERVERS]
-        for grant in intended:
-            if grant not in palette:
-                problems.append(f"role {ADMIN_ROLE!r} is missing grant {grant}")
+        managed = {spec["agent_permission"] for spec in SERVERS}
+        residual = sorted(
+            {item for item in palette if isinstance(item, str) and item in managed}
+        )
+        if residual:
+            problems.append(
+                f"role {ROLE!r} grants sidecar permission(s) "
+                + ", ".join(residual)
+                + " (the token carries no user principal; only admins may call them)"
+            )
 
     sandbox = config.get("sandbox")
     if not isinstance(sandbox, dict):
@@ -858,7 +875,7 @@ def main() -> None:
         return
 
     if args.dry_run:
-        print(f"would: upsert url MCP servers [{names}] with bearer auth + role {ADMIN_ROLE!r}")
+        print(f"would: upsert url MCP servers [{names}] with bearer auth (admin-only via Hans' built-in wildcard)")
         print(f"would: allowlist [{names}] for agents {AGENTS} (never plan)")
         print("would: use Hans per-user workspaces (no sandbox.sharedFolders)")
         trusted = os.environ.get(SSO_TRUSTED_PROXY_ENV, "").strip()

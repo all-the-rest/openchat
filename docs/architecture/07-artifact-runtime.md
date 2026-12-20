@@ -142,8 +142,9 @@ window.openchat = {
 
 - Height is content-driven; a fixed `100vh` is rejected by review and breaks the
   frame.
-- `artifact:reset` (app → artifact) unmounts and re-renders `App` from scratch,
-  so reset needs no new signed URL and state must live in hooks.
+- Reset remounts the frame at the same signed URL with a fresh nonce; the
+  parent never re-seeds a nonce into a document it cannot verify. State must
+  live in hooks, and no new signature is minted.
 - The bridge keeps the rules from
   [`04-artifact-sandbox.md`](04-artifact-sandbox.md): messages are accepted by
   `event.source` plus nonce, never by `event.origin` (`"null"` under

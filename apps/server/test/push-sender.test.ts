@@ -10,6 +10,7 @@ import {
   pinnedLookup,
   pushTag,
   PUSH_TTL_SECONDS,
+  withDeadline,
 } from "../src/push-sender"
 
 const subscription: PushSubscriptionRecord = {
@@ -46,6 +47,20 @@ describe("pinned transport lookup", () => {
     const all = vi.fn()
     lookup("rebind.test", { all: true }, all)
     expect(all).toHaveBeenCalledWith(null, [{ address: "10.0.0.5", family: 4 }])
+  })
+})
+
+describe("delivery deadline", () => {
+  it("bounds the whole delivery, not each address", async () => {
+    await expect(withDeadline(Promise.resolve("ok"), Date.now() + 1_000)).resolves.toBe("ok")
+    // A never-settling lookup or socket loses to the shared deadline.
+    await expect(withDeadline(new Promise(() => {}), Date.now() + 10)).rejects.toThrow(
+      /deadline/,
+    )
+    // An already-expired budget rejects without starting anything.
+    await expect(withDeadline(new Promise(() => {}), Date.now() - 1)).rejects.toThrow(
+      /deadline/,
+    )
   })
 })
 

@@ -123,23 +123,29 @@ export async function clearPushSubscription(
   browser: PushBrowser = browserPushEnv(),
   timeoutMs: number = PUSH_CLEANUP_TIMEOUT_MS,
 ): Promise<void> {
+  let expired = false
   let timer: ReturnType<typeof setTimeout> | undefined
   // `navigator.serviceWorker.ready` never settles when no worker becomes
   // active, so the cleanup gets a deadline instead of holding sign-out open.
   const deadline = new Promise<void>((resolve) => {
-    timer = setTimeout(resolve, timeoutMs)
+    timer = setTimeout(() => {
+      expired = true
+      resolve()
+    }, timeoutMs)
   })
   try {
     if (!browser.supported()) return
-    await Promise.race([
-      (async () => {
-        const endpoint = await browser.currentEndpoint()
-        if (!endpoint) return
-        await client.unsubscribePush(endpoint).catch(() => undefined)
-        await browser.unsubscribe(endpoint)
-      })(),
-      deadline,
-    ])
+    const cleanup = (async () => {
+      const endpoint = await browser.currentEndpoint()
+      // The deadline may have passed while the worker was pending. Stop
+      // before any destructive call: a late cleanup would otherwise
+      // unsubscribe the account that signed in in the meantime.
+      if (!endpoint || expired) return
+      await client.unsubscribePush(endpoint).catch(() => undefined)
+      if (expired) return
+      await browser.unsubscribe(endpoint)
+    })()
+    await Promise.race([cleanup, deadline])
   } catch {
     // A browser without an active worker or a failing push service must not
     // keep the user signed in.

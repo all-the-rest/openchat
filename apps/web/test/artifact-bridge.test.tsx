@@ -254,32 +254,6 @@ describe("artifact bridge", () => {
     expect(screen.getByTestId("artifact-draft-text")).toHaveTextContent("<b>not markup</b>")
   })
 
-  it("asks a ready artifact to reset over the bridge without remounting", async () => {
-    const user = userEvent.setup()
-    await openViewer()
-    const { frame, window, posted } = frames()
-    fireEvent.load(frame)
-    const { nonce } = initMessage(posted)
-    post({ type: "artifact:ready", nonce }, window)
-    await act(async () => {})
-
-    await user.click(screen.getByTestId("artifact-reset"))
-
-    expect(posted.map((entry) => (entry[0] as Record<string, unknown>).type)).toEqual([
-      "artifact:init",
-      "artifact:reset",
-    ])
-    expect(posted[1]?.[0]).toEqual({ type: "artifact:reset", nonce })
-    expect(screen.getByTestId("artifact-frame")).toBe(frame)
-    expect(mocks.artifact).toHaveBeenCalledTimes(1)
-
-    // The shim reloads its document; the resulting load starts a new handshake
-    // with the same nonce.
-    fireEvent.load(frame)
-    expect(posted.filter((entry) => (entry[0] as { type?: string }).type === "artifact:init"))
-      .toHaveLength(2)
-  })
-
   it("resets with the same signed URL without minting a new one", async () => {
     const user = userEvent.setup()
     await openViewer()

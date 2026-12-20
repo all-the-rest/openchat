@@ -27,6 +27,7 @@ import {
   readJson,
 } from "./http"
 import { clientAddress, requireAdmin, requireSuperAdmin } from "./middleware"
+import { SHARED_IDENTITY_MESSAGE, sharesOneHansIdentity } from "./principal-isolation"
 import type { FixedWindowThrottle, VerificationGate } from "./throttle"
 
 /** Fixed `Retry-After` for a login rejected by the concurrency gate. */
@@ -331,6 +332,19 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
         accounts.users().filter((user) => user.role === "super-admin" && !user.disabledAt).length <= 1
       ) {
         return jsonError(c, 409, "conflict", "The last enabled super-admin cannot be disabled")
+      }
+      // Re-enabling a second account without SSO would share one Hans identity.
+      if (
+        !disabled &&
+        target.disabledAt !== undefined &&
+        sharesOneHansIdentity({
+          backendMode: config.BACKEND_MODE,
+          mode: settings.mode,
+          ssoHeader: config.HANS_SSO_HEADER,
+          enabledAccounts: accounts.users().filter((user) => !user.disabledAt).length + 1,
+        })
+      ) {
+        return jsonError(c, 409, "conflict", SHARED_IDENTITY_MESSAGE)
       }
       const { passwordHash: _passwordHash, ...safeTarget } = target
       if (!(await provision({ ...safeTarget, disabledAt: disabled ? new Date().toISOString() : undefined }))) {

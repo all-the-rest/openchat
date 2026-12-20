@@ -35,6 +35,7 @@ import {
   readJson,
 } from "./http"
 import { INVITE_ACCEPT_PATH, clientAddress, requireAdmin } from "./middleware"
+import { SHARED_IDENTITY_MESSAGE, sharesOneHansIdentity } from "./principal-isolation"
 import type { FixedWindowThrottle, VerificationGate } from "./throttle"
 
 /** Fixed, sanitized answer for a provisioning failure; upstream detail never leaks. */
@@ -131,6 +132,19 @@ export function registerInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps): 
    */
   app.post(INVITE_ACCEPT_PATH, async (c) => {
     if (!accounts) return jsonError(c, 404, "not_found", "No account store in this mode")
+    // A second enabled account without SSO would share the one Hans identity;
+    // the invite stays usable once SSO is configured.
+    const activeAccounts = accounts.users().filter((user) => !user.disabledAt).length
+    if (
+      sharesOneHansIdentity({
+        backendMode: config.BACKEND_MODE,
+        mode: settings.mode,
+        ssoHeader: config.HANS_SSO_HEADER,
+        enabledAccounts: activeAccounts + 1,
+      })
+    ) {
+      return jsonError(c, 409, "conflict", SHARED_IDENTITY_MESSAGE)
+    }
     const body = await readJson(c)
     if (body === BODY_TOO_LARGE) return payloadTooLarge(c)
     if (body === INVALID_JSON) return jsonError(c, 400, "invalid_request", "Invalid JSON body")

@@ -142,30 +142,43 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
       expect(config.mcp.agents[agent]).toEqual(expect.arrayContaining([...NAMES]))
     }
     expect(config.mcp.agents.plan).toEqual(["other-tool"])
-    // The pre-existing openchat grants survive with a warning; the MCP grants
-    // go to the admin role only, because the sidecar token has no principal.
+    // The pre-existing openchat grants survive untouched; the sidecar
+    // permissions live only with admin's built-in wildcard.
     expect(config.roles?.openchat).toEqual(["*", "mcp:python"])
-    expect(config.roles?.admin).toEqual(expect.arrayContaining([...GRANTS]))
+    expect(config.roles?.admin).toBeUndefined()
   })
 
-  it("creates exactly the intended admin MCP role on a fresh config and is byte-idempotent", () => {
+  it("creates an empty openchat role on a fresh config and is byte-idempotent", () => {
     const dir = temp("openchat-hans-seed-fresh-")
-    const file = writeConfig(dir, {
-      users: [{ username: "admin", role: "admin" }],
-      provider: { type: "none" },
-    })
+    const file = writeConfig(dir, { users: [{ username: "admin", role: "admin" }] })
     expect(seed(["--config", file]).status).toBe(0)
     const once = readFileSync(file, "utf8")
     const config = JSON.parse(once) as SeededConfig
-    expect(config.roles?.admin).toEqual(GRANTS)
-    // A regular account must not reach the shared sidecar token's routes.
-    expect(config.roles?.openchat).toBeUndefined()
+    expect(config.roles?.openchat).toEqual([])
+    // Hans' built-in admin role is never touched (v0.14 refuses a redefinition).
+    expect(config.roles?.admin).toBeUndefined()
     expect(Object.keys(config.mcp.agents).sort()).toEqual(["build", "general"])
 
     const rerun = seed(["--config", file])
     expect(rerun.status, rerun.stderr).toBe(0)
     expect(rerun.stdout).toContain("kept")
     expect(readFileSync(file, "utf8")).toBe(once)
+  })
+
+  it("removes sidecar grants an earlier seed wrote to the openchat role", () => {
+    const dir = temp("openchat-hans-seed-upgrade-")
+    const file = writeConfig(dir, {
+      roles: { openchat: ["mcp:openchat-memory", "keep:me"] },
+    })
+    const result = seed(["--config", file])
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stderr).toContain("removed mcp:openchat-memory from role 'openchat'")
+    const config = JSON.parse(readFileSync(file, "utf8")) as SeededConfig
+    expect(config.roles?.openchat).toEqual(["keep:me"])
+
+    // The upgraded file now passes the strict check.
+    const check = seed(["--config", file, "--check"])
+    expect(check.status, check.stderr).toBe(0)
   })
 
   it("registers no python or headless-documents MCP server and no stdio entry", () => {
@@ -192,8 +205,8 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
     expect(config.mcp.servers.find((server) => server.name === "openchat-documents")?.url).toBe(
       "http://documents-tool:8803/mcp",
     )
-    expect(config.roles?.openchat).toBeUndefined()
-    expect(config.roles?.admin).not.toContain("mcp:python")
+    expect(config.roles?.openchat).toEqual([])
+    expect(config.roles?.admin).toBeUndefined()
   })
 
   it("refuses duplicate server names without writing", () => {
@@ -300,15 +313,13 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
       restore()
     }
 
-    // Role grant removed.
+    // Sidecar grant re-added to the regular role.
     const roleDrift = JSON.parse(good) as SeededConfig
-    roleDrift.roles!.admin = roleDrift.roles!.admin!.filter(
-      (grant) => grant !== "mcp:openchat-memory",
-    )
+    roleDrift.roles!.openchat = ["mcp:openchat-memory"]
     writeFileSync(file, `${JSON.stringify(roleDrift, null, 2)}\n`)
     const roleResult = driftCheck()
     expect(roleResult.status).not.toBe(0)
-    expect(roleResult.stderr).toContain("missing grant mcp:openchat-memory")
+    expect(roleResult.stderr).toContain("grants sidecar permission(s) mcp:openchat-memory")
     restore()
 
     // The documents sidecar re-added to the plan allowlist.
@@ -368,15 +379,13 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
     expect(stdioResult.stderr).toContain("mcp server <unnamed> carries stdio command")
     restore()
 
-    // Role grant for documents removed.
+    // Sidecar grant for documents re-added to the regular role.
     const documentsRoleDrift = JSON.parse(good) as SeededConfig
-    documentsRoleDrift.roles!.admin = documentsRoleDrift.roles!.admin!.filter(
-      (grant) => grant !== "mcp:openchat-documents",
-    )
+    documentsRoleDrift.roles!.openchat = ["mcp:openchat-documents"]
     writeFileSync(file, `${JSON.stringify(documentsRoleDrift, null, 2)}\n`)
     const documentsRoleResult = driftCheck()
     expect(documentsRoleResult.status).not.toBe(0)
-    expect(documentsRoleResult.stderr).toContain("missing grant mcp:openchat-documents")
+    expect(documentsRoleResult.stderr).toContain("grants sidecar permission(s) mcp:openchat-documents")
     restore()
 
     // Environment token missing entirely (one case per bearer).
