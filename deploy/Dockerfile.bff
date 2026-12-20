@@ -65,11 +65,17 @@ ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=8787 \
     WEB_DIST_DIR=/app/web \
+    STT_MODEL_DIR=/app/models \
     ARTIFACTS_DIR=/artifacts
 
 WORKDIR /app
 COPY --from=build --chown=node:node /repo/apps/server/dist/index.mjs /app/index.mjs
 COPY --from=build --chown=node:node /repo/apps/web/dist /app/web
+# The pinned on-device dictation model set is gitignored and provisioned by
+# `pnpm run stt:fetch` before the image build (see issue #196). Without it the
+# browser silently falls back to server dictation. A missing directory is
+# skipped, so an image built without the models still serves the server path.
+COPY --from=build --chown=node:node /repo/apps/web/public/models /app/models
 
 # `/artifacts`, `/accounts` and `/workspace/.memory` are named volumes; Docker
 # copies each mount-point directory's ownership and mode into a fresh volume.
