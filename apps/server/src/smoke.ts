@@ -32,6 +32,13 @@ export interface SmokeOptions {
   forbidden?: string[]
   /** Require `mode: "live"` or `"hans"`; default. A fake deployment is not a remote host. */
   requireLive?: boolean
+  /**
+   * Header mode (#112): there is no password form. The tool reports the
+   * `authMode` from `/api/auth/me` instead of logging in; identity, if any,
+   * comes from the request's peer (running behind the gate), never from a
+   * credential this tool can send.
+   */
+  headerMode?: boolean
   /** Deadline for one request (headers and body). Default 10 s. */
   requestTimeoutMs?: number
   fetchImpl?: typeof fetch
@@ -135,44 +142,69 @@ export async function runSmoke(options: SmokeOptions): Promise<SmokeResult> {
     checks.push(check("health", false, `request failed: ${messageOf(failure)}`))
   }
 
-  try {
-    const user = options.user ?? DEFAULT_USER
-    const { response, ms } = await get("/api/auth/login", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ user, password: options.password }),
-    })
-    const body = await response.text()
-    bodies.push({ url: "/api/auth/login", body })
-    const setCookie = response.headers.get("set-cookie") ?? ""
-    cookie = setCookie.split(";")[0] ?? ""
-    if (!cookie) {
-      // `AUTH_MODE=basic` sets no cookie; the same password travels as Basic.
-      authorization = `Basic ${Buffer.from(`${user}:${options.password}`).toString("base64")}`
+  if (options.headerMode) {
+    // No login route to drive: Authentik owns the browser session and the BFF
+    // reads its identity from the direct peer. A CLI can only report what the
+    // gate already established for this request, never mint one.
+    try {
+      const { response, ms } = await get("/api/auth/me")
+      const body = await response.text()
+      bodies.push({ url: "/api/auth/me", body })
+      let detail = `HTTP ${response.status}`
+      if (response.ok) {
+        try {
+          const parsed = JSON.parse(body) as { user?: string; authMode?: string }
+          detail += `, authMode=${parsed.authMode ?? "session"}, user=${parsed.user ?? "unknown"}`
+        } catch {
+          detail += ", unparseable body"
+        }
+      } else {
+        detail += ", no gate identity on this request (run behind the Authentik gate)"
+      }
+      checks.push(check("login", response.ok, `header mode: no password form; ${detail}, ${ms} ms`))
+    } catch (failure) {
+      checks.push(check("login", false, `request failed: ${messageOf(failure)}`))
     }
-    const required = options.baseUrl.trim().toLowerCase().startsWith("https:")
-      ? ["HttpOnly", "SameSite", "Secure"]
-      : ["HttpOnly", "SameSite"]
-    const flags = required.filter((flag) => setCookie.includes(flag))
-    const sessionOk = cookie.length > 0 && flags.length === required.length
-    const basicOk = cookie.length === 0 && authorization.length > 0
-    checks.push(
-      check(
-        "login",
-        response.status === 200 && (sessionOk || basicOk),
-        `HTTP ${response.status}, ` +
-          (response.status !== 200
-            ? "no credential accepted"
-            : cookie.length > 0
-              ? sessionOk
-                ? `session cookie with ${flags.join(", ")}`
-                : `cookie is missing required flags (${flags.join(", ") || "none"})`
-              : "no cookie (Basic fallback)") +
-          `, ${ms} ms`,
-      ),
-    )
-  } catch (failure) {
-    checks.push(check("login", false, `request failed: ${messageOf(failure)}`))
+  } else {
+    try {
+      const user = options.user ?? DEFAULT_USER
+      const { response, ms } = await get("/api/auth/login", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ user, password: options.password }),
+      })
+      const body = await response.text()
+      bodies.push({ url: "/api/auth/login", body })
+      const setCookie = response.headers.get("set-cookie") ?? ""
+      cookie = setCookie.split(";")[0] ?? ""
+      if (!cookie) {
+        // `AUTH_MODE=basic` sets no cookie; the same password travels as Basic.
+        authorization = `Basic ${Buffer.from(`${user}:${options.password}`).toString("base64")}`
+      }
+      const required = options.baseUrl.trim().toLowerCase().startsWith("https:")
+        ? ["HttpOnly", "SameSite", "Secure"]
+        : ["HttpOnly", "SameSite"]
+      const flags = required.filter((flag) => setCookie.includes(flag))
+      const sessionOk = cookie.length > 0 && flags.length === required.length
+      const basicOk = cookie.length === 0 && authorization.length > 0
+      checks.push(
+        check(
+          "login",
+          response.status === 200 && (sessionOk || basicOk),
+          `HTTP ${response.status}, ` +
+            (response.status !== 200
+              ? "no credential accepted"
+              : cookie.length > 0
+                ? sessionOk
+                  ? `session cookie with ${flags.join(", ")}`
+                  : `cookie is missing required flags (${flags.join(", ") || "none"})`
+                : "no cookie (Basic fallback)") +
+            `, ${ms} ms`,
+        ),
+      )
+    } catch (failure) {
+      checks.push(check("login", false, `request failed: ${messageOf(failure)}`))
+    }
   }
 
   try {

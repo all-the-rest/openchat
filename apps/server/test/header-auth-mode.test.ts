@@ -185,6 +185,18 @@ describe("AUTH_MODE=header", () => {
     expect((await request(server, "/api/auth/me", identified())).status).toBe(200)
   })
 
+  it("streams events for the gate identity and refuses the stream without it", async () => {
+    const server = headerServer()
+    const anonymous = await request(server, "/api/events")
+    expect(anonymous.status).toBe(401)
+
+    const response = await request(server, "/api/events", identified())
+    expect(response.status).toBe(200)
+    expect(response.headers.get("content-type")).toContain("text/event-stream")
+    // Cancel so the route's cleanup runs and the heartbeat interval stops.
+    await response.body?.cancel()
+  })
+
   it("refuses invite acceptance without a trusted identity or with a used identity", async () => {
     const server = headerServer("uid-owner")
     const invite = server.accountStore.createInvite({ createdBy: "bootstrap" })

@@ -3,10 +3,11 @@ import { createServer } from "node:http"
 import { join } from "node:path"
 import { FakeBackend, FakeHostSwitch, HansBackend, LiveBackend, runWithHansUser } from "@openchat/opencode"
 import type { ChatBackend } from "@openchat/opencode"
+import { usesAccountIdentities } from "./account-auth"
 import { ACCOUNT_DIR_NAME, createAccountStore } from "./account-store"
 import type { AccountStore, AccountUser } from "./account-store"
 import { importLegacyAccountStore } from "./account-store-import"
-import { bootstrapAdminAccount } from "./account-bootstrap"
+import { bindAdminExternalId, bootstrapAdminAccount } from "./account-bootstrap"
 import { createApp } from "./app"
 import { reportChatFileOrphans } from "./chat-files-audit"
 import { COMPANION_DIR_NAME, createCompanionStore } from "./companion-store"
@@ -43,7 +44,7 @@ const legacyAccountDir = join(chatsDir, ACCOUNT_DIR_NAME)
 // maps the gate identity onto one of these accounts.
 let accountStore: AccountStore | undefined
 let firstAdmin: AccountUser | undefined
-if (config.AUTH_MODE === "session" || config.AUTH_MODE === "header") {
+if (usesAccountIdentities(config.AUTH_MODE)) {
   // One-time move off the agent-shared chats tree; a conflict stops the boot.
   // OPENCHAT_ACCOUNTS_IMPORT=off skips it and boots with the fresh store.
   importLegacyAccountStore({
@@ -68,6 +69,16 @@ if (config.AUTH_MODE === "session" || config.AUTH_MODE === "header") {
     passwordHash: config.OPENCHAT_PASSWORD_HASH,
     externalId: config.OPENCHAT_ADMIN_EXTERNAL_ID,
   })
+  // A later boot on an existing store: bind the owner's gate identity once.
+  // Header mode only; session/basic never read the header. An ambiguous or
+  // conflicting value stops the boot instead of locking the owner out.
+  if (config.AUTH_MODE === "header") {
+    bindAdminExternalId(accountStore, {
+      externalId: config.OPENCHAT_ADMIN_EXTERNAL_ID,
+      adminEmail: config.OPENCHAT_ADMIN_EMAIL,
+      log: (message) => console.log(`[openchat] ${message}`),
+    })
+  }
   /** The first admin: the bootstrap result, else the first stored super-admin. */
   firstAdmin =
     bootstrapped ??
@@ -149,7 +160,7 @@ const backend: ChatBackend =
 // service identity or appear healthy to the browser.
 if (
   config.BACKEND_MODE === "hans" &&
-  config.AUTH_MODE === "session" &&
+  usesAccountIdentities(config.AUTH_MODE) &&
   config.HANS_SSO_HEADER &&
   accountStore &&
   backend.provisionAccount
@@ -187,16 +198,15 @@ const sessionOwners = new SessionOwners()
 // Active principals warm their event hubs at boot (#99): automation events,
 // push and detached turns stay observed after a restart. Disabled accounts
 // are skipped; request authentication still warms others lazily.
-const warmPrincipals =
-  config.AUTH_MODE === "session"
-    ? (accountStore?.users().filter((user) => !user.disabledAt).map((user) => user.id) ?? [])
-    : [config.OPENCHAT_USER]
+const warmPrincipals = usesAccountIdentities(config.AUTH_MODE)
+  ? (accountStore?.users().filter((user) => !user.disabledAt).map((user) => user.id) ?? [])
+  : [config.OPENCHAT_USER]
 // Without the forwarded header every request is the Hans service user, so all
 // per-principal hubs would replay the same stream. Keep the staged rollout
 // working, but say plainly that isolation needs the SSO header.
 if (
   config.BACKEND_MODE === "hans" &&
-  config.AUTH_MODE === "session" &&
+  usesAccountIdentities(config.AUTH_MODE) &&
   config.HANS_SSO_HEADER === "" &&
   warmPrincipals.length > 1
 ) {
@@ -211,7 +221,7 @@ const app = createApp({
   accountStore,
   principalMerge,
   ...(config.BACKEND_MODE === "hans" &&
-    config.AUTH_MODE === "session" &&
+    usesAccountIdentities(config.AUTH_MODE) &&
     config.HANS_SSO_HEADER &&
     backend.provisionAccount
     ? {
@@ -250,10 +260,9 @@ const handleRequest = createNodeRequestHandler({
 // context; the registry learns who owns what, and the audit runs once over
 // the union (per-principal reports would call every other user's live chat an
 // orphan). A failed listing skips the report rather than misreport.
-const bootPrincipals =
-  config.AUTH_MODE === "session"
-    ? (accountStore?.users().map((user) => user.id) ?? [])
-    : [config.OPENCHAT_USER]
+const bootPrincipals = usesAccountIdentities(config.AUTH_MODE)
+  ? (accountStore?.users().map((user) => user.id) ?? [])
+  : [config.OPENCHAT_USER]
 void Promise.allSettled(
   bootPrincipals.map(async (principal) => {
     const sessions = await runWithHansUser(principal, () => backend.listSessions())

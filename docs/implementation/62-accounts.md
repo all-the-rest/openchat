@@ -48,10 +48,12 @@ holds the first-boot admin creation):
 
 `User` rows carry `id` (`u_<random>`), case-normalized unique `email`, a bcrypt
 `passwordHash` (the store refuses anything that is not a bcrypt digest),
-`role` (`super-admin|admin|user`), optional `disabledAt`, numeric `sessionEpoch` and
-`createdAt`/`updatedAt`. `Invite` rows carry `tokenHash` (sha256 of a 32-byte
-base64url token), `role: "user"`, `expiresAt`, `createdBy` and optional
-`usedAt`/`usedBy`. The raw invite token is returned once by
+`role` (`super-admin|admin|user`), optional `disabledAt`, numeric `sessionEpoch`,
+`createdAt`/`updatedAt` and the optional unique `externalId` (the stable hashed
+`X-Authentik-Uid` that header mode maps to this account; 1–256 printable
+characters, never shown as a credential). `Invite` rows carry `tokenHash`
+(sha256 of a 32-byte base64url token), `role: "user"`, `expiresAt`, `createdBy`
+and optional `usedAt`/`usedBy`. The raw invite token is returned once by
 `createInvite()` and never stored.
 
 The store API: `users`, `count`, `findById`, `findByEmail`, `createUser`,
@@ -75,9 +77,15 @@ exists. A bcrypt error on the stored value answers `null` instead of throwing.
   environment credential: `OPENCHAT_ADMIN_EMAIL`, and
   `OPENCHAT_PASSWORD_HASH` when set, otherwise a bcrypt hash of
   `OPENCHAT_PASSWORD` (cost 12).
-- When the store already has any user, nothing is written. A changed
-  environment password, email or role on a later boot never overwrites the
-  existing account's password, role or `sessionEpoch`.
+- When the store already has any user, the account itself is never rewritten.
+  A changed environment password, email or role on a later boot never
+  overwrites the existing account's password, role or `sessionEpoch`.
+- Header mode additionally runs `bindAdminExternalId()` on every boot: with a
+  configured `OPENCHAT_ADMIN_EXTERNAL_ID` it binds that gate identity once to
+  the `OPENCHAT_ADMIN_EMAIL` account, else to the single enabled super-admin.
+  A second boot is a no-op; an id already held by another account, a different
+  existing `externalId` or several candidate super-admins stop the boot with a
+  clear error instead of guessing.
 - A corrupt store stops the boot here.
 
 The bootstrap deliberately lives in the entry point, not in `createApp()`:
@@ -134,8 +142,13 @@ instead.
   change regular `user` accounts; a `super-admin` may change everyone else.
   Nobody may change their own account, and the last enabled super-admin can
   never be disabled.
-- There is no invite or account-creation route yet: accounts still come from
-  the bootstrap or the store API.
+- `POST /api/accounts/invites` (admin or super-admin) mints a one-time invite
+  and returns the raw token exactly once; `POST /api/auth/invite/accept` is the
+  public onboarding route. In session mode it takes `{ token, email, password }`
+  and sets a cookie; in header mode it takes `{ token, email }` and binds the
+  trusted gate identity to the new account (no password, no JIT creation).
+- The bootstrap or the store API remain the only sources of the first
+  super-admin.
 
 ## Browser storage scope
 
@@ -203,9 +216,9 @@ Basic mode the push notifier is not given the merge, so the legacy row
 delivers as `OPENCHAT_USER` (the documented rollback logs in as that user).
 The one-directional parts are push preferences (the admin id's existing record
 wins) and rows written under the legacy key after the merge. Delete-all clears
-the whole family of the merge target in session mode (other accounts keep
-their rollback copy); in Basic mode the caller is one legacy principal and the
-target plus every legacy key of the same human is cleared. Merged rows shared
+the whole family of the merge target in session or header mode (other accounts
+keep their rollback copy); in Basic mode the caller is one legacy principal and
+the target plus every legacy key of the same human is cleared. Merged rows shared
 by several keys are counted once in the response. Deleting a single merged row
 leaves the legacy copy until it is deleted under that key too.
 
@@ -219,15 +232,17 @@ is closed.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `OPENCHAT_ADMIN_EMAIL` | `${OPENCHAT_USER}@localhost` | Login email of the bootstrap super-admin. Normalized (trim + lower-case); in session mode a value that is not one address fails the boot, Basic mode never reads it. |
+| `OPENCHAT_ADMIN_EMAIL` | `${OPENCHAT_USER}@localhost` | Login email of the bootstrap super-admin. Normalized (trim + lower-case); outside Basic mode (session and header) a value that is not one address fails the boot; Basic mode never reads it. |
 | `ACCOUNT_STORE_DIR` | `WORKSPACE_DIR/.accounts` | Directory of `accounts.json`, the principal-migration marker and the import record. `compose.yaml` sets `/accounts`, a BFF-only volume. |
 | `OPENCHAT_ACCOUNTS_IMPORT` | on | `off`/`0`/`false`/`no` skips the one-time import of a legacy `chats/.accounts` store and boots with the fresh BFF-only store. |
 
 `OPENCHAT_USER` is the legacy principal: the Basic-mode login name and the
 source key of the one-time migration. In session mode the login identity is
-the admin email. An existing deployment can set `OPENCHAT_ADMIN_EMAIL`
-explicitly; leaving it empty keeps the derived value. `deploy/env.example`,
-`.env.example` and `deploy/remote/env-bootstrap.sh` document the key.
+the admin email; in header mode the gate's hashed uid is the identity and the
+admin email only selects which account `OPENCHAT_ADMIN_EXTERNAL_ID` binds to.
+An existing deployment can set `OPENCHAT_ADMIN_EMAIL` explicitly; leaving it
+empty keeps the derived value. `deploy/env.example`, `.env.example` and
+`deploy/remote/env-bootstrap.sh` document the key.
 
 ## Security notes
 

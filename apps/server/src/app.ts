@@ -3,6 +3,7 @@ import { Hono } from "hono"
 import { BackendError, HansBackend } from "@openchat/opencode"
 import type { ChatBackend } from "@openchat/opencode"
 import type { AuthSettings, CredentialVerifier, SessionAccount } from "./auth"
+import { usesAccountIdentities } from "./account-auth"
 import type { AccountStore } from "./account-store"
 import { APPS_ACTION_LIMIT, APPS_ACTION_WINDOW_MS } from "./apps"
 import { AppsCache } from "./apps-cache"
@@ -281,8 +282,7 @@ export function createApp(
         ? {
             store: pushStore,
             sender: pushSender,
-            mergedPrincipal:
-              settings.mode === "session" ? options.principalMerge : undefined,
+            mergedPrincipal: usesAccountIdentities(settings.mode) ? options.principalMerge : undefined,
           }
         : undefined,
     warn,

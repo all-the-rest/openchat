@@ -19,6 +19,8 @@
 #           DOCUMENTS_MCP_TOKEN, GMAIL_MCP_TOKEN, CALENDAR_MCP_TOKEN
 #                                      `openssl rand -hex 32`
 #   fixed -> origins, HANS_USERNAME, STT_THREADS/STT_CPUS
+#   input -> OPENCHAT_ADMIN_EXTERNAL_ID   --admin-external-id (owner's uid)
+#   input -> AUTH_HEADER_TRUSTED_PROXY    Caddy's webnet IP, resolved on the host
 #
 # There is deliberately NO predecessor bcrypt digest and no OpenCode carry-over
 # on this path: the predecessor is the rollback stack, not a source of secrets.
@@ -40,6 +42,11 @@ STACK_DIR=/opt/stacks/openchat
 PREDECESSOR_ENV=/opt/stacks/dev-vm/.env
 DOMAIN=""
 DRY_RUN=0
+# The owner's stable gate identity (X-Authentik-Uid). Required in header mode:
+# flag first, environment as the default (deploy.sh threads the flag).
+ADMIN_EXTERNAL_ID=${OPENCHAT_ADMIN_EXTERNAL_ID:-}
+# Edge container whose webnet address the BFF must trust. Overridable for tests.
+CADDY_CONTAINER=${OPENCHAT_CADDY_CONTAINER:-caddy}
 
 usage() {
   cat <<'EOF'
@@ -49,13 +56,17 @@ Usage:
   env-bootstrap.sh --domain example.com [options]
 
 Options:
-  --stack-dir DIR         stack root (default: /opt/stacks/openchat)
-  --predecessor-env FILE  deprecated; accepted, never read on the Hans path
-  --domain DOMAIN         base domain; origins become chat./artifacts.
-  --dry-run               print what would be written, write nothing
+  --stack-dir DIR          stack root (default: /opt/stacks/openchat)
+  --predecessor-env FILE   deprecated; accepted, never read on the Hans path
+  --domain DOMAIN          base domain; origins become chat./artifacts.
+  --admin-external-id ID   owner's X-Authentik-Uid; required in header mode
+                           (default: $OPENCHAT_ADMIN_EXTERNAL_ID)
+  --dry-run                print what would be written, write nothing
   --help
 
 Refuses to overwrite an existing .env. Prints no value, only key names.
+In header mode it also refuses to create one without the admin identity and a
+resolvable Caddy webnet address, and it verifies both on an existing .env.
 EOF
 }
 
@@ -73,6 +84,7 @@ parse_args() {
     case "$1" in
       --stack-dir) [ "$#" -ge 2 ] || die "$1 needs a value"; STACK_DIR=$2; shift 2 ;;
       --predecessor-env) [ "$#" -ge 2 ] || die "$1 needs a value"; PREDECESSOR_ENV=$2; shift 2 ;;
+      --admin-external-id) [ "$#" -ge 2 ] || die "$1 needs a value"; ADMIN_EXTERNAL_ID=$2; shift 2 ;;
       --domain) [ "$#" -ge 2 ] || die "$1 needs a value"; DOMAIN=$2; shift 2 ;;
       --dry-run) DRY_RUN=1; shift ;;
       --help) usage; exit 0 ;;
@@ -91,11 +103,45 @@ escape_env_value() {
   bash "$HERE/env-value.sh"
 }
 
+# Caddy's DIRECT address on `webnet`, resolved from the host daemon. The BFF
+# trusts the identity header only from this peer, so a guessed or stale CIDR
+# either locks everyone out or trusts the wrong container.
+caddy_webnet_ip() {
+  command -v docker >/dev/null 2>&1 || return 0
+  docker inspect "$CADDY_CONTAINER" \
+    --format '{{(index .NetworkSettings.Networks "webnet").IPAddress}}' 2>/dev/null || true
+}
+
+env_value() { # key file
+  sed -n "s/^$1=//p" "$2" | tail -n 1
+}
+
+# Header mode without these two values cannot authenticate anyone.
+require_header_values() { # caddy_ip
+  local caddy_ip=$1
+  [ -n "$caddy_ip" ] || die "AUTH_MODE=header: cannot resolve $CADDY_CONTAINER's webnet IP (docker inspect); refusing to guess AUTH_HEADER_TRUSTED_PROXY"
+  [ -n "$ADMIN_EXTERNAL_ID" ] || die "AUTH_MODE=header needs OPENCHAT_ADMIN_EXTERNAL_ID (--admin-external-id or the env var): the owner's X-Authentik-Uid, else nobody can sign in"
+}
+
+# An existing .env is never rewritten; in header mode it must still be usable.
+verify_existing_env() { # file caddy_ip
+  local file=$1 caddy_ip=$2 mode id proxy
+  mode=$(env_value AUTH_MODE "$file")
+  [ "$mode" = header ] || return 0 # session/basic rollback stays usable as-is
+  [ -n "$caddy_ip" ] || die "AUTH_MODE=header: cannot resolve $CADDY_CONTAINER's webnet IP (docker inspect); refusing to guess AUTH_HEADER_TRUSTED_PROXY"
+  id=$(env_value OPENCHAT_ADMIN_EXTERNAL_ID "$file")
+  [ -n "$id" ] || die "$file: AUTH_MODE=header but OPENCHAT_ADMIN_EXTERNAL_ID is empty; set it to the owner's X-Authentik-Uid (or set AUTH_MODE=session)"
+  proxy=$(env_value AUTH_HEADER_TRUSTED_PROXY "$file")
+  [ "$proxy" = "$caddy_ip/32" ] || die "$file: AUTH_HEADER_TRUSTED_PROXY='$proxy' does not match $CADDY_CONTAINER's webnet IP; set AUTH_HEADER_TRUSTED_PROXY=$caddy_ip/32 (or set AUTH_MODE=session)"
+}
+
 main() {
   parse_args "$@"
-  local env_file="$STACK_DIR/.env"
+  local env_file="$STACK_DIR/.env" caddy_ip
+  caddy_ip=$(caddy_webnet_ip)
 
   if [ -e "$env_file" ]; then
+    verify_existing_env "$env_file" "$caddy_ip"
     note "env: kept $env_file (it exists; a deploy never overwrites it)"
     note "env: rotate by editing the file in place and recreating the stack; keys:"
     note "env:   SESSION_SECRET, CODE_TICKET_SECRET, ARTIFACT_SIGNING_KEY,"
@@ -110,6 +156,10 @@ main() {
     note "env: OPENCHAT_ADMIN_EXTERNAL_ID keys; add them before switching to header mode"
     return 0
   fi
+
+  # This script writes header mode: both values are mandatory before anything
+  # is created, including in a dry run. Failing here writes nothing.
+  require_header_values "$caddy_ip"
 
   if [ "$DRY_RUN" -eq 1 ]; then
     note "would: write $env_file (0600) with APP_ORIGIN=https://chat.$DOMAIN and generated secrets"
@@ -135,14 +185,17 @@ main() {
     # Browser login is the Authentik gate on the chat origin (#112). The BFF
     # accepts the stable hashed uid only from Caddy's direct address on webnet.
     # Session-mode values below are kept so rollback is a one-line env flip.
-    printf '# Browser login: Authentik gate. Set OPENCHAT_ADMIN_EXTERNAL_ID to the\n'
-    printf '# owner'\''s X-Authentik-Uid BEFORE first boot, or nobody can reach a fresh\n'
-    printf '# header-mode store. Rollback: AUTH_MODE=session (keep the values below).\n'
+    printf '# Browser login: Authentik gate. OPENCHAT_ADMIN_EXTERNAL_ID is the\n'
+    printf '# owner'\''s X-Authentik-Uid; the trusted proxy is Caddy'\''s measured\n'
+    printf '# webnet address. Rollback: AUTH_MODE=session (keep the values below).\n'
     printf 'AUTH_MODE=header\n'
     printf 'AUTH_IDENTITY_HEADER=x-authentik-uid\n'
-    printf 'AUTH_HEADER_TRUSTED_PROXY=172.18.0.7/32\n'
-    printf 'AUTHENTIK_END_SESSION_URL=https://auth.all-the.rest/application/o/logout/\n'
-    printf 'OPENCHAT_ADMIN_EXTERNAL_ID=\n'
+    printf 'AUTH_HEADER_TRUSTED_PROXY=%s/32\n' "$caddy_ip"
+    # The Authentik proxy provider has no OIDC end-session endpoint; this URL
+    # is the invalidation flow that clears the Authentik session (measured on
+    # the VPS: /application/o/logout/ is not a logout endpoint).
+    printf 'AUTHENTIK_END_SESSION_URL=https://auth.all-the.rest/flows/-/default/invalidation/\n'
+    printf 'OPENCHAT_ADMIN_EXTERNAL_ID=%s\n' "$ADMIN_EXTERNAL_ID"
     printf 'OPENCHAT_USER=owner\n'
     # Optional: the boot derives <OPENCHAT_USER>@localhost when it stays empty.
     printf 'OPENCHAT_ADMIN_EMAIL=\n'

@@ -10,7 +10,7 @@ import {
   createAccountStore,
   hashInviteToken,
 } from "../src/account-store"
-import { bootstrapAdminAccount, hashAccountPassword } from "../src/account-bootstrap"
+import { hashAccountPassword } from "../src/account-bootstrap"
 import { loadEnv } from "../src/env"
 
 const dirs: string[] = []
@@ -295,6 +295,30 @@ describe("account store", () => {
     expect(store.count()).toBe(0)
   })
 
+  it("prunes expired invites on the next write", async () => {
+    let clock = Date.parse("2026-12-18T00:00:00.000Z")
+    const dir = await directory()
+    const store = createAccountStore({ dir, now: () => new Date(clock) })
+    const expired = store.createInvite({ createdBy: "u_creator1", ttlSeconds: 60 })
+    const live = store.createInvite({ createdBy: "u_creator1", ttlSeconds: 600 })
+
+    clock += 61_000
+    // A create is a write: the expired row is dropped from memory and file.
+    store.createInvite({ createdBy: "u_creator1", ttlSeconds: 60 })
+    expect(store.invites().map((row) => row.tokenHash)).not.toContain(expired.invite.tokenHash)
+    expect(readStore(dir).invites.map((row) => row.tokenHash)).not.toContain(expired.invite.tokenHash)
+
+    const expiring = store.createInvite({ createdBy: "u_creator1", ttlSeconds: 60 })
+    clock += 61_000
+    // A consume is a write too; the live invite is still in its window.
+    store.consumeInvite(live.token, {
+      email: "pruned@example.com",
+      passwordHash: await digest(),
+    })
+    expect(store.invites().map((row) => row.tokenHash)).not.toContain(expiring.invite.tokenHash)
+    expect(store.invites().find((row) => row.tokenHash === live.invite.tokenHash)?.usedAt).toBeDefined()
+  })
+
   it("bumps the epoch on password changes and blocks a disabled account", async () => {
     const dir = await directory()
     const store = createAccountStore({ dir })
@@ -323,78 +347,3 @@ describe("account store", () => {
   })
 })
 
-describe("admin bootstrap", () => {
-  it("creates exactly one super-admin on the first boot without plaintext", async () => {
-    const dir = await directory()
-    const config = loadEnv({
-      source: { OPENCHAT_PASSWORD: "first-password" },
-      warn: () => {},
-    })
-    const admin = await bootstrapAdminAccount(createAccountStore({ dir }), {
-      email: config.OPENCHAT_ADMIN_EMAIL,
-      password: config.OPENCHAT_PASSWORD,
-      passwordHash: config.OPENCHAT_PASSWORD_HASH,
-      bcryptCost: 4,
-    })
-
-    expect(admin?.role).toBe("super-admin")
-    expect(admin?.email).toBe("owner@localhost")
-    const store = createAccountStore({ dir })
-    expect(store.count()).toBe(1)
-    expect(store.users()[0]?.id).toBe(admin?.id)
-    const text = readFileSync(storeFile(dir), "utf8")
-    expect(text).not.toContain("first-password")
-    expect(store.users()[0]?.passwordHash).toMatch(/^\$2[aby]\$/)
-    expect(await store.verifyPassword("owner@localhost", "first-password")).toMatchObject({
-      id: admin?.id,
-    })
-  })
-
-  it("changes nothing on a later boot even when the env password changed", async () => {
-    const dir = await directory()
-    const first = loadEnv({ source: { OPENCHAT_PASSWORD: "first-password" }, warn: () => {} })
-    const admin = await bootstrapAdminAccount(createAccountStore({ dir }), {
-      email: first.OPENCHAT_ADMIN_EMAIL,
-      password: first.OPENCHAT_PASSWORD,
-      passwordHash: first.OPENCHAT_PASSWORD_HASH,
-      bcryptCost: 4,
-    })
-    const before = readFileSync(storeFile(dir), "utf8")
-
-    const second = loadEnv({
-      source: { OPENCHAT_PASSWORD: "second-password", OPENCHAT_ADMIN_EMAIL: "new@example.com" },
-      warn: () => {},
-    })
-    const again = await bootstrapAdminAccount(createAccountStore({ dir }), {
-      email: second.OPENCHAT_ADMIN_EMAIL,
-      password: second.OPENCHAT_PASSWORD,
-      passwordHash: second.OPENCHAT_PASSWORD_HASH,
-      bcryptCost: 4,
-    })
-
-    expect(again).toBeUndefined()
-    expect(readFileSync(storeFile(dir), "utf8")).toBe(before)
-    const store = createAccountStore({ dir })
-    expect(store.count()).toBe(1)
-    expect(store.users()[0]?.id).toBe(admin?.id)
-    expect(store.users()[0]?.sessionEpoch).toBe(admin?.sessionEpoch)
-    expect(await store.verifyPassword("owner@localhost", "second-password")).toBeNull()
-    expect(await store.verifyPassword("owner@localhost", "first-password")).toMatchObject({
-      id: admin?.id,
-    })
-  })
-
-  it("keeps an existing bcrypt hash byte for byte", async () => {
-    const dir = await directory()
-    const hash = await digest("hash-password")
-    const admin = await bootstrapAdminAccount(createAccountStore({ dir }), {
-      email: "owner@localhost",
-      password: "",
-      passwordHash: hash,
-    })
-    expect(admin?.passwordHash).toBe(hash)
-    expect(await createAccountStore({ dir }).verifyPassword("owner@localhost", "hash-password")).toMatchObject({
-      id: admin?.id,
-    })
-  })
-})

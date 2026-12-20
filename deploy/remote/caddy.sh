@@ -17,8 +17,10 @@
 #
 # The first install keeps the original host Caddyfile as
 # /etc/caddy/Caddyfile.openchat.bak and prints that path; later runs leave an
-# existing backup alone. If `caddy reload` fails, the files on disk are the
-# validated pair, so a restart comes up on them rather than on a broken config.
+# existing backup alone. If `caddy reload` fails, the move is rolled back to
+# exactly the files this run replaced (the import line and fragment as they
+# were) and the previous pair is reloaded, so disk and running config agree.
+# Only this script's two files are touched; the host's other blocks never are.
 #
 # Only the `caddy` container is touched; the script refuses when it is missing
 # or stopped. It prints file names and reload results, never file contents.
@@ -97,8 +99,7 @@ install_fragment() {
   if [ "$DRY_RUN" -eq 1 ]; then
     plan "docker exec -i $CONTAINER sh -c 'rm -rf $STAGE && mkdir -p $STAGE && cat > $STAGE/openchat.caddy' < $FRAGMENT"
     plan "docker exec $CONTAINER sh -c '<keep $BACKUP once, copy Caddyfile to $STAGE, add $IMPORT_LINE, caddy validate the staged pair>'"
-    plan "docker exec $CONTAINER sh -c '<move $STAGE/openchat.caddy to $TARGET, then $STAGE/Caddyfile to $CADDYFILE>'"
-    plan "docker exec $CONTAINER caddy reload --config $CADDYFILE --adapter caddyfile"
+    plan "docker exec $CONTAINER sh -c '<snapshot the live Caddyfile + fragment, move the staged pair in, caddy reload; on a failed reload restore the snapshot and reload it>'"
     return 0
   fi
 
@@ -106,7 +107,8 @@ install_fragment() {
     "rm -rf $STAGE && mkdir -p $STAGE && cat > $STAGE/openchat.caddy" < "$FRAGMENT"
 
   # One shell, one staged pair. `import openchat.caddy` resolves beside the
-  # staged Caddyfile, exactly as it will beside the live one.
+  # staged Caddyfile, exactly as it will beside the live one. The previous live
+  # files are snapshotted so a failed reload can be rolled back precisely.
   local script="
 set -eu
 cd /etc/caddy
@@ -120,19 +122,31 @@ fi
 cp Caddyfile \"\$stage/Caddyfile\"
 grep -qxF '$IMPORT_LINE' \"\$stage/Caddyfile\" || printf '\n%s\n' '$IMPORT_LINE' >> \"\$stage/Caddyfile\"
 caddy validate --config \"\$stage/Caddyfile\" --adapter caddyfile
+cp Caddyfile \"\$stage/Caddyfile.prev\"
+if [ -f openchat.caddy ]; then cp openchat.caddy \"\$stage/openchat.caddy.prev\"; fi
 mv \"\$stage/openchat.caddy\" openchat.caddy
 mv \"\$stage/Caddyfile\" Caddyfile
+if ! caddy reload --config Caddyfile --adapter caddyfile; then
+  mv \"\$stage/Caddyfile.prev\" Caddyfile
+  if [ -f \"\$stage/openchat.caddy.prev\" ]; then
+    mv \"\$stage/openchat.caddy.prev\" openchat.caddy
+  else
+    rm -f openchat.caddy
+  fi
+  caddy reload --config Caddyfile --adapter caddyfile \
+    || printf 'caddy: rollback reload failed; the previous validated files are on disk\n' >&2
+  printf 'caddy: reload failed; restored the previous Caddyfile and fragment\n' >&2
+  exit 1
+fi
 "
   docker exec "$CONTAINER" sh -c "$script"
-  docker exec "$CONTAINER" caddy reload --config "$CADDYFILE" --adapter caddyfile
   note "caddy: imported $TARGET and reloaded"
 }
 
 remove_fragment() {
   if [ "$DRY_RUN" -eq 1 ]; then
     plan "docker exec $CONTAINER sh -c '<copy Caddyfile to $STAGE, drop $IMPORT_LINE, caddy validate>'"
-    plan "docker exec $CONTAINER sh -c '<move $STAGE/Caddyfile to $CADDYFILE, then rm -f $TARGET>'"
-    plan "docker exec $CONTAINER caddy reload --config $CADDYFILE --adapter caddyfile"
+    plan "docker exec $CONTAINER sh -c '<snapshot the live pair, move the Caddyfile in, rm $TARGET, caddy reload; on a failed reload restore the snapshot and reload it>'"
     return 0
   fi
 
@@ -143,13 +157,22 @@ stage=$STAGE
 cleanup() { rm -rf \"\$stage\"; }
 trap cleanup EXIT
 mkdir -p \"\$stage\"
+cp Caddyfile \"\$stage/Caddyfile.prev\"
+if [ -f openchat.caddy ]; then cp openchat.caddy \"\$stage/openchat.caddy.prev\"; fi
 grep -vxF '$IMPORT_LINE' Caddyfile > \"\$stage/Caddyfile\" || true
 caddy validate --config \"\$stage/Caddyfile\" --adapter caddyfile
 mv \"\$stage/Caddyfile\" Caddyfile
 rm -f openchat.caddy
+if ! caddy reload --config Caddyfile --adapter caddyfile; then
+  mv \"\$stage/Caddyfile.prev\" Caddyfile
+  if [ -f \"\$stage/openchat.caddy.prev\" ]; then mv \"\$stage/openchat.caddy.prev\" openchat.caddy; fi
+  caddy reload --config Caddyfile --adapter caddyfile \
+    || printf 'caddy: rollback reload failed; the previous validated files are on disk\n' >&2
+  printf 'caddy: reload failed; restored the previous Caddyfile and fragment\n' >&2
+  exit 1
+fi
 "
   docker exec "$CONTAINER" sh -c "$script"
-  docker exec "$CONTAINER" caddy reload --config "$CADDYFILE" --adapter caddyfile
   note "caddy: removed $TARGET and its import, reloaded"
 }
 

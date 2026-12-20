@@ -16,7 +16,7 @@ const HEADER_ENV = {
   HANS_PASSWORD: "service-password",
   AUTH_MODE: "header",
   AUTH_HEADER_TRUSTED_PROXY: "172.18.0.7/32",
-  AUTHENTIK_END_SESSION_URL: "https://auth.all-the.rest/application/o/logout/",
+  AUTHENTIK_END_SESSION_URL: "https://auth.all-the.rest/flows/-/default/invalidation/",
   MEMORY_INTERNAL_TOKEN: "test-memory-internal-token-0123456789",
 }
 
@@ -39,6 +39,9 @@ describe("header-mode env", () => {
     for (const value of ["not-an-ip", "172.18.0.7/33", "172.18.0.7/-1", "172.18.0.7/32/8", "::/129"]) {
       expect(() => parseTrustedProxy(value)).toThrow(/IP address or CIDR/)
     }
+    // /0 would trust every peer; that must be a boot error, not a silent width.
+    expect(() => parseTrustedProxy("0.0.0.0/0")).toThrow(/must not have prefix \/0/)
+    expect(() => parseTrustedProxy("::/0")).toThrow(/must not have prefix \/0/)
   })
 
   it("matches only the configured direct peer, never a forwarded address", () => {
@@ -49,6 +52,13 @@ describe("header-mode env", () => {
     expect(isTrustedProxy("fd00::1", "fd00::/64")).toBe(true)
     expect(isTrustedProxy(undefined, "172.18.0.7/32")).toBe(false)
     expect(isTrustedProxy("172.18.0.7", "nonsense")).toBe(false)
+    expect(isTrustedProxy("172.18.0.7", "0.0.0.0/0")).toBe(false)
+    // A dual-stack socket may report the IPv4 peer in mapped form, and vice
+    // versa; both spellings describe the same peer.
+    expect(isTrustedProxy("::ffff:172.18.0.7", "172.18.0.7/32")).toBe(true)
+    expect(isTrustedProxy("172.18.0.7", "::ffff:172.18.0.0/120")).toBe(true)
+    expect(isTrustedProxy("::ffff:172.18.0.7", "::ffff:172.18.0.0/120")).toBe(true)
+    expect(isTrustedProxy("::ffff:172.19.0.7", "172.18.0.0/24")).toBe(false)
   })
 
   it("validates the end-session URL as an absolute https address", () => {
@@ -83,7 +93,7 @@ describe("header-mode env", () => {
     expect(config.COOKIE_SECURE).toBe(false)
     expect(config.AUTH_HEADER_TRUSTED_PROXY).toBe("172.18.0.7/32")
     expect(config.AUTHENTIK_END_SESSION_URL).toBe(
-      "https://auth.all-the.rest/application/o/logout/",
+      "https://auth.all-the.rest/flows/-/default/invalidation/",
     )
     expect(warnings.some((entry) => entry.includes("AUTH_MODE=header"))).toBe(true)
   })

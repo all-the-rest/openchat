@@ -33,6 +33,9 @@ STACK_DIR=/opt/stacks/openchat
 PREDECESSOR_ENV=/opt/stacks/dev-vm/.env
 PROJECT=openchat
 CADDY_CONTAINER=caddy
+# Owner's stable gate identity; empty until the flag or environment supplies
+# it. env-bootstrap refuses to write header mode without it.
+ADMIN_EXTERNAL_ID=${OPENCHAT_ADMIN_EXTERNAL_ID:-}
 
 TAG=""
 ACTION=deploy
@@ -74,6 +77,8 @@ Usage:
 Options:
   --host USER@HOST        SSH target (default: root@reisinger.pictures)
   --domain DOMAIN         base domain; origins become chat. and artifacts.
+  --admin-external-id ID  owner's X-Authentik-Uid (default: $OPENCHAT_ADMIN_EXTERNAL_ID);
+                          required once the stack runs AUTH_MODE=header
   --stack-dir DIR         stack root on the host (default: /opt/stacks/openchat)
   --predecessor-env FILE  where AUTH_USER and AUTH_HASH live
   --tag TAG               image tag (default: short commit sha)
@@ -136,6 +141,7 @@ parse_args() {
     case "$1" in
       --host) require_value "$@"; HOST=$2; shift 2 ;;
       --domain) require_value "$@"; DOMAIN=$2; shift 2 ;;
+      --admin-external-id) require_value "$@"; ADMIN_EXTERNAL_ID=$2; shift 2 ;;
       --stack-dir) require_value "$@"; STACK_DIR=$2; shift 2 ;;
       --predecessor-env) require_value "$@"; PREDECESSOR_ENV=$2; shift 2 ;;
       --tag) require_value "$@"; TAG=$2; shift 2 ;;
@@ -290,10 +296,19 @@ mount_disks() {
 
 bootstrap_env() {
   step "host-only .env (create once, never overwrite)"
-  remote_script "$SRC/deploy/remote/env-bootstrap.sh" \
-    --stack-dir "$STACK_DIR" \
-    --predecessor-env "$PREDECESSOR_ENV" \
-    --domain "$DOMAIN"
+  # The flag must be explicit: the remote shell does not inherit local env.
+  if [ -n "$ADMIN_EXTERNAL_ID" ]; then
+    remote_script "$SRC/deploy/remote/env-bootstrap.sh" \
+      --stack-dir "$STACK_DIR" \
+      --predecessor-env "$PREDECESSOR_ENV" \
+      --domain "$DOMAIN" \
+      --admin-external-id "$ADMIN_EXTERNAL_ID"
+  else
+    remote_script "$SRC/deploy/remote/env-bootstrap.sh" \
+      --stack-dir "$STACK_DIR" \
+      --predecessor-env "$PREDECESSOR_ENV" \
+      --domain "$DOMAIN"
+  fi
 }
 
 # The python seeder is the only config path on Hans (no opencode.json). It must
@@ -327,10 +342,13 @@ else set --; fi; \
   restore_command="OPENCHAT_TAG=\$(cat $(shquote "$STACK_DIR/current/tag")) COMPOSE_PROFILES=hans docker compose \
     --project-name $(shquote "$PROJECT") --env-file $(shquote "$envfile") \
     --file $(shquote "$STACK_DIR/current/compose.yaml") up -d --no-build --wait --wait-timeout 120 hans"
-  remote "set -eu; cd $(shquote "$SRC"); $(throwaway_admin); $stop_command; \
+  # `HANS_ADMIN_PASSWORD=…` must PREFIX each compose command: a standalone
+  # assignment is not exported, and compose interpolates the value with `:?`,
+  # so `stop hans` and the restore would fail on a cleared .env.
+  remote "set -eu; cd $(shquote "$SRC"); $(throwaway_admin) $stop_command; \
     if ! { $seed_command; }; then \
       echo 'Hans config verification failed; restarting the current release' >&2; \
-      $restore_command || echo 'WARNING: current Hans could not be restarted; manual recovery required' >&2; \
+      $(throwaway_admin) $restore_command || echo 'WARNING: current Hans could not be restarted; manual recovery required' >&2; \
       exit 1; \
     fi"
 }

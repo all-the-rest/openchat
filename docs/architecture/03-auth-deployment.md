@@ -104,11 +104,12 @@ SESSION_SECRET=...           # 32+ random bytes, base64
 SESSION_TTL_SECONDS=604800   # 7 days
 COOKIE_SECURE=1              # session mode only; not required in header mode
 # Header-mode trust boundary: lowercase identity header, direct proxy peer,
-# and the IdP end-session URL. All three are validated at boot.
+# and the Authentik invalidation-flow URL (the proxy provider has no OIDC
+# end-session endpoint). All three are validated at boot.
 AUTH_IDENTITY_HEADER=x-authentik-uid
 AUTH_HEADER_TRUSTED_PROXY=172.18.0.7/32   # Caddy on webnet, not XFF
-AUTHENTIK_END_SESSION_URL=https://auth.all-the.rest/application/o/logout/
-OPENCHAT_ADMIN_EXTERNAL_ID=  # owner's hashed uid, binds the first super-admin
+AUTHENTIK_END_SESSION_URL=https://auth.all-the.rest/flows/-/default/invalidation/
+OPENCHAT_ADMIN_EXTERNAL_ID=  # owner's hashed uid; required in header mode
 CODE_HOST_ORIGIN=             # empty: Code surface off; else bare https origin
 OPENCODE_URL=http://opencode:4096
 OPENCODE_USERNAME=opencode   # forwarded only; 2.3.2 ignores credentials

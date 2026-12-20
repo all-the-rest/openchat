@@ -128,30 +128,50 @@ export function parseTrustedProxy(raw: string | undefined): string {
   if (!network) {
     throw new Error("AUTH_HEADER_TRUSTED_PROXY must be an IP address or CIDR")
   }
+  // Trusting every peer must not be one typo away; the proxy is one address.
+  if (network.prefix === 0) {
+    throw new Error("AUTH_HEADER_TRUSTED_PROXY must not have prefix /0 (that trusts every peer)")
+  }
   const address = value.split("/")[0] ?? ""
-  const width = network.version === 4 ? 32 : 128
   // Always spell the prefix: a bare IP becomes /32 or /128, so one config
   // string has one canonical form for logs and comparisons.
   return `${address}/${network.prefix}`
 }
 
+/**
+ * `::ffff:a.b.c.d` and `a.b.c.d` are the same peer: a dual-stack Docker socket
+ * may report either form, so both sides are compared in one family instead of
+ * failing closed on a technicality.
+ */
+function mappedToIpv4(address: IpAddress): IpAddress {
+  if (address.version !== 6 || address.bits >> 32n !== 0xffffn) return address
+  return { version: 4, bits: address.bits & 0xffffffffn }
+}
+
+/** Same normalization for a network: only a mapped range of /96 or longer. */
+function normalizeNetwork(network: Network): Network {
+  if (network.version !== 6 || network.prefix < 96) return network
+  const address = mappedToIpv4({ version: 6, bits: network.network })
+  if (address.version !== 4) return network
+  return { version: 4, network: address.bits, prefix: network.prefix - 96 }
+}
+
 /** Whether the DIRECT socket peer is inside the configured proxy network. */
 export function isTrustedProxy(remoteAddress: string | undefined, cidr: string): boolean {
   if (!remoteAddress) return false
-  let expected: Network | null
-  try {
-    expected = parseNetwork(cidr)
-  } catch {
-    return false
-  }
-  if (!expected) return false
-  const peer = parseIp(remoteAddress)
-  if (!peer || peer.version !== expected.version) return false
+  const parsed = parseNetwork(cidr)
+  if (!parsed) return false
+  const expected = normalizeNetwork(parsed)
+  // A /0 entry is refused at boot; refusing it here too keeps a hand-built
+  // settings object from trusting everyone.
+  if (expected.prefix === 0) return false
+  const rawPeer = parseIp(remoteAddress)
+  if (!rawPeer) return false
+  const peer = mappedToIpv4(rawPeer)
+  if (peer.version !== expected.version) return false
   const width = peer.version === 4 ? 32 : 128
   const mask =
-    expected.prefix === 0
-      ? 0n
-      : (~0n << BigInt(width - expected.prefix)) & ((1n << BigInt(width)) - 1n)
+    (~0n << BigInt(width - expected.prefix)) & ((1n << BigInt(width)) - 1n)
   return (peer.bits & mask) === expected.network
 }
 

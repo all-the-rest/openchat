@@ -42,6 +42,11 @@ if [ "$1" = "validate" ]; then
     exit 1
   fi
 fi
+if [ "$1" = "reload" ] && [ -n "\${STUB_CADDY_RELOAD_FAIL:-}" ] && [ ! -f "$FAKE_ROOT/reload-failed" ]; then
+  : > "$FAKE_ROOT/reload-failed"
+  printf 'Error: sending configuration to instance: context canceled\\n' >&2
+  exit 1
+fi
 exit 0
 `
 
@@ -158,6 +163,45 @@ describe("caddy.sh stages before it moves", { timeout: 30_000 }, () => {
     expect(second.status, second.stderr).toBe(0)
     expect(second.stdout).not.toContain("pre-install Caddyfile kept")
     expect(readFileSync(join(test.etc, "Caddyfile.openchat.bak"), "utf8")).toBe(test.caddyfile)
+  })
+
+  it("rolls the install back to the previous pair when the reload fails", () => {
+    const test = fixture()
+    expect(run(CADDY_SH, ["--fragment", install(test)], test.env).status).toBe(0)
+    const before = {
+      caddyfile: readFileSync(join(test.etc, "Caddyfile")),
+      fragment: readFileSync(join(test.etc, "openchat.caddy")),
+    }
+    writeFileSync(test.caddyLog, "")
+
+    const failed = run(CADDY_SH, ["--fragment", install(test, "fragment2")], {
+      ...test.env,
+      STUB_CADDY_RELOAD_FAIL: "1",
+    })
+    expect(failed.status).not.toBe(0)
+    expect(failed.stderr).toContain("restored the previous Caddyfile and fragment")
+    expect(readFileSync(join(test.etc, "Caddyfile"))).toEqual(before.caddyfile)
+    expect(readFileSync(join(test.etc, "openchat.caddy"))).toEqual(before.fragment)
+    expect(existsSync(join(test.etc, ".openchat-stage"))).toBe(false)
+    // The failed reload and the rollback reload both ran; nothing else moved.
+    const reloads = readFileSync(test.caddyLog, "utf8").match(/^reload /gm) ?? []
+    expect(reloads).toHaveLength(2)
+  })
+
+  it("restores the pair when a removal reload fails", () => {
+    const test = fixture()
+    expect(run(CADDY_SH, ["--fragment", install(test)], test.env).status).toBe(0)
+    const before = {
+      caddyfile: readFileSync(join(test.etc, "Caddyfile")),
+      fragment: readFileSync(join(test.etc, "openchat.caddy")),
+    }
+    writeFileSync(test.caddyLog, "")
+
+    const failed = run(CADDY_SH, ["--remove"], { ...test.env, STUB_CADDY_RELOAD_FAIL: "1" })
+    expect(failed.status).not.toBe(0)
+    expect(failed.stderr).toContain("restored the previous Caddyfile and fragment")
+    expect(readFileSync(join(test.etc, "Caddyfile"))).toEqual(before.caddyfile)
+    expect(readFileSync(join(test.etc, "openchat.caddy"))).toEqual(before.fragment)
   })
 
   it("prints validate before moving in a dry run", () => {

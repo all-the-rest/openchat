@@ -5,7 +5,6 @@ import {
   readFileSync,
   readdirSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from "node:fs"
 import { tmpdir } from "node:os"
@@ -260,6 +259,27 @@ describe("deploy script", { timeout: 60_000 }, () => {
     expect(DEPLOY).toContain("--with-dind is not part of the Hans deploy")
   })
 
+  it("threads the admin identity and prefixes the throwaway Hans admin password", () => {
+    const script = join(ROOT, "deploy", "remote", "deploy.sh")
+    const withId = bash([script, "--dry-run", "--tag", "deadbeef", "--admin-external-id", "uid-owner"])
+    expect(withId.status, withId.stderr).toBe(0)
+    expect(withId.stdout).toMatch(/env-bootstrap\.sh'[^\n]*'--admin-external-id' 'uid-owner'/)
+    // Without the flag the argument is omitted entirely (no empty argument).
+    const withoutId = bash([script, "--dry-run", "--tag", "deadbeef"])
+    expect(withoutId.status, withoutId.stderr).toBe(0)
+    expect(withoutId.stdout).not.toContain("--admin-external-id")
+
+    // D: `HANS_ADMIN_PASSWORD=…` must PREFIX both compose calls. A standalone
+    // assignment is not exported, so compose would fail on a cleared .env.
+    const line = withId.stdout
+      .split("\n")
+      .find((entry) => entry.includes("Hans config verification failed"))
+    expect(line).toBeDefined()
+    expect(line?.match(/HANS_ADMIN_PASSWORD=\$\(openssl rand -hex 16\)/g)).toHaveLength(2)
+    expect(line).toMatch(/HANS_ADMIN_PASSWORD=\$\(openssl rand -hex 16\) 'env' 'OPENCHAT_TAG=[^\n]* 'stop' 'hans';/)
+    expect(line).toMatch(/HANS_ADMIN_PASSWORD=\$\(openssl rand -hex 16\) OPENCHAT_TAG=\$\(cat /)
+  })
+
   it("does not give docker.service a hard dependency on the disk unit", () => {
     // A `Requires=openchat-disks.service` drop-in would stop Docker itself when
     // a mount fails, taking the host's unrelated sites down. The compose gate
@@ -290,67 +310,6 @@ describe("dollar signs in .env", { timeout: 60_000 }, () => {
   })
 })
 
-describe("env bootstrap", { timeout: 60_000 }, () => {
-  it("keeps an existing .env untouched and never reads the predecessor", () => {
-    const stack = temp("openchat-env-")
-    const file = join(stack, ".env")
-    writeFileSync(file, "SENTINEL=1\n")
-    const result = bash(
-      [join(ROOT, "deploy", "remote", "env-bootstrap.sh"), "--stack-dir", stack, "--domain", "example.test"],
-      "",
-      { PREDECESSOR_ENV: join(stack, "absent.env") },
-    )
-    expect(result.status, result.stderr).toBe(0)
-    expect(result.stdout).toContain("kept")
-    expect(readFileSync(file, "utf8")).toBe("SENTINEL=1\n")
-  })
-
-  it("writes a 0600 file with generated Hans secrets and no predecessor carry-over", () => {
-    const stack = temp("openchat-env-")
-    const predecessor = join(stack, "predecessor.env")
-    writeFileSync(predecessor, `AUTH_USER=owner\nAUTH_HASH=${DIGEST}\nSENTINEL_PRED_SECRET=carried\n`)
-
-    const result = bash([
-      join(ROOT, "deploy", "remote", "env-bootstrap.sh"),
-      "--stack-dir", stack,
-      "--predecessor-env", predecessor,
-      "--domain", "example.test",
-    ])
-    expect(result.status, result.stderr).toBe(0)
-
-    const file = join(stack, ".env")
-    const text = readFileSync(file, "utf8")
-    expect(statSync(file).mode & 0o777).toBe(0o600)
-    expect(text).toContain("APP_ORIGIN=https://chat.example.test")
-    expect(text).toContain("ARTIFACT_HOST_URL=https://artifacts.example.test")
-    expect(text).toContain("TRUST_PROXY=1")
-    expect(text).toContain("COOKIE_SECURE=1")
-    expect(text).toContain("OPENCHAT_USER=owner")
-    // Fresh plaintext credential; the predecessor bcrypt digest is not copied.
-    expect(text).toMatch(/^OPENCHAT_PASSWORD=.{16,}$/m)
-    expect(text).toMatch(/^OPENCHAT_PASSWORD_HASH=$/m)
-    expect(text).not.toContain(DIGEST)
-    // Four BFF/service tokens, five MCP bearer tokens and the Hans admin key.
-    for (const key of ["ARTIFACT_INTERNAL_TOKEN", "MEMORY_INTERNAL_TOKEN", "DOCUMENTS_TOKEN", "DOCUMENTS_INTERNAL_TOKEN", "ARTIFACT_MCP_TOKEN", "MEMORY_MCP_TOKEN", "DOCUMENTS_MCP_TOKEN", "GMAIL_MCP_TOKEN", "CALENDAR_MCP_TOKEN"]) {
-      expect(text).toMatch(new RegExp(`^${key}=[0-9a-f]{64}$`, "m"))
-    }
-    expect(text).toMatch(/^HANS_ADMIN_PASSWORD=[0-9a-f]{32}$/m) // openssl rand -hex 16
-    expect(text).toMatch(/^HANS_PASSWORD=.{16,}$/m)
-    expect(text).toContain("HANS_USERNAME=hans")
-    // No code origin on the Hans path, and no value leaves via stdout/stderr.
-    expect(text).not.toContain("CODE_HOST_ORIGIN=")
-    expect(result.stdout).not.toContain("spVi86")
-    expect(result.stderr).not.toContain("spVi86")
-    expect(result.stdout).not.toContain("carried")
-    expect(result.stderr).not.toContain("carried")
-
-    const before = readFileSync(file, "utf8")
-    expect(
-      bash([join(ROOT, "deploy", "remote", "env-bootstrap.sh"), "--stack-dir", stack, "--domain", "example.test"]).status,
-    ).toBe(0)
-    expect(readFileSync(file, "utf8")).toBe(before)
-  })
-})
 
 describe("runbook", () => {
   it("states the interpolation rule, the validation output and the API boundary", () => {

@@ -42,6 +42,8 @@ export interface SmokeArgs {
   streamMs: number
   heartbeatMs: number
   requireLive: boolean
+  /** `AUTH_MODE=header`: no password form; report the gate's authMode. */
+  headerMode: boolean
   forbidden: string[]
 }
 
@@ -58,6 +60,8 @@ export function parseSmokeArgs(
   // session default mirrors the server's derived identity (env-accounts.ts):
   // `${OPENCHAT_USER}@localhost`, never the bare user name.
   const basic = env.AUTH_MODE === "basic"
+  // Header mode has no password: the Authentik gate owns the browser identity.
+  const headerMode = env.AUTH_MODE === "header"
   const user = env.OPENCHAT_USER || DEFAULT_USER
   const args: SmokeArgs = {
     url: env.OPENCHAT_SMOKE_URL ?? "",
@@ -70,6 +74,7 @@ export function parseSmokeArgs(
       ? positiveInt(env.SMOKE_HEARTBEAT_MS, "SMOKE_HEARTBEAT_MS", 0)
       : 0,
     requireLive: true,
+    headerMode,
     forbidden: [],
   }
   for (let index = 0; index < argv.length; index += 1) {
@@ -139,11 +144,11 @@ export async function runCli(
     log("error: missing --url (or OPENCHAT_SMOKE_URL)")
     return 2
   }
-  if (!args.password) {
+  if (!args.headerMode && !args.password) {
     log("error: missing --password (or OPENCHAT_PASSWORD)")
     return 2
   }
-  if (args.url.startsWith("http://") && !isLoopback(args.url)) {
+  if (!args.headerMode && args.url.startsWith("http://") && !isLoopback(args.url)) {
     log("warning: plain http to a non-loopback host sends the password in clear text")
   }
 
@@ -160,6 +165,7 @@ export async function runCli(
     streamMs: args.streamMs,
     heartbeatMs: args.heartbeatMs,
     requireLive: args.requireLive,
+    headerMode: args.headerMode,
     forbidden,
     fetchImpl: deps.fetchImpl,
   })

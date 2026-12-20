@@ -56,8 +56,26 @@ export interface AuthRouteDeps {
 
 export type { ProvisionAccount } from "./invite-routes"
 
+/**
+ * Serializes the admin mutations below. Their last-super-admin guard is a
+ * read, the downstream provision is an `await` and the commit follows: two
+ * interleaved requests would both pass the guard and could leave the
+ * deployment with zero enabled super-admins. The BFF is one process, so an
+ * in-process promise queue is enough. A failed run never blocks the next.
+ */
+function createMutationQueue(): <T>(run: () => Promise<T>) => Promise<T> {
+  let tail: Promise<unknown> = Promise.resolve()
+  return <T>(run: () => Promise<T>): Promise<T> => {
+    const result = tail.then(run, run)
+    tail = result.catch(() => undefined)
+    return result
+  }
+}
+
 export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void {
   const { config, settings, accounts, loginThrottle, accountThrottle, verificationGate } = deps
+  // One queue per app: role and disable changes check + commit atomically.
+  const serializeAdminMutation = createMutationQueue()
   const verify: CredentialVerifier =
     deps.verify ??
     ((email, password) =>
@@ -200,21 +218,25 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
     if (role !== "super-admin" && role !== "admin" && role !== "user") {
       return jsonError(c, 400, "invalid_request", "role must be super-admin, admin or user")
     }
-    const target = accounts.findById(c.req.param("id"))
-    if (!target) return jsonError(c, 404, "not_found", "Account not found")
-    if (
-      target.role === "super-admin" &&
-      role !== "super-admin" &&
-      accounts.users().filter((user) => user.role === "super-admin" && !user.disabledAt).length <= 1
-    ) {
-      return jsonError(c, 409, "conflict", "The last super-admin cannot be demoted")
-    }
-    const { passwordHash: _passwordHash, ...safeTarget } = target
-    if (!(await provision({ ...safeTarget, role }))) {
-      return jsonError(c, 503, PROVISION_ERROR_CODE, PROVISION_ERROR_MESSAGE)
-    }
-    const updated = accounts.setRole(target.id, role)
-    return c.json({ id: updated?.id, role: updated?.role })
+    // The guard, the awaited provision and the commit are one critical
+    // section; see `createMutationQueue`.
+    return serializeAdminMutation(async () => {
+      const target = accounts.findById(c.req.param("id"))
+      if (!target) return jsonError(c, 404, "not_found", "Account not found")
+      if (
+        target.role === "super-admin" &&
+        role !== "super-admin" &&
+        accounts.users().filter((user) => user.role === "super-admin" && !user.disabledAt).length <= 1
+      ) {
+        return jsonError(c, 409, "conflict", "The last super-admin cannot be demoted")
+      }
+      const { passwordHash: _passwordHash, ...safeTarget } = target
+      if (!(await provision({ ...safeTarget, role }))) {
+        return jsonError(c, 503, PROVISION_ERROR_CODE, PROVISION_ERROR_MESSAGE)
+      }
+      const updated = accounts.setRole(target.id, role)
+      return c.json({ id: updated?.id, role: updated?.role })
+    })
   })
 
   /**
@@ -255,27 +277,30 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
     if (typeof disabled !== "boolean") {
       return jsonError(c, 400, "invalid_request", "disabled must be a boolean")
     }
-    const target = accounts.findById(c.req.param("id"))
-    if (!target) return jsonError(c, 404, "not_found", "Account not found")
-    if (target.id === actor?.id) {
-      return jsonError(c, 409, "conflict", "You cannot change your own account")
-    }
-    if (actor?.role === "admin" && target.role !== "user") {
-      return jsonError(c, 403, "forbidden", "Only a super-admin may administer this account")
-    }
-    if (
-      disabled &&
-      target.role === "super-admin" &&
-      accounts.users().filter((user) => user.role === "super-admin" && !user.disabledAt).length <= 1
-    ) {
-      return jsonError(c, 409, "conflict", "The last enabled super-admin cannot be disabled")
-    }
-    const { passwordHash: _passwordHash, ...safeTarget } = target
-    if (!(await provision({ ...safeTarget, disabledAt: disabled ? new Date().toISOString() : undefined }))) {
-      return jsonError(c, 503, PROVISION_ERROR_CODE, PROVISION_ERROR_MESSAGE)
-    }
-    const updated = disabled ? accounts.disable(target.id) : accounts.enable(target.id)
-    return c.json({ id: updated?.id, role: updated?.role, disabled: Boolean(updated?.disabledAt) })
+    // Same critical section as the role route: check, await, commit.
+    return serializeAdminMutation(async () => {
+      const target = accounts.findById(c.req.param("id"))
+      if (!target) return jsonError(c, 404, "not_found", "Account not found")
+      if (target.id === actor?.id) {
+        return jsonError(c, 409, "conflict", "You cannot change your own account")
+      }
+      if (actor?.role === "admin" && target.role !== "user") {
+        return jsonError(c, 403, "forbidden", "Only a super-admin may administer this account")
+      }
+      if (
+        disabled &&
+        target.role === "super-admin" &&
+        accounts.users().filter((user) => user.role === "super-admin" && !user.disabledAt).length <= 1
+      ) {
+        return jsonError(c, 409, "conflict", "The last enabled super-admin cannot be disabled")
+      }
+      const { passwordHash: _passwordHash, ...safeTarget } = target
+      if (!(await provision({ ...safeTarget, disabledAt: disabled ? new Date().toISOString() : undefined }))) {
+        return jsonError(c, 503, PROVISION_ERROR_CODE, PROVISION_ERROR_MESSAGE)
+      }
+      const updated = disabled ? accounts.disable(target.id) : accounts.enable(target.id)
+      return c.json({ id: updated?.id, role: updated?.role, disabled: Boolean(updated?.disabledAt) })
+    })
   })
 
   registerInviteRoutes(app, deps)

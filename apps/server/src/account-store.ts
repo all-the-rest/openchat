@@ -104,6 +104,11 @@ export interface AccountStore {
   findByEmail(email: string): AccountUser | undefined
   /** The account bound to a trusted gate identity; never auto-created. */
   findByExternalId(externalId: string): AccountUser | undefined
+  /**
+   * Binds a gate identity to one account (boot-time admin binding). Refuses a
+   * value another account already holds; callers decide whether to overwrite.
+   */
+  setExternalId(id: string, externalId: string): AccountUser | undefined
   createUser(input: CreateUserInput): AccountUser
   /** bcrypt compare; a match on a disabled account still answers null. */
   verifyPassword(email: string, password: string): Promise<AccountUser | null>
@@ -135,6 +140,11 @@ export function newUserId(): string {
 
 export function hashInviteToken(token: string): string {
   return createHash("sha256").update(token).digest("hex")
+}
+
+/** Drops expired invites; used ones stay for the replay error and the audit. */
+function pruneExpiredInvites(invites: AccountInvite[], at: number): AccountInvite[] {
+  return invites.filter((invite) => invite.usedAt || Date.parse(invite.expiresAt) > at)
 }
 
 export function createAccountStore(options: AccountStoreOptions): AccountStore {
@@ -216,6 +226,20 @@ export function createAccountStore(options: AccountStoreOptions): AccountStore {
       const found = state.users.find((row) => row.externalId === externalId)
       return found ? copyUser(found) : undefined
     },
+    setExternalId: (id, externalId) => {
+      const value = externalId.trim()
+      if (!isValidExternalId(value)) {
+        throw new AccountStoreError("invalid_external_id", "externalId must be one bounded token")
+      }
+      if (state.users.some((row) => row.id !== id && row.externalId === value)) {
+        throw new AccountStoreError("external_id_taken", "an account for this identity exists")
+      }
+      return updateUser(id, (user) => ({
+        ...user,
+        externalId: value,
+        updatedAt: now().toISOString(),
+      }))
+    },
     createUser: (input) => {
       const user = buildUser(input)
       save({ ...state, users: [...state.users, user] })
@@ -281,14 +305,21 @@ export function createAccountStore(options: AccountStoreOptions): AccountStore {
     },
     createInvite: (input) => {
       const token = randomBytes(INVITE_TOKEN_BYTES).toString("base64url")
+      const timestamp = now()
       const ttlSeconds = input.ttlSeconds ?? inviteTtlSeconds
       const invite: AccountInvite = {
         tokenHash: hashInviteToken(token),
         role: "user",
-        expiresAt: new Date(now().getTime() + ttlSeconds * 1000).toISOString(),
+        expiresAt: new Date(timestamp.getTime() + ttlSeconds * 1000).toISOString(),
         createdBy: input.createdBy,
       }
-      save({ ...state, invites: [...state.invites, invite] })
+      // Expired rows can never be accepted again; dropping them on every
+      // write keeps the file bounded without a separate sweeper. Used rows
+      // stay: the used-invite error and the audit trail depend on them.
+      save({
+        ...state,
+        invites: [...pruneExpiredInvites(state.invites, timestamp.getTime()), invite],
+      })
       return { invite: copyInvite(invite), token }
     },
     invites: () => state.invites.map(copyInvite),
@@ -309,7 +340,10 @@ export function createAccountStore(options: AccountStoreOptions): AccountStore {
       save({
         version: ACCOUNT_STORE_VERSION,
         users: [...state.users, user],
-        invites: state.invites.map((row) => (row.tokenHash === tokenHash ? used : row)),
+        invites: pruneExpiredInvites(
+          state.invites.map((row) => (row.tokenHash === tokenHash ? used : row)),
+          now().getTime(),
+        ),
       })
       return copyUser(user)
     },

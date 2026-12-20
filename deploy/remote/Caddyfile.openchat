@@ -42,73 +42,87 @@ chat.__OPENCHAT_DOMAIN__ {
 		X-Frame-Options "DENY"
 		Cross-Origin-Opener-Policy "same-origin"
 	}
-	# Delete every client-supplied identity header BEFORE the gate subrequest.
-	# This is the same explicit `request_header -Field` strip the owner's live
-	# Authentik gates use; a wildcard would be harder to audit. The three
-	# headers the gate copies below are overwritten, never appended.
-	request_header -X-Authentik-Username
-	request_header -X-Authentik-Uid
-	request_header -X-Authentik-Email
-	request_header -X-Authentik-Groups
-	request_header -X-Authentik-Entitlements
-	request_header -X-Authentik-Name
-	request_header -X-Authentik-Jwt
-	request_header -X-Authentik-Logout
-	request_header -Remote-User
-	request_header -Remote-Email
-	request_header -Remote-Name
-	request_header -Remote-Groups
-	request_header -Remote-Sub
-	# The whole chat origin is gated except the status probe (the deploy scripts
-	# read /healthz without an Authentik session) and /internal/* (container-
-	# to-container, refused at the edge below without an auth round-trip).
-	# Only the stable hashed uid keys an account; name/email are copied for the
-	# UI but are never used as an identity by the BFF.
-	@gate_exempt {
-		not path /healthz /internal/*
-	}
-	forward_auth @gate_exempt authentik:9000 {
-		uri /outpost.goauthentik.io/auth/caddy
-		copy_headers {
-			X-Authentik-Uid
-			X-Authentik-Username
-			X-Authentik-Email
+	# Everything on this origin lives inside ONE `route`: Caddy's directive
+	# order is `invoke, handle, handle_path, route`, so a top-level `route`
+	# would run AFTER the handle blocks and the catch-all handle would answer
+	# every normal request before the gate ever saw it (verified with
+	# `caddy adapt`). `route` preserves the literal order of its handlers:
+	# strips, then the gate, then the handles. Nested handle groups still work
+	# and run only after the gate has accepted the request.
+	route {
+		# The gate and the forged-header strips must run in this order. Bare
+		# `request_header -...` lines outside a route would sort AFTER
+		# forward_auth and delete the identity headers it just copied.
+		# The same explicit `request_header -Field` strip the owner's live
+		# Authentik gates use; a wildcard would be harder to audit. The three
+		# headers the gate copies below are overwritten, never appended.
+		request_header -X-Authentik-Username
+		request_header -X-Authentik-Uid
+		request_header -X-Authentik-Email
+		request_header -X-Authentik-Groups
+		request_header -X-Authentik-Entitlements
+		request_header -X-Authentik-Name
+		request_header -X-Authentik-Jwt
+		request_header -X-Authentik-Logout
+		request_header -Remote-User
+		request_header -Remote-Email
+		request_header -Remote-Name
+		request_header -Remote-Groups
+		request_header -Remote-Sub
+		# The whole chat origin is gated except the status probe (the deploy
+		# scripts read /healthz without an Authentik session) and /internal/*
+		# (container-to-container, refused below without an auth round-trip).
+		# Only the stable hashed uid keys an account; name/email are copied for
+		# the UI but never used as an identity by the BFF.
+		@gate_exempt {
+			not path /healthz /internal/*
 		}
-	}
-	# Gate redirects must carry Cache-Control: no-store from the outpost. The
-	# service worker is the second line of defence: it never caches a redirected
-	# or cross-origin response as the chat shell (see apps/web/public/sw.js).
-	# SSE is the one response that must not be compressed: gzip/zstd hold a
-	# stream until a block fills, so a token would sit in the compressor.
-	# Response matchers cannot negate (`not header …` inside `encode` is
-	# rejected: "unrecognized response matcher not"), and a request matcher on
-	# the directive encodes SSE too (measured). So `/api/events` gets its own
-	# exclusive handle without `encode`, and the catch-all handle compresses
-	# everything else. `handle` blocks are ordered and exclusive.
-	handle /api/events* {
-		reverse_proxy openchat-bff:8787 {
-			# -1 flushes after every write, so an SSE token reaches the browser
-			# before the response ends.
-			flush_interval -1
-			# Overwrite, never append: the BFF runs TRUST_PROXY=1 and reads the
-			# last entry, so a client-supplied X-Forwarded-For must not survive.
-			header_up X-Forwarded-For {remote_host}
+		forward_auth @gate_exempt authentik:9000 {
+			uri /outpost.goauthentik.io/auth/caddy
+			copy_headers {
+				X-Authentik-Uid
+				X-Authentik-Username
+				X-Authentik-Email
+			}
 		}
-	}
-	handle /internal/* {
-		# The internal write routes (POST /internal/artifacts, /internal/memory,
-		# /internal/documents) are container-to-container APIs: the MCP sidecars
-		# call http://bff:8787 on the internal `sidecars` network, which never
-		# passes through Caddy. Publishing one would put a second credential in
-		# front of writes and widen the surface for nothing. 404, not 403: the
-		# edge does not confirm that the route exists.
-		respond 404
-	}
-	handle {
-		encode zstd gzip
-		reverse_proxy openchat-bff:8787 {
-			flush_interval -1
-			header_up X-Forwarded-For {remote_host}
+		# Gate redirects must carry Cache-Control: no-store from the outpost.
+		# The service worker is the second line of defence: it never caches a
+		# redirected or cross-origin response as the chat shell (see
+		# apps/web/public/sw.js).
+		# SSE is the one response that must not be compressed: gzip/zstd hold a
+		# stream until a block fills, so a token would sit in the compressor.
+		# Response matchers cannot negate (`not header …` inside `encode` is
+		# rejected: "unrecognized response matcher not"), and a request matcher
+		# on the directive encodes SSE too (measured). So `/api/events` gets its
+		# own exclusive handle without `encode`, and the catch-all handle
+		# compresses everything else. `handle` blocks are ordered and exclusive.
+		handle /api/events* {
+			reverse_proxy openchat-bff:8787 {
+				# -1 flushes after every write, so an SSE token reaches the
+				# browser before the response ends.
+				flush_interval -1
+				# Overwrite, never append: the BFF runs TRUST_PROXY=1 and reads
+				# the last entry, so a client-supplied X-Forwarded-For must not
+				# survive.
+				header_up X-Forwarded-For {remote_host}
+			}
+		}
+		handle /internal/* {
+			# The internal write routes (POST /internal/artifacts,
+			# /internal/memory, /internal/documents) are container-to-container
+			# APIs: the MCP sidecars call http://bff:8787 on the internal
+			# `sidecars` network, which never passes through Caddy. Publishing
+			# one would put a second credential in front of writes and widen
+			# the surface for nothing. 404, not 403: the edge does not confirm
+			# that the route exists.
+			respond 404
+		}
+		handle {
+			encode zstd gzip
+			reverse_proxy openchat-bff:8787 {
+				flush_interval -1
+				header_up X-Forwarded-For {remote_host}
+			}
 		}
 	}
 }

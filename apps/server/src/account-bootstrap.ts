@@ -63,3 +63,69 @@ export async function bootstrapAdminAccount(
     ...(input.externalId ? { externalId: input.externalId } : {}),
   })
 }
+
+export interface AdminExternalIdInput {
+  /** `OPENCHAT_ADMIN_EXTERNAL_ID`: the stable hashed Authentik uid. */
+  externalId: string
+  /** Normalized admin login, from `OPENCHAT_ADMIN_EMAIL`. */
+  adminEmail: string
+  /** One operator line on an actual bind; nothing on a no-op. */
+  log?: (message: string) => void
+}
+
+/**
+ * Binds the owner's gate identity to the existing super-admin on a later boot
+ * (header mode). `bootstrapAdminAccount` only runs on an empty store, so
+ * without this an established deployment switching to header mode would have
+ * no account reachable through the gate.
+ *
+ * Idempotent: a second boot finds the id already held and does nothing. It
+ * never overwrites a different id and refuses an ambiguous target instead of
+ * guessing, because a wrong bind either locks the owner out or grants the
+ * wrong gate identity an admin account.
+ */
+export function bindAdminExternalId(
+  store: AccountStore,
+  input: AdminExternalIdInput,
+): AccountUser | undefined {
+  const externalId = input.externalId.trim()
+  if (!externalId) return undefined
+  const byEmail = store.findByEmail(input.adminEmail)
+  const enabledSupers = store
+    .users()
+    .filter((user) => user.role === "super-admin" && !user.disabledAt)
+  let target: AccountUser
+  const [onlySuper] = enabledSupers
+  if (byEmail) {
+    target = byEmail
+  } else if (onlySuper && enabledSupers.length === 1) {
+    target = onlySuper
+  } else if (enabledSupers.length === 0) {
+    throw new AccountStoreError(
+      "external_id_ambiguous",
+      "OPENCHAT_ADMIN_EXTERNAL_ID: no enabled super-admin to bind; create one first",
+    )
+  } else {
+    throw new AccountStoreError(
+      "external_id_ambiguous",
+      "OPENCHAT_ADMIN_EXTERNAL_ID: several enabled super-admins; set OPENCHAT_ADMIN_EMAIL to choose",
+    )
+  }
+  const holder = store.findByExternalId(externalId)
+  if (holder) {
+    if (holder.id === target.id) return undefined
+    throw new AccountStoreError(
+      "external_id_taken",
+      `OPENCHAT_ADMIN_EXTERNAL_ID is already bound to ${holder.email}; refusing to rebind it`,
+    )
+  }
+  if (target.externalId) {
+    throw new AccountStoreError(
+      "external_id_conflict",
+      `${target.email} already has a different externalId; refusing to overwrite it`,
+    )
+  }
+  const bound = store.setExternalId(target.id, externalId)
+  if (bound) input.log?.(`bound OPENCHAT_ADMIN_EXTERNAL_ID to ${target.email}`)
+  return bound
+}

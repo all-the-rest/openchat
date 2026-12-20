@@ -110,11 +110,18 @@ independent of that browser hop.
    on all routes, and Caddy refuses `/internal/*` at the edge.
 2. The BFF trusts the browser identity only as delivered by its reverse proxy
    (Caddy): the Authentik outpost is a forward-auth subrequest and does not
-   Caddy deletes client-supplied `X-Authentik-*`/`Remote-*` headers, copies only
-   three gate values, and the BFF requires the DIRECT socket peer to be inside
+   rewrite the main request. Caddy deletes client-supplied
+   `X-Authentik-*`/`Remote-*` headers before the gate, copies only
+   `X-Authentik-Uid`, `-Username` and `-Email`, and the BFF keys accounts only
+   on the uid: username and email are display metadata, never identity. The
+   BFF also requires the DIRECT socket peer to be inside
    `AUTH_HEADER_TRUSTED_PROXY` (`X-Forwarded-For` is never consulted for
    identity). A shared Caddy/BFF gate secret remains an open defence-in-depth
    decision.
+   Two different `externalId` namespaces exist and must not be conflated: an
+   **OpenChat account**'s `externalId` is the hashed Authentik uid
+   (`X-Authentik-Uid`), while a **Hans user**'s external identity is the
+   OpenChat account id (`u_…`) that the seeder provisions.
 3. Every BFF store row carries an owner; a request can read or write only rows
    of its own account, and role checks gate admin routes.
 4. In SSO mode no static Hans service-user credential exists; Hans runs with

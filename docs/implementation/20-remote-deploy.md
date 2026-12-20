@@ -94,11 +94,12 @@ owner executes the deploy there, never an agent or CI.
 Production selects `AUTH_MODE=header`: Caddy's `forward_auth` gate at
 `authentik:9000` (`/outpost.goauthentik.io/auth/caddy`) is the only browser
 login, and the BFF maps the copied, stable hashed `X-Authentik-Uid` to an
-account's `externalId`. `env-bootstrap.sh` now writes the header keys with
-`AUTH_MODE=header` onto a fresh stack; on an existing stack the owner adds them
-by hand. Before first boot in header mode set `OPENCHAT_ADMIN_EXTERNAL_ID` to
-the owner's uid, otherwise a brand-new store has no reachable account (there is
-no JIT creation and login is disabled). `HANS_SSO_HEADER` and
+account's `externalId`. `env-bootstrap.sh` writes the header keys with
+`AUTH_MODE=header` onto a fresh stack and verifies them on an existing one
+(`deploy.sh --admin-external-id`, or `$OPENCHAT_ADMIN_EXTERNAL_ID`, supplies the
+owner's uid; it is required in header mode). Without it a brand-new store has no
+reachable account (there is no JIT creation and login is disabled).
+`HANS_SSO_HEADER` and
 `HANS_SSO_TRUSTED_PROXY` stay empty — the BFF→Hans bridge is independent and
 inactive; see `docs/implementation/63-hans-sso-activation.md` for that blocker.
 
@@ -106,7 +107,9 @@ Cutover order:
 
 1. Confirm `AUTH_HEADER_TRUSTED_PROXY` is Caddy's direct address on `webnet`
    (the BFF reads the socket peer, never `X-Forwarded-For`) and that
-   `AUTHENTIK_END_SESSION_URL` is the verified absolute https logout endpoint.
+   `AUTHENTIK_END_SESSION_URL` is the Authentik invalidation flow
+   (`https://auth.all-the.rest/flows/-/default/invalidation/`): the proxy
+   provider has no OIDC end-session endpoint.
 2. Keep `OPENCHAT_PASSWORD`/hash, `SESSION_SECRET` and `COOKIE_SECURE` in the
    host-only `.env` even though header mode does not use them — they are the
    rollback values.
@@ -126,8 +129,8 @@ pinned by tests and must stay intact.
   `*_MCP_TOKEN`, `DOCUMENTS_INTERNAL_TOKEN`, the BFF internal tokens and the
   STT knobs. It also writes the header-mode auth keys (`AUTH_MODE=header`,
   `AUTH_IDENTITY_HEADER`, `AUTH_HEADER_TRUSTED_PROXY`,
-  `AUTHENTIK_END_SESSION_URL`, an empty `OPENCHAT_ADMIN_EXTERNAL_ID`) while
-  keeping the session-mode password/secret values for rollback; see
+  `AUTHENTIK_END_SESSION_URL`, `OPENCHAT_ADMIN_EXTERNAL_ID` (required in header
+  mode) while keeping the session-mode password/secret values for rollback; see
   "Header-mode cutover" below. Hand-written values containing `$` still need
   `$$` escaping in the deploy driver.
 

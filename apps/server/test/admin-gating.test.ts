@@ -106,6 +106,53 @@ describe("admin gating (slice C)", () => {
     expect(server.accounts.findById(last?.id ?? "")?.role).toBe("super-admin")
   })
 
+  it("serializes concurrent demotions so the last super-admin survives", async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    // Login also provisions; only the admin mutations park on the gate.
+    let armed = false
+    const provisionAccount = vi.fn(async () => {
+      if (armed) await gate
+    })
+    const server = makeServer({ provisionAccount })
+    const secondSuper = server.accounts.createUser({
+      email: "second-super@example.com",
+      passwordHash: TEST_PASSWORD_HASH,
+      role: "super-admin",
+    })
+    const supers = server.accounts
+      .users()
+      .filter((user) => user.role === "super-admin")
+      .map((user) => user.id)
+    const cookie = await login(server)
+    armed = true
+    const callsAfterLogin = provisionAccount.mock.calls.length
+    const demote = (id: string) =>
+      server.app.request(`/api/accounts/${id}/role`, {
+        method: "PATCH",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ role: "admin" }),
+      })
+
+    // The first request passes the guard (two super-admins) and parks inside
+    // the awaited provision; without serialization the second would pass the
+    // same guard and demote the other one, leaving zero.
+    const first = demote(supers[0] ?? "")
+    await vi.waitFor(() =>
+      expect(provisionAccount).toHaveBeenCalledTimes(callsAfterLogin + 1),
+    )
+    const second = demote(secondSuper.id)
+    release()
+
+    expect((await first).status).toBe(200)
+    expect((await second).status).toBe(409)
+    expect(
+      server.accounts.users().filter((user) => user.role === "super-admin" && !user.disabledAt),
+    ).toHaveLength(1)
+  })
+
   it("counts only enabled super-admins when protecting the last role authority", async () => {
     const server = makeServer()
     const second = server.accounts.createUser({

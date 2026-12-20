@@ -31,7 +31,8 @@ the full live check. The seeder guarantees at least 600 login attempts per
 minute (Hans 0.14 accepts 0..1,000,000), preserving a higher owner-selected
 value and every other limit key; `--check` reports an absent, invalid or
 below-600 value as drift. The floor applies in both auth modes: this seeder
-never enables SSO or sets `sso.autoCreateUsers`.
+never sets `sso.autoCreateUsers`, and it enables SSO only when
+`HANS_SSO_TRUSTED_PROXY` is set (below).
 
 Tokens come from `ARTIFACT_MCP_TOKEN`, `MEMORY_MCP_TOKEN`,
 `DOCUMENTS_MCP_TOKEN`, `GMAIL_MCP_TOKEN` and `CALENDAR_MCP_TOKEN` and are
@@ -62,11 +63,12 @@ execution no matter who added it. Messages name servers/keys/env vars only —
 token values are never printed.
 
 `--accounts` provisions the per-user Hans principals from the BFF account
-store (#99): every enabled OpenChat account becomes a Hans user named by its
-opaque account id (`u_...`, reserved for this seeder), role `admin` for a
+store (#99): every OpenChat account becomes a Hans user named by its opaque
+account id (`u_...`, reserved for this seeder), role `admin` for a
 super-admin and `openchat` otherwise, with a scrypt hash of a random password
-that is discarded (SSO users never log in with a password). Managed users of
-disabled or deleted accounts are removed from the config; unmanaged users
+that is discarded (SSO users never log in with a password). A disabled
+account's Hans user is disabled too, and re-enabled when the account is;
+managed users of deleted accounts are removed from the config. Unmanaged users
 (the `hans` service user, `admin`) are never touched. Existing hashes are kept,
 so repeated runs are idempotent. With `--check` the same comparison is
 read-only and reports drift.
@@ -787,7 +789,7 @@ def main() -> None:
     parser.add_argument("--config", required=True, help="path to hans.json")
     parser.add_argument(
         "--accounts",
-        help="path to the BFF account store (accounts.json): upsert one Hans user per enabled OpenChat account and drop managed users of disabled accounts",
+        help="path to the BFF account store (accounts.json): upsert one Hans user per OpenChat account, mirror disabled state and drop managed users of deleted accounts",
     )
     parser.add_argument("--dry-run", action="store_true", help="print the plan, write nothing")
     parser.add_argument(

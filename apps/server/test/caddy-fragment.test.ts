@@ -1,23 +1,43 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { ROOT, block } from "./remote-deploy-fixtures"
+import { ROOT } from "./remote-deploy-fixtures"
 
 /**
  * The edge fragment as text (Hans path, #66, #112). Structural pins only — what
  * a later edit could silently undo: the two origins, the Authentik gate scoped
- * to chat, forged identity headers stripped before the gate, the SSE path in a
- * handle without `encode`, the internal write route refused at the edge, and no
- * gate on the artifact origin or a parked `code.` site.
+ * to chat and running before every handler, forged identity headers stripped
+ * before the gate, the SSE path in a handle without `encode`, the internal write
+ * route refused at the edge, and no gate on the artifact origin or a parked
+ * `code.` site.
  *
- * `caddy validate` and the routing probe are recorded in
+ * Extraction is brace-aware on purpose: `route` sorts AFTER `handle` in Caddy's
+ * directive order, so "the route appears earlier in the file" proves nothing.
+ * The handlers must be *nested inside* the same route, after the gate.
+ * `caddy validate`/`caddy adapt` and the routing probe are recorded in
  * docs/implementation/20-remote-deploy.md; they need the image, not this test.
  */
 
 const CADDY = readFileSync(join(ROOT, "deploy", "remote", "Caddyfile.openchat"), "utf8")
 
+/** Inner text of the brace-delimited block whose `{` follows `start`. */
+function nested(text: string, start: string): string {
+  const at = text.indexOf(start)
+  if (at < 0) throw new Error(`missing ${start}`)
+  const open = text.indexOf("{", at)
+  let depth = 0
+  for (let index = open; index < text.length; index += 1) {
+    if (text[index] === "{") depth += 1
+    else if (text[index] === "}") {
+      depth -= 1
+      if (depth === 0) return text.slice(open + 1, index)
+    }
+  }
+  throw new Error(`unbalanced ${start}`)
+}
+
 function site(host: string): string {
-  return block(CADDY, `${host}.__OPENCHAT_DOMAIN__ {`, "\n}")
+  return nested(CADDY, `${host}.__OPENCHAT_DOMAIN__ {`)
 }
 
 /** `x-authentik-uid` → `X-Authentik-Uid`, the Caddy header spelling. */
@@ -30,8 +50,8 @@ function titleHeader(value: string): string {
 describe("Caddy fragment", () => {
   it("serves the SSE path in a handle without encode and compresses the rest", () => {
     const chat = site("chat")
-    const sse = block(chat, "\thandle /api/events* {", "\n\t}")
-    const rest = block(chat, "\thandle {", "\n\t}")
+    const sse = nested(chat, "handle /api/events* {")
+    const rest = nested(chat, "\n\t\thandle {")
 
     expect(sse).toContain("reverse_proxy openchat-bff:8787")
     expect(sse).toContain("flush_interval -1")
@@ -39,7 +59,7 @@ describe("Caddy fragment", () => {
     expect(sse).not.toMatch(/^\s*encode\b/m)
     expect(rest).toContain("encode zstd gzip")
     expect(rest).toContain("reverse_proxy openchat-bff:8787")
-    expect(chat.indexOf("\thandle /api/events* {")).toBeLessThan(chat.indexOf("\thandle {"))
+    expect(chat.indexOf("handle /api/events* {")).toBeLessThan(chat.indexOf("\n\t\thandle {"))
 
     // The artifact origin serves signed, byte-identical documents: no encode,
     // no compression, no cache header of its own.
@@ -51,13 +71,13 @@ describe("Caddy fragment", () => {
 
   it("refuses the internal write route at the edge before it reaches the BFF", () => {
     const chat = site("chat")
-    const internal = block(chat, "\thandle /internal/* {", "\n\t}")
+    const internal = nested(chat, "handle /internal/* {")
 
     // 404, not 403: the edge must not confirm that the route exists.
     expect(internal).toContain("respond 404")
     expect(internal).not.toMatch(/^\s*(encode|reverse_proxy)\b/m)
     // Before the catch-all, or the proxy would answer first.
-    expect(chat.indexOf("\thandle /internal/* {")).toBeLessThan(chat.indexOf("\thandle {"))
+    expect(chat.indexOf("handle /internal/* {")).toBeLessThan(chat.indexOf("\n\t\thandle {"))
 
     // The guard is Caddy-only: the in-network MCP sidecar talks to the BFF
     // directly, so nothing else may block /internal/*.
@@ -80,7 +100,7 @@ describe("Caddy fragment", () => {
     expect(chat).toContain("uri /outpost.goauthentik.io/auth/caddy")
     expect(chat).toContain("not path /healthz /internal/*")
 
-    const copied = block(chat, "\tcopy_headers {", "\n\t\t}")
+    const copied = nested(chat, "copy_headers {")
     for (const header of ["X-Authentik-Uid", "X-Authentik-Username", "X-Authentik-Email"]) {
       expect(copied).toContain(header)
     }
@@ -88,8 +108,24 @@ describe("Caddy fragment", () => {
     // not map them to roles, so they are never copied.
     expect(copied).not.toContain("X-Authentik-Groups")
 
-    // Every identity header a client could plant is deleted before the gate.
-    // The deleted uid is exactly the one the BFF is configured to read.
+    // `route` preserves literal order, but it also sorts AFTER `handle`: a
+    // gate in a top-level route would run only after the catch-all answered.
+    // Pin the nesting: every chat handle lives inside the same route, after
+    // the gate, and every strip precedes the gate.
+    const route = nested(chat, "route {")
+    const gateAt = route.indexOf("forward_auth @gate_exempt")
+    expect(gateAt).toBeGreaterThanOrEqual(0)
+    const ordering = ["handle /api/events* {", "handle /internal/* {", "\n\t\thandle {"]
+    for (const [position, handle] of ordering.entries()) {
+      const at = route.indexOf(handle)
+      expect(at, handle).toBeGreaterThan(gateAt)
+      if (position > 0) {
+        expect(at, handle).toBeGreaterThan(route.indexOf(ordering[position - 1] ?? ""))
+      }
+    }
+    // A handle outside the route would let the proxy answer before the gate.
+    const outside = chat.replace(route, "").match(/^\s*handle\b/gm) ?? []
+    expect(outside).toHaveLength(0)
     for (const header of [
       "request_header -X-Authentik-Uid",
       "request_header -X-Authentik-Username",
@@ -100,14 +136,16 @@ describe("Caddy fragment", () => {
       "request_header -Remote-Email",
       "request_header -Remote-Groups",
     ]) {
-      expect(chat).toContain(`\t${header}`)
+      const at = route.indexOf(`\t\t${header}`)
+      expect(at, header).toBeGreaterThanOrEqual(0)
+      expect(at, header).toBeLessThan(gateAt)
     }
     const bffIdentityHeader = readFileSync(
       join(ROOT, "deploy", "env.example"),
       "utf8",
     ).match(/^AUTH_IDENTITY_HEADER=([a-z-]+)$/m)?.[1]
     expect(bffIdentityHeader).toBe("x-authentik-uid")
-    expect(chat).toContain(`\trequest_header -${titleHeader(bffIdentityHeader ?? "")}`)
+    expect(route).toContain(`\t\trequest_header -${titleHeader(bffIdentityHeader ?? "")}`)
 
     // The gate is scoped: artifacts has no forward_auth, no header stripping
     // and no basic auth anywhere in the fragment.
