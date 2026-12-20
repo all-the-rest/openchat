@@ -26,15 +26,20 @@ import { claimShareStash, ShareStashError } from "../pwa/share-stash"
 export function SharePage() {
   const { search } = useLocation()
   const navigate = useNavigate()
-  const stash = useMemo(() => shareStashToken(search), [search])
+  const stash = useRef(shareStashToken(search))
   const error = useMemo(() => shareErrorFromSearch(search), [search])
   const draft = useMemo(() => sharedTextFromSearch(search), [search])
   const claimed = useRef(false)
 
   useEffect(() => {
-    if (!stash || claimed.current) return
+    const token = stash.current
+    if (!token || claimed.current) return
     claimed.current = true
-    void claimShareStash(stash)
+    // The token is a bearer capability: drop it from the address bar before
+    // the claim settles. Raw replaceState (not a router navigation) is
+    // synchronous, so no same-origin request can leak it via Referer.
+    window.history.replaceState(null, "", "/share")
+    void claimShareStash(token)
       .then((claim) =>
         navigate("/", {
           replace: true,
@@ -49,11 +54,11 @@ export function SharePage() {
           failure instanceof ShareStashError && failure.code === "unknown" ? "expired" : "failed"
         navigate("/", { replace: true, state: { sharedError: code } })
       })
-  }, [stash, navigate])
+  }, [navigate])
 
   // The claim effect owns the redirect; rendering a Navigate here would
   // unmount the page before the claim resolves.
-  if (stash) return null
+  if (stash.current) return null
   if (error) return <Navigate to="/" replace state={{ sharedError: error }} />
   if (!draft) return <Navigate to="/" replace />
   return <Navigate to="/" replace state={{ sharedDraft: draft }} />

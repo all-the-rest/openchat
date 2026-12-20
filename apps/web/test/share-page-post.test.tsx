@@ -108,6 +108,7 @@ const textarea = () => screen.getByTestId("composer") as HTMLTextAreaElement
 
 beforeEach(() => {
   window.localStorage.clear()
+  window.history.replaceState(null, "", "/")
 })
 
 afterEach(() => {
@@ -211,13 +212,32 @@ describe("POST share-target handoff (#105)", () => {
     expect(state.uploadChatFile).not.toHaveBeenCalled()
   })
 
-  it("explains an expired or already consumed stash", async () => {
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response(null, { status: 404 })))
+  it("scrubs the one-time token before the claim settles, even when it fails", async () => {
+    // The page really arrived on the token URL; the browser URL is the leak
+    // channel the scrub closes, so the test seeds it (MemoryRouter does not).
+    window.history.replaceState(null, "", `/share?stash=${STASH_TOKEN}`)
+    let settle!: (response: Response) => void
+    const fetchMock = vi.fn(
+      () =>
+        new Promise<Response>((resolve) => {
+          settle = resolve
+        }),
+    )
+    vi.stubGlobal("fetch", fetchMock)
     renderStrictShare(`/share?stash=${STASH_TOKEN}`)
+
+    // Still in flight: the bearer token is already gone from the address bar.
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
+    expect(window.location.pathname).toBe("/share")
+    expect(window.location.search).toBe("")
+
+    settle(new Response(null, { status: 404 }))
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "The shared content is no longer available. Share it again.",
     )
     expect(screen.queryByTestId("pending-share-file")).not.toBeInTheDocument()
+    // A failed claim does not put the token back.
+    expect(window.location.search).toBe("")
   })
 
   it("explains a share the BFF refused", async () => {

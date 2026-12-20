@@ -7,6 +7,7 @@ import { isSafeFileName } from "../src/chat-files-paths"
 import { json, login, makeServer } from "./helpers"
 import {
   registerShareTargetRoutes,
+  SHARE_REDIRECT_MAX_LENGTH,
   sharedFileName,
 } from "../src/share-target-routes"
 import {
@@ -233,6 +234,69 @@ describe("share-target routes", () => {
     })
     expect(response.status).toBe(303)
     expect(response.headers.get("location")).toBe("/share?shareError=invalid")
+  })
+
+  it("answers malformed multipart with the in-app error, never a 500", async () => {
+    const server = makeServer()
+    // No boundary at all: formData() rejects before parsing anything.
+    const noBoundary = await server.app.request("/share", {
+      method: "POST",
+      headers: { "content-type": "multipart/form-data" },
+      body: "garbage bytes, not a multipart body",
+    })
+    expect(noBoundary.status).toBe(303)
+    expect(noBoundary.headers.get("location")).toBe("/share?shareError=invalid")
+
+    // A boundary but a truncated part (no closing delimiter).
+    const truncated = await server.app.request("/share", {
+      method: "POST",
+      headers: { "content-type": "multipart/form-data; boundary=xyz" },
+      body: '--xyz\r\nContent-Disposition: form-data; name="text"\r\n\r\nhello',
+    })
+    expect(truncated.status).toBe(303)
+    expect(truncated.headers.get("location")).toBe("/share?shareError=invalid")
+  })
+
+  it("refuses an oversized declared Content-Length before parsing", async () => {
+    const server = makeServer()
+    const response = await server.app.request("/share", {
+      method: "POST",
+      headers: {
+        "content-type": "multipart/form-data; boundary=xyz",
+        "content-length": String(SHARE_TARGET_BODY_MAX_BYTES + 1),
+      },
+      body: "--xyz--",
+    })
+    expect(response.status).toBe(303)
+    expect(response.headers.get("location")).toBe("/share?shareError=too_large")
+  })
+
+  it("stashes a text share whose draft URL would exceed the redirect bound", async () => {
+    const server = makeServer()
+    // 4000 code points, each percent-encoded to six bytes: far past 8 KiB.
+    const longText = "ü".repeat(4000)
+    const posted = await server.app.request("/share", {
+      method: "POST",
+      body: multipart({ text: longText }),
+    })
+    expect(posted.status).toBe(303)
+    const location = posted.headers.get("location") ?? ""
+    expect(location).toMatch(/^\/share\?stash=[A-Za-z0-9_-]+$/)
+    expect(location.length).toBeLessThanOrEqual(SHARE_REDIRECT_MAX_LENGTH)
+
+    const cookie = await login(server)
+    const claim = await server.app.request(
+      `/api/share/stash/${location.slice("/share?stash=".length)}`,
+      {
+        method: "POST",
+        headers: { cookie, "content-type": "application/json" },
+        body: "{}",
+      },
+    )
+    expect(claim.status).toBe(200)
+    const form = await claim.formData()
+    expect(form.get("text")).toBe(longText)
+    expect(form.getAll("files")).toEqual([])
   })
 
   it("throttles the public ingest per address", async () => {

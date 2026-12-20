@@ -9,7 +9,9 @@
  * survives the normal login round trip and claims the stash exactly once via
  * `POST /api/share/stash/:token` (a session route - the public share prefix is
  * GET-only). Text-only shares keep the GET leg alive: they redirect to
- * `/share?title=…&text=…&url=…`, the exact URL the GET share target used.
+ * `/share?title=…&text=…&url=…`, the exact URL the GET share target used,
+ * as long as that URL stays short; a longer text share is stashed like a
+ * file share so the redirect never carries a huge query.
  *
  * The ingest is a new unauthenticated surface, so it is bounded on every
  * axis: the body cap (`bodyCapForPath`), the stash caps (files, bytes,
@@ -46,6 +48,12 @@ export const SHARE_TARGET_INGEST_WINDOW_MS = 60_000
 export const SHARE_TITLE_MAX = 200
 export const SHARE_TEXT_MAX = 4000
 export const SHARE_URL_MAX = 2048
+
+/**
+ * A redirect URL stays comfortably below common 8 KiB URL limits. A text
+ * share that would encode longer rides the same stash as files instead.
+ */
+export const SHARE_REDIRECT_MAX_LENGTH = 8 * 1024
 
 export interface ShareTargetRouteDeps {
   store: ShareTargetStore
@@ -121,7 +129,14 @@ export function registerShareTargetRoutes(
       return c.redirect(location, status)
     }
 
-    const body = await c.req.parseBody({ all: true })
+    // Malformed multipart (missing boundary, truncated part) rejects here.
+    // That is client input on a public surface, so it must never become a
+    // 500: answer the same in-app error as any other unreadable share.
+    const body = await c.req.parseBody({ all: true }).catch(() => null)
+    if (!body) {
+      const { status, location } = errorRedirect("invalid")
+      return c.redirect(location, status)
+    }
     const title = textField(body.title, SHARE_TITLE_MAX)
     const text = textField(body.text, SHARE_TEXT_MAX)
     const url = textField(body.url, SHARE_URL_MAX)
@@ -130,13 +145,17 @@ export function registerShareTargetRoutes(
       (value): value is File => value instanceof File,
     )
 
-    if (picked.length === 0) {
-      const params = new URLSearchParams()
-      if (title) params.set("title", title)
-      if (text) params.set("text", text)
-      if (url) params.set("url", url)
-      const query = params.toString()
-      return c.redirect(`${SHARE_TARGET_PATH}${query ? `?${query}` : ""}`, 303)
+    const params = new URLSearchParams()
+    if (title) params.set("title", title)
+    if (text) params.set("text", text)
+    if (url) params.set("url", url)
+    const query = params.toString()
+    const draftTarget = `${SHARE_TARGET_PATH}${query ? `?${query}` : ""}`
+
+    // Text-only shares keep the original GET draft URL while it stays short;
+    // a long share is stashed like a file share so no giant URL is emitted.
+    if (picked.length === 0 && draftTarget.length <= SHARE_REDIRECT_MAX_LENGTH) {
+      return c.redirect(draftTarget, 303)
     }
 
     const files: StashedShareFile[] = []

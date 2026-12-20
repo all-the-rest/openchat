@@ -184,8 +184,11 @@ for expressed as caps and tests rather than an unbounded surface:
   last path segment, control characters stripped, leading dots removed,
   200-char cap, `shared-file` fallback) so the later chat-file upload never
   rejects a name the share accepted. A fileless share answers
-  `303 /share?title=…&text=…&url=…`; a file share is stashed and answers
-  `303 /share?stash=<token>`. Refusals answer `303 /share?shareError=…`
+  `303 /share?title=…&text=…&url=…` while that URL stays under 8 KiB; a
+  longer text share (or any file share) is stashed and answers
+  `303 /share?stash=<token>`. A malformed multipart body (no boundary,
+  truncated part) is caught and answered like any unreadable share, never as
+  a 500. Refusals answer `303 /share?shareError=…`
   (`too_large`, `too_many`, `busy`, `invalid`) so the app can explain them in
   the owner's language instead of a dead JSON page.
 - **Stash** (`share-target-store.ts`): in-memory, one-time, keyed by a
@@ -210,7 +213,10 @@ for expressed as caps and tests rather than an unbounded surface:
   Unknown, expired and already-claimed tokens all answer
   `404 share_unknown`.
 - **Web handoff**: `SharePage` claims the token once (a ref guard makes the
-  StrictMode double effect a no-op) and forwards the composed draft plus the
+  StrictMode double effect a no-op), scrubs it from the address bar with a
+  synchronous `history.replaceState` before the claim starts (so no
+  same-origin request can leak the bearer token via `Referer`, and a failed
+  claim does not put it back), and forwards the composed draft plus the
   `File` objects to `/` as router state; a failed claim or BFF error code is
   forwarded as an honest banner instead. `LandingPage` holds the files as
   pending chips (`PendingShareFiles`) and keeps them in memory: the send
@@ -227,6 +233,14 @@ for expressed as caps and tests rather than an unbounded surface:
   the claim is not bound to the account that will receive the files (there is
   no identity at share time) — the token itself is the capability; file
   sharing reaches the installed PWA on Chromium/Android only.
+- **Known exposure (reviewed, not redesigned)**: `/share` is the largest
+  unauthenticated body surface in the BFF (22 MiB cap, 8 buffered-body
+  slots), and the stash is a shared resource: anyone who keeps posting new
+  shares evicts older unclaimed ones (oldest first), so a legitimate pending
+  share can be lost before its owner claims it. Both stay bounded (caps,
+  TTL, throttle, slot timeouts) and fail honestly (`shareError=…`, or the
+  claim's 404 "no longer available"); tightening them further is a separate
+  design decision.
 
 ## Composition rule (pinned by unit tests)
 
