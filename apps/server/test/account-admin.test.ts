@@ -123,7 +123,7 @@ describe("admin bootstrap", () => {
 })
 
 describe("header identity preflight", () => {
-  it("refuses a boot with neither a configured nor a bound identity", async () => {
+  it("requires an enabled bound account for a header boot", async () => {
     const dir = await directory()
     const store = createAccountStore({ dir })
     const admin = await bootstrapAdminAccount(store, {
@@ -134,10 +134,18 @@ describe("header identity preflight", () => {
     })
     expect(() => requireUsableHeaderIdentity(store, "")).toThrow(/nobody could sign in/)
     expect(() => requireUsableHeaderIdentity(store, "  ")).toThrow(/nobody could sign in/)
-    // A configured id is enough even before the bind, ...
+    // A configured id must actually belong to an enabled account; the bind
+    // step runs first in the real boot.
+    expect(() => requireUsableHeaderIdentity(store, "uid-owner")).toThrow(/enabled account/)
+    bindAdminExternalId(store, { externalId: "uid-owner", adminEmail: "owner@localhost" })
     expect(() => requireUsableHeaderIdentity(store, "uid-owner")).not.toThrow()
-    // ... and so is an account that is already bound.
-    store.setExternalId(admin?.id ?? "", "uid-bound")
+
+    // A bound but DISABLED account cannot authenticate (findIdentityAccount
+    // rejects it), so it must not satisfy the preflight either.
+    store.disable(admin?.id ?? "")
+    expect(() => requireUsableHeaderIdentity(store, "")).toThrow(/nobody could sign in/)
+    expect(() => requireUsableHeaderIdentity(store, "uid-owner")).toThrow(/enabled account/)
+    store.enable(admin?.id ?? "")
     expect(() => requireUsableHeaderIdentity(store, "")).not.toThrow()
   })
 })

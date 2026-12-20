@@ -147,7 +147,7 @@ bridge is independent of that browser hop.
 | Cross-user event leakage | Per-session stream connection once Hans supports multiple streams (hans#109; spike first) |
 | Replayed Hans assertion | Private network and header stripping; no assertion leaves the host |
 | MCP abuse or sidecar compromise | URL-only sidecars, no stdio, scoped internal tokens, principal enforcement (#97) |
-| Gate outage or bypass | Fail closed; the BFF is reachable only through the gate. `/healthz` is the one documented exemption so the deploy status probe works; `/internal/*` is 404 at the edge |
+| Gate outage or bypass | Fail closed; the BFF is reachable only through the gate. Documented exemptions: `/healthz` (deploy status probe), `/internal/*` (404 at the edge), the public share paths and the anonymous bootstrap reads `/api/auth/me` + `/api/info` |
 | Mixed deployment during rollout or rollback | One documented cutover order; roll back to the previous release image; the BFF fails closed on an unexpected identity mode |
 | Secret leakage | Owner-run seeds, no secrets in argv or logs |
 

@@ -56,7 +56,7 @@ REQUIRED_FILES=(
   deploy/hans/Dockerfile deploy/hans/constraints.txt deploy/hans/requirements.lock
   deploy/remote/compose.yaml deploy/remote/Caddyfile.openchat
   deploy/remote/mount-disks.sh deploy/remote/env-bootstrap.sh
-  deploy/remote/env-value.sh deploy/remote/caddy.sh
+  deploy/remote/env-value.sh deploy/remote/caddy.sh deploy/remote/render-caddy.sh
   deploy/remote/backup.sh deploy/remote/status.sh
   deploy/hans/seed-hans-mcp.py
   deploy/remote/openchat-disks.service deploy/remote/openchat-guard.sh
@@ -361,6 +361,10 @@ build_images() {
   remote_compose build $services
 }
 
+# The gate follows the stack's AUTH_MODE: header keeps it, anything else
+# (session/basic, the BFF default) renders it out so the app's own password
+# form is not hidden behind the gate. install_caddy then installs that file
+# as-is - never `--no-gate` on top, the markers are already gone.
 render_release() {
   step "render $RELEASE"
   local compose_file="$RELEASE/compose.yaml"
@@ -373,7 +377,7 @@ $(quote_cmd env "OPENCHAT_TAG=$TAG" COMPOSE_PROFILES=hans docker compose \
   --file "$SRC/deploy/remote/compose.yaml" \
   config --no-interpolate) > $(shquote "$compose_file"); \
 chmod 600 $(shquote "$compose_file"); \
-sed $(shquote "s/__OPENCHAT_DOMAIN__/$DOMAIN/g") $(shquote "$SRC/deploy/remote/Caddyfile.openchat") > $(shquote "$RELEASE/caddy.openchat"); \
+$(quote_cmd bash "$SRC/deploy/remote/render-caddy.sh" --fragment "$SRC/deploy/remote/Caddyfile.openchat" --domain "$DOMAIN" --env-file "$STACK_DIR/.env") > $(shquote "$RELEASE/caddy.openchat"); \
 chmod 644 $(shquote "$RELEASE/caddy.openchat"); \
 printf '%s\n' $(shquote "$TAG") > $(shquote "$RELEASE/tag"); chmod 644 $(shquote "$RELEASE/tag")"
   remote "$render"

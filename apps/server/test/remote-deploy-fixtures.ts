@@ -11,6 +11,7 @@ import { join, resolve } from "node:path"
 export const ROOT = resolve(import.meta.dirname, "..", "..", "..")
 export const DEPLOY = join(ROOT, "deploy", "remote", "deploy.sh")
 export const CADDY_SH = join(ROOT, "deploy", "remote", "caddy.sh")
+export const RENDER_SH = join(ROOT, "deploy", "remote", "render-caddy.sh")
 export const DISKS = join(ROOT, "deploy", "remote", "mount-disks.sh")
 
 const created: string[] = []

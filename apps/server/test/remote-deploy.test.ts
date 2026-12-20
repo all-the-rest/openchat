@@ -238,6 +238,8 @@ describe("deploy script", { timeout: 60_000 }, () => {
     expect(DEPLOY).toContain('seed_command="export ARTIFACT_MCP_TOKEN=')
     expect(result.stdout).toContain("dry run: nothing was synced")
     expect(result.stdout).not.toContain("OPENCHAT_PASSWORD_HASH=")
+    // The fragment is rendered from the stack .env, never always-gated.
+    expect(result.stdout).toContain("render-caddy.sh")
   })
 
   it("refuses a secret as an argument", () => {

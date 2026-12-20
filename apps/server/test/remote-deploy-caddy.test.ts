@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
-import { CADDY_SH, cleanupTemp, run, stub, temp } from "./remote-deploy-fixtures"
+import { CADDY_SH, RENDER_SH, ROOT, cleanupTemp, run, stub, temp } from "./remote-deploy-fixtures"
 
 /**
  * Findings 3 and 7: `caddy.sh` must validate a staged fragment + candidate
@@ -91,6 +91,54 @@ function install(test: Fixture, name = "fragment"): string {
 }
 
 afterEach(cleanupTemp)
+
+describe("render-caddy.sh follows AUTH_MODE", () => {
+  const FRAGMENT = join(ROOT, "deploy", "remote", "Caddyfile.openchat")
+
+  function render(env: string): ReturnType<typeof run> {
+    const dir = temp("openchat-render-")
+    const file = join(dir, ".env")
+    writeFileSync(file, env)
+    return run(RENDER_SH, [
+      "--fragment",
+      FRAGMENT,
+      "--domain",
+      "example.test",
+      "--env-file",
+      file,
+    ])
+  }
+
+  it("keeps the gate for header mode", () => {
+    const result = render("AUTH_MODE=header\n")
+    expect(result.status, result.stderr).toBe(0)
+    expect(result.stdout).toContain("forward_auth @gate_exempt authentik:9000")
+    expect(result.stdout).toContain("request_header -X-Authentik-Uid")
+    expect(result.stdout).toContain("chat.example.test")
+    expect(result.stdout).toContain("artifacts.example.test")
+    expect(result.stdout).not.toContain("__OPENCHAT_DOMAIN__")
+  })
+
+  it("renders the gate out for session, basic and an absent mode", () => {
+    for (const env of ["AUTH_MODE=session\n", "AUTH_MODE=basic\n", "OPENCHAT_PASSWORD=x\n"]) {
+      const result = render(env)
+      expect(result.status, result.stderr).toBe(0)
+      expect(result.stdout).not.toMatch(/^\s*forward_auth\b/m)
+      expect(result.stdout).not.toMatch(/^\s*request_header\b/m)
+      expect(result.stdout).toContain("handle /api/events*")
+      expect(result.stdout).toContain("artifacts.example.test")
+    }
+  })
+
+  it("refuses to strip a fragment without the gate markers", () => {
+    const dir = temp("openchat-render-")
+    const fragment = join(dir, "fragment")
+    writeFileSync(fragment, "chat.example.test {\n\trespond ok\n}\n")
+    const result = run(RENDER_SH, ["--fragment", fragment, "--domain", "example.test"])
+    expect(result.status).not.toBe(0)
+    expect(result.stderr).toContain("openchat-gate markers")
+  })
+})
 
 describe("caddy.sh stages before it moves", { timeout: 30_000 }, () => {
   it("installs, validates the staged pair, keeps a backup and prints its path", () => {

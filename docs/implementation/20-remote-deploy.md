@@ -119,13 +119,28 @@ Cutover order:
    `.env` and restart `bff`. The password form disappears and sign-out goes to
    the IdP end-session URL.
 
-Rollback is the reverse and keeps the artifact origin: reinstall the rendered
-fragment with `caddy.sh --install --fragment … --no-gate` (the marked gate block
-is dropped, both site blocks stay), set `AUTH_MODE=session`, restart `bff`; the
-password form and cookie return with no data migration. `caddy.sh --remove` is
-not the rollback: it removes the whole fragment. `code.`/`artifacts.` are
+Rollback keeps the artifact origin and follows one safe order. **Never remove
+the gate while `AUTH_MODE=header`**: the BFF would still trust the identity
+header from the direct peer, but the strips that delete forged values would be
+gone - an impersonation window for anyone who can reach the BFF.
+
+1. Set `AUTH_MODE=session` in the host `.env` (keep the password/session
+   values) and restart `bff`.
+2. Verify the session login works through the gate. A double login (Authentik,
+   then the app form) is expected and acceptable here.
+3. Only then reinstall the rendered fragment with
+   `caddy.sh --install --fragment … --no-gate` (the marked gate block is
+   dropped, both site blocks stay).
+
+The password form and cookie return with no data migration. `caddy.sh --remove`
+is not the rollback: it removes the whole fragment. `code.`/`artifacts.` are
 untouched in both directions. The stage-validate-move-reload property of
-`caddy.sh` is pinned by tests and must stay intact.
+`caddy.sh` is pinned by tests and must stay intact. A later `deploy.sh` renders
+the gate-less fragment on its own while `.env` is not `AUTH_MODE=header`:
+`deploy/remote/render-caddy.sh` reads `AUTH_MODE` from the stack `.env` and
+drops the marked gate block for session/basic/absent (the BFF default is
+session), so a deploy cannot silently re-hide the password form behind the
+gate. Header mode keeps it.
 - **Secrets are generated, never carried over.** `env-bootstrap.sh` writes a
   0600 `.env` once with `HANS_ADMIN_PASSWORD`, `HANS_PASSWORD`, three
   `*_MCP_TOKEN`, `DOCUMENTS_INTERNAL_TOKEN`, the BFF internal tokens and the

@@ -265,10 +265,15 @@ confirms the container set, restart counts, disk and RAM afterwards.
 
 ### Rollback
 
-In header mode the gate sits in front of the app, so remove it first (or
-together with the app rollback): otherwise the session form of the rollback
-release stays behind Authentik. This keeps both site blocks, including the
-artifact origin:
+In header mode the gate sits in front of the app, so order matters. **Never
+remove the gate while `AUTH_MODE=header`**: the BFF still trusts the identity
+header from the direct peer, and without the gate's strips a forged
+`X-Authentik-Uid` would be accepted. Safe sequence:
+
+1. Set `AUTH_MODE=session` in the stack `.env` and restart `bff`.
+2. Verify the password login works through the gate (double login is fine).
+3. Then remove only the gate, keeping both site blocks, including the artifact
+   origin:
 
 ```bash
 ssh root@reisinger.pictures
@@ -280,7 +285,9 @@ bash "src/$cur/deploy/remote/caddy.sh" --install \
   --fragment /tmp/openchat.caddy --no-gate
 ```
 
-`caddy.sh --remove` is not the rollback: it also removes the artifact site.
+`caddy.sh --remove` is not the rollback: it also removes the artifact site. A
+later `deploy.sh` renders the gate-less fragment by itself while `.env` is not
+`AUTH_MODE=header`.
 
 Fast path, no rebuild: point `swap.sh` at the release `previous` names, with the
 tag that release recorded.

@@ -80,10 +80,15 @@ chat.__OPENCHAT_DOMAIN__ {
 		# /api/share/* and requires auth for every other method, so the whole
 		# path prefix is exempt here rather than a method-scoped matcher (a
 		# named-matcher reference inside `not` does not adapt).
+		# `/api/auth/me` and `/api/info` are the anonymous page's bootstrap
+		# reads: /me answers a JSON 401 without identity (the SPA handles it)
+		# and /info is public configuration. Gated, the outpost would answer
+		# 302 and fetch would receive HTML, so the share page would land on
+		# BootError. The BFF still authenticates both normally.
 		# Only the stable hashed uid keys an account; name/email are copied
 		# but no UI reads them and they are never identity for the BFF.
 		@gate_exempt {
-			not path /healthz /internal/* /shared/* /api/share/*
+			not path /healthz /internal/* /shared/* /api/share/* /api/auth/me /api/info
 		}
 		forward_auth @gate_exempt authentik:9000 {
 			uri /outpost.goauthentik.io/auth/caddy

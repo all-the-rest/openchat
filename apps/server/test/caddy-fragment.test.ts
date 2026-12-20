@@ -98,7 +98,7 @@ describe("Caddy fragment", () => {
     expect(chat.match(/^\s*forward_auth\b/gm)).toHaveLength(1)
     expect(chat).toContain("forward_auth @gate_exempt authentik:9000")
     expect(chat).toContain("uri /outpost.goauthentik.io/auth/caddy")
-    expect(chat).toContain("not path /healthz /internal/* /shared/* /api/share/*")
+    expect(chat).toContain("not path /healthz /internal/* /shared/* /api/share/* /api/auth/me /api/info")
 
     const copied = nested(chat, "copy_headers {")
     for (const header of ["X-Authentik-Uid", "X-Authentik-Username", "X-Authentik-Email"]) {
@@ -155,7 +155,7 @@ describe("Caddy fragment", () => {
     expect(CADDY).toContain("X-Frame-Options \"DENY\"")
   })
 
-  it("keeps the public share paths outside the gate", () => {
+  it("keeps the public share and bootstrap paths outside the gate", () => {
     const route = nested(site("chat"), "route {")
     const exempt = nested(route, "@gate_exempt {")
     // `/shared/<token>` and `/api/share/<token>` are bearer-token reads, not
@@ -165,6 +165,15 @@ describe("Caddy fragment", () => {
     expect(exempt).toContain("/api/share/*")
     expect(exempt).toContain("/healthz")
     expect(exempt).toContain("/internal/*")
+    // The anonymous share page boots AuthProvider (`/api/auth/me`, a JSON 401
+    // the SPA handles) and SurfaceProvider (`/api/info`): gated, the outpost's
+    // 302 HTML would turn both into BootError. Exactly these two endpoints.
+    const paths = exempt.match(/not path ([^\n]+)/)?.[1]?.trim().split(/\s+/) ?? []
+    expect(paths.filter((path) => path.startsWith("/api/"))).toEqual([
+      "/api/share/*",
+      "/api/auth/me",
+      "/api/info",
+    ])
     // A named-matcher reference inside `not` does not adapt; keep it inline.
     expect(exempt).not.toContain("not @")
     // The matcher precedes the gate it scopes, in the same route.

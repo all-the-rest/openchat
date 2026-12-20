@@ -106,6 +106,14 @@ headers; the BFF reads only `AUTH_IDENTITY_HEADER` (default
 Authentik sub that is on the wire. Username and email are display metadata;
 they never key an account.
 
+The gate covers the whole chat origin except `/healthz` (deploy probe),
+`/internal/*` (refused with 404 at the edge), the public share paths and the
+anonymous bootstrap reads `/api/auth/me` + `/api/info`. The share page mounts
+no chat providers, so `/api/sessions` and `/api/events` are never requested
+there; without the bootstrap exemptions the outpost's 302 would hand the SPA
+HTML instead of JSON and the share page would show BootError. Both endpoints
+still authenticate normally inside the BFF.
+
 The value is trimmed and bounded (256 bytes, no control bytes or commas) and
 looked up by `AccountUser.externalId`. A missing value, an untrusted peer, a
 disabled account or an unmapped identity all answer the same stable 401 code
@@ -134,22 +142,29 @@ provisioning.
 ### Rollback
 
 Keep `OPENCHAT_PASSWORD` (or its hash), `SESSION_SECRET` and `COOKIE_SECURE` in
-the host `.env` even while header mode runs. The exact sequence:
+the host `.env` even while header mode runs. Order matters: **never remove the
+gate while `AUTH_MODE=header`**. The BFF would keep trusting `X-Authentik-Uid`
+from the direct peer while the strips that delete forged headers are gone, so
+anyone who can reach the BFF could impersonate the owner. The safe sequence:
 
-1. Reinstall the fragment without the gate (staged validate + reload; both site
-   blocks and every handler stay, only the marked `forward_auth` and the
-   identity strips go):
+1. Set `AUTH_MODE=session` in the host `.env` and restart `bff`, keeping every
+   password/session value. The BFF now ignores the identity header, so the gate
+   in front of it is harmless; a double login (Authentik, then the app's
+   password form) is expected and acceptable.
+2. Verify that the session login works **through the gate**.
+3. Only then reinstall the fragment without the gate (staged validate + reload;
+   both site blocks and every handler stay, only the marked `forward_auth` and
+   the identity strips go):
 
    ```bash
    sed "s/__OPENCHAT_DOMAIN__/$DOMAIN/g" deploy/remote/Caddyfile.openchat > /tmp/openchat.caddy
    bash deploy/remote/caddy.sh --install --fragment /tmp/openchat.caddy --no-gate
    ```
 
-2. Set `AUTH_MODE=session` in the host `.env` and restart `bff`.
-
 The password form and the app cookie return; `artifacts.` was never gated.
 `caddy.sh --remove` is **not** the rollback: it removes the whole fragment,
-including the artifact origin. See
+including the artifact origin. A later `deploy.sh` renders the gate-less
+fragment by itself while `.env` says `AUTH_MODE=session`. See
 [`20-remote-deploy.md`](20-remote-deploy.md) for the cutover order.
 
 ## The edge is a gate, not the second login

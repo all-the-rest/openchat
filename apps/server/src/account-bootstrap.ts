@@ -67,18 +67,27 @@ export async function bootstrapAdminAccount(
 /**
  * Header mode is unreachable when no identity maps to an account: the
  * Authentik gate authenticates the browser, but the BFF has no `externalId`
- * to look up. A configured id (the bind above) or any already-bound account
- * satisfies this; a hand-edited `.env` that lost the id must stop the boot
- * instead of starting a deployment nobody can sign in to.
+ * to look up. Only an ENABLED bound account counts - `findIdentityAccount`
+ * rejects a disabled one, so accepting it here would boot a deployment nobody
+ * can sign in to. With a configured id, that id must belong to an enabled
+ * account (the bind above runs first); without one, any enabled bound account
+ * is enough.
  */
 export function requireUsableHeaderIdentity(
   store: AccountStore,
   configuredExternalId: string,
 ): void {
-  if (configuredExternalId.trim()) return
-  if (store.users().some((user) => user.externalId)) return
+  const configured = configuredExternalId.trim()
+  const enabled = store.users().filter((user) => !user.disabledAt && user.externalId)
+  if (configured) {
+    if (enabled.some((user) => user.externalId === configured)) return
+    throw new Error(
+      "AUTH_MODE=header: OPENCHAT_ADMIN_EXTERNAL_ID is not bound to an enabled account: nobody could sign in",
+    )
+  }
+  if (enabled.length > 0) return
   throw new Error(
-    "AUTH_MODE=header needs OPENCHAT_ADMIN_EXTERNAL_ID (or an account already bound to an externalId): nobody could sign in",
+    "AUTH_MODE=header needs OPENCHAT_ADMIN_EXTERNAL_ID (or an enabled account already bound to an externalId): nobody could sign in",
   )
 }
 
