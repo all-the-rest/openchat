@@ -26,6 +26,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - a11y polish for the login pending state and connection notices (#186)
 - `/goal` is refused with a translated hint instead of setting an invisible backend goal (#194)
 - the E2E upload tests expect the attachment preview, not the protocol block
+- adopt Hans v0.16.0 with no configuration change; provider identity and structured upstream error codes close (#145, #146, #147)
 
 ## [3.0.0] - 2026-12-20
 

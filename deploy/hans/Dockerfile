@@ -25,7 +25,7 @@
 # Debian dependencies) are not pinned, and the base image is a tag, not a
 # digest.
 
-ARG HANS_BASE_IMAGE=ghcr.io/all-the-rest/hans:0.15.0@sha256:540dca7ad323a5f740c022cf57ce691dfaf90d7534ceaa282e26ceedcce3db5b
+ARG HANS_BASE_IMAGE=ghcr.io/all-the-rest/hans:0.16.0@sha256:d895e44f96a7eeb1b0fafae629722444cdcd5d476894749fcc027ec4b1ba2ce9
 FROM ${HANS_BASE_IMAGE}
 
 # python3 + pip from the base image's own Debian release (bookworm), and
