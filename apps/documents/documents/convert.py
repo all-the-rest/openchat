@@ -28,6 +28,22 @@ def _checked(result: bytes) -> bytes:
     return bytes(result)
 
 
+def _child_environment(workdir: str) -> dict[str, str]:
+    """An allowlist for LibreOffice, never the service's own environment.
+
+    `DOCUMENTS_TOKEN` lives in this process; soffice and anything it spawns must
+    not inherit it. The pattern is packages/python-tool/src/runner.ts
+    (`childEnvironment`): only what the tool needs to run.
+    """
+    return {
+        "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
+        "HOME": workdir,
+        "TMPDIR": workdir,
+        "LANG": "C.UTF-8",
+        "LC_ALL": "C.UTF-8",
+    }
+
+
 def docx_to_pdf(
     data: bytes,
     workdir: str,
@@ -48,10 +64,7 @@ def docx_to_pdf(
     with open(source, "wb") as handle:
         handle.write(data)
 
-    environment = os.environ.copy()
-    environment["HOME"] = workdir
-    environment["TMPDIR"] = workdir
-    environment["LANG"] = "C.UTF-8"
+    environment = _child_environment(workdir)
     profile = "file://" + os.path.join(workdir, "lo-profile")
     command = [
         "soffice",

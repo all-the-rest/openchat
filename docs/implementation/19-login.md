@@ -99,20 +99,23 @@ loudly instead of silently accepting no login.
 
 With `AUTH_MODE=header` there is no password form anywhere. Caddy's
 `forward_auth` gate on the chat origin runs Authentik first and copies three
-headers; the BFF reads only `AUTH_IDENTITY_HEADER` (default
-`x-authentik-uid`) and only when the DIRECT socket peer is inside
-`AUTH_HEADER_TRUSTED_PROXY`. `X-Forwarded-For` is never used to decide identity.
+headers; the BFF reads only `AUTH_IDENTITY_HEADER`, which header mode accepts
+only as `x-authentik-uid` (the name Caddy strips and copies; any other would be
+client-supplied), and only when the DIRECT socket peer is exactly
+`AUTH_HEADER_TRUSTED_PROXY` - a single host address (`/32` or `/128`), because
+only Caddy's direct address is legitimate. `X-Forwarded-For` is never used to
+decide identity.
 `X-Authentik-Uid` is a **stable hashed identifier** — the closest thing to the
 Authentik sub that is on the wire. Username and email are display metadata;
 they never key an account.
 
 The gate covers the whole chat origin except `/healthz` (deploy probe),
 `/internal/*` (refused with 404 at the edge), the public share paths and the
-anonymous bootstrap reads `/api/auth/me` + `/api/info`. The share page mounts
-no chat providers, so `/api/sessions` and `/api/events` are never requested
-there; without the bootstrap exemptions the outpost's 302 would hand the SPA
-HTML instead of JSON and the share page would show BootError. Both endpoints
-still authenticate normally inside the BFF.
+static shell (`/assets/*`, `/sw.js`, `/manifest.webmanifest`, `/icons/*`).
+`/api/auth/me` stays gated - forward_auth must copy the identity header for it
+- and the SPA skips the `/me` bootstrap on `/shared/*` instead, rendering the
+share route signed out. `/api/info`, `/api/sessions` and `/api/events` stay
+gated too: the share route mounts none of their providers.
 
 The value is trimmed and bounded (256 bytes, no control bytes or commas) and
 looked up by `AccountUser.externalId`. A missing value, an untrusted peer, a

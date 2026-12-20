@@ -166,7 +166,7 @@ describe("release workflow", () => {
     expect(text).toContain("platforms: linux/amd64,linux/arm64")
     expect(text).toContain("provenance: true")
     expect(text).toContain("sbom: true")
-    expect(text).toContain("docker/setup-buildx-action@v3")
+    expect(text).toMatch(/docker\/setup-buildx-action@[0-9a-f]{40}\b/)
   })
 
   it("lists every compose build file and no file that does not exist", () => {
@@ -231,6 +231,16 @@ describe("release workflow", () => {
     const release = text.slice(text.indexOf("github-release:"))
     expect(release).toContain("if: github.ref_type == 'tag'")
     expect(release).toContain("startsWith(github.ref, 'refs/tags/v')")
+  })
+
+  it("pins every action to a full commit SHA", () => {
+    // Mutable major tags on a job with package/release write tokens are a
+    // supply-chain hole; a full SHA is immutable (same rule as the ratchet pin).
+    const refs = [...workflow().matchAll(/uses: (\S+)/g)].map((match) => match[1] ?? "")
+    expect(refs.length).toBeGreaterThanOrEqual(5)
+    for (const ref of refs) {
+      expect(ref, `${ref} must be pinned to a commit SHA`).toMatch(/@[0-9a-f]{40}$/)
+    }
   })
 
   it("creates the GitHub release from the changelog section", () => {

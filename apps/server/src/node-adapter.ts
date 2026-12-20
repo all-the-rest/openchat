@@ -9,7 +9,7 @@ import { GOOGLE_CALLBACK_PATH, INVITE_ACCEPT_PATH, LOGIN_PATH, checkAuthenticati
 import { serveModelFile } from "./models"
 import { pumpResponseBody } from "./pump"
 import { isPublicSharePath } from "./share-routes"
-import { serveStatic } from "./static"
+import { frameOrigins, serveStatic } from "./static"
 import type { FixedWindowThrottle } from "./throttle"
 import { TRANSCRIBE_PATH } from "./transcribe"
 
@@ -215,8 +215,9 @@ export function createNodeRequestHandler(
     }
 
     if (config.WEB_DIST_DIR) {
+      const frames = frameOrigins(config.ARTIFACT_HOST_URL, config.CODE_HOST_ORIGIN)
       const staticResponse = await serveStatic(
-        { distDir: config.WEB_DIST_DIR },
+        { distDir: config.WEB_DIST_DIR, frameOrigins: frames },
         new Request(url, { method, headers }),
       )
       if (staticResponse) {

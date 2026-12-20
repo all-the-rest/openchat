@@ -18,6 +18,9 @@
 # `--no-gate` installs the same fragment with the marked gate block removed
 # (forward_auth plus the forged-header strips), for the rollback from header
 # mode to the app's own login form. The artifact origin and every handler stay.
+# With `--env-file` it refuses when that file still selects AUTH_MODE=header:
+# removing the gate while the BFF trusts the identity header would let anyone
+# forge it. Roll back the BFF to session mode first (docs/implementation/19-login.md).
 #
 # The first install keeps the original host Caddyfile as
 # /etc/caddy/Caddyfile.openchat.bak and prints that path; later runs leave an
@@ -32,8 +35,10 @@
 set -euo pipefail
 
 PROG=$(basename "$0")
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
 CONTAINER=caddy
 FRAGMENT=""
+ENV_FILE=""
 REMOVE=0
 NO_GATE=0
 DRY_RUN=0
@@ -57,6 +62,7 @@ Options:
   --no-gate          install the fragment without its OpenChat gate
                      (forward_auth + identity strips), for a rollback to the
                      app's own login form; the artifact origin is untouched
+  --env-file FILE    stack .env; with --no-gate it refuses while AUTH_MODE=header
   --remove           remove the import line and the fragment
   --dry-run          print the plan; change nothing
   --help
@@ -87,6 +93,7 @@ parse_args() {
     case "$1" in
       --container) [ "$#" -ge 2 ] || die "$1 needs a value"; CONTAINER=$2; shift 2 ;;
       --fragment) [ "$#" -ge 2 ] || die "$1 needs a value"; FRAGMENT=$2; shift 2 ;;
+      --env-file) [ "$#" -ge 2 ] || die "$1 needs a value"; ENV_FILE=$2; shift 2 ;;
       --no-gate) NO_GATE=1; shift ;;
       --install) REMOVE=0; shift ;;
       --remove) REMOVE=1; shift ;;
@@ -106,7 +113,18 @@ parse_args() {
     grep -q '# openchat-gate:begin' "$FRAGMENT" &&
       grep -q '# openchat-gate:end' "$FRAGMENT" ||
       die "--no-gate needs a fragment with the openchat-gate markers: $FRAGMENT"
+    if stack_runs_header; then
+      die "--no-gate would remove the gate while $ENV_FILE selects AUTH_MODE=header; roll the BFF back to session mode and restart it first (docs/implementation/19-login.md)"
+    fi
   fi
+}
+
+# Best effort: the env file is optional and the shared parser may not sit beside
+# an installed copy. Unreadable input never blocks an explicit rollback.
+stack_runs_header() {
+  [ -n "$ENV_FILE" ] && [ -f "$ENV_FILE" ] && [ -f "$HERE/auth-mode.sh" ] || return 1
+  . "$HERE/auth-mode.sh"
+  [ "$(effective_auth_mode "$ENV_FILE")" = header ]
 }
 
 container_running() {

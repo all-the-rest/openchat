@@ -22,6 +22,9 @@ references
 .env.*
 !.env.example
 deploy/env.example
+# Operator-generated Google credentials (docs/implementation/09-google.md).
+google-refresh-token.json
+client_secret_*.json
 
 docs
 features

@@ -53,6 +53,11 @@ const LOOKS_LIKE_FILE = /\.[A-Za-z0-9]+$/
 export interface WebDistOptions {
   /** Directory holding the Vite build. Injected so tests can use a fixture. */
   distDir: string
+  /**
+   * Origins the app may frame (artifact preview, code surface). Injected as
+   * origins, never as a full URL: a CSP source expression has no path.
+   */
+  frameOrigins?: readonly string[]
 }
 
 /**
@@ -75,6 +80,36 @@ function contentType(path: string): string {
 
 function cacheControl(pathname: string): string {
   return pathname.startsWith(IMMUTABLE_PREFIX) ? IMMUTABLE_CACHE : SHELL_CACHE
+}
+
+const HTML_TYPE = "text/html; charset=utf-8"
+
+/** Keeps only the origin of each configured frame URL: a CSP source has no path. */
+export function frameOrigins(...urls: string[]): string[] {
+  return urls.filter((url) => url.length > 0).map((url) => new URL(url).origin)
+}
+
+/**
+ * The app origin's CSP. Scripts are same-origin files only (index.html has no
+ * inline script), frames are the sandboxed artifact/code origins, and nothing
+ * can be embedded, based or navigated elsewhere. `style-src 'unsafe-inline'`
+ * is required by React style attributes; a nonce does not fit a static build.
+ */
+export function contentSecurityPolicy(frameOrigins: readonly string[] = []): string {
+  return [
+    "default-src 'self'",
+    "script-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data:",
+    "font-src 'self'",
+    "connect-src 'self'",
+    `frame-src ${["'self'", ...frameOrigins].join(" ")}`,
+    "manifest-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join("; ")
 }
 
 /**
@@ -100,13 +135,22 @@ async function readFileOrUndefined(path: string): Promise<Buffer | undefined> {
   }
 }
 
-function buildResponse(pathname: string, file: string, body: Buffer, head: boolean): Response {
+function buildResponse(
+  pathname: string,
+  file: string,
+  body: Buffer,
+  head: boolean,
+  frameOrigins: readonly string[],
+): Response {
+  const type = contentType(file)
   const headers: Record<string, string> = {
-    "content-type": contentType(file),
+    "content-type": type,
     "content-length": String(body.byteLength),
     "cache-control": cacheControl(pathname),
     "x-content-type-options": "nosniff",
   }
+  // Only the HTML shell executes script; a CSP on an asset is noise.
+  if (type === HTML_TYPE) headers["content-security-policy"] = contentSecurityPolicy(frameOrigins)
   return new Response(head ? null : new Uint8Array(body), { status: 200, headers })
 }
 
@@ -148,8 +192,9 @@ export async function serveStatic(
   if (target === undefined) return undefined
 
   const head = request.method === "HEAD"
+  const frames = options.frameOrigins ?? []
   const direct = await readFileOrUndefined(target)
-  if (direct) return buildResponse(pathname, target, direct, head)
+  if (direct) return buildResponse(pathname, target, direct, head, frames)
 
   // A missing file with an extension is a real 404, not an SPA route: an
   // absent `/assets/app.js` must not answer `index.html`.
@@ -157,5 +202,5 @@ export async function serveStatic(
 
   const shell = await readFileOrUndefined(resolve(options.distDir, "index.html"))
   if (!shell) return undefined
-  return buildResponse("/", resolve(options.distDir, "index.html"), shell, head)
+  return buildResponse("/", resolve(options.distDir, "index.html"), shell, head, frames)
 }

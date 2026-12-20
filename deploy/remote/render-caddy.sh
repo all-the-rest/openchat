@@ -2,21 +2,25 @@
 #
 # Render deploy/remote/Caddyfile.openchat for one host (#112).
 #
-# Header mode keeps the Authentik gate. Every other auth mode - including an
-# absent AUTH_MODE, which the BFF reads as session - drops the marked gate
-# block (forward_auth and the forged-header strips): the app's own login form
-# must not hide behind the gate. Both site blocks and every handler stay; the
-# artifact origin was never gated.
+# Header mode keeps the Authentik gate. An unambiguous session/basic mode -
+# including an absent or empty AUTH_MODE, which the BFF reads as session -
+# drops the marked gate block (forward_auth and the forged-header strips): the
+# app's own login form must not hide behind the gate. Any other value keeps
+# the gate (fail closed: a gated login form is recoverable, an ungated header
+# deployment lets anyone forge the identity header). Both site blocks and
+# every handler stay; the artifact origin was never gated.
 #
 # Usage: render-caddy.sh --fragment FILE --domain DOMAIN [--env-file FILE]
 
 set -euo pipefail
 
+HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+. "$HERE/auth-mode.sh"
+
 PROG=$(basename "$0")
 FRAGMENT=""
 DOMAIN=""
 ENV_FILE=""
-AUTH_MODE=session
 
 die() {
   printf '%s: %s\n' "$PROG" "$*" >&2
@@ -39,22 +43,20 @@ done
 
 if [ -n "$ENV_FILE" ]; then
   [ -f "$ENV_FILE" ] || die "env file not found: $ENV_FILE"
-  # Last assignment wins, like the BFF's dotenv read; a hand-quoted value is
-  # accepted too.
-  value=$(sed -n 's/^AUTH_MODE=//p' "$ENV_FILE" | tail -n 1)
-  value=${value%\"}
-  value=${value#\"}
-  value=${value%\'}
-  value=${value#\'}
-  [ -z "$value" ] || AUTH_MODE=$value
 fi
 
-if [ "$AUTH_MODE" = "header" ]; then
-  sed "s/__OPENCHAT_DOMAIN__/$DOMAIN/g" "$FRAGMENT"
-else
-  grep -q '# openchat-gate:begin' "$FRAGMENT" &&
-    grep -q '# openchat-gate:end' "$FRAGMENT" ||
-    die "fragment has no openchat-gate markers; refusing to guess: $FRAGMENT"
-  sed "s/__OPENCHAT_DOMAIN__/$DOMAIN/g" "$FRAGMENT" |
-    sed '/# openchat-gate:begin/,/# openchat-gate:end/d'
-fi
+# Same parser as env-bootstrap.sh, matching the BFF/Compose read. Only an
+# unambiguous session/basic drops the gate; header, unknown values and an
+# unreadable file keep it.
+case "$(effective_auth_mode "${ENV_FILE:-/dev/null}")" in
+  session|basic)
+    grep -q '# openchat-gate:begin' "$FRAGMENT" &&
+      grep -q '# openchat-gate:end' "$FRAGMENT" ||
+      die "fragment has no openchat-gate markers; refusing to guess: $FRAGMENT"
+    sed "s/__OPENCHAT_DOMAIN__/$DOMAIN/g" "$FRAGMENT" |
+      sed '/# openchat-gate:begin/,/# openchat-gate:end/d'
+    ;;
+  *)
+    sed "s/__OPENCHAT_DOMAIN__/$DOMAIN/g" "$FRAGMENT"
+    ;;
+esac

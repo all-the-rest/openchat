@@ -236,10 +236,43 @@ describe("deploy script", { timeout: 60_000 }, () => {
       expect(DEPLOY).toContain(`${key}=\\$(sed -n 's/^${key}=//p'`)
     }
     expect(DEPLOY).toContain('seed_command="export ARTIFACT_MCP_TOKEN=')
+    // --check runs first; the migrating write only happens on drift. An
+    // invalid value is refused before the config is mutated.
+    const seedLine = result.stdout
+      .split("\n")
+      .find((line) => line.includes("Hans config verification failed"))
+    expect(seedLine).toBeDefined()
+    const firstSeed = seedLine!.indexOf("seed-hans-mcp.py")
+    const firstCheck = seedLine!.indexOf("--check", firstSeed)
+    const firstWrite = seedLine!.indexOf("seed-hans-mcp.py", firstSeed + 1)
+    expect(firstCheck).toBeGreaterThan(-1)
+    expect(firstCheck).toBeLessThan(firstWrite)
+    // The seeder cross-checks the trusted proxy against the BFF's address.
+    expect(DEPLOY).toContain("HANS_BFF_IP=\\$(sed -n 's/^HANS_BFF_IP=//p'")
     expect(result.stdout).toContain("dry run: nothing was synced")
     expect(result.stdout).not.toContain("OPENCHAT_PASSWORD_HASH=")
     // The fragment is rendered from the stack .env, never always-gated.
     expect(result.stdout).toContain("render-caddy.sh")
+
+    // Header mode installs the gate BEFORE the swap: a header BFF must never
+    // run behind an ungated edge, and a Caddy failure aborts the deploy before
+    // the BFF changes. The ungated removal runs after it. Both are conditional
+    // on the rendered fragment, so the plan carries the grep, not a decision.
+    const lines = result.stdout.split("\n")
+    const gateInstall = lines.findIndex(
+      (line) => line.includes("caddy.sh") && line.includes("openchat-gate:begin"),
+    )
+    const swap = lines.findIndex((line) => line.includes("swap.sh"))
+    const ungatedInstall = lines.findIndex(
+      (line) => line.includes("caddy.sh") && line.includes("! grep -q '# openchat-gate:begin'"),
+    )
+    expect(gateInstall).toBeGreaterThan(-1)
+    expect(swap).toBeGreaterThan(-1)
+    expect(ungatedInstall).toBeGreaterThan(-1)
+    expect(gateInstall).toBeLessThan(swap)
+    expect(swap).toBeLessThan(ungatedInstall)
+    // The install reads the stack .env so --no-gate can refuse header mode.
+    expect(lines[gateInstall]).toContain("--env-file")
   })
 
   it("refuses a secret as an argument", () => {
@@ -280,6 +313,21 @@ describe("deploy script", { timeout: 60_000 }, () => {
     expect(line?.match(/HANS_ADMIN_PASSWORD=\$\(openssl rand -hex 16\)/g)).toHaveLength(2)
     expect(line).toMatch(/HANS_ADMIN_PASSWORD=\$\(openssl rand -hex 16\) 'env' 'OPENCHAT_TAG=[^\n]* 'stop' 'hans';/)
     expect(line).toMatch(/HANS_ADMIN_PASSWORD=\$\(openssl rand -hex 16\) OPENCHAT_TAG=\$\(cat /)
+  })
+
+  it("keeps operator-generated Google secrets out of the sync and build context", () => {
+    // The consent output and the downloaded client secret are secrets: never
+    // in a release source tree on the host, never in an image.
+    const rsync = DEPLOY.slice(
+      DEPLOY.indexOf("rsync -az --delete"),
+      DEPLOY.indexOf('"$ROOT/" "$HOST:$SRC/"'),
+    )
+    expect(rsync).not.toBe("")
+    const ignore = read(".dockerignore")
+    for (const secret of ["google-refresh-token.json", "client_secret_*.json"]) {
+      expect(rsync).toContain(secret)
+      expect(ignore).toContain(secret)
+    }
   })
 
   it("does not give docker.service a hard dependency on the disk unit", () => {

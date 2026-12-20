@@ -116,8 +116,10 @@ bridge is independent of that browser hop.
    `X-Authentik-Uid`, `-Username` and `-Email` (the latter two are currently
    unread by any UI), and the BFF keys accounts only
    on the uid: username and email are never identity. The
-   BFF also requires the DIRECT socket peer to be inside
-   `AUTH_HEADER_TRUSTED_PROXY` (`X-Forwarded-For` is never consulted for
+   BFF also requires the DIRECT socket peer to be exactly inside
+   `AUTH_HEADER_TRUSTED_PROXY` - one host address (`/32`/`/128`), never a
+   subnet - and accepts only `x-authentik-uid` as the identity header, the one
+   name Caddy strips and copies (`X-Forwarded-For` is never consulted for
    identity). A shared Caddy/BFF gate secret remains an open defence-in-depth
    decision.
    Two different `externalId` namespaces exist and must not be conflated: an

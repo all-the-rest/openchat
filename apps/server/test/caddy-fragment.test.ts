@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
+import { contentSecurityPolicy } from "../src/static"
 import { ROOT } from "./remote-deploy-fixtures"
 
 /**
@@ -69,6 +70,21 @@ describe("Caddy fragment", () => {
     expect(CADDY.match(/encode zstd gzip/g)).toHaveLength(1)
   })
 
+  it("sends a CSP on chat that matches the BFF's own policy", () => {
+    const chat = site("chat")
+    const csp = /Content-Security-Policy "([^"]+)"/.exec(chat)?.[1]
+    // One policy, two enforcers (the edge and the BFF): identical directives,
+    // so the intersection never narrows the app. Only the artifact origin is
+    // framed - Hans has no code. site.
+    expect(csp).toBe(contentSecurityPolicy(["https://artifacts.__OPENCHAT_DOMAIN__"]))
+    expect(csp).toContain("script-src 'self'")
+    expect(csp).toContain("object-src 'none'")
+    expect(csp).toContain("base-uri 'self'")
+    expect(csp).toContain("frame-src 'self' https://artifacts.__OPENCHAT_DOMAIN__")
+    // The artifact origin serves the framed document; it keeps its own headers.
+    expect(site("artifacts")).not.toContain("Content-Security-Policy")
+  })
+
   it("refuses the internal write route at the edge before it reaches the BFF", () => {
     const chat = site("chat")
     const internal = nested(chat, "handle /internal/* {")
@@ -98,7 +114,9 @@ describe("Caddy fragment", () => {
     expect(chat.match(/^\s*forward_auth\b/gm)).toHaveLength(1)
     expect(chat).toContain("forward_auth @gate_exempt authentik:9000")
     expect(chat).toContain("uri /outpost.goauthentik.io/auth/caddy")
-    expect(chat).toContain("not path /healthz /internal/* /shared/* /api/share/* /api/auth/me /api/info")
+    expect(chat).toContain(
+      "not path /healthz /internal/* /shared/* /api/share/* /assets/* /sw.js /manifest.webmanifest /icons/*",
+    )
 
     const copied = nested(chat, "copy_headers {")
     for (const header of ["X-Authentik-Uid", "X-Authentik-Username", "X-Authentik-Email"]) {
@@ -155,7 +173,7 @@ describe("Caddy fragment", () => {
     expect(CADDY).toContain("X-Frame-Options \"DENY\"")
   })
 
-  it("keeps the public share and bootstrap paths outside the gate", () => {
+  it("keeps the public share paths and static shell outside the gate", () => {
     const route = nested(site("chat"), "route {")
     const exempt = nested(route, "@gate_exempt {")
     // `/shared/<token>` and `/api/share/<token>` are bearer-token reads, not
@@ -165,15 +183,27 @@ describe("Caddy fragment", () => {
     expect(exempt).toContain("/api/share/*")
     expect(exempt).toContain("/healthz")
     expect(exempt).toContain("/internal/*")
-    // The anonymous share page boots AuthProvider (`/api/auth/me`, a JSON 401
-    // the SPA handles) and SurfaceProvider (`/api/info`): gated, the outpost's
-    // 302 HTML would turn both into BootError. Exactly these two endpoints.
+    // The anonymous share page must load the shell: index.html references
+    // /assets/*, /manifest.webmanifest and /icons/*, and the PWA registers
+    // /sw.js. All are public build outputs of apps/web/dist (no user data).
     const paths = exempt.match(/not path ([^\n]+)/)?.[1]?.trim().split(/\s+/) ?? []
-    expect(paths.filter((path) => path.startsWith("/api/"))).toEqual([
-      "/api/share/*",
-      "/api/auth/me",
-      "/api/info",
-    ])
+    expect([...paths].sort()).toEqual(
+      [
+        "/healthz",
+        "/internal/*",
+        "/shared/*",
+        "/api/share/*",
+        "/assets/*",
+        "/sw.js",
+        "/manifest.webmanifest",
+        "/icons/*",
+      ].sort(),
+    )
+    // `/api/auth/me` must stay gated: forward_auth copies the identity header
+    // for it, and the SPA skips /me on /shared/* instead. `/api/info` is never
+    // called on that route (SurfaceProvider lives in the protected shell).
+    expect(paths).not.toContain("/api/auth/me")
+    expect(paths).not.toContain("/api/info")
     // A named-matcher reference inside `not` does not adapt; keep it inline.
     expect(exempt).not.toContain("not @")
     // The matcher precedes the gate it scopes, in the same route.

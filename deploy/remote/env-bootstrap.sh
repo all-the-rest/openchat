@@ -37,6 +37,7 @@ PROG=$(basename "$0")
 # The deploy script runs this file from the synced source tree, so the sibling
 # filter is reachable. If it were piped over stdin, BASH_SOURCE would be empty.
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)
+. "$HERE/auth-mode.sh"
 STACK_DIR=/opt/stacks/openchat
 # Accepted for compatibility with the rollback driver; deliberately not read.
 PREDECESSOR_ENV=/opt/stacks/dev-vm/.env
@@ -126,7 +127,9 @@ require_header_values() { # caddy_ip
 # An existing .env is never rewritten; in header mode it must still be usable.
 verify_existing_env() { # file caddy_ip
   local file=$1 caddy_ip=$2 mode id proxy
-  mode=$(env_value AUTH_MODE "$file")
+  # Same normalization as the Caddy renderer: `header `, `header # x`, a quoted
+  # value or CRLF are still header mode and must not skip verification.
+  mode=$(effective_auth_mode "$file")
   [ "$mode" = header ] || return 0 # session/basic rollback stays usable as-is
   [ -n "$caddy_ip" ] || die "AUTH_MODE=header: cannot resolve $CADDY_CONTAINER's webnet IP (docker inspect); refusing to guess AUTH_HEADER_TRUSTED_PROXY"
   id=$(env_value OPENCHAT_ADMIN_EXTERNAL_ID "$file")

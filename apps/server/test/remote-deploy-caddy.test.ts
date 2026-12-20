@@ -90,6 +90,31 @@ function install(test: Fixture, name = "fragment"): string {
   return fragment
 }
 
+/** A fragment carrying the marked gate block, as the renderer emits it. */
+function gatedFragment(test: Fixture, name = "gated"): string {
+  const fragment = join(test.root, name)
+  writeFileSync(
+    fragment,
+    [
+      "chat.example.test {",
+      "\troute {",
+      "\t\t# openchat-gate:begin",
+      "\t\trequest_header -X-Authentik-Uid",
+      "\t\tforward_auth @gate_exempt authentik:9000 {",
+      "\t\t\turi /outpost.goauthentik.io/auth/caddy",
+      "\t\t}",
+      "\t\t# openchat-gate:end",
+      "\t\thandle {",
+      "\t\t\trespond ok",
+      "\t\t}",
+      "\t}",
+      "}",
+      "",
+    ].join("\n"),
+  )
+  return fragment
+}
+
 afterEach(cleanupTemp)
 
 describe("render-caddy.sh follows AUTH_MODE", () => {
@@ -127,6 +152,32 @@ describe("render-caddy.sh follows AUTH_MODE", () => {
       expect(result.stdout).not.toMatch(/^\s*request_header\b/m)
       expect(result.stdout).toContain("handle /api/events*")
       expect(result.stdout).toContain("artifacts.example.test")
+    }
+  })
+
+  it("normalizes AUTH_MODE exactly like the BFF and Compose before deciding", () => {
+    // [env line(s), gate kept?]. The BFF trims (env-parse read()), Compose drops
+    // an inline comment after whitespace and CRLF; an empty/absent value is the
+    // BFF's session default. Unknown values keep the gate (fail closed).
+    const cases: Array<[string, boolean]> = [
+      ["AUTH_MODE=header\n", true],
+      ["AUTH_MODE=header \n", true],
+      ["AUTH_MODE=header # x\n", true],
+      ["AUTH_MODE=header\r\n", true],
+      ['AUTH_MODE="header"\n', true],
+      ["AUTH_MODE=header\nAUTH_MODE=session\n", false], // last assignment wins
+      ["AUTH_MODE=foo\n", true], // unknown: the BFF refuses to boot; keep the gate
+      ["AUTH_MODE=session\n", false],
+      ["AUTH_MODE=session # x\n", false],
+      ["AUTH_MODE=basic\n", false],
+      ['AUTH_MODE="session"\n', false],
+      ["AUTH_MODE=\n", false], // BFF default is session
+      ["OPENCHAT_PASSWORD=x\n", false], // absent: BFF default is session
+    ]
+    for (const [env, gated] of cases) {
+      const result = render(env)
+      expect(result.status, `${JSON.stringify(env)}: ${result.stderr}`).toBe(0)
+      expect(/^\s*forward_auth\b/m.test(result.stdout), JSON.stringify(env)).toBe(gated)
     }
   })
 
@@ -254,26 +305,7 @@ describe("caddy.sh stages before it moves", { timeout: 30_000 }, () => {
 
   it("installs without the gate on --no-gate and keeps the handlers", () => {
     const test = fixture()
-    const fragment = join(test.root, "gated")
-    writeFileSync(
-      fragment,
-      [
-        "chat.example.test {",
-        "\troute {",
-        "\t\t# openchat-gate:begin",
-        "\t\trequest_header -X-Authentik-Uid",
-        "\t\tforward_auth @gate_exempt authentik:9000 {",
-        "\t\t\turi /outpost.goauthentik.io/auth/caddy",
-        "\t\t}",
-        "\t\t# openchat-gate:end",
-        "\t\thandle {",
-        "\t\t\trespond ok",
-        "\t\t}",
-        "\t}",
-        "}",
-        "",
-      ].join("\n"),
-    )
+    const fragment = gatedFragment(test)
 
     const result = run(CADDY_SH, ["--fragment", fragment, "--no-gate"], test.env)
     expect(result.status, result.stderr).toBe(0)
@@ -282,6 +314,46 @@ describe("caddy.sh stages before it moves", { timeout: 30_000 }, () => {
     expect(live).not.toContain("request_header")
     expect(live).toContain("handle {")
     expect(live).toContain("respond ok")
+  })
+
+  it("refuses --no-gate while the stack still selects header mode", () => {
+    // Removing the gate while the BFF trusts the identity header would let
+    // anyone forge it; the documented rollback is session first, then no-gate.
+    const test = fixture()
+    const fragment = gatedFragment(test)
+    const env = join(test.root, ".env")
+    writeFileSync(env, "AUTH_MODE=header\n")
+
+    const refused = run(
+      CADDY_SH,
+      ["--fragment", fragment, "--no-gate", "--env-file", env],
+      test.env,
+    )
+    expect(refused.status).not.toBe(0)
+    expect(refused.stderr).toContain("AUTH_MODE=header")
+    expect(refused.stderr).toContain("session")
+    // Refused before anything was staged or moved.
+    expect(existsSync(join(test.etc, "openchat.caddy"))).toBe(false)
+
+    // The same file with an inline comment or CRLF is still header mode.
+    for (const mode of ["header # x\n", "header\r\n"]) {
+      writeFileSync(env, `AUTH_MODE=${mode}`)
+      const sloppy = run(
+        CADDY_SH,
+        ["--fragment", fragment, "--no-gate", "--env-file", env],
+        test.env,
+      )
+      expect(sloppy.status, mode).not.toBe(0)
+      expect(sloppy.stderr, mode).toContain("AUTH_MODE=header")
+    }
+
+    writeFileSync(env, "AUTH_MODE=session\n")
+    const allowed = run(
+      CADDY_SH,
+      ["--fragment", fragment, "--no-gate", "--env-file", env],
+      test.env,
+    )
+    expect(allowed.status, allowed.stderr).toBe(0)
   })
 
   it("refuses --no-gate without markers or together with --remove", () => {

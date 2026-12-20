@@ -14,7 +14,12 @@ import zipfile
 import xml.etree.ElementTree as ET
 
 from .errors import DocumentError
-from .limits import MAX_ZIP_ENTRIES
+from .limits import (
+    MAX_ZIP_ENTRIES,
+    MAX_ZIP_UNCOMPRESSED,
+    ZIP_BOMB_FLOOR,
+    ZIP_BOMB_RATIO,
+)
 
 CONTENT_TYPES = "[Content_Types].xml"
 WORD_MAIN = "application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"
@@ -25,12 +30,33 @@ MACRO_TYPES = frozenset({MACRO_DOC, MACRO_TEMPLATE})
 MACRO_PART = "vbaproject.bin"
 
 
+def _check_entries(archive: zipfile.ZipFile) -> None:
+    """Refuse a bomb from the DECLARED sizes, before any entry is inflated.
+
+    `archive.read` decompresses; a central directory can claim gigabytes for
+    kilobytes, so the per-entry cap, the compression ratio (over a floor, so
+    small entries cannot trip it) and the total are checked first.
+    """
+    total = 0
+    for info in archive.infolist():
+        size = int(info.file_size)
+        compressed = max(int(info.compress_size), 1)
+        if size > MAX_ZIP_UNCOMPRESSED:
+            raise DocumentError("too_large")
+        if size > ZIP_BOMB_FLOOR and size > compressed * ZIP_BOMB_RATIO:
+            raise DocumentError("too_large")
+        total += size
+        if total > MAX_ZIP_UNCOMPRESSED:
+            raise DocumentError("too_large")
+
+
 def _open(data: bytes) -> tuple[list[str], bytes]:
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as archive:
             names = archive.namelist()
             if len(names) > MAX_ZIP_ENTRIES:
                 raise DocumentError("too_large")
+            _check_entries(archive)
             if CONTENT_TYPES not in names:
                 raise DocumentError("invalid_template")
             raw = archive.read(CONTENT_TYPES)
@@ -74,6 +100,7 @@ def normalise(data: bytes) -> bytes:
     output = io.BytesIO()
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as source:
+            _check_entries(source)
             with zipfile.ZipFile(output, "w") as target:
                 for info in source.infolist():
                     payload = source.read(info.filename)

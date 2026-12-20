@@ -42,12 +42,15 @@ ends before the response is sent. Responses carry `Cache-Control: no-store`
 and `Referrer-Policy: no-referrer`.
 
 The edge gate exempts exactly what the anonymous page needs: `/shared/*`, the
-`GET /api/share/*` read, `/api/auth/me` and `/api/info`. `/me` answers a JSON
-401 without identity (the SPA treats that as signed-out instead of an error)
-and `/info` is public configuration; gated, the Authentik outpost would answer
-302 and `fetch` would receive HTML, so the share page would land on BootError.
-The share route mounts no chat providers, so `/api/sessions` and `/api/events`
-are never called there; both stay behind the gate.
+`GET /api/share/*` read, and the static shell (`/assets/*`, `/sw.js`,
+`/manifest.webmanifest`, `/icons/*` - the public build outputs `index.html`
+references; nothing authenticated is served under them). `/api/auth/me` is
+deliberately NOT exempt: `/me` must run through the gate so Caddy copies the
+identity header. Instead the SPA skips the `/me` bootstrap on `/shared/*` and
+renders the route signed out, then reads the share token. `/api/info` is not
+exempt either: `SurfaceProvider` is mounted only in the protected shell, so
+the share route never calls it. `/api/sessions` and `/api/events` likewise
+never run there; all three stay behind the gate.
 
 Expired, revoked, unknown and deleted-chat links all answer
 `404 share_unknown`: a guessed id learns nothing about links that existed.

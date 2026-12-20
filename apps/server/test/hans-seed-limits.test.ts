@@ -99,14 +99,14 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed login limit", { timeout: 60_000
   })
 
   it("does not raise the Basic-auth budget when trusted-header SSO is active", () => {
-    const env = { HANS_SSO_TRUSTED_PROXY: "172.16.0.3/32" }
+    const env = { HANS_SSO_TRUSTED_PROXY: "172.31.0.3/32" }
     for (const limits of [{ loginPerMinute: 10 }, {}]) {
       const file = writeConfig({
         limits,
         sso: {
           mode: "header",
           headers: ["X-OpenChat-User"],
-          trustedProxies: ["172.16.0.3/32"],
+          trustedProxies: ["172.31.0.3/32"],
           allowBasicAuth: false,
           autoCreateUsers: false,
         },

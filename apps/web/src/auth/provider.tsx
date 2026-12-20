@@ -62,6 +62,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const bootstrap = useCallback(async () => {
     const run = ++generation.current
+    // The public share page needs no session, and `/me` runs behind the gate:
+    // an anonymous visitor's call would get the gate's redirect/HTML and land
+    // on BootError. Render the share route signed out instead; every other
+    // path keeps the normal boot.
+    if (window.location.pathname.startsWith("/shared/")) {
+      // Not a sign-out: leave the stored session and last-user alone.
+      setStatus("unauthenticated")
+      return
+    }
     setStatus("loading")
     try {
       const me = await api.me()

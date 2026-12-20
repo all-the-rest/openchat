@@ -36,10 +36,10 @@ function writeConfig(config: unknown): string {
   return file
 }
 
-function seed(args: string[]) {
+function seed(args: string[], env: Record<string, string> = {}) {
   return spawnSync("python3", [SEED, ...args], {
     encoding: "utf8",
-    env: { ...process.env, ...TOKENS },
+    env: { ...process.env, ...TOKENS, ...env },
   })
 }
 
@@ -90,5 +90,42 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed SSO check", { timeout: 60_000 }
     const drift = seed(["--config", file, "--check"])
     expect(drift.status).not.toBe(0)
     expect(drift.stderr).toContain("sso.autoCreateUsers must be false or unset")
+  })
+
+  it("accepts only the BFF's host address as trusted proxy, in both modes", () => {
+    const file = writeConfig({ users: [{ username: "admin", role: "admin" }] })
+    const env = { HANS_SSO_TRUSTED_PROXY: "172.31.0.3/32", HANS_BFF_IP: "172.31.0.3" }
+
+    const seeded = seed(["--config", file], env)
+    expect(seeded.status, seeded.stderr).toBe(0)
+    const config = JSON.parse(readFileSync(file, "utf8")) as SeededConfig
+    expect(config.sso?.trustedProxies).toEqual(["172.31.0.3/32"])
+    expect(seed(["--config", file, "--check"], env).status).toBe(0)
+
+    // A bare IP is a host too, and the override moves the expected address.
+    const moved = { HANS_SSO_TRUSTED_PROXY: "172.31.0.9", HANS_BFF_IP: "172.31.0.9" }
+    expect(seed(["--config", file], moved).status).toBe(0)
+    expect(seed(["--config", file, "--check"], moved).status).toBe(0)
+
+    // A wildcard, a subnet or a foreign address is refused before writing and
+    // reported as drift by --check, even when the config matches the env value.
+    const cases: Array<[string, string]> = [
+      ["0.0.0.0/0", "host address"],
+      ["172.31.0.0/24", "host address"],
+      ["172.31.0.7/32", "does not match HANS_BFF_IP=172.31.0.9"],
+    ]
+    for (const [value, message] of cases) {
+      const before = readFileSync(file, "utf8")
+      const refused = seed(["--config", file], { ...moved, HANS_SSO_TRUSTED_PROXY: value })
+      expect(refused.status, value).not.toBe(0)
+      expect(refused.stderr, value).toContain(message)
+      // Never mutated: the invalid value cannot be written and compared to itself.
+      expect(readFileSync(file, "utf8")).toBe(before)
+
+      const drift = seed(["--config", file, "--check"], { ...moved, HANS_SSO_TRUSTED_PROXY: value })
+      expect(drift.status, value).not.toBe(0)
+      expect(drift.stderr, value).toContain("drift")
+      expect(drift.stderr, value).toContain(message)
+    }
   })
 })

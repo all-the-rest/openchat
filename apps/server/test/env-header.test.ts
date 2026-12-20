@@ -82,6 +82,31 @@ describe("header-mode env", () => {
     }
   })
 
+  it("refuses an identity header or proxy range the gate does not handle", () => {
+    // A header Caddy does not strip would be client-supplied in header mode.
+    for (const value of ["x-auth-user", "x-authentik-username", "x-forwarded-user"]) {
+      expect(() =>
+        loadEnv({ source: { ...HEADER_ENV, AUTH_IDENTITY_HEADER: value } }),
+      ).toThrow(/only x-authentik-uid/)
+    }
+    // Only Caddy's direct address is trusted, never a whole subnet.
+    for (const value of ["172.18.0.0/24", "fd00::/64"]) {
+      expect(() =>
+        loadEnv({ source: { ...HEADER_ENV, AUTH_HEADER_TRUSTED_PROXY: value } }),
+      ).toThrow(/single host address/)
+    }
+    // A bare IP is a host and still boots.
+    const host = loadEnv({ source: { ...HEADER_ENV, AUTH_HEADER_TRUSTED_PROXY: "172.18.0.7" } })
+    expect(host.AUTH_HEADER_TRUSTED_PROXY).toBe("172.18.0.7/32")
+    // Session mode keeps rollback values untouched, even ones header mode refuses.
+    const rollback = makeConfig({
+      AUTH_HEADER_TRUSTED_PROXY: "172.18.0.0/24",
+      AUTH_IDENTITY_HEADER: "x-auth-user",
+    })
+    expect(rollback.AUTH_HEADER_TRUSTED_PROXY).toBe("172.18.0.0/24")
+    expect(rollback.AUTH_IDENTITY_HEADER).toBe("x-auth-user")
+  })
+
   it("boots header mode without a login credential, session secret or secure cookie", () => {
     const warnings: string[] = []
     const config = loadEnv({

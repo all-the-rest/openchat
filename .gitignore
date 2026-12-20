@@ -30,5 +30,7 @@ ui-review/
 # Python bytecode from local doc/python-tool test runs — build artefacts.
 __pycache__/
 *.pyc
-# Consent script output; carries a refresh token.
+# Consent script output; carries a refresh token, and the downloaded
+# Desktop client secret. Never committed, synced or built.
 google-refresh-token.json
+client_secret_*.json

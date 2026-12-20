@@ -10,7 +10,7 @@ Hans and the deploy driver are already shipped.
 |---|---|---|
 | `HANS_SSO_HEADER` | BFF env (host `.env`, renders into compose) | The BFF sends the authenticated principal in this header instead of Basic. A Hans call without a principal context fails closed. Must equal the header seeded into Hans (`X-OpenChat-User`). |
 | `HANS_SSO_TRUSTED_PROXY` | host `.env`, read by `deploy.sh` for the seed check | Hans accepts the header only from this `/32`. The seeder writes `sso.mode=header`, `sso.headers=[X-OpenChat-User]`, `trustedProxies=[<value>]` and `allowBasicAuth=false`. |
-| `HANS_BFF_IP` | host `.env`, read by compose | Static BFF address on `hansedge` (default `172.31.0.3`). Must be the IP inside `HANS_SSO_TRUSTED_PROXY`. |
+| `HANS_BFF_IP` | host `.env`, read by compose and the seeder | Static BFF address on `hansedge` (default `172.31.0.3`). Must be the IP inside `HANS_SSO_TRUSTED_PROXY`: the seeder refuses a wildcard, a subnet or a foreign address, and `--check` reports it as drift. |
 | `HANS_EDGE_SUBNET` | host `.env`, read by compose | Optional override (default `172.31.0.0/24`) only on a Docker network collision. Keep `HANS_BFF_IP` inside it. |
 | `--accounts <file>` | owner-run seeder; `deploy.sh` passes it automatically | One Hans user per OpenChat account (`u_...`), disabled state mirrored from the account. |
 

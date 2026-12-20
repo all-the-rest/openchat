@@ -119,6 +119,13 @@ Cutover order:
    `.env` and restart `bff`. The password form disappears and sign-out goes to
    the IdP end-session URL.
 
+`deploy.sh` follows the same order on its own: in header mode it installs the
+gate **before** the release swap (a header-mode BFF never answers behind an
+ungated edge, and a Caddy failure aborts the deploy before the BFF changes); in
+session/basic mode it removes the gate only after the swapped BFF runs. The
+decision is made on the rendered fragment (`# openchat-gate:begin`), not on a
+second read of `.env`.
+
 Rollback keeps the artifact origin and follows one safe order. **Never remove
 the gate while `AUTH_MODE=header`**: the BFF would still trust the identity
 header from the direct peer, but the strips that delete forged values would be
@@ -130,7 +137,9 @@ gone - an impersonation window for anyone who can reach the BFF.
    then the app form) is expected and acceptable here.
 3. Only then reinstall the rendered fragment with
    `caddy.sh --install --fragment … --no-gate` (the marked gate block is
-   dropped, both site blocks stay).
+   dropped, both site blocks stay). With `--env-file /opt/stacks/openchat/.env`
+   the script refuses `--no-gate` while that file still selects header mode, so
+   this order is enforced and not just written.
 
 The password form and cookie return with no data migration. `caddy.sh --remove`
 is not the rollback: it removes the whole fragment. `code.`/`artifacts.` are
@@ -191,10 +200,11 @@ gate. Header mode keeps it.
    `releases/<utc>/tag` (`0644`) and the Caddy fragment with the
    domain substituted. `--no-interpolate` keeps `${…}` references, so **no
    secret is baked into a release file**.
-9. `deploy/swap.sh` validates and swaps `current`, with rollback.
-10. Install the Caddy fragment and reload. This is deliberately last: a failed
-    deploy never takes the existing sites down and no certificate is requested
-    for a dead upstream.
+9. Install the Caddy fragment and reload: in header mode **before** the swap
+   (a header BFF must never run behind an ungated edge); in session/basic
+   after it, so the gate is only removed once the BFF no longer needs it.
+10. `deploy/swap.sh` validates and swaps `current`, with rollback. A Caddy
+    failure in header mode aborts here, before the BFF changes.
 11. Prune old releases (`prune-releases.sh`, below), then trim the shared build
     cache. Both are non-fatal: the deploy already swapped.
 

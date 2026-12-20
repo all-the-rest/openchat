@@ -91,6 +91,18 @@ describe("env bootstrap", { timeout: 60_000 }, () => {
     expect(emptyId.status).not.toBe(0)
     expect(emptyId.stderr).toContain("OPENCHAT_ADMIN_EXTERNAL_ID is empty")
 
+    // Normalized like the BFF/Compose read: a trailing space, an inline
+    // comment or CRLF is still header mode and must not skip verification.
+    for (const mode of ["header ", "header # x", "header\r"]) {
+      writeFileSync(
+        file,
+        `AUTH_MODE=${mode}\nOPENCHAT_ADMIN_EXTERNAL_ID=\nAUTH_HEADER_TRUSTED_PROXY=172.18.0.7/32\n`,
+      )
+      const sloppy = bash([script, "--stack-dir", stack, "--domain", "example.test"], "", env)
+      expect(sloppy.status, mode).not.toBe(0)
+      expect(sloppy.stderr, mode).toContain("OPENCHAT_ADMIN_EXTERNAL_ID is empty")
+    }
+
     writeFileSync(file, "AUTH_MODE=header\nOPENCHAT_ADMIN_EXTERNAL_ID=uid-owner\nAUTH_HEADER_TRUSTED_PROXY=172.18.0.6/32\n")
     const wrongProxy = bash([script, "--stack-dir", stack, "--domain", "example.test"], "", env)
     expect(wrongProxy.status).not.toBe(0)

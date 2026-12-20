@@ -8,8 +8,10 @@
 # data disk), bootstrap .env once, verify the Hans MCP seed with Hans stopped,
 # build eight images, render the release from THREE compose files
 # (`config --no-interpolate`, no secret in a file), validate and swap, and
-# install the Caddy fragment last: a failed deploy never takes the existing
-# sites down and no certificate is requested for a dead upstream.
+# install the Caddy fragment. In header mode the gate is installed BEFORE the
+# swap (a header BFF must never run behind an ungated edge, and a Caddy failure
+# aborts the deploy before the BFF changes); in session/basic mode the gate is
+# removed after the swap. A failed deploy never takes the existing sites down.
 #
 # Hans replaces OpenCode on this path: COMPOSE_PROFILES=hans, the derived
 # `openchat-hans` image is built over the pinned Hans release (HANS_IMAGE is
@@ -57,6 +59,7 @@ REQUIRED_FILES=(
   deploy/remote/compose.yaml deploy/remote/Caddyfile.openchat
   deploy/remote/mount-disks.sh deploy/remote/env-bootstrap.sh
   deploy/remote/env-value.sh deploy/remote/caddy.sh deploy/remote/render-caddy.sh
+  deploy/remote/auth-mode.sh
   deploy/remote/backup.sh deploy/remote/status.sh
   deploy/hans/seed-hans-mcp.py
   deploy/remote/openchat-disks.service deploy/remote/openchat-guard.sh
@@ -267,6 +270,8 @@ sync_source() {
     --exclude coverage \
     --exclude .env \
     --exclude '.env.*' \
+    --exclude google-refresh-token.json \
+    --exclude 'client_secret_*.json' \
     "$ROOT/" "$HOST:$SRC/"
 }
 
@@ -274,6 +279,7 @@ install_boot_unit() {
   step "boot unit and disk layout"
   remote "$(quote_cmd install -m 755 "$SRC/deploy/remote/mount-disks.sh" "$STACK_DIR/bin/mount-disks.sh")"
   remote "$(quote_cmd install -m 755 "$SRC/deploy/remote/caddy.sh" "$STACK_DIR/bin/caddy.sh")"
+  remote "$(quote_cmd install -m 644 "$SRC/deploy/remote/auth-mode.sh" "$STACK_DIR/bin/auth-mode.sh")"
   remote "$(quote_cmd install -m 755 "$SRC/deploy/remote/openchat-guard.sh" "$STACK_DIR/bin/openchat-guard.sh")"
   remote "$(quote_cmd install -m 755 "$SRC/deploy/remote/backup.sh" "$STACK_DIR/bin/backup.sh")"
   remote "$(quote_cmd install -m 755 "$SRC/deploy/remote/status.sh" "$STACK_DIR/bin/status.sh")"
@@ -313,9 +319,11 @@ bootstrap_env() {
 
 # The python seeder is the only config path on Hans (no opencode.json). It must
 # see the finished hans.json. Stop Hans first (the config is edited with Hans
-# stopped), then run the idempotent seed migration followed by `--check`, reading only the
-# five MCP token lines out of .env — never the whole file. Drain the seeder's
-# exit code so a drifted config fails the deploy loudly and prints no token.
+# stopped), check the current config, and only on drift run the idempotent seed
+# migration followed by `--check` again: an invalid value (a wildcard or foreign
+# trusted proxy) is refused before anything is written. The five MCP token
+# lines are read out of .env - never the whole file. Drain the seeder's exit
+# code so a drifted config fails the deploy loudly and prints no token.
 # The BFF account store is passed too when its volume exists: enabling the
 # header trust without a Hans user per account would lock users out, so a
 # missing accounts.json with HANS_SSO_TRUSTED_PROXY set is a hard error.
@@ -332,13 +340,15 @@ GMAIL_MCP_TOKEN=\$(sed -n 's/^GMAIL_MCP_TOKEN=//p' $(shquote "$envfile")) \
 CALENDAR_MCP_TOKEN=\$(sed -n 's/^CALENDAR_MCP_TOKEN=//p' $(shquote "$envfile")) \
 GOOGLE_MCP_PORT=\$(sed -n 's/^GOOGLE_MCP_PORT=//p' $(shquote "$envfile")) \
 HANS_SSO_TRUSTED_PROXY=\$(sed -n 's/^HANS_SSO_TRUSTED_PROXY=//p' $(shquote "$envfile")) \
+HANS_BFF_IP=\$(sed -n 's/^HANS_BFF_IP=//p' $(shquote "$envfile")) \
 HANS_ALLOW_NETWORK=\$(sed -n 's/^HANS_ALLOW_NETWORK=//p' $(shquote "$envfile")) \
 accounts=\$(docker volume inspect $(shquote "${PROJECT}_accounts") --format '{{.Mountpoint}}' 2>/dev/null || true); \
 if [ -n \"\$accounts\" ] && [ -f \"\$accounts/accounts.json\" ]; then set -- --accounts \"\$accounts/accounts.json\"; \
 elif [ -n \"\$HANS_SSO_TRUSTED_PROXY\" ]; then echo 'HANS_SSO_TRUSTED_PROXY is set but the BFF account store has no accounts.json to verify the Hans users against' >&2; exit 1; \
 else set --; fi; \
-  python3 $seed_script --config $(shquote "$config") \"\$@\" && \
-  python3 $seed_script --config $(shquote "$config") --check \"\$@\""
+  python3 $seed_script --config $(shquote "$config") --check \"\$@\" || \
+  { python3 $seed_script --config $(shquote "$config") \"\$@\" && \
+    python3 $seed_script --config $(shquote "$config") --check \"\$@\"; }"
   restore_command="OPENCHAT_TAG=\$(cat $(shquote "$STACK_DIR/current/tag")) COMPOSE_PROFILES=hans docker compose \
     --project-name $(shquote "$PROJECT") --env-file $(shquote "$envfile") \
     --file $(shquote "$STACK_DIR/current/compose.yaml") up -d --no-build --wait --wait-timeout 120 hans"
@@ -393,11 +403,29 @@ swap_release() {
   remote "cd $(shquote "$STACK_DIR") && $(throwaway_admin) env $(shquote "OPENCHAT_TAG=$TAG") $(shquote "COMPOSE_PROFILES=$(profiles)") $args"
 }
 
-install_caddy() {
-  step "Caddy fragment"
-  remote_script "$SRC/deploy/remote/caddy.sh" \
+install_caddy() { # before-swap | after-swap
+  local fragment="$RELEASE/caddy.openchat"
+  local install
+  install=$(quote_cmd bash "$SRC/deploy/remote/caddy.sh" \
     --container "$CADDY_CONTAINER" \
-    --fragment "$RELEASE/caddy.openchat"
+    --fragment "$fragment" \
+    --env-file "$STACK_DIR/.env")
+  case "$1" in
+    before-swap)
+      step "Caddy gate before the swap (header mode only)"
+      # A header-mode BFF trusts the identity header, so it must never answer
+      # behind an ungated edge (anyone could forge it) - and a Caddy failure
+      # must abort before the release swap. The rendered fragment decides:
+      # only header mode (or an unknown value) keeps the gate.
+      remote "if grep -q '# openchat-gate:begin' $(shquote "$fragment"); then $install; fi"
+      ;;
+    after-swap)
+      step "Caddy fragment"
+      # Session/basic: the renderer already removed the gate; drop the old one
+      # only once the BFF that no longer needs it is running.
+      remote "if ! grep -q '# openchat-gate:begin' $(shquote "$fragment"); then $install; fi"
+      ;;
+  esac
 }
 
 # Host guards (issue #36) are opt-in and legacy on this path: they stop the
@@ -461,8 +489,9 @@ do_deploy() {
   seed_hans_config
   build_images
   render_release
+  install_caddy before-swap
   swap_release
-  install_caddy
+  install_caddy after-swap
   install_guards
   prune_releases
   prune_build_cache

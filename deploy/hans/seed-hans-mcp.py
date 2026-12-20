@@ -75,9 +75,12 @@ so repeated runs are idempotent. With `--check` the same comparison is
 read-only and reports drift.
 """
 
+from __future__ import annotations
+
 import argparse
 import base64
 import hashlib
+import ipaddress
 import json
 import os
 import re
@@ -139,6 +142,9 @@ ROLE = "openchat"
 # this header; Hans trusts it only from the BFF's stable peer IP.
 SSO_HEADER = "X-OpenChat-User"
 SSO_TRUSTED_PROXY_ENV = "HANS_SSO_TRUSTED_PROXY"
+# The BFF's static address on the hansedge network (compose.hans.yaml).
+BFF_IP_ENV = "HANS_BFF_IP"
+BFF_IP_DEFAULT = "172.31.0.3"
 
 # Per-user Hans provisioning (#99). The OpenChat account id is the Hans
 # principal (`u_<random>`; every `u_` user is managed here).
@@ -167,6 +173,38 @@ def die(message: str) -> None:
     raise SystemExit(1)
 
 
+def bff_address() -> ipaddress.IPv4Address | ipaddress.IPv6Address:
+    """The BFF's address on hansedge (compose default when .env leaves it empty)."""
+    raw = os.environ.get(BFF_IP_ENV, "").strip() or BFF_IP_DEFAULT
+    try:
+        return ipaddress.ip_address(raw)
+    except ValueError:
+        die(f"{BFF_IP_ENV}={raw!r} is not an IP address")
+
+
+def trusted_proxy_problems(value: str) -> list[str]:
+    """HANS_SSO_TRUSTED_PROXY must be exactly the BFF's host address.
+
+    Hans trusts this header proxy, so a subnet or a foreign address would trust
+    more than the one container that sets the header. Both modes call this: the
+    write mode refuses, `--check` reports drift.
+    """
+    try:
+        network = ipaddress.ip_network(value, strict=False)
+    except ValueError:
+        return [f"{SSO_TRUSTED_PROXY_ENV}={value!r} is not an IP address or CIDR"]
+    problems: list[str] = []
+    if network.prefixlen != network.max_prefixlen:
+        problems.append(
+            f"{SSO_TRUSTED_PROXY_ENV}={value} must be a single host address "
+            f"(/{network.max_prefixlen}), not a subnet"
+        )
+    bff = bff_address()
+    if network.network_address != bff:
+        problems.append(f"{SSO_TRUSTED_PROXY_ENV}={value} does not match {BFF_IP_ENV}={bff}")
+    return problems
+
+
 def ensure_list(parent: dict, key: str, values: list[str]) -> bool:
     """Append missing values to parent[key] (a list), preserving order."""
     current = parent.get(key)
@@ -192,6 +230,12 @@ def seed_sso(config: dict) -> bool:
     untouched; unsafe automatic account creation is still disabled.
     """
     trusted = os.environ.get(SSO_TRUSTED_PROXY_ENV, "").strip()
+    if trusted:
+        # Validate before mutating anything: an invalid value never reaches the
+        # config file, and --check later cannot compare it to itself.
+        problems = trusted_proxy_problems(trusted)
+        if problems:
+            die(problems[0])
     sso = config.get("sso")
     if not trusted:
         if sso is None:
@@ -782,6 +826,7 @@ def check_sso(config: dict) -> list[str]:
         )
     if sso.get("allowBasicAuth") is not False:
         problems.append("sso.allowBasicAuth must be false (password login is off in SSO mode)")
+    problems.extend(trusted_proxy_problems(trusted))
     return problems
 
 

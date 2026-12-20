@@ -41,6 +41,11 @@ chat.__OPENCHAT_DOMAIN__ {
 	header {
 		X-Frame-Options "DENY"
 		Cross-Origin-Opener-Policy "same-origin"
+		# Mirrors apps/server/src/static.ts contentSecurityPolicy(); the BFF
+		# also sets it, and both are enforced (identical, so no directive is
+		# narrowed). No inline script exists in index.html; the artifact
+		# preview is the one framed origin (there is no code. site on Hans).
+		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-src 'self' https://artifacts.__OPENCHAT_DOMAIN__; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 	}
 	# Everything on this origin lives inside ONE `route`: Caddy's directive
 	# order is `invoke, handle, handle_path, route`, so a top-level `route`
@@ -73,22 +78,25 @@ chat.__OPENCHAT_DOMAIN__ {
 		request_header -Remote-Sub
 		# The whole chat origin is gated except the status probe (the deploy
 		# scripts read /healthz without an Authentik session), /internal/*
-		# (container-to-container, refused below without an auth round-trip)
-		# and the public share paths. A shared chat is a bearer-token read,
-		# not a session: `/shared/<token>` (SPA) and `/api/share/<token>`
-		# must work without login. The BFF still exempts only GET
-		# /api/share/* and requires auth for every other method, so the whole
-		# path prefix is exempt here rather than a method-scoped matcher (a
-		# named-matcher reference inside `not` does not adapt).
-		# `/api/auth/me` and `/api/info` are the anonymous page's bootstrap
-		# reads: /me answers a JSON 401 without identity (the SPA handles it)
-		# and /info is public configuration. Gated, the outpost would answer
-		# 302 and fetch would receive HTML, so the share page would land on
-		# BootError. The BFF still authenticates both normally.
+		# (container-to-container, refused below without an auth round-trip),
+		# the public share paths and the static shell assets.
+		# A shared chat is a bearer-token read, not a session:
+		# `/shared/<token>` (SPA) and `/api/share/<token>` must work without
+		# login. The BFF still exempts only GET /api/share/* and requires auth
+		# for every other method, so the whole path prefix is exempt here
+		# rather than a method-scoped matcher (a named-matcher reference inside
+		# `not` does not adapt).
+		# `/assets/*`, `/sw.js`, `/manifest.webmanifest` and `/icons/*` are the
+		# public build outputs index.html references; without them an anonymous
+		# visitor gets a blank page. Nothing authenticated is served there
+		# (apps/server/src/static.ts serves only apps/web/dist). `/api/auth/me`
+		# and `/api/info` are deliberately NOT exempt: /me must run through the
+		# gate so Caddy copies the identity header, and the SPA skips /me on
+		# /shared/* instead; /api/info is never called on that route.
 		# Only the stable hashed uid keys an account; name/email are copied
 		# but no UI reads them and they are never identity for the BFF.
 		@gate_exempt {
-			not path /healthz /internal/* /shared/* /api/share/* /api/auth/me /api/info
+			not path /healthz /internal/* /shared/* /api/share/* /assets/* /sw.js /manifest.webmanifest /icons/*
 		}
 		forward_auth @gate_exempt authentik:9000 {
 			uri /outpost.goauthentik.io/auth/caddy

@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterAll, describe, expect, it } from "vitest"
-import { serveStatic, webDistDir, WEB_DIST_ENV } from "../src/static"
+import { contentSecurityPolicy, frameOrigins, serveStatic, webDistDir, WEB_DIST_ENV } from "../src/static"
 
 const dist = mkdtempSync(join(tmpdir(), "openchat-static-"))
 mkdirSync(join(dist, "assets"), { recursive: true })
@@ -53,6 +53,32 @@ describe("serveStatic", () => {
     const response = await get("/workspace/ses_123")
     expect(response?.status).toBe(200)
     expect(await response?.text()).toContain("id=root")
+  })
+
+  it("sends the CSP with the framed origins on the shell only", async () => {
+    const frames = ["https://artifacts.example.test", "https://code.example.test"]
+    const response = await serveStatic(
+      { distDir: dist, frameOrigins: frames },
+      new Request("http://127.0.0.1:8787/workspace/ses_1"),
+    )
+    const csp = response?.headers.get("content-security-policy") ?? ""
+    expect(csp).toContain("script-src 'self'")
+    expect(csp).toContain("object-src 'none'")
+    expect(csp).toContain("base-uri 'self'")
+    expect(csp).toContain(`frame-src 'self' ${frames.join(" ")}`)
+    expect(csp).toContain("img-src 'self' data:")
+    expect(csp).toContain("connect-src 'self'")
+    expect(csp).toContain("frame-ancestors 'none'")
+
+    // Assets are not documents: no policy there.
+    const asset = await get("/assets/app-abc123.js")
+    expect(asset?.headers.get("content-security-policy")).toBeNull()
+    // Without a framed origin, only the app's own (srcdoc) frames are allowed.
+    expect(contentSecurityPolicy()).toContain("frame-src 'self'")
+    // A configured URL is reduced to its origin; an unset one is dropped.
+    expect(
+      frameOrigins("https://artifacts.example.test/path", "", "https://code.example.test"),
+    ).toEqual(["https://artifacts.example.test", "https://code.example.test"])
   })
 
   it("serves a content-hashed asset immutably", async () => {

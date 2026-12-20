@@ -7,7 +7,7 @@
  */
 import { isValidExternalId } from "./external-id"
 import { loadCredentialEnv } from "./env-auth"
-import { parseEndSessionUrl, parseIdentityHeader, parseTrustedProxy } from "./header-auth"
+import { parseEndSessionUrl, parseIdentityHeader, parseTrustedProxy, requireGateIdentityHeader, requireHostPrefix } from "./header-auth"
 import { read, readSecret } from "./env-parse"
 
 /** `header` trusts the forward-auth gate's identity header; the others keep local login. */
@@ -52,11 +52,14 @@ export function loadAuthHeaderEnv(
   let trustedProxy = ""
   let endSessionUrl = ""
   if (authMode === "header") {
+    // A name the gate does not strip would be client-supplied: fail closed.
+    requireGateIdentityHeader(identityHeader)
     if (!proxyRaw) throw new Error("AUTH_HEADER_TRUSTED_PROXY must be set when AUTH_MODE=header")
     if (!endSessionRaw) {
       throw new Error("AUTHENTIK_END_SESSION_URL must be set when AUTH_MODE=header")
     }
     trustedProxy = parseTrustedProxy(proxyRaw)
+    requireHostPrefix(trustedProxy)
     endSessionUrl = parseEndSessionUrl(endSessionRaw)
     warn(
       "AUTH_MODE=header trusts the identity header from AUTH_HEADER_TRUSTED_PROXY only; " +

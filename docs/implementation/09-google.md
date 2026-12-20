@@ -339,7 +339,10 @@ path; the fallback exists so a tunnel-only setup is not blocked.
    token argument; `0.0.0.0`, `[::]`, `::1` and any non-loopback redirect are
    refused.
 2. **Copy that file to the server** (it is a secret: `scp` over the private
-   channel, then remove it locally).
+   channel, then remove it locally). Both `google-refresh-token.json` and
+   `client_secret_*.json` are gitignored, excluded from the deploy `rsync` and
+   from the Docker build context: they stay on the owner machine until this
+   manual copy, never in a release source tree or image.
 3. **Inside the service container, mint the import token:**
    `docker compose --profile hans --profile google exec -T google-service
    pnpm --dir apps/google-service cli mint-import-token`

@@ -20,6 +20,18 @@ import { isIP } from "node:net"
 import { MAX_EXTERNAL_ID_LENGTH, isValidExternalId } from "./external-id"
 
 export const DEFAULT_IDENTITY_HEADER = "x-authentik-uid"
+/**
+ * The only identity header the gate handles: Caddy strips it from the client
+ * and copies the authenticated value. In header mode any other name would be
+ * read from a client-supplied header (an auth bypass), so boot fails instead.
+ */
+export function requireGateIdentityHeader(value: string): void {
+  if (value !== DEFAULT_IDENTITY_HEADER) {
+    throw new Error(
+      `AUTH_IDENTITY_HEADER=${value} is not handled by the gate; header mode reads only ${DEFAULT_IDENTITY_HEADER} (Caddy strips and copies the X-Authentik-* set)`,
+    )
+  }
+}
 /** Long enough for a hashed uid plus a prefix, short enough to bound memory. */
 export const MAX_IDENTITY_VALUE_BYTES = MAX_EXTERNAL_ID_LENGTH
 const MAX_HEADER_NAME_BYTES = 64
@@ -137,6 +149,20 @@ export function parseTrustedProxy(raw: string | undefined): string {
   // Always spell the prefix: a bare IP becomes /32 or /128, so one config
   // string has one canonical form for logs and comparisons.
   return `${address}/${network.prefix}`
+}
+
+/**
+ * Header mode trusts exactly one peer: Caddy's direct address on the shared
+ * network. A wider CIDR would trust anything else in that range (a neighbouring
+ * container, a misconfigured network), so boot refuses anything but a host.
+ */
+export function requireHostPrefix(cidr: string): void {
+  const prefix = Number(cidr.split("/")[1])
+  if (prefix !== 32 && prefix !== 128) {
+    throw new Error(
+      `AUTH_HEADER_TRUSTED_PROXY must be a single host address (/32 or /128) when AUTH_MODE=header, got ${cidr}`,
+    )
+  }
 }
 
 /**

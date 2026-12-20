@@ -62,6 +62,20 @@ class TestOoxml(unittest.TestCase):
         source = package(WORD_MAIN)
         self.assertEqual(normalise(source), source)
 
+    def test_high_ratio_entry_is_rejected_before_inflation(self) -> None:
+        from documents.limits import ZIP_BOMB_FLOOR
+        from documents.ooxml import classify, normalise
+
+        buffer = io.BytesIO()
+        with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+            archive.writestr(CONTENT_TYPES, "<Types/>")
+            # 11 MiB of zeros compress to a few KiB: ratio ~1000, over the floor.
+            archive.writestr("word/bomb.bin", b"\0" * (ZIP_BOMB_FLOOR + 1024 * 1024))
+        for call in (classify, normalise):
+            with self.assertRaises(DocumentError) as caught:
+                call(buffer.getvalue())
+            self.assertEqual(caught.exception.code, "too_large")
+
     def test_bad_packages_are_invalid_template(self) -> None:
         from documents.ooxml import classify, normalise
 
