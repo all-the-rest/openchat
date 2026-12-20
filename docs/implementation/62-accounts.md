@@ -262,14 +262,14 @@ empty keeps the derived value. `deploy/env.example`, `.env.example` and
 
 ## Remaining gaps
 
-- **Agent-side internal routes have no end-user identity.** The MCP sidecars
-  (`memory-tool`, `artifact-tool`, `documents-tool`) authenticate with their
-  shared internal bearer token; they carry no account or session. A call
-  without a principal context resolves to the owner's store
-  (`owner-stores.ts`), so an agent turn for a regular account reads and writes
-  the owner's agent memory and the legacy artifact/documents store. Closing
-  this needs identity propagation from Hans into the sidecars (or per-user
-  sidecar credentials) and is a design change, not a route fix.
+- **Agent-side internal routes and the MCP sidecars.** These once had no
+  end-user identity: the sidecars authenticated only with their shared bearer
+  token, so an agent turn for a regular account resolved to the owner's store
+  (`owner-stores.ts`). #97 closes that: Hans signs the per-call user/session,
+  each sidecar verifies it and re-signs it for the BFF, and the BFF runs the
+  store access as that principal (see `38-hans-deployment.md`). Without
+  `HANS_SSO_HEADER` the deployment is single-owner and the legacy owner path
+  still applies by design.
 - **Real-Hans two-user E2E.** The server suite proves the BFF half against the
   fake host (principal propagation, BFF-owned stores, SSE hubs); Hans' own
   ownership filter is Hans' tested contract (Hans `docs/privacy.md`). The
@@ -320,9 +320,16 @@ Header mode is implemented under #112: accounts gained an optional
   tolerance of one in Basic mode, and the account store directory default and
   override.
 - `apps/server/test/two-user-isolation.test.ts`: two logged-in accounts over
-  one app - sessions and schedules stay with their owner (a foreign id answers
-  404 on read, rename, delete, create, pause and runs, and nothing is mutated),
-  chat files stay behind the session owner, memory reads/edits/deletes/exports
-  only the caller's store, and one account's event never reaches the other's
-  SSE stream. The host is the fake backend plus an ownership stand-in, not
-  Hans; the test comment states that limit.
+  one app - session and schedule routes reach the host as the caller (a
+  foreign id answers 404 on read, rename, delete, create, pause and runs, and
+  nothing is renamed or deleted), and chat files stay behind the session owner
+  even after the session-owner registry forgot the id (the fallback branch of
+  `canAccessSession`).
+- `apps/server/test/two-user-isolation-stores.test.ts`: memory reads, edits,
+  deletes and exports touch only the caller's store (a foreign edit is a 404,
+  a foreign delete a no-op, an owner delete real), and one account's event
+  never reaches the other's SSE stream.
+- `apps/server/test/two-user-harness.ts`: the shared two-account setup - real
+  logins, an ownership stand-in over the fake host that records the principal
+  of every host call, and a principal-bucketed event source. The host is the
+  fake backend, not Hans; the harness comment states that limit.

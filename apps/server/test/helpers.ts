@@ -316,3 +316,12 @@ export { openEvents, type SseClient } from "./sse-client"
 export async function json<T>(response: Response): Promise<T> {
   return (await response.json()) as T
 }
+
+/** Polls until `predicate` holds; shared by async hub and stream tests. */
+export async function until(predicate: () => boolean, ms = 2000): Promise<void> {
+  const deadline = Date.now() + ms
+  while (!predicate()) {
+    if (Date.now() > deadline) throw new Error("timed out")
+    await new Promise((resolve) => setTimeout(resolve, 5))
+  }
+}

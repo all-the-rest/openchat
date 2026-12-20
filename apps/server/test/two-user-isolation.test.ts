@@ -35,7 +35,10 @@ describe("two-user isolation (#94): chats", () => {
     expect(await sessionList(server, server.adminCookie)).toEqual([sessionA])
     expect(await sessionList(server, server.memberCookie)).toEqual([sessionB])
 
-    // Every cross-account attempt answers the same 404 as a missing id.
+    // These 404s come from the host stand-in's ownership filter, not from a
+    // BFF check: they show the routes forward the caller's principal and turn
+    // a host `not_found` into a plain 404. The principal assertions below are
+    // the BFF-side proof; real Hans ownership is Hans' own contract.
     calls.length = 0
     const cross = [
       await server.app.request(`/api/sessions/${sessionA}/messages`, {
@@ -73,6 +76,8 @@ describe("two-user isolation (#94): chats", () => {
     })
     expect(created.status).toBe(201)
     const schedule = (await json<{ id: string }>(created)).id
+    // Same stand-in ownership on the schedule routes; B's principal is what
+    // the BFF must carry there.
     calls.length = 0
     const scheduleCross = [
       await server.app.request(`/api/schedules/${schedule}/runs`, {
@@ -93,7 +98,10 @@ describe("two-user isolation (#94): chats", () => {
     expect(new Set(calls.map((call) => call.principal))).toEqual(new Set([server.memberID]))
 
     // Nothing was deleted or renamed behind A's back.
-    expect(await sessionList(server, server.adminCookie)).toEqual([sessionA])
+    const [stillA] = await json<SessionInfo[]>(
+      await server.app.request("/api/sessions", { headers: { cookie: server.adminCookie } }),
+    )
+    expect(stillA).toMatchObject({ id: sessionA, title: "A chat" })
     calls.length = 0
     expect(
       (await server.app.request(`/api/schedules/${schedule}/pause`, {
@@ -105,7 +113,7 @@ describe("two-user isolation (#94): chats", () => {
     expect(new Set(calls.map((call) => call.principal))).toEqual(new Set([server.adminID]))
   })
 
-  it("keeps chat files behind the session owner", async () => {
+  it("keeps chat files behind the session owner when the registry forgot it", async () => {
     const server = await twoUserServer({ owned: true })
     const session = await create(server, server.adminCookie, "A chat")
     const path = `/api/sessions/${session}/files`
@@ -116,6 +124,9 @@ describe("two-user isolation (#94): chats", () => {
     })
     expect(uploaded.status).toBe(201)
 
+    // The registry is a cache: after forget(), canAccessSession must fall back
+    // to the caller's own host-scoped session list instead of trusting the id.
+    server.app.sessionOwners.forget(session)
     const member = headers(server.memberCookie)
     const denied = [
       await server.app.request(path, { headers: member }),
@@ -135,7 +146,7 @@ describe("two-user isolation (#94): chats", () => {
       expect(response.status).toBe(404)
       expect(await json(response)).toMatchObject({ error: { code: "session_unknown" } })
     }
-    // The owner's file is untouched by every rejected attempt.
+    // The owner resolves through the same fallback and keeps the file.
     const own = await server.app.request(`${path}/notes.txt`, {
       headers: { cookie: server.adminCookie },
     })

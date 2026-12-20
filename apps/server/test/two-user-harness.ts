@@ -47,14 +47,6 @@ export function cleanupTwoUserHarness(): void {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true })
 }
 
-export async function until(predicate: () => boolean, ms = 2000): Promise<void> {
-  const deadline = Date.now() + ms
-  while (!predicate()) {
-    if (Date.now() > deadline) throw new Error("timed out")
-    await new Promise((resolve) => setTimeout(resolve, 5))
-  }
-}
-
 export interface HostCall {
   method: string
   principal: string
@@ -93,9 +85,8 @@ export function ownedHost(fake: FakeBackend): { backend: ChatBackend; calls: Hos
         if (method === "listSessions") {
           return (async () => {
             const list = await target.listSessions()
-            for (const session of list) {
-              if (!sessions.has(session.id)) sessions.set(session.id, who())
-            }
+            // Ownership is recorded only when a session is created (or seeded
+            // explicitly): a lister must never claim an unknown session.
             return list.filter((session) => sessions.get(session.id) === who())
           })()
         }
