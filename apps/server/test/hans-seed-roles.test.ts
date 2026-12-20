@@ -106,6 +106,17 @@ describe("Hans role migration", () => {
     expect(seed(file, ["--check", "--accounts", one]).status).toBe(0)
   })
 
+  it("refuses to seed without --accounts once managed users exist", () => {
+    const file = writeConfig({ roles: {} })
+    const accounts = writeAccounts([{ id: "u_owner0001", role: "super-admin" }])
+    expect(seed(file, ["--accounts", accounts]).status).toBe(0)
+    // A token-refresh run without the account store must not restore tools it
+    // cannot prove are safe.
+    const result = seed(file)
+    expect(result.status).not.toBe(0)
+    expect(result.stderr).toContain("managed Hans users exist; pass --accounts")
+  })
+
   it("rejects a residual grant in any role and any built-in definition", () => {
     const file = writeConfig({ roles: {} })
     expect(seed(file).status).toBe(0)

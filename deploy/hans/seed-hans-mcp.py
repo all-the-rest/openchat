@@ -344,12 +344,6 @@ def account_users(path: str) -> dict[str, tuple[str, bool]]:
     return wanted
 
 
-def has_multiple_enabled_accounts(path: str) -> bool:
-    """True when more than one account can sign in: the sidecar tools then
-    cannot isolate users and are removed from the agent allowlists."""
-    return sum(1 for _role, disabled in account_users(path).values() if not disabled) > 1
-
-
 def upsert_user(
     users: list, by_name: dict[str, dict], name: str, role: str, disabled: bool
 ) -> bool:
@@ -377,9 +371,8 @@ def upsert_user(
     return changed
 
 
-def seed_accounts(config: dict, path: str) -> bool:
+def seed_accounts(config: dict, wanted: dict[str, tuple[str, bool]]) -> bool:
     """Upsert one Hans user per OpenChat account, preserving disable state."""
-    wanted = account_users(path)
     users = config.get("users")
     if users is None:
         users = []
@@ -407,9 +400,8 @@ def seed_accounts(config: dict, path: str) -> bool:
     return changed
 
 
-def check_accounts(config: dict, path: str) -> list[str]:
+def check_accounts(config: dict, wanted: dict[str, tuple[str, bool]]) -> list[str]:
     """Drift between the account store and the managed Hans users."""
-    wanted = account_users(path)
     users = config.get("users")
     if not isinstance(users, list):
         return ["config key 'users' is missing or not a list"]
@@ -916,11 +908,33 @@ def main() -> None:
         die("config root is not a JSON object; refusing to guess")
 
     names = ", ".join(spec["name"] for spec in SERVERS)
-    multi_account = has_multiple_enabled_accounts(args.accounts) if args.accounts else False
+    # One validated snapshot for the allowlist decision, provisioning and the
+    # drift check: reading the account file three times let a concurrent
+    # change provision a second principal while the tools stayed enabled.
+    wanted = account_users(args.accounts) if args.accounts else None
+    if wanted is None:
+        users = config.get("users")
+        managed = [
+            entry
+            for entry in users
+            if isinstance(entry, dict)
+            and isinstance(entry.get("username"), str)
+            and entry["username"].startswith(MANAGED_USER_PREFIX)
+        ] if isinstance(users, list) else []
+        if managed:
+            die(
+                "managed Hans users exist; pass --accounts so the seeder can "
+                "verify whether more than one account is enabled"
+            )
+    multi_account = (
+        sum(1 for _role, disabled in wanted.values() if not disabled) > 1
+        if wanted is not None
+        else False
+    )
     if args.check:
         problems = check(config, tokens, args.config, multi_account)
-        if args.accounts:
-            problems.extend(check_accounts(config, args.accounts))
+        if wanted is not None:
+            problems.extend(check_accounts(config, wanted))
         if problems:
             for problem in problems:
                 print(f"seed-hans-mcp: drift: {problem}", file=sys.stderr)
@@ -950,8 +964,7 @@ def main() -> None:
             )
         else:
             print(f"would: leave the sso block untouched ({SSO_TRUSTED_PROXY_ENV} not set)")
-        if args.accounts:
-            wanted = account_users(args.accounts)
+        if wanted is not None:
             print(
                 f"would: upsert {len(wanted)} Hans user(s) from {args.accounts} "
                 "(random discarded passwords; mirror disabled state)"
@@ -960,7 +973,7 @@ def main() -> None:
         return
 
     changed = seed(config, tokens, multi_account)
-    if args.accounts and seed_accounts(config, args.accounts):
+    if wanted is not None and seed_accounts(config, wanted):
         changed = True
 
     directory = os.path.dirname(os.path.abspath(args.config))
