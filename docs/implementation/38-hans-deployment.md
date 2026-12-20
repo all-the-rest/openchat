@@ -217,6 +217,18 @@ foreign-scope/unknown/disabled refused, wrong bearer first),
 `apps/server/test/internal-principal-isolation.test.ts` (A's write lands in A's
 store and is unreadable to B; a foreign session is refused) and
 `apps/server/test/hans-seed-principal.test.ts` (the seeded `principalSecret`).
+The index re-put on a memory mutation is scoped too: `SessionOwners` filters
+every put to sessions owned by the current principal, so A's rendered memory
+never enters B's chat (`memory-injection.test.ts`).
+
+Known limit of both envelopes: they sign the timestamp, server, tool, user and
+session, but **not the tool arguments**. A captured header set can be replayed
+with different arguments inside the ±60 s window by a party that also holds the
+transport bearer token. That is accepted: the sidecars are reachable only on
+the internal network (never published), the bearer is the transport
+authentication, and the BFF validates every argument it receives. Closing it
+would need Hans to sign the request body, which is a Hans change, not an
+OpenChat one.
 
 ## Prerequisites (owner to confirm on the host)
 
@@ -271,7 +283,9 @@ Compose refuses to interpolate a missing one:
   scopes the call to that user. **Required once `HANS_SSO_HEADER` is set**
   (the multi-user identity): the seed script refuses to write the config
   without it, and the BFF refuses every internal call that carries no
-  principal in that mode.
+  principal in that mode. A single-user stack may leave it empty; compose then
+  starts the sidecars without a verifier (fail closed is at the BFF, which in
+  that mode keeps the owner path).
 - `STT_URL` may stay empty: the overlay defaults it to
   `http://stt:8090/v1` (the in-stack whisper.cpp sidecar, issue #88). Set
   `STT_THREADS` to host cores minus one (minimum 1) — run `nproc` yourself

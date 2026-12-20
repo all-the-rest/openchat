@@ -1,7 +1,7 @@
 import type { Context, Hono } from "hono"
 import { join } from "node:path"
 import type { ChatBackend } from "@openchat/opencode"
-import { FakeHostSwitch } from "@openchat/opencode"
+import { FakeHostSwitch, currentHansUser } from "@openchat/opencode"
 import type { DocumentsClient } from "@openchat/python-tool/documents-client"
 import type { AuthSettings, CredentialVerifier } from "./auth"
 import type { AccountStore } from "./account-store"
@@ -214,7 +214,10 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
   const shareStore = deps.shareStore ?? defaultShareStore(deps.config.WORKSPACE_DIR)
   const companionStore = deps.companionStore ?? deps.companion.store
   const petsStore = deps.petsStore ?? deps.pets.store
-  const memoryInvalidator = createMemoryInvalidator(deps.backend, memoryStore)
+  const memoryInvalidator = createMemoryInvalidator(deps.backend, memoryStore, {
+    owners: deps.sessionOwners,
+    principal: currentHansUser,
+  })
 
   /**
    * Session ownership for the chat-file routes (#94, slice D): they bypass

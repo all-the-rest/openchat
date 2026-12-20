@@ -26,8 +26,25 @@ function targetsFrom(backends: unknown): MemoryInstructionTarget[] {
 /**
  * Sessions are tracked once per process, shared by the internal and public
  * registrars, so a mutation through either route re-puts into both sets.
+ * The set is global, so every write below must first prove the session
+ * belongs to the current principal (see `MemoryInvalidatorScope`).
  */
 const activeSessions = new Set<string>()
+
+/**
+ * Per-user scoping (#97): the active set spans every account of the process,
+ * and the rendered index is the *current* principal's memory. Writing it into
+ * another account's session would inject A's memory into B's chat, so a put
+ * is allowed only when the session's owner is the caller. Without a
+ * `principal` getter (or outside a per-user context) the deployment is
+ * single-owner and the legacy behaviour is unchanged.
+ */
+export interface MemoryInvalidatorScope {
+  /** Session → principal registry; an unknown session is never provably ours. */
+  owners?: { owner(sessionID: string): string | undefined }
+  /** The current call's principal; undefined in single-owner deployments. */
+  principal: () => string | undefined
+}
 
 export interface MemoryInvalidator {
   /**
@@ -54,9 +71,18 @@ export interface MemoryInvalidator {
 }
 
 export function createMemoryInvalidator(
-  backends: unknown, store: MemoryStore,
+  backends: unknown, store: MemoryStore, scope?: MemoryInvalidatorScope,
 ): MemoryInvalidator {
   const targets = targetsFrom(backends)
+  /**
+   * Whether one session may receive the current principal's index. In
+   * per-user mode this fails closed: an unregistered session is skipped, not
+   * assumed to be the caller's.
+   */
+  const visible = (sessionID: string, principal: string | undefined): boolean => {
+    if (principal === undefined) return true
+    return scope?.owners?.owner(sessionID) === principal
+  }
   /**
    * Sessions whose initial index was planted. Discovery skips them, so a
    * session created by the BFF is not injected a second time on the next pass.
@@ -94,12 +120,14 @@ export function createMemoryInvalidator(
     sessions?: ReadonlyArray<{ id: string }>,
   ): Promise<void> => {
     if (targets.length === 0) return
+    const principal = scope?.principal()
     const seen = new Set<string>()
     const candidates: string[] = []
     const consider = (list: ReadonlyArray<{ id: string }>): void => {
       for (const session of list) {
         const sessionID = typeof session?.id === "string" ? session.id : ""
         if (sessionID.length === 0 || seen.has(sessionID) || injected.has(sessionID)) continue
+        if (!visible(sessionID, principal)) continue
         if (candidates.length >= MAX_ACTIVE_MEMORY_SESSIONS) return
         seen.add(sessionID)
         candidates.push(sessionID)
@@ -152,11 +180,14 @@ export function createMemoryInvalidator(
     },
     async invalidate() {
       if (targets.length === 0) return
+      const principal = scope?.principal()
       // Sessions known before this pass get the refreshed index. Sessions
       // discovered now just received it, so they are not written twice.
       const known = new Set(activeSessions)
       await discover()
-      const refresh = [...activeSessions].filter((sessionID) => known.has(sessionID))
+      const refresh = [...activeSessions].filter(
+        (sessionID) => known.has(sessionID) && visible(sessionID, principal),
+      )
       if (refresh.length === 0) return
       const { index } = store.renderIndex()
       await Promise.all(targets.flatMap((target) =>

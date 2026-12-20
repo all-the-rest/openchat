@@ -20,6 +20,8 @@ import type { EnvConfig } from "./env"
 
 export const PRINCIPAL_REQUIRED_MESSAGE = "A verified user principal is required"
 export const PRINCIPAL_UNKNOWN_MESSAGE = "The user principal is not an active account"
+export const PRINCIPAL_UNAVAILABLE_MESSAGE =
+  "The account registry is unavailable; the user principal cannot be verified"
 export const PRINCIPAL_FOREIGN_SESSION_MESSAGE =
   "The user principal does not own this session"
 
@@ -34,7 +36,7 @@ export interface PrincipalOwners {
 
 export type PrincipalDecision =
   | { ok: true; principal?: InternalPrincipal }
-  | { ok: false; status: 403; code: string; message: string }
+  | { ok: false; status: 403 | 503; code: string; message: string }
 
 /** Header SSO is the multi-user identity; nothing else forwards an end user. */
 export function principalRequired(config: EnvConfig): boolean {
@@ -83,15 +85,23 @@ export function readInternalPrincipal(
     }
   }
   if (!required) return { ok: true }
-  if (options.accounts !== undefined) {
-    const account = options.accounts.findById(checked.principal.user)
-    if (account === undefined || account.disabledAt !== undefined) {
-      return {
-        ok: false,
-        status: 403,
-        code: "principal_unknown",
-        message: PRINCIPAL_UNKNOWN_MESSAGE,
-      }
+  // Fail closed: a signed principal that cannot be matched to an account is
+  // not usable, and "no registry configured" must never mean "accept it".
+  if (options.accounts === undefined) {
+    return {
+      ok: false,
+      status: 503,
+      code: "principal_unavailable",
+      message: PRINCIPAL_UNAVAILABLE_MESSAGE,
+    }
+  }
+  const account = options.accounts.findById(checked.principal.user)
+  if (account === undefined || account.disabledAt !== undefined) {
+    return {
+      ok: false,
+      status: 403,
+      code: "principal_unknown",
+      message: PRINCIPAL_UNKNOWN_MESSAGE,
     }
   }
   return { ok: true, principal: checked.principal }

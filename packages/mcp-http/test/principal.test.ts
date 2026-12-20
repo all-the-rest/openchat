@@ -154,18 +154,31 @@ describe("transport: verified principal reaches the RPC handler", () => {
     return `http://127.0.0.1:${address.port}`
   }
 
-  async function post(base: string, headers: Record<string, string>): Promise<Response> {
+  async function post(
+    base: string,
+    headers: Record<string, string>,
+    method = "tools/call",
+    params: unknown = { name: TOOL, arguments: {} },
+  ): Promise<Response> {
     return fetch(`${base}/mcp`, {
       method: "POST",
       headers: { "content-type": "application/json", authorization: `Bearer ${TOKEN}`, ...headers },
-      body: JSON.stringify({
-        jsonrpc: "2.0",
-        id: 7,
-        method: "tools/call",
-        params: { name: TOOL, arguments: {} },
-      }),
+      body: JSON.stringify({ jsonrpc: "2.0", id: 7, method, params }),
     })
   }
+
+  it("leaves initialize and tools/list ungated while a verifier is configured", async () => {
+    const base = await start()
+    for (const method of ["initialize", "tools/list"]) {
+      const response = await post(base, {}, method, {})
+      expect(response.status, method).toBe(200)
+      expect(await response.json(), method).toEqual({
+        jsonrpc: "2.0",
+        id: 7,
+        result: { principal: null },
+      })
+    }
+  })
 
   it("passes the verified principal and refuses a forged one", async () => {
     const base = await start()

@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { Hono } from "hono"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { MEMORY_INDEX_KEY } from "@openchat/contracts"
-import { BackendError } from "@openchat/opencode"
+import { BackendError, currentHansUser, runWithHansUser } from "@openchat/opencode"
 import type { MemoryOp, MemoryOpResult, SessionInfo } from "@openchat/contracts"
 import type { AppEnv } from "../src/app"
 import { json, login, makeConfig, makeServer } from "./helpers"
@@ -12,6 +12,7 @@ import type { TestServer } from "./helpers"
 import { createMemoryInvalidator } from "../src/memory-instructions"
 import { registerMemoryInternalRoute } from "../src/memory-route"
 import { createMemoryStore } from "../src/memory-store"
+import { SessionOwners } from "../src/session-owners"
 
 const TOKEN = "test-memory-internal-token-0123456789"
 const TEXT = "Prefers tea over coffee"
@@ -241,6 +242,38 @@ describe("memory invalidation", () => {
     expect(backend.putInstruction).toHaveBeenCalledWith(
       sessionID, MEMORY_INDEX_KEY, expect.stringContaining("# Memory Index"),
     )
+  })
+
+  it("re-puts only into sessions owned by the current principal (#97)", async () => {
+    const dir = await tempDir()
+    const store = createMemoryStore({ dir })
+    const owners = new SessionOwners()
+    const alice = "u_alice00000001"
+    const bob = "u_bob000000002"
+    const aliceSession = `ses_alice_${dir}`
+    const bobSession = `ses_bob_${dir}`
+    const unregistered = `ses_nobody_${dir}`
+    owners.record(aliceSession, alice)
+    owners.record(bobSession, bob)
+    const backend = { putInstruction: vi.fn(async (_id: string, _key: string, _value: string) => {}) }
+    const invalidator = createMemoryInvalidator(backend, store, {
+      owners,
+      principal: currentHansUser,
+    })
+
+    // Both sessions are active in the one process-wide set, and the index
+    // rendered here is Alice's: Bob's chat must never receive it.
+    await runWithHansUser(alice, async () => {
+      for (const id of [aliceSession, bobSession, unregistered]) invalidator.noteSession(id)
+      await invalidator.invalidate()
+    })
+    expect(backend.putInstruction.mock.calls.map(([id]) => id)).toEqual([aliceSession])
+
+    backend.putInstruction.mockClear()
+    await runWithHansUser(bob, async () => {
+      await invalidator.invalidate()
+    })
+    expect(backend.putInstruction.mock.calls.map(([id]) => id)).toEqual([bobSession])
   })
 })
 

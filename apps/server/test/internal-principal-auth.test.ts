@@ -47,7 +47,11 @@ interface Fixture {
 }
 
 async function fixture(
-  options: { sso?: string; accounts?: { findById(id: string): { disabledAt?: string } | undefined } } = {},
+  options: {
+    sso?: string
+    accounts?: { findById(id: string): { disabledAt?: string } | undefined }
+    withoutAccounts?: boolean
+  } = {},
 ): Promise<Fixture> {
   const memory = await temp("openchat-principal-memory-")
   const artifacts = await temp("openchat-principal-artifacts-")
@@ -65,11 +69,12 @@ async function fixture(
     DOCUMENTS_URL: "http://documents.example:8099",
     WORKSPACE_DIR: workspace,
   })
-  const accounts =
-    options.accounts ??
-    ({
-      findById: (id: string) => (id === ADMIN || id === MEMBER ? { id } : undefined),
-    } as { findById(id: string): { disabledAt?: string } | undefined })
+  const accounts = options.withoutAccounts
+    ? undefined
+    : options.accounts ??
+      ({
+        findById: (id: string) => (id === ADMIN || id === MEMBER ? { id } : undefined),
+      } as { findById(id: string): { disabledAt?: string } | undefined })
   const app = new Hono<AppEnv>()
   registerMemoryInternalRoute(app, {
     config,
@@ -181,6 +186,19 @@ describe("internal routes require an authenticated principal under header SSO", 
     const { app } = await fixture()
     const response = await request(app, path, `wrong-${"z".repeat(32)}`, body, envelope(MEMORY, _name, MEMBER))
     expect(response.status).toBe(401)
+  })
+
+  it("fails closed when the account registry is missing under header SSO", async () => {
+    const { app } = await fixture({ withoutAccounts: true })
+    const response = await request(
+      app,
+      "/internal/memory",
+      MEMORY,
+      { op: "stats" },
+      envelope(MEMORY, "memory", MEMBER),
+    )
+    expect(response.status).toBe(503)
+    expect(await response.json()).toMatchObject({ error: { code: "principal_unavailable" } })
   })
 
   it("keeps the owner path when header SSO is off (single-user legacy)", async () => {
