@@ -152,6 +152,8 @@ export function useArtifactBridge(options: ArtifactBridgeOptions): ArtifactBridg
   const loadedFrame = useRef<HTMLIFrameElement | null>(null)
   /** The shim reloads itself after `artifact:reset`, so that load is expected. */
   const resetPending = useRef(false)
+  /** Set when the frame navigated on its own: the nonce is no longer valid. */
+  const invalidated = useRef(false)
   const onResult = useRef(options.onResult)
   onResult.current = options.onResult
 
@@ -167,6 +169,7 @@ export function useArtifactBridge(options: ArtifactBridgeOptions): ArtifactBridg
     loads.current = 0
     loadedFrame.current = null
     resetPending.current = false
+    invalidated.current = false
     setStatus("idle")
     setHeight(null)
     return clearTimers
@@ -205,6 +208,9 @@ export function useArtifactBridge(options: ArtifactBridgeOptions): ArtifactBridg
     const afterReset = resetPending.current
     resetPending.current = false
     if (loads.current > 1 && !afterReset) {
+      // Revoke the nonce for the rest of this epoch: late messages from the
+      // navigated document must not be accepted either.
+      invalidated.current = true
       clearTimers()
       statusRef.current = "idle"
       setStatus("idle")
@@ -217,7 +223,7 @@ export function useArtifactBridge(options: ArtifactBridgeOptions): ArtifactBridg
   }, [clearTimers, postInit])
 
   const reset = useCallback(() => {
-    if (statusRef.current !== "ready") return false
+    if (statusRef.current !== "ready" || invalidated.current) return false
     const frame = frameRef.current
     if (!frame?.contentWindow) return false
     frame.contentWindow.postMessage({ type: "artifact:reset", nonce }, "*")
@@ -237,6 +243,7 @@ export function useArtifactBridge(options: ArtifactBridgeOptions): ArtifactBridg
       const frame = frameRef.current
       // Identity, not origin: an opaque sandboxed frame reports "null".
       if (!frame || event.source !== frame.contentWindow) return
+      if (invalidated.current) return
       const data: unknown = event.data
       if (!isRecord(data) || typeof data.type !== "string") return
       if (data.nonce !== nonce) return

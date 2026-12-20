@@ -1,4 +1,5 @@
 import { Hono } from "hono"
+import type { Context } from "hono"
 import { ArtifactSigner } from "@openchat/contracts/artifacts/sign"
 import type { EnvConfig } from "./env"
 import { ArtifactReader } from "./store"
@@ -97,18 +98,20 @@ export function createApp(options: AppOptions): Hono {
 
   app.get("/healthz", (c) => c.json({ status: "ok" }))
 
-  app.get("/a/:id", async (c) => {
+  const serveSigned = async (c: Context) => {
     const id = c.req.param("id") ?? ""
+    // Empty for the legacy owner; non-owners live under owners/<key>/.
+    const namespace = c.req.param("namespace") ?? ""
     const exp = c.req.query("exp") ?? ""
     const sig = c.req.query("sig") ?? ""
 
     // Signature first, bytes second: an unsigned request must never cause a
     // filesystem read, and it must not learn whether the id exists.
-    if (!signer.verify(id, exp, sig)) {
+    if (!signer.verify(id, exp, sig, namespace)) {
       return errorResponse(403, "artifact_forbidden")
     }
 
-    const found = await reader.read(id)
+    const found = await reader.read(id, namespace)
     if (!found) return errorResponse(404, "artifact_not_found")
 
     // The type comes from the bytes. An `Accept: text/html` header, a file name
@@ -130,7 +133,12 @@ export function createApp(options: AppOptions): Hono {
     const response = new Response(new Uint8Array(found.bytes), { status: 200, headers })
     Object.defineProperty(response, CSP_POLICIES, { value: policies, enumerable: false })
     return response
-  })
+  }
+
+  // Legacy URLs keep working: the owner's documents stay at /a/<id>.
+  app.get("/a/:id", serveSigned)
+  // Every other account has its own directory, named by the signed namespace.
+  app.get("/a/o/:namespace/:id", serveSigned)
 
   // No default Hono page: the host answers with a small JSON body, a 404 and
   // no artifact headers, so an unknown path reveals nothing else.

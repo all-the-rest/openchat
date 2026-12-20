@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest"
 import type { PushBrowser, PushApi } from "../src/push/client"
-import { loadPushState, urlBase64ToUint8Array } from "../src/push/client"
+import { clearPushSubscription, loadPushState, urlBase64ToUint8Array } from "../src/push/client"
 
 const PREFERENCES = { enabled: false, turns: true, automations: true, permissions: true }
 
@@ -62,5 +62,26 @@ describe("push client helpers", () => {
     const state = await loadPushState(api(), browser({ supported: () => false, permission }))
     expect(state.supported).toBe(false)
     expect(permission).not.toHaveBeenCalled()
+  })
+
+  it("drops the subscription on sign-out", async () => {
+    const unsubscribePush = vi.fn(async () => ({}))
+    const unsubscribe = vi.fn(async () => true)
+    await clearPushSubscription(
+      api({ unsubscribePush }),
+      browser({ currentEndpoint: async () => "https://push.test/a", unsubscribe }),
+    )
+    expect(unsubscribePush).toHaveBeenCalledWith("https://push.test/a")
+    expect(unsubscribe).toHaveBeenCalledWith("https://push.test/a")
+  })
+
+  it("gives push cleanup a deadline instead of blocking sign-out", async () => {
+    // `navigator.serviceWorker.ready` can stay pending forever.
+    const state = await clearPushSubscription(
+      api(),
+      browser({ currentEndpoint: () => new Promise<string | null>(() => {}) }),
+      10,
+    )
+    expect(state).toBeUndefined()
   })
 })

@@ -75,8 +75,23 @@ describe("artifact URL signing", () => {
     expect(signer().verify(ID, String(tooFar), signer().sign(ID, tooFar))).toBe(false)
   })
 
-  it("cannot replay one artifact's signed URL on another artifact", () => {
-    const otherID = "b".repeat(64)
+  it("binds a signature to the owner namespace", () => {
+    const namespace = "a".repeat(32)
+    const exp = NOW + 60
+    const namespaced = signer().sign(ID, exp, namespace)
+    expect(namespaced).not.toBe(signer().sign(ID, exp))
+    expect(signer().verify(ID, String(exp), namespaced, namespace)).toBe(true)
+    // The same id in another directory is a different document.
+    expect(signer().verify(ID, String(exp), namespaced)).toBe(false)
+    expect(signer().verify(ID, String(exp), signer().sign(ID, exp), namespace)).toBe(false)
+    // Shape before hashing: a namespace is never a path segment.
+    expect(signer().verify(ID, String(exp), signer().sign(ID, exp, ".."), "..")).toBe(false)
+    expect(buildUrl("http://artifacts.test", ID, exp, namespaced, namespace)).toBe(
+      `http://artifacts.test/a/o/${namespace}/${ID}?exp=${exp}&sig=${namespaced}`,
+    )
+  })
+
+  it("cannot replay one artifact's signed URL on another artifact", () => {    const otherID = "b".repeat(64)
     const exp = NOW + ARTIFACT_URL_TTL_SECONDS
     const signed = new URL(url(ID, exp))
     const signature = signed.searchParams.get("sig") ?? ""

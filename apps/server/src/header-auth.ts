@@ -157,10 +157,14 @@ export function parseTrustedProxy(raw: string | undefined): string {
  * container, a misconfigured network), so boot refuses anything but a host.
  */
 export function requireHostPrefix(cidr: string): void {
-  const prefix = Number(cidr.split("/")[1])
-  if (prefix !== 32 && prefix !== 128) {
+  const network = parseNetwork(cidr)
+  // The prefix is family-specific: /32 is one IPv4 host, but an IPv6 /32 is a
+  // whole network. Accepting either number for either family would trust far
+  // more than the one proxy socket.
+  const hostPrefix = network === null ? -1 : network.version === 4 ? 32 : 128
+  if (network === null || network.prefix !== hostPrefix) {
     throw new Error(
-      `AUTH_HEADER_TRUSTED_PROXY must be a single host address (/32 or /128) when AUTH_MODE=header, got ${cidr}`,
+      `AUTH_HEADER_TRUSTED_PROXY must be a single host address (/32 for IPv4, /128 for IPv6) when AUTH_MODE=header, got ${cidr}`,
     )
   }
 }

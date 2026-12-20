@@ -6,6 +6,9 @@
 
 import { DEFAULT_STREAM_MS, DEFAULT_USER, messageOf, runSmoke } from "./smoke"
 
+const PASSWORD_ARGV_ERROR =
+  "--password is not accepted (it is visible in the process list); set OPENCHAT_PASSWORD instead"
+
 function positiveInt(raw: string, name: string, minimum: number): number {
   if (raw.trim().length === 0) throw new Error(`${name} requires a value`)
   const value = Number(raw)
@@ -90,9 +93,7 @@ export function parseSmokeArgs(
         break
       case "--password":
         // argv is world-readable in /proc and in shell history.
-        throw new Error(
-          "--password is not accepted (it is visible in the process list); set OPENCHAT_PASSWORD instead",
-        )
+        throw new Error(PASSWORD_ARGV_ERROR)
       case "--user":
         args.user = value()
         index += 1
@@ -112,8 +113,14 @@ export function parseSmokeArgs(
         args.forbidden.push(value())
         index += 1
         break
-      default:
-        throw new Error(`Unknown argument: ${argument}`)
+      default: {
+        // `--password=secret` is the same mistake as `--password secret`, and
+        // an unknown argument may carry a secret after `=`: echo the flag
+        // name only, never the value.
+        const text = argument ?? ""
+        if (text.startsWith("--password=")) throw new Error(PASSWORD_ARGV_ERROR)
+        throw new Error(`Unknown argument: ${text.split("=")[0]}`)
+      }
     }
   }
   return args

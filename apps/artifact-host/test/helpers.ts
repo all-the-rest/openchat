@@ -51,11 +51,13 @@ export function nowSeconds(): number {
 /** `/a/<id>?exp=…&sig=…`, signed with the shared key. */
 export function signedPath(
   id: string,
-  options: { exp?: number; key?: string } = {},
+  options: { exp?: number; key?: string; namespace?: string } = {},
 ): string {
   const exp = options.exp ?? nowSeconds() + 300
-  const signature = new ArtifactSigner({ key: options.key ?? KEY }).sign(id, exp)
-  return `/a/${id}?exp=${exp}&sig=${signature}`
+  const namespace = options.namespace ?? ""
+  const signature = new ArtifactSigner({ key: options.key ?? KEY }).sign(id, exp, namespace)
+  const path = namespace === "" ? `/a/${id}` : `/a/o/${namespace}/${id}`
+  return `${path}?exp=${exp}&sig=${signature}`
 }
 
 export interface RunningHost {

@@ -116,18 +116,34 @@ export async function loadPushState(client: PushApi, browser: PushBrowser): Prom
  * the signed-out account's notifications. Runs before the cookie is cleared,
  * because the server delete is authenticated. Never blocks the sign-out.
  */
+export const PUSH_CLEANUP_TIMEOUT_MS = 2_000
+
 export async function clearPushSubscription(
   client: PushApi = pushApi,
   browser: PushBrowser = browserPushEnv(),
+  timeoutMs: number = PUSH_CLEANUP_TIMEOUT_MS,
 ): Promise<void> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  // `navigator.serviceWorker.ready` never settles when no worker becomes
+  // active, so the cleanup gets a deadline instead of holding sign-out open.
+  const deadline = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, timeoutMs)
+  })
   try {
     if (!browser.supported()) return
-    const endpoint = await browser.currentEndpoint()
-    if (!endpoint) return
-    await client.unsubscribePush(endpoint).catch(() => undefined)
-    await browser.unsubscribe(endpoint)
+    await Promise.race([
+      (async () => {
+        const endpoint = await browser.currentEndpoint()
+        if (!endpoint) return
+        await client.unsubscribePush(endpoint).catch(() => undefined)
+        await browser.unsubscribe(endpoint)
+      })(),
+      deadline,
+    ])
   } catch {
     // A browser without an active worker or a failing push service must not
     // keep the user signed in.
+  } finally {
+    if (timer !== undefined) clearTimeout(timer)
   }
 }

@@ -6,6 +6,10 @@ import {
   isArtifactId,
 } from "@openchat/contracts/artifacts/id"
 import { artifactMime } from "@openchat/contracts/artifacts/mime"
+import { isOwnerNamespace } from "@openchat/contracts/artifacts/sign"
+
+/** Must match `OWNERS_DIR_NAME` in the BFF's owner-stores module. */
+export const OWNERS_DIR_NAME = "owners"
 
 /**
  * Read-only view of the BFF-owned artifact directory. The host never writes,
@@ -29,11 +33,15 @@ export class ArtifactReader {
    * HTML name. The host never reads `meta.json`, so a broken sidecar cannot
    * change the served type.
    */
-  async read(id: string): Promise<{ bytes: Buffer; mime: string } | null> {
+  async read(id: string, namespace = ""): Promise<{ bytes: Buffer; mime: string } | null> {
     if (!isArtifactId(id)) return null
+    // The owner namespace is signed into the URL; the shape check keeps it
+    // from ever being a path segment.
+    if (namespace !== "" && !isOwnerNamespace(namespace)) return null
+    const base = namespace === "" ? this.dir : join(this.dir, OWNERS_DIR_NAME, namespace)
     for (const file of [ARTIFACT_MEDIA_FILE, ARTIFACT_DOCUMENT_FILE]) {
       try {
-        const bytes = await readFile(join(this.dir, id, file))
+        const bytes = await readFile(join(base, id, file))
         return { bytes, mime: artifactMime(bytes) }
       } catch {
         // A missing directory, a missing file, a permission error: try the

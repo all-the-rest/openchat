@@ -1,5 +1,5 @@
 import { createECDH, randomBytes } from "node:crypto"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { generateVAPIDKeys } from "web-push"
 import type { PushSubscriptionRecord } from "@openchat/contracts"
 import {
@@ -7,6 +7,7 @@ import {
   createFakeSender,
   createWebPushSender,
   isGoneStatus,
+  pinnedLookup,
   pushTag,
   PUSH_TTL_SECONDS,
 } from "../src/push-sender"
@@ -33,6 +34,18 @@ describe("push payload", () => {
     expect(pushTag("turn.finished", "ses_1:msg_1").length).toBeLessThanOrEqual(32)
     expect(buildPushPayload("turn.finished", "https://evil.test/x", "id").url).toBe("/")
     expect(buildPushPayload("turn.finished", "/c/ses_1?q=secret", "id").url).toBe("/")
+  })
+})
+
+describe("pinned transport lookup", () => {
+  it("answers with the validated address instead of resolving again", () => {
+    const lookup = pinnedLookup("10.0.0.5")
+    const one = vi.fn()
+    lookup("rebind.test", { all: false }, one)
+    expect(one).toHaveBeenCalledWith(null, "10.0.0.5", 4)
+    const all = vi.fn()
+    lookup("rebind.test", { all: true }, all)
+    expect(all).toHaveBeenCalledWith(null, [{ address: "10.0.0.5", family: 4 }])
   })
 })
 

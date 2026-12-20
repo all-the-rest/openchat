@@ -4,10 +4,13 @@
  * (404/410) is reported to the notifier so it can prune the store.
  */
 import { createHash } from "node:crypto"
+import { request as httpsRequest } from "node:https"
+import { isIP } from "node:net"
+import type { LookupFunction } from "node:net"
 import { generateRequestDetails, setVapidDetails } from "web-push"
 import type { PushSubscription as WebPushSubscription } from "web-push"
 import type { PushKind, PushPayload, PushSubscriptionRecord } from "@openchat/contracts"
-import { assertPublicEndpoint } from "./network-guard"
+import { resolvePublicEndpoint } from "./network-guard"
 
 /** Short-lived: a notification about a completed turn should not resurface days later. */
 export const PUSH_TTL_SECONDS = 60
@@ -22,27 +25,54 @@ const FETCH_OWNED_HEADERS = new Set([
   "transfer-encoding", "upgrade",
 ])
 
-/** Drains a response body up to a hard cap, then cancels the rest. */
-async function discardCapped(
-  body: ReadableStream<Uint8Array> | null,
-  maxBytes: number,
-): Promise<void> {
-  if (!body) return
-  const reader = body.getReader()
-  let total = 0
-  try {
-    for (;;) {
-      const { done, value } = await reader.read()
-      if (done) return
-      total += value.byteLength
-      if (total > maxBytes) {
-        await reader.cancel()
-        return
-      }
-    }
-  } finally {
-    reader.releaseLock()
+/**
+ * One request to the validated address, never a fresh DNS answer: the lookup
+ * is pinned while the host name still drives SNI and certificate checks, so a
+ * rebinding host cannot swap a public address for an internal one between the
+ * check and the connection (#189). The response body is drained up to a hard
+ * cap and then dropped.
+ */
+/** A DNS lookup that answers with the already-validated address, never a query. */
+export function pinnedLookup(address: string): LookupFunction {
+  const family = isIP(address)
+  return (_hostname, options, callback) => {
+    if (options.all) callback(null, [{ address, family }])
+    else callback(null, address, family)
   }
+}
+
+function sendPinned(
+  url: URL,
+  address: string,
+  init: { method: string; headers: Headers; body?: Uint8Array },
+): Promise<number> {
+  const host = url.hostname.replace(/^\[|\]$/g, "")
+  return new Promise((resolve, reject) => {
+    const request = httpsRequest(
+      {
+        hostname: host,
+        port: url.port === "" ? 443 : Number(url.port),
+        path: `${url.pathname}${url.search}`,
+        method: init.method,
+        headers: Object.fromEntries(init.headers),
+        servername: isIP(host) === 0 ? host : undefined,
+        signal: AbortSignal.timeout(PUSH_SEND_TIMEOUT_MS),
+        lookup: pinnedLookup(address),
+      },
+      (response) => {
+        let total = 0
+        response.on("data", (chunk: Buffer) => {
+          total += chunk.byteLength
+          if (total > PUSH_RESPONSE_MAX_BYTES) response.destroy()
+        })
+        response.on("error", reject)
+        response.on("close", () => resolve(response.statusCode ?? 0))
+      },
+    )
+    request.on("error", reject)
+    if (init.body) request.write(init.body)
+    request.end()
+  })
 }
 
 
@@ -108,8 +138,10 @@ export function createWebPushSender(vapid: {
         JSON.stringify(payload),
         { TTL: PUSH_TTL_SECONDS, topic: payload.tag },
       )
+      let url: URL
+      let addresses: readonly string[]
       try {
-        await assertPublicEndpoint(details.endpoint)
+        ({ url, addresses } = await resolvePublicEndpoint(details.endpoint))
       } catch {
         // Not a public push service: refuse without touching the network.
         return { status: 403, gone: false }
@@ -118,17 +150,25 @@ export function createWebPushSender(vapid: {
       for (const [name, value] of Object.entries(details.headers)) {
         if (!FETCH_OWNED_HEADERS.has(name.toLowerCase())) headers.set(name, String(value))
       }
-      const response = await fetch(details.endpoint, {
-        method: details.method,
-        headers,
-        // web-push hands back a Buffer; node's fetch accepts it as a body, the
-        // DOM BodyInit type just does not know Buffer.
-        body: details.body as unknown as BodyInit,
-        redirect: "manual",
-        signal: AbortSignal.timeout(PUSH_SEND_TIMEOUT_MS),
-      })
-      await discardCapped(response.body, PUSH_RESPONSE_MAX_BYTES)
-      return { status: response.status, gone: isGoneStatus(response.status) }
+      // web-push hands back a Buffer; the transport writes bytes.
+      const body = details.body as unknown as Uint8Array | undefined
+      if (body) headers.set("content-length", String(body.byteLength))
+      let lastError: unknown
+      for (const address of addresses) {
+        try {
+          const status = await sendPinned(url, address, {
+            method: details.method,
+            headers,
+            body,
+          })
+          return { status, gone: isGoneStatus(status) }
+        } catch (failure) {
+          // A dual-stack host may list an unreachable family first; only the
+          // addresses that passed the check are ever tried.
+          lastError = failure
+        }
+      }
+      throw lastError ?? new Error("push delivery failed")
     },
   }
 }

@@ -25,19 +25,6 @@ export const DEFAULT_STT_MODEL_DIR = "apps/web/public/models"
 
 const IMMUTABLE_CACHE = "public, max-age=31536000, immutable"
 
-/**
- * Model weights are large, so each request streams from disk instead of
- * buffering the file. The cap bounds the open descriptors and memory a burst
- * of downloads can hold (#189).
- */
-export const MODEL_STREAM_LIMIT = 4
-let activeModelStreams = 0
-
-/** Open model streams; the cap and its release are observable in tests. */
-export function modelStreamSlotsInUse(): number {
-  return activeModelStreams
-}
-
 const CONTENT_TYPES: Record<string, string> = {
   ".json": "application/json",
   ".mjs": "text/javascript; charset=utf-8",
@@ -92,43 +79,6 @@ function notFound(): Response {
   return new Response(JSON.stringify({ error: { code: "not_found", message: "Model file not found" } }), {
     status: 404,
     headers: { "content-type": "application/json", "cache-control": "no-store" },
-  })
-}
-
-function tooManyStreams(): Response {
-  return new Response(
-    JSON.stringify({ error: { code: "busy", message: "Too many model downloads" } }),
-    {
-      status: 503,
-      headers: {
-        "content-type": "application/json",
-        "cache-control": "no-store",
-        "retry-after": "1",
-      },
-    },
-  )
-}
-
-/** Streams `file` and frees its slot when the stream ends, errors or is cancelled. */
-function streamFile(file: string, size: number): Response {
-  activeModelStreams += 1
-  const stream = createReadStream(file)
-  let released = false
-  const release = (): void => {
-    if (released) return
-    released = true
-    activeModelStreams -= 1
-  }
-  stream.once("close", release)
-  stream.once("error", release)
-  return new Response(Readable.toWeb(stream) as ReadableStream<Uint8Array>, {
-    status: 200,
-    headers: {
-      "content-type": contentType(file),
-      "content-length": String(size),
-      "cache-control": IMMUTABLE_CACHE,
-      "x-content-type-options": "nosniff",
-    },
   })
 }
 

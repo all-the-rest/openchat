@@ -27,9 +27,32 @@ export function expiresAt(nowMs: number): number {
   return Math.floor(nowMs / 1000) + ARTIFACT_URL_TTL_SECONDS
 }
 
+/**
+ * Owner namespace in the URL: the hex key `owner-stores.ts` derives from a
+ * principal (sha256, 32 characters). Empty means the legacy owner directory.
+ */
+const NAMESPACE_PATTERN = /^[0-9a-f]{32}$/
+
+/** True for one owner namespace segment; checked before any path is built. */
+export function isOwnerNamespace(value: string): boolean {
+  return NAMESPACE_PATTERN.test(value)
+}
+
+/** The signed message: the legacy form is frozen, a namespace is prefixed. */
+function signedMessage(id: string, namespace: string): string {
+  return namespace === "" ? id : `${namespace}/${id}`
+}
+
 /** Absolute document URL; a trailing slash in `base` is dropped. */
-export function buildUrl(base: string, id: string, exp: number, sig: string): string {
-  return `${base.replace(/\/+$/, "")}/a/${id}?exp=${exp}&sig=${sig}`
+export function buildUrl(
+  base: string,
+  id: string,
+  exp: number,
+  sig: string,
+  namespace = "",
+): string {
+  const segment = namespace === "" ? "" : `o/${namespace}/`
+  return `${base.replace(/\/+$/, "")}/a/${segment}${id}?exp=${exp}&sig=${sig}`
 }
 
 export interface ArtifactSignerOptions {
@@ -63,8 +86,10 @@ export class ArtifactSigner {
    * of the message, so a signature cannot be replayed on another artifact and
    * the newline keeps `id` and `exp` from running into each other.
    */
-  sign(id: string, exp: number): string {
-    return createHmac("sha256", this.key).update(`${id}\n${exp}`).digest("base64url")
+  sign(id: string, exp: number, namespace = ""): string {
+    return createHmac("sha256", this.key)
+      .update(`${signedMessage(id, namespace)}\n${exp}`)
+      .digest("base64url")
   }
 
   /**
@@ -73,8 +98,9 @@ export class ArtifactSigner {
    * signature compares in constant time; only then does the clock decide, so
    * an expired URL is rejected only when its signature was valid.
    */
-  verify(id: string, exp: string, sig: string): boolean {
+  verify(id: string, exp: string, sig: string, namespace = ""): boolean {
     if (!isArtifactId(id)) return false
+    if (namespace !== "" && !isOwnerNamespace(namespace)) return false
     if (!EXP_PATTERN.test(exp)) return false
     if (!SIGNATURE_PATTERN.test(sig)) return false
 
@@ -82,7 +108,7 @@ export class ArtifactSigner {
     if (!Number.isSafeInteger(expires)) return false
 
     const given = Buffer.from(sig, "base64url")
-    const expected = Buffer.from(this.sign(id, expires), "base64url")
+    const expected = Buffer.from(this.sign(id, expires, namespace), "base64url")
     if (given.length !== expected.length) return false
     if (!timingSafeEqual(given, expected)) return false
 
@@ -94,10 +120,10 @@ export class ArtifactSigner {
   }
 
   /** A freshly signed URL and its ISO 8601 expiry. */
-  mint(base: string, id: string): { url: string; expiresAt: string } {
+  mint(base: string, id: string, namespace = ""): { url: string; expiresAt: string } {
     const exp = this.expiry()
     return {
-      url: buildUrl(base, id, exp, this.sign(id, exp)),
+      url: buildUrl(base, id, exp, this.sign(id, exp, namespace), namespace),
       expiresAt: new Date(exp * 1000).toISOString(),
     }
   }

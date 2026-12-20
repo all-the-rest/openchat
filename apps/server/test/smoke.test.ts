@@ -300,11 +300,17 @@ describe("runCli", () => {
     expect(await runCli(["--stream-ms", "abc"], {}, { log })).toBe(2)
     expect(await runCli(["--heartbeat-ms"], {}, { log })).toBe(2)
     expect(lines.join("\n")).toContain("missing OPENCHAT_PASSWORD")
-    // A secret on argv is a usage error, not a quieter way to pass it.
-    expect(
-      await runCli(["--url", "http://127.0.0.1:1", "--password", "secret"], {}, { log }),
-    ).toBe(2)
+    // A secret on argv is a usage error, not a quieter way to pass it, and
+    // neither form may echo the value into the log.
+    for (const argv of [
+      ["--password", "topsecret"],
+      ["--password=topsecret"],
+      ["--unknown-flag=topsecret"],
+    ]) {
+      expect(await runCli(["--url", "http://127.0.0.1:1", ...argv], {}, { log })).toBe(2)
+    }
     expect(lines.join("\n")).toContain("OPENCHAT_PASSWORD")
+    expect(lines.join("\n")).not.toContain("topsecret")
   })
 
   it("returns 0 on a passing deployment and 1 on a failing one", async () => {

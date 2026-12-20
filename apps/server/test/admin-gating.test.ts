@@ -157,6 +157,58 @@ describe("admin gating (slice C)", () => {
     ).toHaveLength(1)
   })
 
+  it("re-checks the actor's role for a queued disable", async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let armed = false
+    const provisionAccount = vi.fn(async () => {
+      if (armed) await gate
+    })
+    const server = makeServer({ provisionAccount })
+    const secondSuper = server.accounts.createUser({
+      email: "second-super@example.com",
+      passwordHash: TEST_PASSWORD_HASH,
+      role: "super-admin",
+    })
+    const x = server.accounts.createUser({ email: "x@example.com", passwordHash: TEST_PASSWORD_HASH })
+    const y = server.accounts.createUser({ email: "y@example.com", passwordHash: TEST_PASSWORD_HASH })
+    const cookie = await login(server)
+    const actor = server.accounts.users().find((user) => user.role === "super-admin" && user.id !== secondSuper.id)
+    armed = true
+    const callsAfterLogin = provisionAccount.mock.calls.length
+    const headers = { cookie, "content-type": "application/json" }
+    const setDisabled = (id: string, disabled: boolean) =>
+      server.app.request(`/api/accounts/${id}/disabled`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ disabled }),
+      })
+
+    // The first disable parks inside the awaited provision while holding the
+    // admin queue; the demotion and the second disable queue behind it. The
+    // second disable passed the outer admin gate while the actor was still a
+    // super-admin, so only the in-queue re-read can refuse it.
+    const first = setDisabled(x.id, true)
+    await vi.waitFor(
+      () => expect(provisionAccount).toHaveBeenCalledTimes(callsAfterLogin + 1),
+      { timeout: 15_000 },
+    )
+    const demote = server.app.request(`/api/accounts/${actor?.id}/role`, {
+      method: "PATCH",
+      headers,
+      body: JSON.stringify({ role: "user" }),
+    })
+    const second = setDisabled(y.id, true)
+    release()
+
+    expect((await first).status).toBe(200)
+    expect((await demote).status).toBe(200)
+    expect((await second).status).toBe(403)
+    expect(server.accounts.findById(y.id)?.disabledAt).toBeUndefined()
+  })
+
   it("gates the shared apps, code host and Google resources", async () => {
     const { server, cookie } = await cookieFor("user")
     const headers = { cookie, "content-type": "application/json" }

@@ -2,6 +2,7 @@ import type { Hono } from "hono"
 import type { ArtifactMeta, ArtifactResponse, ArtifactsSurfaceInfo } from "@openchat/contracts"
 import { ArtifactSigner } from "@openchat/contracts/artifacts/sign"
 import { artifactExtension } from "@openchat/contracts/artifacts/mime"
+import { currentHansUser } from "@openchat/opencode"
 import type { AppEnv } from "./app"
 import { ArtifactStore } from "./artifacts-store"
 import type { EnvConfig } from "./env"
@@ -14,6 +15,7 @@ import {
 } from "./http"
 import { ARTIFACT_BODY_MAX_BYTES } from "./limits"
 import { clientAddress } from "./middleware"
+import { ownerStoreNamespace } from "./owner-stores"
 import type { FixedWindowThrottle } from "./throttle"
 
 /** Per-address creation budget: 20 documents in a fixed 60 s window. */
@@ -30,6 +32,10 @@ export interface ArtifactsRouteDeps {
   createThrottle: FixedWindowThrottle
   /** Injected clock for URL expiry and `createdAt`; tests advance it. */
   now?: () => number
+  /** Account that keeps the legacy directory; signed URLs match it. */
+  ownerPrincipal?: string
+  /** Principal source for the URL namespace; defaults to the request user. */
+  principal?: () => string | undefined
 }
 
 /** Fixed answers: neither an id nor any input is ever echoed back. */
@@ -78,8 +84,9 @@ function signedResponse(
   meta: ArtifactMeta,
   base: string,
   signer: ArtifactSigner,
+  namespace: string,
 ): ArtifactResponse {
-  return { ...meta, ...signer.mint(base, meta.id) }
+  return { ...meta, ...signer.mint(base, meta.id, namespace) }
 }
 
 /** Registers `/api/artifacts`; the auth middleware has already run. */
@@ -91,6 +98,10 @@ export function registerArtifactsRoutes(app: Hono<AppEnv>, deps: ArtifactsRouteD
   const signer = artifactsAvailable(config)
     ? new ArtifactSigner({ key: config.ARTIFACT_SIGNING_KEY, now: deps.now })
     : undefined
+  const principalOf = deps.principal ?? currentHansUser
+  // The URL namespace must name the directory the owned store wrote to.
+  const namespaceOf = (): string =>
+    ownerStoreNamespace(deps.ownerPrincipal, principalOf())
 
   app.get("/api/artifacts", async (c) => {
     // Signed URLs and metadata are per-session; never let a cache hold them.
@@ -102,7 +113,7 @@ export function registerArtifactsRoutes(app: Hono<AppEnv>, deps: ArtifactsRouteD
     const artifacts = await store.list({ limit: ARTIFACT_LIST_LIMIT })
     const base = config.ARTIFACT_HOST_URL
     return c.json(
-      artifacts.map((meta) => signedResponse(meta, base, signer)) satisfies ArtifactResponse[],
+      artifacts.map((meta) => signedResponse(meta, base, signer, namespaceOf())) satisfies ArtifactResponse[],
     )
   })
 
@@ -130,7 +141,7 @@ export function registerArtifactsRoutes(app: Hono<AppEnv>, deps: ArtifactsRouteD
     // Only an accepted write consumes the budget; a rejected body is a client
     // bug that never reaches the disk.
     createThrottle.record(address)
-    return c.json(signedResponse(result.artifact, config.ARTIFACT_HOST_URL, signer), 201)
+    return c.json(signedResponse(result.artifact, config.ARTIFACT_HOST_URL, signer, namespaceOf()), 201)
   })
 
   app.get("/api/artifacts/:id", async (c) => {
@@ -142,7 +153,7 @@ export function registerArtifactsRoutes(app: Hono<AppEnv>, deps: ArtifactsRouteD
     // a shaped-but-unknown id and a hostile one look the same from outside.
     const meta = await store.get(c.req.param("id") ?? "")
     if (!meta) return jsonError(c, 404, "artifacts_unknown", UNKNOWN_MESSAGE)
-    return c.json(signedResponse(meta, config.ARTIFACT_HOST_URL, signer))
+    return c.json(signedResponse(meta, config.ARTIFACT_HOST_URL, signer, namespaceOf()))
   })
 
   /**

@@ -37,16 +37,21 @@ interface OwnerCandidate {
 }
 
 /**
- * The account that keeps the legacy store directories: the first enabled
- * super-admin, else any super-admin, else the legacy single-user principal
- * (Basic mode has no account store).
+ * The account that keeps the legacy store directories: the first account ever
+ * created (the bootstrap admin), else the legacy single-user principal (Basic
+ * mode has no account store).
+ *
+ * Deliberately independent of role and enabled state. Deriving it from "the
+ * current super-admin" would move every legacy memory, artifact and document
+ * to another account when the owner is demoted or disabled and the BFF
+ * restarts. The store is append-ordered and does not delete established
+ * accounts, so the first entry is stable.
  */
 export function resolveOwnerPrincipal(
   accountStore: { users(): OwnerCandidate[] } | undefined,
   fallback: string,
 ): string {
-  const supers = accountStore?.users().filter((user) => user.role === "super-admin") ?? []
-  return (supers.find((user) => !user.disabledAt) ?? supers[0])?.id ?? fallback
+  return accountStore?.users()[0]?.id ?? fallback
 }
 
 /** One directory name per principal: hex sha256, truncated to 32 characters. */
@@ -56,6 +61,20 @@ export function ownerStoreKey(principal: string): string {
 
 export function ownerStoreDir(rootDir: string, principal: string): string {
   return join(rootDir, OWNERS_DIR_NAME, ownerStoreKey(principal))
+}
+
+/**
+ * The signed-URL namespace for one request: empty for the owner (legacy
+ * directory), the owner key for everyone else. It must agree with the
+ * directory `createOwnedStore` selects, or a URL would point at another
+ * account's bytes.
+ */
+export function ownerStoreNamespace(
+  ownerPrincipal: string | undefined,
+  principal: string | undefined,
+): string {
+  if (!principal || ownerPrincipal === undefined || principal === ownerPrincipal) return ""
+  return ownerStoreKey(principal)
 }
 
 export interface OwnedStoreOptions<T extends object> {

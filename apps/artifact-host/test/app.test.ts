@@ -1,4 +1,5 @@
 import { readdir, rm } from "node:fs/promises"
+import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { ArtifactSigner } from "@openchat/contracts/artifacts/sign"
 import { CSP_POLICIES, SANDBOX_POLICY, documentPolicy } from "../src/app"
@@ -83,6 +84,33 @@ describe("document response", () => {
       ].join("; "),
     )
     expect(SANDBOX_POLICY).toBe("sandbox allow-scripts")
+  })
+
+  it("reads a non-owner document only from its signed namespace", async () => {
+    const namespace = "0123456789abcdef0123456789abcdef"
+    const { host, fixture } = await hostWithFixture()
+    // The BFF writes a non-owner's artifact below owners/<key>/.
+    await artifactFixture(HTML, join(fixture.dir, "owners", namespace))
+
+    const own = await rawRequest(host.origin, signedPath(fixture.id, { namespace }))
+    expect(own.status).toBe(200)
+    expect(own.body).toBe(HTML)
+
+    // The legacy signature names the owner's directory, not this one.
+    const legacy = signedPath(fixture.id)
+    const stolen = await rawRequest(
+      host.origin,
+      `/a/o/${namespace}/${fixture.id}${legacy.slice(legacy.indexOf("?"))}`,
+    )
+    expect(stolen.status).toBe(403)
+
+    // A namespace is never a path segment: its shape is checked before any
+    // path is built, even when the HMAC over it is valid.
+    const invalid = await rawRequest(
+      host.origin,
+      signedPath(fixture.id, { namespace: "z".repeat(32) }),
+    )
+    expect(invalid.status).toBe(403)
   })
 
   it("never sets a cookie or a CORS header", async () => {

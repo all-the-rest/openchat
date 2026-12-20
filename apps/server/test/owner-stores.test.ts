@@ -8,6 +8,8 @@ import {
   createOwnedMemoryStore,
   ownerStoreDir,
   ownerStoreKey,
+  ownerStoreNamespace,
+  resolveOwnerPrincipal,
 } from "../src/owner-stores"
 
 /**
@@ -15,6 +17,35 @@ import {
  * legacy directory (existing history stays visible); every other principal
  * gets a hashed directory it cannot share with anyone else.
  */
+describe("legacy owner", () => {
+  it("stays the first account when its role or enabled state changes", () => {
+    const users = [
+      { id: "u_first", role: "super-admin", disabledAt: undefined as string | undefined },
+      { id: "u_second", role: "admin", disabledAt: undefined as string | undefined },
+    ]
+    const store = { users: () => users }
+    expect(resolveOwnerPrincipal(store, "legacy")).toBe("u_first")
+
+    // A demotion or disable must not move the legacy directories to someone
+    // else on the next boot.
+    users[0]!.role = "user"
+    users[0]!.disabledAt = "2026-01-01T00:00:00.000Z"
+    expect(resolveOwnerPrincipal(store, "legacy")).toBe("u_first")
+  })
+
+  it("falls back without an account store", () => {
+    expect(resolveOwnerPrincipal(undefined, "legacy")).toBe("legacy")
+    expect(resolveOwnerPrincipal({ users: () => [] }, "legacy")).toBe("legacy")
+  })
+
+  it("names a signed URL after the directory the store selects", () => {
+    expect(ownerStoreNamespace("u_owner", "u_owner")).toBe("")
+    expect(ownerStoreNamespace(undefined, "u_any")).toBe("")
+    expect(ownerStoreNamespace("u_owner", undefined)).toBe("")
+    expect(ownerStoreNamespace("u_owner", "u_other")).toBe(ownerStoreKey("u_other"))
+  })
+})
+
 const dirs: string[] = []
 
 async function tempDir(): Promise<string> {

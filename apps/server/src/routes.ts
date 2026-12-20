@@ -305,19 +305,15 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
   })
   // Static document paths first: the legacy `/api/artifacts/:id` route must
   // never capture `/api/artifacts/documents`.
-  registerArtifactDocumentsRoutes(app, {
-    config: deps.config,
-    store: artifactStore,
-    documentStore,
-    createThrottle: deps.artifactsThrottle,
-    now: deps.artifactsNow,
-  })
-  registerArtifactsRoutes(app, {
+  const artifactRouteDeps = {
     config: deps.config,
     store: artifactStore,
     createThrottle: deps.artifactsThrottle,
     now: deps.artifactsNow,
-  })
+    ownerPrincipal: deps.ownerPrincipal,
+  }
+  registerArtifactDocumentsRoutes(app, { ...artifactRouteDeps, documentStore })
+  registerArtifactsRoutes(app, artifactRouteDeps)
   registerArtifactDocumentsInternalRoute(app, {
     config: deps.config,
     store: artifactStore,

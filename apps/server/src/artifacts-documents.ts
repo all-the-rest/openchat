@@ -16,6 +16,7 @@ import type {
 } from "@openchat/contracts"
 import { isDocumentID } from "@openchat/contracts/artifacts/document"
 import { ArtifactSigner } from "@openchat/contracts/artifacts/sign"
+import { currentHansUser } from "@openchat/opencode"
 import type { AppEnv } from "./app"
 import { artifactsAvailable } from "./artifacts"
 import { ArtifactDocumentStore } from "./artifacts-documents-store"
@@ -30,6 +31,7 @@ import {
 } from "./http"
 import { ARTIFACT_BODY_MAX_BYTES, ARTIFACT_DOCUMENTS_PATH } from "./limits"
 import { clientAddress } from "./middleware"
+import { ownerStoreNamespace } from "./owner-stores"
 import type { FixedWindowThrottle } from "./throttle"
 
 const UNAVAILABLE_MESSAGE = "Artifact storage is not configured"
@@ -47,6 +49,10 @@ export interface ArtifactDocumentsRouteDeps {
   createThrottle: FixedWindowThrottle
   /** Injected clock for URL expiry and `createdAt`; tests advance it. */
   now?: () => number
+  /** Account that keeps the legacy directory; signed URLs match it. */
+  ownerPrincipal?: string
+  /** Principal source for the URL namespace; defaults to the request user. */
+  principal?: () => string | undefined
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -59,6 +65,7 @@ async function versionResponse(
   base: string,
   signer: ArtifactSigner,
   store: ArtifactStore,
+  namespace: string,
 ): Promise<DocumentVersionResponse | null> {
   const meta: ArtifactMeta | null = await store.get(version.contentID)
   if (!meta) return null
@@ -67,7 +74,7 @@ async function versionResponse(
     title: meta.title,
     bytes: meta.bytes,
     ...(meta.mime ? { mime: meta.mime } : {}),
-    ...signer.mint(base, version.contentID),
+    ...signer.mint(base, version.contentID, namespace),
   }
 }
 
@@ -86,6 +93,9 @@ export function registerArtifactDocumentsRoutes(
   const signer = artifactsAvailable(config)
     ? new ArtifactSigner({ key: config.ARTIFACT_SIGNING_KEY, now: deps.now })
     : undefined
+  const principalOf = deps.principal ?? currentHansUser
+  const namespaceOf = (): string =>
+    ownerStoreNamespace(deps.ownerPrincipal, principalOf())
 
   app.post(ARTIFACT_DOCUMENTS_PATH, async (c) => {
     c.header("Cache-Control", "no-store")
@@ -134,6 +144,7 @@ export function registerArtifactDocumentsRoutes(
       config.ARTIFACT_HOST_URL,
       signer,
       artifacts,
+      namespaceOf(),
     )
     if (!response) return jsonError(c, 503, "artifacts_unavailable", UNAVAILABLE_MESSAGE)
     return c.json(response, 201)
@@ -154,7 +165,7 @@ export function registerArtifactDocumentsRoutes(
       : versions
     const responses = await Promise.all(
       visible.map((version) =>
-        versionResponse(version, config.ARTIFACT_HOST_URL, signer, artifacts),
+        versionResponse(version, config.ARTIFACT_HOST_URL, signer, artifacts, namespaceOf()),
       ),
     )
     return c.json(responses.filter((item): item is DocumentVersionResponse => item !== null))
@@ -173,7 +184,7 @@ export function registerArtifactDocumentsRoutes(
     const versions = await documents.readDocumentVersions(documentID)
     const responses = await Promise.all(
       versions.map((version) =>
-        versionResponse(version, config.ARTIFACT_HOST_URL, signer, artifacts),
+        versionResponse(version, config.ARTIFACT_HOST_URL, signer, artifacts, namespaceOf()),
       ),
     )
     return c.json(responses.filter((item): item is DocumentVersionResponse => item !== null))

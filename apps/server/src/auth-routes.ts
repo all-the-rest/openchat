@@ -307,7 +307,14 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
     // its actor was demoted or disabled (#187).
     return serializeAdminMutation(async () => {
       const currentActor = actor ? accounts.findById(actor.id) : undefined
-      if (accounts && (!currentActor || currentActor.disabledAt)) {
+      // Re-check the role too: a queued action must not run on the strength of
+      // the outer gate after its actor was demoted to `user`.
+      if (
+        accounts &&
+        (!currentActor ||
+          currentActor.disabledAt ||
+          (currentActor.role !== "admin" && currentActor.role !== "super-admin"))
+      ) {
         return jsonError(c, 403, "forbidden", "Administrator role required")
       }
       const target = accounts.findById(c.req.param("id"))

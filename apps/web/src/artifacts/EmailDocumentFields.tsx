@@ -20,13 +20,13 @@ type EmailTab = "preview" | "source"
 export const EMAIL_PREVIEW_CSP =
   "default-src 'none'; style-src 'unsafe-inline'; img-src data:"
 
-/** Inserts the CSP meta into the document head, or in front of the markup. */
+/**
+ * The CSP meta goes first, before any untrusted byte. The parser moves a meta
+ * that precedes `<html>` into the head, so no comment or lookalike tag in the
+ * draft can keep the policy from being parsed first.
+ */
 export function emailPreviewDocument(html: string): string {
-  const meta = `<meta http-equiv="Content-Security-Policy" content="${EMAIL_PREVIEW_CSP}">`
-  const head = /<head[^>]*>/i.exec(html)
-  if (!head) return meta + html
-  const at = head.index + head[0].length
-  return html.slice(0, at) + meta + html.slice(at)
+  return `<meta http-equiv="Content-Security-Policy" content="${EMAIL_PREVIEW_CSP}">${html}`
 }
 
 /**

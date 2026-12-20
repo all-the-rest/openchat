@@ -89,8 +89,9 @@ describe("header-mode env", () => {
         loadEnv({ source: { ...HEADER_ENV, AUTH_IDENTITY_HEADER: value } }),
       ).toThrow(/only x-authentik-uid/)
     }
-    // Only Caddy's direct address is trusted, never a whole subnet.
-    for (const value of ["172.18.0.0/24", "fd00::/64"]) {
+    // Only Caddy's direct address is trusted, never a whole subnet. The
+    // prefix is family-specific: an IPv6 /32 is a network, not one host.
+    for (const value of ["172.18.0.0/24", "fd00::/64", "fd00::/32"]) {
       expect(() =>
         loadEnv({ source: { ...HEADER_ENV, AUTH_HEADER_TRUSTED_PROXY: value } }),
       ).toThrow(/single host address/)
@@ -98,6 +99,8 @@ describe("header-mode env", () => {
     // A bare IP is a host and still boots.
     const host = loadEnv({ source: { ...HEADER_ENV, AUTH_HEADER_TRUSTED_PROXY: "172.18.0.7" } })
     expect(host.AUTH_HEADER_TRUSTED_PROXY).toBe("172.18.0.7/32")
+    const v6 = loadEnv({ source: { ...HEADER_ENV, AUTH_HEADER_TRUSTED_PROXY: "fd00::1" } })
+    expect(v6.AUTH_HEADER_TRUSTED_PROXY).toBe("fd00::1/128")
     // Session mode keeps rollback values untouched, even ones header mode refuses.
     const rollback = makeConfig({
       AUTH_HEADER_TRUSTED_PROXY: "172.18.0.0/24",

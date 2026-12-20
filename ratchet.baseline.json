@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 4136,
-      "reason": "Test count grew with the #192 attachment-preview coverage; baseline follows the current suite."
+      "value": 4145,
+      "reason": "Test count grew with the Astra review regressions (proxy prefix, queued admin actions, bridge nonce, push cleanup, owner namespaces); baseline follows the current suite."
     },
     "ui-review-blockers": {
       "value": 0
