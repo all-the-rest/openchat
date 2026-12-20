@@ -162,7 +162,7 @@ export function registerCodeRoutes(app: Hono<AppEnv>, deps: CodeRouteDeps): void
     // The gate runs first so an unconfigured host does not reveal itself.
     const denied = requireAdmin(c)
     if (denied) return denied
-    if (!config.CODE_HOST_ORIGIN) {
+    if (!config.CODE_SURFACE_ENABLED || !config.CODE_HOST_ORIGIN) {
       return c.json({ error: "code_not_configured" }, 404)
     }
 
@@ -189,7 +189,7 @@ export function registerCodeRoutes(app: Hono<AppEnv>, deps: CodeRouteDeps): void
 
   app.get("/api/code/status", async (c) => {
     c.header("Cache-Control", "no-store")
-    if (!config.CODE_HOST_ORIGIN) {
+    if (!config.CODE_SURFACE_ENABLED || !config.CODE_HOST_ORIGIN) {
       return c.json(unconfiguredStatus())
     }
 

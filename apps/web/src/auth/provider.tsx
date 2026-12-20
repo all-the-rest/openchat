@@ -34,6 +34,8 @@ export const HEADER_AUTH_RELOAD_CODES = new Set(["no_account_for_identity", "ide
 export interface AuthValue {
   status: AuthStatus
   user: string | null
+  /** Authentik name for display only (header mode); never an identity key. */
+  displayName: string | null
   /** The account's role; null while signed out or in Basic mode. */
   role: AccountRole | null
   /** `header` means the IdP gate owns login; null until `/api/auth/me` answers. */
@@ -48,6 +50,7 @@ const AuthContext = createContext<AuthValue | null>(null)
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<AuthStatus>("loading")
   const [user, setUser] = useState<string | null>(null)
+  const [displayName, setDisplayName] = useState<string | null>(null)
   const [role, setRole] = useState<AccountRole | null>(null)
   const [authMode, setAuthMode] = useState<AuthMode | null>(null)
   const authModeRef = useRef<AuthMode | null>(null)
@@ -83,6 +86,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStorageScope(me.user)
       if (me.role === "super-admin") migrateLegacyStorage()
       setUser(me.user)
+      setDisplayName(me.displayName ?? null)
       setRole(me.role ?? null)
       setStatus("authenticated")
     } catch (error) {
@@ -100,6 +104,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         clearLastUser()
         setStorageScope(null)
         setUser(null)
+        setDisplayName(null)
         setRole(null)
         setStatus("unauthenticated")
         // Public routes have their own flow: an invite link carries its token
@@ -117,6 +122,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         clearLastUser()
         setStorageScope(null)
         setUser(null)
+        setDisplayName(null)
         setRole(null)
         setStatus("unauthenticated")
         return
@@ -153,6 +159,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStorageScope(result.user)
     if (result.role === "super-admin") migrateLegacyStorage()
     setUser(result.user)
+    setDisplayName(result.displayName ?? null)
     setRole(result.role ?? null)
     setStatus("authenticated")
   }, [rememberMode])
@@ -162,6 +169,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     clearLastUser()
     setStorageScope(null)
     setUser(null)
+    setDisplayName(null)
     setRole(null)
     setStatus("unauthenticated")
   }, [])
@@ -202,8 +210,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [clearLocalSession, rememberMode])
 
   const value = useMemo<AuthValue>(
-    () => ({ status, user, role, authMode, signIn, signOut, retry: bootstrap }),
-    [status, user, role, authMode, signIn, signOut, bootstrap],
+    () => ({ status, user, displayName, role, authMode, signIn, signOut, retry: bootstrap }),
+    [status, user, displayName, role, authMode, signIn, signOut, bootstrap],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

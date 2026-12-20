@@ -131,7 +131,7 @@ describe("dictation control", () => {
     expect(await screen.findByTestId("dictation-busy")).toHaveTextContent("Transcribing…")
 
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit]
-    expect(url).toBe("/api/transcribe?language=en")
+    expect(url).toBe("/api/transcribe")
     expect(new Headers(init.headers).get("content-type")).toBe("audio/webm")
     expect(init.body).toBeInstanceOf(Blob)
     expect((init.body as Blob).type).toBe("audio/webm")

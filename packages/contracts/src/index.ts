@@ -95,6 +95,8 @@ export interface InfoResponse {
  * hide the switch without a second request.
  */
 export interface CodeSurfaceInfo {
+  /** False when the deployment offers chat only; the UI must hide every entry. */
+  offered: boolean
   /** False when the deployment has no Code host; the UI must hide the switch. */
   configured: boolean
   /**
@@ -201,6 +203,11 @@ export type AuthMode = "session" | "basic" | "header"
 export interface LoginResponse {
   /** Visible identity: the account email in session/header mode, the env user in basic mode. */
   user: string
+  /**
+   * Display metadata only (header mode): the Authentik username or email.
+   * The UI may show it, but nothing keys an account or a storage scope on it.
+   */
+  displayName?: string
   /**
    * The account's role (#94). Absent in Basic mode, where the single
    * environment credential has no account. The UI uses it only to decide what

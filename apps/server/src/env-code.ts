@@ -5,7 +5,7 @@
  */
 import { randomBytes } from "node:crypto"
 import { MIN_SECRET_LENGTH } from "./env-browser-auth"
-import { readNumber, readSecret } from "./env-parse"
+import { read, readNumber, readSecret } from "./env-parse"
 import { readCodeHostOrigin } from "./env-urls"
 
 const DEFAULT_CODE_TICKET_TTL_SECONDS = 60
@@ -17,6 +17,8 @@ const MAX_CODE_STATUS_TIMEOUT_MS = 10_000
 const MAX_CODE_TICKET_TTL_SECONDS = 60
 
 export interface CodeEnv {
+  /** Whether the deployment offers the Code surface at all (`CODE_SURFACE_ENABLED`). */
+  codeSurfaceEnabled: boolean
   codeHostOrigin: string
   codeTicketSecret: string | undefined
   codeTicketTtl: number
@@ -29,6 +31,15 @@ export function loadCodeEnv(
   options: { production: boolean; warn: (message: string) => void },
 ): CodeEnv {
   const { production, warn } = options
+  // Opt-out flag: the surface is offered unless the deployment turns it off,
+  // so an existing stack that never sets the variable keeps working.
+  const surfaceValue = read(source, "CODE_SURFACE_ENABLED")?.toLowerCase()
+  const offValues = ["0", "false", "off", "no"]
+  const onValues = ["1", "true", "on", "yes"]
+  if (surfaceValue !== undefined && !onValues.includes(surfaceValue) && !offValues.includes(surfaceValue)) {
+    warn("CODE_SURFACE_ENABLED has an unknown value; offering the Code surface")
+  }
+  const codeSurfaceEnabled = surfaceValue === undefined || !offValues.includes(surfaceValue)
   const codeHostOrigin = readCodeHostOrigin(source)
   let codeTicketSecret = readSecret(source, "CODE_TICKET_SECRET")
   let codeTicketTtl = readNumber(
@@ -91,5 +102,5 @@ export function loadCodeEnv(
     codeStatusTimeoutMs = MAX_CODE_STATUS_TIMEOUT_MS
   }
 
-  return { codeHostOrigin, codeTicketSecret, codeTicketTtl, codeStatusTimeoutMs }
+  return { codeSurfaceEnabled, codeHostOrigin, codeTicketSecret, codeTicketTtl, codeStatusTimeoutMs }
 }

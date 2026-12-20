@@ -152,7 +152,9 @@ export function SessionSidebar({
     >
       <div className="flex items-center gap-2 px-3 pb-2 pt-3">
         <span className="min-w-0 flex-1 truncate text-sm font-semibold">{t("app.name")}</span>
-        <span className="text-xs text-muted">{auth.user}</span>
+        <span className="text-xs text-muted" data-testid="sidebar-identity">
+          {auth.displayName ?? auth.user}
+        </span>
       </div>
 
       <div className="px-3">

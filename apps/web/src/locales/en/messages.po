@@ -24,6 +24,11 @@ msgstr "{cap, plural, one {# paid turn per day} other {# paid turns per day}}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "composer.commandUnavailable"
+msgstr "{command} is not available in OpenChat yet and was not sent. Write it as plain text (prefix //) if you only want to mention it."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "chat.branchCount"
 msgstr "{count, plural, one {# branch} other {# branches}}"
 

@@ -59,12 +59,19 @@ export function useComposerSubmit(options: ComposerSubmitOptions) {
   } = options
   const [sending, setSending] = useState(false)
   const [queuedSubmit, setQueuedSubmit] = useState<string | null>(null)
+  /** A slash command the composer refuses to send, with a visible hint (#194). */
+  const [blockedCommand, setBlockedCommand] = useState<string | null>(null)
   const restoreSendFocus = useRef(false)
   const restoreTextareaFocus = useRef(false)
 
   const clearQueuedSubmit = useCallback(() => {
     setQueuedSubmit(null)
   }, [])
+
+  // The hint belongs to the draft it described: editing clears it.
+  useEffect(() => {
+    setBlockedCommand(null)
+  }, [value])
 
   /** C1: record the intent Enter pressed during the POST window. */
   const queueEnter = useCallback(() => {
@@ -76,6 +83,15 @@ export function useComposerSubmit(options: ComposerSubmitOptions) {
     if (hostUnreachable || offline || uploading) return
     const text = value.trim()
     if (!text || sending) return
+    // #194: `/goal` would reach the backend as a command and change goal state
+    // that OpenChat cannot show or control yet, so refuse it with a hint
+    // instead of setting an invisible goal. An escaped `//goal` stays text.
+    const command = /^\/([a-z0-9_-]+)(?:\s|$)/i.exec(text)?.[1]?.toLowerCase()
+    if (command === "goal") {
+      setBlockedCommand("goal")
+      return
+    }
+    setBlockedCommand(null)
     const submittedValue = value
     // C2: snapshot the ready chips this send carries; chips added during the
     // flight are not in the set and survive the settle sweep.
@@ -155,5 +171,5 @@ export function useComposerSubmit(options: ComposerSubmitOptions) {
     if (displaced) sendButtonRef.current?.focus()
   }, [sending, sendButtonRef, textareaRef])
 
-  return { sending, submit, queueEnter, clearQueuedSubmit }
+  return { sending, submit, queueEnter, clearQueuedSubmit, blockedCommand }
 }

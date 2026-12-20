@@ -9,7 +9,7 @@ import {
   type KeyboardEvent,
 } from "react"
 import type { DictationInfo } from "@openchat/contracts"
-import { useI18n, useT } from "../i18n/provider"
+import { useT } from "../i18n/provider"
 import { SendIcon, StopIcon } from "../components/icons"
 import { ComposerAddMenu } from "./AddMenu"
 import { AttachmentChipList } from "./AttachmentChips"
@@ -76,7 +76,6 @@ export function Composer({
   fillRequest = null,
 }: ComposerProps) {
   const t = useT()
-  const { locale } = useI18n()
   const {
     attachments,
     uploading,
@@ -117,7 +116,7 @@ export function Composer({
 
   // Send lifecycle (C1 queued Enter, C2 attachment snapshot, C3 focus
   // restore) lives in `useComposerSubmit`; see that hook for the semantics.
-  const { sending, submit, queueEnter, clearQueuedSubmit } = useComposerSubmit({
+  const { sending, submit, queueEnter, clearQueuedSubmit, blockedCommand } = useComposerSubmit({
     value,
     valueRef,
     updateValue,
@@ -210,7 +209,9 @@ export function Composer({
 
   const dictation = useDictation({
     config: dictationConfig,
-    language: locale,
+    // Auto-detect: the UI locale is not the spoken language and made German
+    // recordings be transcribed as English. An explicit tag still wins.
+    language: "",
     onTranscript: insertAtCaret,
   })
 
@@ -380,6 +381,11 @@ export function Composer({
       {offline ? (
         <p id="offline-composer-hint" className="px-2 pt-1.5 text-xs text-error">
           {t("offline.composerHint")}
+        </p>
+      ) : null}
+      {blockedCommand ? (
+        <p data-testid="composer-command-hint" className="px-2 pt-1.5 text-xs text-error">
+          {t("composer.commandUnavailable", { command: `/${blockedCommand}` })}
         </p>
       ) : null}
       {sessionID && attachments.length > 0 ? (

@@ -84,6 +84,20 @@ describe("completion pickers", () => {
     expect(screen.getByTestId("completion-agent-label")).toBeInTheDocument()
   })
 
+  it("hides the agent picker when the host offers a single agent", () => {
+    render(
+      <I18nProvider initialLocale="en">
+        <CompletionProvider catalogue={{ models: MODELS, agents: [{ id: "general", name: "General" }] }}>
+          <CompletionPickers />
+        </CompletionProvider>
+      </I18nProvider>,
+    )
+    expect(screen.queryByTestId("agent-select")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("completion-agent-label")).not.toBeInTheDocument()
+    // The single agent stays visible as read-only context.
+    expect(screen.getByTestId("completion-active")).toHaveTextContent("Agent: General")
+  })
+
   it("hides everything while the catalogues are still loading", () => {
     mocks.models.mockReturnValue(new Promise(() => undefined))
     mocks.agents.mockReturnValue(new Promise(() => undefined))

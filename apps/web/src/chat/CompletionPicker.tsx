@@ -8,11 +8,11 @@ const SELECT =
 /** The model is a grouped combobox with variants and favourites. */
 export { ModelSelect }
 
-/** The agent half of the same persisted choice. */
+/** The agent half of the same persisted choice; a single agent needs no picker. */
 export function AgentSelect({ className = "" }: { className?: string }) {
   const t = useT()
   const completion = useCompletionOrNull()
-  if (!completion?.loaded || completion.agents.length === 0) return null
+  if (!completion?.loaded || completion.agents.length <= 1) return null
   const { agent, agents, setAgent } = completion
   return (
     <label className={`flex items-center gap-1 ${className}`.trim()}>
@@ -43,12 +43,15 @@ export function CompletionPickers() {
   if (!completion) return null
   const { model, variant, agent, models, agents, loaded } = completion
   const hasModels = loaded && (models.length > 0 || completion.favorites.length > 0)
-  const hasAgents = loaded && agents.length > 0
-  if (!hasModels && !hasAgents) return null
+  const hasAgents = loaded && agents.length > 1
+  if (!hasModels && !hasAgents && !(loaded && agents.length === 1)) return null
 
   const activeModel = models.find((entry) => entry.id === model)
   const modelName = activeModel?.name ?? t("chat.defaultChoice")
-  const agentName = agents.find((entry) => entry.id === agent)?.name ?? t("chat.defaultChoice")
+  // With a single agent the host decides, and its name is read-only context.
+  const agentName =
+    (agents.length === 1 ? agents[0] : agents.find((entry) => entry.id === agent))?.name ??
+    t("chat.defaultChoice")
   // A variant belongs to a known model; a vanished model shows only Default.
   const activeVariant = activeModel ? variant : null
   const activeText = activeVariant

@@ -1,0 +1,8 @@
+/* Transcript text (#200): one step below the raised base scale. Scoped to
+ * message articles so document previews and dialogs keep the full base size. */
+[data-testid^="message-"] .markdown p,
+[data-testid^="message-"] .markdown li,
+[data-testid^="message-"] .markdown blockquote {
+  font-size: var(--text-chat);
+  line-height: var(--text-chat--line-height);
+}

@@ -107,11 +107,42 @@ async function modelFileWithin(modelDir: string, pathname: string): Promise<stri
 }
 
 /**
+ * Parses a single `Range: bytes=…` header. `undefined` means "serve the whole
+ * file" (no header, or a shape we do not implement, such as multiple ranges);
+ * `"invalid"` means the range cannot be satisfied and the caller answers 416.
+ * Only one range is ever served: the dictation fetcher resumes one file.
+ */
+function parseRange(
+  header: string | null,
+  size: number,
+): { start: number; end: number } | "invalid" | undefined {
+  if (!header) return undefined
+  const match = /^bytes=(\d*)-(\d*)$/.exec(header.trim())
+  if (!match) return undefined
+  const [, rawStart = "", rawEnd = ""] = match
+  if (rawStart === "" && rawEnd === "") return "invalid"
+  let start: number
+  let end: number
+  if (rawStart === "") {
+    const suffix = Number(rawEnd)
+    if (suffix === 0) return "invalid"
+    start = Math.max(0, size - suffix)
+    end = size - 1
+  } else {
+    start = Number(rawStart)
+    end = rawEnd === "" ? size - 1 : Math.min(Number(rawEnd), size - 1)
+  }
+  if (start >= size || start > end) return "invalid"
+  return { start, end }
+}
+
+/**
  * Answers a `GET`/`HEAD` for a pinned model file. Returns undefined when the
  * request is not for `/models/`, and a 404 when it is but the file is absent.
  * The body is streamed and the number of concurrent streams is capped (#189):
  * the model files are large, and a handful of parallel downloads is all the
- * dictation path uses.
+ * dictation path uses. A single `Range` request is served as 206 so an
+ * interrupted dictation download resumes instead of restarting (#201).
  */
 export async function serveModelFile(
   modelDir: string,
@@ -132,13 +163,29 @@ export async function serveModelFile(
   if (!file || !(await isRegularFile(file))) return notFound()
 
   const size = (await stat(file)).size
-  const headers = {
+  const range = parseRange(request.headers.get("range"), size)
+  const baseHeaders = {
     "content-type": contentType(file),
-    "content-length": String(size),
     "cache-control": IMMUTABLE_CACHE,
     "x-content-type-options": "nosniff",
+    "accept-ranges": "bytes",
   }
-  if (request.method === "HEAD") return new Response(null, { status: 200, headers })
+  if (range === "invalid") {
+    return new Response(null, {
+      status: 416,
+      headers: { ...baseHeaders, "content-range": `bytes */${size}` },
+    })
+  }
+  const headers = range
+    ? {
+        ...baseHeaders,
+        "content-length": String(range.end - range.start + 1),
+        "content-range": `bytes ${range.start}-${range.end}/${size}`,
+      }
+    : { ...baseHeaders, "content-length": String(size) }
+  if (request.method === "HEAD") {
+    return new Response(null, { status: range ? 206 : 200, headers })
+  }
 
   if (limiter.active >= limiter.max) {
     return new Response(
@@ -150,7 +197,7 @@ export async function serveModelFile(
     )
   }
   limiter.active += 1
-  const source = createReadStream(file)
+  const source = createReadStream(file, range ? { start: range.start, end: range.end } : undefined)
   let released = false
   const release = (): void => {
     if (released) return
@@ -161,7 +208,7 @@ export async function serveModelFile(
   source.once("close", release)
   source.once("error", release)
   return new Response(Readable.toWeb(source) as ReadableStream<Uint8Array>, {
-    status: 200,
+    status: range ? 206 : 200,
     headers,
   })
 }

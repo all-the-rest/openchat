@@ -91,8 +91,8 @@ describe("unconfigured Code surface", () => {
     const server = makeServer()
     const cookie = await login(server)
     const response = await server.app.request("/api/info", { headers: { cookie } })
-    const body = await json<{ code: { configured: boolean; expectedVersion: string } }>(response)
-    expect(body.code).toEqual({ configured: false, expectedVersion: SUPPORTED_OPENCODE_MAJOR_LABEL })
+    const body = await json<{ code: { offered: boolean; configured: boolean; expectedVersion: string } }>(response)
+    expect(body.code).toEqual({ offered: true, configured: false, expectedVersion: SUPPORTED_OPENCODE_MAJOR_LABEL })
   })
 })
 
@@ -388,7 +388,7 @@ describe("configured /api/info", () => {
     const body = await json<{ code: { configured: boolean; expectedVersion: string } }>(
       await server.app.request("/api/info", { headers: { cookie } }),
     )
-    expect(body.code).toEqual({ configured: true, expectedVersion: SUPPORTED_OPENCODE_MAJOR_LABEL })
+    expect(body.code).toEqual({ offered: true, configured: true, expectedVersion: SUPPORTED_OPENCODE_MAJOR_LABEL })
   })
 
   it("defaults to no Code host", () => {

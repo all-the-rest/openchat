@@ -358,10 +358,11 @@ releases are adopted through CI, while the major stays pinned
 
 ### `InfoResponse.code`
 
-`/api/info` now carries `code: { configured, expectedVersion }`, where
-`expectedVersion` is the supported major as a string (`"2"`). The UI reads it
-from the single info response and hides the Chat | Code switch when
-`configured` is false, without an extra request.
+`/api/info` now carries `code: { offered, configured, expectedVersion }`,
+where `offered` is `CODE_SURFACE_ENABLED`, `configured` is `offered` plus a
+Code host, and `expectedVersion` is the supported major as a string (`"2"`).
+The UI reads it from the single info response and hides the Chat | Code switch
+when `configured` is false, without an extra request.
 
 ### Environment additions
 

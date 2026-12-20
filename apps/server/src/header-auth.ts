@@ -249,3 +249,28 @@ export function readTrustedIdentity(
   if (!isValidExternalId(value)) return null
   return value
 }
+
+/** Display headers the gate copies for the UI; never identity keys (#197). */
+const DISPLAY_HEADERS = ["x-authentik-username", "x-authentik-email"] as const
+/** A name is shown in one line of UI; bound it and reject control bytes. */
+const MAX_DISPLAY_LENGTH = 128
+
+/**
+ * The human-readable Authentik name, read under the same trust boundary as the
+ * identity: only when the direct peer is the proxy. A forged display header
+ * changes nothing about which account is resolved.
+ */
+export function readTrustedDisplayName(
+  request: Request,
+  settings: TrustedHeaderSettings,
+  remoteAddress?: string,
+): string | undefined {
+  if (!isTrustedProxy(remoteAddress, settings.trustedProxy)) return undefined
+  for (const name of DISPLAY_HEADERS) {
+    const value = request.headers.get(name)?.trim()
+    if (!value || value.length > MAX_DISPLAY_LENGTH) continue
+    if (/[\u0000-\u001f\u007f]/.test(value)) continue
+    return value
+  }
+  return undefined
+}

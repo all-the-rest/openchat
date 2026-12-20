@@ -115,6 +115,7 @@ export const chat = {
   "composer.send": msg({ id: "composer.send", message: "Send" }),
   "composer.stop": msg({ id: "composer.stop", message: "Stop response" }),
   "composer.hint": msg({ id: "composer.hint", message: "Enter sends, Shift+Enter adds a line" }),
+  "composer.commandUnavailable": msg({ id: "composer.commandUnavailable", message: "{command} is not available in OpenChat yet and was not sent. Write it as plain text (prefix //) if you only want to mention it." }),
   "composer.editing": msg({ id: "composer.editing", message: "Editing a message. Sending creates a new branch." }),
   "composer.cancelEdit": msg({ id: "composer.cancelEdit", message: "Cancel" }),
   "composer.attach": msg({ id: "composer.attach", message: "Attach files" }),

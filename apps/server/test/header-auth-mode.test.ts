@@ -66,6 +66,62 @@ describe("AUTH_MODE=header", () => {
     })
   })
 
+  it("shows the Authentik name only from the trusted proxy and never keys by it (#197)", async () => {
+    const server = headerServer()
+    // A second account whose email equals a display header: resolution keyed
+    // by the display name would land on it instead of the uid's account.
+    server.accountStore.createUser({
+      email: "other@example.com",
+      passwordHash: TEST_PASSWORD_HASH,
+      role: "user",
+      externalId: "uid-other",
+    })
+
+    const named = await request(
+      server,
+      "/api/auth/me",
+      identified(UID, {
+        "x-authentik-username": "Owner Name",
+        "x-authentik-email": "owner@example.com",
+      }),
+    )
+    expect(named.status).toBe(200)
+    expect(await json(named)).toMatchObject({
+      user: "owner@localhost",
+      role: "super-admin",
+      displayName: "Owner Name",
+      authMode: "header",
+    })
+
+    // A display name matching another account changes neither account nor role.
+    const spoofed = await request(
+      server,
+      "/api/auth/me",
+      identified(UID, { "x-authentik-username": "other@example.com" }),
+    )
+    expect(await json(spoofed)).toMatchObject({
+      user: "owner@localhost",
+      role: "super-admin",
+      displayName: "other@example.com",
+    })
+
+    // A non-proxy peer is not trusted for identity or display metadata.
+    const untrusted = await request(
+      server,
+      "/api/auth/me",
+      identified(UID, { "x-authentik-username": "Owner Name" }),
+      OTHER_PEER,
+    )
+    expect(untrusted.status).toBe(401)
+    expect(await json(untrusted)).not.toHaveProperty("displayName")
+
+    // The display header alone never authenticates.
+    const displayOnly = await request(server, "/api/auth/me", {
+      headers: { "x-authentik-username": "owner@localhost" },
+    })
+    expect(displayOnly.status).toBe(401)
+  })
+
   it("accepts the trimmed value and rejects missing, foreign or disabled identities", async () => {
     const server = headerServer()
     expect((await request(server, "/api/auth/me", identified("  uid-abc.123  "))).status).toBe(200)

@@ -38,6 +38,20 @@ describe("Composer", () => {
     expect((textarea as HTMLTextAreaElement).value).toBe("")
   })
 
+  it("refuses /goal with a hint instead of setting an invisible backend goal", async () => {
+    const user = userEvent.setup()
+    const { onSend } = renderComposer()
+    const textarea = screen.getByTestId("composer")
+
+    await user.type(textarea, "/goal ship it{Enter}")
+
+    expect(onSend).not.toHaveBeenCalled()
+    expect(screen.getByTestId("composer-command-hint")).toHaveTextContent(
+      "/goal is not available in OpenChat yet",
+    )
+    expect((textarea as HTMLTextAreaElement).value).toBe("/goal ship it")
+  })
+
   it("inserts a newline on Shift+Enter and does not send", async () => {
     const user = userEvent.setup()
     const { onSend } = renderComposer()

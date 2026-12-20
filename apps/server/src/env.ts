@@ -81,6 +81,8 @@ export interface EnvConfig
   DICTATION_MAX_BYTES: number
   /** Empty when the deployment has no Code host (surface off). */
   CODE_HOST_ORIGIN: string
+  /** False when the deployment deliberately offers chat only. */
+  CODE_SURFACE_ENABLED: boolean
   /** Shared with the Code host; empty when the surface is not configured. */
   CODE_TICKET_SECRET: string
   CODE_TICKET_TTL_SECONDS: number
@@ -305,6 +307,7 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     ),
     DICTATION_MAX_BYTES: dictationMaxBytes,
     CODE_HOST_ORIGIN: code.codeHostOrigin,
+    CODE_SURFACE_ENABLED: code.codeSurfaceEnabled,
     CODE_TICKET_SECRET: code.codeTicketSecret ?? "",
     CODE_TICKET_TTL_SECONDS: code.codeTicketTtl,
     CODE_STATUS_TIMEOUT_MS: code.codeStatusTimeoutMs,

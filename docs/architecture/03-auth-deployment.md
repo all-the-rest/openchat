@@ -112,6 +112,7 @@ AUTH_IDENTITY_HEADER=x-authentik-uid
 AUTH_HEADER_TRUSTED_PROXY=172.18.0.7/32   # Caddy on webnet, not XFF
 AUTHENTIK_END_SESSION_URL=https://auth.all-the.rest/flows/-/default/invalidation/
 OPENCHAT_ADMIN_EXTERNAL_ID=  # owner's hashed uid; required in header mode
+CODE_SURFACE_ENABLED=on      # opt-out; false hides and refuses the Code surface
 CODE_HOST_ORIGIN=             # empty: Code surface off; else bare https origin
 OPENCODE_URL=http://opencode:4096
 OPENCODE_USERNAME=opencode   # forwarded only; 2.3.2 ignores credentials

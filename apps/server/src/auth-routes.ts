@@ -12,6 +12,7 @@ import { loginRequestSchema } from "@openchat/contracts"
 import type { LoginResponse, LogoutResponse } from "@openchat/contracts"
 import { clearSessionCookie, constantTimeEqual, sessionCookie } from "./auth"
 import type { AuthSettings, CredentialVerifier } from "./auth"
+import { readTrustedDisplayName } from "./header-auth"
 import type { AccountStore } from "./account-store"
 import { registerInviteRoutes } from "./invite-routes"
 import type { ProvisionAccount } from "./invite-routes"
@@ -199,12 +200,17 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
 
   app.get("/api/auth/me", (c) => {
     // The visible identity is the account email; the session principal itself
-    // is the opaque account id and stays server-side. Basic mode has no
-    // account, so it carries no role. Header mode adds its mode so the SPA can
-    // hide the password form and reload the gate instead of showing /login.
+    // is the opaque account id and stays server-side. Header mode additionally
+    // carries the Authentik name as display metadata (#197): it is read only
+    // from the trusted proxy and never keys the account.
     const account = c.get("account")
+    const displayName =
+      settings.mode === "header"
+        ? readTrustedDisplayName(c.req.raw, settings, c.env?.remoteAddress)
+        : undefined
     return c.json({
       user: account?.email ?? c.get("user"),
+      ...(displayName ? { displayName } : {}),
       ...(account ? { role: account.role } : {}),
       ...(settings.mode === "header" ? { authMode: "header" as const } : {}),
     } satisfies LoginResponse)

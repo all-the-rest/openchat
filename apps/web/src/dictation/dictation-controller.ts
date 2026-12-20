@@ -13,7 +13,11 @@ export interface DictationNotice {
 
 export interface UseDictationOptions {
   config: DictationInfo | null | undefined
-  /** BCP-47 tag sent as `?language=`; the local pipeline uses it too. */
+  /**
+   * BCP-47 tag for the spoken language. Empty is the default and means
+   * auto-detect: neither `?language=` nor the local pipeline option is sent.
+   * A tag is sent only when one is explicitly provided.
+   */
   language: string
   onTranscript(text: string): void
 }

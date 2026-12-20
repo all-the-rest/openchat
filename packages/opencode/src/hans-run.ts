@@ -181,7 +181,7 @@ export class HansRun {
       case "ui":
       case "step":
       case "goal":
-        // Typed UI blocks are a v1 limitation; the transcript keeps a text fallback.
+        // Typed UI blocks are a v1 limitation; goal is ignored on purpose (#194).
         this.ensureStarted()
         return true
       case "note": {

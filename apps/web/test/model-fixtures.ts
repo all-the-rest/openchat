@@ -19,6 +19,9 @@ export const MODELS: ModelInfo[] = [
   },
 ]
 
-export const AGENTS: AgentInfo[] = [{ id: "build", name: "Build" }]
+export const AGENTS: AgentInfo[] = [
+  { id: "build", name: "Build" },
+  { id: "plan", name: "Plan" },
+]
 
 export const CATALOGUE = { models: MODELS, agents: AGENTS }

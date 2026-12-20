@@ -163,12 +163,12 @@ function AttachmentPreviews({
 function UserText({ text, sessionID }: { text: string; sessionID: string }) {
   const block = parseAttachmentReferences(text, sessionID)
   if (!block) {
-    return <p className="whitespace-pre-wrap break-words text-base">{text}</p>
+    return <p className="whitespace-pre-wrap break-words text-chat">{text}</p>
   }
   return (
     <>
       {block.prompt ? (
-        <p className="whitespace-pre-wrap break-words text-base">{block.prompt}</p>
+        <p className="whitespace-pre-wrap break-words text-chat">{block.prompt}</p>
       ) : null}
       <AttachmentPreviews sessionID={sessionID} names={block.names} />
     </>

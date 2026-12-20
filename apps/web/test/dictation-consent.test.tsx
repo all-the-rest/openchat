@@ -127,7 +127,7 @@ describe("on-device dictation consent", () => {
 
     await waitFor(() => expect(textarea.value).toBe("Server Diktat"))
     expect(fetchMock).toHaveBeenCalledTimes(1)
-    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/transcribe?language=en")
+    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/transcribe")
     expect(screen.getByTestId("dictation-path")).toHaveTextContent("via server")
   })
 

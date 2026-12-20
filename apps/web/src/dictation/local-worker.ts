@@ -58,7 +58,7 @@ async function createPipeline(options: PipelineOptions): Promise<Transcriber> {
   })
   const run = created as unknown as (
     samples: Float32Array,
-    options: { sampling_rate: number; language: string; task: string },
+    options: { sampling_rate: number; language?: string; task: string },
   ) => Promise<{ text: string }>
   return async (samples, callOptions) =>
     run(samples, { ...callOptions, task: "transcribe" })
@@ -96,6 +96,7 @@ const deps: WorkerDeps = {
     return {
       match: async (key) => (await cache.match(key)) ?? undefined,
       put: async (key, response) => cache.put(key, response),
+      delete: async (key) => cache.delete(key),
     }
   },
   post,

@@ -90,6 +90,63 @@ describe("/models/ static route", () => {
     expect(await response?.text()).toBe("fixture:whisper-base/config.json")
   })
 
+  it("serves a single byte range as 206 with content-range", async () => {
+    const dir = modelDir()
+    writeFileSync(join(dir, "whisper-base/config.json"), "0123456789")
+    const response = await serveModelFile(
+      dir,
+      new Request("http://localhost:8787/models/whisper-base/config.json", {
+        headers: { range: "bytes=2-5" },
+      }),
+    )
+    expect(response?.status).toBe(206)
+    expect(response?.headers.get("content-range")).toBe("bytes 2-5/10")
+    expect(response?.headers.get("accept-ranges")).toBe("bytes")
+    expect(response?.headers.get("content-length")).toBe("4")
+    expect(await response?.text()).toBe("2345")
+  })
+
+  it("serves open-ended and suffix ranges", async () => {
+    const dir = modelDir()
+    const url = "http://localhost:8787/models/whisper-base/config.json"
+    writeFileSync(join(dir, "whisper-base/config.json"), "0123456789")
+
+    const openEnded = await serveModelFile(dir, new Request(url, { headers: { range: "bytes=6-" } }))
+    expect(openEnded?.status).toBe(206)
+    expect(openEnded?.headers.get("content-range")).toBe("bytes 6-9/10")
+    expect(await openEnded?.text()).toBe("6789")
+
+    const suffix = await serveModelFile(dir, new Request(url, { headers: { range: "bytes=-3" } }))
+    expect(suffix?.status).toBe(206)
+    expect(suffix?.headers.get("content-range")).toBe("bytes 7-9/10")
+    expect(await suffix?.text()).toBe("789")
+  })
+
+  it("answers 416 with the full size for an unsatisfiable range", async () => {
+    const dir = modelDir()
+    writeFileSync(join(dir, "whisper-base/config.json"), "0123456789")
+    const response = await serveModelFile(
+      dir,
+      new Request("http://localhost:8787/models/whisper-base/config.json", {
+        headers: { range: "bytes=10-" },
+      }),
+    )
+    expect(response?.status).toBe(416)
+    expect(response?.headers.get("content-range")).toBe("bytes */10")
+  })
+
+  it("advertises accept-ranges on HEAD", async () => {
+    const dir = modelDir()
+    writeFileSync(join(dir, "whisper-base/config.json"), "0123456789")
+    const response = await serveModelFile(
+      dir,
+      new Request("http://localhost:8787/models/whisper-base/config.json", { method: "HEAD" }),
+    )
+    expect(response?.status).toBe(200)
+    expect(response?.headers.get("accept-ranges")).toBe("bytes")
+    expect(response?.headers.get("content-length")).toBe("10")
+  })
+
   it("answers 404 for a missing pinned file", async () => {
     const response = await serveModelFile(
       modelDir(),

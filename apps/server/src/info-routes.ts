@@ -53,7 +53,8 @@ export function registerInfoRoutes(
         server: { available: serverAvailable },
       } satisfies DictationInfo,
       code: {
-        configured: Boolean(config.CODE_HOST_ORIGIN),
+        offered: config.CODE_SURFACE_ENABLED,
+        configured: config.CODE_SURFACE_ENABLED && Boolean(config.CODE_HOST_ORIGIN),
         expectedVersion: SUPPORTED_OPENCODE_MAJOR_LABEL,
       } satisfies CodeSurfaceInfo,
       apps: { available: appsAvailable } satisfies AppsSurfaceInfo,
