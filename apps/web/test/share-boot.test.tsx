@@ -43,7 +43,10 @@ describe("share-route boot", () => {
       </MemoryRouter>,
     )
 
-    expect(await screen.findByTestId("shared-chat")).toHaveTextContent("Shared notes")
+    // The route is lazy and the suite runs many workers: 1 s is too tight.
+    expect(
+      await screen.findByTestId("shared-chat", {}, { timeout: 5_000 }),
+    ).toHaveTextContent("Shared notes")
     // The share read is the only network call: no auth bootstrap, no reload.
     expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(["/api/share/token-1"])
   })

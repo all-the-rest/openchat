@@ -147,6 +147,11 @@ export function useArtifactBridge(options: ArtifactBridgeOptions): ArtifactBridg
   const statusRef = useRef<BridgeStatus>("idle")
   const lastResultAt = useRef(Number.NEGATIVE_INFINITY)
   const timers = useRef(new Set<number>())
+  /** Loads seen on the current frame element; a second one is a navigation. */
+  const loads = useRef(0)
+  const loadedFrame = useRef<HTMLIFrameElement | null>(null)
+  /** The shim reloads itself after `artifact:reset`, so that load is expected. */
+  const resetPending = useRef(false)
   const onResult = useRef(options.onResult)
   onResult.current = options.onResult
 
@@ -159,6 +164,9 @@ export function useArtifactBridge(options: ArtifactBridgeOptions): ArtifactBridg
   useEffect(() => {
     statusRef.current = "idle"
     lastResultAt.current = Number.NEGATIVE_INFINITY
+    loads.current = 0
+    loadedFrame.current = null
+    resetPending.current = false
     setStatus("idle")
     setHeight(null)
     return clearTimers
@@ -183,6 +191,25 @@ export function useArtifactBridge(options: ArtifactBridgeOptions): ArtifactBridg
   )
 
   const onLoad = useCallback(() => {
+    // One document per frame element (#190). A second load on the same element
+    // means it navigated (an artifact can set location.href or use a meta
+    // refresh), so whatever is there now is not the document that was granted
+    // the nonce: stop, and never re-seed the nonce into it. A new element (a
+    // re-minted viewer) or the reload after an explicit reset starts over.
+    const frame = frameRef.current
+    if (loadedFrame.current !== frame) {
+      loadedFrame.current = frame
+      loads.current = 0
+    }
+    loads.current += 1
+    const afterReset = resetPending.current
+    resetPending.current = false
+    if (loads.current > 1 && !afterReset) {
+      clearTimers()
+      statusRef.current = "idle"
+      setStatus("idle")
+      return
+    }
     clearTimers()
     statusRef.current = "waiting"
     setStatus("waiting")
@@ -194,6 +221,14 @@ export function useArtifactBridge(options: ArtifactBridgeOptions): ArtifactBridg
     const frame = frameRef.current
     if (!frame?.contentWindow) return false
     frame.contentWindow.postMessage({ type: "artifact:reset", nonce }, "*")
+    // The shim reloads its document; allow exactly that one load. The timer
+    // drops the allowance if the artifact ignores the reset and navigates.
+    resetPending.current = true
+    const timer = window.setTimeout(() => {
+      timers.current.delete(timer)
+      resetPending.current = false
+    }, ARTIFACT_INIT_TIMEOUT_MS)
+    timers.current.add(timer)
     return true
   }, [frameRef, nonce])
 

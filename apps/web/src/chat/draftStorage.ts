@@ -1,4 +1,4 @@
-import { scopedStorage } from "../storage/scope"
+import { createScopedStorage } from "../storage/scope"
 
 /**
  * Draft storage keys and default browser stores (spec 13: switching surfaces
@@ -22,16 +22,21 @@ export function draftStorageKey(sessionID: string): string {
 export function localDraftStorage(): Storage | null {
   if (typeof window === "undefined") return null
   try {
-    return scopedStorage
+    return createScopedStorage(() => window.localStorage)
   } catch {
     return null
   }
 }
 
+/**
+ * The sessionStorage fallback is scoped exactly like localStorage: on a
+ * shared browser an unscoped key would hand one account's draft to the next
+ * (#190). Legacy unscoped session drafts are deliberately ignored.
+ */
 export function sessionDraftStorage(): Storage | null {
   if (typeof window === "undefined") return null
   try {
-    return window.sessionStorage
+    return createScopedStorage(() => window.sessionStorage)
   } catch {
     return null
   }

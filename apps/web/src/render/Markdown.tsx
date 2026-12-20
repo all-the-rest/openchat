@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import ReactMarkdown, { type Components } from "react-markdown"
 import rehypeHighlight from "rehype-highlight"
 import rehypeKatex from "rehype-katex"
@@ -59,15 +59,22 @@ function languageOf(element: HastElement): string | undefined {
 
 /**
  * Only absolute http(s)/mailto links, images with an image data URL and
- * same-document/root-relative links survive. `javascript:` and other
- * `data:` schemes are dropped.
+ * root-relative links survive. `javascript:` and other `data:` schemes are
+ * dropped. `//host` is kept as a link target, but the Image renderer treats it
+ * as another origin and never embeds it.
  */
 function safeUrl(url: string): string {
   const trimmed = url.trim()
   if (/^(https?:|mailto:)/i.test(trimmed)) return trimmed
   if (/^data:image\//i.test(trimmed)) return trimmed
+  // `//host` stays a link target (the Image renderer never embeds it).
   if (trimmed.startsWith("#") || trimmed.startsWith("/")) return trimmed
   return ""
+}
+
+/** A root-relative path on this origin: one slash, no backslash tricks. */
+function isSameOriginPath(value: string): boolean {
+  return value.startsWith("/") && !value.startsWith("//") && !value.includes("\\")
 }
 
 interface RendererProps {
@@ -107,14 +114,27 @@ function Anchor({ href, children }: RendererProps) {
 }
 
 function Image({ src, alt }: RendererProps) {
+  const [failed, setFailed] = useState(false)
   const source = typeof src === "string" ? src : ""
   const label = typeof alt === "string" ? alt : ""
 
-  // Remote images are never fetched; they downgrade to a link with the alt text.
-  if (/^data:image\//i.test(source)) {
-    return <img src={source} alt={label} loading="lazy" />
-  }
   if (!source) return <span>{label}</span>
+  const embeddable = /^data:image\//i.test(source) || isSameOriginPath(source)
+  if (embeddable && !failed) {
+    // Same-origin chat files and data URLs render in place; an SVG is only
+    // ever an <img> source, so its scripts never run in this document (#192).
+    return (
+      <img
+        src={source}
+        alt={label}
+        loading="lazy"
+        decoding="async"
+        className="max-h-96 max-w-full rounded-card"
+        onError={() => setFailed(true)}
+      />
+    )
+  }
+  // Remote images are never fetched, and a broken one degrades to a link.
   return (
     <a href={source} target="_blank" rel="noopener noreferrer">
       {label || source}

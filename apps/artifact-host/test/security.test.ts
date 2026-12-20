@@ -71,6 +71,7 @@ describe("sandboxed document policy on real responses", () => {
     const document = policies[0] ?? ""
     expect(document).toContain("connect-src 'none'")
     expect(document).toContain("form-action 'none'")
+    expect(document).toContain("navigate-to 'none'")
     expect(document).toContain("base-uri 'none'")
     expect(document).toContain(`frame-ancestors ${FRAME_ANCESTORS}`)
     expect(document).not.toContain("'self'")

@@ -109,3 +109,25 @@ export async function loadPushState(client: PushApi, browser: PushBrowser): Prom
     preferences,
   }
 }
+
+/**
+ * Best effort on sign-out (#190): drop this browser's subscription from the
+ * server and the browser, so the next person at this device stops receiving
+ * the signed-out account's notifications. Runs before the cookie is cleared,
+ * because the server delete is authenticated. Never blocks the sign-out.
+ */
+export async function clearPushSubscription(
+  client: PushApi = pushApi,
+  browser: PushBrowser = browserPushEnv(),
+): Promise<void> {
+  try {
+    if (!browser.supported()) return
+    const endpoint = await browser.currentEndpoint()
+    if (!endpoint) return
+    await client.unsubscribePush(endpoint).catch(() => undefined)
+    await browser.unsubscribe(endpoint)
+  } catch {
+    // A browser without an active worker or a failing push service must not
+    // keep the user signed in.
+  }
+}

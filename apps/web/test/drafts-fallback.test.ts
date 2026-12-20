@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it } from "vitest"
 import { clearDraft, draftStorageKey, readDraft, writeDraft } from "../src/chat/drafts"
+import { setStorageScope } from "../src/storage/scope"
 
 function memoryStorage(initial: Record<string, string> = {}): Storage {
   const map = new Map(Object.entries(initial))
@@ -175,6 +176,22 @@ describe("draft persistence migration and fallback", () => {
       expect(window.sessionStorage.getItem(key)).toBeNull()
       expect(readDraft("ses_no_local")).toBe("")
     } finally {
+      restore()
+    }
+  })
+
+  it("scopes the sessionStorage fallback per account", () => {
+    const restore = replaceLocalStorage(null)
+    try {
+      setStorageScope("owner@example.com")
+      writeDraft("ses_scoped", "owner secret")
+      setStorageScope("member@example.com")
+      expect(readDraft("ses_scoped")).toBe("")
+      setStorageScope("owner@example.com")
+      expect(readDraft("ses_scoped")).toBe("owner secret")
+    } finally {
+      setStorageScope(null)
+      window.sessionStorage.clear()
       restore()
     }
   })

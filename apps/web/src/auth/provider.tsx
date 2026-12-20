@@ -17,6 +17,8 @@ import {
 } from "./header-mode"
 import { clearLastUser, readLastUser, writeLastUser } from "./last-user"
 import { getOfflineSnapshot } from "../pwa/offline"
+import { clearPushSubscription } from "../push/client"
+import { broadcastSignOut, onRemoteSignOut } from "./session-events"
 import { migrateLegacyStorage, setStorageScope } from "../storage/scope"
 
 export { reloadForGate } from "./header-mode"
@@ -155,32 +157,49 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setStatus("authenticated")
   }, [rememberMode])
 
+  const clearLocalSession = useCallback(() => {
+    generation.current += 1
+    clearLastUser()
+    setStorageScope(null)
+    setUser(null)
+    setRole(null)
+    setStatus("unauthenticated")
+  }, [])
+
+  // Another tab signed out: the shared cookie is gone, so drop this tab's
+  // authenticated shell too (unmounting it closes its SSE stream) (#190).
+  useEffect(() => {
+    return onRemoteSignOut(() => {
+      rememberMode(authModeRef.current === "header" ? "header" : null)
+      clearLocalSession()
+    })
+  }, [clearLocalSession, rememberMode])
+
   const signOut = useCallback(async () => {
     const mode = authModeRef.current
     let endSessionUrl: string | undefined
+    // Before the cookie is cleared: the server delete is authenticated.
+    await clearPushSubscription()
     try {
       const result = await api.logout()
       if (result && typeof result === "object" && "url" in result) {
         endSessionUrl = (result as { url?: string }).url
       }
     } catch {
-      // The client state is cleared regardless; the cookie may already be gone.
+      // The client state is cleared regardless; the cookie may already be gone
+      // and the next request re-checks it.
     } finally {
-      generation.current += 1
-      clearLastUser()
-      setStorageScope(null)
-      setUser(null)
-      setRole(null)
+      clearLocalSession()
       // Header mode has no local password form to fall back to: keep the mode
       // so the UI shows the gate notice ("Sign in again"), not a login form
       // that can never succeed.
       rememberMode(mode === "header" ? "header" : null)
-      setStatus("unauthenticated")
+      broadcastSignOut()
     }
     // Header mode has no local cookie: ending the IdP session is the sign-out.
     // `mode` is captured before the state reset above.
     if (mode === "header" && endSessionUrl) window.location.assign(endSessionUrl)
-  }, [rememberMode])
+  }, [clearLocalSession, rememberMode])
 
   const value = useMemo<AuthValue>(
     () => ({ status, user, role, authMode, signIn, signOut, retry: bootstrap }),

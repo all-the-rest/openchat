@@ -119,6 +119,9 @@ describe("chat files: round trip", () => {
     expect(download.headers.get("content-type")).toBe(file.mime)
     expect(download.headers.get("content-disposition")).toContain('attachment; filename="template.docx"')
     expect(download.headers.get("x-content-type-options")).toBe("nosniff")
+    expect(download.headers.get("content-security-policy")).toBe(
+      "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+    )
     expect(Buffer.from(await download.arrayBuffer())).toEqual(bytes)
 
     const removed = await server.app.request(`${filesPath()}/template.docx`, {

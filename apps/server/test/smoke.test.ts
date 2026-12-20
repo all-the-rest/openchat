@@ -278,7 +278,10 @@ describe("runSmoke", () => {
     const result = await runSmoke({
       baseUrl,
       password: "secret",
-      streamMs: 50,
+      // Only the no-secrets check may fail here. A tight stream window can
+      // lose the retry frame under the full suite's parallel load and turn
+      // this into a two-failure flake.
+      streamMs: 500,
       forbidden: ["http://opencode:4096"],
     })
 

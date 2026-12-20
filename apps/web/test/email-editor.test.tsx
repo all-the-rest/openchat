@@ -76,6 +76,11 @@ describe("email host card", () => {
     expect(screen.getByTestId("email-tab-preview")).toHaveAttribute("aria-selected", "true")
     expect(frame.getAttribute("sandbox")).toBe("")
     expect(frame).not.toHaveAttribute("src")
+    // Passive subresources (tracking pixels) must not fire from the preview.
+    expect(frame.getAttribute("srcdoc")).toContain(
+      'http-equiv="Content-Security-Policy"',
+    )
+    expect(frame.getAttribute("srcdoc")).toContain("default-src 'none'")
     expect(frame.getAttribute("srcdoc")).toContain("<title>Quarterly notes</title>")
     expect(screen.queryByTestId("email-source")).toBeNull()
 
@@ -83,8 +88,7 @@ describe("email host card", () => {
     expect(screen.getByTestId("email-source")).toHaveTextContent("<!doctype html>")
   })
 
-  it("writes the subject into the title and the body into the document", async () => {
-    renderEmail()
+  it("writes the subject into the title and the body into the document", async () => {    renderEmail()
     await screen.findByTestId("email-subject")
     fireEvent.change(screen.getByTestId("email-subject"), { target: { value: "New subject" } })
     fireEvent.change(screen.getByTestId("email-body"), { target: { value: "<p>New body</p>" } })

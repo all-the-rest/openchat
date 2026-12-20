@@ -39,6 +39,9 @@ export function documentPolicy(frameAncestors: string): string {
     "frame-src 'none'",
     "base-uri 'none'",
     "form-action 'none'",
+    // Best effort (support is uneven): a navigation would let an artifact
+    // swap its document for an attacker origin inside the same frame.
+    "navigate-to 'none'",
     `frame-ancestors ${frameAncestors}`,
   ].join("; ")
 }

@@ -119,8 +119,9 @@ export function registerChatFilesRoutes(
     c.header("Content-Length", String(found.bytes.byteLength))
     c.header("Content-Disposition", contentDisposition(found.file.displayName))
     c.header("X-Content-Type-Options", "nosniff")
-    // Even an uploaded HTML file is a download, not a document on this origin.
-    c.header("Content-Security-Policy", "sandbox")
+    // Even an uploaded HTML or SVG file is a download, not a document on this
+    // origin: no scripts, no subresources, no navigation (#192).
+    c.header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; sandbox")
     return c.body(new Uint8Array(found.bytes))
   })
 

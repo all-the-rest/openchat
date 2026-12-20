@@ -78,6 +78,7 @@ describe("document response", () => {
         "frame-src 'none'",
         "base-uri 'none'",
         "form-action 'none'",
+        "navigate-to 'none'",
         "frame-ancestors https://chat.example.com",
       ].join("; "),
     )

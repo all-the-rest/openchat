@@ -141,6 +141,22 @@ describe("artifact bridge", () => {
     expect(posted).toHaveLength(3)
   })
 
+  it("stops seeding the nonce after the frame navigates", async () => {
+    await openViewer()
+    const { posted } = frames()
+    const frame = screen.getByTestId("artifact-frame")
+    vi.useFakeTimers()
+
+    fireEvent.load(frame)
+    expect(posted).toHaveLength(1)
+
+    // A second load in the same epoch is a navigation (location.href or a
+    // meta refresh), so the bridge must not hand the nonce to that document.
+    fireEvent.load(frame)
+    act(() => vi.advanceTimersByTime(5_000))
+    expect(posted).toHaveLength(1)
+  })
+
   it("clamps artifact:resize to integer pixels in 80…4000 and sizes the frame", async () => {
     await openViewer()
     const { frame, window, posted } = frames()

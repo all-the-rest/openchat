@@ -10,6 +10,30 @@ import { CodeBlock } from "./CodeBlock"
  */
 let configuredTheme: string | null = null
 
+/**
+ * Mermaid's `securityLevel: "strict"` sanitizes labels, but node metadata can
+ * still emit `<image href="https://…">` (or an HTML `<img>`/CSS `url()` inside
+ * a foreignObject), which the browser would fetch. Strip every reference that
+ * could start a request; same-document fragments and data URLs stay (#190).
+ */
+export function sanitizeMermaidSvg(svg: string): string {
+  if (typeof DOMParser === "undefined") return ""
+  const parsed = new DOMParser().parseFromString(svg, "image/svg+xml")
+  if (parsed.querySelector("parsererror")) return ""
+  for (const element of parsed.querySelectorAll("image, script")) element.remove()
+  for (const element of parsed.querySelectorAll("*")) {
+    for (const attribute of ["href", "xlink:href", "src"]) {
+      const value = element.getAttribute(attribute)?.trim() ?? ""
+      if (value && !/^(?:#|data:)/i.test(value)) element.removeAttribute(attribute)
+    }
+    // A same-document gradient (`url(#id)`) is fine; a remote or relative one
+    // is a fetch, so the whole declaration goes.
+    const style = element.getAttribute("style")
+    if (style && /url\s*\(\s*['"]?(?!#)/i.test(style)) element.removeAttribute("style")
+  }
+  return new XMLSerializer().serializeToString(parsed.documentElement)
+}
+
 async function loadMermaid(theme: "dark" | "light") {
   const module = await import("mermaid")
   const mermaid = module.default
@@ -44,7 +68,10 @@ export function Mermaid({ chart }: { chart: string }) {
         renderCount.current += 1
         const id = `mermaid-${reactID}-${renderCount.current}`
         const result = await mermaid.render(id, chart)
-        if (!cancelled) setSvg(result.svg)
+        if (cancelled) return
+        const safe = sanitizeMermaidSvg(result.svg)
+        if (!safe) setFailed(true)
+        else setSvg(safe)
       } catch {
         if (!cancelled) setFailed(true)
       }

@@ -32,11 +32,11 @@ export function scopedKey(key: string): string {
   return scope === null ? key : `${NAMESPACE}${scope}:${key}`
 }
 
-/** Keys of the current scope, without their prefix (never another account's). */
-function scopedKeys(): Array<[stored: string, plain: string]> {
+/** Keys of the current scope in `backing`, without the prefix (never another account's). */
+function scopedKeys(backing: Storage): Array<[stored: string, plain: string]> {
   const prefix = scope === null ? null : `${NAMESPACE}${scope}:`
   const rows: Array<[string, string]> = []
-  for (const key of Object.keys(window.localStorage)) {
+  for (const key of Object.keys(backing)) {
     if (prefix === null) {
       if (!key.startsWith(NAMESPACE)) rows.push([key, key])
     } else if (key.startsWith(prefix)) {
@@ -47,32 +47,38 @@ function scopedKeys(): Array<[stored: string, plain: string]> {
 }
 
 /**
- * A `Storage` that only ever sees the current scope. `clear()` removes this
- * user's keys, never the whole origin, and `key`/`length` never enumerate
- * another account's entries.
+ * A `Storage` over `resolve()` that only ever sees the current scope.
+ * `clear()` removes this user's keys, never the whole origin, and
+ * `key`/`length` never enumerate another account's entries. The backing store
+ * is resolved lazily so importing this module stays SSR-safe.
  */
-export const scopedStorage: Storage = {
-  get length() {
-    return scopedKeys().length
-  },
-  key(index: number) {
-    return scopedKeys()[index]?.[1] ?? null
-  },
-  // Errors propagate exactly as the raw Storage does: callers that fall back
-  // to sessionStorage or degrade quietly already handle them.
-  getItem(key: string): string | null {
-    return window.localStorage.getItem(scopedKey(key))
-  },
-  setItem(key: string, value: string): void {
-    window.localStorage.setItem(scopedKey(key), value)
-  },
-  removeItem(key: string): void {
-    window.localStorage.removeItem(scopedKey(key))
-  },
-  clear(): void {
-    for (const [stored] of scopedKeys()) window.localStorage.removeItem(stored)
-  },
+export function createScopedStorage(resolve: () => Storage): Storage {
+  return {
+    get length() {
+      return scopedKeys(resolve()).length
+    },
+    key(index: number) {
+      return scopedKeys(resolve())[index]?.[1] ?? null
+    },
+    // Errors propagate exactly as the raw Storage does: callers that fall back
+    // to sessionStorage or degrade quietly already handle them.
+    getItem(key: string): string | null {
+      return resolve().getItem(scopedKey(key))
+    },
+    setItem(key: string, value: string): void {
+      resolve().setItem(scopedKey(key), value)
+    },
+    removeItem(key: string): void {
+      resolve().removeItem(scopedKey(key))
+    },
+    clear(): void {
+      const backing = resolve()
+      for (const [stored] of scopedKeys(backing)) backing.removeItem(stored)
+    },
+  }
 }
+
+export const scopedStorage: Storage = createScopedStorage(() => window.localStorage)
 
 /**
  * Moves the pre-upgrade global keys into the current (super-admin) namespace

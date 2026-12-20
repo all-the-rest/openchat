@@ -1,7 +1,7 @@
 import { render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { I18nProvider } from "../src/i18n/provider"
-import { Mermaid } from "../src/render/Mermaid"
+import { Mermaid, sanitizeMermaidSvg } from "../src/render/Mermaid"
 import { ThemeProvider } from "../src/theme/provider"
 
 // A diagram renders at its own size; the mock keeps the SVG small so the test
@@ -38,5 +38,19 @@ describe("Mermaid diagram", () => {
     // Without this the inline `max-width` mermaid writes wins over the canvas.
     expect(canvas).toHaveClass("[&>svg]:max-w-none")
     expect(canvas.querySelector("svg")).not.toBeNull()
+  })
+
+  it("strips remote references from the rendered SVG", () => {
+    const svg = [
+      '<svg xmlns="http://www.w3.org/2000/svg">',
+      '<image href="https://evil.test/pixel.png"/>',
+      '<a href="#local"><text>ok</text></a>',
+      '<g style="background:url(https://evil.test/x)"><text>styled</text></g>',
+      "</svg>",
+    ].join("")
+    const safe = sanitizeMermaidSvg(svg)
+    expect(safe).not.toContain("evil.test")
+    expect(safe).toContain("#local")
+    expect(safe).not.toContain("<image")
   })
 })

@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react"
+import { fireEvent, render, screen, within } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { I18nProvider } from "../src/i18n/provider"
 import { Markdown } from "../src/render/Markdown"
@@ -96,5 +96,44 @@ describe("Markdown renderer", () => {
     const fallback = await screen.findByTestId("mermaid-fallback")
     expect(fallback.textContent ?? "").toContain("graph TD")
     expect(within(fallback).getByText("mermaid", { exact: true })).toBeInTheDocument()
+  })
+
+  it("renders same-origin chat images inline but keeps //host as a link", () => {
+    const { container } = renderMarkdown(
+      "![shot](/api/sessions/ses_1/files/cat.png)\n\n![sneaky](//evil.test/x.png)",
+    )
+    const images = container.querySelectorAll("img")
+    expect(images).toHaveLength(1)
+    expect(images[0]?.getAttribute("src")).toBe("/api/sessions/ses_1/files/cat.png")
+    expect(images[0]?.getAttribute("loading")).toBe("lazy")
+    expect(images[0]?.getAttribute("decoding")).toBe("async")
+    expect(screen.getByRole("link", { name: "sneaky" })).toHaveAttribute(
+      "href",
+      "//evil.test/x.png",
+    )
+  })
+
+  it("renders a chat-file SVG as an <img> and never inlines its markup", () => {
+    const { container } = renderMarkdown("![logo](/api/sessions/ses_1/files/logo.svg)")
+    expect(container.querySelector("img")?.getAttribute("src")).toBe(
+      "/api/sessions/ses_1/files/logo.svg",
+    )
+    expect(container.querySelector("svg")).toBeNull()
+  })
+
+  it("falls back to a link when an image fails to load", () => {
+    const { container } = renderMarkdown("![shot](/api/sessions/ses_1/files/cat.png)")
+    fireEvent.error(container.querySelector("img")!)
+    expect(container.querySelector("img")).toBeNull()
+    expect(screen.getByRole("link", { name: "shot" })).toHaveAttribute(
+      "href",
+      "/api/sessions/ses_1/files/cat.png",
+    )
+  })
+
+  it("drops javascript: image sources", () => {
+    const { container } = renderMarkdown("![x](javascript:alert(1))")
+    expect(container.querySelector("img")).toBeNull()
+    expect(container.querySelector("a")).toBeNull()
   })
 })
