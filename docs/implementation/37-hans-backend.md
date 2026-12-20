@@ -18,14 +18,16 @@ contracts, port methods, Hans/fake/live adapters and BFF routes are wired,
 and every UI view is a later wave. The deferred browser surface (#66) stays
 an honest gap; Hans v0.10.0 added the fail-closed browser sandbox and the
 headless browser tools, which #75 consumes once the UI slice is built.
-The deployment pin is Hans **v0.14.0** (the base image of the derived
+The deployment pin is Hans **v0.15.0** (the base image of the derived
 `openchat-hans` build, `compose.hans.yaml` default `HANS_IMAGE`), and it is
 always raised to the latest release (owner
-decision 2026-12-17) with a config-migration review. v0.14.0 is a minor
-release on top of v0.13.0: explicit admin user provisioning, MCP proposal,
-event-bus and session rate-limit follow-ups, and bounded browser/runtime
-cleanup. No config migration is required; the new `sso.autoCreateUsers`
-setting is optional and defaults to `false`. The adapter drops event
+decision 2026-12-17) with a config-migration review. v0.15.0 is a minor
+release on top of v0.14.0: a plugin API for session mechanisms, with the goal
+mechanism as its first shipped plugin. The client contract is unchanged (the
+`/goal` command, the `goal` SSE frame and the `goal` field in
+`GET /api/sessions/:id`), the `plugins` config block is optional, and legacy
+`session_goals` rows migrate on first start with a configured key. No config
+or adapter change is required. The adapter drops event
 types it has no contract for and nothing in the method map changes. Host surfaces this
 adapter does not yet consume remain documented follow-ups at their sites
 below. The central `_tag` taxonomy (hans#72) is consumed only where it

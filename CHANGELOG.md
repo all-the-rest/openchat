@@ -23,6 +23,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - address Astra round 1 findings (UI-9, UI-10, UI-11) (#167) (#151, #166)
 - harden transcript merge edge cases (#154) (#162) (#154, #163)
 - adopt v0.14.0 and set BFF auth rate budget (#185)
+- adopt Hans v0.15.0 (plugin API; the goal mechanism is unchanged for clients)
 - isolate accounts across stores, queues and sessions (#187)
 - refuse a password on argv (#188)
 - harden outbound requests, stores and boot logs (#189)

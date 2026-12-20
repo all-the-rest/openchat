@@ -155,7 +155,7 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
     const once = readFileSync(file, "utf8")
     const config = JSON.parse(once) as SeededConfig
     expect(config.roles?.openchat).toEqual([])
-    // Hans' built-in admin role is never touched (v0.14 refuses a redefinition).
+    // Hans' built-in admin role is never touched (Hans refuses a redefinition).
     expect(config.roles?.admin).toBeUndefined()
     expect(Object.keys(config.mcp.agents).sort()).toEqual(["build", "general"])
 

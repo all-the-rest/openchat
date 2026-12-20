@@ -580,7 +580,7 @@ def seed(config: dict, tokens: dict[str, str], multi_account: bool = False) -> b
         die("config key 'roles' is not an object; refusing to guess")
     # The sidecars authenticate with one shared bearer token and carry no user
     # principal, so an internal route cannot tell whose store to open. Hans'
-    # built-in `admin` role already holds the wildcard permission (and v0.14
+    # built-in `admin` role already holds the wildcard permission (and Hans
     # refuses to redefine it), so the interim rule is the other way round: no
     # custom role gets the sidecar permissions, and grants an earlier seed
     # wrote there are removed. Only admins can call the tools.
