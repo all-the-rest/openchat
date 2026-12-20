@@ -3578,6 +3578,11 @@ msgid "settings.dataDeleteArea.memory"
 msgstr "memory"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.memoryHeading"
+msgstr "Memory"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "nav.memory"
 msgstr "Memory"
@@ -3591,6 +3596,16 @@ msgstr "Memory"
 #: src/i18n/messages/memory.ts
 msgid "memory.loadFailed"
 msgstr "Memory could not be loaded."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.memorySaved"
+msgstr "Memory setting saved."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.memoryUnsupported"
+msgstr "Memory settings are not available on this server."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -4241,6 +4256,11 @@ msgstr "Open the command palette"
 #: src/i18n/messages/chat.ts
 msgid "chat.formOpenExternal"
 msgstr "Open the external step"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.memoryArchiveLink"
+msgstr "Open the memory archive"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
@@ -5269,6 +5289,11 @@ msgstr "Saved as version {version}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
+msgid "settings.memoryDescription"
+msgstr "Saved facts can be shared with agents across chats. These switches never change the facts themselves."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
 msgid "settings.instructionsSavedStale"
 msgstr "Saved, but the current instructions couldn't be reloaded."
 
@@ -5516,6 +5541,11 @@ msgstr "Share chat"
 #: src/i18n/messages/share.ts
 msgid "share.urlLabel"
 msgstr "Share link"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.memorySharedLabel"
+msgstr "Share memory with agents"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/share.ts
@@ -6499,6 +6529,16 @@ msgstr "The local speech model is unavailable. Try again or use the server path.
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
+msgid "settings.memorySaveFailed"
+msgstr "The memory setting could not be saved."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.memoryLoadFailed"
+msgstr "The memory settings could not be loaded."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
 msgid "settings.modelsLoadFailed"
 msgstr "The models could not be loaded."
 
@@ -7369,12 +7409,12 @@ msgstr "Upload a pet"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
-msgid "composer.sharedFileFailed"
+msgid "composer.attachmentFailed"
 msgstr "Upload failed."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
-msgid "composer.attachmentFailed"
+msgid "composer.sharedFileFailed"
 msgstr "Upload failed."
 
 #. js-lingui-explicit-id
@@ -7556,6 +7596,11 @@ msgstr "What should change? (optional)"
 #: src/i18n/messages/approvals.ts
 msgid "approvals.emptyBody"
 msgstr "When a tool asks before acting, the request appears here and in its chat."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.memorySharedHint"
+msgstr "When off, agents no longer receive shared facts in new chats or memory lookups. Facts that are already saved are not changed or deleted, and the agent's own notes are not affected. Deleting the agent or all data removes own notes."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/accounts.ts

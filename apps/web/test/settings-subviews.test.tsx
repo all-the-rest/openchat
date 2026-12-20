@@ -48,6 +48,8 @@ const mocks = vi.hoisted(() => ({
   listMessages: vi.fn(),
   agentInstructions: vi.fn(),
   putAgentInstructions: vi.fn(),
+  memorySettings: vi.fn(),
+  setMemorySettings: vi.fn(),
   listRules: vi.fn(),
   createRule: vi.fn(),
   updateRule: vi.fn(),
@@ -118,6 +120,8 @@ function defaults() {
   mocks.listMessages.mockResolvedValue([MESSAGE])
   mocks.agentInstructions.mockResolvedValue({ agent: "build", instructions: "" })
   mocks.putAgentInstructions.mockResolvedValue({ agent: "build", instructions: "" })
+  mocks.memorySettings.mockResolvedValue({ sharedMemory: true })
+  mocks.setMemorySettings.mockResolvedValue({ sharedMemory: true })
   mocks.listRules.mockResolvedValue([])
 }
 
@@ -350,7 +354,7 @@ describe("agents sub-view and personalization seat", () => {
     // Coherent hierarchy: h2 view, h3 Personalization, h4 editors (no
     // flattened sibling h3s inside the section).
     const headings = within(screen.getByTestId("settings-agents")).getAllByRole("heading")
-    expect(headings.map((heading) => heading.tagName)).toEqual(["H2", "H3", "H4", "H4"])
+    expect(headings.map((heading) => heading.tagName)).toEqual(["H2", "H3", "H4", "H4", "H4"])
     expect(screen.getByRole("link", { name: /Pending approvals/ })).toHaveAttribute(
       "href",
       "/approvals",

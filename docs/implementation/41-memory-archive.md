@@ -3,11 +3,13 @@
 Status: wave F6 on issue #74 (Refs, not Closes — see Deferrals), plus the
 follow-up #100 supersession reason and fact-level actor fields, the #102
 full-store archive search, owner-confirmed prune apply and weekly reminder,
-and the #101 first-wave server-stamped memory scope (`shared`/`own`).
+the #101 first-wave server-stamped memory scope (`shared`/`own`), and the
+shared-memory master switch on `GET/PUT /api/memory/settings`.
 Spec: `06-agents-tasks.md` (Memory).
 Contracts: `packages/contracts/src/memory.ts` (optional `actor`/`reason`/`scope`
 on facts, optional `reason` on updates, optional `scope` on archive queries;
-`scope` is never a write/update input).
+`scope` is never a write/update input; `MemorySettings`/`memorySettingsUpdateSchema`
+for the owner switch).
 
 ## Surface map (verified before building)
 
@@ -28,7 +30,7 @@ hosts differ only in index injection (below). The MCP thin client is
 | Prune | `prune {dryRun,maxAgeDays?,superseded?,maxBytes?,actor}` internal op; candidate reasons are computed strings (`expired`, `superseded`, `already deleted`, `aged`, `over-budget`) | dry-run preview `POST /api/memory/prune-preview` applies nothing; owner-confirmed `POST /api/memory/prune` requires literal `confirm: true`, rejects unknown fields including `dryRun`, fixes `dryRun:false`, accepts only `superseded`/`maxAgeDays`/`maxBytes`, runs the same store prune with the signed-in actor, invalidates the index and returns `{ok:true,removed}`; `/memory` shows a local weekly reminder until a preview runs | `mem_prune` forwards the op | host-independent |
 | Export/audit | no export op; export is a public route only | `GET /api/memory/export` → `{facts,audit,index,exportedAt}`, attachment `openchat-memory.json`; facts were **all current rows unfiltered on read** — the secret-like filter ran only at write/update on topic+text and, since #100, `reason` (`memory-model.ts` `validateInput`/`prepareReason`); #101 `scope` is exported on facts (and redacted like any other string) but is **not duplicated into audit entries**, which keep only ids | — | host-independent |
 | Shared externally | **no marker, no approval link field** | approvals are host permission requests (`/api/permissions`), never linked to facts | — | — |
-| Settings toggle | none | no shared-memory setting exists; the settings personalization editor writes per-agent instructions and never touches the store | — | — |
+| Settings toggle | `MemorySettings {sharedMemory}` on `GET/PUT /api/memory/settings` | per-owner `settings.json` beside the fact store; off empties the injected index and hides shared/unknown rows from the agent's `find`/`get` (own notes stay); the owner archive is never filtered | no setting argument; the tool sees the gated store | host-independent |
 | Conversation context | `source` is caller-supplied only (the BFF and the tool never stamp it; usually `{}`) | `/search` (chats/workspace/web/apps) is a different surface; memory is not a search source | — | — |
 | Index injection | `putInstruction(sessionID,"memory.index",…)` is the only memory-adjacent port method | planted on session create/discovery, re-put on mutation | seeding registers the memory MCP server for Hans profiles | fake stores and probes it; live forwards it; **Hans always throws `unsupported` (hans#64, pre-existing)**, so Hans sessions never receive the index — the BFF marks them terminally injected and sessions still work |
 
@@ -170,10 +172,23 @@ hosts differ only in index injection (below). The MCP thin client is
   The authenticated browse view is unchanged (the write boundary normally
   keeps secret-like text out; a row planted directly in the file is already
   outside that boundary by construction).
-- **Settings honesty without inventing a setting.** No shared-memory toggle
-  exists in settings or the backend, so none was built. The shared-memory
-  card carries the honesty sentence the issue requires — changing a setting
-  does not rewrite facts already saved here.
+- **Shared-memory master switch (#74).** The personalisation seat in
+  Settings → Agents hosts a real switch backed by
+  `GET/PUT /api/memory/settings` and a per-owner `settings.json` beside the
+  fact store (the switch is not a fact: no fact, audit row or index entry is
+  rewritten by a toggle). `sharedMemory` defaults to on; a missing or
+  malformed file reads as the default instead of failing the request. Turning
+  it off empties the injected `memory.index` (a stale stored `INDEX.md` is
+  masked by `readIndex`, never served) and hides shared **and unknown legacy**
+  rows from the agent's `find`/`get`; own-scoped notes stay available, the
+  owner archive/export keeps every row, and `mem_*` writes are unchanged. The
+  PUT body is `.strict()` (`sharedMemory` boolean only, unknown fields are a
+  400), and a successful change re-renders the index and invalidates the
+  injected instructions. The UI states the honesty rule in both locales:
+  toggling does not change or delete saved facts and does not touch the
+  agent's own notes; deleting the agent or all data removes own notes. A
+  server without the route shows the honest unsupported note, never a dead
+  switch, and the archive link stays.
 - **Bundle:** `MemoryPage` joined `LAZY_ROUTES` in `scripts/check-bundle.ts`,
   pinning `/memory` as its own lazy chunk. The row and the pure view helpers
   were split into `pages/memory/` so no file crosses the 400-line ratchet.
@@ -308,13 +323,17 @@ delete-agent path is not available.
   copy now points at the own-notes section. Deleting those notes entirely
   still needs the #69 agent profile/delete-agent path (see the #101 section);
   deleting all data in Settings → Data also removes them.
-- **Shared-externally marker:** nothing records an approved external use of
-  a fact, and the approvals queue holds host permission requests, not per-fact
-  uses. No marker was inferred from queue heuristics; this needs a backend
-  record linking fact → approval before the UI can show one.
-- **Settings shared-memory toggle:** does not exist; when a backend setting
-  lands, its copy must state it does not rewrite already-saved notes (the
-  sentence now lives on the shared-memory card).
+- **Shared-externally marker (dropped by owner, 2026-12-19):** no trusted
+  writer exists — permission requests/replies carry no fact ids, the approvals
+  queue holds host permission requests rather than per-fact uses, and a
+  model-supplied marker was excluded by the #101 decision. The owner reviewed
+  that gap and dropped the concept (PR #164); no marker UI is built. The
+  UI/spec copy keeps the honest rule: the absence of a marker does not mean a
+  fact was never shared.
+- **Settings shared-memory toggle:** satisfied by the master switch above
+  (#74). Its copy states that toggling does not rewrite saved facts or the
+  agent's own notes; reminder controls remain unshipped because no reminder
+  setting exists.
 - **Curator (option D):** when the curator lands it needs no UI change — its
   fact-level/audit actor renders raw-bounded (or labelled once the backend
   emits a known vocabulary). The #100 fact-level `actor` already makes its
@@ -355,18 +374,20 @@ delete-agent path is not available.
 ## Files
 
 - `apps/server/src/memory-model.ts` — export redaction helpers (`isSecretLike`, `redact*ForExport`), `prepareReason` validation/sanitize, checksum/digest, prune candidate reason (#100).
-- `apps/server/src/memory-store.ts` — fact-level actor/reason stamping at write/update, legacy-row compatibility (#100); server-argument scope stamping on written/new rows, retired and confirm-only rows keep theirs (#101).
-- `apps/server/src/memory-route.ts` — internal memory route, shared validators and owner PATCH/delete route helpers; `apps/server/src/memory-public-route.ts` — public browse/export/prune-preview/prune apply/search routes; `apps/server/src/memory-archive.ts` — full-store archive search (#102).
-- `apps/server/src/memory-files.ts` — `readAllFacts()` bounded full scan and `FACTS_FULL_SCAN_MAX_BYTES` (#102).
-- `packages/contracts/src/memory.ts` — optional `actor`/`reason` fields, update `reason` schema, `MEMORY_REASON_MAX_CHARS` (#100); archive query/result types and search bounds (#102); `MEMORY_SCOPES`/`MemoryScope`, optional fact and archive-query `scope`, absent from write/update inputs (#101).
+- `apps/server/src/memory-store.ts` — fact-level actor/reason stamping at write/update, legacy-row compatibility (#100); server-argument scope stamping on written/new rows, retired and confirm-only rows keep theirs (#101); owner shared-memory switch gating the injected index and the agent's `find`/`get` (#74). The prune pass moved to `apps/server/src/memory-prune.ts` to keep both files under the 400-line ratchet.
+- `apps/server/src/memory-route.ts` — internal memory route, shared validators and owner PATCH/delete route helpers; `apps/server/src/memory-public-route.ts` — public browse/export/prune-preview/prune apply/search/settings routes; `apps/server/src/memory-archive.ts` — full-store archive search (#102).
+- `apps/server/src/memory-files.ts` — `readAllFacts()` bounded full scan and `FACTS_FULL_SCAN_MAX_BYTES` (#102); `settings.json` read/write through the same atomic rename (malformed reads fall back to the defaults) and its reset on delete-all (#74).
+- `packages/contracts/src/memory.ts` — optional `actor`/`reason` fields, update `reason` schema, `MEMORY_REASON_MAX_CHARS` (#100); archive query/result types and search bounds (#102); `MEMORY_SCOPES`/`MemoryScope`, optional fact and archive-query `scope`, absent from write/update inputs (#101); `MemorySettings`/`MEMORY_SETTINGS_DEFAULTS` and the strict `memorySettingsUpdateSchema` (#74).
 - `packages/memory-tool/src/mcp.ts` — `mem_update` reason schema/description (#100).
 - `apps/server/test/memory-route.test.ts` — pinned export filename (strengthened); `apps/server/test/memory-archive-route.test.ts` — superseded export, planted-secret redaction, prune preview (split out when the route test crossed 400 lines); `apps/server/test/memory-provenance.test.ts` — #100 store/route/export provenance pins.
 - `apps/web/src/pages/MemoryPage.tsx` — cards, archive filters, full-archive search controls, prune section mount.
 - `apps/web/src/pages/memory/MemoryPruneSection.tsx` — prune preview, confirmed apply and weekly reminder (#102); `apps/web/src/pages/memory/useMemoryArchiveSearch.ts` — full-archive search state/query (#102).
 - `apps/web/src/pages/memory/MemoryFactRow.tsx` — row: actor, tags, expiry, source link, chain links + reason, edit reason input.
 - `apps/web/src/pages/memory/memory-view.ts` — effective status, fact-level actor precedence with audit fallback, reverse chain, filtering.
+- `apps/web/src/settings/MemorySettings.tsx` mounted in the personalization seat of `AgentsSettings.tsx`; `apps/web/src/i18n/messages/settings.ts` + `apps/web/src/locales/{en,de}/messages.po` (+ compiled) — the shared-memory master switch with the honesty copy (#74), 9 keys in en/de parity.
 - `apps/web/src/i18n/messages/memory.ts`, `apps/web/src/locales/{en,de}/messages.po` (+ compiled) — 35 keys in the first wave, +28/−2 in the fix round, +4/#100 (chain reason/fallback + edit reason label/placeholder), +15/#102 new keys (search + prune apply/reminder) and updated prune-note copy, +3/#101 (scope filter label and Own note/Shared badges; ownNotes.body reworded for the index rule), en/de parity.
 - Tests #102: `apps/server/test/memory-archive-search.test.ts` (4), `apps/server/test/memory-prune-apply.test.ts` (4), `apps/web/test/memory-archive-search-page.test.tsx` (3), `apps/web/test/memory-prune-apply-page.test.tsx` (5), and the `/memory` E2E flow in `apps/web/e2e/memory.spec.ts`. Ratchet baseline `test-count` rose 2996 → 3012 with these sixteen declared tests (see `ratchet.baseline.json`).
+- Tests #74 shared-memory switch: `apps/server/test/memory-settings.test.ts` (6: auth + default, strict validation and persistence, no fact/audit rewrite, malformed-file fallback, index/find/get gating with the owner archive untouched, internal-route own-note access), `apps/web/test/memory-settings.test.tsx` (5: load + save + honesty copy, failed save keeps the position, retry, unsupported note, German copy), and the settings E2E switch flow in `apps/web/e2e/settings-subviews.spec.ts`.
 - `apps/web/test/memory-page.test.tsx` — the #49 pins; `apps/web/test/memory-archive-page.test.tsx` — cards honesty, actor rendering, filters, chain both ways, prune preview; `apps/web/test/memory-accessibility-page.test.tsx` — fix-round pins (actor rotation probe, jump focus/announcements, settled count, clear-filters, delete/save focus, prune focus/truncation); `apps/web/test/memory-provenance-page.test.tsx` — #100 chain reason/actor pins — all split for the 400-line ratchet.
 - `apps/web/src/pages/memory/MemorySections.tsx`, `MemoryFilters.tsx` — cards/audit and filter controls split out of the page in the fix round; `OwnNotesSection` and the All/Own/Shared filter control added in #101.
 - `apps/web/e2e/memory.spec.ts`, `apps/web/e2e/memory-fixture.ts`, `apps/web/playwright.config.ts` — fake-stack E2E with a fixed test token + throwaway memory dir.

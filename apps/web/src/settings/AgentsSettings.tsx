@@ -5,6 +5,7 @@ import { api } from "../api/client"
 import { useCompletionOrNull } from "../chat/completion"
 import { useT } from "../i18n/provider"
 import { AgentInstructionsEditor } from "./AgentInstructionsEditor"
+import { MemorySettings } from "./MemorySettings"
 import { RulesEditor } from "./RulesEditor"
 import { useHeadingFocus, useSettleFocus } from "./useSettleFocus"
 
@@ -230,6 +231,7 @@ export function AgentsSettings() {
       {/* Personalization (#73) permanent seat since #78; editors use h4. */}
       <section aria-label={t("settings.personalization")}>
         <h3 className="text-sm font-semibold text-secondary">{t("settings.personalization")}</h3>
+        <MemorySettings />
         <AgentInstructionsEditor />
         <div id="custom-rules" className="mt-6 scroll-mt-4">
           <RulesEditor />

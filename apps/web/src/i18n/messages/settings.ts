@@ -316,4 +316,40 @@ export const settings = {
     id: "settings.codeSurfaceLink",
     message: "Open OpenCode settings",
   }),
+  "settings.memoryHeading": msg({
+    id: "settings.memoryHeading",
+    message: "Memory",
+  }),
+  "settings.memoryDescription": msg({
+    id: "settings.memoryDescription",
+    message: "Saved facts can be shared with agents across chats. These switches never change the facts themselves.",
+  }),
+  "settings.memorySharedLabel": msg({
+    id: "settings.memorySharedLabel",
+    message: "Share memory with agents",
+  }),
+  "settings.memorySharedHint": msg({
+    id: "settings.memorySharedHint",
+    message: "When off, agents no longer receive shared facts in new chats or memory lookups. Facts that are already saved are not changed or deleted, and the agent's own notes are not affected. Deleting the agent or all data removes own notes.",
+  }),
+  "settings.memoryArchiveLink": msg({
+    id: "settings.memoryArchiveLink",
+    message: "Open the memory archive",
+  }),
+  "settings.memoryLoadFailed": msg({
+    id: "settings.memoryLoadFailed",
+    message: "The memory settings could not be loaded.",
+  }),
+  "settings.memoryUnsupported": msg({
+    id: "settings.memoryUnsupported",
+    message: "Memory settings are not available on this server.",
+  }),
+  "settings.memorySaved": msg({
+    id: "settings.memorySaved",
+    message: "Memory setting saved.",
+  }),
+  "settings.memorySaveFailed": msg({
+    id: "settings.memorySaveFailed",
+    message: "The memory setting could not be saved.",
+  }),
 } as const

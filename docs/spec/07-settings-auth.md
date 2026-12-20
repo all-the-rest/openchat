@@ -174,7 +174,7 @@ gaps):
 
 | Observed element | Decision | Our seat / reason |
 | --- | --- | --- |
-| Memory/reminder section with master switch | Adapt + gate | A master switch renders only when a memory/reminder settings endpoint exists; otherwise absent or disabled with the reason. Reminders themselves are not shipped (`docs/implementation/41-memory-archive.md` leash), so no fake reminder controls |
+| Memory/reminder section with master switch | Adapt + gate | The shared-memory master switch ships at the personalisation seat against `GET/PUT /api/memory/settings` (#74); reminders themselves are not shipped (`docs/implementation/41-memory-archive.md` leash), so no reminder controls |
 | Links to custom instructions and saved memories | Adapt | Custom instructions opens the per-surface editors above (capability-gated); saved memories links to the shipped `/memory` owner archive, not a second memory list |
 | Memory "manage" summary action | Adopt + gate | Generated-summary modal above, kept distinct from `/memory` archive and attachment storage |
 | Writing-style switch | Non-goal / deferred | No host writing-style setting exists in v1; not rendered |

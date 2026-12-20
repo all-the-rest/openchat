@@ -1,13 +1,15 @@
 import { MEMORY_INDEX_MAX_TOKENS } from "@openchat/contracts"
 import type {
   MemoryArchiveQuery, MemoryAuditEntry, MemoryFact, MemoryFindRow,
-  MemoryIndexResult, MemoryScope, MemoryStats, MemoryUpdateInput, MemoryWriteInput,
+  MemoryIndexResult, MemoryScope, MemorySettings, MemorySettingsUpdate, MemoryStats,
+  MemoryUpdateInput, MemoryWriteInput,
 } from "@openchat/contracts"
 import { createMemoryFiles, MEMORY_AUDIT_READ_LINES } from "./memory-files"
 import { searchArchive } from "./memory-archive"
+import { pruneFacts } from "./memory-prune"
 import {
   DAY_MS, FIND_LIMIT, MEMORY_INDEX_BEGIN, MEMORY_INDEX_END, TRUST_RANK, buildFact,
-  digest, expiryFor, isExpired, newFactId, prepareReason, pruneReason, sanitizeFactText,
+  digest, expiryFor, isExpired, newFactId, prepareReason, sanitizeFactText,
   scoreFact, validateInput, withChecksum,
 } from "./memory-model"
 
@@ -94,11 +96,30 @@ export function createMemoryStore(options: MemoryStoreOptions) {
     return current().filter((fact) => fact.status === "active" && !isExpired(fact, at))
   }
 
+  /** Owner switch (#74); a missing or malformed settings file means on. */
+  function sharedMemoryEnabled(): boolean {
+    return files.readSettings().sharedMemory
+  }
+
+  function settings(): MemorySettings {
+    return files.readSettings()
+  }
+
+  /** Persists one validated switch change; saved facts are never rewritten. */
+  function updateSettings(update: MemorySettingsUpdate): MemorySettings {
+    const next = { ...files.readSettings(), ...update }
+    files.writeSettings(next)
+    return next
+  }
+
   /** Pure index computation; own notes stay out of the global injected index (#101, #69). */
   function renderIndex(): MemoryIndexResult {
     const at = now().getTime()
     const rank = (fact: MemoryFact) => TRUST_RANK[fact.trust] * 10 - (at - Date.parse(fact.createdAt)) / DAY_MS / 30
-    const ranked = activeFacts(at).filter((fact) => fact.scope !== "own").sort((a, b) => rank(b) - rank(a) || a.id.localeCompare(b.id))
+    // Shared memory off empties the global index: own notes never belonged in
+    // it, and a stale INDEX.md must not leak shared facts back into a prompt.
+    const ranked = (sharedMemoryEnabled() ? activeFacts(at).filter((fact) => fact.scope !== "own") : [])
+      .sort((a, b) => rank(b) - rank(a) || a.id.localeCompare(b.id))
     // The index is injected into a prompt: mark it as data so a reader can tell
     // it apart from instructions, charging both markers to the token budget.
     const header = `${MEMORY_INDEX_BEGIN}\n# Memory Index`
@@ -134,6 +155,7 @@ export function createMemoryStore(options: MemoryStoreOptions) {
    * store, and every mutation already refreshed the file.
    */
   function readIndex(): string {
+    if (!sharedMemoryEnabled()) return renderIndex().index
     return files.readIndex() ?? renderIndex().index
   }
 
@@ -141,6 +163,10 @@ export function createMemoryStore(options: MemoryStoreOptions) {
     const at = now().getTime()
     const terms = [...new Set((query.queries ?? []).flatMap((q) => String(q).toLowerCase().match(/[a-z0-9_]+/g) ?? []))]
     let facts = activeFacts(at)
+    // Shared memory off hides shared and unknown legacy facts from the
+    // agent's search; own notes stay its own and the owner archive is not
+    // filtered (the switch governs exposure to agents, not the owner view).
+    if (!sharedMemoryEnabled()) facts = facts.filter((fact) => fact.scope === "own")
     if (query.since) facts = facts.filter((fact) => fact.createdAt >= (query.since as string))
     if (query.tags?.length) {
       const wanted = query.tags.map((tag) => tag.toLowerCase())
@@ -262,7 +288,12 @@ export function createMemoryStore(options: MemoryStoreOptions) {
 
   function get(ids: string[], fields?: string[]): MemoryFact[] {
     const wanted = new Set(ids)
-    const found = current().filter((fact) => wanted.has(fact.id))
+    // Same exposure rule as `find`: with shared memory off the agent can
+    // still read its own notes by id, never shared or unknown rows.
+    const exposeAll = sharedMemoryEnabled()
+    const found = current().filter(
+      (fact) => wanted.has(fact.id) && (exposeAll || fact.scope === "own"),
+    )
     if (!fields?.length) return found
     const allowed = new Set(fields)
     return found.map((fact) => Object.fromEntries(
@@ -270,97 +301,14 @@ export function createMemoryStore(options: MemoryStoreOptions) {
     ) as MemoryFact)
   }
 
-  /**
-   * `maxBytes` fits the file budget: reason rows go first, then the oldest
-   * active rows. A byte prune compacts `facts.jsonl`; a plain prune keeps
-   * tombstones and compacts duplicate rows.
-   */
   function prune(options: {
     dryRun: boolean; maxAgeDays?: number; superseded?: boolean; maxBytes?: number
   }, actor: string): { candidates: MemoryFindRow[]; removed: string[] } {
-    const at = now().getTime()
-    const all = current()
-    const lineSize = (fact: MemoryFact) => Buffer.byteLength(`${JSON.stringify(fact)}\n`, "utf8")
-    const candidates: MemoryFindRow[] = []
-    const removedIds = new Set<string>()
-    const candidateRow = (fact: MemoryFact, reason: string, score: number): MemoryFindRow => ({
-      id: fact.id, kind: fact.kind, topic: fact.topic, text: fact.text,
-      score, createdAt: fact.createdAt, reason,
-    })
-    const reasonRows = all
-      .map((fact) => ({ fact, reason: pruneReason(fact, at, options) }))
-      .filter((row): row is { fact: MemoryFact; reason: string } => row.reason !== undefined)
-      .sort((a, b) => (a.fact.createdAt < b.fact.createdAt ? -1 : 1))
-    if (options.maxBytes !== undefined) {
-      const budget = options.maxBytes
-      // Compaction is the baseline: one latest row per fact. Reason-based rows
-      // go oldest-first until the projected file fits, then the oldest active
-      // rows, so an all-active store can shrink too.
-      let projected = all.reduce((sum, fact) => sum + lineSize(fact), 0)
-      for (const { fact, reason } of reasonRows) {
-        if (projected <= budget) break
-        removedIds.add(fact.id)
-        candidates.push(candidateRow(fact, reason, reason === "expired" ? 3 : reason === "superseded" ? 2 : 1))
-        projected -= lineSize(fact)
-      }
-      if (projected > budget) {
-        const oldestActive = all
-          .filter((fact) => fact.status === "active" && !removedIds.has(fact.id) && !isExpired(fact, at))
-          .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
-        for (const fact of oldestActive) {
-          removedIds.add(fact.id)
-          projected -= lineSize(fact)
-          candidates.push(candidateRow(fact, "over-budget", 1))
-          if (projected <= budget) break
-        }
-      }
-      // A hard budget still has to hold when superseded rows were not opted in.
-      if (projected > budget) {
-        const rest = all
-          .filter((fact) => !removedIds.has(fact.id))
-          .sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1))
-        for (const fact of rest) {
-          removedIds.add(fact.id)
-          projected -= lineSize(fact)
-          candidates.push(candidateRow(fact, "over-budget", 1))
-          if (projected <= budget) break
-        }
-      }
-    } else {
-      for (const { fact, reason } of reasonRows) {
-        removedIds.add(fact.id)
-        candidates.push(candidateRow(fact, reason, reason === "expired" ? 3 : reason === "superseded" ? 2 : 1))
-      }
-      candidates.sort((a, b) => b.score - a.score || (a.createdAt < b.createdAt ? -1 : 1))
-    }
-    if (options.dryRun) return { candidates, removed: [] }
-
-    const byId = new Map(all.map((fact) => [fact.id, fact]))
-    const lines: string[] = []
-    for (const fact of all) {
-      if (removedIds.has(fact.id)) continue
-      lines.push(JSON.stringify(fact))
-    }
-    if (options.maxBytes === undefined) {
-      // Plain prune: keep a tombstone for every removed row instead of dropping it.
-      for (const id of removedIds) {
-        const fact = byId.get(id)
-        if (fact && fact.status !== "deleted") lines.push(JSON.stringify(withChecksum({ ...fact, status: "deleted" })))
-      }
-    }
-    const removed = [...removedIds]
-    // A byte prune also compacts when only duplicate history is over budget:
-    // the projected size already fits, but the file on disk does not.
-    const overBudget = options.maxBytes !== undefined && files.factsBytes() > options.maxBytes
-    if (removed.length === 0 && !overBudget) return { candidates, removed }
-    files.replaceFacts(lines)
-    if (removed.length > 0) {
-      logAudit(actor, "prune", `pruned ${removed.length} fact(s)`, removed)
-    } else {
-      logAudit(actor, "prune", `compacted to the ${options.maxBytes}-byte budget`, [])
-    }
-    index()
-    return { candidates, removed }
+    return pruneFacts(
+      { all: current(), now, files, logAudit, refreshIndex: index },
+      options,
+      actor,
+    )
   }
 
   /** Delete-all (#109): bounded reset, also clearing the once-only notices. */
@@ -396,5 +344,6 @@ export function createMemoryStore(options: MemoryStoreOptions) {
     /** Newest `limit` audit entries, oldest first. Never reads the whole file. */
     audit: (limit = auditReadLines): MemoryAuditEntry[] => files.readAudit(limit),
     write, update, remove, prune, find, get, index, renderIndex, readIndex, stats, wipe,
+    settings, updateSettings,
   }
 }

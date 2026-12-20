@@ -85,6 +85,26 @@ test("the reduced-motion toggle collapses computed transition durations", async 
   expect(external).toEqual([])
 })
 
+test("the shared-memory switch persists across a reload and is restored", async ({ page }) => {
+  const external = guardExternalRequests(page)
+  await page.goto("/")
+  await login(page)
+  await page.goto("/settings/agents")
+  const toggle = page.getByTestId("memory-settings-shared")
+  await expect(toggle).toBeChecked()
+  await toggle.click()
+  await expect(toggle).not.toBeChecked()
+  await expect(page.getByTestId("memory-settings-status")).toHaveText("Memory setting saved.")
+
+  await page.reload()
+  await expect(page.getByTestId("memory-settings-shared")).not.toBeChecked()
+
+  // Restore for the specs that share this memory directory.
+  await page.getByTestId("memory-settings-shared").click()
+  await expect(page.getByTestId("memory-settings-shared")).toBeChecked()
+  expect(external).toEqual([])
+})
+
 test("the models default for new chats persists across a reload", async ({ page }) => {
   const external = guardExternalRequests(page)
   await page.goto("/")

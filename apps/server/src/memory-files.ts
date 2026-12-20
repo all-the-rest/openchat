@@ -3,7 +3,8 @@ import {
   readFileSync, readSync, renameSync, statSync, writeFileSync,
 } from "node:fs"
 import { join } from "node:path"
-import type { MemoryAuditEntry, MemoryFact } from "@openchat/contracts"
+import { MEMORY_SETTINGS_DEFAULTS } from "@openchat/contracts"
+import type { MemoryAuditEntry, MemoryFact, MemorySettings } from "@openchat/contracts"
 import { isAuditEntry, isFact } from "./memory-model"
 
 /**
@@ -15,6 +16,8 @@ import { isAuditEntry, isFact } from "./memory-model"
 export const FACTS_FILE = "facts.jsonl"
 export const AUDIT_FILE = "audit.jsonl"
 export const INDEX_FILE = "INDEX.md"
+/** Owner switches beside the fact store (#74); absent means the defaults. */
+export const SETTINGS_FILE = "settings.json"
 /**
  * Default hard cap for `facts.jsonl`; `MEMORY_MAX_FACTS_BYTES` overrides it.
  * Parsed facts cost several times their on-disk bytes and the BFF is capped at
@@ -146,6 +149,7 @@ export function createMemoryFiles(options: MemoryFilesOptions) {
   const factsPath = join(dir, FACTS_FILE)
   const auditPath = join(dir, AUDIT_FILE)
   const indexPath = join(dir, INDEX_FILE)
+  const settingsPath = join(dir, SETTINGS_FILE)
 
   function ensureDir(): void {
     if (!existsSync(dir)) mkdirSync(dir, { recursive: true, mode: DIR_MODE })
@@ -311,6 +315,30 @@ export function createMemoryFiles(options: MemoryFilesOptions) {
   }
 
   /**
+   * Owner switches (#74). A missing or malformed file is the documented
+   * default, never a request failure: memory stays usable while the switch
+   * file is repaired or rewritten. Only known fields are read, so a file
+   * written by a newer build with extra switches keeps this one intact.
+   */
+  function readSettings(): MemorySettings {
+    try {
+      if (!existsSync(settingsPath)) return { ...MEMORY_SETTINGS_DEFAULTS }
+      const parsed: unknown = JSON.parse(readFileSync(settingsPath, "utf8"))
+      const shared = (parsed as { sharedMemory?: unknown } | null)?.sharedMemory
+      return {
+        sharedMemory:
+          typeof shared === "boolean" ? shared : MEMORY_SETTINGS_DEFAULTS.sharedMemory,
+      }
+    } catch {
+      return { ...MEMORY_SETTINGS_DEFAULTS }
+    }
+  }
+
+  function writeSettings(settings: MemorySettings): void {
+    writeAtomic(settingsPath, `${JSON.stringify(settings)}\n`)
+  }
+
+  /**
    * Delete-all (#109): replace all three files with empty content through the
    * same temp-file-and-rename path as every other rewrite. Bounded by the new
    * (empty) content — no read of the old facts or audit file is needed — and
@@ -322,12 +350,13 @@ export function createMemoryFiles(options: MemoryFilesOptions) {
     writeAtomic(factsPath, "")
     writeAtomic(auditPath, "")
     writeAtomic(indexPath, "")
+    writeAtomic(settingsPath, `${JSON.stringify(MEMORY_SETTINGS_DEFAULTS)}\n`)
   }
 
   return {
     dir, factsPath, auditPath, indexPath, maxFactsBytes, maxFacts, maxAuditBytes,
     factsBytes, appendFacts, replaceFacts, appendAudit, readFacts, readAllFacts,
-    readAudit, readIndex, wipe,
+    readAudit, readIndex, readSettings, writeSettings, wipe,
     writeIndex: (content: string) => writeAtomic(indexPath, content),
   }
 }

@@ -2,7 +2,7 @@ import type { Context, Hono } from "hono"
 import {
   MEMORY_ARCHIVE_SEARCH_MAX_LIMIT, MEMORY_ARCHIVE_SEARCH_MAX_OFFSET,
   MEMORY_KINDS, MEMORY_REASON_MAX_CHARS, MEMORY_SCOPES, MEMORY_STATUS, MEMORY_TRUST,
-  memoryUpdateInputSchema,
+  memorySettingsUpdateSchema, memoryUpdateInputSchema,
 } from "@openchat/contracts"
 import type {
   MemoryArchiveQuery, MemoryAuditEntry, MemoryFact, MemoryUpdateInput,
@@ -128,6 +128,21 @@ export function registerMemoryRoutes(
     // Read path: render the stored push layer. Regenerating here would write
     // `INDEX.md` on every page load; mutations keep it current.
     return c.json({ facts, audit, index: store.readIndex() })
+  })
+  // Owner memory switches (#74). The shared-memory master switch is stored
+  // beside the fact store and never rewrites facts; changing it re-renders the
+  // push layer and re-puts the gated index into the active sessions.
+  app.get(`${PUBLIC_MEMORY_PATH}/settings`, (c) => c.json(store.settings()))
+  app.put(`${PUBLIC_MEMORY_PATH}/settings`, async (c) => {
+    const body = await readJson(c)
+    if (body === BODY_TOO_LARGE) return payloadTooLarge(c)
+    if (body === INVALID_JSON) return jsonError(c, 400, "invalid_request", "Invalid JSON body")
+    const parsed = memorySettingsUpdateSchema.safeParse(body)
+    if (!parsed.success) return jsonError(c, 400, "invalid_request", invalidMessage(parsed.error))
+    const next = store.updateSettings(parsed.data)
+    store.index()
+    await invalidator.invalidate()
+    return c.json(next)
   })
   // Full-store archive search (#102): scans every stored row (not just the
   // newest-20,000 loaded window), status-spanning and read-only. Static path

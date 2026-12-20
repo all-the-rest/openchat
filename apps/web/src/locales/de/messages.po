@@ -3578,6 +3578,11 @@ msgid "settings.dataDeleteArea.memory"
 msgstr "Memory"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.memoryHeading"
+msgstr "Gedächtnis"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "nav.memory"
 msgstr "Gedächtnis"
@@ -3591,6 +3596,16 @@ msgstr "Gedächtnis"
 #: src/i18n/messages/memory.ts
 msgid "memory.loadFailed"
 msgstr "Das Gedächtnis konnte nicht geladen werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.memorySaved"
+msgstr "Gedächtniseinstellung gespeichert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.memoryUnsupported"
+msgstr "Gedächtniseinstellungen sind auf diesem Server nicht verfügbar."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -4241,6 +4256,11 @@ msgstr "Befehlspalette öffnen"
 #: src/i18n/messages/chat.ts
 msgid "chat.formOpenExternal"
 msgstr "Externen Schritt öffnen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.memoryArchiveLink"
+msgstr "Gedächtnisarchiv öffnen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
@@ -5269,6 +5289,11 @@ msgstr "Als Version {version} gespeichert"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
+msgid "settings.memoryDescription"
+msgstr "Gespeicherte Fakten können in Chats mit Agenten geteilt werden. Diese Schalter ändern die Fakten selbst nie."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
 msgid "settings.instructionsSavedStale"
 msgstr "Gespeichert, aber die aktuellen Anweisungen konnten nicht neu geladen werden."
 
@@ -5516,6 +5541,11 @@ msgstr "Chat teilen"
 #: src/i18n/messages/share.ts
 msgid "share.urlLabel"
 msgstr "Freigabe-Link"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.memorySharedLabel"
+msgstr "Gedächtnis mit Agenten teilen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/share.ts
@@ -6499,6 +6529,16 @@ msgstr "Das Sprachmodell ist auf diesem Gerät nicht verfügbar."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
+msgid "settings.memorySaveFailed"
+msgstr "Die Gedächtniseinstellung konnte nicht gespeichert werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.memoryLoadFailed"
+msgstr "Die Gedächtniseinstellungen konnten nicht geladen werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
 msgid "settings.modelsLoadFailed"
 msgstr "Die Modelle konnten nicht geladen werden."
 
@@ -7369,13 +7409,13 @@ msgstr "Haustier hochladen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
-msgid "composer.sharedFileFailed"
-msgstr "Hochladen fehlgeschlagen."
+msgid "composer.attachmentFailed"
+msgstr "Upload fehlgeschlagen."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
-msgid "composer.attachmentFailed"
-msgstr "Upload fehlgeschlagen."
+msgid "composer.sharedFileFailed"
+msgstr "Hochladen fehlgeschlagen."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/files.ts
@@ -7556,6 +7596,11 @@ msgstr "Was soll geändert werden? (optional)"
 #: src/i18n/messages/approvals.ts
 msgid "approvals.emptyBody"
 msgstr "Wenn ein Tool vor der Ausführung fragt, erscheint die Anfrage hier und in seinem Chat."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.memorySharedHint"
+msgstr "Wenn deaktiviert, erhalten Agenten in neuen Chats und bei Gedächtnisabfragen keine geteilten Fakten mehr. Bereits gespeicherte Fakten werden nicht geändert oder gelöscht, und die eigenen Notizen des Agenten sind nicht betroffen. Eigene Notizen werden nur durch Löschen des Agenten oder aller Daten entfernt."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/accounts.ts

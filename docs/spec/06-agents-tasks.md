@@ -329,6 +329,12 @@ Persistent, agent-managed memory across sessions. See
   context linked from the page, not stored memory. No record is kept of a fact
   being used outside chats, so the absence of a shared-externally marker does
   not mean a fact was never shared.
+- **Shared-memory master switch (#74):** `GET/PUT /api/memory/settings` stores
+  `{ sharedMemory: boolean }` per owner beside the fact store. Off empties the
+  injected index and hides shared and unknown legacy rows from the agent's
+  `find`/`get`; own notes stay available and the owner archive/export keeps
+  every row. Toggling never rewrites facts; the UI states that it does not
+  touch the agent's own notes either (deleting the agent or all data does).
 - **Export archive:** windowed JSON of the loaded current rows (the newest
   20,000, including superseded and deleted rows) plus the 200-line audit
   tail, filename pinned by tests; secret-like text is redacted recursively

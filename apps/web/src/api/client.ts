@@ -28,6 +28,8 @@ import type {
   Message,
   AgentInfo,
   ModelInfo,
+  MemorySettings,
+  MemorySettingsUpdate,
   PermissionDecision,
   PermissionRequest,
   PromptRequest,
@@ -130,6 +132,18 @@ export const api = {
   async agents(): Promise<AgentInfo[]> {
     const body = await request<unknown>("/api/agents")
     return unwrapList<AgentInfo>(body, "agents")
+  },
+
+  /** Owner memory switches (#74); changing one never rewrites saved facts. */
+  memorySettings(): Promise<MemorySettings> {
+    return request<MemorySettings>("/api/memory/settings")
+  },
+
+  setMemorySettings(update: MemorySettingsUpdate): Promise<MemorySettings> {
+    return request<MemorySettings>("/api/memory/settings", {
+      method: "PUT",
+      body: JSON.stringify(update),
+    })
   },
 
   /** Single-use Code-host entry URL; `next` is validated on both sides. */

@@ -760,6 +760,13 @@ include an optional reason; client-supplied actors are rejected. This is an
 available on the same file format (`status: proposed`) without migration
 (`:267-269`).
 
+The owner also holds a shared-memory master switch (#74) at the
+personalisation seat: `GET/PUT /api/memory/settings` stores it per owner
+beside the fact store. Off empties the injected index and hides shared
+(and unknown legacy) rows from the agent's `find`/`get`, while own notes
+stay available and the owner archive/export keeps every row. It never
+rewrites facts; own notes are removed by deleting the agent or all data.
+
 ### 6.7.1 Three distinct memory-adjacent faces (2026-12-16, #68 spec slice)
 
 A live observation of the reference account (OBS-057) exposed three concepts

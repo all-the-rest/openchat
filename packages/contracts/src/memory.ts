@@ -124,6 +124,28 @@ export const MEMORY_ARCHIVE_SEARCH_DEFAULT_LIMIT = 100
 export const MEMORY_ARCHIVE_SEARCH_MAX_LIMIT = 200
 export const MEMORY_ARCHIVE_SEARCH_MAX_OFFSET = 100_000
 
+/**
+ * Owner-level memory switches (#74). Stored per owner beside the fact store;
+ * changing one never rewrites saved facts.
+ */
+export interface MemorySettings {
+  /**
+   * Whether shared facts are exposed to agents: the injected memory index and
+   * the agent's `find`/`get` reads. Own notes belong to the agent and stay
+   * available either way; the owner archive always shows every row.
+   */
+  sharedMemory: boolean
+}
+
+export const MEMORY_SETTINGS_DEFAULTS: MemorySettings = { sharedMemory: true }
+
+/** Validates a settings write; unknown fields are rejected. */
+export const memorySettingsUpdateSchema = z
+  .object({ sharedMemory: z.boolean() })
+  .strict()
+
+export type MemorySettingsUpdate = z.infer<typeof memorySettingsUpdateSchema>
+
 /** Counts and ages for the memory surface. */
 export interface MemoryStats {
   facts: number
