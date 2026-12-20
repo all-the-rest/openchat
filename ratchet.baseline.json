@@ -8,7 +8,7 @@
       "value": 0
     },
     "test-count": {
-      "value": 4155,
+      "value": 4156,
       "reason": "Test count grew with the Astra review regressions (proxy prefix, queued admin actions, owner namespaces, namespaced artifact URLs, push deadline/cancellation, principal isolation, Hans role migration); baseline follows the current suite."
     },
     "ui-review-blockers": {

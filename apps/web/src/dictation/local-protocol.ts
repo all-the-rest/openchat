@@ -10,6 +10,7 @@
 import {
   STT_MODEL_DIR,
   STT_MODEL_FILES,
+  STT_MODEL_TOTAL_BYTES,
   sttCacheKey,
 } from "@openchat/contracts"
 
@@ -34,12 +35,15 @@ export type WorkerRequest =
 
 export type WorkerResponse =
   | { type: "ready"; device: LocalDevice }
-  | { type: "progress"; file: string; loaded: number; total: number }
+  | { type: "progress"; loaded: number; total: number }
   | { type: "result"; text: string; durationMs: number }
   | { type: "error"; code: LocalErrorCode }
 
+/**
+ * Whole-download progress, summed over every model file. A per-file counter
+ * made the bar jump back to zero for each of the eleven files.
+ */
 export interface LocalProgress {
-  file: string
   loaded: number
   total: number
 }
@@ -114,6 +118,20 @@ export function createMessageHandler(deps: WorkerDeps) {
   let transcriber: Transcriber | null = null
   let activeCacheName = ""
   let activeDevice: LocalDevice = "wasm"
+  // Bytes known to be on disk, per model file, for the whole download. The
+  // manifest is the denominator, so the bar spans all eleven files once.
+  const fileBytes = new Map<string, number>()
+  let lastPercent = -1
+
+  function reportProgress(): void {
+    let loaded = 0
+    for (const bytes of fileBytes.values()) loaded += bytes
+    const total = STT_MODEL_TOTAL_BYTES
+    const percent = total > 0 ? Math.floor((loaded * 100) / total) : 0
+    if (percent === lastPercent) return
+    lastPercent = percent
+    deps.post({ type: "progress", loaded: Math.min(loaded, total), total })
+  }
 
   async function ensurePipeline(cacheName: string, device: LocalDevice): Promise<void> {
     if (transcriber && activeCacheName === cacheName) return
@@ -126,7 +144,16 @@ export function createMessageHandler(deps: WorkerDeps) {
       const key = `${url.pathname}${url.search}`
       const cache = await deps.openCache(cacheName)
       const hit = await cache.match(key)
-      if (hit) return hit
+      if (hit) {
+        // A cached file is already complete: count it so the bar reflects the
+        // real state after a partial download.
+        const size = Number(hit.headers.get("content-length") ?? 0) || 0
+        if (size > 0 && (fileBytes.get(key) ?? 0) < size) {
+          fileBytes.set(key, size)
+          reportProgress()
+        }
+        return hit
+      }
 
       const response = await deps.fetchFile(url, init)
       if (!response.ok) throw new Error(`http-${response.status}: ${key}`)
@@ -139,14 +166,13 @@ export function createMessageHandler(deps: WorkerDeps) {
       }
       const chunks: Uint8Array[] = []
       let loaded = 0
-      const total = Number(response.headers.get("content-length") ?? 0) || 0
-      const file = url.pathname.split("/").pop() ?? key
       for (;;) {
         const { done, value } = await reader.read()
         if (done) break
         chunks.push(value)
         loaded += value.byteLength
-        deps.post({ type: "progress", file, loaded, total })
+        fileBytes.set(key, loaded)
+        reportProgress()
       }
       const bytes = new Uint8Array(loaded)
       let offset = 0

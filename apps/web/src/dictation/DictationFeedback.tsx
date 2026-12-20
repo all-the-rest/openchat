@@ -36,7 +36,6 @@ export function DictationFeedback({ dictation }: { dictation: DictationControlle
         <div data-testid="dictation-progress" className="px-2 text-xs text-muted">
           <p>
             {t("dictation.model.progress", {
-              file: progress.file,
               loaded: formatBytes(progress.loaded),
               total: formatBytes(progress.total || STT_MODEL_TOTAL_BYTES),
             })}

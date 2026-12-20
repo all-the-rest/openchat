@@ -37,6 +37,6 @@ export const dictation = {
   "dictation.download.start": msg({ id: "dictation.download.start", message: "Download" }),
   "dictation.download.server": msg({ id: "dictation.download.server", message: "Use server STT" }),
   "dictation.download.cancel": msg({ id: "dictation.download.cancel", message: "Cancel" }),
-  "dictation.model.progress": msg({ id: "dictation.model.progress", message: "Downloading {file}: {loaded} of {total}" }),
+  "dictation.model.progress": msg({ id: "dictation.model.progress", message: "Downloading speech model: {loaded} of {total}" }),
   "dictation.model.delete": msg({ id: "dictation.model.delete", message: "Delete downloaded speech model" }),
 } as const
