@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react"
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
 import type { AccountRole, AccountSummary, InviteCreateResponse } from "@openchat/contracts"
 import { api } from "../api/client"
 import { useAuthOrNull } from "../auth/provider"
@@ -59,6 +59,13 @@ export function AccountsSettings({ client = api, viewer }: AccountsSettingsProps
   const [inviteCopied, setInviteCopied] = useState(false)
   const [inviteBusy, setInviteBusy] = useState(false)
   const [inviteError, setInviteError] = useState<"failed" | "copyFailed" | null>(null)
+  const inviteUrlRef = useRef<HTMLInputElement>(null)
+
+  // The link appears after an async create: move focus to it so the keyboard
+  // user does not have to hunt for the new field.
+  useEffect(() => {
+    if (inviteUrl) inviteUrlRef.current?.focus()
+  }, [inviteUrl])
 
   const reload = useCallback(async (): Promise<void> => {
     setLoadFailed(false)
@@ -196,6 +203,15 @@ export function AccountsSettings({ client = api, viewer }: AccountsSettingsProps
 
       {isAdmin ? (
         <div className="mt-4 rounded-card border border-subtle bg-surface p-4" data-testid="accounts-invite">
+          {/* Mounted before any announcement: a live region created together
+              with its text is not reliably announced. */}
+          <span role="status" aria-live="polite" className="sr-only" data-testid="invite-live">
+            {inviteUrl
+              ? inviteCopied
+                ? t("invites.copied")
+                : t("invites.revealNotice")
+              : ""}
+          </span>
           <h3 className="text-sm font-semibold">{t("invites.createTitle")}</h3>
           <p className="mt-1 text-xs text-muted">{t("invites.createDescription")}</p>
           <button
@@ -213,12 +229,13 @@ export function AccountsSettings({ client = api, viewer }: AccountsSettingsProps
 
           {inviteUrl ? (
             <div className="mt-3" data-testid="invite-reveal">
-              <div role="status" className="alert alert-warning text-xs">
+              <div className="alert alert-warning text-xs">
                 {t("invites.revealNotice")}
               </div>
               <div className="join mt-2 w-full">
                 <input
                   readOnly
+                  ref={inviteUrlRef}
                   aria-label={t("invites.revealTitle")}
                   data-testid="invite-url"
                   value={inviteUrl}
@@ -234,9 +251,6 @@ export function AccountsSettings({ client = api, viewer }: AccountsSettingsProps
                   {t(inviteCopied ? "invites.copied" : "invites.copy")}
                 </button>
               </div>
-              <span role="status" aria-live="polite" className="sr-only">
-                {inviteCopied ? t("invites.copied") : ""}
-              </span>
             </div>
           ) : null}
 

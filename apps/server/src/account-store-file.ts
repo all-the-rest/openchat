@@ -17,6 +17,7 @@ import { join } from "node:path"
 import { isValidEmail, normalizeEmail } from "./account-email"
 import { corruptAccountStore } from "./account-store-error"
 import { isBcryptHash } from "./env-auth"
+import { isValidExternalId } from "./external-id"
 
 export const ACCOUNT_STORE_FILE = "accounts.json"
 export const ACCOUNT_STORE_VERSION = 1
@@ -86,19 +87,9 @@ function isRole(value: unknown): value is AccountRole {
 }
 
 /**
- * The external identity is one printable, non-empty token. Control bytes would
- * let a value smuggle a second identity; the 256-byte bound matches the header
- * reader's ceiling. Trimmed before it reaches the store.
+ * The external identity is one printable, non-empty token (see
+ * `external-id.ts`): no control bytes, no comma.
  */
-export function isValidExternalId(value: unknown): value is string {
-  return (
-    typeof value === "string" &&
-    value.length > 0 &&
-    value.length <= 256 &&
-    /^[\x21-\x7e]+$/.test(value)
-  )
-}
-
 function isUser(value: unknown): value is AccountUser {
   if (!value || typeof value !== "object") return false
   const row = value as Partial<AccountUser>

@@ -30,9 +30,10 @@ every BFF Basic-authenticated API request. The default 10/min returned 502
 the full live check. The seeder guarantees at least 600 login attempts per
 minute (Hans 0.14 accepts 0..1,000,000), preserving a higher owner-selected
 value and every other limit key; `--check` reports an absent, invalid or
-below-600 value as drift. The floor applies in both auth modes: this seeder
-never sets `sso.autoCreateUsers`, and it enables SSO only when
-`HANS_SSO_TRUSTED_PROXY` is set (below).
+below-600 value as drift. The floor matters while Hans SSO is inactive (the
+password login path it protects): this seeder never sets
+`sso.autoCreateUsers`, and it enables SSO only when `HANS_SSO_TRUSTED_PROXY` is
+set (below) - while SSO is active the login is header-based.
 
 Tokens come from `ARTIFACT_MCP_TOKEN`, `MEMORY_MCP_TOKEN`,
 `DOCUMENTS_MCP_TOKEN`, `GMAIL_MCP_TOKEN` and `CALENDAR_MCP_TOKEN` and are

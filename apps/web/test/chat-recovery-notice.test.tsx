@@ -219,6 +219,33 @@ describe("connection recovery notice", () => {
     })
   })
 
+  it("keeps the reconnected hint while its dismiss button has focus", async () => {
+    wrap(
+      <>
+        <ConnectionNotice reconnectedMs={150} />
+        <Routes>
+          <Route path="/c/:sessionId" element={<p>chat</p>} />
+        </Routes>
+      </>,
+    )
+
+    act(() => source().emit("open"))
+    act(() => source().emit("open"))
+    const back = await screen.findByTestId("connection-reconnected")
+    const dismiss = back.querySelector("button")
+    if (!dismiss) throw new Error("dismiss button missing")
+    act(() => dismiss.focus())
+
+    // Past the auto-dismiss window: the focused button must not vanish.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 400))
+    })
+    expect(screen.getByTestId("connection-reconnected")).toBeInTheDocument()
+
+    await userEvent.setup().click(screen.getByRole("button", { name: "Dismiss" }))
+    expect(screen.queryByTestId("connection-reconnected")).toBeNull()
+  })
+
   it("shows the outage notice on the landing page without an active session", async () => {
     renderLanding()
 

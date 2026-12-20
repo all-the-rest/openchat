@@ -10,8 +10,8 @@
 # Authentication: the chat origin sits behind the Authentik outpost gate
 # (forward_auth). The BFF then maps X-Authentik-Uid — a STABLE HASHED identity,
 # the closest thing to the Authentik sub that crosses the wire — to one of its
-# own accounts. X-Authentik-Username / -Email are display metadata only and
-# never key an account. Client-supplied identity headers are stripped first.
+# own accounts. X-Authentik-Username / -Email are copied but unused and never
+# key an account. Client-supplied identity headers are stripped first.
 # There is deliberately no `basic_auth` and no gate on the artifact origin:
 # its URLs are signed and short-lived, and it has no cookie or account.
 # AUTH_MODE=session keeps the app's own login form for local use and rollback;
@@ -50,12 +50,14 @@ chat.__OPENCHAT_DOMAIN__ {
 	# strips, then the gate, then the handles. Nested handle groups still work
 	# and run only after the gate has accepted the request.
 	route {
+		# openchat-gate:begin
 		# The gate and the forged-header strips must run in this order. Bare
 		# `request_header -...` lines outside a route would sort AFTER
 		# forward_auth and delete the identity headers it just copied.
 		# The same explicit `request_header -Field` strip the owner's live
-		# Authentik gates use; a wildcard would be harder to audit. The three
-		# headers the gate copies below are overwritten, never appended.
+		# Authentik gates use; a wildcard would be harder to audit. The
+		# identity headers the gate copies below are overwritten, never
+		# appended.
 		request_header -X-Authentik-Username
 		request_header -X-Authentik-Uid
 		request_header -X-Authentik-Email
@@ -70,12 +72,18 @@ chat.__OPENCHAT_DOMAIN__ {
 		request_header -Remote-Groups
 		request_header -Remote-Sub
 		# The whole chat origin is gated except the status probe (the deploy
-		# scripts read /healthz without an Authentik session) and /internal/*
-		# (container-to-container, refused below without an auth round-trip).
-		# Only the stable hashed uid keys an account; name/email are copied for
-		# the UI but never used as an identity by the BFF.
+		# scripts read /healthz without an Authentik session), /internal/*
+		# (container-to-container, refused below without an auth round-trip)
+		# and the public share paths. A shared chat is a bearer-token read,
+		# not a session: `/shared/<token>` (SPA) and `/api/share/<token>`
+		# must work without login. The BFF still exempts only GET
+		# /api/share/* and requires auth for every other method, so the whole
+		# path prefix is exempt here rather than a method-scoped matcher (a
+		# named-matcher reference inside `not` does not adapt).
+		# Only the stable hashed uid keys an account; name/email are copied
+		# but no UI reads them and they are never identity for the BFF.
 		@gate_exempt {
-			not path /healthz /internal/*
+			not path /healthz /internal/* /shared/* /api/share/*
 		}
 		forward_auth @gate_exempt authentik:9000 {
 			uri /outpost.goauthentik.io/auth/caddy
@@ -85,6 +93,7 @@ chat.__OPENCHAT_DOMAIN__ {
 				X-Authentik-Email
 			}
 		}
+		# openchat-gate:end
 		# Gate redirects must carry Cache-Control: no-store from the outpost.
 		# The service worker is the second line of defence: it never caches a
 		# redirected or cross-origin response as the chat shell (see

@@ -319,6 +319,42 @@ describe("account store", () => {
     expect(store.invites().find((row) => row.tokenHash === live.invite.tokenHash)?.usedAt).toBeDefined()
   })
 
+  it("refuses an externalId outside the shared alphabet", async () => {
+    const dir = await directory()
+    const store = createAccountStore({ dir })
+    const user = store.createUser({
+      email: "owner@example.com",
+      passwordHash: await digest(),
+    })
+    // The validator is shared with OPENCHAT_ADMIN_EXTERNAL_ID and the header
+    // reader: a comma or control byte can never be stored and then fail auth.
+    for (const value of ["a,b", "a\nb", " ", "x".repeat(257)]) {
+      expect(codeOf(() => store.setExternalId(user.id, value)), value).toBe(
+        "invalid_external_id",
+      )
+    }
+    expect(
+      codeOf(() =>
+        store.createUser({
+          email: "second@example.com",
+          passwordHash: "not-used",
+          externalId: "a,b",
+        }),
+      ),
+    ).toBe("invalid_password_hash")
+    const secondHash = await digest()
+    expect(
+      codeOf(() =>
+        store.createUser({
+          email: "second@example.com",
+          passwordHash: secondHash,
+          externalId: "a,b",
+        }),
+      ),
+    ).toBe("invalid_external_id")
+    expect(store.setExternalId(user.id, "uid-ok")?.externalId).toBe("uid-ok")
+  })
+
   it("bumps the epoch on password changes and blocks a disabled account", async () => {
     const dir = await directory()
     const store = createAccountStore({ dir })

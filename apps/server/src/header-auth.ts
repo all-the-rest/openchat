@@ -17,10 +17,11 @@
  * an account.
  */
 import { isIP } from "node:net"
+import { MAX_EXTERNAL_ID_LENGTH, isValidExternalId } from "./external-id"
 
 export const DEFAULT_IDENTITY_HEADER = "x-authentik-uid"
 /** Long enough for a hashed uid plus a prefix, short enough to bound memory. */
-export const MAX_IDENTITY_VALUE_BYTES = 256
+export const MAX_IDENTITY_VALUE_BYTES = MAX_EXTERNAL_ID_LENGTH
 const MAX_HEADER_NAME_BYTES = 64
 
 /** Name of a single lowercase HTTP header token. */
@@ -213,7 +214,8 @@ export function readTrustedIdentity(
   const raw = request.headers.get(settings.identityHeader)
   if (raw === null) return null
   const value = raw.trim()
-  if (!value || value.length > MAX_IDENTITY_VALUE_BYTES) return null
-  if (/[\u0000-\u001f\u007f]/.test(value) || value.includes(",")) return null
+  // One shared alphabet with the store and OPENCHAT_ADMIN_EXTERNAL_ID: a value
+  // the store could never hold must not authenticate either.
+  if (!isValidExternalId(value)) return null
   return value
 }

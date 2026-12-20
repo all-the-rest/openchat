@@ -3,6 +3,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { InviteCreateResponse } from "@openchat/contracts"
+import { hashAccountPassword } from "../src/account-bootstrap"
 import { createAccountStore } from "../src/account-store"
 import { FixedWindowThrottle } from "../src/throttle"
 import {
@@ -13,6 +14,12 @@ import {
   login,
   makeServer,
 } from "./helpers"
+
+// Spy on the real digest so a test can prove a bad token never buys bcrypt.
+vi.mock("../src/account-bootstrap", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../src/account-bootstrap")>()
+  return { ...original, hashAccountPassword: vi.fn(original.hashAccountPassword) }
+})
 
 const dirs: string[] = []
 afterEach(() => {
@@ -111,6 +118,24 @@ describe("account invite HTTP flow", () => {
     expect(await json(reused)).toMatchObject({ error: { code: "invite_invalid" } })
     expect(reused.headers.get("set-cookie")).toBeNull()
     expect(server.accounts.count()).toBe(2)
+  })
+
+  it("spends no password hash on an unknown or already-used token", async () => {
+    const server = makeServer()
+    const cookie = await login(server)
+    const { token } = await mint(server, cookie)
+    const hashed = vi.mocked(hashAccountPassword)
+    hashed.mockClear()
+
+    expect((await accept(server, invitation("unknown-token", "a@example.com"))).status).toBe(400)
+    expect(hashed).not.toHaveBeenCalled()
+
+    expect((await accept(server, invitation(token, "first@example.com"))).status).toBe(200)
+    hashed.mockClear()
+    const reused = await accept(server, invitation(token, "second@example.com"))
+    expect(reused.status).toBe(400)
+    expect(await json(reused)).toMatchObject({ error: { code: "invite_invalid" } })
+    expect(hashed).not.toHaveBeenCalled()
   })
 
   it("rejects unknown, malformed and expired invitations without a cookie", async () => {

@@ -71,10 +71,20 @@ export function AcceptInvitePage({ client = api, onAccepted }: AcceptInvitePageP
   const [error, setError] = useState<ErrorKind | null>(token ? null : "missing")
   const [pending, setPending] = useState(false)
   const emailRef = useRef<HTMLInputElement>(null)
+  const passwordRef = useRef<HTMLInputElement>(null)
+  const errorRef = useRef<HTMLParagraphElement>(null)
 
   useEffect(() => {
     if (token) emailRef.current?.focus()
   }, [token])
+
+  // A failure must be reachable: move focus to the error (or to the field
+  // that caused it) instead of leaving it on a button that may have vanished.
+  useEffect(() => {
+    if (!error || error === "missing") return
+    if (error === "passwordTooShort") passwordRef.current?.focus()
+    else errorRef.current?.focus()
+  }, [error])
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
@@ -137,6 +147,8 @@ export function AcceptInvitePage({ client = api, onAccepted }: AcceptInvitePageP
               spellCheck={false}
               value={email}
               onChange={(event) => setEmail(event.target.value)}
+              aria-describedby={error ? "accept-invite-error" : undefined}
+              aria-invalid={error === "invalid" || error === "failed" ? true : undefined}
               className="input field-input mt-1 w-full"
             />
 
@@ -154,6 +166,7 @@ export function AcceptInvitePage({ client = api, onAccepted }: AcceptInvitePageP
                 </p>
                 <input
                   id="accept-password"
+                  ref={passwordRef}
                   disabled={!token}
                   minLength={8}
                   data-testid="accept-invite-password"
@@ -173,9 +186,11 @@ export function AcceptInvitePage({ client = api, onAccepted }: AcceptInvitePageP
             {error ? (
               <p
                 id="accept-invite-error"
+                ref={errorRef}
+                tabIndex={-1}
                 role={error === "missing" ? "status" : "alert"}
                 data-testid="accept-invite-error"
-                className="mt-2 text-sm text-error"
+                className="mt-2 text-sm text-error outline-none"
               >
                 {t(ERROR_KEY[error])}
               </p>
@@ -185,8 +200,9 @@ export function AcceptInvitePage({ client = api, onAccepted }: AcceptInvitePageP
               type="submit"
               data-testid="accept-invite-submit"
               disabled={
-                !token || email.length === 0 || (!headerMode && password.length === 0) || pending
+                !token || email.length === 0 || (!headerMode && password.length === 0)
               }
+              aria-disabled={pending || undefined}
               aria-busy={pending}
               className="btn btn-primary mt-5 w-full pointer-coarse:min-h-11"
             >
@@ -198,7 +214,7 @@ export function AcceptInvitePage({ client = api, onAccepted }: AcceptInvitePageP
             {headerMode ? (
               <button
                 type="button"
-                onClick={reloadForGate}
+                onClick={() => reloadForGate("manual")}
                 className="btn btn-link mt-3 w-full"
                 data-testid="accept-invite-back"
               >

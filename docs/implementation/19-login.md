@@ -134,10 +134,22 @@ provisioning.
 ### Rollback
 
 Keep `OPENCHAT_PASSWORD` (or its hash), `SESSION_SECRET` and `COOKIE_SECURE` in
-the host `.env` even while header mode runs. Rollback is: remove `forward_auth`
-from the chat block via `deploy/remote/caddy.sh` (staged validate + reload),
-set `AUTH_MODE=session`, and restart `bff`. The password form and cookie return;
-`code.`/`artifacts.` are untouched in both directions. See
+the host `.env` even while header mode runs. The exact sequence:
+
+1. Reinstall the fragment without the gate (staged validate + reload; both site
+   blocks and every handler stay, only the marked `forward_auth` and the
+   identity strips go):
+
+   ```bash
+   sed "s/__OPENCHAT_DOMAIN__/$DOMAIN/g" deploy/remote/Caddyfile.openchat > /tmp/openchat.caddy
+   bash deploy/remote/caddy.sh --install --fragment /tmp/openchat.caddy --no-gate
+   ```
+
+2. Set `AUTH_MODE=session` in the host `.env` and restart `bff`.
+
+The password form and the app cookie return; `artifacts.` was never gated.
+`caddy.sh --remove` is **not** the rollback: it removes the whole fragment,
+including the artifact origin. See
 [`20-remote-deploy.md`](20-remote-deploy.md) for the cutover order.
 
 ## The edge is a gate, not the second login

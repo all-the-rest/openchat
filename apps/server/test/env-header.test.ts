@@ -154,6 +154,10 @@ describe("header-mode env", () => {
     expect(() => makeConfig({ OPENCHAT_ADMIN_EXTERNAL_ID: "uid with space" })).toThrow(
       /OPENCHAT_ADMIN_EXTERNAL_ID/,
     )
+    // One alphabet with the store and the header reader: no comma.
+    expect(() => makeConfig({ OPENCHAT_ADMIN_EXTERNAL_ID: "uid,other" })).toThrow(
+      /OPENCHAT_ADMIN_EXTERNAL_ID/,
+    )
   })
 
   it("reads a bounded identity only from a trusted peer", () => {

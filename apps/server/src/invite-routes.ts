@@ -146,6 +146,14 @@ export function registerInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps): 
         // The gate is the login; without its header there is nothing to bind.
         return jsonError(c, 401, "identity_required", "A trusted sign-in is required")
       }
+      // Cheap token check before any bcrypt work: a bogus, used or expired
+      // token must not buy a cost-12 hash. `consumeInvite` re-checks under the
+      // atomic write, so this is only an early exit, never the decision.
+      try {
+        accounts.checkInvite(parsed.data.token)
+      } catch (error) {
+        return acceptFailure(c, error)
+      }
       if (!verificationGate.tryAcquire()) {
         c.header("Retry-After", "1")
         return jsonError(c, 429, "server_busy", "Too many concurrent attempts")
@@ -201,6 +209,14 @@ export function registerInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps): 
 
     loginThrottle.record(address)
     accountThrottle.record(accountKey)
+    // Cheap token check before any bcrypt work: a bogus, used or expired
+    // token must not buy a cost-12 hash. `consumeInvite` re-checks under the
+    // atomic write, so this is only an early exit, never the decision.
+    try {
+      accounts.checkInvite(token)
+    } catch (error) {
+      return acceptFailure(c, error)
+    }
     if (!verificationGate.tryAcquire()) {
       c.header("Retry-After", "1")
       return jsonError(c, 429, "server_busy", "Too many concurrent login attempts")

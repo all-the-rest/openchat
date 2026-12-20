@@ -8,6 +8,7 @@ import {
   bindAdminExternalId,
   bootstrapAdminAccount,
   hashAccountPassword,
+  requireUsableHeaderIdentity,
 } from "../src/account-bootstrap"
 import { loadEnv } from "../src/env"
 
@@ -121,6 +122,26 @@ describe("admin bootstrap", () => {
   })
 })
 
+describe("header identity preflight", () => {
+  it("refuses a boot with neither a configured nor a bound identity", async () => {
+    const dir = await directory()
+    const store = createAccountStore({ dir })
+    const admin = await bootstrapAdminAccount(store, {
+      email: "owner@localhost",
+      password: "first-password",
+      passwordHash: "",
+      bcryptCost: 4,
+    })
+    expect(() => requireUsableHeaderIdentity(store, "")).toThrow(/nobody could sign in/)
+    expect(() => requireUsableHeaderIdentity(store, "  ")).toThrow(/nobody could sign in/)
+    // A configured id is enough even before the bind, ...
+    expect(() => requireUsableHeaderIdentity(store, "uid-owner")).not.toThrow()
+    // ... and so is an account that is already bound.
+    store.setExternalId(admin?.id ?? "", "uid-bound")
+    expect(() => requireUsableHeaderIdentity(store, "")).not.toThrow()
+  })
+})
+
 describe("admin external id binding", () => {
   async function seeded(): Promise<{ dir: string; id: string }> {
     const dir = await directory()
@@ -191,6 +212,25 @@ describe("admin external id binding", () => {
       codeOf(() => bindAdminExternalId(store, { externalId: "uid-new", adminEmail: "owner@localhost" })),
     ).toBe("external_id_conflict")
     expect(store.findByExternalId("uid-old")?.id).toBe(id)
+  })
+
+  it("refuses to bind to a regular or disabled account named by email", async () => {
+    const { dir, id } = await seeded()
+    const store = createAccountStore({ dir })
+    store.createUser({ email: "regular@example.com", passwordHash: await digest(), role: "user" })
+    expect(
+      codeOf(() =>
+        bindAdminExternalId(store, { externalId: "uid-x", adminEmail: "regular@example.com" }),
+      ),
+    ).toBe("external_id_conflict")
+
+    store.disable(id)
+    expect(
+      codeOf(() =>
+        bindAdminExternalId(store, { externalId: "uid-x", adminEmail: "owner@localhost" }),
+      ),
+    ).toBe("external_id_conflict")
+    expect(store.findByExternalId("uid-x")).toBeUndefined()
   })
 
   it("refuses an ambiguous target and an empty id", async () => {

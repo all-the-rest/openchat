@@ -15,6 +15,10 @@
 #      byte-identical, so the next Caddy start (a reboot) still finds a valid
 #      import.
 #
+# `--no-gate` installs the same fragment with the marked gate block removed
+# (forward_auth plus the forged-header strips), for the rollback from header
+# mode to the app's own login form. The artifact origin and every handler stay.
+#
 # The first install keeps the original host Caddyfile as
 # /etc/caddy/Caddyfile.openchat.bak and prints that path; later runs leave an
 # existing backup alone. If `caddy reload` fails, the move is rolled back to
@@ -31,6 +35,7 @@ PROG=$(basename "$0")
 CONTAINER=caddy
 FRAGMENT=""
 REMOVE=0
+NO_GATE=0
 DRY_RUN=0
 CADDYFILE=/etc/caddy/Caddyfile
 TARGET=/etc/caddy/openchat.caddy
@@ -49,13 +54,18 @@ Usage:
 Options:
   --container NAME   Caddy container (default: caddy)
   --fragment FILE    rendered fragment to install (required for --install)
+  --no-gate          install the fragment without its OpenChat gate
+                     (forward_auth + identity strips), for a rollback to the
+                     app's own login form; the artifact origin is untouched
   --remove           remove the import line and the fragment
   --dry-run          print the plan; change nothing
   --help
 
 The fragment is staged and validated as /etc/caddy/openchat.caddy before either
 live file moves. `import openchat.caddy` is added to the existing Caddyfile
-once; the first install keeps Caddyfile.openchat.bak. Validate precedes reload.
+once; the first install keeps Caddyfile.openchat.bak. Validate precedes reload,
+and a failed reload restores the previous live pair. `--no-gate` needs a
+fragment carrying the `# openchat-gate:begin/end` markers.
 EOF
 }
 
@@ -77,6 +87,7 @@ parse_args() {
     case "$1" in
       --container) [ "$#" -ge 2 ] || die "$1 needs a value"; CONTAINER=$2; shift 2 ;;
       --fragment) [ "$#" -ge 2 ] || die "$1 needs a value"; FRAGMENT=$2; shift 2 ;;
+      --no-gate) NO_GATE=1; shift ;;
       --install) REMOVE=0; shift ;;
       --remove) REMOVE=1; shift ;;
       --dry-run) DRY_RUN=1; shift ;;
@@ -88,6 +99,14 @@ parse_args() {
     [ -n "$FRAGMENT" ] || die "--fragment is required for an install"
     [ -f "$FRAGMENT" ] || die "fragment not found: $FRAGMENT"
   fi
+  if [ "$REMOVE" -eq 1 ] && [ "$NO_GATE" -eq 1 ]; then
+    die "--no-gate is only meaningful with --install"
+  fi
+  if [ "$NO_GATE" -eq 1 ]; then
+    grep -q '# openchat-gate:begin' "$FRAGMENT" &&
+      grep -q '# openchat-gate:end' "$FRAGMENT" ||
+      die "--no-gate needs a fragment with the openchat-gate markers: $FRAGMENT"
+  fi
 }
 
 container_running() {
@@ -98,13 +117,24 @@ container_running() {
 install_fragment() {
   if [ "$DRY_RUN" -eq 1 ]; then
     plan "docker exec -i $CONTAINER sh -c 'rm -rf $STAGE && mkdir -p $STAGE && cat > $STAGE/openchat.caddy' < $FRAGMENT"
+    if [ "$NO_GATE" -eq 1 ]; then
+      plan "strip the openchat gate (forward_auth + identity strips) from the fragment"
+    fi
     plan "docker exec $CONTAINER sh -c '<keep $BACKUP once, copy Caddyfile to $STAGE, add $IMPORT_LINE, caddy validate the staged pair>'"
     plan "docker exec $CONTAINER sh -c '<snapshot the live Caddyfile + fragment, move the staged pair in, caddy reload; on a failed reload restore the snapshot and reload it>'"
     return 0
   fi
 
-  docker exec -i "$CONTAINER" sh -c \
-    "rm -rf $STAGE && mkdir -p $STAGE && cat > $STAGE/openchat.caddy" < "$FRAGMENT"
+  if [ "$NO_GATE" -eq 1 ]; then
+    # Gate-only rollback: drop the marked gate block (forward_auth and the
+    # identity strips) but keep both site blocks and every handler.
+    sed '/# openchat-gate:begin/,/# openchat-gate:end/d' "$FRAGMENT" |
+      docker exec -i "$CONTAINER" sh -c \
+        "rm -rf $STAGE && mkdir -p $STAGE && cat > $STAGE/openchat.caddy"
+  else
+    docker exec -i "$CONTAINER" sh -c \
+      "rm -rf $STAGE && mkdir -p $STAGE && cat > $STAGE/openchat.caddy" < "$FRAGMENT"
+  fi
 
   # One shell, one staged pair. `import openchat.caddy` resolves beside the
   # staged Caddyfile, exactly as it will beside the live one. The previous live

@@ -5,7 +5,7 @@
  * Values are parsed in every mode (rollback keeps them in `.env`) but required
  * only in the mode that uses them.
  */
-import { isValidExternalId } from "./account-store-file"
+import { isValidExternalId } from "./external-id"
 import { loadCredentialEnv } from "./env-auth"
 import { parseEndSessionUrl, parseIdentityHeader, parseTrustedProxy } from "./header-auth"
 import { read, readSecret } from "./env-parse"

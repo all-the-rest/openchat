@@ -57,12 +57,16 @@ describe("invite creation in account settings", () => {
     const field = await screen.findByTestId("invite-url") as HTMLInputElement
     const expected = `${window.location.origin}/accept-invite#token=${encodeURIComponent(TOKEN)}`
     expect(field.value).toBe(expected)
+    // The new field receives focus; the live region is mounted before its text.
+    expect(field).toHaveFocus()
+    expect(screen.getByTestId("invite-live")).toHaveTextContent("shown only once")
     expect(screen.getByTestId("invite-reveal")).toHaveTextContent("shown only once")
     expect(client.createInvite).toHaveBeenCalledTimes(1)
 
     await user.click(screen.getByTestId("invite-copy"))
     expect(writeText).toHaveBeenCalledWith(expected)
     expect(screen.getByTestId("invite-copy")).toHaveTextContent("Copied")
+    expect(screen.getByTestId("invite-live")).toHaveTextContent("Copied")
     expect(JSON.stringify(window.localStorage)).not.toContain(TOKEN)
     expect(JSON.stringify(window.sessionStorage)).not.toContain(TOKEN)
   })

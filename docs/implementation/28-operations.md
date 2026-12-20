@@ -265,6 +265,23 @@ confirms the container set, restart counts, disk and RAM afterwards.
 
 ### Rollback
 
+In header mode the gate sits in front of the app, so remove it first (or
+together with the app rollback): otherwise the session form of the rollback
+release stays behind Authentik. This keeps both site blocks, including the
+artifact origin:
+
+```bash
+ssh root@reisinger.pictures
+cd /opt/stacks/openchat
+cur=$(cat current/tag)
+sed "s/__OPENCHAT_DOMAIN__/reisinger.pictures/g" \
+  "src/$cur/deploy/remote/Caddyfile.openchat" > /tmp/openchat.caddy
+bash "src/$cur/deploy/remote/caddy.sh" --install \
+  --fragment /tmp/openchat.caddy --no-gate
+```
+
+`caddy.sh --remove` is not the rollback: it also removes the artifact site.
+
 Fast path, no rebuild: point `swap.sh` at the release `previous` names, with the
 tag that release recorded.
 

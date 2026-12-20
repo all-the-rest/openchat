@@ -64,6 +64,24 @@ export async function bootstrapAdminAccount(
   })
 }
 
+/**
+ * Header mode is unreachable when no identity maps to an account: the
+ * Authentik gate authenticates the browser, but the BFF has no `externalId`
+ * to look up. A configured id (the bind above) or any already-bound account
+ * satisfies this; a hand-edited `.env` that lost the id must stop the boot
+ * instead of starting a deployment nobody can sign in to.
+ */
+export function requireUsableHeaderIdentity(
+  store: AccountStore,
+  configuredExternalId: string,
+): void {
+  if (configuredExternalId.trim()) return
+  if (store.users().some((user) => user.externalId)) return
+  throw new Error(
+    "AUTH_MODE=header needs OPENCHAT_ADMIN_EXTERNAL_ID (or an account already bound to an externalId): nobody could sign in",
+  )
+}
+
 export interface AdminExternalIdInput {
   /** `OPENCHAT_ADMIN_EXTERNAL_ID`: the stable hashed Authentik uid. */
   externalId: string
@@ -91,6 +109,15 @@ export function bindAdminExternalId(
   const externalId = input.externalId.trim()
   if (!externalId) return undefined
   const byEmail = store.findByEmail(input.adminEmail)
+  // The configured admin address must name the authority we intend to bind:
+  // binding the owner's gate identity to a regular or disabled account would
+  // either grant it a non-admin account or lock the owner out.
+  if (byEmail && (byEmail.role !== "super-admin" || byEmail.disabledAt)) {
+    throw new AccountStoreError(
+      "external_id_conflict",
+      `OPENCHAT_ADMIN_EMAIL ${input.adminEmail} is not an enabled super-admin; refusing to bind OPENCHAT_ADMIN_EXTERNAL_ID to it`,
+    )
+  }
   const enabledSupers = store
     .users()
     .filter((user) => user.role === "super-admin" && !user.disabledAt)

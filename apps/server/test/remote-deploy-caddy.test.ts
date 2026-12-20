@@ -204,6 +204,53 @@ describe("caddy.sh stages before it moves", { timeout: 30_000 }, () => {
     expect(readFileSync(join(test.etc, "openchat.caddy"))).toEqual(before.fragment)
   })
 
+  it("installs without the gate on --no-gate and keeps the handlers", () => {
+    const test = fixture()
+    const fragment = join(test.root, "gated")
+    writeFileSync(
+      fragment,
+      [
+        "chat.example.test {",
+        "\troute {",
+        "\t\t# openchat-gate:begin",
+        "\t\trequest_header -X-Authentik-Uid",
+        "\t\tforward_auth @gate_exempt authentik:9000 {",
+        "\t\t\turi /outpost.goauthentik.io/auth/caddy",
+        "\t\t}",
+        "\t\t# openchat-gate:end",
+        "\t\thandle {",
+        "\t\t\trespond ok",
+        "\t\t}",
+        "\t}",
+        "}",
+        "",
+      ].join("\n"),
+    )
+
+    const result = run(CADDY_SH, ["--fragment", fragment, "--no-gate"], test.env)
+    expect(result.status, result.stderr).toBe(0)
+    const live = readFileSync(join(test.etc, "openchat.caddy"), "utf8")
+    expect(live).not.toContain("forward_auth")
+    expect(live).not.toContain("request_header")
+    expect(live).toContain("handle {")
+    expect(live).toContain("respond ok")
+  })
+
+  it("refuses --no-gate without markers or together with --remove", () => {
+    const test = fixture()
+    const noMarkers = run(
+      CADDY_SH,
+      ["--fragment", install(test), "--no-gate"],
+      test.env,
+    )
+    expect(noMarkers.status).not.toBe(0)
+    expect(noMarkers.stderr).toContain("openchat-gate markers")
+
+    const remove = run(CADDY_SH, ["--remove", "--no-gate"], test.env)
+    expect(remove.status).not.toBe(0)
+    expect(remove.stderr).toContain("only meaningful with --install")
+  })
+
   it("prints validate before moving in a dry run", () => {
     const test = fixture()
     const fragment = install(test)

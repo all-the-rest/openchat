@@ -80,15 +80,17 @@ BFF→Hans SSO bridge (`HANS_SSO_HEADER`) stays inactive.
 
 - Pros: one browser login, no password in the app, central session revocation.
 - Cons: the BFF must be unreachable except through the gate; a gate outage
-  blocks new logins. `/healthz` is the one exempt probe path.
+  blocks new logins. `/healthz`, `/internal/*` (refused with 404) and the
+  public share routes are exempt from the gate.
 
 ### Recommendation
 
 Start with `AUTH_MODE=basic` for a local prototype, then switch to `session`
 before exposing it beyond a trusted network. Production v3.0 selects `header`
 once the Authentik IdP and outpost are verified. Basic and session stay in the
-code as rollback targets; switching back is an env flip plus a Caddy fragment
-swap, not a data migration.
+code as rollback targets; switching back is an env flip plus a gate-only Caddy
+reinstall (`caddy.sh --install --no-gate`, which keeps both site blocks), not a
+data migration.
 
 ## Configuration
 
@@ -285,6 +287,14 @@ plain `http` to a non-loopback host. Exit codes: `0` pass, `1` a check failed,
 Every non-stream request has a 10 s deadline; the stream's headers are bounded
 by the same deadline and its body by `--stream-ms`/`--heartbeat-ms`, so a
 half-open tunnel fails instead of hanging.
+
+**Header mode.** With `AUTH_MODE=header` the CLI has no password form: it skips
+the login request, reports `authMode` and `user` from `/api/auth/me`, and then
+runs the same health, info and stream checks. It can never mint an identity, so
+that check is only green when the request already arrives behind the gate (or
+from a trusted peer that supplies the identity header); otherwise it prints
+`no gate identity on this request (run behind the Authentik gate)` and fails
+that one check.
 
 ## Code surface
 

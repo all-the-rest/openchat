@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react"
+import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import type { InviteAcceptRequest, LoginResponse } from "@openchat/contracts"
@@ -108,7 +108,48 @@ describe("accept-invite screen", () => {
     renderPage({ client }, "/accept-invite")
     expect(screen.getByTestId("accept-invite-error")).toHaveTextContent("incomplete")
     expect(screen.getByTestId("accept-invite-submit")).toBeDisabled()
+    // The reason is programmatically tied to the disabled field, and the
+    // reason itself is a polite status, not an alert fired at page load.
+    const email = screen.getByTestId("accept-invite-email")
+    expect(email).toBeDisabled()
+    expect(email).toHaveAttribute("aria-describedby", "accept-invite-error")
+    expect(screen.getByTestId("accept-invite-error")).toHaveAttribute("role", "status")
     expect(client.acceptInvite).not.toHaveBeenCalled()
+  })
+
+  it("moves focus to the error after a failed acceptance", async () => {
+    const client = clientFor(new ApiError(400, "upstream detail", "invite_invalid"))
+    renderPage({ client })
+    await fillAndSubmit()
+    expect(await screen.findByTestId("accept-invite-error")).toHaveFocus()
+  })
+
+  it("keeps the pending submit in the tab order and submits only once", async () => {
+    let settle: (value: LoginResponse) => void = () => {}
+    const client: AcceptInviteApi = {
+      acceptInvite: vi.fn(
+        () =>
+          new Promise<LoginResponse>((resolve) => {
+            settle = resolve
+          }),
+      ),
+    }
+    renderPage({ client, onAccepted: async () => undefined })
+    const user = userEvent.setup()
+    await user.type(screen.getByTestId("accept-invite-email"), "new@example.com")
+    await user.type(screen.getByTestId("accept-invite-password"), "new-password-123")
+    await user.click(screen.getByTestId("accept-invite-submit"))
+
+    // aria-disabled, not disabled: the focused button stays in the tab order.
+    const submit = screen.getByTestId("accept-invite-submit")
+    expect(submit).not.toBeDisabled()
+    expect(submit).toHaveAttribute("aria-disabled", "true")
+    expect(submit).toHaveAttribute("aria-busy", "true")
+    await user.click(submit)
+    expect(client.acceptInvite).toHaveBeenCalledTimes(1)
+
+    await act(async () => settle(accepted))
+    expect(await screen.findByText("Inside the app")).toBeInTheDocument()
   })
 
   it("accepts the token, refreshes auth and enters the app", async () => {

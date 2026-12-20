@@ -119,11 +119,13 @@ Cutover order:
    `.env` and restart `bff`. The password form disappears and sign-out goes to
    the IdP end-session URL.
 
-Rollback is the reverse: drop `forward_auth` from the chat block via the same
-staged `caddy.sh`, set `AUTH_MODE=session`, restart `bff`; the password form and
-cookie return with no data migration. `code.`/`artifacts.` are untouched in
-both directions. The stage-validate-move-reload property of `caddy.sh` is
-pinned by tests and must stay intact.
+Rollback is the reverse and keeps the artifact origin: reinstall the rendered
+fragment with `caddy.sh --install --fragment … --no-gate` (the marked gate block
+is dropped, both site blocks stay), set `AUTH_MODE=session`, restart `bff`; the
+password form and cookie return with no data migration. `caddy.sh --remove` is
+not the rollback: it removes the whole fragment. `code.`/`artifacts.` are
+untouched in both directions. The stage-validate-move-reload property of
+`caddy.sh` is pinned by tests and must stay intact.
 - **Secrets are generated, never carried over.** `env-bootstrap.sh` writes a
   0600 `.env` once with `HANS_ADMIN_PASSWORD`, `HANS_PASSWORD`, three
   `*_MCP_TOKEN`, `DOCUMENTS_INTERNAL_TOKEN`, the BFF internal tokens and the
@@ -534,8 +536,9 @@ The overlay's limits: `bff` 512m, `code-host` 256m, `artifact-host` 128m,
 
 ## Caddy: stage, validate, move, reload
 
-The fragment has three site blocks (`chat.`, `code.`, `artifacts.`), each
-proxying to the overlay's DNS alias. It is additive and reversible:
+The fragment has two site blocks (`chat.` and `artifacts.`; `code.` is parked,
+see #66), each proxying to the overlay's DNS alias. It is additive and
+reversible:
 
 1. `caddy.sh` writes the rendered fragment to
    `/etc/caddy/.openchat-stage/openchat.caddy` inside the existing `caddy`

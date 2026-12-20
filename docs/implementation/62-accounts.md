@@ -50,8 +50,10 @@ holds the first-boot admin creation):
 `passwordHash` (the store refuses anything that is not a bcrypt digest),
 `role` (`super-admin|admin|user`), optional `disabledAt`, numeric `sessionEpoch`,
 `createdAt`/`updatedAt` and the optional unique `externalId` (the stable hashed
-`X-Authentik-Uid` that header mode maps to this account; 1–256 printable
-characters, never shown as a credential). `Invite` rows carry `tokenHash`
+`X-Authentik-Uid` that header mode maps to this account; 1–256 printable ASCII
+characters without a comma or control bytes, shared with
+`OPENCHAT_ADMIN_EXTERNAL_ID` and the header reader, never shown as a
+credential). `Invite` rows carry `tokenHash`
 (sha256 of a 32-byte base64url token), `role: "user"`, `expiresAt`, `createdBy`
 and optional `usedAt`/`usedBy`. The raw invite token is returned once by
 `createInvite()` and never stored.

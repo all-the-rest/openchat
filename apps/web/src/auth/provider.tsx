@@ -111,7 +111,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return
       }
       if (authModeRef.current === "header") {
-        reloadForGate()
+        // The gate owns login, but a dead gate must not leave the app on
+        // "loading": when the one automatic reload already ran, show the
+        // retryable error state instead.
+        if (!reloadForGate()) setStatus("error")
         return
       }
       // Offline with a remembered name: render the read-only shell so the
@@ -159,7 +162,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setStorageScope(null)
       setUser(null)
       setRole(null)
-      rememberMode(null)
+      // Header mode has no local password form to fall back to: keep the mode
+      // so the UI shows the gate notice ("Sign in again"), not a login form
+      // that can never succeed.
+      rememberMode(mode === "header" ? "header" : null)
       setStatus("unauthenticated")
     }
     // Header mode has no local cookie: ending the IdP session is the sign-out.

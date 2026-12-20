@@ -7,7 +7,7 @@ import { usesAccountIdentities } from "./account-auth"
 import { ACCOUNT_DIR_NAME, createAccountStore } from "./account-store"
 import type { AccountStore, AccountUser } from "./account-store"
 import { importLegacyAccountStore } from "./account-store-import"
-import { bindAdminExternalId, bootstrapAdminAccount } from "./account-bootstrap"
+import { bindAdminExternalId, bootstrapAdminAccount, requireUsableHeaderIdentity } from "./account-bootstrap"
 import { createApp } from "./app"
 import { reportChatFileOrphans } from "./chat-files-audit"
 import { COMPANION_DIR_NAME, createCompanionStore } from "./companion-store"
@@ -78,6 +78,7 @@ if (usesAccountIdentities(config.AUTH_MODE)) {
       adminEmail: config.OPENCHAT_ADMIN_EMAIL,
       log: (message) => console.log(`[openchat] ${message}`),
     })
+    requireUsableHeaderIdentity(accountStore, config.OPENCHAT_ADMIN_EXTERNAL_ID)
   }
   /** The first admin: the bootstrap result, else the first stored super-admin. */
   firstAdmin =

@@ -25,13 +25,19 @@ export function ConnectionNotice({
   const [reconnected, setReconnected] = useState(false)
   const [dismissed, setDismissed] = useState<Notice>(null)
   const seenReconnect = useRef(reconnect)
+  const dismissRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (reconnect === seenReconnect.current) return
     seenReconnect.current = reconnect
     setReconnected(true)
     setDismissed(null)
-    const timer = window.setTimeout(() => setReconnected(false), reconnectedMs)
+    const timer = window.setTimeout(() => {
+      // Never pull the notice away while its dismiss button has focus: the
+      // focused element would disappear from under the keyboard user.
+      if (dismissRef.current === document.activeElement) return
+      setReconnected(false)
+    }, reconnectedMs)
     return () => window.clearTimeout(timer)
   }, [reconnect, reconnectedMs])
 
@@ -61,7 +67,7 @@ export function ConnectionNotice({
           <button
             type="button"
             data-testid="connection-sign-in"
-            onClick={reloadForGate}
+            onClick={() => reloadForGate("manual")}
             className="btn btn-ghost btn-xs text-warning pointer-coarse:min-h-11"
           >
             {t("auth.headerSignIn")}
@@ -83,7 +89,12 @@ export function ConnectionNotice({
     >
       <CheckIcon className="size-4 shrink-0" />
       <p className="flex-1">{t("chat.reconnected")}</p>
-      <button type="button" onClick={dismiss} className="btn btn-ghost btn-xs text-success pointer-coarse:min-h-11">
+      <button
+        ref={dismissRef}
+        type="button"
+        onClick={dismiss}
+        className="btn btn-ghost btn-xs text-success pointer-coarse:min-h-11"
+      >
         {t("chat.dismiss")}
       </button>
     </div>

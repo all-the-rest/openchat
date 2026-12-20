@@ -14,19 +14,20 @@ function jsonResponse(body: unknown, status = 200): Response {
 
 let restoreLocation: (() => void) | null = null
 
-/** jsdom has no real navigation; record `assign` calls instead. */
-function stubAssign(): ReturnType<typeof vi.fn> {
+/** jsdom has no real navigation; record `assign`/`reload` calls instead. */
+function stubAssign(): { assign: ReturnType<typeof vi.fn>; reload: ReturnType<typeof vi.fn> } {
   const original = window.location
   const assign = vi.fn()
+  const reload = vi.fn()
   Object.defineProperty(window, "location", {
     configurable: true,
-    value: { ...original, href: original.href, assign },
+    value: { ...original, href: original.href, assign, reload },
   })
   restoreLocation = () => {
     Object.defineProperty(window, "location", { configurable: true, value: original })
     sessionStorage.clear()
   }
-  return assign
+  return { assign, reload }
 }
 
 /** Minimal consumer: exposes the state and triggers the login. */
@@ -42,6 +43,9 @@ function Probe() {
       </button>
       <button type="button" onClick={() => void auth.signOut()}>
         sign out
+      </button>
+      <button type="button" onClick={() => void auth.retry()}>
+        retry
       </button>
     </div>
   )
@@ -138,7 +142,7 @@ describe("AuthProvider", () => {
   })
 
   it("full-reloads / once on a header denial instead of opening the login form", async () => {
-    const assign = stubAssign()
+    const { assign } = stubAssign()
     fetchMock.mockImplementation((url: string) => {
       if (url === "/api/auth/me") {
         return Promise.resolve(
@@ -169,7 +173,7 @@ describe("AuthProvider", () => {
   })
 
   it("navigates to the end-session URL on header-mode sign-out", async () => {
-    const assign = stubAssign()
+    const { assign } = stubAssign()
     const user = userEvent.setup()
     const END = "https://auth.example.com/application/o/logout/"
     fetchMock.mockImplementation((url: string) => {
@@ -193,5 +197,61 @@ describe("AuthProvider", () => {
     await waitFor(() => expect(assign).toHaveBeenCalledWith(END))
     expect(screen.getByTestId("status")).toHaveTextContent("unauthenticated")
     expect(screen.getByTestId("user")).toHaveTextContent("anonymous")
+  })
+
+  it("keeps header mode after sign-out when the IdP returns no end-session URL", async () => {
+    const { assign } = stubAssign()
+    const user = userEvent.setup()
+    fetchMock.mockImplementation((url: string) => {
+      if (url === "/api/auth/me") {
+        return Promise.resolve(
+          jsonResponse({ user: "owner@localhost", role: "user", authMode: "header" }),
+        )
+      }
+      if (url === "/api/auth/logout") return Promise.resolve(jsonResponse({}))
+      return Promise.reject(new Error(`unexpected request: ${url}`))
+    })
+
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    )
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("authenticated"))
+    await user.click(screen.getByRole("button", { name: "sign out" }))
+
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("unauthenticated"))
+    // Not "none": the password form can never succeed behind the gate.
+    expect(screen.getByTestId("mode")).toHaveTextContent("header")
+    expect(assign).not.toHaveBeenCalled()
+  })
+
+  it("shows a retryable error instead of spinning when the gate reload is spent", async () => {
+    const { assign } = stubAssign()
+    const user = userEvent.setup()
+    let fail = false
+    fetchMock.mockImplementation((url: string) => {
+      if (url !== "/api/auth/me") return Promise.reject(new Error(`unexpected request: ${url}`))
+      if (fail) return Promise.reject(new TypeError("network down"))
+      return Promise.resolve(
+        jsonResponse({ user: "owner@localhost", role: "user", authMode: "header" }),
+      )
+    })
+
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    )
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("authenticated"))
+
+    // The one automatic reload already ran in this page realm.
+    sessionStorage.setItem("openchat.headerGateReload", "1")
+    fail = true
+    await user.click(screen.getByRole("button", { name: "retry" }))
+
+    // A stuck "loading" would be the trap; an error state is retryable.
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("error"))
+    expect(assign).not.toHaveBeenCalled()
   })
 })

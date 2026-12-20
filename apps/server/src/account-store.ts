@@ -16,10 +16,10 @@ import {
   ACCOUNT_STORE_VERSION,
   copyInvite,
   copyUser,
-  isValidExternalId,
   loadAccountState,
   persistAccountState,
 } from "./account-store-file"
+import { isValidExternalId } from "./external-id"
 import type {
   AccountInvite,
   AccountRole,
@@ -130,6 +130,12 @@ export interface AccountStore {
   enable(id: string): AccountUser | undefined
   createInvite(input: { createdBy: string; ttlSeconds?: number }): CreatedInvite
   invites(): AccountInvite[]
+  /**
+   * Cheap pre-check for the accept route: the token exists, is unused and has
+   * not expired. One sha256 and a lookup, no hashing of a password. The
+   * subsequent `consumeInvite` re-checks atomically, so a race cannot double-use.
+   */
+  checkInvite(token: string): AccountInvite
   /** Marks the invite used and creates its account in one atomic write. */
   consumeInvite(token: string, input: ConsumeInviteInput): AccountUser
 }
@@ -190,6 +196,22 @@ export function createAccountStore(options: AccountStoreOptions): AccountStore {
       createdAt: timestamp,
       updatedAt: timestamp,
     }
+  }
+
+  /**
+   * Resolves a usable invite or throws the accept-route error. Cheap on
+   * purpose: the route calls it before spending a bcrypt hash; `consumeInvite`
+   * calls it again under the same synchronous step that writes.
+   */
+  function requireInvite(token: string): AccountInvite {
+    const tokenHash = hashInviteToken(token)
+    const invite = state.invites.find((row) => row.tokenHash === tokenHash)
+    if (!invite) throw new AccountStoreError("invite_invalid", "invite token is unknown")
+    if (invite.usedAt) throw new AccountStoreError("invite_used", "invite was already used")
+    if (Date.parse(invite.expiresAt) <= now().getTime()) {
+      throw new AccountStoreError("invite_expired", "invite has expired")
+    }
+    return invite
   }
 
   function updateUser(id: string, change: (user: AccountUser) => AccountUser): AccountUser | undefined {
@@ -323,14 +345,12 @@ export function createAccountStore(options: AccountStoreOptions): AccountStore {
       return { invite: copyInvite(invite), token }
     },
     invites: () => state.invites.map(copyInvite),
+    checkInvite: (token) => copyInvite(requireInvite(token)),
     consumeInvite: (token, input) => {
-      const tokenHash = hashInviteToken(token)
-      const invite = state.invites.find((row) => row.tokenHash === tokenHash)
-      if (!invite) throw new AccountStoreError("invite_invalid", "invite token is unknown")
-      if (invite.usedAt) throw new AccountStoreError("invite_used", "invite was already used")
-      if (Date.parse(invite.expiresAt) <= now().getTime()) {
-        throw new AccountStoreError("invite_expired", "invite has expired")
-      }
+      // Re-checked here, not only in the route's pre-check: the consume is the
+      // atomic step that decides a single use.
+      const invite = requireInvite(token)
+      const tokenHash = invite.tokenHash
       const user = buildUser({ ...input, role: invite.role })
       const used: AccountInvite = {
         ...invite,

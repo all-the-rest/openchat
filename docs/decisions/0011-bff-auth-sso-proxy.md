@@ -28,8 +28,9 @@ uses Authentik SSO at auth.all-the.rest as the only browser login. OpenChat,
 not Authentik, remains the authoritative user store for Hans; the forwarded
 stable HASHED uid (`X-Authentik-Uid`, the closest thing to a sub that crosses
 the wire) is mapped to an OpenChat account's `externalId`. Username and email
-are display metadata only. The internal BFF-to-Hans trusted-header bridge is
-independent of that browser hop.
+are copied by the gate but currently unread by any UI; they are display
+metadata at most and never identity. The internal BFF-to-Hans trusted-header
+bridge is independent of that browser hop.
 
 ## Options
 
@@ -70,7 +71,7 @@ independent of that browser hop.
 3. Hans runs with **`allowBasicAuth=false`** behind that trusted header. The
    ingress **strips** `X-OpenChat-User` (and any Hans auth header) from client
    requests; it is never accepted from the public edge.
-  4. Hans users are explicitly synchronized with the Hans 0.14 user-admin API
+4. Hans users are explicitly synchronized with the Hans 0.14 user-admin API
      from OpenChat accounts. Each account id is both the Hans username and
      stable `externalId`; automatic SSO account creation remains disabled.
      The first account of an existing single-user deployment is a
@@ -111,9 +112,10 @@ independent of that browser hop.
 2. The BFF trusts the browser identity only as delivered by its reverse proxy
    (Caddy): the Authentik outpost is a forward-auth subrequest and does not
    rewrite the main request. Caddy deletes client-supplied
-   `X-Authentik-*`/`Remote-*` headers before the gate, copies only
-   `X-Authentik-Uid`, `-Username` and `-Email`, and the BFF keys accounts only
-   on the uid: username and email are display metadata, never identity. The
+   `X-Authentik-*`/`Remote-*` headers before the gate, copies
+   `X-Authentik-Uid`, `-Username` and `-Email` (the latter two are currently
+   unread by any UI), and the BFF keys accounts only
+   on the uid: username and email are never identity. The
    BFF also requires the DIRECT socket peer to be inside
    `AUTH_HEADER_TRUSTED_PROXY` (`X-Forwarded-For` is never consulted for
    identity). A shared Caddy/BFF gate secret remains an open defence-in-depth

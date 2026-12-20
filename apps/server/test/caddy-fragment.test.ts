@@ -98,7 +98,7 @@ describe("Caddy fragment", () => {
     expect(chat.match(/^\s*forward_auth\b/gm)).toHaveLength(1)
     expect(chat).toContain("forward_auth @gate_exempt authentik:9000")
     expect(chat).toContain("uri /outpost.goauthentik.io/auth/caddy")
-    expect(chat).toContain("not path /healthz /internal/*")
+    expect(chat).toContain("not path /healthz /internal/* /shared/* /api/share/*")
 
     const copied = nested(chat, "copy_headers {")
     for (const header of ["X-Authentik-Uid", "X-Authentik-Username", "X-Authentik-Email"]) {
@@ -153,6 +153,38 @@ describe("Caddy fragment", () => {
     expect(artifacts).not.toContain("X-Authentik-")
     expect(CADDY).not.toMatch(/^\s*basic_auth\b/m)
     expect(CADDY).toContain("X-Frame-Options \"DENY\"")
+  })
+
+  it("keeps the public share paths outside the gate", () => {
+    const route = nested(site("chat"), "route {")
+    const exempt = nested(route, "@gate_exempt {")
+    // `/shared/<token>` and `/api/share/<token>` are bearer-token reads, not
+    // sessions. The BFF still exempts only GET /api/share/* and authorizes
+    // every other method, so the edge exempts the path prefixes.
+    expect(exempt).toContain("/shared/*")
+    expect(exempt).toContain("/api/share/*")
+    expect(exempt).toContain("/healthz")
+    expect(exempt).toContain("/internal/*")
+    // A named-matcher reference inside `not` does not adapt; keep it inline.
+    expect(exempt).not.toContain("not @")
+    // The matcher precedes the gate it scopes, in the same route.
+    expect(route.indexOf("@gate_exempt")).toBeLessThan(route.indexOf("forward_auth @gate_exempt"))
+    // /internal/* stays gate-exempt but refused: the handle still 404s.
+    expect(nested(route, "handle /internal/* {")).toContain("respond 404")
+  })
+
+  it("marks exactly the gate for the gate-only rollback", () => {
+    const route = nested(site("chat"), "route {")
+    const begin = route.indexOf("# openchat-gate:begin")
+    const end = route.indexOf("# openchat-gate:end")
+    expect(begin).toBeGreaterThanOrEqual(0)
+    expect(end).toBeGreaterThan(begin)
+    const marked = route.slice(begin, end)
+    expect(marked).toContain("forward_auth @gate_exempt")
+    expect(marked).toContain("request_header -X-Authentik-Uid")
+    expect(marked).not.toContain("handle ")
+    // The handlers survive a gate-only rollback.
+    expect(route.indexOf("handle /api/events*")).toBeGreaterThan(end)
   })
 
   it("declares only the chat and artifact origins and keeps the XFF overwrite", () => {

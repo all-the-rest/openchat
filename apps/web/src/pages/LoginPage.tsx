@@ -126,7 +126,7 @@ export function HeaderSignInPage() {
           <button
             type="button"
             data-testid="login-header-sign-in"
-            onClick={reloadForGate}
+            onClick={() => reloadForGate("manual")}
             className="btn btn-primary mt-5 w-full pointer-coarse:min-h-11"
           >
             {t("auth.headerSignIn")}
