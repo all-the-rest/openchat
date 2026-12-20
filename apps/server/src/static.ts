@@ -101,7 +101,8 @@ export function contentSecurityPolicy(frameOrigins: readonly string[] = []): str
     "script-src 'self'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
-    "font-src 'self'",
+    // KaTeX ships one small font inlined as a data: URI by the bundler.
+    "font-src 'self' data:",
     "connect-src 'self'",
     `frame-src ${["'self'", ...frameOrigins].join(" ")}`,
     "manifest-src 'self'",

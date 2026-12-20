@@ -67,6 +67,8 @@ describe("serveStatic", () => {
     expect(csp).toContain("base-uri 'self'")
     expect(csp).toContain(`frame-src 'self' ${frames.join(" ")}`)
     expect(csp).toContain("img-src 'self' data:")
+    // KaTeX's smallest font is inlined as a data: URI at build time.
+    expect(csp).toContain("font-src 'self' data:")
     expect(csp).toContain("connect-src 'self'")
     expect(csp).toContain("frame-ancestors 'none'")
 
