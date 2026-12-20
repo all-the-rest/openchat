@@ -18,6 +18,7 @@ import { join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import type { ChatFileInfo, ChatFilesResponse } from "@openchat/contracts"
 import { deleteChatFiles } from "../src/chat-files-audit"
+import { ChatFilesStore } from "../src/chat-files-store"
 import { createSession, json, login, makeServer } from "./helpers"
 import type { TestServer } from "./helpers"
 
@@ -132,6 +133,34 @@ describe("chat files: round trip", () => {
     expect(removed.status).toBe(204)
     expect((await json<ChatFilesResponse>(await list(server, cookie))).files).toEqual([])
     await expect(readdir(join(dir, "chats", SESSION, "files"))).resolves.toEqual([])
+  })
+
+  it("serves an agent-written SVG as an inert attachment", async () => {
+    const { server, cookie, dir } = await serverWith()
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>'
+    // SVG uploads are rejected by the sniffer, so an agent writes it.
+    const files = new ChatFilesStore({
+      workspaceDir: dir,
+      quotaPerChatBytes: 1024 * 1024,
+      quotaTotalBytes: 4 * 1024 * 1024,
+      maxFileBytes: 1024 * 1024,
+    })
+    await files.write(SESSION, { name: "logo.svg", bytes: Buffer.from(svg), origin: "agent" })
+
+    const download = await server.app.request(`${filesPath()}/logo.svg`, {
+      headers: { cookie },
+    })
+    expect(download.status).toBe(200)
+    expect(download.headers.get("content-type")).toBe("image/svg+xml")
+    expect(download.headers.get("x-content-type-options")).toBe("nosniff")
+    // A directly opened SVG is a document: no scripts, no subresources.
+    expect(download.headers.get("content-security-policy")).toBe(
+      "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+    )
+    expect(download.headers.get("content-disposition")).toContain(
+      'attachment; filename="logo.svg"',
+    )
+    expect(await download.text()).toBe(svg)
   })
 
   it("enforces 0700 directories and 0600 files, even on a pre-existing chat", async () => {

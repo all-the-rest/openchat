@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 4126,
-      "reason": "Test count grew with the #190 web-client security coverage; baseline follows the current suite."
+      "value": 4136,
+      "reason": "Test count grew with the #192 attachment-preview coverage; baseline follows the current suite."
     },
     "ui-review-blockers": {
       "value": 0

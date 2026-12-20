@@ -1,9 +1,11 @@
 import { messageText, type Message } from "@openchat/contracts"
 import { memo, useEffect, useId, useRef, useState } from "react"
+import { api } from "../api/client"
 import { CopyIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
 import { copyText } from "../lib/clipboard"
 import { MessagePart } from "../render/MessagePart"
+import { isImageFileName, parseAttachmentReferences } from "./attachment-ref"
 
 function MessageActions({
   message,
@@ -93,6 +95,86 @@ function MessageActions({
   )
 }
 
+/**
+ * One attached image, served by the BFF as an attachment (#192). It is an
+ * `<img>` even for SVG: an image context runs no script and loads no external
+ * document. A failed load falls back to the plain download link.
+ */
+function AttachmentImage({ sessionID, name }: { sessionID: string; name: string }) {
+  const t = useT()
+  const [failed, setFailed] = useState(false)
+  const url = api.chatFileDownloadUrl(sessionID, name)
+  if (failed) {
+    return (
+      <a href={url} download={name} className="link link-primary text-xs">
+        {name}
+      </a>
+    )
+  }
+  return (
+    <a
+      href={url}
+      download={name}
+      aria-label={t("files.downloadLabel", { name })}
+      className="inline-flex"
+    >
+      <img
+        src={url}
+        alt={name}
+        loading="lazy"
+        decoding="async"
+        data-testid="message-attachment-image"
+        className="max-h-64 max-w-full rounded-card border border-subtle"
+        onError={() => setFailed(true)}
+      />
+    </a>
+  )
+}
+
+function AttachmentPreviews({
+  sessionID,
+  names,
+}: {
+  sessionID: string
+  names: readonly string[]
+}) {
+  return (
+    <ul data-testid="message-attachments" className="flex flex-wrap items-start gap-2">
+      {names.map((name) => (
+        <li key={name}>
+          {isImageFileName(name) ? (
+            <AttachmentImage sessionID={sessionID} name={name} />
+          ) : (
+            <span className="badge badge-ghost badge-sm" data-testid="message-attachment-file">
+              {name}
+            </span>
+          )}
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/**
+ * A user text part: the prompt, plus previews for the file block the composer
+ * appended. Only a block whose paths match this session is split off, so a
+ * pasted lookalike stays ordinary text.
+ */
+function UserText({ text, sessionID }: { text: string; sessionID: string }) {
+  const block = parseAttachmentReferences(text, sessionID)
+  if (!block) {
+    return <p className="whitespace-pre-wrap break-words text-base">{text}</p>
+  }
+  return (
+    <>
+      {block.prompt ? (
+        <p className="whitespace-pre-wrap break-words text-base">{block.prompt}</p>
+      ) : null}
+      <AttachmentPreviews sessionID={sessionID} names={block.names} />
+    </>
+  )
+}
+
 export const MessageItem = memo(function MessageItem({
   message,
   onContinue,
@@ -161,9 +243,7 @@ export const MessageItem = memo(function MessageItem({
           <div className="flex flex-col gap-1">
             {message.parts.map((part) =>
               part.type === "text" ? (
-                <p key={part.id} className="whitespace-pre-wrap break-words text-base">
-                  {part.text}
-                </p>
+                <UserText key={part.id} text={part.text} sessionID={message.sessionID} />
               ) : (
                 <MessagePart key={part.id} part={part} streaming={false} />
               ),
