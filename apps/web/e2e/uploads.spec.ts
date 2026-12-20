@@ -9,14 +9,13 @@ import {
   E2E_PNG_NAME,
   E2E_ZIP_BYTES,
   E2E_ZIP_NAME,
-  expectedReference,
 } from "./upload-fixture"
 
 test("picker upload, prompt reference and byte-exact download", async ({ page }) => {
   const external = guardExternalRequests(page)
   await page.goto("/")
   await login(page)
-  const sessionID = await startChat(page)
+  await startChat(page)
 
   // The plus button now opens the add menu (spec 15 MV-02); the picker opens
   // from its Add files row.
@@ -36,9 +35,10 @@ test("picker upload, prompt reference and byte-exact download", async ({ page })
 
   const userMessage = page.getByTestId("message-user").last()
   await expect(userMessage).toBeVisible()
-  await expect
-    .poll(async () => (await userMessage.textContent()) ?? "")
-    .toContain(expectedReference(sessionID))
+  // The protocol block is rendered as an attachment preview, not raw text
+  // (parseAttachmentReferences in MessageItem); the reference itself is
+  // covered by the unit tests.
+  await expect(userMessage.getByTestId("message-attachment-file")).toHaveText(E2E_PDF_NAME)
 
   // MV-09: the file list lives behind the header toggle, not inline.
   await page.getByTestId("session-files-toggle").click()
@@ -58,7 +58,7 @@ test("a ZIP upload shows as a generic archive and downloads byte-exact", async (
   const external = guardExternalRequests(page)
   await page.goto("/")
   await login(page)
-  const sessionID = await startChat(page)
+  await startChat(page)
 
   await page.getByTestId("attach-button").click()
   const chooserPromise = page.waitForEvent("filechooser")
@@ -75,9 +75,7 @@ test("a ZIP upload shows as a generic archive and downloads byte-exact", async (
   await page.getByTestId("send").click()
 
   const userMessage = page.getByTestId("message-user").last()
-  await expect
-    .poll(async () => (await userMessage.textContent()) ?? "")
-    .toContain(expectedReference(sessionID, E2E_ZIP_NAME))
+  await expect(userMessage.getByTestId("message-attachment-file")).toHaveText(E2E_ZIP_NAME)
 
   await page.getByTestId("session-files-toggle").click()
   const row = page.getByTestId("chat-file").filter({ hasText: E2E_ZIP_NAME })
