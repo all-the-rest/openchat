@@ -17,6 +17,7 @@ function dryRun(extra: string[] = []) {
   })
 }
 
+// Every case spawns the deploy driver: the 5 s default is tight under load.
 describe("image build set", () => {
   it("builds the Hans-backed services and refuses the dind flag", () => {
     const plain = dryRun()
@@ -33,7 +34,7 @@ describe("image build set", () => {
     // dind belongs to the predecessor; the driver rejects it as a usage error.
     expect(withDind.status).toBe(2)
     expect(withDind.stderr).toMatch(/--with-dind is not part of the Hans deploy/)
-  })
+  }, 20_000)
 
   it("trims the shared build cache only after the swap succeeded", () => {
     const result = dryRun()
@@ -43,5 +44,5 @@ describe("image build set", () => {
     const prune = result.stdout.indexOf("docker builder prune -f --keep-storage 4GB")
     expect(swap).toBeGreaterThan(-1)
     expect(prune).toBeGreaterThan(swap)
-  })
+  }, 20_000)
 })

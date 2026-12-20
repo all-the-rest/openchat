@@ -80,9 +80,9 @@ half-open tunnel therefore fails with a `FAIL` line instead of hanging.
 
 Exit code is `0` on pass, `1` on any failed check, `2` on a usage error
 (missing URL/password, unknown flag, non-numeric window). The CLI never prints
-the password. Prefer the environment over `--password`, which is visible in
-shell history and `ps`, and avoid plain `http` to a non-loopback host (the tool
-warns).
+the password. The password comes from `OPENCHAT_PASSWORD` only: a
+`--password` argument is a usage error because argv is visible in shell
+history and `ps`. Avoid plain `http` to a non-loopback host (the tool warns).
 
 ## Operations
 

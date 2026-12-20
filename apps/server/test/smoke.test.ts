@@ -299,7 +299,12 @@ describe("runCli", () => {
     expect(await runCli(["--url", "http://127.0.0.1:1"], {}, { log })).toBe(2)
     expect(await runCli(["--stream-ms", "abc"], {}, { log })).toBe(2)
     expect(await runCli(["--heartbeat-ms"], {}, { log })).toBe(2)
-    expect(lines.join("\n")).toContain("missing --password")
+    expect(lines.join("\n")).toContain("missing OPENCHAT_PASSWORD")
+    // A secret on argv is a usage error, not a quieter way to pass it.
+    expect(
+      await runCli(["--url", "http://127.0.0.1:1", "--password", "secret"], {}, { log }),
+    ).toBe(2)
+    expect(lines.join("\n")).toContain("OPENCHAT_PASSWORD")
   })
 
   it("returns 0 on a passing deployment and 1 on a failing one", async () => {
@@ -309,8 +314,8 @@ describe("runCli", () => {
 
     expect(
       await runCli(
-        ["--url", baseUrl, "--password", "secret", "--stream-ms", "300", "--heartbeat-ms", "500"],
-        {},
+        ["--url", baseUrl, "--stream-ms", "300", "--heartbeat-ms", "500"],
+        { OPENCHAT_PASSWORD: "secret" },
         { log },
       ),
     ).toBe(0)
@@ -318,7 +323,7 @@ describe("runCli", () => {
 
     const failing = await startStub({ mode: "fake" })
     expect(
-      await runCli(["--url", failing, "--password", "secret", "--stream-ms", "50"], {}, { log }),
+      await runCli(["--url", failing, "--stream-ms", "50"], { OPENCHAT_PASSWORD: "secret" }, { log }),
     ).toBe(1)
     expect(lines.at(-1)).toContain("smoke: FAIL")
   })
@@ -333,8 +338,9 @@ describe("runCli", () => {
     })
     const lines: string[] = []
     const code = await runCli(
-      ["--url", baseUrl, "--password", "secret", "--stream-ms", "300"],
+      ["--url", baseUrl, "--stream-ms", "300"],
       {
+        OPENCHAT_PASSWORD: "secret",
         HANS_PASSWORD: "hans-secret",
         HANS_URL: "http://hans.internal:8787/",
       },
@@ -349,8 +355,8 @@ describe("runCli", () => {
   it("warns about cleartext http to a non-loopback host", async () => {
     const lines: string[] = []
     await runCli(
-      ["--url", "http://10.0.0.5:8787", "--password", "secret", "--stream-ms", "1"],
-      {},
+      ["--url", "http://10.0.0.5:8787", "--stream-ms", "1"],
+      { OPENCHAT_PASSWORD: "secret" },
       {
         log: (line) => lines.push(line),
         fetchImpl: async () => {

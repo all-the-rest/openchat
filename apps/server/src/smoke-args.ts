@@ -89,9 +89,10 @@ export function parseSmokeArgs(
         index += 1
         break
       case "--password":
-        args.password = value()
-        index += 1
-        break
+        // argv is world-readable in /proc and in shell history.
+        throw new Error(
+          "--password is not accepted (it is visible in the process list); set OPENCHAT_PASSWORD instead",
+        )
       case "--user":
         args.user = value()
         index += 1
@@ -145,7 +146,7 @@ export async function runCli(
     return 2
   }
   if (!args.headerMode && !args.password) {
-    log("error: missing --password (or OPENCHAT_PASSWORD)")
+    log("error: missing OPENCHAT_PASSWORD")
     return 2
   }
   if (!args.headerMode && args.url.startsWith("http://") && !isLoopback(args.url)) {
