@@ -46,7 +46,7 @@ with `pnpm --filter @openchat/web run test:tear` (requires `bun` on `PATH`) and
 is not part of `gates:fast` or CI; property tests in `*.test.ts` files (such as
 the draft persistence properties) run inside `pnpm test`.
 
-The fast tier needs `ratchet` 0.6.3 on `PATH`; the binary is not vendored.
+The fast tier needs `ratchet` 0.8.1 on `PATH`; the binary is not vendored.
 After fixing debt, move the baseline in its allowed direction with
 `ratchet baseline update` (for `test-count` that means the baseline follows a
 larger suite; for the ceilings it follows a smaller count). A deliberate move

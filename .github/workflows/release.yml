@@ -65,10 +65,10 @@ jobs:
       # the ratchet action below installed it — so the action replaces that
       # line and the four pnpm steps run directly.
       - run: pnpm run lint && pnpm run typecheck && pnpm run test && pnpm run build
-      - uses: all-the-rest/ratchet-cli@dcb6a489d13aa9c7513584caf739deb7d97dcaee # v0.8.0
+      - uses: all-the-rest/ratchet-cli@bd9fd98a3fe97bbed64b89db54e6171364fa8005 # v0.8.1
         with:
           mode: validate
-          version: v0.8.0
+          version: v0.8.1
           tier: fast
           args: --no-ratchet
 

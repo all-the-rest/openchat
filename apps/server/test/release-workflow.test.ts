@@ -140,7 +140,7 @@ describe("release workflow", () => {
     // baseline was written for, not a stale pin of its own.
     const releaseRatchet = ratchetStep(WORKFLOW)
     expect(releaseRatchet).toEqual(ratchetStep(CI_WORKFLOW))
-    expect(releaseRatchet).toContain("version: v0.8.0")
+    expect(releaseRatchet).toContain("version: v0.8.1")
     expect(releaseRatchet).toContain("args: --no-ratchet")
 
     const build = text.indexOf("docker/build-push-action")
