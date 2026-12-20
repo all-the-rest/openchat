@@ -1,4 +1,5 @@
 import type { DocumentsInternalRequest } from "@openchat/contracts"
+import { checkInternalPrincipal } from "@openchat/contracts/internal-principal"
 import { describe, expect, it } from "vitest"
 import { documentsUrl, postDocuments, statusError } from "../src/bff"
 import type { FetchLike } from "../src/bff"
@@ -65,6 +66,19 @@ describe("postDocuments request shape", () => {
     // Neither service nor workspace credentials are part of this call.
     expect(JSON.stringify(init)).not.toContain("DOCUMENTS_TOKEN")
     expect(JSON.stringify(init)).not.toContain("WORKSPACE_DIR")
+  })
+
+  it("adds the signed principal envelope for the documents scope", async () => {
+    const { fetch, calls } = client(new Response(JSON.stringify(RECEIPT), { status: 200 }))
+    await postDocuments({ ...options(fetch), principal: { user: "u_alice" } }, FILL)
+    const headers = new Headers((calls[0] as [string, RequestInit])[1].headers)
+    expect(
+      checkInternalPrincipal({
+        secret: TOKEN,
+        scope: "documents",
+        header: (name) => headers.get(name) ?? undefined,
+      }),
+    ).toEqual({ ok: true, principal: { user: "u_alice" } })
   })
 
   it("passes a domain refusal through as a compact result", async () => {

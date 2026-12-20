@@ -1,3 +1,4 @@
+import type { McpPrincipal } from "@openchat/mcp-http"
 import { loadToolEnv } from "./env"
 import { requireMcpHttpToken, serveMcpHttp } from "./http"
 import { serveStdio } from "./mcp"
@@ -26,9 +27,15 @@ function formatSuccess(receipt: {
 }
 
 function call(deps: ToolDeps) {
-  return async (args: unknown, name?: string): Promise<ToolCallResult> => {
+  return async (
+    args: unknown,
+    name?: string,
+    principal?: McpPrincipal,
+  ): Promise<ToolCallResult> => {
+    // The verified principal rides on this one request only.
+    const scoped = principal ? { ...deps, principal } : deps
     if (name === DOCUMENT_READ_TOOL.name) {
-      const result = await readDocument(args, deps)
+      const result = await readDocument(args, scoped)
       if (!result.ok) {
         return {
           text: `Document not read. Fix exactly this and retry at most twice: ${result.error}`,
@@ -44,7 +51,7 @@ function call(deps: ToolDeps) {
       }
     }
     if (name === DOCUMENT_TOOL.name) {
-      const result = await writeDocument(args, deps)
+      const result = await writeDocument(args, scoped)
       if (!result.ok) {
         return {
           text: `Document not written. Fix exactly this and retry at most twice: ${result.error}`,
@@ -57,7 +64,7 @@ function call(deps: ToolDeps) {
         isError: false,
       }
     }
-    const result = await writeApp(args, deps)
+    const result = await writeApp(args, scoped)
     if (!result.ok) {
       return {
         text: `Artifact not written. Fix exactly this and retry at most twice: ${result.error}`,
@@ -84,6 +91,7 @@ export async function main(): Promise<void> {
     }
     await serveMcpHttp(call({ bffUrl: env.bffUrl, token: env.token }), httpPort, {
       token: httpToken,
+      ...(env.principal ? { principal: env.principal } : {}),
     })
     return
   }

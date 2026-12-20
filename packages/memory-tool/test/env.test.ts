@@ -28,6 +28,26 @@ describe("tool environment", () => {
     expect(env).toEqual({ bffUrl: "http://bff:9000", token: TOKEN })
   })
 
+  it("reads the Hans principal verifier only as a pair", () => {
+    const secret = `principal-${"p".repeat(40)}`
+    expect(
+      loadToolEnv({
+        source: {
+          MEMORY_INTERNAL_TOKEN: TOKEN,
+          HANS_MCP_PRINCIPAL_SECRET: secret,
+          HANS_MCP_SERVER_NAME: "openchat-memory",
+        },
+      }),
+    ).toEqual({
+      bffUrl: "http://127.0.0.1:8787",
+      token: TOKEN,
+      principal: { secret, server: "openchat-memory" },
+    })
+    expect(() =>
+      loadToolEnv({ source: { MEMORY_INTERNAL_TOKEN: TOKEN, HANS_MCP_PRINCIPAL_SECRET: secret } }),
+    ).toThrow(/must be set together/)
+  })
+
   it("refuses a missing token and names the variable only", () => {
     expect(() => loadToolEnv({ source: {} })).toThrow(/MEMORY_INTERNAL_TOKEN must be set/)
     expect(() => loadToolEnv({ source: { MEMORY_INTERNAL_TOKEN: "   " } })).toThrow(

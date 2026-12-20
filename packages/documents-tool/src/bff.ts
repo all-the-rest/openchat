@@ -1,4 +1,9 @@
 import type { DocumentsInternalRequest, DocumentsInternalResult } from "@openchat/contracts"
+import {
+  INTERNAL_PRINCIPAL_SCOPES,
+  internalPrincipalHeaders,
+  type InternalPrincipal,
+} from "@openchat/contracts/internal-principal"
 
 /**
  * The one HTTP call the tool makes: `POST /internal/documents` on the BFF with
@@ -16,9 +21,14 @@ export interface BffOptions {
   bffUrl: string
   /** `DOCUMENTS_INTERNAL_TOKEN`, shared with the BFF. Never logged. */
   token: string
+  /** Verified end-user principal for this call (#97); absent in stdio mode. */
+  principal?: InternalPrincipal
   /** Injected for tests; defaults to `globalThis.fetch`. */
   fetch?: FetchLike
 }
+
+/** Route scope of this sidecar's principal envelope (must match the BFF). */
+export const DOCUMENTS_PRINCIPAL_SCOPE = INTERNAL_PRINCIPAL_SCOPES.documents
 
 export type PostResult =
   | { ok: true; result: DocumentsInternalResult }
@@ -78,6 +88,9 @@ export async function postDocuments(
         "content-type": "application/json",
         accept: "application/json",
         authorization: `Bearer ${options.token}`,
+        ...(options.principal
+          ? internalPrincipalHeaders(options.token, DOCUMENTS_PRINCIPAL_SCOPE, options.principal)
+          : {}),
       },
       body: JSON.stringify(request),
     })

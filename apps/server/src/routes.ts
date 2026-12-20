@@ -3,7 +3,6 @@ import { join } from "node:path"
 import type { ChatBackend } from "@openchat/opencode"
 import { FakeHostSwitch } from "@openchat/opencode"
 import type { DocumentsClient } from "@openchat/python-tool/documents-client"
-import { createDocumentsClient } from "@openchat/python-tool/documents-client"
 import type { AuthSettings, CredentialVerifier } from "./auth"
 import type { AccountStore } from "./account-store"
 import type { AppEnv } from "./app"
@@ -23,14 +22,11 @@ import type { AppsProbe } from "./apps-cache"
 import { registerProviderRoutes } from "./providers"
 import { registerArtifactsRoutes } from "./artifacts"
 import { registerArtifactDocumentsRoutes } from "./artifacts-documents"
-import { registerArtifactDocumentsInternalRoute } from "./artifacts-documents-internal"
 import type { ArtifactStatFsFn } from "./artifacts-internal"
-import { registerArtifactInternalRoute } from "./artifacts-internal"
-import { registerDocumentsInternalRoute } from "./documents-internal"
+import { registerInternalRoutes } from "./internal-routes"
 import { registerInfoRoutes } from "./info-routes"
 import { registerChatFilesRoutes } from "./chat-files"
 import { createMemoryInvalidator } from "./memory-instructions"
-import { registerMemoryInternalRoute } from "./memory-route"
 import { registerMemoryRoutes } from "./memory-public-route"
 import { createMemoryStore } from "./memory-store"
 import {
@@ -316,33 +312,21 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
   }
   registerArtifactDocumentsRoutes(app, { ...artifactRouteDeps, documentStore })
   registerArtifactsRoutes(app, artifactRouteDeps)
-  registerArtifactDocumentsInternalRoute(app, {
+  // Internal MCP routes (#97) live in their own module: same stores, plus the
+  // account registry and session→principal map that scope each call.
+  registerInternalRoutes(app, {
     config: deps.config,
-    store: artifactStore,
+    artifactStore,
     documentStore,
+    memoryStore,
+    memoryInvalidator,
     events: deps.events,
-    now: deps.artifactsNow,
-  })
-  registerArtifactInternalRoute(app, {
-    config: deps.config,
     now: deps.artifactsNow,
     statfs: deps.artifactsStatfs,
     fullThreshold: deps.artifactsFullThreshold,
-  })
-  registerMemoryInternalRoute(app, {
-    config: deps.config,
-    store: memoryStore,
-    invalidator: memoryInvalidator,
-  })
-  registerDocumentsInternalRoute(app, {
-    config: deps.config,
-    store: artifactStore,
-    documents:
-      deps.documentsClient ??
-      createDocumentsClient({
-        url: deps.config.DOCUMENTS_URL,
-        token: deps.config.DOCUMENTS_TOKEN,
-      }),
+    sessionOwners: deps.sessionOwners,
+    accounts: deps.accounts,
+    documentsClient: deps.documentsClient,
   })
   registerMemoryRoutes(app, {
     config: deps.config,

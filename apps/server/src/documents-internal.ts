@@ -2,7 +2,7 @@ import type { Hono } from "hono"
 import type { DocumentsInternalResult } from "@openchat/contracts"
 import { buildFileArtifact } from "@openchat/python-tool/render"
 import type { DocumentsClient } from "@openchat/python-tool/documents-client"
-import { readTemplate } from "@openchat/python-tool/template"
+import { readTemplate, templateParts } from "@openchat/python-tool/template"
 import { writeChatOutputs } from "@openchat/python-tool/chat-output"
 import {
   validateDocumentsConvert,
@@ -14,8 +14,16 @@ import {
   MAX_FILE_BYTES,
   MAX_TITLE,
 } from "@openchat/python-tool/limits"
+import { INTERNAL_PRINCIPAL_SCOPES } from "@openchat/contracts/internal-principal"
 import type { AppEnv } from "./app"
 import { bearerMatches, hasJsonContentType } from "./bearer"
+import {
+  ownsSession,
+  readInternalPrincipal,
+  runAsPrincipal,
+  PRINCIPAL_FOREIGN_SESSION_MESSAGE,
+} from "./internal-principal"
+import type { PrincipalAccounts, PrincipalOwners } from "./internal-principal"
 import type { EnvConfig } from "./env"
 import { BODY_TOO_LARGE, INVALID_JSON, jsonError, payloadTooLarge, readJson } from "./http"
 import { clientAddress } from "./middleware"
@@ -159,6 +167,12 @@ export interface DocumentsInternalRouteDeps {
   now?: () => number
   /** Injected throttle, so tests need not wait a full window. */
   throttle?: FixedWindowThrottle
+  /** Session → principal registry for the template's chat folder. */
+  sessionOwners?: PrincipalOwners
+  /** Account lookup for an asserted principal. */
+  accounts?: PrincipalAccounts
+  /** Injected clock for the principal's timestamp window. */
+  principalNow?: () => number
 }
 
 /** Run one validated operation, returning a compact, token-free result. */
@@ -245,6 +259,14 @@ export function registerDocumentsInternalRoute(
     if (!bearerMatches(c.req.header("authorization"), token)) {
       return jsonError(c, 401, "unauthorized", "Authentication required")
     }
+    const decision = readInternalPrincipal((name) => c.req.header(name), {
+      config,
+      token,
+      scope: INTERNAL_PRINCIPAL_SCOPES.documents,
+      accounts: deps.accounts,
+      now: deps.principalNow,
+    })
+    if (!decision.ok) return jsonError(c, decision.status, decision.code, decision.message)
     if (!hasJsonContentType(c.req.header("content-type"))) {
       return jsonError(c, 415, "unsupported_media_type", "Content-Type must be application/json")
     }
@@ -267,7 +289,13 @@ export function registerDocumentsInternalRoute(
     // instruction instead of replacing it with a generic status message.
     if (!checked.ok) return c.json({ ok: false, error: checked.error } satisfies DocumentsInternalResult)
 
-    const result = await dispatch(deps, checked.value)
+    // The template path names the chat folder the BFF will write into: it must
+    // belong to the asserted principal, or A could fill a template into B's chat.
+    const parts = templateParts(checked.value.input.templatePath)
+    if (decision.principal && !ownsSession(deps.sessionOwners, parts?.sessionID, decision.principal)) {
+      return jsonError(c, 403, "principal_mismatch", PRINCIPAL_FOREIGN_SESSION_MESSAGE)
+    }
+    const result = await runAsPrincipal(decision.principal, () => dispatch(deps, checked.value))
     return c.json(result)
   })
 }

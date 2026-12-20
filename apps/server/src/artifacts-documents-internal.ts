@@ -17,6 +17,7 @@ import type {
   EventEnvelope,
 } from "@openchat/contracts"
 import { ARTIFACT_MAX_BYTES, EVENT } from "@openchat/contracts"
+import { INTERNAL_PRINCIPAL_SCOPES } from "@openchat/contracts/internal-principal"
 import type {
   ArtifactDocumentSourceResponse,
   ArtifactDocumentSummary,
@@ -41,6 +42,13 @@ import { ARTIFACT_BODY_MAX_BYTES, INTERNAL_ARTIFACT_DOCUMENTS_PATH } from "./lim
 import { clientAddress } from "./middleware"
 import { FixedWindowThrottle } from "./throttle"
 import { ARTIFACT_CREATE_LIMIT, ARTIFACT_CREATE_WINDOW_MS } from "./artifacts"
+import {
+  ownsSession,
+  readInternalPrincipal,
+  runAsPrincipal,
+  PRINCIPAL_FOREIGN_SESSION_MESSAGE,
+} from "./internal-principal"
+import type { PrincipalAccounts, PrincipalOwners } from "./internal-principal"
 
 const UNAVAILABLE_MESSAGE = "Artifact storage is not configured"
 const TOO_MANY_MESSAGE = "Too many artifacts"
@@ -63,6 +71,12 @@ export interface ArtifactDocumentsInternalDeps {
   /** Separate throttle from the browser and legacy internal write routes. */
   throttle?: FixedWindowThrottle
   now?: () => number
+  /** Session → principal registry for the asserted principal's session. */
+  sessionOwners?: PrincipalOwners
+  /** Account lookup for an asserted principal. */
+  accounts?: PrincipalAccounts
+  /** Injected clock for the principal's timestamp window. */
+  principalNow?: () => number
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -102,6 +116,14 @@ export function registerArtifactDocumentsInternalRoute(
     if (!bearerMatches(c.req.header("authorization"), token)) {
       return jsonError(c, 401, "unauthorized", "Authentication required")
     }
+    const decision = readInternalPrincipal((name) => c.req.header(name), {
+      config,
+      token,
+      scope: INTERNAL_PRINCIPAL_SCOPES.artifacts,
+      accounts: deps.accounts,
+      now: deps.principalNow,
+    })
+    if (!decision.ok) return jsonError(c, decision.status, decision.code, decision.message)
     if (!hasJsonContentType(c.req.header("content-type"))) {
       return jsonError(c, 415, "unsupported_media_type", "Content-Type must be application/json")
     }
@@ -119,15 +141,23 @@ export function registerArtifactDocumentsInternalRoute(
       return jsonError(c, 400, "artifacts_invalid", INVALID_BODY_MESSAGE)
     }
     const draft = isRecord(body) ? body : {}
-    const result = await documents.createDocumentVersion({
-      title: draft.title,
-      kind: draft.kind,
-      content: draft.content,
-      documentID: draft.documentID,
-      parentVersionID: draft.parentVersionID,
-      sessionID: draft.sessionID,
-      messageID: draft.messageID,
-    })
+    const sessionID = typeof draft.sessionID === "string" ? draft.sessionID : undefined
+    // The session named in the body must be the asserted principal's: the
+    // store is already principal-scoped, the receipt and chat files are not.
+    if (decision.principal && !ownsSession(deps.sessionOwners, sessionID, decision.principal)) {
+      return jsonError(c, 403, "principal_mismatch", PRINCIPAL_FOREIGN_SESSION_MESSAGE)
+    }
+    const result = await runAsPrincipal(decision.principal, () =>
+      documents.createDocumentVersion({
+        title: draft.title,
+        kind: draft.kind,
+        content: draft.content,
+        documentID: draft.documentID,
+        parentVersionID: draft.parentVersionID,
+        sessionID: draft.sessionID,
+        messageID: draft.messageID,
+      }),
+    )
     if (!result.ok) {
       if (result.code === "artifact_conflict") {
         // Same structured shape as the browser route: the agent can read the
@@ -195,6 +225,14 @@ export function registerArtifactDocumentsInternalRoute(
     if (!bearerMatches(c.req.header("authorization"), token)) {
       return jsonError(c, 401, "unauthorized", "Authentication required")
     }
+    const decision = readInternalPrincipal((name) => c.req.header(name), {
+      config,
+      token,
+      scope: INTERNAL_PRINCIPAL_SCOPES.artifacts,
+      accounts: deps.accounts,
+      now: deps.principalNow,
+    })
+    if (!decision.ok) return jsonError(c, decision.status, decision.code, decision.message)
 
     const documentID = c.req.param("documentID") ?? ""
     if (!isDocumentID(documentID)) {
@@ -210,7 +248,9 @@ export function registerArtifactDocumentsInternalRoute(
       requested = parsed
     }
 
-    const records = await documents.readDocumentVersions(documentID)
+    const records = await runAsPrincipal(decision.principal, () =>
+      documents.readDocumentVersions(documentID),
+    )
     const head = records[0] ?? null
     if (!head) return jsonError(c, 404, "document_unknown", UNKNOWN_DOCUMENT_MESSAGE)
     const selected = requested === undefined
@@ -218,8 +258,8 @@ export function registerArtifactDocumentsInternalRoute(
       : records.find((record) => record.version === requested) ?? null
     if (!selected) return jsonError(c, 404, "version_unknown", UNKNOWN_VERSION_MESSAGE)
 
-    const meta = await artifacts.get(selected.contentID)
-    const bytes = await artifacts.read(selected.contentID)
+    const meta = await runAsPrincipal(decision.principal, () => artifacts.get(selected.contentID))
+    const bytes = await runAsPrincipal(decision.principal, () => artifacts.read(selected.contentID))
     if (!meta || !bytes) {
       return jsonError(c, 404, "document_unknown", UNKNOWN_DOCUMENT_MESSAGE)
     }

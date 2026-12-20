@@ -10,6 +10,7 @@
     "./artifacts/document": "./src/artifacts/document.ts",
     "./artifacts/id": "./src/artifacts/id.ts",
     "./artifacts/mime": "./src/artifacts/mime.ts",
+    "./internal-principal": "./src/internal-principal.ts",
     "./stt-model": "./src/stt-model.ts"
   },
   "scripts": {

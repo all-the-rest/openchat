@@ -321,8 +321,8 @@ bootstrap_env() {
 # see the finished hans.json. Stop Hans first (the config is edited with Hans
 # stopped), check the current config, and only on drift run the idempotent seed
 # migration followed by `--check` again: an invalid value (a wildcard or foreign
-# trusted proxy) is refused before anything is written. The five MCP token
-# lines are read out of .env - never the whole file. Drain the seeder's exit
+# trusted proxy) is refused before anything is written. The MCP token and
+# principal-secret lines are read out of .env - never the whole file. Drain the seeder's exit
 # code so a drifted config fails the deploy loudly and prints no token.
 # The BFF account store is passed too when its volume exists: enabling the
 # header trust without a Hans user per account would lock users out, so a
@@ -342,6 +342,7 @@ GOOGLE_MCP_PORT=\$(sed -n 's/^GOOGLE_MCP_PORT=//p' $(shquote "$envfile")) \
 HANS_SSO_TRUSTED_PROXY=\$(sed -n 's/^HANS_SSO_TRUSTED_PROXY=//p' $(shquote "$envfile")) \
 HANS_BFF_IP=\$(sed -n 's/^HANS_BFF_IP=//p' $(shquote "$envfile")) \
 HANS_ALLOW_NETWORK=\$(sed -n 's/^HANS_ALLOW_NETWORK=//p' $(shquote "$envfile")) \
+HANS_MCP_PRINCIPAL_SECRET=\$(sed -n 's/^HANS_MCP_PRINCIPAL_SECRET=//p' $(shquote "$envfile")) \
 accounts=\$(docker volume inspect $(shquote "${PROJECT}_accounts") --format '{{.Mountpoint}}' 2>/dev/null || true); \
 if [ -n \"\$accounts\" ] && [ -f \"\$accounts/accounts.json\" ]; then set -- --accounts \"\$accounts/accounts.json\"; \
 elif [ -n \"\$HANS_SSO_TRUSTED_PROXY\" ]; then echo 'HANS_SSO_TRUSTED_PROXY is set but the BFF account store has no accounts.json to verify the Hans users against' >&2; exit 1; \

@@ -1,18 +1,18 @@
+import {
+  INTERNAL_PRINCIPAL_SCOPES,
+  internalPrincipalHeaders,
+  type InternalPrincipal,
+} from "@openchat/contracts/internal-principal"
 import { isArtifactId } from "@openchat/contracts/artifacts/id"
-import { isDocumentID, isVersionID } from "@openchat/contracts/artifacts/document"
-import type { DocumentKind } from "@openchat/contracts/artifacts/document"
-import { ARTIFACT_MAX_BYTES } from "@openchat/contracts"
-import type {
-  ArtifactDocumentWriteReceipt,
-  ArtifactInternalCreateRequest,
-  ArtifactWriteReceipt,
+import { isDocumentID, isVersionID, type DocumentKind } from "@openchat/contracts/artifacts/document"
+import {
+  ARTIFACT_MAX_BYTES,
+  type ArtifactDocumentWriteReceipt,
+  type ArtifactInternalCreateRequest,
+  type ArtifactWriteReceipt,
 } from "@openchat/contracts"
 
-/**
- * The one HTTP call the tool makes: `POST /internal/artifacts` on the BFF with
- * the shared bearer token. Fixed error mapping, no redirect and no upstream
- * text: the model gets a short instruction, never a paragraph from the BFF.
- */
+/** The BFF calls: fixed error mapping, no redirect, no upstream text. */
 
 export type FetchLike = (input: string, init: RequestInit) => Promise<Response>
 
@@ -21,8 +21,37 @@ export interface BffOptions {
   bffUrl: string
   /** `ARTIFACT_INTERNAL_TOKEN`, shared with the BFF. Never logged. */
   token: string
+  /** Verified end-user principal for this call (#97); absent in stdio mode. */
+  principal?: InternalPrincipal
   /** Injected for tests; defaults to `globalThis.fetch`. */
   fetch?: FetchLike
+}
+
+/** Route scope of this sidecar's principal envelope (must match the BFF). */
+export const ARTIFACT_PRINCIPAL_SCOPE = INTERNAL_PRINCIPAL_SCOPES.artifacts
+
+/** One request init for every BFF call: bearer auth plus, when verified, the
+ * signed principal envelope (#97). No redirect: the bearer never travels. */
+function requestInit(
+  options: BffOptions,
+  method: "GET" | "POST",
+  accept: string,
+  body?: unknown,
+): RequestInit {
+  return {
+    method,
+    redirect: "manual",
+    credentials: "omit",
+    headers: {
+      accept,
+      authorization: `Bearer ${options.token}`,
+      ...(body !== undefined ? { "content-type": "application/json" } : {}),
+      ...(options.principal
+        ? internalPrincipalHeaders(options.token, ARTIFACT_PRINCIPAL_SCOPE, options.principal)
+        : {}),
+    },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  }
 }
 
 export type PostResult =
@@ -105,15 +134,10 @@ export async function getDocument(
   const fetchImpl = options.fetch ?? globalThis.fetch
   let response: Response
   try {
-    response = await fetchImpl(readUrl(options.bffUrl, artifactID), {
-      method: "GET",
-      redirect: "manual",
-      credentials: "omit",
-      headers: {
-        accept: "text/html",
-        authorization: `Bearer ${options.token}`,
-      },
-    })
+    response = await fetchImpl(
+      readUrl(options.bffUrl, artifactID),
+      requestInit(options, "GET", "text/html"),
+    )
   } catch {
     return { ok: false, error: UNREACHABLE }
   }
@@ -140,19 +164,10 @@ export async function postDocument(
   const fetchImpl = options.fetch ?? globalThis.fetch
   let response: Response
   try {
-    response = await fetchImpl(writeUrl(options.bffUrl), {
-      method: "POST",
-      // Never follow a redirect: the write target is fixed, and a redirect
-      // would move the bearer token to wherever the answer points.
-      redirect: "manual",
-      credentials: "omit",
-      headers: {
-        "content-type": "application/json",
-        accept: "application/json",
-        authorization: `Bearer ${options.token}`,
-      },
-      body: JSON.stringify(body),
-    })
+    response = await fetchImpl(
+      writeUrl(options.bffUrl),
+      requestInit(options, "POST", "application/json", body),
+    )
   } catch {
     return { ok: false, error: UNREACHABLE }
   }
@@ -245,17 +260,10 @@ export async function postDocumentVersion(
   const fetchImpl = options.fetch ?? globalThis.fetch
   let response: Response
   try {
-    response = await fetchImpl(documentWriteUrl(options.bffUrl), {
-      method: "POST",
-      redirect: "manual",
-      credentials: "omit",
-      headers: {
-        "content-type": "application/json",
-        accept: "application/json",
-        authorization: `Bearer ${options.token}`,
-      },
-      body: JSON.stringify(body),
-    })
+    response = await fetchImpl(
+      documentWriteUrl(options.bffUrl),
+      requestInit(options, "POST", "application/json", body),
+    )
   } catch {
     return { ok: false, error: UNREACHABLE }
   }
@@ -345,15 +353,10 @@ export async function getDocumentVersion(
   const fetchImpl = options.fetch ?? globalThis.fetch
   let response: Response
   try {
-    response = await fetchImpl(documentReadUrl(options.bffUrl, documentID, version), {
-      method: "GET",
-      redirect: "manual",
-      credentials: "omit",
-      headers: {
-        accept: "application/json",
-        authorization: `Bearer ${options.token}`,
-      },
-    })
+    response = await fetchImpl(
+      documentReadUrl(options.bffUrl, documentID, version),
+      requestInit(options, "GET", "application/json"),
+    )
   } catch {
     return { ok: false, error: UNREACHABLE }
   }

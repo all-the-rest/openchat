@@ -249,6 +249,10 @@ services:
       # Hans authenticates to the sidecar with this bearer (its config
       # `auth`); the seed script writes the same value into hans.json.
       OPENCHAT_MCP_HTTP_TOKEN: ${ARTIFACT_MCP_TOKEN:?set 32+ random characters in .env}
+      # Hans signs each tools/call with this secret (#97); the sidecar verifies
+      # it and forwards the user. Must equal the seeded `principalSecret`.
+      HANS_MCP_PRINCIPAL_SECRET: ${HANS_MCP_PRINCIPAL_SECRET:?set 32+ random characters in .env}
+      HANS_MCP_SERVER_NAME: openchat-artifacts
     depends_on:
       bff:
         condition: service_healthy
@@ -296,6 +300,8 @@ services:
       OPENCHAT_BFF_URL: http://bff:8787
       MEMORY_INTERNAL_TOKEN: ${MEMORY_INTERNAL_TOKEN:?set 32+ random characters in .env}
       OPENCHAT_MCP_HTTP_TOKEN: ${MEMORY_MCP_TOKEN:?set 32+ random characters in .env}
+      HANS_MCP_PRINCIPAL_SECRET: ${HANS_MCP_PRINCIPAL_SECRET:?set 32+ random characters in .env}
+      HANS_MCP_SERVER_NAME: openchat-memory
     depends_on:
       bff:
         condition: service_healthy
@@ -353,6 +359,8 @@ services:
       # Hans authenticates to the sidecar with this bearer (its config
       # `auth`); the seed script writes the same value into hans.json.
       OPENCHAT_MCP_HTTP_TOKEN: ${DOCUMENTS_MCP_TOKEN:?set 32+ random characters in .env}
+      HANS_MCP_PRINCIPAL_SECRET: ${HANS_MCP_PRINCIPAL_SECRET:?set 32+ random characters in .env}
+      HANS_MCP_SERVER_NAME: openchat-documents
     depends_on:
       bff:
         condition: service_healthy

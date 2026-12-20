@@ -16,7 +16,8 @@
 #                                      clear from .env afterwards per runbook)
 #   new -> ARTIFACT_INTERNAL_TOKEN, MEMORY_INTERNAL_TOKEN, DOCUMENTS_TOKEN,
 #           DOCUMENTS_INTERNAL_TOKEN, ARTIFACT_MCP_TOKEN, MEMORY_MCP_TOKEN,
-#           DOCUMENTS_MCP_TOKEN, GMAIL_MCP_TOKEN, CALENDAR_MCP_TOKEN
+#           DOCUMENTS_MCP_TOKEN, GMAIL_MCP_TOKEN, CALENDAR_MCP_TOKEN,
+#           HANS_MCP_PRINCIPAL_SECRET
 #                                      `openssl rand -hex 32`
 #   fixed -> origins, HANS_USERNAME, STT_THREADS/STT_CPUS
 #   input -> OPENCHAT_ADMIN_EXTERNAL_ID   --admin-external-id (owner's uid)
@@ -151,8 +152,9 @@ main() {
     note "env:   OPENCHAT_PASSWORD, HANS_ADMIN_PASSWORD, HANS_PASSWORD,"
     note "env:   ARTIFACT_INTERNAL_TOKEN, MEMORY_INTERNAL_TOKEN, DOCUMENTS_TOKEN,"
     note "env:   DOCUMENTS_INTERNAL_TOKEN, ARTIFACT_MCP_TOKEN, MEMORY_MCP_TOKEN,"
-    note "env:   DOCUMENTS_MCP_TOKEN, GMAIL_MCP_TOKEN, CALENDAR_MCP_TOKEN"
-    note "env: an older file may lack GMAIL_MCP_TOKEN/CALENDAR_MCP_TOKEN: add them"
+    note "env:   DOCUMENTS_MCP_TOKEN, GMAIL_MCP_TOKEN, CALENDAR_MCP_TOKEN,"
+    note "env:   HANS_MCP_PRINCIPAL_SECRET"
+    note "env: an older file may lack GMAIL_MCP_TOKEN/CALENDAR_MCP_TOKEN/HANS_MCP_PRINCIPAL_SECRET: add them"
     note "env: by hand, then re-seed hans.json once (docs/implementation/38-hans-deployment.md)"
     note "env: an older file also lacks the AUTH_IDENTITY_HEADER /"
     note "env: AUTH_HEADER_TRUSTED_PROXY / AUTHENTIK_END_SESSION_URL /"
@@ -230,6 +232,9 @@ main() {
     printf 'DOCUMENTS_MCP_TOKEN=%s\n' "$(openssl rand -hex 32)"
     printf 'GMAIL_MCP_TOKEN=%s\n' "$(openssl rand -hex 32)"
     printf 'CALENDAR_MCP_TOKEN=%s\n' "$(openssl rand -hex 32)"
+    # Hans signs each MCP tools/call with this (#97); the three sidecars verify
+    # it and forward the user principal to the BFF. Never the same as a token.
+    printf 'HANS_MCP_PRINCIPAL_SECRET=%s\n' "$(openssl rand -hex 32)"
     printf 'STT_URL=\n'
     printf 'STT_API_KEY=\n'
     # Owner re-measures nproc/MemAvailable before first up (runbook step 0);
@@ -253,7 +258,7 @@ main() {
   note "env:       DOCUMENTS_TOKEN DOCUMENTS_INTERNAL_TOKEN HANS_ADMIN_PASSWORD"
   note "env:       HANS_USERNAME HANS_PASSWORD HANS_MODEL HANS_IMAGE"
   note "env:       ARTIFACT_MCP_TOKEN MEMORY_MCP_TOKEN DOCUMENTS_MCP_TOKEN"
-  note "env:       GMAIL_MCP_TOKEN CALENDAR_MCP_TOKEN"
+  note "env:       GMAIL_MCP_TOKEN CALENDAR_MCP_TOKEN HANS_MCP_PRINCIPAL_SECRET"
   note "env:       STT_URL STT_API_KEY STT_THREADS STT_CPUS"
 }
 

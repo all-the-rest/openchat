@@ -1,4 +1,5 @@
 import type { MemoryOp } from "@openchat/contracts"
+import { checkInternalPrincipal } from "@openchat/contracts/internal-principal"
 import { describe, expect, it } from "vitest"
 import { memoryUrl, postOp, statusError } from "../src/bff"
 import type { FetchLike } from "../src/bff"
@@ -47,6 +48,27 @@ describe("bff postOp request shape", () => {
       authorization: `Bearer ${TOKEN}`,
     })
     expect(init.body).toBe(JSON.stringify(OP))
+  })
+
+  it("adds the signed principal envelope for the memory scope", async () => {
+    const { fetch, calls } = client(new Response("{}", { status: 200 }))
+    await postOp({ ...options(fetch), principal: { user: "u_alice", session: "ses_1" } }, OP)
+    const headers = new Headers((calls[0] as [string, RequestInit])[1].headers)
+    expect(
+      checkInternalPrincipal({
+        secret: TOKEN,
+        scope: "memory",
+        header: (name) => headers.get(name) ?? undefined,
+      }),
+    ).toEqual({ ok: true, principal: { user: "u_alice", session: "ses_1" } })
+    // Another scope refuses the same headers.
+    expect(
+      checkInternalPrincipal({
+        secret: TOKEN,
+        scope: "artifacts",
+        header: (name) => headers.get(name) ?? undefined,
+      }),
+    ).toEqual({ ok: false, reason: "forged" })
   })
 
   it("accepts a 201 as a success and returns compact JSON", async () => {

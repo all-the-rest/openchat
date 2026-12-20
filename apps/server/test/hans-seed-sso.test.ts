@@ -37,9 +37,11 @@ function writeConfig(config: unknown): string {
 }
 
 function seed(args: string[], env: Record<string, string> = {}) {
+  const base = { ...process.env }
+  delete base.HANS_MCP_PRINCIPAL_SECRET
   return spawnSync("python3", [SEED, ...args], {
     encoding: "utf8",
-    env: { ...process.env, ...TOKENS, ...env },
+    env: { ...base, ...TOKENS, ...env },
   })
 }
 
@@ -94,7 +96,12 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed SSO check", { timeout: 60_000 }
 
   it("accepts only the BFF's host address as trusted proxy, in both modes", () => {
     const file = writeConfig({ users: [{ username: "admin", role: "admin" }] })
-    const env = { HANS_SSO_TRUSTED_PROXY: "172.31.0.3/32", HANS_BFF_IP: "172.31.0.3" }
+    const principal = `principal-${"p".repeat(40)}`
+    const env = {
+      HANS_SSO_TRUSTED_PROXY: "172.31.0.3/32",
+      HANS_BFF_IP: "172.31.0.3",
+      HANS_MCP_PRINCIPAL_SECRET: principal,
+    }
 
     const seeded = seed(["--config", file], env)
     expect(seeded.status, seeded.stderr).toBe(0)
@@ -103,7 +110,11 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed SSO check", { timeout: 60_000 }
     expect(seed(["--config", file, "--check"], env).status).toBe(0)
 
     // A bare IP is a host too, and the override moves the expected address.
-    const moved = { HANS_SSO_TRUSTED_PROXY: "172.31.0.9", HANS_BFF_IP: "172.31.0.9" }
+    const moved = {
+      HANS_SSO_TRUSTED_PROXY: "172.31.0.9",
+      HANS_BFF_IP: "172.31.0.9",
+      HANS_MCP_PRINCIPAL_SECRET: principal,
+    }
     expect(seed(["--config", file], moved).status).toBe(0)
     expect(seed(["--config", file, "--check"], moved).status).toBe(0)
 

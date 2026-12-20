@@ -36,6 +36,27 @@ describe("documents tool env", () => {
     )
   })
 
+  it("reads the Hans principal verifier only as a pair", () => {
+    const secret = `principal-${"p".repeat(40)}`
+    expect(
+      loadToolEnv({
+        source: {
+          DOCUMENTS_INTERNAL_TOKEN: BASE.DOCUMENTS_INTERNAL_TOKEN,
+          HANS_MCP_PRINCIPAL_SECRET: secret,
+          HANS_MCP_SERVER_NAME: "openchat-documents",
+        },
+      }),
+    ).toMatchObject({ principal: { secret, server: "openchat-documents" } })
+    expect(() =>
+      loadToolEnv({
+        source: {
+          DOCUMENTS_INTERNAL_TOKEN: BASE.DOCUMENTS_INTERNAL_TOKEN,
+          HANS_MCP_SERVER_NAME: "openchat-documents",
+        },
+      }),
+    ).toThrow(/must be set together/)
+  })
+
   it("refuses a missing or short token and a malformed BFF URL", () => {
     expect(() => loadToolEnv({ source: {} })).toThrow("DOCUMENTS_INTERNAL_TOKEN")
     expect(() => loadToolEnv({ source: { DOCUMENTS_INTERNAL_TOKEN: "   " } })).toThrow(

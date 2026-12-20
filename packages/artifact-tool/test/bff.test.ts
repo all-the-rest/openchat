@@ -1,3 +1,4 @@
+import { checkInternalPrincipal } from "@openchat/contracts/internal-principal"
 import { describe, expect, it } from "vitest"
 import { getDocument, readUrl, writeUrl } from "../src/bff"
 import type { FetchLike } from "../src/bff"
@@ -53,6 +54,23 @@ describe("bff getDocument", () => {
       credentials: "omit",
       headers: { accept: "text/html", authorization: `Bearer ${TOKEN}` },
     })
+  })
+
+  it("adds the signed principal envelope for the artifacts scope", async () => {
+    let init: RequestInit | undefined
+    const fetch: FetchLike = async (_input, request) => {
+      init = request
+      return new Response("ok", { status: 200 })
+    }
+    await getDocument({ ...options(fetch), principal: { user: "u_alice", session: "ses_1" } }, ID)
+    const headers = new Headers(init?.headers)
+    expect(
+      checkInternalPrincipal({
+        secret: TOKEN,
+        scope: "artifacts",
+        header: (name) => headers.get(name) ?? undefined,
+      }),
+    ).toEqual({ ok: true, principal: { user: "u_alice", session: "ses_1" } })
   })
 
   it("rejects a malformed id before any request", async () => {

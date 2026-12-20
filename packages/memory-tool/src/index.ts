@@ -19,8 +19,11 @@ function compactText(result: MemoryOpResult): string {
 }
 
 function call(deps: ToolDeps): ToolCall {
-  return async (name, args) => {
-    const result = await callMemoryTool(name, args, deps)
+  return async (name, args, principal) => {
+    // The verified principal rides on this one request only; it is never
+    // stored in the process-wide deps.
+    const scoped = principal ? { ...deps, principal } : deps
+    const result = await callMemoryTool(name, args, scoped)
     if (!result.ok) return { text: result.error, isError: true }
     return { text: compactText(result.result), isError: false }
   }
@@ -42,6 +45,7 @@ export async function main(): Promise<void> {
     }
     await serveMcpHttp(call({ bffUrl: env.bffUrl, token: env.token }), httpPort, {
       token: httpToken,
+      ...(env.principal ? { principal: env.principal } : {}),
     })
     return
   }

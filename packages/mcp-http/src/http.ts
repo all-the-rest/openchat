@@ -1,5 +1,9 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http"
 import { createHash, timingSafeEqual } from "node:crypto"
+import { verifyHansPrincipal } from "./principal"
+import type { HansPrincipalOptions, McpPrincipal } from "./principal"
+
+export * from "./principal"
 
 /**
  * Shared stateless MCP HTTP transport for the artifact/memory/documents
@@ -34,10 +38,24 @@ export interface McpHttpOptions {
    * Must be an absolute path without a query, fragment or trailing slash.
    */
   path?: string
+  /**
+   * Hans' signed per-call principal (#97). Set from HANS_MCP_PRINCIPAL_SECRET +
+   * HANS_MCP_SERVER_NAME: every tools/call must then carry a valid assertion
+   * and the verified principal is handed to the RPC handler. Absent keeps the
+   * legacy behaviour for stdio and single-user deployments.
+   */
+  principal?: HansPrincipalOptions
 }
 
-/** One tool's pure JSON-RPC handler: a parsed message + its call fn → response. */
-export type McpRpcHandler<Call> = (message: unknown, call: Call) => Promise<unknown>
+/**
+ * One tool's pure JSON-RPC handler: a parsed message, its call fn and, when
+ * the transport verified Hans' assertion, the end-user principal.
+ */
+export type McpRpcHandler<Call> = (
+  message: unknown,
+  call: Call,
+  principal?: McpPrincipal,
+) => Promise<unknown>
 
 /** Node request listener for one MCP path (plus `/healthz`). */
 export type McpRequestHandler = (request: IncomingMessage, response: ServerResponse) => void
@@ -114,6 +132,28 @@ async function readBody(request: IncomingMessage): Promise<string> {
   return Buffer.concat(chunks).toString("utf8")
 }
 
+function rpcRecord(message: unknown): Record<string, unknown> | undefined {
+  return typeof message === "object" && message !== null && !Array.isArray(message)
+    ? (message as Record<string, unknown>)
+    : undefined
+}
+
+function isToolsCall(message: unknown): boolean {
+  return rpcRecord(message)?.method === "tools/call"
+}
+
+/** The tool name of a tools/call; empty when the request is malformed. */
+function toolName(message: unknown): string {
+  const params = rpcRecord(rpcRecord(message)?.params)
+  return typeof params?.name === "string" ? params.name : ""
+}
+
+/** Echo the JSON-RPC id (never a non-scalar) so the client can match the error. */
+function messageId(message: unknown): string | number | null {
+  const id = rpcRecord(message)?.id
+  return typeof id === "string" || typeof id === "number" ? id : null
+}
+
 /**
  * One request listener for one MCP path: `/healthz`, bearer check, bounded
  * JSON body, `handleRpc`, `202` for notifications. Unknown paths answer 404
@@ -157,7 +197,30 @@ export function createMcpRequestHandler<Call>(
         })
         return
       }
-      const result = await handleRpc(parsed, call)
+      // tools/call is the only data-bearing method: Hans signs it per call.
+      // Without a configured verifier the legacy path stays unchanged; with
+      // one, a missing, stale or forged assertion is a JSON-RPC error and the
+      // handler is never reached.
+      let principal: McpPrincipal | undefined
+      if (options.principal !== undefined && isToolsCall(parsed)) {
+        const verified = verifyHansPrincipal(options.principal, {
+          tool: toolName(parsed),
+          header: (name) => {
+            const value = request.headers[name]
+            return Array.isArray(value) ? value[0] : value
+          },
+        })
+        if (!verified.ok) {
+          sendJson(response, 200, {
+            jsonrpc: "2.0",
+            id: messageId(parsed),
+            error: { code: -32001, message: "unauthorized principal" },
+          })
+          return
+        }
+        principal = verified.principal
+      }
+      const result = await handleRpc(parsed, call, principal)
       if (result === null) {
         response.writeHead(202)
         response.end()

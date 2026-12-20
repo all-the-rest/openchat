@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 import { createInterface } from "node:readline"
 import type { Readable, Writable } from "node:stream"
+import type { McpPrincipal } from "@openchat/mcp-http"
 import {
   DOCUMENTS_CONVERT_TOOL,
   DOCUMENTS_FILL_TOOL,
@@ -48,8 +49,15 @@ export interface ToolCallResult {
   isError: boolean
 }
 
-/** The caller receives the tool name and arguments and returns compact text. */
-export type ToolCall = (name: string, args: unknown) => Promise<ToolCallResult>
+/**
+ * The caller receives the tool name, arguments and (when the HTTP transport
+ * verified Hans' signed assertion) the end-user principal.
+ */
+export type ToolCall = (
+  name: string,
+  args: unknown,
+  principal?: McpPrincipal,
+) => Promise<ToolCallResult>
 
 export type JsonRpcId = string | number | null
 
@@ -95,7 +103,11 @@ function toolContent(result: ToolCallResult): unknown {
 }
 
 /** One JSON-RPC message in, one answer or `null` out. Pure and offline-testable. */
-export async function handleRpc(message: unknown, call: ToolCall): Promise<JsonRpcResponse | null> {
+export async function handleRpc(
+  message: unknown,
+  call: ToolCall,
+  principal?: McpPrincipal,
+): Promise<JsonRpcResponse | null> {
   if (!isRecord(message)) return failure(null, -32700, "Parse error")
 
   const rawId = message.id
@@ -125,7 +137,11 @@ export async function handleRpc(message: unknown, call: ToolCall): Promise<JsonR
       const name = typeof params.name === "string" ? params.name : ""
       if (!TOOL_NAMES.has(name)) return failure(id, -32602, "Unknown tool")
       try {
-        const result = await call(name, isRecord(params.arguments) ? params.arguments : {})
+        const result = await call(
+          name,
+          isRecord(params.arguments) ? params.arguments : {},
+          principal,
+        )
         return { jsonrpc: "2.0", id, result: toolContent(result) }
       } catch {
         return {

@@ -4,6 +4,8 @@
  * answer 401 otherwise.
  */
 
+import { hansPrincipalFromEnv } from "@openchat/mcp-http"
+
 const DEFAULT_BFF_URL = "http://127.0.0.1:8787"
 
 export interface ToolEnv {
@@ -11,6 +13,8 @@ export interface ToolEnv {
   bffUrl: string
   /** Shared bearer token for `POST /internal/artifacts`. Never logged. */
   token: string
+  /** Hans assertion verifier (#97); absent in stdio and single-user mode. */
+  principal?: { secret: string; server: string }
 }
 
 export interface LoadToolEnvOptions {
@@ -57,5 +61,6 @@ export function loadToolEnv(options: LoadToolEnvOptions = {}): ToolEnv {
         "it is the same token the BFF reads",
     )
   }
-  return { bffUrl, token }
+  const principal = hansPrincipalFromEnv(source)
+  return { bffUrl, token, ...(principal ? { principal } : {}) }
 }

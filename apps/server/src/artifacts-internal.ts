@@ -3,7 +3,10 @@ import { statfs } from "node:fs/promises"
 import type { Hono } from "hono"
 import type { ArtifactWriteReceipt } from "@openchat/contracts"
 import { isArtifactId } from "@openchat/contracts/artifacts/id"
+import { INTERNAL_PRINCIPAL_SCOPES } from "@openchat/contracts/internal-principal"
 import type { AppEnv } from "./app"
+import { readInternalPrincipal, runAsPrincipal } from "./internal-principal"
+import type { PrincipalAccounts } from "./internal-principal"
 import { ARTIFACT_CREATE_LIMIT, ARTIFACT_CREATE_WINDOW_MS, artifactsAvailable } from "./artifacts"
 import { ArtifactStore } from "./artifacts-store"
 import type { EnvConfig } from "./env"
@@ -80,6 +83,12 @@ export async function artifactStorageFull(
 
 export interface ArtifactInternalRouteDeps {
   config: EnvConfig
+  /** Owner-scoped store proxy; the principal context selects the directory. */
+  store?: ArtifactStore
+  /** Account lookup for an asserted principal. */
+  accounts?: PrincipalAccounts
+  /** Injected clock for the principal's timestamp window. */
+  principalNow?: () => number
   /** Injected clock for `createdAt`; tests advance it. */
   now?: () => number
   /** Injected throttle; by default its own 20/min budget. */
@@ -120,7 +129,7 @@ export function registerArtifactInternalRoute(
   deps: ArtifactInternalRouteDeps,
 ): void {
   const { config } = deps
-  const store = new ArtifactStore({ dir: config.ARTIFACTS_DIR, now: deps.now })
+  const store = deps.store ?? new ArtifactStore({ dir: config.ARTIFACTS_DIR, now: deps.now })
   const statfsFn = deps.statfs ?? statfs
   const fullThreshold = deps.fullThreshold ?? ARTIFACT_FULL_THRESHOLD
   const throttle =
@@ -141,6 +150,14 @@ export function registerArtifactInternalRoute(
     if (!bearerMatches(c.req.header("authorization"), token)) {
       return jsonError(c, 401, "unauthorized", "Authentication required")
     }
+    const decision = readInternalPrincipal((name) => c.req.header(name), {
+      config,
+      token,
+      scope: INTERNAL_PRINCIPAL_SCOPES.artifacts,
+      accounts: deps.accounts,
+      now: deps.principalNow,
+    })
+    if (!decision.ok) return jsonError(c, decision.status, decision.code, decision.message)
     if (!hasJsonContentType(c.req.header("content-type"))) {
       return jsonError(c, 415, "unsupported_media_type", "Content-Type must be application/json")
     }
@@ -172,9 +189,11 @@ export function registerArtifactInternalRoute(
     if (await artifactStorageFull(config.ARTIFACTS_DIR, statfsFn, fullThreshold)) {
       return jsonError(c, 507, "artifacts_full", FULL_MESSAGE)
     }
-    const result = hasData
-      ? await store.createMedia({ title: draft.title, data: draft.data })
-      : await store.create({ title: draft.title, html: draft.html })
+    const result = await runAsPrincipal(decision.principal, () =>
+      hasData
+        ? store.createMedia({ title: draft.title, data: draft.data })
+        : store.create({ title: draft.title, html: draft.html }),
+    )
     if (!result.ok) return jsonError(c, 400, "artifacts_invalid", result.reason)
 
     // Only an accepted write consumes the budget.
@@ -200,12 +219,20 @@ export function registerArtifactInternalRoute(
     if (!bearerMatches(c.req.header("authorization"), token)) {
       return jsonError(c, 401, "unauthorized", "Authentication required")
     }
+    const decision = readInternalPrincipal((name) => c.req.header(name), {
+      config,
+      token,
+      scope: INTERNAL_PRINCIPAL_SCOPES.artifacts,
+      accounts: deps.accounts,
+      now: deps.principalNow,
+    })
+    if (!decision.ok) return jsonError(c, decision.status, decision.code, decision.message)
 
     const id = c.req.param("id") ?? ""
     if (!isArtifactId(id)) {
       return jsonError(c, 404, "artifacts_unknown", UNKNOWN_MESSAGE)
     }
-    const bytes = await store.read(id)
+    const bytes = await runAsPrincipal(decision.principal, () => store.read(id))
     if (!bytes) return jsonError(c, 404, "artifacts_unknown", UNKNOWN_MESSAGE)
 
     c.header("Content-Type", "text/html; charset=utf-8")

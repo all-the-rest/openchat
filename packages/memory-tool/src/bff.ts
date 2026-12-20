@@ -1,4 +1,9 @@
 import type { MemoryOp, MemoryOpResult } from "@openchat/contracts"
+import {
+  INTERNAL_PRINCIPAL_SCOPES,
+  internalPrincipalHeaders,
+  type InternalPrincipal,
+} from "@openchat/contracts/internal-principal"
 
 /**
  * The one HTTP call the tool makes: `POST /internal/memory` on the BFF with the
@@ -15,9 +20,17 @@ export interface BffOptions {
   bffUrl: string
   /** `MEMORY_INTERNAL_TOKEN`, shared with the BFF. Never logged. */
   token: string
+  /**
+   * Verified end-user principal for this call (#97). Absent in stdio and
+   * single-user mode; the BFF then keeps the legacy owner behaviour.
+   */
+  principal?: InternalPrincipal
   /** Injected for tests; defaults to `globalThis.fetch`. */
   fetch?: FetchLike
 }
+
+/** Route scope of this sidecar's principal envelope (must match the BFF). */
+export const MEMORY_PRINCIPAL_SCOPE = INTERNAL_PRINCIPAL_SCOPES.memory
 
 export type PostResult =
   | { ok: true; result: MemoryOpResult }
@@ -79,6 +92,9 @@ export async function postOp(options: BffOptions, op: MemoryOp): Promise<PostRes
         "content-type": "application/json",
         accept: "application/json",
         authorization: `Bearer ${options.token}`,
+        ...(options.principal
+          ? internalPrincipalHeaders(options.token, MEMORY_PRINCIPAL_SCOPE, options.principal)
+          : {}),
       },
       body: JSON.stringify(op),
     })

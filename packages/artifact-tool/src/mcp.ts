@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs"
 import { createInterface } from "node:readline"
 import type { Readable, Writable } from "node:stream"
+import type { McpPrincipal } from "@openchat/mcp-http"
 
 /**
  * The MCP surface: one stdio server next to OpenCode. It speaks the stdio
@@ -54,7 +55,11 @@ export interface ToolCallResult {
 }
 
 /** `name` is supplied by `tools/call`; handlers that serve one tool ignore it. */
-export type ToolHandler = (args: unknown, name?: string) => Promise<ToolCallResult>
+export type ToolHandler = (
+  args: unknown,
+  name?: string,
+  principal?: McpPrincipal,
+) => Promise<ToolCallResult>
 
 export type JsonRpcId = string | number | null
 
@@ -206,6 +211,7 @@ function toolContent(result: ToolCallResult): unknown {
 export async function handleRpc(
   message: unknown,
   call: ToolHandler,
+  principal?: McpPrincipal,
 ): Promise<JsonRpcResponse | null> {
   if (!isRecord(message)) return failure(null, -32700, "Parse error")
 
@@ -246,7 +252,11 @@ export async function handleRpc(
         return failure(id, -32602, "Unknown tool")
       }
       try {
-        const result = await call(isRecord(params.arguments) ? params.arguments : {}, name)
+        const result = await call(
+          isRecord(params.arguments) ? params.arguments : {},
+          name,
+          principal,
+        )
         return { jsonrpc: "2.0", id, result: toolContent(result) }
       } catch {
         return {

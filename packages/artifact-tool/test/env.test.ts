@@ -21,6 +21,22 @@ describe("tool environment", () => {
     expect(env.bffUrl).toBe("https://chat.example.com/bff")
   })
 
+  it("reads the Hans principal verifier only as a pair", () => {
+    const secret = `principal-${"p".repeat(40)}`
+    expect(
+      loadToolEnv({
+        source: {
+          ARTIFACT_INTERNAL_TOKEN: TOKEN,
+          HANS_MCP_PRINCIPAL_SECRET: secret,
+          HANS_MCP_SERVER_NAME: "openchat-artifacts",
+        },
+      }),
+    ).toMatchObject({ principal: { secret, server: "openchat-artifacts" } })
+    expect(() =>
+      loadToolEnv({ source: { ARTIFACT_INTERNAL_TOKEN: TOKEN, HANS_MCP_PRINCIPAL_SECRET: secret } }),
+    ).toThrow(/must be set together/)
+  })
+
   it("refuses a missing token and names the variable only", () => {
     expect(() => loadToolEnv({ source: {} })).toThrow(/ARTIFACT_INTERNAL_TOKEN must be set/)
     expect(() => loadToolEnv({ source: { ARTIFACT_INTERNAL_TOKEN: "   " } })).toThrow(

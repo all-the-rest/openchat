@@ -37,6 +37,7 @@ function seed(args: string[], env: Record<string, string> = {}) {
   // Keep this suite about limits: an ambient SSO proxy would add unrelated drift.
   const base = { ...process.env }
   delete base.HANS_SSO_TRUSTED_PROXY
+  delete base.HANS_MCP_PRINCIPAL_SECRET
   return spawnSync("python3", [SEED, ...args], {
     encoding: "utf8",
     env: { ...base, ...TOKENS, ...env },
@@ -99,7 +100,10 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed login limit", { timeout: 60_000
   })
 
   it("does not raise the Basic-auth budget when trusted-header SSO is active", () => {
-    const env = { HANS_SSO_TRUSTED_PROXY: "172.31.0.3/32" }
+    const env = {
+      HANS_SSO_TRUSTED_PROXY: "172.31.0.3/32",
+      HANS_MCP_PRINCIPAL_SECRET: `principal-${"p".repeat(40)}`,
+    }
     for (const limits of [{ loginPerMinute: 10 }, {}]) {
       const file = writeConfig({
         limits,

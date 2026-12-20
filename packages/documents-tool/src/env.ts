@@ -9,6 +9,8 @@
  * only forwards names and placeholder values (issue #107).
  */
 
+import { hansPrincipalFromEnv } from "@openchat/mcp-http"
+
 const DEFAULT_BFF_URL = "http://127.0.0.1:8787"
 export const MIN_DOCUMENTS_INTERNAL_TOKEN_LENGTH = 32
 
@@ -17,6 +19,8 @@ export interface ToolEnv {
   bffUrl: string
   /** Shared bearer token for `POST /internal/documents`. Never logged. */
   token: string
+  /** Hans assertion verifier (#97); absent in stdio and single-user mode. */
+  principal?: { secret: string; server: string }
 }
 
 export interface LoadToolEnvOptions {
@@ -68,5 +72,6 @@ export function loadToolEnv(options: LoadToolEnvOptions = {}): ToolEnv {
       `DOCUMENTS_INTERNAL_TOKEN must be at least ${MIN_DOCUMENTS_INTERNAL_TOKEN_LENGTH} characters`,
     )
   }
-  return { bffUrl, token }
+  const principal = hansPrincipalFromEnv(source)
+  return { bffUrl, token, ...(principal ? { principal } : {}) }
 }

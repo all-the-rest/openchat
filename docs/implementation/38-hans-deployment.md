@@ -162,9 +162,9 @@ one.
 | --- | --- | --- | --- |
 | Sandboxed agent shell (Hans) | shell commands as the per-user UID, including `python3`/`markitdown` from the derived image; workspace + `/tmp`; no network by default | another user's tree, the host, or the sidecars; unsandboxed execution | Hans `sandbox` config, `HANS_SANDBOX_RUNTIME=landlock` (compose), `hans sandbox probe` (runbook step 3) |
 | Hans supervisor / MCP client | outbound HTTP to the URL sidecars with their bearer tokens | any stdio MCP server; executing tool code in its own process | `hans.json` seeded URL-only (`deploy/hans/seed-hans-mcp.py`), `apps/server/test/hans-seed-config.test.ts` |
-| Artifact MCP sidecar | `POST /internal/artifacts*` (artifact and document cards) on the BFF with `ARTIFACT_INTERNAL_TOKEN` | the memory/documents routes, the documents service, workspace files | `artifacts-internal.test.ts`, `artifacts-documents-internal.test.ts`, `internal-token-scope.test.ts` |
-| Memory MCP sidecar | `POST /internal/memory` with `MEMORY_INTERNAL_TOKEN` | the artifact/documents routes | `memory-route.test.ts`, `internal-token-scope.test.ts` |
-| Documents MCP sidecar | `POST /internal/documents` with `DOCUMENTS_INTERNAL_TOKEN` | the artifact/memory routes, `DOCUMENTS_TOKEN`, workspace bytes | `documents-internal.test.ts`, `internal-token-scope.test.ts` |
+| Artifact MCP sidecar | `POST /internal/artifacts*` (artifact and document cards) on the BFF with `ARTIFACT_INTERNAL_TOKEN`, scoped to the Hans-verified principal's store and sessions | the memory/documents routes, the documents service, workspace files, another user's store | `artifacts-internal.test.ts`, `artifacts-documents-internal.test.ts`, `internal-token-scope.test.ts`, `internal-principal-isolation.test.ts` |
+| Memory MCP sidecar | `POST /internal/memory` with `MEMORY_INTERNAL_TOKEN`, scoped to the principal's memory store | the artifact/documents routes, another user's memory | `memory-route.test.ts`, `internal-token-scope.test.ts`, `internal-principal-isolation.test.ts` |
+| Documents MCP sidecar | `POST /internal/documents` with `DOCUMENTS_INTERNAL_TOKEN`, scoped to the principal's store and its own chat folder | the artifact/memory routes, `DOCUMENTS_TOKEN`, workspace bytes, another user's chat folder | `documents-internal.test.ts`, `internal-token-scope.test.ts`, `internal-principal-isolation.test.ts` |
 | Headless documents service | fill/convert work for the BFF, on `backend` (a bridge shared with Hans and the BFF) | serving a caller without `DOCUMENTS_TOKEN`: any `backend` peer can reach the port, but only the BFF holds the token | `compose.yaml` (`documents`, `DOCUMENTS_TOKEN`), `packages/python-tool/test/env-documents.test.ts`, `remote-compose-merge.test.ts` |
 | Google service | HTTPS to Google on `google-egress`; Gmail/Calendar MCP paths with per-path bearers | any other network or peer | `compose.hans.yaml` (`google-service`), `hans-compose.test.ts` |
 | Derived-image Python | only inside the sandboxed-shell row above | MCP registration, unsandboxed execution, network | `apps/server/test/hans-image.test.ts`, `hans-seed-config.test.ts` |
@@ -174,6 +174,49 @@ Cross-route token denial is pinned with four equal-length, distinct secrets in
 documents MCP tokens are refused on each other's routes, and the documents
 service token opens none of the three MCP routes. The documents MCP token's
 own-route acceptance lives in `documents-internal.test.ts`.
+
+### The principal chain: Hans → sidecar → BFF (#97)
+
+The bearer token says *which sidecar* is calling; it says nothing about *which
+user* the tool call runs for. Two signed hops carry that, and neither trusts a
+bare header:
+
+1. **Hans → sidecar.** For an HTTP `tools/call`, Hans sends
+   `x-hans-user`, optional `x-hans-session`, `x-hans-assertion-ts` and
+   `x-hans-assertion`: HMAC-SHA256 (hex) over
+   `hans-mcp-principal-v1\n<ts>\n<server>\n<tool>\n<user>\n<session>` with the
+   server's `principalSecret` (`HANS_MCP_PRINCIPAL_SECRET` in the sidecar,
+   `HANS_MCP_SERVER_NAME` for the server name). `packages/mcp-http/src/principal.ts`
+   verifies it for `tools/call` only; a missing, stale or forged assertion is
+   refused with JSON-RPC error `-32001` before any tool code runs.
+2. **Sidecar → BFF.** After verifying, the sidecar re-signs the *verified*
+   user/session with its existing internal token and sends
+   `x-openchat-principal`, `x-openchat-principal-session`,
+   `x-openchat-principal-ts` and `x-openchat-principal-assertion`: HMAC-SHA256
+   over `openchat-internal-principal-v1\n<ts>\n<scope>\n<user>\n<session>`
+   (`@openchat/contracts/internal-principal`, node-only subpath). The scope is
+   pinned per route (`memory`, `artifacts`, `documents`), so an assertion
+   minted for one surface cannot be replayed on another, and the ±60 s
+   timestamp window bounds replay.
+
+The BFF (`apps/server/src/internal-principal.ts`) checks that second envelope,
+refuses an unknown or disabled account, and runs the store work inside
+`runWithHansUser(principal)` so `createOwnedStore` selects *that account's*
+directory (`owners/<hash>`) instead of the owner's legacy one. A named session
+must also belong to the principal (`SessionOwners`): the memory route has no
+session, the artifact-document write checks the body's `sessionID`, and the
+documents route checks the session id inside `templatePath`. Without
+`HANS_SSO_HEADER` the deployment is single-owner: the envelope is still
+verified if present (a forged one is refused), but no principal is applied, so
+the legacy owner path and directories are unchanged.
+
+Pinned by `packages/contracts/src/internal-principal.test.ts`,
+`packages/mcp-http/test/principal.test.ts`,
+`apps/server/test/internal-principal-auth.test.ts` (missing/forged/stale/
+foreign-scope/unknown/disabled refused, wrong bearer first),
+`apps/server/test/internal-principal-isolation.test.ts` (A's write lands in A's
+store and is unreadable to B; a foreign session is refused) and
+`apps/server/test/hans-seed-principal.test.ts` (the seeded `principalSecret`).
 
 ## Prerequisites (owner to confirm on the host)
 
@@ -222,6 +265,13 @@ Compose refuses to interpolate a missing one:
   each other), each `*_INTERNAL_TOKEN` is sidecar → BFF, and
   `DOCUMENTS_TOKEN` is BFF → the headless documents service. A value must
   never be shared across those roles.
+- `HANS_MCP_PRINCIPAL_SECRET` — HMAC secret for the per-call MCP principal
+  (#97, `openssl rand -hex 32`, distinct from every token). Hans signs each
+  `tools/call` with it, the three OpenChat sidecars verify it, and the BFF
+  scopes the call to that user. **Required once `HANS_SSO_HEADER` is set**
+  (the multi-user identity): the seed script refuses to write the config
+  without it, and the BFF refuses every internal call that carries no
+  principal in that mode.
 - `STT_URL` may stay empty: the overlay defaults it to
   `http://stt:8090/v1` (the in-stack whisper.cpp sidecar, issue #88). Set
   `STT_THREADS` to host cores minus one (minimum 1) — run `nproc` yourself
@@ -376,8 +426,9 @@ Edit `<MP>/hans.json` (keep mode 0600; Hans refuses a readable config):
   Hans' new v0.14 admin API: v0.13 does not enforce the `disabled` field.
 
 Then seed the MCP entries (dry run first). Export **only** the five MCP
-token variables out of `.env` — never source the whole file into your shell
-(it would leave every stack secret in that shell's environment):
+token variables and the principal secret out of `.env` — never source the
+whole file into your shell (it would leave every stack secret in that shell's
+environment):
 
 ```sh
 python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json --dry-run
@@ -386,14 +437,16 @@ export MEMORY_MCP_TOKEN=$(sed -n 's/^MEMORY_MCP_TOKEN=//p' .env)
 export DOCUMENTS_MCP_TOKEN=$(sed -n 's/^DOCUMENTS_MCP_TOKEN=//p' .env)
 export GMAIL_MCP_TOKEN=$(sed -n 's/^GMAIL_MCP_TOKEN=//p' .env)
 export CALENDAR_MCP_TOKEN=$(sed -n 's/^CALENDAR_MCP_TOKEN=//p' .env)
+export HANS_MCP_PRINCIPAL_SECRET=$(sed -n 's/^HANS_MCP_PRINCIPAL_SECRET=//p' .env)
 python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json
 python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json --check
-unset ARTIFACT_MCP_TOKEN MEMORY_MCP_TOKEN DOCUMENTS_MCP_TOKEN GMAIL_MCP_TOKEN CALENDAR_MCP_TOKEN
+unset ARTIFACT_MCP_TOKEN MEMORY_MCP_TOKEN DOCUMENTS_MCP_TOKEN GMAIL_MCP_TOKEN CALENDAR_MCP_TOKEN HANS_MCP_PRINCIPAL_SECRET
 ```
 
 The `--check` run is the post-seed verification step: read-only, it compares
 the exported `.env` tokens and the seed expectations (all five `url` servers
-with matching bearer `auth`, `general`/`build` allowlists with `plan` clean, the
+with matching bearer `auth`, a matching `principalSecret` on the three
+BFF-side sidecars, `general`/`build` allowlists with `plan` clean, the
 `openchat` role's grants, **no** `sandbox.sharedFolders`,
 `sandbox.allowNetwork: false` (Hans' own default is true; `true` passes only
 with `HANS_ALLOW_NETWORK=1` exported, and then with a warning), no stdio MCP
@@ -427,7 +480,9 @@ python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json \
 Every enabled account becomes a Hans user named by its opaque id (`u_...`,
 reserved for this seeder): role `admin` for a super-admin, `openchat`
 otherwise, with a scrypt hash of a random discarded password (SSO users never
-log in with a password). There is no separate observer user: the BFF keeps one
+log in with a password). Keep the `HANS_MCP_PRINCIPAL_SECRET` export from the
+seed step above: under header SSO, `--check` also verifies the servers'
+`principalSecret` against it. There is no separate observer user: the BFF keeps one
 event hub per principal (#99), and each hub runs as its own user. Disabled or
 deleted accounts are removed from the config on the next run; unmanaged users
 (`hans`, `admin`) are never touched. The run is idempotent and `--check`
@@ -774,8 +829,9 @@ docker compose --profile opencode -f compose.yaml up -d
 | Chat/turns fail, BFF logs warn `Hans will answer 401` | `HANS_PASSWORD` ≠ the service user's password, or `HANS_USERNAME` mismatch. Re-check the `users[]` hash (step 4) and `.env`. |
 | `hans` container exits on boot | `docker compose --profile hans -f compose.yaml -f compose.hans.yaml logs hans` (throwaway exported, see step 3): config mode ≠ 0600, missing config without `HANS_ADMIN_PASSWORD`, service user naming the undefined `openchat` role (run the seed), or Landlock probe failure (step 3 — fix the host, do not downgrade the runtime). |
 | `GET /api/mcp/servers` shows a sidecar disconnected/`needs_auth` | Sidecar unhealthy, or bearer mismatch: `ARTIFACT_MCP_TOKEN`/`MEMORY_MCP_TOKEN`/`DOCUMENTS_MCP_TOKEN`/`GMAIL_MCP_TOKEN`/`CALENDAR_MCP_TOKEN` in `.env` vs the `auth` values the seed wrote into `hans.json` (re-run the seed with the current `.env`). |
-| Agent has no artifact/memory/documents tools | Server not allowlisted for the session's agent (`plan` never gets MCP), tools pending-review after a change (admin approves in the Hans inventory/`…/tools/:tool/approve`), or the account's Hans role lacks the `mcp:openchat-*` permissions: only Hans' built-in `admin` role (OpenChat super-admins) may call them until the sidecar propagates a user principal, and the seed removes any such grant from the `openchat` role. |
-| Artifact write answers 401/403 from the BFF | Sidecar's `ARTIFACT_INTERNAL_TOKEN` ≠ BFF's. Memory twin: `MEMORY_INTERNAL_TOKEN`. Documents twin: `DOCUMENTS_INTERNAL_TOKEN`; its service-side credential is `DOCUMENTS_TOKEN` and is never in the sidecar. |
+| Agent has no artifact/memory/documents tools | Server not allowlisted for the session's agent (`plan` never gets MCP), tools pending-review after a change (admin approves in the Hans inventory/`…/tools/:tool/approve`), or the account's Hans role lacks the `mcp:openchat-*` permissions: only Hans' built-in `admin` role (OpenChat super-admins) may call them until sidecar permissions are reopened for regular users (owner policy, #94/#99), and the seed removes any such grant from the `openchat` role. |
+| Artifact write answers 401/403 from the BFF | 401: sidecar's `ARTIFACT_INTERNAL_TOKEN` ≠ BFF's. 403 `principal_invalid`: the sidecar's `HANS_MCP_PRINCIPAL_SECRET`/`HANS_MCP_SERVER_NAME` ≠ what Hans signs with (`principalSecret` in `hans.json`) or clocks differ by more than 60 s; 403 `principal_unknown`: the user has no enabled BFF account; 403 `principal_mismatch`: the call names another user's session. Memory twin: `MEMORY_INTERNAL_TOKEN`. Documents twin: `DOCUMENTS_INTERNAL_TOKEN`; its service-side credential is `DOCUMENTS_TOKEN` and is never in the sidecar. |
+| MCP tool answers JSON-RPC `-32001 unauthorized principal` | Hans sent no assertion (server has no `principalSecret`; re-run the seed with `HANS_MCP_PRINCIPAL_SECRET` exported) or the sidecar's secret/server name differs from the seeded value. Never a bare-header fallback: fix the shared secret, do not bypass the check. |
 | Documents tool answers 503 | BFF has neither documents token (surface off by design) or only one in production (boot refuses). Fill both `DOCUMENTS_TOKEN` and `DOCUMENTS_INTERNAL_TOKEN` in `.env` and restart the BFF. |
 | `python3`/`markitdown` missing in the agent shell | The derived image was not rebuilt (or `HANS_IMAGE` overrides the base with a non-Debian Hans build): `docker compose … build hans` and check `image: openchat-hans` in `ps`. |
 | Agent cannot write chat files in `/workspace/chats` | Per-user workspace live-check from step 4 first: does the Landlock ruleset cover the nested `chat-files` bind inside the per-user tree, and do the BFF/Hans UIDs (or surviving ACLs after Hans chown) agree? Do not add `sandbox.sharedFolders` or `chmod 777` to work around it. |

@@ -7,7 +7,10 @@ import {
 import type {
   MemoryAuditEntry, MemoryFact, MemoryOp, MemoryOpResult, MemoryUpdateInput,
 } from "@openchat/contracts"
+import { INTERNAL_PRINCIPAL_SCOPES } from "@openchat/contracts/internal-principal"
 import type { AppEnv } from "./app"
+import { readInternalPrincipal, runAsPrincipal } from "./internal-principal"
+import type { PrincipalAccounts } from "./internal-principal"
 import type { EnvConfig } from "./env"
 import {
   BODY_TOO_LARGE, INVALID_JSON, invalidMessage, jsonError, payloadTooLarge, readJson,
@@ -203,6 +206,10 @@ export interface MemoryInternalRouteDeps {
   invalidator?: MemoryInvalidator
   /** Injected throttle clock; tests advance it. */
   now?: () => number
+  /** Account lookup for an asserted principal; the app always passes it. */
+  accounts?: PrincipalAccounts
+  /** Injected clock for the principal's timestamp window. */
+  principalNow?: () => number
 }
 
 /**
@@ -228,6 +235,16 @@ export function registerMemoryInternalRoute(
     if (!bearerMatches(c.req.header("authorization"), token)) {
       return jsonError(c, 401, "unauthorized", "Authentication required")
     }
+    // The sidecar re-signs the Hans-verified user; a bare header is never
+    // trusted. Missing is allowed only outside header-SSO (single owner).
+    const decision = readInternalPrincipal((name) => c.req.header(name), {
+      config,
+      token,
+      scope: INTERNAL_PRINCIPAL_SCOPES.memory,
+      accounts: deps.accounts,
+      now: deps.principalNow,
+    })
+    if (!decision.ok) return jsonError(c, decision.status, decision.code, decision.message)
     if (!hasJsonContentType(c.req.header("content-type"))) {
       return jsonError(c, 415, "unsupported_media_type", "Content-Type must be application/json")
     }
@@ -244,7 +261,9 @@ export function registerMemoryInternalRoute(
     if (!checked.ok) return jsonError(c, 400, "memory_invalid", checked.error)
     let result: MemoryOpResult
     try {
-      result = dispatch(store, checked.value)
+      // The owned store proxy resolves the principal of this context, so the
+      // operation lands in that account's directory, never the owner's.
+      result = runAsPrincipal(decision.principal, () => dispatch(store, checked.value))
     } catch (error) {
       if (error instanceof MemoryStoreFullError) {
         return jsonError(c, 507, MEMORY_STORE_FULL, MEMORY_STORE_FULL_MESSAGE)
@@ -252,7 +271,11 @@ export function registerMemoryInternalRoute(
       return c.json({ ok: false, error: errorMessage(error) } satisfies MemoryOpResult, 400)
     }
     throttle.record(address)
-    if (MUTATING_OPS.has(checked.value.op)) await invalidator.invalidate()
+    // Same context: the invalidator renders the principal's index, not the
+    // owner's, before re-putting it into that principal's sessions.
+    if (MUTATING_OPS.has(checked.value.op)) {
+      await runAsPrincipal(decision.principal, () => invalidator.invalidate())
+    }
     return c.json(result)
   })
 }

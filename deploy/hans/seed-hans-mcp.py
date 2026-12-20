@@ -41,6 +41,13 @@ never printed. The config is written atomically at mode 0600 (Hans refuses a
 group/other-readable config). Creating the Hans service *user* is a separate
 owner step (`hans hash`, see the runbook).
 
+`HANS_MCP_PRINCIPAL_SECRET`, when set, is written as `principalSecret` on the
+artifact, memory and documents servers (#97): Hans then signs every HTTP
+`tools/call` with the calling user and session, the sidecar verifies the
+signature, and the BFF scopes the call to that principal. It is required while
+`HANS_SSO_TRUSTED_PROXY` enables header SSO; `--check` treats a mismatch (or a
+missing value in that mode) as drift and never prints the secret.
+
 When `HANS_SSO_TRUSTED_PROXY` is set (the BFF's stable /32), the seeder also
 upserts the SSO header block (#99): `sso.mode=header`, exactly one header
 (`X-OpenChat-User`), `sso.trustedProxies` = that IP and `allowBasicAuth=false`
@@ -101,6 +108,7 @@ SERVERS = [
         "description": "OpenChat artifact writes via the BFF internal route.",
         "token_env": "ARTIFACT_MCP_TOKEN",
         "agent_permission": "mcp:openchat-artifacts",
+        "principal": True,
     },
     {
         "name": "openchat-memory",
@@ -109,6 +117,7 @@ SERVERS = [
         "description": "OpenChat agent memory via the BFF internal route.",
         "token_env": "MEMORY_MCP_TOKEN",
         "agent_permission": "mcp:openchat-memory",
+        "principal": True,
     },
     {
         "name": "openchat-documents",
@@ -117,6 +126,7 @@ SERVERS = [
         "description": "OpenChat documents via the BFF internal route.",
         "token_env": "DOCUMENTS_MCP_TOKEN",
         "agent_permission": "mcp:openchat-documents",
+        "principal": True,
     },
     {
         "name": "openchat-gmail",
@@ -145,6 +155,11 @@ SSO_TRUSTED_PROXY_ENV = "HANS_SSO_TRUSTED_PROXY"
 # The BFF's static address on the hansedge network (compose.hans.yaml).
 BFF_IP_ENV = "HANS_BFF_IP"
 BFF_IP_DEFAULT = "172.31.0.3"
+
+# Per-call MCP principal (#97). Hans signs every HTTP tools/call with this
+# secret; each sidecar verifies it and forwards the user to the BFF. The same
+# value is read by the sidecars from their environment.
+PRINCIPAL_SECRET_ENV = "HANS_MCP_PRINCIPAL_SECRET"
 
 # Per-user Hans provisioning (#99). The OpenChat account id is the Hans
 # principal (`u_<random>`; every `u_` user is managed here).
@@ -469,7 +484,12 @@ def seed_limits(config: dict, sso_active: bool) -> bool:
     return changed
 
 
-def seed(config: dict, tokens: dict[str, str], multi_account: bool = False) -> bool:
+def seed(
+    config: dict,
+    tokens: dict[str, str],
+    multi_account: bool = False,
+    principal_secret: str = "",
+) -> bool:
     changed = False
     mcp = config.get("mcp")
     if mcp is None:
@@ -512,6 +532,11 @@ def seed(config: dict, tokens: dict[str, str], multi_account: bool = False) -> b
             "description": spec["description"],
             "auth": {"kind": "bearer", "value": tokens[spec["token_env"]]},
         }
+        # Hans then signs every tools/call for this server; the sidecar verifies
+        # it and the BFF scopes the call to that user (#97). The Google paths
+        # have no BFF internal route and stay without a principal.
+        if spec.get("principal") and principal_secret:
+            entry["principalSecret"] = principal_secret
         for index, existing in enumerate(servers):
             if isinstance(existing, dict) and existing.get("name") == spec["name"]:
                 merged = {
@@ -722,6 +747,26 @@ def check(config: dict, tokens: dict[str, str], config_path: str, multi_account:
         for key in ("command", "args", "env"):
             if key in entry:
                 problems.append(f"mcp server {spec['name']} carries stdio {key}; expected url-only")
+        if spec.get("principal"):
+            principal_secret = os.environ.get(PRINCIPAL_SECRET_ENV, "").strip()
+            sso_active = bool(os.environ.get(SSO_TRUSTED_PROXY_ENV, "").strip())
+            value = entry.get("principalSecret")
+            if principal_secret:
+                if value != principal_secret:
+                    problems.append(
+                        f"mcp server {spec['name']} principalSecret does not match "
+                        f"{PRINCIPAL_SECRET_ENV}"
+                    )
+            elif sso_active:
+                problems.append(
+                    f"{PRINCIPAL_SECRET_ENV} is not set in the environment "
+                    "(required while header SSO is configured)"
+                )
+            elif value is not None:
+                problems.append(
+                    f"mcp server {spec['name']} carries a principalSecret but "
+                    f"{PRINCIPAL_SECRET_ENV} is not set in the environment"
+                )
         auth = entry.get("auth")
         if isinstance(auth, dict):
             # Seed writes exactly {"kind", "value"}; anything else is drift
@@ -908,6 +953,12 @@ def main() -> None:
         die("config root is not a JSON object; refusing to guess")
 
     names = ", ".join(spec["name"] for spec in SERVERS)
+    principal_secret = os.environ.get(PRINCIPAL_SECRET_ENV, "").strip()
+    sso_active = bool(os.environ.get(SSO_TRUSTED_PROXY_ENV, "").strip())
+    if sso_active and not principal_secret:
+        # Without it Hans sends no principal and the BFF refuses every tool
+        # call under header SSO; fail before writing a half-working config.
+        die(f"{PRINCIPAL_SECRET_ENV} is required while header SSO is configured")
     # One validated snapshot for the allowlist decision, provisioning and the
     # drift check: reading the account file three times let a concurrent
     # change provision a second principal while the tools stayed enabled.
@@ -944,6 +995,11 @@ def main() -> None:
 
     if args.dry_run:
         print(f"would: upsert url MCP servers [{names}] with bearer auth (admin-only via Hans' built-in wildcard)")
+        if principal_secret:
+            print(
+                "would: set principalSecret on the artifact, memory and documents servers "
+                "(Hans signs each tools/call; the sidecar forwards the user)"
+            )
         if multi_account:
             print(f"would: remove [{names}] from the agent allowlists (more than one enabled account)")
         else:
@@ -972,7 +1028,7 @@ def main() -> None:
         print(f"would: write {args.config} at mode 0600 (tokens from environment)")
         return
 
-    changed = seed(config, tokens, multi_account)
+    changed = seed(config, tokens, multi_account, principal_secret)
     if wanted is not None and seed_accounts(config, wanted):
         changed = True
 
