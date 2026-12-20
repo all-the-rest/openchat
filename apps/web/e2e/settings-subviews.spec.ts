@@ -92,16 +92,22 @@ test("the shared-memory switch persists across a reload and is restored", async 
   await page.goto("/settings/agents")
   const toggle = page.getByTestId("memory-settings-shared")
   await expect(toggle).toBeChecked()
-  await toggle.click()
-  await expect(toggle).not.toBeChecked()
-  await expect(page.getByTestId("memory-settings-status")).toHaveText("Memory setting saved.")
+  try {
+    await toggle.click()
+    await expect(toggle).not.toBeChecked()
+    await expect(page.getByTestId("memory-settings-status")).toHaveText("Memory setting saved.")
 
-  await page.reload()
-  await expect(page.getByTestId("memory-settings-shared")).not.toBeChecked()
-
-  // Restore for the specs that share this memory directory.
-  await page.getByTestId("memory-settings-shared").click()
-  await expect(page.getByTestId("memory-settings-shared")).toBeChecked()
+    await page.reload()
+    await expect(page.getByTestId("memory-settings-shared")).not.toBeChecked()
+  } finally {
+    // Restore even when an assertion above failed: the specs share this
+    // memory directory, so a left-off switch would change their behaviour.
+    await page.goto("/settings/agents")
+    const restored = page.getByTestId("memory-settings-shared")
+    await expect(restored).toBeVisible()
+    if (!(await restored.isChecked())) await restored.click()
+    await expect(restored).toBeChecked()
+  }
   expect(external).toEqual([])
 })
 

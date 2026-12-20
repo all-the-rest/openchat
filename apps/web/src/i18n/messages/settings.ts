@@ -330,7 +330,7 @@ export const settings = {
   }),
   "settings.memorySharedHint": msg({
     id: "settings.memorySharedHint",
-    message: "When off, agents no longer receive shared facts in new chats or memory lookups. Facts that are already saved are not changed or deleted, and the agent's own notes are not affected. Deleting the agent or all data removes own notes.",
+    message: "When off, agents no longer receive shared facts in new chats or memory lookups. Facts that are already saved are not changed or deleted, and the agent's own notes are not affected. Own notes are removed by deleting all data; there is no delete-agent path yet.",
   }),
   "settings.memoryArchiveLink": msg({
     id: "settings.memoryArchiveLink",

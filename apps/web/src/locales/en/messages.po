@@ -3578,11 +3578,6 @@ msgid "settings.dataDeleteArea.memory"
 msgstr "memory"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
-msgid "settings.memoryHeading"
-msgstr "Memory"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "nav.memory"
 msgstr "Memory"
@@ -3590,6 +3585,11 @@ msgstr "Memory"
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.title"
+msgstr "Memory"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.memoryHeading"
 msgstr "Memory"
 
 #. js-lingui-explicit-id
@@ -7600,7 +7600,7 @@ msgstr "When a tool asks before acting, the request appears here and in its chat
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.memorySharedHint"
-msgstr "When off, agents no longer receive shared facts in new chats or memory lookups. Facts that are already saved are not changed or deleted, and the agent's own notes are not affected. Deleting the agent or all data removes own notes."
+msgstr "When off, agents no longer receive shared facts in new chats or memory lookups. Facts that are already saved are not changed or deleted, and the agent's own notes are not affected. Own notes are removed by deleting all data; there is no delete-agent path yet."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/accounts.ts

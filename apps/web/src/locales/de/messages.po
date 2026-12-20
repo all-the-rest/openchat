@@ -3578,11 +3578,6 @@ msgid "settings.dataDeleteArea.memory"
 msgstr "Memory"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
-msgid "settings.memoryHeading"
-msgstr "Gedächtnis"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "nav.memory"
 msgstr "Gedächtnis"
@@ -3590,6 +3585,11 @@ msgstr "Gedächtnis"
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.title"
+msgstr "Gedächtnis"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.memoryHeading"
 msgstr "Gedächtnis"
 
 #. js-lingui-explicit-id
@@ -7600,7 +7600,7 @@ msgstr "Wenn ein Tool vor der Ausführung fragt, erscheint die Anfrage hier und 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.memorySharedHint"
-msgstr "Wenn deaktiviert, erhalten Agenten in neuen Chats und bei Gedächtnisabfragen keine geteilten Fakten mehr. Bereits gespeicherte Fakten werden nicht geändert oder gelöscht, und die eigenen Notizen des Agenten sind nicht betroffen. Eigene Notizen werden nur durch Löschen des Agenten oder aller Daten entfernt."
+msgstr "Wenn deaktiviert, erhalten Agenten in neuen Chats und bei Gedächtnisabfragen keine geteilten Fakten mehr. Bereits gespeicherte Fakten werden nicht geändert oder gelöscht, und die eigenen Notizen des Agenten sind nicht betroffen. Eigene Notizen werden durch Löschen aller Daten entfernt; einen Pfad zum Löschen des Agenten gibt es noch nicht."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/accounts.ts

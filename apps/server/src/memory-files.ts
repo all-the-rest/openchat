@@ -317,18 +317,24 @@ export function createMemoryFiles(options: MemoryFilesOptions) {
   /**
    * Owner switches (#74). A missing or malformed file is the documented
    * default, never a request failure: memory stays usable while the switch
-   * file is repaired or rewritten. Only known fields are read, so a file
-   * written by a newer build with extra switches keeps this one intact.
+   * file is repaired or rewritten. Unknown fields of a newer file are kept in
+   * the returned object, so a later write does not drop them.
    */
   function readSettings(): MemorySettings {
     try {
       if (!existsSync(settingsPath)) return { ...MEMORY_SETTINGS_DEFAULTS }
       const parsed: unknown = JSON.parse(readFileSync(settingsPath, "utf8"))
-      const shared = (parsed as { sharedMemory?: unknown } | null)?.sharedMemory
-      return {
-        sharedMemory:
-          typeof shared === "boolean" ? shared : MEMORY_SETTINGS_DEFAULTS.sharedMemory,
+      if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+        return { ...MEMORY_SETTINGS_DEFAULTS }
       }
+      const record = parsed as Record<string, unknown>
+      return {
+        ...record,
+        sharedMemory:
+          typeof record.sharedMemory === "boolean"
+            ? record.sharedMemory
+            : MEMORY_SETTINGS_DEFAULTS.sharedMemory,
+      } as MemorySettings
     } catch {
       return { ...MEMORY_SETTINGS_DEFAULTS }
     }

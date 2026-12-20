@@ -175,8 +175,8 @@ hosts differ only in index injection (below). The MCP thin client is
 - **Shared-memory master switch (#74).** The personalisation seat in
   Settings → Agents hosts a real switch backed by
   `GET/PUT /api/memory/settings` and a per-owner `settings.json` beside the
-  fact store (the switch is not a fact: no fact, audit row or index entry is
-  rewritten by a toggle). `sharedMemory` defaults to on; a missing or
+  fact store (the switch is not a fact: no fact or audit row is
+  rewritten by a toggle; only the derived `INDEX.md` is re-rendered). `sharedMemory` defaults to on; a missing or
   malformed file reads as the default instead of failing the request. Turning
   it off empties the injected `memory.index` (a stale stored `INDEX.md` is
   masked by `readIndex`, never served) and hides shared **and unknown legacy**

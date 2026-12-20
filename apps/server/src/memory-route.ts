@@ -161,6 +161,25 @@ function validateOp(body: unknown): Checked<MemoryOp> {
 
 const MUTATING_OPS = new Set<MemoryOp["op"]>(["write", "update", "delete", "prune"])
 
+/**
+ * Ids the agent may touch while the owner's shared-memory switch is off
+ * (#74). `get` already applies the same exposure rule, so shared and unknown
+ * legacy ids are simply absent from the answer.
+ */
+function ownIds(store: MemoryStore, ids: string[]): Set<string> {
+  return new Set(store.get(ids).map((fact) => fact.id))
+}
+
+/** Refuses an agent op on any id that is not an own note while sharing is off. */
+function requireOwnIds(store: MemoryStore, ids: string[], op: string): void {
+  if (store.settings().sharedMemory) return
+  const allowed = ownIds(store, ids)
+  if (ids.some((id) => !allowed.has(id))) {
+    // Same wording for a shared row and a missing one: no existence oracle.
+    throw new Error(`memory ${op} rejected: fact is not available`)
+  }
+}
+
 /** Maps one validated op onto one synchronous store call. */
 function dispatch(store: MemoryStore, op: MemoryOp): MemoryOpResult {
   switch (op.op) {
@@ -180,13 +199,21 @@ function dispatch(store: MemoryStore, op: MemoryOp): MemoryOpResult {
     case "write":
       return { ok: true, ids: store.write(op.inputs, op.actor, "own").map((fact) => fact.id) }
     case "update":
+      requireOwnIds(store, op.updates.map((entry) => entry.id), "update")
       return { ok: true, facts: store.update(op.updates, op.actor, "own") }
     case "delete":
+      requireOwnIds(store, op.ids, "delete")
       store.remove({ ids: op.ids, reason: op.reason }, op.actor)
       return { ok: true, ids: op.ids }
     case "prune": {
+      const sharing = store.settings().sharedMemory
+      // Applying a prune while sharing is off would act on rows the agent may
+      // not even see; dry-run stays available over own notes only.
+      if (!sharing && !op.dryRun) throw new Error("memory prune rejected: shared memory is off")
       const result = store.prune(op, op.actor)
-      return { ok: true, candidates: result.candidates, removed: result.removed }
+      if (sharing) return { ok: true, candidates: result.candidates, removed: result.removed }
+      const allowed = ownIds(store, result.candidates.map((row) => row.id))
+      return { ok: true, candidates: result.candidates.filter((row) => allowed.has(row.id)) }
     }
     case "stats":
       return { ok: true, stats: store.stats() }
