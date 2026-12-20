@@ -211,10 +211,46 @@ describe("account invite HTTP flow", () => {
     expect(body.error.message).not.toContain("upstream")
     expect(body.error.message).not.toContain(token)
 
-    // The account remains for reconciliation; normal login retries provisioning.
-    expect(server.accounts.findByEmail("failed@example.com")?.role).toBe("user")
-    expect(await login(server, INVITED_PASSWORD, "failed@example.com")).toMatch(/oc_session=/)
-    expect(provisionAccount).toHaveBeenCalledTimes(3)
+    // #187: the pending account is removed and the invite reopens, so a failed
+    // provisioning cannot leave a usable account behind.
+    expect(server.accounts.findByEmail("failed@example.com")).toBeUndefined()
+    const retried = await accept(server, invitation(token, "failed@example.com"))
+    expect(retried.status).toBe(200)
+    expect(server.accounts.findByEmail("failed@example.com")?.disabledAt).toBeUndefined()
+  })
+
+  it("creates the accepted account pending until provisioning succeeds", async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => {
+      release = resolve
+    })
+    let observed: { disabledAt?: string } | undefined
+    let armed = false
+    const provisionAccount = vi.fn(async (account: { disabledAt?: string }) => {
+      if (!armed) return
+      observed = account
+      await gate
+    })
+    const server = makeServer({ provisionAccount })
+    const cookie = await login(server)
+    const { token } = await mint(server, cookie)
+
+    provisionAccount.mockClear()
+    armed = true
+    const pendingAccept = accept(server, invitation(token, "pending@example.com"))
+    // The accept path hashes the password before provisioning; under a full
+    // parallel suite that can take well over the 1 s default.
+    await vi.waitFor(() => expect(provisionAccount).toHaveBeenCalledTimes(1), {
+      timeout: 15_000,
+    })
+    // While the downstream mapping runs, the account exists but cannot sign
+    // in, so a failed provision has nothing usable to leave behind.
+    expect(observed?.disabledAt).toBeUndefined()
+    expect(server.accounts.findByEmail("pending@example.com")?.disabledAt).toBeTruthy()
+
+    release()
+    expect((await pendingAccept).status).toBe(200)
+    expect(server.accounts.findByEmail("pending@example.com")?.disabledAt).toBeUndefined()
   })
 
   it("refuses to issue a session without an enabled super-admin actor", async () => {

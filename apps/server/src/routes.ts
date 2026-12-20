@@ -33,6 +33,11 @@ import { createMemoryInvalidator } from "./memory-instructions"
 import { registerMemoryInternalRoute } from "./memory-route"
 import { registerMemoryRoutes } from "./memory-public-route"
 import { createMemoryStore } from "./memory-store"
+import {
+  createOwnedArtifactDocumentStore,
+  createOwnedArtifactStore,
+  createOwnedMemoryStore,
+} from "./owner-stores"
 import { registerCodeRoutes } from "./code"
 import type { CodeProbe } from "./code"
 import { registerSearchRoute } from "./search"
@@ -131,6 +136,14 @@ export interface RouteDeps {
   events: import("./events-route").EventSource
   /** Session → principal registry; a deleted chat is forgotten here too. */
   sessionOwners?: SessionOwners
+  /** Ends a disabled principal's SSE hub and push registrations (#187). */
+  revokePrincipal?: (principal: string) => void
+  /**
+   * The account that owns the legacy single-user data (#187). Its memory,
+   * artifacts and documents stay in the existing directories; every other
+   * account gets an isolated one. Absent means one shared owner (tests).
+   */
+  ownerPrincipal?: string
   /** Chat share links (#58); app.ts always provides one, tests may omit it. */
   shareStore?: ShareStore
   /** Fixed-line audit sink (Google OAuth outcomes carry no content). */
@@ -168,15 +181,28 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
       now: deps.appsNow,
     })
 
+  // #187: the owner keeps the legacy directories; every other account gets its
+  // own, selected from the authenticated principal of the request.
   const memoryStore =
     deps.memoryStore ??
-    createMemoryStore({
-      dir: deps.config.MEMORY_DATA_DIR,
+    createOwnedMemoryStore({
+      rootDir: deps.config.MEMORY_DATA_DIR,
+      ownerPrincipal: deps.ownerPrincipal,
       maxFactsBytes: deps.config.MEMORY_MAX_FACTS_BYTES,
     })
   const artifactStore =
     deps.artifactStore ??
-    new ArtifactStore({ dir: deps.config.ARTIFACTS_DIR, now: deps.artifactsNow })
+    createOwnedArtifactStore({
+      rootDir: deps.config.ARTIFACTS_DIR,
+      ownerPrincipal: deps.ownerPrincipal,
+      now: deps.artifactsNow,
+    })
+  const documentStore = createOwnedArtifactDocumentStore({
+    rootDir: deps.config.ARTIFACTS_DIR,
+    ownerPrincipal: deps.ownerPrincipal,
+    now: deps.artifactsNow,
+    artifacts: artifactStore,
+  })
   const chatFilesStore =
     deps.chatFilesStore ??
     new ChatFilesStore({
@@ -280,6 +306,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
   registerArtifactDocumentsRoutes(app, {
     config: deps.config,
     store: artifactStore,
+    documentStore,
     createThrottle: deps.artifactsThrottle,
     now: deps.artifactsNow,
   })
@@ -292,6 +319,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
   registerArtifactDocumentsInternalRoute(app, {
     config: deps.config,
     store: artifactStore,
+    documentStore,
     events: deps.events,
     now: deps.artifactsNow,
   })

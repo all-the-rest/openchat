@@ -6,7 +6,7 @@ import type { AppEnv } from "./app"
 import type { AppsCache } from "./apps-cache"
 import type { EnvConfig } from "./env"
 import { jsonError } from "./http"
-import { clientAddress } from "./middleware"
+import { clientAddress, requireAdmin } from "./middleware"
 import type { FixedWindowThrottle } from "./throttle"
 
 /** Per-address action budget: 10 connect/disconnect calls in a fixed 60 s window. */
@@ -70,6 +70,10 @@ function actionHandler(
   action: AppAction,
 ): (c: Context<AppEnv>) => Promise<Response> {
   return async (c) => {
+    // Connect/disconnect changes the shared host configuration; the inventory
+    // is readable by everyone, the mutation is not (#187).
+    const denied = requireAdmin(c)
+    if (denied) return denied
     const address = clientAddress(c, deps.config.TRUST_PROXY)
     const throttle = deps.actionThrottle.check(address)
     if (throttle.limited) {
@@ -87,7 +91,7 @@ function actionHandler(
 
     let snapshot: AppsResponse
     try {
-      snapshot = await deps.cache.get()
+      snapshot = await deps.cache.get(c.get("user"))
     } catch {
       return unavailable(c)
     }
@@ -116,7 +120,7 @@ export function registerAppsRoutes(app: Hono<AppEnv>, deps: AppsRouteDeps): void
   app.get("/api/apps", async (c) => {
     c.header("Cache-Control", "no-store")
     try {
-      return c.json((await deps.cache.get()) satisfies AppsResponse)
+      return c.json((await deps.cache.get(c.get("user"))) satisfies AppsResponse)
     } catch {
       return unavailable(c)
     }

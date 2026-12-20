@@ -25,7 +25,7 @@ export function registerInfoRoutes(
     // The host may be unreachable (a dead tunnel is a normal operating state),
     // so the three host calls settle independently: one answer proves the host
     // is up, and a failed fragment degrades instead of failing the page load.
-    const appsProbe = probeApps(appsCache)
+    const appsProbe = probeApps(appsCache, c.get("user"))
     const [info, models, agents] = await Promise.allSettled([
       backend.info(),
       backend.listModels(),

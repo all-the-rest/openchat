@@ -28,10 +28,10 @@ import {
   registerRequestGuards,
 } from "./middleware"
 import { PROVIDER_CONNECT_LIMIT, PROVIDER_CONNECT_WINDOW_MS } from "./providers"
-import { createPushStore, PUSH_DIR_NAME } from "./push-store"
+import { resolveOwnerPrincipal } from "./owner-stores"
 import type { PushStore } from "./push-store"
-import { createFakeSender, createNoopSender, createWebPushSender } from "./push-sender"
 import type { FakePushSender, PushSender } from "./push-sender"
+import { createPushWiring } from "./push-wiring"
 import { registerRoutes } from "./routes"
 import { SSE_HEARTBEAT_MS } from "./sse"
 import { FixedWindowThrottle, VerificationGate } from "./throttle"
@@ -40,7 +40,7 @@ import { WORKTREE_CREATE_LIMIT, WORKTREE_CREATE_WINDOW_MS } from "./worktrees"
 import { UsageLedger } from "./usage-ledger"
 import { FallbackEngine } from "./fallback-engine"
 import { FallbackChainError, resolveChatPolicy, validateChainJson } from "./fallback-config"
-import { PrincipalEvents } from "./principal-events"
+import { createPrincipalRevoker, PrincipalEvents } from "./principal-events"
 import { SessionOwners } from "./session-owners"
 import type { TurnPolicy } from "@openchat/contracts"
 
@@ -242,9 +242,7 @@ export function createApp(
   // Push shares each principal's event stream, so a closed browser tab does
   // not stop notifications. Without VAPID a live host disables it honestly;
   // fake mode gets a deterministic in-process sender for E2E.
-  const pushStore =
-    options.pushStore ??
-    createPushStore({ dir: join(config.WORKSPACE_DIR, "chats", PUSH_DIR_NAME) })
+  const { store: pushStore, sender: pushSender, fakeSender } = createPushWiring(config, options)
   const companionStore =
     options.companionStore ??
     createCompanionStore({ dir: join(config.WORKSPACE_DIR, "chats", COMPANION_DIR_NAME) })
@@ -256,13 +254,6 @@ export function createApp(
       maxSheetBytes: config.PETS_MAX_SHEET_BYTES,
       maxBytesPerUser: config.PETS_MAX_BYTES_PER_USER,
     })
-  const fakeSender =
-    !config.VAPID_PUBLIC_KEY && config.BACKEND_MODE === "fake" ? createFakeSender() : undefined
-  const pushSender =
-    options.pushSender ??
-    (config.VAPID_PUBLIC_KEY
-      ? createWebPushSender(config)
-      : (fakeSender ?? createNoopSender()))
 
   // Session ownership routes BFF-authored events (document receipts) to the
   // right principal; the node adapter seeds it and requests refresh it.
@@ -379,6 +370,13 @@ export function createApp(
     petsStore,
     dataDeleteThrottle,
     sessionOwners,
+    // The bootstrap/admin account keeps the legacy store directories (#187);
+    // every other account gets its own. Basic mode has no store and keeps the
+    // single legacy principal.
+    ownerPrincipal: resolveOwnerPrincipal(accountStore, config.OPENCHAT_USER),
+    // A disabled account loses the streams and devices it registered while
+    // enabled; its epoch already rejects new cookies (#187).
+    revokePrincipal: createPrincipalRevoker(principalEvents, pushStore),
   })
 
   // Boot warm-up (#99): enabled accounts keep events observed after a restart.

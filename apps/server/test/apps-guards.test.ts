@@ -231,4 +231,20 @@ describe("app snapshot cache", () => {
     expect(fresh.servers).toEqual([{ name: "github", status: "connected" }])
     expect(calls).toBe(2)
   })
+
+  it("never serves one principal's snapshot to another", async () => {
+    let calls = 0
+    const probe = async (): Promise<AppsSnapshot> => {
+      calls += 1
+      return { servers: [{ name: `server-${calls}`, status: "connected" }], skills: [] }
+    }
+    const cache = new AppsCache({ probe, now: () => 0 })
+
+    expect((await cache.get("alice")).servers[0]?.name).toBe("server-1")
+    // A different principal must probe in its own identity context.
+    expect((await cache.get("bob")).servers[0]?.name).toBe("server-2")
+    // The same principal reuses its own entry.
+    expect((await cache.get("alice")).servers[0]?.name).toBe("server-1")
+    expect(calls).toBe(2)
+  })
 })

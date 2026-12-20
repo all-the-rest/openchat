@@ -52,6 +52,12 @@ export interface AuthRouteDeps {
    * session cookie is issued. The app selects the enabled super-admin actor.
    */
   provisionAccount?: ProvisionAccount
+  /**
+   * Ends a disabled principal's open SSE hub and push registrations (#187).
+   * The account epoch already rejects its cookies; this closes the streams
+   * that were opened while it was enabled.
+   */
+  revokePrincipal?: (principal: string) => void
 }
 
 export type { ProvisionAccount } from "./invite-routes"
@@ -168,8 +174,20 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
     if (!account) {
       return jsonError(c, 401, "invalid_credentials", "Invalid user or password")
     }
-    const { passwordHash: _passwordHash, ...safeAccount } = account
-    if (!(await provision(safeAccount))) {
+    // The verified snapshot may be stale: a concurrent disable or demotion
+    // must not be overwritten by provisioning the old role/enabled state
+    // (#187). The admin mutations use the same queue, so re-read and commit
+    // are one critical section.
+    const outcome = await serializeAdminMutation(async () => {
+      const current = accounts?.findById(account.id)
+      if (accounts && (!current || current.disabledAt)) return "disabled" as const
+      const { passwordHash: _passwordHash, ...safeAccount } = current ?? account
+      return (await provision(safeAccount)) ? ("ok" as const) : ("failed" as const)
+    })
+    if (outcome === "disabled") {
+      return jsonError(c, 401, "invalid_credentials", "Invalid user or password")
+    }
+    if (outcome === "failed") {
       return jsonError(c, 503, PROVISION_ERROR_CODE, PROVISION_ERROR_MESSAGE)
     }
     loginThrottle.reset(address)
@@ -219,8 +237,15 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
       return jsonError(c, 400, "invalid_request", "role must be super-admin, admin or user")
     }
     // The guard, the awaited provision and the commit are one critical
-    // section; see `createMutationQueue`.
+    // section; see `createMutationQueue`. The actor is re-read inside it: the
+    // role seen by the outer gate may have been demoted while this request
+    // waited in the queue (#187).
+    const actor = c.get("account")
     return serializeAdminMutation(async () => {
+      const currentActor = actor ? accounts.findById(actor.id) : undefined
+      if (accounts && (!currentActor || currentActor.disabledAt || currentActor.role !== "super-admin")) {
+        return jsonError(c, 403, "forbidden", "Super-admin role required")
+      }
       const target = accounts.findById(c.req.param("id"))
       if (!target) return jsonError(c, 404, "not_found", "Account not found")
       if (
@@ -277,14 +302,20 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
     if (typeof disabled !== "boolean") {
       return jsonError(c, 400, "invalid_request", "disabled must be a boolean")
     }
-    // Same critical section as the role route: check, await, commit.
+    // Same critical section as the role route: check, await, commit. Actor
+    // and target are both re-read here, so a queued action cannot run after
+    // its actor was demoted or disabled (#187).
     return serializeAdminMutation(async () => {
+      const currentActor = actor ? accounts.findById(actor.id) : undefined
+      if (accounts && (!currentActor || currentActor.disabledAt)) {
+        return jsonError(c, 403, "forbidden", "Administrator role required")
+      }
       const target = accounts.findById(c.req.param("id"))
       if (!target) return jsonError(c, 404, "not_found", "Account not found")
-      if (target.id === actor?.id) {
+      if (target.id === currentActor?.id) {
         return jsonError(c, 409, "conflict", "You cannot change your own account")
       }
-      if (actor?.role === "admin" && target.role !== "user") {
+      if (currentActor?.role === "admin" && target.role !== "user") {
         return jsonError(c, 403, "forbidden", "Only a super-admin may administer this account")
       }
       if (
@@ -299,6 +330,7 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
         return jsonError(c, 503, PROVISION_ERROR_CODE, PROVISION_ERROR_MESSAGE)
       }
       const updated = disabled ? accounts.disable(target.id) : accounts.enable(target.id)
+      if (disabled) deps.revokePrincipal?.(target.id)
       return c.json({ id: updated?.id, role: updated?.role, disabled: Boolean(updated?.disabledAt) })
     })
   })

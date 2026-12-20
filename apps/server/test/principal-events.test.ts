@@ -246,4 +246,25 @@ describe("PrincipalEvents", () => {
       await consumed.catch(() => {})
     }
   })
+
+  it("revokes one principal's hub and ends its subscribers", async () => {
+    const { backend } = principalBackend()
+    const events = new PrincipalEvents({ backend, engine: stubEngine(), reconnectMs: 5 })
+    const abort = new AbortController()
+    const consumed = (async () => {
+      for await (const _event of events.subscribe("alice", abort.signal)) {
+        // Drain until the hub is revoked.
+      }
+    })()
+    try {
+      await until(() => true)
+      expect(events.revoke("alice")).toBe(true)
+      await consumed
+      // A second revoke has nothing left to dispose.
+      expect(events.revoke("alice")).toBe(false)
+    } finally {
+      events.stop()
+      await consumed.catch(() => {})
+    }
+  })
 })

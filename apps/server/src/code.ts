@@ -8,7 +8,7 @@ import {
 import type { AppEnv } from "./app"
 import type { EnvConfig } from "./env"
 import { jsonError } from "./http"
-import { clientAddress } from "./middleware"
+import { clientAddress, requireAdmin } from "./middleware"
 import type { FixedWindowThrottle } from "./throttle"
 
 /** Per-address mint budget: 20 tickets in a fixed 60 s window. */
@@ -157,6 +157,11 @@ export function registerCodeRoutes(app: Hono<AppEnv>, deps: CodeRouteDeps): void
   let cached: { at: number; value: CodeStatusResponse } | undefined
 
   app.get("/api/code/ticket", (c) => {
+    // The Code host proxies one shared OpenCode session with the deployment's
+    // credential; a ticket for every account would put them all in it (#187).
+    // The gate runs first so an unconfigured host does not reveal itself.
+    const denied = requireAdmin(c)
+    if (denied) return denied
     if (!config.CODE_HOST_ORIGIN) {
       return c.json({ error: "code_not_configured" }, 404)
     }

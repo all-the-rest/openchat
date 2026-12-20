@@ -169,21 +169,28 @@ export function registerInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps): 
       }
       let account: SessionAccount
       try {
+        // Pending: the account exists for provisioning but cannot sign in
+        // until the downstream identity is mapped (#187).
         account = accounts.consumeInvite(parsed.data.token, {
           email: parsed.data.email,
           passwordHash,
           externalId: identity,
+          pending: true,
         })
       } catch (error) {
         return acceptFailure(c, error)
       }
-      if (!(await provision(account))) {
+      if (!(await provision({ ...account, disabledAt: undefined }))) {
+        // The invite reopens and the pending account disappears, so a failed
+        // provisioning cannot leave a usable account behind.
+        accounts.revokeInviteAcceptance(parsed.data.token, account.id)
         return jsonError(c, 503, PROVISION_ERROR_CODE, PROVISION_ERROR_MESSAGE)
       }
+      const enabled = accounts.enable(account.id) ?? account
       // No cookie: subsequent requests authenticate with the gate's header.
       return c.json({
-        user: account.email,
-        role: account.role,
+        user: enabled.email,
+        role: enabled.role,
         authMode: "header" as const,
       } satisfies LoginResponse)
     }
@@ -232,18 +239,20 @@ export function registerInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps): 
 
     let account: SessionAccount
     try {
-      account = accounts.consumeInvite(token, { email, passwordHash })
+      account = accounts.consumeInvite(token, { email, passwordHash, pending: true })
     } catch (error) {
       return acceptFailure(c, error)
     }
     loginThrottle.reset(address)
     accountThrottle.reset(accountKey)
 
-    if (!(await provision(account))) {
+    if (!(await provision({ ...account, disabledAt: undefined }))) {
+      accounts.revokeInviteAcceptance(token, account.id)
       return jsonError(c, 503, PROVISION_ERROR_CODE, PROVISION_ERROR_MESSAGE)
     }
+    const enabled = accounts.enable(account.id) ?? account
 
-    c.header("Set-Cookie", sessionCookie(settings, account))
-    return c.json({ user: account.email, role: account.role } satisfies LoginResponse)
+    c.header("Set-Cookie", sessionCookie(settings, enabled))
+    return c.json({ user: enabled.email, role: enabled.role } satisfies LoginResponse)
   })
 }

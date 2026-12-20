@@ -94,6 +94,8 @@ export interface ConsumeInviteInput {
   passwordHash: string
   /** Bound at acceptance in header mode from the trusted identity header. */
   externalId?: string
+  /** Creates the account disabled (#187); the caller enables it after provisioning. */
+  pending?: boolean
 }
 
 export interface AccountStore {
@@ -138,6 +140,12 @@ export interface AccountStore {
   checkInvite(token: string): AccountInvite
   /** Marks the invite used and creates its account in one atomic write. */
   consumeInvite(token: string, input: ConsumeInviteInput): AccountUser
+  /**
+   * Undoes a pending acceptance whose downstream provisioning failed (#187):
+   * removes the account and reopens the invite, but only when the invite is
+   * still the one that created this account. Returns whether it rolled back.
+   */
+  revokeInviteAcceptance(token: string, userId: string): boolean
 }
 
 export function newUserId(): string {
@@ -351,7 +359,11 @@ export function createAccountStore(options: AccountStoreOptions): AccountStore {
       // atomic step that decides a single use.
       const invite = requireInvite(token)
       const tokenHash = invite.tokenHash
-      const user = buildUser({ ...input, role: invite.role })
+      const built = buildUser({ ...input, role: invite.role })
+      // Disabled until provisioning maps the downstream identity (#187).
+      const user: AccountUser = input.pending
+        ? { ...built, disabledAt: now().toISOString() }
+        : built
       const used: AccountInvite = {
         ...invite,
         usedAt: now().toISOString(),
@@ -366,6 +378,20 @@ export function createAccountStore(options: AccountStoreOptions): AccountStore {
         ),
       })
       return copyUser(user)
+    },
+    revokeInviteAcceptance: (token, userId) => {
+      const tokenHash = hashInviteToken(token)
+      const invite = state.invites.find((row) => row.tokenHash === tokenHash)
+      // Only the acceptance that created this account may be rolled back.
+      if (!invite || invite.usedBy !== userId) return false
+      if (!state.users.some((row) => row.id === userId)) return false
+      const { usedAt: _usedAt, usedBy: _usedBy, ...reopened } = invite
+      save({
+        ...state,
+        users: state.users.filter((row) => row.id !== userId),
+        invites: state.invites.map((row) => (row.tokenHash === tokenHash ? reopened : row)),
+      })
+      return true
     },
   }
 }

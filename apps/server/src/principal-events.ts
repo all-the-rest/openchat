@@ -161,10 +161,50 @@ export class PrincipalEvents {
     this.emit(owner, event)
   }
 
+  /**
+   * Ends one principal's hub and forgets it (#187): a disabled account must
+   * lose its open SSE stream, its host subscription and its push notifier.
+   * The next authenticated request would create a fresh hub, which is why the
+   * account check runs before any route can do that.
+   */
+  revoke(principal: string): boolean {
+    const hub = this.hubs.get(principal)
+    if (hub === undefined) return false
+    this.hubs.delete(principal)
+    hub.dispose()
+    return true
+  }
+
   /** Stops every hub's loops and forgets them. Idempotent. */
   stop(): void {
+
     this.stopped = true
     for (const hub of this.hubs.values()) hub.dispose()
     this.hubs.clear()
+  }
+}
+
+interface RevocableEvents {
+  revoke(principal: string): boolean
+}
+
+interface RevocablePush {
+  list(user: string): readonly { endpoint: string }[]
+  remove(user: string, endpoint: string): boolean
+}
+
+/**
+ * One principal revocation for account disable and deletion (#187): ends the
+ * SSE hub and drops every push registration of the account.
+ */
+export function createPrincipalRevoker(
+  events: RevocableEvents,
+  push: RevocablePush,
+): (principal: string) => void {
+  return (principal) => {
+    events.revoke(principal)
+    for (const subscription of push.list(principal)) {
+      push.remove(principal, subscription.endpoint)
+    }
   }
 }

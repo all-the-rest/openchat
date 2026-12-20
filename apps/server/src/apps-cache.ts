@@ -27,8 +27,13 @@ export class AppsCache {
   private readonly probe: AppsProbe
   private readonly now: () => number
   private readonly ttlMs: number
-  private cached?: { at: number; value: AppsResponse }
-  private inflight?: Promise<AppsResponse>
+  /**
+   * One entry per principal (#187): the probe runs inside the caller's Hans
+   * identity context, so the answer may differ per user and must never be
+   * served to another. The empty key keeps deployment-wide callers working.
+   */
+  private readonly cached = new Map<string, { at: number; value: AppsResponse }>()
+  private readonly inflight = new Map<string, Promise<AppsResponse>>()
   /** Bumped by `invalidate`, so a probe that lost a race cannot cache its answer. */
   private generation = 0
 
@@ -38,30 +43,32 @@ export class AppsCache {
     this.ttlMs = options.ttlMs ?? APPS_CACHE_MS
   }
 
-  async get(): Promise<AppsResponse> {
+  async get(principal = ""): Promise<AppsResponse> {
     const at = this.now()
-    if (this.cached && at - this.cached.at < this.ttlMs) return this.cached.value
-    if (this.inflight) return this.inflight
+    const cached = this.cached.get(principal)
+    if (cached && at - cached.at < this.ttlMs) return cached.value
+    const running = this.inflight.get(principal)
+    if (running) return running
 
     const generation = this.generation
     const pending = this.load().then((value) => {
       // An action ran while this probe was in flight, so the answer is already
       // stale: read again instead of pinning it for a full window.
-      if (generation === this.generation) this.cached = { at, value }
+      if (generation === this.generation) this.cached.set(principal, { at, value })
       return value
     })
-    this.inflight = pending
+    this.inflight.set(principal, pending)
     try {
       return await pending
     } finally {
-      if (this.inflight === pending) this.inflight = undefined
+      if (this.inflight.get(principal) === pending) this.inflight.delete(principal)
     }
   }
 
-  /** Drops the snapshot; a connect/disconnect has changed the host. */
+  /** Drops every snapshot; a connect/disconnect has changed the host. */
   invalidate(): void {
-    this.cached = undefined
-    this.inflight = undefined
+    this.cached.clear()
+    this.inflight.clear()
     this.generation += 1
   }
 
@@ -84,9 +91,9 @@ export class AppsCache {
  * The `/api/info` form of the same probe. It never throws, so an unreachable
  * host still boots and answers; `available` is then false.
  */
-export async function probeApps(cache: AppsCache): Promise<boolean> {
+export async function probeApps(cache: AppsCache, principal = ""): Promise<boolean> {
   try {
-    return (await cache.get()).available
+    return (await cache.get(principal)).available
   } catch {
     return false
   }

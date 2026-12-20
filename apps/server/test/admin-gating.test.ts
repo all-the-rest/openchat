@@ -140,17 +140,71 @@ describe("admin gating (slice C)", () => {
     // the awaited provision; without serialization the second would pass the
     // same guard and demote the other one, leaving zero.
     const first = demote(supers[0] ?? "")
-    await vi.waitFor(() =>
-      expect(provisionAccount).toHaveBeenCalledTimes(callsAfterLogin + 1),
+    await vi.waitFor(
+      () => expect(provisionAccount).toHaveBeenCalledTimes(callsAfterLogin + 1),
+      { timeout: 15_000 },
     )
     const second = demote(secondSuper.id)
     release()
 
     expect((await first).status).toBe(200)
-    expect((await second).status).toBe(409)
+    // #187: the actor demoted itself in the first request; the queued second
+    // request re-reads the actor and is refused instead of acting on a stale
+    // super-admin snapshot.
+    expect((await second).status).toBe(403)
     expect(
       server.accounts.users().filter((user) => user.role === "super-admin" && !user.disabledAt),
     ).toHaveLength(1)
+  })
+
+  it("gates the shared apps, code host and Google resources", async () => {
+    const { server, cookie } = await cookieFor("user")
+    const headers = { cookie, "content-type": "application/json" }
+
+    const connect = await server.app.request("/api/apps/mail/connect", { method: "POST", headers })
+    expect(connect.status).toBe(403)
+
+    const ticket = await server.app.request("/api/code/ticket", { headers })
+    expect(ticket.status).toBe(403)
+
+    const googleStatus = await server.app.request("/api/auth/google/status", { headers })
+    expect(googleStatus.status).toBe(403)
+    const googleDisconnect = await server.app.request("/api/auth/google/disconnect", {
+      method: "POST",
+      headers,
+    })
+    expect(googleDisconnect.status).toBe(403)
+  })
+
+  it("clears a disabled account's push subscriptions and event hub", async () => {
+    const { mkdtempSync, rmSync } = await import("node:fs")
+    const { tmpdir } = await import("node:os")
+    const { join } = await import("node:path")
+    const { createPushStore } = await import("../src/push-store")
+    const dir = mkdtempSync(join(tmpdir(), "openchat-push-revoke-"))
+    try {
+      const pushStore = createPushStore({ dir })
+      const server = makeServer({ pushStore })
+      const target = server.accounts.createUser({
+        email: "revoke@example.com",
+        passwordHash: TEST_PASSWORD_HASH,
+      })
+      pushStore.upsert(target.id, {
+        endpoint: "https://push.example.com/sub",
+        keys: { p256dh: "a", auth: "b" },
+      })
+      const cookie = await login(server)
+
+      const response = await server.app.request(`/api/accounts/${target.id}/disabled`, {
+        method: "PATCH",
+        headers: { cookie, "content-type": "application/json" },
+        body: JSON.stringify({ disabled: true }),
+      })
+      expect(response.status).toBe(200)
+      expect(pushStore.list(target.id)).toHaveLength(0)
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it("counts only enabled super-admins when protecting the last role authority", async () => {

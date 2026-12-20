@@ -7,7 +7,7 @@ import type { AppsCache } from "./apps-cache"
 import { constantTimeEqual, parseCookies } from "./auth"
 import type { EnvConfig } from "./env"
 import { jsonError } from "./http"
-import { GOOGLE_CALLBACK_PATH, clientAddress } from "./middleware"
+import { GOOGLE_CALLBACK_PATH, clientAddress, requireAdmin } from "./middleware"
 import { FixedWindowThrottle } from "./throttle"
 
 /**
@@ -282,12 +282,19 @@ export function registerGoogleRoutes(app: Hono<AppEnv>, deps: GoogleRouteDeps): 
     return undefined
   }
 
+  // One deployment-wide Google grant (#187): only an administrator may read
+  // its status, replace it or disconnect it. Per-account grants are a later
+  // change; until then the narrower surface is the honest one.
   app.get("/api/auth/google/status", async (c) => {
+    const denied = requireAdmin(c)
+    if (denied) return denied
     c.header("Cache-Control", "no-store")
     return c.json(await google.googleStatus())
   })
 
   app.post("/api/auth/google/login-url", async (c) => {
+    const denied = requireAdmin(c)
+    if (denied) return denied
     const limited = throttleGuard(c, actionThrottle, "Too many Google connect attempts")
     if (limited) return limited
     const origin = requestOrigin(c, config)
@@ -312,6 +319,8 @@ export function registerGoogleRoutes(app: Hono<AppEnv>, deps: GoogleRouteDeps): 
   })
 
   app.post("/api/auth/google/disconnect", async (c) => {
+    const denied = requireAdmin(c)
+    if (denied) return denied
     const limited = throttleGuard(c, actionThrottle, "Too many Google connect attempts")
     if (limited) return limited
     await google.disconnectGoogle()
