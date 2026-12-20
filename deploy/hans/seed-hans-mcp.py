@@ -561,20 +561,12 @@ def seed(config: dict, tokens: dict[str, str]) -> bool:
     if not isinstance(roles, dict):
         die("config key 'roles' is not an object; refusing to guess")
     intended = [spec["agent_permission"] for spec in SERVERS]
-    existing_palette = roles.get(ROLE)
-    if isinstance(existing_palette, list):
-        # Additive, but never silent: grants we did not intend (e.g. `*` or
-        # another server's permission) are named so the operator can review.
-        unexpected = sorted(
-            {item for item in existing_palette if isinstance(item, str) and item not in intended}
-        )
-        if unexpected:
-            print(
-                f"warning: pre-existing role {ROLE!r} grants not managed here: "
-                + ", ".join(unexpected),
-                file=sys.stderr,
-            )
-    if ensure_list(roles, ROLE, intended):
+    # The sidecars authenticate with one shared bearer token and carry no user
+    # principal, so an internal route cannot tell whose store to open. Until
+    # that principal is propagated, only the admin role may call them. The
+    # admin role is Hans' general role: other grants in it are not ours to
+    # judge, so only the missing ones are added (and checked for drift).
+    if ensure_list(roles, ADMIN_ROLE, intended):
         changed = True
 
     # Sandbox network: Hans' code default is allowNetwork=true (its owner
@@ -737,21 +729,14 @@ def check(config: dict, tokens: dict[str, str], config_path: str) -> list[str]:
                 problems.append(f"agent plan allowlist must not contain {name}")
 
     roles = config.get("roles")
-    palette = roles.get(ROLE) if isinstance(roles, dict) else None
+    palette = roles.get(ADMIN_ROLE) if isinstance(roles, dict) else None
     if not isinstance(palette, list):
-        problems.append(f"role {ROLE!r} is missing")
+        problems.append(f"role {ADMIN_ROLE!r} is missing")
     else:
         intended = [spec["agent_permission"] for spec in SERVERS]
         for grant in intended:
             if grant not in palette:
-                problems.append(f"role {ROLE!r} is missing grant {grant}")
-        unexpected = sorted(
-            {item for item in palette if isinstance(item, str) and item not in intended}
-        )
-        if unexpected:
-            problems.append(
-                f"role {ROLE!r} grants unmanaged permission(s): " + ", ".join(unexpected)
-            )
+                problems.append(f"role {ADMIN_ROLE!r} is missing grant {grant}")
 
     sandbox = config.get("sandbox")
     if not isinstance(sandbox, dict):
@@ -873,7 +858,7 @@ def main() -> None:
         return
 
     if args.dry_run:
-        print(f"would: upsert url MCP servers [{names}] with bearer auth + role {ROLE!r}")
+        print(f"would: upsert url MCP servers [{names}] with bearer auth + role {ADMIN_ROLE!r}")
         print(f"would: allowlist [{names}] for agents {AGENTS} (never plan)")
         print("would: use Hans per-user workspaces (no sandbox.sharedFolders)")
         trusted = os.environ.get(SSO_TRUSTED_PROXY_ENV, "").strip()
