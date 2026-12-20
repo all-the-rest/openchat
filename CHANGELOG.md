@@ -5,6 +5,37 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.0] - 2026-12-20
+
+### Added
+
+- expiring public chat links (#58)
+- add the admin role to the account model (#176); gate app and policy management to admin roles (#177); super-admin role assignment API (#179); enforce session ownership on the chat-file routes (#180); scope delete-all to the caller and report skipped areas (#181); account administration API for listing and disabling (#182); per-account browser storage and role in session identity (#183); account administration UI on /settings/accounts (#184); add invite onboarding and Hans SSO provisioning (#94, #99)
+- drop the shared-externally marker concept (#101) (#164) (#101)
+- add Authentik header SSO mode (#112)
+- preview attached images in the transcript (#192)
+
+### Fixed
+
+- close round-3 review findings (#58, #94, #99, #112)
+- address round-2 review findings for header SSO; close round-4 review findings (#94, #99, #112)
+- close round-5 security findings (#112, #188, #189, #193)
+- address Astra round 1 findings (UI-9, UI-10, UI-11) (#167) (#151, #166)
+- harden transcript merge edge cases (#154) (#162) (#154, #163)
+- adopt v0.14.0 and set BFF auth rate budget (#185)
+- isolate accounts across stores, queues and sessions (#187)
+- refuse a password on argv (#188)
+- harden outbound requests, stores and boot logs (#189)
+- contain artifact frames, scope drafts, clear push on sign-out (#190)
+- accept inactive default sso block on 0.13
+- export MCP tokens to the Hans seed check
+- pin rollback tags and move BFF off Hans IP
+- shim require for bundled CJS dependencies
+
+### Documentation
+
+- add the implementation handover and /goal command; make /goal self-contained; shorten /goal and drop the handover template (#191)
+
 ## [2.6.5] - 2026-12-19
 
 ### Added
