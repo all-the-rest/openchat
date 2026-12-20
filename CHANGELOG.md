@@ -5,6 +5,28 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.1] - 2026-12-20
+
+### Added
+
+- resume an interrupted dictation model download from the stored bytes with a Range request; the BFF answers 206/416 and advertises Accept-Ranges (#201)
+- CODE_SURFACE_ENABLED turns the Code surface off by configuration; `/api/info` reports `offered` (#198)
+- the sidebar shows the Authentik name as display metadata read from the trusted proxy (#197)
+
+### Changed
+
+- dictation auto-detects the spoken language instead of sending the UI locale (#196)
+- download progress aggregates all model files instead of resetting per file (#196)
+- a host with one agent hides the agent picker; its name stays as read-only context (#199)
+- the base text scale is one pixel larger and the transcript one step below it (#200)
+- ship the pinned dictation model set in the BFF image (#196)
+
+### Fixed
+
+- a11y polish for the login pending state and connection notices (#186)
+- `/goal` is refused with a translated hint instead of setting an invisible backend goal (#194)
+- the E2E upload tests expect the attachment preview, not the protocol block
+
 ## [3.0.0] - 2026-12-20
 
 ### Added
