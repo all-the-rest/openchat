@@ -15,19 +15,26 @@ export const DEFAULT_PET_SHEET = "/pets/cat-spritesheet.png"
 export const PRESET_PET_ID = "preset:cat"
 
 /**
- * Only the signal a shipped component actually feeds today: the session pause
- * flag read from `useSessions` by the Companion profile. Other states in the
- * atlas (running, waiting for approval, failed, one-shot success) stay idle
- * until a component supplies those signals — see docs/implementation/55.
- * Unknown fields are ignored, never guessed.
+ * Only the signals shipped components actually feed today: the session pause
+ * flag read from `useSessions` and a pending approval request for the
+ * Companion's session. Other states in the atlas (running, failed, one-shot
+ * success) stay idle until a component supplies those signals — see
+ * docs/implementation/55. Unknown fields are ignored, never guessed.
  */
 export interface PetSignals {
   /** `session.paused` from the sessions list. */
   paused?: boolean
+  /** A pending approval/permission request for the Companion's session. */
+  waitingForInput?: boolean
 }
 
-/** Pure signal → sprite mapping: a paused Companion waits, everything else rests. */
+/**
+ * Pure signal → sprite mapping: pending input or a paused Companion waits,
+ * everything else rests. Neither signal proves a run is in flight, so the
+ * running rows are never claimed from them.
+ */
 export function companionPetState(signals: PetSignals = {}): PetState {
+  if (signals.waitingForInput === true) return "waiting"
   return signals.paused === true ? "waiting" : "idle"
 }
 

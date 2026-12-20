@@ -32,6 +32,13 @@ export const companion = {
     message: "Companion options for {name}",
   }),
 
+  "companion.status.active": msg({ id: "companion.status.active", message: "Active" }),
+  "companion.status.paused": msg({ id: "companion.status.paused", message: "Paused" }),
+  "companion.status.waiting": msg({
+    id: "companion.status.waiting",
+    message: "Waiting for you",
+  }),
+
   "companion.create.title": msg({ id: "companion.create.title", message: "New Companion" }),
   "companion.create.nameLabel": msg({ id: "companion.create.nameLabel", message: "Name" }),
   "companion.create.namePlaceholder": msg({
@@ -79,6 +86,95 @@ export const companion = {
     id: "companion.create.limitReached",
     message: "Companion limit reached. Remove one before creating another.",
   }),
+
+  "companion.onboarding.cardTitle": msg({
+    id: "companion.onboarding.cardTitle",
+    message: "Meet your Companion",
+  }),
+  "companion.onboarding.cardBody": msg({
+    id: "companion.onboarding.cardBody",
+    message: "An always-on helper with one long-lived conversation. Set it up in a few skippable steps.",
+  }),
+  "companion.onboarding.start": msg({
+    id: "companion.onboarding.start",
+    message: "Get started",
+  }),
+  "companion.onboarding.title": msg({
+    id: "companion.onboarding.title",
+    message: "Set up your Companion",
+  }),
+  "companion.onboarding.step": msg({
+    id: "companion.onboarding.step",
+    message: "Step {current} of {total}",
+  }),
+  "companion.onboarding.intro.title": msg({
+    id: "companion.onboarding.intro.title",
+    message: "An always-on helper",
+  }),
+  "companion.onboarding.intro.body": msg({
+    id: "companion.onboarding.intro.body",
+    message: "Your Companion keeps one conversation across visits and works between chats. Nothing is sent until you write to it.",
+  }),
+  "companion.onboarding.name.title": msg({
+    id: "companion.onboarding.name.title",
+    message: "Name your Companion",
+  }),
+  "companion.onboarding.name.body": msg({
+    id: "companion.onboarding.name.body",
+    message: "This name appears in the sidebar, the header and Activity.",
+  }),
+  "companion.onboarding.name.placeholder": msg({
+    id: "companion.onboarding.name.placeholder",
+    message: "Companion",
+  }),
+  "companion.onboarding.appearance.note": msg({
+    id: "companion.onboarding.appearance.note",
+    message: "The default pet is kept. You can change it later from the profile.",
+  }),
+  "companion.onboarding.apps.title": msg({
+    id: "companion.onboarding.apps.title",
+    message: "Connect apps (optional)",
+  }),
+  "companion.onboarding.apps.body": msg({
+    id: "companion.onboarding.apps.body",
+    message: "Apps and MCP servers extend what your Companion can do. You can connect them any time on the Apps page.",
+  }),
+  "companion.onboarding.apps.open": msg({
+    id: "companion.onboarding.apps.open",
+    message: "Open Apps",
+  }),
+  "companion.onboarding.finish.title": msg({
+    id: "companion.onboarding.finish.title",
+    message: "Ready to chat",
+  }),
+  "companion.onboarding.finish.body": msg({
+    id: "companion.onboarding.finish.body",
+    message: "Your Companion starts with one long-lived conversation. You can rename it or change its pet later.",
+  }),
+  "companion.onboarding.finish.named": msg({
+    id: "companion.onboarding.finish.named",
+    message: "Your Companion will be called {name}.",
+  }),
+  "companion.onboarding.create": msg({
+    id: "companion.onboarding.create",
+    message: "Start chatting",
+  }),
+  "companion.onboarding.creating": msg({
+    id: "companion.onboarding.creating",
+    message: "Starting…",
+  }),
+  "companion.onboarding.createFailed": msg({
+    id: "companion.onboarding.createFailed",
+    message: "The Companion could not be created. Nothing was added.",
+  }),
+  "companion.onboarding.skip": msg({ id: "companion.onboarding.skip", message: "Skip" }),
+  "companion.onboarding.skipSetup": msg({
+    id: "companion.onboarding.skipSetup",
+    message: "Skip setup",
+  }),
+  "companion.onboarding.next": msg({ id: "companion.onboarding.next", message: "Continue" }),
+  "companion.onboarding.back": msg({ id: "companion.onboarding.back", message: "Back" }),
+  "companion.onboarding.close": msg({ id: "companion.onboarding.close", message: "Close" }),
 
   "companion.profile.title": msg({
     id: "companion.profile.title",

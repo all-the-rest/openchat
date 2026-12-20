@@ -1,25 +1,51 @@
-import { useId, useState } from "react"
+import { useId, useMemo, useState } from "react"
 import { NavLink } from "react-router-dom"
+import { usePendingApprovals } from "../approvals/usePendingApprovals"
+import { useSessions } from "../chat/sessions"
 import { MoreIcon, PlusIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
 import { CompanionCreateDialog } from "./CompanionCreateDialog"
+import { CompanionOnboarding } from "./CompanionOnboarding"
 import { CompanionPetSprite } from "./CompanionPetSprite"
 import { CompanionProfile } from "./CompanionProfile"
+import { CompanionStatusLine } from "./CompanionStatusLine"
+import { companionStatus } from "./companion-status"
+import { companionPetState } from "./pet-state"
 import { COMPANION_CAP, useCompanions } from "./useCompanions"
 
 /**
  * Persistent rows directly below New chat. One row per Companion, one shared
- * store, no fabricated conversation: an empty inventory shows only the create
- * action, and a failed read shows a retry instead of a fake row.
+ * store, no fabricated conversation: an empty inventory shows the first-run
+ * setup card and the create action, and a failed read shows a retry instead of
+ * a fake row.
+ *
+ * Each row's helper line reports only states the shipped signals prove: the
+ * session pause flag from `useSessions` and pending approval requests from the
+ * shared approvals store (already polled by the sidebar badge, so no second
+ * fetch). Running/error states need a live run signal and stay omitted.
  */
-export function CompanionEntry({ onNavigate }: { onNavigate?: () => void }) {
+export function CompanionEntry({
+  onNavigate,
+  appsAvailable = false,
+}: {
+  onNavigate?: () => void
+  /** From `/api/info`; the onboarding's apps step is an entry point only when true. */
+  appsAvailable?: boolean
+}) {
   const t = useT()
   const { companions, loading, failed, reload } = useCompanions()
+  const { sessions } = useSessions()
+  const approvals = usePendingApprovals()
   const [creating, setCreating] = useState(false)
+  const [onboarding, setOnboarding] = useState(false)
   const [profileID, setProfileID] = useState<string | null>(null)
   const panelID = useId()
 
   const canCreate = !loading && !failed && companions.length < COMPANION_CAP
+  const waitingSessions = useMemo(
+    () => new Set((approvals.data?.requests ?? []).map((request) => request.sessionID)),
+    [approvals.data],
+  )
 
   return (
     <nav aria-label={t("companion.entry.navLabel")} data-testid="companion-nav" className="px-3 pt-2">
@@ -43,44 +69,74 @@ export function CompanionEntry({ onNavigate }: { onNavigate?: () => void }) {
 
       {!loading && !failed && companions.length > 0 ? (
         <ul data-testid="companion-list" aria-label={t("companion.entry.listLabel")} className="flex flex-col gap-0.5">
-          {companions.map((companion) => (
-            <li key={companion.id} className="relative flex items-stretch gap-0.5">
-              <NavLink
-                to={`/agent/${companion.id}`}
-                data-testid="companion-row"
-                data-companion-id={companion.id}
-                onClick={() => onNavigate?.()}
-                className={({ isActive }) =>
-                  `flex min-w-0 flex-1 items-center gap-2 rounded-row px-2 py-1.5 text-sm pointer-coarse:min-h-11 ${
-                    isActive ? "bg-selected text-base-content" : "text-secondary hover:bg-hover"
-                  }`
-                }
-              >
-                <CompanionPetSprite petID={companion.petID} state="idle" size={26} />
-                <span className="min-w-0 flex-1 truncate">{companion.displayName}</span>
-              </NavLink>
-              <button
-                type="button"
-                data-testid="companion-profile-trigger"
-                data-companion-profile-trigger=""
-                aria-label={t("companion.entry.profile", { name: companion.displayName })}
-                aria-expanded={profileID === companion.id}
-                aria-controls={profileID === companion.id ? panelID : undefined}
-                onClick={() => setProfileID((current) => (current === companion.id ? null : companion.id))}
-                className="btn btn-ghost btn-xs my-0.5 shrink-0 px-1.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-              >
-                <MoreIcon className="size-4" />
-              </button>
-              {profileID === companion.id ? (
-                <CompanionProfile
-                  companion={companion}
-                  panelID={panelID}
-                  onClose={() => setProfileID(null)}
-                />
-              ) : null}
-            </li>
-          ))}
+          {companions.map((companion) => {
+            const paused = sessions.find((session) => session.id === companion.sessionID)?.paused
+            const waitingForInput = waitingSessions.has(companion.sessionID)
+            const status = companionStatus({ paused, waitingForInput })
+            return (
+              <li key={companion.id} className="relative flex items-stretch gap-0.5">
+                <NavLink
+                  to={`/agent/${companion.id}`}
+                  data-testid="companion-row"
+                  data-companion-id={companion.id}
+                  onClick={() => onNavigate?.()}
+                  className={({ isActive }) =>
+                    `flex min-w-0 flex-1 items-center gap-2 rounded-row px-2 py-1.5 text-sm pointer-coarse:min-h-11 ${
+                      isActive ? "bg-selected text-base-content" : "text-secondary hover:bg-hover"
+                    }`
+                  }
+                >
+                  <CompanionPetSprite
+                    petID={companion.petID}
+                    state={companionPetState({ paused, waitingForInput })}
+                    size={26}
+                  />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{companion.displayName}</span>
+                    <CompanionStatusLine status={status} />
+                  </span>
+                </NavLink>
+                <button
+                  type="button"
+                  data-testid="companion-profile-trigger"
+                  data-companion-profile-trigger=""
+                  aria-label={t("companion.entry.profile", { name: companion.displayName })}
+                  aria-expanded={profileID === companion.id}
+                  aria-controls={profileID === companion.id ? panelID : undefined}
+                  onClick={() => setProfileID((current) => (current === companion.id ? null : companion.id))}
+                  className="btn btn-ghost btn-xs my-0.5 shrink-0 px-1.5 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+                >
+                  <MoreIcon className="size-4" />
+                </button>
+                {profileID === companion.id ? (
+                  <CompanionProfile
+                    companion={companion}
+                    panelID={panelID}
+                    onClose={() => setProfileID(null)}
+                  />
+                ) : null}
+              </li>
+            )
+          })}
         </ul>
+      ) : null}
+
+      {!loading && !failed && companions.length === 0 ? (
+        <div
+          data-testid="companion-onboarding-card"
+          className="mb-1 rounded-row border border-subtle bg-surface p-2"
+        >
+          <p className="text-sm font-medium">{t("companion.onboarding.cardTitle")}</p>
+          <p className="mt-0.5 text-xs text-muted">{t("companion.onboarding.cardBody")}</p>
+          <button
+            type="button"
+            data-testid="companion-onboarding-start"
+            onClick={() => setOnboarding(true)}
+            className="btn btn-primary btn-xs mt-2 pointer-coarse:min-h-11"
+          >
+            {t("companion.onboarding.start")}
+          </button>
+        </div>
       ) : null}
 
       {canCreate ? (
@@ -100,6 +156,12 @@ export function CompanionEntry({ onNavigate }: { onNavigate?: () => void }) {
 
       {creating ? (
         <CompanionCreateDialog onClose={() => setCreating(false)} />
+      ) : null}
+      {onboarding ? (
+        <CompanionOnboarding
+          appsAvailable={appsAvailable}
+          onClose={() => setOnboarding(false)}
+        />
       ) : null}
     </nav>
   )

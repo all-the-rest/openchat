@@ -1,5 +1,5 @@
 import type { Companion, PetRecord } from "@openchat/contracts"
-import { render, screen, waitFor } from "@testing-library/react"
+import { cleanup, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
@@ -16,6 +16,11 @@ const mocks = vi.hoisted(() => ({
   petSheetUrl: vi.fn((id: string) => `/api/pets/${encodeURIComponent(id)}/sheet`),
 }))
 
+const signals = vi.hoisted(() => ({
+  sessions: [] as Array<{ id: string; paused?: boolean }>,
+  requests: [] as Array<{ sessionID: string }>,
+}))
+
 vi.mock("../src/api/client", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../src/api/client")>()
   return { ...actual, api: mocks }
@@ -26,7 +31,16 @@ vi.mock("../src/api/pets", () => ({
 }))
 
 vi.mock("../src/chat/sessions", () => ({
-  useSessions: () => ({ sessions: [], refresh: vi.fn() }),
+  useSessions: () => ({ sessions: signals.sessions, refresh: vi.fn() }),
+}))
+
+vi.mock("../src/approvals/usePendingApprovals", () => ({
+  usePendingApprovals: () => ({
+    data: { requests: signals.requests, handoffs: [] },
+    loading: false,
+    failed: false,
+    reload: vi.fn(),
+  }),
 }))
 
 function companion(id: string, name: string): Companion {
@@ -69,6 +83,8 @@ beforeEach(() => {
   mocks.createCompanion.mockReset()
   mocks.listPets.mockReset().mockResolvedValue([])
   mocks.petSheetUrl.mockReset().mockImplementation((id: string) => `/api/pets/${id}/sheet`)
+  signals.sessions = []
+  signals.requests = []
 })
 
 afterEach(() => {
@@ -184,5 +200,52 @@ describe("companion sidebar entry", () => {
     mocks.listCompanions.mockResolvedValue([companion("c1", "Mia")])
     await userEvent.click(screen.getByRole("button", { name: "Retry" }))
     expect(await screen.findByTestId("companion-row")).toHaveTextContent("Mia")
+  })
+
+  it("reports active, paused and waiting from the shipped signals", async () => {
+    mocks.listCompanions.mockResolvedValue([
+      companion("c1", "Mia"),
+      companion("c2", "Otto"),
+      companion("c3", "Nia"),
+    ])
+    signals.sessions = [
+      { id: "ses_c1", paused: false },
+      { id: "ses_c2", paused: true },
+      { id: "ses_c3", paused: false },
+    ]
+    signals.requests = [{ sessionID: "ses_c3" }]
+    renderEntry()
+
+    await screen.findByTestId("companion-list")
+    const statusOf = (id: string) =>
+      screen
+        .getAllByTestId("companion-row")
+        .find((row) => row.dataset.companionId === id)
+        ?.querySelector('[data-testid="companion-status"]')
+    expect(statusOf("c1")).toHaveAttribute("data-status", "active")
+    expect(statusOf("c2")).toHaveAttribute("data-status", "paused")
+    expect(statusOf("c3")).toHaveAttribute("data-status", "waiting")
+    expect(screen.getAllByTestId("companion-status")).toHaveLength(3)
+  })
+
+  it("omits the helper line when the session is not known", async () => {
+    mocks.listCompanions.mockResolvedValue([companion("c1", "Mia")])
+    renderEntry()
+
+    await screen.findByTestId("companion-row")
+    expect(screen.queryByTestId("companion-status")).toBeNull()
+  })
+
+  it("offers first-run setup from the empty state and hides it with a Companion", async () => {
+    renderEntry()
+    expect(await screen.findByTestId("companion-onboarding-card")).toBeVisible()
+    expect(screen.getByTestId("companion-onboarding-start")).toBeVisible()
+
+    mocks.listCompanions.mockResolvedValue([companion("c1", "Mia")])
+    // The shared store re-reads after writes; a remount is the test's clean read.
+    cleanup()
+    renderEntry()
+    await screen.findByTestId("companion-list")
+    expect(screen.queryByTestId("companion-onboarding-card")).toBeNull()
   })
 })

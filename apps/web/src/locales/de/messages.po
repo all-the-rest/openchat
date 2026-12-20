@@ -353,6 +353,11 @@ msgid "pets.row.actions"
 msgstr "Aktionen für {name}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.status.active"
+msgstr "Aktiv"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/accounts.ts
 msgid "accounts.active"
 msgstr "Aktiv"
@@ -583,6 +588,16 @@ msgid "notifications.permissionsDescription"
 msgstr "Ein Agent bittet dich, eine Aktion freizugeben."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.intro.title"
+msgstr "Ein immer aktiver Helfer"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.cardBody"
+msgstr "Ein immer aktiver Helfer mit einem langlebigen Gespräch. Richte ihn in wenigen überspringbaren Schritten ein."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "images.emptyBody"
 msgstr "Ein Bild erscheint hier, sobald der Agent eines schreibt."
@@ -701,6 +716,11 @@ msgstr "Apps"
 #: src/i18n/messages/shell.ts
 msgid "nav.apps"
 msgstr "Apps"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.apps.body"
+msgstr "Apps und MCP-Server erweitern, was dein Begleiter kann. Du kannst sie jederzeit auf der Apps-Seite verbinden."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -881,6 +901,11 @@ msgstr "Verfügbar"
 #: src/i18n/messages/settings.ts
 msgid "settings.available"
 msgstr "Verfügbar"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.back"
+msgstr "Zurück"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -1383,6 +1408,11 @@ msgid "memory.filter.clear"
 msgstr "Filter zurücksetzen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.close"
+msgstr "Schließen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.toolRun.close"
 msgstr "Schließen"
@@ -1486,6 +1516,11 @@ msgstr "Komprimierung abgeschlossen"
 #: src/i18n/messages/chat.ts
 msgid "chat.compactionStarted"
 msgstr "Komprimierung gestartet"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.name.placeholder"
+msgstr "Begleiter"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
@@ -1633,6 +1668,11 @@ msgid "firstRun.title"
 msgstr "Provider verbinden"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.apps.title"
+msgstr "Apps verbinden (optional)"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.google.connect"
 msgstr "Google verbinden"
@@ -1741,6 +1781,11 @@ msgstr "Füllstand des Kontextfensters"
 #: src/i18n/messages/chat.ts
 msgid "chat.contextWindow"
 msgstr "Kontextfenster: {tokens} Token"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.next"
+msgstr "Weiter"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -3013,6 +3058,11 @@ msgid "settings.motionFull"
 msgstr "Volle Bewegung"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.start"
+msgstr "Loslegen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.google.scope.gmailModify"
 msgstr "Gmail: E-Mails lesen und ändern (nie endgültig löschen)"
@@ -3573,6 +3623,11 @@ msgid "tasks.create.serversFailed"
 msgstr "MCP-Server konnten nicht geladen werden."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.cardTitle"
+msgstr "Lerne deinen Begleiter kennen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeleteArea.memory"
 msgstr "Memory"
@@ -3691,6 +3746,11 @@ msgstr "Name"
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.create.name"
 msgstr "Name (optional)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.name.title"
+msgstr "Benenne deinen Begleiter"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
@@ -4158,6 +4218,11 @@ msgid "tasks.activity.openApprovalsFor"
 msgstr "Freigaben für {title} öffnen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.apps.open"
+msgstr "Apps öffnen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.connectorsOpenApps"
 msgstr "Apps öffnen, um Server zu verbinden oder zu trennen"
@@ -4426,6 +4491,11 @@ msgstr "Chat pausieren"
 #: src/i18n/messages/chat.ts
 msgid "chat.pauseTitle"
 msgstr "Diesen Chat pausieren?"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.status.paused"
+msgstr "Pausiert"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -4726,6 +4796,11 @@ msgstr "Liest den Modellkatalog erneut. Hier wird nichts zwischengespeichert."
 #: src/i18n/messages/chat.ts
 msgid "chat.statusReady"
 msgstr "Bereit"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.finish.title"
+msgstr "Bereit zum Chatten"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -5523,6 +5598,11 @@ msgid "tasks.schedules.session"
 msgstr "Chat: {title}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.title"
+msgstr "Begleiter einrichten"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.title"
 msgstr "Einstellungen"
@@ -5698,6 +5778,16 @@ msgid "apps.skills"
 msgstr "Skills"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.skip"
+msgstr "Überspringen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.skipSetup"
+msgstr "Einrichtung überspringen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
 msgid "nav.skipToContent"
 msgstr "Zum Inhalt springen"
@@ -5778,6 +5868,11 @@ msgid "pets.creation.description"
 msgstr "Startet eine Assistenten-Sitzung mit dem Haustier-Skill. Sie zeichnet ein Sprite-Sheet; das Ergebnis importierst du hier."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.create"
+msgstr "Chat starten"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
 msgid "dictation.start"
 msgstr "Diktat starten"
@@ -5803,6 +5898,11 @@ msgid "tasks.runs.started"
 msgstr "Gestartet: {when}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.creating"
+msgstr "Wird gestartet…"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.oauth.starting"
 msgstr "Wird gestartet…"
@@ -5826,6 +5926,11 @@ msgstr "Status"
 #: src/i18n/messages/memory.ts
 msgid "memory.filter.statusLabel"
 msgstr "Status"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.step"
+msgstr "Schritt {current} von {total}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -6304,6 +6409,11 @@ msgstr "Die Code-Oberfläche ist für den Desktop gedacht. Öffne sie auf diesem
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
+msgid "companion.onboarding.createFailed"
+msgstr "Der Begleiter konnte nicht erstellt werden. Es wurde nichts hinzugefügt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
 msgid "companion.create.failed"
 msgstr "Der Begleiter konnte nicht erstellt werden. Es wurde nichts hinzugefügt."
 
@@ -6341,6 +6451,11 @@ msgstr "Die Entscheidung konnte nicht gesendet werden. Versuche es erneut."
 #: src/i18n/messages/pets.ts
 msgid "pets.presetCatDescription"
 msgstr "Die Standard-Katze von OpenChat."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.appearance.note"
+msgstr "Das Standard-Haustier bleibt erhalten. Du kannst es später im Profil ändern."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
@@ -7038,6 +7153,11 @@ msgid "firstRun.hostOnly"
 msgstr "Diese Methode läuft auf dem Host. Führe opencode auth login in einem Terminal auf dem Server aus und prüfe danach erneut."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.name.body"
+msgstr "Dieser Name erscheint in der Seitenleiste, im Kopfbereich und in der Aktivität."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.add.nameReserved"
 msgstr "Dieser Name ist für einen Google-Sidecar des Hosts reserviert."
@@ -7553,6 +7673,11 @@ msgid "firstRun.oauth.pending"
 msgstr "Warte auf den Provider…"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.status.waiting"
+msgstr "Wartet auf dich"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.waitingUnknown"
 msgstr "Der Wartezustand konnte gerade nicht geprüft werden."
@@ -7706,6 +7831,21 @@ msgstr "Du hast gesagt"
 #: src/i18n/messages/notifications.ts
 msgid "notifications.denied"
 msgstr "Dein Browser blockiert Benachrichtigungen für diese Website. Erlaube sie in den Browsereinstellungen für diese Website und schalte dies dann wieder ein."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.intro.body"
+msgstr "Dein Begleiter führt ein Gespräch über Besuche hinweg und arbeitet zwischen Chats. Es wird nichts gesendet, bis du ihm schreibst."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.finish.body"
+msgstr "Dein Begleiter startet mit einem langlebigen Gespräch. Du kannst ihn später umbenennen oder sein Haustier ändern."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.finish.named"
+msgstr "Dein Begleiter heißt {name}."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts

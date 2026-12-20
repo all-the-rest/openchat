@@ -226,6 +226,51 @@ subagent status; those stay on ordinary chats.
   actions stay in the second column - at 320 px a centred trigger and four
   coarse-pointer targets cannot coexist.
 
+## Wave 4 — status helper line, onboarding and E2E (#69)
+
+Status: implemented on `main` (uncommitted at the time of writing). All new
+strings are i18n `en`/`de` in the flat `companion.*` catalogue; the compiled
+catalogs were regenerated with `i18n:extract` → German PO entries →
+`i18n:compile` (`i18n:check`: 2 catalogs in parity, 1578 messages).
+
+| Seat | Files | Behaviour |
+| --- | --- | --- |
+| Status derivation | `apps/web/src/companion/companion-status.ts` | Pure `companionStatus`: a pending approval request → `waiting` (most actionable, wins over pause), `session.paused` → `paused`, a listed non-paused session → `active`, and nothing (the line is omitted) when the session is not listed. Dot classes follow the shipped tool-card status-dot pattern |
+| Helper line | `apps/web/src/companion/CompanionStatusLine.tsx`, `CompanionEntry.tsx` | Each sidebar row renders the pet, the name and a dot + localised state. Signals come from `useSessions` and the shared `usePendingApprovals` store the approvals badge already polls, so there is no second fetch. Unknown state renders no line, never a guessed "active" |
+| Pet signals | `apps/web/src/companion/pet-state.ts` | `PetSignals` gains `waitingForInput`; it and `paused` map to the waiting sprite. Neither signal proves a run is in flight, so running/error rows stay untouched |
+| Onboarding | `apps/web/src/companion/CompanionOnboarding.tsx`, `CompanionEntry.tsx` | The empty inventory shows a first-run card beside the existing create action (never auto-opens). Steps: intro → name/appearance → optional apps → first conversation; every step is skippable, "Skip setup" jumps to the last step, and the last step creates the Companion with the default `companion.name` or the trimmed typed name and opens `/agent/:id`. Failure keeps the dialog open with an inline error and adds no row |
+| E2E | `apps/web/e2e/companion.spec.ts` | Fake-backend coverage: the three helper-line states driven through the real BFF (pause route + seeded permission), a Companion session listed once, `/agent/:id` surviving a reload with its profile opening/closing, and onboarding both skipped end to end and with a typed name |
+
+### Wave-4 decisions and deviations
+
+- **Onboarding entry:** the card is shown exactly while the inventory is empty
+  and does not persist a "done" flag. Creating a Companion hides it naturally;
+  no hidden state can suppress a genuine first run. It never opens by itself.
+- **Appearance:** the name step previews the shipped default pet and says it can
+  be changed later. Pet selection requires an existing record (`PATCH`), so it
+  stays in the profile's selection dialog.
+- **Apps step:** an entry point only. It renders the link to `/apps` when
+  `/api/info` reports the app surface (the same `apps.available` gate as the
+  sidebar entry) and is otherwise absent, not a dead control.
+- **Computer step omitted:** the issue allows the entry point only where the
+  workspace/computer slice lands, and this build has no computer-association
+  surface. The step is left out rather than faked.
+- **No suggested responsibilities:** the intro shows none. Suggestions may only
+  come from context the owner has enabled (spec 02 landing rule) and the flow
+  is exposed no such context.
+- **Sharing the approvals store:** the helper line adds no poller of its own;
+  the sidebar badge's store is already mounted in the same tree.
+
+### Remaining against the issue's acceptance
+
+- **Entry hidden when the surface is unsupported, and the hidden-state
+  redirect:** no always-on capability descriptor exists on `ChatBackend` or in
+  `/api/info` (the #64 named gap), so there is nothing honest to gate on yet.
+  Inventing a flag would claim a capability decision the backend has not made.
+- **Rename propagation:** the profile has no Companion rename affordance yet
+  (only the pet nickname is editable); the BFF `PATCH` rename is covered by the
+  server tests. Not part of this wave.
+
 ## Explicitly later waves
 
 - Pet customisation beyond the selection dialog: the full customisation surface
@@ -244,6 +289,7 @@ subagent status; those stay on ordinary chats.
 - A server-side Companion tag on the session record so every session picker
   (palette, search, task destinations) can exclude it without a client-side
   list intersection.
-- Wire live run/permission/error/success signals into the Companion pet and
-  expand `pet-state.ts` beyond the single paused signal.
+- Wire live run/error/success signals into the Companion pet and expand
+  `pet-state.ts` beyond pause and pending input (both wired in wave 4). No
+  shipped signal proves a run in flight or a failure yet.
 - Activity drawer, browser pane and narrow-width parity surfaces (#72/#75).

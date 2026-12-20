@@ -28,6 +28,12 @@ describe("companionPetState", () => {
     expect(companionPetState({ paused: false })).toBe("idle")
   })
 
+  it("waits for pending input even when the session is not paused", () => {
+    expect(companionPetState({ waitingForInput: true })).toBe("waiting")
+    expect(companionPetState({ paused: false, waitingForInput: true })).toBe("waiting")
+    expect(companionPetState({ paused: true, waitingForInput: true })).toBe("waiting")
+  })
+
   it("stays idle for unknown signals until they are wired into a component", () => {
     const unknown = {
       streaming: true,

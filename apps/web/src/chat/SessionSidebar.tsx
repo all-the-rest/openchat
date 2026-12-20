@@ -173,7 +173,7 @@ export function SessionSidebar({
       {/* Companion rows sit directly below New chat and above the shipped
           sections; the existing session rows, pins, search and drawer are
           untouched. */}
-      <CompanionEntry onNavigate={onNavigate} />
+      <CompanionEntry onNavigate={onNavigate} appsAvailable={appsAvailable} />
 
       {createFailed ? (
         <div className="px-3 pt-2">
