@@ -155,6 +155,8 @@ export interface TestServerOptions {
   accountStore?: AccountStore
   /** Per-account login throttle; tests inject a clock-bound instance. */
   accountThrottle?: FixedWindowThrottle
+  /** Per-address login throttle; tests inject a clock-bound instance. */
+  loginThrottle?: FixedWindowThrottle
   /** Bounded compaction wait before a prompt; tests shorten it. */
   compactionWaitMs?: number
   /** Tokens each fake assistant turn reports. */
@@ -228,6 +230,7 @@ export function makeServer(options: TestServerOptions = {}): TestServer {
         ? { target: accountStore.users()[0]?.id ?? "", legacy: [config.OPENCHAT_USER] }
         : undefined,
       accountThrottle: options.accountThrottle,
+      loginThrottle: options.loginThrottle,
       sttTimeoutMs: options.sttTimeoutMs,
       sseHeartbeatMs: options.sseHeartbeatMs,
       codeProbe: options.codeProbe,

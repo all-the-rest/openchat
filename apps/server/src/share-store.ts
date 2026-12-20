@@ -105,6 +105,15 @@ export interface ShareStoreOptions {
 }
 
 /**
+ * Fallback for callers that do not inject a store (tests, basic mode): the
+ * legacy location beside the chat data. Production passes the BFF-only
+ * account volume instead (#189).
+ */
+export function defaultShareStore(workspaceDir: string): ShareStore {
+  return createShareStore({ dir: join(workspaceDir, "chats", ".shares") })
+}
+
+/**
  * File-backed store with one in-memory copy. Every mutation is serialized
  * behind the previous one, so two concurrent mints cannot lose a record.
  */

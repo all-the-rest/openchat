@@ -124,10 +124,13 @@ export async function reportChatFileOrphans(
     return { orphanDirs, withoutMetadata: [], withoutFile: [] }
   }
 
-  for (const dir of orphanDirs) log(`chat files: directory without a session: ${dir}`)
-  for (const file of audit.withoutMetadata) {
-    log(`chat files: file without metadata: ${file}`)
+  // Names are user data: the boot log carries counts only (#189).
+  if (orphanDirs.length > 0) log(`chat files: ${orphanDirs.length} chat directory(ies) without a session`)
+  if (audit.withoutMetadata.length > 0) {
+    log(`chat files: ${audit.withoutMetadata.length} file(s) without metadata`)
   }
-  for (const file of audit.withoutFile) log(`chat files: metadata without a file: ${file}`)
+  if (audit.withoutFile.length > 0) {
+    log(`chat files: ${audit.withoutFile.length} metadata row(s) without a file`)
+  }
   return { orphanDirs, ...audit }
 }

@@ -137,10 +137,11 @@ export function importLegacyAccountStore(
 
   const users = store.users()
   const admins = users.filter((user) => user.role !== "user").length
-  const emails = users.map((user) => user.email).join(", ") || "no accounts"
+  // Counts and the source path only: account emails are personal data and
+  // must not land in the boot log (#189).
   options.warn?.(
     `imported ${users.length} account(s), ${admins} admin(s) from the ` +
-      `agent-writable legacy store ${legacy}: ${emails}. Verify these accounts; ` +
+      `agent-writable legacy store ${legacy}. Verify these accounts; ` +
       "if an untrusted agent could write that directory, rotate their credentials.",
   )
   return true

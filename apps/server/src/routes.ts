@@ -42,7 +42,7 @@ import { registerCodeRoutes } from "./code"
 import type { CodeProbe } from "./code"
 import { registerSearchRoute } from "./search"
 import { registerShareRoutes } from "./share-routes"
-import { createShareStore } from "./share-store"
+import { defaultShareStore } from "./share-store"
 import type { ShareStore } from "./share-store"
 import { registerEventRoute } from "./events-route"
 import { registerPushRoutes } from "./push-routes"
@@ -212,6 +212,8 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
       maxFileBytes: deps.config.WORKSPACE_MAX_FILE_BYTES,
     })
   const pushStore = deps.pushStore ?? deps.push.store
+  // One instance for the share routes and both deletion paths (#189).
+  const shareStore = deps.shareStore ?? defaultShareStore(deps.config.WORKSPACE_DIR)
   const companionStore = deps.companionStore ?? deps.companion.store
   const petsStore = deps.petsStore ?? deps.pets.store
   const memoryInvalidator = createMemoryInvalidator(deps.backend, memoryStore)
@@ -254,7 +256,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
       // keep a stale principal alive in the bounded registry.
       deps.sessionOwners?.forget(id)
       // Its share links die with it.
-      void deps.shareStore?.revokeSession(id).catch(() => undefined)
+      void shareStore.revokeSession(id).catch(() => undefined)
     },
     // Only a session the backend returned to this principal is recorded; a
     // request path alone never claims an owner (#99).
@@ -352,9 +354,6 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
   })
   registerChatFilesRoutes(app, deps.config, chatFilesStore, canAccessSession)
   // Share links live beside the chat data; only token hashes are persisted.
-  const shareStore =
-    deps.shareStore ??
-    createShareStore({ dir: join(deps.config.WORKSPACE_DIR, "chats", ".shares") })
   registerShareRoutes(app, {
     backend: deps.backend,
     store: shareStore,
@@ -386,7 +385,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
       deps.fallback?.forget(id)
       deps.sessionOwners?.forget(id)
       // A deleted chat's share links must stop working with it.
-      void deps.shareStore?.revokeSession(id).catch(() => undefined)
+      void shareStore.revokeSession(id).catch(() => undefined)
     },
     throttle: deps.dataDeleteThrottle,
     principalMerge: deps.principalMerge,

@@ -71,10 +71,11 @@ describe("legacy account store import", () => {
     expect(record).toMatchObject({ version: 1, source: legacy })
     expect(statSync(join(target, ACCOUNT_STORE_FILE)).mode & 0o777).toBe(0o600)
     expect(messages).toHaveLength(1)
-    // The agent-writable source is called out with what was imported.
+    // The agent-writable source is called out with what was imported, but the
+    // account addresses are personal data and stay out of the log (#189).
     expect(warnings).toHaveLength(1)
-    expect(warnings[0]).toContain("owner@example.com")
-    expect(warnings[0]).toContain("member@example.com")
+    expect(warnings[0]).not.toContain("owner@example.com")
+    expect(warnings[0]).not.toContain("member@example.com")
     expect(warnings[0]).toContain("2 account(s), 1 admin(s)")
     expect(warnings[0]).toContain("rotate their credentials")
 

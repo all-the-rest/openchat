@@ -22,6 +22,7 @@ import {
   upgradePrincipalMarker,
 } from "./principal-migration"
 import { PUSH_DIR_NAME, createPushStore } from "./push-store"
+import { createShareStore } from "./share-store"
 import { SessionOwners } from "./session-owners"
 import { FixedWindowThrottle } from "./throttle"
 
@@ -93,6 +94,9 @@ if (usesAccountIdentities(config.AUTH_MODE)) {
 // reads them. The marker beside the account store makes it one-time, so a
 // later delete under the account id is not undone by the next boot.
 const pushStore = createPushStore({ dir: join(chatsDir, PUSH_DIR_NAME) })
+// Share links are BFF-owned: the store lives on the BFF-only account volume,
+// never in the agent-writable chats tree (#189).
+const shareStore = createShareStore({ dir: join(accountDir, "shares") })
 const companionStore = createCompanionStore({ dir: join(chatsDir, COMPANION_DIR_NAME) })
 const petsStore = createPetsStore({
   dir: join(chatsDir, PETS_DIR_NAME),
@@ -240,6 +244,7 @@ const app = createApp({
   loginThrottle,
   accountThrottle,
   pushStore,
+  shareStore,
   companionStore,
   petsStore,
   sessionOwners,

@@ -216,7 +216,7 @@ describe("Code surface env", () => {
     COOKIE_SECURE: "1",
     OPENCHAT_PASSWORD: "app-secret",
     CODE_HOST_ORIGIN: "https://code.example.com",
-    CODE_TICKET_SECRET: "code-ticket-secret",
+    CODE_TICKET_SECRET: "code-ticket-secret-0123456789abcdef",
     MEMORY_INTERNAL_TOKEN: "test-memory-internal-token-0123456789",
   }
 
@@ -239,7 +239,7 @@ describe("Code surface env", () => {
       source: {
         ...CREDENTIALS,
         CODE_HOST_ORIGIN: "https://code.example.com/",
-        CODE_TICKET_SECRET: "code-ticket-secret",
+        CODE_TICKET_SECRET: "code-ticket-secret-0123456789abcdef",
         CODE_TICKET_TTL_SECONDS: "45",
         CODE_STATUS_TIMEOUT_MS: "500",
       },
@@ -247,7 +247,7 @@ describe("Code surface env", () => {
     })
 
     expect(config.CODE_HOST_ORIGIN).toBe("https://code.example.com")
-    expect(config.CODE_TICKET_SECRET).toBe("code-ticket-secret")
+    expect(config.CODE_TICKET_SECRET).toBe("code-ticket-secret-0123456789abcdef")
     expect(config.CODE_TICKET_TTL_SECONDS).toBe(45)
     expect(config.CODE_STATUS_TIMEOUT_MS).toBe(500)
   })
@@ -301,8 +301,16 @@ describe("Code surface env", () => {
     expect(message).not.toContain("code.example.com")
   })
 
-  it("requires https for the origin in production", () => {
+  it("refuses a ticket secret shorter than 32 characters in production", () => {
     expect(() =>
+      loadEnv({
+        source: { ...productionCode, CODE_TICKET_SECRET: "short" },
+        warn: () => {},
+      }),
+    ).toThrow(/CODE_TICKET_SECRET/)
+  })
+
+  it("requires https for the origin in production", () => {    expect(() =>
       loadEnv({
         source: { ...productionCode, CODE_HOST_ORIGIN: "http://code.example.com" },
         warn: () => {},
@@ -313,7 +321,7 @@ describe("Code surface env", () => {
   it("boots production with a secure origin and secret", () => {
     const config = loadEnv({ source: productionCode, warn: () => {} })
     expect(config.CODE_HOST_ORIGIN).toBe("https://code.example.com")
-    expect(config.CODE_TICKET_SECRET).toBe("code-ticket-secret")
+    expect(config.CODE_TICKET_SECRET).toBe("code-ticket-secret-0123456789abcdef")
   })
 
   it("clamps the TTL to 60 s in development and refuses it in production", () => {

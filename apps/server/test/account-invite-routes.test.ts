@@ -165,8 +165,12 @@ describe("account invite HTTP flow", () => {
     expect(store.count()).toBe(1)
   })
 
-  it("throttles repeated invite attempts on the email bucket", async () => {
-    const server = makeServer({ accountThrottle: new FixedWindowThrottle({ limit: 2 }) })
+  it("throttles invite attempts per address without locking the email bucket", async () => {
+    const accountThrottle = new FixedWindowThrottle({ limit: 2 })
+    const server = makeServer({
+      loginThrottle: new FixedWindowThrottle({ limit: 2 }),
+      accountThrottle,
+    })
     const cookie = await login(server)
     const { token } = await mint(server, cookie)
     const attempt = () => accept(server, invitation(token.slice(0, -1) + "x", "spray@example.com"))
@@ -176,6 +180,9 @@ describe("account invite HTTP flow", () => {
     const limited = await attempt()
     expect(limited.status).toBe(429)
     expect(limited.headers.get("retry-after")).toBeTruthy()
+    // The address bucket absorbed the spray; the invitee's own bucket is
+    // untouched, so an anonymous attempt cannot lock them out (#189).
+    expect(accountThrottle.check("spray@example.com").limited).toBe(false)
   })
 
   it("calls the provision seam with the enabled super-admin before setting a cookie", async () => {

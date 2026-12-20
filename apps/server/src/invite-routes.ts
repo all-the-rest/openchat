@@ -21,7 +21,6 @@ import type { InviteAcceptRequest, InviteCreateResponse, LoginResponse } from "@
 import { hashAccountPassword } from "./account-bootstrap"
 import type { AccountStore } from "./account-store"
 import { AccountStoreError } from "./account-store-error"
-import { normalizeEmail } from "./account-email"
 import { sessionCookie } from "./auth"
 import type { AuthSettings, SessionAccount } from "./auth"
 import { readTrustedIdentity } from "./header-auth"
@@ -79,7 +78,7 @@ function acceptFailure(c: Parameters<typeof jsonError>[0], error: unknown): Resp
 }
 
 export function registerInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps): void {
-  const { config, settings, accounts, loginThrottle, accountThrottle, verificationGate } = deps
+  const { config, settings, accounts, loginThrottle, verificationGate } = deps
 
   /** Downstream mapping after acceptance; identical in both account modes. */
   const provision = async (account: SessionAccount): Promise<boolean> => {
@@ -202,20 +201,15 @@ export function registerInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps): 
     const { token, email, password }: InviteAcceptRequest = parsed.data
 
     const address = clientAddress(c, config.TRUST_PROXY)
+    // Only the address bucket is charged here: the per-account bucket is the
+    // victim's, and an anonymous invite attempt must not lock them out (#189).
     const addressThrottle = loginThrottle.check(address)
     if (addressThrottle.limited) {
       c.header("Retry-After", String(addressThrottle.retryAfterSeconds))
       return jsonError(c, 429, "too_many_requests", "Too many failed login attempts")
     }
-    const accountKey = normalizeEmail(email)
-    const accountThrottleStatus = accountThrottle.check(accountKey)
-    if (accountThrottleStatus.limited) {
-      c.header("Retry-After", String(accountThrottleStatus.retryAfterSeconds))
-      return jsonError(c, 429, "too_many_requests", "Too many failed login attempts")
-    }
 
     loginThrottle.record(address)
-    accountThrottle.record(accountKey)
     // Cheap token check before any bcrypt work: a bogus, used or expired
     // token must not buy a cost-12 hash. `consumeInvite` re-checks under the
     // atomic write, so this is only an early exit, never the decision.
@@ -244,7 +238,6 @@ export function registerInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps): 
       return acceptFailure(c, error)
     }
     loginThrottle.reset(address)
-    accountThrottle.reset(accountKey)
 
     if (!(await provision({ ...account, disabledAt: undefined }))) {
       accounts.revokeInviteAcceptance(token, account.id)

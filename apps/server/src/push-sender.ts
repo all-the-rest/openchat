@@ -4,13 +4,47 @@
  * (404/410) is reported to the notifier so it can prune the store.
  */
 import { createHash } from "node:crypto"
-import { sendNotification, setVapidDetails, WebPushError } from "web-push"
+import { generateRequestDetails, setVapidDetails } from "web-push"
 import type { PushSubscription as WebPushSubscription } from "web-push"
 import type { PushKind, PushPayload, PushSubscriptionRecord } from "@openchat/contracts"
+import { assertPublicEndpoint } from "./network-guard"
 
 /** Short-lived: a notification about a completed turn should not resurface days later. */
 export const PUSH_TTL_SECONDS = 60
 const MAX_TAG_BYTES = 32
+/** A push service answers within this; a stuck socket must not hold a turn. */
+export const PUSH_SEND_TIMEOUT_MS = 10_000
+/** The response body is meaningless to us; read at most this much of it. */
+export const PUSH_RESPONSE_MAX_BYTES = 64 * 1024
+/** web-push fills these for node's https client; fetch owns them itself. */
+const FETCH_OWNED_HEADERS = new Set([
+  "connection", "content-length", "host", "keep-alive", "proxy-connection",
+  "transfer-encoding", "upgrade",
+])
+
+/** Drains a response body up to a hard cap, then cancels the rest. */
+async function discardCapped(
+  body: ReadableStream<Uint8Array> | null,
+  maxBytes: number,
+): Promise<void> {
+  if (!body) return
+  const reader = body.getReader()
+  let total = 0
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) return
+      total += value.byteLength
+      if (total > maxBytes) {
+        await reader.cancel()
+        return
+      }
+    }
+  } finally {
+    reader.releaseLock()
+  }
+}
+
 
 export interface PushSendResult {
   status: number
@@ -63,22 +97,38 @@ export function createWebPushSender(vapid: {
   }
   return {
     async send(subscription, payload) {
+      // The subscription endpoint is user-controlled. web-push builds the
+      // request; we send it ourselves so the destination is checked and the
+      // response is bounded (#189).
+      const details = generateRequestDetails(
+        {
+          endpoint: subscription.endpoint,
+          keys: { p256dh: subscription.keys.p256dh, auth: subscription.keys.auth },
+        } as WebPushSubscription,
+        JSON.stringify(payload),
+        { TTL: PUSH_TTL_SECONDS, topic: payload.tag },
+      )
       try {
-        const response = await sendNotification(
-          {
-            endpoint: subscription.endpoint,
-            keys: { p256dh: subscription.keys.p256dh, auth: subscription.keys.auth },
-          } as WebPushSubscription,
-          JSON.stringify(payload),
-          { TTL: PUSH_TTL_SECONDS, topic: payload.tag },
-        )
-        return { status: response.statusCode, gone: false }
-      } catch (error) {
-        if (error instanceof WebPushError) {
-          return { status: error.statusCode, gone: isGoneStatus(error.statusCode) }
-        }
-        throw error
+        await assertPublicEndpoint(details.endpoint)
+      } catch {
+        // Not a public push service: refuse without touching the network.
+        return { status: 403, gone: false }
       }
+      const headers = new Headers()
+      for (const [name, value] of Object.entries(details.headers)) {
+        if (!FETCH_OWNED_HEADERS.has(name.toLowerCase())) headers.set(name, String(value))
+      }
+      const response = await fetch(details.endpoint, {
+        method: details.method,
+        headers,
+        // web-push hands back a Buffer; node's fetch accepts it as a body, the
+        // DOM BodyInit type just does not know Buffer.
+        body: details.body as unknown as BodyInit,
+        redirect: "manual",
+        signal: AbortSignal.timeout(PUSH_SEND_TIMEOUT_MS),
+      })
+      await discardCapped(response.body, PUSH_RESPONSE_MAX_BYTES)
+      return { status: response.status, gone: isGoneStatus(response.status) }
     },
   }
 }

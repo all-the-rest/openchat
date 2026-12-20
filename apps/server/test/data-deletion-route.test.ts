@@ -193,7 +193,7 @@ describe("POST /api/data/delete", () => {
     expect(createMemoryStore({ dir: ctx.memoryDir }).facts()).toEqual([])
     expect(await new ArtifactStore({ dir: ctx.artifactsDir }).listAll()).toEqual([])
     expect(await readdir(join(ctx.workspace, "chats"))).toEqual([
-      COMPANION_DIR_NAME, PETS_DIR_NAME, PUSH_DIR_NAME, ".usage",
+      COMPANION_DIR_NAME, PETS_DIR_NAME, PUSH_DIR_NAME, ".shares", ".usage",
     ])
     expect(ctx.warn).toHaveBeenCalledTimes(1)
     expect(ctx.warn).toHaveBeenCalledWith("delete-all-data completed")

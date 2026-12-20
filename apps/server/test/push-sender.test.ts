@@ -1,4 +1,6 @@
+import { createECDH, randomBytes } from "node:crypto"
 import { describe, expect, it } from "vitest"
+import { generateVAPIDKeys } from "web-push"
 import type { PushSubscriptionRecord } from "@openchat/contracts"
 import {
   buildPushPayload,
@@ -80,5 +82,29 @@ describe("web-push sender construction", () => {
     }
     expect(message).toBe("VAPID configuration is invalid")
     expect(message).not.toContain(secret)
+  })
+
+  it("refuses a private push endpoint without touching the network", async () => {
+    const keys = generateVAPIDKeys()
+    const clientKeys = createECDH("prime256v1")
+    clientKeys.generateKeys()
+    const sender = createWebPushSender({
+      VAPID_SUBJECT: "mailto:owner@example.test",
+      VAPID_PUBLIC_KEY: keys.publicKey,
+      VAPID_PRIVATE_KEY: keys.privateKey,
+    })
+    const result = await sender.send(
+      {
+        ...subscription,
+        endpoint: "https://127.0.0.1:9/a",
+        // Real client keys: the payload is encrypted before the guard runs.
+        keys: {
+          p256dh: clientKeys.getPublicKey().toString("base64url"),
+          auth: randomBytes(16).toString("base64url"),
+        },
+      },
+      buildPushPayload("turn.finished", "/c/ses_1", "id"),
+    )
+    expect(result).toEqual({ status: 403, gone: false })
   })
 })

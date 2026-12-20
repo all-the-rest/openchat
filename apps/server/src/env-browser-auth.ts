@@ -113,6 +113,8 @@ export function loadLoginCredentials(
  * Header mode issues no cookie, so neither is required; both stay read for
  * rollback.
  */
+export const MIN_SECRET_LENGTH = 32
+
 export function assertProductionCookiePolicy(
   authMode: AuthMode,
   production: boolean,
@@ -123,6 +125,11 @@ export function assertProductionCookiePolicy(
 ): void {
   if (!production || authMode === "header") return
   if (!secret) throw new Error("SESSION_SECRET must be set when NODE_ENV=production")
+  if (secret.length < MIN_SECRET_LENGTH) {
+    throw new Error(
+      `SESSION_SECRET must be at least ${MIN_SECRET_LENGTH} characters when NODE_ENV=production`,
+    )
+  }
   if (authMode === "session" && !cookieSecure) {
     if (!allowInsecureCookie) {
       throw new Error(

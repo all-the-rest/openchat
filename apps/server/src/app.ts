@@ -126,6 +126,8 @@ export interface AppOptions {
   /** Push store and sender; tests point these at a temp dir / in-process sender. */
   pushStore?: PushStore
   pushSender?: PushSender
+  /** Share-link store; tests point it at a temp dir (#189). */
+  shareStore?: import("./share-store").ShareStore
   /** Companion store; tests point it at a temp dir. */
   companionStore?: CompanionStore
   /** Pet store; tests point it at a temp dir. */
@@ -366,6 +368,7 @@ export function createApp(
     artifactStore: options.artifactStore,
     chatFilesStore: options.chatFilesStore,
     pushStore,
+    shareStore: options.shareStore,
     companionStore,
     petsStore,
     dataDeleteThrottle,

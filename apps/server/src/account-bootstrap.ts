@@ -124,7 +124,7 @@ export function bindAdminExternalId(
   if (byEmail && (byEmail.role !== "super-admin" || byEmail.disabledAt)) {
     throw new AccountStoreError(
       "external_id_conflict",
-      `OPENCHAT_ADMIN_EMAIL ${input.adminEmail} is not an enabled super-admin; refusing to bind OPENCHAT_ADMIN_EXTERNAL_ID to it`,
+      "OPENCHAT_ADMIN_EMAIL does not name an enabled super-admin; refusing to bind OPENCHAT_ADMIN_EXTERNAL_ID to it",
     )
   }
   const enabledSupers = store
@@ -152,16 +152,16 @@ export function bindAdminExternalId(
     if (holder.id === target.id) return undefined
     throw new AccountStoreError(
       "external_id_taken",
-      `OPENCHAT_ADMIN_EXTERNAL_ID is already bound to ${holder.email}; refusing to rebind it`,
+      `OPENCHAT_ADMIN_EXTERNAL_ID is already bound to account ${holder.id}; refusing to rebind it`,
     )
   }
   if (target.externalId) {
     throw new AccountStoreError(
       "external_id_conflict",
-      `${target.email} already has a different externalId; refusing to overwrite it`,
+      `account ${target.id} already has a different externalId; refusing to overwrite it`,
     )
   }
   const bound = store.setExternalId(target.id, externalId)
-  if (bound) input.log?.(`bound OPENCHAT_ADMIN_EXTERNAL_ID to ${target.email}`)
+  if (bound) input.log?.(`bound OPENCHAT_ADMIN_EXTERNAL_ID to account ${target.id}`)
   return bound
 }

@@ -68,6 +68,24 @@ describe("production hardening", () => {
     ).toThrow(/SESSION_SECRET/)
   })
 
+  it("refuses a session secret shorter than 32 characters", () => {
+    expect(() =>
+      loadEnv({
+        source: { ...production, SESSION_SECRET: "a".repeat(31) },
+        warn: () => {},
+      }),
+    ).toThrow(/SESSION_SECRET/)
+  })
+
+  it("refuses a session secret shorter than 32 characters", () => {
+    expect(() =>
+      loadEnv({
+        source: { ...production, SESSION_SECRET: "a".repeat(31) },
+        warn: () => {},
+      }),
+    ).toThrow(/SESSION_SECRET/)
+  })
+
   it("refuses an insecure session cookie", () => {
     expect(() =>
       loadEnv({
@@ -116,6 +134,25 @@ describe("login credentials", () => {
         warn: () => {},
       }),
     ).toThrow(/bcrypt hash/)
+  })
+
+  it("refuses a cheap bcrypt cost in production", () => {
+    expect(() =>
+      loadEnv({
+        source: {
+          NODE_ENV: "production",
+          BACKEND_MODE: "live",
+          OPENCODE_PASSWORD: "opencode-secret",
+          SESSION_SECRET: "a".repeat(32),
+          COOKIE_SECURE: "1",
+          MEMORY_INTERNAL_TOKEN: "test-memory-internal-token-0123456789",
+          OPENCHAT_PASSWORD: undefined,
+          OPENCHAT_PASSWORD_HASH:
+            "$2a$04$Yq4Me9RVGpnS4XyTf0tQPuN/p6CYrC22mxsDjzEp9Tpg3m6Qrlbpq",
+        },
+        warn: () => {},
+      }),
+    ).toThrow(/bcrypt cost/)
   })
 
   it("refuses to pair a hash with basic auth", () => {

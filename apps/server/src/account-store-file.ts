@@ -114,12 +114,16 @@ function isUser(value: unknown): value is AccountUser {
 function isInvite(value: unknown): value is AccountInvite {
   if (!value || typeof value !== "object") return false
   const row = value as Partial<AccountInvite>
+  // usedAt and usedBy are one fact: a half-used row is corruption, not a state
+  // (a consumed invite must be attributable to exactly one account).
+  const used = row.usedAt !== undefined || row.usedBy !== undefined
   return (
     typeof row.tokenHash === "string" &&
     INVITE_HASH.test(row.tokenHash) &&
     row.role === "user" &&
     isTimestamp(row.expiresAt) &&
     typeof row.createdBy === "string" &&
+    (!used || (isTimestamp(row.usedAt) && typeof row.usedBy === "string")) &&
     (row.usedAt === undefined || isTimestamp(row.usedAt)) &&
     (row.usedBy === undefined || typeof row.usedBy === "string")
   )
@@ -155,6 +159,14 @@ function validate(parsed: unknown): PersistedAccountStore {
       }
       externalIds.add(user.externalId)
     }
+  }
+  // A duplicated token hash would make one invite authenticate two rows.
+  const tokenHashes = new Set<string>()
+  for (const invite of record.invites) {
+    if (tokenHashes.has(invite.tokenHash)) {
+      throw corruptAccountStore("duplicate invite token hash")
+    }
+    tokenHashes.add(invite.tokenHash)
   }
   return {
     version: ACCOUNT_STORE_VERSION,
@@ -193,26 +205,26 @@ function restrictDirectory(dir: string): void {
 export function loadAccountState(dir: string): PersistedAccountStore {
   restrictDirectory(dir)
   const path = join(dir, ACCOUNT_STORE_FILE)
+  // The type check comes before the read: a dangling symlink at the path
+  // would otherwise read as ENOENT and let the bootstrap create a fresh
+  // admin over it (#189). Only a truly absent entry is an empty store.
+  const fileStat = lstatSync(path, { throwIfNoEntry: false })
+  if (!fileStat) return emptyAccountState()
+  if (!fileStat.isFile()) {
+    throw corruptAccountStore(`${path} is not a regular file`)
+  }
   let raw: string
   try {
     raw = readFileSync(path, "utf8")
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") {
-      throw corruptAccountStore(
-        `cannot read ${path} (${(error as NodeJS.ErrnoException).code ?? "unknown"})`,
-      )
-    }
-    return emptyAccountState()
+    throw corruptAccountStore(
+      `cannot read ${path} (${(error as NodeJS.ErrnoException).code ?? "unknown"})`,
+    )
   }
   // Owner-only is enforced on load too, not only on the next write: a file
   // restored from a backup or copied with a wide umask must not stay
-  // world-readable for the lifetime of the process. Never chmod through a
-  // planted symlink: the record must be a regular file, and a mode that cannot
-  // be fixed stops the boot like any other unusable store.
-  const fileStat = lstatSync(path, { throwIfNoEntry: false })
-  if (!fileStat?.isFile()) {
-    throw corruptAccountStore(`${path} is not a regular file`)
-  }
+  // world-readable for the lifetime of the process. A mode that cannot be
+  // fixed stops the boot like any other unusable store.
   try {
     chmodSync(path, FILE_MODE)
   } catch (error) {

@@ -30,6 +30,17 @@ export function isBcryptHash(value: string): boolean {
   return BCRYPT_HASH_PATTERN.test(value)
 }
 
+/** bcrypt cost of a validated digest (`$2x$NN$...`). */
+export function bcryptCostOf(value: string): number {
+  return Number.parseInt(value.split("$")[2] ?? "", 10) || 0
+}
+
+/** A configured digest below this is too cheap to protect a login (#189). */
+export const MIN_BCRYPT_COST = 10
+
+/** bcrypt ignores bytes past 72; refuse a longer plaintext instead of losing it. */
+export const MAX_PASSWORD_BYTES = 72
+
 /**
  * Requires exactly one of the two credentials. Both is a configuration
  * mistake, not a precedence rule: the operator would not know which one wins.
@@ -54,5 +65,24 @@ export function loadCredentialEnv(input: CredentialEnvInput): CredentialEnv {
       "OPENCHAT_PASSWORD_HASH must be a bcrypt hash ($2a$, $2b$ or $2y$, 60 characters)",
     )
   }
+  if (new TextEncoder().encode(password).length > MAX_PASSWORD_BYTES) {
+    throw new Error(
+      `OPENCHAT_PASSWORD is longer than ${MAX_PASSWORD_BYTES} bytes, which bcrypt would silently truncate`,
+    )
+  }
   return { password, passwordHash }
+}
+
+/**
+ * Production only: a cost-4 digest is a test shortcut, not a login secret.
+ * Development boots keep accepting cheap fixtures.
+ */
+export function assertProductionCredentialStrength(passwordHash: string): void {
+  if (!passwordHash || !isBcryptHash(passwordHash)) return
+  if (bcryptCostOf(passwordHash) < MIN_BCRYPT_COST) {
+    throw new Error(
+      `OPENCHAT_PASSWORD_HASH must use a bcrypt cost of at least ${MIN_BCRYPT_COST} ` +
+        "when NODE_ENV=production",
+    )
+  }
 }

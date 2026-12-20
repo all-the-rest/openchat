@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { STT_MODEL_FILES, STT_MODEL_ID } from "@openchat/contracts"
 import type { DictationInfo } from "@openchat/contracts"
 import { json, login, makeServer } from "./helpers"
@@ -127,5 +127,30 @@ describe("/models/ static route", () => {
       ),
     ).toBeUndefined()
     expect(await serveModelFile(dir, new Request("http://localhost:8787/api/info"))).toBeUndefined()
+  })
+
+  it("streams downloads and caps the open streams", async () => {
+    const dir = modelDir()
+    const url = "http://localhost:8787/models/whisper-base/config.json"
+    const limiter = { active: 0, max: 1 }
+
+    const first = await serveModelFile(dir, new Request(url), limiter)
+    expect(first?.status).toBe(200)
+    expect(first?.headers.get("content-length")).toBe(
+      String(Buffer.byteLength("fixture:whisper-base/config.json")),
+    )
+    expect(limiter.active).toBe(1)
+
+    const busy = await serveModelFile(dir, new Request(url), limiter)
+    expect(busy?.status).toBe(503)
+    expect(busy?.headers.get("retry-after")).toBeTruthy()
+
+    // HEAD needs no stream slot.
+    const head = await serveModelFile(dir, new Request(url, { method: "HEAD" }), limiter)
+    expect(head?.status).toBe(200)
+    expect(head?.body).toBeNull()
+
+    expect(await first?.text()).toBe("fixture:whisper-base/config.json")
+    await vi.waitFor(() => expect(limiter.active).toBe(0))
   })
 })

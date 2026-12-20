@@ -1,5 +1,7 @@
-import { readFile, realpath, stat } from "node:fs/promises"
+import { createReadStream } from "node:fs"
+import { realpath, stat } from "node:fs/promises"
 import { extname, isAbsolute, relative, resolve } from "node:path"
+import { Readable } from "node:stream"
 import { STT_MODEL_FILES, type SttManifestFile } from "@openchat/contracts"
 
 /**
@@ -22,6 +24,19 @@ export const STT_MODEL_PATH_PREFIX = "/models/"
 export const DEFAULT_STT_MODEL_DIR = "apps/web/public/models"
 
 const IMMUTABLE_CACHE = "public, max-age=31536000, immutable"
+
+/**
+ * Model weights are large, so each request streams from disk instead of
+ * buffering the file. The cap bounds the open descriptors and memory a burst
+ * of downloads can hold (#189).
+ */
+export const MODEL_STREAM_LIMIT = 4
+let activeModelStreams = 0
+
+/** Open model streams; the cap and its release are observable in tests. */
+export function modelStreamSlotsInUse(): number {
+  return activeModelStreams
+}
 
 const CONTENT_TYPES: Record<string, string> = {
   ".json": "application/json",
@@ -80,6 +95,43 @@ function notFound(): Response {
   })
 }
 
+function tooManyStreams(): Response {
+  return new Response(
+    JSON.stringify({ error: { code: "busy", message: "Too many model downloads" } }),
+    {
+      status: 503,
+      headers: {
+        "content-type": "application/json",
+        "cache-control": "no-store",
+        "retry-after": "1",
+      },
+    },
+  )
+}
+
+/** Streams `file` and frees its slot when the stream ends, errors or is cancelled. */
+function streamFile(file: string, size: number): Response {
+  activeModelStreams += 1
+  const stream = createReadStream(file)
+  let released = false
+  const release = (): void => {
+    if (released) return
+    released = true
+    activeModelStreams -= 1
+  }
+  stream.once("close", release)
+  stream.once("error", release)
+  return new Response(Readable.toWeb(stream) as ReadableStream<Uint8Array>, {
+    status: 200,
+    headers: {
+      "content-type": contentType(file),
+      "content-length": String(size),
+      "cache-control": IMMUTABLE_CACHE,
+      "x-content-type-options": "nosniff",
+    },
+  })
+}
+
 /**
  * Resolves a `/models/<file>` request inside `modelDir`, or returns undefined
  * for anything else. `..`, absolute paths and NUL bytes are rejected before
@@ -107,8 +159,15 @@ async function modelFileWithin(modelDir: string, pathname: string): Promise<stri
 /**
  * Answers a `GET`/`HEAD` for a pinned model file. Returns undefined when the
  * request is not for `/models/`, and a 404 when it is but the file is absent.
+ * The body is streamed and the number of concurrent streams is capped (#189):
+ * the model files are large, and a handful of parallel downloads is all the
+ * dictation path uses.
  */
-export async function serveModelFile(modelDir: string, request: Request): Promise<Response | undefined> {
+export async function serveModelFile(
+  modelDir: string,
+  request: Request,
+  limiter: ModelStreamLimiter = defaultModelStreamLimiter,
+): Promise<Response | undefined> {
   if (request.method !== "GET" && request.method !== "HEAD") return undefined
 
   let pathname: string
@@ -122,15 +181,49 @@ export async function serveModelFile(modelDir: string, request: Request): Promis
   const file = await modelFileWithin(modelDir, pathname)
   if (!file || !(await isRegularFile(file))) return notFound()
 
-  const head = request.method === "HEAD"
-  const body = head ? null : await readFile(file)
-  return new Response(body ? new Uint8Array(body) : null, {
+  const size = (await stat(file)).size
+  const headers = {
+    "content-type": contentType(file),
+    "content-length": String(size),
+    "cache-control": IMMUTABLE_CACHE,
+    "x-content-type-options": "nosniff",
+  }
+  if (request.method === "HEAD") return new Response(null, { status: 200, headers })
+
+  if (limiter.active >= limiter.max) {
+    return new Response(
+      JSON.stringify({ error: { code: "busy", message: "Too many model downloads" } }),
+      {
+        status: 503,
+        headers: { "content-type": "application/json", "retry-after": "1", "cache-control": "no-store" },
+      },
+    )
+  }
+  limiter.active += 1
+  const source = createReadStream(file)
+  let released = false
+  const release = (): void => {
+    if (released) return
+    released = true
+    limiter.active -= 1
+  }
+  // Cancelling the response destroys the file stream, which emits close.
+  source.once("close", release)
+  source.once("error", release)
+  return new Response(Readable.toWeb(source) as ReadableStream<Uint8Array>, {
     status: 200,
-    headers: {
-      "content-type": contentType(file),
-      "content-length": String(body?.byteLength ?? (await stat(file)).size),
-      "cache-control": IMMUTABLE_CACHE,
-      "x-content-type-options": "nosniff",
-    },
+    headers,
   })
+}
+
+/** Shared counter for open model downloads; tests inject their own. */
+export interface ModelStreamLimiter {
+  active: number
+  max: number
+}
+
+export const MAX_CONCURRENT_MODEL_STREAMS = 4
+export const defaultModelStreamLimiter: ModelStreamLimiter = {
+  active: 0,
+  max: MAX_CONCURRENT_MODEL_STREAMS,
 }

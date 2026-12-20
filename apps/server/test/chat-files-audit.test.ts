@@ -73,8 +73,8 @@ describe("chat files audit", () => {
 
     expect(report.orphanDirs).toEqual(["ses_orphan"])
     expect(lines).toEqual([
-      "chat files: directory without a session: ses_orphan",
-      "chat files: file without metadata: ses_orphan/files/orphan.txt",
+      "chat files: 1 chat directory(ies) without a session",
+      "chat files: 1 file(s) without metadata",
     ])
 
     const empty = await workspace()
@@ -97,7 +97,7 @@ describe("chat files audit", () => {
       (line) => lines.push(line),
     )
     expect(report.orphanDirs).toEqual(["ses_orphan"])
-    expect(lines).toEqual(["chat files: directory without a session: ses_orphan"])
+    expect(lines).toEqual(["chat files: 1 chat directory(ies) without a session"])
   })
 
   it("keeps an agent-written file in the same list as an upload", async () => {

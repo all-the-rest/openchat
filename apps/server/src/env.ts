@@ -17,8 +17,10 @@ import {
   type AuthMode,
 } from "./env-browser-auth"
 import { loadHansEnv, type HansEnv } from "./env-hans"
+import { loadCodeEnv } from "./env-code"
+import { assertProductionCredentialStrength } from "./env-auth"
 import { loadVapidEnv } from "./env-vapid"
-import { readCodeHostOrigin, readOpencodeUrl } from "./env-urls"
+import { readOpencodeUrl } from "./env-urls"
 import { readFallbackPaidTurns } from "./env-fallback"
 import { read, readBoolean, readNumber, readPort, readSecret, readTokenCap } from "./env-parse"
 import { sttModelDir } from "./models"
@@ -140,13 +142,6 @@ export const DEFAULT_PROMPT_THROTTLE_LIMIT = 30
 const DEFAULT_DICTATION_MAX_BYTES = 26_214_400
 /** Compact before the next prompt at 200k tokens unless the owner overrides it. */
 const DEFAULT_CONTEXT_SOFT_CAP = 200_000
-const DEFAULT_CODE_TICKET_TTL_SECONDS = 60
-const DEFAULT_CODE_STATUS_TIMEOUT_MS = 2_000
-/** Matches the Code host's probe bound: a status probe must not hold a socket. */
-const MIN_CODE_STATUS_TIMEOUT_MS = 100
-const MAX_CODE_STATUS_TIMEOUT_MS = 10_000
-/** Matches `MAX_TICKET_TTL_SECONDS` in `@openchat/code-ticket`. */
-const MAX_CODE_TICKET_TTL_SECONDS = 60
 /** Upper bound for a single upload (route buffers audio in memory): 100 MiB. */
 const DICTATION_MAX_BYTES_CEILING = 104_857_600
 
@@ -211,48 +206,14 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
   }
 
   const credentials = loadLoginCredentials(source, authMode)
+  if (productionBoot) assertProductionCredentialStrength(credentials.passwordHash)
   const workspaceDir = read(source, "WORKSPACE_DIR") ?? process.cwd()
   const accounts = loadAccountEnv(source, authMode, workspaceDir)
   let secret = read(source, "SESSION_SECRET")
   const cookieSecure = readBoolean(source, "COOKIE_SECURE")
   const allowInsecureCookie = readBoolean(source, "ALLOW_INSECURE_COOKIE")
 
-  const codeHostOrigin = readCodeHostOrigin(source)
-  let codeTicketSecret = readSecret(source, "CODE_TICKET_SECRET")
-  let codeTicketTtl = readNumber(
-    source,
-    "CODE_TICKET_TTL_SECONDS",
-    DEFAULT_CODE_TICKET_TTL_SECONDS,
-    warn,
-  )
-  if (codeTicketTtl > MAX_CODE_TICKET_TTL_SECONDS) {
-    if (productionBoot) {
-      throw new Error(
-        `CODE_TICKET_TTL_SECONDS must not exceed ${MAX_CODE_TICKET_TTL_SECONDS} seconds ` +
-          "when NODE_ENV=production",
-      )
-    }
-    warn(
-      `CODE_TICKET_TTL_SECONDS is above the ${MAX_CODE_TICKET_TTL_SECONDS} s ceiling; ` +
-        "using the ceiling",
-    )
-    codeTicketTtl = MAX_CODE_TICKET_TTL_SECONDS
-  }
-  if (codeHostOrigin) {
-    if (productionBoot && new URL(codeHostOrigin).protocol !== "https:") {
-      throw new Error("CODE_HOST_ORIGIN must use https when NODE_ENV=production")
-    }
-    if (!codeTicketSecret) {
-      if (productionBoot) {
-        throw new Error(
-          "CODE_TICKET_SECRET must be set when CODE_HOST_ORIGIN is configured " +
-            "and NODE_ENV=production",
-        )
-      }
-      codeTicketSecret = randomBytes(32).toString("base64url")
-      warn("CODE_TICKET_SECRET is unset; generated an ephemeral secret for this boot")
-    }
-  }
+  const code = loadCodeEnv(source, { production: productionBoot, warn })
 
   // The artifact surface needs both halves; `loadArtifactEnv` validates them
   // together and warns when a deployment configured only one.
@@ -309,26 +270,6 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     dictationMaxBytes = DICTATION_MAX_BYTES_CEILING
   }
 
-  let codeStatusTimeoutMs = readNumber(
-    source,
-    "CODE_STATUS_TIMEOUT_MS",
-    DEFAULT_CODE_STATUS_TIMEOUT_MS,
-    warn,
-  )
-  if (codeStatusTimeoutMs < MIN_CODE_STATUS_TIMEOUT_MS) {
-    warn(
-      `CODE_STATUS_TIMEOUT_MS is below the ${MIN_CODE_STATUS_TIMEOUT_MS} ms floor; ` +
-        "using the floor",
-    )
-    codeStatusTimeoutMs = MIN_CODE_STATUS_TIMEOUT_MS
-  } else if (codeStatusTimeoutMs > MAX_CODE_STATUS_TIMEOUT_MS) {
-    warn(
-      `CODE_STATUS_TIMEOUT_MS is above the ${MAX_CODE_STATUS_TIMEOUT_MS} ms ceiling; ` +
-        "using the ceiling",
-    )
-    codeStatusTimeoutMs = MAX_CODE_STATUS_TIMEOUT_MS
-  }
-
   return {
     HOST: read(source, "HOST") ?? DEFAULT_HOST,
     PORT: readPort(source, DEFAULT_PORT, warn),
@@ -363,10 +304,10 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
       warn,
     ),
     DICTATION_MAX_BYTES: dictationMaxBytes,
-    CODE_HOST_ORIGIN: codeHostOrigin,
-    CODE_TICKET_SECRET: codeTicketSecret ?? "",
-    CODE_TICKET_TTL_SECONDS: codeTicketTtl,
-    CODE_STATUS_TIMEOUT_MS: codeStatusTimeoutMs,
+    CODE_HOST_ORIGIN: code.codeHostOrigin,
+    CODE_TICKET_SECRET: code.codeTicketSecret ?? "",
+    CODE_TICKET_TTL_SECONDS: code.codeTicketTtl,
+    CODE_STATUS_TIMEOUT_MS: code.codeStatusTimeoutMs,
     ARTIFACT_HOST_URL: artifacts.hostUrl,
     ARTIFACT_SIGNING_KEY: artifacts.signingKey,
     ARTIFACTS_DIR: read(source, "ARTIFACTS_DIR") ?? join(workspaceDir, ARTIFACT_DIR_NAME),

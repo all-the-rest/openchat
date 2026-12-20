@@ -151,6 +151,19 @@ export const createSessionRequestSchema = z.object({
   agent: z.string().min(1).max(200).optional(),
 })
 
+/** bcrypt only reads the first 72 bytes; a longer password would silently
+ * lose its tail, so length is measured in UTF-8 bytes, not code units. */
+export const BCRYPT_PASSWORD_MAX_BYTES = 72
+
+export const passwordSchema = z
+  .string()
+  .min(1)
+  .max(256)
+  .refine(
+    (value) => new TextEncoder().encode(value).length <= BCRYPT_PASSWORD_MAX_BYTES,
+    `password must be at most ${BCRYPT_PASSWORD_MAX_BYTES} bytes`,
+  )
+
 export const loginRequestSchema = z.object({
   // The login identifier is the account email; the field name stays `user` for
   // API compatibility (owner decision in #94). 254 is the maximum address length.
@@ -165,7 +178,7 @@ export const inviteCreateRequestSchema = z.object({}).strict()
 export const inviteAcceptRequestSchema = z.object({
   token: z.string().min(20).max(128),
   email: z.string().min(1).max(254),
-  password: z.string().min(8).max(256),
+  password: passwordSchema.min(8),
 })
 
 /**
