@@ -1,12 +1,13 @@
 # OpenChat
 
-A clean-room rebuild of a ChatGPT-like chat interface powered by a
-self-hosted [OpenCode](https://opencode.ai) backend.
+A clean-room, self-hosted chat UI for an AI agent, running on the
+[Hans](https://github.com/all-the-rest/hans) backend (the OpenCode-compatible
+successor) and served behind an Authentik SSO gate.
 
-**Status:** analysis phase. There is no production code yet. The first desktop
-and mobile observation pass is recorded in
-[`docs/clean-room/01-observation-log.md`](docs/clean-room/01-observation-log.md);
-the remaining surfaces are still open.
+**Status:** 3.0.1 is in production at `chat.all-the.rest`: multi-user accounts
+with roles, per-user isolation, streaming chat with tools and artifacts, and
+on-device dictation. Hans is pinned to its latest release; the deployment is
+documented in [`docs/implementation/38-hans-deployment.md`](docs/implementation/38-hans-deployment.md).
 
 ## Goal
 
@@ -18,14 +19,15 @@ keeping all data, models, tools and agents local or self-hosted:
 - file and image attachments, image generation
 - agents, planning, todos, subagents and background tasks
 - browser, file and MCP tools
-- password-protected single-user operation; OpenCode is authenticated and never
+- SSO through Authentik (the password/session path stays as a fallback), with
+  multi-user accounts, roles and per-user isolation; the agent backend is never
   public
 - UI i18n with English and German
 - a fake backend and fake model so tests and UI work never spend provider quota
 
-V2 (specified, not v1): dictation, interactive artifacts, a **Chat | Code**
-switch that embeds the original OpenCode web UI (or our own equivalent), and
-multi-source/app search.
+V2 (specified, not v1): dictation, interactive artifacts, a configurable
+**Chat | Code** switch that embeds the original OpenCode web UI (or our own
+equivalent), and multi-source/app search.
 
 ## Architecture in three sentences
 
