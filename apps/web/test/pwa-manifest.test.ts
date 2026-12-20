@@ -8,6 +8,7 @@ import {
   buildManifest,
   ICON_FILES,
   manifestJson,
+  SHARE_FILE_ACCEPT,
   SHARE_TARGET_ACTION,
   SHORTCUT_ICON,
   THEME_COLOR,
@@ -71,16 +72,25 @@ describe("web app manifest", () => {
     expect(SHORTCUT_ICON.sizes).toBe("192x192")
   })
 
-  it("declares a GET share_target for title/text/url on the /share action (#86)", () => {
+  it("declares a POST share_target with files on the /share action (#105)", () => {
     const manifest = buildManifest()
     expect(SHARE_TARGET_ACTION).toBe("/share")
     expect(manifest.share_target).toEqual({
       action: "/share",
-      method: "GET",
-      params: { title: "title", text: "text", url: "url" },
+      method: "POST",
+      enctype: "multipart/form-data",
+      params: {
+        title: "title",
+        text: "text",
+        url: "url",
+        files: [{ name: "files", accept: [...SHARE_FILE_ACCEPT] }],
+      },
     })
-    // No files param: the POST/multipart leg is deferred (49-share-target.md).
-    expect(manifest.share_target).not.toHaveProperty("files")
+    // The files field name is what the BFF ingest reads back.
+    expect(manifest.share_target.params.files[0]?.name).toBe("files")
+    // Only types the chat-file upload actually accepts are advertised.
+    expect(manifest.share_target.params.files[0]?.accept).toContain("image/png")
+    expect(manifest.share_target.params.files[0]?.accept).not.toContain("image/svg+xml")
   })
 
   it("committed manifest matches the generator byte for byte", () => {

@@ -10,7 +10,11 @@ import {
   capByCodePoints,
   composeSharedText,
   parseShareTarget,
+  shareErrorFromSearch,
+  shareStashToken,
   sharedDraftFromState,
+  sharedErrorFromState,
+  sharedFilesFromState,
   sharedTextFromSearch,
 } from "../src/pwa/share"
 
@@ -276,5 +280,37 @@ describe("unauthenticated share round trip (#86)", () => {
   it("preserves a hash through the same round trip", () => {
     const from = protectedFrom("/share", "?text=hi", "#frag")
     expect(safeRedirectPath({ from })).toBe("/share?text=hi#frag")
+  })
+})
+
+describe("POST share handoff (#105)", () => {
+  it("accepts only opaque stash tokens from the URL", () => {
+    const token = "A".repeat(43)
+    expect(shareStashToken(`?stash=${token}`)).toBe(token)
+    expect(shareStashToken("")).toBeNull()
+    expect(shareStashToken("?stash=short")).toBeNull()
+    expect(shareStashToken("?stash=../../etc/passwd")).toBeNull()
+    expect(shareStashToken(`?stash=${"A".repeat(129)}`)).toBeNull()
+    expect(shareStashToken(`?stash=${"A b".repeat(20)}`)).toBeNull()
+  })
+
+  it("maps only the BFF's known error codes", () => {
+    expect(shareErrorFromSearch("?shareError=too_large")).toBe("too_large")
+    expect(shareErrorFromSearch("?shareError=too_many")).toBe("too_many")
+    expect(shareErrorFromSearch("?shareError=busy")).toBe("busy")
+    expect(shareErrorFromSearch("?shareError=invalid")).toBe("invalid")
+    expect(shareErrorFromSearch("?shareError=<script>")).toBeNull()
+    expect(shareErrorFromSearch("")).toBeNull()
+  })
+
+  it("reads files and errors from router state defensively", () => {
+    const file = new File(["x"], "a.txt")
+    expect(sharedFilesFromState({ sharedFiles: [file, "nope", 1] })).toEqual([file])
+    expect(sharedFilesFromState({ sharedFiles: "nope" })).toEqual([])
+    expect(sharedFilesFromState(null)).toEqual([])
+    expect(sharedErrorFromState({ sharedError: "expired" })).toBe("expired")
+    expect(sharedErrorFromState({ sharedError: "failed" })).toBe("failed")
+    expect(sharedErrorFromState({ sharedError: "nope" })).toBeNull()
+    expect(sharedErrorFromState(undefined)).toBeNull()
   })
 })

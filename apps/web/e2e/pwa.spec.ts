@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url"
 import { expect, test, type Page } from "@playwright/test"
 import { guardExternalRequests, login, startChat, submitLogin } from "./helpers"
 import { PWA_ORIGIN } from "./pwa-fixture"
+import { E2E_PNG_BYTES, E2E_PNG_NAME } from "./upload-fixture"
 
 /**
  * The PWA needs a production build: Vite's dev server has no service worker.
@@ -48,14 +49,24 @@ test("installability metadata is served same-origin with the right types", async
     theme_color: string
     icons: Array<{ purpose?: string }>
     shortcuts: Array<{ name: string; url: string; icons: Array<{ src: string; sizes: string }> }>
-    share_target: { action: string; method: string; params: Record<string, string> }
+    share_target: {
+      action: string
+      method: string
+      enctype?: string
+      params: {
+        title: string
+        text: string
+        url: string
+        files?: Array<{ name: string; accept: string[] }>
+      }
+    }
   }
   expect(manifest.name).toBe("OpenChat")
   expect(manifest.display).toBe("standalone")
   expect(manifest.theme_color).toBe("#0f1115")
   expect(manifest.icons.some((icon: { purpose?: string }) => icon.purpose === "maskable")).toBe(true)
-  // Home-screen shortcuts + GET share target (#86), served from the same
-  // committed manifest the install uses.
+  // Home-screen shortcuts + POST share target with files (#86, #105), served
+  // from the same committed manifest the install uses.
   expect(manifest.shortcuts).toEqual([
     {
       name: "New chat",
@@ -70,11 +81,15 @@ test("installability metadata is served same-origin with the right types", async
       icons: [{ src: "icons/icon-192.png", sizes: "192x192", type: "image/png" }],
     },
   ])
-  expect(manifest.share_target).toEqual({
+  expect(manifest.share_target).toMatchObject({
     action: "/share",
-    method: "GET",
+    method: "POST",
+    enctype: "multipart/form-data",
     params: { title: "title", text: "text", url: "url" },
   })
+  // The POST/files leg (#105): the OS may share the types the upload accepts.
+  expect(manifest.share_target.params.files?.[0]?.name).toBe("files")
+  expect(manifest.share_target.params.files?.[0]?.accept).toContain("image/png")
   const shortcutIcon = await page.request.get(`${PWA_ORIGIN}/${manifest.shortcuts[0]?.icons[0]?.src}`)
   expect(shortcutIcon.ok()).toBe(true)
   expect(shortcutIcon.headers()["content-type"]).toBe("image/png")
@@ -127,6 +142,52 @@ test("unauthenticated share returns through login with content intact (#86)", as
   await expect(page).toHaveURL(/\/$/)
   await expect(page.getByTestId("composer")).toHaveValue(SHARE_DRAFT)
   expect(new URL(page.url()).pathname).toBe("/")
+  expect(external).toEqual([])
+})
+
+test("POST file share survives login as a pending chip and uploads only on send (#105)", async ({
+  page,
+}) => {
+  const external = guardExternalRequests(page)
+  // The OS share sheet posts without our session; the BFF stashes the files
+  // behind a one-time token and redirects into the app.
+  const posted = await page.request.post(`${PWA_ORIGIN}/share`, {
+    maxRedirects: 0,
+    multipart: {
+      title: "Shared image",
+      text: "look at this",
+      files: { name: E2E_PNG_NAME, mimeType: "image/png", buffer: E2E_PNG_BYTES },
+    },
+  })
+  expect(posted.status()).toBe(303)
+  const location = posted.headers()["location"] ?? ""
+  expect(location).toMatch(/^\/share\?stash=[A-Za-z0-9_-]+$/)
+
+  // Unauthenticated: the normal login round trip returns to the stash URL.
+  await page.goto(`${PWA_ORIGIN}${location}`)
+  await expect(page.getByTestId("login-email")).toBeVisible()
+  await submitLogin(page)
+
+  // Claimed once: the text is a draft and the file is a pending chip.
+  // Nothing was uploaded and no chat was created by the share itself.
+  await expect(page.getByTestId("composer")).toHaveValue("Shared image\n\nlook at this")
+  const chip = page.getByTestId("pending-share-file")
+  await expect(chip).toHaveAttribute("data-status", "pending")
+  await expect(page.getByTestId("pending-share-file-name")).toHaveText(E2E_PNG_NAME)
+  expect(new URL(page.url()).pathname).toBe("/")
+  await expect(page.getByTestId("send")).toBeEnabled()
+
+  // Sending creates the chat, uploads through the ordinary chat-file path
+  // and references the stored file in the prompt.
+  await page.getByTestId("send").click()
+  await expect(page).toHaveURL(/\/c\/[^/]+$/)
+  const userMessage = page.getByTestId("message-user").last()
+  await expect(userMessage).toBeVisible()
+  // The fixture PNG has valid magic but no decodable image data, so the
+  // preview falls back to its download link - the honest UI either way.
+  const attachment = userMessage.getByRole("link", { name: E2E_PNG_NAME })
+  await expect(attachment).toBeVisible()
+  await expect(attachment).toHaveAttribute("href", /\/files\/pasted\.png$/)
   expect(external).toEqual([])
 })
 

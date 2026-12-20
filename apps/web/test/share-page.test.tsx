@@ -23,6 +23,16 @@ const state = vi.hoisted(() => ({
     archived: false,
     paused: false,
   })),
+  deleteSession: vi.fn(async () => undefined),
+  uploadChatFile: vi.fn(async () => ({
+    name: "stored-photo.png",
+    displayName: "photo.png",
+    size: 3,
+    mtime: "2026-01-01T00:00:00.000Z",
+    mime: "image/png",
+    origin: "upload" as const,
+    sha256: "0".repeat(64),
+  })),
   info: vi.fn(async () => ({ code: { configured: true, expectedVersion: "2" } })),
 }))
 
@@ -33,6 +43,8 @@ vi.mock("../src/api/client", () => ({
     agents: vi.fn(async () => []),
     providers: vi.fn(async () => []),
     providerStatus: vi.fn(async () => ({ models: state.modelList })),
+    deleteSession: state.deleteSession,
+    uploadChatFile: state.uploadChatFile,
   },
 }))
 vi.mock("../src/api/events", () => ({

@@ -24,6 +24,16 @@ export const pwa = {
   // page sets only on the share handoff — never on suggestion fills,
   // plain mounts or typed input.
   "pwa.shareFilled": msg({ id: "pwa.shareFilled", message: "Shared text added to your draft." }),
+  // POST share-target arrival (#105): files land as pending chips, never sent.
+  "pwa.shareFilesFilled": msg({ id: "pwa.shareFilesFilled", message: "Shared files added to your draft." }),
+  // Ingest/claim failures, one honest line each - the landing page shows them
+  // as a dismissible banner and never fakes success.
+  "pwa.shareErrorTooLarge": msg({ id: "pwa.shareErrorTooLarge", message: "The shared files are too large. The limit is 20 MiB per file and in total." }),
+  "pwa.shareErrorTooMany": msg({ id: "pwa.shareErrorTooMany", message: "Too many files were shared at once." }),
+  "pwa.shareErrorBusy": msg({ id: "pwa.shareErrorBusy", message: "Too many shares arrived at once. Try again in a minute." }),
+  "pwa.shareErrorInvalid": msg({ id: "pwa.shareErrorInvalid", message: "The shared content could not be read." }),
+  "pwa.shareErrorExpired": msg({ id: "pwa.shareErrorExpired", message: "The shared content is no longer available. Share it again." }),
+  "pwa.shareErrorFailed": msg({ id: "pwa.shareErrorFailed", message: "The shared content could not be loaded. Share it again." }),
 
   "offline.title": msg({ id: "offline.title", message: "You are offline" }),
   "offline.hint": msg({

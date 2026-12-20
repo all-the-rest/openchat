@@ -136,6 +136,62 @@ export function sharedTextFromSearch(search: string): string {
 }
 
 /**
+ * POST share-target handoff (#105). The BFF ingest answers
+ * `/share?stash=<token>` (files, or any multipart share) or
+ * `/share?shareError=<code>`; the token is the one-time claim credential.
+ */
+export const SHARE_STASH_PARAM = "stash"
+export const SHARE_ERROR_PARAM = "shareError"
+
+/** Failure codes the BFF redirect and the client claim can produce. */
+export type ShareErrorCode = "too_large" | "too_many" | "busy" | "invalid" | "expired" | "failed"
+
+const SHARE_ERROR_CODES: readonly ShareErrorCode[] = [
+  "too_large",
+  "too_many",
+  "busy",
+  "invalid",
+  "expired",
+  "failed",
+]
+
+/** The stash token from the URL, when it has the expected opaque shape. */
+export function shareStashToken(search: string): string | null {
+  const token = (new URLSearchParams(search).get(SHARE_STASH_PARAM) ?? "").trim()
+  return /^[A-Za-z0-9_-]{20,128}$/.test(token) ? token : null
+}
+
+/** The BFF's redirect error code, when it is one we can explain. */
+export function shareErrorFromSearch(search: string): ShareErrorCode | null {
+  const code = new URLSearchParams(search).get(SHARE_ERROR_PARAM)
+  switch (code) {
+    case "too_large":
+    case "too_many":
+    case "busy":
+    case "invalid":
+      return code
+    default:
+      return null
+  }
+}
+
+/** Files carried in router state by the `/share` redirect (unknown state is ignored). */
+export function sharedFilesFromState(state: unknown): File[] {
+  if (typeof state !== "object" || state === null) return []
+  const files = (state as { sharedFiles?: unknown }).sharedFiles
+  return Array.isArray(files) ? files.filter((file): file is File => file instanceof File) : []
+}
+
+/** Share error carried in router state (claim failure or BFF redirect). */
+export function sharedErrorFromState(state: unknown): ShareErrorCode | null {
+  if (typeof state !== "object" || state === null) return null
+  const code = (state as { sharedError?: unknown }).sharedError
+  return typeof code === "string" && (SHARE_ERROR_CODES as readonly string[]).includes(code)
+    ? (code as ShareErrorCode)
+    : null
+}
+
+/**
  * Reads the composed draft carried in router state by the `/share`
  * redirect (state is `unknown`: anything but a non-empty string is
  * ignored). The value is re-capped defensively so a crafted history

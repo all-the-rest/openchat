@@ -1,16 +1,19 @@
 # 49 — PWA share target and home-screen shortcuts
 
-Status: wave F14 on issue #86. The installed PWA now registers a GET
-`share_target` (`/share?title=…&text=…&url=…`) that lands the shared
-content as an editable landing-composer draft — never sent, never
-navigated to — and two home-screen `shortcuts` ("New chat" → `/`,
-"Search" → `/search`). The POST/files leg is adjudicated and deferred
-below; the issue's acceptance list (text → draft, shortcuts land on the
-right routes, unauthenticated return intact, E2E coverage) is met.
+Status: wave F14 on issue #86 shipped the GET text leg and the home-screen
+`shortcuts`. Issue #105 adds the POST/files leg: the installed PWA now
+registers a POST `share_target` (`multipart/form-data`, `files` param) whose
+`/share` action stashes the shared files in the BFF and returns through the
+normal login round trip as pending attachment chips. Text-only shares still
+compose into the same `/share?title=…` draft URL the GET form produced, and a
+direct GET `/share?…` keeps working unchanged. Nothing is uploaded or sent
+before the owner sends the prompt.
 Spec: `01-product-scope.md` (input surface), `02-information-architecture.md`
 (route table + deep links). Code: `scripts/pwa-manifest.ts`,
-`apps/web/src/pwa/share.ts`, `apps/web/src/pages/SharePage.tsx`,
-`apps/web/src/pages/LandingPage.tsx`, `apps/web/src/App.tsx`.
+`apps/server/src/share-target-routes.ts`, `apps/server/src/share-target-store.ts`,
+`apps/web/src/pwa/share.ts`, `apps/web/src/pwa/share-stash.ts`,
+`apps/web/src/pages/SharePage.tsx`, `apps/web/src/pages/LandingPage.tsx`,
+`apps/web/src/chat/PendingShareFiles.tsx`, `apps/web/src/App.tsx`.
 
 ## Map (state before this wave)
 
@@ -48,23 +51,21 @@ Spec: `01-product-scope.md` (input surface), `02-information-architecture.md`
 
 The Web Share Target API (Chromium) registers one of two forms:
 
-| | GET (built) | POST (deferred) |
+| | GET | POST (built, #105) |
 | --- | --- | --- |
-| Delivery | `action?title=…&text=…&url=…` navigation | `multipart/form-data` (or urlencoded) submission to `action` |
+| Delivery | `action?title=…&text=…&url=…` navigation | `multipart/form-data` submission to `action` |
 | Files | **impossible** — no file channel exists in a URL | `files` param, **Chromium on Android only** |
-| Unauthenticated sender | Works unchanged: the action URL is just a deep link; `ProtectedShell` + the `from` state return the owner to `/share?…` with content intact | The OS/browser posts **without** our session: the BFF would need an unauthenticated stash endpoint (one-time token, expiry, size caps, cleanup) and a 303 back to the app — a new storage/abuse surface that needs its own security review |
-| Length | Bounded by URL limits upstream (browser/OS/BFF header caps); the app truncates the decoded fields (below) | Not URL-bound |
+| Unauthenticated sender | Works unchanged: the action URL is just a deep link; `ProtectedShell` + the `from` state return the owner to `/share?…` with content intact | The OS/browser posts **without** our session: the BFF stashes the share behind an unguessable one-time token, caps it, and answers a 303 back into the app; the login round trip then returns to `/share?stash=…` and the authenticated claim consumes it |
+| Length | Bounded by URL limits upstream (browser/OS/BFF header caps); the app truncates the decoded fields (below) | Not URL-bound: text lives in the stash; the redirect carries only the token |
 
-Building the POST leg would additionally need a pending-files mechanism
-on the landing page (hold `File` objects until the first send creates
-the session, then upload through the existing path) — the attachments
-path above cannot accept files before a session exists. That is two
-features (unauthenticated BFF stash + landing pending files), each with
-its own abuse/UX surface, to serve one platform (Chromium Android)
-file-sharing case the acceptance list does not require. **Decision:
-ship GET text/title/url now; defer POST + files**, with the design
-sketch above as the entry point. No `files` param is registered, so
-browsers never offer OpenChat as a file-share target they cannot serve.
+#86 adjudicated to ship GET text/title/url first and defer POST + files,
+which needed two further mechanisms (an unauthenticated BFF stash and
+pending files on the landing page). #105 built exactly those two; the
+table above now describes both legs. The manifest still has one
+`share_target`, so on Chromium the POST form also delivers text shares:
+the ingest redirects a fileless share to the GET draft URL, which is why
+the text leg's behaviour is unchanged. Direct GET links (other clients,
+older installs, bookmarks) keep landing on the GET route.
 
 Honest limits of the GET leg: the shared text travels in the URL of the
 initial navigation (browser history / any request logging sees it — the
@@ -98,8 +99,10 @@ app is unaffected.
 ## What was built
 
 - **Manifest** (`scripts/pwa-manifest.ts`, regenerated committed file):
-  `share_target: { action: "/share", method: "GET", params: { title,
-  text, url } }` and `shortcuts` — "New chat" → `/`, "Search" →
+  `share_target: { action: "/share", method: "POST", enctype:
+  "multipart/form-data", params: { title, text, url, files: [{ name:
+  "files", accept }] } }` (the POST/files leg is detailed in its own
+  section below) and `shortcuts` — "New chat" → `/`, "Search" →
   `/search`, each with the committed `icons/icon-192.png` (192×192;
   audited against the file on disk). Both shortcuts reuse the app icon:
   distinct shortcut glyphs would need new generated assets, and the
@@ -127,8 +130,10 @@ app is unaffected.
   the chat landing page even for the stored-Code cohort.
 - **Route** `GET /share` inside `ProtectedShell` (`App.tsx` →
   `SharePage`): composes the draft and redirects (replace) to `/` with
-  the draft in router state. Empty/whitespace-only shares redirect to
-  bare `/` (plain new-chat page) — the honest state, no error theatre.
+  the draft in router state; with a `stash` token it claims the POST share
+  once and forwards the draft plus files instead (see the #105 section).
+  Empty/whitespace-only shares redirect to bare `/` (plain new-chat
+  page) — the honest state, no error theatre.
 - **Landing consumption** (`LandingPage`): a valid `sharedDraft` state
   seeds the initial `fillRequest` (nonce 1) — the same never-sends path
   as a landing suggestion — then an effect scrubs the state
@@ -157,6 +162,71 @@ app is unaffected.
   anyway, so the reload finds neither router state nor a persisted
   draft. No unmounted-composer persistence mechanism was invented
   this wave for that edge; it stays with #103.
+
+## POST/files leg (#105)
+
+Built on the #86 adjudication above, with the security gate the sketch asked
+for expressed as caps and tests rather than an unbounded surface:
+
+- **Manifest** (`scripts/pwa-manifest.ts`, regenerated committed file):
+  `share_target: { action: "/share", method: "POST", enctype:
+  "multipart/form-data", params: { title, text, url, files: [{ name:
+  "files", accept: [...] }] } }`. The accept list is exactly the types the
+  chat-file upload sniffs and stores (PNG/JPEG/GIF/WebP, PDF, text,
+  Markdown, CSV, JSON, ZIP, DOCX/XLSX/PPTX) — no SVG or other type the upload
+  would reject later. One share target only, so text shares now arrive by
+  POST too; the ingest converts them back into the GET draft URL.
+- **Public ingest** `POST /share` (`share-target-routes.ts`): parses
+  multipart or urlencoded form data through Hono's `parseBody` (no second
+  parser), reads `title`/`text`/`url` as capped strings (200/4000/2048 code
+  points, mirroring the composer) and files only from the declared `files`
+  field. File names are repaired into one safe segment (`sharedFileName`:
+  last path segment, control characters stripped, leading dots removed,
+  200-char cap, `shared-file` fallback) so the later chat-file upload never
+  rejects a name the share accepted. A fileless share answers
+  `303 /share?title=…&text=…&url=…`; a file share is stashed and answers
+  `303 /share?stash=<token>`. Refusals answer `303 /share?shareError=…`
+  (`too_large`, `too_many`, `busy`, `invalid`) so the app can explain them in
+  the owner's language instead of a dead JSON page.
+- **Stash** (`share-target-store.ts`): in-memory, one-time, keyed by a
+  32-byte base64url token. Caps: 20 MiB per file and 20 MiB per share (the
+  FR-26 attachment bound), 10 files, 4 stashes and 80 MiB resident across
+  them (oldest evicted), 10 min TTL with lazy pruning. A restart drops
+  pending shares and the claim answers the same honest 404 as an expired
+  one. Nothing is written to disk.
+- **Body bound**: `bodyCapForPath("/share")` raises the node adapter's
+  buffer cap to 22 MiB (20 MiB of files plus the multipart envelope and text
+  fields); the route also rejects a larger declared `Content-Length` before
+  parsing. The adapter's exempt buffered-body pool (8 concurrent) and idle
+  and total timeouts apply unchanged, so an unauthenticated flood cannot
+  hold memory or a slot indefinitely.
+- **Throttle**: 30 ingests per client address per minute (`FixedWindowThrottle`,
+  the address rule of the rest of the BFF); over budget is `shareError=busy`.
+- **Authenticated claim** `POST /api/share/stash/:token`: a session route
+  (the public share prefix is GET-only, so the OS's unauthenticated POST can
+  never claim), one-time consume, and the response is the share itself as
+  multipart form data (`title`/`text`/`url` plus the files) so
+  `response.formData()` reconstructs real `File` objects in one round trip.
+  Unknown, expired and already-claimed tokens all answer
+  `404 share_unknown`.
+- **Web handoff**: `SharePage` claims the token once (a ref guard makes the
+  StrictMode double effect a no-op) and forwards the composed draft plus the
+  `File` objects to `/` as router state; a failed claim or BFF error code is
+  forwarded as an honest banner instead. `LandingPage` holds the files as
+  pending chips (`PendingShareFiles`) and keeps them in memory: the send
+  action creates the chat, uploads each file through the ordinary
+  `POST /api/sessions/:id/files` path, appends the usual attachment
+  reference block and navigates with `pendingPrompt`. If an upload fails the
+  throwaway chat is deleted best effort and the draft plus files stay for a
+  retry, with the failed chip marked. A file-only share can be sent (the
+  composer's `canSendEmpty`); the prompt is then just the reference block.
+- **Honest limits**: the stash token is a bearer capability in the URL for
+  at most 10 minutes (the app replaces the URL after claiming, and the POST
+  redirect carries only the token, never the text); pending files are held
+  in memory, so a reload after the claim loses them (the stash is consumed);
+  the claim is not bound to the account that will receive the files (there is
+  no identity at share time) — the token itself is the capability; file
+  sharing reaches the installed PWA on Chromium/Android only.
 
 ## Composition rule (pinned by unit tests)
 
@@ -218,15 +288,31 @@ a percent-encoded sequence — the one cut explicitly avoided.
 - **Never auto-sent**: the fill goes through `fillRequest`; no session
   is created and no prompt sent (component test pins the create call
   uninvoked; E2E pins the landing route and enabled-but-unclicked send).
-- No unauthenticated ingestion surface was added: `/share` sits behind
-  the existing session gate exactly like every other route, and the
-  BFF gained no endpoint.
+- **POST/files ingestion is bounded and one-time** (#105): the public
+  `POST /share` is capped by body size, file/share/entry bytes, count,
+  expiry and a per-address throttle; a stash is claimed only by an
+  authenticated POST and only once; the token is unguessable (32 random
+  bytes) and never carries the text in the redirect. Shared files are
+  never uploaded before the owner sends, and the claim response is
+  `no-store`/`nosniff`. The claim is a bearer capability: whoever holds
+  the token can claim it after signing in, and it dies after 10 minutes.
 
 ## Tests and gates
 
-- Unit: `test/pwa-manifest.test.ts` (+2: shortcut fields/icon-file
-  audit, GET `share_target` shape, no `files`); `test/pwa-icons.test.ts`
-  unchanged (regenerated PNGs byte-identical).
+- Unit: `test/pwa-manifest.test.ts` (shortcut fields/icon-file audit,
+  share_target shape, committed manifest byte-for-byte); now POST with
+  `enctype` and the `files` param, accept list pinned to the sniffable
+  upload types (#105). `test/pwa-icons.test.ts` unchanged (regenerated
+  PNGs byte-identical).
+- BFF: `apps/server/test/share-target.test.ts` (#105) — stash unit pins
+  (one-time claim, expiry by injected clock and lazy prune, file/share/
+  count caps, oldest eviction at the entry and byte caps, FR-26 default,
+  safe-name repair) plus route pins: text-only POST → GET draft URL,
+  multipart file → 303 stash → 401 unauthenticated claim → authenticated
+  multipart claim with byte-exact file → one-time 404; unknown token 404;
+  invalid content type → in-app error; per-address throttle; oversize and
+  over-count shares → in-app error and nothing stashed; `bodyCapForPath`
+  bound.
 - Pure/component: `test/share-target.test.ts` (composition table —
   combos, both dedups, empty, opaque-url, per-field + total caps,
   surrogate-boundary cut, parsing, state validation, auth preservation)
@@ -249,8 +335,10 @@ a percent-encoded sequence — the one cut explicitly avoided.
   `share_target`/`shortcuts` + shortcut icon fetch; authenticated share
   → composer draft, not sent; **unauthenticated share → login → return
   with the draft intact**; empty share → landing; both shortcut URLs
-  resolve (`/` composer, `/search` heading). Full file run serially
-  against the production build.
+  resolve (`/` composer, `/search` heading); and the #105 file share:
+  multipart POST → 303 stash → login → return → pending chip (nothing
+  uploaded) → send uploads and references it in the chat. Full file run
+  serially against the production build.
 - Gates (this wave, sequential): `lint-i18n` clean (1132 messages in
   parity, 0 literals); `pnpm run typecheck` clean across all workspaces;
   unit batch 91/91 across 9 files (share-target, share-page,
@@ -283,10 +371,6 @@ a percent-encoded sequence — the one cut explicitly avoided.
 
 ## Deferrals and deviations
 
-- **POST + file sharing** — deferred with the adjudication above
-  (unauthenticated BFF stash + landing pending-files; Android-Chromium
-  only). Tracked as follow-up #105 with the design sketch and a
-  security gate; build it there if file shares are wanted.
 - **Distinct shortcut icons** — both shortcuts reuse the 192 px app
   icon. Generating plus/magnifier glyphs into the icon pipeline is a
   cosmetic follow-up, not a correctness gap.

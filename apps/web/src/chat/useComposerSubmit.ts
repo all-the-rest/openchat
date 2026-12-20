@@ -18,6 +18,8 @@ interface ComposerSubmitOptions {
   onAttachmentsChanged?: () => void
   sendButtonRef: RefObject<HTMLButtonElement | null>
   textareaRef: RefObject<HTMLTextAreaElement | null>
+  /** An empty draft may still submit (the landing page's pending shared files). */
+  canSendEmpty?: boolean
 }
 
 /**
@@ -56,6 +58,7 @@ export function useComposerSubmit(options: ComposerSubmitOptions) {
     onAttachmentsChanged,
     sendButtonRef,
     textareaRef,
+    canSendEmpty = false,
   } = options
   const [sending, setSending] = useState(false)
   const [queuedSubmit, setQueuedSubmit] = useState<string | null>(null)
@@ -82,7 +85,7 @@ export function useComposerSubmit(options: ComposerSubmitOptions) {
   const submit = useCallback(async () => {
     if (hostUnreachable || offline || uploading) return
     const text = value.trim()
-    if (!text || sending) return
+    if (sending || (!text && !canSendEmpty)) return
     // #194: `/goal` would reach the backend as a command and change goal state
     // that OpenChat cannot show or control yet, so refuse it with a hint
     // instead of setting an invisible goal. An escaped `//goal` stays text.
@@ -138,6 +141,7 @@ export function useComposerSubmit(options: ComposerSubmitOptions) {
     editState,
     sendButtonRef,
     textareaRef,
+    canSendEmpty,
   ])
 
   // C1 settle: a queued Enter intent submits once the POST window closes,

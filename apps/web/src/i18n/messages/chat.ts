@@ -130,6 +130,11 @@ export const chat = {
   "composer.attachmentTypeError": msg({ id: "composer.attachmentTypeError", message: "This file type is not allowed." }),
   "composer.attachmentTooLarge": msg({ id: "composer.attachmentTooLarge", message: "This file is too large." }),
   "composer.attachmentQuotaError": msg({ id: "composer.attachmentQuotaError", message: "The file quota is exhausted." }),
+  "composer.sharedFilesLabel": msg({ id: "composer.sharedFilesLabel", message: "Shared files" }),
+  "composer.sharedFilePending": msg({ id: "composer.sharedFilePending", message: "Waits for send" }),
+  "composer.sharedFileFailed": msg({ id: "composer.sharedFileFailed", message: "Upload failed." }),
+  "composer.sharedFileRemove": msg({ id: "composer.sharedFileRemove", message: "Remove shared file {name}" }),
+  "composer.sharedFilesFailed": msg({ id: "composer.sharedFilesFailed", message: "The shared files could not be uploaded. Try again or remove them." }),
 
   "chat.modelLabel": msg({ id: "chat.modelLabel", message: "Model" }),
   "chat.agentLabel": msg({ id: "chat.agentLabel", message: "Agent" }),

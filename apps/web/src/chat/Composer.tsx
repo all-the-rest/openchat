@@ -57,6 +57,8 @@ export interface ComposerProps {
    * text can be filled again; it never sends. Omitted/null means no request.
    */
   fillRequest?: { text: string; nonce: number } | null
+  /** Submit is allowed with an empty draft (pending shared files carry content). */
+  canSendEmpty?: boolean
 }
 
 const MAX_HEIGHT = 8 * 24
@@ -74,6 +76,7 @@ export function Composer({
   edit = null,
   onCancelEdit,
   fillRequest = null,
+  canSendEmpty = false,
 }: ComposerProps) {
   const t = useT()
   const {
@@ -87,7 +90,6 @@ export function Composer({
   // The shell's banner explains the outage; here it only disables the send
   // path. Keep the textarea usable so the draft is not lost.
   const hostUnreachable = useSurfaceOrNull()?.hostReachable === false
-  // Offline has no queue in v1: the whole composer is inert and explains why.
   const offline = useOffline()
   const [value, setValue] = useState(() => (draftKey ? readDraft(draftKey) : ""))
   const sendButtonRef = useRef<HTMLButtonElement>(null)
@@ -98,8 +100,7 @@ export function Composer({
   const editState = useRef<{ messageID: string; previous: string } | null>(null)
   /** Last external fill nonce applied; a re-render with the same one is a no-op. */
   const fillNonce = useRef<number | null>(null)
-  // Phones have no Enter key; the keyboard hint would only describe a gesture
-  // the device cannot perform.
+  // Phones have no Enter key, so the keyboard hint describes nothing there.
   const coarsePointer = useMediaQuery("(pointer: coarse)")
 
   valueRef.current = value
@@ -132,6 +133,7 @@ export function Composer({
     onAttachmentsChanged,
     sendButtonRef,
     textareaRef,
+    canSendEmpty,
   })
 
   // A route change from /c/one to /c/two reuses the composer; load that
@@ -170,11 +172,9 @@ export function Composer({
   // External fill (landing suggestion): replace the draft through the same
   // write path as typing, then focus the field. The caret effect below
   // re-parks focus/selection after the value renders; focusing here too
-  // covers filling with the text the field already holds (no value change,
-  // so no caret effect — parking `caretRef` then would leave a stale
-  // position that scrambles the next typed characters). Click/keyboard
-  // activation of the suggestion is the invoker, so moving focus to the
-  // textarea is the action's purpose, not a focus steal.
+  // covers filling with text the field already holds (no value change, so no
+  // caret effect). Click/keyboard activation of the suggestion is the
+  // invoker, so moving focus to the textarea is the action's purpose.
   useEffect(() => {
     if (!fillRequest || fillNonce.current === fillRequest.nonce) return
     fillNonce.current = fillRequest.nonce
@@ -351,7 +351,7 @@ export function Composer({
             onClick={() => void submit()}
             disabled={
               disabled || offline || hostUnreachable || uploading || sending ||
-              value.trim().length === 0
+              (value.trim().length === 0 && !canSendEmpty)
             }
             aria-describedby={
               offline

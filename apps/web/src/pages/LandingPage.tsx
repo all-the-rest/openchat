@@ -1,17 +1,35 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
+import { api } from "../api/client"
 import { Composer } from "../chat/Composer"
 import { CompletionPickers } from "../chat/CompletionPicker"
 import { ConnectionNotice } from "../chat/ConnectionNotice"
 import { NEW_DRAFT_KEY, clearDraft, readDraft, writeDraft } from "../chat/drafts"
+import { formatAttachmentReferences, withAttachmentReferences } from "../chat/attachment-ref"
+import { PendingShareFiles } from "../chat/PendingShareFiles"
 import { useSessions } from "../chat/sessions"
 import { ChatHero } from "../components/ChatHero"
 import { ErrorBanner } from "../components/ErrorBanner"
 import { useT } from "../i18n/provider"
 import { FirstRunGate } from "../onboarding/FirstRunGate"
 import { useOffline } from "../pwa/offline"
-import { sharedDraftFromState } from "../pwa/share"
+import {
+  sharedDraftFromState,
+  sharedErrorFromState,
+  sharedFilesFromState,
+  type ShareErrorCode,
+} from "../pwa/share"
 import { LandingSuggestions } from "./LandingSuggestions"
+
+/** Every share failure the landing page can explain, keyed to a message. */
+const SHARE_ERROR_KEYS = {
+  too_large: "pwa.shareErrorTooLarge",
+  too_many: "pwa.shareErrorTooMany",
+  busy: "pwa.shareErrorBusy",
+  invalid: "pwa.shareErrorInvalid",
+  expired: "pwa.shareErrorExpired",
+  failed: "pwa.shareErrorFailed",
+} as const satisfies Record<ShareErrorCode, string>
 
 export function LandingPage() {
   const t = useT()
@@ -22,16 +40,23 @@ export function LandingPage() {
   // from (#103): suggestions go inert with it, on cached sessions too.
   const offline = useOffline()
   const [creating, setCreating] = useState(false)
-  const [failed, setFailed] = useState(false)
+  const [failure, setFailure] = useState<"create" | "files" | null>(null)
   // Suggestion fills (MV-05): only ever fills the landing draft via the
   // composer's fillRequest — it never creates a session or sends.
-  // The Web Share Target (#86) arrives the same way: `SharePage`
-  // redirects here with the composed draft in router state, the initial
-  // fillRequest below carries it into the composer, and the effect
-  // scrubs the state so a refresh keeps the (persisted) draft instead of
-  // re-filling the share over later edits.
+  // The Web Share Target (#86 text, #105 files) arrives the same way:
+  // `SharePage` redirects here with the composed draft and/or pending files
+  // in router state, the initial fillRequest below carries the text into the
+  // composer, and the effect scrubs the state so a refresh keeps the
+  // (persisted) draft instead of re-filling the share over later edits.
   const location = useLocation()
   const sharedDraftRef = useRef<string | null>(sharedDraftFromState(location.state))
+  const sharedFilesRef = useRef<File[]>(sharedFilesFromState(location.state))
+  const sharedErrorRef = useRef<ShareErrorCode | null>(sharedErrorFromState(location.state))
+  // Shared files are held in memory as pending chips: never uploaded before
+  // the owner sends. A claim is one-time, so a reload cannot bring them back.
+  const [pendingFiles, setPendingFiles] = useState<File[]>(sharedFilesRef.current)
+  const [failedFiles, setFailedFiles] = useState<readonly string[]>([])
+  const [shareError, setShareError] = useState<ShareErrorCode | null>(sharedErrorRef.current)
   const [fillRequest, setFillRequest] = useState<{ text: string; nonce: number } | null>(() =>
     sharedDraftRef.current ? { text: sharedDraftRef.current, nonce: 1 } : null,
   )
@@ -41,27 +66,32 @@ export function LandingPage() {
   // null — reusing nonce 1 would collide with the composer's
   // already-applied guard and silently drop the suggestion.
   const fillNonceRef = useRef(sharedDraftRef.current ? 1 : 0)
-  // Share-arrival announcement (#86 a11y): set only by the scrub effect
-  // below when a share actually seeded the draft — suggestion fills go
-  // through `fillDraft` and never set it, so they stay silent. The
-  // region renders empty from the first paint and the text lands in a
-  // later commit, which is what makes assistive tech announce it; the
-  // caret/focus behaviour of the fill itself is unchanged.
-  const [shareArrived, setShareArrived] = useState(false)
+  // Share-arrival announcement (#86/#105 a11y): set only by the scrub effect
+  // below when a share actually seeded the draft or files — suggestion fills
+  // go through `fillDraft` and never set it, so they stay silent. The region
+  // renders empty from the first paint and the text lands in a later commit,
+  // which is what makes assistive tech announce it.
+  const [shareArrival, setShareArrival] = useState<"text" | "files" | null>(null)
 
   useEffect(() => {
-    if (!sharedDraftRef.current) return
     const shared = sharedDraftRef.current
+    const files = sharedFilesRef.current
+    const error = sharedErrorRef.current
+    if (!shared && files.length === 0 && !error) return
     sharedDraftRef.current = null
-    setShareArrived(true)
-    // Persist the seed before scrubbing (#103): if the first-run card is
-    // already up the composer is unmounted and never consumed the seed,
-    // so storage is the only copy a reload can find; when the gate opens
-    // the composer reads it back (and the fill below applies the same
-    // text). The ref guard makes the StrictMode double-effect a no-op.
-    // Clearing the request itself is the gated probe's job (below), the
-    // one mechanism for both producers.
-    writeDraft(NEW_DRAFT_KEY, shared)
+    sharedFilesRef.current = []
+    sharedErrorRef.current = null
+    if (shared || files.length > 0) {
+      setShareArrival(files.length > 0 ? "files" : "text")
+      // Persist the seed before scrubbing (#103): if the first-run card is
+      // already up the composer is unmounted and never consumed the seed,
+      // so storage is the only copy a reload can find; when the gate opens
+      // the composer reads it back (and the fill below applies the same
+      // text). The ref guard makes the StrictMode double-effect a no-op.
+      // Clearing the request itself is the gated probe's job (below), the
+      // one mechanism for both producers.
+      if (shared) writeDraft(NEW_DRAFT_KEY, shared)
+    }
     navigate("/", { replace: true })
   }, [navigate])
 
@@ -89,18 +119,45 @@ export function LandingPage() {
 
   const send = async (text: string) => {
     setCreating(true)
-    setFailed(false)
+    setFailure(null)
+    setFailedFiles([])
+    let sessionID: string | null = null
     try {
       const session = await create()
+      sessionID = session.id
+      // Files shared through the PWA wait as pending chips; this is their
+      // only upload path, and it runs because the owner pressed send.
+      const stored: string[] = []
+      const failedNames: string[] = []
+      for (const file of pendingFiles) {
+        try {
+          stored.push((await api.uploadChatFile(session.id, file.name, file)).name)
+        } catch {
+          failedNames.push(file.name)
+        }
+      }
+      if (failedNames.length > 0) {
+        setFailedFiles(failedNames)
+        setFailure("files")
+        // The chat was only created to receive the files; keep the landing
+        // state (draft + files) usable for a retry instead of stranding an
+        // empty chat the owner never asked for.
+        void api.deleteSession(session.id).catch(() => undefined)
+        throw new Error("shared files failed to upload")
+      }
       // The prompt now belongs to a real session; the landing draft is done.
       // Clear only the draft that was sent (#103): suggestions are inert
       // during the flight, but if a fill somehow landed in the stored draft
       // meanwhile it is newer text — keep it for the next landing visit
       // instead of silently wiping it here.
       if (readDraft(NEW_DRAFT_KEY).trim() === text.trim()) clearDraft(NEW_DRAFT_KEY)
-      navigate(`/c/${session.id}`, { state: { pendingPrompt: text } })
+      const prompt = text.trim()
+        ? withAttachmentReferences(text, session.id, stored)
+        : formatAttachmentReferences(session.id, stored)
+      setPendingFiles([])
+      navigate(`/c/${session.id}`, { state: { pendingPrompt: prompt } })
     } catch (error) {
-      setFailed(true)
+      setFailure(sessionID ? "files" : "create")
       throw error
     } finally {
       setCreating(false)
@@ -116,8 +173,18 @@ export function LandingPage() {
       <div className="mx-auto flex w-full max-w-[768px] flex-1 flex-col justify-center gap-6 ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] pt-10 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
         <ChatHero />
 
-        {failed ? (
-          <ErrorBanner message={t("session.createFailed")} onDismiss={() => setFailed(false)} />
+        {failure ? (
+          <ErrorBanner
+            message={t(failure === "files" ? "composer.sharedFilesFailed" : "session.createFailed")}
+            onDismiss={() => setFailure(null)}
+          />
+        ) : null}
+
+        {shareError ? (
+          <ErrorBanner
+            message={t(SHARE_ERROR_KEYS[shareError])}
+            onDismiss={() => setShareError(null)}
+          />
         ) : null}
 
         <ConnectionNotice />
@@ -133,6 +200,15 @@ export function LandingPage() {
             draftKey={NEW_DRAFT_KEY}
             autoFocus
             fillRequest={fillRequest}
+            canSendEmpty={pendingFiles.length > 0}
+          />
+          <PendingShareFiles
+            files={pendingFiles}
+            failed={failedFiles}
+            onRemove={(index) => {
+              setPendingFiles((current) => current.filter((_, at) => at !== index))
+              setFailedFiles([])
+            }}
           />
           <LandingSuggestions
             sessions={sessions}
@@ -157,7 +233,11 @@ export function LandingPage() {
           data-testid="share-arrival-announcement"
           className="sr-only"
         >
-          {shareArrived ? t("pwa.shareFilled") : ""}
+          {shareArrival === "files"
+            ? t("pwa.shareFilesFilled")
+            : shareArrival === "text"
+              ? t("pwa.shareFilled")
+              : ""}
         </span>
       </div>
     </div>

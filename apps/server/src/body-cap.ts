@@ -6,6 +6,7 @@ import { ARTIFACT_BODY_MAX_BYTES, MAX_BODY_BYTES } from "./limits"
 import { PET_SHEET_BYTES_CEILING } from "./env-pets"
 import { INTERNAL_MEMORY_PATH, MEMORY_BODY_MAX_BYTES } from "./memory-route"
 import { isPetsUploadPath } from "./pets-paths"
+import { SHARE_TARGET_BODY_MAX_BYTES, SHARE_TARGET_PATH } from "./share-target-store"
 
 /**
  * Body caps for the buffered half of the node adapter, in one place so a new
@@ -21,5 +22,8 @@ export function bodyCapForPath(pathname: string): number {
   // Raw pet uploads bypass the JSON ceiling; the route enforces the configured
   // (lower) sheet cap, this is only the largest cap an env value can allow.
   if (isPetsUploadPath(pathname)) return PET_SHEET_BYTES_CEILING
+  // The public POST share-target ingest carries multipart files; the route
+  // enforces the per-file/share caps after parsing, this bounds the buffer.
+  if (pathname === SHARE_TARGET_PATH) return SHARE_TARGET_BODY_MAX_BYTES
   return MAX_BODY_BYTES
 }

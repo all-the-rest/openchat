@@ -42,6 +42,8 @@ import { registerCodeRoutes } from "./code"
 import type { CodeProbe } from "./code"
 import { registerSearchRoute } from "./search"
 import { registerShareRoutes } from "./share-routes"
+import { registerShareTargetRoutes } from "./share-target-routes"
+import { createShareTargetStore } from "./share-target-store"
 import { defaultShareStore } from "./share-store"
 import type { ShareStore } from "./share-store"
 import { registerEventRoute } from "./events-route"
@@ -355,6 +357,8 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     store: shareStore,
     canAccessSession,
   })
+  // POST share-target leg (#105): bounded public ingest + one-time authenticated claim.
+  registerShareTargetRoutes(app, { store: createShareTargetStore(), trustProxy: deps.config.TRUST_PROXY })
   registerSearchRoute(app, deps.backend)
   registerTranscribeRoute(app, deps)
   registerTasksRoutes(app, { backend: deps.backend })

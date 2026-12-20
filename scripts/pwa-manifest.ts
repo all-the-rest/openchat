@@ -29,20 +29,27 @@ export interface ManifestShortcut {
 }
 
 /**
- * The `share_target` (GET form, #86). Chromium appends the registered
- * `params` values to `action` when the installed PWA is picked from the
- * OS share sheet. There is deliberately no `files` param: file sharing
- * requires the POST/multipart form plus a BFF stash for the
- * unauthenticated round trip, deferred in
- * `docs/implementation/49-share-target.md`.
+ * The `share_target` (#86 GET text leg, #105 POST/files leg). Chromium sends
+ * the registered `params` to `action` when the installed PWA is picked from
+ * the OS share sheet. With files the method must be POST and the encoding
+ * multipart: the BFF stashes the files behind a one-time token and redirects
+ * into the app. Text-only shares still land as a `/share?title=…` draft, the
+ * same URL the original GET form produced.
  */
+export interface ShareTargetFileParam {
+  name: string
+  accept: string[]
+}
+
 export interface ShareTarget {
   action: string
-  method: "GET"
+  method: "POST"
+  enctype: "multipart/form-data"
   params: {
     title: string
     text: string
     url: string
+    files: ShareTargetFileParam[]
   }
 }
 
@@ -64,6 +71,27 @@ export interface WebAppManifest {
 
 /** GET share-target action route (App.tsx `/share`, inside the protected shell). */
 export const SHARE_TARGET_ACTION = "/share"
+
+/**
+ * What the OS file picker may offer: exactly the extensions the chat-file
+ * upload sniffs and accepts (`file-sniff.ts`), so a shared file is not
+ * promised a preview it will fail to store.
+ */
+export const SHARE_FILE_ACCEPT = [
+  "image/png",
+  "image/jpeg",
+  "image/gif",
+  "image/webp",
+  "application/pdf",
+  "text/plain",
+  "text/markdown",
+  "text/csv",
+  "application/json",
+  "application/zip",
+  "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+  "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+  "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+]
 
 /** Shortcut icon: the committed 192 px app icon, reused for both shortcuts. */
 export const SHORTCUT_ICON = {
@@ -116,8 +144,14 @@ export function buildManifest(): WebAppManifest {
     ],
     share_target: {
       action: SHARE_TARGET_ACTION,
-      method: "GET",
-      params: { title: "title", text: "text", url: "url" },
+      method: "POST",
+      enctype: "multipart/form-data",
+      params: {
+        title: "title",
+        text: "text",
+        url: "url",
+        files: [{ name: "files", accept: [...SHARE_FILE_ACCEPT] }],
+      },
     },
     icons: ICON_FILES.map(({ file, size, purpose }) => ({
       src: `icons/${file}`,

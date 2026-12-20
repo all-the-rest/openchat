@@ -4873,6 +4873,11 @@ msgid "apps.remove.title"
 msgstr "Remove {server}?"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "composer.sharedFileRemove"
+msgstr "Remove shared file {name}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.remove.title"
 msgstr "Remove this worktree?"
@@ -5521,6 +5526,16 @@ msgstr "Share this chat"
 #: src/i18n/messages/memory.ts
 msgid "memory.scope.shared"
 msgstr "Shared"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "composer.sharedFilesLabel"
+msgstr "Shared files"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "pwa.shareFilesFilled"
+msgstr "Shared files added to your draft."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -6653,6 +6668,31 @@ msgid "share.loadFailed"
 msgstr "The shared chat could not be loaded."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "pwa.shareErrorFailed"
+msgstr "The shared content could not be loaded. Share it again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "pwa.shareErrorInvalid"
+msgstr "The shared content could not be read."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "pwa.shareErrorExpired"
+msgstr "The shared content is no longer available. Share it again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "pwa.shareErrorTooLarge"
+msgstr "The shared files are too large. The limit is 20 MiB per file and in total."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "composer.sharedFilesFailed"
+msgstr "The shared files could not be uploaded. Try again or remove them."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.oauth.failed"
 msgstr "The sign-in did not complete. Try again."
@@ -7128,9 +7168,19 @@ msgid "firstRun.error.throttled"
 msgstr "Too many connection attempts. Try again shortly."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "pwa.shareErrorTooMany"
+msgstr "Too many files were shared at once."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
 msgid "api.tooManySeconds"
 msgstr "Too many requests — try again in {seconds} seconds."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "pwa.shareErrorBusy"
+msgstr "Too many shares arrived at once. Try again in a minute."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -7319,6 +7369,11 @@ msgstr "Upload a pet"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "composer.sharedFileFailed"
+msgstr "Upload failed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "composer.attachmentFailed"
 msgstr "Upload failed."
 
@@ -7461,6 +7516,11 @@ msgstr "Waiting for the provider…"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.waitingUnknown"
 msgstr "Waiting state couldn't be checked right now."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "composer.sharedFilePending"
+msgstr "Waits for send"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
