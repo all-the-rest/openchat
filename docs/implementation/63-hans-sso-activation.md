@@ -100,6 +100,12 @@ Watch `docker compose logs -f bff hans` for 401s or identity errors.
 
 ## 5. Two-user E2E (acceptance)
 
+The identity, chat, file and schedule half of this list runs automatically
+against a real Authentik and a real Hans with `bash deploy/test/sso/run.sh`
+(locally and in CI, see [66-sso-acceptance.md](66-sso-acceptance.md)). The
+browser-only steps (push on A's devices, a turn surviving a closed tab) still
+need two browser profiles:
+
 With two browser profiles A and B:
 
 - A creates a chat; note `/c/<id>`.

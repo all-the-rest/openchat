@@ -1,0 +1,103 @@
+# Two-user SSO acceptance stack (issue #94): a real Authentik, a real Hans and,
+# started by run.sh on the host, the real BFF.
+#
+# Only what the acceptance needs: Authentik mints the identities, Hans enforces
+# per-user ownership on one shared database, and the BFF maps the forwarded
+# identity to an account. Nothing here is a production deployment - the
+# secrets are generated per run by run.sh and the stack is thrown away.
+#
+#   docker compose -f deploy/test/sso/compose.yml up -d postgresql redis
+#   ... (run.sh drives the order and the API setup)
+#
+# Hans runs as uid 1000 with `sandbox.runtime=local`: the CI runner and Docker
+# Desktop provide no Landlock, and this stack exercises ownership, not the
+# sandbox (that is Hans' own contract). The data directory is a bind mount so
+# run.sh can seed the `sso` block after the first boot, exactly like the
+# production seeder.
+
+name: openchat-sso-test
+
+x-authentik-env: &authentik-env
+  AUTHENTIK_SECRET_KEY: ${AUTHENTIK_SECRET_KEY:?run.sh generates it}
+  AUTHENTIK_ERROR_REPORTING__ENABLED: "false"
+  AUTHENTIK_POSTGRESQL__HOST: postgresql
+  AUTHENTIK_POSTGRESQL__NAME: authentik
+  AUTHENTIK_POSTGRESQL__USER: authentik
+  AUTHENTIK_POSTGRESQL__PASSWORD: ${AUTHENTIK_PG_PASS:?run.sh generates it}
+  AUTHENTIK_REDIS__HOST: redis
+  # Required on a fresh instance: without it the gunicorn worker refuses to
+  # boot ("No base URL is configured") and /-/health/ready/ stays 503.
+  AUTHENTIK_WEB__BASE_URL: ${AUTHENTIK_WEB_BASE_URL:-http://127.0.0.1:19000}
+  AUTHENTIK_BOOTSTRAP_TOKEN: ${AUTHENTIK_BOOTSTRAP_TOKEN:?run.sh generates it}
+  AUTHENTIK_BOOTSTRAP_PASSWORD: ${AUTHENTIK_BOOTSTRAP_PASSWORD:?run.sh generates it}
+  AUTHENTIK_BOOTSTRAP_EMAIL: ${AUTHENTIK_BOOTSTRAP_EMAIL:-admin@example.invalid}
+
+services:
+  postgresql:
+    image: docker.io/library/postgres:16.16-alpine
+    environment:
+      POSTGRES_DB: authentik
+      POSTGRES_USER: authentik
+      POSTGRES_PASSWORD: ${AUTHENTIK_PG_PASS:?run.sh generates it}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U authentik -d authentik"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  redis:
+    image: docker.io/library/redis:7.4.12-alpine
+    command: ["redis-server", "--save", "", "--loglevel", "warning"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  authentik-server:
+    image: ghcr.io/goauthentik/server:${AUTHENTIK_TAG:-2026.11.1}
+    command: server
+    environment: *authentik-env
+    ports:
+      # Loopback only: the acceptance talks to it from the host.
+      - "127.0.0.1:19000:9000"
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  authentik-worker:
+    image: ghcr.io/goauthentik/server:${AUTHENTIK_TAG:-2026.11.1}
+    command: worker
+    user: root
+    environment: *authentik-env
+    depends_on:
+      postgresql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  hans:
+    image: ghcr.io/all-the-rest/hans:${HANS_TAG:-0.16.0}
+    # Unprivileged: `local` sandbox refuses root. The uid is the caller's, so
+    # the 0600 config Hans writes stays editable by run.sh on the host (it
+    # refuses to start with a group/world-readable config).
+    user: "${HANS_UID:-1000}:${HANS_GID:-1000}"
+    environment:
+      HOME: /tmp
+      HANS_CONFIG: /data/hans.json
+      HANS_DB: /data/hans.db
+      HANS_HOST: 0.0.0.0
+      HANS_PORT: "8787"
+      HANS_SANDBOX_RUNTIME: ${HANS_SANDBOX_RUNTIME:-local}
+      HANS_ADMIN_PASSWORD: ${HANS_ADMIN_PASSWORD:?run.sh generates it}
+    volumes:
+      - ./runtime/hans:/data
+    ports:
+      - "127.0.0.1:18787:8787"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8787/api/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 30

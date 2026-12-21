@@ -62,6 +62,35 @@ jobs:
           path: apps/web/ui-review/
           retention-days: 7
 
+  sso:
+    name: sso
+    needs: fast
+    runs-on: ubuntu-latest
+    # Authentik's first-boot migrations dominate; the acceptance itself is short.
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # A real Authentik mints two identities, a real Hans owns their data, and
+      # the real BFF maps one to the other; deploy/test/sso/acceptance.mjs then
+      # proves chats, files and schedules stay separate (issue #94).
+      - run: bash deploy/test/sso/run.sh
+        env:
+          KEEP: "1"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sso-acceptance-logs
+          # Only the BFF log: runtime/hans/hans.json carries the master secret
+          # and password hashes and must never leave the runner.
+          path: deploy/test/sso/runtime/bff.log
+          retention-days: 7
+
   ratchet:
     name: ratchet
     runs-on: ubuntu-latest
