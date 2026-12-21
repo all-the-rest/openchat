@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { SERVICES, service } from "./hans-compose-fixtures"
+import { SERVICES, networksOf, service } from "./hans-compose-fixtures"
 
 /**
  * Static hardening invariants for the Hans sidecars (issue #97): every
@@ -20,28 +20,20 @@ const SIDECARS = [...SERVICES]
   .map(([name]) => name)
   .sort()
 
-/** A service's `networks:` list, sorted. */
-function networksOf(name: string): string[] {
-  const match = /^ {4}networks:\n((?: {6}- \S+\n?)+)/m.exec(service(name))
-  if (match === null) return []
-  return (match[1] ?? "")
-    .split("\n")
-    .map((line) => line.trim().replace(/^- /, ""))
-    .filter((entry) => entry !== "")
-    .sort()
-}
-
 /**
  * Exact network reach per reviewed sidecar: the MCP tools talk only to Hans on
  * `sidecars`, the STT service only on `sttnet`, the Google service only on
  * `googlenet` (Hans) plus `google-egress` (Google itself), and the email sidecar
- * on `sidecars` (Hans) plus `email-egress` (IMAP/SMTP).
+ * on `sidecars` (Hans) plus `email-egress` (IMAP/SMTP). The LLM proxy is the one
+ * exception on `backend`: Hans reaches it there and it needs that egress route
+ * to the public provider endpoint (it stores no credential).
  */
 const EXPECTED_NETWORKS: Record<string, string[]> = {
   "artifact-tool": ["sidecars"],
   "documents-tool": ["sidecars"],
   "email-mcp": ["email-egress", "sidecars"],
   "google-service": ["google-egress", "googlenet"],
+  "llm-proxy": ["backend"],
   "memory-tool": ["sidecars"],
   stt: ["sttnet"],
 }
@@ -55,6 +47,7 @@ describe("sidecar hardening baseline (issue #97)", () => {
       "documents-tool",
       "email-mcp",
       "google-service",
+      "llm-proxy",
       "memory-tool",
       "stt",
     ])

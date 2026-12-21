@@ -88,6 +88,7 @@ const ACTIVE = [
   "documents",
   "documents-tool",
   "hans",
+  "llm-proxy",
   "memory-tool",
   "stt",
 ]
@@ -99,9 +100,9 @@ const EMAIL_OPTIONAL = ["email-mcp"]
 /** Targets whose active storage must come from a loopback ext4 image. */
 const DISK_TARGETS = ["/artifacts", "/workspace", "/workspace/.memory", "/data"]
 
-/** Images that may stay external: the stock gate. Everything else, including
- * the derived Hans image, is built here. */
-const UPSTREAM = new Set(["disks-ready"])
+/** Images that may stay external: the stock gate and the stock nginx proxy.
+ * Everything else, including the derived Hans image, is built here. */
+const UPSTREAM = new Set(["disks-ready", "llm-proxy"])
 
 describe("merged three-file Hans render", () => {
   it("renders the expected active set", () => {
@@ -128,7 +129,7 @@ describe("merged three-file Hans render", () => {
         expect(`${name} ${String(port)}`).toMatch(/^[^ ]+ 127\.0\.0\.1:/)
       }
     }
-    for (const name of ["hans", "artifact-tool", "memory-tool", "documents-tool", "stt", "google-service", "email-mcp"]) {
+    for (const name of ["hans", "llm-proxy", "artifact-tool", "memory-tool", "documents-tool", "stt", "google-service", "email-mcp"]) {
       expect(SERVICES[name]?.ports, `${name} must not publish a port`).toBeUndefined()
     }
   })
@@ -138,6 +139,9 @@ describe("merged three-file Hans render", () => {
     expect(nets("bff")).toEqual(["artifacts", "backend", "edge", "googlenet", "hansedge", "sidecars", "sttnet"])
     expect(nets("hans")).toEqual(["backend", "googlenet", "hansedge", "sidecars"])
     expect(nets("documents")).toEqual(["backend"])
+    // The LLM proxy is on `backend` alone: Hans reaches it there and it needs
+    // the egress route to the provider endpoint.
+    expect(nets("llm-proxy")).toEqual(["backend"])
     for (const name of ["artifact-tool", "memory-tool", "documents-tool"]) {
       expect(nets(name)).toEqual(["sidecars"])
     }

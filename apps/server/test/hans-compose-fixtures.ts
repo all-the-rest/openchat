@@ -42,3 +42,14 @@ export function service(name: string): string {
   if (block === undefined) throw new Error(`compose.hans.yaml has no service ${name}`)
   return block
 }
+
+/** A service's `networks:` list entries (list form only), sorted. */
+export function networksOf(name: string): string[] {
+  const match = /^ {4}networks:\n((?: {6}- \S+\n?)+)/m.exec(service(name))
+  if (match === null) return []
+  return (match[1] ?? "")
+    .split("\n")
+    .map((line) => line.trim().replace(/^- /, ""))
+    .filter((entry) => entry !== "")
+    .sort()
+}

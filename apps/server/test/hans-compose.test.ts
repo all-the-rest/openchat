@@ -1,7 +1,14 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { describe, expect, it } from "vitest"
-import { HANS_COMPOSE, ROOT, SERVICES, service, serviceBlocks } from "./hans-compose-fixtures"
+import {
+  HANS_COMPOSE,
+  ROOT,
+  SERVICES,
+  networksOf,
+  service,
+  serviceBlocks,
+} from "./hans-compose-fixtures"
 
 /**
  * Static invariants of the Hans compose overlay (`compose.hans.yaml`): the
@@ -122,16 +129,7 @@ describe("documents MCP sidecar shape (issue #107)", () => {
     expect(documents).not.toContain("DOCUMENTS_URL:")
     expect(documents).not.toContain("WORKSPACE_DIR:")
 
-    const lines = documents.split("\n")
-    const networksAt = lines.findIndex((line) => /^ {4}networks:$/.test(line))
-    expect(networksAt, "documents-tool declares networks").toBeGreaterThanOrEqual(0)
-    const networks = lines
-      .slice(networksAt + 1)
-      .flatMap((line) => {
-        const match = /^ {6}- (\S+)$/.exec(line)
-        return match?.[1] === undefined ? [] : [match[1]]
-      })
-    expect(networks).toEqual(["sidecars"])
+    expect(networksOf("documents-tool")).toEqual(["sidecars"])
     expect(HANS_COMPOSE).toMatch(/^ {2}sidecars:\n {4}internal: true$/m)
   })
 
@@ -173,14 +171,7 @@ describe("Google service shape (issue #106)", () => {
     expect(google).toMatch(/^ {4}profiles:\n {6}- google$/m)
     expect(google).not.toMatch(/^ {4}ports:/m)
     // Exact network set, parsed from the block (not just named exclusions).
-    const lines = google.split("\n")
-    const at = lines.findIndex((line) => /^ {4}networks:$/.test(line))
-    expect(at, "google-service declares networks").toBeGreaterThanOrEqual(0)
-    const networks = lines.slice(at + 1).flatMap((line) => {
-      const match = /^ {6}- (\S+)$/.exec(line)
-      return match?.[1] === undefined ? [] : [match[1]]
-    })
-    expect(networks).toEqual(["googlenet", "google-egress"])
+    expect(networksOf("google-service")).toEqual(["google-egress", "googlenet"])
     expect(HANS_COMPOSE).toMatch(/^ {2}googlenet:\n {4}internal: true$/m)
     // Egress is the exception: non-internal, and only the Google service
     // joins it. No other service may reach the internet through it.
@@ -276,16 +267,7 @@ describe("STT sidecar shape (issue #88)", () => {
     // Exact set, parsed from the stt block's networks list — guards against
     // any future network joining by accretion, not just today's named
     // exclusions above.
-    const sttLines = stt.split("\n")
-    const networksAt = sttLines.findIndex((l) => /^ {4}networks:$/.test(l))
-    expect(networksAt, "stt block declares networks").toBeGreaterThanOrEqual(0)
-    const sttNetworks = sttLines
-      .slice(networksAt + 1)
-      .flatMap((l) => {
-        const m = /^ {6}- (\S+)$/.exec(l)
-        return m?.[1] === undefined ? [] : [m[1]]
-      })
-    expect(sttNetworks).toEqual(["sttnet"])
+    expect(networksOf("stt")).toEqual(["sttnet"])
     expect(service("bff")).toMatch(/^ {6}sttnet:$/m)
     expect(service("hans")).not.toMatch(/^\s*- sttnet$/m)
     // Throwing lookup: a renamed/absent documents block fails here instead
@@ -394,5 +376,21 @@ describe("STT sidecar shape (issue #88)", () => {
     expect(DICTATION_DOC).toContain(
       "c577b9a86e7e048a0b7eada054f4dd79a56bbfa911fbdacf900ac5b567cbb7d9",
     )
+  })
+})
+
+describe("LLM proxy sidecar shape", () => {
+  it("runs unpublished nginx on backend and proxies /v1/ unbuffered, unlogged", () => {
+    const proxy = service("llm-proxy")
+    const conf = readFileSync(join(ROOT, "deploy/llm-proxy/nginx.conf"), "utf8")
+    expect(proxy).toMatch(/^ {4}profiles:\n {6}- hans$/m)
+    expect(proxy).toContain("image: nginx:alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8")
+    expect(proxy).not.toMatch(/^ {4}ports:/m)
+    expect(networksOf("llm-proxy")).toEqual(["backend"]) // Hans is there; it needs egress
+    expect(proxy).toMatch(/^ {4}read_only: true$/m)
+    expect(proxy).toMatch(/^ {4}cap_drop:\n {6}- ALL$/m)
+    expect(conf).toContain("proxy_pass https://opencode.ai/inference/go/v1/;")
+    expect(conf).toMatch(/^ {8}proxy_buffering off;$/m)
+    expect(conf).toMatch(/^ {4}access_log off;$/m)
   })
 })

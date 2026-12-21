@@ -21,6 +21,7 @@ the rollback path does not need one either.
 | Hans overlay | `compose.hans.yaml` | `hans` service + artifact/memory/documents sidecars + `stt` dictation sidecar (profile `hans`), `bff` switched to `BACKEND_MODE=hans`, hardened sidecars (issue #97) |
 | Derived Hans image | `deploy/hans/Dockerfile`, `deploy/hans/requirements.lock`, `deploy/hans/constraints.txt` | `openchat-hans`: the pinned Hans release plus python3 and the locked document toolset for the *sandboxed* shell (issue #97; never an MCP server) |
 | STT sidecar image | `deploy/Dockerfile.stt` | whisper.cpp server built from pinned source with the sha256-verified ggml model baked in (issue #88; contract and sizing in [`03-dictation.md`](03-dictation.md)) |
+| LLM egress proxy | `deploy/llm-proxy/nginx.conf` | stock nginx sidecar (profile `hans`) in front of the OpenCode Go endpoint: Hans' streaming client gives the public endpoint only 200 ms for response headers, so Hans talks to `http://llm-proxy:8899/v1` instead. Forwards the caller's key, stores none, writes no access log. |
 | Artifact sidecar image | `deploy/Dockerfile.artifact-tool`, `packages/artifact-tool/src/http.ts` | the artifact MCP tool over stateless HTTP JSON-RPC (shared transport in `packages/mcp-http`) |
 | Memory sidecar image | `deploy/Dockerfile.memory-tool`, `packages/memory-tool/src/http.ts` | the memory MCP tool over the same shared transport |
 | Documents sidecar image | `deploy/Dockerfile.documents-tool`, `packages/documents-tool/src/http.ts` | the two chat-file documents tools over that transport, with a BFF-owned `/internal/documents` implementation (issue #107) |
@@ -143,15 +144,22 @@ Google service) and the `stt` sidecar runs with:
 | Capabilities | `cap_drop: [ALL]`, no `cap_add` | none of them needs a Linux capability: they run as non-root, bind high ports and write only their own volume/tmpfs |
 | Privilege escalation | `no-new-privileges:true` | setuid binaries cannot gain privileges |
 | seccomp | Docker's default runtime profile (no `seccomp=` override anywhere) | the default blocks the dangerous syscall set; an override could only weaken it |
-| Root filesystem | `read_only: true` + a bounded `/tmp` tmpfs (16 MiB; Google and `stt` as documented at their service) | nothing writes to the image |
+| Root filesystem | `read_only: true` + a bounded `/tmp` tmpfs (16 MiB; Google, `stt` and `llm-proxy` as documented at their service) | nothing writes to the image |
 | Resources | `mem_limit`, `mem_reservation`, `pids_limit`, `cpus` | bounded blast radius |
-| Network | only the internal network it needs: `sidecars`; `googlenet` + `google-egress` for the Google service; `sttnet` for `stt`. Never `backend`/`edge`, never a published port | reachable only by its intended peers |
+| Network | only the network it needs: `sidecars`; `googlenet` + `google-egress` for the Google service; `sttnet` for `stt`; `backend` for `llm-proxy` (it is Hans' provider egress path). Never `edge`, never a published port | reachable only by its intended peers |
 
 The `hans` service is deliberately **not** `cap_drop: [ALL]`: the supervisor
 runs as root to hand every sandbox command its own per-user UID, so it needs
 setuid/setgid/chown. Landlock and seccomp constrain what those commands may
 do. `apps/server/test/hans-sidecar-hardening.test.ts` pins these static facts
 and `apps/server/test/remote-compose-merge.test.ts` the merged render.
+
+`llm-proxy` is the one sidecar on `backend`: it is Hans' provider egress path,
+so the proxy must reach the public endpoint. It stores no credential and
+writes no access log (the Authorization header must never be logged), and it
+runs as the image's unprivileged `nginx` user so `cap_drop: [ALL]` and the
+read-only rootfs stay workable: as root, the nginx master would need
+`CAP_CHOWN` to prepare its temp dirs and would refuse to start.
 
 ## Execution boundaries (issue #97)
 
@@ -415,12 +423,27 @@ Edit `<MP>/hans.json` (keep mode 0600; Hans refuses a readable config):
   Put the printed base64 into `encryption.key`. Without it the master key
   derives from `config.secret`; rotating `secret` later makes existing rows
   unreadable.
-- **Provider.** Set `provider` (`type`: `openai` | `anthropic` |
-  `system-one`/`jev` | `none` | `fake`; plus `baseUrl`, `model`, `apiKey`
-  as the type requires — see Hans' `docs/provider-formats.md`). A fresh
-  config has `"type": "none"`: the UI works, no model replies. The
-  `apiKey` sits in this 0600 file only; admins can later rotate it live via
-  `PUT /api/admin/providers/<modelId>/key` without a restart.
+- **Provider (OpenCode Go).** Set `provider` in `hans.json`:
+  `"type": "openai"`, `"baseUrl": "http://llm-proxy:8899/v1"`, `"model"`
+  to an id from `GET https://opencode.ai/inference/go/v1/models` and
+  `"apiKey"` to an OpenCode console key. Hans' accepted types are `openai`,
+  `anthropic`, `system-one`/`jev`, `none` and `fake` (plus `baseUrl`,
+  `model`, `apiKey` as the type requires — see Hans'
+  `docs/provider-formats.md`); a fresh config has `"type": "none"`: the UI
+  works, no model replies.
+  - Do **not** use `type: "opencode"`: that provider type talks to a running
+    `opencode serve` instance's own API, not to the OpenCode Go model API.
+  - `baseUrl` points at the `llm-proxy` sidecar, not at the public endpoint.
+    Hans' streaming client gives the upstream only 200 ms to send response
+    headers (`timeout_read(200ms)` in `src/provider_stream.rs`); the direct
+    HTTPS request fails inside that window with a transport error and no HTTP
+    status, while the same key works with curl/python from the same container.
+    The proxy answers at once and streams the SSE body unbuffered
+    (`deploy/llm-proxy/nginx.conf`); the model list is reachable through it as
+    `GET http://llm-proxy:8899/v1/models`.
+  - The `apiKey` sits in this 0600 file only and is forwarded by the proxy,
+    never stored there; admins can later rotate it live via
+    `PUT /api/admin/providers/<modelId>/key` without a restart.
 - **Sandbox network.** Hans 0.13 first boot writes an explicit
   `sandbox.allowNetwork: true` (its open default). Set it to `false` while
   editing `hans.json` unless outbound access is a deliberate, declared
@@ -603,7 +626,7 @@ instead of guessing. See
 ```sh
 export HANS_ADMIN_PASSWORD=$(openssl rand -hex 16)  # throwaway only, see step 3
 docker compose --profile hans -f compose.yaml -f compose.hans.yaml config --services
-# expected: artifact-host, artifact-tool, bff, documents, documents-tool, hans, memory-tool, stt
+# expected: artifact-host, artifact-tool, bff, documents, documents-tool, hans, llm-proxy, memory-tool, stt
 docker compose --profile hans -f compose.yaml -f compose.hans.yaml up -d
 docker compose --profile hans -f compose.yaml -f compose.hans.yaml ps
 ```
@@ -772,8 +795,8 @@ upstream. Confirm the render on the host before swapping by rendering the
 three files yourself (`docker compose --profile hans -f compose.yaml
 -f compose.hans.yaml -f deploy/remote/compose.yaml config --services`):
 expected services are `artifact-host, artifact-tool, bff, documents,
-documents-tool, hans, memory-tool, stt` plus `disks-ready`; **no** `opencode`
-or `code-host` exists any more. The seed `--check` step fails the deploy loudly if
+documents-tool, hans, llm-proxy, memory-tool, stt` plus `disks-ready`; **no**
+`opencode` or `code-host` exists any more. The seed `--check` step fails the deploy loudly if
 `hans.json` drifted (no token value printed).
 
 **Secret handling.** All values are generated on the host into a 0600 `.env`;
@@ -898,6 +921,7 @@ no `releases/` tree), check out the release and run compose from there.
 | `python3`/`markitdown` missing in the agent shell | The derived image was not rebuilt (or `HANS_IMAGE` overrides the base with a non-Debian Hans build): `docker compose … build hans` and check `image: openchat-hans` in `ps`. |
 | Agent cannot write chat files in `/workspace/chats` | Per-user workspace live-check from step 4 first: does the Landlock ruleset cover the nested `chat-files` bind inside the per-user tree, and do the BFF/Hans UIDs (or surviving ACLs after Hans chown) agree? Do not add `sandbox.sharedFolders` or `chmod 777` to work around it. |
 | Chat UI works, model never replies | Provider is `none` (fresh config) or `provider` block is wrong — check `GET /api/me` provider status as admin and the `provider` keys in `hans.json`. |
+| Model call fails with a transport error and no HTTP status | `llm-proxy` not running or not reachable from Hans: `docker compose … ps llm-proxy`, `logs llm-proxy`, and `baseUrl` must be `http://llm-proxy:8899/v1` in `hans.json` (never the public endpoint: Hans allows it only 200 ms for response headers). |
 | `hans sandbox probe` → `"ok": false` | Kernel/Docker profile blocks Landlock. Stop; fix the host. Production must not fall back to `local` (see step 3). |
 | No mic button, or dictation answers "failed" | Browser-only deployment (`STT_URL=` empty) has no server dictation by design; with server dictation enabled, `stt` not healthy (`docker compose ... ps stt`, `logs stt`) or `STT_URL` not pointing at `http://stt:8090/v1` in `.env`. Chat otherwise works — the BFF deliberately does not depend on `stt`. Latency worse than realtime → the base-q8_0 fallback in [`03-dictation.md`](03-dictation.md). |
 | Dictation dead but `stt` healthy | Failed-conversion residue filled the `/tmp` tmpfs (health reports model state only). `docker compose ... restart stt` clears it; see doc03 residual 4. |
