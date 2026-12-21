@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.0.2] - 2026-12-21
+
+### Added
+
+- status helper line, onboarding and E2E (#69)
+- shared-memory settings toggle (#74)
+- carry the user principal into the MCP sidecars (#97)
+- POST share-target leg with a one-time stash (#105)
+- email MCP sidecar with per-user mailboxes (#161)
+
+### Changed
+
+- adopt Hans v0.16.0 with no configuration change; provider identity and structured upstream error codes close (#145, #146, #147)
+
+### Fixed
+
+- trap focus and stop guessing the status (#69)
+- gate agent ops when sharing is off (#74)
+- scope memory injection to the principal's sessions (#97)
+- bound the mailbox boundary (#161)
+- address #105 review findings
+
+### Documentation
+
+- refresh the README status (#64)
+- remove the leftover live-backend references (#67)
+
 ## [3.0.1] - 2026-12-20
 
 ### Added
@@ -26,7 +53,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - a11y polish for the login pending state and connection notices (#186)
 - `/goal` is refused with a translated hint instead of setting an invisible backend goal (#194)
 - the E2E upload tests expect the attachment preview, not the protocol block
-- adopt Hans v0.16.0 with no configuration change; provider identity and structured upstream error codes close (#145, #146, #147)
 
 ## [3.0.0] - 2026-12-20
 
