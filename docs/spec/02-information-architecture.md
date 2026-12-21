@@ -74,9 +74,10 @@ target, not all of them the first slice.
 ### Mobile (< 640 px)
 
 - One column. Header shows back, title and overflow.
-- The app sidebar and settings index open as partial-width overlay drawers
-  with a dimmed strip of the current view visible. The right rail opens as
-  a full-screen sheet.
+- The app sidebar and settings index open as overlay drawers. Leave a 48 px
+  dimmed strip unless that would leave less than 288 px of drawer content
+  width after padding; then use the full viewport width. The right rail
+  opens as a full-screen sheet.
 - Composer uses a compact toolbar; attachments open a sheet.
 
 ## Sidebar sections

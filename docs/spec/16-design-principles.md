@@ -198,8 +198,10 @@ task at a time without inventing a second navigation hierarchy.
   column for settings detail. The index is available only as a drawer.
   Both it and the app sidebar cover part of the screen, leaving a dimmed
   strip of the current view visible. Dismiss the drawer on navigation.
-- **Decision:** Below 640 px, use partial-width overlay drawers for the app
+- **Decision:** Below 640 px, use overlay drawers for the app
   sidebar and settings index, and a full-screen sheet for the right rail.
+  Leave a 48 px dimmed strip unless that would leave less than 288 px of
+  drawer content width after padding; then use the full viewport width.
   Trap focus in the open drawer or sheet. Back or Escape dismisses it
   without leaving the underlying page and returns focus to the opener.
   A dimmed strip keeps the current page in view during navigation, but
