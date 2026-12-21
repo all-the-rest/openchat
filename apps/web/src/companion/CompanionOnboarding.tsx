@@ -1,4 +1,11 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react"
+import {
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent as ReactKeyboardEvent,
+} from "react"
 import { createPortal } from "react-dom"
 import { Link, useNavigate } from "react-router-dom"
 import { CloseIcon } from "../components/icons"
@@ -56,6 +63,47 @@ export function CompanionOnboarding({
     return () => returnFocus.current?.focus()
   }, [])
 
+  // Escape belongs to the dialog wherever focus is, not only to the overlay:
+  // a control inside the panel must not swallow it.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || pending) return
+      event.preventDefault()
+      onClose()
+    }
+    document.addEventListener("keydown", onKeyDown)
+    return () => document.removeEventListener("keydown", onKeyDown)
+  }, [onClose, pending])
+
+  // A modal dialog owns Tab: the cycle wraps between its first and last control
+  // (same pattern as `ArchiveSessionDialog`).
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
+    if (event.key !== "Tab") return
+    const focusable = Array.from(
+      panelRef.current?.querySelectorAll<HTMLElement>(
+        "button:not([disabled]), input:not([disabled]), a[href], select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex='-1'])",
+      ) ?? [],
+    )
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    if (first === undefined || last === undefined) {
+      event.preventDefault()
+      panelRef.current?.focus()
+      return
+    }
+    const active = document.activeElement
+    const inside = panelRef.current?.contains(active) === true
+    if (event.shiftKey) {
+      if (!inside || active === first) {
+        event.preventDefault()
+        last.focus()
+      }
+    } else if (!inside || active === last) {
+      event.preventDefault()
+      first.focus()
+    }
+  }
+
   const next = () => setStep(steps[Math.min(index + 1, steps.length - 1)]!)
   const back = () => setStep(steps[Math.max(index - 1, 0)]!)
 
@@ -77,18 +125,15 @@ export function CompanionOnboarding({
   }
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-      onKeyDown={(event) => {
-        if (event.key === "Escape" && !pending) onClose()
-      }}
-    >
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div
         ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleID}
         data-testid="companion-onboarding"
+        tabIndex={-1}
+        onKeyDown={onKeyDown}
         className="w-full max-w-md rounded-card border border-subtle bg-surface p-5 shadow-lg"
       >
         <div className="flex items-start justify-between gap-2">
@@ -96,7 +141,11 @@ export function CompanionOnboarding({
             <h2 id={titleID} className="text-lg font-semibold">
               {t("companion.onboarding.title")}
             </h2>
-            <p data-testid="companion-onboarding-step" className="text-xs text-muted">
+            <p
+              data-testid="companion-onboarding-step"
+              aria-live="polite"
+              className="text-xs text-muted"
+            >
               {t("companion.onboarding.step", { current: index + 1, total: steps.length })}
             </p>
           </div>
@@ -149,7 +198,12 @@ export function CompanionOnboarding({
             {appsAvailable ? (
               <Link
                 to="/apps"
-                onClick={onClose}
+                onClick={() => {
+                  // Navigating away: restoring focus to the old trigger would
+                  // steal it from the opened page (same reason as `finish`).
+                  returnFocus.current = null
+                  onClose()
+                }}
                 data-testid="companion-onboarding-apps-link"
                 className="btn btn-ghost btn-sm mt-2 justify-start pointer-coarse:min-h-11"
               >

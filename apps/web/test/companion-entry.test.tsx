@@ -19,6 +19,8 @@ const mocks = vi.hoisted(() => ({
 const signals = vi.hoisted(() => ({
   sessions: [] as Array<{ id: string; paused?: boolean }>,
   requests: [] as Array<{ sessionID: string }>,
+  approvalsLoaded: true,
+  approvalsFailed: false,
 }))
 
 vi.mock("../src/api/client", async (importOriginal) => {
@@ -36,9 +38,11 @@ vi.mock("../src/chat/sessions", () => ({
 
 vi.mock("../src/approvals/usePendingApprovals", () => ({
   usePendingApprovals: () => ({
-    data: { requests: signals.requests, handoffs: [] },
-    loading: false,
-    failed: false,
+    data: signals.approvalsLoaded
+      ? { requests: signals.requests, handoffs: [] }
+      : null,
+    loading: !signals.approvalsLoaded,
+    failed: signals.approvalsFailed,
     reload: vi.fn(),
   }),
 }))
@@ -85,6 +89,8 @@ beforeEach(() => {
   mocks.petSheetUrl.mockReset().mockImplementation((id: string) => `/api/pets/${id}/sheet`)
   signals.sessions = []
   signals.requests = []
+  signals.approvalsLoaded = true
+  signals.approvalsFailed = false
 })
 
 afterEach(() => {
@@ -230,6 +236,27 @@ describe("companion sidebar entry", () => {
 
   it("omits the helper line when the session is not known", async () => {
     mocks.listCompanions.mockResolvedValue([companion("c1", "Mia")])
+    renderEntry()
+
+    await screen.findByTestId("companion-row")
+    expect(screen.queryByTestId("companion-status")).toBeNull()
+  })
+
+  it("does not claim active while the approvals queue is unloaded", async () => {
+    mocks.listCompanions.mockResolvedValue([companion("c1", "Mia")])
+    signals.sessions = [{ id: "ses_c1", paused: false }]
+    signals.approvalsLoaded = false
+    renderEntry()
+
+    await screen.findByTestId("companion-row")
+    expect(screen.queryByTestId("companion-status")).toBeNull()
+  })
+
+  it("does not claim active from a failed approvals poll with stale rows", async () => {
+    mocks.listCompanions.mockResolvedValue([companion("c1", "Mia")])
+    signals.sessions = [{ id: "ses_c1", paused: false }]
+    signals.requests = [{ sessionID: "ses_c1" }]
+    signals.approvalsFailed = true
     renderEntry()
 
     await screen.findByTestId("companion-row")

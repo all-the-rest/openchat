@@ -42,6 +42,9 @@ export function CompanionEntry({
   const panelID = useId()
 
   const canCreate = !loading && !failed && companions.length < COMPANION_CAP
+  // A failed poll keeps stale rows in the store; neither an absent nor a stale
+  // answer may turn into a claimed "active".
+  const approvalsKnown = approvals.data !== null && !approvals.failed
   const waitingSessions = useMemo(
     () => new Set((approvals.data?.requests ?? []).map((request) => request.sessionID)),
     [approvals.data],
@@ -71,7 +74,9 @@ export function CompanionEntry({
         <ul data-testid="companion-list" aria-label={t("companion.entry.listLabel")} className="flex flex-col gap-0.5">
           {companions.map((companion) => {
             const paused = sessions.find((session) => session.id === companion.sessionID)?.paused
-            const waitingForInput = waitingSessions.has(companion.sessionID)
+            const waitingForInput = approvalsKnown
+              ? waitingSessions.has(companion.sessionID)
+              : undefined
             const status = companionStatus({ paused, waitingForInput })
             return (
               <li key={companion.id} className="relative flex items-stretch gap-0.5">

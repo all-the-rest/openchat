@@ -69,21 +69,24 @@ test("the helper line reports active, paused and waiting from the backend", asyn
   const active = await seedCompanion(page.request, activeName)
   const paused = await seedCompanion(page.request, pausedName)
   const waiting = await seedCompanion(page.request, waitingName)
+  // A plain chat makes the "rendered exactly once" check below meaningful:
+  // its visible row proves the ordinary list has rendered.
+  const plainResponse = await page.request.post(`${BFF}/api/sessions`, { data: {} })
+  expect(plainResponse.ok()).toBe(true)
+  const plain = (await plainResponse.json()) as { id: string }
 
   expect(
     (await page.request.post(`${BFF}/api/companions/${paused.id}/pause`, { data: {} })).ok(),
   ).toBe(true)
-  expect(
-    (
-      await page.request.post(`${BFF}/api/__fake/permission`, {
-        data: {
-          sessionID: waiting.sessionID,
-          tool: "bash",
-          action: "E2E companion status probe",
-        },
-      })
-    ).ok(),
-  ).toBe(true)
+  const asked = await page.request.post(`${BFF}/api/__fake/permission`, {
+    data: {
+      sessionID: waiting.sessionID,
+      tool: "bash",
+      action: "E2E companion status probe",
+    },
+  })
+  expect(asked.ok()).toBe(true)
+  const approval = (await asked.json()) as { id: string }
 
   await page.reload()
   await expect(companionRow(page, activeName).getByTestId("companion-status")).toHaveAttribute(
@@ -99,10 +102,31 @@ test("the helper line reports active, paused and waiting from the backend", asyn
     "waiting",
   )
 
-  // The Companion conversation is listed once, by its Companion row.
+  // The Companion conversation is listed once, by its Companion row: wait for
+  // a known ordinary row first, so an empty pre-render list cannot pass.
+  await expect(
+    page.locator(`[data-testid="session-item"][data-session-id="${plain.id}"]`),
+  ).toBeVisible()
   await expect(
     page.locator(`[data-testid="session-item"][data-session-id="${active.sessionID}"]`),
   ).toHaveCount(0)
+
+  // Leave the shared backend as found: answer the seeded approval and remove
+  // the seeded Companions (each delete also removes its long-lived session).
+  expect(
+    (
+      await page.request.post(
+        `${BFF}/api/sessions/${waiting.sessionID}/permissions/${approval.id}`,
+        { data: { decision: "deny" } },
+      )
+    ).ok(),
+  ).toBe(true)
+  for (const companion of [active, paused, waiting]) {
+    expect(
+      (await page.request.delete(`${BFF}/api/companions/${companion.id}`, { data: {} })).ok(),
+    ).toBe(true)
+  }
+  await page.request.delete(`${BFF}/api/sessions/${plain.id}`, { data: {} })
   expect(external).toEqual([])
 })
 

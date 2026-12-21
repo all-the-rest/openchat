@@ -8,7 +8,7 @@
       "value": 0
     },
     "test-count": {
-      "value": 4293,
+      "value": 4296,
       "reason": "Test count grew with the Astra review regressions (proxy prefix, queued admin actions, owner namespaces, namespaced artifact URLs, push deadline/cancellation, principal isolation, Hans role migration), the #186 a11y tests (login pending submit, connection notice live regions and focus, pending surface status), and the #105 POST share-target tests (ingest/claim routes, stash caps and TTL, pending shared files, POST manifest shape); baseline follows the current suite."
     },
     "ui-review-blockers": {

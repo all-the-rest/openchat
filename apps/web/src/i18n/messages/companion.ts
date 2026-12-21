@@ -149,7 +149,7 @@ export const companion = {
   }),
   "companion.onboarding.finish.body": msg({
     id: "companion.onboarding.finish.body",
-    message: "Your Companion starts with one long-lived conversation. You can rename it or change its pet later.",
+    message: "Your Companion starts with one long-lived conversation. You can change its pet later from the profile.",
   }),
   "companion.onboarding.finish.named": msg({
     id: "companion.onboarding.finish.named",

@@ -10,20 +10,25 @@ export type CompanionStatus = "active" | "paused" | "waiting"
 export interface CompanionStatusSignals {
   /** `session.paused` from the sessions list; undefined while it is not listed. */
   paused?: boolean
-  /** A pending approval/permission request for this Companion's session. */
+  /**
+   * A pending approval/permission request for this Companion's session;
+   * undefined while the approvals queue is unloaded or failed, which is
+   * unknown rather than "not waiting".
+   */
   waitingForInput?: boolean
 }
 
 /**
- * Pending input is the most actionable state and wins over pause; a known
- * non-paused session is active; without a session answer the state is unknown.
+ * Pending input is the most actionable state and wins over pause; a session
+ * that is known not paused and known not waiting is active. Any unknown signal
+ * keeps the state unknown, so the line is omitted instead of overclaimed.
  */
 export function companionStatus(
   signals: CompanionStatusSignals = {},
 ): CompanionStatus | undefined {
   if (signals.waitingForInput === true) return "waiting"
   if (signals.paused === true) return "paused"
-  if (signals.paused === false) return "active"
+  if (signals.paused === false && signals.waitingForInput === false) return "active"
   return undefined
 }
 

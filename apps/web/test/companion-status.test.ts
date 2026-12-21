@@ -13,13 +13,16 @@ describe("companionStatus", () => {
     expect(companionStatus({ paused: true, waitingForInput: false })).toBe("paused")
   })
 
-  it("reports active only when a session says it is not paused", () => {
-    expect(companionStatus({ paused: false })).toBe("active")
+  it("reports active only when both signals are known and clear", () => {
     expect(companionStatus({ paused: false, waitingForInput: false })).toBe("active")
   })
 
-  it("stays unknown without a session answer instead of guessing", () => {
+  it("stays unknown while any signal is unknown instead of guessing", () => {
     expect(companionStatus()).toBeUndefined()
+    // No session row: pause is unknown.
     expect(companionStatus({ waitingForInput: false })).toBeUndefined()
+    // Approvals queue unloaded or failed: waiting is unknown, so "active"
+    // would overclaim even with a known non-paused session.
+    expect(companionStatus({ paused: false })).toBeUndefined()
   })
 })

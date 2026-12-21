@@ -353,13 +353,13 @@ msgid "pets.row.actions"
 msgstr "Actions for {name}"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/companion.ts
-msgid "companion.status.active"
+#: src/i18n/messages/accounts.ts
+msgid "accounts.active"
 msgstr "Active"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/accounts.ts
-msgid "accounts.active"
+#: src/i18n/messages/companion.ts
+msgid "companion.status.active"
 msgstr "Active"
 
 #. js-lingui-explicit-id
@@ -1408,11 +1408,6 @@ msgid "memory.filter.clear"
 msgstr "Clear filters"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/companion.ts
-msgid "companion.onboarding.close"
-msgstr "Close"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.toolRun.close"
 msgstr "Close"
@@ -1420,6 +1415,11 @@ msgstr "Close"
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "composer.addMenuClose"
+msgstr "Close"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.close"
 msgstr "Close"
 
 #. js-lingui-explicit-id
@@ -1519,12 +1519,12 @@ msgstr "Compaction started"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
-msgid "companion.onboarding.name.placeholder"
+msgid "companion.name"
 msgstr "Companion"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
-msgid "companion.name"
+msgid "companion.onboarding.name.placeholder"
 msgstr "Companion"
 
 #. js-lingui-explicit-id
@@ -1783,13 +1783,13 @@ msgid "chat.contextWindow"
 msgstr "Context window: {tokens} tokens"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/companion.ts
-msgid "companion.onboarding.next"
+#: src/i18n/messages/chat.ts
+msgid "chat.continue"
 msgstr "Continue"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.continue"
+#: src/i18n/messages/companion.ts
+msgid "companion.onboarding.next"
 msgstr "Continue"
 
 #. js-lingui-explicit-id
@@ -4493,13 +4493,13 @@ msgid "chat.pauseTitle"
 msgstr "Pause this chat?"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/companion.ts
-msgid "companion.status.paused"
+#: src/i18n/messages/chat.ts
+msgid "chat.pausedBadge"
 msgstr "Paused"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/chat.ts
-msgid "chat.pausedBadge"
+#: src/i18n/messages/companion.ts
+msgid "companion.status.paused"
 msgstr "Paused"
 
 #. js-lingui-explicit-id
@@ -6409,12 +6409,12 @@ msgstr "The Code interface is built for desktop. Open it in a new tab on this de
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
-msgid "companion.onboarding.createFailed"
+msgid "companion.create.failed"
 msgstr "The Companion could not be created. Nothing was added."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
-msgid "companion.create.failed"
+msgid "companion.onboarding.createFailed"
 msgstr "The Companion could not be created. Nothing was added."
 
 #. js-lingui-explicit-id
@@ -7840,7 +7840,7 @@ msgstr "Your Companion keeps one conversation across visits and works between ch
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
 msgid "companion.onboarding.finish.body"
-msgstr "Your Companion starts with one long-lived conversation. You can rename it or change its pet later."
+msgstr "Your Companion starts with one long-lived conversation. You can change its pet later from the profile."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts

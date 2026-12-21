@@ -143,4 +143,19 @@ describe("companion onboarding", () => {
     expect(onClose).toHaveBeenCalled()
     expect(harness.create).not.toHaveBeenCalled()
   })
+
+  it("keeps Tab inside the dialog", async () => {
+    const user = userEvent.setup()
+    renderOnboarding(false)
+
+    // Focus starts on the first control (close); the cycle wraps both ways.
+    const close = screen.getByTestId("companion-onboarding-close")
+    const last = screen.getByTestId("companion-onboarding-next")
+    expect(close).toHaveFocus()
+
+    await user.tab({ shift: true })
+    expect(last).toHaveFocus()
+    await user.tab()
+    expect(close).toHaveFocus()
+  })
 })
