@@ -6,3 +6,20 @@
   font-size: var(--text-chat);
   line-height: var(--text-chat--line-height);
 }
+
+/* Prose keeps the 72-character measure from spec 08 (#210). Tables, code,
+ * images and artifacts are deliberately absent: they keep the thread width
+ * and scroll inside themselves when wider. */
+[data-testid^="message-"] .markdown :is(p, ul, ol, blockquote) {
+  max-width: 72ch;
+}
+
+/* A wide table scrolls inside itself instead of panning the transcript.
+ * `display: block` keeps the table layout for its cells while the element
+ * itself becomes the scroll container (the same shape GitHub's markdown uses). */
+[data-testid^="message-"] .markdown table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  width: max-content;
+}
