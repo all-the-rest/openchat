@@ -26,6 +26,8 @@ export interface McpRouteDeps {
   config: EnvConfig
   /** Shared with connect/disconnect: one 10-per-60s budget per address. */
   actionThrottle: FixedWindowThrottle
+  /** First account; the email sidecar's shared config belongs to it (#161). */
+  ownerPrincipal?: string
 }
 
 /**
@@ -175,6 +177,17 @@ export function registerMcpRoutes(app: Hono<AppEnv>, deps: McpRouteDeps): void {
   app.post("/api/apps/:name/tools/:tool/run", async (c) => {
     const denied = requireAdmin(c)
     if (denied) return denied
+    // The email sidecar holds one shared config: the owner's mailboxes, and
+    // its upstream cannot verify a per-call principal. Until it can, only the
+    // owner may run its tools from here (the chat path is documented in
+    // docs/implementation/65-email.md as shared with super-admins).
+    if (
+      c.req.param("name") === "openchat-email" &&
+      deps.ownerPrincipal !== undefined &&
+      c.get("user") !== deps.ownerPrincipal
+    ) {
+      return jsonError(c, 403, "forbidden", "Only the deployment owner may run email tools")
+    }
     const limited = throttleGuard(c, deps)
     if (limited) return limited
     const body = await readJson(c)

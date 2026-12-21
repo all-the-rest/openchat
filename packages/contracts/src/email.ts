@@ -134,6 +134,35 @@ function isAddress(value: string): boolean {
   return value.length <= 320 && ADDRESS_PATTERN.test(value)
 }
 
+/**
+ * An https URL with no embedded credentials. `tokenUrl` is rendered into the
+ * sidecar's non-secret config file, so `https://user:secret@host/token` would
+ * leak the secret there; userinfo is refused at the contract and re-checked
+ * when the stored record is parsed.
+ */
+export function isSafeTokenUrl(value: string): boolean {
+  try {
+    const url = new URL(value)
+    return url.protocol === "https:" && url.username === "" && url.password === ""
+  } catch {
+    return false
+  }
+}
+
+/** CR, LF and NUL would break the line-based IMAP/SMTP exchanges. */
+const CONTROL_CHARS = /[\u0000\r\n]/
+
+/** Free text sent to a mail server: no control characters, ever. */
+function mailText(min: number, max: number) {
+  return z
+    .string()
+    .min(min)
+    .max(max)
+    .refine((value) => !CONTROL_CHARS.test(value), {
+      message: "must not contain control characters",
+    })
+}
+
 /** Plain host name or IP literal, never a URL or a scheme. */
 export const emailHostSchema = z
   .string()
@@ -179,33 +208,27 @@ export const emailSenderPolicySchema = z.object({
 /** Credential fields accepted write-only; never part of any response type. */
 const secretFields = {
   /** App password for `authKind: "password"`. */
-  password: z.string().min(1).max(4096).optional(),
+  password: mailText(1, 4096).optional(),
   /** Static OAuth2 access token (alternative to a refresh token). */
-  accessToken: z.string().min(1).max(8192).optional(),
+  accessToken: mailText(1, 8192).optional(),
   /** OAuth2 refresh token; needs `tokenUrl` and usually `clientId`. */
-  refreshToken: z.string().min(1).max(8192).optional(),
-  clientId: z.string().trim().min(1).max(256).optional(),
-  clientSecret: z.string().min(1).max(4096).optional(),
+  refreshToken: mailText(1, 8192).optional(),
+  clientId: mailText(1, 256).trim().optional(),
+  clientSecret: mailText(1, 4096).optional(),
   tokenUrl: z
     .string()
     .trim()
     .max(2048)
-    .refine((value) => {
-      try {
-        return new URL(value).protocol === "https:"
-      } catch {
-        return false
-      }
-    }, { message: "tokenUrl must be an https URL" })
+    .refine(isSafeTokenUrl, { message: "tokenUrl must be an https URL without userinfo" })
     .optional(),
-  scope: z.string().trim().min(1).max(512).optional(),
+  scope: mailText(1, 512).trim().optional(),
 }
 
 const accountFields = {
   label: z.string().trim().min(1).max(64),
   address: emailAddressSchema,
   /** IMAP/SMTP login; defaults to `address` when omitted. */
-  username: z.string().trim().min(1).max(320).optional(),
+  username: mailText(1, 320).trim().optional(),
   imap: emailServerSchema,
   smtp: emailServerSchema,
   authKind: z.enum(EMAIL_AUTH_KINDS),

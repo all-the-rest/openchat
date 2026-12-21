@@ -57,9 +57,9 @@ FROM ${NODE_IMAGE} AS runtime
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tini \
  && rm -rf /var/lib/apt/lists/* \
- && mkdir -p /app/web /artifacts /accounts /workspace/chats /workspace/.memory \
- && chown -R node:node /app /artifacts /accounts /workspace/chats /workspace/.memory \
- && chmod 700 /accounts /workspace/.memory
+ && mkdir -p /app/web /artifacts /accounts /workspace/chats /workspace/.memory /data/email/mcp \
+ && chown -R node:node /app /artifacts /accounts /workspace/chats /workspace/.memory /data \
+ && chmod 700 /accounts /workspace/.memory /data/email
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \

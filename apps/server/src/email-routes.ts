@@ -18,7 +18,7 @@ import {
   payloadTooLarge,
   readJson,
 } from "./http"
-import { clientAddress } from "./middleware"
+import { clientAddress, requireAdmin } from "./middleware"
 import {
   EMAIL_ACCOUNT_ID,
   EmailError,
@@ -30,7 +30,7 @@ import {
   type StoredEmailSettings,
 } from "./email-store"
 import { createEmailProbe, type EmailProbe } from "./email-probe"
-import { writeEmailSidecar } from "./email-sidecar"
+import { ensureEmailSidecarFiles, writeEmailSidecar } from "./email-sidecar"
 import { FixedWindowThrottle } from "./throttle"
 
 /** Per-address mutation budget: 30 mailbox changes in a fixed 60 s window. */
@@ -160,6 +160,9 @@ export function registerEmailRoutes(app: Hono<AppEnv>, deps: EmailRouteDeps): vo
       key: Buffer.from(config.EMAIL_SECRET_KEY, "base64"),
     })
   const probe = deps.probe ?? createEmailProbe()
+  // The sidecar's mount is read-only: the BFF creates its initial empty
+  // config here, owned by the same unprivileged user that reads it there.
+  ensureEmailSidecarFiles(config.EMAIL_MCP_DIR)
   const throttle =
     deps.throttle ??
     new FixedWindowThrottle({ limit: EMAIL_ACTION_LIMIT, windowMs: EMAIL_ACTION_WINDOW_MS })
@@ -308,6 +311,11 @@ export function registerEmailRoutes(app: Hono<AppEnv>, deps: EmailRouteDeps): vo
   })
 
   app.post("/api/email/accounts/:id/test", async (c) => {
+    // The probe opens an outbound connection to a user-chosen host/port, so
+    // it is an admin tool (the SSRF blocklist in email-probe.ts is the second
+    // layer, not the gate).
+    const denied = requireAdmin(c)
+    if (denied) return denied
     const limited = guard(c)
     if (limited) return limited
     const id = c.req.param("id")

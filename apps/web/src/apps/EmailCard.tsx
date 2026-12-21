@@ -194,11 +194,9 @@ export function EmailCard({
         <p className="text-sm text-muted">{t("apps.email.description")}</p>
       </div>
 
-      {settings.active ? null : (
-        <p role="note" className="rounded-box bg-base-200 p-2 text-xs text-muted">
-          {t("apps.email.inactive")}
-        </p>
-      )}
+      <p role="note" className="rounded-box bg-base-200 p-2 text-xs text-muted">
+        {settings.active ? t("apps.email.shared") : t("apps.email.inactive")}
+      </p>
 
       {settings.accounts.length === 0 ? (
         <p className="text-sm text-muted">{t("apps.email.noAccounts")}</p>

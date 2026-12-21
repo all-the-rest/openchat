@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto"
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { EmailServerSettings } from "@openchat/contracts"
-import { emailSenderPolicySchema } from "@openchat/contracts"
+import { emailSenderPolicySchema, isSafeTokenUrl } from "@openchat/contracts"
 import { ownerStoreDir } from "./owner-stores"
 import {
   EmailError,
@@ -33,7 +33,15 @@ const ALGORITHM = "aes-256-gcm"
 const IV_BYTES = 12
 const TAG_BYTES = 16
 const KEY_BYTES = 32
-const AAD = Buffer.from("openchat-email-store-v1", "utf8")
+
+/**
+ * GCM associated data binds a ciphertext to its principal: a store file
+ * copied to another principal's path fails authentication instead of
+ * decrypting there.
+ */
+function associatedData(principal: string): Buffer {
+  return Buffer.from(`openchat-email-store-v1:${principal}`, "utf8")
+}
 
 function malformed(): EmailError {
   return new EmailError("unavailable", "The email store is malformed")
@@ -70,6 +78,9 @@ function secret(value: unknown): EmailAccountSecret {
     const entry = value[key]
     if (entry === undefined) continue
     if (typeof entry !== "string" || entry.length === 0) throw malformed()
+    // Defense in depth: the create schema already refused userinfo, but this
+    // value is rendered into the non-secret sidecar config.
+    if (key === "tokenUrl" && !isSafeTokenUrl(entry)) throw malformed()
     result[key] = entry
   }
   return result
@@ -155,10 +166,10 @@ export class EmailStore {
     return run
   }
 
-  private encode(record: StoredEmailSettings): string {
+  private encode(principal: string, record: StoredEmailSettings): string {
     const iv = randomBytes(IV_BYTES)
     const cipher = createCipheriv(ALGORITHM, this.key, iv)
-    cipher.setAAD(AAD)
+    cipher.setAAD(associatedData(principal))
     const data = Buffer.concat([cipher.update(JSON.stringify(record), "utf8"), cipher.final()])
     return `${JSON.stringify({
       version: ENVELOPE_VERSION,
@@ -168,7 +179,7 @@ export class EmailStore {
     })}\n`
   }
 
-  private decode(text: string): StoredEmailSettings {
+  private decode(principal: string, text: string): StoredEmailSettings {
     let raw: unknown
     try {
       raw = JSON.parse(text) as unknown
@@ -187,7 +198,7 @@ export class EmailStore {
     let plaintext: Buffer
     try {
       const decipher = createDecipheriv(ALGORITHM, this.key, iv)
-      decipher.setAAD(AAD)
+      decipher.setAAD(associatedData(principal))
       decipher.setAuthTag(tag)
       plaintext = Buffer.concat([decipher.update(Buffer.from(raw.data, "base64")), decipher.final()])
     } catch {
@@ -206,7 +217,7 @@ export class EmailStore {
       if ((error as NodeJS.ErrnoException).code === "ENOENT") return emptyEmailSettings()
       throw new EmailError("unavailable", "The email store is unavailable")
     }
-    return this.decode(text)
+    return this.decode(principal, text)
   }
 
   /** Serialized read-modify-write; a mutator error aborts without writing. */
@@ -218,7 +229,7 @@ export class EmailStore {
       const current = await this.load(principal)
       const next = mutate(current)
       try {
-        await writeAtomicFile(this.fileFor(principal), this.encode(next))
+        await writeAtomicFile(this.fileFor(principal), this.encode(principal, next))
       } catch {
         throw new EmailError("unavailable", "The email store could not be written")
       }

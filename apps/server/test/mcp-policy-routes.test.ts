@@ -6,7 +6,7 @@ import type {
   McpToolRunResult,
 } from "@openchat/contracts"
 import { FixedWindowThrottle } from "../src/throttle"
-import { json, login, makeServer } from "./helpers"
+import { TEST_PASSWORD_HASH, json, login, makeServer, testAccountStore } from "./helpers"
 import type { TestServer } from "./helpers"
 
 async function postJson(
@@ -44,6 +44,43 @@ const CREATE_BODY = {
 }
 
 describe("MCP server administration routes (#70)", () => {
+  it("lets only the deployment owner run the shared email sidecar's tools (#161)", async () => {
+    const accounts = testAccountStore()
+    accounts.createUser({
+      email: "second-admin@example.com",
+      passwordHash: TEST_PASSWORD_HASH,
+      role: "super-admin",
+    })
+    const server = makeServer({ accountStore: accounts })
+    const cookie = await login(server, "secret-password", "second-admin@example.com")
+
+    // The sidecar holds the owner's mailboxes: another super-admin may reach
+    // it in chat (documented), but not through the Apps tool-runner.
+    const denied = await postJson(
+      server,
+      cookie,
+      "/api/apps/openchat-email/tools/send_message/run",
+      { arguments: {}, approved: true },
+    )
+    expect(denied.status).toBe(403)
+    expect(await json(denied)).toMatchObject({ error: { code: "forbidden" } })
+
+    // The gate is scoped to the email sidecar, not to MCP runs in general.
+    await postJson(server, cookie, "/api/apps/github/tools/approve", {
+      tools: ["create_issue"],
+    })
+    await patchJson(server, cookie, "/api/apps/github/tools/create_issue", {
+      enabled: true,
+    })
+    const allowed = await postJson(
+      server,
+      cookie,
+      "/api/apps/github/tools/create_issue/run",
+      { arguments: { title: "x" }, approved: true },
+    )
+    expect(allowed.status).toBe(200)
+  })
+
   it("creates a server with 201, never echoes the credential, and rejects duplicates with 409", async () => {
     const server = makeServer()
     const cookie = await login(server)

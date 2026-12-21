@@ -293,6 +293,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     cache: appsCache,
     config: deps.config,
     actionThrottle: deps.appsActionThrottle,
+    ownerPrincipal: deps.ownerPrincipal,
   })
   registerGoogleRoutes(app, {
     google: deps.google ?? createGoogleServiceFromEnv() ?? deps.backend,

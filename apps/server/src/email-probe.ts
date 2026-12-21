@@ -1,4 +1,5 @@
-import { isIP, connect as netConnect, type Socket } from "node:net"
+import { lookup } from "node:dns/promises"
+import { BlockList, isIP, connect as netConnect, type Socket } from "node:net"
 import { connect as tlsConnect } from "node:tls"
 import type {
   EmailAuthKind,
@@ -61,16 +62,64 @@ function transportCode(label: "imap" | "smtp", error: unknown): EmailTestCode {
   return label === "imap" ? "imap_unreachable" : "smtp_unreachable"
 }
 
-function open(settings: EmailServerSettings, timeoutMs: number, label: "imap" | "smtp"): Promise<Socket> {
+/**
+ * Addresses the probe must never touch: link-local (which carries the cloud
+ * metadata endpoints) and the unspecified address. Loopback and RFC 1918
+ * ranges stay reachable: a self-hosted mail server is a legitimate target.
+ */
+const BLOCKED = new BlockList()
+BLOCKED.addSubnet("169.254.0.0", 16, "ipv4")
+BLOCKED.addSubnet("fe80::", 10, "ipv6")
+BLOCKED.addAddress("0.0.0.0", "ipv4")
+BLOCKED.addAddress("::", "ipv6")
+
+export function isBlockedProbeAddress(address: string): boolean {
+  const normalized = address.toLowerCase().replace(/^\[|\]$/g, "")
+  // An IPv4-mapped IPv6 literal is still the IPv4 address for routing.
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(normalized)
+  if (mapped?.[1] !== undefined) return BLOCKED.check(mapped[1], "ipv4")
+  const family = isIP(normalized)
+  if (family === 4) return BLOCKED.check(normalized, "ipv4")
+  if (family === 6) return BLOCKED.check(normalized, "ipv6")
+  return false
+}
+
+/**
+ * Resolves a mailbox host and refuses blocked addresses before connecting.
+ * The returned address is what the socket connects to, so a second DNS answer
+ * cannot rebind the target between the check and the connection.
+ */
+async function vettedAddress(host: string, label: "imap" | "smtp"): Promise<string> {
+  const unreachable: EmailTestCode = label === "imap" ? "imap_unreachable" : "smtp_unreachable"
+  let rows: Array<{ address: string }>
+  try {
+    rows = await lookup(host, { all: true, verbatim: true })
+  } catch {
+    throw new ProbeFailure(unreachable)
+  }
+  const first = rows[0]
+  if (first === undefined) throw new ProbeFailure(unreachable)
+  for (const row of rows) {
+    if (isBlockedProbeAddress(row.address)) throw new ProbeFailure(unreachable)
+  }
+  return first.address
+}
+
+async function open(
+  settings: EmailServerSettings,
+  timeoutMs: number,
+  label: "imap" | "smtp",
+): Promise<Socket> {
+  const address = await vettedAddress(settings.host, label)
   return new Promise((resolve, reject) => {
     const socket = settings.secure
       ? tlsConnect({
-          host: settings.host,
+          host: address,
           port: settings.port,
           // SNI takes a name only; an IP literal would be ignored with a warning.
           servername: isIP(settings.host) ? undefined : settings.host,
         })
-      : netConnect({ host: settings.host, port: settings.port })
+      : netConnect({ host: address, port: settings.port })
     const timer = setTimeout(() => {
       socket.destroy()
       reject(new ProbeFailure("timeout"))
@@ -122,9 +171,12 @@ class Reader {
   }
 }
 
-/** IMAP quoted string: only backslash and quote are special. */
+/** IMAP quoted string: only backslash and quote are special; controls stripped. */
 function quote(value: string): string {
-  return `"${value.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`
+  return `"${value
+    .replace(/[\u0000\r\n]/g, "")
+    .replace(/\\/g, "\\\\")
+    .replace(/"/g, '\\"')}"`
 }
 
 function xoauth2(user: string, token: string): string {

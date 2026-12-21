@@ -1,6 +1,11 @@
 import { createServer, type AddressInfo, type Server, type Socket } from "node:net"
 import { afterEach, describe, expect, it } from "vitest"
-import { createEmailProbe, isPrivateMailHost, type EmailProbeAccount } from "../src/email-probe"
+import {
+  createEmailProbe,
+  isBlockedProbeAddress,
+  isPrivateMailHost,
+  type EmailProbeAccount,
+} from "../src/email-probe"
 
 const open: Server[] = []
 
@@ -79,6 +84,37 @@ function account(ports: { imap: number; smtp: number }, overrides: Partial<Email
     ...overrides,
   }
 }
+
+describe("email probe target vetting", () => {
+  it("refuses link-local and metadata addresses but keeps private mail servers reachable", () => {
+    for (const address of [
+      "169.254.169.254",
+      "169.254.1.1",
+      "::ffff:169.254.169.254",
+      "fe80::1",
+      "0.0.0.0",
+      "::",
+    ]) {
+      expect(isBlockedProbeAddress(address), address).toBe(true)
+    }
+    for (const address of ["127.0.0.1", "10.1.2.3", "192.168.1.10", "::1", "fd00::1"]) {
+      expect(isBlockedProbeAddress(address), address).toBe(false)
+    }
+  })
+
+  it("answers unreachable without connecting when the host is a metadata address", async () => {
+    const result = await createEmailProbe({ timeoutMs: 1000 })(
+      account(
+        { imap: 1, smtp: 1 },
+        {
+          imap: { host: "169.254.169.254", port: 993, secure: true },
+          smtp: { host: "169.254.169.254", port: 465, secure: true },
+        },
+      ),
+    )
+    expect(result).toEqual({ ok: false, code: "imap_unreachable" })
+  })
+})
 
 describe("email probe", () => {
   it("logs in to IMAP and authenticates SMTP, answering only `ok`", async () => {

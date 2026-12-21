@@ -1,6 +1,14 @@
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import {
+  copyFileSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 import { EMAIL_SENDER_POLICY_DEFAULT } from "@openchat/contracts"
 import {
@@ -81,6 +89,18 @@ describe("EmailStore", () => {
     expect((await mail.load("u_a")).accounts).toHaveLength(1)
     expect((await mail.load("u_b")).accounts).toHaveLength(0)
     expect(mail.fileFor("u_a")).not.toBe(mail.fileFor("u_b"))
+  })
+
+  it("binds the ciphertext to its principal: a copied file does not decrypt", async () => {
+    const mail = store()
+    await mail.update("u_a", (current) => ({ ...current, accounts: [account()] }))
+    const target = mail.fileFor("u_b")
+    mkdirSync(dirname(target), { recursive: true })
+    copyFileSync(mail.fileFor("u_a"), target)
+    await expect(mail.load("u_b")).rejects.toMatchObject({
+      code: "unavailable",
+      message: "The email store key does not match the stored data",
+    })
   })
 
   it("serializes concurrent read-modify-writes instead of losing one", async () => {

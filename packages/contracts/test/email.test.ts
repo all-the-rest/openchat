@@ -55,6 +55,23 @@ describe("email account schemas", () => {
         tokenUrl: "http://accounts.example.com/token",
       }).success,
     ).toBe(false)
+    // The token URL is rendered into the non-secret config: no userinfo.
+    expect(
+      emailAccountCreateSchema.safeParse({
+        ...base,
+        refreshToken: "r",
+        tokenUrl: "https://user:secret@accounts.example.com/token",
+      }).success,
+    ).toBe(false)
+  })
+
+  it("rejects CR, LF and NUL in values sent to a mail server", () => {
+    const bad = (patch: object) =>
+      emailAccountCreateSchema.safeParse({ ...passwordAccount, ...patch }).success
+    expect(bad({ username: "me@example.com\r\nA2 LOGOUT" })).toBe(false)
+    expect(bad({ password: "secret\nA2 LOGOUT" })).toBe(false)
+    expect(bad({ password: "secret\u0000" })).toBe(false)
+    expect(bad({ username: "me@example.com" })).toBe(true)
   })
 
   it("rejects a URL in a host field, a bad port and a malformed address", () => {

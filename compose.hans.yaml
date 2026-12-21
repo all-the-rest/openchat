@@ -49,10 +49,11 @@
 #      `@all-the.rest/email-mcp` HTTP sidecar on the internal `sidecars`
 #      network (Hans calls `/mcp`) plus an egress-capable `email-egress`
 #      network for IMAP/SMTP. The BFF owns the encrypted mailbox store and
-#      renders the sidecar's config into the shared `email-data` volume; the
-#      sidecar's supervisor injects the credential env vars and restarts on
-#      change. Enable it with `--profile hans --profile email` and set
-#      EMAIL_SECRET_KEY/EMAIL_MCP_TOKEN in .env.
+#      renders the sidecar's config onto a separate `email-mcp-data` volume
+#      mounted read-only in the sidecar; its supervisor injects the credential
+#      env vars and restarts on change. Enable it with
+#      `--profile hans --profile email` and set EMAIL_SECRET_KEY/EMAIL_MCP_TOKEN
+#      in .env.
 #   8. Every sidecar is hardened (issue #97): `cap_drop: [ALL]`,
 #      no-new-privileges, Docker's default seccomp profile (never a
 #      `seccomp=unconfined` override), a read-only rootfs with a bounded /tmp
@@ -123,14 +124,16 @@ services:
       # base64) encrypts this owner's mailbox store and is shared with no
       # other service; empty turns the whole email surface off (no route).
       # The BFF renders the sidecar's config under EMAIL_MCP_DIR on the
-      # shared `email-data` volume; it never holds EMAIL_MCP_TOKEN.
+      # `email-mcp-data` volume; it never holds EMAIL_MCP_TOKEN.
       EMAIL_SECRET_KEY: ${EMAIL_SECRET_KEY:-}
       EMAIL_DATA_DIR: /data/email
       EMAIL_MCP_DIR: /data/email/mcp
     volumes:
-      # The encrypted mailbox store and the rendered sidecar config. Mounted
-      # here (writer) and read-only in the email sidecar; never in Hans.
+      # The encrypted mailbox store (BFF only) and, below it, the rendered
+      # sidecar config on its own volume so the sidecar can mount just that
+      # directory read-only. Never in Hans.
       - email-data:/data/email
+      - email-mcp-data:/data/email/mcp
     # Unions with the base networks: the BFF also joins the internal
     # `sidecars` network so the sidecars' /internal/* calls reach it
     # without the sidecars sitting on `backend`, the internal `sttnet`
@@ -445,7 +448,9 @@ services:
       # The supervisor reads mcp/config.json and mcp/secrets.json here.
       EMAIL_MCP_CONFIG_DIR: /data
     volumes:
-      - email-data:/data
+      # Only the rendered config, read-only: the sidecar never sees the
+      # encrypted store or its key. The BFF is the sole writer (same uid).
+      - email-mcp-data:/data/mcp:ro
     healthcheck:
       test:
         - CMD
@@ -637,6 +642,7 @@ volumes:
   hans-data:
   google-data:
   email-data:
+  email-mcp-data:
 
 networks:
   # Internal, members bff + hans only (issue #99): Hans accepts the

@@ -2,13 +2,13 @@
 /**
  * Supervisor for the email MCP sidecar (issue #161).
  *
- * The BFF owns the mailbox store and renders two files into the shared
- * `email-data` volume: `mcp/config.json` (the upstream config, which names
- * environment variables only) and `mcp/secrets.json` (their values, mode
- * 0600). This supervisor:
+ * The BFF owns the mailbox store and renders two files onto the
+ * `email-mcp-data` volume, mounted read-only here: `mcp/config.json` (the
+ * upstream config, which names environment variables only) and
+ * `mcp/secrets.json` (their values, mode 0600). This supervisor:
  *
- * - writes an empty deny-by-default config when none exists yet, so the
- *   sidecar starts before the first mailbox is configured;
+ * - waits for the BFF to write `mcp/config.json` (the mount is read-only),
+ *   then serves it;
  * - reads the secret values into the child's environment (never into argv,
  *   never into a log line, never back into the config file);
  * - restarts the MCP server when either file changes, because upstream reads
@@ -17,7 +17,7 @@
  * Nothing here prints a config or a secret: a restart logs one fixed line.
  */
 import { spawn } from "node:child_process"
-import { mkdirSync, readFileSync, watchFile, writeFileSync } from "node:fs"
+import { readFileSync, watchFile } from "node:fs"
 import { join } from "node:path"
 
 const root = process.env.EMAIL_MCP_CONFIG_DIR ?? "/data"
@@ -25,19 +25,6 @@ const mcpDir = join(root, "mcp")
 const configPath = join(mcpDir, "config.json")
 const secretsPath = join(mcpDir, "secrets.json")
 const ENV_NAME = /^[A-Za-z_][A-Za-z0-9_]*$/
-
-const EMPTY_CONFIG = {
-  accounts: {},
-  security: {
-    send: {
-      allow: [],
-      deny: [],
-      recipientLists: {},
-      applyToDrafts: false,
-      allowSelf: false,
-    },
-  },
-}
 
 function log(line) {
   process.stderr.write(`email-mcp-supervisor: ${line}\n`)
@@ -54,12 +41,11 @@ function readObject(path) {
 }
 
 function ensureConfig() {
-  mkdirSync(mcpDir, { recursive: true, mode: 0o700 })
   try {
     readFileSync(configPath)
+    return true
   } catch {
-    writeFileSync(configPath, `${JSON.stringify(EMPTY_CONFIG, null, 2)}\n`, { mode: 0o600 })
-    log("wrote an empty deny-by-default config")
+    return false
   }
 }
 
@@ -89,6 +75,13 @@ let pending = false
 
 function start() {
   if (stopping) return
+  if (!ensureConfig()) {
+    // The BFF is the only writer of this read-only mount; it creates the
+    // empty deny-by-default config at boot. Wait instead of failing a race.
+    log("waiting for mcp/config.json from the BFF")
+    setTimeout(start, 1000)
+    return
+  }
   child = spawn("email-mcp", [], { env: childEnv(), stdio: "inherit" })
   child.on("exit", (code, signal) => {
     child = null
@@ -127,7 +120,6 @@ function shutdown(signal) {
 process.on("SIGTERM", () => shutdown("SIGTERM"))
 process.on("SIGINT", () => shutdown("SIGINT"))
 
-ensureConfig()
 start()
 // Both files are replaced by rename, so poll the paths rather than inodes.
 for (const path of [configPath, secretsPath]) {

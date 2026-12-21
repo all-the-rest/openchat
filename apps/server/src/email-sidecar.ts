@@ -1,7 +1,9 @@
+import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { EmailServerSettings } from "@openchat/contracts"
 import {
   EmailError,
+  emptyEmailSettings,
   writeAtomicFile,
   type StoredEmailSettings,
 } from "./email-store-core"
@@ -93,5 +95,24 @@ export async function writeEmailSidecar(
     await writeAtomicFile(join(mcpDir, "secrets.json"), `${JSON.stringify(rendered.secrets, null, 2)}\n`)
   } catch {
     throw new EmailError("unavailable", "The email sidecar configuration could not be written")
+  }
+}
+
+/**
+ * Creates the sidecar's inputs at BFF boot so the sidecar can start before the
+ * first mailbox exists. The sidecar's mount is read-only and it runs as the
+ * same unprivileged user as the BFF, so the BFF alone writes these 0600 files.
+ * An existing config (a real mailbox set) is never replaced.
+ */
+export function ensureEmailSidecarFiles(mcpDir: string): void {
+  mkdirSync(mcpDir, { recursive: true, mode: 0o700 })
+  const files: Array<[string, string]> = [
+    ["config.json", `${JSON.stringify(renderEmailMcp(emptyEmailSettings()).config, null, 2)}\n`],
+    ["secrets.json", "{}\n"],
+  ]
+  for (const [name, text] of files) {
+    const path = join(mcpDir, name)
+    if (existsSync(path)) continue
+    writeFileSync(path, text, { mode: 0o600 })
   }
 }

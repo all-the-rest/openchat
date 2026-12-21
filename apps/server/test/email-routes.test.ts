@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, statSync, existsSync } from "node:fs"
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Hono } from "hono"
@@ -211,11 +211,19 @@ describe("email routes", () => {
     expect(otherView.accounts).toHaveLength(1)
     expect(otherView.active).toBe(false)
     expect(ownerView.accounts).toHaveLength(0)
-    // A non-owner's save must not replace the sidecar's active configuration.
-    expect(existsSync(join(mcpDir, "config.json"))).toBe(false)
+    // Boot wrote the empty deny-by-default config; a non-owner's save must not
+    // replace the sidecar's active configuration.
+    const boot = JSON.parse(readFileSync(join(mcpDir, "config.json"), "utf8")) as {
+      accounts: Record<string, unknown>
+    }
+    expect(boot.accounts).toEqual({})
 
     expect((await post(ownerApp, accountBody)).status).toBe(201)
     expect(existsSync(join(mcpDir, "config.json"))).toBe(true)
+    const rendered = JSON.parse(readFileSync(join(mcpDir, "config.json"), "utf8")) as {
+      accounts: Record<string, unknown>
+    }
+    expect(Object.keys(rendered.accounts)).toHaveLength(1)
     expect(statSync(join(mcpDir, "secrets.json")).mode & 0o777).toBe(0o600)
   })
 

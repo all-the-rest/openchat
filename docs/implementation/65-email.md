@@ -20,8 +20,8 @@ policy.
 browser ──write-only credential──▶ BFF EmailStore (AES-256-GCM, 0600)
                                         │ render
                                         ▼
-                        email-data volume: mcp/config.json   (env var NAMES)
-                                           mcp/secrets.json  (values, 0600)
+        email-mcp-data volume (ro): mcp/config.json   (env var NAMES)
+                                    mcp/secrets.json  (values, 0600)
                                         │ supervisor injects env
                                         ▼
                      email-mcp (HTTP /mcp, bearer EMAIL_MCP_TOKEN)
@@ -58,10 +58,16 @@ browser ──write-only credential──▶ BFF EmailStore (AES-256-GCM, 0600)
 - **Mail content is untrusted input.** Message bodies, subjects, sender names
   and attachments can carry instructions; the agent treats them as data, and
   tool approvals are decided by the user, not by the content.
-- **Per-user isolation.** Each principal reads and writes only its own store.
-  One sidecar instance exists per deployment, so only the owner's store is
-  rendered into it (`active` in `GET /api/email`); another user's settings are
-  saved but inactive, and the card says so.
+- **Per-user isolation, one shared sidecar.** Each principal reads and writes
+  only its own store. One sidecar instance exists per deployment, so only the
+  owner's store is rendered into it (`active` in `GET /api/email`); another
+  user's settings are saved but inactive, and the card says so. Hans' built-in
+  `admin` role holds the wildcard permission and the sidecar's bearer carries
+  no user principal, so **every super-admin can invoke the email tools in chat
+  against the owner's mailboxes**. The Apps tool-runner route
+  (`POST /api/apps/:name/tools/:tool/run`) is owner-gated for
+  `openchat-email`; chat is not. Closing that needs per-user sidecars or an
+  upstream that verifies a per-call principal.
 - **Bounded probe.** "Test connection" opens one authenticated IMAP login and
   one SMTP auth with the stored credential and returns a fixed code
   (`ok`, `imap_auth`, `smtp_tls`, `timeout`, …) – never a server banner or an
@@ -85,9 +91,16 @@ documented empty in `.env.example` and `deploy/env.example`):
 
 The `email-mcp` sidecar joins `sidecars` (Hans calls it) and `email-egress`
 (IMAP/SMTP). It publishes no port and is hardened like every sidecar. The
-`email-data` volume is mounted in the BFF (writer) and the sidecar (reader),
-never in Hans. The seeder registers `openchat-email` as a `url` transport with
-`EMAIL_MCP_TOKEN`; it is never a stdio command.
+BFF mounts `email-data` (the encrypted store) and writes the rendered config
+to `email-mcp-data`, which the sidecar mounts read-only at `/data/mcp`; neither
+volume is ever in Hans. The seeder registers `openchat-email` as a `url`
+transport with `EMAIL_MCP_TOKEN`; it is never a stdio command.
+
+The BFF and the sidecar both run as the image's unprivileged `node` user
+(uid 1000); the BFF image pre-creates `/data/email/mcp` with that owner, so
+fresh volumes inherit it. A stack upgraded from the first #161 layout has a
+root-owned `email-data` volume: chown it once before starting, e.g.
+`docker run --rm -v <project>_email-data:/data -v <project>_email-mcp-data:/mcp alpine chown -R 1000:1000 /data /mcp`.
 
 The BFF refuses to boot when a store directory is configured without
 `EMAIL_SECRET_KEY`, or when the key is not exactly 32 base64-encoded bytes. An
@@ -99,8 +112,9 @@ empty key simply registers no route.
    `openssl rand -hex 32` (`EMAIL_MCP_TOKEN`); add them to `.env`.
 2. Re-seed `hans.json` (`seed-hans-mcp.py --config … --check`, then without
    `--check` on drift) so `openchat-email` exists with the bearer.
-3. `docker compose --profile hans --profile email up -d` (the deploy script
-   does this with the stored profiles).
+3. `docker compose --profile hans --profile email up -d`. The remote deploy
+   script currently runs the `hans` profile only, so start the email profile
+   explicitly (or add it to the host's compose invocation) after deploying.
 4. Open `/apps` → Email, add a mailbox (app password or OAuth2), run **Test
    connection**, then add at least one allowed recipient.
 5. Rotate by replacing both values in `.env`, recreating the stack and

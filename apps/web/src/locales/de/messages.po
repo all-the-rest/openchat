@@ -4339,6 +4339,11 @@ msgstr "Ein Eintrag der Kette ist ungültig oder doppelt."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
+msgid "apps.email.shared"
+msgstr "Eine E-Mail-Sidecar bedient dieses Deployment: Die E-Mail-Tools des Agenten laufen über deine Postfächer, und alle Super-Admins können sie im Chat aufrufen."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
 msgid "apps.email.listsHelp"
 msgstr "Eine Liste pro Zeile als name: adresse, adresse. Der Agent kann eine Liste als @name adressieren."
 
@@ -4360,7 +4365,7 @@ msgstr "Es wurden nur die {count} zuletzt aktualisierten Chats geprüft. Ältere
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.email.inactive"
-msgstr "Nur die Postfächer des Deployment-Eigentümers speisen die laufende E-Mail-Sidecar. Diese Einstellungen werden nur für dich gespeichert, sind aber noch nicht aktiv."
+msgstr "Nur die Postfächer des Deployment-Eigentümers speisen die laufende E-Mail-Sidecar. Diese Einstellungen werden nur für dich gespeichert, sind aber noch nicht aktiv. Bis jede*r Nutzer*in eine eigene Sidecar hat, können alle Super-Admins über den Agenten auf die Postfächer des Eigentümers zugreifen."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts

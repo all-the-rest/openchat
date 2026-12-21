@@ -4339,6 +4339,11 @@ msgstr "One chain entry is invalid or duplicated."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
+msgid "apps.email.shared"
+msgstr "One email sidecar serves this deployment: the agent's email tools use your mailboxes, and every super-admin can invoke them in chat."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
 msgid "apps.email.listsHelp"
 msgstr "One list per line as name: address, address. The agent can address a list as @name."
 

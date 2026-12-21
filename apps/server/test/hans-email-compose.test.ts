@@ -52,17 +52,24 @@ describe("email MCP sidecar shape (issue #161)", () => {
     expect(bff).toContain("EMAIL_DATA_DIR: /data/email")
     expect(bff).toContain("EMAIL_MCP_DIR: /data/email/mcp")
     expect(bff).toMatch(/^ {6}- email-data:\/data\/email$/m)
-    // The sidecar reads the rendered files; it never gets the key or the token.
+    expect(bff).toMatch(/^ {6}- email-mcp-data:\/data\/email\/mcp$/m)
+    // The sidecar reads the rendered files; it never gets the store key or
+    // the raw store. Its own bearer (EMAIL_MCP_TOKEN) is the one credential
+    // it does carry, from its environment.
     const email = service("email-mcp")
     expect(email).toContain("EMAIL_MCP_CONFIG_DIR: /data")
+    expect(email).toContain("EMAIL_MCP_HTTP_TOKEN: ${EMAIL_MCP_TOKEN:-}")
     expect(email).not.toContain("EMAIL_SECRET_KEY")
     expect(email).not.toContain("accounts.json")
-    expect(email).toMatch(/^ {6}- email-data:\/data$/m)
-    // Hans, its sandbox and the other sidecars never mount the mailbox volume.
+    expect(email).toMatch(/^ {6}- email-mcp-data:\/data\/mcp:ro$/m)
+    expect(email).not.toContain("email-data")
+    // Hans, its sandbox and the other sidecars never mount the mailbox volumes.
     for (const name of ["hans", "artifact-tool", "memory-tool", "documents-tool"]) {
       expect(service(name), name).not.toContain("email-data")
+      expect(service(name), name).not.toContain("email-mcp-data")
     }
-    expect(HANS_COMPOSE).toMatch(/^volumes:\n(?: {2}\S+:\n)* {2}email-data:$/m)
+    expect(HANS_COMPOSE).toMatch(/^ {2}email-data:$/m)
+    expect(HANS_COMPOSE).toMatch(/^ {2}email-mcp-data:$/m)
   })
 
   it("pins the upstream version in both compose and the Dockerfile", () => {
