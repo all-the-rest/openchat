@@ -60,11 +60,18 @@ export function useLocalDictation(config: DictationInfo | null | undefined): Loc
     }
   }, [localAvailable])
 
+  // A stored "server" choice (or a fallback forced by a failed local run) only
+  // selects the server while one is configured; otherwise the on-device model
+  // takes over. "declined" keeps refusing the local model until the owner
+  // clicks the explicit switch.
+  const serverChosen = forcedServer || decision === "server"
   const path: "local" | "server" =
-    localAvailable && !forcedServer && decision !== "server" && decision !== "declined"
+    localAvailable && decision !== "declined" && !(serverChosen && serverAvailable)
       ? "local"
       : "server"
-  const consentPending = path === "local" && !modelReady && decision === null
+  // An uncached model still needs consent first, including when a stored
+  // server choice falls back because no server is available.
+  const consentPending = path === "local" && !modelReady && decision !== "accepted"
 
   const session = useCallback((): LocalSession => {
     if (!sessionRef.current) {

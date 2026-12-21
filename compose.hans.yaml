@@ -102,11 +102,13 @@ services:
       HANS_MODEL: ${HANS_MODEL:-}
       # Forwarded-user header name (#99); empty keeps the Basic credential.
       HANS_SSO_HEADER: ${HANS_SSO_HEADER:-}
-      # Dictation sidecar below (issue #88). Empty in .env takes this default;
-      # set STT_URL explicitly to point at an external Whisper service instead
-      # (then the `stt` service may stay unused). The /v1 suffix is required:
-      # the BFF appends /audio/transcriptions to STT_URL.
-      STT_URL: ${STT_URL:-http://stt:8090/v1}
+      # Dictation sidecar below (issue #88). Unset keeps the stt sidecar
+      # default; an explicit empty value makes dictation browser-only (the
+      # on-device model, no server speech recognition). Set STT_URL to point
+      # at an external Whisper service instead (then the `stt` service may
+      # stay unused). The /v1 suffix is required: the BFF appends
+      # /audio/transcriptions to STT_URL.
+      STT_URL: ${STT_URL-http://stt:8090/v1}
       # Documents service stays on `backend` (base compose); the BFF is its
       # only caller and holds both tokens. The documents MCP sidecar below
       # carries neither one (issue #107).

@@ -289,9 +289,12 @@ Compose refuses to interpolate a missing one:
   principal in that mode. A single-user stack may leave it empty; compose then
   starts the sidecars without a verifier (fail closed is at the BFF, which in
   that mode keeps the owner path).
-- `STT_URL` may stay empty: the overlay defaults it to
-  `http://stt:8090/v1` (the in-stack whisper.cpp sidecar, issue #88). Set
-  `STT_THREADS` to host cores minus one (minimum 1) — run `nproc` yourself
+- `STT_URL` is opt-in for server dictation: leave it unset to keep the
+  overlay default `http://stt:8090/v1` (the in-stack whisper.cpp sidecar,
+  issue #88), or set it empty (`STT_URL=`) to run dictation browser-only on
+  the on-device model. The owner's deployment runs browser-only, so the
+  optional `stt` sidecar stays unused there. Set `STT_THREADS` to host cores
+  minus one (minimum 1) only when the sidecar is used — run `nproc` yourself
   and write the number (compose does not expand shell formulas in `.env`;
   default 3 assumes a 4-core host, and no core count is recorded for the VPS
   in these docs — measure it here, keep `STT_THREADS` ≤ `STT_CPUS`, and
@@ -600,9 +603,9 @@ Expected: `hans`, all three MCP sidecars, `stt`, `bff` and `artifact-host` healt
 removed with the Code surface). `stt`
 publishes no port (`docker compose ... port stt 8090` maps nothing) and the
 BFF does not depend on it: dictation failing must degrade to a failed
-dictation (`502 stt_failed` under the hans-default `STT_URL`; `503
-stt_unavailable` occurs only with `STT_URL` emptied, which the hans default
-prevents), never block chat — see the troubleshooting row in
+dictation (`502 stt_failed` when `STT_URL` points at a broken sidecar; `503
+stt_unavailable` when it is empty, i.e. browser-only dictation), never block
+chat — see the troubleshooting row in
 [`03-dictation.md`](03-dictation.md)'s owner smoke, which also carries the
 latency acceptance check and the base-q8_0 fallback.
 
@@ -656,13 +659,15 @@ Then, in order:
    acceptance), including after
    `docker compose --profile hans -f compose.yaml -f compose.hans.yaml restart artifact-tool`
    (with the throwaway exported in that shell; see step 3).
-6. **Dictation (issue #88) — latency gate, not optional:** dictate one
-   German sentence in the browser (mic button present ⇒ `/api/info`
-   enabled) and run the timing check in
-   [`03-dictation.md`](03-dictation.md)'s owner smoke. Acceptance: transcript
-   intelligible and wall time ≤ clip duration on *this* host; if it fails,
-   apply the base-q8_0 fallback there before signing off — do not skip this
-   silently.
+6. **Dictation (issue #88):** dictate one German sentence in the browser
+   (mic button present ⇒ `/api/info` enabled). With server dictation enabled
+   (`STT_URL` unset or set) run the latency gate in
+   [`03-dictation.md`](03-dictation.md)'s owner smoke and treat it as not
+   optional: acceptance is an intelligible transcript and wall time ≤ clip
+   duration on *this* host; if it fails, apply the base-q8_0 fallback there
+   before signing off. The owner's browser-only deployment (`STT_URL=` empty)
+   uses the on-device model, so the whisper.cpp timing check does not apply
+   there.
 7. **Device smoke (moved from #85 into #66):** open the chat on the owner's
    notch/iOS hardware, check the safe-area insets and the keyboard-open
    composer, and record the observation on #66. The iOS Safari
@@ -884,7 +889,7 @@ no `releases/` tree), check out the release and run compose from there.
 | Agent cannot write chat files in `/workspace/chats` | Per-user workspace live-check from step 4 first: does the Landlock ruleset cover the nested `chat-files` bind inside the per-user tree, and do the BFF/Hans UIDs (or surviving ACLs after Hans chown) agree? Do not add `sandbox.sharedFolders` or `chmod 777` to work around it. |
 | Chat UI works, model never replies | Provider is `none` (fresh config) or `provider` block is wrong — check `GET /api/me` provider status as admin and the `provider` keys in `hans.json`. |
 | `hans sandbox probe` → `"ok": false` | Kernel/Docker profile blocks Landlock. Stop; fix the host. Production must not fall back to `local` (see step 3). |
-| No mic button, or dictation answers "failed" | `stt` not healthy (`docker compose ... ps stt`, `logs stt`) or `STT_URL` overridden away from `http://stt:8090/v1` in `.env`. Chat otherwise works — the BFF deliberately does not depend on `stt`. Latency worse than realtime → the base-q8_0 fallback in [`03-dictation.md`](03-dictation.md). |
+| No mic button, or dictation answers "failed" | Browser-only deployment (`STT_URL=` empty) has no server dictation by design; with server dictation enabled, `stt` not healthy (`docker compose ... ps stt`, `logs stt`) or `STT_URL` not pointing at `http://stt:8090/v1` in `.env`. Chat otherwise works — the BFF deliberately does not depend on `stt`. Latency worse than realtime → the base-q8_0 fallback in [`03-dictation.md`](03-dictation.md). |
 | Dictation dead but `stt` healthy | Failed-conversion residue filled the `/tmp` tmpfs (health reports model state only). `docker compose ... restart stt` clears it; see doc03 residual 4. |
 
 ## Known gaps (honest list)

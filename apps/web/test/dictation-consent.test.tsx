@@ -182,6 +182,53 @@ describe("on-device dictation consent", () => {
     expect(screen.queryByTestId("dictation-use-local")).toBeNull()
   })
 
+  it("falls back to the on-device model when a stored server choice has no server", async () => {
+    cache.prepareLocalModel.mockResolvedValue({ version: "test", decision: "server", totalBytes: 1 })
+    cache.isLocalModelCached.mockResolvedValue(true)
+    renderComposer(LOCAL)
+
+    await waitFor(() =>
+      expect(screen.getByTestId("dictation-path")).toHaveTextContent("on this device"),
+    )
+    expect(screen.queryByTestId("dictation-consent")).toBeNull()
+  })
+
+  it("asks for consent before the fallback downloads an uncached model", async () => {
+    cache.prepareLocalModel.mockResolvedValue({ version: "test", decision: "server", totalBytes: 1 })
+    cache.isLocalModelCached.mockResolvedValue(false)
+    const user = userEvent.setup()
+    renderComposer(LOCAL)
+
+    await waitFor(() =>
+      expect(screen.getByTestId("dictation-path")).toHaveTextContent("on this device"),
+    )
+    expect(screen.getByTestId("dictation-consent")).toBeVisible()
+    await user.click(screen.getByTestId("dictation"))
+    expect(createLocalSession).not.toHaveBeenCalled()
+  })
+
+  it("keeps a declined choice off the local model", async () => {
+    cache.prepareLocalModel.mockResolvedValue({ version: "test", decision: "declined", totalBytes: 1 })
+    cache.isLocalModelCached.mockResolvedValue(true)
+    renderComposer(LOCAL)
+
+    await waitFor(() =>
+      expect(screen.getByTestId("dictation-path")).toHaveTextContent("via server"),
+    )
+    // Only the explicit switch may bring the local model back.
+    expect(screen.getByTestId("dictation-use-local")).toBeVisible()
+  })
+
+  it("keeps the server path while the server is available", async () => {
+    cache.prepareLocalModel.mockResolvedValue({ version: "test", decision: "server", totalBytes: 1 })
+    cache.isLocalModelCached.mockResolvedValue(true)
+    renderComposer({ ...LOCAL, server: { available: true } })
+
+    await waitFor(() =>
+      expect(screen.getByTestId("dictation-path")).toHaveTextContent("via server"),
+    )
+  })
+
   it("falls back to /api/transcribe when the local model fails", async () => {
     const user = userEvent.setup()
     fetchMock.mockResolvedValue(transcription("Server Diktat"))

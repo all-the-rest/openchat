@@ -314,11 +314,10 @@ describe("STT sidecar shape (issue #88)", () => {
     expect(stt).toContain("- /models/model.bin")
     // Dictation is optional: the BFF must not wait on the sidecar at startup.
     expect(service("bff")).not.toMatch(/^ {6}stt:$/m)
-    expect(HANS_COMPOSE).toContain("STT_URL: ${STT_URL:-http://stt:8090/v1}")
-    // The env template itself stays empty (non-hans stacks must not advertise
-    // dictation); the hans default lives in the overlay above.
+    expect(HANS_COMPOSE).toContain("STT_URL: ${STT_URL-http://stt:8090/v1}")
+    // The env template itself stays empty and documents the opt-in.
     expect(ENV_TEMPLATE).toMatch(/^STT_URL=$/m)
-    expect(ENV_TEMPLATE).toContain("compose.hans.yaml defaults it to")
+    expect(ENV_TEMPLATE).toContain("browser-only")
     expect(ENV_TEMPLATE).toMatch(/^STT_THREADS=3$/m)
     expect(ENV_TEMPLATE).toMatch(/^STT_CPUS=3\.0$/m)
   })
