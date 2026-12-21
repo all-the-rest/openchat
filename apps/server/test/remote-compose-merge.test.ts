@@ -100,9 +100,10 @@ const EMAIL_OPTIONAL = ["email-mcp"]
 /** Targets whose active storage must come from a loopback ext4 image. */
 const DISK_TARGETS = ["/artifacts", "/workspace", "/workspace/.memory", "/data"]
 
-/** Images that may stay external: the stock gate and the stock nginx proxy.
- * Everything else, including the derived Hans image, is built here. */
-const UPSTREAM = new Set(["disks-ready", "llm-proxy"])
+/** Images that may stay external: only the stock gate helper.
+ * Everything else, including the derived Hans and LLM-proxy images, is built
+ * here. */
+const UPSTREAM = new Set(["disks-ready"])
 
 describe("merged three-file Hans render", () => {
   it("renders the expected active set", () => {

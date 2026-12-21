@@ -380,17 +380,21 @@ describe("STT sidecar shape (issue #88)", () => {
 })
 
 describe("LLM proxy sidecar shape", () => {
-  it("runs unpublished nginx on backend and proxies /v1/ unbuffered, unlogged", () => {
+  it("runs an unpublished immediate-header proxy on backend, built here", () => {
     const proxy = service("llm-proxy")
-    const conf = readFileSync(join(ROOT, "deploy/llm-proxy/nginx.conf"), "utf8")
+    const script = readFileSync(join(ROOT, "deploy/llm-proxy/proxy.py"), "utf8")
     expect(proxy).toMatch(/^ {4}profiles:\n {6}- hans$/m)
-    expect(proxy).toContain("image: nginx:alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8")
+    expect(proxy).toContain("dockerfile: deploy/llm-proxy/Dockerfile")
     expect(proxy).not.toMatch(/^ {4}ports:/m)
     expect(networksOf("llm-proxy")).toEqual(["backend"]) // Hans is there; it needs egress
     expect(proxy).toMatch(/^ {4}read_only: true$/m)
     expect(proxy).toMatch(/^ {4}cap_drop:\n {6}- ALL$/m)
-    expect(conf).toContain("proxy_pass https://opencode.ai/inference/go/v1/;")
-    expect(conf).toMatch(/^ {8}proxy_buffering off;$/m)
-    expect(conf).toMatch(/^ {4}access_log off;$/m)
+    // The upstream prefix and the immediate answer are the point of the proxy:
+    // headers must go out before the upstream is even contacted.
+    expect(script).toContain('UPSTREAM_PREFIX = "/inference/go"')
+    expect(script.indexOf("def _start_stream")).toBeLessThan(script.indexOf("http.client.HTTPSConnection"))
+    expect(script).toContain('self.send_header("Content-Type", "text/event-stream")')
+    // No credential is stored or logged by the proxy itself.
+    expect(script).not.toMatch(/Authorization.*log|log.*Authorization/)
   })
 })

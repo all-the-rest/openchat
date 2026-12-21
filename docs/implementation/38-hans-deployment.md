@@ -21,7 +21,7 @@ the rollback path does not need one either.
 | Hans overlay | `compose.hans.yaml` | `hans` service + artifact/memory/documents sidecars + `stt` dictation sidecar (profile `hans`), `bff` switched to `BACKEND_MODE=hans`, hardened sidecars (issue #97) |
 | Derived Hans image | `deploy/hans/Dockerfile`, `deploy/hans/requirements.lock`, `deploy/hans/constraints.txt` | `openchat-hans`: the pinned Hans release plus python3 and the locked document toolset for the *sandboxed* shell (issue #97; never an MCP server) |
 | STT sidecar image | `deploy/Dockerfile.stt` | whisper.cpp server built from pinned source with the sha256-verified ggml model baked in (issue #88; contract and sizing in [`03-dictation.md`](03-dictation.md)) |
-| LLM egress proxy | `deploy/llm-proxy/nginx.conf` | stock nginx sidecar (profile `hans`) in front of the OpenCode Go endpoint: Hans' streaming client gives the public endpoint only 200 ms for response headers, so Hans talks to `http://llm-proxy:8899/v1` instead. Forwards the caller's key, stores none, writes no access log. |
+| LLM egress proxy | `deploy/llm-proxy/proxy.py` | small stdlib-only Python sidecar (profile `hans`) in front of the OpenCode Go endpoint: Hans' streaming client gives the public endpoint only 200 ms for response headers, so Hans talks to `http://llm-proxy:8899/v1` instead. It answers `200 text/event-stream` at once and streams the upstream body; a plain reverse proxy is not enough because it forwards the upstream headers only when they arrive (measured 0.37 s). Forwards the caller's key, stores none, writes no access log. |
 | Artifact sidecar image | `deploy/Dockerfile.artifact-tool`, `packages/artifact-tool/src/http.ts` | the artifact MCP tool over stateless HTTP JSON-RPC (shared transport in `packages/mcp-http`) |
 | Memory sidecar image | `deploy/Dockerfile.memory-tool`, `packages/memory-tool/src/http.ts` | the memory MCP tool over the same shared transport |
 | Documents sidecar image | `deploy/Dockerfile.documents-tool`, `packages/documents-tool/src/http.ts` | the two chat-file documents tools over that transport, with a BFF-owned `/internal/documents` implementation (issue #107) |
@@ -155,11 +155,9 @@ do. `apps/server/test/hans-sidecar-hardening.test.ts` pins these static facts
 and `apps/server/test/remote-compose-merge.test.ts` the merged render.
 
 `llm-proxy` is the one sidecar on `backend`: it is Hans' provider egress path,
-so the proxy must reach the public endpoint. It stores no credential and
-writes no access log (the Authorization header must never be logged), and it
-runs as the image's unprivileged `nginx` user so `cap_drop: [ALL]` and the
-read-only rootfs stay workable: as root, the nginx master would need
-`CAP_CHOWN` to prepare its temp dirs and would refuse to start.
+and the only sidecar that must answer before its upstream does. It runs as the
+unprivileged user 10001 with no capabilities, a read-only rootfs and a small
+`/tmp` tmpfs (it writes nothing else).
 
 ## Execution boundaries (issue #97)
 
@@ -439,7 +437,7 @@ Edit `<MP>/hans.json` (keep mode 0600; Hans refuses a readable config):
     HTTPS request fails inside that window with a transport error and no HTTP
     status, while the same key works with curl/python from the same container.
     The proxy answers at once and streams the SSE body unbuffered
-    (`deploy/llm-proxy/nginx.conf`); the model list is reachable through it as
+    (`deploy/llm-proxy/proxy.py`); the model list is reachable through it as
     `GET http://llm-proxy:8899/v1/models`.
   - The `apiKey` sits in this 0600 file only and is forwarded by the proxy,
     never stored there; admins can later rotate it live via

@@ -60,14 +60,14 @@
 #      dedicated egress network (google-egress, for Google HTTPS). The `hans`
 #      service is NOT capped this way: it stays root to hand sandbox commands
 #      per-user UIDs, and Landlock/seccomp constrain what those commands may do.
-#   8. `llm-proxy` (profile `hans`) is the provider egress proxy: stock nginx
-#      in front of the OpenCode Go endpoint. Hans' streaming client gives the
-#      upstream only 200 ms to send response headers, which the direct HTTPS
-#      call to the public endpoint misses (transport error, no status), while
-#      the same key works with curl/python from the same container. The proxy
-#      answers at once and streams the SSE body unbuffered
-#      (deploy/llm-proxy/nginx.conf). It stores no API key and writes no
-#      access log; Hans is configured with http://llm-proxy:8899/v1.
+#   8. `llm-proxy` (profile `hans`) is the provider egress proxy in front of
+#      the OpenCode Go endpoint. Hans' streaming client gives the upstream
+#      only 200 ms to send response headers, which the direct HTTPS call to
+#      the public endpoint misses (transport error, no status), while the same
+#      key works with curl/python from the same container. The proxy answers
+#      at once and streams the upstream body (deploy/llm-proxy/proxy.py). It
+#      stores no API key and writes no access log; Hans is configured with
+#      http://llm-proxy:8899/v1.
 #
 # Hans image: `openchat-hans` is a derived deployment image (issue #97).
 # deploy/hans/Dockerfile builds FROM the pinned Hans release
@@ -554,30 +554,31 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # LLM egress proxy: stock nginx between Hans and the OpenCode Go provider
-  # endpoint (no build, no repo code). Hans' streaming client allows the
-  # upstream only 200 ms to send response headers (`timeout_read(200ms)` in its
+  # LLM egress proxy between Hans and the OpenCode Go provider endpoint
+  # (deploy/llm-proxy/proxy.py). Hans' streaming client allows the upstream
+  # only 200 ms to send response headers (`timeout_read(200ms)` in its
   # provider_stream), so the direct HTTPS call fails with a transport error and
   # no HTTP status even though the same key works with curl/python from the
-  # same container. nginx accepts at once and forwards the SSE stream with
-  # buffering off (deploy/llm-proxy/nginx.conf); the caller's Authorization and
-  # x-opencode-session headers pass through unchanged, so the API key stays in
-  # Hans' 0600 config and never here, and no access log is written.
+  # same container. A plain reverse proxy (nginx) is not enough either: it
+  # forwards the upstream headers only when they arrive, measured at 0.37 s.
+  # This proxy answers 200 text/event-stream at once and then streams the
+  # upstream body; the caller's Authorization and x-opencode-session headers
+  # pass through unchanged, so the API key stays in Hans' 0600 config and
+  # never here, and no access log is written.
   # `backend` is the one network: Hans reaches the proxy there and the proxy
   # needs the same egress route to the public endpoint. No published port.
-  # Runs as the image's unprivileged `nginx` user: as root, `cap_drop: [ALL]`
-  # would leave the master without CAP_CHOWN for its temp dirs and it would
-  # refuse to start; the tmpfs mounts are then writable for that user.
+  # Runs as an unprivileged user (10001) with no capabilities: it needs no
+  # privileged port, no chown and no writable filesystem.
   llm-proxy:
     profiles:
       - hans
-    image: nginx:alpine@sha256:25a0ee122bb000ec1286aa01f6dd34c8e01fb1a2c730e723398c513093cdc2c8
+    build:
+      context: .
+      dockerfile: deploy/llm-proxy/Dockerfile
+    image: openchat-llm-proxy:${OPENCHAT_TAG:-local}
     restart: unless-stopped
-    user: nginx
     read_only: true
     tmpfs:
-      - /var/cache/nginx:size=16m,mode=1777
-      - /var/run:size=1m,mode=1777
       - /tmp:size=8m,mode=1777
     security_opt:
       - no-new-privileges:true
@@ -589,16 +590,12 @@ services:
     pids_limit: 32
     expose:
       - "8899"
-    volumes:
-      - ./deploy/llm-proxy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
     healthcheck:
       test:
         - CMD
-        - wget
-        - -q
-        - -O
-        - /dev/null
-        - http://127.0.0.1:8899/healthz
+        - python3
+        - -c
+        - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8899/healthz", timeout=3)
       interval: 30s
       timeout: 5s
       start_period: 10s
