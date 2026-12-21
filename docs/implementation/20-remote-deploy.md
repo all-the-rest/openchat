@@ -722,7 +722,7 @@ what upstream does not ship:
   `serve --hostname 0.0.0.0 --port 4096` as arguments to that entrypoint.
 - the static Docker **CLI** (no daemon) from `download.docker.com`, verified
   against the sidecar `.sha256` before unpacking, with `TARGETARCH` mapped to
-  `x86_64`/`aarch64` for the multi-arch release build;
+  `x86_64` (the release publishes `linux/amd64` only);
 - the artifact tool at `/opt/artifact-tool` (outside `HOME`, so a writable config
   volume cannot shadow it). `tsx` is installed next to its package by pnpm; the
   image pins `/opt/artifact-tool/node_modules/.bin/tsx` as a symlink so the MCP
@@ -817,7 +817,7 @@ on the runner.
 | --- | --- | --- |
 | Production stack | `deploy/compose.yaml` | The merged single file (base + Hans overlay + remote overlay). Every OpenChat image is `ghcr.io/all-the-rest/openchat/<service>:${DEPLOY_IMAGE_TAG:-latest}`; no `build:`, no published port, `webnet` as the external edge, the four disk binds and the `disks-ready` gate. Hans services carry no profile (production always runs Hans); `google` and `email` stay optional. |
 | Deploy workflow | `.github/workflows/deploy.yml` | OIDC audience `deploy-vps`, `POST $DEPLOY_URL/v1/deploy` with `{stack: openchat, image_tag?}`. Runs only on `main` and only when the `DEPLOY_URL` repository variable is set. |
-| Image publishing | `.github/workflows/release.yml` | Builds and pushes every image the production stack pulls (11 services), for amd64 and arm64, tagged with the release version and `latest`. A `source_tag` rebuild narrows `stt` to amd64: existing tags like `v3.1.2` predate the `GGML_NATIVE=OFF` fix, and their whisper.cpp arm64 build fails under QEMU. |
+| Image publishing | `.github/workflows/release.yml` | Builds and pushes every image the production stack pulls (11 services), for `linux/amd64` only (the supported platform), tagged with the release version and `latest`. |
 
 **No new release for an image fix.** The release workflow has two dispatch
 inputs for that: `source_tag` checks out an existing tag, `image_only` skips
@@ -831,11 +831,9 @@ gh workflow run release.yml --ref main \
 
 The images job runs `mkdir -p apps/web/public/models` before the build, so a
 tag whose `Dockerfile.bff` predates the build-stage `mkdir` still builds;
-without the fetched models the web app falls back to server dictation. On a
-`source_tag` rebuild `stt` is published for amd64 only: tags like `v3.1.2`
-predate the `GGML_NATIVE=OFF` fix, and their whisper.cpp arm64 build fails
-under QEMU. A `source_tag` rebuild also re-tags `latest`, so pass `image_tag`
-when deploying after rebuilding an older release.
+without the fetched models the web app falls back to server dictation. A
+`source_tag` rebuild also re-tags `latest`, so pass `image_tag` when deploying
+after rebuilding an older release.
 
 **Public packages.** The VPS pulls anonymously, so each GHCR package must be
 public. That is a package setting on GitHub (package page -> settings ->

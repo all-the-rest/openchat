@@ -160,16 +160,11 @@ describe("release workflow", () => {
     ]) {
       expect(text).toContain(dockerfile)
     }
-    // Every image is multi-arch by default. A source_tag rebuild of an
-    // EXISTING release narrows stt to amd64: tags like v3.1.2 predate the
-    // GGML_NATIVE fix, and their whisper.cpp arm64 build fails under QEMU.
-    expect(text).toContain("platforms: ${{ matrix.platforms || env.PLATFORMS }}")
-    expect(text).toContain("PLATFORMS: linux/amd64,linux/arm64")
-    const sttStart = text.indexOf("- image: stt")
-    const sttEntry = text.slice(sttStart, text.indexOf("- image:", sttStart + 1))
-    expect(sttEntry).toContain(
-      "platforms: ${{ inputs.source_tag && 'linux/amd64' || 'linux/amd64,linux/arm64' }}",
-    )
+    // Linux x86-64 only: the product targets linux/amd64, so every image is
+    // built for that one platform.
+    expect(text).toContain("PLATFORMS: linux/amd64")
+    expect(text).not.toContain("linux/arm64")
+    expect(text).toContain("platforms: ${{ env.PLATFORMS }}")
     expect(text).toContain("provenance: true")
     expect(text).toContain("sbom: true")
     expect(text).toMatch(/docker\/setup-buildx-action@[0-9a-f]{40}\b/)

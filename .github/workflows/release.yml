@@ -36,7 +36,7 @@ concurrency:
 env:
   REGISTRY: ghcr.io
   IMAGE_PREFIX: ghcr.io/all-the-rest/openchat
-  PLATFORMS: linux/amd64,linux/arm64
+  PLATFORMS: linux/amd64
 
 jobs:
   version:
@@ -104,10 +104,9 @@ jobs:
       contents: read
       packages: write
     runs-on: ubuntu-latest
-    # The documents image installs the full document toolchain for linux/arm64
-    # under QEMU; a cold run can exceed 45 minutes and would be cancelled
-    # mid-build. whisper.cpp in the stt image compiles under QEMU too. The
-    # other images finish in minutes.
+    # The documents image installs the full LibreOffice toolchain and is the
+    # slowest to build; the timeout is headroom for a cold run. The other
+    # images finish in minutes.
     timeout-minutes: 180
     strategy:
       fail-fast: false
@@ -139,12 +138,6 @@ jobs:
             dockerfile: deploy/Dockerfile.email-mcp
           - image: stt
             dockerfile: deploy/Dockerfile.stt
-            # The v3.1.2 tag predates the GGML_NATIVE fix in Dockerfile.stt:
-            # its whisper.cpp arm64 build fails under QEMU with an -march the
-            # assembler rejects. A source_tag rebuild of an EXISTING release
-            # therefore publishes stt for amd64 only (the production host);
-            # a normal tag release stays multi-arch.
-            platforms: ${{ inputs.source_tag && 'linux/amd64' || 'linux/amd64,linux/arm64' }}
           - image: llm-proxy
             dockerfile: deploy/llm-proxy/Dockerfile
     steps:
@@ -159,7 +152,6 @@ jobs:
       # dictation path) - including for an existing tag whose Dockerfile
       # predates the tolerant COPY.
       - run: mkdir -p apps/web/public/models
-      - uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: Log in to GHCR
         if: (github.ref_type == 'tag' && startsWith(github.ref, 'refs/tags/v') || inputs.source_tag != '') && inputs.dry_run != true
@@ -173,7 +165,7 @@ jobs:
         with:
           context: .
           file: ${{ matrix.dockerfile }}
-          platforms: ${{ matrix.platforms || env.PLATFORMS }}
+          platforms: ${{ env.PLATFORMS }}
           # A push is only reachable from a tag ref (or an explicit existing
           # source tag) and only when the run is not a dry run. Everything
           # else produces and discards the build.

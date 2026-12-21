@@ -15,7 +15,7 @@ Deployment itself is [`14-deployment.md`](14-deployment.md).
 | Version rules | `scripts/release/version.ts` | semver bump, mirrors, lockfile importers, dry run |
 | Changelog rules | `scripts/release/changelog.ts` | commit grouping, deterministic dates, section replace |
 | Pre-tag check | `scripts/release/check.ts` | dirty tree, agreement, changelog-vs-tag, gates, verify |
-| Workflow | `.github/workflows/release.yml` | gates, multi-arch images, SBOM/provenance, release notes |
+| Workflow | `.github/workflows/release.yml` | gates, linux/amd64 images, SBOM/provenance, release notes |
 | Changelog | `CHANGELOG.md` | Keep a Changelog; `## [2.0.0] - 2026-11-18` is the first section |
 
 ## One version, one source
@@ -154,7 +154,7 @@ Each step starts from the previous one green:
 8. **Workflow.** `release.yml` re-runs `gates:fast`, builds every image the
    compose files pull (`bff`, `artifact-host`, `documents`, `documents-tool`,
    `google-service`, `hans`, `artifact-tool`, `memory-tool`, `email-mcp`,
-   `stt`, `llm-proxy`) for `linux/amd64` and `linux/arm64` with buildx, pushes
+   `stt`, `llm-proxy`) for `linux/amd64` with buildx, pushes
    `ghcr.io/all-the-rest/openchat/<image>:2.0.0` and `:latest`, attaches SBOM
    and provenance, then creates the GitHub release from the changelog section.
    Every image the compose files build from this repository is published, so a
@@ -164,7 +164,7 @@ Each step starts from the previous one green:
    `2.0.0`; `deploy/swap.sh --expect-version 2.0.0` enforces it.
 
 A rehearsal uses **Actions → Release → Run workflow** with `dry_run` left on:
-the same gates and both architectures are built, nothing is pushed and no
+the same gates run and the images are built, nothing is pushed and no
 release is created. On a non-tag ref the push and release conditions are false
 unless the dispatch names an existing `source_tag` (the rebuild of an existing
 release's images, `image_only`).
@@ -188,9 +188,6 @@ release's images, `image_only`).
 - The version job rejects a tag name that does not equal `v$(cat VERSION)`.
 - A `source_tag` rebuild also re-tags `latest`; pass `image_tag` when deploying
   after rebuilding an older release.
-- On a `source_tag` rebuild `stt` is published for amd64 only: existing tags
-  predate the `GGML_NATIVE=OFF` fix, and their whisper.cpp arm64 build fails
-  under QEMU. Normal tag releases stay multi-arch.
 
 ### Using a released image
 
@@ -282,8 +279,8 @@ These are repository or GitHub settings, not code in this slice:
    previous minor stays pullable for rollback. Keep at least the last two
    releases.
 6. **First dry run.** Actions → Release → Run workflow with `dry_run` on,
-   against `main`, before cutting `v2.0.0`. It proves buildx, both
-   architectures and the Dockerfiles on a clean runner without publishing.
+   against `main`, before cutting `v2.0.0`. It proves buildx, the platform
+   and the Dockerfiles on a clean runner without publishing.
 
 ## Tests
 
@@ -292,7 +289,7 @@ These are repository or GitHub settings, not code in this slice:
 | `apps/server/test/release-version.test.ts` | bump table patch/minor/major; explicit set; missing manifest version inserted; all packages plus `SERVER_VERSION` plus lockfile importer agree; the artifact-tool manifest is in the plan; dirty-tree refusal and `--allow-dirty`; dry run writes nothing; usage errors; non-git refusal |
 | `apps/server/test/release-changelog.test.ts` | grouping by type and issue; multiple refs; breaking marker; merge exclusion; prose is not a reference; section replacement; empty range writes nothing; history date and `SOURCE_DATE_EPOCH`; invalid date/version |
 | `apps/server/test/release-check.test.ts` | clean pass; package disagreement; missing changelog section; dirty tree before gates; gate failure propagation; `ratchet verify` only when configured; `--with-e2e`; tag mismatch and matching tag |
-| `apps/server/test/release-workflow.test.ts` | triggers; minimal permissions; only `GITHUB_TOKEN`; gates before build; five Dockerfiles that all exist and cover every `dockerfile:` `compose.yaml` and `deploy/remote/compose.yaml` reference; both architectures; SBOM/provenance; GHCR tags; every compose-built image in the matrix; non-tag guards; release notes extraction |
+| `apps/server/test/release-workflow.test.ts` | triggers; minimal permissions; only `GITHUB_TOKEN`; gates before build; five Dockerfiles that all exist and cover every `dockerfile:` `compose.yaml` and `deploy/remote/compose.yaml` reference; the single `linux/amd64` platform; SBOM/provenance; GHCR tags; every compose-built image in the matrix; non-tag guards; release notes extraction |
 
 `node scripts/count-tests.ts` includes these and the ratchet floor stays a
 floor: nothing was deleted.
@@ -303,7 +300,7 @@ floor: nothing was deleted.
    `would write` line per mirrored file, no diff.
 2. `pnpm run release:changelog --version 2.0.0 --dry-run`: a section that
    groups by issue, with no merge commits.
-3. Actions → Release → Run workflow (`dry_run: true`): six multi-arch builds
+3. Actions → Release → Run workflow (`dry_run: true`): the image builds
    succeed, nothing appears in GHCR.
 4. On a scratch fork, push a `v2.0.0` tag: the release exists, its notes are
-   the changelog section, and `docker manifest inspect` shows both platforms.
+   the changelog section, and `docker manifest inspect` shows `linux/amd64`.

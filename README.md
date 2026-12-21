@@ -89,6 +89,9 @@ paths; local MCP servers live in the user-level config.
 
 ## Install and run
 
+**Supported platform: Linux x86-64 (`linux/amd64`).** The release images are
+published for that platform only; macOS and Windows are not target platforms.
+
 Local development (Node ≥ 24, pnpm ≥ 10):
 
 ```bash
