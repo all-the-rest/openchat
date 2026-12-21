@@ -4,14 +4,27 @@ import { ChevronDownIcon } from "../components/icons"
 import { useI18n, useT } from "../i18n/provider"
 import { relativeTime } from "../lib/format"
 import type { SessionGroup } from "./session-groups"
+import { SessionRowMenu } from "./SessionRowMenu"
 
 // One line per row (#209): the title truncates, the trailing slot keeps the
 // time (or the child's origin) muted and never wraps. 35px is the compact
 // `sidebar-row` density; coarse pointers keep the 44px touch target.
+// Only the active route takes the selected background; focus is its own ring
+// and an open row menu only tints its trigger (#208).
 const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-[35px] min-w-0 flex-1 items-center gap-2 rounded-row px-2 py-1.5 text-sm pointer-coarse:min-h-11 ${
-    isActive ? "bg-selected text-base-content" : "text-secondary hover:bg-hover"
+  `flex min-h-[35px] min-w-0 flex-1 items-center gap-2 rounded-row px-2 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring pointer-coarse:min-h-11 ${
+    isActive ? "bg-selected text-base-content" : "text-secondary hover:bg-hover focus-visible:bg-hover"
   }`
+
+/** Mutations a row menu runs; ids stay bound by the row that renders it. */
+export interface SessionRowActionProps {
+  onRename?: (sessionID: string, title: string) => Promise<boolean>
+  onSetPinned?: (sessionID: string, pinned: boolean) => Promise<boolean>
+  onArchive?: (sessionID: string) => Promise<boolean>
+  onDelete?: (sessionID: string) => Promise<boolean>
+  /** Sidebar live region; the row itself may unmount on success. */
+  onAnnounce?: (message: string) => void
+}
 
 /** One top-level sidebar row plus its expandable subagent children. */
 export function SessionGroupRow({
@@ -19,21 +32,39 @@ export function SessionGroupRow({
   expanded,
   onToggle,
   onNavigate,
+  onRename,
+  onSetPinned,
+  onArchive,
+  onDelete,
+  onAnnounce,
 }: {
   group: SessionGroup
   expanded: boolean
   onToggle: (sessionID: string) => void
   onNavigate?: () => void
-}) {
+} & SessionRowActionProps) {
   const t = useT()
   const { locale } = useI18n()
   const { session, children, orphan } = group
   const listID = `session-children-${session.id}`
   const title = session.title || t("session.untitled")
 
+  const menu = (target: SessionInfo) => (
+    <SessionRowMenu
+      session={target}
+      onAnnounce={onAnnounce}
+      actions={{
+        rename: onRename ? (next) => onRename(target.id, next) : undefined,
+        setPinned: onSetPinned ? (next) => onSetPinned(target.id, next) : undefined,
+        archive: onArchive ? () => onArchive(target.id) : undefined,
+        delete: onDelete ? () => onDelete(target.id) : undefined,
+      }}
+    />
+  )
+
   return (
     <li data-testid="session-group">
-      <div className="flex items-stretch gap-0.5">
+      <div className="group flex items-stretch gap-0.5">
         <NavLink
           to={`/c/${session.id}`}
           data-testid="session-item"
@@ -73,6 +104,7 @@ export function SessionGroupRow({
             />
           </button>
         ) : null}
+        {menu(session)}
       </div>
       {children.length > 0 ? (
         <ul
@@ -84,23 +116,26 @@ export function SessionGroupRow({
         >
           {children.map((child) => (
             <li key={child.id}>
-              <NavLink
-                to={`/c/${child.id}`}
-                data-testid="session-child"
-                data-session-id={child.id}
-                onClick={() => onNavigate?.()}
-                className={linkClass}
-              >
-                <span className="flex min-w-0 flex-1 items-center gap-1.5">
-                  <span className="badge badge-soft badge-xs shrink-0">
-                    {t("session.agentBadge")}
+              <div className="group flex items-stretch gap-0.5">
+                <NavLink
+                  to={`/c/${child.id}`}
+                  data-testid="session-child"
+                  data-session-id={child.id}
+                  onClick={() => onNavigate?.()}
+                  className={linkClass}
+                >
+                  <span className="flex min-w-0 flex-1 items-center gap-1.5">
+                    <span className="badge badge-soft badge-xs shrink-0">
+                      {t("session.agentBadge")}
+                    </span>
+                    <span className="truncate">{child.title || t("session.untitled")}</span>
                   </span>
-                  <span className="truncate">{child.title || t("session.untitled")}</span>
-                </span>
-                <span className="min-w-0 max-w-[50%] truncate text-xs text-muted">
-                  {`${t("session.childOf", { title })} · ${relativeTime(child.updated, locale)}`}
-                </span>
-              </NavLink>
+                  <span className="min-w-0 max-w-[50%] truncate text-xs text-muted">
+                    {`${t("session.childOf", { title })} · ${relativeTime(child.updated, locale)}`}
+                  </span>
+                </NavLink>
+                {menu(child)}
+              </div>
             </li>
           ))}
         </ul>

@@ -7,6 +7,9 @@ export const EXPANDED_SESSIONS_STORAGE_KEY = "openchat.sidebar.expanded"
 /** Per-browser collapsed state of the sidebar's Pinned section (MV-03). */
 export const PINNED_COLLAPSED_STORAGE_KEY = "openchat.sidebar.pinnedCollapsed"
 
+/** Per-browser collapsed state of the sidebar's Recent section (#208). */
+export const RECENT_COLLAPSED_STORAGE_KEY = "openchat.sidebar.recentCollapsed"
+
 export interface SessionGroup {
   /** The chat rendered at the top level; children hang below it. */
   session: SessionInfo
@@ -68,22 +71,38 @@ export function readExpandedSessions(): Set<string> {
   }
 }
 
-export function readPinnedCollapsed(): boolean {
+function readCollapsed(key: string): boolean {
   if (typeof window === "undefined") return false
   try {
-    return scopedStorage.getItem(PINNED_COLLAPSED_STORAGE_KEY) === "1"
+    return scopedStorage.getItem(key) === "1"
   } catch {
     return false
   }
 }
 
 /** Best effort: private browsing may refuse storage without failing the UI. */
-export function writePinnedCollapsed(collapsed: boolean): void {
+function writeCollapsed(key: string, collapsed: boolean): void {
   try {
-    scopedStorage.setItem(PINNED_COLLAPSED_STORAGE_KEY, collapsed ? "1" : "0")
+    scopedStorage.setItem(key, collapsed ? "1" : "0")
   } catch {
     // The in-memory collapse still applies to this tab.
   }
+}
+
+export function readPinnedCollapsed(): boolean {
+  return readCollapsed(PINNED_COLLAPSED_STORAGE_KEY)
+}
+
+export function writePinnedCollapsed(collapsed: boolean): void {
+  writeCollapsed(PINNED_COLLAPSED_STORAGE_KEY, collapsed)
+}
+
+export function readRecentCollapsed(): boolean {
+  return readCollapsed(RECENT_COLLAPSED_STORAGE_KEY)
+}
+
+export function writeRecentCollapsed(collapsed: boolean): void {
+  writeCollapsed(RECENT_COLLAPSED_STORAGE_KEY, collapsed)
 }
 
 /** Best effort: private browsing may refuse storage without failing the UI. */

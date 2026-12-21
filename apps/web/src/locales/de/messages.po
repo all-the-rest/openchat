@@ -1274,6 +1274,21 @@ msgstr "Chat-Aktionen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "session.rowMenu"
+msgstr "Chat-Aktionen für {title}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.archiveDone"
+msgstr "Chat archiviert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.deleteDone"
+msgstr "Chat gelöscht."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "chat.downloadDone"
 msgstr "Chat exportiert."
 
@@ -4946,6 +4961,11 @@ msgstr "Überlegung"
 #: src/i18n/messages/render.ts
 msgid "render.reasoningStreaming"
 msgstr "Überlegung läuft"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.recent"
+msgstr "Zuletzt verwendet"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/palette.ts

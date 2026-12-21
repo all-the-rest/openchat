@@ -1274,6 +1274,21 @@ msgstr "Chat actions"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "session.rowMenu"
+msgstr "Chat actions for {title}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.archiveDone"
+msgstr "Chat archived."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.deleteDone"
+msgstr "Chat deleted."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "chat.downloadDone"
 msgstr "Chat exported."
 
@@ -4946,6 +4961,11 @@ msgstr "Reasoning"
 #: src/i18n/messages/render.ts
 msgid "render.reasoningStreaming"
 msgstr "Reasoning in progress"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.recent"
+msgstr "Recent"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/palette.ts
