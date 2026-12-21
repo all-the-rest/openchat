@@ -14,6 +14,7 @@ import { registerSessionRoutes } from "./sessions"
 import { registerPromptRoute } from "./prompt-route"
 import { registerAppsRoutes } from "./apps"
 import { registerGoogleRoutes } from "./google"
+import { registerEmailRoutes } from "./email-routes"
 import { createGoogleServiceFromEnv } from "./google-service-client"
 import { registerMcpRoutes } from "./mcp-routes"
 import { registerPolicyRoutes } from "./policy-routes"
@@ -298,6 +299,10 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     config: deps.config,
     cache: appsCache,
     warn: deps.warn,
+  })
+  registerEmailRoutes(app, {
+    config: deps.config,
+    ownerPrincipal: deps.ownerPrincipal,
   })
   registerPolicyRoutes(app, {
     backend: deps.backend,

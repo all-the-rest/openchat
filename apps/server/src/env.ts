@@ -18,6 +18,8 @@ import {
 } from "./env-browser-auth"
 import { loadHansEnv, type HansEnv } from "./env-hans"
 import { loadCodeEnv } from "./env-code"
+import { loadEmailEnv } from "./env-email"
+import type { EmailEnv } from "./env-email"
 import { assertProductionCredentialStrength } from "./env-auth"
 import { loadVapidEnv } from "./env-vapid"
 import { readFallbackPaidTurns } from "./env-fallback"
@@ -33,7 +35,8 @@ export interface EnvConfig
     HansEnv,
     PetsEnv,
     AccountEnv,
-    AuthHeaderEnv {
+    AuthHeaderEnv,
+    EmailEnv {
   HOST: string
   PORT: number
   WORKSPACE_DIR: string
@@ -233,6 +236,7 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
   )
   const workspaceFiles = loadWorkspaceEnv(source, warn)
   const pets = loadPetsEnv(source, warn)
+  const email = loadEmailEnv(source, accounts.ACCOUNT_STORE_DIR)
 
   // Refusals name the variable only; a secret value must never reach a log.
   assertProductionCookiePolicy(
@@ -322,6 +326,7 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     FALLBACK_PAID_DAILY_TURNS: readFallbackPaidTurns(source, warn),
     FALLBACK_USAGE_DIR: read(source, "FALLBACK_USAGE_DIR") ?? join(workspaceDir, "chats", ".usage"),
     ...pets,
+    ...email,
     ...accounts,
     ...vapid,
   }

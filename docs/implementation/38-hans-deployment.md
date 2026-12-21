@@ -270,13 +270,16 @@ Compose refuses to interpolate a missing one:
 - `HANS_PASSWORD` — password of the dedicated Hans service user the BFF
   authenticates as (step 4 creates that user with the same value).
 - `ARTIFACT_MCP_TOKEN`, `MEMORY_MCP_TOKEN`, `DOCUMENTS_MCP_TOKEN`,
-  `GMAIL_MCP_TOKEN`, `CALENDAR_MCP_TOKEN` — bearer tokens Hans presents to
-  the sidecars and the Google MCP paths; generate with `openssl rand -hex 32`.
-  **Five separate token pairs:** each `*_MCP_TOKEN` is Hans → sidecar (Gmail
+  `GMAIL_MCP_TOKEN`, `CALENDAR_MCP_TOKEN`, `EMAIL_MCP_TOKEN` — bearer tokens
+  Hans presents to the sidecars, the Google MCP paths and the email sidecar;
+  generate with `openssl rand -hex 32`.
+  **Six separate token pairs:** each `*_MCP_TOKEN` is Hans → sidecar (Gmail
   and Calendar are two paths of one `google-service`, and must differ from
   each other), each `*_INTERNAL_TOKEN` is sidecar → BFF, and
   `DOCUMENTS_TOKEN` is BFF → the headless documents service. A value must
-  never be shared across those roles.
+  never be shared across those roles. The email sidecar additionally needs
+  `EMAIL_SECRET_KEY` (32 bytes, base64, BFF only) for its mailbox store, see
+  `docs/implementation/65-email.md`.
 - `HANS_MCP_PRINCIPAL_SECRET` — HMAC secret for the per-call MCP principal
   (#97, `openssl rand -hex 32`, distinct from every token). Hans signs each
   `tools/call` with it, the three OpenChat sidecars verify it, and the BFF
@@ -439,7 +442,7 @@ Edit `<MP>/hans.json` (keep mode 0600; Hans refuses a readable config):
   During the rollback window to Hans 0.13, do not disable Hans users through
   Hans' new v0.14 admin API: v0.13 does not enforce the `disabled` field.
 
-Then seed the MCP entries (dry run first). Export **only** the five MCP
+Then seed the MCP entries (dry run first). Export **only** the six MCP
 token variables and the principal secret out of `.env` — never source the
 whole file into your shell (it would leave every stack secret in that shell's
 environment):
@@ -451,14 +454,15 @@ export MEMORY_MCP_TOKEN=$(sed -n 's/^MEMORY_MCP_TOKEN=//p' .env)
 export DOCUMENTS_MCP_TOKEN=$(sed -n 's/^DOCUMENTS_MCP_TOKEN=//p' .env)
 export GMAIL_MCP_TOKEN=$(sed -n 's/^GMAIL_MCP_TOKEN=//p' .env)
 export CALENDAR_MCP_TOKEN=$(sed -n 's/^CALENDAR_MCP_TOKEN=//p' .env)
+export EMAIL_MCP_TOKEN=$(sed -n 's/^EMAIL_MCP_TOKEN=//p' .env)
 export HANS_MCP_PRINCIPAL_SECRET=$(sed -n 's/^HANS_MCP_PRINCIPAL_SECRET=//p' .env)
 python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json
 python3 deploy/hans/seed-hans-mcp.py --config <MP>/hans.json --check
-unset ARTIFACT_MCP_TOKEN MEMORY_MCP_TOKEN DOCUMENTS_MCP_TOKEN GMAIL_MCP_TOKEN CALENDAR_MCP_TOKEN HANS_MCP_PRINCIPAL_SECRET
+unset ARTIFACT_MCP_TOKEN MEMORY_MCP_TOKEN DOCUMENTS_MCP_TOKEN GMAIL_MCP_TOKEN CALENDAR_MCP_TOKEN EMAIL_MCP_TOKEN HANS_MCP_PRINCIPAL_SECRET
 ```
 
 The `--check` run is the post-seed verification step: read-only, it compares
-the exported `.env` tokens and the seed expectations (all five `url` servers
+the exported `.env` tokens and the seed expectations (all six `url` servers
 with matching bearer `auth`, a matching `principalSecret` on the three
 BFF-side sidecars, `general`/`build` allowlists with `plan` clean, the
 `openchat` role's grants, **no** `sandbox.sharedFolders`,
@@ -537,6 +541,11 @@ Hans, re-run the seeder once, then run `--check` again. The two Google rows
 only connect while the stack runs with `--profile google` (the
 `google-service` lives in that profile); without it Hans shows them as
 unreachable, which is expected, not drift.
+
+**Upgrade from a pre-#161 stack:** add `EMAIL_MCP_TOKEN` and
+`EMAIL_SECRET_KEY` to `.env` (hex and base64 respectively), re-seed as above
+and start the `email` profile; the `openchat-email` row is unreachable until
+then. `docs/implementation/65-email.md` is the email runbook.
 
 **Workspace decision (owner, 2026-12-17): per-user, no shared folders.** Hans'
 per-user workspace lives under `/data/sandboxes/<user>/workspace`. The agent
@@ -864,7 +873,7 @@ docker compose --profile opencode -f compose.yaml up -d
 | Compose: `service "bff" depends on undefined service "hans"` | `--profile hans` missing (deliberate fail-closed). |
 | Chat/turns fail, BFF logs warn `Hans will answer 401` | `HANS_PASSWORD` ≠ the service user's password, or `HANS_USERNAME` mismatch. Re-check the `users[]` hash (step 4) and `.env`. |
 | `hans` container exits on boot | `docker compose --profile hans -f compose.yaml -f compose.hans.yaml logs hans` (throwaway exported, see step 3): config mode ≠ 0600, missing config without `HANS_ADMIN_PASSWORD`, service user naming the undefined `openchat` role (run the seed), or Landlock probe failure (step 3 — fix the host, do not downgrade the runtime). |
-| `GET /api/mcp/servers` shows a sidecar disconnected/`needs_auth` | Sidecar unhealthy, or bearer mismatch: `ARTIFACT_MCP_TOKEN`/`MEMORY_MCP_TOKEN`/`DOCUMENTS_MCP_TOKEN`/`GMAIL_MCP_TOKEN`/`CALENDAR_MCP_TOKEN` in `.env` vs the `auth` values the seed wrote into `hans.json` (re-run the seed with the current `.env`). |
+| `GET /api/mcp/servers` shows a sidecar disconnected/`needs_auth` | Sidecar unhealthy, or bearer mismatch: `ARTIFACT_MCP_TOKEN`/`MEMORY_MCP_TOKEN`/`DOCUMENTS_MCP_TOKEN`/`GMAIL_MCP_TOKEN`/`CALENDAR_MCP_TOKEN`/`EMAIL_MCP_TOKEN` in `.env` vs the `auth` values the seed wrote into `hans.json` (re-run the seed with the current `.env`). |
 | Agent has no artifact/memory/documents tools | Server not allowlisted for the session's agent (`plan` never gets MCP), tools pending-review after a change (admin approves in the Hans inventory/`…/tools/:tool/approve`), or the account's Hans role lacks the `mcp:openchat-*` permissions: only Hans' built-in `admin` role (OpenChat super-admins) may call them until sidecar permissions are reopened for regular users (owner policy, #94/#99), and the seed removes any such grant from the `openchat` role. |
 | Artifact write answers 401/403 from the BFF | 401: sidecar's `ARTIFACT_INTERNAL_TOKEN` ≠ BFF's. 403 `principal_invalid`: the sidecar's `HANS_MCP_PRINCIPAL_SECRET`/`HANS_MCP_SERVER_NAME` ≠ what Hans signs with (`principalSecret` in `hans.json`) or clocks differ by more than 60 s; 403 `principal_unknown`: the user has no enabled BFF account; 403 `principal_mismatch`: the call names another user's session. Memory twin: `MEMORY_INTERNAL_TOKEN`. Documents twin: `DOCUMENTS_INTERNAL_TOKEN`; its service-side credential is `DOCUMENTS_TOKEN` and is never in the sidecar. |
 | MCP tool answers JSON-RPC `-32001 unauthorized principal` | Hans sent no assertion (server has no `principalSecret`; re-run the seed with `HANS_MCP_PRINCIPAL_SECRET` exported) or the sidecar's secret/server name differs from the seeded value. Never a bare-header fallback: fix the shared secret, do not bypass the check. |

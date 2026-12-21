@@ -145,8 +145,8 @@ describe("env bootstrap", { timeout: 60_000 }, () => {
     expect(text).toMatch(/^OPENCHAT_PASSWORD=.{16,}$/m)
     expect(text).toMatch(/^OPENCHAT_PASSWORD_HASH=$/m)
     expect(text).not.toContain(DIGEST)
-    // Four BFF/service tokens, five MCP bearer tokens and the Hans admin key.
-    for (const key of ["ARTIFACT_INTERNAL_TOKEN", "MEMORY_INTERNAL_TOKEN", "DOCUMENTS_TOKEN", "DOCUMENTS_INTERNAL_TOKEN", "ARTIFACT_MCP_TOKEN", "MEMORY_MCP_TOKEN", "DOCUMENTS_MCP_TOKEN", "GMAIL_MCP_TOKEN", "CALENDAR_MCP_TOKEN"]) {
+    // Four BFF/service tokens, six MCP bearer tokens and the Hans admin key.
+    for (const key of ["ARTIFACT_INTERNAL_TOKEN", "MEMORY_INTERNAL_TOKEN", "DOCUMENTS_TOKEN", "DOCUMENTS_INTERNAL_TOKEN", "ARTIFACT_MCP_TOKEN", "MEMORY_MCP_TOKEN", "DOCUMENTS_MCP_TOKEN", "GMAIL_MCP_TOKEN", "CALENDAR_MCP_TOKEN", "EMAIL_MCP_TOKEN"]) {
       expect(text).toMatch(new RegExp(`^${key}=[0-9a-f]{64}$`, "m"))
     }
     expect(text).toMatch(/^HANS_ADMIN_PASSWORD=[0-9a-f]{32}$/m) // openssl rand -hex 16

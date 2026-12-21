@@ -334,7 +334,7 @@ owner action; `env-bootstrap.sh` deliberately refuses to overwrite the file.
 | `DOCUMENTS_TOKEN` | documents service, bff | document jobs fail until both sides carry the new value |
 | `DOCUMENTS_INTERNAL_TOKEN` | bff, documents-tool sidecar | the documents tool fails with `401` until both sides carry the new value |
 | `MEMORY_INTERNAL_TOKEN` | bff, memory-tool sidecar | the agent's memory tool fails with `401` until both sides carry the new value |
-| `ARTIFACT_MCP_TOKEN` / `MEMORY_MCP_TOKEN` / `DOCUMENTS_MCP_TOKEN` / `GMAIL_MCP_TOKEN` / `CALENDAR_MCP_TOKEN` | Hans (`hans.json`), the three MCP sidecars and the Google service's two MCP paths | rotate in `.env`, then re-seed `hans.json` and pass `--check` with Hans stopped |
+| `ARTIFACT_MCP_TOKEN` / `MEMORY_MCP_TOKEN` / `DOCUMENTS_MCP_TOKEN` / `GMAIL_MCP_TOKEN` / `CALENDAR_MCP_TOKEN` / `EMAIL_MCP_TOKEN` | Hans (`hans.json`), the MCP sidecars, the Google service's two MCP paths and the email sidecar | rotate in `.env`, then re-seed `hans.json` and pass `--check` with Hans stopped |
 | `HANS_PASSWORD` | bff, Hans service user | Basic credential used by the BFF; update the `users[]` hash in `hans.json` too |
 | `HANS_ADMIN_PASSWORD` | Hans `admin` account | first boot only; already cleared from `.env` after step 3 of the runbook |
 | `OPENCHAT_PASSWORD` / `OPENCHAT_PASSWORD_HASH` | bff | bootstrap credential only: seeds the first super-admin on a fresh store, never rewrites an existing account; exactly one shape must be set; the Hans path generates a plaintext password |

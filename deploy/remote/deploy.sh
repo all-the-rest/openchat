@@ -338,7 +338,9 @@ MEMORY_MCP_TOKEN=\$(sed -n 's/^MEMORY_MCP_TOKEN=//p' $(shquote "$envfile")) \
 DOCUMENTS_MCP_TOKEN=\$(sed -n 's/^DOCUMENTS_MCP_TOKEN=//p' $(shquote "$envfile")) \
 GMAIL_MCP_TOKEN=\$(sed -n 's/^GMAIL_MCP_TOKEN=//p' $(shquote "$envfile")) \
 CALENDAR_MCP_TOKEN=\$(sed -n 's/^CALENDAR_MCP_TOKEN=//p' $(shquote "$envfile")) \
+EMAIL_MCP_TOKEN=\$(sed -n 's/^EMAIL_MCP_TOKEN=//p' $(shquote "$envfile")) \
 GOOGLE_MCP_PORT=\$(sed -n 's/^GOOGLE_MCP_PORT=//p' $(shquote "$envfile")) \
+EMAIL_MCP_PORT=\$(sed -n 's/^EMAIL_MCP_PORT=//p' $(shquote "$envfile")) \
 HANS_SSO_TRUSTED_PROXY=\$(sed -n 's/^HANS_SSO_TRUSTED_PROXY=//p' $(shquote "$envfile")) \
 HANS_BFF_IP=\$(sed -n 's/^HANS_BFF_IP=//p' $(shquote "$envfile")) \
 HANS_ALLOW_NETWORK=\$(sed -n 's/^HANS_ALLOW_NETWORK=//p' $(shquote "$envfile")) \

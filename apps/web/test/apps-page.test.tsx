@@ -67,6 +67,8 @@ beforeEach(() => {
     if (url === "/api/auth/google/status" && method === "GET") {
       return error(501, "unsupported")
     }
+    // #161: the email card hides when the deployment has no email surface.
+    if (url === "/api/email" && method === "GET") return error(404, "not_found")
     if (url === "/api/apps" && method === "GET") {
       reads += 1
       return appsRead ? appsRead() : json(fixture)

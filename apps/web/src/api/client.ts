@@ -2,6 +2,7 @@ import { companionEndpoints } from "./companions"
 import { accountEndpoints } from "./accounts"
 import { authEndpoints } from "./auth"
 import { googleEndpoints } from "./google"
+import { emailEndpoints } from "./email"
 import { mcpAppEndpoints } from "./mcpApps"
 import { policyEndpoints } from "./policy"
 import { providerEndpoints } from "./providers"
@@ -68,6 +69,7 @@ export const api = {
   ...authEndpoints(request),
   ...companionEndpoints(request),
   ...googleEndpoints(request),
+  ...emailEndpoints(request),
   ...providerEndpoints(request),
   ...worktreeEndpoints(request),
   ...mcpAppEndpoints(request),

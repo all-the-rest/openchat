@@ -15,7 +15,7 @@ import { SERVICES, service } from "./hans-compose-fixtures"
 const SIDECARS = [...SERVICES]
   .filter(
     ([name, block]) =>
-      name !== "hans" && /^ {4}profiles:\n {6}- (hans|google)$/m.test(block),
+      name !== "hans" && /^ {4}profiles:\n {6}- (hans|google|email)$/m.test(block),
   )
   .map(([name]) => name)
   .sort()
@@ -33,12 +33,14 @@ function networksOf(name: string): string[] {
 
 /**
  * Exact network reach per reviewed sidecar: the MCP tools talk only to Hans on
- * `sidecars`, the STT service only on `sttnet`, and the Google service only on
- * `googlenet` (Hans) plus `google-egress` (Google itself).
+ * `sidecars`, the STT service only on `sttnet`, the Google service only on
+ * `googlenet` (Hans) plus `google-egress` (Google itself), and the email sidecar
+ * on `sidecars` (Hans) plus `email-egress` (IMAP/SMTP).
  */
 const EXPECTED_NETWORKS: Record<string, string[]> = {
   "artifact-tool": ["sidecars"],
   "documents-tool": ["sidecars"],
+  "email-mcp": ["email-egress", "sidecars"],
   "google-service": ["google-egress", "googlenet"],
   "memory-tool": ["sidecars"],
   stt: ["sttnet"],
@@ -51,6 +53,7 @@ describe("sidecar hardening baseline (issue #97)", () => {
     expect(SIDECARS).toEqual([
       "artifact-tool",
       "documents-tool",
+      "email-mcp",
       "google-service",
       "memory-tool",
       "stt",

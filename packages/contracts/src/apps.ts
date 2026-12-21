@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { EMAIL_SIDECAR_NAMES } from "./email"
 
 /**
  * App surface: MCP servers and skills of the workspace, plus the availability
@@ -174,7 +175,8 @@ export const createMcpServerRequestSchema = z.object({
     .refine((value) => !value.includes("__"), {
       message: "name must not contain '__'",
     })
-    .refine((value) => !GOOGLE_SIDECAR_NAMES.has(value), { message: "name is reserved for a host Google sidecar" }),
+    .refine((value) => !GOOGLE_SIDECAR_NAMES.has(value), { message: "name is reserved for a host Google sidecar" })
+    .refine((value) => !EMAIL_SIDECAR_NAMES.has(value), { message: "name is reserved for a host email sidecar" }),
   description: z.string().max(512).optional(),
   transport: z.literal("url"),
   url: z

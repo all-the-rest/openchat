@@ -303,6 +303,11 @@ msgid "invites.acceptTitle"
 msgstr "Accept invitation"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.accessToken"
+msgstr "Access token"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/invites.ts
 msgid "invites.unavailable"
 msgstr "Account setup is temporarily unavailable. Please try again later."
@@ -401,6 +406,11 @@ msgstr "Add {name} to favorites"
 #: src/i18n/messages/chat.ts
 msgid "composer.addFiles"
 msgstr "Add files"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.addAccount"
+msgstr "Add mailbox"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -563,6 +573,11 @@ msgid "approvals.allowOnceFor"
 msgstr "Allow once, {tool}, in {session}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.allowDelete"
+msgstr "Allow permanent deletion of messages"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
 msgid "approvals.announcedAllowedAlways"
 msgstr "Allowed always: {tool} in {session}."
@@ -573,6 +588,11 @@ msgid "approvals.announcedAllowedOnce"
 msgstr "Allowed once: {tool} in {session}."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.allow"
+msgstr "Allowed recipients"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.modelStatusAlpha"
 msgstr "Alpha"
@@ -581,6 +601,11 @@ msgstr "Alpha"
 #: src/i18n/messages/memory.ts
 msgid "memory.prune.reason.alreadyDeleted"
 msgstr "Already deleted"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.allowSelf"
+msgstr "Also allow each mailbox's own address"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/notifications.ts
@@ -656,6 +681,11 @@ msgstr "Appearance"
 #: src/i18n/messages/memory.ts
 msgid "memory.prune.apply"
 msgstr "Apply prune…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.applyToDrafts"
+msgstr "Apply the policy to drafts too"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -988,6 +1018,11 @@ msgid "apps.toolMode.block"
 msgstr "Block"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.deny"
+msgstr "Blocked recipients"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "document.emailBody"
 msgstr "Body (HTML)"
@@ -1046,6 +1081,11 @@ msgstr "Call Companion"
 #: src/i18n/messages/companion.ts
 msgid "companion.header.callUnavailable"
 msgstr "Calling is not available yet: the host offers no call backend."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.cancel"
+msgstr "Cancel"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/accounts.ts
@@ -1409,6 +1449,16 @@ msgstr "Clear filters"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
+msgid "apps.email.form.clientId"
+msgstr "Client ID"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.clientSecret"
+msgstr "Client secret"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
 msgid "apps.toolRun.close"
 msgstr "Close"
 
@@ -1743,6 +1793,16 @@ msgid "firstRun.methodLabel"
 msgstr "Connection method"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.testFailed"
+msgstr "Connection test failed ({code})."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.testOk"
+msgstr "Connection test succeeded."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.navConnectors"
 msgstr "Connectors"
@@ -1988,6 +2048,16 @@ msgid "worktrees.create.creating"
 msgstr "Creating…"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.missingSecret"
+msgstr "Credential missing"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.secretNote"
+msgstr "Credentials are stored encrypted and are never shown again."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.savedCron"
 msgstr "Cron {text}"
@@ -2123,6 +2193,11 @@ msgid "tasks.activity.parent"
 msgstr "Delegated from {title}."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.deleteAccount"
+msgstr "Delete"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.deleteConfirm"
 msgstr "Delete"
@@ -2218,6 +2293,11 @@ msgid "files.deleteConfirm"
 msgstr "Delete file"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.confirm"
+msgstr "Delete now"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.deleteQuestion"
 msgstr "Delete this chat? This cannot be undone."
@@ -2296,6 +2376,11 @@ msgstr "Denied: {tool} in {session}. Nothing was executed."
 #: src/i18n/messages/chat.ts
 msgid "chat.permissionDeny"
 msgstr "Deny"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.policyHelp"
+msgstr "Deny by default: the agent can only send to addresses matching an allow rule. One rule per line: an address, @domain or /regex/."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
@@ -2568,6 +2653,11 @@ msgid "artifacts.downloading"
 msgstr "Downloading…"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.draftsFolder"
+msgstr "Drafts folder"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.duration"
 msgstr "Duration (for example, 30 minutes)"
@@ -2581,6 +2671,11 @@ msgstr "Duration: {duration}"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.runs.duration"
 msgstr "Duration: {duration}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.editAccount"
+msgstr "Edit"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -2608,6 +2703,11 @@ msgid "memory.action.editFact"
 msgstr "Edit fact {id}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.editTitle"
+msgstr "Edit mailbox"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.editMessage"
 msgstr "Edit message"
@@ -2628,6 +2728,11 @@ msgid "dictation.elapsed"
 msgstr "Elapsed {duration}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.title"
+msgstr "Email"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "auth.emailLabel"
 msgstr "Email"
@@ -2638,6 +2743,11 @@ msgid "invites.emailLabel"
 msgstr "Email"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.address"
+msgstr "Email address"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "document.emailPreviewTitle"
 msgstr "Email preview"
@@ -2646,6 +2756,16 @@ msgstr "Email preview"
 #: src/i18n/messages/artifacts.ts
 msgid "document.emailPreviewTabs"
 msgstr "Email preview and source"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.loadFailed"
+msgstr "Email settings could not be loaded."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.saved"
+msgstr "Email settings saved."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/code.ts
@@ -3243,6 +3363,21 @@ msgid "images.description"
 msgstr "Images your agent has written. Open one to view it in the viewer."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.imapPort"
+msgstr "IMAP port"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.imapHost"
+msgstr "IMAP server"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.imapSecure"
+msgstr "IMAP uses TLS"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
 msgid "pets.creation.import"
 msgstr "Import generated sheet"
@@ -3366,6 +3501,11 @@ msgstr "Last run: {when}"
 #: src/i18n/messages/pwa.ts
 msgid "update.dismiss"
 msgstr "Later"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.passwordKeep"
+msgstr "Leave empty to keep the stored credential."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
@@ -3546,6 +3686,21 @@ msgstr "Loading…"
 #: src/i18n/messages/shell.ts
 msgid "app.loading"
 msgstr "Loading…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.username"
+msgstr "Login name (defaults to the address)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.deleted"
+msgstr "Mailbox deleted."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.description"
+msgstr "Mailboxes the agent may read and send from, and who it may send to."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
@@ -3729,6 +3884,11 @@ msgstr "Motion"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
+msgid "apps.email.form.label"
+msgstr "Name"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
 msgid "apps.add.name"
 msgstr "Name"
 
@@ -3796,6 +3956,11 @@ msgstr "New Companion"
 #: src/i18n/messages/companion.ts
 msgid "companion.create.title"
 msgstr "New Companion"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.createTitle"
+msgstr "New mailbox"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -3906,6 +4071,11 @@ msgstr "No library items yet"
 #: src/i18n/messages/memory.ts
 msgid "memory.filter.noMatches"
 msgstr "No loaded facts match these filters."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.noAccounts"
+msgstr "No mailbox configured yet."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -4113,6 +4283,11 @@ msgid "notifications.error"
 msgstr "Notifications could not be updated. Nothing was changed."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.authOauth"
+msgstr "OAuth2"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.trust.observed"
 msgstr "Observed"
@@ -4168,6 +4343,11 @@ msgid "settings.fallbackInvalidEntry"
 msgstr "One chain entry is invalid or duplicated."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.listsHelp"
+msgstr "One list per line as name: address, address. The agent can address a list as @name."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
 msgid "search.description"
 msgstr "One query across chats, workspace, web and apps."
@@ -4183,6 +4363,11 @@ msgid "approvals.truncated"
 msgstr "Only the {count} most recently updated chats were checked. Older chats may still have waiting requests."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.inactive"
+msgstr "Only the deployment owner's mailboxes feed the running email sidecar. These settings are saved for you alone but are not active yet."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "document.revisionSavedOnly"
 msgstr "Only the saved version is referenced - unsaved edits stay in the editor."
@@ -4191,6 +4376,11 @@ msgstr "Only the saved version is referenced - unsaved edits stay in the editor.
 #: src/i18n/messages/settings.ts
 msgid "settings.ruleModeExplicitOnly"
 msgstr "Only when told (explicit-only)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.allowDeleteHelp"
+msgstr "Only works when the mail server supports it; deleting always asks first."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -4456,6 +4646,16 @@ msgstr "Password"
 #: src/i18n/messages/invites.ts
 msgid "invites.passwordLabel"
 msgstr "Password"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.authPassword"
+msgstr "Password or app password"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.password"
+msgstr "Password or app password"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -4844,6 +5044,11 @@ msgstr "Recent chats"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
+msgid "apps.email.lists"
+msgstr "Recipient lists"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
 msgid "apps.reconnect"
 msgstr "Reconnect"
 
@@ -4901,6 +5106,11 @@ msgstr "Reduced motion is off: transitions run at full length."
 #: src/i18n/messages/settings.ts
 msgid "settings.motionReducedOn"
 msgstr "Reduced motion is on: transitions are shortened across the app."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.refreshToken"
+msgstr "Refresh token"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -5106,6 +5316,11 @@ msgstr "Resume {title}"
 #: src/i18n/messages/chat.ts
 msgid "chat.resume"
 msgstr "Resume chat"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.retry"
+msgstr "Retry"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/accounts.ts
@@ -5353,6 +5568,16 @@ msgid "settings.instructionsSave"
 msgstr "Save instructions"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.save"
+msgstr "Save mailbox"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.savePolicy"
+msgstr "Save policy"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.ruleSave"
 msgstr "Save rule"
@@ -5381,6 +5606,11 @@ msgstr "Saved, but the list couldn't be refreshed."
 #: src/i18n/messages/settings.ts
 msgid "settings.instructionsSaved"
 msgstr "Saved."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.saving"
+msgstr "Saving…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -5421,6 +5651,11 @@ msgstr "schedules"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.schedules"
 msgstr "Schedules"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.scope"
+msgstr "Scope"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -5523,6 +5758,21 @@ msgid "tasks.activity.redirectSend"
 msgstr "Send follow-up to {title}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.policy"
+msgstr "Sender policy"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.policyTitle"
+msgstr "Sender policy"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.policySaved"
+msgstr "Sender policy saved."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
 msgid "offline.composerHint"
 msgstr "Sending is unavailable while offline. Reconnect to start a new prompt."
@@ -5541,6 +5791,11 @@ msgstr "Sending…"
 #: src/i18n/messages/apps.ts
 msgid "apps.add.testBody"
 msgstr "Sends a read-only probe to the server. The server row stays even if the test fails."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.sentFolder"
+msgstr "Sent folder"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -5748,6 +6003,11 @@ msgid "auth.loginFailed"
 msgstr "Sign-in failed. Try again."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.authKind"
+msgstr "Sign-in method"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "auth.headerTitle"
 msgstr "Sign-in required"
@@ -5791,6 +6051,21 @@ msgstr "Skip setup"
 #: src/i18n/messages/shell.ts
 msgid "nav.skipToContent"
 msgstr "Skip to content"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.smtpPort"
+msgstr "SMTP port"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.smtpHost"
+msgstr "SMTP server"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.smtpSecure"
+msgstr "SMTP uses TLS"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -6169,6 +6444,11 @@ msgstr "Test {server}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
+msgid "apps.email.test"
+msgstr "Test connection"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
 msgid "apps.add.testSubmit"
 msgstr "Test server"
 
@@ -6181,6 +6461,11 @@ msgstr "Test the connection"
 #: src/i18n/messages/apps.ts
 msgid "apps.add.testUnsupported"
 msgstr "Testing is not available on this host."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.testing"
+msgstr "Testing…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -6498,6 +6783,11 @@ msgid "artifacts.downloadFailed"
 msgstr "The download failed. Try again."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.errorUnavailable"
+msgstr "The email configuration is unavailable right now."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.dataExportFailed"
 msgstr "The export could not be created."
@@ -6641,6 +6931,16 @@ msgstr "The list below shows the newest loaded facts; older facts may not be loa
 #: src/i18n/messages/dictation.ts
 msgid "dictation.error.modelUnavailable"
 msgstr "The local speech model is unavailable. Try again or use the server path."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.errorLimit"
+msgstr "The mailbox limit is reached or the name is taken."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.errorInvalid"
+msgstr "The mailbox settings were rejected. Check the host, port and credential."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -6876,6 +7176,11 @@ msgstr "The sprite sheet is not a supported pet atlas (1536×2288 or 1536×1872,
 #: src/i18n/messages/pets.ts
 msgid "pets.upload.tooLarge"
 msgstr "The sprite sheet is too large (max. 8 MiB)."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.confirmDeleteBody"
+msgstr "The stored credential is deleted too and the agent loses access immediately."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -7291,6 +7596,11 @@ msgstr "Toggle line wrapping"
 #: src/i18n/messages/apps.ts
 msgid "apps.add.authValue"
 msgstr "Token or header value"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.form.tokenUrl"
+msgstr "Token URL (https)"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts

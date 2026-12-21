@@ -1,0 +1,28 @@
+# syntax=docker/dockerfile:1.7
+#
+# Email MCP sidecar (issue #161): the pinned upstream
+# `@all-the.rest/email-mcp` served over Streamable HTTP for Hans.
+#
+# The image adds only a small supervisor (deploy/email-mcp/entrypoint.mjs):
+# the BFF renders this sidecar's config from the owner's encrypted mailbox
+# store into the shared `email-data` volume, and the supervisor injects the
+# credential env vars the config names and restarts the MCP server whenever
+# that config changes. The upstream package holds no OpenChat code and reads
+# no secret from the config file itself.
+#
+# Build from the repository root:
+#   docker build -f deploy/Dockerfile.email-mcp -t openchat-email-mcp .
+#
+# EMAIL_MCP_VERSION is the reviewed upstream pin (issue #175 records the API
+# changes); compose passes the same default. Bump it deliberately and re-read
+# the upstream README's config reference before doing so.
+
+ARG NODE_IMAGE=node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
+ARG EMAIL_MCP_VERSION=0.4.0
+
+FROM ${NODE_IMAGE}
+ARG EMAIL_MCP_VERSION
+RUN npm install --global "@all-the.rest/email-mcp@${EMAIL_MCP_VERSION}"
+COPY deploy/email-mcp/entrypoint.mjs /usr/local/bin/openchat-email-entrypoint.mjs
+EXPOSE 8807
+ENTRYPOINT ["node", "/usr/local/bin/openchat-email-entrypoint.mjs"]

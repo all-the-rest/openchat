@@ -232,6 +232,7 @@ describe("deploy script", { timeout: 60_000 }, () => {
       "DOCUMENTS_MCP_TOKEN",
       "GMAIL_MCP_TOKEN",
       "CALENDAR_MCP_TOKEN",
+      "EMAIL_MCP_TOKEN",
     ]) {
       expect(DEPLOY).toContain(`${key}=\\$(sed -n 's/^${key}=//p'`)
     }

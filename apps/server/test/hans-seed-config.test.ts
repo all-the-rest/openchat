@@ -10,6 +10,7 @@ import {
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
+import { ARTIFACT_TOKEN, DOCUMENTS_TOKEN, GRANTS, MEMORY_TOKEN, NAMES, SERVERS, TOKENS } from "./hans-seed-fixtures"
 
 /**
  * The Hans MCP seed (issues #65/#66): pins the `hans.json` shape the sidecars
@@ -22,28 +23,6 @@ import { afterEach, describe, expect, it } from "vitest"
  */
 const ROOT = resolve(import.meta.dirname, "..", "..", "..")
 const SEED = join(ROOT, "deploy", "hans", "seed-hans-mcp.py")
-const ARTIFACT_TOKEN = "artifact-token-0123456789abcdef0123456789ab"
-const MEMORY_TOKEN = "memory-token-fedcba9876543210fedcba98765432"
-const DOCUMENTS_TOKEN = "documents-token-89abcdef0123456789abcdef01"
-const GMAIL_TOKEN = "gmail-token-0123456789abcdef0123456789abcd"
-const CALENDAR_TOKEN = "calendar-token-0123456789abcdef01234567"
-const TOKENS = {
-  ARTIFACT_MCP_TOKEN: ARTIFACT_TOKEN,
-  MEMORY_MCP_TOKEN: MEMORY_TOKEN,
-  DOCUMENTS_MCP_TOKEN: DOCUMENTS_TOKEN,
-  GMAIL_MCP_TOKEN: GMAIL_TOKEN,
-  CALENDAR_MCP_TOKEN: CALENDAR_TOKEN,
-}
-
-const SERVERS = [
-  ["openchat-artifacts", "http://artifact-tool:8801/mcp", "mcp:openchat-artifacts", ARTIFACT_TOKEN],
-  ["openchat-memory", "http://memory-tool:8802/mcp", "mcp:openchat-memory", MEMORY_TOKEN],
-  ["openchat-documents", "http://documents-tool:8803/mcp", "mcp:openchat-documents", DOCUMENTS_TOKEN],
-  ["openchat-gmail", "http://google-service:8806/gmail/mcp", "mcp:openchat-gmail", GMAIL_TOKEN],
-  ["openchat-calendar", "http://google-service:8806/calendar/mcp", "mcp:openchat-calendar", CALENDAR_TOKEN],
-] as const
-const NAMES = SERVERS.map(([name]) => name)
-const GRANTS = SERVERS.map(([, , permission]) => permission as string)
 
 const pythonAvailable =
   spawnSync("python3", ["--version"], { encoding: "utf8" }).status === 0
@@ -187,7 +166,7 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
     expect(seed(["--config", file]).status).toBe(0)
     const config = JSON.parse(readFileSync(file, "utf8")) as SeededConfig
 
-    // Exactly the five url-only HTTP entries: no command/args/env anywhere.
+    // Exactly the six url-only HTTP entries: no command/args/env anywhere.
     expect(config.mcp.servers.map((server) => server.name).sort()).toEqual([...NAMES].sort())
     for (const server of config.mcp.servers) {
       expect(server).not.toHaveProperty("command")
@@ -300,6 +279,7 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
       ["openchat-documents", "DOCUMENTS_MCP_TOKEN"],
       ["openchat-gmail", "GMAIL_MCP_TOKEN"],
       ["openchat-calendar", "CALENDAR_MCP_TOKEN"],
+      ["openchat-email", "EMAIL_MCP_TOKEN"],
     ] as const) {
       const drifted = JSON.parse(good) as SeededConfig
       const server = drifted.mcp.servers.find((s) => s.name === name)!
@@ -389,7 +369,7 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed config", { timeout: 60_000 }, (
     restore()
 
     // Environment token missing entirely (one case per bearer).
-    for (const key of ["ARTIFACT_MCP_TOKEN", "DOCUMENTS_MCP_TOKEN", "GMAIL_MCP_TOKEN", "CALENDAR_MCP_TOKEN"]) {
+    for (const key of ["ARTIFACT_MCP_TOKEN", "DOCUMENTS_MCP_TOKEN", "GMAIL_MCP_TOKEN", "CALENDAR_MCP_TOKEN", "EMAIL_MCP_TOKEN"]) {
       const envResult = driftCheck({ [key]: "" })
       expect(envResult.status, key).not.toBe(0)
       expect(envResult.stderr).toContain(`${key} is not set`)

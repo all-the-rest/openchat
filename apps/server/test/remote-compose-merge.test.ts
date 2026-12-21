@@ -95,6 +95,8 @@ const ACTIVE = [
 const PARKED = ["code-host", "dind", "opencode", "toolbox"]
 /** Optional Google service: rendered but started only with `--profile google` (#106). */
 const GOOGLE_OPTIONAL = ["google-service"]
+/** Optional email sidecar: rendered but started only with `--profile email` (#161). */
+const EMAIL_OPTIONAL = ["email-mcp"]
 
 /** Targets whose active storage must come from a loopback ext4 image. */
 const DISK_TARGETS = ["/artifacts", "/workspace", "/workspace/.memory", "/data"]
@@ -106,13 +108,15 @@ const UPSTREAM = new Set(["dind", "disks-ready", "opencode"])
 
 describe("merged three-file Hans render", () => {
   it("renders the expected active set and parks the predecessor services", () => {
-    expect(Object.keys(SERVICES).sort()).toEqual([...ACTIVE, ...PARKED, ...GOOGLE_OPTIONAL].sort())
+    expect(Object.keys(SERVICES).sort()).toEqual([...ACTIVE, ...PARKED, ...GOOGLE_OPTIONAL, ...EMAIL_OPTIONAL].sort())
     // No parked service carries the `hans` profile, so `up` never starts them.
     for (const name of PARKED) {
       expect(SERVICES[name]?.profiles, `${name} must stay parked`).not.toContain("hans")
     }
     // The Google service needs real credentials, so `hans` alone never starts it.
     expect(SERVICES["google-service"]?.profiles).toEqual(["google"])
+    // Same for the email sidecar: it needs a mailbox store and a bearer.
+    expect(SERVICES["email-mcp"]?.profiles).toEqual(["email"])
     // The sidecars and stt are profile-gated; hans mode cannot start without
     // the profile (the BFF's depends_on would fail closed).
     for (const name of ["artifact-tool", "memory-tool", "documents-tool", "stt", "hans"]) {
@@ -131,7 +135,7 @@ describe("merged three-file Hans render", () => {
         expect(`${name} ${String(port)}`).toMatch(/^[^ ]+ 127\.0\.0\.1:/)
       }
     }
-    for (const name of ["hans", "artifact-tool", "memory-tool", "documents-tool", "stt", "google-service"]) {
+    for (const name of ["hans", "artifact-tool", "memory-tool", "documents-tool", "stt", "google-service", "email-mcp"]) {
       expect(SERVICES[name]?.ports, `${name} must not publish a port`).toBeUndefined()
     }
   })
@@ -145,8 +149,10 @@ describe("merged three-file Hans render", () => {
       expect(nets(name)).toEqual(["sidecars"])
     }
     expect(nets("stt")).toEqual(["sttnet"])
-    // The only egress-capable network is joined by the Google service alone.
+    // Each egress-capable network has exactly its one owner: Google HTTPS for
+    // the Google service, IMAP/SMTP for the email sidecar.
     expect(nets("google-service")).toEqual(["google-egress", "googlenet"])
+    expect(nets("email-mcp")).toEqual(["email-egress", "sidecars"])
   })
 
   it("limits every service, including one added to the base file later", () => {

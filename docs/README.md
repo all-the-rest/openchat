@@ -74,5 +74,6 @@ folder (plus architecture and features).
 | [`implementation/16-release.md`](implementation/16-release.md) | Version source, changelog, images, release and rollback |
 | [`implementation/37-hans-backend.md`](implementation/37-hans-backend.md) | Hans backend behind `ChatBackend`: endpoint map, normalized events, tracked gaps |
 | [`implementation/38-hans-deployment.md`](implementation/38-hans-deployment.md) | Hans deploy artifacts: compose overlay, MCP sidecars, owner-run VPS runbook, gaps |
+| [`implementation/65-email.md`](implementation/65-email.md) | Email MCP sidecar: mailbox store, sender policy, deployment and runbook |
 | [`roadmap.md`](roadmap.md) | Phases and milestones |
 | [`decisions/`](decisions/) | Architecture Decision Records |

@@ -45,7 +45,15 @@
 #      port. It serves the internal API on 8805 and the Gmail/Calendar MCP
 #      paths on 8806. Enable it with `--profile hans --profile google` when
 #      real Google credentials exist.
-#   7. Every sidecar is hardened (issue #97): `cap_drop: [ALL]`,
+#   7. `email-mcp` (profile `email`, issue #161) is the upstream
+#      `@all-the.rest/email-mcp` HTTP sidecar on the internal `sidecars`
+#      network (Hans calls `/mcp`) plus an egress-capable `email-egress`
+#      network for IMAP/SMTP. The BFF owns the encrypted mailbox store and
+#      renders the sidecar's config into the shared `email-data` volume; the
+#      sidecar's supervisor injects the credential env vars and restarts on
+#      change. Enable it with `--profile hans --profile email` and set
+#      EMAIL_SECRET_KEY/EMAIL_MCP_TOKEN in .env.
+#   8. Every sidecar is hardened (issue #97): `cap_drop: [ALL]`,
 #      no-new-privileges, Docker's default seccomp profile (never a
 #      `seccomp=unconfined` override), a read-only rootfs with a bounded /tmp
 #      tmpfs, and mem/pids/CPU caps. None publishes a port or joins
@@ -111,6 +119,18 @@ services:
       # backend's own Google port (fake in tests, Hans on this backend).
       GOOGLE_SERVICE_URL: ${GOOGLE_SERVICE_URL:-}
       GOOGLE_INTERNAL_TOKEN: ${GOOGLE_INTERNAL_TOKEN:-}
+      # Email MCP sidecar (issue #161). EMAIL_SECRET_KEY (32 random bytes,
+      # base64) encrypts this owner's mailbox store and is shared with no
+      # other service; empty turns the whole email surface off (no route).
+      # The BFF renders the sidecar's config under EMAIL_MCP_DIR on the
+      # shared `email-data` volume; it never holds EMAIL_MCP_TOKEN.
+      EMAIL_SECRET_KEY: ${EMAIL_SECRET_KEY:-}
+      EMAIL_DATA_DIR: /data/email
+      EMAIL_MCP_DIR: /data/email/mcp
+    volumes:
+      # The encrypted mailbox store and the rendered sidecar config. Mounted
+      # here (writer) and read-only in the email sidecar; never in Hans.
+      - email-data:/data/email
     # Unions with the base networks: the BFF also joins the internal
     # `sidecars` network so the sidecars' /internal/* calls reach it
     # without the sidecars sitting on `backend`, the internal `sttnet`
@@ -381,6 +401,70 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  # Email MCP sidecar (issue #161): the pinned upstream
+  # `@all-the.rest/email-mcp` over Streamable HTTP. It holds the rendered
+  # mailbox config (env-var names only) and receives the credential values
+  # through its supervisor's environment; the raw store and its key stay in
+  # the BFF. Two networks: `sidecars` so Hans can call `/mcp`, and
+  # `email-egress` because IMAP/SMTP are outbound connections (the sole
+  # member of that network, like google-service on google-egress). No
+  # published port. Profile `email` keeps the ordinary Hans stack from
+  # starting it without a configured mailbox store.
+  email-mcp:
+    profiles:
+      - email
+    build:
+      context: .
+      dockerfile: deploy/Dockerfile.email-mcp
+      args:
+        EMAIL_MCP_VERSION: ${EMAIL_MCP_VERSION:-0.4.0}
+    image: openchat-email-mcp:${OPENCHAT_TAG:-local}
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 256m
+    mem_reservation: 64m
+    cpus: 0.5
+    pids_limit: 128
+    expose:
+      - "8807"
+    environment:
+      EMAIL_MCP_TRANSPORT: http
+      EMAIL_MCP_HTTP_HOST: 0.0.0.0
+      EMAIL_MCP_HTTP_PORT: ${EMAIL_MCP_PORT:-8807}
+      EMAIL_MCP_HTTP_PATH: /mcp
+      # Defaulted, not required: Compose interpolates every service before
+      # profile selection, so `:?` would break `--profile hans config`. The
+      # upstream server refuses an empty token at startup.
+      EMAIL_MCP_HTTP_TOKEN: ${EMAIL_MCP_TOKEN:-}
+      # The supervisor reads mcp/config.json and mcp/secrets.json here.
+      EMAIL_MCP_CONFIG_DIR: /data
+    volumes:
+      - email-data:/data
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:${EMAIL_MCP_PORT:-8807}/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 5s
+      start_period: 20s
+      retries: 3
+    networks:
+      - sidecars
+      - email-egress
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
   # Dictation sidecar (issue #88): whisper.cpp server, CPU only. Built from
   # the pinned source + sha256-verified model in deploy/Dockerfile.stt (the
   # model is baked into the image; no volume, no runtime download). No
@@ -552,6 +636,7 @@ services:
 volumes:
   hans-data:
   google-data:
+  email-data:
 
 networks:
   # Internal, members bff + hans only (issue #99): Hans accepts the
@@ -583,3 +668,7 @@ networks:
   # The one egress-capable network, google-service only: outbound HTTPS to
   # Google. No ports are published on it and no other container joins it.
   google-egress: {}
+  # Egress for the email sidecar's IMAP/SMTP connections (issue #161): the
+  # internal `sidecars` network has no default route, so the sidecar joins
+  # this one too. Only email-mcp is a member.
+  email-egress: {}

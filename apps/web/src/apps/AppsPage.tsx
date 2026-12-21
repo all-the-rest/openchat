@@ -28,6 +28,7 @@ import {
   type AppNotice,
 } from "./errors"
 import { GoogleConnectCard } from "./GoogleConnectCard"
+import { EmailCard } from "./EmailCard"
 import { useGoogleCallbackNotice } from "./useGoogleCallbackNotice"
 import type { AppAction } from "./types"
 import {
@@ -312,6 +313,7 @@ export function AppsPage() {
         ) : data ? (
           <div ref={serversRef} className="flex flex-col gap-5">
             <GoogleConnectCard onChanged={refreshList} fallbackFocusRef={headingRef} />
+            <EmailCard onChanged={refreshList} fallbackFocusRef={headingRef} />
             <ServerList
               servers={data.servers}
               busyName={busy?.name ?? null}

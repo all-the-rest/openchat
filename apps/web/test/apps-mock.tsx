@@ -331,6 +331,11 @@ export function installFetchMock(): void {
       mock.googleStatus = { state: "disconnected", account: null, scopes: [] }
       return mockJson({ ok: true })
     }
+    if (url === "/api/email" && method === "GET") {
+      // The email surface is off by default in the shared harness; the email
+      // suite renders its card with a dedicated fetch mock instead.
+      return mockError(404, "not_found")
+    }
     const remove = /^\/api\/apps\/([^/]+)$/.exec(url)
     if (remove && method === "DELETE") {
       if (mock.deleteHold !== null) await mock.deleteHold

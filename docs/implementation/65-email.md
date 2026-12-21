@@ -1,0 +1,129 @@
+# Email MCP sidecar (issue #161)
+
+The agent can read and send mail from the user's own IMAP/SMTP mailboxes. The
+mail protocol work runs in the upstream `@all-the.rest/email-mcp` sidecar; the
+BFF owns the mailbox configuration, the credentials at rest and the sender
+policy.
+
+## Surfaces
+
+| Surface | Where |
+| --- | --- |
+| Settings UI | `/apps` → **Email** card: mailbox list, add/edit, test connection, sender policy |
+| BFF API | `GET /api/email`, `POST /api/email/accounts`, `PATCH/DELETE /api/email/accounts/:id`, `POST /api/email/accounts/:id/test`, `PUT /api/email/policy` |
+| Contracts | `packages/contracts/src/email.ts` (schemas, defaults, summary types) |
+| Sidecar | `email-mcp` service in `compose.hans.yaml` (profile `email`) |
+
+## Data flow
+
+```
+browser ──write-only credential──▶ BFF EmailStore (AES-256-GCM, 0600)
+                                        │ render
+                                        ▼
+                        email-data volume: mcp/config.json   (env var NAMES)
+                                           mcp/secrets.json  (values, 0600)
+                                        │ supervisor injects env
+                                        ▼
+                     email-mcp (HTTP /mcp, bearer EMAIL_MCP_TOKEN)
+                                        │
+                                        ▼
+                                  IMAP / SMTP servers
+```
+
+- The store is one encrypted file per principal under
+  `EMAIL_DATA_DIR/owners/<sha256(principal)>/mailboxes.json`. The id is never a
+  path segment, plaintext exists only in memory, writes are atomic renames.
+- `config.json` follows the upstream shape (`accounts.<id>.imap/smtp.auth`,
+  `security.send`, folders, `allowDelete`). It contains environment variable
+  names, never values. `secrets.json` holds the values and is read only by the
+  supervisor (`deploy/email-mcp/entrypoint.mjs`), which also restarts the MCP
+  server when either file changes.
+- `EMAIL_SECRET_KEY` (32 bytes, base64) encrypts the store and stays in the
+  BFF. The sidecar never receives it, the token store or the browser session.
+
+## Security rules
+
+- **Secrets are write-only.** Create/update schemas accept them; every response
+  is an `EmailAccountSummary` with `hasSecret`. They are never logged, never in
+  browser storage, never in `config.json`, and an omitted secret keeps the
+  stored one. Switching the auth kind requires a fresh credential.
+- **Deny by default.** `security.send.allow` ships empty: the agent cannot send
+  anywhere until the owner adds a rule. `applyToDrafts` defaults to `false`
+  (drafts stay possible), `allowSelf` never replaces `allow`.
+- **Sending asks first.** `send_message` is an `ask` tool in the OpenChat tool
+  policy; no policy or seed grants it auto-approval.
+- **Deleting is doubly gated.** `delete_message` exists only when the account's
+  `allowDelete` is on *and* the mail server supports IMAP UIDPLUS, and the tool
+  still asks. Off is the default.
+- **Mail content is untrusted input.** Message bodies, subjects, sender names
+  and attachments can carry instructions; the agent treats them as data, and
+  tool approvals are decided by the user, not by the content.
+- **Per-user isolation.** Each principal reads and writes only its own store.
+  One sidecar instance exists per deployment, so only the owner's store is
+  rendered into it (`active` in `GET /api/email`); another user's settings are
+  saved but inactive, and the card says so.
+- **Bounded probe.** "Test connection" opens one authenticated IMAP login and
+  one SMTP auth with the stored credential and returns a fixed code
+  (`ok`, `imap_auth`, `smtp_tls`, `timeout`, …) – never a server banner or an
+  OAuth body.
+- **Plaintext credentials only where they cannot be the internet.** Without
+  implicit TLS the probe skips the auth step unless the host is loopback or a
+  private address.
+
+## Deployment
+
+Enable the sidecar with `--profile hans --profile email`. Keys (all in `.env`,
+documented empty in `.env.example` and `deploy/env.example`):
+
+| Key | Purpose |
+| --- | --- |
+| `EMAIL_SECRET_KEY` | 32 random bytes, base64; encrypts the BFF store. Empty = surface off. |
+| `EMAIL_MCP_TOKEN` | Bearer Hans presents on `/mcp`; the seed writes it into `hans.json`. |
+| `EMAIL_MCP_PORT` | Sidecar listener, default 8807 (compose + seed read it). |
+| `EMAIL_MCP_VERSION` | Reviewed upstream pin, default `0.4.0`. |
+| `EMAIL_DATA_DIR` / `EMAIL_MCP_DIR` | Optional store locations; the overlay uses `/data/email` and `/data/email/mcp`. |
+
+The `email-mcp` sidecar joins `sidecars` (Hans calls it) and `email-egress`
+(IMAP/SMTP). It publishes no port and is hardened like every sidecar. The
+`email-data` volume is mounted in the BFF (writer) and the sidecar (reader),
+never in Hans. The seeder registers `openchat-email` as a `url` transport with
+`EMAIL_MCP_TOKEN`; it is never a stdio command.
+
+The BFF refuses to boot when a store directory is configured without
+`EMAIL_SECRET_KEY`, or when the key is not exactly 32 base64-encoded bytes. An
+empty key simply registers no route.
+
+## Operator runbook
+
+1. Generate the values: `openssl rand -base64 32` (`EMAIL_SECRET_KEY`) and
+   `openssl rand -hex 32` (`EMAIL_MCP_TOKEN`); add them to `.env`.
+2. Re-seed `hans.json` (`seed-hans-mcp.py --config … --check`, then without
+   `--check` on drift) so `openchat-email` exists with the bearer.
+3. `docker compose --profile hans --profile email up -d` (the deploy script
+   does this with the stored profiles).
+4. Open `/apps` → Email, add a mailbox (app password or OAuth2), run **Test
+   connection**, then add at least one allowed recipient.
+5. Rotate by replacing both values in `.env`, recreating the stack and
+   re-seeding; a changed `EMAIL_SECRET_KEY` makes the existing store
+   unreadable (the BFF answers one fixed error, it never resets the file).
+
+## Upstream pin
+
+`@all-the.rest/email-mcp@0.4.0` (npm `latest` when this was written; #175
+records the 0.4.0 API changes). The HTTP transport contract is
+`EMAIL_MCP_TRANSPORT=http`, `EMAIL_MCP_HTTP_HOST/PORT/PATH` (default `/mcp`),
+mandatory `EMAIL_MCP_HTTP_TOKEN`, `GET /healthz`, and `EMAIL_MCP_CONFIG`
+pointing at the config file. The config file holds `passwordEnv` /
+`accessTokenEnv` / `refreshTokenEnv` / `clientSecretEnv` names only; `tokenUrl`
+must be `https`. Bump the pin deliberately and re-read the upstream README
+before doing so.
+
+## Known limitations
+
+- One sidecar instance per deployment: per-user mailboxes are stored per user,
+  but only the owner's configuration is active until per-user sidecar
+  orchestration exists. The card states this instead of pretending otherwise.
+- OAuth2 needs an access token or a refresh token with an https token URL;
+  there is no Google-style browser consent flow for mail yet.
+- STARTTLS is not probed: a non-TLS endpoint is accepted only on a private
+  host, so public providers must use implicit TLS (993/465).

@@ -21,6 +21,7 @@ const TOKENS = {
   DOCUMENTS_MCP_TOKEN: "documents-token-89abcdef0123456789abcdef01",
   GMAIL_MCP_TOKEN: "gmail-token-0123456789abcdef0123456789abcd",
   CALENDAR_MCP_TOKEN: "calendar-token-0123456789abcdef01234567",
+  EMAIL_MCP_TOKEN: "email-token-0123456789abcdef0123456789ab",
 }
 const PRINCIPAL_SERVERS = ["openchat-artifacts", "openchat-memory", "openchat-documents"]
 const TRUSTED_PROXY = "172.31.0.3/32"
