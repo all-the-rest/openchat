@@ -7,8 +7,8 @@
 # (`.devops/main.Dockerfile`: `ubuntu:22.04`, builds `base.en` via make, copies
 # the whole tree into runtime — no server/model pin; verified at the commit
 # below, 2026-12-16), so this image is built from the pinned source tarball
-# instead. Build on the deployment host (`docker compose build stt`): the
-# ggml CPU backend is compiled for that host.
+# instead. A host-local build (`docker compose build stt`) still compiles for
+# that host; the published multi-arch image is the portable baseline.
 #
 # Pinned inputs — bump deliberately, together, like the Hans image pin:
 #   WHISPER_CPP_COMMIT  whisper.cpp v1.9.6 commit (tag tarball of this commit).
@@ -57,10 +57,16 @@ RUN curl -fsSL -o "/build/${STT_MODEL_FILE}" "${STT_MODEL_URL}" \
  && tar xzf whisper.tar.gz \
  && mv "whisper.cpp-${WHISPER_CPP_COMMIT}" src
 
+# GGML_NATIVE stays off in the published image: the release builds for
+# linux/arm64 under QEMU, where ggml's native CPU detection emits an -march
+# string the assembler rejects ("must specify extensions to add before
+# specifying those to remove"). Off compiles the per-platform baseline, which
+# is portable across hosts instead of tuned to the build machine.
 RUN cmake -S src -B build \
       -DCMAKE_BUILD_TYPE=Release \
       -DBUILD_SHARED_LIBS=OFF \
       -DWHISPER_BUILD_TESTS=OFF \
+      -DGGML_NATIVE=OFF \
  && cmake --build build --target whisper-server -j "$(nproc)"
 
 FROM ${BASE_IMAGE} AS runtime

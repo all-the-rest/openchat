@@ -188,6 +188,9 @@ release's images, `image_only`).
 - The version job rejects a tag name that does not equal `v$(cat VERSION)`.
 - A `source_tag` rebuild also re-tags `latest`; pass `image_tag` when deploying
   after rebuilding an older release.
+- On a `source_tag` rebuild `stt` is published for amd64 only: existing tags
+  predate the `GGML_NATIVE=OFF` fix, and their whisper.cpp arm64 build fails
+  under QEMU. Normal tag releases stay multi-arch.
 
 ### Using a released image
 

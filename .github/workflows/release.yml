@@ -139,6 +139,12 @@ jobs:
             dockerfile: deploy/Dockerfile.email-mcp
           - image: stt
             dockerfile: deploy/Dockerfile.stt
+            # The v3.1.2 tag predates the GGML_NATIVE fix in Dockerfile.stt:
+            # its whisper.cpp arm64 build fails under QEMU with an -march the
+            # assembler rejects. A source_tag rebuild of an EXISTING release
+            # therefore publishes stt for amd64 only (the production host);
+            # a normal tag release stays multi-arch.
+            platforms: ${{ inputs.source_tag && 'linux/amd64' || 'linux/amd64,linux/arm64' }}
           - image: llm-proxy
             dockerfile: deploy/llm-proxy/Dockerfile
     steps:
@@ -167,7 +173,7 @@ jobs:
         with:
           context: .
           file: ${{ matrix.dockerfile }}
-          platforms: linux/amd64,linux/arm64
+          platforms: ${{ matrix.platforms || env.PLATFORMS }}
           # A push is only reachable from a tag ref (or an explicit existing
           # source tag) and only when the run is not a dry run. Everything
           # else produces and discards the build.
