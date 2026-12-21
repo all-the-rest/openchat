@@ -439,9 +439,14 @@ Edit `<MP>/hans.json` (keep mode 0600; Hans refuses a readable config):
   preserved; Hans' explicit `0` sentinel (unlimited) is also preserved. In
   trusted-header SSO mode Basic auth is disabled, so this higher floor is not
   required and the configured rate limit is left unchanged.
-- **Explicit Hans user provisioning.** `sso.autoCreateUsers` is absent or
-  `false`; the seeder turns an existing `true` off and the check rejects any
-  non-false value. The BFF account store remains the provisioning authority.
+- **Hans user provisioning.** With SSO active the seeder writes
+  `sso.autoCreateUsers: true` (#203): an unknown principal forwarded over the
+  trusted header is created on its first request, so accounts added or removed
+  at runtime do not wait for a deployment. Without `HANS_SSO_TRUSTED_PROXY`
+  the flag is kept `false`. The BFF account store stays the authority for
+  roles and disabled state: invite acceptance, role changes and
+  disable/enable are mirrored through Hans' live admin API
+  (`packages/opencode/src/hans-user-admin.ts`).
   During the rollback window to Hans 0.13, do not disable Hans users through
   Hans' new v0.14 admin API: v0.13 does not enforce the `disabled` field.
 
@@ -478,8 +483,9 @@ file by eye. Note `--check` is deliberately stricter than the seeder: extra
 role grants, any shared-folder entry (which seeding strips with a warning), an
 unset `allowNetwork` (Hans' open default), an explicit `true` without the
 `HANS_ALLOW_NETWORK=1` declaration, a nonzero `limits.loginPerMinute` below
-600, `sso.autoCreateUsers` other than false/unset and any stdio server (which
-seeding preserves) count as drift here.
+600, a `sso.autoCreateUsers` that is not `true` with a trusted proxy (or not
+false/unset without one) and any stdio server (which seeding preserves) count
+as drift here.
 
 (The `sed` extraction is exact for the `openssl rand -hex 32` values step 1
 tells you to generate — hex only, no quoting or `$` to unescape.)
@@ -487,7 +493,11 @@ tells you to generate — hex only, no quoting or `$` to unescape.)
 ### Per-user Hans principals from the account store (#99)
 
 Hans authenticates a forwarded SSO header only for users that exist in
-`hans.json`. Once the BFF forwards identities (and only then), provision them
+`hans.json` - unless `sso.autoCreateUsers` is on (it is, once the SSO block is
+seeded, #203), in which case an unknown principal is created on its first
+request. The seeder run below still bootstraps the users that exist today and
+removes orphans; after it, account changes are handled at runtime and need no
+deployment. Once the BFF forwards identities (and only then), provision them
 from the BFF account store (`accounts.json` in the `accounts` volume, mode
 0600) with the same seeder:
 

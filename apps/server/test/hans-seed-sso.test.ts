@@ -95,6 +95,26 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed SSO check", { timeout: 60_000 }
     expect(drift.stderr).toContain("sso.autoCreateUsers must be false or unset")
   })
 
+  it("enables automatic SSO user creation only with a trusted proxy and checks drift", () => {
+    const file = writeConfig({ users: [{ username: "admin", role: "admin" }] })
+    const env = {
+      HANS_SSO_TRUSTED_PROXY: "172.31.0.3/32",
+      HANS_BFF_IP: "172.31.0.3",
+      HANS_MCP_PRINCIPAL_SECRET: `principal-${"p".repeat(40)}`,
+    }
+    const seeded = seed(["--config", file], env)
+    expect(seeded.status, seeded.stderr).toBe(0)
+    const config = JSON.parse(readFileSync(file, "utf8")) as SeededConfig
+    expect(config.sso?.autoCreateUsers).toBe(true)
+    expect(seed(["--config", file, "--check"], env).status).toBe(0)
+
+    config.sso!.autoCreateUsers = false
+    writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`)
+    const drift = seed(["--config", file, "--check"], env)
+    expect(drift.status).not.toBe(0)
+    expect(drift.stderr).toContain("sso.autoCreateUsers must be true")
+  })
+
   it("accepts only the BFF's host address as trusted proxy, in both modes", () => {
     const file = writeConfig({ users: [{ username: "admin", role: "admin" }] })
     const principal = `principal-${"p".repeat(40)}`

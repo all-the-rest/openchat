@@ -9,7 +9,7 @@ Hans and the deploy driver are already shipped.
 | Switch | Location | Effect |
 |---|---|---|
 | `HANS_SSO_HEADER` | BFF env (host `.env`, renders into compose) | The BFF sends the authenticated principal in this header instead of Basic. A Hans call without a principal context fails closed. Must equal the header seeded into Hans (`X-OpenChat-User`). |
-| `HANS_SSO_TRUSTED_PROXY` | host `.env`, read by `deploy.sh` for the seed check | Hans accepts the header only from this `/32`. The seeder writes `sso.mode=header`, `sso.headers=[X-OpenChat-User]`, `trustedProxies=[<value>]` and `allowBasicAuth=false`. |
+| `HANS_SSO_TRUSTED_PROXY` | host `.env`, read by `deploy.sh` for the seed check | Hans accepts the header only from this `/32`. The seeder writes `sso.mode=header`, `sso.headers=[X-OpenChat-User]`, `trustedProxies=[<value>]`, `allowBasicAuth=false` and `autoCreateUsers=true` (a forwarded principal unknown to Hans is created on its first request, #203). |
 | `HANS_BFF_IP` | host `.env`, read by compose and the seeder | Static BFF address on `hansedge` (default `172.31.0.3`). Must be the IP inside `HANS_SSO_TRUSTED_PROXY`: the seeder refuses a wildcard, a subnet or a foreign address, and `--check` reports it as drift. |
 | `HANS_EDGE_SUBNET` | host `.env`, read by compose | Optional override (default `172.31.0.0/24`) only on a Docker network collision. Keep `HANS_BFF_IP` inside it. |
 | `--accounts <file>` | owner-run seeder; `deploy.sh` passes it automatically | One Hans user per OpenChat account (`u_...`), disabled state mirrored from the account. |
@@ -27,10 +27,11 @@ Couplings that make the order mandatory:
   log in. The BFF must get `HANS_SSO_HEADER` and restart in the same window.
 - The deploy check reads the account store (`--accounts`) when its volume is
   mounted and fails if `HANS_SSO_TRUSTED_PROXY` is set without an
-  `accounts.json`. Hans also rejects forwarded users that do not exist in
-  `hans.json`, and each enabled account warms an event hub at boot (one Hans
-  stream per account): provision the users first or those hubs get 401 and
-  retry.
+  `accounts.json`. With `autoCreateUsers=true` Hans provisions unknown
+  forwarded principals on their first request (#203), but each enabled
+  account still warms an event hub at boot (one Hans stream per account):
+  run the seeder once for the existing accounts or those hubs get 401 and
+  retry until the first request provisions them.
 
 ## Preconditions
 
@@ -155,7 +156,7 @@ HANS_SSO_TRUSTED_PROXY=172.31.0.3/32 \
 | deploy fails: `config has an 'sso' block but HANS_SSO_TRUSTED_PROXY is not set` | `.env` lost the value, or seed/remove the block. |
 | deploy fails: `sso.trustedProxies does not match` | `HANS_BFF_IP` and `HANS_SSO_TRUSTED_PROXY` disagree. |
 | deploy fails: `HANS_SSO_TRUSTED_PROXY is set but the BFF account store has no accounts.json` | The accounts volume is missing or empty; provision it before enabling SSO. |
-| login 401 right after the cutover | BFF not restarted with `HANS_SSO_HEADER`, or Hans has no user for the principal (`--accounts`). |
+| login 401 right after the cutover | BFF not restarted with `HANS_SSO_HEADER`, or `sso.autoCreateUsers` is not `true` and Hans has no user for the principal (`--accounts`). |
 | one user sees no events | Their hub was not warmed, or the Hans user is missing; check the BFF log and `hans.json`. |
 | password login still works although SSO is on | The `sso` block is missing or `allowBasicAuth` is true; rerun the seed. |
 | document artifact update missing in the UI | The session owner was unknown to the BFF (dropped receipt, one warning); the artifact appears on the next transcript load. |

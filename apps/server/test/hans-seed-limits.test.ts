@@ -113,7 +113,7 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed login limit", { timeout: 60_000
           headers: ["X-OpenChat-User"],
           trustedProxies: ["172.31.0.3/32"],
           allowBasicAuth: false,
-          autoCreateUsers: false,
+          autoCreateUsers: true,
         },
       })
       const seeded = seed(["--config", file], env)

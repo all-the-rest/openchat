@@ -51,9 +51,12 @@ missing value in that mode) as drift and never prints the secret.
 
 When `HANS_SSO_TRUSTED_PROXY` is set (the BFF's stable /32), the seeder also
 upserts the SSO header block (#99): `sso.mode=header`, exactly one header
-(`X-OpenChat-User`), `sso.trustedProxies` = that IP and `allowBasicAuth=false`
-(Hans then accepts only proxy-header logins from that peer). Unset leaves the
-block untouched, so password deployments keep working.
+(`X-OpenChat-User`), `sso.trustedProxies` = that IP, `allowBasicAuth=false`
+(Hans then accepts only proxy-header logins from that peer) and
+`autoCreateUsers=true` (#203), so a principal forwarded for the first time is
+provisioned on that request instead of waiting for the next deployment.
+Unset leaves the block untouched and keeps automatic creation off, so
+password deployments keep working.
 
 Usage:
   seed-hans-mcp.py --config /path/to/hans.json [--dry-run]
@@ -256,8 +259,10 @@ def seed_sso(config: dict) -> bool:
 
     mode "header", exactly one header name, trustedProxies = the BFF's stable
     /32, basic auth off (Hans only honours Basic when allowBasicAuth is true
-    and SSO is off). Without the env var the authentication mode is left
-    untouched; unsafe automatic account creation is still disabled.
+    and SSO is off) and automatic account creation on (#203), so a forwarded
+    principal that Hans does not know yet is created on its first request.
+    Without the env var the authentication mode is left untouched and
+    automatic account creation stays off.
     """
     trusted = os.environ.get(SSO_TRUSTED_PROXY_ENV, "").strip()
     if trusted:
@@ -290,7 +295,7 @@ def seed_sso(config: dict) -> bool:
         "headers": [SSO_HEADER],
         "trustedProxies": [trusted],
         "allowBasicAuth": False,
-        "autoCreateUsers": False,
+        "autoCreateUsers": True,
     }
     changed = False
     for key, value in desired.items():
@@ -906,8 +911,15 @@ def check_sso(config: dict) -> list[str]:
         problems.append("config key 'sso' is not an object")
         return problems
     auto_create = sso.get("autoCreateUsers", False)
-    if auto_create is not False:
-        problems.append("sso.autoCreateUsers must be false or unset (explicit user provisioning only)")
+    if trusted:
+        if auto_create is not True:
+            problems.append(
+                "sso.autoCreateUsers must be true (forwarded users are provisioned at runtime, #203)"
+            )
+    elif auto_create is not False:
+        problems.append(
+            "sso.autoCreateUsers must be false or unset without a trusted SSO proxy"
+        )
     if not trusted:
         # Hans 0.13 first boot writes an inactive default block (`mode: "off"`,
         # empty trustedProxies). That is not a configured SSO gate, so password
