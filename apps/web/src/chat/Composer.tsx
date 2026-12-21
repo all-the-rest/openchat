@@ -274,6 +274,9 @@ export function Composer({
   }
 
   const recording = dictation.status === "recording" || dictation.status === "requesting"
+  // During a run Stop is the one primary action; queueing a turn stays a
+  // secondary affordance and only shows when there is something to queue.
+  const canSubmit = value.trim().length > 0 || canSendEmpty
 
   return (
     <div
@@ -332,6 +335,40 @@ export function Composer({
         >
           {sessionID ? <ComposerAddMenu onPick={addFiles} coarse={coarsePointer} /> : null}
           {dictation.enabled ? <DictationButton dictation={dictation} /> : null}
+          {running && !canSubmit ? null : (
+            <button
+              ref={sendButtonRef}
+              type="button"
+              data-testid="send"
+              onClick={() => void submit()}
+              disabled={
+                disabled || offline || hostUnreachable || uploading || sending ||
+                (value.trim().length === 0 && !canSendEmpty)
+              }
+              aria-describedby={
+                offline
+                  ? `${OFFLINE_BANNER_ID} offline-composer-hint`
+                  : hostUnreachable
+                    ? HOST_BANNER_ID
+                    : undefined
+              }
+              aria-label={t("composer.send")}
+              title={
+                offline
+                  ? t("offline.title")
+                  : hostUnreachable
+                    ? t("host.unreachable")
+                    : t("composer.send")
+              }
+              className={`btn ${running ? "btn-ghost" : "btn-primary"} btn-circle ${coarsePointer ? "min-h-11 min-w-11" : ""}`}
+            >
+              {sending ? (
+                <span className="loading loading-spinner loading-sm" aria-hidden="true" />
+              ) : (
+                <SendIcon className="size-5" />
+              )}
+            </button>
+          )}
           {running ? (
             <button
               type="button"
@@ -339,43 +376,11 @@ export function Composer({
               onClick={onStop}
               aria-label={t("composer.stop")}
               title={t("composer.stop")}
-              className={`btn btn-ghost btn-circle ${coarsePointer ? "min-h-11 min-w-11" : ""}`}
+              className={`btn btn-primary btn-circle ${coarsePointer ? "min-h-11 min-w-11" : ""}`}
             >
               <StopIcon className="size-5" />
             </button>
           ) : null}
-          <button
-            ref={sendButtonRef}
-            type="button"
-            data-testid="send"
-            onClick={() => void submit()}
-            disabled={
-              disabled || offline || hostUnreachable || uploading || sending ||
-              (value.trim().length === 0 && !canSendEmpty)
-            }
-            aria-describedby={
-              offline
-                ? `${OFFLINE_BANNER_ID} offline-composer-hint`
-                : hostUnreachable
-                  ? HOST_BANNER_ID
-                  : undefined
-            }
-            aria-label={t("composer.send")}
-            title={
-              offline
-                ? t("offline.title")
-                : hostUnreachable
-                  ? t("host.unreachable")
-                  : t("composer.send")
-            }
-            className={`btn btn-primary btn-circle ${coarsePointer ? "min-h-11 min-w-11" : ""}`}
-          >
-            {sending ? (
-              <span className="loading loading-spinner loading-sm" aria-hidden="true" />
-            ) : (
-              <SendIcon className="size-5" />
-            )}
-          </button>
         </div>
       </div>
       {offline ? (
