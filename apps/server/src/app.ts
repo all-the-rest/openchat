@@ -42,7 +42,7 @@ import { createPrincipalRevoker, PrincipalEvents } from "./principal-events"
 import { SessionOwners } from "./session-owners"
 import type { TurnPolicy } from "@openchat/contracts"
 
-export const SERVER_VERSION = "3.1.0"
+export const SERVER_VERSION = "3.1.1"
 
 /** Per-address prompt budget: 30 accepted prompts in a rolling 60 s window. */
 export const PROMPT_LIMIT = 30
