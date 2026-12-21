@@ -229,6 +229,7 @@ describe("/worktrees page", () => {
     const removeButton = within(rowFor("/workspace/.worktrees/notes")).getByRole("button", {
       name: /Remove/,
     })
+    expect(removeButton).toHaveClass("pointer-coarse:min-h-11", "pointer-coarse:min-w-11")
     await user.click(removeButton)
 
     const dialog = screen.getByRole("alertdialog", { name: "Remove this worktree?" })

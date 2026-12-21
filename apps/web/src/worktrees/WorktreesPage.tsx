@@ -218,7 +218,7 @@ export function WorktreesPage() {
                     type="button"
                     onClick={(event) => openRemove(worktree, event.currentTarget)}
                     aria-label={t("worktrees.action.remove", { directory: worktree.directory })}
-                    className="btn btn-ghost btn-sm self-start"
+                    className="btn btn-ghost btn-sm self-start pointer-coarse:min-h-11 pointer-coarse:min-w-11"
                   >
                     {t("worktrees.action.removeShort")}
                   </button>

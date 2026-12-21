@@ -1,6 +1,7 @@
 import type { Companion, PetRecord } from "@openchat/contracts"
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { useState } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { readDraft } from "../src/chat/drafts"
 import { PetSelectionDialog } from "../src/companion/PetSelectionDialog"
@@ -299,5 +300,56 @@ describe("pet selection dialog", () => {
 
     fireEvent.keyDown(nickname, { key: "Escape" })
     expect(onClose).toHaveBeenCalled()
+  })
+
+  it("keeps the Tab cycle inside the dialog as its controls change", async () => {
+    const user = userEvent.setup()
+    mocks.petsApi.listPets.mockResolvedValue([mia])
+    renderDialog()
+    await screen.findByText("Mia")
+    const dialog = screen.getByTestId("pet-selection-dialog")
+    expect(dialog).toHaveAttribute("role", "dialog")
+    expect(dialog).toHaveAttribute("aria-modal", "true")
+    const nickname = screen.getByTestId("pet-selection-nickname")
+    await waitFor(() => expect(nickname).toHaveFocus())
+
+    // A committed change adds Save as the first control in the header.
+    await user.click(tile("pet_1"))
+    const save = screen.getByTestId("pet-selection-save")
+    const create = screen.getByTestId("pet-selection-create")
+    save.focus()
+    await user.tab({ shift: true })
+    expect(create).toHaveFocus()
+    await user.tab()
+    expect(save).toHaveFocus()
+  })
+
+  it("closes on Escape and returns focus to the opener", async () => {
+    const opener = document.createElement("button")
+    opener.textContent = "opener"
+    document.body.append(opener)
+    opener.focus()
+    function Harness() {
+      const [open, setOpen] = useState(true)
+      return open ? (
+        <PetSelectionDialog companion={companion()} onClose={() => setOpen(false)} />
+      ) : (
+        <p>closed</p>
+      )
+    }
+    render(
+      <I18nProvider initialLocale="en">
+        <MotionProvider>
+          <Harness />
+        </MotionProvider>
+      </I18nProvider>,
+    )
+    const nickname = screen.getByTestId("pet-selection-nickname")
+    await waitFor(() => expect(nickname).toHaveFocus())
+
+    fireEvent.keyDown(nickname, { key: "Escape" })
+    await waitFor(() => expect(screen.queryByTestId("pet-selection-dialog")).toBeNull())
+    expect(opener).toHaveFocus()
+    opener.remove()
   })
 })

@@ -30,6 +30,7 @@ describe("server lifecycle", () => {
     ]
     renderAppsPage()
     const reconnect = await screen.findByRole("button", { name: "Reconnect GitHub" })
+    expect(reconnect).toHaveClass("pointer-coarse:min-h-11", "pointer-coarse:min-w-11")
     await user.click(reconnect)
     await waitFor(() =>
       expect(within(rowOf("GitHub")).getByTestId("apps-server-status")).toHaveTextContent("Connected"),
@@ -68,6 +69,7 @@ describe("server lifecycle", () => {
     ]
     renderAppsPage()
     const test = await screen.findByRole("button", { name: "Test GitHub" })
+    expect(test).toHaveClass("pointer-coarse:min-h-11", "pointer-coarse:min-w-11")
     await user.click(test)
     await waitFor(() => expect(document.activeElement).toBe(test))
     expect(screen.getByTestId("apps-notice")).toHaveTextContent("GitHub responded to the test.")
@@ -78,6 +80,7 @@ describe("server lifecycle", () => {
     mock.fixture.servers = [serverRowData({ name: "mine", status: "disabled", managedBy: "api" })]
     renderAppsPage()
     const remove = await screen.findByRole("button", { name: "Remove mine" })
+    expect(remove).toHaveClass("pointer-coarse:min-h-11", "pointer-coarse:min-w-11")
     await user.click(remove)
     const dialog = await screen.findByRole("alertdialog")
     expect(within(dialog).getByRole("heading", { name: "Remove mine?" })).toBeInTheDocument()

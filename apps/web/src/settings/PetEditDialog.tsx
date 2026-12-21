@@ -1,7 +1,8 @@
 import type { PetRecord } from "@openchat/contracts"
-import { useEffect, useId, useRef, useState, type FormEvent } from "react"
+import { useId, useRef, useState, type FormEvent } from "react"
 import { usePets } from "../companion/usePets"
 import { useT } from "../i18n/provider"
+import { useModalFocus } from "../lib/useModalFocus"
 
 const NAME_MAX = 80
 const DESCRIPTION_MAX = 500
@@ -27,21 +28,15 @@ export function PetEditDialog({
   const nameID = useId()
   const descriptionID = useId()
   const nameRef = useRef<HTMLInputElement>(null)
-  const restoreTo = useRef<HTMLElement | null>(null)
+  const { panelRef, onKeyDown } = useModalFocus<HTMLDivElement>({
+    initialFocus: nameRef,
+    returnFocus,
+  })
   const [name, setName] = useState(pet.name)
   const [description, setDescription] = useState(pet.description ?? "")
   const [pending, setPending] = useState(false)
   const [nameError, setNameError] = useState<string | null>(null)
   const [saveFailed, setSaveFailed] = useState(false)
-
-  useEffect(() => {
-    // The row's menu item can unmount in the same commit, so the caller passes
-    // the actions button explicitly; activeElement is only the fallback.
-    restoreTo.current =
-      returnFocus ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
-    nameRef.current?.focus()
-    return () => restoreTo.current?.focus()
-  }, [returnFocus])
 
   const overLimit = description.length > DESCRIPTION_MAX
   const canSave = !overLimit && !pending
@@ -76,10 +71,13 @@ export function PetEditDialog({
       }}
     >
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleID}
         data-testid="pet-edit-dialog"
+        tabIndex={-1}
+        onKeyDown={onKeyDown}
         className="w-full max-w-sm rounded-card border border-subtle bg-surface p-5 shadow-lg"
       >
         <h2 id={titleID} className="mb-4 text-lg font-semibold">

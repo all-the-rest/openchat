@@ -1,7 +1,8 @@
 import type { Companion, CompanionUpdate, PetRecord } from "@openchat/contracts"
-import { useEffect, useId, useRef, useState } from "react"
+import { useId, useRef, useState } from "react"
 import { useT } from "../i18n/provider"
 import { requestComposerFill } from "../chat/composerFill"
+import { useModalFocus } from "../lib/useModalFocus"
 import { PetSprite } from "./PetSprite"
 import {
   PRESET_PET_ID,
@@ -36,7 +37,9 @@ export function PetSelectionDialog({
   const titleID = useId()
   const nicknameID = useId()
   const nicknameRef = useRef<HTMLInputElement>(null)
-  const restoreTo = useRef<HTMLElement | null>(null)
+  const { panelRef, onKeyDown } = useModalFocus<HTMLDivElement>({
+    initialFocus: nicknameRef,
+  })
   const [selected, setSelected] = useState(companion.petID ?? PRESET_PET_ID)
   const [nickname, setNickname] = useState(companion.petNickname ?? "")
   const [pending, setPending] = useState(false)
@@ -46,13 +49,6 @@ export function PetSelectionDialog({
   const savedNickname = companion.petNickname ?? ""
   const trimmedNickname = nickname.trim()
   const dirty = selected !== savedPetID || trimmedNickname !== savedNickname
-
-  useEffect(() => {
-    restoreTo.current =
-      document.activeElement instanceof HTMLElement ? document.activeElement : null
-    nicknameRef.current?.focus()
-    return () => restoreTo.current?.focus()
-  }, [])
 
   const close = () => {
     if (pending) return
@@ -122,10 +118,13 @@ export function PetSelectionDialog({
       }}
     >
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleID}
         data-testid="pet-selection-dialog"
+        tabIndex={-1}
+        onKeyDown={onKeyDown}
         className="flex max-h-full w-full max-w-md flex-col rounded-card border border-subtle bg-surface shadow-lg"
       >
         <header className="flex shrink-0 items-center gap-2 border-b border-subtle p-4">
