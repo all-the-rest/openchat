@@ -12,13 +12,24 @@ the optional Code surface and rollback (#67 keeps them). The owner-run
 reactivation sequence is the single runbook in
 [`38-hans-deployment.md`](38-hans-deployment.md).
 
-**Live since 2026-11-18.** The layer was deployed to `root@reisinger.pictures`:
-release `20261118T141759Z` serves `https://chat.reisinger.pictures` with BFF
-2.0.0 and OpenCode 2.3.2, the four application containers are healthy, and the
-artifact write plus persistence across a container restart were verified. The
-host Caddy's other sites stayed up (13 site blocks in total on the box). What is
-still owner-only is the browser login with the real password; the acceptance
-steps that need it at the end are marked. Locally: the derived image build, the
+**Live (Hans).** As of 2026-12-21 the stack on `root@reisinger.pictures` runs
+release `20261221T015951Z` (tag `7f91ff1`, OpenChat 3.0.2 with Hans 0.16.0) at
+`https://chat.all-the.rest` behind Authentik header SSO; `previous` points at
+`20261220T215310Z` for rollback. Verified after the swap: `/healthz` returns
+`200 {"ok":true,"mode":"hans","version":"3.0.2"}`, `/` redirects to the
+Authentik authorize endpoint, the Hans-stack containers are healthy,
+`caddy validate` reports a valid configuration and `hans sandbox probe`
+returns `{"ok":true,"abi":6,"runtime":"landlock"}`. Owner-only remains the
+browser acceptance (chat round-trip, artifact signed-URL, memory write,
+sidecar handshake, documents and dictation smoke); those steps are marked in
+the runbook. The predecessor paragraph below and the OpenCode sections
+describe the Code-surface/rollback path only (#67 keeps them).
+
+Earlier, 2026-11-18: release `20261118T141759Z` served
+`https://chat.reisinger.pictures` with BFF 2.0.0 and OpenCode 2.3.2, the four
+application containers were healthy, and the artifact write plus persistence
+across a container restart were verified. The host Caddy's other sites stayed
+up (13 site blocks in total on the box). Locally: the derived image build, the
 helper scripts against temp fixtures, and `caddy validate`/`caddy adapt` plus
 routing probes against `caddy:2-alpine`.
 
