@@ -342,6 +342,7 @@ EMAIL_MCP_PORT=\$(sed -n 's/^EMAIL_MCP_PORT=//p' $(shquote "$envfile")) \
 HANS_SSO_TRUSTED_PROXY=\$(sed -n 's/^HANS_SSO_TRUSTED_PROXY=//p' $(shquote "$envfile")) \
 HANS_BFF_IP=\$(sed -n 's/^HANS_BFF_IP=//p' $(shquote "$envfile")) \
 HANS_ALLOW_NETWORK=\$(sed -n 's/^HANS_ALLOW_NETWORK=//p' $(shquote "$envfile")) \
+HANS_SYNC_USER=\$(sed -n 's/^HANS_SYNC_USER=//p' $(shquote "$envfile")) \
 HANS_MCP_PRINCIPAL_SECRET=\$(sed -n 's/^HANS_MCP_PRINCIPAL_SECRET=//p' $(shquote "$envfile")) \
 accounts=\$(docker volume inspect $(shquote "${PROJECT}_accounts") --format '{{.Mountpoint}}' 2>/dev/null || true); \
 if [ -n \"\$accounts\" ] && [ -f \"\$accounts/accounts.json\" ]; then set -- --accounts \"\$accounts/accounts.json\"; \

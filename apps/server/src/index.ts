@@ -5,6 +5,13 @@ import { FakeBackend, FakeHostSwitch, HansBackend, runWithHansUser } from "@open
 import type { ChatBackend } from "@openchat/opencode"
 import { usesAccountIdentities } from "./account-auth"
 import { sharesOneHansIdentity } from "./principal-isolation"
+import {
+  ACCOUNT_RECONCILE_BOOT_DELAY_MS,
+  ACCOUNT_RECONCILE_INTERVAL_MS,
+  createAccountReconcile,
+  hansSyncUser,
+  type ReconcileAccounts,
+} from "./account-reconcile"
 import { ACCOUNT_DIR_NAME, createAccountStore } from "./account-store"
 import type { AccountStore, AccountUser } from "./account-store"
 import { importLegacyAccountStore } from "./account-store-import"
@@ -156,7 +163,9 @@ const backend: ChatBackend =
 // Hans 0.14's explicit user-admin API is the live source of the 1:1
 // OpenChat-account mapping. Reconcile before serving requests: SSO has no
 // auto-create fallback, and a missing Hans principal must never share a
-// service identity or appear healthy to the browser.
+// service identity or appear healthy to the browser. The dedicated sync user
+// (HANS_SYNC_USER) runs these admin calls; it is seeded into hans.json when SSO
+// is configured and is never one of the managed u_... principals.
 if (
   config.BACKEND_MODE === "hans" &&
   usesAccountIdentities(config.AUTH_MODE) &&
@@ -164,10 +173,6 @@ if (
   accountStore &&
   backend.provisionAccount
 ) {
-  const actor = accountStore.users().find(
-    (user) => user.role === "super-admin" && !user.disabledAt,
-  )
-  if (!actor) throw new Error("Hans account reconciliation needs an enabled super-admin")
   try {
     for (const account of accountStore.users()) {
       await backend.provisionAccount(
@@ -176,7 +181,7 @@ if (
           role: account.role,
           disabled: Boolean(account.disabledAt),
         },
-        actor.id,
+        config.HANS_SYNC_USER,
       )
     }
   } catch {
@@ -216,6 +221,14 @@ if (
     "[openchat] multiple accounts without HANS_SSO_HEADER share one Hans identity; enable SSO or keep one enabled account",
   )
 }
+// The runtime mirror (#205) runs as the sync user on an hourly timer and right
+// after an account change; it is absent without the forwarded header, where
+// the sync user is not a Hans admin.
+const syncUser = hansSyncUser(config, backend)
+const reconcileAccounts: ReconcileAccounts | undefined =
+  syncUser && accountStore
+    ? createAccountReconcile({ accounts: accountStore, backend, syncUser })
+    : undefined
 const app = createApp({
   config,
   backend,
@@ -238,6 +251,7 @@ const app = createApp({
           ),
       }
     : {}),
+  ...(reconcileAccounts ? { reconcileAccounts } : {}),
   loginThrottle,
   accountThrottle,
   pushStore,
@@ -306,12 +320,28 @@ const server = createServer((request, response) => {
   })
 })
 
+// The runtime account mirror: one sweep shortly after boot (the boot loop
+// above already mapped the store; this one also sweeps orphans) and then
+// hourly. Both timers are unref'd so they never keep the process alive, and
+// shutdown clears them like the principal hubs.
+let reconcileBootTimer: ReturnType<typeof setTimeout> | undefined
+let reconcileTimer: ReturnType<typeof setInterval> | undefined
+if (reconcileAccounts) {
+  const runReconcile = reconcileAccounts
+  reconcileBootTimer = setTimeout(() => void runReconcile(), ACCOUNT_RECONCILE_BOOT_DELAY_MS)
+  reconcileTimer = setInterval(() => void runReconcile(), ACCOUNT_RECONCILE_INTERVAL_MS)
+  reconcileBootTimer.unref()
+  reconcileTimer.unref()
+}
+
 // The principal hubs own host subscriptions and reconnect timers; a discarded
 // app instance must stop them, not just close the listener.
 let shuttingDown = false
 function shutdown(): void {
   if (shuttingDown) return
   shuttingDown = true
+  if (reconcileBootTimer !== undefined) clearTimeout(reconcileBootTimer)
+  if (reconcileTimer !== undefined) clearInterval(reconcileTimer)
   app.stop()
   server.close(() => process.exit(0))
 }

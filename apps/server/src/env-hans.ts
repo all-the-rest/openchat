@@ -6,6 +6,9 @@ import { read, readSecret } from "./env-parse"
 
 export const DEFAULT_HANS_URL = "http://127.0.0.1:8787"
 
+/** Default sync identity for the runtime account mirror (#205). */
+export const DEFAULT_HANS_SYNC_USER = "openchat-sync"
+
 export interface HansEnv {
   HANS_URL: string
   /** Hans service-user name; must match a configured Hans user. */
@@ -25,6 +28,12 @@ export interface HansEnv {
     * Must equal the header name seeded into Hans (`sso.headers`).
    */
   HANS_SSO_HEADER: string
+  /**
+   * Dedicated Hans admin the BFF runs the runtime account mirror as (#205).
+   * Seeded into `hans.json` when SSO is configured; never a managed `u_...`
+   * principal and never removed. Defaults to `openchat-sync`.
+   */
+  HANS_SYNC_USER: string
 }
 
 function readHansUrl(source: Record<string, string | undefined>): string {
@@ -81,6 +90,7 @@ export function loadHansEnv(
     HANS_PASSWORD: password,
     HANS_MODEL: read(source, "HANS_MODEL") ?? "",
     HANS_SSO_HEADER: ssoHeader,
+    HANS_SYNC_USER: read(source, "HANS_SYNC_USER") ?? DEFAULT_HANS_SYNC_USER,
   }
 }
 

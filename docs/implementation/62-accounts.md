@@ -154,6 +154,22 @@ instead.
 - The bootstrap or the store API remain the only sources of the first
   super-admin.
 
+## Runtime mirror into Hans (#205)
+
+When `BACKEND_MODE=hans`, the deployment uses account identities and
+`HANS_SSO_HEADER` is set, the BFF mirrors the store into Hans' user table as
+the dedicated `HANS_SYNC_USER` (default `openchat-sync`; a Hans admin seeded by
+`deploy/hans/seed-hans-mcp.py`, never a managed `u_...` principal). Every store
+account is created or updated in Hans (role `admin` for a super-admin,
+`openchat` otherwise, disabled state mirrored), and managed `u_...` Hans users
+that no account owns are disabled first and deleted only once disabled with no
+sessions and no refused delete. The job runs hourly and right after invite
+acceptance, role change and disable/enable; without the SSO header it is a
+no-op, because the sync user is not a Hans admin pre-cutover. Unmanaged users
+(`hans`, `admin`, the sync user) are never touched, one user's failure does not
+stop the run, and the logged summary is counts only. The account store stays
+the authority; Hans is a mirror.
+
 ## Browser storage scope
 
 A shared browser must not show one account's client-side data to another.

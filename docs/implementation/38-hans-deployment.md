@@ -547,6 +547,35 @@ cannot enable the header trust while principals are missing; enabling
 The cutover, its two-user acceptance and the rollback are documented in
 `63-hans-sso-activation.md`.
 
+### Runtime account mirror (#205)
+
+The account store is the authority; Hans is a mirror kept in step at runtime.
+`HANS_SYNC_USER` (host `.env`, default `openchat-sync`) is the dedicated Hans
+admin the BFF runs those admin calls as - never a super-admin's identity and
+never the Basic service user. When `HANS_SSO_TRUSTED_PROXY` is set, the seeder
+ensures that user exists in `hans.json` with role `admin`, an enabled state and
+a discarded random password; it is infrastructure like `admin`/`hans`, never a
+managed `u_...` principal, and `--accounts` never removes it. `--check`
+reports a missing, disabled, demoted or hash-less sync user as drift.
+
+The BFF starts the mirror when `BACKEND_MODE=hans`, the deployment uses
+account identities and `HANS_SSO_HEADER` is set. Each run lists
+`GET /api/admin/users`, creates/updates every account from the store (through
+the same idempotent per-account mapping as invite acceptance), and sweeps
+managed `u_...` users absent from the store: an enabled orphan is disabled;
+an already disabled one is deleted only when it owns no sessions and Hans
+accepts the delete. A refused delete or a session leaves it disabled and is
+counted as kept. Unmanaged users (`hans`, `admin`, `HANS_SYNC_USER`) are never
+touched, and one user's failure does not stop the others.
+
+Cadence: hourly (`setInterval`, unref'd) plus one run shortly after boot, and
+immediately after invite acceptance, role change and disable/enable. The log
+line carries counts only (`created`, `updated`, `disabled`, `deleted`, `kept`,
+`failed`), never usernames or secrets. Failure behaviour: a failed run is
+logged and the next trigger retries; the pre-serve boot mapping still refuses
+to start when Hans cannot be reached, while a later sweep never crashes the
+BFF. Pre-cutover (no `HANS_SSO_HEADER`) the job is a no-op.
+
 This upserts `openchat-artifacts`, `openchat-memory`, `openchat-documents`,
 `openchat-gmail` and `openchat-calendar`
 as `url` servers with bearer `auth` and `mcp:openchat-*` permissions, allows them for the

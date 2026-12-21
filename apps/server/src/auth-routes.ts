@@ -55,6 +55,11 @@ export interface AuthRouteDeps {
    */
   provisionAccount?: ProvisionAccount
   /**
+   * Runtime account mirror (#205); fired after a committed account change so
+   * Hans converges without waiting for the hourly sweep.
+   */
+  reconcileAccounts?: import("./account-reconcile").ReconcileAccounts
+  /**
    * Ends a disabled principal's open SSE hub and push registrations (#187).
    * The account epoch already rejects its cookies; this closes the streams
    * that were opened while it was enabled.
@@ -101,6 +106,15 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
       console.warn("[openchat] downstream account provisioning failed")
       return false
     }
+  }
+  /**
+   * Post-commit mirror trigger. It runs after the store write, never between
+   * the downstream provision and the commit, so the sweep reads the committed
+   * state; the runner serializes its own runs and never throws at the caller.
+   */
+  const noteAccountChange = (): void => {
+    const run = deps.reconcileAccounts
+    if (run) void run().catch(() => undefined)
   }
 
   app.post("/api/auth/login", async (c) => {
@@ -267,6 +281,7 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
         return jsonError(c, 503, PROVISION_ERROR_CODE, PROVISION_ERROR_MESSAGE)
       }
       const updated = accounts.setRole(target.id, role)
+      noteAccountChange()
       return c.json({ id: updated?.id, role: updated?.role })
     })
   })
@@ -358,6 +373,7 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
       }
       const updated = disabled ? accounts.disable(target.id) : accounts.enable(target.id)
       if (disabled) deps.revokePrincipal?.(target.id)
+      noteAccountChange()
       return c.json({ id: updated?.id, role: updated?.role, disabled: Boolean(updated?.disabledAt) })
     })
   })

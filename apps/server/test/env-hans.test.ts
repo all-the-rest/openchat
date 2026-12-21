@@ -17,6 +17,7 @@ describe("Hans backend env", () => {
     expect(config.HANS_PASSWORD).toBe("")
     expect(config.HANS_MODEL).toBe("")
     expect(config.HANS_SSO_HEADER).toBe("")
+    expect(config.HANS_SYNC_USER).toBe("openchat-sync")
     expect(warnings).toContain(
       "BACKEND_MODE=hans without HANS_PASSWORD; Hans will answer 401",
     )
@@ -33,6 +34,7 @@ describe("Hans backend env", () => {
         HANS_PASSWORD: "p@ss word",
         HANS_MODEL: " fake-model ",
         HANS_SSO_HEADER: " X-OpenChat-User ",
+        HANS_SYNC_USER: " mirror-bot ",
       },
       warn: (message) => warnings.push(message),
     })
@@ -41,6 +43,7 @@ describe("Hans backend env", () => {
     expect(config.HANS_PASSWORD).toBe("p@ss word")
     expect(config.HANS_MODEL).toBe("fake-model")
     expect(config.HANS_SSO_HEADER).toBe("X-OpenChat-User")
+    expect(config.HANS_SYNC_USER).toBe("mirror-bot")
     expect(warnings.some((warning) => warning.includes("HANS_PASSWORD"))).toBe(false)
   })
 

@@ -167,6 +167,20 @@ export interface HansProvisionedAccount {
 }
 
 /**
+ * Outcome of one runtime account mirror run (#205): counts only, never
+ * usernames. `kept` are disabled orphans left in place because sessions or a
+ * refused delete remain; `failed` are per-user operations that errored.
+ */
+export interface HansReconcileSummary {
+  created: number
+  updated: number
+  disabled: number
+  deleted: number
+  kept: number
+  failed: number
+}
+
+/**
  * The single port the BFF talks to. The fake and the Hans adapter both
  * implement it; keeping the surface small keeps both adapters honest.
  */
@@ -180,6 +194,15 @@ export interface ChatBackend extends GoogleConnectPort {
     account: HansProvisionedAccount,
     actorID: string,
   ): Promise<void>
+  /**
+   * Reconciles every managed Hans user with the account store (#205): maps
+   * the given accounts and disables/deletes managed orphans. Runs as the sync
+   * identity. Only the Hans adapter implements this.
+   */
+  reconcileAccounts?(
+    accounts: HansProvisionedAccount[],
+    syncUser: string,
+  ): Promise<HansReconcileSummary>
   info(): Promise<ServerInfo>
   listSessions(): Promise<SessionInfo[]>
   createSession(input: CreateSessionInput): Promise<SessionInfo>

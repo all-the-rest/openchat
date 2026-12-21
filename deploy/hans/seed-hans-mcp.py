@@ -84,6 +84,12 @@ managed users of deleted accounts are removed from the config. Unmanaged users
 (the `hans` service user, `admin`) are never touched. Existing hashes are kept,
 so repeated runs are idempotent. With `--check` the same comparison is
 read-only and reports drift.
+
+With `HANS_SSO_TRUSTED_PROXY` set, the seeder also ensures the BFF's sync user
+(`HANS_SYNC_USER`, default `openchat-sync`) exists with role `admin` and an
+enabled state (#205): the runtime account mirror in the BFF runs its admin
+calls as that identity. It is infrastructure like `admin`/`hans`, never a
+managed `u_...` principal, and `--accounts` never removes it.
 """
 
 from __future__ import annotations
@@ -181,6 +187,11 @@ PRINCIPAL_SECRET_ENV = "HANS_MCP_PRINCIPAL_SECRET"
 # principal (`u_<random>`; every `u_` user is managed here).
 MANAGED_USER_PREFIX = "u_"
 ADMIN_ROLE = "admin"
+# Runtime account mirror (#205): the BFF runs its admin calls as this dedicated
+# Hans user. It is infrastructure like `admin`/`hans` - never a managed `u_...`
+# principal, never removed - and needs the admin role while header SSO is on.
+SYNC_USER_ENV = "HANS_SYNC_USER"
+SYNC_USER_DEFAULT = "openchat-sync"
 # Hans defines these itself and refuses any config definition of them.
 BUILTIN_ROLES = ("user", "admin")
 # Hans' scrypt parameters (hans/src/auth.rs): cost 1<<14, r=8, p=1, 32-byte key.
@@ -404,7 +415,60 @@ def upsert_user(
     return changed
 
 
-def seed_accounts(config: dict, wanted: dict[str, tuple[str, bool]]) -> bool:
+def sync_username() -> str:
+    """The BFF's sync identity; one name read by the BFF and this seeder."""
+    return os.environ.get(SYNC_USER_ENV, "").strip() or SYNC_USER_DEFAULT
+
+
+def seed_sync_user(config: dict, sso_active: bool) -> bool:
+    """Ensure the BFF's sync identity while header SSO is configured.
+
+    It is infrastructure like `admin`/`hans`: role `admin`, enabled, a discarded
+    random password, never a managed `u_...` principal and never removed by
+    `--accounts`. Without SSO the block is left untouched.
+    """
+    if not sso_active:
+        return False
+    users = config.get("users")
+    if users is None:
+        users = []
+        config["users"] = users
+    if not isinstance(users, list):
+        die("config key 'users' is not a list; refusing to guess")
+    by_name: dict[str, dict] = {}
+    for entry in users:
+        name = entry.get("username") if isinstance(entry, dict) else None
+        if isinstance(name, str) and name not in by_name:
+            by_name[name] = entry
+    return upsert_user(users, by_name, sync_username(), ADMIN_ROLE, False)
+
+
+def check_sync_user(config: dict) -> list[str]:
+    """Drift of the BFF's sync identity (role, enabled state, usable hash)."""
+    name = sync_username()
+    users = config.get("users")
+    entry = None
+    if isinstance(users, list):
+        entry = next(
+            (row for row in users if isinstance(row, dict) and row.get("username") == name),
+            None,
+        )
+    if entry is None:
+        return [f"Hans sync user {name} is missing"]
+    problems: list[str] = []
+    if entry.get("role") != ADMIN_ROLE:
+        problems.append(f"Hans sync user {name} role is not {ADMIN_ROLE}")
+    if bool(entry.get("disabled", False)):
+        problems.append(f"Hans sync user {name} is disabled")
+    password_hash = entry.get("passwordHash")
+    if not isinstance(password_hash, str) or SCRYPT_HASH.fullmatch(password_hash) is None:
+        problems.append(f"Hans sync user {name} has no valid scrypt password hash")
+    return problems
+
+
+def seed_accounts(
+    config: dict, wanted: dict[str, tuple[str, bool]], sync_user: str
+) -> bool:
     """Upsert one Hans user per OpenChat account, preserving disable state."""
     users = config.get("users")
     if users is None:
@@ -417,7 +481,12 @@ def seed_accounts(config: dict, wanted: dict[str, tuple[str, bool]]) -> bool:
     by_name: dict[str, dict] = {}
     for entry in users:
         name = entry.get("username") if isinstance(entry, dict) else None
-        if isinstance(name, str) and name.startswith(MANAGED_USER_PREFIX) and name not in wanted:
+        if (
+            isinstance(name, str)
+            and name.startswith(MANAGED_USER_PREFIX)
+            and name != sync_user
+            and name not in wanted
+        ):
             # A deleted BFF account is no longer an authorized principal.
             continue
         kept.append(entry)
@@ -433,7 +502,9 @@ def seed_accounts(config: dict, wanted: dict[str, tuple[str, bool]]) -> bool:
     return changed
 
 
-def check_accounts(config: dict, wanted: dict[str, tuple[str, bool]]) -> list[str]:
+def check_accounts(
+    config: dict, wanted: dict[str, tuple[str, bool]], sync_user: str
+) -> list[str]:
     """Drift between the account store and the managed Hans users."""
     users = config.get("users")
     if not isinstance(users, list):
@@ -461,7 +532,11 @@ def check_accounts(config: dict, wanted: dict[str, tuple[str, bool]]) -> list[st
         if not isinstance(password_hash, str) or SCRYPT_HASH.fullmatch(password_hash) is None:
             problems.append(f"Hans user {name} has no valid scrypt password hash")
     for name in sorted(by_name):
-        if name.startswith(MANAGED_USER_PREFIX) and name not in wanted:
+        if (
+            name.startswith(MANAGED_USER_PREFIX)
+            and name != sync_user
+            and name not in wanted
+        ):
             problems.append(f"Hans user {name} belongs to no enabled OpenChat account")
     return problems
 
@@ -980,6 +1055,7 @@ def main() -> None:
     names = ", ".join(spec["name"] for spec in SERVERS)
     principal_secret = os.environ.get(PRINCIPAL_SECRET_ENV, "").strip()
     sso_active = bool(os.environ.get(SSO_TRUSTED_PROXY_ENV, "").strip())
+    sync_user = sync_username()
     if sso_active and not principal_secret:
         # Without it Hans sends no principal and the BFF refuses every tool
         # call under header SSO; fail before writing a half-working config.
@@ -1010,7 +1086,9 @@ def main() -> None:
     if args.check:
         problems = check(config, tokens, args.config, multi_account)
         if wanted is not None:
-            problems.extend(check_accounts(config, wanted))
+            problems.extend(check_accounts(config, wanted, sync_user))
+        if sso_active:
+            problems.extend(check_sync_user(config))
         if problems:
             for problem in problems:
                 print(f"seed-hans-mcp: drift: {problem}", file=sys.stderr)
@@ -1043,6 +1121,7 @@ def main() -> None:
                 f"would: set sso.mode=header, sso.headers=[{SSO_HEADER!r}], "
                 f"sso.trustedProxies=[{trusted}], sso.allowBasicAuth=false"
             )
+            print(f"would: ensure the sync user {sync_user!r} (role {ADMIN_ROLE}, enabled)")
         else:
             print(f"would: leave the sso block untouched ({SSO_TRUSTED_PROXY_ENV} not set)")
         if wanted is not None:
@@ -1054,7 +1133,10 @@ def main() -> None:
         return
 
     changed = seed(config, tokens, multi_account, principal_secret)
-    if wanted is not None and seed_accounts(config, wanted):
+    # Infrastructure user first: the account sweep below may look at every user.
+    if seed_sync_user(config, sso_active):
+        changed = True
+    if wanted is not None and seed_accounts(config, wanted, sync_user):
         changed = True
 
     directory = os.path.dirname(os.path.abspath(args.config))

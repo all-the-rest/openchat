@@ -26,6 +26,7 @@ import { HansGlobalEventsConsumer } from "./hans-global-events"
 import type { HansGlobalEventsDelay, HansGlobalEventsOptions } from "./hans-global-events"
 import { currentHansUser } from "./hans-identity"
 import { provisionHansAccount } from "./hans-user-admin"
+import { reconcileHansAccounts } from "./hans-account-sync"
 import { HansModelCatalogue } from "./hans-models"
 import { HansPhase3Surface } from "./hans-phase3"
 import { HansRun } from "./hans-run"
@@ -168,6 +169,13 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
     actorID: string,
   ): Promise<void> {
     await provisionHansAccount(this.client, account, actorID)
+  }
+
+  async reconcileAccounts(
+    accounts: Parameters<NonNullable<ChatBackend["reconcileAccounts"]>>[0],
+    syncUser: string,
+  ): ReturnType<NonNullable<ChatBackend["reconcileAccounts"]>> {
+    return reconcileHansAccounts(this.client, accounts, syncUser)
   }
 
   async listSessions(): Promise<SessionInfo[]> {

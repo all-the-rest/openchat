@@ -58,6 +58,8 @@ export interface InviteRouteDeps {
   accountThrottle: FixedWindowThrottle
   verificationGate: VerificationGate
   provisionAccount?: ProvisionAccount
+  /** Runtime account mirror (#205); fired after the accepted account is enabled. */
+  reconcileAccounts?: import("./account-reconcile").ReconcileAccounts
 }
 
 /** One fixed authorization answer for every bad/used/expired token. */
@@ -97,6 +99,12 @@ export function registerInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps): 
       // Never echo the upstream error, token or account id.
       return false
     }
+  }
+
+  /** Post-enable mirror trigger; a failed sweep never surfaces to the visitor. */
+  const noteAccountChange = (): void => {
+    const run = deps.reconcileAccounts
+    if (run) void run().catch(() => undefined)
   }
 
   /**
@@ -200,6 +208,9 @@ export function registerInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps): 
         return jsonError(c, 503, PROVISION_ERROR_CODE, PROVISION_ERROR_MESSAGE)
       }
       const enabled = accounts.enable(account.id) ?? account
+      // After the enable, so the mirror sees an active account, never the
+      // pending/disabled row the provisioning ran against.
+      noteAccountChange()
       // No cookie: subsequent requests authenticate with the gate's header.
       return c.json({
         user: enabled.email,
@@ -258,6 +269,7 @@ export function registerInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps): 
       return jsonError(c, 503, PROVISION_ERROR_CODE, PROVISION_ERROR_MESSAGE)
     }
     const enabled = accounts.enable(account.id) ?? account
+    noteAccountChange()
 
     c.header("Set-Cookie", sessionCookie(settings, enabled))
     return c.json({ user: enabled.email, role: enabled.role } satisfies LoginResponse)

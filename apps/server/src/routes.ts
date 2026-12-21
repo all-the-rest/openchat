@@ -84,6 +84,8 @@ export interface RouteDeps {
   verify?: CredentialVerifier
   /** Downstream account mapping after invite acceptance; optional in isolation. */
   provisionAccount?: ProvisionAccount
+  /** Runtime account mirror (#205) triggered after account changes. */
+  reconcileAccounts?: import("./account-reconcile").ReconcileAccounts
   promptThrottle: FixedWindowThrottle
   /** Upstream STT deadline; injectable so tests need not wait 30 s. */
   sttTimeoutMs: number

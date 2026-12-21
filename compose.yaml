@@ -80,6 +80,7 @@ services:
       HANS_PASSWORD: ${HANS_PASSWORD:-}
       HANS_MODEL: ${HANS_MODEL:-}
       HANS_SSO_HEADER: ${HANS_SSO_HEADER:-}
+      HANS_SYNC_USER: ${HANS_SYNC_USER:-}
       WORKSPACE_DIR: /workspace
       # BFF-only account store (#94): a dedicated volume, never the
       # agent-shared chats tree. The boot imports an old chats/.accounts once;

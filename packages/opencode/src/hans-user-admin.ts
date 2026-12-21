@@ -3,18 +3,22 @@ import { HansClient, HansHttpError } from "./hans-client"
 import { runWithHansUser } from "./hans-identity"
 import type { HansProvisionedAccount } from "./index"
 
-interface HansAdminUser {
+/** Sanitized Hans user row as the admin API returns it (no digest). */
+export interface HansAdminUser {
   username: string
   role: string
   externalId: string | null
   disabled: boolean
 }
 
-interface HansAdminUserResponse {
+export interface HansAdminUserResponse {
   user?: unknown
 }
 
-function publicUser(value: unknown): HansAdminUser {
+/** What one idempotent provisioning call changed. */
+export type HansProvisionOutcome = "created" | "updated" | "unchanged"
+
+export function publicUser(value: unknown): HansAdminUser {
   if (value === null || typeof value !== "object") {
     throw new BackendError("unavailable", "Hans returned an invalid provisioned user")
   }
@@ -46,26 +50,32 @@ function hansRole(role: HansProvisionedAccount["role"]): string {
  * created the username without an external ID, the 409 recovery reads that
  * exact user and backfills the mapping; it never adopts a different username
  * returned for a colliding external ID.
+ *
+ * The outcome lets the runtime mirror count its run: `created` after a POST,
+ * `updated` when an existing row was patched, `unchanged` when it already
+ * matched.
  */
 export async function provisionHansAccount(
   client: HansClient,
   account: HansProvisionedAccount,
   actorID: string,
-): Promise<void> {
+): Promise<HansProvisionOutcome> {
   const username = account.id
   const externalId = account.id
   const role = hansRole(account.role)
   const desired = { username, externalId, role, disabled: account.disabled }
 
-  await runWithHansUser(actorID, async () => {
+  return runWithHansUser(actorID, async () => {
     let user: HansAdminUser
+    let created = false
     try {
-      const created = await client.requestJson<HansAdminUserResponse>(
+      const answer = await client.requestJson<HansAdminUserResponse>(
         "POST",
         "/api/admin/users",
         desired,
       )
-      user = publicUser(created?.user)
+      user = publicUser(answer?.user)
+      created = true
     } catch (error) {
       if (!(error instanceof HansHttpError) || error.status !== 409) throw error
       let existing: HansAdminUser
@@ -114,6 +124,8 @@ export async function provisionHansAccount(
       ) {
         throw new BackendError("unavailable", "Hans did not apply the OpenChat account mapping")
       }
+      return created ? "created" : "updated"
     }
+    return created ? "created" : "unchanged"
   })
 }

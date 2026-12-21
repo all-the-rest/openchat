@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process"
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
+import { dirname, join, resolve } from "node:path"
 import { afterEach, describe, expect, it } from "vitest"
 
 /**
@@ -48,6 +48,7 @@ function seed(args: string[], env: Record<string, string> = {}) {
 
 interface SeededConfig {
   sso?: Record<string, unknown>
+  users?: { username: string; role?: string; passwordHash?: string; disabled?: boolean }[]
 }
 
 describe.skipIf(!pythonAvailable)("Hans MCP seed SSO check", { timeout: 60_000 }, () => {
@@ -159,5 +160,63 @@ describe.skipIf(!pythonAvailable)("Hans MCP seed SSO check", { timeout: 60_000 }
       expect(drift.stderr, value).toContain("drift")
       expect(drift.stderr, value).toContain(message)
     }
+  })
+
+  it("ensures the BFF sync user while SSO is configured and never removes it", () => {
+    const file = writeConfig({ users: [{ username: "admin", role: "admin" }] })
+    const env = {
+      HANS_SSO_TRUSTED_PROXY: "172.31.0.3/32",
+      HANS_BFF_IP: "172.31.0.3",
+      HANS_MCP_PRINCIPAL_SECRET: `principal-${"p".repeat(40)}`,
+    }
+    // Before SSO there is no sync user.
+    expect(seed(["--config", file]).status).toBe(0)
+    let config = JSON.parse(readFileSync(file, "utf8")) as SeededConfig
+    expect(config.users?.map((entry) => entry.username)).toEqual(["admin"])
+
+    const seeded = seed(["--config", file], env)
+    expect(seeded.status, seeded.stderr).toBe(0)
+    config = JSON.parse(readFileSync(file, "utf8")) as SeededConfig
+    const sync = config.users!.find((entry) => entry.username === "openchat-sync")!
+    expect(sync.role).toBe("admin")
+    expect(sync.disabled).toBe(false)
+    expect(sync.passwordHash).toMatch(
+      /^scrypt\$16384\$[A-Za-z0-9_-]{22}\$[A-Za-z0-9_-]{43}$/,
+    )
+    expect(seed(["--config", file, "--check"], env).status).toBe(0)
+
+    // A custom name is honoured and the row stays infrastructure even when it
+    // carries the managed u_ prefix: --accounts must never sweep it away.
+    const accountsFile = join(dirname(file), "accounts.json")
+    writeFileSync(
+      accountsFile,
+      JSON.stringify({
+        version: 1,
+        users: [
+          {
+            id: "u_alpha12345678",
+            email: "alpha@example.test",
+            passwordHash: "unused",
+            role: "user",
+            sessionEpoch: 0,
+            createdAt: "2026-01-01T00:00:00Z",
+            updatedAt: "2026-01-01T00:00:00Z",
+          },
+        ],
+        invites: [],
+      }),
+    )
+    const custom = { ...env, HANS_SYNC_USER: "u_sync123456789" }
+    expect(seed(["--config", file, "--accounts", accountsFile], custom).status).toBe(0)
+    expect(seed(["--config", file, "--accounts", accountsFile, "--check"], custom).status).toBe(0)
+    config = JSON.parse(readFileSync(file, "utf8")) as SeededConfig
+    expect(config.users!.some((entry) => entry.username === "u_sync123456789")).toBe(true)
+
+    // Role or enabled-state drift on the sync user is reported.
+    config.users!.find((entry) => entry.username === "openchat-sync")!.role = "openchat"
+    writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`)
+    const drift = seed(["--config", file, "--accounts", accountsFile, "--check"], env)
+    expect(drift.status).not.toBe(0)
+    expect(drift.stderr).toContain("Hans sync user openchat-sync role is not admin")
   })
 })

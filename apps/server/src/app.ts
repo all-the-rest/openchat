@@ -101,6 +101,8 @@ export interface AppOptions {
   verify?: CredentialVerifier
   /** Downstream account mapping after invite acceptance; optional in isolation. */
   provisionAccount?: import("./auth-routes").ProvisionAccount
+  /** Runtime account mirror (#205), triggered after account changes; optional. */
+  reconcileAccounts?: import("./account-reconcile").ReconcileAccounts
   /** Login concurrency gate; tests shrink it to one permit. */
   verificationGate?: VerificationGate
   /** Bounded wait for a compaction decision before a prompt; tests shorten it. */
@@ -317,6 +319,7 @@ export function createApp(
     verificationGate,
     verify: options.verify,
     provisionAccount: options.provisionAccount,
+    reconcileAccounts: options.reconcileAccounts,
     promptThrottle,
     sttTimeoutMs: options.sttTimeoutMs ?? STT_TIMEOUT_MS,
     sseHeartbeatMs: options.sseHeartbeatMs ?? SSE_HEARTBEAT_MS,

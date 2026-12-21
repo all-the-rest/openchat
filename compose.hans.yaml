@@ -111,6 +111,9 @@ services:
       HANS_MODEL: ${HANS_MODEL:-}
       # Forwarded-user header name (#99); empty keeps the Basic credential.
       HANS_SSO_HEADER: ${HANS_SSO_HEADER:-}
+      # Dedicated Hans admin for the runtime account mirror (#205); the seeder
+      # creates it whenever the SSO block is configured.
+      HANS_SYNC_USER: ${HANS_SYNC_USER:-}
       # Dictation sidecar below (issue #88). Unset keeps the stt sidecar
       # default; an explicit empty value makes dictation browser-only (the
       # on-device model, no server speech recognition). Set STT_URL to point
