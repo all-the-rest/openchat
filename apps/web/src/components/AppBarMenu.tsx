@@ -32,10 +32,9 @@ const ITEM = [
 const MENU_ITEM = '[role="menuitem"]'
 
 /**
- * The app bar's overflow menu (spec 02, spec 13). Below `lg` the Chat | Code
- * switch has no room in the bar, so the menu carries it together with the
- * navigation entries the drawer used to hold alone. The drawer keeps the
- * session list; this menu never duplicates it.
+ * The app bar's overflow menu (spec 02). Below `lg` the bar has no room for
+ * the navigation entries, so the menu carries them instead of the drawer. The
+ * drawer keeps the session list; this menu never duplicates it.
  *
  * It is a menu, not a dialog: no focus trap, `Escape` returns focus to the
  * trigger and a click outside or a navigation closes it.
@@ -65,8 +64,8 @@ export function AppBarMenu({ className = "" }: { className?: string }) {
     if (restoreFocus) triggerRef.current?.focus()
   }, [])
 
-  // Any navigation — a menu link, the surface switch, a browser Back — ends
-  // the menu. The initial route is skipped so a reload cannot close it early.
+  // Any navigation — a menu link, a browser Back — ends the menu. The initial
+  // route is skipped so a reload cannot close it early.
   useEffect(() => {
     if (previousRoute.current === route) return
     previousRoute.current = route

@@ -20,7 +20,7 @@ export const LOCK_FILE = join(REPO_ROOT, "packages", "python-env", "requirements
 export const DEV_LOCK_FILE = join(REPO_ROOT, "packages", "python-env", "requirements-dev.lock")
 /**
  * Test-only pins for the Python unit tests of the tool scripts. Never part of
- * the image, which proves the same behaviour through `deploy/python-smoke.py`.
+ * the image.
  */
 export const TEST_LOCK_FILE = join(REPO_ROOT, "packages", "python-env", "requirements-test.lock")
 

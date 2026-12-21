@@ -138,10 +138,10 @@ features/              product scope and acceptance
 
 | Failure | Behavior |
 | --- | --- |
-| OpenCode down | BFF returns 503; UI shows a reconnect banner; drafts preserved |
+| Backend down (Hans) | BFF returns 503; UI shows a reconnect banner; drafts preserved |
 | Event stream drops | Client reconnects with backoff; resyncs messages |
 | Provider error | Structured error card; retry available |
-| BFF restart | Session cookie survives; UI reloads state from OpenCode |
+| BFF restart | Session cookie survives; UI reloads state from the backend |
 | Artifact origin down | Artifact panel shows an error; chat continues |
 | Disk full | Uploads rejected; clear error; no partial state |
 
@@ -150,5 +150,5 @@ features/              product scope and acceptance
 - Structured logs (JSON) with request ID, route, status, latency.
 - No prompt or attachment content in logs by default.
 - Metrics: request rate, error rate, stream duration, first-token latency.
-- Health endpoint: `/healthz` checks BFF and OpenCode.
+- Health endpoint: `/healthz` checks the BFF and the configured backend (Hans).
 - Optional OpenTelemetry later.

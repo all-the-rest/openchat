@@ -4,9 +4,8 @@ import { describe, expect, it, vi } from "vitest"
 import { pumpResponseBody } from "../src/pump"
 
 /**
- * Minimal stand-in for a node response, mirroring the Code host's test: the
- * real class needs a socket, which the pump does not touch beyond these
- * members.
+ * Minimal stand-in for a node response: the real class needs a socket, which
+ * the pump does not touch beyond these members.
  */
 class FakeResponse extends EventEmitter {
   destroyed = false

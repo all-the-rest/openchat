@@ -2,8 +2,8 @@ import { z } from "zod"
 
 /**
  * One interactive form the host asks the user to fill in (FR-16). The shape
- * mirrors the OpenCode form fields the Code surface pins: a field is a tagged
- * record, and `external` fields point at a page instead of asking for a value.
+ * mirrors the form fields the backend sends: a field is a tagged record, and
+ * `external` fields point at a page instead of asking for a value.
  */
 
 export interface FormFieldOption {

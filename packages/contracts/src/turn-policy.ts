@@ -21,18 +21,14 @@ export interface ModelRef {
 }
 
 /**
- * Which surface owns a turn. Only chat ever gets a turn policy: the Code
- * surface is a separate host and never enters the prompt route, so a "code"
- * policy would be a value nothing could enforce.
+ * Which surface owns a turn. `chat` is the only surface since the Code
+ * surface was removed on 2026-12-21; the field stays explicit in the policy.
  */
 export type TurnSurface = "chat"
 
 export interface TurnPolicy {
   surface: TurnSurface
-  /**
-   * Ordered candidates. Chat starts at the preferred entry; the Code surface
-   * never builds a policy at all.
-   */
+  /** Ordered candidates. Chat starts at the preferred entry. */
   chain: ModelRef[]
   /**
    * Paid **turns** allowed per local day — a count, never a micros amount. A

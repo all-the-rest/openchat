@@ -1,6 +1,5 @@
 import type { ModelInfo } from "@openchat/contracts"
 import { useCallback, useEffect, useRef, useState } from "react"
-import { Link } from "react-router-dom"
 import { api } from "../api/client"
 import { useCompletionOrNull } from "../chat/completion"
 import { useI18n, useT } from "../i18n/provider"

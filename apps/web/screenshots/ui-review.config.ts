@@ -262,7 +262,7 @@ export const uiReviewConfig: UiReviewConfig = {
       states: ["empty"],
       auth: "user",
       viewports: ["mobile", "tablet"],
-      note: "The app bar's overflow menu at the narrow layouts: the Chat | Code switch, Search, Apps and New chat. The session list stays in the drawer.",
+      note: "The app bar's overflow menu at the narrow layouts: Search, Apps, Worktrees, Library, Settings and New chat. The session list stays in the drawer.",
       nav: [
         {
           kind: "click",

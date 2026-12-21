@@ -191,8 +191,8 @@ services:
 networks:
   # The host Caddy container already runs on this network and owns 80/443.
   # `external: true` means Compose never creates or removes it. `sidecars` and
-  # `sttnet` are internal networks declared in compose.hans.yaml; `backend`,
-  # `artifacts` and `dind` come from compose.yaml.
+  # `sttnet` are internal networks declared in compose.hans.yaml; `backend`
+  # and `artifacts` come from compose.yaml.
   edge:
     external: true
     name: webnet

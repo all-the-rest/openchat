@@ -83,7 +83,7 @@ Options:
   --stack-dir DIR         stack root on the host (default: /opt/stacks/openchat)
   --predecessor-env FILE  where AUTH_USER and AUTH_HASH live
   --tag TAG               image tag (default: short commit sha)
-  --with-guards           install and enable the host guard timers (legacy)
+  --with-guards           install and enable the host guard timer (legacy)
   --expect-version V      fail the swap unless /healthz reports V
   --artifacts-size SIZE   artifacts image (default: 2G)
   --workspace-size SIZE   workspace image (default: 4G)
@@ -434,7 +434,7 @@ install_caddy() { # before-swap | after-swap
 # the Caddy fragment already happened.
 install_guards() {
   [ "$WITH_GUARDS" -eq 1 ] || return 0
-  step "host guard timers"
+  step "host guard timer"
   if [ "$DRY_RUN" -eq 1 ]; then
     remote "sh $(shquote "$SRC/deploy/host/install.sh") --stack-dir $(shquote "$STACK_DIR")"
     return 0
@@ -514,10 +514,10 @@ do_uninstall() {
   remote_script "$STACK_DIR/bin/caddy.sh" --container "$CADDY_CONTAINER" --remove
   step "stop the stack"
   remote "if [ -f $(shquote "$STACK_DIR/current/compose.yaml") ]; then cd $(shquote "$STACK_DIR") && $(throwaway_admin) env COMPOSE_PROFILES=$(profiles) docker compose --project-name $(shquote "$PROJECT") --env-file $(shquote "$STACK_DIR/.env") --file current/compose.yaml down; fi"
-  step "remove the boot unit, the guard timers and installed helpers"
+  step "remove the boot unit, the guard timer and installed helpers"
   remote "systemctl disable --now openchat-disks.service openchat-guard.service openchat-artifact-usage.timer 2>/dev/null || true; rm -f /etc/systemd/system/openchat-disks.service /etc/systemd/system/openchat-guard.service /etc/systemd/system/openchat-artifact-usage.service /etc/systemd/system/openchat-artifact-usage.timer; systemctl daemon-reload; rm -rf $(shquote "$STACK_DIR/bin")"
   note ""
-  note "removed: the Caddy fragment and its import, the containers, openchat-disks.service, openchat-guard.service, the three guard timers and $STACK_DIR/bin."
+  note "removed: the Caddy fragment and its import, the containers, openchat-disks.service, openchat-guard.service, the guard timer and $STACK_DIR/bin."
   note "kept on purpose: $STACK_DIR/.env, $STACK_DIR/disks/*.img and the Caddy backup - they hold data."
   note "a deploy reinstalls the unit and bin; unmount a kept image with the repo's mount-disks.sh --umount."
   [ "$DRY_RUN" -eq 1 ] && note "dry run: nothing was removed or stopped"

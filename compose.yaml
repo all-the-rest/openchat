@@ -74,7 +74,6 @@ services:
       ALLOW_INSECURE_COOKIE: ${ALLOW_INSECURE_COOKIE:-0}
       # The chat backend is Hans. The `hans` service comes from the overlay
       # (compose.hans.yaml); without it, point HANS_URL at an existing Hans.
-      # The Code surface keeps its own OpenCode upstream below.
       BACKEND_MODE: hans
       HANS_URL: ${HANS_URL:-http://hans:8787}
       HANS_USERNAME: ${HANS_USERNAME:-hans}

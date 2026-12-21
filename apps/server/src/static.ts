@@ -54,7 +54,7 @@ export interface WebDistOptions {
   /** Directory holding the Vite build. Injected so tests can use a fixture. */
   distDir: string
   /**
-   * Origins the app may frame (artifact preview, code surface). Injected as
+   * Origins the app may frame (artifact preview). Injected as
    * origins, never as a full URL: a CSP source expression has no path.
    */
   frameOrigins?: readonly string[]
@@ -91,7 +91,7 @@ export function frameOrigins(...urls: string[]): string[] {
 
 /**
  * The app origin's CSP. Scripts are same-origin files only (index.html has no
- * inline script), frames are the sandboxed artifact/code origins, and nothing
+ * inline script), frames are the sandboxed artifact origin, and nothing
  * can be embedded, based or navigated elsewhere. `style-src 'unsafe-inline'`
  * is required by React style attributes; a nonce does not fit a static build.
  */

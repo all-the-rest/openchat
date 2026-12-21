@@ -3,8 +3,8 @@
  * `pnpm --filter @openchat/python-tool test` runs the TypeScript suite and
  * then the Python unit tests of the tool scripts. The interpreter is the
  * repository `.venv` (or `PYTHON`); when the document libraries are absent the
- * step skips with one line, because CI has no Python toolchain. The image
- * smoke test (`deploy/python-smoke.py`) covers the same scripts on every build.
+ * step skips with one line, because CI has no Python toolchain. The documents
+ * tool image is where these scripts run in production.
  */
 import { existsSync } from "node:fs"
 import { spawnSync } from "node:child_process"

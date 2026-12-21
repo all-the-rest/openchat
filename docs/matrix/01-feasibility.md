@@ -86,8 +86,8 @@ Effort: **S** ≤ 1 day, **M** 2–5 days, **L** 1–2 weeks, **XL** > 2 weeks.
 | Capability | Reference | Self-hosted + OpenCode | SDK | Effort | v1 | Notes |
 | --- | --- | --- | --- | --- | --- | --- |
 | Single-user auth | ✅ | 🟡 custom BFF | 🟡 | S | yes | Basic or session |
-| Provider config | ✅ | ✅ OpenCode config, Code surface (V2) or admin proxy | 🟡 | S | yes | Never publish OpenCode unauthenticated |
-| Code surface (original OpenCode UI) | ✅ | ✅ iframe on dedicated authenticated origin | 🟡 | M | v2 | Fallback: build our own |
+| Provider config | ✅ | ✅ Backend config or admin proxy (the Code surface was removed 2026-12-21) | 🟡 | S | yes | Never publish the backend unauthenticated |
+| ~~Code surface (original OpenCode UI)~~ | ✅ | ~~✅ iframe on dedicated authenticated origin~~ | 🟡 | M | ~~v2~~ | Removed 2026-12-21 with `apps/code-host` |
 | Model list/capabilities | ✅ | ✅ `model.list`, `provider.list` | ✅ | S | yes | |
 | Usage/cost | ✅ | ✅ `experimental.usage.limits`, `session.stats` | ✅ | M | later | |
 | Export/import | ✅ | ✅ `session.export/import` | ✅ | S | yes | JSON/Markdown |
@@ -122,8 +122,9 @@ Ship these first:
 5. Static artifact viewer in the sandbox + image generation.
 6. i18n en/de, dark/light, responsive.
 
-Defer to V2: Code surface, dictation, interactive artifacts, multi-source and
-app search. Defer further: canvas, maps, rich cards, realtime voice, video,
+Defer to V2: dictation, interactive artifacts, multi-source and app search
+(the Code surface was removed on 2026-12-21). Defer further: canvas, maps,
+rich cards, realtime voice, video,
 multiplayer, terminal, plugins, scheduled tasks (unless the first use case needs
 them).
 

@@ -96,9 +96,6 @@ test_version_mismatch_rolls_back() {
   ok "--expect-version refuses a skewed candidate and restores the previous release"
 }
 
-# Issue #43 / M3: a rollback to a release that predates the migration binds the
-# named volume, which keeps only the pre-migration snapshot. The rollback still
-# happens, but it must say loudly that post-migration sessions are not in it.
 test_deploy_dry_run_names_the_upgrade() {
   local root; root=$(new_dir)
   build_swap_fixture "$root"

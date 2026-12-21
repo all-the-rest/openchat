@@ -23,7 +23,7 @@ returns `{"ok":true,"abi":6,"runtime":"landlock"}`. Owner-only remains the
 browser acceptance (chat round-trip, artifact signed-URL, memory write,
 sidecar handshake, documents and dictation smoke); those steps are marked in
 the runbook. The predecessor paragraph below and the OpenCode sections
-describe the Code-surface/rollback path only (#67 keeps them).
+describe the removed Code surface and are kept as a historical record.
 
 Earlier, 2026-11-18: release `20261118T141759Z` served
 `https://chat.reisinger.pictures` with BFF 2.0.0 and OpenCode 2.3.2, the four
@@ -44,11 +44,11 @@ routing probes against `caddy:2-alpine`.
 | Driver | `deploy/remote/deploy.sh` | sync, disks, `.env`, build, swap, Caddy; `--dry-run` |
 | Driver safety | `deploy/remote/ssh-safe.sh` | quoting and validation for every remote command value |
 | Disks | `deploy/remote/mount-disks.sh` | create/mount/unmount the five ext4 images, chown, marker |
-| State migration (deprecated, Code surface/rollback only) | `deploy/remote/migrate-opencode-data.sh` | one-time copy of the `opencode-data` volume onto its disk; dry run by default, `--apply`, `--rollback`; not used by the Hans path, #67 keeps it |
-| State preflight (deprecated, Code surface/rollback only) | `deploy/remote/opencode-data-preflight.sh` | `swap.sh`'s precondition for a predecessor OpenCode release; not used by the Hans path |
+| ~~State migration (deprecated, Code surface/rollback only)~~ | ~~`deploy/remote/migrate-opencode-data.sh`~~ | Removed 2026-12-21 with the Code surface; was a one-time copy of the `opencode-data` volume onto its disk (dry run by default, `--apply`, `--rollback`) |
+| ~~State preflight (deprecated, Code surface/rollback only)~~ | ~~`deploy/remote/opencode-data-preflight.sh`~~ | Removed 2026-12-21 with the Code surface; was `swap.sh`'s precondition for a predecessor OpenCode release |
 | Env bootstrap | `deploy/remote/env-bootstrap.sh` | writes `.env` once, escaped, `0600`, never printed |
 | Escape filter | `deploy/remote/env-value.sh` | doubles `$` for Compose, idempotent |
-| MCP seed (deprecated, Code surface/rollback only) | `deploy/remote/seed-config.sh` | OpenCode's three `local` entries in `opencode.json`, `0600`, once; #67 keeps it. The Hans path uses `deploy/hans/seed-hans-mcp.py --check` against the hans-data disk's `hans.json` |
+| ~~MCP seed (deprecated, Code surface/rollback only)~~ | ~~`deploy/remote/seed-config.sh`~~ | Removed 2026-12-21 with the Code surface; wrote OpenCode's three `local` entries in `opencode.json`. The Hans path uses `deploy/hans/seed-hans-mcp.py --check` against the hans-data disk's `hans.json` |
 | Caddy install | `deploy/remote/caddy.sh` | staged validate, import line, reload, backup, remove |
 | Boot unit | `deploy/remote/openchat-disks.service` | mounts the images before Docker |
 | Boot guard | `deploy/remote/openchat-guard.sh` + `.service` | stops only this stack if a mount failed |
@@ -80,9 +80,10 @@ owner executes the deploy there, never an agent or CI.
 - **Three compose files, one profile.** Every remote compose call uses
   `--profile hans -f compose.yaml -f compose.hans.yaml
   -f deploy/remote/compose.yaml`. `COMPOSE_PROFILES=hans` starts Hans, the BFF,
-  the artifact host, the documents service, the three MCP sidecars and `stt`;
-  `code-host`/`toolbox`/`dind`/`opencode` are parked in `compose.yaml` for
-  rollback. Render with `config --no-interpolate`, so no secret is baked into
+  the artifact host, the documents service, the three MCP sidecars and `stt`.
+  The predecessor `code-host`/`toolbox`/`dind`/`opencode` services were removed
+  with the Code surface on 2026-12-21; there is no rollback into it. Render
+  with `config --no-interpolate`, so no secret is baked into
   `releases/<utc>/compose.yaml` (mode 0600). `docker compose ... config
   --services` lists `artifact-host, artifact-tool, bff, documents,
   documents-tool, hans, memory-tool, stt` plus `disks-ready`.
@@ -91,8 +92,8 @@ owner executes the deploy there, never an agent or CI.
   keys and MCP bearer tokens), `hans.db` and sandboxes, so it is backed up at
   `.env` grade. `disks-ready` checks four `.openchat-disk` markers and
   `openchat-guard.sh` checks the same four after boot. `--hans-data-size`
-  (default 2G) replaces `--opencode-data-size`; no `opencode-data.img` or dind
-  disk is created on this path.
+  (default 2G) is the only size flag: `--opencode-data-size` and its
+  `opencode-data.img`/dind disk went with the Code surface.
 - **Caddy: two origins.** `Caddyfile.openchat` proxies `chat.` and `artifacts.`
   only. The `code.` block is absent (leave it dark) and there is no
   `basic_auth`. The chat origin carries the Authentik `forward_auth` gate (#112);
