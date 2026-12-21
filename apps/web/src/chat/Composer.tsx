@@ -10,15 +10,11 @@ import {
 } from "react"
 import type { DictationInfo } from "@openchat/contracts"
 import { useT } from "../i18n/provider"
-import { SendIcon, StopIcon } from "../components/icons"
-import { ComposerAddMenu } from "./AddMenu"
+import { ComposerActions } from "./ComposerActions"
 import { AttachmentChipList } from "./AttachmentChips"
 import { useAttachments } from "./useAttachments"
 import { useComposerSubmit } from "./useComposerSubmit"
-import { HOST_BANNER_ID } from "../components/HostStatusBanner"
-import { OFFLINE_BANNER_ID } from "../components/OfflineBanner"
 import { useSurfaceOrNull } from "../surface/SurfaceProvider"
-import { DictationButton } from "../dictation/DictationButton"
 import { DictationFeedback } from "../dictation/DictationFeedback"
 import { RecordingPill } from "../dictation/RecordingPill"
 import { useDictation } from "../dictation/useDictation"
@@ -325,63 +321,22 @@ export function Composer({
           placeholder={t("composer.placeholder")}
           className="max-h-48 min-h-9 w-full min-w-0 resize-none bg-transparent py-1.5 text-base leading-6 text-base-content outline-none placeholder:text-muted sm:w-auto sm:flex-1"
         />
-        <div
-          data-testid="composer-actions"
-          className={`flex w-full items-center justify-end gap-1 sm:w-auto ${
-            // Phones need full 44px targets; the child selector also covers the
-            // attachment and dictation buttons that own their own classes.
-            coarsePointer ? "min-h-11 [&>button]:min-h-11 [&>button]:min-w-11" : ""
-          }`}
-        >
-          {sessionID ? <ComposerAddMenu onPick={addFiles} coarse={coarsePointer} /> : null}
-          {dictation.enabled ? <DictationButton dictation={dictation} /> : null}
-          {running && !canSubmit ? null : (
-            <button
-              ref={sendButtonRef}
-              type="button"
-              data-testid="send"
-              onClick={() => void submit()}
-              disabled={
-                disabled || offline || hostUnreachable || uploading || sending ||
-                (value.trim().length === 0 && !canSendEmpty)
-              }
-              aria-describedby={
-                offline
-                  ? `${OFFLINE_BANNER_ID} offline-composer-hint`
-                  : hostUnreachable
-                    ? HOST_BANNER_ID
-                    : undefined
-              }
-              aria-label={t("composer.send")}
-              title={
-                offline
-                  ? t("offline.title")
-                  : hostUnreachable
-                    ? t("host.unreachable")
-                    : t("composer.send")
-              }
-              className={`btn ${running ? "btn-ghost" : "btn-primary"} btn-circle ${coarsePointer ? "min-h-11 min-w-11" : ""}`}
-            >
-              {sending ? (
-                <span className="loading loading-spinner loading-sm" aria-hidden="true" />
-              ) : (
-                <SendIcon className="size-5" />
-              )}
-            </button>
-          )}
-          {running ? (
-            <button
-              type="button"
-              data-testid="stop"
-              onClick={onStop}
-              aria-label={t("composer.stop")}
-              title={t("composer.stop")}
-              className={`btn btn-primary btn-circle ${coarsePointer ? "min-h-11 min-w-11" : ""}`}
-            >
-              <StopIcon className="size-5" />
-            </button>
-          ) : null}
-        </div>
+        <ComposerActions
+          sessionID={sessionID}
+          addFiles={addFiles}
+          coarsePointer={coarsePointer}
+          dictation={dictation}
+          running={running}
+          canSubmit={canSubmit}
+          sendButtonRef={sendButtonRef}
+          submit={submit}
+          disabled={disabled}
+          offline={offline}
+          hostUnreachable={hostUnreachable}
+          uploading={uploading}
+          sending={sending}
+          onStop={onStop}
+        />
       </div>
       {offline ? (
         <p id="offline-composer-hint" className="px-2 pt-1.5 text-xs text-error">
