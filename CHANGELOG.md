@@ -5,6 +5,15 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.1.2] - 2026-12-21
+
+### Added
+
+- provision forwarded users at runtime (#203)
+- group-gated account signup from Authentik (#204)
+- reconcile Hans users with the account store (#205)
+- llm-proxy sidecar for the Hans provider (#206)
+
 ## [3.1.1] - 2026-12-21
 
 ### Added
