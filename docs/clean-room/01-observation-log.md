@@ -438,6 +438,62 @@ Full inventory and grouping: [`../research/chatgpt-android-views.md`](../researc
 
 `OBS-062 | E4 | 2026-12-15 | File identification | uptodown-com.openai.chatgpt.apk.zip is package com.uptodown 7.48 ("Uptodown App Store", REQUEST_INSTALL_PACKAGES/QUERY_ALL_PACKAGES), not ChatGPT; ChatGPT_1.2026.342_APKPure.xapk is package com.openai.chatgpt 1.2026.342 (2634224). | aapt dump badging on both files`
 
+### OBS-063 — Desktop app shell: persistent sidebar beside a centred conversation column
+
+`OBS-063 | E1, E2 | 2026-12-21 | Desktop app shell | At 1280 × 1143 the authenticated shell is a full-height left sidebar (new-chat action, mode switch, search, grouped history, utility links, profile row at the bottom) and a main column holding an optional conversation and the composer. The empty state centres a greeting and suggestion chips above the composer; the sidebar can be collapsed from its own header. | references/raw/chatgpt-2026-12-21/chatgpt-desktop-home.png; accessibility snapshot of the same page`
+
+### OBS-064 — Sidebar information architecture
+
+`OBS-064 | E2, E3 | 2026-12-21 | Sidebar | History is grouped in labelled, collapsible sections (pinned chats, projects, recent chats), each with a section-level overflow action and a per-row action pair that appears per item (pin, more actions). A temporary-chat entry and a profile row with a usage entry sit at the bottom; a space link and an apps link sit above the groups. | references/raw/chatgpt-2026-12-21/chatgpt-desktop-home.png; snapshot + hover of the section headers`
+
+### OBS-065 — Model selector as a composer-attached popover
+
+`OBS-065 | E3 | 2026-12-21 | Composer | The model control is a button inside the composer row; activating it opens a popover anchored above the composer with a model entry and an effort slider with discrete stops. The composer stays visible behind it; the popover closes on outside interaction. | references/raw/chatgpt-2026-12-21/chatgpt-desktop-model-picker.png`
+
+### OBS-066 — Conversation view: reading column with per-message actions
+
+`OBS-066 | E1, E2 | 2026-12-21 | Conversation | The transcript is a single centred column with wide margins; user and assistant turns are distinguished by alignment/background rather than headers alone. Each assistant message ends in an action row (copy, feedback, read aloud, share, more). Code blocks are cards with their own language label, line-wrap toggle and copy button; tables render inline with their own structure. | references/raw/chatgpt-2026-12-21/chatgpt-desktop-conversation.png, chatgpt-desktop-conversation-actions.png; snapshot of the same page`
+
+### OBS-067 — Message overflow menu
+
+`OBS-067 | E3 | 2026-12-21 | Conversation | The "more" action on an assistant message opens a small menu with a timestamp entry, a retry entry and a continue-in-new-chat entry; it is dismissed with Escape without leaving the conversation. | references/raw/chatgpt-2026-12-21/chatgpt-desktop-message-menu.png`
+
+### OBS-068 — Settings: one page with a grouped left index and a detail pane
+
+`OBS-068 | E2 | 2026-12-21 | Settings | Settings open as a full page with a back-to-app link, a search field over all settings, and a left index grouped under profile, account, app, data & privacy, integrations and coding. The group headings are plain labels; the selected entry is highlighted and its content renders in the right pane. | references/raw/chatgpt-2026-12-21/chatgpt-desktop-settings.png; accessibility snapshot of the same page`
+
+### OBS-069 — Settings detail: integrations and connections
+
+`OBS-069 | E2 | 2026-12-21 | Settings detail | Integration entries open detail pages in the same pane: the connections page shows a single capability block with a setup action; the plugins page shows a catalog button, a search field over connected plugins and a list of connected items with name and one-line description. | references/raw/chatgpt-2026-12-21/chatgpt-desktop-settings-connections.png, chatgpt-desktop-settings-plugins.png`
+
+### OBS-070 — Plugin/MCP catalog
+
+`OBS-070 | E2, E3 | 2026-12-21 | Plugin catalog | The catalog opens from the plugins page as a full view with a category tab strip and grouped result sections; it keeps the settings index visible on the left. Escape returns to the previous settings page. | references/raw/chatgpt-2026-12-21/chatgpt-desktop-plugin-catalog.png`
+
+### OBS-071 — Mobile shell: sidebar becomes an overlay drawer
+
+`OBS-071 | E1, E2 | 2026-12-21 | Mobile shell | At 390 × 844 the main column is the whole screen with a menu button in its header; the sidebar opens as a modal drawer over the content (with a close control) and is dismissed by navigating. The composer sits at the bottom, its controls in one row under the input. | references/raw/chatgpt-2026-12-21/chatgpt-mobile-home.png, chatgpt-mobile-sidebar.png; accessibility snapshot at the same viewport`
+
+### OBS-072 — Mobile conversation
+
+`OBS-072 | E1, E2 | 2026-12-21 | Mobile conversation | The transcript keeps the reading column, full width, with a compact header (menu button, new chat, current chat title, share and summary actions). Rich content (tables, lists) stays inline and scrolls horizontally where it is wider than the viewport. | references/raw/chatgpt-2026-12-21/chatgpt-mobile-conversation.png`
+
+### OBS-073 — Mobile settings keep the same index, as a drawer
+
+`OBS-073 | E2 | 2026-12-21 | Mobile settings | Settings reuse the same grouped index as on desktop, rendered as a drawer over the detail pane; the detail content (account fields) stays behind it. | references/raw/chatgpt-2026-12-21/chatgpt-mobile-settings.png`
+
+### OBS-074 — Settings subpages: each is a standalone route with its own layout
+
+`OBS-074 | E1, E2 | 2026-12-21 | Settings subpages | Every index entry is a client route (`/settings/<slug>`), rendered as a full page with a back link and the settings search on top; the left index stays visible beside the detail pane. Pages differ in layout by content type: form rows and toggles (general, appearance, notifications), long grouped lists (personalization, data controls), a shortcut table grouped by task with key caps (keyboard), a card gallery (pets), list-with-empty-state (archived chats), and integration cards with status and actions (cloud computer, Codex cloud, plugins). | references/raw/chatgpt-2026-12-21/chatgpt-desktop-settings-{general-settings via general,appearance,notifications,personalization,pets,keyboard,archived-chats,data-controls,cloud-computer,codex-cloud,plugins,account}.png`
+
+### OBS-075 — Always-on agent surface ("Dot")
+
+`OBS-075 | E1, E2, E3 | 2026-12-21 | Always-on agent | A dedicated agent conversation opens from the sidebar entry: a header with a title and a control group (more menu, start call, summary), a long transcript without a user/assistant column split - both sides are labelled bubbles with reaction and reply actions under each - and a composer at the bottom (attach, message field, dictation, send). Messages can carry links to sources and drafted artefacts (a mail draft) the agent produced; reactions (thumbs) appear as labelled buttons on both sides. The page is a normal route and keeps the global sidebar. | references/raw/chatgpt-2026-12-21/chatgpt-desktop-helferlein.png; accessibility snapshot of the same page`
+
+### OBS-076 — Mobile settings subpages reuse the desktop routes
+
+`OBS-076 | E1, E2 | 2026-12-21 | Mobile settings | At 390 × 844 a settings subpage is a single full-width column with a back link and the search field; the grouped index is only a drawer. Sections stack vertically with the same controls as desktop. | references/raw/chatgpt-2026-12-21/chatgpt-mobile-settings-personalization.png, chatgpt-mobile-settings-notifications.png, chatgpt-mobile-helferlein.png`
+
 ## Pending observations
 
 | ID | What | Why it matters | Status |

@@ -31,3 +31,4 @@ not read `docs/reference/**` or the observation logs.
 | `13-code-surface.md` | Historical: V2 Chat/Code switch and embedded OpenCode UI (removed 2026-12-21) |
 | `14-interactive-patterns.md` | Catalogue of interactive chat patterns (cards, charts, drafts, artifacts) |
 | `15-missing-views.md` | Views the spec promises but the app does not render yet (MV-01…MV-09) with layout and acceptance |
+| `16-design-principles.md` | UI/UX design principles (shell, conversation, overlays, settings, agents, responsive) with evidence from the reference observations |
