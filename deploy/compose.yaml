@@ -1,0 +1,618 @@
+# Production stack for the deploy-agent (issue #220).
+#
+# This is the single compose file the deploy-agent writes to
+# /opt/stacks/openchat/compose.yaml before it runs
+# `docker compose pull && up -d --wait`. It merges the committed stack
+# (compose.yaml), the Hans overlay (compose.hans.yaml) and the remote overlay
+# (deploy/remote/compose.yaml) with the production topology:
+#
+#   - Every OpenChat image comes from GHCR
+#     (ghcr.io/all-the-rest/openchat/<service>:<DEPLOY_IMAGE_TAG>), never a
+#     local build. The deploy workflow's `image_tag` input pins a rollout;
+#     empty means `latest`.
+#   - `edge` is the host's external `webnet` network. The host Caddy is the
+#     only public listener: no service publishes a port, and the BFF and
+#     artifact origin are reached by their edge aliases only.
+#   - The Hans services carry no profile: production always runs the Hans
+#     backend. `google` and `email` stay optional profiles for when their
+#     credentials exist.
+#   - `disks-ready` refuses to start on an unmounted disk image, and the
+#     large directories are host binds from /opt/stacks/openchat/disks.
+#   - Secrets come from the operator-managed /opt/stacks/openchat/.env
+#     (0600), never from this file.
+#
+# The file is a rendered merge of the three sources above; edit the sources
+# (and re-render) rather than this file when the stack topology changes.
+# Runbook: docs/implementation/20-remote-deploy.md.
+
+name: openchat
+networks:
+  artifacts:
+    internal: true
+  backend: {}
+  edge:
+    external: true
+    name: webnet
+  email-egress: {}
+  google-egress: {}
+  googlenet:
+    internal: true
+  hansedge:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${HANS_EDGE_SUBNET:-172.31.0.0/24}
+  sidecars:
+    internal: true
+  sttnet:
+    internal: true
+services:
+  artifact-host:
+    cpus: 0.5
+    depends_on:
+      disks-ready:
+        condition: service_completed_successfully
+    environment:
+      ARTIFACT_FRAME_ANCESTORS: ${APP_ORIGIN:?set https://chat.example.com in .env}
+      ARTIFACT_SIGNING_KEY: ${ARTIFACT_SIGNING_KEY:?set 32+ random bytes in .env}
+      ARTIFACTS_DIR: /artifacts
+      HOST: 0.0.0.0
+      NODE_ENV: production
+      PORT: "4100"
+    healthcheck:
+      interval: 30s
+      retries: 3
+      start_period: 10s
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:4100/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      timeout: 5s
+    image: ghcr.io/all-the-rest/openchat/artifact-host:${DEPLOY_IMAGE_TAG:-latest}
+    logging:
+      driver: json-file
+      options:
+        max-file: "3"
+        max-size: 10m
+    mem_limit: 128m
+    mem_reservation: 32m
+    networks:
+      artifacts: {}
+      edge:
+        aliases:
+          - openchat-artifact-host
+    pids_limit: 128
+    read_only: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    volumes:
+      - /opt/stacks/openchat/disks/artifacts:/artifacts:ro
+  artifact-tool:
+    cap_drop:
+      - ALL
+    cpus: 0.5
+    depends_on:
+      bff:
+        condition: service_healthy
+    environment:
+      ARTIFACT_INTERNAL_TOKEN: ${ARTIFACT_INTERNAL_TOKEN:?set 32+ random characters in .env}
+      HANS_MCP_PRINCIPAL_SECRET: ${HANS_MCP_PRINCIPAL_SECRET:-}
+      HANS_MCP_SERVER_NAME: openchat-artifacts
+      OPENCHAT_BFF_URL: http://bff:8787
+      OPENCHAT_MCP_HTTP_TOKEN: ${ARTIFACT_MCP_TOKEN:?set 32+ random characters in .env}
+    expose:
+      - "8801"
+    healthcheck:
+      interval: 30s
+      retries: 3
+      start_period: 15s
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:8801/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      timeout: 5s
+    image: ghcr.io/all-the-rest/openchat/artifact-tool:${DEPLOY_IMAGE_TAG:-latest}
+    logging:
+      driver: json-file
+      options:
+        max-file: "3"
+        max-size: 10m
+    mem_limit: 256m
+    mem_reservation: 64m
+    networks:
+      sidecars: {}
+    pids_limit: 128
+    read_only: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+  bff:
+    cpus: 1.5
+    depends_on:
+      artifact-host:
+        condition: service_healthy
+      disks-ready:
+        condition: service_completed_successfully
+      hans:
+        condition: service_healthy
+    environment:
+      ACCOUNT_STORE_DIR: /accounts
+      ALLOW_INSECURE_COOKIE: ${ALLOW_INSECURE_COOKIE:-0}
+      ARTIFACTS_DIR: /artifacts
+      ARTIFACT_HOST_URL: ${ARTIFACT_HOST_URL:?set https://artifacts.example.com in .env}
+      ARTIFACT_INTERNAL_TOKEN: ${ARTIFACT_INTERNAL_TOKEN:?set 32+ random characters in .env}
+      ARTIFACT_SIGNING_KEY: ${ARTIFACT_SIGNING_KEY:?set 32+ random bytes in .env}
+      AUTHENTIK_END_SESSION_URL: ${AUTHENTIK_END_SESSION_URL:-}
+      AUTH_HEADER_TRUSTED_PROXY: ${AUTH_HEADER_TRUSTED_PROXY:-}
+      AUTH_IDENTITY_HEADER: ${AUTH_IDENTITY_HEADER:-x-authentik-uid}
+      AUTH_MODE: ${AUTH_MODE:-session}
+      AUTH_SIGNUP_GROUP: ${AUTH_SIGNUP_GROUP:-}
+      BACKEND_MODE: hans
+      CHAT_CONTEXT_SOFT_CAP: ${CHAT_CONTEXT_SOFT_CAP:-200000}
+      COOKIE_SECURE: ${COOKIE_SECURE:-1}
+      DICTATION_MAX_BYTES: ${DICTATION_MAX_BYTES:-26214400}
+      DICTATION_MAX_SECONDS: ${DICTATION_MAX_SECONDS:-120}
+      DOCUMENTS_INTERNAL_TOKEN: ${DOCUMENTS_INTERNAL_TOKEN:?set 32+ random characters in .env}
+      DOCUMENTS_TOKEN: ${DOCUMENTS_TOKEN:?set 32+ random characters in .env}
+      DOCUMENTS_URL: ${DOCUMENTS_URL:-http://documents:8099}
+      FALLBACK_CHAIN_JSON: ${FALLBACK_CHAIN_JSON:-}
+      FALLBACK_PAID_DAILY_CAP: ${FALLBACK_PAID_DAILY_CAP:-}
+      FALLBACK_PAID_DAILY_TURNS: ${FALLBACK_PAID_DAILY_TURNS:-}
+      FALLBACK_USAGE_DIR: ${FALLBACK_USAGE_DIR:-/workspace/chats/.usage}
+      HANS_MODEL: ${HANS_MODEL:-}
+      HANS_PASSWORD: ${HANS_PASSWORD:-}
+      HANS_SSO_HEADER: ${HANS_SSO_HEADER:-}
+      HANS_SYNC_USER: ${HANS_SYNC_USER:-}
+      HANS_URL: http://hans-sso:8787
+      HANS_USERNAME: ${HANS_USERNAME:-hans}
+      HOST: 0.0.0.0
+      MEMORY_INTERNAL_TOKEN: ${MEMORY_INTERNAL_TOKEN:?set 32+ random characters in .env}
+      MEMORY_MAX_FACTS_BYTES: ${MEMORY_MAX_FACTS_BYTES:-8388608}
+      NODE_ENV: production
+      OPENCHAT_ACCOUNTS_IMPORT: ${OPENCHAT_ACCOUNTS_IMPORT:-on}
+      OPENCHAT_ADMIN_EMAIL: ${OPENCHAT_ADMIN_EMAIL:-}
+      OPENCHAT_ADMIN_EXTERNAL_ID: ${OPENCHAT_ADMIN_EXTERNAL_ID:-}
+      OPENCHAT_PASSWORD: ${OPENCHAT_PASSWORD:-}
+      OPENCHAT_PASSWORD_HASH: ${OPENCHAT_PASSWORD_HASH:-}
+      OPENCHAT_USER: ${OPENCHAT_USER:-owner}
+      PORT: 8787
+      PROMPT_THROTTLE_LIMIT: ${PROMPT_THROTTLE_LIMIT:-30}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-604800}
+      STT_API_KEY: ${STT_API_KEY:-}
+      STT_URL: ${STT_URL-http://stt:8090/v1}
+      TRUST_PROXY: ${TRUST_PROXY:-0}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_SUBJECT: ${VAPID_SUBJECT:-}
+      WEB_DIST_DIR: /app/web
+      WORKSPACE_DIR: /workspace
+      EMAIL_DATA_DIR: /data/email
+      EMAIL_MCP_DIR: /data/email/mcp
+      EMAIL_SECRET_KEY: ${EMAIL_SECRET_KEY:-}
+      GOOGLE_INTERNAL_TOKEN: ${GOOGLE_INTERNAL_TOKEN:-}
+      GOOGLE_SERVICE_URL: ${GOOGLE_SERVICE_URL:-}
+    healthcheck:
+      interval: 30s
+      retries: 3
+      start_period: 30s
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:8787/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      timeout: 5s
+    image: ghcr.io/all-the-rest/openchat/bff:${DEPLOY_IMAGE_TAG:-latest}
+    logging:
+      driver: json-file
+      options:
+        max-file: "3"
+        max-size: 10m
+    mem_limit: 512m
+    mem_reservation: 32m
+    networks:
+      artifacts: {}
+      backend: {}
+      edge:
+        aliases:
+          - openchat-bff
+      googlenet: {}
+      hansedge:
+        ipv4_address: ${HANS_BFF_IP:-172.31.0.3}
+      sidecars: {}
+      sttnet: {}
+    pids_limit: 256
+    read_only: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    volumes:
+      - /opt/stacks/openchat/disks/artifacts:/artifacts
+      - accounts:/accounts
+      - /opt/stacks/openchat/disks/workspace:/workspace:ro
+      - /opt/stacks/openchat/disks/workspace/chats:/workspace/chats
+      - /opt/stacks/openchat/disks/memory:/workspace/.memory
+      - email-data:/data/email
+      - email-mcp-data:/data/email/mcp
+  disks-ready:
+    command:
+      - sh
+      - -c
+      - test -f /disks/artifacts/.openchat-disk && test -f /disks/workspace/.openchat-disk && test -f /disks/memory/.openchat-disk && test -f /disks/hans-data/.openchat-disk
+    image: alpine:3@sha256:f59abe656b692d901e184be3445e084786602108599d2a51d229c0f5a48c71bf
+    mem_limit: 64m
+    mem_reservation: 16m
+    restart: "no"
+    volumes:
+      - /opt/stacks/openchat/disks/artifacts:/disks/artifacts:ro
+      - /opt/stacks/openchat/disks/workspace:/disks/workspace:ro
+      - /opt/stacks/openchat/disks/memory:/disks/memory:ro
+      - /opt/stacks/openchat/disks/hans-data:/disks/hans-data:ro
+  documents:
+    cpus: 1
+    depends_on:
+      disks-ready:
+        condition: service_completed_successfully
+    environment:
+      DOCUMENTS_PORT: "8099"
+      DOCUMENTS_TOKEN: ${DOCUMENTS_TOKEN:?set 32+ random characters in .env}
+    expose:
+      - "8099"
+    healthcheck:
+      interval: 30s
+      retries: 3
+      start_period: 15s
+      test:
+        - CMD
+        - python
+        - -c
+        - import os,sys,urllib.request; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:'+os.environ.get('DOCUMENTS_PORT','8099')+'/healthz',timeout=3).status==200 else 1)
+      timeout: 5s
+    image: ghcr.io/all-the-rest/openchat/documents:${DEPLOY_IMAGE_TAG:-latest}
+    logging:
+      driver: json-file
+      options:
+        max-file: "3"
+        max-size: 10m
+    mem_limit: 1024m
+    mem_reservation: 384m
+    networks:
+      backend: {}
+    pids_limit: 256
+    read_only: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=256m,mode=1777
+  documents-tool:
+    cap_drop:
+      - ALL
+    cpus: 0.5
+    depends_on:
+      bff:
+        condition: service_healthy
+    environment:
+      DOCUMENTS_INTERNAL_TOKEN: ${DOCUMENTS_INTERNAL_TOKEN:?set 32+ random characters in .env}
+      HANS_MCP_PRINCIPAL_SECRET: ${HANS_MCP_PRINCIPAL_SECRET:-}
+      HANS_MCP_SERVER_NAME: openchat-documents
+      OPENCHAT_BFF_URL: http://bff:8787
+      OPENCHAT_MCP_HTTP_TOKEN: ${DOCUMENTS_MCP_TOKEN:?set 32+ random characters in .env}
+    expose:
+      - "8803"
+    healthcheck:
+      interval: 30s
+      retries: 3
+      start_period: 15s
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:8803/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      timeout: 5s
+    image: ghcr.io/all-the-rest/openchat/documents-tool:${DEPLOY_IMAGE_TAG:-latest}
+    logging:
+      driver: json-file
+      options:
+        max-file: "3"
+        max-size: 10m
+    mem_limit: 256m
+    mem_reservation: 64m
+    networks:
+      sidecars: {}
+    pids_limit: 128
+    read_only: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+  email-mcp:
+    cap_drop:
+      - ALL
+    cpus: 0.5
+    environment:
+      EMAIL_MCP_CONFIG_DIR: /data
+      EMAIL_MCP_HTTP_HOST: 0.0.0.0
+      EMAIL_MCP_HTTP_PATH: /mcp
+      EMAIL_MCP_HTTP_PORT: ${EMAIL_MCP_PORT:-8807}
+      EMAIL_MCP_HTTP_TOKEN: ${EMAIL_MCP_TOKEN:-}
+      EMAIL_MCP_TRANSPORT: http
+    expose:
+      - "8807"
+    healthcheck:
+      interval: 30s
+      retries: 3
+      start_period: 20s
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:${EMAIL_MCP_PORT:-8807}/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      timeout: 5s
+    image: ghcr.io/all-the-rest/openchat/email-mcp:${DEPLOY_IMAGE_TAG:-latest}
+    logging:
+      driver: json-file
+      options:
+        max-file: "3"
+        max-size: 10m
+    mem_limit: 256m
+    mem_reservation: 64m
+    networks:
+      email-egress: {}
+      sidecars: {}
+    pids_limit: 128
+    profiles:
+      - email
+    read_only: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    volumes:
+      - email-mcp-data:/data/mcp:ro
+  google-service:
+    cap_drop:
+      - ALL
+    cpus: 0.5
+    environment:
+      CALENDAR_MCP_TOKEN: ${CALENDAR_MCP_TOKEN:-}
+      GMAIL_ALLOW_DIRECT_SEND: ${GMAIL_ALLOW_DIRECT_SEND:-false}
+      GMAIL_MCP_TOKEN: ${GMAIL_MCP_TOKEN:-}
+      GOOGLE_ALLOWED_ORIGINS: ${GOOGLE_ALLOWED_ORIGINS:-}
+      GOOGLE_CLIENT_FILE: ${GOOGLE_CLIENT_FILE:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      GOOGLE_DEFAULT_TIMEZONE: ${GOOGLE_DEFAULT_TIMEZONE:-Europe/Vienna}
+      GOOGLE_DESKTOP_CLIENT_ID: ${GOOGLE_DESKTOP_CLIENT_ID:-}
+      GOOGLE_DESKTOP_CLIENT_SECRET: ${GOOGLE_DESKTOP_CLIENT_SECRET:-}
+      GOOGLE_IMPORT_TOKEN_FILE: ${GOOGLE_IMPORT_TOKEN_FILE:-}
+      GOOGLE_INTERNAL_PORT: "8805"
+      GOOGLE_INTERNAL_TOKEN: ${GOOGLE_INTERNAL_TOKEN:-}
+      GOOGLE_MCP_PORT: ${GOOGLE_MCP_PORT:-8806}
+      GOOGLE_TOKEN_FILE: /data/google/tokens.json
+      GOOGLE_TOKEN_KEY: ${GOOGLE_TOKEN_KEY:-}
+      GOOGLE_TOKEN_KEY_FILE: ${GOOGLE_TOKEN_KEY_FILE:-}
+      NODE_ENV: production
+    expose:
+      - "8805"
+      - "8806"
+    healthcheck:
+      interval: 30s
+      retries: 3
+      start_period: 15s
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:8805/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      timeout: 5s
+    image: ghcr.io/all-the-rest/openchat/google-service:${DEPLOY_IMAGE_TAG:-latest}
+    logging:
+      driver: json-file
+      options:
+        max-file: "3"
+        max-size: 10m
+    mem_limit: 256m
+    mem_reservation: 64m
+    networks:
+      google-egress: {}
+      googlenet: {}
+    pids_limit: 128
+    profiles:
+      - google
+    read_only: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+    volumes:
+      - google-data:/data
+  hans:
+    cpus: 1.5
+    depends_on:
+      disks-ready:
+        condition: service_completed_successfully
+    environment:
+      HANS_ADMIN_PASSWORD: ${HANS_ADMIN_PASSWORD:?set the Hans admin password in .env (first boot only; clear it afterwards, see runbook)}
+      HANS_CONFIG: /data/hans.json
+      HANS_DB: /data/hans.db
+      HANS_HOST: 0.0.0.0
+      HANS_PORT: "8787"
+      HANS_SANDBOX_RUNTIME: landlock
+    expose:
+      - "8787"
+    healthcheck:
+      interval: 30s
+      retries: 3
+      start_period: 30s
+      test:
+        - CMD
+        - curl
+        - -fsS
+        - http://127.0.0.1:8787/api/health
+      timeout: 5s
+    image: ghcr.io/all-the-rest/openchat/hans:${DEPLOY_IMAGE_TAG:-latest}
+    logging:
+      driver: json-file
+      options:
+        max-file: "3"
+        max-size: 20m
+    mem_limit: 2g
+    mem_reservation: 512m
+    networks:
+      backend: {}
+      googlenet: {}
+      hansedge:
+        aliases:
+          - hans-sso
+      sidecars: {}
+    pids_limit: 1024
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    volumes:
+      - /opt/stacks/openchat/disks/hans-data:/data
+      - /opt/stacks/openchat/disks/workspace/chats:/workspace/chats
+      - /opt/stacks/openchat/disks/workspace:/workspace
+  llm-proxy:
+    cap_drop:
+      - ALL
+    cpus: 0.5
+    expose:
+      - "8899"
+    healthcheck:
+      interval: 30s
+      retries: 3
+      start_period: 10s
+      test:
+        - CMD
+        - python3
+        - -c
+        - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8899/healthz", timeout=3)
+      timeout: 5s
+    image: ghcr.io/all-the-rest/openchat/llm-proxy:${DEPLOY_IMAGE_TAG:-latest}
+    logging:
+      driver: json-file
+      options:
+        max-file: "3"
+        max-size: 10m
+    mem_limit: 64m
+    mem_reservation: 16m
+    networks:
+      backend: {}
+    pids_limit: 32
+    read_only: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=8m,mode=1777
+  memory-tool:
+    cap_drop:
+      - ALL
+    cpus: 0.5
+    depends_on:
+      bff:
+        condition: service_healthy
+    environment:
+      HANS_MCP_PRINCIPAL_SECRET: ${HANS_MCP_PRINCIPAL_SECRET:-}
+      HANS_MCP_SERVER_NAME: openchat-memory
+      MEMORY_INTERNAL_TOKEN: ${MEMORY_INTERNAL_TOKEN:?set 32+ random characters in .env}
+      OPENCHAT_BFF_URL: http://bff:8787
+      OPENCHAT_MCP_HTTP_TOKEN: ${MEMORY_MCP_TOKEN:?set 32+ random characters in .env}
+    expose:
+      - "8802"
+    healthcheck:
+      interval: 30s
+      retries: 3
+      start_period: 15s
+      test:
+        - CMD
+        - node
+        - -e
+        - fetch('http://127.0.0.1:8802/healthz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))
+      timeout: 5s
+    image: ghcr.io/all-the-rest/openchat/memory-tool:${DEPLOY_IMAGE_TAG:-latest}
+    logging:
+      driver: json-file
+      options:
+        max-file: "3"
+        max-size: 10m
+    mem_limit: 256m
+    mem_reservation: 64m
+    networks:
+      sidecars: {}
+    pids_limit: 128
+    read_only: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=16m,mode=1777
+  stt:
+    cap_drop:
+      - ALL
+    command:
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8090"
+      - --model
+      - /models/model.bin
+      - --inference-path
+      - /v1/audio/transcriptions
+      - --convert
+      - --tmp-dir
+      - /tmp
+      - -ng
+      - -l
+      - auto
+      - -t
+      - ${STT_THREADS:-3}
+    cpus: ${STT_CPUS:-3.0}
+    expose:
+      - "8090"
+    healthcheck:
+      interval: 30s
+      retries: 3
+      start_period: 30s
+      test:
+        - CMD
+        - curl
+        - -fsS
+        - http://127.0.0.1:8090/health
+      timeout: 5s
+    image: ghcr.io/all-the-rest/openchat/stt:${DEPLOY_IMAGE_TAG:-latest}
+    logging:
+      driver: json-file
+      options:
+        max-file: "3"
+        max-size: 10m
+    mem_limit: 1g
+    mem_reservation: 512m
+    networks:
+      sttnet: {}
+    pids_limit: 128
+    read_only: true
+    restart: unless-stopped
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=128m,mode=1777
+volumes:
+  accounts: {}
+  email-data: {}
+  email-mcp-data: {}
+  google-data: {}

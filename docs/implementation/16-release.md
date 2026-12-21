@@ -151,9 +151,10 @@ Each step starts from the previous one green:
 7. **Tag.** On the merge commit of `main`:
    `git tag -a v2.0.0 -m "OpenChat 2.0.0" && git push origin v2.0.0`. The tag
    name must be `v` plus the `VERSION` content; the workflow fails otherwise.
-8. **Workflow.** `release.yml` re-runs `gates:fast`, builds `bff`,
-   `artifact-host`, `documents`, `documents-tool`, `google-service`, `stt`
-   and `hans` for `linux/amd64` and `linux/arm64` with buildx, pushes
+8. **Workflow.** `release.yml` re-runs `gates:fast`, builds every image the
+   compose files pull (`bff`, `artifact-host`, `documents`, `documents-tool`,
+   `google-service`, `hans`, `artifact-tool`, `memory-tool`, `email-mcp`,
+   `stt`, `llm-proxy`) for `linux/amd64` and `linux/arm64` with buildx, pushes
    `ghcr.io/all-the-rest/openchat/<image>:2.0.0` and `:latest`, attaches SBOM
    and provenance, then creates the GitHub release from the changelog section.
    Every image the compose files build from this repository is published, so a
@@ -165,19 +166,28 @@ Each step starts from the previous one green:
 A rehearsal uses **Actions → Release → Run workflow** with `dry_run` left on:
 the same gates and both architectures are built, nothing is pushed and no
 release is created. On a non-tag ref the push and release conditions are false
-by construction.
+unless the dispatch names an existing `source_tag` (the rebuild of an existing
+release's images, `image_only`).
 
 ### Workflow guards
 
 - Trigger: `push` of `v*` tags, plus `workflow_dispatch` with a boolean
-  `dry_run` that defaults to `true`.
+  `dry_run` that defaults to `true`, an optional `source_tag` and a boolean
+  `image_only`.
 - Permissions: `contents: write` and `packages: write`, nothing else. The only
   credential is `GITHUB_TOKEN`; there is no repository secret in the file.
 - `push` on the build action requires `github.ref_type == 'tag'`,
-  `startsWith(github.ref, 'refs/tags/v')` and `inputs.dry_run != true`.
-- The release job has the same tag guard and `gh release create --verify-tag`,
-  so it cannot create a release for a tag that does not exist remotely.
+  `startsWith(github.ref, 'refs/tags/v')` (or an explicit `source_tag`) and
+  `inputs.dry_run != true`.
+- `source_tag` is checked out as `refs/tags/<tag>`, never as an unqualified
+  ref, so a branch of the same name cannot be built and pushed under the
+  release's tag. `VERSION` must equal the tag.
+- The release job has the same tag guard, `image_only != true` and
+  `gh release create --verify-tag`, so it cannot create a release for a tag
+  that does not exist remotely.
 - The version job rejects a tag name that does not equal `v$(cat VERSION)`.
+- A `source_tag` rebuild also re-tags `latest`; pass `image_tag` when deploying
+  after rebuilding an older release.
 
 ### Using a released image
 

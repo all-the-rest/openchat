@@ -211,7 +211,7 @@ describe("release workflow", () => {
     }
   })
 
-  it("never pushes or releases from a non-tag ref", () => {
+  it("pushes only from a tag ref or an explicit source tag, never on a dry run", () => {
     const text = workflow()
     const pushLines = text
       .split("\n")
@@ -219,10 +219,12 @@ describe("release workflow", () => {
     expect(pushLines).toHaveLength(1)
     expect(pushLines[0]).toContain("github.ref_type == 'tag'")
     expect(pushLines[0]).toContain("startsWith(github.ref, 'refs/tags/v')")
+    expect(pushLines[0]).toContain("inputs.source_tag != ''")
     expect(pushLines[0]).toContain("inputs.dry_run != true")
 
     const login = text.slice(text.indexOf("Log in to GHCR"), text.indexOf("Build ${{ matrix.image }}"))
-    expect(login).toContain("if: github.ref_type == 'tag'")
+    expect(login).toContain("github.ref_type == 'tag'")
+    expect(login).toContain("inputs.source_tag != ''")
     expect(login).toContain("inputs.dry_run != true")
 
     const release = text.slice(text.indexOf("github-release:"))

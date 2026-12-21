@@ -1,0 +1,88 @@
+name: Deploy
+
+# Keyless production rollout (issue #220). release.yml publishes the images to
+# GHCR; this workflow requests a short-lived OIDC token from GitHub and asks the
+# deploy-agent on the VPS to write deploy/compose.yaml and run
+# `docker compose pull && up -d --wait`. No SSH key and no long-lived secret
+# lives on the runner: the agent validates the token's audience, repository and
+# commit against its own allowlist.
+#
+# Known limit (same as the other stacks): a push-triggered run races release.yml
+# when both fire from one change, so it can roll out a compose change before the
+# matching image exists. Use workflow_dispatch with an explicit image_tag for a
+# deterministic rollout.
+on:
+  push:
+    branches: [main]
+    paths:
+      - deploy/compose.yaml
+      - .github/workflows/deploy.yml
+  workflow_dispatch:
+    inputs:
+      image_tag:
+        description: "Image tag to deploy (empty = latest)"
+        required: false
+        default: ""
+
+permissions:
+  id-token: write # OIDC token from GitHub
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Stay silent until the deploy-agent is reachable; the API only accepts main
+    # of this repository (a fork's main must never mint a token for the real
+    # endpoint, even if its owner sets DEPLOY_URL).
+    if: github.repository == 'all-the-rest/openchat' && vars.DEPLOY_URL != '' && github.ref == 'refs/heads/main'
+    env:
+      DEPLOY_URL: ${{ vars.DEPLOY_URL }}
+    steps:
+      - name: Require an https deploy endpoint
+        run: |
+          case "$DEPLOY_URL" in
+            https://*) ;;
+            *) echo "::error::DEPLOY_URL must be an https URL"; exit 1 ;;
+          esac
+      - name: Request OIDC token
+        run: |
+          TOKEN=$(curl -sS -f --max-time 30 --retry 2 \
+            -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=deploy-vps" | jq -er .value)
+          echo "::add-mask::$TOKEN"
+          echo "DEPLOY_TOKEN=$TOKEN" >> "$GITHUB_ENV"
+      - name: Validate the image tag
+        # Defense in depth: the agent may substitute this into YAML, so only
+        # Docker tag grammar (empty = latest) may leave the runner. A negated
+        # glob rejects every character outside the set, newlines included;
+        # a line-oriented grep would let "latest\n  privileged: true" through.
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          case "$IMAGE_TAG" in
+            "") ;;
+            *[!A-Za-z0-9_.-]*|[-.]*)
+              echo "::error::image_tag is not a Docker tag"; exit 1 ;;
+          esac
+          if [ "${#IMAGE_TAG}" -gt 128 ]; then
+            echo "::error::image_tag is not a Docker tag"; exit 1
+          fi
+      - name: Request deploy
+        env:
+          IMAGE_TAG: ${{ inputs.image_tag }}
+        run: |
+          jq -n --arg stack openchat --arg tag "$IMAGE_TAG" \
+            '{stack: $stack} + (if $tag == "" then {} else {image_tag: $tag} end)' \
+            > body.json
+          # A deploy can take minutes (image pull + up --wait): generous
+          # timeout, deliberately NO --retry - an aborted request may have run
+          # server-side and a retry would deploy twice.
+          curl -fsS --max-time 600 -X POST "$DEPLOY_URL/v1/deploy" \
+            -H "Authorization: Bearer $DEPLOY_TOKEN" \
+            -H 'Content-Type: application/json' \
+            --data @body.json

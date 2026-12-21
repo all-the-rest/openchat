@@ -805,6 +805,57 @@ read-only artifact mount, writer set, no secrets in compose) and
 `release-workflow.test.ts` pins that every compose Dockerfile is in the release
 matrix and that no matrix entry points at a missing file.
 
+## Keyless deploy-agent stack (#220)
+
+The SSH driver above stays the rollback path, but production can also be rolled
+out by the deploy-agent on the VPS: GitHub Actions requests a short-lived OIDC
+token and calls the agent, which writes the compose file and runs
+`docker compose pull && up -d --wait`. No SSH key and no long-lived secret sits
+on the runner.
+
+| Piece | Path | What it is |
+| --- | --- | --- |
+| Production stack | `deploy/compose.yaml` | The merged single file (base + Hans overlay + remote overlay). Every OpenChat image is `ghcr.io/all-the-rest/openchat/<service>:${DEPLOY_IMAGE_TAG:-latest}`; no `build:`, no published port, `webnet` as the external edge, the four disk binds and the `disks-ready` gate. Hans services carry no profile (production always runs Hans); `google` and `email` stay optional. |
+| Deploy workflow | `.github/workflows/deploy.yml` | OIDC audience `deploy-vps`, `POST $DEPLOY_URL/v1/deploy` with `{stack: openchat, image_tag?}`. Runs only on `main` and only when the `DEPLOY_URL` repository variable is set. |
+| Image publishing | `.github/workflows/release.yml` | Builds and pushes every image the production stack pulls (11 services), for amd64 and arm64, tagged with the release version and `latest`. |
+
+**No new release for an image fix.** The release workflow has two dispatch
+inputs for that: `source_tag` checks out an existing tag, `image_only` skips
+the GitHub release. Both together rebuild and push the images of a release
+that already exists, without moving its tag:
+
+```sh
+gh workflow run release.yml --ref main \
+  -f dry_run=false -f source_tag=v3.1.2 -f image_only=true
+```
+
+The images job runs `mkdir -p apps/web/public/models` before the build, so a
+tag whose `Dockerfile.bff` predates the build-stage `mkdir` still builds;
+without the fetched models the web app falls back to server dictation. A
+`source_tag` rebuild also re-tags `latest`, so pass `image_tag` when deploying
+after rebuilding an older release.
+
+**Public packages.** The VPS pulls anonymously, so each GHCR package must be
+public. That is a package setting on GitHub (package page -> settings ->
+danger zone), not something a workflow can decide; the `GITHUB_TOKEN` of a run
+can push, but visibility changes need an admin. A private package shows up as
+`403` on an anonymous manifest request. Check one with:
+
+```sh
+docker manifest inspect ghcr.io/all-the-rest/openchat/hans:3.1.2
+```
+
+**Host prerequisites** (operator-managed, after `deploy/compose.yaml` exists):
+
+- `/opt/stacks/openchat/.env`, `0600`, from `deploy/env.example`; the agent
+  never writes it.
+- A deploy-agent allowlist entry `all-the-rest/openchat openchat
+  deploy/compose.yaml` and a host-side mirror of this repository.
+- The `DEPLOY_URL` repository variable (`https://deploy.reisinger.pictures`).
+
+A rollout can be pinned to a version instead of `latest` with the `image_tag`
+input; that is also the rollback path (`image_tag: 3.1.1`).
+
 ## Acceptance on the host
 
 Verified during the live deploy (release `20261118T141759Z`):
@@ -836,6 +887,5 @@ Owner-only, because they need the real password or a human eye:
 - `webnet` exists and the `caddy` container is attached to it.
 - Docker on the host can mount loopback filesystems (root, no user namespace
   restriction on `mount`).
-- Image distribution is a local build until GHCR publishing is an owner step;
-  the release workflow already builds `opencode` and `tools` for both
-  architectures.
+- The SSH driver still builds images on the host; the deploy-agent path pulls
+  them from GHCR instead (see the #220 section above).

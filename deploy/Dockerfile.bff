@@ -42,6 +42,12 @@ COPY tsconfig.base.json ./
 COPY packages ./packages
 COPY apps/server ./apps/server
 COPY apps/web ./apps/web
+# The pinned on-device dictation model set is gitignored and only present when
+# `pnpm run stt:fetch` ran before the build (issue #196). Create the directory
+# so the runtime COPY below always has a source: without the models the web app
+# silently falls back to server dictation, but a missing directory would fail
+# the build (the v3.1.2 release image did).
+RUN mkdir -p apps/web/public/models
 # The web build's bundle gate lives at the repository root; the image build
 # runs it too, so no image can ship a violating bundle.
 COPY scripts/check-bundle.ts ./scripts/check-bundle.ts
@@ -71,8 +77,8 @@ COPY --from=build --chown=node:node /repo/apps/server/dist/index.mjs /app/index.
 COPY --from=build --chown=node:node /repo/apps/web/dist /app/web
 # The pinned on-device dictation model set is gitignored and provisioned by
 # `pnpm run stt:fetch` before the image build (see issue #196). Without it the
-# browser silently falls back to server dictation. A missing directory is
-# skipped, so an image built without the models still serves the server path.
+# browser silently falls back to server dictation; the build stage creates the
+# directory (empty) so this COPY always has a source.
 COPY --from=build --chown=node:node /repo/apps/web/public/models /app/models
 
 # `/artifacts`, `/accounts` and `/workspace/.memory` are named volumes; Docker
