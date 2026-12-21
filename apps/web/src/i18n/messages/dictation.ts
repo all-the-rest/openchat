@@ -39,4 +39,5 @@ export const dictation = {
   "dictation.download.cancel": msg({ id: "dictation.download.cancel", message: "Cancel" }),
   "dictation.model.progress": msg({ id: "dictation.model.progress", message: "Downloading speech model: {loaded} of {total}" }),
   "dictation.model.delete": msg({ id: "dictation.model.delete", message: "Delete downloaded speech model" }),
+  "dictation.model.useLocal": msg({ id: "dictation.model.useLocal", message: "Use on-device model" }),
 } as const

@@ -30,6 +30,16 @@ export function DictationFeedback({ dictation }: { dictation: DictationControlle
             {t("dictation.model.delete")}
           </button>
         ) : null}
+        {dictation.path === "server" && dictation.localAvailable ? (
+          <button
+            type="button"
+            data-testid="dictation-use-local"
+            onClick={dictation.chooseLocal}
+            className="btn btn-ghost btn-xs min-h-9 text-muted pointer-coarse:min-h-11"
+          >
+            {t("dictation.model.useLocal")}
+          </button>
+        ) : null}
       </div>
 
       {progress ? (

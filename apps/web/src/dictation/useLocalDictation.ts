@@ -20,6 +20,7 @@ import {
 
 export interface LocalDictation {
   path: "local" | "server"
+  localAvailable: boolean
   serverAvailable: boolean
   consentPending: boolean
   modelReady: boolean
@@ -81,6 +82,8 @@ export function useLocalDictation(config: DictationInfo | null | undefined): Loc
   const chooseLocal = useCallback(() => {
     writeConsent("accepted")
     setDecision("accepted")
+    // An explicit switch back overrides a server fallback or an earlier choice.
+    setForcedServer(false)
     // Consent is explicit: only now may the first weight byte be requested.
     void session().load().catch(() => {
       sessionRef.current?.cancel()
@@ -139,6 +142,7 @@ export function useLocalDictation(config: DictationInfo | null | undefined): Loc
 
   return {
     path,
+    localAvailable,
     serverAvailable,
     consentPending,
     modelReady,

@@ -26,6 +26,7 @@ export interface DictationController {
   enabled: boolean
   /** Which path is active; the UI labels it explicitly. */
   path: DictationPath
+  localAvailable: boolean
   serverAvailable: boolean
   consentPending: boolean
   progress: LocalProgress | null

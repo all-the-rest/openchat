@@ -353,6 +353,7 @@ export function useDictation({ config, language, onTranscript }: UseDictationOpt
   return {
     enabled,
     path: local.path,
+    localAvailable: local.localAvailable,
     serverAvailable: local.serverAvailable,
     consentPending: local.consentPending,
     progress: local.progress,

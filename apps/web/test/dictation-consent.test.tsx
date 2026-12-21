@@ -13,7 +13,13 @@ import {
 
 const { cache, session, createLocalSession } = vi.hoisted(() => {
   const cache = {
-    prepareLocalModel: vi.fn(async () => null),
+    prepareLocalModel: vi.fn(
+      async (): Promise<{
+        version: string
+        decision: "accepted" | "declined" | "server"
+        totalBytes: number
+      } | null> => null,
+    ),
     isLocalModelCached: vi.fn(async () => false),
     writeConsent: vi.fn(),
     deleteLocalModel: vi.fn(async () => undefined),
@@ -41,8 +47,10 @@ const LOCAL = {
 beforeEach(() => {
   fetchMock.mockReset()
   installMedia()
-  cache.prepareLocalModel.mockClear()
-  cache.isLocalModelCached.mockClear()
+  cache.prepareLocalModel.mockReset()
+  cache.prepareLocalModel.mockResolvedValue(null)
+  cache.isLocalModelCached.mockReset()
+  cache.isLocalModelCached.mockResolvedValue(false)
   cache.writeConsent.mockClear()
   cache.deleteLocalModel.mockClear()
   createLocalSession.mockClear()
@@ -111,6 +119,67 @@ describe("on-device dictation consent", () => {
     await user.click(button)
     expect(cache.writeConsent).toHaveBeenCalledWith("server")
     expect(createLocalSession).not.toHaveBeenCalled()
+  })
+
+  it("offers the on-device model again after a stored server choice", async () => {
+    const user = userEvent.setup()
+    cache.prepareLocalModel.mockResolvedValue({ version: "test", decision: "server", totalBytes: 1 })
+    cache.isLocalModelCached.mockResolvedValue(true)
+    renderComposer({ ...LOCAL, server: { available: true } })
+
+    await waitFor(() =>
+      expect(screen.getByTestId("dictation-path")).toHaveTextContent("via server"),
+    )
+    const button = screen.getByTestId("dictation-use-local")
+    expect(button).toHaveTextContent("Use on-device model")
+    expect(button).toHaveClass("pointer-coarse:min-h-11")
+
+    await user.click(button)
+
+    expect(cache.writeConsent).toHaveBeenCalledWith("accepted")
+    expect(createLocalSession).toHaveBeenCalledTimes(1)
+    expect(session.load).toHaveBeenCalledTimes(1)
+    expect(screen.getByTestId("dictation-path")).toHaveTextContent("on this device")
+    expect(screen.queryByTestId("dictation-use-local")).toBeNull()
+  })
+
+  it("lets an explicit click leave the forced server path", async () => {
+    const user = userEvent.setup()
+    renderComposer({ ...LOCAL, server: { available: true } })
+    await user.click(screen.getByTestId("dictation"))
+    await user.click(await screen.findByTestId("dictation-consent-server"))
+    await waitFor(() =>
+      expect(screen.getByTestId("dictation-path")).toHaveTextContent("via server"),
+    )
+
+    await user.click(screen.getByTestId("dictation-use-local"))
+
+    expect(cache.writeConsent).toHaveBeenLastCalledWith("accepted")
+    await waitFor(() =>
+      expect(screen.getByTestId("dictation-path")).toHaveTextContent("on this device"),
+    )
+  })
+
+  it("does not offer the on-device model when local dictation is unavailable", async () => {
+    renderComposer({
+      ...DICTATION,
+      local: { available: false, model: "whisper-base" },
+      server: { available: true },
+    })
+    await waitFor(() =>
+      expect(screen.getByTestId("dictation-path")).toHaveTextContent("via server"),
+    )
+    expect(screen.queryByTestId("dictation-use-local")).toBeNull()
+  })
+
+  it("does not offer the on-device model while the local path is active", async () => {
+    cache.prepareLocalModel.mockResolvedValue({ version: "test", decision: "accepted", totalBytes: 1 })
+    cache.isLocalModelCached.mockResolvedValue(true)
+    renderComposer(LOCAL)
+    await waitFor(() =>
+      expect(screen.getByTestId("dictation-path")).toHaveTextContent("on this device"),
+    )
+    expect(screen.queryByTestId("dictation-use-local")).toBeNull()
   })
 
   it("falls back to /api/transcribe when the local model fails", async () => {

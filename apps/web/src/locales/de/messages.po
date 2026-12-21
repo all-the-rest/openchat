@@ -7713,6 +7713,11 @@ msgid "invites.passwordHint"
 msgstr "Mindestens 8 Zeichen verwenden."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/dictation.ts
+msgid "dictation.model.useLocal"
+msgstr "Lokales Modell verwenden"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.add.nameInvalid"
 msgstr "Nur Buchstaben, Ziffern, '-' und '_' verwenden (bis zu 64 Zeichen)."
