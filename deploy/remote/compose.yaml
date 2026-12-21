@@ -27,9 +27,10 @@
 #      mount is refused by the `disks-ready` gate below.
 #
 # OpenCode state, code-host, toolbox and dind are NOT in the first Hans deploy
-# set: they stay defined in compose.yaml for rollback but are parked (their
-# profiles are off; code-host is profile `never` in compose.hans.yaml). #67
-# owns permanent removal. No `opencode-data.img` is created on this path.
+# set: they stay defined in compose.yaml for the optional Code surface and
+# rollback but are parked (their profiles are off; code-host is profile `never`
+# in compose.hans.yaml). #67 keeps them. No `opencode-data.img` is created on
+# this path.
 #
 # The loopback `ports:` entries from the base file stay: they are the
 # validation path `deploy/swap.sh` probes, and 127.0.0.1 is not reachable from

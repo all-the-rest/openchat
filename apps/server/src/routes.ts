@@ -378,7 +378,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     principalMerge: deps.principalMerge,
     warn: deps.warn,
   })
-  // Fake mode only; the live adapter has no outage switch to expose.
+  // Fake mode only; a real host has no outage switch to expose.
   if (deps.config.BACKEND_MODE === "fake") {
     if (deps.backend instanceof FakeHostSwitch) registerFakeHostRoute(app, deps.backend)
     registerFakeControlsRoutes(app, deps.backend, appsCache, deps.push.fakeSender)

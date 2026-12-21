@@ -62,7 +62,7 @@ describe("Hans backend env", () => {
     } catch (error) {
       message = error instanceof Error ? error.message : String(error)
     }
-    expect(message).toContain("BACKEND_MODE must be fake, live or hans")
+    expect(message).toContain("BACKEND_MODE must be fake or hans")
     expect(message).not.toContain("hans-not-real")
   })
 

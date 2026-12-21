@@ -66,7 +66,7 @@ export function readUsage(value: unknown): UsageReport | null {
 }
 
 /**
- * Usage from a `session.usage.updated` event. The live adapter forwards the
+ * Usage from a `session.usage.updated` event. The adapter forwards the
  * host payload (`tokens`), while the fake and the session snapshot use
  * `usage`; both shapes are accepted without trusting either.
  */

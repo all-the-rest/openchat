@@ -38,7 +38,7 @@ function authorized(request: IncomingMessage): boolean {
 }
 
 async function startStub(options: StubOptions = {}): Promise<string> {
-  const mode = options.mode ?? "live"
+  const mode = options.mode ?? "hans"
   const session = options.session ?? true
   const heartbeat = options.heartbeat ?? true
   const secure = options.secure ?? false
@@ -189,7 +189,7 @@ describe("runSmoke", () => {
     expect(result.checks.find((entry) => entry.name === "events")?.ok).toBe(false)
   })
 
-  it("fails when the deployment is not live", async () => {
+  it("fails when the deployment is not a remote host", async () => {
     const baseUrl = await startStub({ mode: "fake" })
     const result = await runSmoke({ baseUrl, password: "secret", streamMs: 50 })
 
@@ -271,7 +271,7 @@ describe("runSmoke", () => {
   it("fails when a forbidden string reaches a response body", async () => {
     const baseUrl = await startStub({
       infoBody: JSON.stringify({
-        server: { mode: "live", workspace: "/workspace" },
+        server: { mode: "hans", workspace: "/workspace" },
         upstream: "http://opencode:4096",
       }),
     })

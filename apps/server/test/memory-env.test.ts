@@ -26,8 +26,8 @@ function production(overrides: Record<string, string | undefined> = {}) {
   return {
     NODE_ENV: "production",
     AUTH_MODE: "basic",
-    BACKEND_MODE: "live",
-    OPENCODE_PASSWORD: "opencode-password",
+    BACKEND_MODE: "hans",
+    HANS_PASSWORD: "hans-password",
     OPENCHAT_PASSWORD: "a-long-production-password",
     SESSION_SECRET: "production-secret-production-secret",
     ...overrides,

@@ -16,7 +16,7 @@ import { identitySanitize, sanitizeDeep, type Sanitize } from "./hans-sanitize"
  * requires was reported. Hans' consumer shape omits unreported fields; the
  * contract has no optional counters, so an incomplete or malformed report is
  * `null` (not reported) instead of invented zeroes. An all-zero report is also
- * omitted, matching the live adapter's "zero tokens is no report" rule.
+ * omitted, matching the hosts' "zero tokens is no report" rule.
  */
 export function normalizeTokenUsage(value: unknown): TokenUsage | null {
   const record = asRecord(value)

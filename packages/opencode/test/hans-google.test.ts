@@ -1,6 +1,4 @@
 import { describe, expect, it } from "vitest"
-import type { OpenCodeClient } from "@opencode/client"
-import { LiveBackend } from "../src/live"
 import { hansBackend, jsonResponse, rejectsWith } from "./hans-helpers"
 
 const LOGIN_URL =
@@ -131,25 +129,5 @@ describe("Hans Google connect (#87, hans#85)", () => {
     const missing = hansBackend(() => jsonResponse({}, 404))
     const error = await rejectsWith(missing.backend.disconnectGoogle(), "unsupported")
     expect(error.message).toContain("hans#85")
-  })
-})
-
-describe("LiveBackend Google connect (#87)", () => {
-  it("answers unsupported for every Google method", async () => {
-    const live = new LiveBackend({
-      baseUrl: "http://unused",
-      password: "unused",
-      workspace: "/workspace",
-      client: {} as unknown as OpenCodeClient,
-    })
-    for (const call of [
-      () => live.googleStatus(),
-      () => live.googleLoginUrl(),
-      () => live.exchangeGoogleCallback({ code: "c", state: "s" }),
-      () => live.disconnectGoogle(),
-    ]) {
-      const error = await rejectsWith(call(), "unsupported")
-      expect(error.message).toContain("no Google connect API")
-    }
   })
 })

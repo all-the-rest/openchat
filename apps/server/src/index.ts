@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto"
 import { createServer } from "node:http"
 import { join } from "node:path"
-import { FakeBackend, FakeHostSwitch, HansBackend, LiveBackend, runWithHansUser } from "@openchat/opencode"
+import { FakeBackend, FakeHostSwitch, HansBackend, runWithHansUser } from "@openchat/opencode"
 import type { ChatBackend } from "@openchat/opencode"
 import { usesAccountIdentities } from "./account-auth"
 import { sharesOneHansIdentity } from "./principal-isolation"
@@ -130,23 +130,16 @@ const principalMerge = mergedPrincipalFor(marker, config.OPENCHAT_USER, (id) => 
 })
 
 const backend: ChatBackend =
-  config.BACKEND_MODE === "live"
-    ? new LiveBackend({
-        baseUrl: config.OPENCODE_URL,
-        username: config.OPENCODE_USERNAME,
-        password: config.OPENCODE_PASSWORD,
+  config.BACKEND_MODE === "hans"
+    ? new HansBackend({
+        baseUrl: config.HANS_URL,
+        username: config.HANS_USERNAME,
+        password: config.HANS_PASSWORD,
+        ssoHeader: config.HANS_SSO_HEADER || undefined,
         workspace: config.WORKSPACE_DIR,
+        model: config.HANS_MODEL || undefined,
       })
-    : config.BACKEND_MODE === "hans"
-      ? new HansBackend({
-          baseUrl: config.HANS_URL,
-          username: config.HANS_USERNAME,
-          password: config.HANS_PASSWORD,
-          ssoHeader: config.HANS_SSO_HEADER || undefined,
-          workspace: config.WORKSPACE_DIR,
-          model: config.HANS_MODEL || undefined,
-        })
-      : new FakeHostSwitch(
+    : new FakeHostSwitch(
         new FakeBackend({
           scenario: config.FAKE_SCENARIO,
           workspace: config.WORKSPACE_DIR,

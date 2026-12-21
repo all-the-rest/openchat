@@ -27,22 +27,14 @@ export function actionFor(status: AppStatus, userManaged: boolean): AppAction | 
 
 /**
  * A row is user-managed when the host reports `managedBy: "api"` — what
- * Hans v0.9.2+ and the fake emit for API-created servers (hans#80). Only
- * the pinned live list has no owner field at all: there a name mark from a
- * create in this browser is the interim stand-in until the live list
- * supplies an authoritative field (#67 removes that adapter). Marks are
- * never consulted on Hans/fake rows. Everything else — operator rows, a
- * different owner value, the internal sidecar entries, rows with neither
- * signal — fails closed as host-owned. The Google sidecars are reserved
- * host-owned regardless of any field or mark.
+ * Hans v0.9.2+ and the fake emit for API-created servers (hans#80).
+ * Everything else — operator rows, a different owner value, the internal
+ * sidecar entries, rows with no field at all — fails closed as host-owned.
+ * The Google sidecars are reserved host-owned regardless of any field.
  */
-export function isUserManaged(
-  server: AppServer,
-  liveMode: boolean,
-  userMarked: ReadonlySet<string>,
-): boolean {
+export function isUserManaged(server: AppServer): boolean {
   if (GOOGLE_SIDECAR_NAMES.has(server.name)) return false
-  return server.managedBy === "api" || (liveMode && userMarked.has(server.name))
+  return server.managedBy === "api"
 }
 
 function label(server: AppServer): string {
@@ -53,8 +45,6 @@ function ServerRow({
   server,
   busy,
   capabilities,
-  liveMode,
-  userMarked,
   onAction,
   onRemove,
   onUnsupported,
@@ -62,22 +52,13 @@ function ServerRow({
   server: AppServer
   busy: boolean
   capabilities: McpAdminCapabilities
-  liveMode: boolean
-  userMarked: ReadonlySet<string>
   onAction(server: AppServer, action: AppAction): void
   onRemove(server: AppServer, opener: HTMLElement): void
   onUnsupported(capability: McpAdminCapability): void
 }) {
   const t = useT()
   const statusKey = STATUS_LABEL[server.status]
-  const userManaged = isUserManaged(server, liveMode, userMarked)
-  // A live row kept removable by the mark says so instead of implying host
-  // configuration. Reserved sidecars never read as browser-added.
-  const browserMarked =
-    liveMode &&
-    !GOOGLE_SIDECAR_NAMES.has(server.name) &&
-    server.managedBy !== "api" &&
-    userMarked.has(server.name)
+  const userManaged = isUserManaged(server)
   const disabledHostNote = server.status === "disabled" && !userManaged
   const action = actionFor(server.status, userManaged)
   const failed = server.status === "failed" || server.status === "needs_auth"
@@ -159,11 +140,7 @@ function ServerRow({
       {disabledHostNote ? (
         <p className="text-xs text-muted">{t("apps.disabledNote")}</p>
       ) : null}
-      {browserMarked ? (
-        <p data-testid="apps-server-owner" className="text-xs text-muted">
-          {t("apps.browserMarkedNote")}
-        </p>
-      ) : userManaged ? null : (
+      {userManaged ? null : (
         // A disabled host-owned row shows BOTH notes stacked: the disabled
         // reason above and who owns the configuration here.
         <p data-testid="apps-server-owner" className="text-xs text-muted">
@@ -181,8 +158,6 @@ export function ServerList({
   servers,
   busyName,
   capabilities,
-  liveMode,
-  userMarked,
   onAction,
   onRemove,
   onUnsupported,
@@ -192,10 +167,6 @@ export function ServerList({
   busyName: string | null
   /** Admin affordances this deployment can perform (capability honesty). */
   capabilities: McpAdminCapabilities
-  /** Only the pinned live list needs the interim name mark. */
-  liveMode: boolean
-  /** Names created from this browser (live mode only; see userServers). */
-  userMarked: ReadonlySet<string>
   onAction(server: AppServer, action: AppAction): void
   onRemove(server: AppServer, opener: HTMLElement): void
   onUnsupported(capability: McpAdminCapability): void
@@ -217,8 +188,6 @@ export function ServerList({
               server={server}
               busy={busyName !== null}
               capabilities={capabilities}
-              liveMode={liveMode}
-              userMarked={userMarked}
               onAction={onAction}
               onRemove={onRemove}
               onUnsupported={onUnsupported}

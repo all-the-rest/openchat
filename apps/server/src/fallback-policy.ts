@@ -130,7 +130,7 @@ function classifyCode(code: string): FallbackReason | undefined {
  * Classifies a failure from its stable code first, then from bounded message
  * keywords. `retryable` is an advisory host flag, not a category: `true`
  * cannot rescue an `auth` or unknown failure, and `false` does not erase a
- * stable code, because the live adapter sets it only for a retry-after hint.
+ * stable code, because the adapter sets it only for a retry-after hint.
  */
 export function classifyFailure(failure: TurnFailure): FallbackReason {
   const byCode = classifyCode(normalizeCode(failure.code ?? ""))

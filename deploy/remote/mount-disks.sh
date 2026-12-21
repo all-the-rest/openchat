@@ -14,8 +14,9 @@
 #   disks/hans-data.img  2 GiB -> disks/hans-data   hans (rw) — config, DB, sandboxes
 #
 # The dind and opencode-data images are NOT created on the Hans first-deploy
-# path: code-host/toolbox/dind/opencode are parked in compose.yaml for rollback
-# (#67 removes them). Hans state lives on its own capped disk. Its hans.json
+# path: code-host/toolbox/dind/opencode stay parked in compose.yaml for the
+# optional Code surface and rollback (#67 keeps them). Hans state lives on its
+# own capped disk. Its hans.json
 # carries provider keys and MCP bearer tokens, so backup.sh treats this disk as
 # .env-grade. Container root must not be host root: rootless Docker / user-namespace
 # remapping is a documented owner precondition (runbook), not enforced here.

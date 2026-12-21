@@ -25,18 +25,6 @@
       "platformAutomerge": true
     },
     {
-      "description": "@opencode/client (minor and patch): its own PR, merged after the required checks",
-      "matchManagers": ["npm"],
-      "matchPackageNames": ["@opencode/client"],
-      "matchUpdateTypes": ["minor", "patch"],
-      "groupName": "@opencode/client",
-      "groupSlug": "opencode-client",
-      "separateMajorMinor": true,
-      "automerge": true,
-      "automergeType": "pr",
-      "platformAutomerge": true
-    },
-    {
       "description": "pnpm workspace dependencies (major): one PR, review required",
       "matchManagers": ["npm"],
       "matchUpdateTypes": ["major"],
@@ -51,17 +39,6 @@
       "matchUpdateTypes": ["major"],
       "groupName": "github-actions (major)",
       "groupSlug": "github-actions-major",
-      "addLabels": ["major"],
-      "automerge": false
-    },
-    {
-      "description": "@opencode/client (major): one PR, review required",
-      "matchManagers": ["npm"],
-      "matchPackageNames": ["@opencode/client"],
-      "matchUpdateTypes": ["major"],
-      "groupName": "@opencode/client (major)",
-      "groupSlug": "opencode-client-major",
-      "separateMajorMinor": true,
       "addLabels": ["major"],
       "automerge": false
     }

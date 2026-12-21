@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { BackendError } from "../src/errors"
 import { currentHansUser, runWithHansUser } from "../src/hans-identity"
-import { waitFor } from "./live-helpers"
+import { waitFor } from "./hans-helpers"
 import {
   SESSION_ROW,
   hansBackend,

@@ -64,8 +64,8 @@ the rollback path does not need one either.
   `*_MCP_TOKEN` plus `DOCUMENTS_INTERNAL_TOKEN`, the `hans-data` loop disk
   replaces `opencode-data`, `backup.sh` archives that disk as `.env`-grade,
   and the Caddy fragment proxies `chat.`/`artifacts.` only. No secret is added
-  by hand after bootstrap. The predecessor OpenCode scripts stay on disk but
-  out of the active path until #67 deletes them.
+  by hand after bootstrap. The predecessor OpenCode scripts stay on disk,
+  deprecated, for the parked Code surface (see "Predecessor removal" below).
 - The memory caps follow the sibling pattern (`hans` 2g/512m reservation —
   owner-adjustable; the single binary plus its sandboxed commands share the
   container cgroup).
@@ -787,6 +787,24 @@ the per-user chat-file traversal/UID checks above, and the device smoke.
 A `probe` with `"ok": false` is a **stop**: fix the kernel/Docker configuration
 or do not deploy; never fall back to `local`/`auto`.
 
+## Predecessor removal (issue #67)
+
+The BFF has one live backend again: `BACKEND_MODE` accepts only `fake` and
+`hans`, the OpenCode live adapter (`packages/opencode/src/live*.ts`) and its
+`@opencode/client` dependency are gone, and `compose.yaml` now runs the BFF
+with `BACKEND_MODE: hans`. `HANS_URL`/`HANS_USERNAME`/`HANS_PASSWORD`/
+`HANS_MODEL`/`HANS_SSO_HEADER` replace the BFF's `OPENCODE_*` variables;
+the `OPENCODE_*` values remain only for the Code surface below.
+
+The **Code surface is deliberately kept**: it is a shipped product feature
+(`CODE_SURFACE_ENABLED`, the Chat | Code switch, `apps/web/src/code/`), so
+`apps/code-host`, the BFF's `CODE_*` variables and the optional `opencode`
+compose service that feeds it remain. On a Hans deployment nothing changes
+there: the overlay parks `code-host` behind profile `never`, and the Hans
+stack starts neither `opencode` nor `code-host`. Removing the Code surface
+(or re-hosting it on Hans' own UI) is a separate product decision, not a
+backend cleanup.
+
 ## Rollback
 
 Hans state is fresh-start data; rolling back never needs a data migration:
@@ -794,13 +812,17 @@ Hans state is fresh-start data; rolling back never needs a data migration:
 ```sh
 export HANS_ADMIN_PASSWORD=$(openssl rand -hex 16)  # throwaway only, see step 3
 docker compose --profile hans -f compose.yaml -f compose.hans.yaml down
-# previous stack, unchanged:
+# previous release, unchanged (check out the release you roll back to first:
+# this tree no longer contains the OpenCode live adapter):
+git checkout <previous-release>
 docker compose --profile opencode -f compose.yaml up -d
 ```
 
 - Stop the Hans stack (profile + overlay files) and start the previous
   release the normal way. The `hans-data` volume is left untouched — delete
-  it only when you are sure the Hans deployment is abandoned.
+  it only when you are sure the Hans deployment is abandoned. The current
+  tree's `compose.yaml` runs the BFF in Hans mode, so a rollback needs the
+  previous release's checkout, not just a different profile.
 - The BFF's `artifacts`, `workspace` and `chat-files` disks are shared with
   the previous stack and were never written by Hans itself; only the
   sandboxed agent's own per-user workspace file writes could have added
@@ -874,7 +896,8 @@ docker compose --profile opencode -f compose.yaml up -d
    `seed-hans-mcp.py --check` verification step, five-source `.env`-grade
    backup and a two-origin Caddy fragment. The predecessor scripts
    (`migrate-opencode-data.sh`, `opencode-data-preflight.sh`, `seed-config.sh`)
-   stay on disk, deprecated, through the rollback window; #67 deletes them.
+   stay on disk, deprecated, for the parked Code surface (see "Predecessor
+   removal" below).
    No hand-edited token is needed after bootstrap.
 4. **Hans image.** Resolved as the derived `openchat-hans` image over the
    pinned `ghcr.io/all-the-rest/hans:0.16.0@sha256:d895e44f96a7eeb1b0fafae629722444cdcd5d476894749fcc027ec4b1ba2ce9` (see "Hans image" above). The

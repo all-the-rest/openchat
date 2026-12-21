@@ -19,8 +19,6 @@ describe("loadEnv", () => {
     expect(config.BACKEND_MODE).toBe("fake")
     expect(config.FAKE_SCENARIO).toBe("default")
     expect(config.FAKE_APPS).toBe(true)
-    expect(config.OPENCODE_URL).toBe("http://127.0.0.1:4096")
-    expect(config.OPENCODE_USERNAME).toBe("opencode")
     expect(config.OPENCHAT_USER).toBe("owner")
     expect(config.OPENCHAT_PASSWORD).toBe("dev-password")
     expect(config.OPENCHAT_PASSWORD_HASH).toBe("")
@@ -43,9 +41,9 @@ describe("loadEnv", () => {
         HOST: "0.0.0.0",
         PORT: "9999",
         WORKSPACE_DIR: "/srv/workspace",
-        BACKEND_MODE: "live",
-        OPENCODE_URL: "http://opencode:4096",
-        OPENCODE_PASSWORD: "opencode-secret",
+        BACKEND_MODE: "hans",
+        HANS_URL: "http://hans:8787",
+        HANS_PASSWORD: "hans-secret",
         OPENCHAT_USER: "flo",
         OPENCHAT_PASSWORD: "app-secret",
         AUTH_MODE: "basic",
@@ -65,8 +63,8 @@ describe("loadEnv", () => {
       HOST: "0.0.0.0",
       PORT: 9999,
       WORKSPACE_DIR: "/srv/workspace",
-      BACKEND_MODE: "live",
-      OPENCODE_URL: "http://opencode:4096",
+      BACKEND_MODE: "hans",
+      HANS_URL: "http://hans:8787",
       OPENCHAT_USER: "flo",
       OPENCHAT_PASSWORD: "app-secret",
       AUTH_MODE: "basic",
@@ -109,45 +107,6 @@ describe("loadEnv", () => {
     expect(text).not.toContain("not-a-number")
     expect(text).not.toContain("-5")
     expect(text).not.toContain("never-log-this-key")
-  })
-
-  it("accepts a remote OPENCODE_URL and strips trailing slashes", () => {
-    const config = loadEnv({
-      source: { ...CREDENTIALS, OPENCODE_URL: "http://10.0.0.5:4096/" },
-      warn: () => {},
-    })
-    expect(config.OPENCODE_URL).toBe("http://10.0.0.5:4096")
-
-    const tunnel = loadEnv({
-      source: { ...CREDENTIALS, OPENCODE_URL: "http://127.0.0.1:4096/prefix/" },
-      warn: () => {},
-    })
-    expect(tunnel.OPENCODE_URL).toBe("http://127.0.0.1:4096/prefix")
-
-    // A query or fragment is dropped; URL resolution would ignore it anyway.
-    const withQuery = loadEnv({
-      source: { ...CREDENTIALS, OPENCODE_URL: "http://10.0.0.5:4096/?token=abc/" },
-      warn: () => {},
-    })
-    expect(withQuery.OPENCODE_URL).toBe("http://10.0.0.5:4096")
-  })
-
-  it("fails the boot for a malformed or credential-bearing OPENCODE_URL", () => {
-    expect(() =>
-      loadEnv({ source: { ...CREDENTIALS, OPENCODE_URL: "opencode:4096" }, warn: () => {} }),
-    ).toThrow("must use http or https")
-    expect(() =>
-      loadEnv({ source: { ...CREDENTIALS, OPENCODE_URL: "not a url" }, warn: () => {} }),
-    ).toThrow("absolute http(s) URL")
-    expect(() =>
-      loadEnv({ source: { ...CREDENTIALS, OPENCODE_URL: "ftp://opencode:4096" }, warn: () => {} }),
-    ).toThrow("must use http or https")
-    expect(() =>
-      loadEnv({
-        source: { ...CREDENTIALS, OPENCODE_URL: "http://owner:secret@10.0.0.5:4096" },
-        warn: () => {},
-      }),
-    ).toThrow("must not embed credentials")
   })
 
   it("clamps an absurd byte cap to the ceiling and says why", () => {
@@ -193,16 +152,7 @@ describe("loadEnv", () => {
   it("refuses an unknown BACKEND_MODE instead of coercing fake", () => {
     expect(() =>
       loadEnv({ source: { ...CREDENTIALS, BACKEND_MODE: "hanz" }, warn: () => {} }),
-    ).toThrow(/BACKEND_MODE must be fake, live or hans/)
-  })
-
-  it("refuses a production live boot without OPENCODE_PASSWORD", () => {
-    expect(() =>
-      loadEnv({
-        source: { ...CREDENTIALS, NODE_ENV: "production", BACKEND_MODE: "live" },
-        warn: () => {},
-      }),
-    ).toThrow(/OPENCODE_PASSWORD must be set/)
+    ).toThrow(/BACKEND_MODE must be fake or hans/)
   })
 })
 
@@ -210,8 +160,8 @@ describe("loadEnv", () => {
 describe("Code surface env", () => {
   const productionCode = {
     NODE_ENV: "production",
-    BACKEND_MODE: "live",
-    OPENCODE_PASSWORD: "opencode-secret",
+    BACKEND_MODE: "hans",
+    HANS_PASSWORD: "hans-secret",
     SESSION_SECRET: "a".repeat(32),
     COOKIE_SECURE: "1",
     OPENCHAT_PASSWORD: "app-secret",

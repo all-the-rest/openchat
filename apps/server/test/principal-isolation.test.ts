@@ -23,7 +23,6 @@ describe("Hans identity isolation", () => {
       sharesOneHansIdentity({ ...base, ssoHeader: "X-OpenChat-User", enabledAccounts: 5 }),
     ).toBe(false)
     expect(sharesOneHansIdentity({ ...base, backendMode: "fake", enabledAccounts: 5 })).toBe(false)
-    expect(sharesOneHansIdentity({ ...base, backendMode: "live", enabledAccounts: 5 })).toBe(false)
     // Basic mode has one identity by definition, not one per account.
     expect(sharesOneHansIdentity({ ...base, mode: "basic", enabledAccounts: 5 })).toBe(false)
   })

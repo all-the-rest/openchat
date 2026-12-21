@@ -97,8 +97,8 @@ export interface BackgroundJob {
   sessionID: string
   /**
    * The task's own conversation for subagent jobs on hosts that report one
-   * separately (live `childSessionID`); Hans reports the child session as
-   * `sessionID` itself, so this stays absent there.
+   * separately; Hans reports the child session as `sessionID` itself, so this
+   * stays absent there.
    */
   childSessionID?: string
   kind: BackgroundJobKind

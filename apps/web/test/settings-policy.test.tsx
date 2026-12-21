@@ -193,7 +193,7 @@ describe("custom instructions editor", () => {
     expect(await screen.findByText(/try again in 7 seconds/)).toBeVisible()
   })
 
-  it("withdraws the form on a learned 501 (live host)", async () => {
+  it("withdraws the form on a learned 501", async () => {
     mocks.agentInstructions.mockRejectedValue(new ApiError(501, "unsupported", "unsupported"))
     wrap(<AgentInstructionsEditor />)
     expect(await screen.findByTestId("instructions-unsupported")).toHaveTextContent(
@@ -370,7 +370,7 @@ describe("custom rules editor", () => {
     expect(await screen.findByText(/try again in 9 seconds/)).toBeVisible()
   })
 
-  it("withdraws the form on a learned 501 (live host)", async () => {
+  it("withdraws the form on a learned 501", async () => {
     mocks.listRules.mockRejectedValue(new ApiError(501, "unsupported", "unsupported"))
     wrap(<RulesEditor />)
     expect(await screen.findByTestId("rules-unsupported")).toHaveTextContent(

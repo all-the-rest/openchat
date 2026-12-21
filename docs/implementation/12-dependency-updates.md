@@ -1,5 +1,12 @@
 # 12 — Dependency updates: minor and patch automatic, major pinned
 
+> **Partially superseded (#67).** The `@opencode/client` dependency was removed
+> with the OpenCode live adapter; the BFF talks to Hans. The compatibility
+> range (`OPENCODE_CLIENT_RANGE` in `packages/opencode/src/version.ts`) now
+> describes only the upstream major of the optional Code surface, so the
+> client-specific update steps below are historical. The general pnpm and
+> GitHub Actions policy still applies.
+
 **Status:** 2026-11-18. Implements the update policy of issue #34, which
 resolves the update-policy item of #20.
 

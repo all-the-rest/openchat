@@ -332,9 +332,10 @@ host re-validates (including its percent-decoding check) and is authoritative.
 ### `GET /api/code/status`
 
 Probes the Code host's `/__health` server-side and compares the major of its
-version with `SUPPORTED_OPENCODE_MAJOR` from `@opencode/client` (exported by
-`packages/opencode`). The dependency range is `^2.3.0`: minor and patch
-releases are adopted through CI, while the major stays pinned
+version with `SUPPORTED_OPENCODE_MAJOR` from
+`packages/opencode/src/version.ts`. The compatibility range is
+`OPENCODE_CLIENT_RANGE` (`^2.3.0`): minor and patch releases are adopted
+through CI, while the major stays pinned
 ([12 — dependency updates](./12-dependency-updates.md)).
 
 ```json
@@ -382,7 +383,7 @@ Warnings and refusals name the variable only, never a value.
 | `apps/server/test/pump.test.ts` | the BFF response pump settles and cancels the reader when a client disconnects during backpressure, resumes after `drain`, and abandons a reader whose `cancel` never settles. |
 | `apps/server/test/code.test.ts` | auth on both routes, unconfigured ticket/status/info, absolute URL and encoded `next`, `readTicket` claims (`sub`, `codeHost`, `exp` within TTL), `next` sanitisation table (including `//` and scheme-shaped input), redirects disabled on the probe, bounded body and 64-char version, fresh `jti` per mint, no ticket in status or logs, 21st mint `429` and window reset, same-major/minor-skew/major-skew/unreachable/malformed/timeout status, 10 s probe cache and `/api/info` reporting. |
 | `apps/server/test/env.test.ts`, `env-bounds.test.ts` | origin validation, development secret generation, production refusal without a secret, https requirement, TTL clamp and refusal, `PORT` `1..65535`, status-timeout `100..10000` ms clamp, timeout parsing. |
-| `packages/opencode/test/supported-major.test.ts` | `OPENCODE_CLIENT_RANGE` against the package manifest, `SUPPORTED_OPENCODE_MAJOR` derived from the range, the installed `@opencode/client` satisfying the range, and the major comparison for same-major, minor skew, major skew and malformed versions. |
+| `packages/opencode/test/supported-major.test.ts` | `OPENCODE_CLIENT_RANGE` shape, `SUPPORTED_OPENCODE_MAJOR` derived from the range, and the major comparison for same-major, minor skew, major skew and malformed versions. |
 
 No test calls a real network host; the probe is injected.
 

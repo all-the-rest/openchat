@@ -175,8 +175,7 @@ export function installFetchMock(): void {
         ...mock.fixture,
         // Live list rows carry no owner field (see live-apps.ts); Hans/fake do.
         servers: [...mock.fixture.servers, {
-          name, title: name, status: "disabled",
-          ...(mock.mode === "live" ? {} : { managedBy: "api" }),
+          name, title: name, status: "disabled", managedBy: "api",
         }],
       }
       return mockJson({ name, description: body.description ?? null, transport: "url", status: "disabled", managedBy: "api" }, 201)

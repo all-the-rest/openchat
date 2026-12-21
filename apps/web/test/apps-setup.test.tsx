@@ -350,18 +350,6 @@ describe("add server dialog", () => {
     expect(screen.getByText("fresh-tool")).toBeInTheDocument()
   })
 
-  it("stays honest on a live host: no tools preview and no test step", async () => {
-    const user = userEvent.setup()
-    mock.mode = "live"
-    renderAppsPage(true)
-    await openAddDialog(user)
-    await fillValidForm(user)
-    await user.click(screen.getByTestId("apps-add-submit"))
-    expect(await screen.findByText("The tool list is not available on this host.")).toBeInTheDocument()
-    expect(screen.getByText("Testing is not available on this host.")).toBeInTheDocument()
-    expect(screen.queryByTestId("apps-add-test")).toBeNull()
-  })
-
   it("wraps Tab between the first and last dialog controls", async () => {
     const user = userEvent.setup()
     renderAppsPage()

@@ -19,7 +19,7 @@ export interface PermissionRequest {
   expiresAt?: number
 }
 
-/** The UI decision; the live adapter maps `deny` to the host's `reject`. */
+/** The UI decision; adapters map `deny` to the host's `reject`. */
 export type PermissionDecision = "once" | "always" | "deny"
 
 export interface PermissionsResponse {

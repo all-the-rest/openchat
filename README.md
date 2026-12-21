@@ -32,10 +32,11 @@ equivalent), and multi-source/app search.
 ## Architecture in three sentences
 
 The browser talks only to a small web app (BFF) that handles authentication,
-same-origin proxying and UI delivery. The BFF talks to an internal OpenCode
-server through `@opencode/client`; later, `@opencode/sdk` can embed OpenCode
-directly in the BFF. OpenCode owns sessions, models, agents, tools, permissions
-and MCP — the UI is the shell around it.
+same-origin proxying and UI delivery. The BFF talks to an internal Hans server
+through the `ChatBackend` port (`HansBackend` in `packages/opencode`); the
+optional Code surface embeds OpenCode's own web UI through a separate host.
+Hans owns sessions, models, agents, tools, permissions and MCP — the UI is the
+shell around it.
 
 See [`docs/architecture/01-system.md`](docs/architecture/01-system.md).
 
@@ -91,7 +92,7 @@ paths; local MCP servers live in the user-level config.
 
 ## Install and run
 
-Local development (Node ≥ 24, pnpm ≥ 10, an OpenCode ≥ 2.3 server):
+Local development (Node ≥ 24, pnpm ≥ 10):
 
 ```bash
 pnpm install
@@ -99,18 +100,19 @@ cp .env.example .env   # fill in the required secrets, see the comments
 pnpm run dev           # BFF on :8787, web on :5173
 ```
 
-Docker Compose (the BFF serves the built SPA on one origin):
+Docker Compose (the BFF serves the built SPA on one origin; the Hans overlay
+is required for the in-stack backend):
 
 ```bash
 cp .env.example .env
-docker compose --profile opencode up -d --build
+docker compose --profile hans -f compose.yaml -f compose.hans.yaml up -d --build
 ```
 
 The BFF answers `GET /healthz` with the app version; the chat and code surfaces
 are served from the same origin. For the hardened remote stack — loopback disk
-images, the derived OpenCode image and the deploy driver — follow
-`docs/implementation/20-remote-deploy.md`. It needs `.env` values for
-`OPENCODE_PASSWORD`, `ARTIFACT_HOST_URL`, `ARTIFACT_SIGNING_KEY`,
+images, the derived Hans image and the deploy driver — follow
+`docs/implementation/38-hans-deployment.md`. It needs `.env` values for
+`HANS_PASSWORD`, `ARTIFACT_HOST_URL`, `ARTIFACT_SIGNING_KEY`,
 `ARTIFACT_INTERNAL_TOKEN`, `MEMORY_INTERNAL_TOKEN` and `CODE_TICKET_SECRET`;
 `deploy/env.example` documents them.
 
@@ -122,8 +124,8 @@ pnpm run dev        # BFF on :8787, web on :5173
 pnpm run gates:fast # lint, typecheck, unit tests, build, ratchet
 ```
 
-Requirements: Node ≥ 24, pnpm ≥ 10, OpenCode ≥ 2.3, optionally Docker for
-deployment.
+Requirements: Node ≥ 24, pnpm ≥ 10, a Hans server for the chat backend
+(or `BACKEND_MODE=fake`), optionally Docker for deployment.
 
 ## License
 

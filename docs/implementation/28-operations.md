@@ -64,7 +64,7 @@ ram        ok   2740 MiB of 3900 MiB available (70%)
 | `release` | `current` is a link into `releases/` and carries a `tag` file | — | link missing, target missing | The stack is not pointing at a release a rollback can name. |
 | `containers` | compose label `com.docker.compose.project=openchat`, state and `.State.Health` per container | `starting` health | expected service missing, not `running`, or `unhealthy` | A compose health check is failing or a container stopped. Expected services default to `bff,hans,artifact-host,documents,artifact-tool,memory-tool,documents-tool,stt` (`--expect`); no `opencode`/`code-host`. |
 | `uptime` | BFF `Status` and `RestartCount` | — | BFF not up | Informational: how long the BFF has run. A reset with restarts `0` was a deploy or manual restart, not a crash. |
-| `healthz` | `GET http://127.0.0.1:8787/healthz` (`BFF_PORT` from `.env`) | `mode:fake` or `mode:live` on a Hans stack | not `200`, or no `{"ok":true}` | The BFF process answers. **Liveness only**: Hans reachability and the sandbox probe are not part of it — those are owner steps in [`38-hans-deployment.md`](38-hans-deployment.md). |
+| `healthz` | `GET http://127.0.0.1:8787/healthz` (`BFF_PORT` from `.env`) | `mode:fake` on a Hans stack | not `200`, or no `{"ok":true}` | The BFF process answers. **Liveness only**: Hans reachability and the sandbox probe are not part of it — those are owner steps in [`38-hans-deployment.md`](38-hans-deployment.md). |
 | `restarts` | `.RestartCount` per container | — | any container above `--restart-max` (default 3) | A restart loop. Look at that container's logs (`--logs`). |
 | `disk` | `df -P -k` on `/`, the stack root and `disks/{artifacts,workspace,memory,hans-data}` | ≥ `--disk-warn` (85%) | ≥ `--disk-crit` (95%) | The loop images fill quietly; a full artifacts image turns writes into `500 internal_error`, and a full `hans-data` image blocks Hans' SQLite writes. |
 | `ram` | `MemAvailable`/`MemTotal` from `/proc/meminfo` (or `--meminfo FILE`) | below `--ram-warn` (10%) | below `--ram-crit` (5%) | Host pressure. The legacy opt-in RAM watchdog stops the predecessor `opencode` service; it is not part of the Hans first-deploy set. A missing `/proc/meminfo` is `skip`, not a failure. |
@@ -93,10 +93,11 @@ the stack:
 | `accounts/` | the `${PROJECT}_accounts` Docker volume (BFF-only; `--accounts-dir` overrides) | account store, admin digest and principal-migration marker |
 
 The predecessor `opencode-config/`/`opencode-data/` sources are out of the
-active backup; they stay on the host only for rollback until #67 deletes their
-scripts. The archive contains `manifest.txt` (kind, bytes, file count and
-source per entry), `checksums.sha256` (one sha256 per payload file) and the six
-sources with their modes, so `.env` and `hans.json` stay `0600`. Beside the
+active backup; they stay on the host for the parked Code surface and rollback
+(#67 keeps their scripts). The archive contains `manifest.txt` (kind, bytes,
+file count and source per entry), `checksums.sha256` (one sha256 per payload
+file) and the six sources with their modes, so `.env` and `hans.json` stay
+`0600`. Beside the
 archive sit `<name>.sha256` (the archive's own digest) and
 `<name>.manifest.txt`. No value from `.env` or `hans.json` is read into the
 manifest or printed.

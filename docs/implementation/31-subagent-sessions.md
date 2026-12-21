@@ -1,5 +1,8 @@
 # 31 — Subagent sessions: parent link and grouped sidebar
 
+> **Historical note (#67).** The OpenCode live adapter this was built against
+> is gone; the parent-link contract is served by Hans and the fake.
+
 **Status:** 2026-11-18. Implements issue #55 (part of the agent/tasks epic, #7).
 Source of truth for the feature is our own contract plus the pinned
 `@opencode/client` type (`SessionInfo.parentID`); no reference code or UI text

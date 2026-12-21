@@ -15,9 +15,8 @@ settings route.
   (`{ model, agent }`). There is no per-chat override: the same choice applies to
   every new prompt in the browser.
 - `PromptRequest` and `PromptInput` carry optional `model` and `agent`. The
-  BFF forwards both; the fake ignores them; the live adapter applies them with
-  `session.switchModel` / `session.switchAgent` before `session.prompt` (the
-  pinned 2.3.0 client has no `model`/`agent` on `session.prompt` itself).
+  BFF forwards both; the fake ignores them; the Hans adapter applies them on
+  the prompt turn (Hans validates them against its catalogue).
   A model id absent from the cached catalogue is ignored, not guessed.
 
 ## Approvals

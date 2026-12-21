@@ -127,8 +127,8 @@ STT_URL=                     # empty: dictation hidden
 STT_API_KEY=                 # optional bearer token; never logged
 DICTATION_MAX_SECONDS=120    # recording limit advertised to the composer
 DICTATION_MAX_BYTES=26214400 # 25 MiB upload cap; clamped to 100 MiB
-BACKEND_MODE=live            # fake | live | hans
-HANS_URL=http://127.0.0.1:8787 # Hans base URL when BACKEND_MODE=hans
+BACKEND_MODE=hans           # fake | hans
+HANS_URL=http://127.0.0.1:8787 # Hans base URL
 HANS_USERNAME=hans           # Hans service user for Basic auth
 HANS_PASSWORD=...            # Hans service password; BFF-side only
 HANS_MODEL=                  # legacy model fallback/default preference (optional; prefer catalogue)
@@ -256,13 +256,15 @@ buffering off for `text/event-stream`.
 
 **Backups and upgrades** (run on the remote host):
 
-- Back up `opencode-data`, `opencode-config`, `workspace` and the deployment
-  `.env` or secret store. Snapshot before every upgrade and test a restore into
-  a scratch directory.
-- Upgrade: pin the image digest, back up, pull, restart, run the smoke check,
-  keep the previous digest for rollback. OpenCode's version and the pinned
-  `@opencode/client` should agree; a mismatch is a warning, not an automatic
-  migration.
+- Back up the `hans-data` disk, `workspace`, the artifact/chat-files disks and
+  the deployment `.env` (see [`28-operations.md`](../implementation/28-operations.md));
+  the predecessor `opencode-data`/`opencode-config` sources are only for the
+  parked Code surface and rollback. Snapshot before every upgrade and test a
+  restore into a scratch directory.
+- Upgrade: pin the Hans image, back up, pull, restart, run the smoke check,
+  keep the previous release for rollback. The Code surface's OpenCode upstream
+  major is pinned in `packages/opencode/src/version.ts`; a mismatch is a
+  warning, not an automatic migration.
 
 **Smoke check.** The BFF ships a CLI that behaves like a browser:
 
@@ -279,8 +281,9 @@ in Basic mode `--user` defaults to `OPENCHAT_USER`, else `owner`; in session
 mode to `OPENCHAT_ADMIN_EMAIL`, else `${OPENCHAT_USER}@localhost`), checks
 `/healthz`, `/api/info` and the event stream (retry frame, keepalive and
 headers), prints the measured time for each step, and fails if `mode` is not
-`live` or `hans`. It scans the four response bodies it reads for
-`OPENCODE_PASSWORD`, `OPENCODE_URL`, `HANS_PASSWORD` and `HANS_URL`; add more
+`hans`. It scans the four response bodies it reads for
+`HANS_PASSWORD` and `HANS_URL` (and the Code host's `OPENCODE_PASSWORD`/
+`OPENCODE_URL`, which the BFF no longer reads); add more
 with `--forbid <string>`. It warns when the URL is
 plain `http` to a non-loopback host. Exit codes: `0` pass, `1` a check failed,
 `2` a usage error. Against a local deployment the same command takes
@@ -507,8 +510,7 @@ fake: scripted event sequences, fixed text, no OpenCode and no provider. It is
 how the E2E suite runs and how the owner can exercise the UI without spending
 quota. See [`05-testing.md`](05-testing.md). `BACKEND_MODE=hans` uses
 `HansBackend` against `HANS_URL` (see
-[`37-hans-backend.md`](../implementation/37-hans-backend.md)); `BACKEND_MODE=live`
-is the OpenCode adapter.
+[`37-hans-backend.md`](../implementation/37-hans-backend.md)).
 
 ## Deployment sketch
 
@@ -551,8 +553,7 @@ services:
       STT_API_KEY: ${STT_API_KEY:-}
       DICTATION_MAX_SECONDS: ${DICTATION_MAX_SECONDS:-120}
       DICTATION_MAX_BYTES: ${DICTATION_MAX_BYTES:-26214400}
-      BACKEND_MODE: ${BACKEND_MODE:-live}
-      # only used when BACKEND_MODE=hans
+      BACKEND_MODE: ${BACKEND_MODE:-hans}
       HANS_URL: ${HANS_URL:-http://127.0.0.1:8787}
       HANS_USERNAME: ${HANS_USERNAME:-hans}
       HANS_PASSWORD: ${HANS_PASSWORD:-}

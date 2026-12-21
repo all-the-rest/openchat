@@ -1,5 +1,9 @@
 # 05 — Multi-source search (V2, FR-44)
 
+> **Partially superseded (#67).** The OpenCode live adapter was removed; the
+> search sources are served by Hans and the fake. The client-specific
+> evidence below is kept for the record.
+
 **Status:** 2026-11-17. `GET /api/search` groups results by source and never
 queries a source the caller did not ask for; `/search?scope=all` is the page on
 top of it. This document covers the wire contract, the sources and the UI
@@ -98,10 +102,7 @@ that reports `failed`).
 
 - `packages/opencode/test/search.test.ts` covers fake title/message hits,
   workspace/web/app fields, source filtering, the per-source cap, disabled and
-  failing sources, and the live mapping against a stub client (provider probe,
-  no-provider deployment, provider failure with a request-independent
-  `available`, one app list failing, duplicate sources, the web cap and wiring
-  through `LiveBackend`).
+  failing sources).
 - `apps/server/test/search.test.ts` covers auth before validation (with an
   invalid request), every `400` (missing/blank/long `q`, unknown source, empty
   list, bad `limit`), a query of exactly 200 characters, the default limit,

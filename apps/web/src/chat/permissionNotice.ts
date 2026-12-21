@@ -5,8 +5,8 @@ import { isPermissionDenial } from "./permissions"
 
 /**
  * The one system line a denied approval produces. Split from `useChatSession`
- * so the hook stays inside the file-length gate and both transports (SSE and
- * live host) share the same deduplication rule.
+ * so the hook stays inside the file-length gate and both backends (Hans and
+ * the fake) share the same deduplication rule.
  */
 export function permissionDenialNotice(
   event: EventEnvelope,

@@ -8,8 +8,8 @@ import { loadEnv } from "../src/env"
 describe("production hardening", () => {
   const production = {
     NODE_ENV: "production",
-    BACKEND_MODE: "live",
-    OPENCODE_PASSWORD: "opencode-secret",
+    BACKEND_MODE: "hans",
+    HANS_PASSWORD: "hans-password",
     SESSION_SECRET: "a".repeat(32),
     COOKIE_SECURE: "1",
     OPENCHAT_PASSWORD: "app-secret",
@@ -141,8 +141,8 @@ describe("login credentials", () => {
       loadEnv({
         source: {
           NODE_ENV: "production",
-          BACKEND_MODE: "live",
-          OPENCODE_PASSWORD: "opencode-secret",
+          BACKEND_MODE: "hans",
+          HANS_PASSWORD: "hans-password",
           SESSION_SECRET: "a".repeat(32),
           COOKIE_SECURE: "1",
           MEMORY_INTERNAL_TOKEN: "test-memory-internal-token-0123456789",

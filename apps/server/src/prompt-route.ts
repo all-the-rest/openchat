@@ -125,7 +125,7 @@ export function registerPromptRoute(app: Hono<AppEnv>, deps: PromptRouteDeps): v
     const fallback = deps.fallback
     // A configured chain makes the browser's picker the first request and the
     // chain only the tail. Without a chain the existing path is untouched: the
-    // persisted `model` reaches the live adapter, which still validates it.
+    // persisted `model` reaches the adapter, which still validates it.
     const chainEngaged = policy !== undefined && policy.chain.length > 0
     const requested = chainEngaged
       ? ((await resolveClientModel(backend, policy, parsed.data.model, parsed.data.variant)) ??

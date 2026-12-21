@@ -14,7 +14,7 @@ fields/method, port and BFF routes); their UI views are later waves. The same
 backend-only pattern now covers MCP server CRUD/test (#62 → OpenChat #70),
 per-tool MCP controls (#63 → OpenChat #71), per-agent instructions/rules and
 handoffs (#64 → OpenChat #73) and session pause/resume (#65 → OpenChat #73):
-contracts, port methods, Hans/fake/live adapters and BFF routes are wired,
+contracts, port methods, Hans/fake adapters and BFF routes are wired,
 and every UI view is a later wave. The deferred browser surface (#66) stays
 an honest gap; Hans v0.10.0 added the fail-closed browser sandbox and the
 headless browser tools, which #75 consumes once the UI slice is built.
@@ -48,7 +48,7 @@ current Hans evidence for each issue.
 
 | Variable | Default | Meaning |
 | --- | --- | --- |
-| `BACKEND_MODE` | `fake` | `fake`, `live` or `hans` |
+| `BACKEND_MODE` | `fake` | `fake` or `hans` |
 | `HANS_URL` | `http://127.0.0.1:8787` | Internal Hans HTTP base URL; absolute http(s), no embedded credentials |
 | `HANS_USERNAME` | `hans` | Hans service user the BFF authenticates as |
 | `HANS_PASSWORD` | empty | Basic-auth password for that service user, BFF-side only |
@@ -138,7 +138,7 @@ Every method either maps to a Hans endpoint, returns an explicit empty list or
 | `listPermissions` / `replyPermission` | `GET /api/sessions/:id/permissions`; `POST /api/sessions/:id/permissions/:id/reply` | List maps `data[]` with sanitized `detail` to `action`, `resources: []`; decision `once`/`always` -> `allow`, `deny` -> `deny`; 404/409 map to `not_found`/`conflict`; turn `permission_asked`/`permission_replied` frames emit `permission.asked`/`permission.replied` with sanitized ids/tool/detail and a successful reply emits `permission.replied` locally (the frame and local paths share an at-most-once tracker, last 256 ids); `expired`/`cancelled` frames omit `decision` and carry `outcome` |
 | `listForms` / `replyForm` | `POST /api/sessions/:id/forms/:id/reply` `{answers}` | List stays `[]` (Hans has no form list route); reply forwards `answers`; 404/409 map normally; turn `form_asked`/`form_replied` frames emit `form.created`/`form.replied` (mapped fields sanitized) and a successful reply emits `form.replied` locally (at most once per form id across frame and local paths) |
 | `listApps` / `connectApp` / `disconnectApp` | `GET /api/mcp/servers`; `POST /api/mcp/servers/:name/connect\|disconnect` | Maps statuses (`ready`->connected, `starting`/`backing-off`->pending, `failed`, `disabled`, `permission`->disabled, `needs_auth`->needs_auth) and skills; tools/agents are dropped from the list rows (not in `AppServer`; per-tool detail has its own methods below); toggle 403 becomes `unsupported` (hans#58) |
-| `createMcpServer` | `POST /api/mcp/servers` | Sends only validated contract fields (`name`, `description?`, `transport:"url"`, `url` (https anywhere, http to loopback/LAN only with link-local 169.254.0.0/16 + fe80::/10 excluded, mirroring Hans' cloud-metadata guard), `auth?` none/header/bearer — Hans has no OAuth create kind; the header name is an RFC 7230 token and the auth value rejects control characters, mirroring Hans); 201 maps to `CreatedMcpServer` (starts `disabled`, `managedBy:"api"`); every failure is genericized to a fixed message by status (400 `invalid` "Hans rejected the MCP server configuration", 409 `conflict` "An MCP server with this name already exists", other HTTP `unavailable`) because Hans wording could echo the submitted credential — only the admin-only 403 keeps its `unsupported` mapping citing the admin requirement (`hans-mcp-admin.ts`, OpenChat #70 backend + UI wave). Since Hans v0.9.2 inventory entries emit `managedBy:"api"` for UI-created servers (hans#80; operator rows omit the field); the OpenChat UI reads that host field directly for Hans/fake; the interim browser-persisted name mark is kept only for the pinned live list, which omits owner fields (`docs/implementation/08-apps.md`; #67 removes that adapter) |
+| `createMcpServer` | `POST /api/mcp/servers` | Sends only validated contract fields (`name`, `description?`, `transport:"url"`, `url` (https anywhere, http to loopback/LAN only with link-local 169.254.0.0/16 + fe80::/10 excluded, mirroring Hans' cloud-metadata guard), `auth?` none/header/bearer — Hans has no OAuth create kind; the header name is an RFC 7230 token and the auth value rejects control characters, mirroring Hans); 201 maps to `CreatedMcpServer` (starts `disabled`, `managedBy:"api"`); every failure is genericized to a fixed message by status (400 `invalid` "Hans rejected the MCP server configuration", 409 `conflict` "An MCP server with this name already exists", other HTTP `unavailable`) because Hans wording could echo the submitted credential — only the admin-only 403 keeps its `unsupported` mapping citing the admin requirement (`hans-mcp-admin.ts`, OpenChat #70 backend + UI wave). Since Hans v0.9.2 inventory entries emit `managedBy:"api"` for UI-created servers (hans#80; operator rows omit the field); the OpenChat UI reads that host field directly for Hans/fake (`docs/implementation/08-apps.md`) |
 | `testMcpServer` / `reconnectMcpServer` | `POST /api/mcp/servers/:name/test\|reconnect` | Answers `McpServerTestResult` (`ready`/`needs_auth`/`unavailable`; `error` keeps only Hans' fixed probe code words `authentication_failed`/`timeout`/`unavailable`, anything else becomes the fixed generic "Hans could not connect to the MCP server" because stored credentials are unknown to the adapter; sanitized tool names only, `toolCount` counts returned names; reconnect adds `disabled` when present); a failed probe is a result, never a throw; 403 → `unsupported`, unknown server 404 → `not_found` (OpenChat #70) |
 | `deleteMcpServer` | `DELETE /api/mcp/servers/:name` | Operator-managed servers answer Hans 409 → `conflict`; unknown 404 → `not_found`; 403 → `unsupported` (OpenChat #70) |
 | `listMcpTools` | `GET /api/mcp/servers/:name` | Detail maps field-by-field (`status`/`protocolVersion`/`eventsCapable`/`disabled`/`description` + sanitized tool rows: classification as reported, never upgraded; `inputSchema` deep-sanitized and replaced by the truncated marker past 16 KiB serialized); visibility is Hans' uniform 404 → `not_found` (`hans-mcp-tools.ts`, OpenChat #71 backend; drill-in UI later) |
@@ -190,13 +190,7 @@ sanitized messages only — the create credential never comes back. The fake
 backend mirrors the semantics in memory (operator-managed seeded rows refuse
 deletion, created rows start disabled with a pending probe tool, refresh is
 a deterministic re-read, runs echo their arguments behind the same policy
-gates, paused sessions refuse prompts with `conflict`). The live adapter
-implements only MCP create/delete through the pinned client's experimental
-add/remove endpoints (remote config, OAuth explicitly disabled, bearer/header
-mapped to headers, status re-read from the list); probe/reconnect, per-tool
-surface, pause, instructions, rules and handoffs all answer `unsupported`
-with the accurate reason because the pinned client/Host agents are
-config-defined and expose no such APIs. Reset-to-pending-review and
+gates, paused sessions refuse prompts with `conflict`). Reset-to-pending-review and
 approve-one routes are deliberately not ported: bulk approve covers one tool,
 and reset has no consumer in the waves so far. All UI (Add dialog, tool
 drill-in, instructions/rules editors, Pause menu) is later waves.
@@ -209,7 +203,7 @@ rows are skipped, ids are stringified losslessly, timestamps are epoch ms, and
 normalization is deterministic. All user-visible strings pass through the
 sanitizer.
 
-- `user`: always one text part (empty text included, matching live mode).
+- `user`: always one text part (empty text included).
 - `assistant`: non-empty content becomes a text part; every `tool_calls` entry
   becomes exactly one `ToolPart` with `id`/`callID` from the call id, `name`
   (fallback `tool`), `input = JSON.stringify(arguments)` and `startedAt` from
@@ -224,8 +218,7 @@ sanitizer.
 
 ### Tool error heuristic
 
-Until Hans v0.9.2 the persisted `tool` row had no `ok` flag; only the live
-`tool_result` frame did. `agent.rs` writes failed tool results as
+Until Hans v0.9.2 the persisted `tool` row had no `ok` flag. `agent.rs` writes failed tool results as
 `Error: {message}` (including the rate-limit failure), so the transcript
 maps trimmed content starting with `Error: ` to `status: "error"` with
 `error` only, and all other content to `status: "success"` with `output`
@@ -234,7 +227,7 @@ misclassified by this heuristic. Since v0.9.2 Hans persists the result flag
 as `ok` on tool rows written by turns (hans#74; omitted for non-tool and
 pre-existing rows). The transcript now prefers that flag and
 keeps the `Error:` heuristic only as the fallback for legacy rows without it.
-The live stream trusts the frame's `ok` boolean instead.
+The streamed turn frame carries its own `ok` boolean.
 
 ## Prompt turns and synthesized events
 
@@ -610,7 +603,7 @@ combinations, one-time untracked agent probe and no-probe caching, compaction
 request/outcome/conflict/error mapping, fork integer-boundary and branch-marker
 mapping, inbox sanitization/code-unit bound/cancel and session
 branch/usage/pin-archive normalization; `session-flags-automation-runs.test.ts`
-covers fake/live/hans pin-archive flags and automation run history
+covers fake/hans pin-archive flags and automation run history
 (#80/#77: PATCH bodies, limit clamping, preview bounds/redaction, error
 precedence); `hans-phase3-queue.test.ts` covers
 pre-acceptance and queue-behind-active forwarding, 202 mapping, malformed
@@ -643,11 +636,7 @@ request on every interpolated path (pause/resume included), and
 rules/handoffs reads capped at 1000 entries. `fake-live-mcp-policy.test.ts`
 covers the fake round-trips (created server lifecycle, operator-managed
 refusal, policy-gated runs, paused prompt refusal, instructions cap, rules,
-seeded handoffs, rule lists in allocation order on timestamp ties);
-`live-mcp-policy.test.ts` covers the live adapter
-(experimental add/remove wiring with OAuth disabled, generic failures,
-dot-segment names rejected before any client call; every method without a
-pinned-client equivalent answering `unsupported` with its reason).
+seeded handoffs, rule lists in allocation order on timestamp ties).
 `packages/contracts/src/contracts.test.ts` covers the new schemas (server
 names/auth combinations incl. RFC 7230 header-token names and
 control-free auth values,

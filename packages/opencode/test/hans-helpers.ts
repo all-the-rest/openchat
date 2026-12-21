@@ -188,3 +188,26 @@ export function controlledGlobal(): {
 export function globalEventCalls(calls: { url: string; signal?: AbortSignal | null }[]) {
   return calls.filter((call) => call.url.includes("/api/events"))
 }
+
+/** Polls until `predicate` holds; shared by the streaming adapter tests. */
+export function waitFor(
+  predicate: () => boolean,
+  description: string,
+  timeoutMs = 2000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  return new Promise((resolve, reject) => {
+    const poll = () => {
+      if (predicate()) {
+        resolve()
+        return
+      }
+      if (Date.now() > deadline) {
+        reject(new Error(`Timed out waiting for ${description}`))
+        return
+      }
+      setTimeout(poll, 5)
+    }
+    poll()
+  })
+}

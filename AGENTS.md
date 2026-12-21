@@ -32,8 +32,8 @@ documentation, English/German UI.
   list. Commits link `Refs #N` or `Closes #N`.
 - **Stack.** pnpm workspaces; React + Vite + TypeScript; Tailwind CSS 4 +
   daisyUI 5 over the `docs/spec/08-design-tokens.md` tokens; Node + Hono
-  BFF, same origin; OpenCode V2 via `@opencode/client`; Vitest + Playwright,
-  every change ships tests.
+  BFF, same origin; Hans via the `ChatBackend` port (the fake backend for
+  tests); Vitest + Playwright, every change ships tests.
 - **Gates.** Before commit: `pnpm run gates:fast` (lint, typecheck, test,
   build, `python:check`, `ratchet check --tier fast`). Build agents do not
   commit or push; the orchestrator commits and reviews dependency and

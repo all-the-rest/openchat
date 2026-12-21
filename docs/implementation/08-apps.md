@@ -1,5 +1,10 @@
 # 08 — Apps: MCP servers, skills and the connector gap
 
+> **Partially superseded (#67).** The OpenCode live adapter and its
+> browser-persisted owner marks were removed; ownership comes from the host's
+> `managedBy` field on Hans and the fake. The host-API history below is kept
+> for the record.
+
 Status: v2 (issue #15). Spec: FR-24, FR-45, `02-information-architecture.md`
 (`/apps`), `07-settings-auth.md` (Connectors). Contracts:
 `packages/contracts/src/apps.ts`, re-exported from `index.ts`.
@@ -54,16 +59,10 @@ connects, a failed one keeps the row with a fixed-code message. Rows gain
 Test/Reconnect for `failed`/`needs_auth`, Remove behind a confirmation for
 user-managed rows only — `managedBy: "api"` as reported by the host. Hans
 v0.9.2+ and the fake emit that field for API-created servers (hans#80), so
-ownership survives a reload from the host alone there. The pinned live
-adapter's list has no owner field, so live mode still keeps a
-browser-persisted name mark (names only) across a reload until the live list
-supplies an authoritative field (#67 removes that adapter); marks are never
-consulted for Hans/fake rows. Operator rows (no field or a different value)
-and the internal sidecar entries fail closed to host-owned: owner note, no
-Remove. Hans and the fake also refuse operator-managed deletion with `409`;
-the live adapter deletes by name without an owner check, where the
-single-user model, the live-only mark and the confirmation dialog are the
-mitigations. The page re-reads after every action.
+ownership survives a reload from the host alone. Operator rows (no field or a
+different value) and the internal sidecar entries fail closed to host-owned:
+owner note, no Remove. Hans and the fake also refuse operator-managed
+deletion with `409`. The page re-reads after every action.
 Capability honesty follows the chat pin
 precedent: the live host (`serverMode` from `/api/info`) keeps create/
 delete but loses Test/Reconnect/tools preview, and any capability that
@@ -266,10 +265,8 @@ text.
     configuration owns it; a user-added row may Connect/Test/Reconnect.
   - User-managed rows (`managedBy: "api"` from the host) also offer Remove
     behind the spec-09 confirmation. The host field is authoritative and
-    survives a reload on Hans v0.9.2+ and the fake; live mode keeps the
-    browser-persisted name mark until its list carries an owner field (#67).
-    Marks are ignored for Hans/fake rows. Every other row — no owner field
-    or a value other than `"api"` — shows "Configured by the host
+    survives a reload on Hans v0.9.2+ and the fake. Every other row — no owner
+    field or a value other than `"api"` — shows "Configured by the host
     operator." and no Remove.
   - Every action's accessible name carries the server name; the button is
     disabled while its request runs.

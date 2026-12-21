@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest"
  * supported` and the container crash-loops before it reads its environment.
  *
  * The server bundle is executed directly: failing on the expected missing
- * `OPENCODE_PASSWORD` proves every module evaluated first without the shim
+ * `HANS_PASSWORD` proves every module evaluated first without the shim
  * error. The other two entry points are pinned by the same banner text.
  */
 const ROOT = resolve(import.meta.dirname, "..", "..", "..")
@@ -52,13 +52,13 @@ describe.skipIf(process.platform === "win32")("image bundles", () => {
       env: {
         PATH: process.env.PATH ?? "",
         NODE_ENV: "production",
-        BACKEND_MODE: "live",
+        BACKEND_MODE: "hans",
       },
     })
     const output = `${result.stdout}${result.stderr}`
 
     expect(result.error, "the bundle must exit on config validation, not hang").toBeUndefined()
     expect(output).not.toContain("Dynamic require of")
-    expect(output).toContain("OPENCODE_PASSWORD must be set")
+    expect(output).toContain("HANS_PASSWORD must be set")
   })
 })

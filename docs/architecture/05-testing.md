@@ -74,10 +74,10 @@ fake backend.
 | Layer | Runs against | Network | Purpose |
 | --- | --- | --- | --- |
 | Unit | pure functions | none | event folding, validators, reducers, i18n |
-| Contract | `@opencode/client` types + recorded fixtures | none | payload shapes, error mapping |
+| Contract | `@openchat/contracts` + recorded fixtures | none | payload shapes, error mapping |
 | Integration | fake `ChatBackend` | none | prompt → events → transcript |
 | E2E | BFF with `BACKEND_MODE=fake` + fake STT | none | login, send, stream, stop, permission, artifact |
-| Live smoke | real `opencode serve` | loopback | opt-in, capped, never in CI |
+| Live smoke | real `hans` server | loopback | opt-in, capped, never in CI |
 
 ## Fake `ChatBackend`
 

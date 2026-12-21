@@ -30,7 +30,7 @@ export interface SmokeOptions {
   heartbeatMs?: number
   /** Strings that must not appear in the responses this tool reads. */
   forbidden?: string[]
-  /** Require `mode: "live"` or `"hans"`; default. A fake deployment is not a remote host. */
+  /** Require `mode: "hans"`; default. A fake deployment is not a remote host. */
   requireLive?: boolean
   /**
    * Header mode (#112): there is no password form. The tool reports the
@@ -58,7 +58,7 @@ function check(name: string, ok: boolean, detail: string): SmokeCheck {
 }
 
 function modeAccepted(mode: string, requireLive: boolean | undefined): boolean {
-  return requireLive === false || mode === "live" || mode === "hans"
+  return requireLive === false || mode === "hans"
 }
 
 function originOf(baseUrl: string): string {
@@ -135,7 +135,7 @@ export async function runSmoke(options: SmokeOptions): Promise<SmokeResult> {
         "health",
         response.status === 200 && ok && modeOk,
         `HTTP ${response.status}, ok=${ok}, mode=${mode}, version=${version}, ${ms} ms` +
-          (modeOk ? "" : " (a remote host must run BACKEND_MODE=live or hans)"),
+          (modeOk ? "" : " (a remote host must run BACKEND_MODE=hans)"),
       ),
     )
   } catch (failure) {

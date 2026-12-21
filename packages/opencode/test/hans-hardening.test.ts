@@ -9,7 +9,7 @@ import {
   DEFAULT_STREAM_IDLE_TIMEOUT_MS,
   MAX_SSE_FRAME_BYTES,
 } from "../src/hans-sse"
-import { waitFor } from "./live-helpers"
+import { waitFor } from "./hans-helpers"
 import {
   AUTH_HEADER,
   SESSION_ROW,

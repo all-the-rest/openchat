@@ -4,8 +4,8 @@
 
 ```
 ┌──────────┐      HTTPS       ┌──────────────┐      HTTP/SSE      ┌──────────────┐
-│ Browser  │ ───────────────▶ │  BFF + Web   │ ─────────────────▶ │   OpenCode   │
-│ (React)  │ ◀─────────────── │  (Bun/Hono)  │ ◀───────────────── │   (2.3)      │
+│ Browser  │ ───────────────▶ │  BFF + Web   │ ─────────────────▶ │     Hans     │
+│ (React)  │ ◀─────────────── │  (Bun/Hono)  │ ◀───────────────── │   (chat)     │
 └──────────┘   same-origin    └──────────────┘   localhost only   └──────┬───────┘
                                                                           │
                                               ┌───────────────────────────┼───────────────────────┐
@@ -15,8 +15,9 @@
 ```
 
 The browser never talks to the host backend directly. The BFF owns
-authentication and selects the active `ChatBackend` (OpenCode in live mode,
-Hans, or the deterministic fake) on the same origin.
+authentication and selects the active `ChatBackend` (Hans or the
+deterministic fake) on the same origin. The optional Code surface is a
+separate OpenCode UI host and is not part of the chat backend.
 
 ## BFF surface
 
@@ -64,10 +65,14 @@ Every session is created with an explicit `location.directory` taken from
 | `apps/server` | Bun/Hono BFF: auth, session cookie, same-origin proxy, static files, STT proxy |
 | `apps/code-host` | Authenticated proxy that embeds the original OpenCode web UI |
 | `apps/artifact-host` | Separate origin for sandboxed agent artifacts |
-| `packages/opencode` | Typed `ChatBackend` adapters: `LiveBackend` around `@opencode/client`, `HansBackend` over Hans HTTP, the deterministic fake, fixtures |
+| `packages/opencode` | Typed `ChatBackend` adapters: `HansBackend` over Hans HTTP, the deterministic fake, fixtures |
 | `packages/contracts` | Shared types, event normalization, error shapes |
 
 ## Integration options
+
+Historical decision record. The chat backend now runs on Hans (option A's
+OpenCode path was removed in #67); the Code surface still embeds OpenCode's
+own UI.
 
 | Option | Description | Pros | Cons | Verdict |
 | --- | --- | --- | --- | --- |
@@ -80,8 +85,8 @@ Every session is created with an explicit `location.directory` taken from
 
 1. Build v1 on **A**.
 2. Define a `ChatBackend` port in `packages/opencode` with adapters for
-   OpenCode (`LiveBackend` over `@opencode/client`), Hans (`HansBackend`), and
-   the in-process `FakeBackend`; the embedded SDK remains a spike.
+   Hans (`HansBackend`) and the in-process `FakeBackend`; the embedded SDK
+   remains a spike.
 3. Ship A. Keep B as an experimental mode for single-process deployments once
    the SDK surface is stable enough.
 4. Re-evaluate after the first working chat if the localhost hop or the second

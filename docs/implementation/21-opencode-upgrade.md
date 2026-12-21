@@ -28,8 +28,9 @@ networks, reachable only through the BFF and the Code host), documented in
    `openchat-*:<sha>` images.
 2. **Upgrade on demand, on a minor.** A patch or minor is adopted when there is
    a reason (fix, feature, security note), not on a calendar. A **major** bump
-   is a code change first: `SUPPORTED_OPENCODE_MAJOR` and the `@opencode/client`
-   range move together with it.
+   is a code change first: `OPENCODE_CLIENT_RANGE` (and the derived
+   `SUPPORTED_OPENCODE_MAJOR`) in `packages/opencode/src/version.ts` moves with
+   it.
 3. **Digest pin, tag for humans.** The Dockerfile carries both, so a reader sees
    the version and the build sees an immutable index. Bumping means resolving a
    new digest, not editing a number in two places by hand.
@@ -42,7 +43,7 @@ networks, reachable only through the BFF and the Code host), documented in
 ## Evidence before an upgrade
 
 - The upstream changelog for the target version, read for breaking API changes
-  the BFF or the Code host depend on (`/api/session`, `/event`, `/global/*`).
+  the Code host depends on (`/api/session`, `/event`, `/global/*`).
 - `pnpm run gates:fast` green on the candidate tree.
 - One local smoke against the new image: `docker build -f deploy/Dockerfile.opencode .`
   and `docker run --rm --entrypoint opencode <image> --version` (the Dockerfile
@@ -61,8 +62,8 @@ networks, reachable only through the BFF and the Code host), documented in
 
    - `deploy/Dockerfile.opencode`: `ARG OPENCODE_BASE=ghcr.io/anomalyco/opencode:<version>@sha256:<digest>`
    - `compose.yaml`: the `OPENCODE_IMAGE` default tag
-   - `packages/opencode/src/index.ts`: `SUPPORTED_OPENCODE_MAJOR` (major only)
-   - `package.json` / `pnpm-lock.yaml`: the `@opencode/client` range (major only)
+   - `packages/opencode/src/version.ts`: `OPENCODE_CLIENT_RANGE` (major only;
+     `SUPPORTED_OPENCODE_MAJOR` and its label are derived)
 
 3. Run the gates and commit; the deploy uses the commit as the image tag.
 

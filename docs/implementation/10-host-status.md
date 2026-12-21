@@ -8,9 +8,9 @@ Spec: [`../spec/13-code-surface.md`](../spec/13-code-surface.md). Architecture:
 
 ## Two states
 
-The BFF never starts an OpenCode service; it only talks to `OPENCODE_URL`
-([`04-remote-host.md`](04-remote-host.md)). That URL may point at a private
-address or a forwarded port behind an SSH reverse tunnel, so a dead tunnel is a
+The BFF never starts a Hans service; it only talks to `HANS_URL`
+([`38-hans-deployment.md`](38-hans-deployment.md)). That URL may point at a
+private address or a forwarded port behind an SSH tunnel, so a dead tunnel is a
 normal operating state rather than a bug.
 
 | State | `host.reachable` | What the user sees |
@@ -111,10 +111,10 @@ failure, not a host state.
 `import.meta.dirname`-relative paths, so the working directory does not matter,
 and the failure names the offending file.
 
-The reason is parity with `opencode-web-gate`: starting a second OpenCode
+The reason is parity with `opencode-web-gate`: starting a second agent
 service reads the same SQLite database but has its own process-bound `running`
 state, so a turn started in the TUI would never appear in the web stream. The
-BFF therefore attaches to the one service at `OPENCODE_URL` and never starts
+BFF therefore attaches to the one service at `HANS_URL` and never starts
 its own.
 
 ## Tests

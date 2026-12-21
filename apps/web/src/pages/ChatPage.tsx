@@ -200,7 +200,6 @@ export function ChatPage({ sessionID, sessionActions = "session", header }: Chat
   )
 
   // Flag writes go through the sessions provider; archiving goes home.
-  // The live host has no pin flag, so the menu hides it there (MV-04).
   const applyFlags = useCallback(
     async (flags: { pinned?: boolean; archived?: boolean }, goHome = false) => {
       try {
@@ -325,10 +324,9 @@ export function ChatPage({ sessionID, sessionActions = "session", header }: Chat
                   onRename={renameChat}
                   onDelete={deleteChat}
                   pinned={session?.pinned ?? false}
-                  pinSupported={surface?.serverMode !== "live"}
                   archived={session?.archived ?? false}
                   paused={session?.paused ?? false}
-                  pauseSupported={surface?.serverMode !== "live" && !pauseWithdrawn}
+                  pauseSupported={!pauseWithdrawn}
                   pauseRetryAfter={pauseRetryAfter}
                   onSetPaused={applyPaused}
                   onSetPinned={setPinned}

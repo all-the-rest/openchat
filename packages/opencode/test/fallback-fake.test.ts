@@ -1,9 +1,7 @@
-import type { OpenCodeClient } from "@opencode/client"
 import { EVENT } from "@openchat/contracts"
 import type { EventEnvelope } from "@openchat/contracts"
-import { describe, expect, it, vi } from "vitest"
+import { describe, expect, it } from "vitest"
 import { FakeBackend, resolveScenario } from "../src"
-import { applyCompletion } from "../src/live-model"
 
 function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
   return new Promise<T>((resolve, reject) => {
@@ -94,30 +92,5 @@ describe("fallback fake support", () => {
     const modelRef = { providerID: "backup", modelID: "backup/model", variant: "fast" }
     await backend.prompt(session.id, { text: "hello", modelRef })
     expect(backend.recordedPrompt(session.id)?.modelRef).toEqual(modelRef)
-  })
-
-  it("switches to the full ref without a catalogue lookup", async () => {
-    const switchModel = vi.fn(async () => undefined)
-    const client = { session: { switchModel } } as unknown as OpenCodeClient
-    const providers = vi.fn(async () => new Map())
-    const modelRef = { providerID: "backup", modelID: "backup/model", variant: "fast" }
-
-    await applyCompletion(client, "ses_1", { modelRef }, providers)
-
-    expect(switchModel).toHaveBeenCalledWith({
-      sessionID: "ses_1",
-      model: { id: "backup/model", providerID: "backup", variant: "fast" },
-    })
-    expect(providers).not.toHaveBeenCalled()
-
-    await applyCompletion(client, "ses_1", {
-      modelRef: { providerID: "backup", modelID: "backup/model" },
-    }, providers)
-
-    expect(switchModel).toHaveBeenLastCalledWith({
-      sessionID: "ses_1",
-      model: { id: "backup/model", providerID: "backup" },
-    })
-    expect(providers).not.toHaveBeenCalled()
   })
 })

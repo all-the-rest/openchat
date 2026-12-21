@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import type { ToolPart } from "@openchat/contracts"
-import { waitFor } from "./live-helpers"
+import { waitFor } from "./hans-helpers"
 import {
   hansBackend,
   jsonResponse,

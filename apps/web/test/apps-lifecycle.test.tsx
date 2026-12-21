@@ -12,9 +12,6 @@ import {
   rowOf,
   serverRowData,
 } from "./apps-mock"
-import { loadUserServerMarks } from "../src/apps/userServers"
-
-const MARKS_KEY = "openchat.mcp.userServers.v1"
 
 beforeEach(() => {
   resetMock()
@@ -140,9 +137,6 @@ describe("server lifecycle", () => {
 
   it("keeps an api-managed row removable after a reload, but never an operator row", async () => {
     const user = userEvent.setup()
-    // A stale mark on a host-owned fake row must not make it removable:
-    // marks are only consulted for the pinned live adapter's list.
-    window.localStorage.setItem(MARKS_KEY, JSON.stringify(["filesystem", "hans-docs"]))
     mock.fixture.servers = [
       serverRowData({ name: "hans-docs", status: "disabled", managedBy: "api" }),
       serverRowData({ name: "filesystem", title: "Filesystem", status: "connected" }),
@@ -152,8 +146,8 @@ describe("server lifecycle", () => {
     await screen.findByText("hans-docs")
     first.unmount()
 
-    // After a reload the host list decides in fake mode: the same
-    // `managedBy: "api"` field, never a browser mark, grants Remove.
+    // After a reload the host list decides: the `managedBy: "api"` field
+    // grants Remove.
     renderAppsPage()
     await screen.findByText("hans-docs")
     await user.click(
@@ -171,61 +165,6 @@ describe("server lifecycle", () => {
         "Configured by the host operator.",
       )
     }
-  })
-
-  it("keeps a live-created row removable across a reload via the browser mark", async () => {
-    const user = userEvent.setup()
-    mock.mode = "live"
-    const first = renderAppsPage(true)
-    await openAddDialog(user)
-    await fillValidForm(user, { name: "live-docs" })
-    await user.click(screen.getByTestId("apps-add-submit"))
-    // Live mode has no tools preview or test step; the created phase follows.
-    expect(
-      await screen.findByText("The tool list is not available on this host."),
-    ).toBeInTheDocument()
-    await user.click(screen.getByTestId("apps-add-done"))
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull())
-
-    const row = rowOf("live-docs")
-    // The live list omits the owner field, so the name mark carries ownership.
-    expect(mock.fixture.servers.find((entry) => entry.name === "live-docs")).not.toHaveProperty(
-      "managedBy",
-    )
-    expect(within(row).getByTestId("apps-server-owner")).toHaveTextContent(
-      "Added from this browser.",
-    )
-    expect(within(row).getByRole("button", { name: "Remove live-docs" })).toBeInTheDocument()
-    expect(loadUserServerMarks().has("live-docs")).toBe(true)
-
-    first.unmount()
-    renderAppsPage(true)
-    await screen.findByText("live-docs")
-    const reloaded = rowOf("live-docs")
-    expect(within(reloaded).getByTestId("apps-server-owner")).toHaveTextContent(
-      "Added from this browser.",
-    )
-    await user.click(within(reloaded).getByRole("button", { name: "Remove live-docs" }))
-    await user.click(await screen.findByTestId("apps-remove-confirm"))
-    await waitFor(() => expect(screen.queryByText("live-docs")).toBeNull())
-    expect(screen.getByTestId("apps-notice")).toHaveTextContent("live-docs removed.")
-    expect(loadUserServerMarks().has("live-docs")).toBe(false)
-  })
-
-  it("on a live host offers create but no probe actions it cannot perform", async () => {
-    mock.mode = "live"
-    mock.fixture.servers = [serverRowData({ name: "pg", status: "failed", error: "down" })]
-    renderAppsPage(true)
-    // The pinned live client adds/removes servers but has no probe,
-    // reconnect or tool inventory, so only those affordances are absent.
-    expect(await screen.findByRole("button", { name: "Add server" })).toBeInTheDocument()
-    await screen.findByText("pg")
-    const row = rowOf("pg")
-    expect(within(row).getByRole("button", { name: "Connect pg" })).toBeInTheDocument()
-    expect(within(row).queryByRole("button", { name: /Test pg/ })).toBeNull()
-    expect(within(row).queryByRole("button", { name: /Reconnect pg/ })).toBeNull()
-    // No per-tool inventory on the pinned live host either (#71).
-    expect(within(row).queryByRole("button", { name: /Tools for pg/ })).toBeNull()
   })
 
   it("learns an unsupported create, stops offering Add, and parks focus on the heading", async () => {

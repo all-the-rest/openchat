@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { FormRequest, PermissionDecision } from "@openchat/contracts"
 import { normalizePermissions } from "../src/hans-gates"
 import { identitySanitize } from "../src/hans-sanitize"
-import { waitFor } from "./live-helpers"
+import { waitFor } from "./hans-helpers"
 import {
   hansBackend,
   jsonResponse,

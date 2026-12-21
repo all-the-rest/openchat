@@ -1,6 +1,6 @@
 /**
  * Hans backend configuration. Kept in its own module so `env.ts` stays under
- * the file-length ceiling and URL validation mirrors `OPENCODE_URL`.
+ * the file-length ceiling and URL validation mirrors `CODE_HOST_ORIGIN`.
  */
 import { read, readSecret } from "./env-parse"
 

@@ -1,28 +1,6 @@
-import { describe, expect, it, vi } from "vitest"
-import type { OpenCodeClient } from "@opencode/client"
+import { describe, expect, it } from "vitest"
 import { FakeBackend } from "../src/fake"
-import { LiveBackend } from "../src/live"
-import { normalizeSession } from "../src/live"
 import { SESSION_ROW, hansBackend, jsonResponse, rejectsWith } from "./hans-helpers"
-
-/** A host session row as `session.get` returns it to the live adapter. */
-function hostSession(archived?: number) {
-  return {
-    id: "ses_live",
-    title: "Live chat",
-    location: { directory: "/workspace" },
-    time: { created: 1_000, updated: 2_000, ...(archived === undefined ? {} : { archived }) },
-  }
-}
-
-function liveBackend(client: Record<string, unknown>): LiveBackend {
-  return new LiveBackend({
-    baseUrl: "http://unused",
-    password: "unused",
-    workspace: "/workspace",
-    client: client as unknown as OpenCodeClient,
-  })
-}
 
 describe("fake session flags (#80)", () => {
   it("round-trips pin/archive flags and keeps unset ones", async () => {
@@ -80,73 +58,6 @@ describe("fake session flags (#80)", () => {
     expect(await backend.listAutomationRuns(schedule.id)).toEqual(runs)
     expect((await backend.listAutomationRuns(schedule.id, 2)).map((run) => run.run)).toEqual([3, 2])
     await rejectsWith(backend.listAutomationRuns("sch_missing"), "not_found")
-  })
-})
-
-describe("live session flags (#80)", () => {
-  it("normalizes archived from the host instant and pinned as false", () => {
-    const open = normalizeSession(hostSession() as never, "/workspace")
-    expect(open.pinned).toBe(false)
-    expect(open.archived).toBe(false)
-    const archived = normalizeSession(hostSession(5_000) as never, "/workspace")
-    expect(archived.archived).toBe(true)
-  })
-
-  it("refuses pinning before any write, because OpenCode has no pin field", async () => {
-    const update = vi.fn()
-    const live = liveBackend({
-      session: { get: async () => hostSession(), update },
-    })
-    const error = await rejectsWith(
-      live.setSessionFlags("ses_live", { pinned: true, archived: true }),
-      "unsupported",
-    )
-    expect(error.message).toContain("no pinned")
-    expect(update).not.toHaveBeenCalled()
-  })
-
-  it("maps archived onto session.update and answers the refreshed row", async () => {
-    const update = vi.fn(async () => undefined)
-    const get = vi
-      .fn()
-      .mockResolvedValueOnce(hostSession())
-      .mockResolvedValueOnce(hostSession(9_000))
-    const live = liveBackend({ session: { get, update } })
-
-    const flagged = await live.setSessionFlags("ses_live", { archived: true })
-    expect(update).toHaveBeenCalledWith({ sessionID: "ses_live", archived: true })
-    expect(flagged.archived).toBe(true)
-    expect(flagged.pinned).toBe(false)
-  })
-
-  it("answers not_found before unsupported for an unknown session", async () => {
-    const update = vi.fn()
-    const live = liveBackend({
-      session: { get: async () => null, update },
-    })
-    await rejectsWith(live.setSessionFlags("ses_missing", { pinned: true }), "not_found")
-    await rejectsWith(live.setSessionFlags("ses_missing", { pinned: false }), "not_found")
-    await rejectsWith(live.setSessionFlags("ses_missing", { archived: true }), "not_found")
-    expect(update).not.toHaveBeenCalled()
-  })
-
-  it("treats clearing a pin as the already-reported state, without a write", async () => {
-    const update = vi.fn()
-    const live = liveBackend({
-      session: { get: async () => hostSession(), update },
-    })
-    const flagged = await live.setSessionFlags("ses_live", { pinned: false })
-    expect(flagged.pinned).toBe(false)
-    expect(update).not.toHaveBeenCalled()
-    await rejectsWith(live.setSessionFlags("ses_live", {}), "invalid")
-  })
-})
-
-describe("live automation runs (#77)", () => {
-  it("is unsupported because OpenCode keeps no run history", async () => {
-    const live = liveBackend({ session: { get: async () => hostSession() } })
-    const error = await rejectsWith(live.listAutomationRuns("sch_1"), "unsupported")
-    expect(error.message).toContain("no schedule run history")
   })
 })
 

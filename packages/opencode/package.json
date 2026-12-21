@@ -13,8 +13,7 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@openchat/contracts": "workspace:*",
-    "@opencode/client": "^2.3.0"
+    "@openchat/contracts": "workspace:*"
   },
   "devDependencies": {
     "@anomaly/tear": "0.3.1",

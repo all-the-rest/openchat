@@ -20,13 +20,12 @@ import { loadHansEnv, type HansEnv } from "./env-hans"
 import { loadCodeEnv } from "./env-code"
 import { assertProductionCredentialStrength } from "./env-auth"
 import { loadVapidEnv } from "./env-vapid"
-import { readOpencodeUrl } from "./env-urls"
 import { readFallbackPaidTurns } from "./env-fallback"
 import { read, readBoolean, readNumber, readPort, readSecret, readTokenCap } from "./env-parse"
 import { sttModelDir } from "./models"
 import { webDistDir } from "./static"
 
-export type BackendMode = "fake" | "live" | "hans"
+export type BackendMode = "fake" | "hans"
 export type { AuthMode } from "./env-browser-auth"
 
 export interface EnvConfig
@@ -42,7 +41,7 @@ export interface EnvConfig
   FAKE_SCENARIO: FakeScenario
   /**
    * Fake mode only: `false` hides the app surface so the UI's "capability
-   * absent" state is reachable in a browser. A live host decides for itself.
+   * absent" state is reachable in a browser. A real host decides for itself.
    */
   FAKE_APPS: boolean
   /**
@@ -56,11 +55,8 @@ export interface EnvConfig
    * fake server never shows a part whose source cannot load.
    */
   FAKE_SEED_DOCUMENT_PARTS: boolean
-  OPENCODE_URL: string
   /** Built SPA directory served by the BFF; empty in development. */
   WEB_DIST_DIR: string
-  OPENCODE_USERNAME: string
-  OPENCODE_PASSWORD: string
   /** Plaintext login credential; empty when `OPENCHAT_PASSWORD_HASH` is set. */
   OPENCHAT_PASSWORD: string
   /** bcrypt login hash; empty when `OPENCHAT_PASSWORD` is set. */
@@ -155,10 +151,10 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
   const modeValue = read(source, "BACKEND_MODE")
   // Fail closed on a typo: an unknown mode must never silently boot the fake
   // backend (which production already refuses). The value is never echoed.
-  if (modeValue !== undefined && modeValue !== "fake" && modeValue !== "live" && modeValue !== "hans") {
-    throw new Error("BACKEND_MODE must be fake, live or hans")
+  if (modeValue !== undefined && modeValue !== "fake" && modeValue !== "hans") {
+    throw new Error("BACKEND_MODE must be fake or hans")
   }
-  const backendMode: BackendMode = modeValue === "live" ? "live" : modeValue === "hans" ? "hans" : "fake"
+  const backendMode: BackendMode = modeValue === "hans" ? "hans" : "fake"
   const productionBoot = source.NODE_ENV === "production"
   const authMode = parseAuthMode(source, productionBoot, warn)
   // A malformed header-mode value is always a boot failure, never a widened
@@ -167,14 +163,6 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
 
   if (backendMode === "fake" && productionBoot) {
     throw new Error("BACKEND_MODE=fake is not allowed with NODE_ENV=production")
-  }
-  if (backendMode === "live" && !readSecret(source, "OPENCODE_PASSWORD")) {
-    if (productionBoot) {
-      throw new Error(
-        "OPENCODE_PASSWORD must be set when BACKEND_MODE=live and NODE_ENV=production",
-      )
-    }
-    warn("BACKEND_MODE=live without OPENCODE_PASSWORD; OpenCode will answer 401")
   }
   const hans = loadHansEnv(source, { backendMode, authMode, warn, production: productionBoot })
   // A partial VAPID trio is a typo, never a mode. Messages name variables only;
@@ -283,10 +271,7 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
     FAKE_APPS: fakeAppsValue !== "off",
     FAKE_MODELS: fakeModelsValue !== "off",
     FAKE_SEED_DOCUMENT_PARTS: fakeSeedDocumentPartsValue === "on",
-    OPENCODE_URL: readOpencodeUrl(source),
     WEB_DIST_DIR: webDistDir(source),
-    OPENCODE_USERNAME: read(source, "OPENCODE_USERNAME") ?? "opencode",
-    OPENCODE_PASSWORD: readSecret(source, "OPENCODE_PASSWORD") ?? "",
     OPENCHAT_PASSWORD: credentials.password,
     OPENCHAT_PASSWORD_HASH: credentials.passwordHash,
     OPENCHAT_USER: read(source, "OPENCHAT_USER") ?? "owner",

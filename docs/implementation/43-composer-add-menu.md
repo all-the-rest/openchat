@@ -27,10 +27,10 @@ A further row may appear only when the capability is **shipped, supported by
 the active agent/model, and configured on the current host**, and activating
 the row does something real (a toggle that changes the send, or a working
 panel). Search of `packages/contracts`, `packages/opencode` (port +
-fake/hans/live adapters), `apps/server` routes and `apps/web` composer code:
+fake/hans adapters), `apps/server` routes and `apps/web` composer code:
 
-| Candidate row | Contract / port signal | fake | hans | live | Verdict |
-| --- | --- | --- | --- | --- | --- |
+| Candidate row | Contract / port signal | fake | hans | Verdict |
+| --- | --- | --- | --- | --- |
 | Web search | `PromptRequest` (`packages/contracts/src/index.ts:212`) carries only `text, delivery?, model?, variant?, agent?`, and `PromptInput` (`packages/opencode/src/index.ts:57-74`) adds only `id?`/`modelRef?` to the same fields — **no per-prompt tool/Web-search toggle exists to send on either shape**. `InfoResponse` has no web-search flag. The only web signal is `GET /api/search` `available[]` for the Search page (live: `websearch.providers()` length > 0, `packages/opencode/src/live-search.ts:150`; hans: web explicitly absent, `HANS_SEARCH_SOURCES = [chats, workspace]`; fake: reported available unless scenario-disabled) | Search page only | never | Search page only | **Omit.** A composer row could not change the send; navigating to Search or inserting hint text would fake a mode. Needs a `PromptRequest`/`PromptInput` field + adapter semantics on all three hosts + an `InfoResponse` (or equivalent) availability signal that costs no web query to read |
 | Image generation | No port method, no contract type, no BFF route. Architecture (`02-opencode-integration.md` §Image generation) describes the host API (`experimental.generate.image`, needs an explicit image model + artifact persistence) and says to hide the feature when `model.list({types:["image"]})` is empty — that list is not in our model contract (`ModelInfo.capabilities.image` is image **input**) | absent | absent | host API exists upstream, unexposed | **Omit.** Needs a port method + contract + persistence/gallery surface first |
 | Deep research | Nothing in contracts, port, adapters, routes or UI | absent | absent | absent | **Omit.** No signal exists at any layer |

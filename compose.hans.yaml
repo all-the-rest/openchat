@@ -101,10 +101,6 @@ services:
       # (then the `stt` service may stay unused). The /v1 suffix is required:
       # the BFF appends /audio/transcriptions to STT_URL.
       STT_URL: ${STT_URL:-http://stt:8090/v1}
-      # The base file requires OPENCODE_PASSWORD at interpolation time; in
-      # hans mode the server never reads it, so it may stay empty here. The
-      # parked code-host below would still demand it if its profile were on.
-      OPENCODE_PASSWORD: ${OPENCODE_PASSWORD:-}
       # Documents service stays on `backend` (base compose); the BFF is its
       # only caller and holds both tokens. The documents MCP sidecar below
       # carries neither one (issue #107).

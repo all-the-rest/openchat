@@ -31,7 +31,8 @@ MEMINFO=/proc/meminfo
 LOGS=0
 # Hans first-deploy set: the BFF, Hans, the headless documents service, the
 # artifact host and the three MCP sidecars plus the dictation sidecar. No
-# opencode/code-host — they are parked for rollback (#67 removes them).
+# opencode/code-host — they are parked for the optional Code surface and
+# rollback (#67 keeps them).
 EXPECT="bff,hans,artifact-host,documents,artifact-tool,memory-tool,documents-tool,stt"
 
 FAILURES=0

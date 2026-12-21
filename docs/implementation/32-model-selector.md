@@ -1,5 +1,8 @@
 # 32 — Model selector: variants, capabilities and favorites
 
+> **Historical note (#67).** The OpenCode live adapter this was built against
+> is gone; the model catalogue is served by Hans and the fake.
+
 **Status:** 2026-11-18. Implements issue #51. The source of truth is our own
 contract plus the pinned `@opencode/client` model catalogue; no reference UI
 text or code was used.

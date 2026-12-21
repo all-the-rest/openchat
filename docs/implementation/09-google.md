@@ -23,7 +23,7 @@ documentation. Tokens never touch the BFF or the browser at any point.
 
 | Piece | Repo | State |
 | --- | --- | --- |
-| `googleStatus` / `googleLoginUrl({redirectUri?})` / `exchangeGoogleCallback` / `disconnectGoogle` port methods | OpenChat `packages/opencode` | yes — Hans adapter wired, live adapter `unsupported`, fake drives all states; the BFF prefers the Google service client when configured |
+| `googleStatus` / `googleLoginUrl({redirectUri?})` / `exchangeGoogleCallback` / `disconnectGoogle` port methods | OpenChat `packages/opencode` | yes — Hans adapter wired, fake drives all states; the BFF prefers the Google service client when configured |
 | BFF `GET /api/auth/google/status`, `POST .../login-url`, `POST .../disconnect` | OpenChat `apps/server/src/google.ts` | yes |
 | BFF callback `GET /api/auth/google/callback` (code+state forward, state-cookie binding) | OpenChat | yes |
 | Connect card in `/apps` (five states, confirm dialog, scope labels en/de) | OpenChat `apps/web/src/apps/GoogleConnectCard.tsx` | yes |

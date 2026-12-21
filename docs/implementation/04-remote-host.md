@@ -1,5 +1,10 @@
 # 04 — Remote OpenCode host (V2, FR-43)
 
+> **Superseded for the chat backend (#67).** The BFF talks to a remote Hans
+> server now; see [`38-hans-deployment.md`](38-hans-deployment.md). This page
+> remains the record of the remote-host contract and the Code surface's
+> upstream.
+
 **Status:** 2026-11-17. The BFF can talk to a Code host on another machine
 without changing the browser contract: the page still opens one same-origin
 SSE stream and one same-origin JSON API, and the credentials stay server-side.

@@ -241,7 +241,7 @@ describe("chat pin", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("The chat could not be pinned.")
   })
 
-  it("omits the pin item when the host cannot pin (live mode)", async () => {
+  it("omits the pin item when the host cannot pin", async () => {
     const user = userEvent.setup()
     render(
       <ThemeProvider initialTheme="dark">

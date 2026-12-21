@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { waitFor } from "./live-helpers"
+import { waitFor } from "./hans-helpers"
 import {
   HANS_GATE_REPLY_LIMIT,
   HansGateReplies,

@@ -8,8 +8,9 @@ builds on [`14-deployment.md`](14-deployment.md) (the committed stack,
 deploys the Hans backend (three compose files, `--profile hans`, `hans-data`
 disk, generated `HANS_*`/MCP secrets, two Caddy origins); the OpenCode image
 and state-migration sections below describe the predecessor release kept for
-rollback until #67 removes them. The owner-run reactivation sequence is the
-single runbook in [`38-hans-deployment.md`](38-hans-deployment.md).
+the optional Code surface and rollback (#67 keeps them). The owner-run
+reactivation sequence is the single runbook in
+[`38-hans-deployment.md`](38-hans-deployment.md).
 
 **Live since 2026-11-18.** The layer was deployed to `root@reisinger.pictures`:
 release `20261118T141759Z` serves `https://chat.reisinger.pictures` with BFF
@@ -32,11 +33,11 @@ routing probes against `caddy:2-alpine`.
 | Driver | `deploy/remote/deploy.sh` | sync, disks, `.env`, build, swap, Caddy; `--dry-run` |
 | Driver safety | `deploy/remote/ssh-safe.sh` | quoting and validation for every remote command value |
 | Disks | `deploy/remote/mount-disks.sh` | create/mount/unmount the five ext4 images, chown, marker |
-| State migration (deprecated, rollback only) | `deploy/remote/migrate-opencode-data.sh` | one-time copy of the `opencode-data` volume onto its disk; dry run by default, `--apply`, `--rollback`; not used by the Hans path, #67 deletes it |
-| State preflight (deprecated, rollback only) | `deploy/remote/opencode-data-preflight.sh` | `swap.sh`'s precondition for the predecessor OpenCode release; not used by the Hans path |
+| State migration (deprecated, Code surface/rollback only) | `deploy/remote/migrate-opencode-data.sh` | one-time copy of the `opencode-data` volume onto its disk; dry run by default, `--apply`, `--rollback`; not used by the Hans path, #67 keeps it |
+| State preflight (deprecated, Code surface/rollback only) | `deploy/remote/opencode-data-preflight.sh` | `swap.sh`'s precondition for a predecessor OpenCode release; not used by the Hans path |
 | Env bootstrap | `deploy/remote/env-bootstrap.sh` | writes `.env` once, escaped, `0600`, never printed |
 | Escape filter | `deploy/remote/env-value.sh` | doubles `$` for Compose, idempotent |
-| MCP seed (deprecated, rollback only) | `deploy/remote/seed-config.sh` | OpenCode's three `local` entries in `opencode.json`, `0600`, once; #67 deletes it. The Hans path uses `deploy/hans/seed-hans-mcp.py --check` against the hans-data disk's `hans.json` |
+| MCP seed (deprecated, Code surface/rollback only) | `deploy/remote/seed-config.sh` | OpenCode's three `local` entries in `opencode.json`, `0600`, once; #67 keeps it. The Hans path uses `deploy/hans/seed-hans-mcp.py --check` against the hans-data disk's `hans.json` |
 | Caddy install | `deploy/remote/caddy.sh` | staged validate, import line, reload, backup, remove |
 | Boot unit | `deploy/remote/openchat-disks.service` | mounts the images before Docker |
 | Boot guard | `deploy/remote/openchat-guard.sh` + `.service` | stops only this stack if a mount failed |
@@ -697,9 +698,10 @@ Consequences, and they are deliberate:
 ## OpenCode version policy
 
 `compose.yaml` defaults to `ghcr.io/anomalyco/opencode:2.3.2` (interpolated as
-`${OPENCODE_IMAGE:-…}`). The tag is versioned and must match the
-`@opencode/client` range the app pins (`^2.3.0`, lockfile 2.3.2). The
-`latest` tag is **1.19.6**, the stale 1.x line — never use it. 2.3.3+ do not
+`${OPENCODE_IMAGE:-…}`) for the optional Code-surface upstream. The tag is
+versioned and must match the OpenCode major the Code surface supports
+(`OPENCODE_CLIENT_RANGE` in `packages/opencode/src/version.ts`, `^2.3.0`).
+The `latest` tag is **1.19.6**, the stale 1.x line — never use it. 2.3.3+ do not
 exist yet; the upgrade path is issue #38.
 
 ## The derived image

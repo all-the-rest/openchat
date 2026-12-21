@@ -91,7 +91,7 @@ const ACTIVE = [
   "memory-tool",
   "stt",
 ]
-/** Predecessor services parked in `compose.yaml` for rollback (#67 removes). */
+/** Predecessor services parked in `compose.yaml` for the Code surface/rollback (#67 keeps). */
 const PARKED = ["code-host", "dind", "opencode", "toolbox"]
 /** Optional Google service: rendered but started only with `--profile google` (#106). */
 const GOOGLE_OPTIONAL = ["google-service"]

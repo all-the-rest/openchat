@@ -22,34 +22,9 @@ const ROOT = join(import.meta.dirname, "..", "..", "..")
 
 const config = JSON.parse(readFileSync(join(ROOT, "renovate.json"), "utf8")) as RenovateConfig
 
-function rulesFor(packageName: string, updateType: "minor" | "major"): PackageRule[] {
-  return (config.packageRules ?? []).filter(
-    (rule) =>
-      rule.matchManagers?.includes("npm") === true &&
-      rule.matchPackageNames?.includes(packageName) === true &&
-      rule.matchUpdateTypes?.includes(updateType) === true,
-  )
-}
-
 describe("renovate.json", () => {
   it("is valid JSON with only the npm and GitHub Actions managers", () => {
     expect(config.enabledManagers).toEqual(["npm", "github-actions"])
-  })
-
-  it("auto-merges @opencode/client minor and patch updates after CI", () => {
-    const [rule] = rulesFor("@opencode/client", "minor")
-    expect(rule).toBeDefined()
-    expect(rule?.groupName).toBe("@opencode/client")
-    expect(rule?.automerge).toBe(true)
-    expect(rule?.platformAutomerge).toBe(true)
-    expect(rule?.matchUpdateTypes).toEqual(expect.arrayContaining(["minor", "patch"]))
-  })
-
-  it("keeps @opencode/client major updates manual", () => {
-    const [rule] = rulesFor("@opencode/client", "major")
-    expect(rule).toBeDefined()
-    expect(rule?.automerge).toBe(false)
-    expect(rule?.addLabels).toContain("major")
   })
 
   it("groups pnpm minor and patch updates behind auto-merge", () => {

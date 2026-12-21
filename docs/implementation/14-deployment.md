@@ -1,5 +1,10 @@
 # 14 — Deployment: compose stack, tool runtime, cutover
 
+> **Note (#67).** The BFF's chat backend is Hans now; the Hans stack and its
+> runbook are in [`38-hans-deployment.md`](38-hans-deployment.md). This page
+> still documents the shared deployment pieces (Code surface host, artifact
+> host, documents service, guards and the atomic swap).
+
 **Status:** 2026-11-18. Implements the deployment half of issue #20: images,
 `compose.yaml`, the agent tool runtime, resource guards, the atomic swap and the
 cutover note. Architecture: [`../architecture/03-auth-deployment.md`](../architecture/03-auth-deployment.md).

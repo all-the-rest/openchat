@@ -1,39 +1,36 @@
 import { describe, expect, it } from "vitest"
 import type { BackgroundJob } from "@openchat/contracts"
-import type { JobInfo } from "@opencode/client"
 import { BackendError, FakeBackend } from "../src"
-import { normalizeJob } from "../src/live-tasks"
 
 const WORKSPACE = "/workspace"
 
-const HOST_JOBS = [
+const SEED_JOBS: BackgroundJob[] = [
   {
-    kind: "subagent",
     id: "job_child",
     sessionID: "ses_one",
-    status: "completed",
-    time: { started: 1_000, completed: 2_000 },
     childSessionID: "ses_child",
-    agent: "build",
-    description: "Review the diff",
+    kind: "subagent",
+    status: "completed",
+    title: "Review the diff",
+    started: 1_000,
+    finished: 2_000,
   },
   {
-    kind: "shell",
     id: "job_shell",
     sessionID: "ses_one",
+    kind: "shell",
     status: "running",
-    time: { started: 500 },
-    shellID: "sh_1",
-    command: "pnpm test",
+    title: "pnpm test",
+    started: 500,
   },
   {
-    kind: "image",
     id: "job_image",
     sessionID: "ses_one",
+    kind: "image",
     status: "error",
-    time: { started: 300, completed: 400 },
-    path: "/workspace/out.png",
-    model: "image/model",
+    title: "image/model",
+    started: 300,
+    finished: 400,
   },
 ]
 
@@ -182,7 +179,7 @@ describe("fake task store", () => {
   })
 
   it("lists seeded jobs with running ones first", async () => {
-    const backend = makeBackend(HOST_JOBS.map((job) => normalizeJob(job as unknown as JobInfo)))
+    const backend = makeBackend(SEED_JOBS)
     const jobs = await backend.listJobs()
     expect(jobs.map((job) => job.status)).toEqual(["running", "completed", "error"])
     // The store returns copies, so a caller cannot mutate its fixture.

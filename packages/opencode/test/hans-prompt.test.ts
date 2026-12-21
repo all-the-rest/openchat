@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import type { ToolPart } from "@openchat/contracts"
 import { BackendError } from "../src/errors"
 import { SUBSCRIBER_BUFFER_LIMIT } from "../src/events"
-import { waitFor } from "./live-helpers"
+import { waitFor } from "./hans-helpers"
 import {
   SESSION_ROW,
   controlledSse,

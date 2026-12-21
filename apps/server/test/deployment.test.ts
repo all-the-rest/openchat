@@ -370,8 +370,9 @@ describe("compose interpolation of required values", () => {
     }
   })
 
-  it("passes the same OpenCode credential to the BFF and the Code host", () => {
-    expect(service("bff")).toContain("OPENCODE_PASSWORD: ${OPENCODE_PASSWORD:?")
+  it("keeps the OpenCode credential on the Code host, never the BFF", () => {
+    expect(service("bff")).toContain("BACKEND_MODE: hans")
+    expect(service("bff")).not.toContain("OPENCODE_PASSWORD")
     expect(service("code-host")).toContain("OPENCODE_PASSWORD: ${OPENCODE_PASSWORD:?")
   })
 })

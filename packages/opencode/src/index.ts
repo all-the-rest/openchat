@@ -48,12 +48,6 @@ import type { CreateScheduleInput } from "./schedule-input"
 export { BackendError } from "./errors"
 export type { BackendErrorCode } from "./errors"
 export { WorktreeDirtyError } from "./worktree-errors"
-export {
-  mapScheduleError,
-  normalizeJob,
-  normalizeSchedule,
-  scheduleWhen,
-} from "./live-tasks"
 
 export interface PromptInput {
   text: string
@@ -64,11 +58,11 @@ export interface PromptInput {
    * active run finishes. Without it a second prompt is rejected as `conflict`.
    */
   delivery?: "queue"
-  /** Persisted model id; the live adapter applies it before the prompt. */
+  /** Persisted model id; the adapter applies it before the prompt. */
   model?: string
   /** Persisted variant; applied only when the model still offers it. */
   variant?: string
-  /** Persisted agent id; the live adapter applies it before the prompt. */
+  /** Persisted agent id; the adapter applies it before the prompt. */
   agent?: string
   /** Fallback-engine switch target; takes precedence over `model`/`variant`. */
   modelRef?: ModelRef
@@ -141,11 +135,11 @@ export interface CompactOptions {
   /**
    * Wait bound for `session.compaction.ended`/`.failed`; omitted or zero
    * returns on acceptance. Divergence: Hans drops `waitMs` (it compacts
-   * synchronously and already answers `ended`); fake accepts and waits;
-   * live waits up to the bound.
+   * synchronously and already answers `ended`); fake accepts and waits up
+   * to the bound.
    */
   waitMs?: number
-  /** Why the caller asked. The host decides its own reason in live mode. */
+  /** Why the caller asked. The host decides its own reason. */
   reason?: CompactionReason
 }
 
@@ -158,8 +152,7 @@ export interface AppsSnapshot {
 export interface PromptResult {
   /**
    * Identifies the accepted prompt. The fake returns the assistant message id
-   * for an immediate prompt and the user message id for a queued one; the live
-   * adapter returns the OpenCode inbox entry id in both cases.
+   * for an immediate prompt and the user message id for a queued one.
    */
   messageID: string
   /** True when the prompt was accepted into the queue of a running session. */
@@ -174,7 +167,7 @@ export interface HansProvisionedAccount {
 }
 
 /**
- * The single port the BFF talks to. The fake and the live adapter both
+ * The single port the BFF talks to. The fake and the Hans adapter both
  * implement it; keeping the surface small keeps both adapters honest.
  */
 export interface ChatBackend extends GoogleConnectPort {
@@ -197,15 +190,15 @@ export interface ChatBackend extends GoogleConnectPort {
    * Throws `not_found` for an unknown session — existence comes first on
    * every adapter, uniformly for `pinned: true/false`. A host lacking a flag
    * then throws `unsupported` when the caller sets it to `true`; clearing a
-   * flag the host invariantly reports as false (live OpenCode's absent
-   * `pinned`) is a no-write success, not an error.
+   * flag the host invariantly reports as false (an absent `pinned`) is a
+   * no-write success, not an error.
    */
   setSessionFlags(sessionID: string, flags: SessionFlags): Promise<SessionInfo>
   /**
    * Pauses/resumes one chat and answers the refreshed row (idempotent).
    * While paused the host refuses new turns; the adapter maps that refusal
    * to `conflict`. Throws `not_found` for an unknown session and
-   * `unsupported` on hosts with no pause concept (live OpenCode).
+   * `unsupported` on hosts with no pause concept.
    */
   pauseSession(sessionID: string): Promise<SessionInfo>
   resumeSession(sessionID: string): Promise<SessionInfo>
@@ -222,9 +215,8 @@ export interface ChatBackend extends GoogleConnectPort {
   forkSession(sessionID: string, beforeMessageID: string): Promise<SessionInfo>
   /**
    * Runs one prompt turn. Divergences: Hans rejects `variant`/`modelRef.variant` as
-   * `unsupported` (live drops an unoffered variant only in its `model` branch and
-   * forwards `modelRef.variant` unchecked; fake accepts both), and Hans refuses an
-   * agent switch only against its adapter-locally tracked agent; untracked proceed.
+   * `unsupported` (fake accepts both), and Hans refuses an agent switch only
+   * against its adapter-locally tracked agent; untracked switches proceed.
    */
   prompt(sessionID: string, input: PromptInput): Promise<PromptResult>
   /** Pending turns of a session, oldest first. */
@@ -283,24 +275,22 @@ export interface ChatBackend extends GoogleConnectPort {
    * Creates one user MCP server and answers the stored row (starts disabled).
    * `input.auth` is written host-side only, never read back. Throws `conflict`
    * (name exists), `invalid` (rejected config), `unsupported` where the host
-   * cannot administer servers (or Hans non-admin). Live diverges: its add
-   * endpoint reports no detail, so failures stay generic `unavailable`.
+   * cannot administer servers (or Hans non-admin).
    */
   createMcpServer(input: CreateMcpServerRequest): Promise<CreatedMcpServer>
   /** Probes one server without changing its stored config; on Hans/fake a failed probe
-   * answers a result (`needs_auth`/`unavailable`), never a throw, but live throws `unsupported`. */
+   * answers a result (`needs_auth`/`unavailable`), never a throw. */
   testMcpServer(name: string): Promise<McpServerTestResult>
   /** Reconnects one server (re-probe + runtime reconnect) and answers the
    * same result shape as `testMcpServer`. */
   reconnectMcpServer(name: string): Promise<McpServerTestResult>
-  /** Removes one user-created server. Operator-owned host servers answer `conflict` (Hans/fake);
-   * live removal failures are generic `unavailable` — no conflict can be proven there. */
+  /** Removes one user-created server. Operator-owned host servers answer `conflict` (Hans/fake). */
   deleteMcpServer(name: string): Promise<void>
   /** Tool inventory with policy state of one server. Throws `unsupported`
-   * on hosts with no per-tool surface (live OpenCode). */
+   * on hosts with no per-tool surface. */
   listMcpTools(name: string): Promise<McpServerTools>
   /** Push-event types one server offers, for event-triggered schedules.
-   * Throws `unsupported` on hosts without event discovery (live OpenCode). */
+   * Throws `unsupported` on hosts without event discovery. */
   listMcpServerEvents(name: string): Promise<McpServerEvents>
   /** Re-discovers one server's tools; changed/new tools come back pending
    * review, never silently enabled. Answers the refreshed detail. */
@@ -341,7 +331,7 @@ export interface ChatBackend extends GoogleConnectPort {
   /**
    * Requests compaction. Throws `conflict` while streaming or already pending,
    * and `not_found` for an unknown session. `waitMs` diverges by adapter (see
-   * `CompactOptions`): Hans drops it, fake/live wait for the terminal event.
+   * `CompactOptions`): Hans drops it, fake waits for the terminal event.
    */
   compact(sessionID: string, options?: CompactOptions): Promise<CompactionOutcome>
   /** Schedules of one session; the host API requires a session id. */
@@ -354,8 +344,7 @@ export interface ChatBackend extends GoogleConnectPort {
    * Recorded runs of one schedule, newest first. `limit` defaults to 20 and
    * is clamped by the adapter (Hans caps at 100). Throws `unsupported` on
    * hosts that keep no run history and `not_found` for an unknown schedule.
-   * Precedence diverges: live answers `unsupported` without checking the
-   * schedule exists, while fake/hans answer `not_found` first.
+   * Precedence: `not_found` for an unknown schedule comes first (Hans/fake).
    */
   listAutomationRuns(scheduleID: string, limit?: number): Promise<AutomationRun[]>
   /** Running and finished shell, subagent and image jobs, flat. */
@@ -379,8 +368,6 @@ export { FakeBackend } from "./fake"
 export type { FakeBackendOptions, RecordedPrompt } from "./fake"
 export type { CompactionRecord } from "./fake-compaction"
 export { FakeHostSwitch } from "./fake-host"
-export { LiveBackend } from "./live"
-export type { LiveBackendOptions } from "./live"
 export { HansBackend } from "./hans"
 export type { HansBackendOptions } from "./hans"
 export { runWithHansUser, currentHansUser } from "./hans-identity"

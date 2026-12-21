@@ -13,11 +13,11 @@ afterEach(async () => {
   for (const dir of dirs.splice(0)) await rm(dir, { recursive: true, force: true })
 })
 
-async function server(mode: "fake" | "live" = "fake") {
+async function server(mode: "fake" | "hans" = "fake") {
   const dir = await mkdtemp(join(tmpdir(), "openchat-push-routes-"))
   dirs.push(dir)
   const config = makeConfig(mode === "fake" ? {} : {
-    BACKEND_MODE: "live", OPENCODE_PASSWORD: "unused",
+    BACKEND_MODE: "hans",
   })
   const backend = new FakeBackend({ workspace: config.WORKSPACE_DIR })
   const store = createPushStore({ dir })
@@ -42,9 +42,9 @@ describe("push routes", () => {
     expect(await json<{ publicKey: string }>(
       await fake.app.request("/api/push/vapid-public-key", { headers: { cookie: fake.cookie } }),
     )).toEqual({ publicKey: FAKE_VAPID_PUBLIC_KEY })
-    const live = await server("live")
+    const hans = await server("hans")
     expect(await json<{ publicKey: string }>(
-      await live.app.request("/api/push/vapid-public-key", { headers: { cookie: live.cookie } }),
+      await hans.app.request("/api/push/vapid-public-key", { headers: { cookie: hans.cookie } }),
     )).toEqual({ publicKey: "" })
   })
 
@@ -99,8 +99,8 @@ describe("push routes", () => {
     expect(store.all()).toHaveLength(0)
   })
 
-  it("rejects malformed JSON and refuses anonymous subscribe on a live host", async () => {
-    const { app, cookie } = await server("live")
+  it("rejects malformed JSON and refuses anonymous subscribe on a Hans host", async () => {
+    const { app, cookie } = await server("hans")
     const invalid = await app.request("/api/push/subscriptions", {
       method: "POST", headers: auth(cookie), body: "not json",
     })

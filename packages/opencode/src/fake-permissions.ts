@@ -12,7 +12,7 @@ type Emit = (
 /**
  * Outstanding approvals of the fake host. The only writer is `ask`, which the
  * fake-mode E2E control route calls; a reply removes the request and emits the
- * same `permission.replied` envelope the live adapter produces.
+ * same `permission.replied` envelope the host adapters produce.
  */
 export class FakePermissions {
   private readonly bySession = new Map<string, Map<string, PermissionRequest>>()

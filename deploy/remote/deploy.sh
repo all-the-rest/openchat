@@ -15,10 +15,10 @@
 #
 # Hans replaces OpenCode on this path: COMPOSE_PROFILES=hans, the derived
 # `openchat-hans` image is built over the pinned Hans release (HANS_IMAGE is
-# only the base override), and code-host/toolbox/dind/opencode are parked in
-# compose.yaml for rollback (#67 removes them). There is no --with-dind and no
-# code. origin. Production access is owner-only: this driver is code, never
-# run by an agent or CI.
+# only the base override), and code-host/toolbox/dind/opencode stay parked in
+# compose.yaml for the optional Code surface and rollback (#67 keeps them).
+# There is no --with-dind and no code. origin. Production access is owner-only:
+# this driver is code, never run by an agent or CI.
 #
 # Every value in a remote command is validated and quoted (ssh-safe.sh). No
 # secret is accepted as an argument or printed: secrets live only in the

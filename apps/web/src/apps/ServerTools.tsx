@@ -37,8 +37,9 @@ import { useToolSync } from "./useToolSync"
  * parks focus on the panel status while its own control is disabled, then
  * restores it to the same control (or the panel) at settle. A host that
  * answers `unsupported` loses the affordance for the session, exactly like
- * the add dialog's learned capability; the live host never renders the
- * toggle at all (capabilities map), so no fake empty list can appear.
+ * the add dialog's learned capability; a host without the capability never
+ * renders the toggle at all (capabilities map), so no fake empty list can
+ * appear.
  */
 export function ServerTools({
   server,

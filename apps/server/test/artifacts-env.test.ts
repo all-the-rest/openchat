@@ -115,8 +115,8 @@ describe("artifact environment: internal token", () => {
       load({
         NODE_ENV: "production",
         AUTH_MODE: "basic",
-        BACKEND_MODE: "live",
-        OPENCODE_PASSWORD: "opencode-password",
+        BACKEND_MODE: "hans",
+        HANS_PASSWORD: "hans-password",
         OPENCHAT_PASSWORD: "a-long-production-password",
         SESSION_SECRET: "production-secret-production-secret",
         ARTIFACT_HOST_URL: "https://artifacts.example.com",
@@ -131,8 +131,8 @@ describe("artifact environment: internal token", () => {
     const config = load({
       NODE_ENV: "production",
       AUTH_MODE: "basic",
-      BACKEND_MODE: "live",
-      OPENCODE_PASSWORD: "opencode-password",
+      BACKEND_MODE: "hans",
+      HANS_PASSWORD: "hans-password",
       OPENCHAT_PASSWORD: "a-long-production-password",
       SESSION_SECRET: "production-secret-production-secret",
       ARTIFACT_HOST_URL: "https://artifacts.example.com",
@@ -146,8 +146,8 @@ describe("artifact environment: internal token", () => {
     const config = load({
       NODE_ENV: "production",
       AUTH_MODE: "basic",
-      BACKEND_MODE: "live",
-      OPENCODE_PASSWORD: "opencode-password",
+      BACKEND_MODE: "hans",
+      HANS_PASSWORD: "hans-password",
       OPENCHAT_PASSWORD: "a-long-production-password",
       SESSION_SECRET: "production-secret-production-secret",
     })
@@ -178,8 +178,8 @@ describe("artifact environment validation", () => {
       load({
         NODE_ENV: "production",
         AUTH_MODE: "basic",
-        BACKEND_MODE: "live",
-        OPENCODE_PASSWORD: "opencode-password",
+        BACKEND_MODE: "hans",
+        HANS_PASSWORD: "hans-password",
         ARTIFACT_HOST_URL: "http://artifacts.example.com",
         ARTIFACT_SIGNING_KEY: KEY,
       }),
@@ -190,8 +190,8 @@ describe("artifact environment validation", () => {
     const config = load({
       NODE_ENV: "production",
       AUTH_MODE: "basic",
-      BACKEND_MODE: "live",
-      OPENCODE_PASSWORD: "opencode-password",
+      BACKEND_MODE: "hans",
+        HANS_PASSWORD: "hans-password",
       OPENCHAT_PASSWORD: "a-long-production-password",
       SESSION_SECRET: "production-secret-production-secret",
       ARTIFACT_HOST_URL: "https://artifacts.example.com",

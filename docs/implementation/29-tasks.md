@@ -1,5 +1,9 @@
 # 24 — Scheduled tasks and background jobs
 
+> **Partially superseded (#67).** The OpenCode live adapter referenced below
+> was removed. The task port is served by Hans and the fake; see
+> [`37-hans-backend.md`](37-hans-backend.md).
+
 **Status:** 2026-11-18. Implements the task-board slice of issue #7 (M5).
 Design sources are our own documents — `docs/spec/06-agents-tasks.md`,
 `docs/spec/02-information-architecture.md`, `docs/spec/10-acceptance.md` and

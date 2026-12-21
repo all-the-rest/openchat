@@ -46,7 +46,7 @@ matching chain entry first and otherwise from the host catalogue; only without a
 catalogue is the value read as `providerID/modelID`. A variant is kept only when
 the model still offers it. Only a missing or unresolvable client model falls
 back to the chain's first entry. Without a configured chain the existing path is
-untouched, so the live adapter still validates the persisted model against the
+untouched, so the adapter still validates the persisted model against the
 catalogue. The route then registers the turn with `FallbackEngine.begin`
 **before** `backend.prompt`, with no message id yet. The prompt response id is
 the **user inbox entry id** (`{id, type: "user", payload}`), not the assistant

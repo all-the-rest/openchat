@@ -1,14 +1,8 @@
-import type { ServerInfo } from "@openchat/contracts"
-
 /**
- * Which MCP admin affordances this deployment can actually perform. The
- * live OpenCode host adds/removes servers through the pinned client's
- * experimental endpoints but has no probe, reconnect or per-tool inventory
- * (those answer `unsupported`), so those affordances are absent there —
- * the same capability honesty as the pin item in the chat menu. Hans and
- * the fake expose the whole surface; a Hans service user without the admin
- * role answers `unsupported` at call time, which the page then learns and
- * applies for the rest of the session.
+ * Which MCP admin affordances this deployment can actually perform. Hans
+ * and the fake expose the whole surface; a Hans service user without the
+ * admin role answers `unsupported` at call time, which the page then learns
+ * and applies for the rest of the session.
  */
 export interface McpAdminCapabilities {
   create: boolean
@@ -20,10 +14,7 @@ export interface McpAdminCapabilities {
 
 export type McpAdminCapability = keyof McpAdminCapabilities
 
-/** Static per-mode capabilities; `null` (unknown yet) assumes the full set. */
-export function mcpCapabilities(mode: ServerInfo["mode"] | null): McpAdminCapabilities {
-  if (mode === "live") {
-    return { create: true, test: false, reconnect: false, delete: true, listTools: false }
-  }
+/** The full admin set; a host that cannot perform one answers `unsupported`. */
+export function mcpCapabilities(): McpAdminCapabilities {
   return { create: true, test: true, reconnect: true, delete: true, listTools: true }
 }

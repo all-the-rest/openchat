@@ -12,7 +12,7 @@ export const SUBSCRIBER_BUFFER_LIMIT = 256
 
 /**
  * Single-consumer async queue with a bounded buffer. The fake backend and the
- * live adapter use it as the fan-out hop between the backend stream and one
+ * adapters use it as the fan-out hop between the backend stream and one
  * subscriber, so a slow consumer never blocks the others.
  *
  * On overflow the queue closes instead of dropping the newest value: dropping

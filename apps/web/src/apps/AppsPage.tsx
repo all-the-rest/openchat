@@ -9,7 +9,6 @@ import {
 } from "react"
 import type { AppServer, AppsResponse, CreatedMcpServer } from "@openchat/contracts"
 import { api } from "../api/client"
-import { useSurfaceOrNull } from "../code/SurfaceProvider"
 import { ErrorBanner } from "../components/ErrorBanner"
 import { useT } from "../i18n/provider"
 import { RemoveServerDialog } from "./RemoveServerDialog"
@@ -35,13 +34,6 @@ import {
   useRowFocusRestore,
   type PendingRowFocus,
 } from "./useRowFocusRestore"
-import {
-  loadUserServerMarks,
-  pruneMarks,
-  saveUserServerMarks,
-  withMark,
-  withoutMark,
-} from "./userServers"
 
 /**
  * The add dialog is only needed after a click on its trigger, so it rides
@@ -68,7 +60,6 @@ function label(server: AppServer): string {
  */
 export function AppsPage() {
   const t = useT()
-  const surface = useSurfaceOrNull()
   const [status, setStatus] = useState<LoadStatus>("loading")
   const [data, setData] = useState<AppsResponse | null>(null)
   const [busy, setBusy] = useState<{ name: string; action: AppAction } | null>(null)
@@ -78,11 +69,6 @@ export function AppsPage() {
   const [removeTarget, setRemoveTarget] = useState<AppServer | null>(null)
   const [removing, setRemoving] = useState(false)
   const [removeProblem, setRemoveProblem] = useState<AppNotice | null>(null)
-  const [userMarked, setUserMarked] = useState<ReadonlySet<string>>(() =>
-    loadUserServerMarks(),
-  )
-  const userMarkedRef = useRef(userMarked)
-  useEffect(() => { userMarkedRef.current = userMarked }, [userMarked])
   const [learnedUnsupported, setLearnedUnsupported] = useState<
     ReadonlySet<McpAdminCapability>
   >(new Set())
@@ -94,15 +80,10 @@ export function AppsPage() {
   const removeOpenerRef = useRef<HTMLElement | null>(null)
 
   const capabilities: McpAdminCapabilities = useMemo(() => {
-    const base = mcpCapabilities(surface?.serverMode ?? null)
-    const effective = { ...base }
+    const effective = mcpCapabilities()
     for (const capability of learnedUnsupported) effective[capability] = false
     return effective
-  }, [surface?.serverMode, learnedUnsupported])
-
-  // Only the pinned live list omits an owner field; its browser mark must
-  // never be consulted for Hans/fake rows, which report `managedBy` themselves.
-  const liveMode = surface?.serverMode === "live"
+  }, [learnedUnsupported])
 
   const learnUnsupported = useCallback((capability: McpAdminCapability) => {
     setLearnedUnsupported((current) => {
@@ -125,16 +106,6 @@ export function AppsPage() {
     try {
       const response = await api.apps()
       if (!alive.current) return false
-      // Prune browser marks to present servers (write-back only on change).
-      const pruned = pruneMarks(
-        userMarkedRef.current,
-        new Set(response.servers.map((server) => server.name)),
-      )
-      if (pruned !== userMarkedRef.current) {
-        userMarkedRef.current = pruned
-        setUserMarked(pruned)
-        saveUserServerMarks(pruned)
-      }
       setData(response)
       setStatus("ready")
       return true
@@ -205,18 +176,9 @@ export function AppsPage() {
     }
   }
 
-  // Hans/fake rows carry `managedBy: "api"` in the list, so no mark is needed;
-  // live rows need the name mark to keep Remove across a reload (only there).
-  const onCreated = useCallback(
-    (created: CreatedMcpServer) => {
-      const next = withMark(userMarkedRef.current, created.name)
-      userMarkedRef.current = next
-      setUserMarked(next)
-      saveUserServerMarks(next)
-      void load(true)
-    },
-    [load],
-  )
+  const onCreated = useCallback(() => {
+    void load(true)
+  }, [load])
 
   const refreshList = useCallback(() => load(true), [load])
 
@@ -261,10 +223,6 @@ export function AppsPage() {
       await api.deleteMcpServer(target.name)
       if (!alive.current) return
       setRemoveTarget(null)
-      const next = withoutMark(userMarkedRef.current, target.name)
-      userMarkedRef.current = next
-      setUserMarked(next)
-      saveUserServerMarks(next)
       restoreFocus(null)
       removeOpenerRef.current = null
       setNotice({ key: "apps.action.removeDone", vars: { server: label(target) } })
@@ -358,8 +316,6 @@ export function AppsPage() {
               servers={data.servers}
               busyName={busy?.name ?? null}
               capabilities={capabilities}
-              liveMode={liveMode}
-              userMarked={userMarked}
               onAction={(server, action) => void runAction(server, action)}
               onRemove={openRemove}
               onUnsupported={learnUnsupported}

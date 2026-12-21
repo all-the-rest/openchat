@@ -38,7 +38,7 @@ const SEED_FIELDS: FormField[] = [
 /**
  * Open forms of the fake host, mirroring `session.form`. `seed` is the
  * fake-mode control that opens one; a reply removes it and emits the same
- * `form.replied` envelope the live adapter produces.
+ * `form.replied` envelope the host adapters produce.
  */
 export class FakeForms {
   private readonly bySession = new Map<string, Map<string, FormRequest>>()

@@ -4,15 +4,14 @@
  *
  *   OPENCHAT_SMOKE_URL=https://chat.example.com \
  *   OPENCHAT_PASSWORD=... \
- *   OPENCODE_PASSWORD=... \
  *   pnpm --filter @openchat/server run smoke:remote -- --heartbeat-ms 20000
  *
  * Flags exist for a one-off local run (`--url`, `--stream-ms`, `--forbid`, …);
  * `--password` is refused because argv is visible to other local users.
- * `OPENCODE_PASSWORD`,
- * `OPENCODE_URL`, `HANS_PASSWORD` and `HANS_URL` are never sent anywhere here;
- * they are only added to the forbidden list so a leaked response body fails
- * the run.
+ * `HANS_PASSWORD` and `HANS_URL` are never sent anywhere here; they are only
+ * added to the forbidden list so a leaked response body fails the run. The
+ * Code host's `OPENCODE_PASSWORD`/`OPENCODE_URL` stay on that list too: the
+ * BFF does not read them, but they are still deployment secrets.
  */
 
 import { runCli } from "./smoke-args"
