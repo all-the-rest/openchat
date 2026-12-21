@@ -2408,6 +2408,11 @@ msgid "language.de"
 msgstr "Deutsch"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/shell.ts
+msgid "diagnostics.open"
+msgstr "Diagnostics"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.dictation"
 msgstr "Dictation"

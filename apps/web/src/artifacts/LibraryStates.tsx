@@ -1,5 +1,6 @@
 import type { ReactNode } from "react"
 import { ErrorBanner } from "../components/ErrorBanner"
+import { DiagnosticsLink } from "../components/DiagnosticsLink"
 
 /**
  * Shared loading / error / empty seats for `/library` and `/images`
@@ -57,14 +58,17 @@ export function LibraryError({
   return (
     <div className="flex flex-col items-start gap-2">
       <ErrorBanner message={message} />
-      <button
-        type="button"
-        data-testid={retryTestId}
-        onClick={onRetry}
-        className="btn btn-sm min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
-      >
-        {retryLabel}
-      </button>
+      <div className="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          data-testid={retryTestId}
+          onClick={onRetry}
+          className="btn btn-sm min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
+        >
+          {retryLabel}
+        </button>
+        <DiagnosticsLink />
+      </div>
     </div>
   )
 }

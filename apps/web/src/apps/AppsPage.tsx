@@ -10,6 +10,7 @@ import {
 import type { AppServer, AppsResponse, CreatedMcpServer } from "@openchat/contracts"
 import { api } from "../api/client"
 import { ErrorBanner } from "../components/ErrorBanner"
+import { DiagnosticsLink } from "../components/DiagnosticsLink"
 import { useT } from "../i18n/provider"
 import { RemoveServerDialog } from "./RemoveServerDialog"
 import { ServerList } from "./ServerList"
@@ -304,9 +305,12 @@ export function AppsPage() {
         ) : status === "error" ? (
           <div className="flex flex-col items-start gap-2">
             <ErrorBanner message={t("apps.loadFailed")} />
-            <button type="button" onClick={retry} className="btn btn-sm pointer-coarse:min-h-11">
-              {t("apps.retry")}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={retry} className="btn btn-sm pointer-coarse:min-h-11">
+                {t("apps.retry")}
+              </button>
+              <DiagnosticsLink />
+            </div>
           </div>
         ) : data && !data.available ? (
           <p className="text-sm text-muted">{t("apps.unavailable")}</p>

@@ -340,6 +340,7 @@ describe("apps page", () => {
     renderPage()
 
     expect(await screen.findByText("Apps could not be loaded.")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Diagnostics" })).toHaveAttribute("href", "/settings")
     await user.click(screen.getByRole("button", { name: "Retry" }))
 
     expect(await screen.findByRole("region", { name: "Servers" })).toBeInTheDocument()

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import type { BackgroundJob, Schedule, SessionInfo } from "@openchat/contracts"
 import { api } from "../api/client"
 import { ErrorBanner } from "../components/ErrorBanner"
+import { DiagnosticsLink } from "../components/DiagnosticsLink"
 import { useT } from "../i18n/provider"
 import { ActivityList } from "./ActivityList"
 import { ScheduleList } from "./ScheduleList"
@@ -113,9 +114,12 @@ export function TasksPage() {
         ) : status === "error" ? (
           <div className="flex flex-col items-start gap-2">
             <ErrorBanner message={t("tasks.loadFailed")} />
-            <button type="button" onClick={() => void load(false)} className="btn btn-sm pointer-coarse:min-h-11">
-              {t("tasks.retry")}
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              <button type="button" onClick={() => void load(false)} className="btn btn-sm pointer-coarse:min-h-11">
+                {t("tasks.retry")}
+              </button>
+              <DiagnosticsLink />
+            </div>
           </div>
         ) : (
           <>

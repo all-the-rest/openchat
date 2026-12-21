@@ -230,6 +230,7 @@ describe("library page", () => {
     providers("/library", <LibraryPage />)
 
     expect(await screen.findByText("Library could not be loaded.")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Diagnostics" })).toHaveAttribute("href", "/settings")
     expect(screen.getByTestId("library-retry")).toHaveClass("min-h-11", "lg:min-h-0")
     await user.click(screen.getByTestId("library-retry"))
     const retryAgain = await screen.findByTestId("library-retry")
@@ -345,6 +346,7 @@ describe("images page", () => {
     providers("/images", <ImagesPage />)
 
     expect(await screen.findByText("Images could not be loaded.")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Diagnostics" })).toHaveAttribute("href", "/settings")
     await user.click(screen.getByTestId("images-retry"))
 
     expect(await screen.findByTestId("artifact-gallery-item")).toBeInTheDocument()

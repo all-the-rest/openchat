@@ -275,6 +275,7 @@ describe("/tasks page", () => {
     failLoad = true
     renderPage()
     expect(await screen.findByRole("alert")).toHaveTextContent("Tasks could not be loaded.")
+    expect(screen.getByRole("link", { name: "Diagnostics" })).toHaveAttribute("href", "/settings")
     failLoad = false
     sessions = [session]
     schedules = [{ ...schedule }]

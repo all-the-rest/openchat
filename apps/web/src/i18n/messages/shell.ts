@@ -20,6 +20,7 @@ export const shell = {
   "nav.closeSidebar": msg({ id: "nav.closeSidebar", message: "Close chat list" }),
   "nav.collapseSidebar": msg({ id: "nav.collapseSidebar", message: "Collapse sidebar" }),
   "nav.expandSidebar": msg({ id: "nav.expandSidebar", message: "Expand sidebar" }),
+  "diagnostics.open": msg({ id: "diagnostics.open", message: "Diagnostics" }),
   "nav.chats": msg({ id: "nav.chats", message: "Chats" }),
   "nav.sessionsLabel": msg({ id: "nav.sessionsLabel", message: "Chat sessions" }),
   "nav.newChat": msg({ id: "nav.newChat", message: "New chat" }),

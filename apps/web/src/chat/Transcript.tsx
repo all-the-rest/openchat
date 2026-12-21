@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNo
 import { DocumentPanelProvider } from "../artifacts/documentPanel"
 import type { OpenDocument } from "../artifacts/documentPanel"
 import { ChatHero } from "../components/ChatHero"
+import { DiagnosticsLink } from "../components/DiagnosticsLink"
 import { ArrowDownIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
 import { CompactionSections } from "./CompactionSections"
@@ -227,9 +228,12 @@ export function Transcript({
           ) : failed ? (
             <div className="flex flex-col items-start gap-2 text-sm text-secondary">
               <p>{t("chat.loadFailed")}</p>
-              <button type="button" onClick={onRetry} className="btn btn-sm pointer-coarse:min-h-11">
-                {t("chat.retry")}
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button type="button" onClick={onRetry} className="btn btn-sm pointer-coarse:min-h-11">
+                  {t("chat.retry")}
+                </button>
+                <DiagnosticsLink />
+              </div>
             </div>
           ) : messages.length === 0 ? (
             <ChatHero level="h2" />
