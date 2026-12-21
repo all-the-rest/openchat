@@ -74,7 +74,9 @@ target, not all of them the first slice.
 ### Mobile (< 640 px)
 
 - One column. Header shows back, title and overflow.
-- Sidebar and right rail are separate routes or full-screen sheets.
+- The app sidebar and settings index open as partial-width overlay drawers
+  with a dimmed strip of the current view visible. The right rail opens as
+  a full-screen sheet.
 - Composer uses a compact toolbar; attachments open a sheet.
 
 ## Sidebar sections
