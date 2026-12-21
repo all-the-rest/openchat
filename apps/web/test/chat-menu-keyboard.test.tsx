@@ -68,6 +68,41 @@ describe("chat menu keyboard navigation", () => {
     expect(trigger).toHaveFocus()
   })
 
+  it("backs out one layer on Escape before closing the menu (#213)", async () => {
+    const user = userEvent.setup()
+    renderMenu()
+    const trigger = await screen.findByTestId("chat-menu")
+    await user.click(trigger)
+
+    // Rename: Escape returns to the action list, the title stays unchanged.
+    await user.click(screen.getByTestId("chat-rename"))
+    expect(screen.getByTestId("chat-rename-form")).toBeInTheDocument()
+    await user.keyboard("discarded title")
+    await user.keyboard("{Escape}")
+    expect(screen.queryByTestId("chat-rename-form")).toBeNull()
+    expect(screen.getByTestId("chat-menu-panel")).toBeVisible()
+    expect(screen.getByTestId("chat-rename")).toHaveFocus()
+
+    // Delete confirmation: Escape also returns to the list.
+    await user.click(screen.getByTestId("chat-delete"))
+    expect(screen.getByTestId("chat-delete-confirm")).toBeInTheDocument()
+    await user.keyboard("{Escape}")
+    expect(screen.queryByTestId("chat-delete-confirm")).toBeNull()
+    expect(screen.getByTestId("chat-menu-panel")).toBeVisible()
+
+    // The archive dialog owns Escape: it closes only the dialog.
+    await user.click(screen.getByTestId("chat-archive"))
+    expect(await screen.findByTestId("chat-archive-dialog")).toBeInTheDocument()
+    await user.keyboard("{Escape}")
+    expect(screen.queryByTestId("chat-archive-dialog")).toBeNull()
+    expect(screen.getByTestId("chat-menu-panel")).toBeVisible()
+
+    // A second Escape from the list closes the menu and restores focus.
+    await user.keyboard("{Escape}")
+    expect(screen.queryByTestId("chat-menu-panel")).toBeNull()
+    expect(trigger).toHaveFocus()
+  })
+
   it("skips a disabled Compact item mid-list (streaming state)", async () => {
     const user = userEvent.setup()
     renderMenu({ onCompact: () => {}, compactDisabled: true })

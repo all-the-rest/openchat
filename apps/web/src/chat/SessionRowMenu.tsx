@@ -86,8 +86,13 @@ export function SessionRowMenu({
       close(false)
     }
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || (mode === "archive" && busy)) return
+      if (event.key !== "Escape" || mode === "archive" || busy) return
       event.preventDefault()
+      if (mode !== "menu") {
+        setMode("menu")
+        setFailure(null)
+        return
+      }
       close(true)
     }
     // Focus leaving the menu closes it, like pointer-down out.
@@ -365,7 +370,10 @@ export function SessionRowMenu({
             title={title}
             busy={busy}
             failed={failure !== null}
-            onCancel={() => close(true)}
+            onCancel={() => {
+              setMode("menu")
+              setFailure(null)
+            }}
             onConfirm={() => void confirmArchive()}
           />
         </Suspense>
