@@ -333,10 +333,11 @@ services:
   # Optional local OpenCode service. Off by default: OPENCODE_URL usually points
   # at an existing service (remote host or tunnel, docs/implementation/04).
   # The default is the official versioned image. `opencode:latest` is the stale
-  # 1.x line — never use it — and the tag must match the `@opencode/client`
-  # range the app pins. The remote overlay swaps in the derived image
-  # (`openchat-opencode`, deploy/Dockerfile.opencode) that also carries git,
-  # ripgrep, the Docker CLI and the artifact, python and memory MCP tools.
+  # 1.x line — never use it — and the tag must match `OPENCODE_CLIENT_RANGE`
+  # (packages/opencode/src/version.ts), the Code surface's upstream pin. The
+  # remote overlay swaps in the derived image (`openchat-opencode`,
+  # deploy/Dockerfile.opencode) that also carries git, ripgrep, the Docker CLI
+  # and the artifact, python and memory MCP tools.
   opencode:
     profiles:
       - opencode

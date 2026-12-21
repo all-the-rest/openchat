@@ -34,7 +34,6 @@ export const apps = {
   "apps.addServer": msg({ id: "apps.addServer", message: "Add server" }),
   "apps.addUnsupported": msg({ id: "apps.addUnsupported", message: "Adding servers is not available on this host." }),
   "apps.hostOwnedNote": msg({ id: "apps.hostOwnedNote", message: "Configured by the host operator." }),
-  "apps.browserMarkedNote": msg({ id: "apps.browserMarkedNote", message: "Added from this browser." }),
   "apps.test": msg({ id: "apps.test", message: "Test" }),
   "apps.testServer": msg({ id: "apps.testServer", message: "Test {server}" }),
   "apps.reconnect": msg({ id: "apps.reconnect", message: "Reconnect" }),

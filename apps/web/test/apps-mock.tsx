@@ -3,7 +3,6 @@ import type {
   AppsResponse,
   GoogleStatus,
   McpToolPolicy,
-  ServerInfo,
 } from "@openchat/contracts"
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
@@ -20,7 +19,6 @@ export const fetchMock = vi.fn()
 
 export const mock = {
   fixture: { available: true, servers: [], skills: [] } as AppsResponse,
-  mode: "fake" as ServerInfo["mode"],
   createFailure: null as Response | null,
   deleteFailure: null as Response | null,
   testResult: null as Record<string, unknown> | null,
@@ -69,7 +67,6 @@ export const mock = {
 export function resetMock(): void {
   window.localStorage.clear()
   mock.fixture = { available: true, servers: [], skills: [] }
-  mock.mode = "fake"
   mock.createFailure = null
   mock.deleteFailure = null
   mock.testResult = null
@@ -157,7 +154,7 @@ export function installFetchMock(): void {
     if (url === "/api/info") {
       return mockJson({
         host: { reachable: true },
-        server: { version: "test", mode: mock.mode, workspace: "/workspace" },
+        server: { version: "test", mode: "fake", workspace: "/workspace" },
         models: [],
         code: { configured: true, expectedVersion: "2" },
         apps: { available: true },
@@ -173,7 +170,6 @@ export function installFetchMock(): void {
       const name = String(body.name)
       mock.fixture = {
         ...mock.fixture,
-        // Live list rows carry no owner field (see live-apps.ts); Hans/fake do.
         servers: [...mock.fixture.servers, {
           name, title: name, status: "disabled", managedBy: "api",
         }],

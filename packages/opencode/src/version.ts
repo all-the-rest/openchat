@@ -1,9 +1,10 @@
 /**
  * The OpenCode UI version the Code surface supports: the major is pinned,
- * while minor and patch releases are adopted through a dependency PR that runs
- * the full CI. This is a compatibility declaration for the embedded Code host,
- * not an installed dependency of the BFF. Keep it aligned with the Code host's
- * upstream image; `test/supported-major.test.ts` checks the derivation. Split
+ * while minor and patch releases are adopted by hand together with the Code
+ * host image (there is no client dependency any more). This is a compatibility
+ * declaration for the embedded Code host, not an installed dependency of the
+ * BFF. Keep it aligned with the Code host's upstream image;
+ * `test/supported-major.test.ts` checks the derivation. Split
  * from `index.ts` so the port file stays within the file-length budget;
  * `index.ts` re-exports these names.
  */

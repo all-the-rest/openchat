@@ -633,7 +633,7 @@ stream sanitizer), rules CRUD bodies
 (`note: null` clears, an explicit `note: ""` round-trips as `""`), handoffs
 with deep-sanitized detail, empty/dot-segment ids rejected before any
 request on every interpolated path (pause/resume included), and
-rules/handoffs reads capped at 1000 entries. `fake-live-mcp-policy.test.ts`
+rules/handoffs reads capped at 1000 entries. `fake-mcp-policy.test.ts`
 covers the fake round-trips (created server lifecycle, operator-managed
 refusal, policy-gated runs, paused prompt refusal, instructions cap, rules,
 seeded handoffs, rule lists in allocation order on timestamp ties).

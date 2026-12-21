@@ -60,14 +60,14 @@ alone retry — the active turn. `queued: undefined` (the live probe failed) is
 "not queued": the prompt did start the run and stays tracked.
 
 A queued turn is **not** promoted when `session.execution.started` arrives: the
-pinned client forwards only `{sessionID}` for that event
-(`packages/opencode/src/live-events.ts`), carrying neither the queued user text
-nor its message id, so the engine would have to guess which text to retry. The
-limitation is deliberate; the active turn keeps its own state.
+host emits only `{sessionID}` for that event (`packages/opencode/src/hans-run.ts:87`),
+carrying neither the queued user text nor its message id, so the engine would
+have to guess which text to retry. The limitation is deliberate; the active
+turn keeps its own state.
 
 Terminal events are owned by `TurnRegistry` (`apps/server/src/fallback-registry.ts`).
-The live contract carries only `sessionID` — `packages/opencode/src/live-events.ts`
-keeps it that way — so the registry resolves in two steps. A known message id
+The host contract carries only `sessionID` (`packages/opencode/src/hans-run.ts:87`)
+so the registry resolves in two steps. A known message id
 always wins: the fake backend (and a future host) does carry one, and a retry's
 response id is indexed too. Without an id, the oldest turn still awaiting a
 terminal event in that session's submission-order FIFO is the owner; the host

@@ -25,8 +25,8 @@
 #      `backend`; the documents sidecar reaches it through the BFF's
 #      /internal/documents route, never with workspace or service credentials
 #      of its own (see docs/implementation/38).
-#   4. `code-host` is parked behind a never-enabled profile: there is no code
-#      surface on the Hans backend.
+#   4. `code-host` is parked behind a never-enabled profile: the Code surface
+#      stays a shipped feature, but this overlay does not run its host.
 #   5. `stt` (profile `hans`, issue #88) is the CPU-only whisper.cpp dictation
 #      sidecar on the dedicated internal `sttnet` network (members: `bff` +
 #      `stt` only — deliberately NOT `backend`, which carries Hans' egress and

@@ -444,11 +444,6 @@ msgstr "Hinzugefügt"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
-msgid "apps.browserMarkedNote"
-msgstr "Aus diesem Browser hinzugefügt."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
 msgid "apps.addUnsupported"
 msgstr "Server hinzufügen ist auf diesem Host nicht verfügbar."
 
@@ -1083,11 +1078,6 @@ msgid "companion.header.callUnavailable"
 msgstr "Anrufen ist noch nicht verfügbar: Der Host bietet kein Anruf-Backend."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.email.cancel"
-msgstr "Abbrechen"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/accounts.ts
 msgid "accounts.cancel"
 msgstr "Abbrechen"
@@ -1105,6 +1095,11 @@ msgstr "Abbrechen"
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.google.cancel"
+msgstr "Abbrechen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.cancel"
 msgstr "Abbrechen"
 
 #. js-lingui-explicit-id
@@ -3884,12 +3879,12 @@ msgstr "Bewegung"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
-msgid "apps.email.form.label"
+msgid "apps.add.name"
 msgstr "Name"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
-msgid "apps.add.name"
+msgid "apps.email.form.label"
 msgstr "Name"
 
 #. js-lingui-explicit-id
@@ -5318,11 +5313,6 @@ msgid "chat.resume"
 msgstr "Chat fortsetzen"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.email.retry"
-msgstr "Erneut versuchen"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/accounts.ts
 msgid "accounts.retry"
 msgstr "Erneut versuchen"
@@ -5335,6 +5325,11 @@ msgstr "Erneut versuchen"
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.retry"
+msgstr "Erneut versuchen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.email.retry"
 msgstr "Erneut versuchen"
 
 #. js-lingui-explicit-id
@@ -6464,12 +6459,12 @@ msgstr "Testen ist auf diesem Host nicht verfügbar."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
-msgid "apps.email.testing"
+msgid "apps.add.testing"
 msgstr "Wird getestet…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
-msgid "apps.add.testing"
+msgid "apps.email.testing"
 msgstr "Wird getestet…"
 
 #. js-lingui-explicit-id

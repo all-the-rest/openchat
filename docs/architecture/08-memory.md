@@ -9,6 +9,12 @@ nothing ships yet, so no earlier decision constrains this design by
 compatibility (§1.2). The memory question is a growth decision, not a
 first-release decision.
 
+> **Note (#67):** host evidence in this design document predates the removal of
+> the OpenCode live adapter. The BFF's chat backend is Hans now
+> ([`37-hans-backend.md`](../implementation/37-hans-backend.md)); OpenCode
+> remains only as the optional Code surface. The memory design itself is
+> unaffected.
+
 **Evidence base:** repository sources cited as `path:line`; the host API surface
 as documented in `docs/architecture/02-opencode-integration.md` (verified against
 `@opencode/client@2.3.x` declarations); the research survey
@@ -120,14 +126,14 @@ Each option in §5 is scored on four explicit criteria:
 | Prompt assembly (system prompt, `AGENTS.md`, `instructions`, skills, tool schemas, history) | OpenCode — the app never builds a prompt | `docs/architecture/02-opencode-integration.md:158-187` (prompt payload is `text`, `files`, `agents`, `skills`, `metadata`, `delivery`, `resume` — no system-prompt field) |
 | Tools, permissions, MCP servers | OpenCode (MCP config file-based; servers seeded by deploy) | `docs/architecture/02-opencode-integration.md:289-302, 377-384`; `deploy/remote/seed-config.sh:122-156` |
 | Compaction (summarising) | OpenCode, seeded policy `auto=true buffer=35% keep.tokens=12000` | `deploy/remote/seed-config.sh:148-154`; `docs/implementation/27-compaction.md:16-24` |
-| Auth, allowlisted proxy, event normalization, chat files, search proxy | the BFF (`apps/server`) | `docs/architecture/01-system.md:17-56`; `packages/opencode/src/live.ts:329-392` |
+| Auth, allowlisted proxy, event normalization, chat files, search proxy | the BFF (`apps/server`) | `docs/architecture/01-system.md:17-56`; `packages/opencode/src/hans.ts`, `packages/opencode/src/hans-sse.ts` |
 
 The BFF never shapes the prompt text: `POST /api/sessions/:id/prompt` →
 `backend.prompt(id, { text, delivery, model, variant, agent })`
 (`apps/server/src/prompt-route.ts:64-70`; `delivery` defaults to `"queue"`) →
-the live adapter applies the model/variant/agent selection first, then calls
-`client.session.prompt({ sessionID, text, id, delivery })`
-(`packages/opencode/src/live.ts:121-133`). There is no prompt-shaping step in
+the Hans adapter applies the model/variant/agent selection and sends the turn
+as `POST /api/sessions/:id/messages` (`packages/opencode/src/hans.ts:248`;
+`packages/opencode/src/hans-turn.ts:120`). There is no prompt-shaping step in
 this codebase. The `ChatBackend` port (`packages/opencode/src/index.ts:118-169`)
 has no method for instructions, memory, or context assembly.
 
@@ -139,7 +145,7 @@ has no method for instructions, memory, or context assembly.
 | `instructions` config | extra files/globs/URLs loaded after `AGENTS.md` | `docs/research/agent-memory.md:17` |
 | Skills | on-demand procedural knowledge, advertised by id/name/description | `docs/research/agent-memory.md:18` |
 | Session transcripts | every turn persisted in `opencode-data`, browsable via `message.list` | `compose.yaml:307`; `docs/architecture/02-opencode-integration.md:102` |
-| Transcript search | chat titles via `session.list({ search })` — no message-level hits or snippets | `apps/server/src/search.ts:45-105`; `packages/opencode/src/live-search.ts:16-32`; `docs/architecture/02-opencode-integration.md:153-156` |
+| Transcript search | chat titles via `session.list({ search })` — no message-level hits or snippets | `apps/server/src/search.ts:45-105`; `packages/opencode/src/hans-search.ts:6-33`; `docs/architecture/02-opencode-integration.md:153-156` |
 | Compaction | host summarises long sessions; summaries are persisted as message rows | `deploy/remote/seed-config.sh:148-154`; `docs/implementation/27-compaction.md` |
 | `experimental.session.instructions.entry.*` | keyed `<context key="…">` blocks per session, updated at the next step boundary; `put` takes `{ sessionID, key, value }` with the value capped at 256 KiB (`MaxValueBytes`, `ValueTooLargeError`); the bare `session.instructions.*` surface is deprecated (removal slated for a next minor) | `docs/research/agent-memory.md:20`; host event `session.instructions.updated` at `docs/architecture/02-opencode-integration.md:248` |
 | Local MCP servers | stdio servers inside the OpenCode container, seeded by deploy (`openchat`, `openchat-python`) | `deploy/remote/seed-config.sh:122-156`; `docs/architecture/02-opencode-integration.md:377-384` |
@@ -227,7 +233,7 @@ transcripts; the app is a BFF shell with an allowlisted surface
 | External-prompt assumption | Reality in this repo | Evidence |
 | --- | --- | --- |
 | "OpenCode/OpenCore" host | The host is OpenCode 2.3.2, official image, pinned client major `^2.3.0`. "OpenCore" appears nowhere in this repo; no fork is used. | `compose.yaml:277`; `packages/opencode/src/index.ts:185, 190-195` |
-| "our context builder" assembles the prompt | No context builder exists. The BFF forwards `text` verbatim; the host assembles the full prompt (system prompt, `AGENTS.md`, instructions, skills, tool schemas, history). | `apps/server/src/prompt-route.ts:39-65`; `packages/opencode/src/live.ts:121-133`; `docs/architecture/02-opencode-integration.md:158-187` |
+| "our context builder" assembles the prompt | No context builder exists. The BFF forwards `text` verbatim; the host assembles the full prompt (system prompt, `AGENTS.md`, instructions, skills, tool schemas, history). | `apps/server/src/prompt-route.ts:39-65`; `packages/opencode/src/hans.ts:248`, `packages/opencode/src/hans-turn.ts:120`; `docs/architecture/02-opencode-integration.md:158-187` |
 | "our database" stores conversations and facts | No app database. Transcripts live in the host's `opencode-data` volume; the BFF's writable volumes are only `artifacts/` and `chats/` — the workspace is mounted **read-only** in the BFF. | `compose.yaml:85-91` (`workspace:/workspace:ro`), `:303-312`, `:440-451` |
 | "invisible injection into the system prompt" | We do not build the system prompt, so we cannot inject into it. The documented mechanism is `experimental.session.instructions.entry.put`, producing a `<context key="…">` block announced at the **next step boundary** (not silently mid-turn), with a 256 KiB value cap (`MaxValueBytes`), observable as `session.instructions.updated`. | `docs/research/agent-memory.md:20, 139-152, 254-255`; `docs/architecture/02-opencode-integration.md:248`; confirmed by the observed `instruction_entry` table (§2.4) |
 
@@ -682,9 +688,9 @@ The `/memory` archive exposes an explicit full-store lexical search
 separate from its loaded-window filters; retrieval/search still excludes
 retired rows from agent `mem_find`, while the owner archive can inspect every
 status. Transcript retrieval (the rest of L1) stays on the existing surfaces:
-chats via `/api/search` (`apps/server/src/search.ts:45-105`), titles only
-(`packages/opencode/src/live-search.ts:16-32`). Memory is not a second copy
-of the chat log (`docs/research/agent-memory.md:159-160`).
+chats via `/api/search` (`apps/server/src/search.ts:45-105`), with message
+snippets from Hans (`packages/opencode/src/hans-search.ts:6-33`). Memory is not
+a second copy of the chat log (`docs/research/agent-memory.md:159-160`).
 
 ### 6.5 L1 access for L3 — the accessibility caveat
 

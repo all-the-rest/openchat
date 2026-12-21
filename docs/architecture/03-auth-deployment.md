@@ -36,8 +36,8 @@ Rules:
 
 - OpenCode has **no public port** and no host port binding in production. Its
   HTTP API has **no authentication** on 2.3.2; the private network is the only
-  control. The BFF still forwards `OPENCODE_USERNAME`/`OPENCODE_PASSWORD`, but
-  they authenticate nothing on that version.
+  control. The Code host still forwards `OPENCODE_USERNAME`/`OPENCODE_PASSWORD`,
+  but they authenticate nothing on that version.
 - The BFF is the only public application port; the Code host is a second
   authenticated origin.
 - The artifact host is a separate hostname, cookie-less, and reachable only with
@@ -537,10 +537,6 @@ services:
       SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-604800}
       COOKIE_SECURE: "1"
       CODE_HOST_ORIGIN: ${CODE_HOST_ORIGIN:-}
-      OPENCODE_URL: http://opencode:4096
-      OPENCODE_USERNAME: opencode
-      # forwarded for forward-compatibility only; ignored by OpenCode 2.3.2
-      OPENCODE_PASSWORD: ${OPENCODE_PASSWORD:?set a random password}
       WORKSPACE_DIR: /workspace
       # Account store and principal-migration marker (#94): a BFF-only volume,
       # outside the agent-shared chats tree.
@@ -566,7 +562,6 @@ services:
       # Never mounted into opencode, the code host or any agent container.
       - accounts:/accounts
     networks: [frontend, backend, artifacts]
-    depends_on: [opencode]
 
   code:
     build: ./apps/code-host

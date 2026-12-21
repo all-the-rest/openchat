@@ -619,8 +619,11 @@ While the tunnel is down:
 
 1. `docker build -f deploy/Dockerfile.bff .` for all three images, then
    `docker compose config -q` with a filled `.env`.
-2. `docker compose up -d` with `OPENCODE_URL` at a real service: `docker compose
-   ps` healthy, `/healthz` 200, login, SSE, one artifact, the Code frame.
+2. The Hans stack per [`38-hans-deployment.md`](38-hans-deployment.md):
+   `docker compose --profile hans -f compose.yaml -f compose.hans.yaml up -d`,
+   then `docker compose ps` healthy, `/healthz` 200, login, SSE and one
+   artifact. For the Code frame, point the Code host's `OPENCODE_URL` at a real
+   OpenCode service and open `/code`.
 3. `docker compose --profile tools --profile dind up -d toolbox dind`, then
    `docker compose exec toolbox docker run --rm hello-world`.
 4. `deploy/swap.sh --dry-run`, then a real swap with a deliberately broken

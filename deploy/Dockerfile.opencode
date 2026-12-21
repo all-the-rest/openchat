@@ -17,8 +17,9 @@
 # There is no tini: the official image is a single process and does not ship an
 # init; wrapping the entrypoint would replace the contract this image inherits.
 #
-# The tag is versioned, never `latest`, and must match the `@opencode/client`
-# range the app pins (2.3.x, lockfile 2.3.2). The digest is the multi-arch
+# The tag is versioned, never `latest`, and must match `OPENCODE_CLIENT_RANGE`
+# in `packages/opencode/src/version.ts` (the Code surface's upstream pin,
+# 2.3.x). The digest is the multi-arch
 # **index** digest, resolved with
 # `docker buildx imagetools inspect ghcr.io/anomalyco/opencode:2.3.2`, so the
 # tag is readable and the bytes are fixed for both release architectures. A

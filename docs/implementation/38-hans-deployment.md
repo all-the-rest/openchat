@@ -816,22 +816,30 @@ backend cleanup.
 
 ## Rollback
 
-Hans state is fresh-start data; rolling back never needs a data migration:
+Hans state is fresh-start data; rolling back never needs a data migration.
+
+On the deploy host the stack is a `releases/` tree with `current` and
+`previous` symlinks, so roll back by release directory rather than by git:
 
 ```sh
-export HANS_ADMIN_PASSWORD=$(openssl rand -hex 16)  # throwaway only, see step 3
-docker compose --profile hans -f compose.yaml -f compose.hans.yaml down
-# previous release, unchanged (check out the release you roll back to first:
-# this tree no longer contains the OpenCode live adapter):
-git checkout <previous-release>
-docker compose --profile opencode -f compose.yaml up -d
+ssh root@<host>
+cd /opt/stacks/openchat
+readlink current; readlink previous   # what runs now, what ran before
+tag=$(cat previous/tag)
+version=$(cat "src/$tag/VERSION")
+env OPENCHAT_TAG="$tag" COMPOSE_PROFILES=hans \
+  bash "src/$tag/deploy/swap.sh" --stack-dir /opt/stacks/openchat \
+  --release "$(readlink previous)" --expect-version "$version"
 ```
 
-- Stop the Hans stack (profile + overlay files) and start the previous
-  release the normal way. The `hans-data` volume is left untouched — delete
-  it only when you are sure the Hans deployment is abandoned. The current
-  tree's `compose.yaml` runs the BFF in Hans mode, so a rollback needs the
-  previous release's checkout, not just a different profile.
+`swap.sh` validates the candidate, repoints `current`, recreates the stack and
+restores the previous link if the probe fails. To return to a pre-Hans release,
+use that release directory with `COMPOSE_PROFILES=opencode` instead: it carries
+its own compose files and BFF mode. On a developer machine (a git worktree with
+no `releases/` tree), check out the release and run compose from there.
+
+- The `hans-data` volume is left untouched by a rollback — delete it only when
+  you are sure the Hans deployment is abandoned.
 - The BFF's `artifacts`, `workspace` and `chat-files` disks are shared with
   the previous stack and were never written by Hans itself; only the
   sandboxed agent's own per-user workspace file writes could have added
