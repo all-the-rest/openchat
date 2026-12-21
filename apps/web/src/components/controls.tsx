@@ -50,22 +50,30 @@ export function SidebarToggle({
   onOpen,
   className = "",
   ref,
+  label,
+  testId = "sidebar-toggle",
+  controls = "app-sidebar",
 }: {
   open: boolean
   onOpen: () => void
   className?: string
   ref?: Ref<HTMLButtonElement>
+  /** Accessible name; defaults to the drawer's "Open chat list". */
+  label?: string
+  testId?: string
+  /** `null` while the controlled region is unmounted. */
+  controls?: string | null
 }) {
   const t = useT()
   return (
     <button
       type="button"
       ref={ref}
-      data-testid="sidebar-toggle"
+      data-testid={testId}
       onClick={onOpen}
-      aria-label={t("nav.openSidebar")}
+      aria-label={label ?? t("nav.openSidebar")}
       aria-expanded={open}
-      aria-controls="app-sidebar"
+      aria-controls={controls ?? undefined}
       className={`btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${className}`.trim()}
     >
       <MenuIcon className="size-5" />

@@ -1513,6 +1513,11 @@ msgid "render.errorCode"
 msgstr "Code: {code}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/shell.ts
+msgid "nav.collapseSidebar"
+msgstr "Collapse sidebar"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/palette.ts
 msgid "palette.label"
 msgstr "Command palette"
@@ -2906,6 +2911,11 @@ msgstr "Exact resource or pattern, for example a path glob. Empty means any reso
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.exitPresent"
 msgstr "Exit present"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shell.ts
+msgid "nav.expandSidebar"
+msgstr "Expand sidebar"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts

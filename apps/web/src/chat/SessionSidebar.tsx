@@ -149,9 +149,6 @@ export function SessionSidebar({
     >
       <div className="flex items-center gap-2 px-3 pb-2 pt-3">
         <span className="min-w-0 flex-1 truncate text-sm font-semibold">{t("app.name")}</span>
-        <span className="text-xs text-muted" data-testid="sidebar-identity">
-          {auth.displayName ?? auth.user}
-        </span>
       </div>
 
       <div className="px-3">
@@ -374,13 +371,25 @@ export function SessionSidebar({
         </div>
       </nav>
 
-      <div className="sticky bottom-0 mt-auto flex items-center gap-2 border-t border-subtle bg-sidebar p-3">
-        <LocaleSelect />
-        <ThemeToggle />
-        <span className="flex-1" />
-        <button type="button" onClick={() => void signOut()} className="btn btn-ghost btn-sm pointer-coarse:min-h-11">
-          {t("auth.signOut")}
-        </button>
+      <div
+        data-testid="sidebar-footer"
+        className="sticky bottom-0 mt-auto border-t border-subtle bg-sidebar p-3"
+      >
+        <p className="truncate pb-2 text-xs text-muted" data-testid="sidebar-identity">
+          {auth.displayName ?? auth.user}
+        </p>
+        <div className="flex items-center gap-2">
+          <LocaleSelect />
+          <ThemeToggle />
+          <span className="flex-1" />
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            className="btn btn-ghost btn-sm pointer-coarse:min-h-11"
+          >
+            {t("auth.signOut")}
+          </button>
+        </div>
       </div>
     </aside>
   )

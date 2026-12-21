@@ -18,6 +18,8 @@ export const shell = {
   "nav.skipToContent": msg({ id: "nav.skipToContent", message: "Skip to content" }),
   "nav.openSidebar": msg({ id: "nav.openSidebar", message: "Open chat list" }),
   "nav.closeSidebar": msg({ id: "nav.closeSidebar", message: "Close chat list" }),
+  "nav.collapseSidebar": msg({ id: "nav.collapseSidebar", message: "Collapse sidebar" }),
+  "nav.expandSidebar": msg({ id: "nav.expandSidebar", message: "Expand sidebar" }),
   "nav.chats": msg({ id: "nav.chats", message: "Chats" }),
   "nav.sessionsLabel": msg({ id: "nav.sessionsLabel", message: "Chat sessions" }),
   "nav.newChat": msg({ id: "nav.newChat", message: "New chat" }),
