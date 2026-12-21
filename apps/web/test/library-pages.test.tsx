@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ImagesPage } from "../src/artifacts/ImagesPage"
 import { LibraryPage } from "../src/artifacts/LibraryPage"
-import { SurfaceProvider } from "../src/code/SurfaceProvider"
+import { SurfaceProvider } from "../src/surface/SurfaceProvider"
 import {
   IMAGES_FOCUS_KEY,
   IMAGES_SCROLL_KEY,
@@ -109,7 +109,6 @@ function infoDefaults() {
     agents: [],
     scenario: "default",
     dictation: { enabled: true, maxSeconds: 60, maxBytes: 1024 },
-    code: { configured: false, expectedVersion: "2" },
     apps: { available: false },
     // The fixture URLs are minted on this origin; the provider pins the
     // seats to it (F1: a missing pin now fails closed everywhere).

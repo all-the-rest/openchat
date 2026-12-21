@@ -36,9 +36,6 @@ export const shell = {
   "menu.trigger": msg({ id: "menu.trigger", message: "Open menu" }),
   "menu.label": msg({ id: "menu.label", message: "App menu" }),
 
-  "surface.label": msg({ id: "surface.label", message: "Surface" }),
-  "surface.chat": msg({ id: "surface.chat", message: "Chat" }),
-  "surface.code": msg({ id: "surface.code", message: "Code" }),
 
   "notFound.title": msg({ id: "notFound.title", message: "Page not found" }),
   "notFound.description": msg({

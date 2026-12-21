@@ -9,9 +9,8 @@
 # ${PROJECT}_accounts Docker volume). Inside: manifest.txt and checksums.sha256;
 # beside it: <name>.sha256 and <name>.manifest.txt.
 #
-# The predecessor OpenCode config/state sources (opencode-config/, opencode-data)
-# are gone from the active backup; they stay on the host only through the
-# rollback window and are restored by the predecessor's own tooling.
+# The legacy OpenCode config/state sources (opencode-config/, opencode-data)
+# are not part of this backup: the Hans stack does not use them.
 #
 # Safety: a missing, unreadable or symlinked source stops the run before
 # anything is written; inner symlinks are archived as links; retention touches

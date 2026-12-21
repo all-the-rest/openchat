@@ -36,29 +36,6 @@ export const waitForAppsInventory = async (page: Page) => {
 }
 
 /**
- * The Code capture frames the stub host. Below the `lg` breakpoint the app
- * deliberately renders the desktop-orientation notice instead of a frame, so
- * the terminal state is either the stub marker inside the frame or that notice.
- * Polled by count rather than `locator.or()`: a `frameLocator` operand is not
- * resolved once the frame does not exist, and the narrow layout never has one.
- */
-export const waitForCodeStub = async (page: Page) => {
-  const marker = page.frameLocator('[data-testid="code-frame"]').getByTestId("code-stub")
-  const narrowNotice = page.getByTestId("code-new-tab-fallback")
-  await expect
-    .poll(
-      async () => {
-        if ((await narrowNotice.count()) > 0) {
-          return (await narrowNotice.first().isVisible()) ? "ready" : "waiting"
-        }
-        return (await marker.count()) > 0 ? "ready" : "waiting"
-      },
-      { timeout: 30_000 },
-    )
-    .toBe("ready")
-}
-
-/**
  * The app bar's overflow menu is open. The panel is the marker of the state:
  * before the click it is absent, and a closed or unmounted menu fails loudly
  * instead of capturing the plain bar.

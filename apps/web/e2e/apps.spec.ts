@@ -31,7 +31,7 @@ import {
  * connect/disconnect at 10 per address per minute, and without it the parallel
  * workers would share one loopback budget — the same isolation two separate
  * users get in production. The E2E BFF runs with `TRUST_PROXY=1` for this
- * reason only (see `e2e/code.spec.ts`).
+ * reason only.
  */
 
 test.describe.serial("the fake inventory and its actions", () => {

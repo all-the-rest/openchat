@@ -7,7 +7,7 @@ import { describe, expect, it } from "vitest"
  *
  * These tests read the compose file and the Dockerfiles as text. They cannot
  * prove that an image builds or that a container starts; they pin the security
- * shape that a later edit could silently remove (a published OpenCode port, a
+ * shape that a later edit could silently remove (a published backend port, a
  * writable artifact mount, a privileged container, a secret in the file).
  */
 
@@ -69,11 +69,7 @@ describe("compose stack boundaries", () => {
     expect([...SERVICES.keys()].sort()).toEqual([
       "artifact-host",
       "bff",
-      "code-host",
-      "dind",
       "documents",
-      "opencode",
-      "toolbox",
     ])
   })
 
@@ -95,24 +91,13 @@ describe("compose stack boundaries", () => {
   })
 
   it("defaults TRUST_PROXY off because the BFF is published on loopback", () => {
-    for (const name of ["bff", "code-host"]) {
+    for (const name of ["bff"]) {
       expect(service(name), `${name} must not trust forwarding headers by default`).toMatch(
         /^ {6}TRUST_PROXY: \$\{TRUST_PROXY:-0\}$/m,
       )
     }
     expect(ENV_TEMPLATE).toMatch(/^TRUST_PROXY=0$/m)
     expect(ENV_TEMPLATE).not.toMatch(/^TRUST_PROXY=1$/m)
-  })
-
-  it("keeps OpenCode and the Code host unpublished", () => {
-    expect(service("opencode")).not.toMatch(/^ {4}ports:/m)
-    expect(service("code-host")).not.toMatch(/^ {4}ports:/m)
-    for (const [name, block] of SERVICES) {
-      for (const port of publishedPorts(block)) {
-        expect(port, `${name} must not publish the OpenCode port`).not.toMatch(/:4096$/)
-        expect(port, `${name} must not publish the Code host port`).not.toMatch(/:8090$/)
-      }
-    }
   })
 
   it("mounts the artifact volume read-only in the host and read-write only in the BFF", () => {
@@ -158,7 +143,7 @@ describe("compose stack boundaries", () => {
   })
 
   it("runs the application containers read-only with a writable tmpfs", () => {
-    for (const name of ["bff", "code-host", "artifact-host"]) {
+    for (const name of ["bff", "artifact-host", "documents"]) {
       expect(service(name), `${name} must be read_only`).toMatch(/^ {4}read_only: true$/m)
       expect(service(name), `${name} needs a tmpfs`).toMatch(/^ {6}- \/tmp:/m)
     }
@@ -182,28 +167,22 @@ describe("compose stack boundaries", () => {
     }
   })
 
-  it("puts the optional services behind profiles", () => {
-    for (const name of ["opencode", "toolbox", "dind"]) {
-      expect(service(name), `${name} needs a profile`).toMatch(/^ {4}profiles:$/m)
-    }
-    for (const name of ["bff", "code-host", "artifact-host"]) {
-      expect(service(name), `${name} must start by default`).not.toMatch(/^ {4}profiles:$/m)
+  it("starts every service by default", () => {
+    for (const [name, block] of SERVICES) {
+      expect(block, `${name} must start by default`).not.toMatch(/^ {4}profiles:$/m)
     }
   })
 
-  it("isolates the artifact origin from OpenCode and the internet", () => {
+  it("isolates the artifact origin from the backend and the internet", () => {
     const artifacts = service("artifact-host")
     expect(artifacts).not.toMatch(/^\s*- backend$/m)
     expect(artifacts).toMatch(/^\s*- artifacts$/m)
     expect(COMPOSE).toMatch(/^ {2}artifacts:\n {4}internal: true$/m)
-    expect(service("dind")).not.toMatch(/^\s*- edge$/m)
   })
 
   it("keeps every required secret an interpolation, not a value", () => {
     const secretKeys = [
       "SESSION_SECRET",
-      "OPENCODE_PASSWORD",
-      "CODE_TICKET_SECRET",
       "ARTIFACT_SIGNING_KEY",
       "ARTIFACT_INTERNAL_TOKEN",
       "MEMORY_INTERNAL_TOKEN",
@@ -236,7 +215,7 @@ describe("compose stack boundaries", () => {
   })
 
   it("keeps the env template secret-free", () => {
-    for (const key of ["OPENCHAT_PASSWORD", "OPENCHAT_PASSWORD_HASH", "SESSION_SECRET", "OPENCODE_PASSWORD", "CODE_TICKET_SECRET", "ARTIFACT_SIGNING_KEY", "ARTIFACT_INTERNAL_TOKEN", "MEMORY_INTERNAL_TOKEN", "DOCUMENTS_TOKEN", "DOCUMENTS_INTERNAL_TOKEN", "DOCUMENTS_MCP_TOKEN", "STT_API_KEY"]) {
+    for (const key of ["OPENCHAT_PASSWORD", "OPENCHAT_PASSWORD_HASH", "SESSION_SECRET", "ARTIFACT_SIGNING_KEY", "ARTIFACT_INTERNAL_TOKEN", "MEMORY_INTERNAL_TOKEN", "DOCUMENTS_TOKEN", "DOCUMENTS_INTERNAL_TOKEN", "DOCUMENTS_MCP_TOKEN", "STT_API_KEY"]) {
       expect(ENV_TEMPLATE, `${key} must stay empty in the template`).toMatch(
         new RegExp(`^${key}=$`, "m"),
       )
@@ -322,8 +301,8 @@ describe("remote overlay storage", () => {
 
   it("caps the Hans state with its own disk image", () => {
     // hans.json/hans.db/sandboxes live on the capped hans-data disk, which is
-    // why backup.sh treats it as .env-grade. No dind/opencode-data disk on the
-    // first Hans deploy path.
+    // why backup.sh treats it as .env-grade. No legacy dind/opencode-data disk
+    // on the Hans deploy path.
     expect(remote("hans")).toMatch(
       /^\s*- \/opt\/stacks\/openchat\/disks\/hans-data:\/data$/m,
     )
@@ -335,45 +314,36 @@ describe("remote overlay storage", () => {
     expect(REMOTE_COMPOSE).not.toMatch(/^\s*- \/opt\/stacks\/openchat\/disks\/opencode-data:/m)
   })
 
-  it("gives the artifact token to the BFF and the tool's host, and to nothing else", () => {
+  it("gives the artifact token to the BFF only", () => {
     const tokenHolders = [...SERVICES]
       .filter(([, block]) => block.includes("ARTIFACT_INTERNAL_TOKEN"))
       .map(([name]) => name)
       .sort()
-    expect(tokenHolders).toEqual(["bff", "opencode"])
+    expect(tokenHolders).toEqual(["bff"])
 
-    expect(service("opencode")).toContain("OPENCHAT_BFF_URL: ${OPENCHAT_BFF_URL:-http://bff:8787}")
-    expect(service("opencode")).toContain("ARTIFACT_INTERNAL_TOKEN: ${ARTIFACT_INTERNAL_TOKEN:?")
     expect(service("bff")).toContain("ARTIFACT_INTERNAL_TOKEN: ${ARTIFACT_INTERNAL_TOKEN:?")
     // Distinct secrets: the signing key signs URLs, the token authorizes writes.
     expect(ENV_TEMPLATE).toMatch(/^ARTIFACT_SIGNING_KEY=$/m)
     expect(ENV_TEMPLATE).toMatch(/^ARTIFACT_INTERNAL_TOKEN=$/m)
   })
 
-  it("gives the memory token to the BFF and the tool's host, and to nothing else", () => {
+  it("gives the memory token to the BFF only", () => {
     // The memory MCP tool is a thin client: the token authorizes POST
     // /internal/memory and never appears in the public allowlist.
     const holders = [...SERVICES]
       .filter(([, block]) => block.includes("MEMORY_INTERNAL_TOKEN"))
       .map(([name]) => name)
       .sort()
-    expect(holders).toEqual(["bff", "opencode"])
+    expect(holders).toEqual(["bff"])
     expect(service("bff")).toContain("MEMORY_INTERNAL_TOKEN: ${MEMORY_INTERNAL_TOKEN:?")
-    expect(service("opencode")).toContain("MEMORY_INTERNAL_TOKEN: ${MEMORY_INTERNAL_TOKEN:?")
   })
 })
 
 describe("compose interpolation of required values", () => {
-  it("refuses to start without the three shared secrets", () => {
-    for (const key of ["SESSION_SECRET", "OPENCODE_PASSWORD", "ARTIFACT_SIGNING_KEY", "CODE_TICKET_SECRET", "MEMORY_INTERNAL_TOKEN"]) {
+  it("refuses to start without the shared secrets", () => {
+    for (const key of ["SESSION_SECRET", "ARTIFACT_SIGNING_KEY", "MEMORY_INTERNAL_TOKEN"]) {
       expect(COMPOSE).toContain(`\${${key}:?`)
     }
-  })
-
-  it("keeps the OpenCode credential on the Code host, never the BFF", () => {
-    expect(service("bff")).toContain("BACKEND_MODE: hans")
-    expect(service("bff")).not.toContain("OPENCODE_PASSWORD")
-    expect(service("code-host")).toContain("OPENCODE_PASSWORD: ${OPENCODE_PASSWORD:?")
   })
 })
 

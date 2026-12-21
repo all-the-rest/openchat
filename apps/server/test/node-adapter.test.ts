@@ -228,23 +228,17 @@ describe("node adapter pre-buffering gate", () => {
 })
 
 describe("node adapter static CSP", () => {
-  it("keeps a disabled Code surface out of frame-src even when a host is set", async () => {
+  it("serves a static CSP with no external frame origin", async () => {
     const dist = await mkdtemp(join(tmpdir(), "openchat-adapter-dist-"))
     dirs.push(dist)
     await writeFile(join(dist, "index.html"), "<!doctype html><div id=root></div>")
-    const env = { WEB_DIST_DIR: dist, CODE_HOST_ORIGIN: "https://code.example.test" }
 
-    const off = makeHarness({ env: { ...env, CODE_SURFACE_ENABLED: "false" } })
-    const offResponse = await run(off, new FakeRequest({ method: "GET", url: "/" }))
-    expect(offResponse.headerMap.get("content-security-policy")).not.toContain(
-      "https://code.example.test",
-    )
-
-    const on = makeHarness({ env })
-    const onResponse = await run(on, new FakeRequest({ method: "GET", url: "/" }))
-    expect(onResponse.headerMap.get("content-security-policy")).toContain(
-      "frame-src 'self' https://code.example.test",
-    )
+    const harness = makeHarness({ env: { WEB_DIST_DIR: dist } })
+    const response = await run(harness, new FakeRequest({ method: "GET", url: "/" }))
+    const csp = response.headerMap.get("content-security-policy") ?? ""
+    expect(csp).toContain("frame-src 'self'")
+    expect(csp).toContain("object-src 'none'")
+    expect(csp).not.toMatch(/frame-src [^;]*https?:/)
   })
 })
 

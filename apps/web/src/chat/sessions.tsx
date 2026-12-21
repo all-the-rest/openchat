@@ -10,7 +10,7 @@ import {
   type ReactNode,
 } from "react"
 import { api } from "../api/client"
-import { useSurfaceOrNull } from "../code/SurfaceProvider"
+import { useSurfaceOrNull } from "../surface/SurfaceProvider"
 import { useCompletionOrNull } from "./completion"
 
 export interface SessionsValue {
@@ -80,17 +80,6 @@ export function SessionsProvider({ children }: { children: ReactNode }) {
     previousReachable.current = hostReachable
     if (previous === false && hostReachable === true) void refresh()
   }, [hostReachable, refresh])
-
-  // A chat created inside the Code surface (or by the host) is only discovered
-  // by `GET /api/sessions`. One refresh per switch back to Chat keeps the
-  // sidebar current without polling; the initial page load already refreshed.
-  const activeSurface = surface?.surface ?? null
-  const previousSurface = useRef(activeSurface)
-  useEffect(() => {
-    const previous = previousSurface.current
-    previousSurface.current = activeSurface
-    if (previous === "code" && activeSurface === "chat") void refresh()
-  }, [activeSurface, refresh])
 
   const create = useCallback(async () => {
     // The browser default is the model of a new chat; a browser without a

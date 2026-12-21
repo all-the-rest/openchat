@@ -79,7 +79,6 @@ describe("app boundaries", () => {
   it("sees every app instead of passing on an empty scan", () => {
     expect(APP_LIST.map((app) => app.dir).sort()).toEqual([
       "artifact-host",
-      "code-host",
       "documents",
       "google-service",
       "server",

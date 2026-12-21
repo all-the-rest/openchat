@@ -1,11 +1,9 @@
 # 12 — Dependency updates: minor and patch automatic, major pinned
 
-> **Partially superseded (#67).** The `@opencode/client` dependency was removed
-> with the OpenCode live adapter; the BFF talks to Hans. The compatibility
-> range (`OPENCODE_CLIENT_RANGE` in `packages/opencode/src/version.ts`) now
-> describes only the upstream major of the optional Code surface, so the
-> client-specific update steps below are historical. The general pnpm and
-> GitHub Actions policy still applies.
+> **Partially superseded (#67).** The `@opencode/client` dependency and the
+> client compatibility range were removed with the Code surface (2026-12-21);
+> the BFF talks to Hans. The client-specific update steps below are
+> historical. The general pnpm and GitHub Actions policy still applies.
 
 **Status:** 2026-11-18. Implements the update policy of issue #34, which
 resolves the update-policy item of #20.
@@ -17,10 +15,10 @@ and [`../architecture/03-auth-deployment.md`](../architecture/03-auth-deployment
 
 ## Why the split
 
-The BFF type-checks against `@opencode/client` and the Code surface probes the
-Code host's upstream version. A bugfix or minor release is expected to keep the
-response shapes compatible, and running it through the full CI proves that on
-every PR. A major release is allowed to change shapes, so it needs a deliberate
+The BFF used to type-check against `@opencode/client`, and the Code surface
+probed the Code host's upstream version (both removed 2026-12-21). A bugfix or
+minor release is expected to keep shapes compatible, so CI proves it on every
+PR. A major release is allowed to change shapes, so it needs a deliberate
 spike, a range bump and a release note instead of an unattended merge.
 
 The installed version never moves by "install time": the lockfile is the
@@ -152,12 +150,9 @@ A major (`2.x` → `3.x`) is a planned change, not a dependency PR.
 4. **Run the gates.** `pnpm run gates:fast` must be 4/4, plus the e2e suite,
    before the PR is ready.
 5. **Write the release note.** Name the old and new major, the spike's
-   findings, any adapter changes and the required Code-host version.
-6. **Deploy the BFF and the Code host together.** The Code host must run the
-   new major; a mixed deployment sets the major-skew warning.
+   findings and any adapter changes.
 
-`apps/code-host` and its image base are not auto-updated by `renovate.json`;
-the artifact host is deployed from a pinned image. Auto-adoption happens in the
+The artifact host is deployed from a pinned image. Auto-adoption happens in the
 repository, never as an unmanaged `latest` pull. Updating the OpenCode
 **service** on the host remains a deployment runbook item (issue #9), not part
 of this policy.

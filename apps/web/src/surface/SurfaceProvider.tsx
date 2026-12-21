@@ -3,28 +3,17 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useLayoutEffect,
   useMemo,
   useRef,
   useState,
   type ReactNode,
 } from "react"
-import { Navigate, useLocation, useNavigate } from "react-router-dom"
 import { api } from "../api/client"
-import {
-  readSurface,
-  surfaceForPath,
-  surfacePath,
-  writeSurface,
-  type Surface,
-} from "./surface"
 
 export interface SurfaceValue {
-  /** `null` until `/api/info` answered; false hides the switch entirely. */
-  configured: boolean | null
   /**
-   * `apps.available` from the same `/api/info` response; `null` until it
-   * answered. False hides the `/apps` entry and redirects the route home.
+   * `apps.available` from `/api/info`; `null` until it answered. False hides
+   * the `/apps` entry and redirects the route home.
    */
   appsAvailable: boolean | null
   /**
@@ -51,15 +40,6 @@ export interface SurfaceValue {
    * the app is up but the OpenCode host behind it did not answer.
    */
   hostReachable: boolean | null
-  /** The surface the current route belongs to. */
-  surface: Surface
-  /** The persisted choice, used only to restore `/` on a fresh load. */
-  stored: Surface
-  /** Persists a choice without navigating (sidebar links use this). */
-  setSurface(surface: Surface): void
-  /** Persists a choice and navigates to its surface. */
-  choose(surface: Surface): void
-  toggle(): void
   /** Re-reads `/api/info`; the host banner's retry action. */
   refresh(): Promise<void>
 }
@@ -84,24 +64,18 @@ function normalizeArtifactOrigin(origin: string | null | undefined): string | nu
 }
 
 /**
- * Reads the host state plus `code.configured`, `apps.available` and
- * `artifacts.available` from the single `/api/info` response and owns the
- * Chat | Code shortcut. A failed info call means "host unreachable": the switch
- * keeps whatever it last reported (a configured Code frame must survive the
- * failure), while the apps and artifacts entries stay hidden and their routes
- * redirect home. It also counts as an unreachable host, because the banner's
- * retry is the only useful action left.
+ * Reads the host state plus `apps.available`, `artifacts.available` and the
+ * artifact origin from the single `/api/info` response. A failed info call
+ * means "host unreachable": the apps and artifacts entries stay hidden and
+ * their routes redirect home. It also counts as an unreachable host, because
+ * the banner's retry is the only useful action left.
  */
 export function SurfaceProvider({ children }: { children: ReactNode }) {
-  const location = useLocation()
-  const navigate = useNavigate()
-  const [configured, setConfigured] = useState<boolean | null>(null)
   const [appsAvailable, setAppsAvailable] = useState<boolean | null>(null)
   const [artifactsAvailable, setArtifactsAvailable] = useState<boolean | null>(null)
   const [artifactOrigin, setArtifactOrigin] = useState<string | null>(null)
   const [modelsAvailable, setModelsAvailable] = useState<boolean | null>(null)
   const [hostReachable, setHostReachable] = useState<boolean | null>(null)
-  const [stored, setStored] = useState<Surface>(() => readSurface())
   // StrictMode runs the mount effect twice and retries can overlap; only the
   // newest answer may update the state.
   const request = useRef(0)
@@ -111,7 +85,6 @@ export function SurfaceProvider({ children }: { children: ReactNode }) {
     try {
       const info = await api.info()
       if (current !== request.current) return
-      setConfigured(info?.code?.configured === true)
       setAppsAvailable(info?.apps?.available === true)
       setArtifactsAvailable(info?.artifacts?.available === true)
       setArtifactOrigin(normalizeArtifactOrigin(info?.artifacts?.origin))
@@ -119,13 +92,6 @@ export function SurfaceProvider({ children }: { children: ReactNode }) {
       setHostReachable(info?.host?.reachable !== false)
     } catch {
       if (current !== request.current) return
-      // A failed read proves nothing about the deployment, so it must not hide
-      // a Code host that was already reported configured: unmounting the host
-      // would destroy the frame and any unsent prompt inside it. Only a
-      // successful answer that says `configured: false` may switch it off.
-      // The other flags have no mounted surface to protect and keep the
-      // existing "unreachable host" reading.
-      setConfigured((known) => known === true)
       setAppsAvailable(false)
       setArtifactsAvailable(false)
       setArtifactOrigin(null)
@@ -138,83 +104,16 @@ export function SurfaceProvider({ children }: { children: ReactNode }) {
     void refresh()
   }, [refresh])
 
-  const surface = surfaceForPath(location.pathname)
-  const previousPath = useRef(location.pathname)
-
-  // Navigating to a chat route (a session link, search, the switch) makes
-  // "chat" the remembered choice, so the next `/` does not bounce to Code.
-  // The initial path is skipped: `/` restores the stored surface via
-  // `SurfaceHome` instead of overwriting it.
-  useEffect(() => {
-    if (previousPath.current === location.pathname) return
-    previousPath.current = location.pathname
-    writeSurface(surface)
-    setStored(surface)
-  }, [location.pathname, surface])
-
-  const setSurface = useCallback((next: Surface) => {
-    writeSurface(next)
-    setStored(next)
-  }, [])
-
-  const choose = useCallback(
-    (next: Surface) => {
-      setSurface(next)
-      navigate(surfacePath(next))
-    },
-    [navigate, setSurface],
-  )
-
-  const toggle = useCallback(() => {
-    choose(surface === "code" ? "chat" : "code")
-  }, [choose, surface])
-
-  // Cmd/Ctrl+Shift+M toggles the mode ("M" for mode). Cmd+M minimizes the
-  // window and the Shift chord is free; Shift+O belongs to new chat (spec 09).
-  // Layout effect, not passive: the listener must be armed in the same commit
-  // that reveals the switch, or a chord pressed between commit and effect flush
-  // is lost under a loaded runner (the same race the palette's E2E hit).
-  useLayoutEffect(() => {
-    if (configured !== true) return
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (!(event.metaKey || event.ctrlKey) || !event.shiftKey || event.altKey) return
-      if (event.key.toLowerCase() !== "m") return
-      event.preventDefault()
-      toggle()
-    }
-    window.addEventListener("keydown", onKeyDown)
-    return () => window.removeEventListener("keydown", onKeyDown)
-  }, [configured, toggle])
-
   const value = useMemo<SurfaceValue>(
     () => ({
-      configured,
       appsAvailable,
       artifactsAvailable,
       artifactOrigin,
       modelsAvailable,
       hostReachable,
-      surface,
-      stored,
-      setSurface,
-      choose,
-      toggle,
       refresh,
     }),
-    [
-      configured,
-      appsAvailable,
-      artifactsAvailable,
-      artifactOrigin,
-      modelsAvailable,
-      hostReachable,
-      surface,
-      stored,
-      setSurface,
-      choose,
-      toggle,
-      refresh,
-    ],
+    [appsAvailable, artifactsAvailable, artifactOrigin, modelsAvailable, hostReachable, refresh],
   )
 
   return <SurfaceContext.Provider value={value}>{children}</SurfaceContext.Provider>
@@ -262,20 +161,4 @@ export function useArtifactOriginPinState(): { pin: string | null; settled: bool
   const surface = useSurfaceOrNull()
   if (!surface) return { pin: null, settled: true }
   return { pin: surface.artifactOrigin, settled: surface.artifactsAvailable !== null }
-}
-
-/**
- * `/` restores the last surface on a fresh app boot: after a reload of the app
- * root, a persisted `code` choice reopens Code. Client-side arrivals at `/`
- * (Back, a link) carry their own history key and stay in chat; every
- * navigation that means "chat" persists `chat` first anyway.
- */
-export function SurfaceHome({ children }: { children: ReactNode }) {
-  const location = useLocation()
-  const { configured, stored } = useSurface()
-  const boot = location.key === "default"
-  if (boot && configured === true && stored === "code") {
-    return <Navigate to="/code" replace />
-  }
-  return <>{children}</>
 }

@@ -153,7 +153,6 @@ describe("env bootstrap", { timeout: 60_000 }, () => {
     expect(text).toMatch(/^HANS_PASSWORD=.{16,}$/m)
     expect(text).toContain("HANS_USERNAME=hans")
     // No code origin on the Hans path, and no value leaves via stdout/stderr.
-    expect(text).not.toContain("CODE_HOST_ORIGIN=")
     expect(result.stdout).not.toContain("spVi86")
     expect(result.stderr).not.toContain("spVi86")
     expect(result.stdout).not.toContain("carried")

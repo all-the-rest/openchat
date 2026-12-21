@@ -35,8 +35,6 @@ import {
   createOwnedArtifactStore,
   createOwnedMemoryStore,
 } from "./owner-stores"
-import { registerCodeRoutes } from "./code"
-import type { CodeProbe } from "./code"
 import { registerSearchRoute } from "./search"
 import { registerShareRoutes } from "./share-routes"
 import { registerShareTargetRoutes } from "./share-target-routes"
@@ -91,11 +89,6 @@ export interface RouteDeps {
   sttTimeoutMs: number
   /** SSE keepalive interval; injectable so tests need not wait 15 s. */
   sseHeartbeatMs: number
-  /** Ticket mint throttle, per client address. */
-  codeTicketThrottle: FixedWindowThrottle
-  codeProbe?: CodeProbe
-  codeStatusCacheMs?: number
-  codeNow?: () => number
   /** Connect/disconnect throttle, per client address. */
   appsActionThrottle: FixedWindowThrottle
   /** Provider connect attempts, per client address. */
@@ -275,13 +268,6 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
   })
   registerPermissionRoutes(app, deps.backend)
   registerFormRoutes(app, deps.backend)
-  registerCodeRoutes(app, {
-    config: deps.config,
-    ticketThrottle: deps.codeTicketThrottle,
-    probe: deps.codeProbe,
-    statusCacheMs: deps.codeStatusCacheMs,
-    now: deps.codeNow,
-  })
   registerAppsRoutes(app, {
     backend: deps.backend,
     cache: appsCache,

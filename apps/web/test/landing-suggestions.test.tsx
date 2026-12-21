@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { CompletionProvider, useCompletion } from "../src/chat/completion"
 import { NEW_DRAFT_KEY, readDraft, writeDraft } from "../src/chat/drafts"
-import { SurfaceProvider } from "../src/code/SurfaceProvider"
+import { SurfaceProvider } from "../src/surface/SurfaceProvider"
 import { I18nProvider } from "../src/i18n/provider"
 import { reportNetworkFailure, reportNetworkSuccess } from "../src/pwa/offline"
 import { LandingPage } from "../src/pages/LandingPage"
@@ -26,7 +26,7 @@ const state = vi.hoisted(() => ({
     archived: false,
     paused: false,
   })),
-  info: vi.fn(async () => ({ code: { configured: true, expectedVersion: "2" } })),
+  info: vi.fn(async () => ({})),
 }))
 
 vi.mock("../src/api/client", () => ({

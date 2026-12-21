@@ -33,9 +33,6 @@ EXPECT_VERSION=""
 PROBE_URL=""
 TIMEOUT=30
 DRY_RUN=0
-# Runs before anything moves: refuses to start a candidate whose overlay binds
-# the OpenCode state disk while the named volume still holds the state.
-PREFLIGHT="$SELF_DIR/remote/opencode-data-preflight.sh"
 
 usage() {
   cat <<'EOF'
@@ -174,33 +171,6 @@ compose_from() {
     "$@"
 }
 
-# Issue #43: the overlay binds `disks/opencode-data` over OpenCode's state. If
-# the named volume still holds that state and the disk carries no migration stamp,
-# the first start writes into the empty disk and the migration can no longer adopt
-# it. The helper only reads and refuses with the exact migration command; an
-# empty or missing volume and a stamped disk pass. It also covers a manual swap.
-preflight_state_disk() {
-  local args=(--stack-dir "$STACK_DIR" --release "$RELEASE_DIR" --project "$PROJECT")
-  [ -f "$PREFLIGHT" ] || die "missing $PREFLIGHT (run swap.sh from the release source tree)"
-  if [ "$DRY_RUN" -eq 1 ]; then
-    args+=(--dry-run)
-  fi
-  bash "$PREFLIGHT" "${args[@]}" ||
-    die "refusing to swap: the OpenCode state disk is not migrated yet"
-}
-
-# Issue #43, M3: after the migration the disk is live and the named volume holds
-# only the pre-migration snapshot. A release that still binds the volume (the
-# usual rollback shape) starts on that stale copy. Warn loudly, never refuse.
-note_pre_migration_target() {
-  local target=$1 compose="$STACK_DIR/$1/compose.yaml"
-  [ -e "$STACK_DIR/disks/opencode-data/.openchat-migrated" ] || return 0
-  [ -f "$compose" ] || return 0
-  grep -q 'disks/opencode-data' "$compose" && return 0
-  printf '%s: WARNING: %s does not bind disks/opencode-data while the state disk is migrated. It reads the named volume, which holds the pre-migration snapshot: session data written after the migration is NOT in that copy. The swap continues\n' \
-    "$PROG" "$target" >&2
-}
-
 # Fills PROBE_CODE and PROBE_BODY_FILE from one HTTP GET. No secret is involved:
 # both probes are unauthenticated (liveness) or session-gated but answered by the
 # stack itself, and swap.sh never logs a body.
@@ -288,7 +258,6 @@ check_release() {
 # the explicit error path so a failed rollback still exits non-zero.
 rollback() {
   local target=$1
-  note_pre_migration_target "$target"
   printf '%s: validation failed, rolling back to %s\n' "$PROG" "$target" >&2
   ln -sfn "$target" "$STACK_DIR/current"
   if ! compose_from "$target" up -d --no-build --wait --wait-timeout 120 --remove-orphans; then
@@ -340,11 +309,6 @@ main() {
   note "current:  ${current:-<none>}"
   note "previous: ${previous:-<none>}"
   note "probe:    $PROBE_URL"
-
-  preflight_state_disk
-  # Covers the documented fast-path rollback (`--release previous`), which is a
-  # normal swap, as well as a deploy that drops the disk bind by mistake.
-  note_pre_migration_target "$RELEASE_REL"
 
   if [ -n "$current" ] && [ "$current" = "$RELEASE_REL" ]; then
     note "current already points at $RELEASE_REL"

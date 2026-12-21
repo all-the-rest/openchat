@@ -25,7 +25,7 @@ function packageScript(app: string): string {
 
 describe.skipIf(process.platform === "win32")("image bundles", () => {
   it("defines a real require shim for bundled CJS dependencies in every image", () => {
-    for (const app of ["server", "artifact-host", "code-host"]) {
+    for (const app of ["server", "artifact-host"]) {
       const script = packageScript(app)
       expect(script, `${app} must bundle with esbuild`).toContain("--bundle")
       expect(script, `${app} needs the CJS require banner`).toContain(

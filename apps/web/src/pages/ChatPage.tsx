@@ -3,7 +3,6 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom"
 import { messageText, type Message } from "@openchat/contracts"
 import { api } from "../api/client"
 import { PausedBadge, useChatPause } from "../chat/useChatPause"
-import { useSurfaceOrNull } from "../code/SurfaceProvider"
 import { ChatComposerDock } from "../chat/ChatComposerDock"
 import { ChatHeaderActions } from "../chat/ChatHeaderActions"
 import { ChatMenuSlot } from "../chat/ChatMenuSlot"
@@ -74,7 +73,6 @@ export function ChatPage({ sessionID, sessionActions = "session", header }: Chat
   const navigate = useNavigate()
   const { sessions, refresh: refreshSessions, rename, remove, setFlags } = useSessions()
   const { applyPaused, pauseWithdrawn, pauseRetryAfter } = useChatPause(sessionId)
-  const surface = useSurfaceOrNull()
   const chat = useChatSession(sessionId, sessions.some((entry) => entry.id === sessionId && entry.paused))
   const subagents = useSubagentRuns(sessionId)
   const permission = usePermissions(sessionId)

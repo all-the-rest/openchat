@@ -31,15 +31,12 @@ export function SessionSidebar({
   onNavigate,
   appsAvailable = false,
   artifactsAvailable = false,
-  codeConfigured = false,
 }: {
   onNavigate?: () => void
   /** From `/api/info`; the entry stays hidden when the host has no app surface. */
   appsAvailable?: boolean
   /** From `/api/info`; hidden and inert when artifact storage is not configured. */
   artifactsAvailable?: boolean
-  /** From `/api/info`; worktrees need the host's Code surface. */
-  codeConfigured?: boolean
 }) {
   const t = useT()
   const auth = useAuth()
@@ -241,21 +238,19 @@ export function SessionSidebar({
               {t("nav.apps")}
             </NavLink>
           ) : null}
-          {codeConfigured ? (
-            <NavLink
-              to="/worktrees"
-              data-testid="nav-worktrees"
-              onClick={() => onNavigate?.()}
-              className={({ isActive }) =>
-                `flex items-center gap-2 rounded-row px-2 py-1.5 text-sm pointer-coarse:min-h-11 ${
-                  isActive ? "bg-selected text-base-content" : "text-secondary hover:bg-hover"
-                }`
-              }
-            >
-              <WorktreeIcon className="size-4" />
-              {t("nav.worktrees")}
-            </NavLink>
-          ) : null}
+          <NavLink
+            to="/worktrees"
+            data-testid="nav-worktrees"
+            onClick={() => onNavigate?.()}
+            className={({ isActive }) =>
+              `flex items-center gap-2 rounded-row px-2 py-1.5 text-sm pointer-coarse:min-h-11 ${
+                isActive ? "bg-selected text-base-content" : "text-secondary hover:bg-hover"
+              }`
+            }
+          >
+            <WorktreeIcon className="size-4" />
+            {t("nav.worktrees")}
+          </NavLink>
           {artifactsAvailable ? (
             <NavLink
               to="/library"

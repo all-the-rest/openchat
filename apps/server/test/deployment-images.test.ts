@@ -5,13 +5,11 @@ import { describe, expect, it } from "vitest"
 const ROOT = resolve(import.meta.dirname, "..", "..", "..")
 const IMAGES = {
   bff: readFileSync(join(ROOT, "deploy/Dockerfile.bff"), "utf8"),
-  codeHost: readFileSync(join(ROOT, "deploy/Dockerfile.code-host"), "utf8"),
   artifactHost: readFileSync(join(ROOT, "deploy/Dockerfile.artifact-host"), "utf8"),
-  tools: readFileSync(join(ROOT, "deploy/code-host/tools.Dockerfile"), "utf8"),
 }
 
 describe("image invariants", () => {
-  const APP_IMAGES = { bff: IMAGES.bff, codeHost: IMAGES.codeHost, artifactHost: IMAGES.artifactHost }
+  const APP_IMAGES = { bff: IMAGES.bff, artifactHost: IMAGES.artifactHost }
 
   for (const [name, text] of Object.entries(APP_IMAGES)) {
     describe(name, () => {
@@ -49,7 +47,6 @@ describe("image invariants", () => {
 
   it("builds only the workspace subset each image needs", () => {
     expect(IMAGES.bff).toContain("--filter @openchat/server... --filter @openchat/web...")
-    expect(IMAGES.codeHost).toContain("--filter @openchat/code-host...")
     expect(IMAGES.artifactHost).toContain("--filter @openchat/artifact-host...")
   })
 
@@ -88,28 +85,6 @@ describe("image invariants", () => {
     expect(runtime).toMatch(/chmod 700 \/accounts/)
     expect(runtime.indexOf("chown -R node:node")).toBeLessThan(runtime.indexOf("USER node"))
     expect(runtime.indexOf("chmod 700 /accounts")).toBeLessThan(runtime.indexOf("USER node"))
-  })
-
-  it("gives the tool runtime a shell toolchain and a non-privileged docker CLI", () => {
-    expect(IMAGES.tools).toMatch(/^ARG NODE_IMAGE=node:24-bookworm-slim@sha256:[0-9a-f]{64}$/m)
-    expect(IMAGES.tools).toMatch(/\bgit\b/)
-    expect(IMAGES.tools).toMatch(/\bgh\b/)
-    expect(IMAGES.tools).toMatch(/\bripgrep\b/)
-    expect(IMAGES.tools).toMatch(/pnpm@11/)
-    expect(IMAGES.tools).toContain("docker-${DOCKER_CLI_VERSION}.tgz")
-    expect(IMAGES.tools).not.toMatch(/apt-get install[^\n]*\bdocker\.io\b/)
-    expect(IMAGES.tools).toMatch(/^USER node$/m)
-    expect(IMAGES.tools).toMatch(/^HEALTHCHECK /m)
-    expect(IMAGES.tools).not.toMatch(/^\s*privileged:/m)
-    expect(IMAGES.tools).not.toMatch(/--privileged/)
-  })
-
-  it("verifies the docker CLI tarball against the release checksum before unpacking", () => {
-    expect(IMAGES.tools).toContain("${tarball}.sha256")
-    expect(IMAGES.tools).toContain('sha256sum -c "${tarball}.sha256"')
-    expect(IMAGES.tools.indexOf("sha256sum -c")).toBeLessThan(
-      IMAGES.tools.indexOf("tar -xz"),
-    )
   })
 
   it("never copies a .env or a secret into an image", () => {

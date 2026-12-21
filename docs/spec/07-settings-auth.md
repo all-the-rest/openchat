@@ -85,7 +85,7 @@ the feature it configures, from M3 onward.
 - Show the effective permission rules (read-only). No composed
   "effective" read exists: custom rules, the approvals queue and
   per-server tool policies stay their own linked surfaces.
-- Advanced agent configuration stays in OpenCode files.
+- Advanced agent configuration stays in the backend's config (`hans.json`).
 
 ### Connectors
 
@@ -93,8 +93,8 @@ the feature it configures, from M3 onward.
   `disabled`) as a read-only summary.
 - Show tools per server, and connect/disconnect, on the `/apps` surface —
   the connectors sub-view links there instead of duplicating those actions.
-- OAuth and server configuration stay in OpenCode; the Code surface entry
-  appears only when a Code host is configured.
+- OAuth and server configuration stay in the backend; there is no Code
+  surface entry (removed 2026-12-21).
 
 ### Plugins and MCP management (proposed parity, OBS-056; #71)
 
@@ -240,8 +240,8 @@ signal). No dead buttons are rendered for either. See
 - Event stream status and the last error.
 - Effective configuration path (only where the API reports one; none does
   in v1).
-- The Code surface link when a Code host is configured; otherwise a text
-  instruction to configure OpenCode on the host.
+- A text instruction to configure the backend on the host (the Code surface
+  link is gone).
 
 ### Explicitly not in scope
 
@@ -292,13 +292,13 @@ With `ADMIN_PROXY=off` the settings page shows the configuration path and says
 
 **Adjudication (#78, 2026-12-16):** `ADMIN_PROXY` was never implemented and
 has no Hans-era equivalent — no flag, route, or adapter surface exists.
-ADR-0005 subsumed it with the Code surface, so the flow above is historical:
-the shipped equivalent is the `/code` link, shown only when `/api/info`
-reports a configured Code host. See `docs/implementation/42-settings-subviews.md`.
+ADR-0005 subsumed it with the Code surface, which was itself removed on
+2026-12-21, so the flow above is historical. See
+`docs/implementation/42-settings-subviews.md`.
 
-Never publish the OpenCode port or a separate `opencode.` subdomain. A public
-OpenCode host would expose a shell-capable backend and break NFR-02. This
-avoids reimplementing provider management while keeping one source of truth.
+Never publish the backend port or a separate backend subdomain. A public host
+would expose a shell-capable backend and break NFR-02. This avoids
+reimplementing provider management while keeping one source of truth.
 
 ## M7 deployment (not implemented)
 

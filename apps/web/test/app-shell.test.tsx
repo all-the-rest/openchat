@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { SurfaceProvider, useSurface } from "../src/code/SurfaceProvider"
+import { SurfaceProvider, useSurface } from "../src/surface/SurfaceProvider"
 import { AppShell } from "../src/components/AppShell"
 import { I18nProvider } from "../src/i18n/provider"
 import { MotionProvider } from "../src/theme/motion"
@@ -26,7 +26,7 @@ const sessionHarness = vi.hoisted(() => ({
 vi.mock("../src/api/client", () => ({ api: mocks }))
 
 beforeEach(() => {
-  mocks.info.mockResolvedValue({ code: { configured: true, expectedVersion: "2" } })
+  mocks.info.mockResolvedValue({})
   mocks.listCompanions.mockReset().mockResolvedValue([])
   sessionHarness.sessions = []
 })
@@ -75,12 +75,11 @@ afterEach(() => {
 
 /** Shows the info-driven state that decides whether the entry renders. */
 function AvailabilityProbe() {
-  const { appsAvailable, artifactsAvailable, configured } = useSurface()
+  const { appsAvailable, artifactsAvailable } = useSurface()
   return (
     <>
       <output data-testid="apps-availability">{String(appsAvailable)}</output>
       <output data-testid="artifacts-availability">{String(artifactsAvailable)}</output>
-      <output data-testid="code-availability">{String(configured)}</output>
     </>
   )
 }
@@ -224,7 +223,6 @@ describe("sidebar library entry", () => {
   it("links to /library when the host reports the artifact surface", async () => {
     stubViewport(true)
     mocks.info.mockResolvedValue({
-      code: { configured: true, expectedVersion: "2" },
       apps: { available: false },
       artifacts: { available: true },
     })
@@ -237,7 +235,6 @@ describe("sidebar library entry", () => {
   it("hides the entry when artifact storage is not configured", async () => {
     stubViewport(true)
     mocks.info.mockResolvedValue({
-      code: { configured: true, expectedVersion: "2" },
       apps: { available: false },
       artifacts: { available: false },
     })
@@ -255,7 +252,6 @@ describe("sidebar apps entry", () => {
   it("links to /apps when the host reports an app surface", async () => {
     stubViewport(true)
     mocks.info.mockResolvedValue({
-      code: { configured: true, expectedVersion: "2" },
       apps: { available: true },
     })
     renderShell()
@@ -267,7 +263,6 @@ describe("sidebar apps entry", () => {
   it("hides the entry when the host has no app surface", async () => {
     stubViewport(true)
     mocks.info.mockResolvedValue({
-      code: { configured: true, expectedVersion: "2" },
       apps: { available: false },
     })
     renderShell(<AvailabilityProbe />)
@@ -283,30 +278,12 @@ describe("sidebar apps entry", () => {
 })
 
 describe("sidebar worktrees entry", () => {
-  it("links to /worktrees on the desktop sidebar when Code is configured", async () => {
+  it("links to /worktrees on the desktop sidebar", async () => {
     stubViewport(true)
     renderShell()
 
     const nav = screen.getByRole("navigation", { name: "Main navigation" })
     expect(await within(nav).findByTestId("nav-worktrees")).toHaveAttribute("href", "/worktrees")
-  })
-
-  it("hides the entry when the Code surface is not configured", async () => {
-    stubViewport(true)
-    mocks.info.mockResolvedValue({
-      code: { configured: false, expectedVersion: "2" },
-      apps: { available: true },
-      artifacts: { available: true },
-    })
-    renderShell(<AvailabilityProbe />)
-
-    // Wait for the info-driven state itself; only a settled answer makes
-    // "the entry is still absent" meaningful.
-    await waitFor(() =>
-      expect(screen.getByTestId("code-availability")).toHaveTextContent("false"),
-    )
-    expect(screen.getByTestId("nav-search")).toBeInTheDocument()
-    expect(screen.queryByTestId("nav-worktrees")).toBeNull()
   })
 
   it("navigates to the worktree page from the sidebar", async () => {

@@ -12,10 +12,6 @@
 #   - Every secret comes from the host-only `.env` beside this file; compose
 #     interpolation fails loudly when one is missing. No value is committed.
 #
-# `docker compose --profile opencode up -d` starts a local OpenCode service.
-# Leave the profile off when OPENCODE_URL points at an existing service (a
-# remote host, a tunnel, or a service outside this stack).
-#
 # Runbook, cutover order and the limits compose cannot enforce:
 # docs/implementation/14-deployment.md.
 
@@ -111,9 +107,6 @@ services:
       DOCUMENTS_URL: ${DOCUMENTS_URL:-http://documents:8099}
       DOCUMENTS_TOKEN: ${DOCUMENTS_TOKEN:?set 32+ random characters in .env}
       DOCUMENTS_INTERNAL_TOKEN: ${DOCUMENTS_INTERNAL_TOKEN:?set 32+ random characters in .env}
-      CODE_HOST_ORIGIN: ${CODE_HOST_ORIGIN:-https://code.example.com}
-      CODE_TICKET_SECRET: ${CODE_TICKET_SECRET:?set 32+ random bytes in .env}
-      CODE_TICKET_TTL_SECONDS: ${CODE_TICKET_TTL_SECONDS:-60}
       STT_URL: ${STT_URL:-}
       STT_API_KEY: ${STT_API_KEY:-}
       DICTATION_MAX_SECONDS: ${DICTATION_MAX_SECONDS:-120}
@@ -144,7 +137,7 @@ services:
       # Read-write: the BFF is the only writer of artifact documents.
       - artifacts:/artifacts
       # BFF-only account store (#94): the admin digest and the migration
-      # marker. Never mounted into the agent, toolbox or Hans containers.
+      # marker. Never mounted into the agent or Hans containers.
       - accounts:/accounts
       # The workspace belongs to OpenCode; the BFF only reads it.
       - workspace:/workspace:ro
@@ -172,59 +165,6 @@ services:
       - edge
       - backend
       - artifacts
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
-
-  code-host:
-    build:
-      context: .
-      dockerfile: deploy/Dockerfile.code-host
-    image: openchat-code-host:${OPENCHAT_TAG:-local}
-    restart: unless-stopped
-    read_only: true
-    tmpfs:
-      - /tmp:size=32m,mode=1777
-    security_opt:
-      - no-new-privileges:true
-    mem_limit: 384m
-    mem_reservation: 128m
-    cpus: 1.0
-    pids_limit: 192
-    # No published port. The edge proxy reaches `code-host:8090` on the `edge`
-    # network; the browser only ever talks to https://code.example.com.
-    expose:
-      - "8090"
-    environment:
-      NODE_ENV: production
-      HOST: 0.0.0.0
-      PORT: "8090"
-      TRUST_PROXY: ${TRUST_PROXY:-0}
-      OPENCODE_URL: ${OPENCODE_URL:-http://opencode:4096}
-      OPENCODE_USERNAME: ${OPENCODE_USERNAME:-opencode}
-      OPENCODE_PASSWORD: ${OPENCODE_PASSWORD:?set the OpenCode Basic password in .env}
-      CODE_HOST_ORIGIN: ${CODE_HOST_ORIGIN:-https://code.example.com}
-      APP_ORIGIN: ${APP_ORIGIN:?set https://chat.example.com in .env}
-      CODE_TICKET_SECRET: ${CODE_TICKET_SECRET:?set 32+ random bytes in .env}
-      CODE_TICKET_TTL_SECONDS: ${CODE_TICKET_TTL_SECONDS:-60}
-      CODE_SESSION_TTL_SECONDS: ${CODE_SESSION_TTL_SECONDS:-43200}
-      COOKIE_SECURE: ${COOKIE_SECURE:-1}
-      ALLOW_INSECURE_COOKIE: ${ALLOW_INSECURE_COOKIE:-0}
-    healthcheck:
-      test:
-        - CMD
-        - node
-        - -e
-        - "fetch('http://127.0.0.1:8090/__sign-in').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
-      interval: 30s
-      timeout: 5s
-      start_period: 20s
-      retries: 3
-    networks:
-      - edge
-      - backend
     logging:
       driver: json-file
       options:
@@ -330,188 +270,25 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  # Optional local OpenCode service. Off by default: OPENCODE_URL usually points
-  # at an existing service (remote host or tunnel, docs/implementation/04).
-  # The default is the official versioned image. `opencode:latest` is the stale
-  # 1.x line — never use it — and the tag must match `OPENCODE_CLIENT_RANGE`
-  # (packages/opencode/src/version.ts), the Code surface's upstream pin. The
-  # remote overlay swaps in the derived image (`openchat-opencode`,
-  # deploy/Dockerfile.opencode) that also carries git, ripgrep, the Docker CLI
-  # and the artifact, python and memory MCP tools.
-  opencode:
-    profiles:
-      - opencode
-    image: ${OPENCODE_IMAGE:-ghcr.io/anomalyco/opencode:2.3.2}
-    restart: unless-stopped
-    mem_limit: 4g
-    mem_reservation: 1g
-    cpus: 2.0
-    pids_limit: 2048
-    security_opt:
-      - no-new-privileges:true
-    # The official image's entrypoint is `opencode`; the command is its argv.
-    command:
-      - serve
-      - --hostname
-      - 0.0.0.0
-      - --port
-      - "4096"
-    working_dir: /workspace
-    environment:
-      # Forwarded by the BFF and the Code host as Basic, but OpenCode 2.3.2
-      # ignores it: the upstream 2.x server has no HTTP auth. The API is
-      # protected by network isolation (`backend`, never published); the value
-      # stays so a future version that restores auth works unchanged (#38).
-      OPENCODE_PASSWORD: ${OPENCODE_PASSWORD:?set the OpenCode Basic password in .env}
-      # The artifact and memory MCP tools run inside this container and write
-      # through the BFF's `/internal/*` routes with their shared bearer tokens.
-      OPENCHAT_BFF_URL: ${OPENCHAT_BFF_URL:-http://bff:8787}
-      ARTIFACT_INTERNAL_TOKEN: ${ARTIFACT_INTERNAL_TOKEN:?set 32+ random characters in .env}
-      MEMORY_INTERNAL_TOKEN: ${MEMORY_INTERNAL_TOKEN:?set 32+ random characters in .env}
-    volumes:
-      # Small state (sessions, config; expect well under 1 GiB); the workspace is
-      # the large one and is mounted from the host's disk image in the remote
-      # overlay. The official image runs as root with `HOME=/root`.
-      - opencode-data:/root/.local/share/opencode
-      - opencode-config:/root/.config/opencode
-      - workspace:/workspace
-      # Same volume the BFF writes, at the same path, so an agent sees exactly
-      # the files an upload stored (issue #25).
-      - chat-files:/workspace/chats
-    # No `ports`: reachable only from the BFF and the Code host on `backend`.
-    healthcheck:
-      # Proves the binary is alive, not that the HTTP API answers. The API probe
-      # is `/api/info` through the BFF, which tolerates a dead host
-      # (docs/implementation/10-host-status.md).
-      test:
-        - CMD-SHELL
-        - "opencode --version >/dev/null 2>&1"
-      interval: 60s
-      timeout: 10s
-      start_period: 30s
-      retries: 3
-    networks:
-      - backend
-    logging:
-      driver: json-file
-      options:
-        max-size: "20m"
-        max-file: "3"
-
-  # Agent tool runtime (profile `tools`). Shares the workspace with OpenCode and
-  # talks to the rootless dind sidecar below. Not started by default: it is an
-  # operator tool for debugging and for workflows that need a shell with git,
-  # gh, ripgrep, node/pnpm and the Docker CLI.
-  toolbox:
-    profiles:
-      - tools
-    build:
-      context: .
-      dockerfile: deploy/code-host/tools.Dockerfile
-    image: openchat-tools:${OPENCHAT_TAG:-local}
-    restart: "no"
-    # tini is the image entrypoint; a second init would nest signal handling.
-    init: false
-    stdin_open: true
-    tty: true
-    security_opt:
-      - no-new-privileges:true
-    mem_limit: 2g
-    mem_reservation: 512m
-    cpus: 2.0
-    pids_limit: 512
-    environment:
-      DOCKER_HOST: ${TOOLBOX_DOCKER_HOST:-tcp://dind:2375}
-      HOME: /home/node
-    volumes:
-      - workspace:/workspace
-      # Same chat working files the BFF writes and the agent edits (issue #25).
-      - chat-files:/workspace/chats
-    healthcheck:
-      test:
-        - CMD
-        - git
-        - --version
-      interval: 60s
-      timeout: 5s
-      start_period: 10s
-      retries: 3
-    networks:
-      - backend
-      - dind
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
-
-  # Rootless Docker daemon for the tool runtime (profile `dind`). Never started
-  # with the application stack. The daemon runs as an unprivileged user inside
-  # its own container and listens on the private `dind` network only.
-  dind:
-    profiles:
-      - dind
-    image: ${DIND_IMAGE:-docker:27-dind-rootless@sha256:e2ac8e8f66ae21a060b0a8e3005c70f6ed9441aabf409434463d1f6eecd38026}
-    restart: unless-stopped
-    mem_limit: 4g
-    mem_reservation: 2g
-    cpus: 2.0
-    pids_limit: 1024
-    environment:
-      # No TLS: the listener is on an internal network with no edge member and
-      # no published port. Enabling TLS here would need a certificate volume for
-      # a client that is a single container on the same network.
-      DOCKER_TLS_CERTDIR: ""
-    command:
-      - "--host=tcp://0.0.0.0:2375"
-    security_opt:
-      # Rootless mode needs user namespaces; the default seccomp and AppArmor
-      # profiles block the mount and namespace syscalls it needs. This is the
-      # one container with a relaxed profile, and it is still not privileged.
-      - seccomp=unconfined
-      - apparmor=unconfined
-    tmpfs:
-      - /run/user/1000:size=32m,mode=0700
-    volumes:
-      - dind-storage:/home/rootless/.local/share/docker
-    healthcheck:
-      test:
-        - CMD-SHELL
-        - "docker info >/dev/null 2>&1"
-      interval: 30s
-      timeout: 10s
-      start_period: 60s
-      retries: 5
-    networks:
-      - dind
-    logging:
-      driver: json-file
-      options:
-        max-size: "10m"
-        max-file: "3"
-
 networks:
   # The TLS proxy's network. It carries no default route requirement of its own;
   # the proxy may also be attached to other stacks.
   edge:
-  # BFF <-> Code host <-> OpenCode. Not internal: OpenCode needs egress to model
+  # BFF <-> sidecars. Not internal: the BFF needs egress to the model
   # providers. Never published.
   backend:
   # Artifact origin <-> BFF. `internal: true` removes the default route, so the
   # artifact container cannot reach the internet or `backend`.
   artifacts:
     internal: true
-  # Toolbox <-> rootless daemon. No egress and no edge member.
-  dind:
-    internal: true
 
 volumes:
   # Written by the BFF only, mounted read-only into the artifact host.
   artifacts:
   # Account store and migration marker (#94): written by the BFF only. No
-  # agent, toolbox or Hans container mounts it.
+  # agent or Hans container mounts it.
   accounts:
-  # Owned by OpenCode; read-only in the BFF, read-write in the toolbox.
+  # Owned by the host; read-only in the BFF.
   workspace:
   # Chat working files: written by the BFF, read and written by the agent.
   # Nested inside `workspace` at the same path, so a chat's files sit where the
@@ -522,6 +299,3 @@ volumes:
   # fresh volume is seeded as `node:node 0700`. The OpenCode container gets no
   # mount here; its MCP tool writes through `POST /internal/memory`.
   memory-data:
-  opencode-data:
-  opencode-config:
-  dind-storage:

@@ -8,8 +8,7 @@ import {
 } from "react"
 import { Link, useLocation, useNavigate } from "react-router-dom"
 import { useSessions } from "../chat/sessions"
-import { SurfaceSwitch } from "../code/SurfaceSwitch"
-import { useSurface } from "../code/SurfaceProvider"
+import { useSurface } from "../surface/SurfaceProvider"
 import { useT } from "../i18n/provider"
 import { useMediaQuery } from "../lib/useMediaQuery"
 import {
@@ -44,7 +43,7 @@ const MENU_ITEM = '[role="menuitem"]'
 export function AppBarMenu({ className = "" }: { className?: string }) {
   const t = useT()
   const wide = useMediaQuery(WIDE_QUERY)
-  const { configured, appsAvailable, artifactsAvailable } = useSurface()
+  const { appsAvailable, artifactsAvailable } = useSurface()
   const { create } = useSessions()
   const navigate = useNavigate()
   const location = useLocation()
@@ -190,10 +189,6 @@ export function AppBarMenu({ className = "" }: { className?: string }) {
           data-testid="app-bar-menu-panel"
           className="absolute end-0 top-full z-50 mt-1 w-60 rounded-row border border-subtle bg-elevated p-1 shadow-lg"
         >
-          {configured === true ? (
-            <SurfaceSwitch className="m-1 w-[calc(100%_-_0.5rem)]" />
-          ) : null}
-
           <Link
             to="/search?scope=all"
             role="menuitem"
@@ -218,18 +213,16 @@ export function AppBarMenu({ className = "" }: { className?: string }) {
             </Link>
           ) : null}
 
-          {configured === true ? (
-            <Link
-              to="/worktrees"
-              role="menuitem"
-              data-testid="menu-worktrees"
-              onClick={() => close(false)}
-              className={ITEM}
-            >
-              <WorktreeIcon className="size-4 shrink-0" />
-              {t("nav.worktrees")}
-            </Link>
-          ) : null}
+          <Link
+            to="/worktrees"
+            role="menuitem"
+            data-testid="menu-worktrees"
+            onClick={() => close(false)}
+            className={ITEM}
+          >
+            <WorktreeIcon className="size-4 shrink-0" />
+            {t("nav.worktrees")}
+          </Link>
 
           {artifactsAvailable === true ? (
             <Link

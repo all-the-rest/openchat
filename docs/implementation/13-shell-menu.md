@@ -109,9 +109,6 @@ because below `lg` the bar no longer owns the switch.
   language in the sidebar. The trigger therefore sits at the trailing edge
   after the name, where an overflow control belongs, rather than "where the
   theme controls live".
-- **No menu on `/code`.** The Code surface renders no app bar; its slim bar
-  carries the switch at every width, so the mobile menu has nothing to add
-  there.
 - **The header still opens the drawer, not Back.** Spec 02 describes "back,
   title and overflow" for a route stack; the v1 shell is a single drawer-based
   layout, so the leading control stays the drawer toggle and only the trailing

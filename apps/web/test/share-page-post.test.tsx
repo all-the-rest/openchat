@@ -35,7 +35,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("../src/api/client", () => ({
   api: {
-    info: vi.fn(async () => ({ code: { configured: true, expectedVersion: "2" } })),
+    info: vi.fn(async () => ({})),
     models: vi.fn(async () => state.modelList),
     agents: vi.fn(async () => []),
     providers: vi.fn(async () => []),

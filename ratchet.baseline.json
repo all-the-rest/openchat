@@ -8,8 +8,8 @@
       "value": 0
     },
     "test-count": {
-      "value": 4240,
-      "reason": "Lowered in #67: the OpenCode live adapter and its live-only test cases were removed with the adapter code, including the web tests for live-mode owner marks and live-host capability limits. The remaining suite covers Hans, the fake, the Code surface and the BFF. Previous reason: test count grew with the Astra review regressions (proxy prefix, queued admin actions, owner namespaces, namespaced artifact URLs, push deadline/cancellation, principal isolation, Hans role migration), the #186 a11y tests (login pending submit, connection notice live regions and focus, pending surface status), and the #105 POST share-target tests (ingest/claim routes, stash caps and TTL, pending shared files, POST manifest shape)."
+      "value": 4003,
+      "reason": "Lowered in #67: the Code surface (apps/code-host, packages/code-ticket, the /code UI and its BFF routes), the derived OpenCode image and its deployment tests, the host RAM watchdog and dind GC guards, and the predecessor seed/migration scripts were removed with their tests. Mixed suites were adapted, not weakened."
     },
     "ui-review-blockers": {
       "value": 0

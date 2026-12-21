@@ -1,7 +1,7 @@
 import { isArtifactImageMime } from "@openchat/contracts/artifacts/mime"
 import { useMemo, useRef } from "react"
 import { Link } from "react-router-dom"
-import { useArtifactOriginPin, useSurfaceOrNull } from "../code/SurfaceProvider"
+import { useArtifactOriginPin, useSurfaceOrNull } from "../surface/SurfaceProvider"
 import { useT } from "../i18n/provider"
 import { useHeadingFocus, useSettleFocus } from "../settings/useSettleFocus"
 import { ImageGallery } from "./ImageGallery"

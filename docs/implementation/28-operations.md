@@ -92,9 +92,9 @@ the stack:
 | `memory/` | `/opt/stacks/openchat/disks/memory` | agent memory store (facts, notes) |
 | `accounts/` | the `${PROJECT}_accounts` Docker volume (BFF-only; `--accounts-dir` overrides) | account store, admin digest and principal-migration marker |
 
-The predecessor `opencode-config/`/`opencode-data/` sources are out of the
-active backup; they stay on the host for the parked Code surface and rollback
-(#67 keeps their scripts). The archive contains `manifest.txt` (kind, bytes,
+The predecessor `opencode-config/`/`opencode-data/` sources are not part of
+the active backup; the Code surface that used them was removed on 2026-12-21.
+The archive contains `manifest.txt` (kind, bytes,
 file count and source per entry), `checksums.sha256` (one sha256 per payload
 file) and the six sources with their modes, so `.env` and `hans.json` stay
 `0600`. Beside the
@@ -315,11 +315,6 @@ deploy/remote/deploy.sh --tag <previous-tag> --expect-version "$(cat VERSION)"
 release that ran before; a failed rollback exits non-zero and leaves the links
 for a human, never a half-swapped stack.
 
-A release from before the migration binds the named volume instead of
-`disks/opencode-data`. The rollback still runs, but `swap.sh` prints a warning
-that the volume holds only the pre-migration snapshot: sessions written after
-the migration are **not** in that copy.
-
 ## Rotate secrets
 
 The keys live only in `/opt/stacks/openchat/.env` (mode `0600`). Rotation is an
@@ -328,7 +323,6 @@ owner action; `env-bootstrap.sh` deliberately refuses to overwrite the file.
 | Key | Read by | Effect |
 | --- | --- | --- |
 | `SESSION_SECRET` | bff | every login session is invalidated |
-| `CODE_TICKET_SECRET` | bff | legacy Code cookies; code-host is parked on Hans |
 | `ARTIFACT_SIGNING_KEY` | bff, artifact-host | outstanding signed artifact URLs stop working |
 | `ARTIFACT_INTERNAL_TOKEN` | bff, artifact-tool sidecar | the agent's artifact tool fails until both sides carry the new value |
 | `DOCUMENTS_TOKEN` | documents service, bff | document jobs fail until both sides carry the new value |
@@ -450,9 +444,7 @@ Owner-run, because they need the live host, real images and a browser:
 | --- | --- |
 | `deploy/remote/test/backup.test.sh` | dry-run writes nothing; six-source archive (`.env`, `hans-data`, artifacts, workspace, memory, accounts) with 0600 secrets and a secret-free manifest; accounts volume resolved by name; sidecar digest; checksum mismatch detected; retention keeps N and spares foreign files; missing/symlinked source refused; inner symlink not followed; an unmounted hans-data image is refused instead of archiving an empty directory; a readable `hans.json` is warned about; restore-check leaves live data alone; `--out-dir` inside the stack refused |
 | `deploy/remote/test/status.test.sh` | one line per signal; the eight Hans services; healthz `mode:hans` and a 500, unhealthy/exited container, restart threshold, disk and RAM thresholds exit `1`; `--logs` tails only failing containers; no write under the stack |
-| `deploy/remote/test/upgrade.test.sh` | A → B → rollback; `--expect-version` rollback; a rollback to a volume-bound predecessor release warns about the pre-migration snapshot; deploy dry run plans tag and version |
-| `deploy/remote/test/opencode-data-preflight.test.sh` | deprecated predecessor script: refusal with the exact migration command; empty, missing and stamped volumes pass; a dry run performs the read-only checks and prints `would refuse: …` with exit 0 |
-| `deploy/remote/test/seed-config.test.sh` | deprecated predecessor script: fresh seed; pre-memory upgrade; root-level insert; invalid merge leaves the file; a fully seeded file is kept; a rotated token refreshes only the memory entry |
+| `deploy/remote/test/upgrade.test.sh` | A → B → rollback; `--expect-version` rollback; deploy dry run plans tag and version |
 
 Not automated, on purpose:
 

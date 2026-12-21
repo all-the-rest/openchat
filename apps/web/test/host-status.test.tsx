@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { EventStreamProvider } from "../src/api/events"
-import { SurfaceProvider } from "../src/code/SurfaceProvider"
+import { SurfaceProvider } from "../src/surface/SurfaceProvider"
 import { AppShell } from "../src/components/AppShell"
 import { I18nProvider } from "../src/i18n/provider"
 import { LandingPage } from "../src/pages/LandingPage"
@@ -75,13 +75,11 @@ function stream(): FakeEventSource {
 
 const healthy = {
   host: { reachable: true },
-  code: { configured: true, expectedVersion: "2.3.0" },
   apps: { available: true },
 }
 
 const down = {
   host: { reachable: false },
-  code: { configured: true, expectedVersion: "2.3.0" },
   apps: { available: true },
 }
 
@@ -107,9 +105,8 @@ function renderShell(entry: string) {
 }
 
 /**
- * The app bar shows the surface switch only on wide viewports; below `lg` it
- * lives in the overflow menu. The switch is the test's settle signal, so ask
- * for the wide layout explicitly.
+ * The desktop sidebar renders only on wide viewports; it is the test's settle
+ * signal for the info-driven state, so ask for the wide layout explicitly.
  */
 function stubWideViewport() {
   vi.stubGlobal("matchMedia", (query: string) => ({
@@ -151,8 +148,8 @@ describe("host unreachable banner", () => {
     mocks.info.mockResolvedValue(healthy)
     renderShell("/")
 
-    // The switch renders only after the reachable answer was applied.
-    await screen.findByTestId("surface-switch")
+    // The sidebar entry renders only after the reachable answer was applied.
+    await screen.findByTestId("nav-apps")
     expect(screen.queryByTestId("host-unreachable")).toBeNull()
   })
 

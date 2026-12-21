@@ -434,6 +434,5 @@ list and Retry, which the browser suite does not make wait on a stalled read.
 ## Not in scope
 
 Completing `ask`-mode runs (the #73 approval queue), running tools from
-search hits or composer mentions, OAuth for `needs_auth` servers (that stays in
-OpenCode's own UI / the Code surface), editing server configuration, and
-multiple workspaces.
+search hits or composer mentions, OAuth for `needs_auth` servers (that stays in the backend's
+configuration), editing server configuration, and multiple workspaces.

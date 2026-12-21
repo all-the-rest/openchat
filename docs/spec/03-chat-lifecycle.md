@@ -71,7 +71,7 @@ them. The UI mirrors `session.inbox.enqueued`, `delivered`, `cancelled` and
   actions.
 - Before any assistant text, a retryable first-attempt failure may switch once to
   the next free-or-capped model in the chat chain, with one i18n system notice;
-  no mid-stream switch, and no history rewrite. The Code surface is unaffected.
+  no mid-stream switch, and no history rewrite.
 
 ## Edit and branch
 

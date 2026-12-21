@@ -334,36 +334,6 @@ describe("fallback wiring", () => {
     expect(engine.activeCount()).toBe(1)
   })
 
-  it("keeps a Code-surface request out of the engine and the ledger", async () => {
-    const config = makeConfig({
-      CODE_HOST_ORIGIN: "http://code.example:8090",
-      CODE_TICKET_SECRET: "test-code-ticket-secret",
-    })
-    const backend = new FakeBackend({ workspace: config.WORKSPACE_DIR })
-    const { engine, record, paidTurnsToday } = realEngine(backend)
-    const begin = vi.spyOn(engine, "begin")
-    const observe = vi.spyOn(engine, "observe")
-    const app = createApp({ accountStore: accounts,
-      config,
-      backend,
-      fallback: engine,
-      chatPolicy: twoModelPolicy(),
-      codeProbe: async () => ({ reachable: false, version: undefined }),
-    })
-    const cookie = await login({ app, backend, config })
-
-    const ticket = await app.request("/api/code/ticket", { headers: { cookie } })
-    expect(ticket.status).toBe(200)
-    const status = await app.request("/api/code/status", { headers: { cookie } })
-    expect(status.status).toBe(200)
-
-    expect(begin).not.toHaveBeenCalled()
-    expect(observe).not.toHaveBeenCalled()
-    expect(record).not.toHaveBeenCalled()
-    expect(paidTurnsToday).not.toHaveBeenCalled()
-    expect(engine.activeCount()).toBe(0)
-  })
-
   it("warns once at boot about invalid chain JSON without logging the value", async () => {
     const config = makeConfig({ FALLBACK_CHAIN_JSON: '{"apiKey":"sk-live-123"}' })
     const backend = new FakeBackend({ workspace: config.WORKSPACE_DIR })

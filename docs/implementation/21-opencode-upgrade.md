@@ -1,5 +1,11 @@
 # 21 — OpenCode upgrades: policy, path, rollback
 
+> **Removed (2026-12-21):** the Code surface, `apps/code-host` and
+> `packages/code-ticket` were deleted; the BFF is Hans-only. This page is kept
+> as a historical record and no longer describes the stack.
+> `packages/opencode` remains as the Hans adapter
+> ([`37-hans-backend.md`](../implementation/37-hans-backend.md)).
+
 **Status:** 2026-11-18. Covers issue #38 (parity gap 5). The stack pins the
 OpenCode server image and the client range; this page says how a new version
 reaches the host, what is verified before the swap, and how to go back. The

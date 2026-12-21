@@ -1263,11 +1263,6 @@ msgid "companion.header.channelUnavailable"
 msgstr "Channel contact is not available in this version."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/shell.ts
-msgid "surface.chat"
-msgstr "Chat"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.menuTrigger"
 msgstr "Chat actions"
@@ -1513,26 +1508,6 @@ msgid "render.code"
 msgstr "Code"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/shell.ts
-msgid "surface.code"
-msgstr "Code"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.downTitle"
-msgstr "Code host unreachable"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.mobileTitle"
-msgstr "Code needs a larger screen"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.barLabel"
-msgstr "Code surface controls"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/render.ts
 msgid "render.errorCode"
 msgstr "Code: {code}"
@@ -1726,11 +1701,6 @@ msgstr "Connect Google"
 #: src/i18n/messages/apps.ts
 msgid "apps.google.description"
 msgstr "Connect your Google account so the agent can work with Gmail and Calendar."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.state.ready"
-msgstr "Connected"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -2078,11 +2048,6 @@ msgid "shortcuts.keys.palette"
 msgstr "Ctrl/Cmd + K"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/shortcuts.ts
-msgid "shortcuts.keys.surface"
-msgstr "Ctrl/Cmd + Shift + M"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "document.current"
 msgstr "Current"
@@ -2406,11 +2371,6 @@ msgstr "Description (optional)"
 #: src/i18n/messages/apps.ts
 msgid "apps.add.descriptionTooLong"
 msgstr "Description is too long (max 512 characters)."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.state.narrow"
-msgstr "Desktop only"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -2761,11 +2721,6 @@ msgstr "Email settings could not be loaded."
 #: src/i18n/messages/apps.ts
 msgid "apps.email.saved"
 msgstr "Email settings saved."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.state.blocked"
-msgstr "Embedding blocked"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/accounts.ts
@@ -3123,11 +3078,6 @@ msgid "tasks.create.cronHint"
 msgstr "Five fields: minute hour day-of-month month day-of-week."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.focusFrame"
-msgstr "Focus Code"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.redirectLabel"
 msgstr "Follow-up instruction for {title}"
@@ -3191,11 +3141,6 @@ msgstr "Go to apps"
 #: src/i18n/messages/palette.ts
 msgid "palette.action.chat"
 msgstr "Go to chat"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/palette.ts
-msgid "palette.action.code"
-msgstr "Go to code"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/palette.ts
@@ -3663,11 +3608,6 @@ msgid "worktrees.loading"
 msgstr "Loading worktrees…"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.state.loading"
-msgstr "Loading…"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.loading"
 msgstr "Loading…"
@@ -3968,11 +3908,6 @@ msgid "tasks.create.title"
 msgstr "New schedule"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.openNewTabShort"
-msgstr "New tab"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.create.title"
 msgstr "New worktree"
@@ -4031,11 +3966,6 @@ msgstr "No chats to export yet."
 #: src/i18n/messages/chat.ts
 msgid "session.empty"
 msgstr "No chats yet."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.ticketTitle"
-msgstr "No Code sign-in ticket"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -4203,11 +4133,6 @@ msgid "apps.google.disconnectedBody"
 msgstr "Not connected. Gmail and Calendar tools stay unavailable until you connect."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.state.down"
-msgstr "Not reachable"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.actor.notRecorded"
 msgstr "Not recorded"
@@ -4296,11 +4221,6 @@ msgstr "Off"
 #: src/i18n/messages/settings.ts
 msgid "settings.fallbackCapOff"
 msgstr "Off"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.state.offline"
-msgstr "Offline"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/notifications.ts
@@ -4428,11 +4348,6 @@ msgid "nav.openSidebar"
 msgstr "Open chat list"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.openNewTab"
-msgstr "Open Code in a new tab"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/palette.ts
 msgid "palette.open"
 msgstr "Open command palette"
@@ -4476,11 +4391,6 @@ msgstr "Open Library to save artifacts"
 #: src/i18n/messages/shell.ts
 msgid "menu.trigger"
 msgstr "Open menu"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
-msgid "settings.codeSurfaceLink"
-msgstr "Open OpenCode settings"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -4561,16 +4471,6 @@ msgstr "OpenCode chooses this on the host. Change it in the OpenCode configurati
 #: src/i18n/messages/shell.ts
 msgid "host.unreachable"
 msgstr "OpenCode host not reachable"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.frameTitle"
-msgstr "OpenCode workspace"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.opensInNewTab"
-msgstr "opens in a new tab"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
@@ -5123,11 +5023,6 @@ msgid "artifacts.reload"
 msgstr "Reload"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.reload"
-msgstr "Reload"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeleteReload"
 msgstr "Reload now"
@@ -5355,11 +5250,6 @@ msgstr "Retry"
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.retryLast"
-msgstr "Retry"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.retry"
 msgstr "Retry"
 
 #. js-lingui-explicit-id
@@ -5973,16 +5863,6 @@ msgid "auth.headerSignIn"
 msgstr "Sign in again"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.signIn"
-msgstr "Sign in to Code"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.signedOutTitle"
-msgstr "Sign in to open Code"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "auth.loginDescription"
 msgstr "Sign in with your email address and password."
@@ -5991,11 +5871,6 @@ msgstr "Sign in with your email address and password."
 #: src/i18n/messages/chat.ts
 msgid "auth.signOut"
 msgstr "Sign out"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.state.ticket"
-msgstr "Sign-in failed"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -6016,11 +5891,6 @@ msgstr "Sign-in required"
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.oauth.done"
 msgstr "Signed in."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.state.signedOut"
-msgstr "Signed out"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -6368,19 +6238,9 @@ msgid "memory.chain.supersedesFact"
 msgstr "Supersedes fact {id}: {excerpt}"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/shell.ts
-msgid "surface.label"
-msgstr "Surface"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/palette.ts
 msgid "palette.action.language"
 msgstr "Switch language to {language}"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/shortcuts.ts
-msgid "shortcuts.list.surface"
-msgstr "Switch surface"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -6548,11 +6408,6 @@ msgid "chat.formFailed"
 msgstr "The answer could not be sent. Try again."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.ticketBody"
-msgstr "The app could not create a sign-in ticket. The ticket limit may be exhausted; wait a minute and try again."
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "auth.bootFailed"
 msgstr "The app could not reach the server."
@@ -6671,26 +6526,6 @@ msgstr "The chat is paused, so the message was not sent. Resume the chat to send
 #: src/i18n/messages/settings.ts
 msgid "settings.dataLoadFailed"
 msgstr "The chats could not be loaded."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.signedOutBody"
-msgstr "The Code host has no session in this browser. Signing in mints a fresh ticket."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.versionMismatch"
-msgstr "The Code host runs OpenCode {version}; this app supports major version {expected}."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.blockedTitle"
-msgstr "The Code interface could not be embedded"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.mobileBody"
-msgstr "The Code interface is built for desktop. Open it in a new tab on this device."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
@@ -6828,11 +6663,6 @@ msgid "tasks.activity.redirectFailed"
 msgstr "The follow-up could not be sent to {title}."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.blockedBody"
-msgstr "The frame never finished loading. Open Code in a new tab instead."
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.search.failed"
 msgstr "The full archive could not be searched."
@@ -6861,11 +6691,6 @@ msgstr "The handoff could not be marked handled. Try again."
 #: src/i18n/messages/apps.ts
 msgid "apps.add.headerNameInvalid"
 msgstr "The header name must be a valid HTTP header token."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.downStatus"
-msgstr "The health probe got no answer from the Code host."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -7326,11 +7151,6 @@ msgstr "These subagent rows may be out of date — the last refresh failed."
 #: src/i18n/messages/apps.ts
 msgid "apps.error.unsupported"
 msgstr "This action is not available on this host."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.expectedVersion"
-msgstr "This app is built for OpenCode major version {version}."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -8126,11 +7946,6 @@ msgstr "You"
 #: src/i18n/messages/pwa.ts
 msgid "offline.title"
 msgstr "You are offline"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/code.ts
-msgid "code.offlineBody"
-msgstr "You are offline. Code is not shown from cache; reconnect and reload."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts

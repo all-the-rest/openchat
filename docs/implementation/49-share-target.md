@@ -116,10 +116,10 @@ app is unaffected.
   **Stored-Code cohort:** the "New chat" shortcut URL is `/`, opened as
   a fresh document load. `/` is wrapped by the pre-existing
   `SurfaceHome` (`SurfaceProvider.tsx`): on a boot arrival, when a Code
-  host is configured and the stored surface is `code`, it replaces to
-  `/code`. Owners whose last surface was Code therefore land on the
-  Code surface from the shortcut — exactly the policy the manifest
-  `start_url: "/"` already had (parity, not a shortcut regression).
+  host is configured and the stored surface is `code`, it used to replace
+  to `/code`. The Code surface was removed on 2026-12-21, so the stored
+  surface no longer exists and the shortcut lands on chat, matching the
+  manifest `start_url: "/"`.
   The route table was checked for an existing chat-forcing route: `/`
   is the only new-chat route and it is the `SurfaceHome`-wrapped one,
   so no route already forces the chat surface for a fresh `/` load

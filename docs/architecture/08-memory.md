@@ -10,10 +10,12 @@ compatibility (§1.2). The memory question is a growth decision, not a
 first-release decision.
 
 > **Note (#67):** host evidence in this design document predates the removal of
-> the OpenCode live adapter. The BFF's chat backend is Hans now
-> ([`37-hans-backend.md`](../implementation/37-hans-backend.md)); OpenCode
-> remains only as the optional Code surface. The memory design itself is
-> unaffected.
+> the Code surface (2026-12-21) and of the OpenCode live adapter. The BFF's chat
+> backend is Hans now
+> ([`37-hans-backend.md`](../implementation/37-hans-backend.md)). References to
+> `opencode-data`, `opencode.json` and `deploy/remote/seed-config.sh` are
+> historical: Hans stores state on the `hans-data` disk and seeds MCP with
+> `deploy/hans/seed-hans-mcp.py`. The memory design itself is unaffected.
 
 **Evidence base:** repository sources cited as `path:line`; the host API surface
 as documented in `docs/architecture/02-opencode-integration.md` (verified against

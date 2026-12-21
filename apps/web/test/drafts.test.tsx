@@ -1,13 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ComponentProps } from "react"
-import {
-  MemoryRouter,
-  Route,
-  RouterProvider,
-  Routes,
-  createMemoryRouter,
-} from "react-router-dom"
+import { RouterProvider, createMemoryRouter } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { Composer } from "../src/chat/Composer"
 import {
@@ -17,8 +11,7 @@ import {
   readDraft,
   writeDraft,
 } from "../src/chat/drafts"
-import { SurfaceProvider } from "../src/code/SurfaceProvider"
-import { SurfaceSwitch } from "../src/code/SurfaceSwitch"
+import { SurfaceProvider } from "../src/surface/SurfaceProvider"
 import { I18nProvider } from "../src/i18n/provider"
 import { LandingPage } from "../src/pages/LandingPage"
 
@@ -47,7 +40,7 @@ beforeEach(() => {
   window.localStorage.clear()
   window.sessionStorage.clear()
   mocks.create.mockClear()
-  mocks.info.mockResolvedValue({ code: { configured: true, expectedVersion: "2" } })
+  mocks.info.mockResolvedValue({})
   mocks.create.mockResolvedValue({
     id: "ses_new",
     title: "",
@@ -200,35 +193,6 @@ describe("Composer drafts", () => {
 })
 
 describe("Landing draft", () => {
-  function renderLanding() {
-    return render(
-      <I18nProvider initialLocale="en">
-        <MemoryRouter initialEntries={["/"]}>
-          <SurfaceProvider>
-            <SurfaceSwitch />
-            <Routes>
-              <Route path="/" element={<LandingPage />} />
-              <Route path="/code" element={<p>code surface</p>} />
-              <Route path="/code/*" element={<p>code surface</p>} />
-            </Routes>
-          </SurfaceProvider>
-        </MemoryRouter>
-      </I18nProvider>,
-    )
-  }
-
-  it("keeps a prompt typed on / across a Code switch", async () => {
-    const user = userEvent.setup()
-    renderLanding()
-
-    await user.type(await screen.findByTestId("composer"), "landing draft")
-    await user.click(await screen.findByTestId("surface-code"))
-    expect(await screen.findByText("code surface")).toBeInTheDocument()
-
-    await user.click(screen.getByTestId("surface-chat"))
-    await waitFor(() => expect(screen.getByTestId("composer")).toHaveValue("landing draft"))
-    expect(readDraft("new")).toBe("landing draft")
-  })
 
   it("clears the landing draft before it opens the new session", async () => {
     const user = userEvent.setup()

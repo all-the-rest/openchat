@@ -69,9 +69,6 @@ describe("size-capped disks", { timeout: 60_000 }, () => {
     expect(result.stdout).toContain("would: chown 1000:1000")
     expect(result.stdout).toContain("would: chmod 700")
     expect(result.stdout).toContain(".openchat-disk")
-    // No dind or opencode-data image on the Hans first-deploy path.
-    expect(result.stdout).not.toContain("dind.img")
-    expect(result.stdout).not.toContain("opencode-data.img")
     expect(existsSync(join(stack, "disks", "artifacts.img"))).toBe(false)
     expect(existsSync(join(stack, "disks", "artifacts.img.tmp"))).toBe(false)
     expect(result.stdout).toContain("10.0 GiB reserve")

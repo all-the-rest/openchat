@@ -6,7 +6,7 @@ import { MemoryRouter } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { DocumentPart } from "../src/artifacts/DocumentPart"
 import { DocumentPanelProvider } from "../src/artifacts/documentPanel"
-import { SurfaceProvider } from "../src/code/SurfaceProvider"
+import { SurfaceProvider } from "../src/surface/SurfaceProvider"
 import { I18nProvider } from "../src/i18n/provider"
 
 const mocks = vi.hoisted(() => ({ info: vi.fn(), artifact: vi.fn(), artifactDownload: vi.fn() }))

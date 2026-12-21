@@ -24,7 +24,7 @@ const CURRENT_TAG = "ccc3333"
 
 const IMAGES = [
   `openchat-bff:${OLD_TAG}`,
-  `openchat-code-host:${OLD_TAG}`,
+  `openchat-documents:${OLD_TAG}`,
   `openchat-bff:${PREVIOUS_TAG}`,
   `openchat-bff:${CURRENT_TAG}`,
   "openchat-bff:latest",
@@ -118,7 +118,7 @@ describe("release retention", { timeout: 30_000 }, () => {
       expect(existsSync(join(test.stack, "src", kept))).toBe(true)
     }
 
-    expect(rmiRefs(test)).toEqual([`openchat-bff:${OLD_TAG}`, `openchat-code-host:${OLD_TAG}`])
+    expect(rmiRefs(test)).toEqual([`openchat-bff:${OLD_TAG}`, `openchat-documents:${OLD_TAG}`])
     const log = logLines(test).join("\n")
     // `latest`, another repository and a path-like repository are untouched.
     expect(log).not.toContain("openchat-bff:latest")

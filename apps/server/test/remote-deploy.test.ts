@@ -13,26 +13,21 @@ import { afterEach, describe, expect, it } from "vitest"
 import { serviceBlock } from "./remote-deploy-fixtures"
 
 /**
- * The remote deployment layer: the derived OpenCode image (kept for rollback),
- * the Hans-backed SSH driver and its helper scripts, the Caddy fragment and the
- * host-only `.env` bootstrap.
+ * The remote deployment layer: the Hans-backed SSH driver and its helper
+ * scripts, the Caddy fragment and the host-only `.env` bootstrap.
  *
  * The tests read shell scripts as text or run them with local fixtures. No SSH,
- * no Docker daemon, no Caddy binary: the image build itself is proven separately
- * (`docker build -f deploy/Dockerfile.opencode …`), the Caddy file against
- * `caddy:2-alpine` (`caddy validate` prints `Valid configuration`).
+ * no Docker daemon, no Caddy binary: the Caddy file is proven separately
+ * against `caddy:2-alpine` (`caddy validate` prints `Valid configuration`).
  */
 
 const ROOT = resolve(import.meta.dirname, "..", "..", "..")
 const read = (...parts: string[]) => readFileSync(join(ROOT, ...parts), "utf8")
 
-const DOCKERFILE = read("deploy", "Dockerfile.opencode")
-const COMPOSE = read("compose.yaml")
 const REMOTE = read("deploy", "remote", "compose.yaml")
 const DEPLOY = read("deploy", "remote", "deploy.sh")
 const BOOTSTRAP = read("deploy", "remote", "env-bootstrap.sh")
 const ESCAPE = join(ROOT, "deploy", "remote", "env-value.sh")
-const SEED = join(ROOT, "deploy", "remote", "seed-config.sh")
 const DISKS = join(ROOT, "deploy", "remote", "mount-disks.sh")
 const ENV_TEMPLATE = read("deploy", "env.example")
 const DOC = read("docs", "implementation", "20-remote-deploy.md")
@@ -76,66 +71,12 @@ function composeRender(escaped: string): string {
 
 const DIGEST = "$2b$12$spVi86mZhum2ngLrW8ZH7Om0ROPu20t.XaZYoEML6L42PCyOhQuQq"
 
-/** Multi-arch index digest from `docker buildx imagetools inspect`. */
-const OPENCODE_INDEX_DIGEST =
-  "sha256:be07cc4afd6d668d91b77accf1bc4338c87b39fbacc0a61666eb003781015f5a"
-
-describe("derived OpenCode image", () => {
-  it("pins the official 2.3.2 base by tag and index digest", () => {
-    expect(DOCKERFILE).toContain(
-      `ARG OPENCODE_BASE=ghcr.io/anomalyco/opencode:2.3.2@${OPENCODE_INDEX_DIGEST}`,
-    )
-    expect(DOCKERFILE).toMatch(
-      /^ARG OPENCODE_BASE=ghcr\.io\/anomalyco\/opencode:2\.3\.2@sha256:[0-9a-f]{64}$/m,
-    )
-    expect(DOCKERFILE).toContain("FROM ${OPENCODE_BASE}")
-    // `latest` is the stale 1.19.6 line (measured); no image may use it.
-    expect(DOCKERFILE).not.toMatch(/^ARG OPENCODE_BASE=.*:latest$/m)
-    expect(COMPOSE).toContain("ghcr.io/anomalyco/opencode:2.3.2")
-    expect(COMPOSE).not.toMatch(/^\s*image:.*opencode:latest/m)
-  })
-
-  it("keeps the upstream entrypoint, CMD and user contract", () => {
-    expect(DOCKERFILE).not.toMatch(/^ENTRYPOINT\b/m)
-    expect(DOCKERFILE).not.toMatch(/^CMD\b/m)
-    expect(DOCKERFILE).not.toMatch(/^USER\b/m)
-    expect(DOCKERFILE).toContain('CMD ["opencode", "--version"]')
-    // Compose passes arguments to the inherited `opencode` entrypoint.
-    expect(COMPOSE).toMatch(/command:\n\s+- serve\n\s+- --hostname\n\s+- 0\.0\.0\.0\n\s+- --port/)
-  })
-
-  it("adds the runtime the official image lacks, with a verified Docker CLI", () => {
-    expect(DOCKERFILE).toMatch(/apk add --no-cache [^\n]*\bgit\b/)
-    expect(DOCKERFILE).toMatch(/apk add --no-cache [^\n]*\bnodejs\b/)
-    expect(DOCKERFILE).toContain("sha256sum -c")
-    expect(DOCKERFILE).toContain("ARG TARGETARCH=amd64")
-    expect(DOCKERFILE).toContain("/opt/artifact-tool/node_modules/.bin/tsx")
-    // The install line wraps; join continuations before matching.
-    expect(DOCKERFILE.replace(/\\\n/g, " ")).toMatch(
-      /pnpm install [^\n]*--prod[^\n]*--filter @openchat\/artifact-tool/,
-    )
-    expect(DOCKERFILE).toContain(
-      "COPY --from=tool /repo /opt/artifact-tool",
-    )
-  })
-
-  it("ships the memory MCP tool beside the other tools on the shared tsx binary", () => {
-    expect(DOCKERFILE).toContain("COPY packages/memory-tool/package.json ./packages/memory-tool/package.json")
-    expect(DOCKERFILE).toContain("COPY packages/memory-tool ./packages/memory-tool")
-    expect(DOCKERFILE.replace(/\\\n/g, " ")).toMatch(
-      /pnpm install [^\n]*--prod[^\n]*--filter @openchat\/memory-tool/,
-    )
-    expect(DOCKERFILE).toContain("test -f /opt/artifact-tool/packages/memory-tool/src/index.ts")
-    // The seed config launches every tool through the same pinned tsx path.
-    expect(DOCKERFILE).toContain("/opt/artifact-tool/node_modules/.bin/tsx")
-  })
-
+describe("Dockerfile hygiene", () => {
   it("copies only paths that exist in the repository", () => {
     const dockerfiles = [
       ...readdirSync(join(ROOT, "deploy"))
         .filter((name) => name.startsWith("Dockerfile"))
         .map((name) => join("deploy", name)),
-      join("deploy", "code-host", "tools.Dockerfile"),
     ]
 
     for (const file of dockerfiles) {
@@ -166,8 +107,6 @@ describe("remote overlay", () => {
     for (const alias of ["openchat-bff", "openchat-artifact-host"]) {
       expect(REMOTE).toContain(alias)
     }
-    // No Code surface on Hans: code-host is parked, so it is not an edge alias.
-    expect(REMOTE).not.toContain("openchat-code-host")
   })
 
   it("caps memory per service and does not shrink the BFF below 512m", () => {
@@ -176,8 +115,6 @@ describe("remote overlay", () => {
     expect(REMOTE).toContain("mem_limit: 128m") // artifact-host
     expect(REMOTE).toContain("mem_limit: 1024m") // documents
     expect(REMOTE).toContain("mem_limit: 2g") // Hans
-    // dind/opencode are parked; their old 1536m cap is gone from this overlay.
-    expect(REMOTE).not.toContain("mem_limit: 1536m")
   })
 
   it("gates every disk consumer on the marker inside the mounted image", () => {
@@ -190,9 +127,6 @@ describe("remote overlay", () => {
     // of letting Hans write an empty directory (its config carries MCP tokens).
     expect(gate).toContain("test -f /disks/hans-data/.openchat-disk")
     expect(gate).toMatch(/disks\/hans-data:\/disks\/hans-data:ro/)
-    // No dind/opencode-data marker on the Hans first-deploy path.
-    expect(gate).not.toContain("/disks/opencode-data/")
-    expect(gate).not.toContain("/disks/dind/")
     for (const name of ["bff", "artifact-host", "documents", "hans"]) {
       expect(serviceBlock(REMOTE, name), `${name} must wait for the disks`).toContain(
         "condition: service_completed_successfully",
@@ -291,7 +225,7 @@ describe("deploy script", { timeout: 60_000 }, () => {
     expect(DEPLOY).toContain("hans-data=%s")
     expect(DEPLOY).toContain("--memory-size")
     expect(DEPLOY).toContain("memory=")
-    // --with-dind belongs to the parked predecessor, so the driver refuses it.
+    // --with-dind is not part of this driver: it is refused as a usage error.
     expect(DEPLOY).toContain("--with-dind is not part of the Hans deploy")
   })
 
@@ -374,9 +308,6 @@ describe("runbook", () => {
   it("matches the files it describes: BFF cap, memory sums, disks and the gate", () => {
     expect(DOC).toContain("The BFF keeps 512 MiB")
     expect(DOC).not.toContain("The BFF is not shrunk")
-    expect(DOC).toContain("**3456 MiB**")
-    expect(DOC).toContain("**4992 MiB**")
-    expect(DOC).toContain("**6144 MiB**")
     expect(DOC).toContain("10 GiB reserve")
     expect(DOC).toContain("disks-ready")
     expect(DOC).toContain("1000:1000")

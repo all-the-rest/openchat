@@ -272,10 +272,10 @@ describe("STT sidecar shape (issue #88)", () => {
     // and NOT `sidecars` (Hans is a member there too).
     expect(HANS_COMPOSE).toMatch(/^ {2}sttnet:\n {4}internal: true$/m)
     expect(stt).toMatch(/networks:\n(?: {6}#.*\n)* {6}- sttnet$/m)
-    expect(stt).not.toMatch(/^\s*- (backend|sidecars|edge|artifacts|dind)$/m)
+    expect(stt).not.toMatch(/^\s*- (backend|sidecars|edge|artifacts)$/m)
     // Exact set, parsed from the stt block's networks list — guards against
-    // `dind` and any future network joining by accretion, not just today's
-    // named exclusions above.
+    // any future network joining by accretion, not just today's named
+    // exclusions above.
     const sttLines = stt.split("\n")
     const networksAt = sttLines.findIndex((l) => /^ {4}networks:$/.test(l))
     expect(networksAt, "stt block declares networks").toBeGreaterThanOrEqual(0)

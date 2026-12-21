@@ -3,10 +3,6 @@
 #   chat.__OPENCHAT_DOMAIN__        BFF + SPA + /api/*          session cookie
 #   artifacts.__OPENCHAT_DOMAIN__   signed document bytes       no cookie at all
 #
-# There is deliberately NO `code.` block on Hans: code-host is parked (issue
-# #66) and the adapter has no Code surface. Do not proxy `code.` to an absent
-# service; leave it dark at the edge.
-#
 # Authentication: the chat origin sits behind the Authentik outpost gate
 # (forward_auth). The BFF then maps X-Authentik-Uid — a STABLE HASHED identity,
 # the closest thing to the Authentik sub that crosses the wire — to one of its
@@ -44,7 +40,7 @@ chat.__OPENCHAT_DOMAIN__ {
 		# Mirrors apps/server/src/static.ts contentSecurityPolicy(); the BFF
 		# also sets it, and both are enforced (identical, so no directive is
 		# narrowed). No inline script exists in index.html; the artifact
-		# preview is the one framed origin (there is no code. site on Hans).
+		# preview is the one framed origin.
 		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-src 'self' https://artifacts.__OPENCHAT_DOMAIN__; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 	}
 	# Everything on this origin lives inside ONE `route`: Caddy's directive

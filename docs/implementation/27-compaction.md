@@ -10,8 +10,10 @@ shows what happened.
 
 ## Seeded host policy
 
-`deploy/remote/seed-config.sh` writes this block next to the MCP entries when
-it creates `/opt/stacks/openchat/opencode-config/opencode.json`:
+`deploy/remote/seed-config.sh` (removed with the Code surface) wrote this
+block next to the MCP entries when it created the predecessor
+`opencode.json`. Hans keeps its configuration in `hans.json` on the
+`hans-data` disk; the block is kept here as the policy record:
 
 ```json
 "compaction": {

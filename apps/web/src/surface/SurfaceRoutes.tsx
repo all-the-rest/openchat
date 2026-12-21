@@ -28,23 +28,8 @@ function SurfacePending() {
 }
 
 /**
- * `/code` is unavailable unless `/api/info` reports a configured Code host;
- * a direct visit falls back to chat, exactly like the hidden switch. The page
- * itself is hosted by `CodeSurfaceHost` outside the route switch, so this
- * element only gates the route and renders nothing once the surface is ready;
- * that is what keeps the frame mounted across a Chat round trip.
- */
-export function CodeRoute() {
-  const { configured } = useSurface()
-
-  if (configured === false) return <Navigate to="/" replace />
-  if (configured !== true) return <SurfacePending />
-  return null
-}
-
-/**
  * `/apps` is unavailable unless `/api/info` reports an app surface; a direct
- * visit falls back to chat, exactly like an unconfigured `/code`.
+ * visit falls back to chat.
  */
 export function AppsRoute() {
   const { appsAvailable } = useSurface()

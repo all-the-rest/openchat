@@ -2,8 +2,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { SurfaceProvider } from "../src/code/SurfaceProvider"
-import { SURFACE_STORAGE_KEY } from "../src/code/surface"
+import { SurfaceProvider } from "../src/surface/SurfaceProvider"
 import { AppShell } from "../src/components/AppShell"
 import { I18nProvider } from "../src/i18n/provider"
 import { ThemeProvider } from "../src/theme/provider"
@@ -35,7 +34,6 @@ vi.mock("../src/chat/sessions", () => ({
 beforeEach(() => {
   mocks.create.mockResolvedValue({ id: "ses_new" })
   mocks.info.mockResolvedValue({
-    code: { configured: true, expectedVersion: "2.3.0" },
     apps: { available: true },
   })
 })
@@ -78,7 +76,6 @@ function renderShell() {
                 <Route path="/worktrees" element={<p>worktrees page</p>} />
                 <Route path="/library" element={<p>library page</p>} />
                 <Route path="/c/:sessionId" element={<p>chat page</p>} />
-                <Route path="/code" element={<p>code page</p>} />
               </Route>
             </Routes>
           </SurfaceProvider>
@@ -109,21 +106,6 @@ describe("app bar menu breakpoint", () => {
     expect(trigger()).toBeInTheDocument()
   })
 
-  it("keeps the inline switch on wide layouts and moves it into the menu below", async () => {
-    stubViewport(true)
-    const wide = renderShell()
-    expect(await screen.findByTestId("surface-switch")).toBeInTheDocument()
-    expect(wide.container.querySelector('[data-testid="app-bar-menu"]')).toBeNull()
-    wide.unmount()
-
-    stubViewport(false)
-    renderShell()
-    // Below `lg` the switch exists exactly once, inside the open menu.
-    expect(screen.queryByTestId("surface-switch")).toBeNull()
-    const user = userEvent.setup()
-    const menu = await openMenu(user)
-    expect(within(menu).getByTestId("surface-switch")).toBeInTheDocument()
-  })
 })
 
 describe("app bar menu behaviour", () => {
@@ -140,7 +122,6 @@ describe("app bar menu behaviour", () => {
     expect(button).toHaveAttribute("aria-expanded", "true")
     expect(button).toHaveAttribute("aria-controls", menu.id)
     expect(within(menu).getAllByRole("menuitem")).toHaveLength(5)
-    expect(within(menu).getByRole("group", { name: "Surface" })).toBeInTheDocument()
     // The menu carries navigation, never the session list.
     expect(within(menu).queryByTestId("session-item")).toBeNull()
   })
@@ -230,34 +211,7 @@ describe("app bar menu behaviour", () => {
 })
 
 describe("app bar menu entries", () => {
-  it("switches the surface through the menu and closes", async () => {
-    stubViewport(false)
-    const user = userEvent.setup()
-    renderShell()
 
-    const menu = await openMenu(user)
-    await user.click(within(menu).getByTestId("surface-code"))
-
-    expect(screen.getByTestId("location")).toHaveTextContent("/code")
-    expect(window.localStorage.getItem(SURFACE_STORAGE_KEY)).toBe("code")
-    expect(screen.queryByRole("menu")).toBeNull()
-  })
-
-  it("hides the surface entry when no Code host is configured", async () => {
-    stubViewport(false)
-    mocks.info.mockResolvedValue({
-      code: { configured: false, expectedVersion: "2.3.0" },
-      apps: { available: true },
-    })
-    const user = userEvent.setup()
-    renderShell()
-
-    await waitFor(() => expect(mocks.info).toHaveBeenCalled())
-    const menu = await openMenu(user)
-
-    expect(within(menu).queryByTestId("surface-switch")).toBeNull()
-    expect(within(menu).getByTestId("menu-search")).toBeInTheDocument()
-  })
 
   it("navigates to Search and Apps and closes after each", async () => {
     stubViewport(false)
@@ -286,23 +240,8 @@ describe("app bar menu entries", () => {
     expect(screen.queryByRole("menu")).toBeNull()
   })
 
-  it("hides the worktree entry when no Code host is configured", async () => {
-    stubViewport(false)
-    mocks.info.mockResolvedValue({
-      code: { configured: false, expectedVersion: "2.3.0" },
-      apps: { available: true },
-    })
-    const user = userEvent.setup()
-    renderShell()
 
-    await waitFor(() => expect(mocks.info).toHaveBeenCalled())
-    const menu = await openMenu(user)
-
-    expect(within(menu).queryByTestId("menu-worktrees")).toBeNull()
-    expect(within(menu).getByTestId("menu-search")).toBeInTheDocument()
-  })
-
-  it("shows the worktree entry when a Code host is configured", async () => {
+  it("shows the worktree entry", async () => {
     stubViewport(false)
     const user = userEvent.setup()
     renderShell()
@@ -315,7 +254,6 @@ describe("app bar menu entries", () => {
   it("hides the Apps entry when the host has no app surface", async () => {
     stubViewport(false)
     mocks.info.mockResolvedValue({
-      code: { configured: true, expectedVersion: "2.3.0" },
       apps: { available: false },
     })
     const user = userEvent.setup()
@@ -332,7 +270,6 @@ describe("app bar menu entries", () => {
   it("opens the library and closes the menu", async () => {
     stubViewport(false)
     mocks.info.mockResolvedValue({
-      code: { configured: true, expectedVersion: "2.3.0" },
       apps: { available: true },
       artifacts: { available: true },
     })

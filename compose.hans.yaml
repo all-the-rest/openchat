@@ -10,8 +10,7 @@
 # What it changes:
 #   1. `bff` switches to BACKEND_MODE=hans against the in-stack `hans` service
 #      (Basic-auth service user from .env; no secret value lives here).
-#   2. `hans` (profile `hans`) replaces the profiled `opencode` service: leave
-#      the `opencode` profile off. Topology: the BFF reaches Hans on
+#   2. `hans` (profile `hans`) is the backend. Topology: the BFF reaches Hans on
 #      `backend`, Hans keeps provider egress on `backend`, and Hans reaches
 #      the sidecars over the internal `sidecars` network (point 3) — no
 #      published port, no edge membership.
@@ -25,9 +24,7 @@
 #      `backend`; the documents sidecar reaches it through the BFF's
 #      /internal/documents route, never with workspace or service credentials
 #      of its own (see docs/implementation/38).
-#   4. `code-host` is parked behind a never-enabled profile: the Code surface
-#      stays a shipped feature, but this overlay does not run its host.
-#   5. `stt` (profile `hans`, issue #88) is the CPU-only whisper.cpp dictation
+#   4. `stt` (profile `hans`, issue #88) is the CPU-only whisper.cpp dictation
 #      sidecar on the dedicated internal `sttnet` network (members: `bff` +
 #      `stt` only — deliberately NOT `backend`, which carries Hans' egress and
 #      its agent shell network namespace, and NOT `sidecars`, where Hans is a
@@ -38,14 +35,14 @@
 #      deliberately does not depend on it: dictation is optional, so a broken
 #      sidecar must degrade to the existing 502 stt_failed UI error, never
 #      block chat startup.
-#   6. `google-service` (profile `google`, issue #106) is the only Google
+#   5. `google-service` (profile `google`, issue #106) is the only Google
 #      OAuth/token holder: it joins the internal `googlenet` (hans, bff,
 #      google-service) plus the egress-capable `google-egress` (it only), keeps
 #      its token store on the dedicated `google-data` volume, and publishes no
 #      port. It serves the internal API on 8805 and the Gmail/Calendar MCP
 #      paths on 8806. Enable it with `--profile hans --profile google` when
 #      real Google credentials exist.
-#   7. `email-mcp` (profile `email`, issue #161) is the upstream
+#   6. `email-mcp` (profile `email`, issue #161) is the upstream
 #      `@all-the.rest/email-mcp` HTTP sidecar on the internal `sidecars`
 #      network (Hans calls `/mcp`) plus an egress-capable `email-egress`
 #      network for IMAP/SMTP. The BFF owns the encrypted mailbox store and
@@ -54,7 +51,7 @@
 #      env vars and restarts on change. Enable it with
 #      `--profile hans --profile email` and set EMAIL_SECRET_KEY/EMAIL_MCP_TOKEN
 #      in .env.
-#   8. Every sidecar is hardened (issue #97): `cap_drop: [ALL]`,
+#   7. Every sidecar is hardened (issue #97): `cap_drop: [ALL]`,
 #      no-new-privileges, Docker's default seccomp profile (never a
 #      `seccomp=unconfined` override), a read-only rootfs with a bounded /tmp
 #      tmpfs, and mem/pids/CPU caps. None publishes a port or joins
@@ -146,10 +143,6 @@ services:
       googlenet:
       hansedge:
         ipv4_address: ${HANS_BFF_IP:-172.31.0.3}
-
-  code-host:
-    profiles:
-      - never
 
   hans:
     profiles:
@@ -474,8 +467,8 @@ services:
   # the pinned source + sha256-verified model in deploy/Dockerfile.stt (the
   # model is baked into the image; no volume, no runtime download). No
   # published port, no egress: only the BFF calls it, on the internal
-  # `sttnet` network (members: bff + stt only — Hans, documents and the
-  # parked code-host have no route here). `--convert` makes
+  # `sttnet` network (members: bff + stt only — Hans and documents have no
+  # route here). `--convert` makes
   # whisper-server decode browser webm/mp4/ogg via its ffmpeg binary into a
   # transient WAV under /tmp (tmpfs below, removed after the read — ffmpeg-
   # failure residue stays in tmpfs only, see doc03); the
@@ -662,8 +655,8 @@ networks:
     internal: true
   # Internal, members bff + stt only (issue #88): the BFF is the sidecar's
   # sole caller, and whisper-server performs no authentication, so no other
-  # container — Hans (egress + agent shell namespace), documents, code-host
-  # — may share a network with it. `internal: true` also removes its egress.
+  # container — Hans (egress + agent shell namespace) or documents — may
+  # share a network with it. `internal: true` also removes its egress.
   sttnet:
     internal: true
   # Internal, members hans + bff + google-service (issue #106): the BFF calls

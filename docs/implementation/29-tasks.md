@@ -177,7 +177,7 @@ with a fixed message before the host is asked to create another;
 attempt.
 
 **UI.** The app bar's overflow menu (below `lg`) and the desktop sidebar both
-link `/worktrees`, each only when the Code surface is configured. The removal
+link `/worktrees`. The removal
 dialog owns focus: initial focus on Cancel, Tab wraps inside, Escape cancels,
 and focus returns to the row action that opened it.
 

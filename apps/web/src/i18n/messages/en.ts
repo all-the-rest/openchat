@@ -11,7 +11,6 @@ import { approvals } from "./approvals"
 import { apps } from "./apps"
 import { artifacts } from "./artifacts"
 import { chat } from "./chat"
-import { code } from "./code"
 import { companion } from "./companion"
 import { dataDeletion } from "./dataDeletion"
 import { dictation } from "./dictation"
@@ -36,7 +35,6 @@ export const messages = {
   ...accounts,
   ...shell,
   ...shortcuts,
-  ...code,
   ...companion,
   ...dataDeletion,
   ...search,

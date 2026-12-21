@@ -46,7 +46,6 @@ export const MANIFEST = ".vite/manifest.json"
 export const LAZY_ROUTES = [
   "src/pages/ChatPage.tsx",
   "src/search/SearchPage.tsx",
-  "src/code/CodePage.tsx",
   "src/apps/AppsPage.tsx",
   "src/artifacts/LibraryPage.tsx",
   "src/artifacts/ImagesPage.tsx",

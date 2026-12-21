@@ -25,9 +25,7 @@ RUN npm install --global pnpm@11.23.0
 COPY pnpm-workspace.yaml pnpm-lock.yaml package.json ./
 COPY apps/server/package.json ./apps/server/package.json
 COPY apps/web/package.json ./apps/web/package.json
-COPY apps/code-host/package.json ./apps/code-host/package.json
 COPY apps/artifact-host/package.json ./apps/artifact-host/package.json
-COPY packages/code-ticket/package.json ./packages/code-ticket/package.json
 COPY packages/contracts/package.json ./packages/contracts/package.json
 COPY packages/opencode/package.json ./packages/opencode/package.json
 COPY packages/artifact-tool/package.json ./packages/artifact-tool/package.json

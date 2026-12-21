@@ -54,9 +54,9 @@ function composeServices(text: string): ComposeService[] {
 
 /**
  * Repository images compose builds, with the release tag variable removed:
- * `openchat-tools:${OPENCHAT_TAG:-local}` becomes `openchat-tools`. Services
- * without a `build:` block (the OpenCode and dind images) come from upstream;
- * this test holds the images compose builds here to the release matrix.
+ * `openchat-documents:${OPENCHAT_TAG:-local}` becomes `openchat-documents`.
+ * Services without a `build:` block (the disks gate) come from upstream; this
+ * test holds the images compose builds here to the release matrix.
  */
 function composeReleaseImages(compose: string): string[] {
   return composeServices(compose)
@@ -153,13 +153,10 @@ describe("release workflow", () => {
     const text = workflow()
     for (const dockerfile of [
       "deploy/Dockerfile.bff",
-      "deploy/Dockerfile.code-host",
       "deploy/Dockerfile.artifact-host",
       "deploy/Dockerfile.documents",
       "deploy/Dockerfile.documents-tool",
       "deploy/Dockerfile.google-service",
-      "deploy/Dockerfile.opencode",
-      "deploy/code-host/tools.Dockerfile",
     ]) {
       expect(text).toContain(dockerfile)
     }
@@ -186,7 +183,7 @@ describe("release workflow", () => {
     const referenced = [...compose.matchAll(/^\s+dockerfile: (\S+)$/gm)].flatMap((match) =>
       match[1] === undefined ? [] : [match[1]],
     )
-    expect(referenced.length).toBeGreaterThanOrEqual(5)
+    expect(referenced.length).toBeGreaterThanOrEqual(3)
     for (const file of referenced) {
       expect(matrix, `${file} must be in the release matrix`).toContain(file)
     }

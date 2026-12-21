@@ -1,8 +1,8 @@
 import { render, screen, waitFor } from "@testing-library/react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { SurfaceProvider } from "../src/code/SurfaceProvider"
-import { CodeRoute } from "../src/code/SurfaceRoutes"
+import { SurfaceProvider } from "../src/surface/SurfaceProvider"
+import { AppsRoute } from "../src/surface/SurfaceRoutes"
 import { I18nProvider } from "../src/i18n/provider"
 import { ThemeProvider } from "../src/theme/provider"
 
@@ -21,10 +21,10 @@ describe("pending surface", () => {
     render(
       <ThemeProvider initialTheme="dark">
         <I18nProvider initialLocale="en">
-          <MemoryRouter initialEntries={["/code"]}>
+          <MemoryRouter initialEntries={["/apps"]}>
             <SurfaceProvider>
               <Routes>
-                <Route path="/code" element={<CodeRoute />} />
+                <Route path="/apps" element={<AppsRoute />} />
               </Routes>
             </SurfaceProvider>
           </MemoryRouter>

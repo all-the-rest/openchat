@@ -18,7 +18,7 @@ the rollback path does not need one either.
 
 | Piece | Path | What it is |
 | --- | --- | --- |
-| Hans overlay | `compose.hans.yaml` | `hans` service + artifact/memory/documents sidecars + `stt` dictation sidecar (profile `hans`), `bff` switched to `BACKEND_MODE=hans`, `code-host` parked, hardened sidecars (issue #97) |
+| Hans overlay | `compose.hans.yaml` | `hans` service + artifact/memory/documents sidecars + `stt` dictation sidecar (profile `hans`), `bff` switched to `BACKEND_MODE=hans`, hardened sidecars (issue #97) |
 | Derived Hans image | `deploy/hans/Dockerfile`, `deploy/hans/requirements.lock`, `deploy/hans/constraints.txt` | `openchat-hans`: the pinned Hans release plus python3 and the locked document toolset for the *sandboxed* shell (issue #97; never an MCP server) |
 | STT sidecar image | `deploy/Dockerfile.stt` | whisper.cpp server built from pinned source with the sha256-verified ggml model baked in (issue #88; contract and sizing in [`03-dictation.md`](03-dictation.md)) |
 | Artifact sidecar image | `deploy/Dockerfile.artifact-tool`, `packages/artifact-tool/src/http.ts` | the artifact MCP tool over stateless HTTP JSON-RPC (shared transport in `packages/mcp-http`) |
@@ -62,10 +62,10 @@ the rollback path does not need one either.
   files (`compose.yaml`, `compose.hans.yaml`, `deploy/remote/compose.yaml`)
   under `--profile hans`, `env-bootstrap.sh` generates every `HANS_*` and
   `*_MCP_TOKEN` plus `DOCUMENTS_INTERNAL_TOKEN`, the `hans-data` loop disk
-  replaces `opencode-data`, `backup.sh` archives that disk as `.env`-grade,
+  replaces the legacy `opencode-data` volume, `backup.sh` archives that disk as `.env`-grade,
   and the Caddy fragment proxies `chat.`/`artifacts.` only. No secret is added
-  by hand after bootstrap. The predecessor OpenCode scripts stay on disk,
-  deprecated, for the parked Code surface (see "Predecessor removal" below).
+  by hand after bootstrap. The predecessor OpenCode scripts were removed with
+  the Code surface (see "Predecessor removal" below).
 - The memory caps follow the sibling pattern (`hans` 2g/512m reservation —
   owner-adjustable; the single binary plus its sandboxed commands share the
   container cgroup).
@@ -264,7 +264,7 @@ Compose refuses to interpolate a missing one:
 
 - BFF stack secrets as today (`SESSION_SECRET`, `ARTIFACT_SIGNING_KEY`,
   `ARTIFACT_INTERNAL_TOKEN`, `MEMORY_INTERNAL_TOKEN`, `DOCUMENTS_TOKEN`,
-  `DOCUMENTS_INTERNAL_TOKEN`, `CODE_TICKET_SECRET`, origins, ports).
+  `DOCUMENTS_INTERNAL_TOKEN`, origins, ports).
 - `HANS_ADMIN_PASSWORD` — Hans `admin` password, first boot only (step 3;
   clear it from `.env` right after that first boot).
 - `HANS_PASSWORD` — password of the dedicated Hans service user the BFF
@@ -567,7 +567,7 @@ visible decision, never a silent default (an unset key is always drift).
 **Account store (#94):** the account store, the principal-migration marker
 and the import record live on a dedicated BFF-only volume (`/accounts`,
 `ACCOUNT_STORE_DIR`). It is mounted into the BFF and nothing else: not Hans,
-not the sandboxed agent shell, not the toolbox or the MCP sidecars. The old
+not the sandboxed agent shell or the MCP sidecars. The old
 `chats/.accounts` directory inside the shared workspace is imported once on
 first boot and then left as read-only history; a conflict stops the boot
 instead of guessing. See
@@ -596,8 +596,8 @@ docker compose --profile hans -f compose.yaml -f compose.hans.yaml ps
 ```
 
 Expected: `hans`, all three MCP sidecars, `stt`, `bff` and `artifact-host` healthy;
-`documents` running; **no `opencode` and no `code-host`** container (the
-`opencode` profile is off; `code-host` is parked by the overlay). `stt`
+`documents` running; **no `opencode` and no `code-host`** container (both were
+removed with the Code surface). `stt`
 publishes no port (`docker compose ... port stt 8090` maps nothing) and the
 BFF does not depend on it: dictation failing must degrade to a failed
 dictation (`502 stt_failed` under the hans-default `STT_URL`; `503
@@ -677,10 +677,8 @@ existing fragment proxies `chat.` and `artifacts.` to the BFF/artifact-host
 and refuses `/internal/*` at the edge — keep that refusal: the sidecars
 call the BFF directly on the internal `sidecars` network, never through Caddy.
 
-**Gap:** the committed Caddy fragment also has a `code.` block. On Hans
-there is no code surface (the overlay parks `code-host`), so a Hans
-reactivation should drop or leave dark the `code.` block — owner decision
-at fragment install time; do not proxy `code.` to a parked/absent service.
+The committed Caddy fragment has no `code.` block: the Code surface was
+removed on 2026-12-21. Do not add one back; there is no service behind it.
 
 ## Remote overlay (issue #66): what the driver now does
 
@@ -693,18 +691,19 @@ driver as before, with these differences:
   `bff artifact-host documents artifact-tool memory-tool documents-tool stt
   hans`; the Hans image is the derived `openchat-hans` build over the pinned
   release (issue #97). There is no `--with-dind`, no code-host, no `code.`
-  origin. `--hans-data-size` replaces `--opencode-data-size`.
+  origin. `--hans-data-size` is the only state-disk size.
 - `mount-disks.sh` creates four loopback disks — artifacts 2 GiB, workspace
   4 GiB, memory 1 GiB and **hans-data** (default 2 GiB) — with the
-  `disks-ready` gate and `openchat-guard.sh` markers for all four. dind and
-  `opencode-data.img` are not created on this path. Sizes remain an owner
+  `disks-ready` gate and `openchat-guard.sh` markers for all four. No
+  `dind.img` or `opencode-data.img` is created. Sizes remain an owner
   decision re-measured before `up`.
 - `env-bootstrap.sh` generates `HANS_ADMIN_PASSWORD`, `HANS_USERNAME`,
   `HANS_PASSWORD`, the five `*_MCP_TOKEN`, `DOCUMENTS_INTERNAL_TOKEN`, the
   three BFF internal tokens and the STT knobs. There is no predecessor bcrypt
   or OpenCode carry-over; the generated `OPENCHAT_PASSWORD` is read from the
   0600 `.env` on the host. Hand-written values with `$` still need doubling.
-- `seed-config.sh` (OpenCode `opencode.json`) is deprecated. `deploy.sh`
+- `seed-config.sh` (OpenCode `opencode.json`) was removed with the Code
+  surface. `deploy.sh`
   stops `hans`, applies the idempotent `deploy/hans/seed-hans-mcp.py`
   migration, then runs `--check` against the hans-data disk's `hans.json`,
   reading only the five MCP token lines out of `.env`. If seeding or checking
@@ -713,7 +712,7 @@ driver as before, with these differences:
   longer a prerequisite to upgrading an existing deployment.
 - `backup.sh` archives `.env` + hans-data + artifacts + workspace + memory +
   accounts; hans-data is `.env`-grade (0600, no secret in the manifest).
-  `opencode-config` and `opencode-data` are dropped from the active backup.
+  `opencode-config` and `opencode-data` are not part of the active backup.
 - `Caddyfile.openchat` has `chat.` and `artifacts.` blocks only, no `code.`,
   no basic/forward auth, `handle /internal/* { respond 404 }` retained.
 
@@ -759,7 +758,7 @@ three files yourself (`docker compose --profile hans -f compose.yaml
 -f compose.hans.yaml -f deploy/remote/compose.yaml config --services`):
 expected services are `artifact-host, artifact-tool, bff, documents,
 documents-tool, hans, memory-tool, stt` plus `disks-ready`; **no** `opencode`
-or `code-host` is started. The seed `--check` step fails the deploy loudly if
+or `code-host` exists any more. The seed `--check` step fails the deploy loudly if
 `hans.json` drifted (no token value printed).
 
 **Secret handling.** All values are generated on the host into a 0600 `.env`;
@@ -798,21 +797,16 @@ or do not deploy; never fall back to `local`/`auto`.
 
 ## Predecessor removal (issue #67)
 
-The BFF has one live backend again: `BACKEND_MODE` accepts only `fake` and
-`hans`, the OpenCode live adapter (`packages/opencode/src/live*.ts`) and its
+The BFF has one live backend: `BACKEND_MODE` accepts only `fake` and `hans`,
+the OpenCode live adapter (`packages/opencode/src/live*.ts`) and its
 `@opencode/client` dependency are gone, and `compose.yaml` now runs the BFF
 with `BACKEND_MODE: hans`. `HANS_URL`/`HANS_USERNAME`/`HANS_PASSWORD`/
-`HANS_MODEL`/`HANS_SSO_HEADER` replace the BFF's `OPENCODE_*` variables;
-the `OPENCODE_*` values remain only for the Code surface below.
+`HANS_MODEL`/`HANS_SSO_HEADER` replace the BFF's `OPENCODE_*` variables.
 
-The **Code surface is deliberately kept**: it is a shipped product feature
-(`CODE_SURFACE_ENABLED`, the Chat | Code switch, `apps/web/src/code/`), so
-`apps/code-host`, the BFF's `CODE_*` variables and the optional `opencode`
-compose service that feeds it remain. On a Hans deployment nothing changes
-there: the overlay parks `code-host` behind profile `never`, and the Hans
-stack starts neither `opencode` nor `code-host`. Removing the Code surface
-(or re-hosting it on Hans' own UI) is a separate product decision, not a
-backend cleanup.
+The **Code surface was removed** on 2026-12-21 (closing #67): `apps/code-host`,
+`packages/code-ticket`, the BFF's `CODE_*` variables, the optional `opencode`
+service and the `Chat | Code` switch are gone. `packages/opencode` remains as
+the Hans adapter (`HansBackend`, the fake backend and the per-user helpers).
 
 ## Rollback
 

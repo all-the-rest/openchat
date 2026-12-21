@@ -10,8 +10,8 @@
 # What comes from where (all values generated on the host, none committed):
 #   new -> OPENCHAT_PASSWORD          `openssl rand -base64 24` (owner reads it
 #                                      from the 0600 file on the host)
-#   new -> SESSION_SECRET, CODE_TICKET_SECRET, ARTIFACT_SIGNING_KEY,
-#           HANS_PASSWORD             `openssl rand -base64 32|24`
+#   new -> SESSION_SECRET, ARTIFACT_SIGNING_KEY, HANS_PASSWORD
+#                                     `openssl rand -base64 32|24`
 #   new -> HANS_ADMIN_PASSWORD        `openssl rand -hex 16` (first boot only;
 #                                      clear from .env afterwards per runbook)
 #   new -> ARTIFACT_INTERNAL_TOKEN, MEMORY_INTERNAL_TOKEN, DOCUMENTS_TOKEN,
@@ -151,7 +151,7 @@ main() {
     verify_existing_env "$env_file" "$caddy_ip"
     note "env: kept $env_file (it exists; a deploy never overwrites it)"
     note "env: rotate by editing the file in place and recreating the stack; keys:"
-    note "env:   SESSION_SECRET, CODE_TICKET_SECRET, ARTIFACT_SIGNING_KEY,"
+    note "env:   SESSION_SECRET, ARTIFACT_SIGNING_KEY,"
     note "env:   OPENCHAT_PASSWORD, HANS_ADMIN_PASSWORD, HANS_PASSWORD,"
     note "env:   ARTIFACT_INTERNAL_TOKEN, MEMORY_INTERNAL_TOKEN, DOCUMENTS_TOKEN,"
     note "env:   DOCUMENTS_INTERNAL_TOKEN, ARTIFACT_MCP_TOKEN, MEMORY_MCP_TOKEN,"
@@ -217,9 +217,6 @@ main() {
     printf 'ALLOW_INSECURE_COOKIE=0\n'
     # Caddy overwrites X-Forwarded-For with the client address it observed.
     printf 'TRUST_PROXY=1\n'
-    printf 'CODE_TICKET_SECRET=%s\n' "$(openssl rand -base64 32)"
-    printf 'CODE_TICKET_TTL_SECONDS=60\n'
-    printf 'CODE_SESSION_TTL_SECONDS=43200\n'
     printf 'ARTIFACT_SIGNING_KEY=%s\n' "$(openssl rand -base64 32)"
     printf 'ARTIFACT_INTERNAL_TOKEN=%s\n' "$(openssl rand -hex 32)"
     printf 'MEMORY_INTERNAL_TOKEN=%s\n' "$(openssl rand -hex 32)"
@@ -259,7 +256,6 @@ main() {
   note "env:       OPENCHAT_ADMIN_EXTERNAL_ID (set to the owner's uid before first boot)"
   note "env:       OPENCHAT_USER OPENCHAT_ADMIN_EMAIL OPENCHAT_PASSWORD OPENCHAT_PASSWORD_HASH SESSION_SECRET"
   note "env:       SESSION_TTL_SECONDS COOKIE_SECURE ALLOW_INSECURE_COOKIE TRUST_PROXY"
-  note "env:       CODE_TICKET_SECRET CODE_TICKET_TTL_SECONDS CODE_SESSION_TTL_SECONDS"
   note "env:       ARTIFACT_SIGNING_KEY ARTIFACT_INTERNAL_TOKEN MEMORY_INTERNAL_TOKEN"
   note "env:       DOCUMENTS_TOKEN DOCUMENTS_INTERNAL_TOKEN HANS_ADMIN_PASSWORD"
   note "env:       HANS_USERNAME HANS_PASSWORD HANS_MODEL HANS_IMAGE"

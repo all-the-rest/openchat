@@ -371,10 +371,3 @@ export { FakeHostSwitch } from "./fake-host"
 export { HansBackend } from "./hans"
 export type { HansBackendOptions } from "./hans"
 export { runWithHansUser, currentHansUser } from "./hans-identity"
-
-export {
-  matchesSupportedMajor,
-  OPENCODE_CLIENT_RANGE,
-  SUPPORTED_OPENCODE_MAJOR,
-  SUPPORTED_OPENCODE_MAJOR_LABEL,
-} from "./version"

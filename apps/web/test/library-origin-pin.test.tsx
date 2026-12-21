@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { ArtifactViewer } from "../src/artifacts/ArtifactViewer"
 import { ImagesPage } from "../src/artifacts/ImagesPage"
 import { LibraryPage } from "../src/artifacts/LibraryPage"
-import { SurfaceProvider } from "../src/code/SurfaceProvider"
+import { SurfaceProvider } from "../src/surface/SurfaceProvider"
 import { I18nProvider } from "../src/i18n/provider"
 import { ThemeProvider } from "../src/theme/provider"
 
@@ -67,7 +67,6 @@ function pinnedInfoValue() {
     agents: [],
     scenario: "default",
     dictation: { enabled: false, maxSeconds: 60, maxBytes: 1024 },
-    code: { configured: false, expectedVersion: "2" },
     apps: { available: false },
     artifacts: { available: true, origin: "https://artifacts.example.test" },
   }

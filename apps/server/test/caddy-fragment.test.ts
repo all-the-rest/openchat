@@ -230,9 +230,6 @@ describe("Caddy fragment", () => {
     for (const host of ["chat", "artifacts"]) {
       expect(CADDY).toContain(`${host}.__OPENCHAT_DOMAIN__ {`)
     }
-    // code-host is parked on Hans: no origin, no proxy to an absent service.
-    expect(CADDY).not.toContain("code.__OPENCHAT_DOMAIN__")
-    expect(CADDY).not.toContain("openchat-code-host")
     expect(CADDY.match(/flush_interval -1/g)).toHaveLength(2)
     expect(CADDY.match(/header_up X-Forwarded-For \{remote_host\}/g)).toHaveLength(2)
   })

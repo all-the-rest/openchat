@@ -1,7 +1,7 @@
 import { useMemo, useRef } from "react"
 import type { ArtifactResponse } from "@openchat/contracts"
 import { Link } from "react-router-dom"
-import { useArtifactOriginPin } from "../code/SurfaceProvider"
+import { useArtifactOriginPin } from "../surface/SurfaceProvider"
 import { useI18n, useT } from "../i18n/provider"
 import { useHeadingFocus, useSettleFocus } from "../settings/useSettleFocus"
 import { formatArtifactDate, formatBytes } from "./files"

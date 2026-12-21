@@ -2,25 +2,23 @@ import { expect, test } from "@playwright/test"
 import { guardExternalRequests, login } from "./helpers"
 
 /**
- * Browser coverage of the app bar overflow menu (spec 02, spec 13). Below
- * 1024 px the Chat | Code switch lives here instead of the bar, together with
- * the navigation entries the drawer would otherwise be the only home for.
+ * Browser coverage of the app bar overflow menu (spec 02). Below 1024 px the
+ * menu holds the navigation entries the drawer would otherwise be the only
+ * home for.
  *
  * The suite runs one phone viewport; the bar's 320 px budget gets its own test
  * because that is the narrowest width the design promises to keep on one row.
  */
 test.use({ viewport: { width: 390, height: 844 } })
 
-test("the menu carries the surface switch and the navigation entries", async ({ page }) => {
+test("the menu carries the navigation entries", async ({ page }) => {
   const external = guardExternalRequests(page)
 
   await page.goto("/")
   await expect(page).toHaveURL(/\/login$/)
   await login(page)
 
-  // The inline switch is gone below `lg`; the bar has the drawer toggle, the
-  // name and this trigger.
-  await expect(page.getByTestId("surface-switch")).toHaveCount(0)
+  // The bar has the drawer toggle, the name and this trigger.
   const trigger = page.getByTestId("app-bar-menu")
   await expect(trigger).toBeVisible()
   await expect(trigger).toHaveAttribute("aria-haspopup", "menu")
@@ -32,8 +30,6 @@ test("the menu carries the surface switch and the navigation entries", async ({ 
   await expect(panel).toHaveAttribute("role", "menu")
   await expect(trigger).toHaveAttribute("aria-expanded", "true")
 
-  await expect(panel.getByTestId("surface-switch")).toBeVisible()
-  await expect(panel.getByTestId("surface-chat")).toHaveAttribute("aria-pressed", "true")
   await expect(panel.getByRole("menuitem", { name: "Search" })).toBeVisible()
   await expect(panel.getByRole("menuitem", { name: "Apps" })).toBeVisible()
   await expect(panel.getByRole("menuitem", { name: "New chat" })).toBeVisible()
@@ -49,7 +45,7 @@ test("the menu carries the surface switch and the navigation entries", async ({ 
   expect(external).toEqual([])
 })
 
-test("the menu reaches /apps and switches the surface, closing itself", async ({ page }) => {
+test("the menu reaches /apps and closes itself", async ({ page }) => {
   const external = guardExternalRequests(page)
 
   await page.goto("/")
@@ -61,21 +57,6 @@ test("the menu reaches /apps and switches the surface, closing itself", async ({
   await expect(page).toHaveURL(/\/apps$/)
   await expect(page.getByRole("heading", { level: 1, name: "Apps" })).toBeVisible()
   await expect(page.getByTestId("app-bar-menu-panel")).toHaveCount(0)
-
-  // Code: the switch persists and navigates; the chat app bar gives way to the
-  // Code bar, so the menu cannot stay open.
-  await page.goto("/")
-  await page.getByTestId("app-bar-menu").click()
-  await page.getByTestId("surface-code").click()
-  await expect(page).toHaveURL(/\/code$/)
-  await expect(page.getByTestId("app-bar-menu-panel")).toHaveCount(0)
-  await expect(page.getByTestId("code-bar")).toBeVisible()
-
-  // Back through the Code bar's own switch: chat returns with Chat pressed.
-  await page.getByTestId("surface-chat").click()
-  await expect(page).toHaveURL(/\/$/)
-  await page.getByTestId("app-bar-menu").click()
-  await expect(page.getByTestId("surface-chat")).toHaveAttribute("aria-pressed", "true")
 
   expect(external).toEqual([])
 })

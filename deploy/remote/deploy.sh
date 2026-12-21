@@ -15,10 +15,9 @@
 #
 # Hans replaces OpenCode on this path: COMPOSE_PROFILES=hans, the derived
 # `openchat-hans` image is built over the pinned Hans release (HANS_IMAGE is
-# only the base override), and code-host/toolbox/dind/opencode stay parked in
-# compose.yaml for the optional Code surface and rollback (#67 keeps them).
-# There is no --with-dind and no code. origin. Production access is owner-only:
-# this driver is code, never run by an agent or CI.
+# only the base override). There is no --with-dind and no code. origin.
+# Production access is owner-only: this driver is code, never run by an agent
+# or CI.
 #
 # Every value in a remote command is validated and quoted (ssh-safe.sh). No
 # secret is accepted as an argument or printed: secrets live only in the
@@ -65,8 +64,7 @@ REQUIRED_FILES=(
   deploy/remote/openchat-disks.service deploy/remote/openchat-guard.sh
   deploy/remote/openchat-guard.service deploy/remote/prune-releases.sh
   deploy/remote/ssh-safe.sh
-  deploy/host/install.sh deploy/host/ram-watchdog.sh
-  deploy/host/dind-gc.sh deploy/host/artifact-usage.sh
+  deploy/host/install.sh deploy/host/artifact-usage.sh
 )
 
 usage() {
@@ -431,13 +429,12 @@ install_caddy() { # before-swap | after-swap
   esac
 }
 
-# Host guards (issue #36) are opt-in and legacy on this path: they stop the
-# OpenCode service and prune inside dind, which the Hans stack does not run.
-# Kept for the rollback window; a failure is a warning because the swap and
+# Host guards (issue #36) are opt-in and legacy on this path: they prune the
+# artifact store on its timer, and a failure is a warning because the swap and
 # the Caddy fragment already happened.
 install_guards() {
   [ "$WITH_GUARDS" -eq 1 ] || return 0
-  step "host guard timers (legacy OpenCode path)"
+  step "host guard timers"
   if [ "$DRY_RUN" -eq 1 ]; then
     remote "sh $(shquote "$SRC/deploy/host/install.sh") --stack-dir $(shquote "$STACK_DIR")"
     return 0
@@ -468,7 +465,6 @@ summarize() {
   note ""
   note "deployed: tag $TAG, release ${RELEASE#"$STACK_DIR"/}, profile $(profiles)"
   note "origins:  https://chat.$DOMAIN  https://artifacts.$DOMAIN"
-  note "no code origin: code-host is parked on the Hans backend"
   note "rollback: rerun swap.sh with the release named by readlink $STACK_DIR/previous"
   note "logs:     ssh $HOST 'docker compose -p $PROJECT logs --tail 100'"
 }
@@ -519,10 +515,10 @@ do_uninstall() {
   step "stop the stack"
   remote "if [ -f $(shquote "$STACK_DIR/current/compose.yaml") ]; then cd $(shquote "$STACK_DIR") && $(throwaway_admin) env COMPOSE_PROFILES=$(profiles) docker compose --project-name $(shquote "$PROJECT") --env-file $(shquote "$STACK_DIR/.env") --file current/compose.yaml down; fi"
   step "remove the boot unit, the guard timers and installed helpers"
-  remote "systemctl disable --now openchat-disks.service openchat-guard.service openchat-ram-watchdog.timer openchat-artifact-usage.timer openchat-dind-gc.timer 2>/dev/null || true; rm -f /etc/systemd/system/openchat-disks.service /etc/systemd/system/openchat-guard.service /etc/systemd/system/openchat-ram-watchdog.service /etc/systemd/system/openchat-ram-watchdog.timer /etc/systemd/system/openchat-dind-gc.service /etc/systemd/system/openchat-dind-gc.timer /etc/systemd/system/openchat-artifact-usage.service /etc/systemd/system/openchat-artifact-usage.timer; systemctl daemon-reload; rm -rf $(shquote "$STACK_DIR/bin")"
+  remote "systemctl disable --now openchat-disks.service openchat-guard.service openchat-artifact-usage.timer 2>/dev/null || true; rm -f /etc/systemd/system/openchat-disks.service /etc/systemd/system/openchat-guard.service /etc/systemd/system/openchat-artifact-usage.service /etc/systemd/system/openchat-artifact-usage.timer; systemctl daemon-reload; rm -rf $(shquote "$STACK_DIR/bin")"
   note ""
   note "removed: the Caddy fragment and its import, the containers, openchat-disks.service, openchat-guard.service, the three guard timers and $STACK_DIR/bin."
-  note "kept on purpose: $STACK_DIR/.env, $STACK_DIR/disks/*.img, $STACK_DIR/ram-watchdog.state and the Caddy backup - they hold data."
+  note "kept on purpose: $STACK_DIR/.env, $STACK_DIR/disks/*.img and the Caddy backup - they hold data."
   note "a deploy reinstalls the unit and bin; unmount a kept image with the repo's mount-disks.sh --umount."
   [ "$DRY_RUN" -eq 1 ] && note "dry run: nothing was removed or stopped"
   return 0

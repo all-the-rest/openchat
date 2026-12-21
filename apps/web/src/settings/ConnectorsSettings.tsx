@@ -2,7 +2,6 @@ import type { AppsResponse } from "@openchat/contracts"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { api } from "../api/client"
-import { useSurfaceOrNull } from "../code/SurfaceProvider"
 import { useT } from "../i18n/provider"
 import { STATUS_LABEL } from "../search/sources"
 import { useHeadingFocus, useSettleFocus } from "./useSettleFocus"
@@ -13,14 +12,10 @@ type LoadStatus = "loading" | "ready" | "error"
  * Connectors sub-view (#78): a read-only summary of the workspace's MCP
  * servers (name + host-reported status) reusing the `/apps` read contract.
  * Connect/disconnect and every other mutation stay on `/apps` — this view
- * links there instead of duplicating divergent action logic. The legacy
- * "Open OpenCode settings" entry maps to the Code surface, shown only when
- * `/api/info` reports a configured Code host (the `ADMIN_PROXY` route it
- * subsumed per ADR-0005 does not exist; see doc 42).
+ * links there instead of duplicating divergent action logic.
  */
 export function ConnectorsSettings() {
   const t = useT()
-  const surface = useSurfaceOrNull()
   const headingRef = useHeadingFocus()
   const [status, setStatus] = useState<LoadStatus>("loading")
   const [data, setData] = useState<AppsResponse | null>(null)
@@ -128,17 +123,6 @@ export function ConnectorsSettings() {
             </Link>
           </p>
         </>
-      ) : null}
-
-      {surface?.configured === true ? (
-        <p className="text-sm">
-          <Link
-            to="/code"
-            className="inline-flex min-h-11 items-center underline-offset-2 hover:underline lg:min-h-0 lg:pointer-coarse:min-h-11"
-          >
-            {t("settings.codeSurfaceLink")}
-          </Link>
-        </p>
       ) : null}
     </div>
   )

@@ -1,5 +1,11 @@
 # 06 — Code surface: ticket, cookie and proxy
 
+> **Removed (2026-12-21):** the Code surface, `apps/code-host` and
+> `packages/code-ticket` were deleted; the BFF is Hans-only. This page is kept
+> as a historical record and no longer describes the stack.
+> `packages/opencode` remains as the Hans adapter
+> ([`37-hans-backend.md`](./37-hans-backend.md)).
+
 **Status:** 2026-11-18. Implements the Code host from issue #11
 (`apps/code-host`), the ticket primitive (`packages/code-ticket`) and the BFF
 endpoints (`apps/server/src/code.ts`); the web half lives in

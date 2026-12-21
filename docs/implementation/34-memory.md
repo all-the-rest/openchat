@@ -233,8 +233,8 @@ acceptable for a multi-tenant or untrusted-agent deployment; revisit if either
 changes.
 
 A prompt-injection attempt that survives the filters can influence later
-sessions, but it cannot change permissions: tool approvals, the Code surface
-and the artifact sandbox stay outside the model's reach.
+sessions, but it cannot change permissions: tool approvals and the artifact
+sandbox stay outside the model's reach.
 
 ## Staging gates (not part of this slice)
 

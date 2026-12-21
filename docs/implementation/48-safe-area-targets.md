@@ -6,8 +6,8 @@ is now live with safe-area padding on every edge-to-edge surface;
 coarse-pointer 44 px targets are uniform across shell chrome, menus,
 pickers, the session panel and the decision cards; 360 px and keyboard-open
 behaviour are E2E pinned. Two Step-4 delta rounds (accessibility + general
-review of the committed wave) extended the sweep to the palette, banners on
-the Code surface, dialog/form primaries and search rows, and corrected
+review of the committed wave) extended the sweep to the palette, banners,
+dialog/form primaries and search rows, and corrected
 several overclaims in this doc — the audit below is the post-delta state.
 A final accessibility micro round fixed the MemoryFactRow expanded-panel
 primaries, the default-size `.btn` sites the earlier grep missed, the
@@ -66,14 +66,12 @@ platform caveat in (c). No iOS behaviour change (BASE-identical there).
 | Mobile drawer (`SessionSidebar` aside) | left/right/top/bottom `env(...)` | Full-height edge surface; the sidebar is static at ≥1024 px where env() is 0 |
 | Session panel full-screen (pre-existing bottom) | header top `max(0.625rem, env)` + left/right `max(1rem, env)` | Header is at the viewport top in the full-screen seat; landscape side notch must not underlap the back button |
 | Session panel sheet + rail scroll areas | left/right `max(1rem, env)`, bottom `max(0.75rem, env)` | Sheet is full-height at both edges; first content line clears a landscape notch. Rail included (its `pe` guards the close/back buttons at tablet-landscape widths, consistent with the drawer's `pe`) |
-| Banners wrapper (`AppShell`, Code surface only) | top `env(...)`, `empty:pt-0` | On Code there is no app bar, so offline/host/update/install banners are the viewport-top surface. Conditional on surface — no double-inset under the bar on Chat; collapses entirely while no banner shows |
 | Banner side insets (each banner root, both seats) | left/right `max(1rem, env)` replacing the `px-4` sides | Micro round (low observation): traced each banner — background, border and `px-4` sit on the banner root itself, so the side inset belongs there (the `max(<existing padding>, env)` pattern above), not on the wrapper: bare wrapper `env()` would strand the tinted banner background inset from the viewport edge, and `max(1rem, env)` on the wrapper stacked on the banners' `px-4` would double-count 1rem. Both seats — the app bar's side padding does not propagate to banners below it (on either surface a landscape notch could underlap the 16 px side padding); the wrapper's Code-only top conditional is unchanged |
 | Tall dialog wrappers (add/remove server, remove worktree, archive) | all sides `max(1rem, env)` | Only the AddServer (`AddServerDialog.tsx:311`) and RemoveServer (`RemoveServerDialog.tsx:90`) cards carry `max-h-[calc(100dvh-2rem)]` + scroll; the other two wrappers (remove-worktree, archive-session) are short centered cards with no cap, and never reach max-height at realistic sizes. Residual (general delta, stated honestly): at max-height on a portrait-notch device the padded content box (`100dvh` − top − bottom insets) is smaller than the `100dvh-2rem` cap, so centered overflow can still place the card top edge inside the top inset (~23 px from the viewport top vs 16 px before — improved, not guaranteed). Without the wrapper insets the card top sits 16 px from the top and slides under a ≈47 px portrait inset |
 | Artifact draft dock (`DraftPanel`) | left/right/bottom `max(0.75rem, env)` | Bottom-docked panel in the artifact viewer; home indicator / landscape notch |
 | Add-menu sheet | left/right `max(0.5rem, env)` (bottom pre-existing) | Full-width bottom sheet; landscape sides |
 | Landing column | left/right/bottom `max py-10` | In-flow scroll content at 360 px is full-width; last element must clear the home indicator at scroll end |
 | Command palette + shortcuts help | side/top `max(1rem/12vh, env)`; shortcuts card `max-h-[calc(100dvh-max(12vh,env(top))-1rem)]` + `overflow-y-auto` | Top-anchored overlays; 12vh already exceeds portrait insets, sides did not in landscape. Micro round (low observation): the shortcuts card had no height bound, so under a keyboard-shrunk viewport its bottom could clip — the cap (fix chosen over documenting the residual) tracks the shrunk `dvh` and scrolls the card instead; desktop unchanged (cap far above the ~4-row content) |
-| Code bar (`CodePage`) | top + sides | It is the viewport-top surface on the Code surface (app bar hidden there) |
 
 Audited and deliberately unchanged: short centered daisyUI modals
 (chat-file delete confirm, dictation consent — small `modal-box` cards;

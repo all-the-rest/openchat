@@ -1,5 +1,11 @@
 # 07 — Code UI: switch, `/code` route and drafts
 
+> **Removed (2026-12-21):** the Code surface, `apps/code-host` and
+> `packages/code-ticket` were deleted; the BFF is Hans-only. This page is kept
+> as a historical record and no longer describes the stack.
+> `packages/opencode` remains as the Hans adapter
+> ([`37-hans-backend.md`](../implementation/37-hans-backend.md)).
+
 **Status:** 2026-11-18. Implements the web half of issue #11: the Chat | Code
 switch, the `/code` route with its deep links, the slim bar, the embedding
 states and the session draft store. The BFF endpoints

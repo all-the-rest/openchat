@@ -130,7 +130,8 @@ Markdown list instead.
 - CSRF origin checks reject cross-origin state changes.
 - Artifact iframe has no `allow-same-origin`, `allow-popups` or `allow-modals`,
   and the artifact container has no route to the internet.
-- The Code surface (V2) only loads with a valid single-use ticket; a replayed
+- Removed with the Code surface (2026-12-21): the Code surface (V2) only loads
+  with a valid single-use ticket; a replayed
   ticket is rejected.
 - No secrets appear in the client bundle or logs.
 

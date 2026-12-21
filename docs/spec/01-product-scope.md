@@ -10,23 +10,21 @@ billing and no public sharing in v1.
 
 - A polished, fast, keyboard-friendly chat interface.
 - All model calls go to a self-hosted or owner-controlled provider through
-  OpenCode.
+  the backend.
 - Agents can act: read/write files, run commands, browse, plan and create tasks.
 - The UI makes agent activity and permissions visible and interruptible.
 - Rich output: Markdown, code, tables, math, diagrams, artifacts, images, files.
-- One front door for both surfaces: our chat and the original OpenCode
-  workspace UI, switchable in the app.
 - Search across several sources (web providers, workspace, chats, connected
   apps) from one place.
-- Safe by default: one password, authenticated OpenCode, sandboxed artifacts.
+- Safe by default: one password, an authenticated backend, sandboxed artifacts.
 
 ## v1 scope
 
 V1 is the chat core: sessions, streaming, stop, model/agent selection,
 permissions and forms, rendering, attachments, images, static artifacts, auth
-and i18n. It is deliberately small. The Code surface, dictation, interactive
-artifacts and multi-source search are **V2**; they are specified here so they
-are not lost, but they do not block v1.
+and i18n. It is deliberately small. Dictation, interactive artifacts and
+multi-source search are **V2**; they are specified here so they are not lost,
+but they do not block v1.
 
 ## Functional requirements
 
@@ -115,20 +113,19 @@ realtime voice mode, which stays out of scope.
 
 ### Surfaces, remote host and search — V2 (proposed 2026-11-17)
 
-These are recorded requirements from the owner for version 2, not v1. If
-embedding OpenCode's own UI turns out to be impractical, V2 builds an
-equivalent Code surface ourselves.
+These are recorded requirements from the owner for version 2, not v1.
+**FR-41, FR-42 and FR-43 were removed on 2026-12-21** with the Code surface;
+they stay listed as a record. The remote backend is configured with `HANS_URL`
+(architecture 03, "Remote backend host").
 
 | ID | Requirement | Acceptance | Evidence |
 | --- | --- | --- | --- |
-| FR-41 | A top-left surface switch toggles **Chat** (our UI) and **Code** (the original OpenCode web UI of the same server). The choice persists per owner and has a keyboard shortcut. | Switching keeps state; the active surface is obvious; no Chat/Work switch exists. | OBS-010 (position only) |
-| FR-42 | Render the original OpenCode web UI in the Code surface, authenticated by the app, without publishing OpenCode unauthenticated. | The embedded UI loads, navigates and streams; its cookies stay on its own host; a fallback opens it in a new tab. | — |
-| FR-43 | Run the app against a remote OpenCode host so chats, workspace and configuration live on that machine. | Pointing `OPENCODE_URL` at the remote host works end to end over the private network or an authenticated tunnel. | — |
+| ~~FR-41~~ | A top-left surface switch toggles **Chat** (our UI) and **Code** (the original OpenCode web UI of the same server). The choice persists per owner and has a keyboard shortcut. | Switching keeps state; the active surface is obvious; no Chat/Work switch exists. | OBS-010 (position only) |
+| ~~FR-42~~ | Render the original OpenCode web UI in the Code surface, authenticated by the app, without publishing OpenCode unauthenticated. | The embedded UI loads, navigates and streams; its cookies stay on its own host; a fallback opens it in a new tab. | — |
+| ~~FR-43~~ | Run the app against a remote OpenCode host so chats, workspace and configuration live on that machine. | Pointing `OPENCODE_URL` at the remote host works end to end over the private network or an authenticated tunnel. | — |
 | FR-44 | Search across multiple sources in one query: web providers (Exa, Firecrawl, custom), workspace files, chat history and connected apps; dedupe, rank and label each result with its source. | One query returns grouped, cited results; each group can be disabled; no source is queried silently. | — |
 | FR-45 | Search and manage apps/connectors: list MCP servers, tools and skills, show status, connect/disconnect, and run a tool from the result. | Search finds a connected app and its tools; status matches OpenCode; actions are permission-gated. | — |
 
-The Code surface is OpenCode's own UI, not the reference product's. It is
-embedded because the owner wants one front door, not because it is rebuilt.
 
 ### Navigation and settings
 
@@ -145,13 +142,13 @@ embedded because the owner wants one front door, not because it is rebuilt.
 | ID | Requirement |
 | --- | --- |
 | NFR-01 | Single-user auth; no public signup. Password from environment or hash. |
-| NFR-02 | OpenCode is never reachable unauthenticated. It is internal-only, or served behind the app's auth as the Code surface. |
+| NFR-02 | The backend is never reachable unauthenticated. It is internal-only. |
 | NFR-03 | All secrets stay server-side; the browser holds only a session cookie. |
 | NFR-04 | First contentful paint < 2 s on a local network; stream first token < 1 s after provider start. |
 | NFR-05 | WCAG 2.2 AA for keyboard, focus, contrast and labels. |
 | NFR-06 | Artifacts run on a separate origin or in a sandbox without same-origin access. |
 | NFR-07 | No personal data in logs; prompts and attachments are not logged by default. |
-| NFR-08 | Backups cover OpenCode data, workspace and configuration. |
+| NFR-08 | Backups cover Hans data, workspace and configuration. |
 | NFR-09 | UI strings are fully externalized (i18n en/de). |
 | NFR-10 | Every backend call has a timeout, cancellation and a user-visible error. |
 | NFR-11 | Automated tests never call a real provider. A deterministic fake backend and fake model serve unit, integration and E2E tests; live smoke tests are opt-in, capped and excluded from CI. |
@@ -174,7 +171,6 @@ embedded because the owner wants one front door, not because it is rebuilt.
   account that this single-user self-hosted product does not have.
 - Realtime spoken conversation ("voice mode"). Device-side dictation is in
   scope (FR-34…36); a duplex voice session is not.
-- Public sharing of the Code surface. It is always behind the owner's auth.
 - The reference **Work** surface. The owner excluded it: v1 is chat only, and
   no Chat/Work switch is rendered. The observation of the switch (OBS-013)
   stays in the log as context, not as a requirement. (2026-11-17)

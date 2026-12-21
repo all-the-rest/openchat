@@ -23,7 +23,6 @@ Deployment itself is [`14-deployment.md`](14-deployment.md).
 `VERSION` at the repository root is authoritative. These files mirror it:
 
 - `apps/server/package.json`
-- `apps/code-host/package.json`
 - `apps/artifact-host/package.json`
 - `apps/documents/package.json`
 - `packages/memory-tool/package.json`
@@ -153,20 +152,12 @@ Each step starts from the previous one green:
    `git tag -a v2.0.0 -m "OpenChat 2.0.0" && git push origin v2.0.0`. The tag
    name must be `v` plus the `VERSION` content; the workflow fails otherwise.
 8. **Workflow.** `release.yml` re-runs `gates:fast`, builds `bff`,
-   `code-host`, `artifact-host`, `documents`, `opencode` and `tools` for
-   `linux/amd64` and
-   `linux/arm64` with buildx, pushes
+   `artifact-host`, `documents`, `documents-tool`, `google-service`, `stt`
+   and `hans` for `linux/amd64` and `linux/arm64` with buildx, pushes
    `ghcr.io/all-the-rest/openchat/<image>:2.0.0` and `:latest`, attaches SBOM
    and provenance, then creates the GitHub release from the changelog section.
-   `opencode` is the derived image `deploy/Dockerfile.opencode` builds on the
-   official `ghcr.io/anomalyco/opencode:2.3.2` base plus git, the Docker CLI and
-   the artifact tool, and `tools` is the `openchat-tools` image
-   `compose.yaml` runs for the agent tool runtime: both are published like the
-   apps, so a pulled release has an image for every service this repository
-   builds. `dind` still pulls `docker:27-dind-rootless`; the base
-   `compose.yaml` keeps the upstream `opencode` default until a host sets
-   `OPENCODE_IMAGE` or applies `deploy/remote/compose.yaml`, which names
-   `openchat-opencode:${OPENCHAT_TAG}`.
+   Every image the compose files build from this repository is published, so a
+   pulled release has an image for every service it builds.
 9. **Verify.** Pull the images on the host and run the deployment checklist in
    [`14-deployment.md`](14-deployment.md). The BFF's `/healthz` must report
    `2.0.0`; `deploy/swap.sh --expect-version 2.0.0` enforces it.
@@ -194,7 +185,7 @@ by construction.
 so the host pulls and retags, or uses its own compose override:
 
 ```bash
-for image in bff code-host artifact-host opencode tools; do
+for image in bff artifact-host documents documents-tool google-service stt hans; do
   docker pull "ghcr.io/all-the-rest/openchat/${image}:2.0.0"
   docker tag "ghcr.io/all-the-rest/openchat/${image}:2.0.0" "openchat-${image}:2.0.0"
 done
@@ -247,20 +238,13 @@ Two different majors are easy to confuse:
   BFF API, cookies or the compose contract. `SERVER_VERSION` and the
   `/healthz` version follow it, so an old and a new BFF are distinguishable
   during a swap.
-- **OpenCode's major** is pinned separately by
-  `OPENCODE_CLIENT_RANGE` (`^2.3.0`) in `packages/opencode/src/index.ts`.
-  `SUPPORTED_OPENCODE_MAJOR` is derived from that range, and the Code surface
-  warns when the upstream host is on a different major. Bumping OpenChat does
-  **not** change the supported OpenCode major; changing the client range is a
-  dependency decision that runs the full gate suite and updates the warning
-  contract.
+- **Hans's version** is pinned separately in `deploy/hans/Dockerfile` and
+  `HANS_IMAGE`. Bumping OpenChat does **not** change the supported Hans
+  version; changing the pin is a dependency decision that runs the full gate
+  suite.
 
-The Code host consumes a ticket minted by the BFF, so a major BFF change that
-alters the ticket payload or `CODE_HOST_ORIGIN` is a coordinated Code-host
-change. During a major release, verify ticket → cookie → proxied API in the
-frame before calling the cutover done. `deploy/swap.sh --expect-version` is the
-cheap client/server skew check; the Code surface's major warning is the
-upstream check.
+`deploy/swap.sh --expect-version` is the cheap client/server skew check during
+a major release.
 
 ## Owner steps still needed
 

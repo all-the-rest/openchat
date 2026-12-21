@@ -16,8 +16,7 @@
 
 The browser never talks to the host backend directly. The BFF owns
 authentication and selects the active `ChatBackend` (Hans or the
-deterministic fake) on the same origin. The optional Code surface is a
-separate OpenCode UI host and is not part of the chat backend.
+deterministic fake) on the same origin.
 
 ## BFF surface
 
@@ -48,9 +47,7 @@ Never exposed through the BFF, even behind authentication:
 ```
 
 These routes can read or write the host, start processes, mint credentials or
-reveal secrets. The Code surface is the deliberate exception: it is a separate
-authenticated origin with its own ticket flow, not a wildcard BFF proxy. A
-config-only admin route (`/admin/opencode/*`, `ADMIN_PROXY=on`) remains as a
+reveal secrets. A config-only admin route (`/admin/opencode/*`, `ADMIN_PROXY=on`) remains as a
 fallback with a narrower allowlist: read config, update config, list/connect
 MCP. It never forwards plugin, credential, pair, fs, shell or pty routes.
 
@@ -61,18 +58,16 @@ Every session is created with an explicit `location.directory` taken from
 
 | Component | Responsibility |
 | --- | --- |
-| `apps/web` | React UI, rendering registry, composer, transcript, settings, surface switch |
+| `apps/web` | React UI, rendering registry, composer, transcript, settings |
 | `apps/server` | Bun/Hono BFF: auth, session cookie, same-origin proxy, static files, STT proxy |
-| `apps/code-host` | Authenticated proxy that embeds the original OpenCode web UI |
 | `apps/artifact-host` | Separate origin for sandboxed agent artifacts |
 | `packages/opencode` | Typed `ChatBackend` adapters: `HansBackend` over Hans HTTP, the deterministic fake, fixtures |
 | `packages/contracts` | Shared types, event normalization, error shapes |
 
 ## Integration options
 
-Historical decision record. The chat backend now runs on Hans (option A's
-OpenCode path was removed in #67); the Code surface still embeds OpenCode's
-own UI.
+Historical decision record. The chat backend runs on Hans, and the Code
+surface was removed on 2026-12-21 (closing #67); nothing below is current.
 
 | Option | Description | Pros | Cons | Verdict |
 | --- | --- | --- | --- | --- |
@@ -126,7 +121,6 @@ apps/
   web/                 React + Vite
   server/              Node + Hono BFF
   artifact-host/       static artifact origin
-  code-host/           authenticated OpenCode UI proxy (V2)
 packages/
   contracts/           shared types and event normalization
   opencode/            backend adapters

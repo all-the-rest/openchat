@@ -10,8 +10,6 @@ import { AppsCache } from "./apps-cache"
 import type { AppsProbe } from "./apps-cache"
 import { ARTIFACT_CREATE_LIMIT, ARTIFACT_CREATE_WINDOW_MS } from "./artifacts"
 import type { ArtifactStatFsFn } from "./artifacts-internal"
-import type { CodeProbe } from "./code"
-import { CODE_TICKET_LIMIT, CODE_TICKET_WINDOW_MS } from "./code"
 import { COMPANION_DIR_NAME, createCompanionStore } from "./companion-store"
 import type { CompanionStore } from "./companion-store"
 import { DATA_DELETE_LIMIT, DATA_DELETE_WINDOW_MS } from "./data-deletion-route"
@@ -58,14 +56,6 @@ export interface AppOptions {
   sttTimeoutMs?: number
   /** SSE keepalive interval in milliseconds; tests shorten it. */
   sseHeartbeatMs?: number
-  /** Code host health probe; injected so tests never touch the network. */
-  codeProbe?: CodeProbe
-  /** Status cache lifetime in milliseconds; tests shorten it. */
-  codeStatusCacheMs?: number
-  /** Clock for the status cache; tests advance it. */
-  codeNow?: () => number
-  /** Ticket throttle; tests inject a clock-bound instance. */
-  codeTicketThrottle?: FixedWindowThrottle
   /** App surface probe; injected so tests need not use the backend. */
   appsProbe?: AppsProbe
   /** Pre-built app cache; the default shares one instance across the routes. */
@@ -175,12 +165,6 @@ export function createApp(
     limit: options.config.PROMPT_THROTTLE_LIMIT,
     windowMs: PROMPT_WINDOW_MS,
   })
-  const codeTicketThrottle =
-    options.codeTicketThrottle ??
-    new FixedWindowThrottle({
-      limit: CODE_TICKET_LIMIT,
-      windowMs: CODE_TICKET_WINDOW_MS,
-    })
   const appsActionThrottle =
     options.appsActionThrottle ??
     new FixedWindowThrottle({
@@ -336,10 +320,6 @@ export function createApp(
     promptThrottle,
     sttTimeoutMs: options.sttTimeoutMs ?? STT_TIMEOUT_MS,
     sseHeartbeatMs: options.sseHeartbeatMs ?? SSE_HEARTBEAT_MS,
-    codeTicketThrottle,
-    codeProbe: options.codeProbe,
-    codeStatusCacheMs: options.codeStatusCacheMs,
-    codeNow: options.codeNow,
     appsActionThrottle,
     providerConnectThrottle,
     appsProbe: options.appsProbe,

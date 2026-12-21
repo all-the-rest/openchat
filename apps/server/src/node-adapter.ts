@@ -215,8 +215,7 @@ export function createNodeRequestHandler(
     }
 
     if (config.WEB_DIST_DIR) {
-      const codeOrigin = config.CODE_SURFACE_ENABLED ? config.CODE_HOST_ORIGIN : ""
-      const frames = frameOrigins(config.ARTIFACT_HOST_URL, codeOrigin)
+      const frames = frameOrigins(config.ARTIFACT_HOST_URL)
       const staticResponse = await serveStatic(
         { distDir: config.WEB_DIST_DIR, frameOrigins: frames },
         new Request(url, { method, headers }),

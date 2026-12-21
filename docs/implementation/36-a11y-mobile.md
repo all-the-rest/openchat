@@ -40,7 +40,6 @@ go through i18n (`en`, `de`); no hard-coded UI text is introduced.
 The map extends the shortcuts already shipped; it does not replace them:
 
 - `Ctrl/Cmd+K` — command palette (existing).
-- `Ctrl/Cmd+Shift+M` — Chat/Code surface switch (existing).
 - `Escape` — close the active overlay (palette, drawer, menu, dialog) and
   restore focus to its trigger. The composer registers no `Escape` handler, so
   `Escape` does not stop editing.

@@ -6,14 +6,13 @@ import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { AppsRoute } from "../src/App"
 import { AppsPage } from "../src/apps/AppsPage"
-import { SurfaceProvider } from "../src/code/SurfaceProvider"
+import { SurfaceProvider } from "../src/surface/SurfaceProvider"
 import { I18nProvider } from "../src/i18n/provider"
 import { ThemeProvider } from "../src/theme/provider"
 
 const fetchMock = vi.fn()
 
 interface InfoFixture {
-  code: { configured: boolean; expectedVersion: string }
   apps: { available: boolean }
 }
 
@@ -53,7 +52,6 @@ beforeEach(() => {
   appsRead = null
   fixture = { available: true, servers: [], skills: [] }
   info = {
-    code: { configured: true, expectedVersion: "2" },
     apps: { available: true },
   }
 

@@ -1,9 +1,11 @@
 # 14 — Deployment: compose stack, tool runtime, cutover
 
-> **Note (#67).** The BFF's chat backend is Hans now; the Hans stack and its
-> runbook are in [`38-hans-deployment.md`](38-hans-deployment.md). This page
-> still documents the shared deployment pieces (Code surface host, artifact
-> host, documents service, guards and the atomic swap).
+> **Note (#67).** The BFF's chat backend is Hans; the Hans stack and its
+> runbook are in [`38-hans-deployment.md`](38-hans-deployment.md). The Code
+> surface and `apps/code-host` were removed on 2026-12-21: rows and sections
+> about them below are historical. This page still documents the shared
+> deployment pieces (artifact host, documents service, the artifact-disk guard
+> and the atomic swap).
 
 **Status:** 2026-11-18. Implements the deployment half of issue #20: images,
 `compose.yaml`, the agent tool runtime, resource guards, the atomic swap and the
@@ -21,14 +23,12 @@ esbuild command the Dockerfiles use, and by running the bundles directly with
 | Piece | Path | What it is |
 | --- | --- | --- |
 | BFF image | `deploy/Dockerfile.bff` | BFF + built SPA on one origin; the only application port |
-| Code host image | `deploy/Dockerfile.code-host` | OpenCode UI proxy on `code.<domain>` |
 | Artifact host image | `deploy/Dockerfile.artifact-host` | read-only byte server on `artifacts.<domain>` |
 | Documents image | `deploy/Dockerfile.documents` | Debian + LibreOffice for `.dotx` → DOCX/PDF; internal only, no published port (issue #46) |
-| Tool runtime | `deploy/code-host/tools.Dockerfile` | git, gh, ripgrep, node/pnpm, Docker CLI for agent work |
-| Stack | `compose.yaml` | one project, seven services, profiles for the optional three |
+| Stack | `compose.yaml` | one project, three services (bff, artifact-host, documents) |
 | Swap | `deploy/swap.sh` | candidate validation, link swap, rollback, `--dry-run` |
 | Env template | `deploy/env.example` | host-only `.env` skeleton, every secret empty |
-| Host guards | `deploy/host/` | RAM watchdog, dind image GC, artifact-disk alert; systemd units + installer |
+| Host guard | `deploy/host/` | artifact-disk alert; systemd unit + timer + installer |
 | Static serving | `apps/server/src/static.ts` | the production entry point for `apps/web/dist` |
 
 A bucket, in order of who may reach whom:
@@ -36,13 +36,10 @@ A bucket, in order of who may reach whom:
 ```
 internet ──TLS──▶ edge proxy (owner's Caddy, not in this file)
                     ├── bff:8787            chat.<domain>          session cookie
-                    ├── code-host:8090      code.<domain>          ticket → own cookie
                     └── artifact-host:4100  artifacts.<domain>     no cookie, signed URL
                           artifacts volume (ro)
-bff ──backend──▶ opencode:4096              never published, Basic auth
-bff/code-host/toolbox ──backend──▶ …
-agent (opencode) ──backend──▶ documents:8099 never published, bearer token
-toolbox ──dind──▶ rootless dockerd:2375     profile only, internal network
+bff ──backend──▶ hans                      never published, Basic auth
+bff ──backend──▶ documents:8099            never published, bearer token
 ```
 
 ## Why the BFF serves the SPA
@@ -105,9 +102,9 @@ FROM ${NODE_IMAGE} AS runtime    # tini, USER node, HEALTHCHECK
   (the anonymous liveness reach; `/__health` needs the upstream and would flap);
   artifact host `/healthz`.
 
-The Code host and the artifact host are `read_only` with a `/tmp` tmpfs. The BFF
-is too, but mounts the artifact volume read-write; that volume is its only
-writable path.
+The BFF, the artifact host and the documents service are `read_only` with a
+`/tmp` tmpfs. The BFF mounts the artifact volume read-write; that volume is its
+only writable path.
 
 ## Compose stack
 
@@ -115,10 +112,9 @@ writable path.
 
 | Network | Members | Property |
 | --- | --- | --- |
-| `edge` | bff, code-host, artifact-host, edge proxy | the proxy's network; nothing else publishes |
-| `backend` | bff, code-host, toolbox, opencode | has egress (OpenCode needs model providers) |
+| `edge` | bff, artifact-host, edge proxy | the proxy's network; nothing else publishes |
+| `backend` | bff, documents | has egress to the model providers |
 | `artifacts` | bff, artifact-host | `internal: true` — no default route |
-| `dind` | toolbox, dind | `internal: true` |
 
 - **Published ports: two.** `127.0.0.1:${BFF_PORT}:8787` and
   `127.0.0.1:${ARTIFACT_PORT}:4100`, both loopback so the edge proxy is the TLS
@@ -134,17 +130,13 @@ writable path.
   ([`11-proxy-addressing.md`](11-proxy-addressing.md)). When the edge proxy is
   the only path to the port and appends (or overwrites) the header, set
   `TRUST_PROXY=1` in `.env`; `deploy/env.example` ships `0`.
-- **OpenCode has no `ports:` entry and no `edge` membership.** The BFF and the
-  Code host reach `opencode:4096` on `backend` with the Basic credential.
-- **`OPENCODE_URL` is never published.** The compose default is
-  `http://opencode:4096`; an owner pointing at a remote host sets it in `.env`
-  and leaves the `opencode` profile off.
+- **No backend service has a `ports:` entry or `edge` membership.** Only the
+  BFF and the artifact origin are published, both on host loopback.
 - **Artifact volume.** `artifacts:/artifacts` read-write in the BFF only;
   `artifacts:/artifacts:ro` in the artifact host. An invariant test asserts the
   writer set is exactly `{bff}`.
-- **Profiles.** `opencode` (local service), `tools` (toolbox), `dind` (rootless
-  daemon). A plain `docker compose up -d` starts only bff, code-host and
-  artifact-host.
+- **No profiles.** A plain `docker compose up -d` starts bff, artifact-host and
+  documents; the Hans overlay adds the backend and its sidecars.
 
 ### Upper bounds
 
@@ -154,150 +146,11 @@ Every service carries `mem_limit`, `mem_reservation`, `cpus`, `pids_limit`,
 | Service | Memory | Pids | CPUs |
 | --- | --- | --- | --- |
 | bff | 768 MiB (reserve 256) | 256 | 1.5 |
-| code-host | 384 MiB (reserve 128) | 192 | 1.0 |
 | artifact-host | 256 MiB (reserve 64) | 128 | 0.5 |
 | documents | 1500 MiB (reserve 256) | 256 | 1.0 |
-| opencode | 4 GiB (reserve 1 GiB) | 2048 | 2.0 |
-| toolbox | 2 GiB (reserve 512 MiB) | 512 | 2.0 |
-| dind | 4 GiB (reserve 2 GiB) | 1024 | 2.0 |
 
 These are Compose v2 service attributes (`docker compose up` honours them, no
 Swarm needed). They cap a runaway process; they do not replace a host quota.
-
-## Agent tool runtime
-
-The OpenCode shell tool can need Docker for build-and-test workflows. That is a
-separate concern from the application images, and it is why the stack has two
-optional services rather than one bigger BFF:
-
-- **`toolbox`** (`deploy/code-host/tools.Dockerfile`, profile `tools`): Debian
-  bookworm slim with git, gh, ripgrep, jq, sqlite3, Node 24 and pnpm 11, plus the
-  **Docker CLI only** (static release tarball, no daemon, no containerd). It runs
-  as `node`, shares the workspace volume and is capped at 2 GiB / 512 pids.
-- **`dind`** (profile `dind`): `docker:27-dind-rootless` on the internal `dind`
-  network, 4 GiB / 1024 pids. Rootless, so it is **not** privileged; the only
-  relaxed setting is `seccomp=unconfined` + `apparmor=unconfined`, which user
-  namespaces need. It publishes nothing and has no edge member.
-
-Both profiles are off by default. `docker compose --profile tools --profile dind
-up -d toolbox dind` gives an agent a Docker-capable shell; without `dind`, the
-CLI fails with a connection error instead of quietly reaching the host daemon.
-
-Host prerequisites for rootless dind (owner work, not compose): unprivileged
-user namespaces enabled (`newuidmap`/`newgidmap` present, `kernel.unprivileged_userns_clone=1`
-on kernels that still gate it) and `fs.inotify.max_user_instances` raised, which
-Docker's own rootless documentation requires.
-
-### Python document toolchain
-
-The OpenCode image carries Python so the document tools work offline. The base
-is Alpine 3.24.4, whose repository has **Python 3.14.10** and no 3.13 package;
-the issue asked for 3.13, so this is the one owner-visible deviation.
-
-Four files are the contract:
-
-- `packages/python-env/requirements.lock` — the pip-installed half, exact `==`
-  pins, installed with `--no-deps`. It carries `markitdown 0.1.9` with the four
-  format extras (`docx`, `xlsx`, `pptx`, `pdf`), `python-docx 1.2.0`,
-  `reportlab 5.1.0` and their pure-Python closure (`magika 1.0.3`,
-  `mammoth 1.13.0`, `pdfminer.six 20260107`, `pdfplumber 0.11.10`,
-  `python-pptx 1.0.2`, `charset-normalizer`, `typing_extensions`, …).
-- `packages/python-env/requirements-dev.lock` — the native half for a
-  workstation, resolved from PyPI at the versions the Alpine packages provide.
-- `packages/python-env/requirements-test.lock` — test-only pins for the Python
-  unit tests of the tool scripts (`pypdf`, which reads the PDF text layer).
-  Never installed in the image; the build proves the same behaviour with the
-  `pdfminer.six` that markitdown already brings.
-- `packages/python-env/apk-packages.txt` — the same native half as Alpine
-  packages, pinned to `py3-onnxruntime=1.24.4-r1`, `py3-pandas=3.0.3-r0`,
-  `py3-lxml=6.1.1-r0`, `py3-openpyxl=3.1.5-r1`, `py3-cryptography=47.0.0-r0`
-  and `py3-pillow=12.2.0-r0`. `onnxruntime` publishes no musllinux wheel, so
-  pip cannot provide it on Alpine at all; the apk packages also share their
-  libraries instead of vendoring a second copy.
-
-The font comes from apk too, in the same `RUN` as `python3`: `font-dejavu`
-(2.37-r6, 9,990 KiB installed, `/usr/share/fonts/dejavu/`). reportlab embeds a
-subset of it, which is what keeps umlauts, Greek and Cyrillic in the PDF text
-layer; the build asserts both TTF paths and the offline smoke test extracts the
-three samples. Details and the licence note:
-[`25-documents.md`](25-documents.md). The font adds about 10 MiB to the Python
-layer, on top of the 268 MB figure below.
-
-`markitdown` is mandatory and available two ways: the CLI is on `PATH`
-(`markitdown <file> > out.md`) and `read_document` calls its Python API for
-DOCX, XLSX, PPTX and PDF. The magika model is part of the wheel (3.1 MiB under
-`magika/models`), so the first conversion does no network call. The image
-proves that structurally: a build step runs with `--network=none`, creates a
-real DOCX/XLSX/PPTX/PDF, converts all four with both the CLI and
-`read_document.py`, and checks that a corrupt DOCX yields `parse_failed` with no
-traceback (`deploy/python-smoke.py`). The `all` extra is never requested — it
-would add audio/video transcription and Azure clients.
-
-Because this step is the only Linux execution of the toolchain, a path-filtered
-CI job (`.github/workflows/ci-opencode-image.yml`) builds this image for
-`linux/amd64` on PRs and on pushes to `main` that touch the Dockerfile, the
-smoke script or `packages/python-{env,tool}/**`, plus a weekly canary. It never
-pushes: it is meant to catch a Linux-only failure (v2.5.0 hit `read_document …
-too_large`, an `RLIMIT_AS` limit macOS does not enforce) before the release tag
-build. PR and push runs warm the same GHA cache scope (`opencode`) the release
-consumes; the weekly canary rebuilds without that cache so the smoke re-executes.
-
-Two deliberate omissions: `pypdfium2` (pdfplumber imports it only for its
-optional page renderer, which `read_document` never uses; the offline PDF
-conversion above covers the code path) and the `pandoc` binary (~150 MB, no
-consumer). `pypdf` left the image with the switch to markitdown and is now a
-test-only pin: the unit tests read the embedded font's text layer with it, the
-build smoke test uses `pdfminer.six`.
-
-A `python-wheels` stage downloads the pip half once with
-`pip download --only-binary :all:` on the target architecture; the runtime
-installs the apk pins first, then the wheels with
-`--no-index --find-links /wheels --no-deps`, checks `python3 --version`, imports
-the whole set and resolves the `markitdown` CLI in the same `RUN`, then removes
-the wheelhouse, the pip cache, `py3-pip` and every `__pycache__`. No compiler
-exists in either stage.
-
-Measured on arm64: on a bare `alpine:3.24.4` (13,502,455 bytes) the same steps
-produce a 391,869,234-byte image, a **378,366,779-byte (378.4 MB / 360.8 MiB)
-delta** — the worst case, because a bare base shares none of the C libraries.
-In the real OpenCode image the Python step is a **268 MB layer**
-(`docker history`), because Node/git already provide `libssl`, `libstdc++` and
-the other shared objects the apk packages need. Both numbers are below the
-+400 MB budget. Installed site-packages are 156.3 MiB:
-
-| Package | Installed |
-| --- | --- |
-| onnxruntime (+ 14.4 MiB shared library, 10.4 MiB openblas) | 34.0 MiB |
-| pandas (markitdown's xlsx extra) | 23.8 MiB |
-| numpy | 19.0 MiB |
-| sympy | 16.5 MiB |
-| pdfminer.six | 9.1 MiB |
-| reportlab | 4.7 MiB |
-| lxml | 4.2 MiB |
-| magika (incl. bundled model) | 3.3 MiB |
-| cryptography | 3.2 MiB |
-| python-pptx | 2.5 MiB |
-| python-docx | 2.3 MiB |
-| pillow | 2.0 MiB |
-| remainder (markitdown, mammoth, pdfplumber, requests, …) | 31.7 MiB |
-
-The markitdown family — markitdown, magika, onnxruntime, numpy, sympy and the
-shared libraries — is about 102 MB, plus 24 MB for pandas through the xlsx
-extra. That is the item to cut first if the budget ever tightens; dropping the
-`xlsx` extra (and the pandas path in `read_document`) would be the smallest
-functional loss.
-
-Development uses `pnpm run setup:python` (Node only, no new JS dependency;
-creates `.venv` from `python3` 3.12+, installs all three locks with `--no-deps`,
-verifies the imports, refuses a venv whose major/minor differs from the host)
-and `pnpm run python:check` (offline; skips when `.venv` is absent). The
-package's `pnpm test` then also runs the Python unit tests through that venv
-and skips them with one line when it is missing. On Apple
-silicon the cp314 native wheels need macOS 14+; the download path was verified
-for `macosx_14_0_arm64` (45 wheels).
-
-The tool image is deliberately **not** the application image: it has a shell on
-purpose. Do not attach the BFF or the artifact host to `dind`.
 
 ## Deploy safety
 
@@ -365,122 +218,62 @@ What the stack configures (all in `compose.yaml`):
   keeps serving reads.
 - **Logs.** `json-file` with `max-size` 10–20 MiB and `max-file: 3` per service,
   so a log flood costs at most ~60 MiB per container and cannot fill the disk.
-- **Read-only filesystems.** bff, code-host and artifact-host; tmpfs for `/tmp`.
+- **Read-only filesystems.** bff, artifact-host and documents; tmpfs for `/tmp`.
 
 What Compose **cannot** do — owner/host work, stated plainly:
 
 | Concern | Inside compose | Owner must do on the host |
 | --- | --- | --- |
-| RAM watchdog | A `mem_limit` kills one container; nothing watches host-level pressure | `deploy/host/ram-watchdog.sh` + its timer read `MemAvailable` and stop only the `opencode` service below a threshold, with hysteresis. Compose has no supervisor and cannot restart a whole stack on host pressure. |
 | Total stack ceiling | Per-container only | `systemd` slice accounting for the docker service, or the VPS size. |
 | Swap / overcommit | Not configured here | `vm.swappiness`, `vm.overcommit_memory`; decide whether the agent may swap. |
 | Disk quota for the artifact volume | Not expressible for a named volume | XFS project quota, ext4 `prjquota`, or a dedicated volume; monitor free space. |
-| dind image garbage | Nothing collects images | `deploy/host/dind-gc.sh` + its daily timer prune **inside** the rootless daemon (`DOCKER_HOST=tcp://dind:2375`), bounded by a 168 h retention and the 4 GiB loop. |
 | Kernel OOM score | Not expressible | `oom_score_adj` via the systemd unit if the BFF must survive the agent. |
 | Backups | Not in this file | `deploy/remote/backup.sh`: one timestamped archive of `.env`, `hans-data`, `artifacts`, `workspace`, `memory` and the BFF-only `accounts` volume, with manifest, checksums, retention and `--restore-check` ([`28-operations.md`](28-operations.md)). |
 
-The predecessor kept `ram-watchdog.sh` and `dind-guard.sh` as host scripts. They
-stay host scripts: a container that watches its own cgroup cannot enforce a host
-policy, and Compose has no hook that runs when the host runs out of memory.
+### Host guard (`deploy/host/`)
 
-### Host guards (`deploy/host/`)
-
-The scripts are POSIX `sh`, run on the host and are installed by
-`deploy/host/install.sh`; the units are rendered with `@STACK_DIR@` replaced, so
-a stack outside `/opt/stacks/openchat` gets correct `ExecStart=` paths.
+The script is POSIX `sh`, runs on the host and is installed by
+`deploy/host/install.sh`; the unit is rendered with `@STACK_DIR@` replaced, so a
+stack outside `/opt/stacks/openchat` gets a correct `ExecStart=` path.
 
 | Piece | Input | Behaviour |
 | --- | --- | --- |
-| `ram-watchdog.sh` | `MemAvailable` from `/proc/meminfo` (or `--meminfo FILE`), `--low` MiB, `--high` MiB | below `--low` stops **only** the `opencode` compose service and writes `$STACK_DIR/ram-watchdog.state` (0600); above `--high` starts it again only when that state file exists; inside the band it changes nothing |
-| `dind-gc.sh` | `--max-age-hours` (168), `--network openchat_dind`, `--image` (the digest the dind profile pins) | one-shot container on the internal `dind` bridge runs `image prune -af --filter until=168h`; exits 0 when dind is not running |
 | `artifact-usage.sh` | `df -P -k` on `$STACK_DIR/disks/artifacts`, `--warn-percent` (90) | prints one warning line at or above the threshold; deletes nothing |
 
-The guards never stop `bff`, `code-host`, `artifact-host` or the edge proxy, never
-restart the Docker daemon and have no `OnFailure=` handler (every plausible
-handler would stop or restart Docker). The units carry no `After=`/`Requires=` on
-`docker.service`. A missing meminfo, a missing compose file, an unreadable `df` or
-a stopped dind logs and exits `0`: a guard that takes the host down when its input
-is missing is worse than no guard.
-
-**Measured baseline** (#44 physical review, 2026-11-18 16:15 UTC, 56 min after the
-second deploy): `MemTotal` **7648 MiB**, `MemAvailable` **3688 MiB**, 16 GiB swap
-with 2.7 GiB used and `si/so` ≈ 0, the four application containers at **183 MiB**
-total, compose memory caps summing **3456 MiB** without dind. The box is not
-under pressure at baseline; the guard exists for the next build or agent burst,
-not for the happy path.
-
-**Thresholds and why.** `--low 900 MiB`, `--high 1200 MiB`:
-
-- The `opencode` cap is 1536 MiB. Once `MemAvailable` is under 900 MiB, the host
-  cannot satisfy one more meaningful growth step plus page cache for the BFF
-  (512 MiB cap) without reclaiming hot file pages or swapping. Stopping
-  `opencode` is the smallest action that removes the agent's growth path while
-  leaving login, SSE and artifacts running.
-- 1200 MiB is a 300 MiB hysteresis band. Reclaiming 300 MiB of page cache is an
-  ordinary fluctuation, so without the band a busy host would stop and start
-  `opencode` on consecutive ticks. Restarting at 1200 also leaves 300 MiB above
-  the stop point for the service to start again.
-- Both values are inputs, not constants tied to a clock or a PID. The 60 s timer
-  only decides *when* the value is read; the decision is `available < low` /
-  `available > high` and the state file. A test drives `--low 1500 --high 1800`
-  against the same 1000 MiB fixture and gets a stop, while the defaults stay
-  silent.
-
-**The dind GC shape.** The rootless daemon publishes no port; `tcp://dind:2375`
-resolves only on the internal `openchat_dind` bridge. A host-side Docker CLI
-cannot reach it, so the GC runs a one-shot container on that bridge with the
-`dind` profile's own pinned image as the CLI:
-
-```
-docker run --rm --network openchat_dind \
-  -e DOCKER_HOST=tcp://dind:2375 \
-  --entrypoint docker docker:27-dind-rootless@sha256:e2ac8e8f… \
-  image prune -af --filter until=168h
-```
-
-168 h is the retention maximum; `image prune` never removes images in use, and the
-4 GiB `disks/dind.img` remains the hard bound. The daily timer is enough because
-the loop is already the cap; the hourly artifact check is separate.
+The guard never restarts the Docker daemon and has no `OnFailure=` handler
+(every plausible handler would stop or restart Docker). The unit carries no
+`After=`/`Requires=` on `docker.service`. An unreadable `df` logs and exits `0`:
+a guard that takes the host down when its input is missing is worse than no
+guard.
 
 **Install and remove** (on the host, from the synced source tree):
 
 ```
 sudo deploy/host/install.sh --stack-dir /opt/stacks/openchat
-# installs $STACK_DIR/bin/{ram-watchdog,dind-gc,artifact-usage}.sh,
-# renders six units into /etc/systemd/system, daemon-reload,
-# enables openchat-{ram-watchdog,dind-gc,artifact-usage}.timer
+# installs $STACK_DIR/bin/artifact-usage.sh, renders two units into
+# /etc/systemd/system, daemon-reload, enables openchat-artifact-usage.timer
 
-deploy/host/ram-watchdog.sh --stack-dir /opt/stacks/openchat --dry-run
-deploy/host/dind-gc.sh --dry-run
 deploy/host/artifact-usage.sh --stack-dir /opt/stacks/openchat
 systemctl list-timers 'openchat-*'
-journalctl -u openchat-ram-watchdog -n 20
+journalctl -u openchat-artifact-usage -n 20
 
 sudo deploy/host/install.sh --uninstall
-# disables the timers, removes the six units and the three guard scripts.
-# Keeps the state file, $STACK_DIR/bin (the deploy's own helpers), .env, the
-# disk images and every container. Nothing is stopped and Docker is untouched.
+# disables the timer, removes the two units and the guard script.
+# Keeps $STACK_DIR/bin (the deploy's own helpers), .env, the disk images and
+# every container. Nothing is stopped and Docker is untouched.
 ```
 
-The timers are `openchat-ram-watchdog.timer` (60 s), `openchat-dind-gc.timer`
-(daily, persistent) and `openchat-artifact-usage.timer` (hourly, persistent).
+The timer is `openchat-artifact-usage.timer` (hourly, persistent).
 `deploy/remote/deploy.sh --with-guards` runs `deploy/host/install.sh` from the
 synced source tree after the swap and the Caddy fragment, so a deploy can
-install and enable them; without the flag nothing on the host changes, because
-a watchdog that stops `opencode` is a host-level decision. `--uninstall`
-disables the three timers and removes their six unit files together with the
-two stack units.
+install and enable it; without the flag nothing on the host changes.
 
-**Unproven.** No guard was run against a live host for this change: no systemd
-unit was started, no VPS memory was dropped, and the "only `opencode` stops"
-rehearsal remains issue #36's acceptance item. Everything above is pinned by
-`apps/server/test/host-guards.test.ts` against stubbed `docker`, `systemctl`, `df`
-and `install`; the units were rendered into a temp directory, not loaded by
-systemd. The dind GC cannot be proven while the `dind` profile is off:
-`MemAvailable` measured 3688 MiB is below the 6144 MiB gate `deploy.sh` requires
-for `--with-dind`, so the daemon and its bridge were not running. The artifact
-check is alert-only; no `prjquota`/XFS quota exists on `/`, and the 2 GiB loop is
-the only hard bound.
+**Unproven.** The guard was not run against a live host for this change: no
+systemd unit was started and no VPS disk filled. Everything above is pinned by
+`apps/server/test/host-guards.test.ts` against stubbed `systemctl`, `df` and
+`install`; the units were rendered into a temp directory, not loaded by
+systemd. The artifact check is alert-only; no `prjquota`/XFS quota exists on
+`/`, and the 2 GiB loop is the only hard bound.
 
 
 ## Cutover
@@ -489,8 +282,7 @@ Domains (the only place hostnames are configured — `deploy/env.example`):
 
 | Origin | Serves | Cookie |
 | --- | --- | --- |
-| `https://chat.<domain>` | BFF + SPA + `/api/*` + `/code` switch | session |
-| `https://code.<domain>` | OpenCode UI proxy | own auth cookie |
+| `https://chat.<domain>` | BFF + SPA + `/api/*` | session |
 | `https://artifacts.<domain>` | signed document bytes | none |
 
 Cookie rules (they are the reason the three origins stay separate):
@@ -510,9 +302,8 @@ Cookie rules (they are the reason the three origins stay separate):
 
 Order of operations (each step starts from the previous one working):
 
-1. **DNS.** Point `chat`, `code` and `artifacts` at the host. Keep the old
-   records until the new stack answers, so a rollback is a DNS TTL wait, not a
-   rebuild.
+1. **DNS.** Point `chat` and `artifacts` at the host. Keep the old records
+   until the new stack answers, so a rollback is a DNS TTL wait, not a rebuild.
 2. **Artifact origin first.** It is independent: it needs the signing key and the
    volume, no session, no upstream. Deploy it, then read one document through a
    signed URL from a shell. If this fails, nothing else should be cut over.
@@ -520,11 +311,6 @@ Order of operations (each step starts from the previous one working):
    (`pnpm --filter @openchat/server run smoke:remote`, see
    [`04-remote-host.md`](04-remote-host.md)) — login, `/api/info`, SSE, and the
    "no secret in the four bodies" scan.
-4. **Code host last.** It needs the ticket secret on both sides and a shared
-   registrable domain. Verify the framed exchange (ticket → cookie → proxied
-   `/api/*`), then set `CODE_SURFACE`-equivalent configuration (`CODE_HOST_ORIGIN`)
-   on the BFF last, so a broken code origin never blocks chat.
-
 **The two auth systems must never run in parallel.** The predecessor's
 `forward_auth` sidecar and OpenChat's session/basic auth both terminate at the
 edge, and a browser can end up holding both cookies while both stacks answer.
@@ -546,14 +332,13 @@ Before the old stack is removed, all of these must be true:
 
 1. `chat.<domain>` login works with the new credential; logout clears the cookie.
 2. The smoke check exits `0` against the new origin and prints no secret.
-3. `/api/info` reports `host.reachable: true` and the pinned OpenCode version.
+3. `/api/info` reports `host.reachable: true`.
 4. One artifact is created in the new stack and opens in the frame; its URL
    expires after 15 minutes.
-5. The Code surface completes ticket → cookie → proxied API in the frame.
-6. `docker compose ps` shows every healthcheck healthy and no restart loop;
+5. `docker compose ps` shows every healthcheck healthy and no restart loop;
    `restart: unless-stopped` survived one manual `docker restart` of the BFF.
-7. A `deploy/swap.sh` round trip was rehearsed (candidate → rollback → candidate).
-8. `.env`, `hans-data`, `artifacts`, `workspace`, `memory` and the BFF-only
+6. A `deploy/swap.sh` round trip was rehearsed (candidate → rollback → candidate).
+7. `.env`, `hans-data`, `artifacts`, `workspace`, `memory` and the BFF-only
    `accounts` volume are backed up **from the new stack**, and a restore into a
    scratch directory was tested.
 9. The old edge config no longer proxies to the old stack, and its containers are
@@ -562,32 +347,6 @@ Before the old stack is removed, all of these must be true:
 Only then remove the old stack's containers and (after the retention window) its
 volumes.
 
-## Local tunnel mode
-
-The same image runs when OpenCode is a process behind an SSH forward instead of
-a container on the deployment host. The tunnel is a **host concern**: no BFF
-tunnel mode, no second URL, no tunnel-specific route.
-
-1. Open the forward next to the BFF:
-   `ssh -N -L 4096:127.0.0.1:4096 owner@code.example.com` (`-N`: no shell).
-2. Set exactly `OPENCODE_URL=http://127.0.0.1:4096`: the forwarded loopback
-   port, not the remote name, so credentials stay in
-   `OPENCODE_USERNAME`/`OPENCODE_PASSWORD` and never in the URL.
-3. Keep it alive with systemd, or `autossh -M 0 -N -L 4096:127.0.0.1:4096
-   owner@code.example.com` under a LaunchAgent with `KeepAlive` true; the BFF
-   only ever sees a refused connection.
-
-While the tunnel is down:
-
-- `/healthz` stays `200` (process liveness), so no restart loop follows.
-- `/api/info` answers `200` with `host.reachable: false`, `server: null` and
-  empty `models`/`agents`; other API routes fail as for any host outage, with
-  no `502 tunnel-down` branch.
-- The event stream ends with the upstream subscription; the browser reconnects
-  after the BFF's `retry: 2000` frame and the transcript re-reads its snapshot.
-- The host banner appears when the stream drops, and clears when it reopens and
-  `/api/info` says reachable — no page reload, draft preserved.
-
 ## Secrets
 
 - `.env` lives beside `compose.yaml`, mode `0600`, owned by the service user; it
@@ -595,25 +354,22 @@ While the tunnel is down:
   Dockerfile copies `.env` or bakes an `ENV` secret).
 - Required values use `${VAR:?message}`, so a missing secret is a start failure,
   not a default. `deploy/env.example` ships every secret empty.
-- `OPENCODE_PASSWORD` is canonical for OpenCode's Basic auth; the BFF and the
-  Code host read the same value. `SESSION_SECRET`, `CODE_TICKET_SECRET` and
-  `ARTIFACT_SIGNING_KEY` are independent (different purposes, different
-  rotations).
+- `SESSION_SECRET` and `ARTIFACT_SIGNING_KEY` are independent (different
+  purposes, different rotations).
 - Rotating `SESSION_SECRET` invalidates every session; rotating
-  `CODE_TICKET_SECRET` invalidates open Code cookies; rotating
   `ARTIFACT_SIGNING_KEY` invalidates every outstanding artifact URL (the next
   read re-signs).
 - No secret is passed on a command line: swap.sh uses `--env-file` only, and the
-  smoke check reads `OPENCHAT_PASSWORD`/`OPENCODE_PASSWORD` from the environment.
+  smoke check reads `OPENCHAT_PASSWORD` from the environment.
 
 ## Tests
 
 | File | Covers |
 | --- | --- |
-| `apps/server/test/deployment.test.ts` | compose service set; no `privileged: true`; only bff + artifact-host publish, loopback only, never 4096/8090; `TRUST_PROXY` off by default in compose and the env template; artifact volume `:ro` in the host and read-write only in the BFF; `read_only` + tmpfs for the three app services; `mem_limit`/`cpus`/`pids_limit`/log rotation/`restart` per service; a healthcheck per service; profiles on the optional three; artifact origin off `backend`; every secret an interpolation; empty secrets in the template; digest-pinned multi-stage images; frozen-lockfile installs; non-root `USER node` + tini + healthcheck; no install in the runtime stage; tool image toolchain and CLI; the docker CLI tarball verified against its release checksum before unpacking; no `.env` copied; swap-script shape |
+| `apps/server/test/deployment.test.ts` | compose service set; no `privileged: true`; only bff + artifact-host publish, loopback only; `TRUST_PROXY` off by default in compose and the env template; artifact volume `:ro` in the host and read-write only in the BFF; `read_only` + tmpfs for the three app services; `mem_limit`/`cpus`/`pids_limit`/log rotation/`restart` per service; a healthcheck per service; no profiles; artifact origin off `backend`; every secret an interpolation; empty secrets in the template; digest-pinned multi-stage images; frozen-lockfile installs; non-root `USER node` + tini + healthcheck; no install in the runtime stage; no `.env` copied; swap-script shape |
 | `apps/server/test/swap.test.ts` | dry run mutates nothing and calls no docker; successful swap writes `current`; `previous` records the prior release; rerun is a no-op; rollback on an unhealthy candidate and on a failing `up`; version mismatch; version accepted in a spaced JSON body; degraded host accepted; usage errors exit 2; missing `.env` and an out-of-tree release are refused; no secret on a compose command line |
 | `apps/server/test/static.test.ts` | `WEB_DIST_DIR` parsing; shell/no-store; SPA fallback; immutable assets; missing asset is not the shell; reserved routes case- and slash-insensitive (`/API/info`, `//api/info`, `/healthz/`) and a build file named `api` unserved; assets and client routes still served; `/api`/`/healthz`/non-GET untouched; HEAD without body; traversal and malformed-escape refusal |
-| `apps/server/test/host-guards.test.ts` | watchdog: one stop below `--low` with a 0600 state file, no second stop, one start above `--high` and state cleared, band silence, custom thresholds, missing/corrupt meminfo and missing compose exit 0 with no docker call, dry run, space-bearing stack path as single argv; dind GC: no prune when dind is down, exact one-shot prune command, dry run; artifact usage: 91 % warning and 50 % silence; install/uninstall files and systemctl calls, dry run; units have no `docker.service` ordering and no `OnFailure=`; the doc states the baseline, thresholds and unproven parts |
+| `apps/server/test/host-guards.test.ts` | artifact usage: 91 % warning and 50 % silence; install/uninstall files and systemctl calls, dry run; the unit has no `docker.service` ordering and no `OnFailure=`; the doc states the guard and the unproven parts |
 
 ## Manual acceptance (not run here)
 
@@ -622,14 +378,8 @@ While the tunnel is down:
 2. The Hans stack per [`38-hans-deployment.md`](38-hans-deployment.md):
    `docker compose --profile hans -f compose.yaml -f compose.hans.yaml up -d`,
    then `docker compose ps` healthy, `/healthz` 200, login, SSE and one
-   artifact. For the Code frame, point the Code host's `OPENCODE_URL` at a real
-   OpenCode service and open `/code`.
-3. `docker compose --profile tools --profile dind up -d toolbox dind`, then
-   `docker compose exec toolbox docker run --rm hello-world`.
-4. `deploy/swap.sh --dry-run`, then a real swap with a deliberately broken
+   artifact.
+3. `deploy/swap.sh --dry-run`, then a real swap with a deliberately broken
    candidate to watch the rollback on the host.
-5. Install the host guards (`deploy/host/install.sh --stack-dir /opt/stacks/openchat`),
-   run each script once with `--dry-run`, then drop `MemAvailable` artificially
-   and watch only `opencode` stop and return on the next high tick. The dind GC
-   needs `--with-dind` and therefore the 6144 MiB gate; it remains unproven until
-   the predecessor stack is gone.
+4. Install the host guard (`deploy/host/install.sh --stack-dir /opt/stacks/openchat`),
+   run the script once, and check the timer fires.

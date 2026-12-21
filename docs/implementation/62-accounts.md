@@ -19,8 +19,8 @@ holds the first-boot admin creation):
   `WORKSPACE_DIR/.accounts`; `compose.yaml` sets `/accounts`, a dedicated
   named volume mounted into the BFF only. The store used to live in the
   agent-shared chats tree (`WORKSPACE_DIR/chats/.accounts`) where a
-  prompt-injected agent could rewrite the admin digest; no agent, toolbox,
-  sandbox or Hans container mounts the new volume.
+  prompt-injected agent could rewrite the admin digest; no agent, sandbox or
+  Hans container mounts the new volume.
 - One-time import: on the first boot with an empty target,
   `apps/server/src/account-store-import.ts` copies an existing legacy
   `chats/.accounts` store (and its principal-migration marker) and writes

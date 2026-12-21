@@ -312,10 +312,6 @@ export const settings = {
     id: "settings.connectorsOpenApps",
     message: "Open Apps to connect or disconnect servers",
   }),
-  "settings.codeSurfaceLink": msg({
-    id: "settings.codeSurfaceLink",
-    message: "Open OpenCode settings",
-  }),
   "settings.memoryHeading": msg({
     id: "settings.memoryHeading",
     message: "Memory",

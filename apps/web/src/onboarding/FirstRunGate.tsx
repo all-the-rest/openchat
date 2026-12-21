@@ -1,6 +1,6 @@
 import type { ReactNode } from "react"
 import { useCompletionOrNull } from "../chat/completion"
-import { useSurfaceOrNull } from "../code/SurfaceProvider"
+import { useSurfaceOrNull } from "../surface/SurfaceProvider"
 import { FirstRunCard } from "./FirstRunCard"
 
 /**

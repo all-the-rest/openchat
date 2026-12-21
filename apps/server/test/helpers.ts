@@ -20,7 +20,6 @@ import type { CredentialVerifier } from "../src/auth"
 import type { ArtifactStore } from "../src/artifacts-store"
 import type { ChatFilesStore } from "../src/chat-files-store"
 import type { ArtifactStatFsFn } from "../src/artifacts-internal"
-import type { CodeProbe } from "../src/code"
 import type { CompanionStore } from "../src/companion-store"
 import type { PetsStore } from "../src/pets-store"
 import type { PushStore } from "../src/push-store"
@@ -118,11 +117,6 @@ export interface TestServerOptions {
   seedSubagents?: boolean
   /** Seeds one chat with a read-only document part (#96 slice 2). */
   seedDocumentParts?: boolean
-  /** Code host health probe; keeps tests off the network. */
-  codeProbe?: CodeProbe
-  codeStatusCacheMs?: number
-  codeNow?: () => number
-  codeTicketThrottle?: FixedWindowThrottle
   /** App surface probe; the default reads the fake backend. */
   appsProbe?: AppsProbe
   appsCache?: AppsCache
@@ -233,10 +227,6 @@ export function makeServer(options: TestServerOptions = {}): TestServer {
       loginThrottle: options.loginThrottle,
       sttTimeoutMs: options.sttTimeoutMs,
       sseHeartbeatMs: options.sseHeartbeatMs,
-      codeProbe: options.codeProbe,
-      codeStatusCacheMs: options.codeStatusCacheMs,
-      codeNow: options.codeNow,
-      codeTicketThrottle: options.codeTicketThrottle,
       appsProbe: options.appsProbe,
       appsCache: options.appsCache,
       appsCacheMs: options.appsCacheMs,

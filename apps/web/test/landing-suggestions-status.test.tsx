@@ -3,7 +3,7 @@ import { act, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { SurfaceProvider } from "../src/code/SurfaceProvider"
+import { SurfaceProvider } from "../src/surface/SurfaceProvider"
 import { I18nProvider } from "../src/i18n/provider"
 import { reportNetworkFailure } from "../src/pwa/offline"
 import { LandingPage } from "../src/pages/LandingPage"
@@ -22,7 +22,7 @@ const state = vi.hoisted(() => ({
 
 vi.mock("../src/api/client", () => ({
   api: {
-    info: vi.fn(async () => ({ code: { configured: true, expectedVersion: "2" } })),
+    info: vi.fn(async () => ({})),
     models: vi.fn(async () => [] as ModelInfo[]),
     agents: vi.fn(async () => []),
     providers: vi.fn(async () => []),

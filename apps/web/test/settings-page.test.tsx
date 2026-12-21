@@ -14,7 +14,6 @@ const mocks = vi.hoisted(() => ({
     agents: [],
     scenario: "default",
     dictation: { enabled: true, maxSeconds: 60, maxBytes: 1024 },
-    code: { configured: false, expectedVersion: "2" },
     apps: { available: false },
     artifacts: { available: true },
   })),

@@ -10,7 +10,6 @@ import {
   E2E_DOCUMENT_TOKEN,
 } from "./e2e/artifact-fixture"
 import { seedArtifactStore } from "./e2e/artifact-store"
-import { CODE_STUB_ORIGIN, CODE_STUB_SECRET } from "./e2e/code-stub"
 import {
   HOST_STATUS_BFF_ORIGIN,
   HOST_STATUS_BFF_PORT,
@@ -77,9 +76,8 @@ export default defineConfig({
       command: "pnpm --filter @openchat/server start",
       cwd: REPO_ROOT,
       url: "http://localhost:8787/healthz",
-      // Never reuse: this server needs CODE_HOST_ORIGIN, CODE_TICKET_SECRET and
-      // TRUST_PROXY below. A developer's running BFF would ignore them, and the
-      // suite would fail with a misleading 429 instead of saying so.
+      // Never reuse: this server needs the env below. A developer's running BFF
+      // would ignore it, and the suite would fail in a misleading way.
       reuseExistingServer: false,
       timeout: 60_000,
       env: {
@@ -95,13 +93,8 @@ export default defineConfig({
         // 30/min budget would 429 unrelated tests mid-suite.
         PROMPT_THROTTLE_LIMIT: "100000",
         STT_URL: "http://127.0.0.1:8899",
-        // The stub Code host below stands in for apps/code-host; the ticket
-        // audience and the secret must match it exactly.
-        CODE_HOST_ORIGIN: CODE_STUB_ORIGIN,
-        CODE_TICKET_SECRET: CODE_STUB_SECRET,
-        // The code spec presents a per-test `X-Forwarded-For` client, so the
-        // BFF's per-address ticket budget (20 mints/min) is per simulated user
-        // instead of shared by the whole parallel suite. See e2e/code.spec.ts.
+        // Specs present a per-test `X-Forwarded-For` client, so per-address
+        // budgets are per simulated user instead of shared by the suite.
         TRUST_PROXY: "1",
         // One seeded document; the same key and directory reach the real
         // artifact host below. This is the only fake stack that seeds the
@@ -154,7 +147,6 @@ export default defineConfig({
         OPENCHAT_PASSWORD: "test-password",
         SESSION_SECRET: "test-secret",
         WORKSPACE_DIR: stackWorkspace("host-status"),
-        OPENCODE_PASSWORD: "unused-in-fake-mode",
       },
     },
     {
@@ -233,19 +225,7 @@ export default defineConfig({
       env: { OPENCHAT_BFF_TARGET: LOCAL_STT_BFF_ORIGIN },
     },
     {
-      // Stub Code host: redeems the real tickets the BFF mints, so the switch,
-      // deep links and the frame are exercised end to end without OpenCode.
-      // `tsx` resolves the TypeScript sources of `@openchat/code-ticket`.
-      command: "tsx e2e/code-stub.ts",
-      cwd: WEB_DIR,
-      url: `${CODE_STUB_ORIGIN}/__health`,
-      reuseExistingServer: false,
-      timeout: 30_000,
-      env: { CODE_TICKET_SECRET: CODE_STUB_SECRET },
-    },
-    {
-      // Node ≥ 24 strips the types of this erasable-syntax file on its own;
-      // it has no dependency on the ticket package, so no loader is needed.
+      // Node ≥ 24 strips the types of this erasable-syntax file on its own.
       command: "node e2e/fake-stt.ts",
       cwd: WEB_DIR,
       url: "http://127.0.0.1:8899/healthz",

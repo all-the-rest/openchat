@@ -90,7 +90,6 @@ function infoDefaults() {
     agents: [],
     scenario: "default",
     dictation: { enabled: true, maxSeconds: 60, maxBytes: 1024 },
-    code: { configured: false, expectedVersion: "2" },
     apps: { available: false },
     // The pin the fixture URLs are minted on (#104): the provider passes it
     // to the library partition, and a missing origin now fails closed.
@@ -197,7 +196,6 @@ describe("library/images routing in App", () => {
 
   it("unconfigured artifacts surface sends /library to chat and never reads the list", async () => {
     mocks.api.info.mockResolvedValue({
-      code: { configured: false, expectedVersion: "2" },
       apps: { available: false },
       artifacts: { available: false },
     })
@@ -214,7 +212,6 @@ describe("library/images routing in App", () => {
     ["/artifacts", "library-scroll"],
   ])("unconfigured artifacts surface sends %s to chat and never reads the list", async (path, scrollTestId) => {
     mocks.api.info.mockResolvedValue({
-      code: { configured: false, expectedVersion: "2" },
       apps: { available: false },
       artifacts: { available: false },
     })
@@ -228,7 +225,6 @@ describe("library/images routing in App", () => {
 
   it("unconfigured artifacts surface sends the viewer route to chat and reads nothing", async () => {
     mocks.api.info.mockResolvedValue({
-      code: { configured: false, expectedVersion: "2" },
       apps: { available: false },
       artifacts: { available: false },
     })

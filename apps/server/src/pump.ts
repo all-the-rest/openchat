@@ -3,11 +3,9 @@ import type { ServerResponse } from "node:http"
 /**
  * Response pump shared by the BFF's node adapter.
  *
- * Ported from `apps/code-host/src/node.ts`: the Code host streams the same way
- * (SSE on `/api/events`, asset and API bodies everywhere else), so a client
- * that stops reading and disconnects must not pin the handler, the web
- * `Response` or the upstream reader. The two copies are deliberately identical
- * in shape; each app ships its own node adapter.
+ * The BFF streams SSE on `/api/events` and asset and API bodies everywhere
+ * else, so a client that stops reading and disconnects must not pin the
+ * handler, the web `Response` or the upstream reader.
  */
 
 /** Hard ceiling for `reader.cancel()` during teardown. */

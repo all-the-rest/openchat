@@ -1,7 +1,7 @@
 import type { ArtifactPart, ArtifactResponse, DocumentKind } from "@openchat/contracts"
 import { useEffect, useRef, useState } from "react"
 import { api } from "../api/client"
-import { useArtifactOriginPin } from "../code/SurfaceProvider"
+import { useArtifactOriginPin } from "../surface/SurfaceProvider"
 import { useT } from "../i18n/provider"
 import { isTrustedArtifactUrl } from "./media"
 import { ArtifactFrame } from "./parts"

@@ -48,11 +48,11 @@ folder (plus architecture and features).
 | File | Content |
 | --- | --- |
 | [`architecture/01-system.md`](architecture/01-system.md) | Components, data flow, options |
-| [`architecture/02-opencode-integration.md`](architecture/02-opencode-integration.md) | API, events and SDK usage |
+| [`architecture/02-opencode-integration.md`](architecture/02-opencode-integration.md) | Historical: API, events and SDK usage (removed) |
 | [`architecture/03-auth-deployment.md`](architecture/03-auth-deployment.md) | Single-user auth, network, deployment |
 | [`architecture/04-artifact-sandbox.md`](architecture/04-artifact-sandbox.md) | Safe rendering of agent HTML |
 | [`architecture/05-testing.md`](architecture/05-testing.md) | Fake backend, zero-quota tests, E2E |
-| [`architecture/06-code-surface.md`](architecture/06-code-surface.md) | Code host, ticket flow, CSP |
+| [`architecture/06-code-surface.md`](architecture/06-code-surface.md) | Historical: Code host, ticket flow, CSP (removed 2026-12-21) |
 | [`architecture/07-artifact-runtime.md`](architecture/07-artifact-runtime.md) | Interactive apps: tool, build, shell |
 | [`architecture/09-google.md`](architecture/09-google.md) | Google service: OAuth, token store, trust boundaries, deployment |
 

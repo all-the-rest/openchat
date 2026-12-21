@@ -7,8 +7,8 @@ builds on [`14-deployment.md`](14-deployment.md) (the committed stack,
 `deploy/swap.sh`, the env template) and does not change it. The driver now
 deploys the Hans backend (three compose files, `--profile hans`, `hans-data`
 disk, generated `HANS_*`/MCP secrets, two Caddy origins); the OpenCode image
-and state-migration sections below describe the predecessor release kept for
-the optional Code surface and rollback (#67 keeps them). The owner-run
+and state-migration sections below are historical: the Code surface and its
+host were removed on 2026-12-21, so they are not a rollback path. The owner-run
 reactivation sequence is the single runbook in
 [`38-hans-deployment.md`](38-hans-deployment.md).
 
@@ -175,9 +175,10 @@ gate. Header mode keeps it.
 ## One deploy, step by step
 
 > **Everything from here to the end of this page describes the predecessor
-> OpenCode release, kept as the rollback reference** (including the numbered
+> OpenCode release, kept as a historical record** (including the numbered
 > deploy steps, the memory budget, the three-origin Caddy description and the
-> dind size gate). It no longer describes the Hans deployment. On the Hans path
+> dind size gate). The Code surface was removed on 2026-12-21, so there is no
+> rollback into it. It does not describe the Hans deployment. On the Hans path
 > the driver still syncs → installs units → mounts disks → bootstraps `.env` →
 > renders → validates/swaps → installs Caddy last, but the compose files,
 > profile, disks, seed step, build set and Caddy origins are the Hans ones listed
@@ -551,25 +552,17 @@ a warning. A prune failure warns and leaves the deploy intact.
 
 ## Memory budget
 
-The overlay's limits: `bff` 512m, `code-host` 256m, `artifact-host` 128m,
-`opencode` 1536m, `documents` 1024m, `toolbox` 512m (profile), `dind` 1024m
-(profile).
+The overlay's limits: `disks-ready` 64m, `bff` 512m, `artifact-host` 128m,
+`documents` 1024m, `hans` 2g. The Hans sidecars and `stt` keep their caps in
+`compose.hans.yaml`.
 
-- Without `--with-dind`: **3456 MiB** of limits (512+256+128+1536+1024). That
-  fits the measured ~3.6 GiB `MemAvailable` with room for page cache.
-- With `--with-dind`: **4992 MiB**, which does not fit. The driver therefore
-  reads `MemAvailable` and refuses below **6144 MiB** (the limit sum plus ~1.1
-  GiB for the host and the predecessor). Stop the predecessor or drop the flag.
 - The BFF keeps 512 MiB. The base file gives it 768m, so the overlay does lower
-  it, but only to the same cap as `toolbox`; it is not cut further to make dind
-  fit. It owns the login, the SSE stream and every API route, and is the
+  it. It owns the login, the SSE stream and every API route, and is the
   availability-critical process.
 - `mem_reservation` is `memory.low`, a reclaim hint, not RAM set aside. Measured
-  working sets (#44): bff 16 MiB, code-host 70 MiB (61 MiB file), artifact-host
-  13 MiB, opencode 84 MiB. The overlay reserves roughly 2× those values — bff
-  `32m`, code-host `160m`, artifact-host `32m`, opencode `384m` (608 MiB total,
-  down from 1.1 GiB). `toolbox` (`192m`) and `dind` (`512m`) keep their old
-  values because they do not run today. Every `mem_limit` is unchanged.
+  working sets (#44): bff 16 MiB, artifact-host 13 MiB. The overlay reserves
+  roughly 2× those values plus headroom for the larger services: `disks-ready`
+  `16m`, bff `32m`, artifact-host `32m`, documents `384m`, hans `512m`.
 
 ## Caddy: stage, validate, move, reload
 

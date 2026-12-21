@@ -91,8 +91,6 @@ const ACTIVE = [
   "memory-tool",
   "stt",
 ]
-/** Predecessor services parked in `compose.yaml` for the Code surface/rollback (#67 keeps). */
-const PARKED = ["code-host", "dind", "opencode", "toolbox"]
 /** Optional Google service: rendered but started only with `--profile google` (#106). */
 const GOOGLE_OPTIONAL = ["google-service"]
 /** Optional email sidecar: rendered but started only with `--profile email` (#161). */
@@ -101,18 +99,13 @@ const EMAIL_OPTIONAL = ["email-mcp"]
 /** Targets whose active storage must come from a loopback ext4 image. */
 const DISK_TARGETS = ["/artifacts", "/workspace", "/workspace/.memory", "/data"]
 
-/** Images that may stay external: the stock gate, dind and the predecessor
- * OpenCode image. Everything else, including the derived Hans image, is built
- * here. */
-const UPSTREAM = new Set(["dind", "disks-ready", "opencode"])
+/** Images that may stay external: the stock gate. Everything else, including
+ * the derived Hans image, is built here. */
+const UPSTREAM = new Set(["disks-ready"])
 
 describe("merged three-file Hans render", () => {
-  it("renders the expected active set and parks the predecessor services", () => {
-    expect(Object.keys(SERVICES).sort()).toEqual([...ACTIVE, ...PARKED, ...GOOGLE_OPTIONAL, ...EMAIL_OPTIONAL].sort())
-    // No parked service carries the `hans` profile, so `up` never starts them.
-    for (const name of PARKED) {
-      expect(SERVICES[name]?.profiles, `${name} must stay parked`).not.toContain("hans")
-    }
+  it("renders the expected active set", () => {
+    expect(Object.keys(SERVICES).sort()).toEqual([...ACTIVE, ...GOOGLE_OPTIONAL, ...EMAIL_OPTIONAL].sort())
     // The Google service needs real credentials, so `hans` alone never starts it.
     expect(SERVICES["google-service"]?.profiles).toEqual(["google"])
     // Same for the email sidecar: it needs a mailbox store and a bearer.
@@ -246,7 +239,7 @@ describe("merged three-file Hans render", () => {
     }
   })
 
-  it("builds application images here and keeps gate/dind/upstream external", () => {
+  it("builds application images here and keeps the gate external", () => {
     const fromTree = /^openchat-[a-z-]+:\$\{OPENCHAT_TAG(:-local)?\}$/
     for (const [name, service] of Object.entries(SERVICES)) {
       if (UPSTREAM.has(name)) {

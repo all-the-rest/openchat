@@ -6,11 +6,11 @@ const ROOT = resolve(import.meta.dirname, "..", "..", "..")
 const SOURCE_DIRS = ["apps/server/src", "packages/opencode/src"].map((dir) => join(ROOT, dir))
 
 /**
- * The BFF must attach to the OpenCode service that already runs at
- * `OPENCODE_URL`. Spawning a second one reads the same database but has its own
- * process-bound state, so a TUI turn would never appear in the web stream.
+ * The BFF must attach to the backend service that already runs (HANS_URL),
+ * never spawn its own. A second process would have its own process-bound
+ * state, so work done there would never appear in the web stream.
  */
-const FORBIDDEN = ["child_process", "spawn(", "execFile(", "execa", "opencode serve"]
+const FORBIDDEN = ["child_process", "spawn(", "execFile(", "execa"]
 
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { recursive: true })
@@ -18,8 +18,8 @@ function sourceFiles(dir: string): string[] {
     .map((name) => join(dir, name))
 }
 
-describe("shared OpenCode service", () => {
-  it("never starts an OpenCode process from the BFF", () => {
+describe("shared backend service", () => {
+  it("never starts a backend process from the BFF", () => {
     const offenders: string[] = []
     for (const file of SOURCE_DIRS.flatMap(sourceFiles)) {
       const text = readFileSync(file, "utf8")
@@ -29,7 +29,7 @@ describe("shared OpenCode service", () => {
 
     expect(
       offenders,
-      `The BFF must attach to OPENCODE_URL, never spawn its own OpenCode:\n${offenders.join("\n")}`,
+      `The BFF must attach to the configured backend, never spawn its own:\n${offenders.join("\n")}`,
     ).toEqual([])
   })
 })

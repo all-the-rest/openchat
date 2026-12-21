@@ -14,8 +14,7 @@
 #
 #   1. `edge` is the host's existing external `webnet` network. The host Caddy
 #      container (not this stack) terminates TLS and is the only public
-#      listener; nothing here publishes to the internet. Only `chat.` and
-#      `artifacts.` are proxied on Hans — there is no code site (issue #66).
+#      listener; nothing here publishes to the internet.
 #   2. Every OpenChat image comes from the local build of this source tree
 #      (`openchat-*:${OPENCHAT_TAG}`), including the derived Hans deployment
 #      image `openchat-hans` (issue #97: deploy/hans/Dockerfile over the
@@ -25,12 +24,6 @@
 #      images the deploy script creates, mounts and size-caps (artifacts 2 GiB,
 #      workspace 4 GiB, memory 1 GiB, Hans data via --hans-data-size). A failed
 #      mount is refused by the `disks-ready` gate below.
-#
-# OpenCode state, code-host, toolbox and dind are NOT in the first Hans deploy
-# set: they stay defined in compose.yaml for the optional Code surface and
-# rollback but are parked (their profiles are off; code-host is profile `never`
-# in compose.hans.yaml). #67 keeps them. No `opencode-data.img` is created on
-# this path.
 #
 # The loopback `ports:` entries from the base file stay: they are the
 # validation path `deploy/swap.sh` probes, and 127.0.0.1 is not reachable from

@@ -209,15 +209,12 @@ describe("admin gating (slice C)", () => {
     expect(server.accounts.findById(y.id)?.disabledAt).toBeUndefined()
   })
 
-  it("gates the shared apps, code host and Google resources", async () => {
+  it("gates the shared apps and Google resources", async () => {
     const { server, cookie } = await cookieFor("user")
     const headers = { cookie, "content-type": "application/json" }
 
     const connect = await server.app.request("/api/apps/mail/connect", { method: "POST", headers })
     expect(connect.status).toBe(403)
-
-    const ticket = await server.app.request("/api/code/ticket", { headers })
-    expect(ticket.status).toBe(403)
 
     const googleStatus = await server.app.request("/api/auth/google/status", { headers })
     expect(googleStatus.status).toBe(403)

@@ -3,7 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { api } from "../api/client"
 import { useCompletionOrNull } from "../chat/completion"
-import { useSurfaceOrNull } from "../code/SurfaceProvider"
 import { useI18n, useT } from "../i18n/provider"
 import { useHeadingFocus, useSettleFocus } from "./useSettleFocus"
 
@@ -42,7 +41,6 @@ export function ModelsSettings() {
   const t = useT()
   const { locale } = useI18n()
   const completion = useCompletionOrNull()
-  const surface = useSurfaceOrNull()
   const headingRef = useHeadingFocus()
   const [status, setStatus] = useState<LoadStatus>("loading")
   const [models, setModels] = useState<ModelInfo[]>([])
@@ -278,16 +276,6 @@ export function ModelsSettings() {
                 : hostDefault.name}
         </p>
         <p className="mt-1 text-xs text-muted">{t("settings.hostDefaultHint")}</p>
-        {surface?.configured === true ? (
-          <p className="mt-2 text-sm">
-            <Link
-              to="/code"
-              className="inline-flex min-h-11 items-center underline-offset-2 hover:underline lg:min-h-0 lg:pointer-coarse:min-h-11"
-            >
-              {t("settings.codeSurfaceLink")}
-            </Link>
-          </p>
-        ) : null}
       </section>
     </div>
   )

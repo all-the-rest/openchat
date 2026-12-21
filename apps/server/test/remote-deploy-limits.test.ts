@@ -70,11 +70,10 @@ describe("memory reservations", () => {
     }
   })
 
-  it("states the measured values and the new total in the runbook", () => {
+  it("states the measured values and the reservations in the runbook", () => {
     expect(DOC).toContain("bff 16 MiB")
-    expect(DOC).toContain("code-host 70 MiB")
-    expect(DOC).toContain("artifact-host")
-    expect(DOC).toContain("opencode 84 MiB")
-    expect(DOC).toContain("608 MiB total")
+    expect(DOC).toContain("artifact-host 13 MiB")
+    expect(DOC).toContain("`disks-ready`")
+    expect(DOC).toContain("hans `512m`")
   })
 })

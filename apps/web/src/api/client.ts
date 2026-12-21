@@ -14,8 +14,6 @@ import type {
   ArtifactResponse,
   ChatFileInfo,
   ChatFilesResponse,
-  CodeStatusResponse,
-  CodeTicketResponse,
   CreateSessionRequest,
   DeleteAllDataResponse,
   FallbackStatusResponse,
@@ -146,16 +144,6 @@ export const api = {
       method: "PUT",
       body: JSON.stringify(update),
     })
-  },
-
-  /** Single-use Code-host entry URL; `next` is validated on both sides. */
-  codeTicket(next: string): Promise<CodeTicketResponse> {
-    const params = new URLSearchParams({ next })
-    return request<CodeTicketResponse>(`/api/code/ticket?${params.toString()}`)
-  },
-
-  codeStatus(): Promise<CodeStatusResponse> {
-    return request<CodeStatusResponse>("/api/code/status")
   },
 
   /** The workspace's MCP servers and skills, plus the capability flag. */

@@ -88,7 +88,6 @@ describe("contracts", () => {
       agents: [],
       scenario: "live",
       dictation: { enabled: false, maxSeconds: 60, maxBytes: 1 },
-      code: { offered: true, configured: false, expectedVersion: "2.3.0" },
       apps: { available: false },
       // No `origin`: an older BFF shape stays assignable (additive field, #104).
       artifacts: { available: false },

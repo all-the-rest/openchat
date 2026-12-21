@@ -19,7 +19,7 @@ one-line seat change in `Composer.tsx`.
 | Model popover | `ModelPicker.tsx`: button + panel (`aria-haspopup=menu`, `aria-expanded`), pointerdown-outside closes, Escape and choice return focus to the trigger, arrows wrap | A menu precedent anchored **below** its trigger (`top-full`) |
 | Session menu | `ChatMenu.tsx`: `role=menu`, focus first item on open, Arrow/Home/End wrap, Tab-out closes `close(false)`, Escape `close(true)`, outside pointerdown/focusin `close(false)` (displaced-only, focus not stolen) | The menu contract F8 reuses verbatim |
 | Dialogs | `ArchiveSessionDialog` (modal `alertdialog`, Tab trap, Escape=cancel, caller restores focus); `UsagePanel` (non-modal `role=dialog` popover) | The sheet's modal-dialog + trap precedent is `ArchiveSessionDialog`; there is **no bottom-sheet precedent anywhere in the app** (searched `apps/web/src`) |
-| Breakpoints | Tailwind `sm` = 640px (spec 08). `ChatPage` uses `(min-width: 640px)`; the shell/code surfaces use 1024px. Coarse pointers: `Composer` itself reads `(pointer: coarse)` and enlarges its action targets to 44px; `mobile-flow.test.tsx` stubs both queries | F8 uses the same two queries: wide ≥640px → panel, below → sheet; coarse → 44px rows/trigger |
+| Breakpoints | Tailwind `sm` = 640px (spec 08). `ChatPage` uses `(min-width: 640px)`; the shell uses 1024px. Coarse pointers: `Composer` itself reads `(pointer: coarse)` and enlarges its action targets to 44px; `mobile-flow.test.tsx` stubs both queries | F8 uses the same two queries: wide ≥640px → panel, below → sheet; coarse → 44px rows/trigger |
 
 ## Capability adjudication (per host)
 

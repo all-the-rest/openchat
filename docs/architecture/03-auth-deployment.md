@@ -1,5 +1,10 @@
 # 03 — Auth and Deployment
 
+> **Removed (2026-12-21):** the Code surface, `apps/code-host` and
+> `packages/code-ticket` were deleted; the BFF is Hans-only. The Code-surface
+> sections and the compose sketch below are historical.
+> `packages/opencode` remains as the Hans adapter.
+
 ## Threat model
 
 The app controls an agent that can run shell commands, read files and browse the
@@ -22,10 +27,9 @@ Internet
   ▼
 Caddy (TLS, optional Basic Auth, rate limit, security headers)
   │ private network
-  ├── app:3000            BFF + static UI + /code switch
-  ├── code:3002           authenticated OpenCode UI proxy (code.example.com)
+  ├── app:3000            BFF + static UI
   ├── artifacts:3001      sandbox origin (separate hostname)
-  └── opencode:4096       internal only, no HTTP auth (2.3.2), never published
+  └── hans                internal only, never published
         │
         ├── model providers
         ├── MCP servers (browse, rea, …)
@@ -34,12 +38,9 @@ Caddy (TLS, optional Basic Auth, rate limit, security headers)
 
 Rules:
 
-- OpenCode has **no public port** and no host port binding in production. Its
-  HTTP API has **no authentication** on 2.3.2; the private network is the only
-  control. The Code host still forwards `OPENCODE_USERNAME`/`OPENCODE_PASSWORD`,
-  but they authenticate nothing on that version.
-- The BFF is the only public application port; the Code host is a second
-  authenticated origin.
+- The backend (Hans) has **no public port** and no host port binding in
+  production; the private network is the only control.
+- The BFF is the only public application port.
 - The artifact host is a separate hostname, cookie-less, and reachable only with
   signed, short-lived URLs and its own CSP.
 - Docker networks isolate services; only Caddy publishes ports to the host.
@@ -112,11 +113,6 @@ AUTH_IDENTITY_HEADER=x-authentik-uid
 AUTH_HEADER_TRUSTED_PROXY=172.18.0.7/32   # Caddy on webnet, not XFF
 AUTHENTIK_END_SESSION_URL=https://auth.all-the.rest/flows/-/default/invalidation/
 OPENCHAT_ADMIN_EXTERNAL_ID=  # owner's hashed uid; required in header mode
-CODE_SURFACE_ENABLED=on      # opt-out; false hides and refuses the Code surface
-CODE_HOST_ORIGIN=             # empty: Code surface off; else bare https origin
-OPENCODE_URL=http://opencode:4096
-OPENCODE_USERNAME=opencode   # forwarded only; 2.3.2 ignores credentials
-OPENCODE_PASSWORD=...        # forwarded only; no HTTP auth on 2.3.2
 WORKSPACE_DIR=/workspace
 ACCOUNT_STORE_DIR=/accounts  # BFF-only volume; default $WORKSPACE_DIR/.accounts
 OPENCHAT_ACCOUNTS_IMPORT=on  # off: skip the one-time legacy import
@@ -137,17 +133,10 @@ ARTIFACT_MCP_TOKEN=...       # compose overlay only: Hans-to-artifact-sidecar be
 MEMORY_MCP_TOKEN=...         # compose overlay only: Hans-to-memory-sidecar bearer (#65)
 ```
 
-OpenCode 2.3.2 has **no HTTP authentication**. Measured against the pinned
-image: `serve --hostname 0.0.0.0 --port 4096` answers `200` on `/session`,
-`/config`, `/app`, `/event` and `/global/health` without credentials, with the
-1.x-style password variables, and with both. The protection is network
-isolation: `opencode` sits on a private bridge, publishes no port and is
-reachable only through the BFF's ticket-protected Code routes
-(`docs/implementation/20-remote-deploy.md`, "Security boundary"). The BFF still
-forwards `OPENCODE_USERNAME`/`OPENCODE_PASSWORD`, but they authenticate nothing
-on 2.3.2 and must not be relied on. The update policy is recorded in
-[`decisions/0009-opencode-update-policy.md`](../decisions/0009-opencode-update-policy.md);
-a future OpenCode that restores auth is tracked there.
+The backend is Hans: the BFF reaches it over the private network with Basic
+auth (`HANS_USERNAME`/`HANS_PASSWORD`) or a trusted SSO header, and nothing
+publishes its port. The former OpenCode host needed no HTTP auth of its own on
+2.3.2 and relied on network isolation alone; that host is gone.
 
 ## Production pattern (owner's existing edge)
 
@@ -176,13 +165,10 @@ Properties worth keeping:
 - SSE needs no special flush configuration in Caddy; long response times are
   covered by `stream_timeout`.
 
-Difference for this app: the BFF, not the browser, talks to OpenCode. The BFF
-forwards `OPENCODE_USERNAME`/`OPENCODE_PASSWORD` server-side, but the pinned
-2.3.2 ignores them; network isolation is the control. The artifact origin stays
+Difference for this app: the BFF, not the browser, talks to the backend. The
+BFF authenticates to Hans with `HANS_USERNAME`/`HANS_PASSWORD` (or a trusted SSO
+header); network isolation is the second control. The artifact origin stays
 credential-free and is addressed only through signed URLs.
-
-**Status:** verified on 2.3.0; on the pinned 2.3.2 the forwarded Basic header is
-ignored. An edge credential is optional and independent.
 
 Generate:
 
@@ -192,43 +178,32 @@ openssl rand -base64 32                 # ARTIFACT_SIGNING_KEY
 caddy hash-password --plaintext '...'   # optional edge basic_auth credential
 ```
 
-## OpenCode administration
+## Backend administration
 
-Provider keys, custom models, MCP servers and OAuth are configured in OpenCode,
-not reimplemented in our UI. There are four supported ways to reach that
-configuration, in order of preference:
+Provider keys, custom models, MCP servers and OAuth are configured in Hans,
+not reimplemented in our UI. The owner reaches that configuration on the host
+(`hans.json`, seeded by `deploy/hans/seed-hans-mcp.py`) or through the
+config-only admin proxy (`/admin/opencode/*`, `ADMIN_PROXY=on`), which stays
+`off` by default and forwards only configuration endpoints. There is no
+public backend subdomain: an unauthenticated host would expose a
+shell-capable backend.
 
-1. **Local only:** run `opencode` on the host or over SSH. Nothing is exposed.
-2. **Code surface (recommended for remote use):** `CODE_SURFACE=on` embeds the
-   original OpenCode web UI from `CODE_HOST_URL`, behind the app's auth. See
-   [`06-code-surface.md`](06-code-surface.md).
-3. **Config-only admin proxy (fallback):** the BFF serves `/admin/opencode/*`
-   behind the same session cookie and forwards only the configuration
-   endpoints. The OpenCode port stays unpublished.
-4. **No public subdomain.** An unauthenticated `opencode.example.com` host is
-   not supported: it would publish a shell-capable backend.
+## Remote backend host
 
-The Code surface subsumes the admin proxy for normal use; `ADMIN_PROXY` remains
-for deployments that cannot add a second hostname. With either off, the settings
-page says "configure OpenCode on the host" and shows no link.
-
-## Remote OpenCode host
-
-The BFF can run next to the UI while OpenCode runs on another machine. The
+The BFF can run next to the UI while Hans runs on another machine. The
 browser still talks only to the BFF; the BFF is the only client of the remote
-host. It forwards the Basic credential, which the pinned 2.3.2 ignores; the
-private address/network is the control.
+host. The private address/network is the control.
 
-1. **Private network (preferred).** Give the Code host a WireGuard or Tailscale
-   address and set `OPENCODE_URL=http://100.x.y.z:4096`. Bind OpenCode to that
+1. **Private network (preferred).** Give the BFF host a WireGuard or Tailscale
+   address and set `HANS_URL=http://100.x.y.z:<port>`. Bind Hans to that
    interface and allow only the BFF's address.
 2. **SSH tunnel.** When there is no private network:
 
    ```bash
-   ssh -N -L 4096:127.0.0.1:4096 owner@code.example.com
+   ssh -N -L 4096:127.0.0.1:4096 owner@backend.example.com
    ```
 
-   and set `OPENCODE_URL=http://127.0.0.1:4096`. Supervise the tunnel (systemd
+   and set `HANS_URL=http://127.0.0.1:4096`. Supervise the tunnel (systemd
    unit, `autossh`, Tailscale). A dead tunnel does **not** fail `/api/info`:
    it still answers `200` with `host.reachable: false` (pinned in
    `apps/server/test/host-status.test.ts`); only the rate-limited upstream calls
@@ -238,11 +213,10 @@ private address/network is the control.
 3. **Never publish port 4096.** No public DNS name, no port forwarding and no
    unauthenticated reverse proxy in front of it.
 
-`OPENCODE_URL` is validated at boot: a malformed value, a non-http scheme or
+`HANS_URL` is validated at boot: a malformed value, a non-http scheme or
 embedded credentials (`http://user:pass@host`) stop the boot instead of
-silently pointing at localhost. The Code host proxy stays next to the app, not
-on the remote machine, so the browser never opens a connection to the remote
-host and the remote credential never enters a page.
+silently pointing at localhost. The browser never opens a connection to the
+remote host and the remote credential never enters a page.
 
 **Stream and latency.** The event route is an unbuffered SSE response
 (`Content-Type: text/event-stream`, `Cache-Control: no-cache, no-transform`,
@@ -257,21 +231,16 @@ buffering off for `text/event-stream`.
 **Backups and upgrades** (run on the remote host):
 
 - Back up the `hans-data` disk, `workspace`, the artifact/chat-files disks and
-  the deployment `.env` (see [`28-operations.md`](../implementation/28-operations.md));
-  the predecessor `opencode-data`/`opencode-config` sources are only for the
-  parked Code surface and rollback. Snapshot before every upgrade and test a
-  restore into a scratch directory.
-- Upgrade: pin the Hans image, back up, pull, restart, run the smoke check,
-  keep the previous release for rollback. The Code surface's OpenCode upstream
-  major is pinned in `packages/opencode/src/version.ts`; a mismatch is a
-  warning, not an automatic migration.
+  the deployment `.env` (see [`28-operations.md`](../implementation/28-operations.md)).
+  Snapshot before every upgrade and test a restore into a scratch directory.
+- Upgrade: pin the Hans image, back up, pull, restart, run the smoke check and
+  keep the previous release for rollback.
 
 **Smoke check.** The BFF ships a CLI that behaves like a browser:
 
 ```bash
 OPENCHAT_SMOKE_URL=https://chat.example.com \
 OPENCHAT_PASSWORD=... \
-OPENCODE_PASSWORD=... \
 pnpm --filter @openchat/server run smoke:remote -- --heartbeat-ms 20000
 ```
 
@@ -282,9 +251,7 @@ mode to `OPENCHAT_ADMIN_EMAIL`, else `${OPENCHAT_USER}@localhost`), checks
 `/healthz`, `/api/info` and the event stream (retry frame, keepalive and
 headers), prints the measured time for each step, and fails if `mode` is not
 `hans`. It scans the four response bodies it reads for
-`HANS_PASSWORD` and `HANS_URL` (and the Code host's `OPENCODE_PASSWORD`/
-`OPENCODE_URL`, which the BFF no longer reads); add more
-with `--forbid <string>`. It warns when the URL is
+`HANS_PASSWORD` and `HANS_URL`; add more with `--forbid <string>`. It warns when the URL is
 plain `http` to a non-loopback host. Exit codes: `0` pass, `1` a check failed,
 `2` a usage error. Against a local deployment the same command takes
 `--url http://127.0.0.1:8787`; `--allow-fake` skips the live-mode requirement.
@@ -302,20 +269,8 @@ that one check.
 
 ## Code surface
 
-- `CODE_SURFACE=on` renders a **Chat | Code** switch. Code is an iframe of
-  `CODE_HOST_URL`.
-- The Code host (a small proxy service) forwards the OpenCode Basic credential
-  (ignored by 2.3.2), validates a single-use ticket minted by the BFF, sets its
-  own host-only cookie, and forwards `/api/*` and the event stream.
-- The iframe origin is separate from the app and the artifact host. No cookie
-  is shared; the artifact origin never gets a session.
-- `CODE_TICKET_SECRET` signs `{ sub, codeHost, exp, jti }`; TTL ≤ 60 s.
-- The Code host adds `frame-ancestors https://chat.example.com` and does not
-  weaken OpenCode's CSP.
-- The surface can run shell commands; it is an admin surface with the same auth
-  strength as the app.
-- Remote OpenCode: point `OPENCODE_URL` at the remote host; the Code proxy stays
-  next to the app and the browser never talks to the remote machine directly.
+Removed on 2026-12-21. The Chat | Code switch, the `/code` route, the ticket
+flow and the separate Code host no longer exist; the app is the chat surface.
 
 ## Caddy sketch
 
@@ -366,11 +321,9 @@ The artifact origin has **no authentication**: it serves only signed, short-live
 URLs (`?exp=…&sig=…`, HMAC with `ARTIFACT_SIGNING_KEY`). Adding Basic Auth would
 break the cross-origin iframe and contradict the "no credentials" rule. The
 artifact container joins only the internal `artifacts` network, so it has no
-default route and no path to `opencode` or `code`.
+default route and no path to the backend.
 
-The Code host requires the app's ticket (see
-[`06-code-surface.md`](06-code-surface.md)); without it the request redirects to
-the app login. Caddy only terminates TLS and adds headers.
+Caddy only terminates TLS and adds headers.
 
 `img-src` deliberately omits `https:`. With any remote image source an artifact
 can exfiltrate data through `new Image().src`. Remote images are proxied by the
@@ -448,8 +401,8 @@ config`. With it enabled, provider `local` (`capabilities: ["static"]`) serves
 
 Before a feature ships:
 
-1. Check the pinned OpenCode config schema for the exact flag name.
-2. Enable it in `opencode.json` on the OpenCode volume, never in the browser.
+1. Check the pinned Hans config schema for the exact flag name.
+2. Enable it in `hans.json` on the `hans-data` disk, never in the browser.
 3. Record the flag in this document and in the feasibility matrix row.
 
 No flag is enabled by default. A feature whose flag is absent hides its UI
@@ -536,7 +489,6 @@ services:
       SESSION_SECRET: ${SESSION_SECRET:?set 32+ random bytes}
       SESSION_TTL_SECONDS: ${SESSION_TTL_SECONDS:-604800}
       COOKIE_SECURE: "1"
-      CODE_HOST_ORIGIN: ${CODE_HOST_ORIGIN:-}
       WORKSPACE_DIR: /workspace
       # Account store and principal-migration marker (#94): a BFF-only volume,
       # outside the agent-shared chats tree.
@@ -554,25 +506,11 @@ services:
       HANS_USERNAME: ${HANS_USERNAME:-hans}
       HANS_PASSWORD: ${HANS_PASSWORD:-}
       HANS_MODEL: ${HANS_MODEL:-}
-      CODE_SURFACE: ${CODE_SURFACE:-off}
-      CODE_HOST_URL: ${CODE_HOST_URL:-}
-      CODE_TICKET_SECRET: ${CODE_TICKET_SECRET:-}
     volumes:
       # BFF-only: the account store, migration marker and import record.
-      # Never mounted into opencode, the code host or any agent container.
+      # Never mounted into a backend or agent container.
       - accounts:/accounts
     networks: [frontend, backend, artifacts]
-
-  code:
-    build: ./apps/code-host
-    environment:
-      OPENCODE_URL: http://opencode:4096
-      OPENCODE_USERNAME: opencode
-      OPENCODE_PASSWORD: ${OPENCODE_PASSWORD:?forwarded only; ignored by 2.3.2}
-      CODE_TICKET_SECRET: ${CODE_TICKET_SECRET:?set a ticket secret}
-      APP_ORIGIN: https://chat.example.com
-    networks: [frontend, backend]
-    depends_on: [opencode]
 
   artifacts:
     build: ./apps/artifact-host
@@ -590,54 +528,37 @@ services:
           cpus: "0.50"
           memory: 256M
 
-  opencode:
-    image: ${OPENCODE_IMAGE:?pin a verified image tag}
-    command: ["opencode", "serve", "--hostname", "0.0.0.0", "--port", "4096"]
-    environment:
-      # accepted for compatibility; 2.3.2 does not enforce HTTP auth
-      OPENCODE_PASSWORD: ${OPENCODE_PASSWORD:?forwarded only; ignored by 2.3.2}
-    volumes:
-      - opencode-data:/root/.local/share/opencode
-      - opencode-config:/root/.config/opencode
-      - workspace:/workspace
-    networks: [backend]
-    # no published ports: reachable only from the BFF and the Code host
 
 networks:
   frontend:
   backend:
   artifacts:
-    # No route to the internet and no route to backend/opencode.
+    # No route to the internet and no route to the backend.
     internal: true
 
 volumes:
   caddy-data:
-  opencode-data:
-  opencode-config:
   workspace:
   accounts:
 ```
 
-The image name is intentionally not hard-coded: verify the published OpenCode
-image (or build it) and pin a digest before deploying. The BFF reaches OpenCode
-only over the private `backend` network; `ADMIN_PROXY` (same-origin
-`/admin/opencode`) stays `off` unless the owner enables it. The Code host is
-enabled with `CODE_SURFACE=on` and is the only other component with a route to
-OpenCode.
+The BFF reaches Hans only over the private `backend` network; `ADMIN_PROXY`
+(same-origin `/admin/opencode`) stays `off` unless the owner enables it.
 
 The artifact host shares the internal `artifacts` network with Caddy and the app
-but has no route to the internet and no route to `opencode` or `code`; it holds
-no provider keys and no session secret.
+but has no route to the internet or the backend; it holds no provider keys and
+no session secret.
 
 ## Operations
 
-- **Health:** `/healthz` checks the BFF and OpenCode `/api/info`.
-- **Backups:** OpenCode data, config, workspace and `.env`. Test a restore.
+- **Health:** `/healthz` checks the BFF; `/api/info` reports the backend host.
+- **Backups:** `.env`, `hans-data`, artifacts, workspace, memory and accounts.
+  Test a restore.
 - **Updates:** pin versions, back up, update, run the smoke suite, keep the
-  previous image tag.
+  previous release directory.
 - **Logs:** structured JSON, no prompt content, retention bounded.
 - **Monitoring:** uptime, disk, error rate, stream disconnects.
-- **Kill switch:** stop the `opencode` service to disable all agent execution
+- **Kill switch:** stop the `hans` service to disable all agent execution
   without taking the UI down.
 - **Incident:** rotate `SESSION_SECRET`, change the affected account's
   password (that bumps its epoch and revokes its cookies), inspect audit

@@ -86,44 +86,8 @@ export interface InfoResponse {
   agents: AgentInfo[]
   scenario: string
   dictation: DictationInfo
-  code: CodeSurfaceInfo
   apps: AppsSurfaceInfo
   artifacts: ArtifactsSurfaceInfo
-}
-
-/**
- * Code surface availability, delivered with `/api/info` so the client can
- * hide the switch without a second request.
- */
-export interface CodeSurfaceInfo {
-  /** False when the deployment offers chat only; the UI must hide every entry. */
-  offered: boolean
-  /** False when the deployment has no Code host; the UI must hide the switch. */
-  configured: boolean
-  /**
-   * The supported OpenCode major as a string, e.g. `"2"`. Any host on
-   * `2.x.y` matches; a `3.x` host does not.
-   */
-  expectedVersion: string
-}
-
-/** Result of `GET /api/code/ticket`: a single-use entry URL. */
-export interface CodeTicketResponse {
-  /** Absolute Code-host URL with the single-use ticket and the `next` path. */
-  url: string
-}
-
-/** Result of `GET /api/code/status`: reachability and version match. */
-export interface CodeStatusResponse {
-  configured: boolean
-  /** Whether the Code host answered its `/__health` probe. */
-  reachable: boolean
-  /** The Code host's upstream version, when reachable. */
-  version?: string
-  /** The supported OpenCode major, e.g. `"2"`. */
-  expectedVersion: string
-  /** True when `version` is on `expectedVersion`'s major; false when unreachable. */
-  matches: boolean
 }
 
 /** Path availability: local is true only when every pinned file exists. */

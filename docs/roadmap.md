@@ -149,8 +149,8 @@ Tracked as issue #49; decided in
   decision.
 - **Model fallback (issue #54)** — chat-chain wiring of the one-retry policy: a
   retryable first-attempt failure before any text switches once to the next
-  free-or-capped model with one i18n notice; no history rewrite, Code surface
-  unaffected. See [`implementation/35-fallback-wiring.md`](implementation/35-fallback-wiring.md).
+  free-or-capped model with one i18n notice; no history rewrite. See
+  [`implementation/35-fallback-wiring.md`](implementation/35-fallback-wiring.md).
 
 **Exit:** every slice's gates pass on green CI — `pnpm run gates:fast`
 (lint, typecheck, test, build, `ratchet check --tier fast`) and the E2E smoke —
@@ -177,8 +177,8 @@ budget is part of the deployment checklist.
 
 V1 is the chat core only. These are specified but not built in v1:
 
-- **Code surface** — Chat | Code switch and the original OpenCode web UI
-  (spec 13, ADR-0005). If embedding is impractical, V2 builds its own.
+- ~~**Code surface**~~ — removed 2026-12-21 (was the Chat | Code switch and
+  the original OpenCode web UI; spec 13, ADR-0005).
 - **Dictation** — device recording and local STT (FR-34…36).
 - **Interactive artifacts** — user input, calculation, present mode, artifact →
   chat bridge (FR-37…40). V1 may ship a read-only artifact viewer, but the

@@ -12,7 +12,7 @@
 | `/c/:sessionId` | Chat thread |
 | `/c/:sessionId/:messageId` | Deep link to a message |
 | `/agent/:agentId` | Companion (persistent always-on agent) long-lived conversation (proposed parity, #68/#69). `:agentId` is an opaque identifier, never a display name. Rendered only when the backend reports the persistent-agent surface as available; an `unsupported` answer hides the entry and refuses a fake conversation (same gating precedent as `/apps`, no dead route) |
-| `/code` | Code surface: the original OpenCode web UI (proposed) |
+| `/code` | Removed 2026-12-21 (was the Code surface) |
 | `/search` | Global chat search |
 | `/search?scope=all` | Multi-source search: chats, workspace, web, apps (proposed) |
 | `/apps` | Connected apps, MCP servers, tools and skills (proposed) |
@@ -274,12 +274,6 @@ The observed pass was desktop-only. These are pinned decisions, tested at
 
 ## Header
 
-- Surface switch at the leading edge: **Chat** and **Code** (proposed
-  2026-11-17). It is not the reference Chat/Work switch; it chooses between our
-  transcript and the original OpenCode web UI. The choice persists per owner;
-  `Cmd/Ctrl+Shift+O` toggles it. On mobile it collapses into the overflow menu.
-- In the Code surface the app chrome shrinks to a slim bar with the switch and
-  a reload action, so the embedded UI gets the space.
 - Sidebar toggle (desktop) or back (mobile).
 - Session title as a menu trigger. Observed actions (OBS-029): rename, pin,
   plugins submenu, lock chat, show files in chat, archive, delete, move to
@@ -294,22 +288,13 @@ The observed pass was desktop-only. These are pinned decisions, tested at
   count, rendered only when the chat owns files; it opens the session
   side panel (right rail ≥1024 px, sheet below — see Shell).
 - **No Chat/Work switch.** The reference has a mode switch (OBS-013); the Work
-  surface is out of scope, so that switch is not rendered at all. The Chat/Code
-  switch above selects between our surface and OpenCode's, not a reference mode.
+  surface is out of scope, so that switch is not rendered at all.
 
-## Code surface (proposed)
+## Code surface
 
-- `/code` embeds the original OpenCode web UI for the same OpenCode server.
-- The embedded surface owns its own navigation; the app does not reimplement
-  OpenCode's screens.
-- The switch is the only app chrome that stays visible; a slim bar carries
-  reload, open-in-new-tab and back-to-Chat.
-- The embedded UI is authenticated by the app. OpenCode is never reachable
-  unauthenticated.
-- If embedding fails (CSP, third-party cookies, unsupported browser), show the
-  reason and a button that opens the Code host in a new tab.
-- Deep links: `/code` accepts a path suffix and passes it to the embedded UI so
-  the owner can bookmark a session or settings page.
+Removed on 2026-12-21 together with `apps/code-host`. The `/code` route, the
+Chat | Code switch and the embedded OpenCode UI no longer exist; the app is
+the chat surface.
 
 ## Search surfaces (proposed)
 

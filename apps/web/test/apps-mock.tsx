@@ -10,7 +10,7 @@ import type { ReactNode } from "react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { vi } from "vitest"
 import { AppsPage } from "../src/apps/AppsPage"
-import { SurfaceProvider } from "../src/code/SurfaceProvider"
+import { SurfaceProvider } from "../src/surface/SurfaceProvider"
 import { I18nProvider } from "../src/i18n/provider"
 import { ThemeProvider } from "../src/theme/provider"
 
@@ -156,7 +156,6 @@ export function installFetchMock(): void {
         host: { reachable: true },
         server: { version: "test", mode: "fake", workspace: "/workspace" },
         models: [],
-        code: { configured: true, expectedVersion: "2" },
         apps: { available: true },
         artifacts: { available: false },
       })

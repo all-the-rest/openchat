@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react"
 import { useEventStreamOrNull } from "../api/events"
-import { useSurface } from "../code/SurfaceProvider"
+import { useSurface } from "../surface/SurfaceProvider"
 import { useT } from "../i18n/provider"
 import { AlertIcon } from "./icons"
 

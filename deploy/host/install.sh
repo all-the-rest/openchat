@@ -1,14 +1,14 @@
 #!/bin/sh
 #
-# Install the OpenChat host guards (issue #36) on the VPS.
+# Install the OpenChat host guard (issue #36) on the VPS.
 #
-# The scripts run on the host, so they live in $STACK_DIR/bin, beside the
+# The script runs on the host, so it lives in $STACK_DIR/bin, beside the
 # deploy-installed mount-disks.sh and caddy.sh. The units are rendered from this
 # directory with @STACK_DIR@ replaced by the stack root and installed to
-# /etc/systemd/system, then the three timers are enabled.
+# /etc/systemd/system, then the timer is enabled.
 #
-# `--uninstall` stops and removes the timers and units and removes only the
-# three guard scripts; it keeps the state file and every container untouched.
+# `--uninstall` stops and removes the timer and units and removes only the
+# guard script; it keeps every container untouched.
 #
 # Every path is quoted. The only unquoted loop over $UNITS/$TIMERS is over
 # fixed, space-free names.
@@ -25,11 +25,9 @@ UNIT_DIR=/etc/systemd/system
 ACTION=install
 DRY_RUN=0
 
-SCRIPTS="ram-watchdog.sh dind-gc.sh artifact-usage.sh"
-UNITS="openchat-ram-watchdog.service openchat-ram-watchdog.timer \
-openchat-dind-gc.service openchat-dind-gc.timer \
-openchat-artifact-usage.service openchat-artifact-usage.timer"
-TIMERS="openchat-ram-watchdog.timer openchat-dind-gc.timer openchat-artifact-usage.timer"
+SCRIPTS="artifact-usage.sh"
+UNITS="openchat-artifact-usage.service openchat-artifact-usage.timer"
+TIMERS="openchat-artifact-usage.timer"
 
 SCRIPT_DIR=$(CDPATH='' cd -P "$(dirname "$0")" && pwd -P)
 
@@ -44,7 +42,7 @@ Usage:
 Options:
   --stack-dir DIR   stack root with bin/ and current/ (default: /opt/stacks/openchat)
   --unit-dir DIR    systemd unit directory (default: /etc/systemd/system)
-  --uninstall       disable and remove the units; keep the data and the state file
+  --uninstall       disable and remove the units; keep the data
   --dry-run         print every step; change nothing
   --help
 EOF
@@ -148,10 +146,9 @@ do_install() {
   done
 
   note ""
-  note "installed: $STACK_DIR/bin/{ram-watchdog,dind-gc,artifact-usage}.sh"
-  note "installed: $UNIT_DIR/openchat-{ram-watchdog,dind-gc,artifact-usage}.{service,timer}"
-  note "timers:    ram-watchdog every 60 s, dind-gc daily, artifact-usage hourly"
-  note "state:     $STACK_DIR/ram-watchdog.state (created only when the guard stops opencode)"
+  note "installed: $STACK_DIR/bin/artifact-usage.sh"
+  note "installed: $UNIT_DIR/openchat-artifact-usage.{service,timer}"
+  note "timer:     artifact-usage hourly"
 }
 
 do_uninstall() {
@@ -177,11 +174,9 @@ do_uninstall() {
   fi
 
   note ""
-  note "removed: the three timers, the six units and the three guard scripts."
-  note "kept on purpose: $STACK_DIR/ram-watchdog.state (the last decision), $STACK_DIR/bin"
-  note "keep the deploy-installed mount-disks.sh and caddy.sh, .env, disks/*.img and all"
-  note "containers. No container was stopped; opencode keeps whatever state it had."
-  note "The dind GC is not a docker.service dependency, so removing it changes no daemon."
+  note "removed: the timer, the two units and the guard script."
+  note "kept on purpose: $STACK_DIR/bin, .env, disks/*.img and all containers."
+  note "No container was stopped."
 }
 
 main() {

@@ -1,5 +1,11 @@
 # 13 — Code Surface
 
+> **Removed (2026-12-21):** the Code surface, `apps/code-host` and
+> `packages/code-ticket` were deleted; the BFF is Hans-only. This page is kept
+> as a historical record and no longer describes the stack.
+> `packages/opencode` remains as the Hans adapter
+> ([`37-hans-backend.md`](../implementation/37-hans-backend.md)).
+
 **Status:** proposed for **V2** (owner, 2026-11-17). Not part of v1.
 
 The Code surface shows the **original OpenCode web UI** for the same OpenCode

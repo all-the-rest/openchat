@@ -12,10 +12,8 @@ export const RELEASE = join(import.meta.dirname, "..", "..", "..", "scripts", "r
 
 export const PACKAGES = [
   "apps/server",
-  "apps/code-host",
   "apps/artifact-host",
   "packages/artifact-tool",
-  "packages/code-ticket",
   "packages/contracts",
   "packages/opencode",
   "packages/python-tool",
@@ -73,10 +71,8 @@ function manifest(name: string, version?: string): string {
 
 const NAMES: Record<string, string> = {
   "apps/server": "@openchat/server",
-  "apps/code-host": "@openchat/code-host",
   "apps/artifact-host": "@openchat/artifact-host",
   "packages/artifact-tool": "@openchat/artifact-tool",
-  "packages/code-ticket": "@openchat/code-ticket",
   "packages/contracts": "@openchat/contracts",
   "packages/opencode": "@openchat/opencode",
   "packages/python-tool": "@openchat/python-tool",

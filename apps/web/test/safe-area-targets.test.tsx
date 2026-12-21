@@ -10,7 +10,7 @@ import { Composer } from "../src/chat/Composer"
 import { ChatHeaderActions } from "../src/chat/ChatHeaderActions"
 import { ChatMenu } from "../src/chat/ChatMenu"
 import { SessionGroupRow } from "../src/chat/SessionRows"
-import { SurfaceProvider } from "../src/code/SurfaceProvider"
+import { SurfaceProvider } from "../src/surface/SurfaceProvider"
 import { AppShell } from "../src/components/AppShell"
 import { ShortcutsHelp } from "../src/components/ShortcutsHelp"
 import { RecordingPill } from "../src/dictation/RecordingPill"
@@ -132,7 +132,6 @@ describe("app shell, app-bar menu and sidebar drawer (CSS pointer-coarse mechani
     // sidebar is a drawer opened by its toggle.
     stubMatchMedia({ "(min-width: 1024px)": false })
     mocks.info.mockResolvedValue({
-      code: { configured: true, expectedVersion: "2.3.0" },
       apps: { available: true },
     })
     mocks.create.mockResolvedValue({ id: "ses_new" })
@@ -152,9 +151,9 @@ describe("app shell, app-bar menu and sidebar drawer (CSS pointer-coarse mechani
       </ThemeProvider>,
     )
 
-    // (b) Safe-area: the app bar is the viewport-top surface. On Chat the
-    // banners wrapper carries no top inset (the bar's inset is the single
-    // offset — no double-inset); the Code-surface branch is pinned below.
+    // (b) Safe-area: the app bar is the viewport-top surface. The banners
+    // wrapper carries no top inset (the bar's inset is the single offset —
+    // no double-inset).
     expect(screen.getByTestId("app-banners").className).not.toContain("safe-area-inset-top")
 
     const appBar = screen.getByTestId("app-bar")
@@ -167,11 +166,10 @@ describe("app shell, app-bar menu and sidebar drawer (CSS pointer-coarse mechani
     expect(screen.getByTestId("app-settings")).toHaveClass("pointer-coarse:min-h-11", "pointer-coarse:min-w-11")
     expect(screen.getByTestId("sidebar-toggle")).toHaveClass("pointer-coarse:min-h-11", "pointer-coarse:min-w-11")
 
-    // App-bar menu: trigger, surface switch and items.
+    // App-bar menu: trigger and items.
     expect(screen.getByTestId("app-bar-menu")).toHaveClass("pointer-coarse:min-h-11", "pointer-coarse:min-w-11")
     await user.click(screen.getByTestId("app-bar-menu"))
     expect(screen.getByTestId("menu-search")).toHaveClass("pointer-coarse:min-h-11")
-    expect(screen.getByTestId("surface-chat")).toHaveClass("pointer-coarse:min-h-11")
 
     // Sidebar drawer: aside insets, nav rows, new-chat primary button.
     await user.click(screen.getByTestId("sidebar-toggle"))
@@ -256,7 +254,7 @@ describe("session menu (ChatMenu)", () => {
   })
 })
 
-/** Narrow AppShell render shared by the palette and Code-surface pins. */
+/** Narrow AppShell render shared by the palette pins. */
 function renderShell(entry = "/") {
   render(
     <ThemeProvider initialTheme="dark">
@@ -266,7 +264,6 @@ function renderShell(entry = "/") {
             <Routes>
               <Route element={<AppShell />}>
                 <Route index element={<p>chat home</p>} />
-                <Route path="/code" element={<p>code home</p>} />
               </Route>
             </Routes>
           </SurfaceProvider>
@@ -281,7 +278,6 @@ describe("command palette and shortcuts help (fix-round surfaces)", () => {
     const user = userEvent.setup()
     stubMatchMedia({ "(min-width: 1024px)": false })
     mocks.info.mockResolvedValue({
-      code: { configured: true, expectedVersion: "2.3.0" },
       apps: { available: true },
     })
     renderShell()
@@ -305,21 +301,6 @@ describe("command palette and shortcuts help (fix-round surfaces)", () => {
     // Keyboard-shrunk viewport: the card caps at dvh minus top offset + 1rem and scrolls.
     expect(screen.getByTestId("shortcuts-help")).toHaveClass("overflow-y-auto")
     expect(screen.getByTestId("shortcuts-help").className).toContain("max-h-[calc(100dvh"); expect(screen.getByRole("heading", { name: "Keyboard shortcuts" }).parentElement!).toHaveClass("sticky", "top-0", "z-10", "bg-elevated", "pt-4")
-  })
-})
-
-describe("banners on the Code surface (no app bar)", () => {
-  it("wrapper carries the top inset only when the app bar is absent", () => {
-    stubMatchMedia({ "(min-width: 1024px)": false })
-    mocks.info.mockResolvedValue({
-      code: { configured: true, expectedVersion: "2.3.0" },
-      apps: { available: true },
-    })
-    renderShell("/code")
-    expect(screen.queryByTestId("app-bar")).toBeNull()
-    const banners = screen.getByTestId("app-banners")
-    expect(banners.className).toContain("pt-[env(safe-area-inset-top)]")
-    expect(banners.className).toContain("empty:pt-0")
   })
 })
 
@@ -361,7 +342,6 @@ describe("in-context primary controls", () => {
       ["src/pages/LandingPage.tsx", "pb-[max(2.5rem,env(safe-area-inset-bottom))]"],
       ["src/palette/CommandPalette.tsx", "pt-[max(12vh,env(safe-area-inset-top))]"],
       ["src/components/ShortcutsHelp.tsx", "pt-[max(12vh,env(safe-area-inset-top))]"],
-      ["src/code/CodePage.tsx", "pt-[max(0.25rem,env(safe-area-inset-top))]"],
       ["src/chat/SessionSidebar.tsx", "pe-[env(safe-area-inset-right)]"],
       ["src/components/AppShell.tsx", "focus:top-[max(0.5rem,env(safe-area-inset-top))]"],
       ["src/apps/AddServerDialog.tsx", "pt-[max(1rem,env(safe-area-inset-top))]"],

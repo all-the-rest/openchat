@@ -1,7 +1,7 @@
 import type { ArtifactPart } from "@openchat/contracts"
 import { useEffect, useState } from "react"
 import { api } from "../api/client"
-import { useArtifactOriginPin } from "../code/SurfaceProvider"
+import { useArtifactOriginPin } from "../surface/SurfaceProvider"
 import { useT } from "../i18n/provider"
 import { ArtifactCard } from "./ArtifactCard"
 import { DocumentPart } from "./DocumentPart"

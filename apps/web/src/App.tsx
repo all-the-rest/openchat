@@ -19,8 +19,8 @@ import { CompletionProvider } from "./chat/completion"
 import { AppShell } from "./components/AppShell"
 import { EventStreamProvider } from "./api/events"
 import { SessionsProvider } from "./chat/sessions"
-import { SurfaceHome, SurfaceProvider } from "./code/SurfaceProvider"
-import { AppsRoute, ArtifactsRoute, CodeRoute } from "./code/SurfaceRoutes"
+import { SurfaceProvider } from "./surface/SurfaceProvider"
+import { AppsRoute, ArtifactsRoute } from "./surface/SurfaceRoutes"
 import { I18nProvider, useT } from "./i18n/provider"
 import { LandingPage } from "./pages/LandingPage"
 import { AcceptInvitePage } from "./pages/AcceptInvitePage"
@@ -30,9 +30,9 @@ import { SharePage } from "./pages/SharePage"
 import { MotionProvider } from "./theme/motion"
 import { ThemeProvider } from "./theme/provider"
 
-// The surface-gated route elements live in `code/SurfaceRoutes` (line ceiling);
-// re-exported here because tests and pages import them from `App`.
-export { AppsRoute, ArtifactsRoute, CodeRoute }
+// The surface-gated route elements live in `surface/SurfaceRoutes` (line
+// ceiling); re-exported here because tests and pages import them from `App`.
+export { AppsRoute, ArtifactsRoute }
 
 /**
  * Route-level split (issue #26). Login and the landing page stay in the entry
@@ -167,9 +167,7 @@ function AppRoutes() {
         <Route
           path="/"
           element={
-            <SurfaceHome>
-              <LandingPage />
-            </SurfaceHome>
+            <LandingPage />
           }
         />
         {/* Web Share Target action (#86): composes the GET parameters
@@ -203,22 +201,6 @@ function AppRoutes() {
         />
         {/* Companion conversation (#69): opaque BFF id, reused ChatPage. */}
         <Route path="/agent/:companionId" element={<LazyRoute><CompanionPage /></LazyRoute>} />
-        <Route
-          path="/code"
-          element={
-            <LazyRoute>
-              <CodeRoute />
-            </LazyRoute>
-          }
-        />
-        <Route
-          path="/code/*"
-          element={
-            <LazyRoute>
-              <CodeRoute />
-            </LazyRoute>
-          }
-        />
         <Route
           path="/settings"
           element={

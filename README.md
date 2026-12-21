@@ -25,16 +25,14 @@ keeping all data, models, tools and agents local or self-hosted:
 - UI i18n with English and German
 - a fake backend and fake model so tests and UI work never spend provider quota
 
-V2 (specified, not v1): dictation, interactive artifacts, a configurable
-**Chat | Code** switch that embeds the original OpenCode web UI (or our own
-equivalent), and multi-source/app search.
+V2 (specified, not v1): dictation, interactive artifacts and multi-source/app
+search.
 
 ## Architecture in three sentences
 
 The browser talks only to a small web app (BFF) that handles authentication,
 same-origin proxying and UI delivery. The BFF talks to an internal Hans server
-through the `ChatBackend` port (`HansBackend` in `packages/opencode`); the
-optional Code surface embeds OpenCode's own web UI through a separate host.
+through the `ChatBackend` port (`HansBackend` in `packages/opencode`).
 Hans owns sessions, models, agents, tools, permissions and MCP — the UI is the
 shell around it.
 
@@ -54,7 +52,6 @@ See [`docs/architecture/01-system.md`](docs/architecture/01-system.md).
 | Auth & deployment | [`docs/architecture/03-auth-deployment.md`](docs/architecture/03-auth-deployment.md) |
 | Artifact sandbox | [`docs/architecture/04-artifact-sandbox.md`](docs/architecture/04-artifact-sandbox.md) |
 | Testing & fake backend | [`docs/architecture/05-testing.md`](docs/architecture/05-testing.md) |
-| Code surface (V2) | [`docs/architecture/06-code-surface.md`](docs/architecture/06-code-surface.md) |
 | Hans backend | [`docs/implementation/37-hans-backend.md`](docs/implementation/37-hans-backend.md) |
 | Roadmap | [`docs/roadmap.md`](docs/roadmap.md) |
 
@@ -108,13 +105,13 @@ cp .env.example .env
 docker compose --profile hans -f compose.yaml -f compose.hans.yaml up -d --build
 ```
 
-The BFF answers `GET /healthz` with the app version; the chat and code surfaces
-are served from the same origin. For the hardened remote stack — loopback disk
+The BFF answers `GET /healthz` with the app version; the chat surface is
+served from that origin. For the hardened remote stack — loopback disk
 images, the derived Hans image and the deploy driver — follow
 `docs/implementation/38-hans-deployment.md`. It needs `.env` values for
 `HANS_PASSWORD`, `ARTIFACT_HOST_URL`, `ARTIFACT_SIGNING_KEY`,
-`ARTIFACT_INTERNAL_TOKEN`, `MEMORY_INTERNAL_TOKEN` and `CODE_TICKET_SECRET`;
-`deploy/env.example` documents them.
+`ARTIFACT_INTERNAL_TOKEN` and `MEMORY_INTERNAL_TOKEN`; `deploy/env.example`
+documents them.
 
 ## Development
 

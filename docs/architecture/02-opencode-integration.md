@@ -1,12 +1,11 @@
 # 02 — OpenCode Integration
 
-> **Superseded for the chat backend.** The BFF now talks to Hans through the
-> `ChatBackend` port ([`37-hans-backend.md`](../implementation/37-hans-backend.md));
-> the OpenCode live adapter and `@opencode/client` were removed in #67. This
-> page remains the reference for the optional Code surface
-> ([`06-code-surface.md`](../implementation/06-code-surface.md)), which still
-> embeds OpenCode's own web UI, and for the clean-room record of the original
-> integration.
+> **Removed (2026-12-21):** the Code surface, `apps/code-host` and
+> `packages/code-ticket` were deleted; the BFF is Hans-only and the OpenCode
+> live adapter and `@opencode/client` are gone. This page is kept as the
+> clean-room record of the original integration and no longer describes the
+> stack. `packages/opencode` remains as the Hans adapter
+> ([`37-hans-backend.md`](../implementation/37-hans-backend.md)).
 
 Evidence: OpenCode 2.3.0 OpenAPI at `GET /openapi.json`, the published
 `@opencode/client@2.3.0` type declarations, and the V2 docs

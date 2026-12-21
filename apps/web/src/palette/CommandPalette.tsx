@@ -63,7 +63,6 @@ export function CommandPalette({ open, onClose, onNotice }: CommandPaletteProps)
         action: "library",
         label: t("palette.action.library"),
       },
-      { id: "go-code", kind: "action", action: "code", label: t("palette.action.code") },
       {
         id: "toggle-theme",
         kind: "action",
@@ -176,10 +175,6 @@ export function CommandPalette({ open, onClose, onNotice }: CommandPaletteProps)
       case "library":
         onClose()
         navigate("/library")
-        return
-      case "code":
-        onClose()
-        navigate("/code")
         return
       case "theme":
         toggleTheme()

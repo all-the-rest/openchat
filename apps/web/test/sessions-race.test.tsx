@@ -11,7 +11,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../src/api/client", () => ({ api: mocks }))
 
-vi.mock("../src/code/SurfaceProvider", () => ({
+vi.mock("../src/surface/SurfaceProvider", () => ({
   useSurfaceOrNull: () => null,
 }))
 

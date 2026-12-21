@@ -14,9 +14,7 @@ import { useMediaQuery } from "../lib/useMediaQuery"
 import { SessionSidebar } from "../chat/SessionSidebar"
 import { CommandPalette } from "../palette/CommandPalette"
 import { PaletteChatProvider } from "../palette/current-chat"
-import { SurfaceSwitch } from "../code/SurfaceSwitch"
-import { CodeSurfaceHost } from "../code/CodeSurfaceHost"
-import { useSurface } from "../code/SurfaceProvider"
+import { useSurface } from "../surface/SurfaceProvider"
 
 const FOCUSABLE =
   'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
@@ -37,7 +35,7 @@ function isTypingTarget(target: EventTarget | null) {
 
 export function AppShell() {
   const t = useT()
-  const { surface, appsAvailable, artifactsAvailable, configured } = useSurface()
+  const { appsAvailable, artifactsAvailable } = useSurface()
   const { create } = useSessions()
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -51,14 +49,6 @@ export function AppShell() {
   const paletteReturnFocus = useRef<HTMLElement | null>(null)
   const restoreFocus = useRef(false)
   const creating = useRef(false)
-
-  // The Code surface owns the full width (spec 13): no chat sidebar, no app
-  // bar — its own slim bar carries the switch.
-  const onCode = surface === "code"
-
-  useEffect(() => {
-    if (onCode) setSidebarOpen(false)
-  }, [onCode])
 
   // The drawer is off-canvas only below the wide breakpoint. While it is closed
   // there its content is inert and unmounted, so it cannot be tabbed into.
@@ -208,7 +198,7 @@ export function AppShell() {
           {t("nav.skipToContent")}
         </a>
 
-        {!onCode && sidebarOpen ? (
+        {sidebarOpen ? (
           <div
             className="fixed inset-0 z-30 bg-scrim lg:hidden"
             aria-hidden="true"
@@ -216,88 +206,75 @@ export function AppShell() {
           />
         ) : null}
 
-        {onCode ? null : (
-          <div
-            ref={drawerRef}
-            data-testid="app-drawer"
-            role={sidebarOpen ? "dialog" : undefined}
-            aria-modal={sidebarOpen ? true : undefined}
-            aria-label={sidebarOpen ? t("session.listLabel") : undefined}
-            inert={drawerHidden || paletteOpen || shortcutsOpen}
-            className={`fixed inset-y-0 start-0 z-40 transition-transform duration-200 lg:static lg:z-auto lg:translate-x-0 ${
-              sidebarOpen ? "translate-x-0" : "-translate-x-full"
-            }`}
-          >
-            {wide || sidebarOpen ? (
-              <SessionSidebar
-                onNavigate={() => setSidebarOpen(false)}
-                appsAvailable={appsAvailable === true}
-                artifactsAvailable={artifactsAvailable === true}
-                codeConfigured={configured === true}
-              />
-            ) : null}
-          </div>
-        )}
+        <div
+          ref={drawerRef}
+          data-testid="app-drawer"
+          role={sidebarOpen ? "dialog" : undefined}
+          aria-modal={sidebarOpen ? true : undefined}
+          aria-label={sidebarOpen ? t("session.listLabel") : undefined}
+          inert={drawerHidden || paletteOpen || shortcutsOpen}
+          className={`fixed inset-y-0 start-0 z-40 transition-transform duration-200 lg:static lg:z-auto lg:translate-x-0 ${
+            sidebarOpen ? "translate-x-0" : "-translate-x-full"
+          }`}
+        >
+          {wide || sidebarOpen ? (
+            <SessionSidebar
+              onNavigate={() => setSidebarOpen(false)}
+              appsAvailable={appsAvailable === true}
+              artifactsAvailable={artifactsAvailable === true}
+            />
+          ) : null}
+        </div>
 
         <div
           data-testid="app-content"
           inert={sidebarOpen && !wide ? true : paletteOpen || shortcutsOpen}
           className="flex min-w-0 flex-1 flex-col"
         >
-          {onCode ? null : (
-            <div
-              role="banner"
-              data-testid="app-bar"
-              className="flex min-h-12 shrink-0 items-center gap-2 border-b border-subtle ps-[max(0.5rem,env(safe-area-inset-left))] pe-[max(0.5rem,env(safe-area-inset-right))] pt-[max(0px,env(safe-area-inset-top))]"
+          <div
+            role="banner"
+            data-testid="app-bar"
+            className="flex min-h-12 shrink-0 items-center gap-2 border-b border-subtle ps-[max(0.5rem,env(safe-area-inset-left))] pe-[max(0.5rem,env(safe-area-inset-right))] pt-[max(0px,env(safe-area-inset-top))]"
+          >
+            <SidebarToggle
+              ref={triggerRef}
+              open={sidebarOpen}
+              onOpen={() => setSidebarOpen(true)}
+              className="lg:hidden"
+            />
+            {/* The desktop sidebar already shows the name; below `lg` it is the
+                only place it appears, and the menu trigger must not wrap. */}
+            <span className="min-w-0 flex-1 truncate px-1 text-sm font-semibold lg:hidden">
+              {t("app.name")}
+            </span>
+            <button
+              type="button"
+              ref={paletteTriggerRef}
+              data-testid="palette-open"
+              onClick={openPalette}
+              aria-label={t("palette.open")}
+              title={t("palette.open")}
+              aria-keyshortcuts="Control+K Meta+K"
+              className="btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11"
             >
-              <SidebarToggle
-                ref={triggerRef}
-                open={sidebarOpen}
-                onOpen={() => setSidebarOpen(true)}
-                className="lg:hidden"
-              />
-              {wide ? <SurfaceSwitch /> : null}
-              {/* The desktop sidebar already shows the name; below `lg` it is the
-                  only place it appears, and the menu trigger must not wrap. */}
-              <span className="min-w-0 flex-1 truncate px-1 text-sm font-semibold lg:hidden">
-                {t("app.name")}
-              </span>
-              <button
-                type="button"
-                ref={paletteTriggerRef}
-                data-testid="palette-open"
-                onClick={openPalette}
-                aria-label={t("palette.open")}
-                title={t("palette.open")}
-                aria-keyshortcuts="Control+K Meta+K"
-                className="btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-              >
-                <SearchIcon className="size-5" />
-              </button>
-              <Link
-                to="/settings"
-                data-testid="app-settings"
-                aria-label={t("nav.settings")}
-                title={t("nav.settings")}
-                className="btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11"
-              >
-                <SettingsIcon className="size-5" />
-              </Link>
-              <AppBarMenu />
-            </div>
-          )}
+              <SearchIcon className="size-5" />
+            </button>
+            <Link
+              to="/settings"
+              data-testid="app-settings"
+              aria-label={t("nav.settings")}
+              title={t("nav.settings")}
+              className="btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+            >
+              <SettingsIcon className="size-5" />
+            </Link>
+            <AppBarMenu />
+          </div>
 
           {/* PWA shell state sits on every protected route, directly under the
-              bar (or at the top on the Code surface): connection first, then the
-              host, then the deployment and install notices. On the Code surface
-              there is no app bar, so the wrapper carries the top safe-area
-              inset instead (the bar's own inset would double it on Chat);
-              `empty:pt-0` collapses it while no banner is showing, leaving
-              the Code bar's own top inset as the single offset there. */}
-          <div
-            data-testid="app-banners"
-            className={onCode ? "pt-[env(safe-area-inset-top)] empty:pt-0" : ""}
-          >
+              bar: connection first, then the host, then the deployment and
+              install notices. */}
+          <div data-testid="app-banners">
             <OfflineBanner />
             <HostStatusBanner />
             <UpdateNotice />
@@ -306,9 +283,6 @@ export function AppShell() {
 
           <main id="main-content" className="flex min-h-0 flex-1 flex-col">
             <Outlet />
-            {/* Outside the route switch: Chat → Code → Chat must not unmount
-                the frame or mint a new ticket. Hidden, not removed, on Chat. */}
-            <CodeSurfaceHost active={onCode} />
           </main>
         </div>
 

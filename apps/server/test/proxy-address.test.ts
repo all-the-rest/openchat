@@ -3,14 +3,9 @@ import { describe, expect, it } from "vitest"
 import type { AppEnv } from "../src/app"
 import { clientAddress } from "../src/middleware"
 import { FixedWindowThrottle } from "../src/throttle"
-import { login, makeServer } from "./helpers"
+import { makeServer } from "./helpers"
 
 const REAL_CLIENT = "203.0.113.7"
-const TICKET_ENV = {
-  CODE_HOST_ORIGIN: "http://code.example:8090",
-  CODE_TICKET_SECRET: "test-code-ticket-secret",
-  CODE_TICKET_TTL_SECONDS: "30",
-}
 
 /** Minimal context: `clientAddress` only reads headers and the socket address. */
 function address(
@@ -36,10 +31,6 @@ function badLogin(headers: Record<string, string> = {}) {
     headers: { "content-type": "application/json", ...headers },
     body: JSON.stringify({ user: "owner", password: "wrong" }),
   }
-}
-
-function mint(server: ReturnType<typeof makeServer>, cookie: string, headers: Record<string, string>) {
-  return server.app.request("/api/code/ticket", { headers: { cookie, ...headers } })
 }
 
 describe("clientAddress", () => {
@@ -90,23 +81,23 @@ describe("clientAddress", () => {
 })
 
 describe("forwarded address through the routes", () => {
-  it("keeps rotated first entries in one ticket bucket", async () => {
+  it("keeps rotated first entries in one login bucket", async () => {
     const throttle = new FixedWindowThrottle({ limit: 20, windowMs: 60_000, now: () => 0 })
     const server = makeServer({
-      env: { ...TICKET_ENV, TRUST_PROXY: "1" },
-      codeTicketThrottle: throttle,
+      env: { TRUST_PROXY: "1" },
+      loginThrottle: throttle,
+      accountThrottle: new FixedWindowThrottle({ limit: 1000, windowMs: 60_000 }),
     })
-    const cookie = await login(server)
 
     const statuses: number[] = []
     for (let index = 0; index < 25; index += 1) {
-      const response = await mint(server, cookie, appended(index))
+      const response = await server.app.request("/api/auth/login", badLogin(appended(index)))
       statuses.push(response.status)
       if (response.status === 429) {
         expect(Number(response.headers.get("retry-after"))).toBeGreaterThan(0)
       }
     }
-    expect(statuses.slice(0, 20)).toEqual(Array.from({ length: 20 }, () => 200))
+    expect(statuses.slice(0, 20)).toEqual(Array.from({ length: 20 }, () => 401))
     expect(statuses.slice(20)).toEqual(Array.from({ length: 5 }, () => 429))
   })
 
@@ -151,18 +142,23 @@ describe("forwarded address through the routes", () => {
 
   it("ignores rotated forwarding headers without TRUST_PROXY", async () => {
     const throttle = new FixedWindowThrottle({ limit: 20, windowMs: 60_000, now: () => 0 })
-    const server = makeServer({ env: TICKET_ENV, codeTicketThrottle: throttle })
-    const cookie = await login(server)
+    const server = makeServer({
+      loginThrottle: throttle,
+      accountThrottle: new FixedWindowThrottle({ limit: 1000, windowMs: 60_000 }),
+    })
 
     const statuses: number[] = []
     for (let index = 0; index < 21; index += 1) {
-      const response = await mint(server, cookie, {
-        "x-forwarded-for": `198.51.100.${index}`,
-        "x-real-ip": `198.51.100.${index}`,
-      })
+      const response = await server.app.request(
+        "/api/auth/login",
+        badLogin({
+          "x-forwarded-for": `198.51.100.${index}`,
+          "x-real-ip": `198.51.100.${index}`,
+        }),
+      )
       statuses.push(response.status)
     }
-    expect(statuses.slice(0, 20)).toEqual(Array.from({ length: 20 }, () => 200))
+    expect(statuses.slice(0, 20)).toEqual(Array.from({ length: 20 }, () => 401))
     expect(statuses[20]).toBe(429)
   })
 
@@ -174,27 +170,27 @@ describe("forwarded address through the routes", () => {
       maxAddresses: 2,
     })
     const server = makeServer({
-      env: { ...TICKET_ENV, TRUST_PROXY: "1" },
-      codeTicketThrottle: throttle,
+      env: { TRUST_PROXY: "1" },
+      loginThrottle: throttle,
+      accountThrottle: new FixedWindowThrottle({ limit: 1000, windowMs: 60_000 }),
     })
-    const cookie = await login(server)
     const spoofed = (entry: string) =>
-      mint(server, cookie, { "x-forwarded-for": entry })
+      server.app.request("/api/auth/login", badLogin({ "x-forwarded-for": entry }))
 
-    expect((await spoofed("198.51.100.1")).status).toBe(200)
-    expect((await spoofed("198.51.100.2")).status).toBe(200)
+    expect((await spoofed("198.51.100.1")).status).toBe(401)
+    expect((await spoofed("198.51.100.2")).status).toBe(401)
     expect(throttle.tracked).toBe(2)
 
     // A second request refreshes address 1's recency; address 2 is now the
     // eviction candidate when address 3 appears.
-    expect((await spoofed("198.51.100.1")).status).toBe(200)
-    expect((await spoofed("198.51.100.3")).status).toBe(200)
+    expect((await spoofed("198.51.100.1")).status).toBe(401)
+    expect((await spoofed("198.51.100.3")).status).toBe(401)
     expect(throttle.tracked).toBe(2)
 
     // Address 1 kept its two-event window; address 2 was evicted and starts
     // over instead of inheriting the old count.
     expect((await spoofed("198.51.100.1")).status).toBe(429)
-    expect((await spoofed("198.51.100.2")).status).toBe(200)
+    expect((await spoofed("198.51.100.2")).status).toBe(401)
     expect(throttle.tracked).toBe(2)
   })
 })

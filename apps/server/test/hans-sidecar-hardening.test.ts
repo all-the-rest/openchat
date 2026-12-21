@@ -10,7 +10,7 @@ import { SERVICES, service } from "./hans-compose-fixtures"
  * The set is derived from the overlay, not hardcoded: a sidecar is a service
  * with a run profile (`hans`, or `google` for the optional Google service),
  * minus the documented `hans` supervisor exemption. `bff` has no profile in
- * the overlay and the parked `code-host` uses the `never` profile.
+ * the overlay.
  */
 const SIDECARS = [...SERVICES]
   .filter(

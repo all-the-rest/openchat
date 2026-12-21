@@ -1,5 +1,11 @@
 # ADR 0009 — OpenCode Update Policy
 
+> **Removed (2026-12-21):** the Code surface, `apps/code-host` and
+> `packages/code-ticket` were deleted; the BFF is Hans-only. This page is kept
+> as a historical record and no longer describes the stack.
+> `packages/opencode` remains as the Hans adapter
+> ([`37-hans-backend.md`](../implementation/37-hans-backend.md)).
+
 **Status:** accepted for 2.5 (2026-11-19)
 **Deciders:** owner, orchestrator
 

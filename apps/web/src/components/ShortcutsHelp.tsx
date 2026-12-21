@@ -63,7 +63,6 @@ export function ShortcutsHelp({ open, onClose }: { open: boolean; onClose: () =>
   const rows = [
     { keys: t("shortcuts.keys.palette"), label: t("shortcuts.list.palette") },
     { keys: t("shortcuts.keys.newChat"), label: t("shortcuts.list.newChat") },
-    { keys: t("shortcuts.keys.surface"), label: t("shortcuts.list.surface") },
     { keys: t("shortcuts.keys.escape"), label: t("shortcuts.list.escape") },
   ]
 

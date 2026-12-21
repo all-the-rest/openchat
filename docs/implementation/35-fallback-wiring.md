@@ -7,8 +7,8 @@ run; it does not restate the rules.
 The wiring stays entirely on the chat path in the BFF. It resolves one policy at
 admission, lets a single `FallbackEngine` observe the turn's events, and on a
 qualifying early failure re-prompts once on the next model. It never rewrites
-history, never changes the Code surface and never meters cost from tokens —
-those are explicitly out of this slice.
+history and never meters cost from tokens — those are explicitly out of this
+slice.
 
 ## Configuration and policy resolution
 
@@ -31,10 +31,8 @@ Four environment values feed the chat policy:
 
 `resolveChatPolicy` builds the chat `TurnPolicy` from these values and validates
 the chain with `turnPolicySchema`: at most five entries and no duplicate keys
-(duplicate `providerID + modelID + variant` is rejected). The Code surface has
-no policy constant and no chain: it proxies OpenCode directly and never enters
-the BFF prompt route, so none of this wiring runs for it. A wiring test asserts
-that a Code-surface request touches neither the engine nor the ledger.
+(duplicate `providerID + modelID + variant` is rejected). Every chat turn
+enters the BFF prompt route, so all of this wiring applies to it.
 
 ## Admission (`prompt-route.ts`)
 

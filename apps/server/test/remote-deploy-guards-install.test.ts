@@ -8,8 +8,8 @@ import { DEPLOY, cleanupTemp, run } from "./remote-deploy-fixtures"
  * pinned by `host-guards.test.ts`; this file pins the driver.
  */
 
-const TIMERS = ["openchat-ram-watchdog.timer", "openchat-dind-gc.timer", "openchat-artifact-usage.timer"]
-const SERVICES = ["openchat-ram-watchdog.service", "openchat-dind-gc.service", "openchat-artifact-usage.service"]
+const TIMERS = ["openchat-artifact-usage.timer"]
+const SERVICES = ["openchat-artifact-usage.service"]
 
 afterEach(cleanupTemp)
 
@@ -52,7 +52,7 @@ describe("--with-guards", () => {
 
   it("preflights the host installer and its scripts", () => {
     const text = deployText()
-    for (const file of ["deploy/host/install.sh", "deploy/host/ram-watchdog.sh", "deploy/host/dind-gc.sh", "deploy/host/artifact-usage.sh"]) {
+    for (const file of ["deploy/host/install.sh", "deploy/host/artifact-usage.sh"]) {
       expect(text, `${file} must be a required file`).toContain(file)
     }
   })
@@ -74,6 +74,6 @@ describe("--uninstall", () => {
     for (const unit of [...TIMERS, ...SERVICES]) {
       expect(planned, `the unit file must be removed: ${unit}`).toContain(`/etc/systemd/system/${unit}`)
     }
-    expect(planned).toContain("ram-watchdog.state")
+    expect(planned).toContain("kept on purpose")
   })
 })

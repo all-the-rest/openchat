@@ -27,11 +27,7 @@ describe("image build set", () => {
     expect(plain.stdout).toContain(
       "'build' 'bff' 'artifact-host' 'documents' 'artifact-tool' 'memory-tool' 'documents-tool' 'stt' 'hans'\n",
     )
-    // The parked predecessor images are not built.
-    for (const parked of ["opencode", "code-host", "toolbox", "dind"]) {
-      expect(plain.stdout, `${parked} must not be built`).not.toContain(`'build' '${parked}'`)
-    }
-    // dind belongs to the predecessor; the driver rejects it as a usage error.
+    // --with-dind is not part of this driver; it is rejected as a usage error.
     expect(withDind.status).toBe(2)
     expect(withDind.stderr).toMatch(/--with-dind is not part of the Hans deploy/)
   }, 20_000)

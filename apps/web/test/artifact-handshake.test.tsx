@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ApiError } from "../src/api/client"
 import { ArtifactViewer } from "../src/artifacts/ArtifactViewer"
 import { ARTIFACT_HANDSHAKE_GRACE_MS } from "../src/artifacts/document"
-import { SurfaceProvider } from "../src/code/SurfaceProvider"
+import { SurfaceProvider } from "../src/surface/SurfaceProvider"
 import { I18nProvider } from "../src/i18n/provider"
 import { ThemeProvider } from "../src/theme/provider"
 

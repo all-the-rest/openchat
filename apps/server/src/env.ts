@@ -17,7 +17,6 @@ import {
   type AuthMode,
 } from "./env-browser-auth"
 import { loadHansEnv, type HansEnv } from "./env-hans"
-import { loadCodeEnv } from "./env-code"
 import { loadEmailEnv } from "./env-email"
 import type { EmailEnv } from "./env-email"
 import { assertProductionCredentialStrength } from "./env-auth"
@@ -78,14 +77,6 @@ export interface EnvConfig
   STT_MODEL_DIR: string
   DICTATION_MAX_SECONDS: number
   DICTATION_MAX_BYTES: number
-  /** Empty when the deployment has no Code host (surface off). */
-  CODE_HOST_ORIGIN: string
-  /** False when the deployment deliberately offers chat only. */
-  CODE_SURFACE_ENABLED: boolean
-  /** Shared with the Code host; empty when the surface is not configured. */
-  CODE_TICKET_SECRET: string
-  CODE_TICKET_TTL_SECONDS: number
-  CODE_STATUS_TIMEOUT_MS: number
   /** Public base URL of the artifact host; empty when artifacts are off. */
   ARTIFACT_HOST_URL: string
   /** Shared HMAC key for signed artifact URLs; empty when artifacts are off. */
@@ -206,8 +197,6 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
   const cookieSecure = readBoolean(source, "COOKIE_SECURE")
   const allowInsecureCookie = readBoolean(source, "ALLOW_INSECURE_COOKIE")
 
-  const code = loadCodeEnv(source, { production: productionBoot, warn })
-
   // The artifact surface needs both halves; `loadArtifactEnv` validates them
   // together and warns when a deployment configured only one.
   const artifacts = loadArtifactEnv(
@@ -295,11 +284,6 @@ export function loadEnv(options: LoadEnvOptions = {}): EnvConfig {
       warn,
     ),
     DICTATION_MAX_BYTES: dictationMaxBytes,
-    CODE_HOST_ORIGIN: code.codeHostOrigin,
-    CODE_SURFACE_ENABLED: code.codeSurfaceEnabled,
-    CODE_TICKET_SECRET: code.codeTicketSecret ?? "",
-    CODE_TICKET_TTL_SECONDS: code.codeTicketTtl,
-    CODE_STATUS_TIMEOUT_MS: code.codeStatusTimeoutMs,
     ARTIFACT_HOST_URL: artifacts.hostUrl,
     ARTIFACT_SIGNING_KEY: artifacts.signingKey,
     ARTIFACTS_DIR: read(source, "ARTIFACTS_DIR") ?? join(workspaceDir, ARTIFACT_DIR_NAME),

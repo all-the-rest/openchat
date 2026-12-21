@@ -2,7 +2,7 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes, useLocation, useParams } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { SurfaceProvider } from "../src/code/SurfaceProvider"
+import { SurfaceProvider } from "../src/surface/SurfaceProvider"
 import { AppShell } from "../src/components/AppShell"
 import { I18nProvider } from "../src/i18n/provider"
 import { useReportPaletteChat } from "../src/palette/current-chat"
@@ -85,7 +85,6 @@ const writeText = vi.fn(async () => undefined)
 beforeEach(() => {
   mocks.sessions = []
   mocks.info.mockResolvedValue({
-    code: { configured: true, expectedVersion: "2.3.0" },
     apps: { available: true },
     artifacts: { available: true },
   })

@@ -3,12 +3,6 @@ import type { InfoResponse } from "@openchat/contracts"
 import { json, login, makeServer } from "./helpers"
 import type { TestServer } from "./helpers"
 
-const CODE_ENV = {
-  CODE_HOST_ORIGIN: "http://code.example:8090",
-  CODE_TICKET_SECRET: "test-code-ticket-secret",
-  CODE_STATUS_TIMEOUT_MS: "50",
-}
-
 async function readInfo(server: TestServer): Promise<InfoResponse> {
   const cookie = await login(server)
   const response = await server.app.request("/api/info", { headers: { cookie } })
@@ -19,8 +13,6 @@ async function readInfo(server: TestServer): Promise<InfoResponse> {
 describe("/api/info host degradation", () => {
   it("answers 200 when every host call fails and keeps the independent probes", async () => {
     const server = makeServer({
-      env: CODE_ENV,
-      codeProbe: async () => ({ reachable: false }),
       appsProbe: async () => ({ servers: [], skills: [] }),
     })
     for (const method of ["info", "listModels", "listAgents"] as const) {
@@ -39,8 +31,7 @@ describe("/api/info host degradation", () => {
     expect(body.server).toBeNull()
     expect(body.models).toEqual([])
     expect(body.agents).toEqual([])
-    // The Code and apps probes fail and answer independently of the host.
-    expect(body.code.configured).toBe(true)
+    // The apps probe fails and answers independently of the host.
     expect(body.apps.available).toBe(true)
 
     const text = JSON.stringify(body)
@@ -48,7 +39,7 @@ describe("/api/info host degradation", () => {
     expect(text).not.toContain("ticket-secret")
   })
 
-  it("treats a refused OPENCODE_URL exactly like any other host outage", async () => {
+  it("treats a refused backend URL exactly like any other host outage", async () => {
     const methods = ["info", "listModels", "listAgents"] as const
     const refused = makeServer()
     for (const method of methods) {
@@ -61,7 +52,7 @@ describe("/api/info host degradation", () => {
     const unavailable = makeServer()
     for (const method of methods) {
       vi.spyOn(unavailable.backend, method).mockRejectedValue(
-        new Error("The OpenCode host is not reachable"),
+        new Error("The backend host is not reachable"),
       )
     }
 

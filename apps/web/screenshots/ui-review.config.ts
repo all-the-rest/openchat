@@ -8,7 +8,6 @@ import process from "node:process"
 import {
   waitForAppBarMenu,
   waitForAppsInventory,
-  waitForCodeStub,
   waitForMermaid,
   waitForSearchResults,
   waitForToolCards,
@@ -362,23 +361,6 @@ export const uiReviewConfig: UiReviewConfig = {
         },
       ],
       waitForContentReady: waitForAppsInventory,
-    },
-    {
-      name: "code-stub",
-      path: "/code",
-      expectedTitle: APP_TITLE,
-      states: ["filled"],
-      auth: "user",
-      viewports: ALL_VIEWPORTS,
-      note: "The frame is the stub Code host from apps/web/e2e/code-stub.ts, not the OpenCode UI: the capture shows the app's slim bar, the translated frame title and the stub page. Below 1024 px the app shows the desktop-orientation notice instead of the frame, by design.",
-      nav: [
-        {
-          kind: "goto",
-          path: "/code",
-          reason: "The switch sits in the bar on wide layouts and in the overflow menu below 1024 px; the route is the same destination and e2e/shell-menu.spec.ts covers the menu click.",
-        },
-      ],
-      waitForContentReady: waitForCodeStub,
     },
     {
       name: "chat-empty",

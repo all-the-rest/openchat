@@ -161,8 +161,6 @@ export async function runCli(
   }
 
   const forbidden = [...args.forbidden]
-  if (env.OPENCODE_PASSWORD) forbidden.push(env.OPENCODE_PASSWORD)
-  if (env.OPENCODE_URL) forbidden.push(normalizeUrl(env.OPENCODE_URL))
   if (env.HANS_PASSWORD) forbidden.push(env.HANS_PASSWORD)
   if (env.HANS_URL) forbidden.push(normalizeUrl(env.HANS_URL))
 

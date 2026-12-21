@@ -349,8 +349,8 @@ the target host, not dind.
    inference can be requested. The sidecar sits on `sttnet`, whose **only**
    members are `bff` and `stt`: the sole possible caller of `/load` or the
    inference path is the BFF itself, so reaching it already implies a BFF
-   compromise. Hans (egress + agent shell network namespace), `documents`
-   and the parked `code-host` are deliberately **not** members — that is
+   compromise. Hans (egress + agent shell network namespace) and `documents`
+   are deliberately **not** members — that is
    why the sidecar must never join `backend` or `sidecars`. Never add
    members to `sttnet` or join it to a less-trusted network. The `/v1/...`
    inference path is shape, not a password.
