@@ -19,6 +19,7 @@ import { createMemoryStore } from "./memory-store"
 import { PETS_DIR_NAME, createPetsStore } from "./pets-store"
 import type { PetsStore } from "./pets-store"
 import type { EnvConfig } from "./env"
+import { createHeaderSignup } from "./header-signup"
 import { jsonError } from "./http"
 import {
   authSettings,
@@ -163,6 +164,19 @@ export function createApp(
   const loginThrottle = options.loginThrottle ?? new FixedWindowThrottle()
   const accountThrottle = options.accountThrottle ?? new FixedWindowThrottle()
   const verificationGate = options.verificationGate ?? new VerificationGate()
+  // JIT signup from the gate's group claim (#204). Inert unless header mode
+  // has an account store and AUTH_SIGNUP_GROUP names a group.
+  const headerSignup = accountStore
+    ? createHeaderSignup({
+        accounts: accountStore,
+        settings,
+        config,
+        loginThrottle,
+        verificationGate,
+        provisionAccount: options.provisionAccount,
+        reconcileAccounts: options.reconcileAccounts,
+      })
+    : undefined
   const promptThrottle = new FixedWindowThrottle({
     limit: options.config.PROMPT_THROTTLE_LIMIT,
     windowMs: PROMPT_WINDOW_MS,
@@ -304,6 +318,7 @@ export function createApp(
     config,
     loginThrottle,
     accounts: accountStore,
+    headerSignup,
     // Hubs are lazy: an authenticated request is the signal that this
     // principal is (again) active, and the SSE route needs the hub ready.
     ensurePrincipal: (principal) => principalEvents.ensure(principal),

@@ -119,12 +119,19 @@ describe("Caddy fragment", () => {
     )
 
     const copied = nested(chat, "copy_headers {")
-    for (const header of ["X-Authentik-Uid", "X-Authentik-Username", "X-Authentik-Email"]) {
+    for (const header of [
+      "X-Authentik-Uid",
+      "X-Authentik-Username",
+      "X-Authentik-Email",
+      "X-Authentik-Groups",
+    ]) {
       expect(copied).toContain(header)
     }
-    // Groups are authorization data and must stay with the IdP: the BFF does
-    // not map them to roles, so they are never copied.
-    expect(copied).not.toContain("X-Authentik-Groups")
+    // Groups are copied only from the gate (#204): the BFF can use them to
+    // create an account when AUTH_SIGNUP_GROUP matches, never to grant a role.
+    // Exactly one copy line - the client value is stripped before the gate
+    // (asserted below), so this is the outpost's value.
+    expect(copied.match(/X-Authentik-Groups/g)).toHaveLength(1)
 
     // `route` preserves literal order, but it also sorts AFTER `handle`: a
     // gate in a top-level route would run only after the catch-all answered.

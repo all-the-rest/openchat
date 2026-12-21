@@ -12,6 +12,7 @@ import { isChatFilesUploadPath } from "./chat-files-paths"
 import { jsonError, payloadTooLarge } from "./http"
 import { ARTIFACT_BODY_MAX_BYTES, ARTIFACT_DOCUMENTS_PATH, MAX_BODY_BYTES } from "./limits"
 import { PET_SHEET_BYTES_CEILING } from "./env-pets"
+import type { HeaderSignup } from "./header-signup"
 import { isPetsUploadPath } from "./pets-paths"
 import type { FixedWindowThrottle } from "./throttle"
 import { TRANSCRIBE_PATH } from "./transcribe"
@@ -211,6 +212,8 @@ export interface AuthGuardDeps {
    * one lazily created event hub per principal (#99).
    */
   ensurePrincipal?: (principal: string) => void
+  /** JIT account creation from the gate's group claim (#204); absent = off. */
+  headerSignup?: HeaderSignup
 }
 
 export type AuthenticationCheck =
@@ -329,7 +332,21 @@ export function registerAuthentication(
       return
     }
 
-    const result = checkAuthentication(c.req.raw, settings, deps, c.env?.remoteAddress)
+    let result = checkAuthentication(c.req.raw, settings, deps, c.env?.remoteAddress)
+    // Header mode only: an unknown identity in the signup group is provisioned
+    // once, then authenticated again; everything else stays the ordinary 401.
+    if (!result.authenticated && deps.headerSignup) {
+      const address = clientAddress(c, deps.config.TRUST_PROXY)
+      const attempt = await deps.headerSignup.provision(c.req.raw, c.env?.remoteAddress, address)
+      if (attempt.outcome === "throttled") {
+        c.header("Retry-After", String(attempt.retryAfterSeconds))
+        return jsonError(c, 429, "too_many_requests", "Too many sign-up attempts")
+      }
+      if (attempt.outcome === "refused") return jsonError(c, 409, "conflict", attempt.message)
+      if (attempt.outcome === "retry") {
+        result = checkAuthentication(c.req.raw, settings, deps, c.env?.remoteAddress)
+      }
+    }
     if (!result.authenticated) {
       // Google callback bounce (F1): an expired session must not dead-end
       // Google's top-level redirect on a raw 401 with the binding cookie

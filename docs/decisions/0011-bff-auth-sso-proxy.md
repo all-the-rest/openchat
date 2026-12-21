@@ -6,7 +6,8 @@
 production selects the Authentik header mode at auth.all-the.rest; OpenChat
 owns accounts and maps the stable hashed `X-Authentik-Uid` to them; amended
 2026-12-19: header mode implemented in code, pending the production cutover
-verification recorded in `docs/implementation/20-remote-deploy.md`)
+verification recorded in `docs/implementation/20-remote-deploy.md`; amended
+2026-12-21: optional group-gated JIT account creation in header mode, #204)
 **Deciders:** owner, orchestrator
 **Tracks:** #94 (accounts/roles), #98 (this decision), #99 (Hans SSO-proxy
 path), #112 (Authentik gate)
@@ -59,9 +60,11 @@ bridge is independent of that browser hop.
     invalidation and throttling (#94). Production v3.0 authenticates browsers
     through the Authentik gate (`AUTH_MODE=header`, #112), mapping the stable
     hashed uid (the `X-Authentik-Uid` header) to one of these accounts through
-    its `externalId`; there is no password form in that mode and no JIT account
-    creation — onboarding remains invite-only. `AUTH_MODE=session` and `basic`
-    remain in the code for local development and rollback only.
+    its `externalId`; there is no password form in that mode. Onboarding is
+    invite-based, plus an optional JIT path (#204): when `AUTH_SIGNUP_GROUP`
+    names an Authentik group, an unknown identity in it gets one `user`
+    account. `AUTH_MODE=session` and `basic` remain in the code for local
+    development and rollback only.
 2. The BFF acts as a **trusted proxy** on the internal `hans-auth` network
    (members: BFF and Hans only) from a **stable IP**. On every request,
    including SSE streams, it asserts the BFF user id of the authenticated
@@ -113,9 +116,9 @@ bridge is independent of that browser hop.
    (Caddy): the Authentik outpost is a forward-auth subrequest and does not
    rewrite the main request. Caddy deletes client-supplied
    `X-Authentik-*`/`Remote-*` headers before the gate, copies
-   `X-Authentik-Uid`, `-Username` and `-Email` (the latter two are currently
-   unread by any UI), and the BFF keys accounts only
-   on the uid: username and email are never identity. The
+   `X-Authentik-Uid`, `-Username`, `-Email` and `-Groups` (the display pair is
+   UI metadata; groups only gate optional JIT signup, #204), and the BFF keys
+   accounts only on the uid: username, email and groups are never identity. The
    BFF also requires the DIRECT socket peer to be exactly inside
    `AUTH_HEADER_TRUSTED_PROXY` - one host address (`/32`/`/128`), never a
    subnet - and accepts only `x-authentik-uid` as the identity header, the one

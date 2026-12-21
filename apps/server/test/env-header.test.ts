@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest"
 import { loadEnv } from "../src/env"
+import { parseSignupGroups } from "../src/env-browser-auth"
 import {
   isTrustedProxy,
+  matchedSignupGroup,
   parseEndSessionUrl,
   parseIdentityHeader,
   parseTrustedProxy,
+  readTrustedEmail,
+  readTrustedGroups,
   readTrustedIdentity,
 } from "../src/header-auth"
 import { makeConfig } from "./helpers"
@@ -212,5 +216,70 @@ describe("header-mode env", () => {
     // Newlines/control bytes are rejected by the Headers API before they reach
     // the BFF; the reader still guards them in case a runtime passes them through.
     expect(readTrustedIdentity(request("x".repeat(257)), settings, "172.18.0.7")).toBeNull()
+  })
+
+  it("reads the group claim only from the trusted peer and matches exactly", () => {
+    const settings = { identityHeader: "x-authentik-uid", trustedProxy: "172.18.0.7/32" }
+    const groupsRequest = (value: string) =>
+      new Request("https://chat.example.com/api/auth/me", {
+        headers: { "x-authentik-groups": value },
+      })
+    const read = (value: string, peer: string | null = "172.18.0.7") =>
+      readTrustedGroups(groupsRequest(value), settings, peer ?? undefined)
+
+    expect(read(" staff , Project-X ")).toEqual(["staff", "Project-X"])
+    // Same direct-peer rule as the identity header: no XFF promotion.
+    expect(read("staff", "172.18.0.6")).toEqual([])
+    expect(read("staff", null)).toEqual([])
+    // Exact and case-sensitive: a near-match grants nothing.
+    expect(matchedSignupGroup(read("STAFF"), ["staff"])).toBeNull()
+    expect(matchedSignupGroup(read("staff-team"), ["staff"])).toBeNull()
+    expect(matchedSignupGroup(read("other,staff"), ["admin", "staff"])).toBe("staff")
+    expect(matchedSignupGroup(read(""), ["staff"])).toBeNull()
+    // Malformed entries are dropped; the rest still parse.
+    expect(read(`staff,,${"x".repeat(129)},ok`)).toEqual(["staff", "ok"])
+    // Bounded: the count caps, and an oversized header is refused whole.
+    const many = Array.from({ length: 100 }, (_, index) => `g${index}`).join(",")
+    expect(read(many)).toHaveLength(64)
+    const huge = Array.from({ length: 100 }, (_, index) => `g${index}-${"x".repeat(80)}`).join(",")
+    expect(huge.length).toBeGreaterThan(8192)
+    expect(read(huge)).toEqual([])
+  })
+
+  it("takes the Authentik email only from the trusted gate when it is one address", () => {
+    const settings = { identityHeader: "x-authentik-uid", trustedProxy: "172.18.0.7/32" }
+    const request = (value: string) =>
+      new Request("https://chat.example.com/api/auth/me", {
+        headers: { "x-authentik-email": value },
+      })
+    expect(readTrustedEmail(request(" User@Example.com "), settings, "172.18.0.7")).toBe(
+      "User@Example.com",
+    )
+    expect(readTrustedEmail(request("not-an-email"), settings, "172.18.0.7")).toBeUndefined()
+    expect(readTrustedEmail(request("user@example.com"), settings, "203.0.113.9")).toBeUndefined()
+    expect(readTrustedEmail(request("user@example.com"), settings, undefined)).toBeUndefined()
+  })
+
+  it("validates AUTH_SIGNUP_GROUP at boot: trimmed names, no empty entry, no control bytes", () => {
+    expect(parseSignupGroups(undefined)).toBe("")
+    expect(parseSignupGroups("  ")).toBe("")
+    expect(parseSignupGroups(" staff ")).toBe("staff")
+    // Normalized and de-duplicated, order kept.
+    expect(parseSignupGroups("staff, project-x,staff")).toBe("staff,project-x")
+    expect(() => parseSignupGroups("staff,,admin")).toThrow(/empty group name/)
+    expect(() => parseSignupGroups(",")).toThrow(/empty group name/)
+    expect(() => parseSignupGroups("staff,")).toThrow(/empty group name/)
+    expect(() => parseSignupGroups("staff\nadmin")).toThrow(/control characters/)
+    expect(() => parseSignupGroups("x".repeat(129))).toThrow(/longer than 128/)
+
+    // The loader parses it in every mode; only header mode uses it.
+    const config = loadEnv({
+      source: { ...HEADER_ENV, AUTH_SIGNUP_GROUP: " staff , project-x " },
+      warn: () => {},
+    })
+    expect(config.AUTH_SIGNUP_GROUP).toBe("staff,project-x")
+    expect(() =>
+      loadEnv({ source: { ...HEADER_ENV, AUTH_SIGNUP_GROUP: "staff,,admin" }, warn: () => {} }),
+    ).toThrow(/empty group name/)
   })
 })

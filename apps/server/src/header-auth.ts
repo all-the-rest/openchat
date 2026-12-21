@@ -17,6 +17,7 @@
  * an account.
  */
 import { isIP } from "node:net"
+import { MAX_EMAIL_LENGTH, isValidEmail } from "./account-email"
 import { MAX_EXTERNAL_ID_LENGTH, isValidExternalId } from "./external-id"
 
 export const DEFAULT_IDENTITY_HEADER = "x-authentik-uid"
@@ -247,6 +248,86 @@ export function readTrustedIdentity(
   // One shared alphabet with the store and OPENCHAT_ADMIN_EXTERNAL_ID: a value
   // the store could never hold must not authenticate either.
   if (!isValidExternalId(value)) return null
+  return value
+}
+
+/**
+ * The gate's group claim (#204). Authentik's proxy outpost sends the user's
+ * groups as one comma-separated header; Caddy strips the client value and
+ * copies only the outpost's. It is authorization data for the signup gate,
+ * never identity and never a role source.
+ */
+export const GROUPS_HEADER = "x-authentik-groups"
+/** A real user has a handful of groups; these caps bound a huge header. */
+export const MAX_GROUPS = 64
+export const MAX_GROUP_NAME_LENGTH = 128
+export const MAX_GROUPS_HEADER_BYTES = 8192
+
+/**
+ * Splits the configured `AUTH_SIGNUP_GROUP` value into group names. The loader
+ * has already rejected control bytes and empty entries; this only normalizes
+ * whitespace around each name.
+ */
+export function signupGroupNames(value: string): string[] {
+  return value
+    .split(",")
+    .map((entry) => entry.trim())
+    .filter((entry) => entry !== "")
+}
+
+/**
+ * The user's groups, under the same trust boundary as the identity: only when
+ * the DIRECT socket peer is the proxy. Malformed entries are dropped and the
+ * list is bounded, so a forged or oversized header can never turn into a
+ * matching group. An untrusted peer reads as no groups.
+ */
+export function readTrustedGroups(
+  request: Request,
+  settings: TrustedHeaderSettings,
+  remoteAddress?: string,
+): string[] {
+  if (!isTrustedProxy(remoteAddress, settings.trustedProxy)) return []
+  const raw = request.headers.get(GROUPS_HEADER)
+  if (raw === null || raw.length > MAX_GROUPS_HEADER_BYTES) return []
+  const groups: string[] = []
+  for (const entry of raw.split(",")) {
+    if (groups.length >= MAX_GROUPS) break
+    const name = entry.trim()
+    if (name === "" || name.length > MAX_GROUP_NAME_LENGTH) continue
+    if (/[\u0000-\u001f\u007f]/.test(name)) continue
+    groups.push(name)
+  }
+  return groups
+}
+
+/**
+ * The first configured group the user actually belongs to, or null. Exact and
+ * case-sensitive: Authentik group names are, and a near-match must not grant
+ * an account.
+ */
+export function matchedSignupGroup(
+  groups: readonly string[],
+  configured: readonly string[],
+): string | null {
+  for (const name of configured) {
+    if (groups.includes(name)) return name
+  }
+  return null
+}
+
+/**
+ * `X-Authentik-Email` from the trusted gate only, when it is one valid address.
+ * It is a convenience for the created account's login name, never identity:
+ * an invalid or untrusted value is simply absent.
+ */
+export function readTrustedEmail(
+  request: Request,
+  settings: TrustedHeaderSettings,
+  remoteAddress?: string,
+): string | undefined {
+  if (!isTrustedProxy(remoteAddress, settings.trustedProxy)) return undefined
+  const value = request.headers.get("x-authentik-email")?.trim()
+  if (!value || value.length > MAX_EMAIL_LENGTH || !isValidEmail(value)) return undefined
   return value
 }
 

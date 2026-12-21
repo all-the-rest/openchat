@@ -150,9 +150,38 @@ instead.
   and returns the raw token exactly once; `POST /api/auth/invite/accept` is the
   public onboarding route. In session mode it takes `{ token, email, password }`
   and sets a cookie; in header mode it takes `{ token, email }` and binds the
-  trusted gate identity to the new account (no password, no JIT creation).
+  trusted gate identity to the new account (no password).
 - The bootstrap or the store API remain the only sources of the first
-  super-admin.
+  super-admin; every other account is created by an invite or the optional
+  group signup below.
+
+## Group signup in header mode (#204)
+
+Header mode can create an account for an unknown gate identity when the owner
+configures `AUTH_SIGNUP_GROUP` (comma-separated Authentik group names, empty by
+default = off). The group is the project's access list: Caddy copies
+`X-Authentik-Groups` only from the Authentik outpost (client values are
+stripped), and the BFF reads it only from the direct trusted peer, bounded and
+trimmed. One exact, case-sensitive match creates one enabled account:
+
+- role `user`, `externalId` = the trusted uid, `passwordHash` = bcrypt of a
+  random unknown value (header mode has no password form);
+- email = the trusted `X-Authentik-Email` when valid and free, else the
+  deterministic `authentik-<hash prefix>@authentik.invalid` (reserved TLD); a
+  taken address is never reused and does not refuse the signup;
+- then the Hans provisioning seam runs best effort and the runtime mirror is
+  triggered (as it is after invite acceptance);
+- one audit line with the account id and the matched group only.
+
+Creation is charged to the per-address login throttle. A second enabled
+account without `HANS_SSO_HEADER` is refused with 409 (it would share one Hans
+identity), exactly like an invite acceptance. An existing account - including
+a disabled one - is never provisioned again: a disabled account stays
+disabled. Group membership never grants a role; an admin promotes the user.
+Leaving the group does not delete the account: the reconcile job disables its
+Hans principal, and account removal stays manual (super-admin). The trust
+boundary is unchanged: an untrusted peer, an ambiguous uid or an absent group
+creates nothing and answers the ordinary header-mode 401.
 
 ## Runtime mirror into Hans (#205)
 
@@ -253,6 +282,7 @@ is closed.
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `OPENCHAT_ADMIN_EMAIL` | `${OPENCHAT_USER}@localhost` | Login email of the bootstrap super-admin. Normalized (trim + lower-case); outside Basic mode (session and header) a value that is not one address fails the boot; Basic mode never reads it. |
+| `AUTH_SIGNUP_GROUP` | empty | Header mode only: comma-separated Authentik groups whose members get a `user` account on first sign-in (#204). Trimmed, de-duplicated, no empty entry, no control bytes, each name at most 128 characters; empty disables signup. |
 | `ACCOUNT_STORE_DIR` | `WORKSPACE_DIR/.accounts` | Directory of `accounts.json`, the principal-migration marker and the import record. `compose.yaml` sets `/accounts`, a BFF-only volume. |
 | `OPENCHAT_ACCOUNTS_IMPORT` | on | `off`/`0`/`false`/`no` skips the one-time import of a legacy `chats/.accounts` store and boots with the fresh BFF-only store. |
 
@@ -311,6 +341,14 @@ Header mode is implemented under #112: accounts gained an optional
 - `apps/server/test/account-session.test.ts`: epoch revocation, per-account
   revocation on password change and disable, two accounts in one store and the
   cookie value format.
+- `apps/server/test/header-signup.test.ts`: group-gated JIT creation - one
+  enabled `user` account that authenticates the next request, nothing for a
+  non-matching group, an empty config, an untrusted peer or an ambiguous uid,
+  a disabled account stays disabled, the Authentik email is used only when
+  free (a synthetic reserved address otherwise), concurrent duplicates create
+  one account, the per-address limiter bounds creation, and provisioning is
+  best effort without the digest. `env-header.test.ts` covers the bounded
+  group parsing, exact matching and `AUTH_SIGNUP_GROUP` validation.
 - `apps/server/test/principal-migration.test.ts`: one-time merge with the
   marker, the legacy principal stays readable, a deleted account row is not
   resurrected after a restart, per-user caps, a changed `OPENCHAT_USER`, a

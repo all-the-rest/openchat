@@ -60,6 +60,9 @@ services:
       # Owner-provided gate identity for the first super-admin in header mode.
       # Optional: an existing account store already has an admin.
       OPENCHAT_ADMIN_EXTERNAL_ID: ${OPENCHAT_ADMIN_EXTERNAL_ID:-}
+      # Optional JIT signup (#204): comma-separated Authentik groups whose
+      # members get a `user` account on first sign-in. Empty disables it.
+      AUTH_SIGNUP_GROUP: ${AUTH_SIGNUP_GROUP:-}
       OPENCHAT_USER: ${OPENCHAT_USER:-owner}
       # Empty keeps the derived ${OPENCHAT_USER}@localhost address.
       OPENCHAT_ADMIN_EMAIL: ${OPENCHAT_ADMIN_EMAIL:-}

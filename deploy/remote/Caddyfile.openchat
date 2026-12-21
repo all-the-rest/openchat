@@ -6,8 +6,11 @@
 # Authentication: the chat origin sits behind the Authentik outpost gate
 # (forward_auth). The BFF then maps X-Authentik-Uid — a STABLE HASHED identity,
 # the closest thing to the Authentik sub that crosses the wire — to one of its
-# own accounts. X-Authentik-Username / -Email are copied but unused and never
-# key an account. Client-supplied identity headers are stripped first.
+# own accounts. X-Authentik-Username / -Email are display metadata and never
+# key an account. X-Authentik-Groups is copied only so the BFF can decide
+# whether an unknown identity may create an account (AUTH_SIGNUP_GROUP, off by
+# default); it never grants a role. Client-supplied identity headers are
+# stripped first.
 # There is deliberately no `basic_auth` and no gate on the artifact origin:
 # its URLs are signed and short-lived, and it has no cookie or account.
 # AUTH_MODE=session keeps the app's own login form for local use and rollback;
@@ -89,8 +92,9 @@ chat.__OPENCHAT_DOMAIN__ {
 		# and `/api/info` are deliberately NOT exempt: /me must run through the
 		# gate so Caddy copies the identity header, and the SPA skips /me on
 		# /shared/* instead; /api/info is never called on that route.
-		# Only the stable hashed uid keys an account; name/email are copied
-		# but no UI reads them and they are never identity for the BFF.
+		# Only the stable hashed uid keys an account; name/email are display
+		# metadata and groups only gate optional account creation (never a
+		# role). None of them is identity for the BFF.
 		@gate_exempt {
 			not path /healthz /internal/* /shared/* /api/share/* /assets/* /sw.js /manifest.webmanifest /icons/*
 		}
@@ -100,6 +104,11 @@ chat.__OPENCHAT_DOMAIN__ {
 				X-Authentik-Uid
 				X-Authentik-Username
 				X-Authentik-Email
+				# Group membership gates optional JIT signup (#204). It is
+				# authorization data the BFF reads only from this gate and
+				# only to decide whether to CREATE an account; the client
+				# value is stripped above and it never sets a role.
+				X-Authentik-Groups
 			}
 		}
 		# openchat-gate:end

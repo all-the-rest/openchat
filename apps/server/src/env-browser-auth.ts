@@ -7,7 +7,15 @@
  */
 import { isValidExternalId } from "./external-id"
 import { loadCredentialEnv } from "./env-auth"
-import { parseEndSessionUrl, parseIdentityHeader, parseTrustedProxy, requireGateIdentityHeader, requireHostPrefix } from "./header-auth"
+import {
+  MAX_GROUP_NAME_LENGTH,
+  parseEndSessionUrl,
+  parseIdentityHeader,
+  parseTrustedProxy,
+  requireGateIdentityHeader,
+  requireHostPrefix,
+  signupGroupNames,
+} from "./header-auth"
 import { read, readSecret } from "./env-parse"
 
 /** `header` trusts the forward-auth gate's identity header; the others keep local login. */
@@ -25,6 +33,39 @@ export interface AuthHeaderEnv {
    * in session/basic modes and when an existing store already has an admin.
    */
   OPENCHAT_ADMIN_EXTERNAL_ID: string
+  /**
+   * Comma-separated Authentik groups that may create an account on first sign
+   * in (#204). Empty disables JIT signup; the list is normalized, never a
+   * role source.
+   */
+  AUTH_SIGNUP_GROUP: string
+}
+
+/**
+ * Validates `AUTH_SIGNUP_GROUP`. It is a comma-separated list of exact group
+ * names: trimming each entry and refusing an empty one keeps a typo like
+ * `a,,b` or a trailing comma from silently matching nothing (or everything).
+ * Control bytes would smuggle a second header line into the match, so they
+ * are refused too. Empty means signup stays disabled.
+ */
+export function parseSignupGroups(raw: string | undefined): string {
+  const value = (raw ?? "").trim()
+  if (value === "") return ""
+  if (/[\u0000-\u001f\u007f]/.test(value)) {
+    throw new Error("AUTH_SIGNUP_GROUP must not contain control characters")
+  }
+  const groups = signupGroupNames(value)
+  if (groups.length !== value.split(",").length) {
+    throw new Error("AUTH_SIGNUP_GROUP has an empty group name (check commas)")
+  }
+  for (const group of groups) {
+    if (group.length > MAX_GROUP_NAME_LENGTH) {
+      throw new Error(
+        `AUTH_SIGNUP_GROUP names a group longer than ${MAX_GROUP_NAME_LENGTH} characters`,
+      )
+    }
+  }
+  return [...new Set(groups)].join(",")
 }
 
 /** A typo must never silently become the local login on a production host. */
@@ -49,6 +90,9 @@ export function loadAuthHeaderEnv(
   const identityHeader = parseIdentityHeader(source.AUTH_IDENTITY_HEADER)
   const proxyRaw = read(source, "AUTH_HEADER_TRUSTED_PROXY") ?? ""
   const endSessionRaw = read(source, "AUTHENTIK_END_SESSION_URL") ?? ""
+  // Parsed in every mode (a kept rollback value must still be valid), used
+  // only in header mode.
+  const signupGroup = parseSignupGroups(source.AUTH_SIGNUP_GROUP)
   let trustedProxy = ""
   let endSessionUrl = ""
   if (authMode === "header") {
@@ -65,6 +109,11 @@ export function loadAuthHeaderEnv(
       "AUTH_MODE=header trusts the identity header from AUTH_HEADER_TRUSTED_PROXY only; " +
         "the BFF must not be reachable except through the gate",
     )
+    if (signupGroup) {
+      warn(
+        `AUTH_SIGNUP_GROUP=${signupGroup}: an unknown identity in one of these groups creates a user account`,
+      )
+    }
   } else {
     if (proxyRaw) trustedProxy = parseTrustedProxy(proxyRaw)
     if (endSessionRaw) endSessionUrl = parseEndSessionUrl(endSessionRaw)
@@ -78,6 +127,7 @@ export function loadAuthHeaderEnv(
     AUTH_HEADER_TRUSTED_PROXY: trustedProxy,
     AUTHENTIK_END_SESSION_URL: endSessionUrl,
     OPENCHAT_ADMIN_EXTERNAL_ID: adminExternalId,
+    AUTH_SIGNUP_GROUP: signupGroup,
   }
 }
 

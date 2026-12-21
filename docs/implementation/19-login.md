@@ -98,13 +98,13 @@ loudly instead of silently accepting no login.
 ## Header mode: the IdP is the login (#112)
 
 With `AUTH_MODE=header` there is no password form anywhere. Caddy's
-`forward_auth` gate on the chat origin runs Authentik first and copies three
-headers; the BFF reads only `AUTH_IDENTITY_HEADER`, which header mode accepts
-only as `x-authentik-uid` (the name Caddy strips and copies; any other would be
-client-supplied), and only when the DIRECT socket peer is exactly
-`AUTH_HEADER_TRUSTED_PROXY` - a single host address (`/32` or `/128`), because
-only Caddy's direct address is legitimate. `X-Forwarded-For` is never used to
-decide identity.
+`forward_auth` gate on the chat origin runs Authentik first and copies the
+identity, display and group headers; the BFF reads the identity only from
+`AUTH_IDENTITY_HEADER`, which header mode accepts only as `x-authentik-uid`
+(the name Caddy strips and copies; any other would be client-supplied), and
+only when the DIRECT socket peer is exactly `AUTH_HEADER_TRUSTED_PROXY` - a
+single host address (`/32` or `/128`), because only Caddy's direct address is
+legitimate. `X-Forwarded-For` is never used to decide identity.
 `X-Authentik-Uid` is a **stable hashed identifier** — the closest thing to the
 Authentik sub that is on the wire. Username and email are display metadata;
 they never key an account.
@@ -120,15 +120,17 @@ gated too: the share route mounts none of their providers.
 The value is trimmed and bounded (256 bytes, no control bytes or commas) and
 looked up by `AccountUser.externalId`. A missing value, an untrusted peer, a
 disabled account or an unmapped identity all answer the same stable 401 code
-`no_account_for_identity`. There is no cookie, no Basic fallback and no login
-throttle in this mode: with no password there is no oracle to throttle.
+`no_account_for_identity`. There is no cookie, no Basic fallback and no
+password throttle in this mode: with no password there is no oracle to
+throttle. The optional group signup below is the one throttled action (per
+client address).
 
-Onboarding stays invite-only. `POST /api/auth/invite/accept` takes `{token,
-email}` and binds the trusted identity to the freshly created account; there is
-no JIT creation for an identity without a valid invite. `POST /api/auth/login`
-answers 404, and `POST /api/auth/logout` returns the configured
-`AUTHENTIK_END_SESSION_URL` (the Authentik invalidation flow: the proxy
-provider has no OIDC end-session endpoint) that the SPA navigates to.
+`POST /api/auth/invite/accept` takes `{token, email}` and binds the trusted
+identity to the freshly created account. Optionally, a group claim can create
+one (see below). `POST /api/auth/login` answers 404, and
+`POST /api/auth/logout` returns the configured `AUTHENTIK_END_SESSION_URL` (the
+Authentik invalidation flow: the proxy provider has no OIDC end-session
+endpoint) that the SPA navigates to.
 `/api/auth/me` carries
 `authMode: "header"` so the UI hides the form; a 401 with the header-mode code
 makes the SPA full-reload `/` once so the gate can re-authenticate.
@@ -141,6 +143,43 @@ enabled super-admin; a second boot is a no-op. An id already held by another
 account, a different existing id or several candidate super-admins stop the boot
 with a clear error instead of guessing. It is an explicit owner mapping, not JIT
 provisioning.
+
+### Group signup (#204)
+
+`AUTH_SIGNUP_GROUP` (host `.env`, optional, empty by default) is a
+comma-separated list of exact Authentik group names. Empty keeps onboarding
+invite-only. The gate copies `X-Authentik-Groups` from the outpost; like every
+`X-Authentik-*` header the client value is stripped before the gate, and the
+BFF reads the copied one only when the DIRECT peer is the trusted proxy. The
+value is bounded (8 KiB, 64 names, 128 characters each); malformed entries are
+dropped.
+
+When the uid has no account and one configured group matches exactly
+(case-sensitive), the BFF creates ONE enabled account with role `user`,
+`externalId` = the uid and a bcrypt digest of a random value nobody knows -
+there is no password form that could use it. The login email is the trusted
+`X-Authentik-Email` when it is one valid address and no account holds it;
+otherwise it is deterministic:
+`authentik-<16 hex of sha256(uid)>@authentik.invalid` (`.invalid` is reserved
+by RFC 2606). An address belonging to another account is never reused. The
+account is then mapped through the Hans provisioning seam best effort (a
+failure does not undo the signup) and the runtime mirror runs. One audit line
+records the account id and the matched group - never the uid header, the email
+or the digest.
+
+Creation is charged to the per-address login throttle (10 attempts per
+minute), so a misconfigured proxy cannot spray accounts. Never created: when
+the group is absent or unconfigured, when the peer is untrusted, when the uid
+header is ambiguous, or when an account - even a DISABLED one - is already
+bound to the uid. A disabled account stays disabled; signing in never
+resurrects it. Group membership never grants a role: the account is `user`
+until an admin promotes it.
+
+Leaving the group does not delete the account: the hourly reconcile job
+disables the Hans principal, and removing the OpenChat account stays manual
+(a super-admin action). The node adapter lets such a request reach the app
+before it buffers a body, so the middleware can provision it; every other
+unauthenticated request keeps the pre-buffer 401.
 
 ### Rollback
 
