@@ -82,7 +82,12 @@ jobs:
           # A deploy can take minutes (image pull + up --wait): generous
           # timeout, deliberately NO --retry - an aborted request may have run
           # server-side and a retry would deploy twice.
-          curl -fsS --max-time 600 -X POST "$DEPLOY_URL/v1/deploy" \
+          status=$(curl -sS -o response.json -w '%{http_code}' --max-time 600 -X POST "$DEPLOY_URL/v1/deploy" \
             -H "Authorization: Bearer $DEPLOY_TOKEN" \
             -H 'Content-Type: application/json' \
-            --data @body.json
+            --data @body.json)
+          echo "deploy-agent status: $status"
+          # The agent answers errors with {"error":"<code>"} only - safe to show,
+          # and the code is what tells an allowlist problem from a token one.
+          head -c 512 response.json; echo
+          [ "$status" = "204" ] || { echo "::error::deploy-agent rejected the request ($status)"; exit 1; }
