@@ -5,8 +5,11 @@ import { useI18n, useT } from "../i18n/provider"
 import { relativeTime } from "../lib/format"
 import type { SessionGroup } from "./session-groups"
 
+// One line per row (#209): the title truncates, the trailing slot keeps the
+// time (or the child's origin) muted and never wraps. 35px is the compact
+// `sidebar-row` density; coarse pointers keep the 44px touch target.
 const linkClass = ({ isActive }: { isActive: boolean }) =>
-  `flex min-w-0 flex-1 flex-col rounded-row px-2 py-1.5 text-sm pointer-coarse:min-h-11 ${
+  `flex min-h-[35px] min-w-0 flex-1 items-center gap-2 rounded-row px-2 py-1.5 text-sm pointer-coarse:min-h-11 ${
     isActive ? "bg-selected text-base-content" : "text-secondary hover:bg-hover"
   }`
 
@@ -38,7 +41,7 @@ export function SessionGroupRow({
           onClick={() => onNavigate?.()}
           className={linkClass}
         >
-          <span className="flex min-w-0 items-center gap-1.5">
+          <span className="flex min-w-0 flex-1 items-center gap-1.5">
             {orphan ? (
               <span data-testid="session-orphan-badge" className="badge badge-ghost badge-xs shrink-0">
                 {t("session.agentBadge")}
@@ -46,7 +49,9 @@ export function SessionGroupRow({
             ) : null}
             <span className="truncate">{title}</span>
           </span>
-          <span className="text-xs text-muted">{relativeTime(session.updated, locale)}</span>
+          <span className="shrink-0 text-xs text-muted tabular-nums">
+            {relativeTime(session.updated, locale)}
+          </span>
         </NavLink>
         {children.length > 0 ? (
           <button
@@ -86,13 +91,13 @@ export function SessionGroupRow({
                 onClick={() => onNavigate?.()}
                 className={linkClass}
               >
-                <span className="flex min-w-0 items-center gap-1.5">
+                <span className="flex min-w-0 flex-1 items-center gap-1.5">
                   <span className="badge badge-soft badge-xs shrink-0">
                     {t("session.agentBadge")}
                   </span>
                   <span className="truncate">{child.title || t("session.untitled")}</span>
                 </span>
-                <span className="truncate text-xs text-muted">
+                <span className="min-w-0 max-w-[50%] truncate text-xs text-muted">
                   {`${t("session.childOf", { title })} · ${relativeTime(child.updated, locale)}`}
                 </span>
               </NavLink>
@@ -132,7 +137,7 @@ export function SessionSearchRow({
         onClick={() => onNavigate?.()}
         className={linkClass}
       >
-        <span className="flex min-w-0 items-center gap-1.5">
+        <span className="flex min-w-0 flex-1 items-center gap-1.5">
           <span className="truncate">{title}</span>
           {session.archived ? (
             <span data-testid="session-archived-badge" className="badge badge-ghost badge-xs shrink-0">
@@ -140,7 +145,9 @@ export function SessionSearchRow({
             </span>
           ) : null}
         </span>
-        <span className="text-xs text-muted">{relativeTime(session.updated, locale)}</span>
+        <span className="shrink-0 text-xs text-muted tabular-nums">
+          {relativeTime(session.updated, locale)}
+        </span>
       </NavLink>
       {session.archived && onUnarchive ? (
         <button
