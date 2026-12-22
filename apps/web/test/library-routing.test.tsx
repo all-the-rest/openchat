@@ -47,6 +47,7 @@ vi.mock("../src/api/client", () => ({
 }))
 
 vi.mock("../src/auth/provider", () => ({
+  useAuthOrNull: () => null,
   AuthProvider: ({ children }: { children: ReactNode }) => children,
   useAuth: () => mocks.auth,
 }))

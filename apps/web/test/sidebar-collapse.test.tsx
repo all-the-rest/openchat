@@ -20,6 +20,7 @@ const mocks = vi.hoisted(() => ({ info: vi.fn(), listCompanions: vi.fn() }))
 vi.mock("../src/api/client", () => ({ api: mocks }))
 
 vi.mock("../src/auth/provider", () => ({
+  useAuthOrNull: () => null,
   useAuth: () => ({
     status: "authenticated",
     user: "tester",

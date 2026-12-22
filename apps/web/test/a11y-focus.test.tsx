@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({ info: vi.fn(), create: vi.fn(), search: vi.fn(
 vi.mock("../src/api/client", () => ({ api: mocks }))
 
 vi.mock("../src/auth/provider", () => ({
+  useAuthOrNull: () => null,
   useAuth: () => ({
     status: "authenticated",
     user: "tester",

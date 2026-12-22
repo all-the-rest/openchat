@@ -32,6 +32,7 @@ beforeEach(() => {
 })
 
 vi.mock("../src/auth/provider", () => ({
+  useAuthOrNull: () => null,
   useAuth: () => ({
     status: "authenticated",
     user: "tester",
