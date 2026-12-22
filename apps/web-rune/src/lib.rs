@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 
 pub mod i18n;
+pub mod settings;
 pub mod theme;
 
 use rune::rune_json::{self, Value};
@@ -128,6 +129,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         State::from_host,
         apply_props,
         view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-settings",
+        settings::parse_props,
+        settings::SettingsState::from_host,
+        settings::apply_props,
+        settings::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }

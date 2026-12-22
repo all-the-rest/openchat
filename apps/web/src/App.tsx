@@ -56,6 +56,9 @@ const MemoryPage = lazy(() => import("./pages/MemoryPage").then((m) => ({ defaul
 const RunePreviewPage = lazy(() =>
   import("./pages/RunePreviewPage").then((m) => ({ default: m.RunePreviewPage })),
 )
+const RuneSettingsPage = lazy(() =>
+  import("./pages/RuneSettingsPage").then((m) => ({ default: m.RuneSettingsPage })),
+)
 const TasksPage = lazy(() => import("./tasks/TasksPage").then((m) => ({ default: m.TasksPage })))
 const WorktreesPage = lazy(() =>
   import("./worktrees/WorktreesPage").then((m) => ({ default: m.WorktreesPage })),
@@ -191,14 +194,24 @@ function AppRoutes() {
             wasm bundle is a local build artifact until the deploy pipeline
             builds it. */}
         {import.meta.env.DEV && (
-          <Route
-            path="/rune"
-            element={
-              <LazyRoute>
-                <RunePreviewPage />
-              </LazyRoute>
-            }
-          />
+          <>
+            <Route
+              path="/rune"
+              element={
+                <LazyRoute>
+                  <RunePreviewPage />
+                </LazyRoute>
+              }
+            />
+            <Route
+              path="/rune/settings"
+              element={
+                <LazyRoute>
+                  <RuneSettingsPage />
+                </LazyRoute>
+              }
+            />
+          </>
         )}
         <Route
           path="/c/:sessionId"

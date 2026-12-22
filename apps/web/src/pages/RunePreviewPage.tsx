@@ -15,7 +15,14 @@ export function RunePreviewPage() {
       className="flex min-h-0 flex-1 flex-col overflow-y-auto"
     >
       <div className="mx-auto w-full max-w-[768px] p-4">
-        <RuneSurface queued={queued} onQueuedChange={setQueued} />
+        <RuneSurface
+          island="openchat-surface"
+          props={{ queued }}
+          onChange={(detail) => {
+            const queued = (detail as { queued?: unknown } | null)?.queued
+            if (typeof queued === "number") setQueued(queued)
+          }}
+        />
       </div>
     </div>
   )
