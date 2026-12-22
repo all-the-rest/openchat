@@ -8,8 +8,8 @@ grows surface by surface (see the slice plan in #165).
 
 - Rune pinned to one `dev` revision in `Cargo.toml` (pre-1.0, no released API
   stability yet).
-- `rune` core only for now. `rune-kit` (components), `rune-i18n` (catalogs) and
-  `rune-theme-*` join in the foundation slice.
+- `rune` core plus `rune-i18n` from the same revision. `rune-kit`
+  (components) joins in a later foundation slice.
 
 ## Design tokens
 
@@ -21,6 +21,18 @@ grows surface by surface (see the slice plan in #165).
   and that body text reaches AA on the app and surface backgrounds.
 - Unmeasured light values (elevated surface, strong border, focus) reuse the
   dark defaults until the spec assigns them; a change there is a spec change.
+
+## Messages
+
+- `catalogs/` is generated from the Lingui PO sources by
+  `pnpm --filter @openchat/web i18n:rune` (never edit it by hand;
+  `i18n:rune:check` catches drift).
+- `build.rs` runs `rune_i18n::codegen::generate_with(.., icu(true))`, which
+  validates ICU MessageFormat at build time. On wasm only the source locale
+  is embedded; the others load at run time (not wired yet).
+- `src/i18n.rs` exposes `I18N`, a `const key`, `text`, `text_in` and the `t!`
+  macro; `t!("some.key")` resolves the key in a `const` block, so a typo fails
+  the build, also in release.
 
 ## Commands
 

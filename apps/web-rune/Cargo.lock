@@ -72,6 +72,7 @@ name = "openchat-rune"
 version = "0.0.0"
 dependencies = [
  "rune",
+ "rune-i18n",
  "wasm-bindgen",
 ]
 
@@ -364,6 +365,21 @@ dependencies = [
 name = "rune-hunspell"
 version = "0.1.0"
 source = "git+https://github.com/anomalyco/rune?rev=62e6d897a5fbf4fc9029e6dbecbe6ce2d3afc424#62e6d897a5fbf4fc9029e6dbecbe6ce2d3afc424"
+
+[[package]]
+name = "rune-i18n"
+version = "0.1.0"
+source = "git+https://github.com/anomalyco/rune?rev=62e6d897a5fbf4fc9029e6dbecbe6ce2d3afc424#62e6d897a5fbf4fc9029e6dbecbe6ce2d3afc424"
+dependencies = [
+ "js-sys",
+ "rune-core",
+ "rune-json",
+ "rune-objc",
+ "rune-time",
+ "rune-win32",
+ "wasm-bindgen",
+ "web-sys",
+]
 
 [[package]]
 name = "rune-image"

@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod i18n;
 pub mod theme;
 
 use rune::rune_json::{self, Value};
@@ -85,6 +86,12 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .w_full()
                 .center_y()
                 .child(text("OpenChat").key("title").font(type_::TITLE).color(t.text_primary())),
+        )
+        .child(
+            text(t!("app.tagline"))
+                .key("tagline")
+                .font(type_::LABEL)
+                .color(t.text_secondary()),
         )
         .child(
             text(format!("{} queued", s.props.queued))
@@ -182,6 +189,11 @@ mod tests {
 
         let tree = rt.accessibility_json();
         assert!(by_key(&tree, "title").is_some(), "title is in the tree");
+        let tagline = by_key(&tree, "tagline").expect("tagline from the i18n catalog");
+        assert_eq!(
+            tagline.get("name").and_then(Value::as_str),
+            Some("A workspace for your agent.")
+        );
         let button = by_key(&tree, "enqueue").expect("enqueue button");
         assert_eq!(
             button.get("name").and_then(Value::as_str),
