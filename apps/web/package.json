@@ -14,7 +14,9 @@
     "test:screenshots": "playwright test -c playwright.screenshots.config.ts",
     "i18n:extract": "lingui extract --clean",
     "i18n:compile": "node scripts/compile-catalogs.ts",
-    "i18n:check": "node scripts/check-catalogs.ts"
+    "i18n:check": "node scripts/check-catalogs.ts",
+    "i18n:rune": "node scripts/rune-catalogs.ts",
+    "i18n:rune:check": "node scripts/rune-catalogs.ts --check"
   },
   "dependencies": {
     "@huggingface/transformers": "4.3.2",
