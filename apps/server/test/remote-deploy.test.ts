@@ -229,7 +229,7 @@ describe("deploy script", { timeout: 60_000 }, () => {
     expect(DEPLOY).toContain("--with-dind is not part of the Hans deploy")
   })
 
-  it("threads the admin identity and prefixes the throwaway Hans admin password", () => {
+  it("threads the admin identity and leaves the first-boot password to the entrypoint", () => {
     const script = join(ROOT, "deploy", "remote", "deploy.sh")
     const withId = bash([script, "--dry-run", "--tag", "deadbeef", "--admin-external-id", "uid-owner"])
     expect(withId.status, withId.stderr).toBe(0)
@@ -239,15 +239,15 @@ describe("deploy script", { timeout: 60_000 }, () => {
     expect(withoutId.status, withoutId.stderr).toBe(0)
     expect(withoutId.stdout).not.toContain("--admin-external-id")
 
-    // D: `HANS_ADMIN_PASSWORD=…` must PREFIX both compose calls. A standalone
-    // assignment is not exported, so compose would fail on a cleared .env.
+    // D (#222): the compose interpolation is optional, so neither the stop
+    // nor the restore needs a throwaway password prefix any more.
     const line = withId.stdout
       .split("\n")
       .find((entry) => entry.includes("Hans config verification failed"))
     expect(line).toBeDefined()
-    expect(line?.match(/HANS_ADMIN_PASSWORD=\$\(openssl rand -hex 16\)/g)).toHaveLength(2)
-    expect(line).toMatch(/HANS_ADMIN_PASSWORD=\$\(openssl rand -hex 16\) 'env' 'OPENCHAT_TAG=[^\n]* 'stop' 'hans';/)
-    expect(line).toMatch(/HANS_ADMIN_PASSWORD=\$\(openssl rand -hex 16\) OPENCHAT_TAG=\$\(cat /)
+    expect(line).not.toContain("HANS_ADMIN_PASSWORD")
+    expect(line).toMatch(/'env' 'OPENCHAT_TAG=[^\n]* 'stop' 'hans';/)
+    expect(line).toMatch(/OPENCHAT_TAG=\$\(cat /)
   })
 
   it("keeps operator-generated Google secrets out of the sync and build context", () => {

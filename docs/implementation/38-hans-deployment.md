@@ -346,30 +346,14 @@ Expected: the probe prints JSON with `"ok": true` and `"abi" >= 1`.
 **Clear the admin password now.** The entrypoint consumed
 `HANS_ADMIN_PASSWORD` to create `/data/hans.json`; it is never read again
 while that config exists. Remove the value from `.env` so the secret does not
-sit in a second file. Because `compose.hans.yaml` requires the variable at
-interpolation (`:?`, fail-closed), every later compose command in this
-runbook refuses to run while it is empty. Generate a fresh random throwaway
-once per shell session and export it before the first compose command of
-each block below:
+sit in a second file. The compose interpolation is optional
+(`${HANS_ADMIN_PASSWORD:-}`, #222), so every later compose command keeps
+working with the empty value.
 
-```sh
-export HANS_ADMIN_PASSWORD=$(openssl rand -hex 16)  # throwaway only, never the real admin password
-```
-
-Hans ignores the value while the config exists. **Never use the throwaway
-for a first-boot `up`** (fresh or recreated `hans-data` volume): the
-entrypoint would seed the `admin` account with a random value the next
-shell then discards, locking you out of the account you just created.
-
-> **Warning — the throwaway becomes a real password if the volume is wiped.**
-> The entrypoint creates the `admin` account from `HANS_ADMIN_PASSWORD`
-> whenever `/data/hans.json` does not exist. If the `hans-data` volume is
-> ever deleted/recreated while a shell still exports the throwaway above,
-> that throwaway silently becomes the real admin password. Therefore:
-> generate a strong random throwaway per shell session (never a memorable
-> fixed string, and never reuse one across a volume rebuild), and if the
-> volume is ever recreated, rotate the admin password immediately as part
-> of that rebuild before anything else uses Hans.
+> **If the `hans-data` volume is ever recreated**, `/data/hans.json` is gone
+> and a new first boot needs a real `HANS_ADMIN_PASSWORD` again: set one
+> deliberately and clear it after the probe. The entrypoint refuses to start
+> when the config is missing and no password is set - it never invents one.
 
 **If the probe reports `ok: false`: stop.** Do not "fix" it by setting
 `HANS_SANDBOX_RUNTIME=auto` or `local` in production — `local` is a

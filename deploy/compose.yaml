@@ -445,7 +445,7 @@ services:
       disks-ready:
         condition: service_completed_successfully
     environment:
-      HANS_ADMIN_PASSWORD: ${HANS_ADMIN_PASSWORD:?set the Hans admin password in .env (first boot only; clear it afterwards, see runbook)}
+      HANS_ADMIN_PASSWORD: ${HANS_ADMIN_PASSWORD:-}
       HANS_CONFIG: /data/hans.json
       HANS_DB: /data/hans.db
       HANS_HOST: 0.0.0.0

@@ -87,6 +87,12 @@ owner executes the deploy there, never an agent or CI.
   `releases/<utc>/compose.yaml` (mode 0600). `docker compose ... config
   --services` lists `artifact-host, artifact-tool, bff, documents,
   documents-tool, hans, memory-tool, stt` plus `disks-ready`.
+- **CPU baseline of the published images.** Only `linux/amd64` is published.
+  `deploy/Dockerfile.stt` compiles whisper.cpp with `GGML_NATIVE=OFF`, so the
+  stt image targets the generic x86-64 baseline instead of the CI runner's CPU
+  and must start on AMD EPYC-Milan/Zen 3 (no AVX-512). Image `3.1.2` predated
+  that flag and crashed there with SIGILL (#223); verify a fresh image with
+  `docker compose up --wait` before trusting it.
 - **Four size-capped disks, four markers.** `disks/{artifacts,workspace,memory,hans-data}`
   replace the predecessor five: `hans-data` holds `hans.json` (0600, provider
   keys and MCP bearer tokens), `hans.db` and sandboxes, so it is backed up at
@@ -164,7 +170,8 @@ drops the marked gate block for session/basic/absent (the BFF default is
 session), so a deploy cannot silently re-hide the password form behind the
 gate. Header mode keeps it.
 - **Secrets are generated, never carried over.** `env-bootstrap.sh` writes a
-  0600 `.env` once with `HANS_ADMIN_PASSWORD`, `HANS_PASSWORD`, three
+  0600 `.env` once with `HANS_ADMIN_PASSWORD` (first boot only, then cleared;
+  see 38), `HANS_PASSWORD`, three
   `*_MCP_TOKEN`, `DOCUMENTS_INTERNAL_TOKEN`, the BFF internal tokens and the
   STT knobs. It also writes the header-mode auth keys (`AUTH_MODE=header`,
   `AUTH_IDENTITY_HEADER`, `AUTH_HEADER_TRUSTED_PROXY`,

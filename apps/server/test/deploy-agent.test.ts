@@ -108,6 +108,13 @@ describe("production compose (deploy/compose.yaml)", () => {
     expect([...SERVICES.keys()].sort()).toEqual([...union].sort())
   })
 
+  it("keeps the first-boot Hans admin password optional (#222)", () => {
+    // Cleared after first boot: a required interpolation would block every
+    // later compose command. The Hans entrypoint enforces it on first boot.
+    expect(PRODUCTION).toContain("HANS_ADMIN_PASSWORD: ${HANS_ADMIN_PASSWORD:-}")
+    expect(PRODUCTION).not.toContain("${HANS_ADMIN_PASSWORD:?")
+  })
+
   it("pulls every OpenChat image from GHCR instead of building it", () => {
     expect(PRODUCTION).not.toMatch(/^\s+build:/m)
     expect(PRODUCTION).not.toMatch(/openchat-[a-z-]+:\$\{OPENCHAT_TAG/)

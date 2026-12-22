@@ -228,15 +228,7 @@ compose_remote() {
 remote_compose() {
   local command
   command=$(compose_remote "$@")
-  remote "cd $(shquote "$SRC") && $(throwaway_admin) $command"
-}
-
-# `HANS_ADMIN_PASSWORD` is interpolated with `:?` (first boot stays
-# fail-closed), but the owner clears the real value from .env after first boot
-# (doc 38). Every remote compose call therefore supplies a throwaway generated
-# on the host: the dry run prints the snippet, never a value.
-throwaway_admin() {
-  printf '%s' 'HANS_ADMIN_PASSWORD=$(openssl rand -hex 16)'
+  remote "cd $(shquote "$SRC") && $command"
 }
 
 remote_script() {
@@ -354,13 +346,13 @@ else set --; fi; \
   restore_command="OPENCHAT_TAG=\$(cat $(shquote "$STACK_DIR/current/tag")) COMPOSE_PROFILES=hans docker compose \
     --project-name $(shquote "$PROJECT") --env-file $(shquote "$envfile") \
     --file $(shquote "$STACK_DIR/current/compose.yaml") up -d --no-build --wait --wait-timeout 120 hans"
-  # `HANS_ADMIN_PASSWORD=…` must PREFIX each compose command: a standalone
-  # assignment is not exported, and compose interpolates the value with `:?`,
-  # so `stop hans` and the restore would fail on a cleared .env.
-  remote "set -eu; cd $(shquote "$SRC"); $(throwaway_admin) $stop_command; \
+  # No `HANS_ADMIN_PASSWORD` prefix: the compose interpolation is optional
+  # (`:-`, #222) and the Hans entrypoint only needs the value on first boot,
+  # when no /data/hans.json exists yet.
+  remote "set -eu; cd $(shquote "$SRC"); $stop_command; \
     if ! { $seed_command; }; then \
       echo 'Hans config verification failed; restarting the current release' >&2; \
-      $(throwaway_admin) $restore_command || echo 'WARNING: current Hans could not be restarted; manual recovery required' >&2; \
+      $restore_command || echo 'WARNING: current Hans could not be restarted; manual recovery required' >&2; \
       exit 1; \
     fi"
 }
@@ -402,7 +394,7 @@ swap_release() {
   if [ -n "$EXPECT_VERSION" ]; then
     args="$args $(quote_cmd --expect-version "$EXPECT_VERSION")"
   fi
-  remote "cd $(shquote "$STACK_DIR") && $(throwaway_admin) env $(shquote "OPENCHAT_TAG=$TAG") $(shquote "COMPOSE_PROFILES=$(profiles)") $args"
+  remote "cd $(shquote "$STACK_DIR") && env $(shquote "OPENCHAT_TAG=$TAG") $(shquote "COMPOSE_PROFILES=$(profiles)") $args"
 }
 
 install_caddy() { # before-swap | after-swap
@@ -514,7 +506,7 @@ do_uninstall() {
   step "remove the Caddy fragment"
   remote_script "$STACK_DIR/bin/caddy.sh" --container "$CADDY_CONTAINER" --remove
   step "stop the stack"
-  remote "if [ -f $(shquote "$STACK_DIR/current/compose.yaml") ]; then cd $(shquote "$STACK_DIR") && $(throwaway_admin) env COMPOSE_PROFILES=$(profiles) docker compose --project-name $(shquote "$PROJECT") --env-file $(shquote "$STACK_DIR/.env") --file current/compose.yaml down; fi"
+  remote "if [ -f $(shquote "$STACK_DIR/current/compose.yaml") ]; then cd $(shquote "$STACK_DIR") && env COMPOSE_PROFILES=$(profiles) docker compose --project-name $(shquote "$PROJECT") --env-file $(shquote "$STACK_DIR/.env") --file current/compose.yaml down; fi"
   step "remove the boot unit, the guard timer and installed helpers"
   remote "systemctl disable --now openchat-disks.service openchat-guard.service openchat-artifact-usage.timer 2>/dev/null || true; rm -f /etc/systemd/system/openchat-disks.service /etc/systemd/system/openchat-guard.service /etc/systemd/system/openchat-artifact-usage.service /etc/systemd/system/openchat-artifact-usage.timer; systemctl daemon-reload; rm -rf $(shquote "$STACK_DIR/bin")"
   note ""
