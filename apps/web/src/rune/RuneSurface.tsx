@@ -26,8 +26,6 @@ interface RuneGlue {
 // Absolute URL: Vite's dev import analysis only rewrites relative specifiers,
 // so this stays a plain native import of the static Rune bundle.
 const runtimeUrl = new URL("/rune/app.js", window.location.origin).href
-const ISLAND_NAME = "openchat-surface"
-const CHANGE_EVENT = "openchat-surface-change"
 
 let runtime: Promise<RuneGlue> | null = null
 
@@ -45,19 +43,23 @@ function loadRuntime(): Promise<RuneGlue> {
 }
 
 export interface RuneSurfaceProps {
-  queued: number
-  onQueuedChange?: (queued: number) => void
+  /** Registered island name, e.g. `openchat-surface`. */
+  island: string
+  /** JSON-serializable props for the island. */
+  props: Record<string, unknown>
+  /** Receives the `detail` of every bubbling island change event. */
+  onChange?: (detail: unknown) => void
   className?: string
 }
 
-export function RuneSurface({ queued, onQueuedChange, className }: RuneSurfaceProps) {
+export function RuneSurface({ island, props, onChange, className }: RuneSurfaceProps) {
   const hostRef = useRef<HTMLDivElement | null>(null)
   const handleRef = useRef<JsIslandHandle | null>(null)
-  const propsJson = JSON.stringify({ queued })
+  const propsJson = JSON.stringify(props)
   const propsRef = useRef(propsJson)
   propsRef.current = propsJson
-  const onQueuedChangeRef = useRef(onQueuedChange)
-  onQueuedChangeRef.current = onQueuedChange
+  const onChangeRef = useRef(onChange)
+  onChangeRef.current = onChange
   const [status, setStatus] = useState<"loading" | "ready" | "unavailable">("loading")
 
   useEffect(() => {
@@ -65,14 +67,15 @@ export function RuneSurface({ queued, onQueuedChange, className }: RuneSurfacePr
     if (!element) return
     let cancelled = false
     const onEvent = (event: Event) => {
-      const detail = (event as CustomEvent<{ queued?: number }>).detail
-      if (typeof detail?.queued === "number") onQueuedChangeRef.current?.(detail.queued)
+      onChangeRef.current?.((event as CustomEvent<unknown>).detail)
     }
-    element.addEventListener(CHANGE_EVENT, onEvent)
+    // The event name is derived from the island name by the Rune glue.
+    const eventName = `${island}-change`
+    element.addEventListener(eventName, onEvent)
     void loadRuntime()
       .then((glue) => {
         if (cancelled) return
-        handleRef.current = glue.mount_rune_island(element, ISLAND_NAME, propsRef.current)
+        handleRef.current = glue.mount_rune_island(element, island, propsRef.current)
         setStatus("ready")
       })
       .catch((error: unknown) => {
@@ -82,11 +85,11 @@ export function RuneSurface({ queued, onQueuedChange, className }: RuneSurfacePr
       })
     return () => {
       cancelled = true
-      element.removeEventListener(CHANGE_EVENT, onEvent)
+      element.removeEventListener(eventName, onEvent)
       handleRef.current?.unmount()
       handleRef.current = null
     }
-  }, [])
+  }, [island])
 
   useEffect(() => {
     handleRef.current?.update(propsJson)
@@ -97,6 +100,7 @@ export function RuneSurface({ queued, onQueuedChange, className }: RuneSurfacePr
       ref={hostRef}
       data-testid="rune-surface"
       data-rune-status={status}
+      data-rune-island={island}
       className={className ?? "h-64 w-full"}
     />
   )
