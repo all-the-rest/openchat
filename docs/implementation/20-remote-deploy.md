@@ -43,7 +43,7 @@ routing probes against `caddy:2-alpine`.
 | Edge fragment | `deploy/remote/Caddyfile.openchat` | two site blocks on Hans (`chat.`, `artifacts.`), imported by the host Caddy; `/internal/*` refused; the predecessor path had a third `code.` block |
 | Driver | `deploy/remote/deploy.sh` | sync, disks, `.env`, build, swap, Caddy; `--dry-run` |
 | Driver safety | `deploy/remote/ssh-safe.sh` | quoting and validation for every remote command value |
-| Disks | `deploy/remote/mount-disks.sh` | create/mount/unmount the five ext4 images, chown, marker |
+| Disks | `deploy/remote/mount-disks.sh` | create/mount/unmount the four ext4 images, chown, marker |
 | ~~State migration (deprecated, Code surface/rollback only)~~ | ~~`deploy/remote/migrate-opencode-data.sh`~~ | Removed 2026-12-21 with the Code surface; was a one-time copy of the `opencode-data` volume onto its disk (dry run by default, `--apply`, `--rollback`) |
 | ~~State preflight (deprecated, Code surface/rollback only)~~ | ~~`deploy/remote/opencode-data-preflight.sh`~~ | Removed 2026-12-21 with the Code surface; was `swap.sh`'s precondition for a predecessor OpenCode release |
 | Env bootstrap | `deploy/remote/env-bootstrap.sh` | writes `.env` once, escaped, `0600`, never printed |

@@ -208,6 +208,17 @@ describe("deploy script", { timeout: 60_000 }, () => {
     expect(swap).toBeLessThan(ungatedInstall)
     // The install reads the stack .env so --no-gate can refuse header mode.
     expect(lines[gateInstall]).toContain("--env-file")
+
+    // Landlock is proven on the host before the swap: a throwaway candidate
+    // container runs `hans sandbox probe` (non-zero unless "ok": true), so a
+    // blocked kernel aborts with the running release untouched.
+    const probe = lines.findIndex(
+      (line) => line.startsWith("would:") && line.includes("'sandbox' 'probe'"),
+    )
+    expect(probe).toBeGreaterThan(-1)
+    expect(probe).toBeLessThan(swap)
+    expect(lines[probe]).toContain("'--entrypoint' 'hans' 'hans' 'sandbox' 'probe'")
+    expect(lines[probe]).toContain("'--no-deps'")
   })
 
   it("refuses a secret as an argument", () => {

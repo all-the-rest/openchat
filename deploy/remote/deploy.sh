@@ -6,7 +6,8 @@
 # run on the target, from the synced release source tree. One run: sync, install
 # the boot unit and mount the size-capped ext4 images (2/4/1 GiB plus the Hans
 # data disk), bootstrap .env once, verify the Hans MCP seed with Hans stopped,
-# build eight images, render the release from THREE compose files
+# build eight images, prove Landlock with `hans sandbox probe` in a throwaway
+# candidate container (fail closed), render the release from THREE compose files
 # (`config --no-interpolate`, no secret in a file), validate and swap, and
 # install the Caddy fragment. In header mode the gate is installed BEFORE the
 # swap (a header BFF must never run behind an ungated edge, and a Caddy failure
@@ -365,6 +366,22 @@ build_images() {
   remote_compose build $services
 }
 
+# Landlock is the only sandbox runtime production accepts, and whether the VPS
+# kernel really grants it is a host property no compose file can prove. Probe
+# in a throwaway container of the freshly built candidate image BEFORE the
+# swap: `hans sandbox probe` exits non-zero unless it actually ran a command
+# through the Landlock/seccomp helper ("ok": true). A failed probe aborts with
+# the running release untouched - never fall back to `auto`/`local`, which is a
+# filesystem-only development mode with no kernel boundary.
+# --no-deps: start nothing of the running stack; --entrypoint hans: skip the
+# first-boot bootstrap, the probe must not create or edit hans.json.
+hans_sandbox_probe() {
+  step "Hans sandbox probe (Landlock, fail closed)"
+  if ! remote_compose run --rm --no-deps -T --entrypoint hans hans sandbox probe; then
+    die "hans sandbox probe failed or could not run: fix Landlock/Docker on this host or do not deploy; never set HANS_SANDBOX_RUNTIME=local/auto (docs/implementation/38-hans-deployment.md)"
+  fi
+}
+
 # The gate follows the stack's AUTH_MODE: header keeps it, anything else
 # (session/basic, the BFF default) renders it out so the app's own password
 # form is not hidden behind the gate. install_caddy then installs that file
@@ -480,6 +497,7 @@ do_deploy() {
   bootstrap_env
   seed_hans_config
   build_images
+  hans_sandbox_probe
   render_release
   install_caddy before-swap
   swap_release

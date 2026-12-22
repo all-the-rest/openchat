@@ -359,7 +359,10 @@ The entrypoint creates `/data/hans.json` (mode 0600) with the `admin`
 account from `HANS_ADMIN_PASSWORD` when no config exists, then starts the
 server with `sandbox.runtime = "landlock"` (the image default, fail-closed).
 
-Expected: the probe prints JSON with `"ok": true` and `"abi" >= 1`.
+Expected: the probe prints JSON with `"ok": true` and `"abi" >= 1`. The deploy
+driver repeats this probe in a throwaway candidate container before its swap
+("Remote overlay" below); on the keyless deploy-agent path (issue #220) this
+manual step remains the only probe.
 
 **Clear the admin password now.** The entrypoint consumed
 `HANS_ADMIN_PASSWORD` to create `/data/hans.json`; it is never read again
@@ -759,13 +762,23 @@ driver as before, with these differences:
   hans`; the Hans image is the derived `openchat-hans` build over the pinned
   release (issue #97). There is no `--with-dind`, no code-host, no `code.`
   origin. `--hans-data-size` is the only state-disk size.
+- **Landlock is proven before the swap.** After the build, `deploy.sh` runs
+  `hans sandbox probe` in a throwaway container of the candidate image
+  (`run --rm --no-deps --entrypoint hans`, so nothing of the running stack is
+  started and `hans.json` is not touched). The command exits non-zero unless it
+  actually ran a command through the Landlock/seccomp helper (`"ok": true`), so a
+  blocked kernel aborts the deploy with the running release untouched. Never
+  make it pass by setting `HANS_SANDBOX_RUNTIME=auto`/`local`: `local` is a
+  filesystem-only development mode with no kernel boundary. On the keyless
+  deploy-agent path (issue #220) there is no driver hook, so the owner runs the
+  same probe after `up` (step 3 below).
 - `mount-disks.sh` creates four loopback disks — artifacts 2 GiB, workspace
   4 GiB, memory 1 GiB and **hans-data** (default 2 GiB) — with the
   `disks-ready` gate and `openchat-guard.sh` markers for all four. No
   `dind.img` or `opencode-data.img` is created. Sizes remain an owner
   decision re-measured before `up`.
 - `env-bootstrap.sh` generates `HANS_ADMIN_PASSWORD`, `HANS_USERNAME`,
-  `HANS_PASSWORD`, the five `*_MCP_TOKEN`, `DOCUMENTS_INTERNAL_TOKEN`, the
+  `HANS_PASSWORD`, the six `*_MCP_TOKEN`, `DOCUMENTS_INTERNAL_TOKEN`, the
   three BFF internal tokens and the STT knobs. There is no predecessor bcrypt
   or OpenCode carry-over; the generated `OPENCHAT_PASSWORD` is read from the
   0600 `.env` on the host. Hand-written values with `$` still need doubling.
@@ -773,7 +786,7 @@ driver as before, with these differences:
   surface. `deploy.sh`
   stops `hans`, applies the idempotent `deploy/hans/seed-hans-mcp.py`
   migration, then runs `--check` against the hans-data disk's `hans.json`,
-  reading only the five MCP token lines out of `.env`. If seeding or checking
+  reading only the six MCP token lines out of `.env`. If seeding or checking
   fails, it restarts Hans from the current release without rebuilding. Manual
   first-boot seeding in step 4 remains useful for initial setup, but is no
   longer a prerequisite to upgrading an existing deployment.
@@ -808,8 +821,8 @@ docker exec caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfi
 Rootless Docker or user-namespace remapping is a precondition: if container
 root maps to host root, **stop** and fix the host before `up`. Never widen
 permissions to work around it. The dry run prints `would: …` for sync, disks,
-`.env`, the Hans seed `--check`, the eight builds, the three-file render,
-`swap.sh`, Caddy and the cache trim, and ends with
+`.env`, the Hans seed `--check`, the eight builds, the Landlock probe, the
+three-file render, `swap.sh`, Caddy and the cache trim, and ends with
 `dry run: nothing was synced, built, started, mounted or reloaded`. Any secret
 argument is a usage error; no value is printed. Record the planned sizes and
 the deploy window.
@@ -972,12 +985,12 @@ no `releases/` tree), check out the release and run compose from there.
 3. **Remote overlay rework — resolved (issue #66).** The driver, disks, env
    bootstrap, backup and Caddy fragment now render the Hans stack: three
    compose files, `hans-data` disk, generated `HANS_*`/MCP tokens and a
-   `seed-hans-mcp.py --check` verification step, five-source `.env`-grade
-   backup and a two-origin Caddy fragment. The predecessor scripts
-   (`migrate-opencode-data.sh`, `opencode-data-preflight.sh`, `seed-config.sh`)
-   stay on disk, deprecated, for the parked Code surface (see "Predecessor
-   removal" below).
-   No hand-edited token is needed after bootstrap.
+   `seed-hans-mcp.py --check` verification step, a pre-swap Landlock probe,
+   five-source `.env`-grade backup and a two-origin Caddy fragment. The
+   predecessor scripts (`migrate-opencode-data.sh`,
+   `opencode-data-preflight.sh`, `seed-config.sh`) were removed with the Code
+   surface (#67); there is no rollback into it. No hand-edited token is needed
+   after bootstrap.
 4. **Hans image.** Resolved as the derived `openchat-hans` image over the
    pinned `ghcr.io/all-the-rest/hans:0.17.0@sha256:0e27c93a90fe8882ab8c0950fec5ad4fc1ef70f90171685320e2d370bf801ac4` (see "Hans image" above). The
    base pin is always raised to the latest release deliberately, then the

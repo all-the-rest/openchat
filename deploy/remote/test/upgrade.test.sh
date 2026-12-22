@@ -105,6 +105,7 @@ test_deploy_dry_run_names_the_upgrade() {
   assert_contains "$OUTPUT" "would: ssh --" "deploy dry run"
   assert_contains "$OUTPUT" "would: 'rsync'" "deploy dry run"
   assert_contains "$OUTPUT" "'--expect-version' '2.2.0'" "deploy dry run"
+  assert_contains "$OUTPUT" "'--entrypoint' 'hans' 'hans' 'sandbox' 'probe'" "deploy dry run proves Landlock before the swap"
   assert_contains "$OUTPUT" "dry run: nothing was synced, built, started, mounted or reloaded" "deploy dry run"
   ok "deploy.sh --dry-run plans the tag and version check without touching a host"
 }
