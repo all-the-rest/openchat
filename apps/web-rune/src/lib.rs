@@ -7,9 +7,12 @@
 
 #![forbid(unsafe_code)]
 
+pub mod theme;
+
 use rune::rune_json::{self, Value};
-use rune::tok::{self, type_};
+use rune::tok::type_;
 use rune::{Cx, El, col, el, row, text};
+use theme::Tokens;
 
 /// Typed props decoded from the JSON object the React host passes in.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -63,7 +66,7 @@ fn apply_props(state: &mut State, props: SurfaceProps, _tx: &mut rune::Tx) {
 }
 
 pub fn view(s: &State, cx: &mut Cx<State>) -> El {
-    let t = tok::theme(cx.system_dark());
+    let t = Tokens::resolve(cx.system_dark());
     let [top, right, bottom, left] = cx.safe_area();
     col()
         .w_full()
@@ -73,7 +76,7 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         .pr(16.0 + right)
         .pb(16.0 + bottom)
         .pl(16.0 + left)
-        .fill(t.bg)
+        .fill(t.bg_app())
         .child(
             row()
                 .key("header")
@@ -81,13 +84,13 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .label("OpenChat")
                 .w_full()
                 .center_y()
-                .child(text("OpenChat").key("title").font(type_::TITLE).color(t.text)),
+                .child(text("OpenChat").key("title").font(type_::TITLE).color(t.text_primary())),
         )
         .child(
             text(format!("{} queued", s.props.queued))
                 .key("queued")
                 .font(type_::BODY)
-                .color(t.text_secondary),
+                .color(t.text_secondary()),
         )
         .child(
             el()
@@ -100,11 +103,11 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .px(14.0)
                 .py(8.0)
                 .radius(8.0)
-                .fill(t.card)
-                .hover_fill(t.hover)
-                .press_fill(t.press)
+                .fill(t.bg_surface())
+                .hover_fill(t.bg_hover())
+                .press_fill(t.bg_selected())
                 .on_press(|s: &mut State, _tx: &mut rune::Tx| s.enqueue())
-                .child(text("Queue a message").font(type_::LABEL).color(t.text)),
+                .child(text("Queue a message").font(type_::LABEL).color(t.text_primary())),
         )
 }
 
