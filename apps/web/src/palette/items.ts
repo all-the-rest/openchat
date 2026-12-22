@@ -17,6 +17,8 @@ export interface PaletteItem {
   /** A matched snippet for a chat, or a short reason an action is unavailable. */
   hint?: string
   action?: PaletteAction
+  /** Route a navigation action opens; the action decides the default. */
+  to?: string
   sessionID?: string
   /** Kept visible but skipped by the keyboard, e.g. copy with no answer. */
   disabled?: boolean

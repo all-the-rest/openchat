@@ -62,6 +62,7 @@ function renderShell(locale: "en" | "de" = "en", initial = "/") {
               <Route element={<AppShell />}>
                 <Route index element={<p>home</p>} />
                 <Route path="/settings" element={<p>settings page</p>} />
+                <Route path="/settings/appearance" element={<p>appearance page</p>} />
                 <Route path="/c/:sessionId" element={<ChatProbe />} />
               </Route>
             </Routes>
@@ -138,6 +139,21 @@ describe("command palette", () => {
 
     await user.click(screen.getByRole("option", { name: "Go to settings" }))
     await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent("/settings"))
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
+  })
+
+  it("opens a settings sub-view, not just /settings", async () => {
+    const user = userEvent.setup()
+    renderShell()
+
+    await user.click(screen.getByTestId("palette-open"))
+    const input = screen.getByTestId("palette-input")
+    fireEvent.change(input, { target: { value: "appearance" } })
+
+    await user.click(await screen.findByRole("option", { name: "Appearance" }))
+    await waitFor(() =>
+      expect(screen.getByTestId("location")).toHaveTextContent("/settings/appearance"),
+    )
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument()
   })
 

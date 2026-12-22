@@ -179,6 +179,35 @@ export const settings = {
   "settings.navData": msg({ id: "settings.navData", message: "Data" }),
   "settings.navConnectors": msg({ id: "settings.navConnectors", message: "Connectors" }),
   "settings.backToSettings": msg({ id: "settings.backToSettings", message: "Back to settings" }),
+  "settings.indexOpen": msg({ id: "settings.indexOpen", message: "Open settings index" }),
+  "settings.indexClose": msg({ id: "settings.indexClose", message: "Close settings index" }),
+  "settings.searchLabel": msg({ id: "settings.searchLabel", message: "Search settings" }),
+  "settings.searchPlaceholder": msg({
+    id: "settings.searchPlaceholder",
+    message: "Search settings",
+  }),
+  "settings.searchEmpty": msg({
+    id: "settings.searchEmpty",
+    message: "No settings match “{query}”.",
+  }),
+  "settings.group.identity": msg({ id: "settings.group.identity", message: "Identity" }),
+  "settings.group.appBehaviour": msg({
+    id: "settings.group.appBehaviour",
+    message: "App behaviour",
+  }),
+  "settings.group.dataPrivacy": msg({
+    id: "settings.group.dataPrivacy",
+    message: "Data & privacy",
+  }),
+  "settings.group.integrations": msg({
+    id: "settings.group.integrations",
+    message: "Integrations",
+  }),
+  "settings.group.companion": msg({ id: "settings.group.companion", message: "Companion" }),
+  "settings.group.administration": msg({
+    id: "settings.group.administration",
+    message: "Administration",
+  }),
   "settings.modelsDescription": msg({
     id: "settings.modelsDescription",
     message: "Models reported by the host. Provider credentials are configured on the host and never shown here.",

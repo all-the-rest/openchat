@@ -6,11 +6,13 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react"
 import { useNavigate } from "react-router-dom"
+import { useAuthOrNull } from "../auth/provider"
 import { CloseIcon, SearchIcon } from "../components/icons"
 import { useSessions } from "../chat/sessions"
 import { useI18n, useT } from "../i18n/provider"
 import { copyText } from "../lib/clipboard"
 import { relativeTime } from "../lib/format"
+import { visibleSections } from "../settings/sections"
 import { useTheme } from "../theme/provider"
 import { usePaletteChat } from "./current-chat"
 import { composeItems, edgeActive, nextActive, type PaletteItem } from "./items"
@@ -51,11 +53,25 @@ export function CommandPalette({ open, onClose, onNotice }: CommandPaletteProps)
   const dialogRef = useRef<HTMLDivElement>(null)
   const { status, hits } = usePaletteChats(query)
 
-  const actions = useMemo<PaletteItem[]>(
-    () => [
+  // Same table as the settings index, so every sub-view is one command.
+  const role = useAuthOrNull()?.role ?? null
+  const settingsSections = useMemo(() => visibleSections(role), [role])
+
+  const actions = useMemo<PaletteItem[]>(() => {
+    const settingsEntries = settingsSections
+      .filter((section) => !section.end)
+      .map<PaletteItem>((section) => ({
+        id: `settings-${section.to.replace(/^\/settings\//, "")}`,
+        kind: "action",
+        action: "settings",
+        to: section.to,
+        label: t(section.label),
+      }))
+    return [
       { id: "new-chat", kind: "action", action: "newChat", label: t("palette.action.newChat") },
       { id: "go-chat", kind: "action", action: "chat", label: t("palette.action.chat") },
       { id: "go-settings", kind: "action", action: "settings", label: t("palette.action.settings") },
+      ...settingsEntries,
       { id: "go-apps", kind: "action", action: "apps", label: t("palette.action.apps") },
       {
         id: "go-library",
@@ -85,9 +101,8 @@ export function CommandPalette({ open, onClose, onNotice }: CommandPaletteProps)
         hint: current.lastAnswer ? undefined : t("palette.copyUnavailable"),
         disabled: current.lastAnswer === null,
       },
-    ],
-    [t, theme, locale, current.lastAnswer],
-  )
+    ]
+  }, [t, theme, locale, current.lastAnswer, settingsSections])
 
   const recents = useMemo(
     () =>
@@ -166,7 +181,7 @@ export function CommandPalette({ open, onClose, onNotice }: CommandPaletteProps)
         return
       case "settings":
         onClose()
-        navigate("/settings")
+        navigate(item.to ?? "/settings")
         return
       case "apps":
         onClose()

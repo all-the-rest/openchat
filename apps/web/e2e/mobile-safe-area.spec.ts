@@ -58,10 +58,12 @@ test.describe("360px core flows (FR-33)", () => {
     await openChatFromAppBar(page)
     await expectNoHorizontalOverflow(page)
 
-    // Settings sub-navigation.
+    // Settings sub-navigation: below lg the index lives in a drawer (#214).
     await page.goto("/settings")
+    await page.getByTestId("settings-index-trigger").click()
     await expect(page.getByTestId("settings-nav-link").first()).toBeVisible()
     await expectNoHorizontalOverflow(page)
+    await page.keyboard.press("Escape")
 
     // Library and images.
     await page.goto("/library")
