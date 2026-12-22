@@ -243,6 +243,11 @@ msgid "notifications.turnsDescription"
 msgstr "A chat turn finishes or fails, even with the page closed."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.themeDescription"
+msgstr "A fixed theme, or follow the system setting."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
 msgid "update.title"
 msgstr "A new version is available"
@@ -821,6 +826,11 @@ msgstr "Archive this chat?"
 #: src/i18n/messages/chat.ts
 msgid "session.archivedBadge"
 msgstr "Archived"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.keys.menuMove"
+msgstr "Arrow keys / Home / End"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -1463,6 +1473,11 @@ msgid "chat.formChooseOption"
 msgstr "Choose an option"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.list.menuChoose"
+msgstr "Choose the highlighted item"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/notifications.ts
 msgid "notifications.description"
 msgstr "Choose which finished events reach this device."
@@ -1598,11 +1613,6 @@ msgid "chat.compactionStarted"
 msgstr "Compaction started"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
-msgid "settings.group.companion"
-msgstr "Companion"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
 msgid "companion.name"
 msgstr "Companion"
@@ -1610,6 +1620,11 @@ msgstr "Companion"
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
 msgid "companion.onboarding.name.placeholder"
+msgstr "Companion"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.group.companion"
 msgstr "Companion"
 
 #. js-lingui-explicit-id
@@ -1691,6 +1706,11 @@ msgstr "Completed"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.unverified"
 msgstr "Completed here only means the run finished. No result is attached to this row — open the conversation to check what was delivered."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.group.composer"
+msgstr "Composer"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -2109,6 +2129,11 @@ msgstr "Cron: {text}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.keys.shortcutsHelp"
+msgstr "Ctrl/Cmd + /"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
 msgid "shortcuts.keys.palette"
 msgstr "Ctrl/Cmd + K"
 
@@ -2121,6 +2146,11 @@ msgstr "Current"
 #: src/i18n/messages/artifacts.ts
 msgid "document.currentVersion"
 msgstr "Current version"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.currentValue"
+msgstr "Current: {value}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -2833,6 +2863,16 @@ msgid "language.en"
 msgstr "English"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.keys.menuChoose"
+msgstr "Enter"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.keys.send"
+msgstr "Enter"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.errorDuration"
 msgstr "Enter a duration such as 30 minutes."
@@ -3208,6 +3248,11 @@ msgid "settings.motionFull"
 msgstr "Full motion"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewMotionFull"
+msgstr "Full: the sample pulses."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
 msgid "companion.onboarding.start"
 msgstr "Get started"
@@ -3293,6 +3338,11 @@ msgid "apps.add.authHeaderName"
 msgstr "Header name"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewBubble"
+msgstr "Hello"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
 msgid "companion.create.agentDefault"
 msgstr "Host default"
@@ -3316,6 +3366,16 @@ msgstr "Host not reachable"
 #: src/i18n/messages/settings.ts
 msgid "settings.hostReachable"
 msgstr "Host reachable"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewReply"
+msgstr "How can I help?"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.motionDescription"
+msgstr "How transitions and animations run."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -3443,6 +3503,11 @@ msgid "usage.input"
 msgstr "Input tokens"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.list.newline"
+msgstr "Insert a new line"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
 msgid "install.install"
 msgstr "Install"
@@ -3521,6 +3586,11 @@ msgstr "Kind"
 #: src/i18n/messages/memory.ts
 msgid "memory.filter.kindLabel"
 msgstr "Kind"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.languageDescription"
+msgstr "Language of the interface in this browser."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -3923,6 +3993,16 @@ msgid "settings.motionLabel"
 msgstr "Motion"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewMotion"
+msgstr "Motion"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.list.menuMove"
+msgstr "Move through menus and lists"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.add.name"
 msgstr "Name"
@@ -3951,6 +4031,11 @@ msgstr "Name (optional)"
 #: src/i18n/messages/companion.ts
 msgid "companion.onboarding.name.title"
 msgstr "Name your Companion"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.group.navigation"
+msgstr "Navigation"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
@@ -4508,6 +4593,11 @@ msgid "menu.trigger"
 msgstr "Open menu"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.list.shortcutsHelp"
+msgstr "Open or close this shortcut reference"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.openParent"
 msgstr "Open parent chat: {title}"
@@ -4616,6 +4706,11 @@ msgstr "Output tokens"
 #: src/i18n/messages/memory.ts
 msgid "memory.prune.reason.overBudget"
 msgstr "Over budget"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.group.overlays"
+msgstr "Overlays"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -4908,6 +5003,11 @@ msgid "document.preview"
 msgstr "Preview"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewLabel"
+msgstr "Preview"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.prune.note"
 msgstr "Preview never deletes facts. Applying a prune asks for confirmation, removes the listed candidates and cannot be undone here."
@@ -5131,6 +5231,11 @@ msgstr "Reduced motion is off: transitions run at full length."
 #: src/i18n/messages/settings.ts
 msgid "settings.motionReducedOn"
 msgstr "Reduced motion is on: transitions are shortened across the app."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewMotionReduced"
+msgstr "Reduced: the sample stays still."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -5553,6 +5658,11 @@ msgid "apps.autoHint"
 msgstr "Runs automatically when relevant"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewTitle"
+msgstr "Sample card"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "document.save"
 msgstr "Save"
@@ -5788,6 +5898,11 @@ msgid "tasks.activity.redirectSend"
 msgstr "Send follow-up to {title}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.list.send"
+msgstr "Send the message"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.email.policy"
 msgstr "Sender policy"
@@ -5951,6 +6066,11 @@ msgstr "Shared until {date}."
 #: src/i18n/messages/tasks.ts
 msgid "tasks.kind.shell"
 msgstr "Shell"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.keys.newline"
+msgstr "Shift + Enter"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shortcuts.ts
@@ -6486,6 +6606,11 @@ msgstr "Text"
 #: src/i18n/messages/memory.ts
 msgid "memory.col.text"
 msgstr "Text"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewBody"
+msgstr "Text, surfaces and the accent in the chosen theme."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -7265,6 +7390,11 @@ msgstr "The worktree has uncommitted changes. Force removal discards them."
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "theme.label"
+msgstr "Theme"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewTheme"
 msgstr "Theme"
 
 #. js-lingui-explicit-id

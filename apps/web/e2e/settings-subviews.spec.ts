@@ -69,7 +69,7 @@ test("the reduced-motion toggle collapses computed transition durations", async 
   await expect(page.locator("html")).toHaveAttribute("data-motion", "full")
   expect(parseFloat(await probeDuration())).toBeGreaterThanOrEqual(0.1)
 
-  await page.getByTestId("motion-setting").selectOption("reduce")
+  await page.getByTestId("motion-setting-reduce").check()
   await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced")
   expect(parseFloat(await probeDuration())).toBeLessThan(0.01)
   await expect
@@ -78,7 +78,7 @@ test("the reduced-motion toggle collapses computed transition durations", async 
     )
     .toBe("reduce")
 
-  await page.getByTestId("motion-setting").selectOption("no-preference")
+  await page.getByTestId("motion-setting-no-preference").check()
   await expect(page.locator("html")).toHaveAttribute("data-motion", "full")
   expect(parseFloat(await probeDuration())).toBeGreaterThanOrEqual(0.1)
 
@@ -155,7 +155,7 @@ test.describe("with OS reduced motion preferred", () => {
     expect(parseFloat(await probeDuration())).toBeLessThan(0.01)
 
     // Explicit Full must override the OS media query, not just set the flag.
-    await page.getByTestId("motion-setting").selectOption("no-preference")
+    await page.getByTestId("motion-setting-no-preference").check()
     await expect(page.locator("html")).toHaveAttribute("data-motion", "full")
     expect(parseFloat(await probeDuration())).toBeGreaterThanOrEqual(0.1)
 

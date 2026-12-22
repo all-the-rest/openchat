@@ -243,6 +243,11 @@ msgid "notifications.turnsDescription"
 msgstr "Ein Chat-Turn endet oder schlägt fehl, auch bei geschlossener Seite."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.themeDescription"
+msgstr "Festes Design oder dem System folgen."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
 msgid "update.title"
 msgstr "Eine neue Version ist verfügbar"
@@ -821,6 +826,11 @@ msgstr "Diesen Chat archivieren?"
 #: src/i18n/messages/chat.ts
 msgid "session.archivedBadge"
 msgstr "Archiviert"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.keys.menuMove"
+msgstr "Pfeiltasten / Pos1 / Ende"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -1463,6 +1473,11 @@ msgid "chat.formChooseOption"
 msgstr "Option wählen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.list.menuChoose"
+msgstr "Markierten Eintrag auswählen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/notifications.ts
 msgid "notifications.description"
 msgstr "Wähle, welche abgeschlossenen Ereignisse dieses Gerät erreichen."
@@ -1598,11 +1613,6 @@ msgid "chat.compactionStarted"
 msgstr "Komprimierung gestartet"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
-msgid "settings.group.companion"
-msgstr "Companion"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
 msgid "companion.name"
 msgstr "Begleiter"
@@ -1611,6 +1621,11 @@ msgstr "Begleiter"
 #: src/i18n/messages/companion.ts
 msgid "companion.onboarding.name.placeholder"
 msgstr "Begleiter"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.group.companion"
+msgstr "Companion"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
@@ -1691,6 +1706,11 @@ msgstr "Abgeschlossen"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.unverified"
 msgstr "Abgeschlossen bedeutet hier nur, dass der Lauf beendet wurde. An dieser Zeile hängt kein Ergebnis — öffne die Unterhaltung, um die Lieferung zu prüfen."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.group.composer"
+msgstr "Eingabe"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -2109,6 +2129,11 @@ msgstr "Cron: {text}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.keys.shortcutsHelp"
+msgstr "Strg/Cmd + /"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
 msgid "shortcuts.keys.palette"
 msgstr "Strg/Cmd + K"
 
@@ -2121,6 +2146,11 @@ msgstr "Aktuell"
 #: src/i18n/messages/artifacts.ts
 msgid "document.currentVersion"
 msgstr "Aktuelle Version"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.currentValue"
+msgstr "Aktuell: {value}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -2833,6 +2863,16 @@ msgid "language.en"
 msgstr "English"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.keys.menuChoose"
+msgstr "Eingabe"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.keys.send"
+msgstr "Eingabe"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.errorDuration"
 msgstr "Gib eine Dauer wie 30 Minuten ein."
@@ -3208,6 +3248,11 @@ msgid "settings.motionFull"
 msgstr "Volle Bewegung"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewMotionFull"
+msgstr "Voll: das Beispiel pulsiert."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
 msgid "companion.onboarding.start"
 msgstr "Loslegen"
@@ -3293,6 +3338,11 @@ msgid "apps.add.authHeaderName"
 msgstr "Header-Name"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewBubble"
+msgstr "Hallo"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
 msgid "companion.create.agentDefault"
 msgstr "Host-Standard"
@@ -3316,6 +3366,16 @@ msgstr "Host nicht erreichbar"
 #: src/i18n/messages/settings.ts
 msgid "settings.hostReachable"
 msgstr "Host erreichbar"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewReply"
+msgstr "Wie kann ich helfen?"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.motionDescription"
+msgstr "Wie Übergänge und Animationen laufen."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -3443,6 +3503,11 @@ msgid "usage.input"
 msgstr "Eingabe-Token"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.list.newline"
+msgstr "Neue Zeile einfügen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
 msgid "install.install"
 msgstr "Installieren"
@@ -3521,6 +3586,11 @@ msgstr "Art"
 #: src/i18n/messages/memory.ts
 msgid "memory.filter.kindLabel"
 msgstr "Art"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.languageDescription"
+msgstr "Sprache der Oberfläche in diesem Browser."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -3923,6 +3993,16 @@ msgid "settings.motionLabel"
 msgstr "Bewegung"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewMotion"
+msgstr "Bewegung"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.list.menuMove"
+msgstr "Durch Menüs und Listen bewegen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.add.name"
 msgstr "Name"
@@ -3951,6 +4031,11 @@ msgstr "Name (optional)"
 #: src/i18n/messages/companion.ts
 msgid "companion.onboarding.name.title"
 msgstr "Benenne deinen Begleiter"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.group.navigation"
+msgstr "Navigation"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
@@ -4508,6 +4593,11 @@ msgid "menu.trigger"
 msgstr "Menü öffnen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.list.shortcutsHelp"
+msgstr "Diese Tastenkürzel-Übersicht öffnen oder schließen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.openParent"
 msgstr "Übergeordnete Unterhaltung öffnen: {title}"
@@ -4616,6 +4706,11 @@ msgstr "Ausgabe-Token"
 #: src/i18n/messages/memory.ts
 msgid "memory.prune.reason.overBudget"
 msgstr "Über Budget"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.group.overlays"
+msgstr "Overlays"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -4908,6 +5003,11 @@ msgid "document.preview"
 msgstr "Vorschau"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewLabel"
+msgstr "Vorschau"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.prune.note"
 msgstr "Die Vorschau löscht niemals Fakten. Das Anwenden eines Aufräumvorgangs verlangt eine Bestätigung, entfernt die aufgeführten Kandidaten und kann hier nicht rückgängig gemacht werden."
@@ -5131,6 +5231,11 @@ msgstr "Reduzierte Bewegung ist aus: Übergänge laufen in voller Länge."
 #: src/i18n/messages/settings.ts
 msgid "settings.motionReducedOn"
 msgstr "Reduzierte Bewegung ist an: Übergänge sind in der ganzen App verkürzt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewMotionReduced"
+msgstr "Reduziert: das Beispiel steht still."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -5553,6 +5658,11 @@ msgid "apps.autoHint"
 msgstr "Läuft automatisch, wenn relevant"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewTitle"
+msgstr "Beispielkarte"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "document.save"
 msgstr "Speichern"
@@ -5788,6 +5898,11 @@ msgid "tasks.activity.redirectSend"
 msgstr "Folgeanweisung an {title} senden"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.list.send"
+msgstr "Nachricht senden"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.email.policy"
 msgstr "Absenderrichtlinie"
@@ -5951,6 +6066,11 @@ msgstr "Geteilt bis {date}."
 #: src/i18n/messages/tasks.ts
 msgid "tasks.kind.shell"
 msgstr "Shell"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.keys.newline"
+msgstr "Umschalt + Eingabe"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shortcuts.ts
@@ -6486,6 +6606,11 @@ msgstr "Text"
 #: src/i18n/messages/memory.ts
 msgid "memory.col.text"
 msgstr "Text"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewBody"
+msgstr "Text, Flächen und Akzent im gewählten Design."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -7265,6 +7390,11 @@ msgstr "Der Worktree hat unbestätigte Änderungen. Erzwingen verwirft sie."
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "theme.label"
+msgstr "Design"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewTheme"
 msgstr "Design"
 
 #. js-lingui-explicit-id
