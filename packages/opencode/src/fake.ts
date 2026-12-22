@@ -38,6 +38,7 @@ import { FakeEvents } from "./fake-events"
 import { FakeForms } from "./fake-forms"
 import { FakeSessionLifecycle } from "./fake-session-lifecycle"
 import { FakeSessionStore } from "./fake-sessions"
+import { createFakeBrowser, FakeBrowserSurface } from "./fake-browser"
 import { forkSessionState } from "./fake-fork"
 import { FakeRunner } from "./fake-runs"
 import { FakePermissions } from "./fake-permissions"
@@ -76,6 +77,7 @@ export class FakeBackend extends FakeSessionLifecycle implements ChatBackend {
   /** Sessions whose scripted `fallback:` failure has already fired once. */
   private readonly fallbackFired = new Set<string>()
   protected readonly parts: PartWriter
+  readonly browser: FakeBrowserSurface
 
   constructor(options: FakeBackendOptions = {}) {
     super({
@@ -97,6 +99,7 @@ export class FakeBackend extends FakeSessionLifecycle implements ChatBackend {
     })
     this.onAppAction = options.onAppAction
     this.events = new FakeEvents(this.clock)
+    this.browser = createFakeBrowser(this.events, this.clock)
     this.compaction = new FakeCompaction({
       emit: (type, sid, data, durable) => this.events.emit(type, sid, data, durable),
       isStreaming: (sid) => this.runner.isStreaming(sid),

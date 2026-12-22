@@ -8,14 +8,22 @@
  * behind it.
  */
 import type { Hono } from "hono"
-import { loginRequestSchema } from "@openchat/contracts"
+import { changePasswordRequestSchema, loginRequestSchema } from "@openchat/contracts"
 import type { LoginResponse, LogoutResponse } from "@openchat/contracts"
+import { hashAccountPassword } from "./account-bootstrap"
+import { registerAccountAdminRoutes } from "./account-admin-routes"
+import {
+  createAccountProvisioner,
+  PROVISION_ERROR_CODE,
+  PROVISION_ERROR_MESSAGE,
+} from "./account-provision"
+import type { ProvisionAccount } from "./account-provision"
+import { createAdminMutationQueue } from "./admin-mutation-queue"
 import { clearSessionCookie, constantTimeEqual, sessionCookie } from "./auth"
 import type { AuthSettings, CredentialVerifier } from "./auth"
 import { readTrustedDisplayName } from "./header-auth"
 import type { AccountStore } from "./account-store"
 import { registerInviteRoutes } from "./invite-routes"
-import type { ProvisionAccount } from "./invite-routes"
 import { normalizeEmail } from "./account-email"
 import type { AppEnv } from "./app"
 import type { EnvConfig } from "./env"
@@ -27,14 +35,11 @@ import {
   payloadTooLarge,
   readJson,
 } from "./http"
-import { clientAddress, requireAdmin, requireSuperAdmin } from "./middleware"
-import { SHARED_IDENTITY_MESSAGE, sharesOneHansIdentity } from "./principal-isolation"
+import { clientAddress } from "./middleware"
 import type { FixedWindowThrottle, VerificationGate } from "./throttle"
 
 /** Fixed `Retry-After` for a login rejected by the concurrency gate. */
 export const LOGIN_BUSY_RETRY_AFTER_SECONDS = 1
-const PROVISION_ERROR_MESSAGE = "Account setup is temporarily unavailable. Please try again later."
-const PROVISION_ERROR_CODE = "provisioning_unavailable"
 
 export interface AuthRouteDeps {
   config: EnvConfig
@@ -67,55 +72,18 @@ export interface AuthRouteDeps {
   revokePrincipal?: (principal: string) => void
 }
 
-export type { ProvisionAccount } from "./invite-routes"
-
-/**
- * Serializes the admin mutations below. Their last-super-admin guard is a
- * read, the downstream provision is an `await` and the commit follows: two
- * interleaved requests would both pass the guard and could leave the
- * deployment with zero enabled super-admins. The BFF is one process, so an
- * in-process promise queue is enough. A failed run never blocks the next.
- */
-function createMutationQueue(): <T>(run: () => Promise<T>) => Promise<T> {
-  let tail: Promise<unknown> = Promise.resolve()
-  return <T>(run: () => Promise<T>): Promise<T> => {
-    const result = tail.then(run, run)
-    tail = result.catch(() => undefined)
-    return result
-  }
-}
+export type { ProvisionAccount } from "./account-provision"
 
 export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void {
   const { config, settings, accounts, loginThrottle, accountThrottle, verificationGate } = deps
-  // One queue per app: role and disable changes check + commit atomically.
-  const serializeAdminMutation = createMutationQueue()
+  // One queue per app: role, disable and delete changes check + commit
+  // atomically, and the login re-read below shares it.
+  const serializeAdminMutation = createAdminMutationQueue()
   const verify: CredentialVerifier =
     deps.verify ??
     ((email, password) =>
       accounts ? accounts.verifyPassword(email, password) : Promise.resolve(null))
-  const provision = async (account: import("./auth").SessionAccount): Promise<boolean> => {
-    if (!deps.provisionAccount || !accounts) return true
-    const actorId = accounts
-      .users()
-      .find((user) => user.role === "super-admin" && !user.disabledAt)?.id
-    if (!actorId) return false
-    try {
-      await deps.provisionAccount(account, actorId)
-      return true
-    } catch {
-      console.warn("[openchat] downstream account provisioning failed")
-      return false
-    }
-  }
-  /**
-   * Post-commit mirror trigger. It runs after the store write, never between
-   * the downstream provision and the commit, so the sweep reads the committed
-   * state; the runner serializes its own runs and never throws at the caller.
-   */
-  const noteAccountChange = (): void => {
-    const run = deps.reconcileAccounts
-    if (run) void run().catch(() => undefined)
-  }
+  const provision = createAccountProvisioner(deps)
 
   app.post("/api/auth/login", async (c) => {
     // Header mode has no password: the gate is the only login. The route stays
@@ -241,142 +209,71 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
   })
 
   /**
-   * Role assignment (#94, slice C): super-admin only. The role is read from
-   * the store on every request, so a demotion applies from that account's
-   * next request without an epoch bump - but the last super-admin can never
-   * be demoted, or the deployment would lose its only role authority.
+   * Self-service password change (#94, slice 2). The current password is
+   * required: a stolen cookie alone must not let someone lock the owner out.
+   * The store replaces the digest and bumps the session epoch in one write, so
+   * every other cookie of this account dies; this browser gets a fresh cookie
+   * for the new epoch so the person who changed it stays signed in.
    */
-  app.patch("/api/accounts/:id/role", async (c) => {
-    const denied = requireSuperAdmin(c)
-    if (denied) return denied
-    if (!accounts) return jsonError(c, 404, "not_found", "No account store in this mode")
+  app.post("/api/auth/password", async (c) => {
+    // Header mode has no password form, and Basic mode has no account store.
+    if (settings.mode !== "session" || !accounts) {
+      return jsonError(c, 404, "not_found", "Password change is not available in this mode")
+    }
+    const account = c.get("account")
+    if (!account) return jsonError(c, 401, "unauthorized", "Authentication required")
     const body = await readJson(c)
     if (body === BODY_TOO_LARGE) return payloadTooLarge(c)
     if (body === INVALID_JSON) return jsonError(c, 400, "invalid_request", "Invalid JSON body")
-    const role = (body as { role?: unknown }).role
-    if (role !== "super-admin" && role !== "admin" && role !== "user") {
-      return jsonError(c, 400, "invalid_request", "role must be super-admin, admin or user")
+    const parsed = changePasswordRequestSchema.safeParse(body)
+    if (!parsed.success) {
+      return jsonError(c, 400, "invalid_request", invalidMessage(parsed.error))
     }
-    // The guard, the awaited provision and the commit are one critical
-    // section; see `createMutationQueue`. The actor is re-read inside it: the
-    // role seen by the outer gate may have been demoted while this request
-    // waited in the queue (#187).
-    const actor = c.get("account")
-    return serializeAdminMutation(async () => {
-      const currentActor = actor ? accounts.findById(actor.id) : undefined
-      if (accounts && (!currentActor || currentActor.disabledAt || currentActor.role !== "super-admin")) {
-        return jsonError(c, 403, "forbidden", "Super-admin role required")
-      }
-      const target = accounts.findById(c.req.param("id"))
-      if (!target) return jsonError(c, 404, "not_found", "Account not found")
-      if (
-        target.role === "super-admin" &&
-        role !== "super-admin" &&
-        accounts.users().filter((user) => user.role === "super-admin" && !user.disabledAt).length <= 1
-      ) {
-        return jsonError(c, 409, "conflict", "The last super-admin cannot be demoted")
-      }
-      const { passwordHash: _passwordHash, ...safeTarget } = target
-      if (!(await provision({ ...safeTarget, role }))) {
-        return jsonError(c, 503, PROVISION_ERROR_CODE, PROVISION_ERROR_MESSAGE)
-      }
-      const updated = accounts.setRole(target.id, role)
-      noteAccountChange()
-      return c.json({ id: updated?.id, role: updated?.role })
-    })
-  })
 
-  /**
-   * Account overview for the administration surface (#94, slice C). Admins and
-   * super-admins may read it; the password digest and the session epoch are
-   * never part of the answer.
-   */
-  app.get("/api/accounts", (c) => {
-    const denied = requireAdmin(c)
-    if (denied) return denied
-    if (!accounts) return jsonError(c, 404, "not_found", "No account store in this mode")
-    return c.json({
-      accounts: accounts.users().map(({ id, email, role, disabledAt, createdAt }) => ({
-        id, email, role, disabledAt: disabledAt ?? null, createdAt,
-      })),
-    })
-  })
-
-  /**
-   * Enables or disables one account (#94, slice C). A disabled account's
-   * cookies are rejected on the next request (the middleware checks
-   * `disabledAt`, and the disable also bumps the epoch).
-   *
-   * Who may act on whom: an admin only on regular users, a super-admin on
-   * everyone else. Nobody changes their own account, and the last enabled
-   * super-admin can never be disabled - the deployment would lose its only
-   * role authority.
-   */
-  app.patch("/api/accounts/:id/disabled", async (c) => {
-    const denied = requireAdmin(c)
-    if (denied) return denied
-    if (!accounts) return jsonError(c, 404, "not_found", "No account store in this mode")
-    const actor = c.get("account")
-    const body = await readJson(c)
-    if (body === BODY_TOO_LARGE) return payloadTooLarge(c)
-    if (body === INVALID_JSON) return jsonError(c, 400, "invalid_request", "Invalid JSON body")
-    const disabled = (body as { disabled?: unknown }).disabled
-    if (typeof disabled !== "boolean") {
-      return jsonError(c, 400, "invalid_request", "disabled must be a boolean")
+    // Same two buckets as login: a stolen cookie must not become an
+    // unthrottled password oracle, and one address cannot spray accounts.
+    const address = clientAddress(c, config.TRUST_PROXY)
+    const addressThrottle = loginThrottle.check(address)
+    if (addressThrottle.limited) {
+      c.header("Retry-After", String(addressThrottle.retryAfterSeconds))
+      return jsonError(c, 429, "too_many_requests", "Too many failed attempts")
     }
-    // Same critical section as the role route: check, await, commit. Actor
-    // and target are both re-read here, so a queued action cannot run after
-    // its actor was demoted or disabled (#187).
-    return serializeAdminMutation(async () => {
-      const currentActor = actor ? accounts.findById(actor.id) : undefined
-      // Re-check the role too: a queued action must not run on the strength of
-      // the outer gate after its actor was demoted to `user`.
-      if (
-        accounts &&
-        (!currentActor ||
-          currentActor.disabledAt ||
-          (currentActor.role !== "admin" && currentActor.role !== "super-admin"))
-      ) {
-        return jsonError(c, 403, "forbidden", "Administrator role required")
+    const accountKey = account.email
+    const accountThrottleStatus = accountThrottle.check(accountKey)
+    if (accountThrottleStatus.limited) {
+      c.header("Retry-After", String(accountThrottleStatus.retryAfterSeconds))
+      return jsonError(c, 429, "too_many_requests", "Too many failed attempts")
+    }
+
+    // Count the attempt before the bcrypt work, like login: a parallel burst
+    // must not all reach the compare while the budget still reads empty.
+    loginThrottle.record(address)
+    accountThrottle.record(accountKey)
+    if (!verificationGate.tryAcquire()) {
+      c.header("Retry-After", String(LOGIN_BUSY_RETRY_AFTER_SECONDS))
+      return jsonError(c, 429, "server_busy", "Too many concurrent login attempts")
+    }
+
+    let updated
+    try {
+      const verified = await verify(account.email, parsed.data.currentPassword)
+      if (!verified || verified.id !== account.id) {
+        return jsonError(c, 401, "invalid_credentials", "Invalid user or password")
       }
-      const target = accounts.findById(c.req.param("id"))
-      if (!target) return jsonError(c, 404, "not_found", "Account not found")
-      if (target.id === currentActor?.id) {
-        return jsonError(c, 409, "conflict", "You cannot change your own account")
-      }
-      if (currentActor?.role === "admin" && target.role !== "user") {
-        return jsonError(c, 403, "forbidden", "Only a super-admin may administer this account")
-      }
-      if (
-        disabled &&
-        target.role === "super-admin" &&
-        accounts.users().filter((user) => user.role === "super-admin" && !user.disabledAt).length <= 1
-      ) {
-        return jsonError(c, 409, "conflict", "The last enabled super-admin cannot be disabled")
-      }
-      // Re-enabling a second account without SSO would share one Hans identity.
-      if (
-        !disabled &&
-        target.disabledAt !== undefined &&
-        sharesOneHansIdentity({
-          backendMode: config.BACKEND_MODE,
-          mode: settings.mode,
-          ssoHeader: config.HANS_SSO_HEADER,
-          enabledAccounts: accounts.users().filter((user) => !user.disabledAt).length + 1,
-        })
-      ) {
-        return jsonError(c, 409, "conflict", SHARED_IDENTITY_MESSAGE)
-      }
-      const { passwordHash: _passwordHash, ...safeTarget } = target
-      if (!(await provision({ ...safeTarget, disabledAt: disabled ? new Date().toISOString() : undefined }))) {
-        return jsonError(c, 503, PROVISION_ERROR_CODE, PROVISION_ERROR_MESSAGE)
-      }
-      const updated = disabled ? accounts.disable(target.id) : accounts.enable(target.id)
-      if (disabled) deps.revokePrincipal?.(target.id)
-      noteAccountChange()
-      return c.json({ id: updated?.id, role: updated?.role, disabled: Boolean(updated?.disabledAt) })
-    })
+      updated = accounts.changePassword(
+        account.id,
+        await hashAccountPassword(parsed.data.newPassword),
+      )
+    } finally {
+      verificationGate.release()
+    }
+    if (!updated) return jsonError(c, 401, "unauthorized", "Authentication required")
+    loginThrottle.reset(address)
+    accountThrottle.reset(accountKey)
+    c.header("Set-Cookie", sessionCookie(settings, updated))
+    return c.body(null, 204)
   })
 
   registerInviteRoutes(app, deps)
+  registerAccountAdminRoutes(app, deps, serializeAdminMutation)
 }

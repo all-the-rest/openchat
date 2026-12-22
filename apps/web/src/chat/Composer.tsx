@@ -10,15 +10,12 @@ import {
 } from "react"
 import type { DictationInfo } from "@openchat/contracts"
 import { useT } from "../i18n/provider"
-import { SendIcon, StopIcon } from "../components/icons"
-import { ComposerAddMenu } from "./AddMenu"
+import { ComposerActions } from "./ComposerActions"
+import { ComposerOptions } from "./ComposerOptions"
 import { AttachmentChipList } from "./AttachmentChips"
 import { useAttachments } from "./useAttachments"
 import { useComposerSubmit } from "./useComposerSubmit"
-import { HOST_BANNER_ID } from "../components/HostStatusBanner"
-import { OFFLINE_BANNER_ID } from "../components/OfflineBanner"
 import { useSurfaceOrNull } from "../surface/SurfaceProvider"
-import { DictationButton } from "../dictation/DictationButton"
 import { DictationFeedback } from "../dictation/DictationFeedback"
 import { RecordingPill } from "../dictation/RecordingPill"
 import { useDictation } from "../dictation/useDictation"
@@ -274,6 +271,9 @@ export function Composer({
   }
 
   const recording = dictation.status === "recording" || dictation.status === "requesting"
+  // During a run Stop is the one primary action; queueing a turn stays a
+  // secondary affordance and only shows when there is something to queue.
+  const canSubmit = value.trim().length > 0 || canSendEmpty
 
   return (
     <div
@@ -307,75 +307,39 @@ export function Composer({
           </button>
         </div>
       ) : null}
-      <div className="flex flex-col gap-2 rounded-composer border border-strong bg-surface ps-4 pe-2 py-2 focus-within:border-focus-ring sm:flex-row sm:items-end">
-        <textarea
-          ref={textareaRef}
-          data-testid="composer"
-          value={value}
-          onChange={handleChange}
-          onKeyDown={handleKeyDown}
-          onPaste={handlePaste}
-          rows={1}
-          autoFocus={autoFocus}
-          disabled={disabled || offline}
-          aria-label={t("composer.label")}
-          placeholder={t("composer.placeholder")}
-          className="max-h-48 min-h-9 w-full min-w-0 resize-none bg-transparent py-1.5 text-base leading-6 text-base-content outline-none placeholder:text-muted sm:w-auto sm:flex-1"
-        />
-        <div
-          data-testid="composer-actions"
-          className={`flex w-full items-center justify-end gap-1 sm:w-auto ${
-            // Phones need full 44px targets; the child selector also covers the
-            // attachment and dictation buttons that own their own classes.
-            coarsePointer ? "min-h-11 [&>button]:min-h-11 [&>button]:min-w-11" : ""
-          }`}
-        >
-          {sessionID ? <ComposerAddMenu onPick={addFiles} coarse={coarsePointer} /> : null}
-          {dictation.enabled ? <DictationButton dictation={dictation} /> : null}
-          {running ? (
-            <button
-              type="button"
-              data-testid="stop"
-              onClick={onStop}
-              aria-label={t("composer.stop")}
-              title={t("composer.stop")}
-              className={`btn btn-ghost btn-circle ${coarsePointer ? "min-h-11 min-w-11" : ""}`}
-            >
-              <StopIcon className="size-5" />
-            </button>
-          ) : null}
-          <button
-            ref={sendButtonRef}
-            type="button"
-            data-testid="send"
-            onClick={() => void submit()}
-            disabled={
-              disabled || offline || hostUnreachable || uploading || sending ||
-              (value.trim().length === 0 && !canSendEmpty)
-            }
-            aria-describedby={
-              offline
-                ? `${OFFLINE_BANNER_ID} offline-composer-hint`
-                : hostUnreachable
-                  ? HOST_BANNER_ID
-                  : undefined
-            }
-            aria-label={t("composer.send")}
-            title={
-              offline
-                ? t("offline.title")
-                : hostUnreachable
-                  ? t("host.unreachable")
-                  : t("composer.send")
-            }
-            className={`btn btn-primary btn-circle ${coarsePointer ? "min-h-11 min-w-11" : ""}`}
-          >
-            {sending ? (
-              <span className="loading loading-spinner loading-sm" aria-hidden="true" />
-            ) : (
-              <SendIcon className="size-5" />
-            )}
-          </button>
+      <div className="rounded-composer border border-strong bg-surface ps-4 pe-2 py-2 focus-within:border-focus-ring">
+        <ComposerOptions />
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <textarea
+            ref={textareaRef}
+            data-testid="composer"
+            value={value}
+            onChange={handleChange}
+            onKeyDown={handleKeyDown}
+            onPaste={handlePaste}
+            rows={1}
+            autoFocus={autoFocus}
+            disabled={disabled || offline}
+            aria-label={t("composer.label")}
+            placeholder={t("composer.placeholder")}
+            className="max-h-48 min-h-9 w-full min-w-0 resize-none bg-transparent py-1.5 text-base leading-6 text-base-content outline-none placeholder:text-muted sm:w-auto sm:flex-1"
+          />
+          <ComposerActions
+            sessionID={sessionID}
+            addFiles={addFiles}
+            coarsePointer={coarsePointer}
+            dictation={dictation}
+            running={running}
+            canSubmit={canSubmit}
+            sendButtonRef={sendButtonRef}
+            submit={submit}
+            disabled={disabled}
+            offline={offline}
+            hostUnreachable={hostUnreachable}
+            uploading={uploading}
+            sending={sending}
+            onStop={onStop}
+          />
         </div>
       </div>
       {offline ? (

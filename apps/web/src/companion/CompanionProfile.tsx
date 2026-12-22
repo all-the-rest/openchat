@@ -148,7 +148,10 @@ export function CompanionProfile({
       }`}
       onKeyDown={(event) => {
         if (event.key === "Escape") {
-          close()
+          // One layer at a time (#213): the delete confirmation returns to the
+          // profile menu, a second Escape closes the popover.
+          if (view === "confirm") setView("menu")
+          else close()
           return
         }
         // Arrow keys walk the popover's controls; the pet dialog is portaled,

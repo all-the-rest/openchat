@@ -55,6 +55,7 @@ folder (plus architecture and features).
 | [`architecture/06-code-surface.md`](architecture/06-code-surface.md) | Historical: Code host, ticket flow, CSP (removed 2026-12-21) |
 | [`architecture/07-artifact-runtime.md`](architecture/07-artifact-runtime.md) | Interactive apps: tool, build, shell |
 | [`architecture/09-google.md`](architecture/09-google.md) | Google service: OAuth, token store, trust boundaries, deployment |
+| [`architecture/10-browser-proxy.md`](architecture/10-browser-proxy.md) | Owner browser proxy: trust boundary, live stream, web pane |
 
 ## Other
 

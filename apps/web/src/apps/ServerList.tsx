@@ -91,7 +91,7 @@ function ServerRow({
               action === "connect" ? "apps.connectServer" : "apps.disconnectServer",
               { server: name },
             )}
-            className="btn btn-sm"
+            className="btn btn-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           >
             {t(action === "connect" ? "apps.connect" : "apps.disconnect")}
           </button>
@@ -104,7 +104,7 @@ function ServerRow({
             data-apps-server={server.name}
             onClick={() => onAction(server, "test")}
             aria-label={t("apps.testServer", { server: name })}
-            className="btn btn-sm"
+            className="btn btn-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           >
             {t("apps.test")}
           </button>
@@ -117,7 +117,7 @@ function ServerRow({
             data-apps-server={server.name}
             onClick={() => onAction(server, "reconnect")}
             aria-label={t("apps.reconnectServer", { server: name })}
-            className="btn btn-sm"
+            className="btn btn-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           >
             {t("apps.reconnect")}
           </button>
@@ -128,7 +128,7 @@ function ServerRow({
             disabled={busy}
             onClick={(event) => onRemove(server, event.currentTarget)}
             aria-label={t("apps.removeServer", { server: name })}
-            className="btn btn-sm"
+            className="btn btn-sm pointer-coarse:min-h-11 pointer-coarse:min-w-11"
           >
             {t("apps.remove")}
           </button>

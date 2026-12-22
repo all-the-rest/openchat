@@ -309,7 +309,7 @@ describe("Composer", () => {
     }
   })
 
-  it("shows stop while a run is active", () => {
+  it("makes stop the only primary trailing action during a run", () => {
     const onStop = vi.fn()
     render(
       <I18nProvider initialLocale="en">
@@ -317,6 +317,35 @@ describe("Composer", () => {
       </I18nProvider>,
     )
 
-    expect(screen.getByTestId("stop")).toBeInTheDocument()
+    const stop = screen.getByTestId("stop")
+    expect(stop).toBeEnabled()
+    expect(stop).toHaveClass("btn-primary")
+    expect(stop).toHaveAccessibleName("Stop response")
+    // An empty draft has nothing to queue, so no second (disabled) action sits
+    // beside the primary Stop.
+    expect(screen.queryByTestId("send")).not.toBeInTheDocument()
+  })
+
+  it("keeps queueing a turn as a secondary action during a run", async () => {
+    const user = userEvent.setup()
+    const onSend = vi.fn(async (_text: string): Promise<void> => undefined)
+    render(
+      <I18nProvider initialLocale="en">
+        <Composer onSend={onSend} onStop={vi.fn()} running />
+      </I18nProvider>,
+    )
+
+    const textarea = screen.getByTestId("composer")
+    await user.type(textarea, "Next question")
+
+    const send = screen.getByTestId("send")
+    expect(send).toHaveClass("btn-ghost")
+    expect(send).not.toHaveClass("btn-primary")
+    expect(screen.getByTestId("stop")).toHaveClass("btn-primary")
+
+    await user.click(send)
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith("Next question"))
+    expect((textarea as HTMLTextAreaElement).value).toBe("")
+    expect(screen.queryByTestId("send")).not.toBeInTheDocument()
   })
 })

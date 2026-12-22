@@ -5,11 +5,14 @@
 # The driver; only the helper scripts under deploy/remote/ and deploy/swap.sh
 # run on the target, from the synced release source tree. One run: sync, install
 # the boot unit and mount the size-capped ext4 images (2/4/1 GiB plus the Hans
-# data disk), bootstrap .env once, verify the Hans MCP seed with Hans stopped,
-# build eight images, render the release from THREE compose files
-# (`config --no-interpolate`, no secret in a file), validate and swap, and
-# install the Caddy fragment. In header mode the gate is installed BEFORE the
-# swap (a header BFF must never run behind an ungated edge, and a Caddy failure
+# data disk), bootstrap .env once, build eight images, prove Landlock with
+# `hans sandbox probe` in a throwaway candidate container (fail closed), verify
+# the Hans MCP seed with Hans stopped for that short window, render the release
+# from THREE compose files (`config --no-interpolate`, no secret in a file),
+# validate and swap, and install the Caddy fragment. An EXIT trap restarts the
+# previous Hans release if any step in the seed-to-swap window fails. In header
+# mode the gate is installed BEFORE the swap (a header BFF must never run
+# behind an ungated edge, and a Caddy failure
 # aborts the deploy before the BFF changes); in session/basic mode the gate is
 # removed after the swap. A failed deploy never takes the existing sites down.
 #
@@ -43,6 +46,9 @@ ACTION=deploy
 WITH_GUARDS=0
 DRY_RUN=0
 EXPECT_VERSION=""
+# Set while Hans is stopped for the config seed; the EXIT trap runs it on any
+# failure before the new release is running, then it is cleared.
+HANS_RESTORE_CMD=""
 ARTIFACTS_SIZE=2G
 WORKSPACE_SIZE=4G
 MEMORY_SIZE=1G
@@ -50,7 +56,7 @@ HANS_DATA_SIZE=2G
 RESERVE=10G
 
 REQUIRED_FILES=(
-  compose.yaml compose.hans.yaml deploy/swap.sh
+  compose.dev.yaml compose.hans.yaml deploy/swap.sh
   deploy/Dockerfile.documents deploy/Dockerfile.artifact-tool
   deploy/Dockerfile.memory-tool deploy/Dockerfile.documents-tool
   deploy/Dockerfile.stt
@@ -221,22 +227,14 @@ compose_remote() {
   shift
   quote_cmd env "OPENCHAT_TAG=$TAG" "COMPOSE_PROFILES=$(profiles)" docker compose \
     --project-name "$PROJECT" --env-file "$STACK_DIR/.env" \
-    --file "$SRC/compose.yaml" --file "$SRC/compose.hans.yaml" \
+    --file "$SRC/compose.dev.yaml" --file "$SRC/compose.hans.yaml" \
     --file "$SRC/deploy/remote/compose.yaml" "$sub" "$@"
 }
 
 remote_compose() {
   local command
   command=$(compose_remote "$@")
-  remote "cd $(shquote "$SRC") && $(throwaway_admin) $command"
-}
-
-# `HANS_ADMIN_PASSWORD` is interpolated with `:?` (first boot stays
-# fail-closed), but the owner clears the real value from .env after first boot
-# (doc 38). Every remote compose call therefore supplies a throwaway generated
-# on the host: the dry run prints the snippet, never a value.
-throwaway_admin() {
-  printf '%s' 'HANS_ADMIN_PASSWORD=$(openssl rand -hex 16)'
+  remote "cd $(shquote "$SRC") && $command"
 }
 
 remote_script() {
@@ -315,6 +313,43 @@ bootstrap_env() {
   fi
 }
 
+# Arms the EXIT trap with a restart of the release that ran before Hans was
+# stopped. The command pins that release's own tag and compose file (not
+# `current`, which a swap may move), so a failure in the seed, render, Caddy or
+# swap window never leaves Hans down. The trap is cleared after a successful
+# swap, when the new release is already running.
+arm_hans_restore() {
+  local running
+  # A dry run changes nothing, and its stack directory is the remote path:
+  # there is nothing to restore and no local `current` to read.
+  [ "$DRY_RUN" -eq 0 ] || return 0
+  running=$(readlink "$STACK_DIR/current" 2>/dev/null || true)
+  if [ -z "$running" ]; then
+    note "warning: no current release; Hans cannot be restarted automatically"
+    return 0
+  fi
+  case "$running" in
+    /*) ;;
+    *) running="$STACK_DIR/$running" ;;
+  esac
+  HANS_RESTORE_CMD="OPENCHAT_TAG=\$(cat $(shquote "$running/tag")) COMPOSE_PROFILES=hans docker compose \
+    --project-name $(shquote "$PROJECT") --env-file $(shquote "$STACK_DIR/.env") \
+    --file $(shquote "$running/compose.yaml") up -d --no-build --wait --wait-timeout 120 hans"
+}
+
+restore_hans_on_exit() {
+  local status=$? command
+  command=${HANS_RESTORE_CMD:-}
+  if [ -n "$command" ]; then
+    HANS_RESTORE_CMD=""
+    printf '%s: deploy failed after stopping Hans; restarting the previous release\n' "$PROG" >&2
+    if ! remote "$command"; then
+      printf 'WARNING: Hans could not be restarted; manual recovery required\n' >&2
+    fi
+  fi
+  exit "$status"
+}
+
 # The python seeder is the only config path on Hans (no opencode.json). It must
 # see the finished hans.json. Stop Hans first (the config is edited with Hans
 # stopped), check the current config, and only on drift run the idempotent seed
@@ -325,10 +360,11 @@ bootstrap_env() {
 # The BFF account store is passed too when its volume exists: enabling the
 # header trust without a Hans user per account would lock users out, so a
 # missing accounts.json with HANS_SSO_TRUSTED_PROXY set is a hard error.
+# Hans is started again by the swap on success, or by the EXIT trap on failure.
 seed_hans_config() {
   step "Hans MCP config migration and verification (hans stopped)"
   local envfile="$STACK_DIR/.env" config="$STACK_DIR/disks/hans-data/hans.json"
-  local stop_command seed_command restore_command seed_script
+  local stop_command seed_command seed_script
   stop_command=$(compose_remote stop hans)
   seed_script=$(shquote "$SRC/deploy/hans/seed-hans-mcp.py")
   seed_command="export ARTIFACT_MCP_TOKEN=\$(sed -n 's/^ARTIFACT_MCP_TOKEN=//p' $(shquote "$envfile")) \
@@ -351,16 +387,13 @@ else set --; fi; \
   python3 $seed_script --config $(shquote "$config") --check \"\$@\" || \
   { python3 $seed_script --config $(shquote "$config") \"\$@\" && \
     python3 $seed_script --config $(shquote "$config") --check \"\$@\"; }"
-  restore_command="OPENCHAT_TAG=\$(cat $(shquote "$STACK_DIR/current/tag")) COMPOSE_PROFILES=hans docker compose \
-    --project-name $(shquote "$PROJECT") --env-file $(shquote "$envfile") \
-    --file $(shquote "$STACK_DIR/current/compose.yaml") up -d --no-build --wait --wait-timeout 120 hans"
-  # `HANS_ADMIN_PASSWORD=…` must PREFIX each compose command: a standalone
-  # assignment is not exported, and compose interpolates the value with `:?`,
-  # so `stop hans` and the restore would fail on a cleared .env.
-  remote "set -eu; cd $(shquote "$SRC"); $(throwaway_admin) $stop_command; \
+  # No `HANS_ADMIN_PASSWORD` prefix: the compose interpolation is optional
+  # (`:-`, #222) and the Hans entrypoint only needs the value on first boot,
+  # when no /data/hans.json exists yet.
+  arm_hans_restore
+  remote "set -eu; cd $(shquote "$SRC"); $stop_command; \
     if ! { $seed_command; }; then \
-      echo 'Hans config verification failed; restarting the current release' >&2; \
-      $(throwaway_admin) $restore_command || echo 'WARNING: current Hans could not be restarted; manual recovery required' >&2; \
+      echo 'Hans config verification failed' >&2; \
       exit 1; \
     fi"
 }
@@ -371,6 +404,22 @@ build_images() {
   # deploy/hans/Dockerfile over the pinned base, like every openchat-* image.
   local services="bff artifact-host documents artifact-tool memory-tool documents-tool stt hans"
   remote_compose build $services
+}
+
+# Landlock is the only sandbox runtime production accepts, and whether the VPS
+# kernel really grants it is a host property no compose file can prove. Probe
+# in a throwaway container of the freshly built candidate image BEFORE the
+# swap: `hans sandbox probe` exits non-zero unless it actually ran a command
+# through the Landlock/seccomp helper ("ok": true). A failed probe aborts with
+# the running release untouched - never fall back to `auto`/`local`, which is a
+# filesystem-only development mode with no kernel boundary.
+# --no-deps: start nothing of the running stack; --entrypoint hans: skip the
+# first-boot bootstrap, the probe must not create or edit hans.json.
+hans_sandbox_probe() {
+  step "Hans sandbox probe (Landlock, fail closed)"
+  if ! remote_compose run --rm --no-deps -T --entrypoint hans hans sandbox probe; then
+    die "hans sandbox probe failed or could not run: fix Landlock/Docker on this host or do not deploy; never set HANS_SANDBOX_RUNTIME=local/auto (docs/implementation/38-hans-deployment.md)"
+  fi
 }
 
 # The gate follows the stack's AUTH_MODE: header keeps it, anything else
@@ -385,7 +434,7 @@ render_release() {
 cd $(shquote "$SRC"); \
 $(quote_cmd env "OPENCHAT_TAG=$TAG" COMPOSE_PROFILES=hans docker compose \
   --project-name "$PROJECT" --env-file "$STACK_DIR/.env" \
-  --file "$SRC/compose.yaml" --file "$SRC/compose.hans.yaml" \
+  --file "$SRC/compose.dev.yaml" --file "$SRC/compose.hans.yaml" \
   --file "$SRC/deploy/remote/compose.yaml" \
   config --no-interpolate) > $(shquote "$compose_file"); \
 chmod 600 $(shquote "$compose_file"); \
@@ -402,7 +451,7 @@ swap_release() {
   if [ -n "$EXPECT_VERSION" ]; then
     args="$args $(quote_cmd --expect-version "$EXPECT_VERSION")"
   fi
-  remote "cd $(shquote "$STACK_DIR") && $(throwaway_admin) env $(shquote "OPENCHAT_TAG=$TAG") $(shquote "COMPOSE_PROFILES=$(profiles)") $args"
+  remote "cd $(shquote "$STACK_DIR") && env $(shquote "OPENCHAT_TAG=$TAG") $(shquote "COMPOSE_PROFILES=$(profiles)") $args"
 }
 
 install_caddy() { # before-swap | after-swap
@@ -486,11 +535,16 @@ do_deploy() {
   install_boot_unit
   mount_disks
   bootstrap_env
-  seed_hans_config
   build_images
+  hans_sandbox_probe
+  # From here Hans is stopped only for the seed and stays down until the swap;
+  # the EXIT trap restarts the previous release if any later step fails.
+  trap restore_hans_on_exit EXIT
+  seed_hans_config
   render_release
   install_caddy before-swap
   swap_release
+  trap - EXIT
   install_caddy after-swap
   install_guards
   prune_releases
@@ -514,7 +568,7 @@ do_uninstall() {
   step "remove the Caddy fragment"
   remote_script "$STACK_DIR/bin/caddy.sh" --container "$CADDY_CONTAINER" --remove
   step "stop the stack"
-  remote "if [ -f $(shquote "$STACK_DIR/current/compose.yaml") ]; then cd $(shquote "$STACK_DIR") && $(throwaway_admin) env COMPOSE_PROFILES=$(profiles) docker compose --project-name $(shquote "$PROJECT") --env-file $(shquote "$STACK_DIR/.env") --file current/compose.yaml down; fi"
+  remote "if [ -f $(shquote "$STACK_DIR/current/compose.yaml") ]; then cd $(shquote "$STACK_DIR") && env COMPOSE_PROFILES=$(profiles) docker compose --project-name $(shquote "$PROJECT") --env-file $(shquote "$STACK_DIR/.env") --file current/compose.yaml down; fi"
   step "remove the boot unit, the guard timer and installed helpers"
   remote "systemctl disable --now openchat-disks.service openchat-guard.service openchat-artifact-usage.timer 2>/dev/null || true; rm -f /etc/systemd/system/openchat-disks.service /etc/systemd/system/openchat-guard.service /etc/systemd/system/openchat-artifact-usage.service /etc/systemd/system/openchat-artifact-usage.timer; systemctl daemon-reload; rm -rf $(shquote "$STACK_DIR/bin")"
   note ""

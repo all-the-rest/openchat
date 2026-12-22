@@ -229,7 +229,7 @@ test("desktop 1024px rail: header controls and composer fit without overflow", a
   // The inline secondary controls cannot fit a 364px main column, so they
   // take the overflow seat while the rail is open (and return when it closes).
   await expect(page.getByTestId("chat-header-more")).toBeVisible()
-  await expect(page.getByTestId("model-select")).toHaveCount(0)
+  await expect(page.getByTestId("usage-trigger")).toHaveCount(0)
   expect((railBox?.x ?? 0) + (railBox?.width ?? 1024)).toBeLessThanOrEqual(1024)
   // The transcript column still respects its 768px cap (here the 364px
   // main column is far tighter) and stays left of the rail.
@@ -250,6 +250,6 @@ test("desktop 1024px rail: header controls and composer fit without overflow", a
   await page.getByTestId("session-files-panel-close").click()
   await expect(rail).toHaveCount(0)
   await expect(page.getByTestId("chat-header-more")).toHaveCount(0)
-  await expect(page.getByTestId("model-select")).toBeVisible()
+  await expect(page.getByTestId("usage-trigger")).toBeVisible()
   expect(external).toEqual([])
 })

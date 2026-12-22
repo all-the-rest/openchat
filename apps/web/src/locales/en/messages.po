@@ -198,11 +198,6 @@ msgid "apps.toolRule.pending"
 msgstr "{tool} · {classification} · pending review"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRule.allow"
-msgstr "{tool} · {classification} · runs without asking"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.permissionTool"
 msgstr "{tool} requests:"
@@ -246,6 +241,11 @@ msgstr "2. Enter the provider details"
 #: src/i18n/messages/notifications.ts
 msgid "notifications.turnsDescription"
 msgstr "A chat turn finishes or fails, even with the page closed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.themeDescription"
+msgstr "A fixed theme, or follow the system setting."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
@@ -378,14 +378,29 @@ msgid "tasks.status.active"
 msgstr "Active"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.activity.title"
+msgstr "Activity"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.title"
 msgstr "Activity"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
+msgid "companion.activity.scoped"
+msgstr "Activity for {name}."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.header.activityLoading"
+msgstr "Activity is loading…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
 msgid "companion.header.activityUnavailable"
-msgstr "Activity is not available yet: the activity drawer is a later wave."
+msgstr "Activity is unavailable: the host did not provide activity data."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -456,6 +471,11 @@ msgstr "Adding…"
 #: src/i18n/messages/accounts.ts
 msgid "accounts.roleAdmin"
 msgstr "Admin"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settingsIndex.ts
+msgid "settings.group.administration"
+msgstr "Administration"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -603,6 +623,16 @@ msgid "apps.email.allowSelf"
 msgstr "Also allow each mailbox's own address"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.standingRuleExact"
+msgstr "Always allow: {tool} on {resource}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.standingRuleExactTool"
+msgstr "Always allow: {tool} on any resource"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/notifications.ts
 msgid "notifications.permissionsDescription"
 msgstr "An agent asks you to approve an action."
@@ -661,6 +691,11 @@ msgstr "API key"
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.kind.html"
 msgstr "App"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settingsIndex.ts
+msgid "settings.group.appBehaviour"
+msgstr "App behaviour"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
@@ -793,6 +828,11 @@ msgid "session.archivedBadge"
 msgstr "Archived"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.keys.menuMove"
+msgstr "Arrow keys / Home / End"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.viewerTitle"
 msgstr "Artifact"
@@ -866,6 +906,16 @@ msgstr "Attach a file from this device"
 #: src/i18n/messages/chat.ts
 msgid "composer.attach"
 msgstr "Attach files"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.attachedController"
+msgstr "Attached as controller"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.attaching"
+msgstr "Attaching…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -1051,6 +1101,11 @@ msgstr "Branch of {title}"
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.create.fromHint"
 msgstr "Branch or commit to start from. The host default when empty."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.title"
+msgstr "Browser"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -1274,6 +1329,21 @@ msgstr "Chat actions"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "session.rowMenu"
+msgstr "Chat actions for {title}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.archiveDone"
+msgstr "Chat archived."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.deleteDone"
+msgstr "Chat deleted."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "chat.downloadDone"
 msgstr "Chat exported."
 
@@ -1418,6 +1488,11 @@ msgid "chat.formChooseOption"
 msgstr "Choose an option"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.list.menuChoose"
+msgstr "Choose the highlighted item"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/notifications.ts
 msgid "notifications.description"
 msgstr "Choose which finished events reach this device."
@@ -1473,9 +1548,19 @@ msgid "companion.pets.close"
 msgstr "Close"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.activity.close"
+msgstr "Close activity"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/shortcuts.ts
 msgid "shortcuts.list.escape"
 msgstr "Close an overlay or stop editing"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.close"
+msgstr "Close browser"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
@@ -1503,6 +1588,11 @@ msgid "apps.toolRun.closeFor"
 msgstr "Close run form for {tool}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settingsIndex.ts
+msgid "settings.indexClose"
+msgstr "Close settings index"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/render.ts
 msgid "render.code"
 msgstr "Code"
@@ -1511,6 +1601,11 @@ msgstr "Code"
 #: src/i18n/messages/render.ts
 msgid "render.errorCode"
 msgstr "Code: {code}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shell.ts
+msgid "nav.collapseSidebar"
+msgstr "Collapse sidebar"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/palette.ts
@@ -1545,6 +1640,11 @@ msgstr "Companion"
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
 msgid "companion.onboarding.name.placeholder"
+msgstr "Companion"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settingsIndex.ts
+msgid "settings.group.companion"
 msgstr "Companion"
 
 #. js-lingui-explicit-id
@@ -1626,6 +1726,11 @@ msgstr "Completed"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.unverified"
 msgstr "Completed here only means the run finished. No result is attached to this row — open the conversation to check what was delivered."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.group.composer"
+msgstr "Composer"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -1816,6 +1921,11 @@ msgstr "Continue"
 #: src/i18n/messages/companion.ts
 msgid "companion.onboarding.next"
 msgstr "Continue"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.attachController"
+msgstr "Control"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -2044,6 +2154,11 @@ msgstr "Cron: {text}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.keys.shortcutsHelp"
+msgstr "Ctrl/Cmd + /"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
 msgid "shortcuts.keys.palette"
 msgstr "Ctrl/Cmd + K"
 
@@ -2056,6 +2171,11 @@ msgstr "Current"
 #: src/i18n/messages/artifacts.ts
 msgid "document.currentVersion"
 msgstr "Current version"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.currentValue"
+msgstr "Current: {value}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -2101,6 +2221,11 @@ msgstr "Data"
 #: src/i18n/messages/settings.ts
 msgid "settings.navData"
 msgstr "Data"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settingsIndex.ts
+msgid "settings.group.dataPrivacy"
+msgstr "Data & privacy"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -2378,6 +2503,11 @@ msgid "tasks.create.destination"
 msgstr "Destination conversation"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.detach"
+msgstr "Detach"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.toggle"
 msgstr "Details of {title}"
@@ -2386,6 +2516,11 @@ msgstr "Details of {title}"
 #: src/i18n/messages/settings.ts
 msgid "language.de"
 msgstr "Deutsch"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shell.ts
+msgid "diagnostics.open"
+msgstr "Diagnostics"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -2600,7 +2735,7 @@ msgstr "Download the speech model?"
 #. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
 msgid "dictation.model.progress"
-msgstr "Downloading {file}: {loaded} of {total}"
+msgstr "Downloading speech model: {loaded} of {total}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -2678,6 +2813,11 @@ msgid "composer.editing"
 msgstr "Editing a message. Sending creates a new branch."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.effortLabel"
+msgstr "Effort"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
 msgid "dictation.elapsed"
 msgstr "Elapsed {duration}"
@@ -2751,6 +2891,21 @@ msgstr "Ends: {when}"
 #: src/i18n/messages/settings.ts
 msgid "language.en"
 msgstr "English"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.enter"
+msgstr "Enter"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.keys.menuChoose"
+msgstr "Enter"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.keys.send"
+msgstr "Enter"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -2908,6 +3063,11 @@ msgid "artifacts.exitPresent"
 msgstr "Exit present"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/shell.ts
+msgid "nav.expandSidebar"
+msgstr "Expand sidebar"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
 msgid "approvals.requestExpired"
 msgstr "Expired"
@@ -3038,6 +3198,11 @@ msgid "files.panelTitle"
 msgstr "Files in this chat"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.fill"
+msgstr "Fill"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "session.filterPlaceholder"
 msgstr "Filter chats"
@@ -3076,6 +3241,11 @@ msgstr "Finished: {when}"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.cronHint"
 msgstr "Five fields: minute hour day-of-month month day-of-week."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.signinHint"
+msgstr "Focus the field on the page first. The values are sent once and never stored."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -3121,6 +3291,11 @@ msgstr "Frozen"
 #: src/i18n/messages/settings.ts
 msgid "settings.motionFull"
 msgstr "Full motion"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewMotionFull"
+msgstr "Full: the sample pulses."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
@@ -3208,6 +3383,11 @@ msgid "apps.add.authHeaderName"
 msgstr "Header name"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewBubble"
+msgstr "Hello"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
 msgid "companion.create.agentDefault"
 msgstr "Host default"
@@ -3231,6 +3411,16 @@ msgstr "Host not reachable"
 #: src/i18n/messages/settings.ts
 msgid "settings.hostReachable"
 msgstr "Host reachable"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewReply"
+msgstr "How can I help?"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.motionDescription"
+msgstr "How transitions and animations run."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -3261,6 +3451,11 @@ msgstr "I understand this chat will be archived"
 #: src/i18n/messages/memory.ts
 msgid "memory.col.id"
 msgstr "ID"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settingsIndex.ts
+msgid "settings.group.identity"
+msgstr "Identity"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -3353,6 +3548,11 @@ msgid "usage.input"
 msgstr "Input tokens"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.list.newline"
+msgstr "Insert a new line"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
 msgid "install.install"
 msgstr "Install"
@@ -3366,6 +3566,11 @@ msgstr "Install OpenChat on this device for quick access."
 #: src/i18n/messages/settings.ts
 msgid "settings.instructionsTooLong"
 msgstr "Instructions are too long (max 8000 characters)."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settingsIndex.ts
+msgid "settings.group.integrations"
+msgstr "Integrations"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -3428,6 +3633,11 @@ msgid "memory.filter.kindLabel"
 msgstr "Kind"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.languageDescription"
+msgstr "Language of the interface in this browser."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.schedules.error"
 msgstr "Last run failed: {text}"
@@ -3486,6 +3696,11 @@ msgstr "List watched events"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.eventHint"
 msgstr "Listing events only shows what could be watched. Nothing is monitored until you create the schedule."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.frameAlt"
+msgstr "Live browser frame"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -3759,6 +3974,11 @@ msgstr "Message"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "chat.timeSeparatorLabel"
+msgstr "Messages after a time gap"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "chat.loadFailed"
 msgstr "Messages could not be loaded."
 
@@ -3781,6 +4001,11 @@ msgstr "Model"
 #: src/i18n/messages/settings.ts
 msgid "settings.fallback"
 msgstr "Model fallback"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "composer.optionsLabel"
+msgstr "Model, agent and effort"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -3818,6 +4043,16 @@ msgid "settings.motionLabel"
 msgstr "Motion"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewMotion"
+msgstr "Motion"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.list.menuMove"
+msgstr "Move through menus and lists"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.add.name"
 msgstr "Name"
@@ -3846,6 +4081,11 @@ msgstr "Name (optional)"
 #: src/i18n/messages/companion.ts
 msgid "companion.onboarding.name.title"
 msgstr "Name your Companion"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.group.navigation"
+msgstr "Navigation"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
@@ -3926,6 +4166,11 @@ msgstr "Nickname"
 #: src/i18n/messages/chat.ts
 msgid "session.emptyAllArchived"
 msgstr "No active chats. Archived chats are in search."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.activity.workspace"
+msgstr "No activity belongs to {name}; showing all workspace activity."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -4066,6 +4311,11 @@ msgstr "No schedules yet. Create one below."
 #: src/i18n/messages/tasks.ts
 msgid "tasks.schedules.noSession"
 msgstr "No session link"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settingsIndex.ts
+msgid "settings.searchEmpty"
+msgstr "No settings match “{query}”."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -4338,6 +4588,11 @@ msgid "settings.connectorsOpenApps"
 msgstr "Open Apps to connect or disconnect servers"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.open"
+msgstr "Open browser"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
 msgid "approvals.openChatFor"
 msgstr "Open chat {title}"
@@ -4393,6 +4648,11 @@ msgid "menu.trigger"
 msgstr "Open menu"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.list.shortcutsHelp"
+msgstr "Open or close this shortcut reference"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.openParent"
 msgstr "Open parent chat: {title}"
@@ -4406,6 +4666,11 @@ msgstr "Open run result"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.runs.openResultFrom"
 msgstr "Open run result from {when}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settingsIndex.ts
+msgid "settings.indexOpen"
+msgstr "Open settings index"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -4498,6 +4763,11 @@ msgid "memory.prune.reason.overBudget"
 msgstr "Over budget"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.group.overlays"
+msgstr "Overlays"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.navOverview"
 msgstr "Overview"
@@ -4531,6 +4801,11 @@ msgstr "Paid-turn cap"
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.note"
 msgstr "Parallel tasks should each run in their own worktree. Removal is refused while uncommitted changes exist; forcing it discards them."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.password"
+msgstr "Password"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -4788,6 +5063,11 @@ msgid "document.preview"
 msgstr "Preview"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewLabel"
+msgstr "Preview"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.prune.note"
 msgstr "Preview never deletes facts. Applying a prune asks for confirmation, removes the listed candidates and cannot be undone here."
@@ -4938,6 +5218,11 @@ msgid "render.reasoningStreaming"
 msgstr "Reasoning in progress"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.recent"
+msgstr "Recent"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/palette.ts
 msgid "palette.recent"
 msgstr "Recent chats"
@@ -5008,6 +5293,11 @@ msgid "settings.motionReducedOn"
 msgstr "Reduced motion is on: transitions are shortened across the app."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewMotionReduced"
+msgstr "Reduced: the sample stays still."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.email.form.refreshToken"
 msgstr "Refresh token"
@@ -5016,6 +5306,11 @@ msgstr "Refresh token"
 #: src/i18n/messages/apps.ts
 msgid "apps.tools.refresh"
 msgstr "Refresh tools"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.releaseControl"
+msgstr "Release control"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -5211,6 +5506,11 @@ msgstr "Resume {title}"
 #: src/i18n/messages/chat.ts
 msgid "chat.resume"
 msgstr "Resume chat"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/dictation.ts
+msgid "dictation.model.resuming"
+msgstr "Resuming speech model download: {loaded} of {total}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/accounts.ts
@@ -5423,6 +5723,11 @@ msgid "apps.autoHint"
 msgstr "Runs automatically when relevant"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewTitle"
+msgstr "Sample card"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "document.save"
 msgstr "Save"
@@ -5553,6 +5858,26 @@ msgid "memory.filter.scopeLabel"
 msgstr "Scope"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.scrollDown"
+msgstr "Scroll down"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.scrollLeft"
+msgstr "Scroll left"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.scrollRight"
+msgstr "Scroll right"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.scrollUp"
+msgstr "Scroll up"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
 msgid "pwa.shortcutSearch"
 msgstr "Search"
@@ -5608,6 +5933,16 @@ msgid "memory.context.searchLink"
 msgstr "Search past chats"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settingsIndex.ts
+msgid "settings.searchLabel"
+msgstr "Search settings"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settingsIndex.ts
+msgid "settings.searchPlaceholder"
+msgstr "Search settings"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
 msgid "search.label"
 msgstr "Search term"
@@ -5646,6 +5981,11 @@ msgstr "Send answer"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.redirectSend"
 msgstr "Send follow-up to {title}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.list.send"
+msgstr "Send the message"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -5814,6 +6154,11 @@ msgstr "Shell"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shortcuts.ts
+msgid "shortcuts.keys.newline"
+msgstr "Shift + Enter"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/shortcuts.ts
 msgid "shortcuts.keys.newChat"
 msgstr "Shift + N"
 
@@ -5861,6 +6206,16 @@ msgstr "Sign in"
 #: src/i18n/messages/chat.ts
 msgid "auth.headerSignIn"
 msgstr "Sign in again"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.signinSubmit"
+msgstr "Sign in and submit"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.signinTitle"
+msgstr "Sign in on the page"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -6283,6 +6638,11 @@ msgid "memory.col.tags"
 msgstr "Tags"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.takeControl"
+msgstr "Take control"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.title"
 msgstr "Tasks"
@@ -6348,6 +6708,16 @@ msgid "memory.col.text"
 msgstr "Text"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.fillPlaceholder"
+msgstr "Text to type into the page"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.previewBody"
+msgstr "Text, surfaces and the accent in the chosen theme."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
 msgid "memory.filter.searchPlaceholder"
 msgstr "Text, topic, tag or ID"
@@ -6391,6 +6761,11 @@ msgstr "The active pet is remembered in this browser."
 #: src/i18n/messages/chat.ts
 msgid "chat.formExternalHint"
 msgstr "The agent completes this step on another page."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.controlAgent"
+msgstr "The agent holds control."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -6451,6 +6826,26 @@ msgstr "The assistant has not saved a sheet yet."
 #: src/i18n/messages/chat.ts
 msgid "chat.branchFailed"
 msgstr "The branch could not be created."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.attachFailed"
+msgstr "The browser could not be attached."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.actionFailed"
+msgstr "The browser did not accept that."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.conflict"
+msgstr "The browser is controlled by another attachment."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.unavailable"
+msgstr "The browser is not available in this deployment."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
@@ -7129,6 +7524,11 @@ msgstr "Theme"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
+msgid "settings.previewTheme"
+msgstr "Theme"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
 msgid "settings.appearanceDescription"
 msgstr "Theme, language and motion for this browser."
 
@@ -7748,6 +8148,11 @@ msgid "accounts.roleUser"
 msgstr "User"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.username"
+msgstr "Username"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.timezoneHint"
 msgstr "UTC, a fixed offset such as +02:00, or an IANA name such as Europe/Vienna."
@@ -7793,6 +8198,11 @@ msgid "library.viewAllImages"
 msgstr "View all images"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.viewerHint"
+msgstr "Viewers can watch but not send input."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
 msgid "update.streamingHint"
 msgstr "Wait for the current answer to finish before reloading."
@@ -7801,6 +8211,11 @@ msgstr "Wait for the current answer to finish before reloading."
 #: src/i18n/messages/approvals.ts
 msgid "approvals.waitingHeading"
 msgstr "Waiting for approval"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.waitingForFrame"
+msgstr "Waiting for the first frame…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -7823,9 +8238,19 @@ msgid "composer.sharedFilePending"
 msgstr "Waits for send"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.attachViewer"
+msgstr "Watch"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.eventsWatched"
 msgstr "Watched event"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.attachedViewer"
+msgstr "Watching as viewer"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
@@ -7951,6 +8376,11 @@ msgstr "You"
 #: src/i18n/messages/pwa.ts
 msgid "offline.title"
 msgstr "You are offline"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.controlOwner"
+msgstr "You hold control."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts

@@ -80,10 +80,11 @@ loudly instead of silently accepting no login.
 
 ## Rotation
 
-- **Account password:** change it through the app (account route, slice C).
-  The store writes the new hash and bumps that account's `sessionEpoch`, so
-  only that account's cookies are invalidated. The environment value is not
-  consulted again in session mode.
+- **Account password:** change it through `POST /api/auth/password` (the
+  account route). It requires the current password, and the store writes the
+  new hash and bumps that account's `sessionEpoch`, so only that account's
+  other cookies are invalidated; the changing browser gets a fresh cookie.
+  The environment value is not consulted again in session mode.
 - **Environment password or hash:** replace it and restart. It is the
   bootstrap credential only: a fresh store seeds the first admin from it, an
   existing account is never rewritten. Use it for Basic mode, where it is the

@@ -13,7 +13,7 @@
 
 OpenChat is a clean-room UI over a self-hosted OpenCode host. The server image
 and the `@opencode/client` range are pinned (`deploy/Dockerfile.opencode`,
-`compose.yaml`, `packages/opencode/src/index.ts`), but nothing states how a new
+`compose.dev.yaml`, `packages/opencode/src/index.ts`), but nothing states how a new
 OpenCode version reaches the host. The predecessor auto-updated in place with a
 watcher; doing that here would move the host underneath a pinned client and
 silent the mismatch warning that the Code surface shows on a major skew. A

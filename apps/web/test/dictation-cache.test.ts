@@ -13,6 +13,7 @@ import {
   readConsent,
   writeConsent,
 } from "../src/dictation/local-cache"
+import { setStorageScope } from "../src/storage/scope"
 
 interface FakeCache {
   entries: Map<string, Response>
@@ -48,10 +49,14 @@ function fakeCacheStorage() {
 
 beforeEach(() => {
   localStorage.clear()
+  setStorageScope(null)
   fakeCacheStorage()
 })
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  setStorageScope(null)
+  vi.unstubAllGlobals()
+})
 
 describe("versioned local model cache", () => {
   it("loads the cached model without a network request", async () => {
@@ -103,5 +108,15 @@ describe("versioned local model cache", () => {
     expect(cacheStorage.delete).toHaveBeenCalledWith(STT_MODEL_CACHE_NAME)
     expect(readConsent()).toBeNull()
     expect(await isLocalModelCached()).toBe(false)
+  })
+
+  it("scopes the consent cache per account", () => {
+    setStorageScope("owner@example.com")
+    writeConsent("accepted")
+    setStorageScope("member@example.com")
+    // Another account on the same browser neither reads nor inherits it.
+    expect(readConsent()).toBeNull()
+    setStorageScope("owner@example.com")
+    expect(readConsent()?.decision).toBe("accepted")
   })
 })

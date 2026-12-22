@@ -1,11 +1,10 @@
 import { useMemo, useState } from "react"
-import { NavLink, useNavigate } from "react-router-dom"
+import { NavLink, useLocation, useNavigate } from "react-router-dom"
 import { useAuth } from "../auth/provider"
 import {
   AppsIcon,
   ArtifactsIcon,
   BrainIcon,
-  ChevronDownIcon,
   PlusIcon,
   SearchIcon,
   TasksIcon,
@@ -20,11 +19,11 @@ import { useT } from "../i18n/provider"
 import {
   groupSessions,
   readExpandedSessions,
-  readPinnedCollapsed,
   writeExpandedSessions,
-  writePinnedCollapsed,
 } from "./session-groups"
-import { SessionGroupRow, SessionSearchRow } from "./SessionRows"
+import { SessionHistory } from "./SessionHistory"
+import { useSessionRowActions } from "./useSessionRowActions"
+import { SessionSearchRow } from "./SessionRows"
 import { useSessions } from "./sessions"
 
 export function SessionSidebar({
@@ -41,16 +40,23 @@ export function SessionSidebar({
   const t = useT()
   const auth = useAuth()
   const navigate = useNavigate()
-  const { sessions, loading, failed, create, setFlags } = useSessions()
+  const location = useLocation()
+  // `/c/:id` is the open chat; deleting that row must leave the route behind.
+  const activeSessionID = /^\/c\/([^/]+)/.exec(location.pathname)?.[1]
+  const { sessions, loading, failed, create, rename, remove, setFlags } = useSessions()
   // Same shared store the Companion rows use: no second fetch. Companion
   // sessions are shown once, by their Companion row, not as ordinary chats.
   const { companions } = useCompanions()
   const [filter, setFilter] = useState("")
   const [creating, setCreating] = useState(false)
   const [createFailed, setCreateFailed] = useState(false)
-  const [pinnedCollapsed, setPinnedCollapsed] = useState<boolean>(() => readPinnedCollapsed())
   const [unarchiving, setUnarchiving] = useState(false)
   const [flagFailed, setFlagFailed] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  // An identical outcome must still be announced: the invisible marker makes
+  // the live region's text really change between two equal messages.
+  const announce = (message: string) =>
+    setNotice((current) => (current === message ? `${message}\u200b` : message))
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => readExpandedSessions())
 
   // Archived chats leave both sidebar sections (MV-04) but stay in the loaded
@@ -77,13 +83,14 @@ export function SessionSidebar({
   )
   const mainGroups = useMemo(() => groups.filter((group) => !group.session.pinned), [groups])
 
-  const togglePinned = () => {
-    setPinnedCollapsed((current) => {
-      const next = !current
-      writePinnedCollapsed(next)
-      return next
-    })
-  }
+  // Row-menu mutations go through the same sessions store as the header
+  // menu (see the hook): a boolean result keeps a refusal visible in the menu.
+  const { renameRow, setPinnedRow, archiveRow, deleteRow } = useSessionRowActions({
+    rename,
+    remove,
+    setFlags,
+    activeSessionID,
+  })
 
   const unarchive = async (sessionID: string) => {
     if (unarchiving || !setFlags) return
@@ -149,9 +156,6 @@ export function SessionSidebar({
     >
       <div className="flex items-center gap-2 px-3 pb-2 pt-3">
         <span className="min-w-0 flex-1 truncate text-sm font-semibold">{t("app.name")}</span>
-        <span className="text-xs text-muted" data-testid="sidebar-identity">
-          {auth.displayName ?? auth.user}
-        </span>
       </div>
 
       <div className="px-3">
@@ -319,68 +323,46 @@ export function SessionSidebar({
               {t(hasArchived ? "session.emptyAllArchived" : "session.empty")}
             </p>
           ) : (
-            <>
-              {pinnedGroups.length > 0 ? (
-                <section aria-labelledby="sidebar-pinned-heading" className="pb-2">
-                  <h2 id="sidebar-pinned-heading">
-                    <button
-                      type="button"
-                      data-testid="sidebar-pinned-toggle"
-                      aria-expanded={!pinnedCollapsed}
-                      aria-controls="sidebar-pinned-list"
-                      onClick={togglePinned}
-                      className="flex w-full items-center gap-1 px-2 pb-1 text-start text-sm font-medium text-muted hover:text-base-content pointer-coarse:min-h-11"
-                    >
-                      <ChevronDownIcon
-                        className={`size-3.5 transition-transform ${pinnedCollapsed ? "-rotate-90" : ""}`}
-                      />
-                      {t("session.pinned")}
-                    </button>
-                  </h2>
-                  <ul
-                    id="sidebar-pinned-list"
-                    data-testid="sidebar-pinned-list"
-                    aria-label={t("session.pinned")}
-                    hidden={pinnedCollapsed}
-                    className="flex flex-col gap-0.5"
-                  >
-                    {pinnedGroups.map((group) => (
-                      <SessionGroupRow
-                        key={group.session.id}
-                        group={group}
-                        expanded={expanded.has(group.session.id)}
-                        onToggle={toggleGroup}
-                        onNavigate={onNavigate}
-                      />
-                    ))}
-                  </ul>
-                </section>
-              ) : null}
-              {mainGroups.length > 0 ? (
-                <ul aria-label={t("session.listLabel")} className="flex flex-col gap-0.5">
-                  {mainGroups.map((group) => (
-                    <SessionGroupRow
-                      key={group.session.id}
-                      group={group}
-                      expanded={expanded.has(group.session.id)}
-                      onToggle={toggleGroup}
-                      onNavigate={onNavigate}
-                    />
-                  ))}
-                </ul>
-              ) : null}
-            </>
+            <SessionHistory
+              pinnedGroups={pinnedGroups}
+              mainGroups={mainGroups}
+              expanded={expanded}
+              onToggleGroup={toggleGroup}
+              onNavigate={onNavigate}
+              onRename={renameRow}
+              onSetPinned={setPinnedRow}
+              onArchive={archiveRow}
+              onDelete={deleteRow}
+              onAnnounce={announce}
+            />
           )}
         </div>
       </nav>
 
-      <div className="sticky bottom-0 mt-auto flex items-center gap-2 border-t border-subtle bg-sidebar p-3">
-        <LocaleSelect />
-        <ThemeToggle />
-        <span className="flex-1" />
-        <button type="button" onClick={() => void signOut()} className="btn btn-ghost btn-sm pointer-coarse:min-h-11">
-          {t("auth.signOut")}
-        </button>
+      {/* Row-menu outcomes outlive the row: pin/archive/delete may unmount it. */}
+      <span role="status" aria-live="polite" data-testid="sidebar-status" className="sr-only">
+        {notice ?? ""}
+      </span>
+
+      <div
+        data-testid="sidebar-footer"
+        className="sticky bottom-0 mt-auto border-t border-subtle bg-sidebar p-3"
+      >
+        <p className="truncate pb-2 text-xs text-muted" data-testid="sidebar-identity">
+          {auth.displayName ?? auth.user}
+        </p>
+        <div className="flex items-center gap-2">
+          <LocaleSelect />
+          <ThemeToggle />
+          <span className="flex-1" />
+          <button
+            type="button"
+            onClick={() => void signOut()}
+            className="btn btn-ghost btn-sm pointer-coarse:min-h-11"
+          >
+            {t("auth.signOut")}
+          </button>
+        </div>
       </div>
     </aside>
   )

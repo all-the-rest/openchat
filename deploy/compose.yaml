@@ -3,7 +3,7 @@
 # This is the single compose file the deploy-agent writes to
 # /opt/stacks/openchat/compose.yaml before it runs
 # `docker compose pull && up -d --wait`. It merges the committed stack
-# (compose.yaml), the Hans overlay (compose.hans.yaml) and the remote overlay
+# (compose.dev.yaml), the Hans overlay (compose.hans.yaml) and the remote overlay
 # (deploy/remote/compose.yaml) with the production topology:
 #
 #   - Every OpenChat image comes from GHCR
@@ -445,7 +445,7 @@ services:
       disks-ready:
         condition: service_completed_successfully
     environment:
-      HANS_ADMIN_PASSWORD: ${HANS_ADMIN_PASSWORD:?set the Hans admin password in .env (first boot only; clear it afterwards, see runbook)}
+      HANS_ADMIN_PASSWORD: ${HANS_ADMIN_PASSWORD:-}
       HANS_CONFIG: /data/hans.json
       HANS_DB: /data/hans.db
       HANS_HOST: 0.0.0.0

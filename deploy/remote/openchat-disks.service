@@ -1,5 +1,5 @@
 [Unit]
-# The OpenChat stack mounts three loopback ext4 images. Docker starts containers
+# The OpenChat stack mounts four loopback ext4 images. Docker starts containers
 # whose bind sources must already be mounted: if the stack came up first, the
 # bind mounts would land on the empty host directories and the containers would
 # silently run without the size caps (and without the workspace data).

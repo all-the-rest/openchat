@@ -100,7 +100,7 @@ describe("server tool detail (#71)", () => {
     expect(within(read).getByText("Read a workspace file.")).toBeInTheDocument()
     expect(within(read).getByText("read", { exact: true })).toBeInTheDocument()
     expect(within(read).getByTestId("apps-tool-rule")).toHaveTextContent(
-      "read_file · read · runs without asking",
+      "Always allow: read_file on any resource",
     )
     expect(within(read).getByLabelText("read_file Enabled")).toBeChecked()
 

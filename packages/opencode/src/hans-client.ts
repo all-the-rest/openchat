@@ -10,6 +10,7 @@ import {
   DEFAULT_STREAM_IDLE_TIMEOUT_MS,
   readHansSse,
 } from "./hans-sse"
+import { readCappedBytes, readCappedText } from "./hans-bytes"
 import { currentHansUser } from "./hans-identity"
 
 /** A Hans HTTP failure that still carries the status for per-route mapping. */
@@ -17,11 +18,20 @@ export class HansHttpError extends BackendError {
   readonly status: number
   /** Bounded, sanitized host `_tag` from the error body when it was a string. */
   readonly tag: string | undefined
+  /** Whole seconds from a bounded `Retry-After`, when the host sent one. */
+  readonly retryAfter: number | undefined
 
-  constructor(code: BackendErrorCode, message: string, status: number, tag?: string) {
+  constructor(
+    code: BackendErrorCode,
+    message: string,
+    status: number,
+    tag?: string,
+    retryAfter?: number,
+  ) {
     super(code, message)
     this.status = status
     this.tag = tag
+    this.retryAfter = retryAfter
   }
 }
 
@@ -125,10 +135,6 @@ function timeoutError(): BackendError {
   return new BackendError("unavailable", "Hans backend timed out")
 }
 
-function oversizedError(label: string): BackendError {
-  return new BackendError("unavailable", `Hans backend ${label} oversized`)
-}
-
 function isTimeoutError(error: unknown, signal?: AbortSignal): boolean {
   if (!error || typeof error !== "object") return false
   const name = (error as { name?: unknown }).name
@@ -139,75 +145,6 @@ function isTimeoutError(error: unknown, signal?: AbortSignal): boolean {
   if (name !== "AbortError") return false
   const message = (error as { message?: unknown }).message
   return typeof message === "string" && /timeout|timed\s*out/i.test(message)
-}
-
-function readWithSignal(
-  reader: ReadableStreamDefaultReader<Uint8Array>,
-  signal?: AbortSignal,
-): Promise<ReadableStreamReadResult<Uint8Array> | "aborted"> {
-  if (!signal) return reader.read()
-  if (signal.aborted) return Promise.resolve("aborted")
-  return new Promise((resolve, reject) => {
-    let settled = false
-    const onAbort = () => {
-      if (settled) return
-      settled = true
-      signal.removeEventListener("abort", onAbort)
-      resolve("aborted")
-    }
-    signal.addEventListener("abort", onAbort, { once: true })
-    reader.read().then(
-      (result) => {
-        if (settled) return
-        settled = true
-        signal.removeEventListener("abort", onAbort)
-        resolve(result)
-      },
-      (error) => {
-        if (settled) return
-        settled = true
-        signal.removeEventListener("abort", onAbort)
-        reject(error)
-      },
-    )
-  })
-}
-
-/** Reads a response body while counting raw bytes and aborting past the cap. */
-async function readCappedText(
-  response: Response,
-  maxBytes: number,
-  label: string,
-  signal?: AbortSignal,
-): Promise<string> {
-  const body = response.body
-  // No streaming body: never fall back to an unbounded `response.text()`
-  // read. A body-less response (204-style) is an empty text by definition.
-  if (!body) return ""
-  const reader = body.getReader()
-  const decoder = new TextDecoder()
-  let bytes = 0
-  let text = ""
-  let finished = false
-  try {
-    for (;;) {
-      const result = await readWithSignal(reader, signal)
-      if (result === "aborted") {
-        throw signal?.reason ?? new DOMException("Aborted", "AbortError")
-      }
-      if (result.done) {
-        finished = true
-        break
-      }
-      bytes += result.value.byteLength
-      if (bytes > maxBytes) throw oversizedError(label)
-      text += decoder.decode(result.value, { stream: true })
-    }
-    return text + decoder.decode()
-  } finally {
-    if (!finished) await reader.cancel().catch(() => undefined)
-    reader.releaseLock()
-  }
 }
 
 /**
@@ -275,6 +212,51 @@ export class HansClient {
     signal?: AbortSignal,
   ): Promise<Response> {
     return this.send(method, path, body, "text/event-stream", signal)
+  }
+
+  /**
+   * Reads one binary response (a browser frame) with the same auth and error
+   * mapping as JSON calls, capped so a hostile body cannot exhaust memory.
+   */
+  async requestBytes(
+    method: string,
+    path: string,
+    accept: string,
+    maxBytes: number,
+  ): Promise<{ bytes: Uint8Array; contentType: string }> {
+    const signal = AbortSignal.timeout(this.requestTimeoutMs)
+    const response = await this.send(method, path, undefined, accept, signal)
+    const contentType = response.headers.get("content-type") ?? "application/octet-stream"
+    let bytes: Uint8Array
+    try {
+      bytes = await readCappedBytes(response, maxBytes, "response", signal)
+    } catch (error) {
+      if (error instanceof BackendError) throw error
+      if (isTimeoutError(error, signal)) throw timeoutError()
+      throw new BackendError("unavailable", "Hans backend did not return a response body")
+    }
+    return { bytes, contentType }
+  }
+
+  /** Absolute Hans URL for a path; only the WebSocket tunnel uses this. */
+  urlFor(path: string): string {
+    return `${this.baseUrl}${path}`
+  }
+
+  /**
+   * Headers that authenticate a raw upgrade request: the same per-request
+   * identity rule as `send`, so the tunnel can never fall back to the service
+   * user when forwarding is enabled.
+   */
+  upgradeHeaders(): Record<string, string> {
+    const forwardedUser = this.ssoHeader === undefined ? undefined : currentHansUser()
+    if (this.ssoHeader !== undefined) {
+      if (forwardedUser === undefined) {
+        throw new BackendError("unavailable", "Hans identity missing for this call")
+      }
+      return { [this.ssoHeader]: forwardedUser }
+    }
+    return { authorization: this.authorization }
   }
 
   private async send(
@@ -378,10 +360,15 @@ export class HansClient {
       return new HansHttpError("conflict", message ?? "Hans backend conflict", status)
     }
     if (status === 429) {
+      // Delta-seconds only; an HTTP date or a hostile value is dropped.
+      const header = response.headers.get("retry-after")?.trim() ?? ""
+      const retryAfter = /^\d{1,6}$/.test(header) ? Number(header) : undefined
       return new HansHttpError(
         "unavailable",
         "Hans backend rate limit exceeded; try again later",
         status,
+        undefined,
+        retryAfter,
       )
     }
     return new HansHttpError(

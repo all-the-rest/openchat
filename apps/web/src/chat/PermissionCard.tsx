@@ -3,6 +3,7 @@ import { useEffect, useId, useRef } from "react"
 import { useT } from "../i18n/provider"
 import type { PermissionValue } from "./permissions"
 import { standingRuleCaveat } from "./standingRule"
+import { StandingRuleText } from "./StandingRuleText"
 
 /**
  * Approval above the composer. Real buttons keep every action in the tab
@@ -87,7 +88,6 @@ export function PermissionCard({ value }: { value: PermissionValue }) {
       className="mb-2 flex flex-col gap-2"
     >
       {value.requests.map((request) => {
-        const caveat = standingRuleCaveat(request)
         const noteID = `${baseID}-standing-${request.id}`
         return (
         <div
@@ -103,47 +103,50 @@ export function PermissionCard({ value }: { value: PermissionValue }) {
               {t("chat.permissionResources", { resources: request.resources.join(", ") })}
             </p>
           ) : null}
-          <p
-            id={noteID}
-            data-testid="permission-standing-rule"
-            className="mt-1 break-words text-xs text-muted"
-          >
-            {t(
-              caveat === "code"
-                ? "approvals.standingRuleCode"
-                : caveat === "resource"
-                  ? "approvals.standingRuleResource"
-                  : "approvals.standingRuleNote",
-            )}
-          </p>
-          <div className="mt-2 flex flex-wrap gap-2">
-            <button
-              type="button"
-              data-testid="permission-allow-once"
-              disabled={value.busy}
-              onClick={() => decide(request.id, "once")}
-              className="btn btn-primary btn-xs pointer-coarse:min-h-11"
+          <div className="mt-2 flex flex-wrap items-start gap-2">
+            <div data-testid="permission-once-choice">
+              <button
+                type="button"
+                data-testid="permission-allow-once"
+                disabled={value.busy}
+                onClick={() => decide(request.id, "once")}
+                className="btn btn-primary btn-xs pointer-coarse:min-h-11"
+              >
+                {t("chat.permissionAllowOnce")}
+              </button>
+            </div>
+            <div
+              data-testid="permission-always-choice"
+              className="flex flex-col items-start gap-1"
             >
-              {t("chat.permissionAllowOnce")}
-            </button>
-            <button
-              type="button"
-              data-testid="permission-allow-always"
-              disabled={value.busy}
-              onClick={() => decide(request.id, "always")}
-              className="btn btn-xs pointer-coarse:min-h-11"
-            >
-              {t("chat.permissionAllowAlways")}
-            </button>
-            <button
-              type="button"
-              data-testid="permission-deny"
-              disabled={value.busy}
-              onClick={() => decide(request.id, "deny")}
-              className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
-            >
-              {t("chat.permissionDeny")}
-            </button>
+              <button
+                type="button"
+                data-testid="permission-allow-always"
+                aria-describedby={noteID}
+                disabled={value.busy}
+                onClick={() => decide(request.id, "always")}
+                className="btn btn-xs pointer-coarse:min-h-11"
+              >
+                {t("chat.permissionAllowAlways")}
+              </button>
+              <StandingRuleText
+                id={noteID}
+                request={request}
+                testId="permission-standing-rule"
+                fallback
+              />
+            </div>
+            <div data-testid="permission-deny-choice">
+              <button
+                type="button"
+                data-testid="permission-deny"
+                disabled={value.busy}
+                onClick={() => decide(request.id, "deny")}
+                className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
+              >
+                {t("chat.permissionDeny")}
+              </button>
+            </div>
           </div>
           {value.failure ? (
             <p role="alert" className="mt-2 text-xs text-error">

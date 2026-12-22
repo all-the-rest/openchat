@@ -232,7 +232,27 @@ export const companion = {
   }),
   "companion.header.activityUnavailable": msg({
     id: "companion.header.activityUnavailable",
-    message: "Activity is not available yet: the activity drawer is a later wave.",
+    message: "Activity is unavailable: the host did not provide activity data.",
+  }),
+  "companion.header.activityLoading": msg({
+    id: "companion.header.activityLoading",
+    message: "Activity is loading…",
+  }),
+  "companion.activity.title": msg({
+    id: "companion.activity.title",
+    message: "Activity",
+  }),
+  "companion.activity.scoped": msg({
+    id: "companion.activity.scoped",
+    message: "Activity for {name}.",
+  }),
+  "companion.activity.workspace": msg({
+    id: "companion.activity.workspace",
+    message: "No activity belongs to {name}; showing all workspace activity.",
+  }),
+  "companion.activity.close": msg({
+    id: "companion.activity.close",
+    message: "Close activity",
   }),
   "companion.header.browser": msg({
     id: "companion.header.browser",

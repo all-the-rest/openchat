@@ -2,6 +2,7 @@ import type { AgentInfo, Companion } from "@openchat/contracts"
 import { useEffect, useId, useRef, useState, type FormEvent } from "react"
 import { ApiError, api } from "../api/client"
 import { useT } from "../i18n/provider"
+import { useModalFocus } from "../lib/useModalFocus"
 import { useCompanions } from "./useCompanions"
 
 /** Bounds mirror `companionCreateSchema` so the form never sends an invalid name. */
@@ -24,7 +25,7 @@ export function CompanionCreateDialog({
   const nameID = useId()
   const agentID = useId()
   const nameRef = useRef<HTMLInputElement>(null)
-  const returnFocus = useRef<HTMLElement | null>(null)
+  const { panelRef, onKeyDown } = useModalFocus<HTMLDivElement>({ initialFocus: nameRef })
   const [name, setName] = useState("")
   const [agent, setAgent] = useState("")
   const [agents, setAgents] = useState<AgentInfo[]>([])
@@ -34,8 +35,6 @@ export function CompanionCreateDialog({
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
-    returnFocus.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
-    nameRef.current?.focus()
     let active = true
     api.agents()
       .then((list) => {
@@ -48,7 +47,6 @@ export function CompanionCreateDialog({
       })
     return () => {
       active = false
-      returnFocus.current?.focus()
     }
   }, [])
 
@@ -93,10 +91,13 @@ export function CompanionCreateDialog({
       }}
     >
       <div
+        ref={panelRef}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleID}
         data-testid="companion-create-dialog"
+        tabIndex={-1}
+        onKeyDown={onKeyDown}
         className="w-full max-w-sm rounded-card border border-subtle bg-surface p-5 shadow-lg"
       >
         <h2 id={titleID} className="mb-4 text-lg font-semibold">

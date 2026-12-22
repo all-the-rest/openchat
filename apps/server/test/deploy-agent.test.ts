@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { readFileSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 
@@ -94,11 +94,32 @@ function stepScript(workflow: string, name: string): string {
   return script.join("\n")
 }
 
+describe("deploy candidate selection", () => {
+  it("keeps the repo root free of higher-priority compose candidates", () => {
+    // The deploy-agent picks the first existing candidate in this order:
+    // compose.yaml, compose.yml, docker-compose.yaml, docker-compose.yml,
+    // then deploy/compose.yaml. A root file would shadow the production stack
+    // and deploy the dev stack instead, so the dev compose lives in
+    // compose.dev.yaml (not a candidate).
+    for (const candidate of [
+      "compose.yaml",
+      "compose.yml",
+      "docker-compose.yaml",
+      "docker-compose.yml",
+    ]) {
+      expect(existsSync(join(ROOT, candidate)), `${candidate} must not exist at the repo root`).toBe(
+        false,
+      )
+    }
+    expect(existsSync(join(ROOT, "deploy", "compose.yaml"))).toBe(true)
+  })
+})
+
 describe("production compose (deploy/compose.yaml)", () => {
   it("merges the base stack, the Hans overlay and the remote overlay", () => {
     const union = new Set<string>()
     for (const file of [
-      ["compose.yaml"],
+      ["compose.dev.yaml"],
       ["compose.hans.yaml"],
       ["deploy", "remote", "compose.yaml"],
     ]) {
@@ -106,6 +127,13 @@ describe("production compose (deploy/compose.yaml)", () => {
     }
     expect(union.size).toBeGreaterThan(10)
     expect([...SERVICES.keys()].sort()).toEqual([...union].sort())
+  })
+
+  it("keeps the first-boot Hans admin password optional (#222)", () => {
+    // Cleared after first boot: a required interpolation would block every
+    // later compose command. The Hans entrypoint enforces it on first boot.
+    expect(PRODUCTION).toContain("HANS_ADMIN_PASSWORD: ${HANS_ADMIN_PASSWORD:-}")
+    expect(PRODUCTION).not.toContain("${HANS_ADMIN_PASSWORD:?")
   })
 
   it("pulls every OpenChat image from GHCR instead of building it", () => {
@@ -193,7 +221,10 @@ describe("deploy workflow", () => {
   })
 
   it("calls the deploy-agent for the openchat stack and only from main", () => {
-    expect(DEPLOY_WORKFLOW).toContain("--arg stack openchat")
+    // The deploy-agent stack name is always <owner>_<repo>; the bare
+    // "openchat" was rejected with 403 stack_not_allowed even though the
+    // host allowlist already contains all-the-rest/*.
+    expect(DEPLOY_WORKFLOW).toContain("--arg stack all-the-rest_openchat")
     expect(DEPLOY_WORKFLOW).toContain('"$DEPLOY_URL/v1/deploy"')
     expect(DEPLOY_WORKFLOW).toContain("vars.DEPLOY_URL")
     expect(DEPLOY_WORKFLOW).toContain("github.ref == 'refs/heads/main'")

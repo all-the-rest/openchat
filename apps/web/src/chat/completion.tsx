@@ -82,6 +82,19 @@ export function completeModelValue(
   return { model: found.id, variant }
 }
 
+/**
+ * The model whose capabilities apply to the next turn: the explicit choice,
+ * else the host default (or the only model). An unknown explicit id never
+ * falls back, so a vanished model cannot borrow another model's capabilities.
+ */
+export function effectiveModel(
+  models: readonly ModelInfo[],
+  model: string | null,
+): ModelInfo | undefined {
+  if (model) return models.find((entry) => entry.id === model)
+  return models.find((entry) => entry.default) ?? (models.length === 1 ? models[0] : undefined)
+}
+
 export interface CompletionValue extends Completion {
   models: ModelInfo[]
   agents: AgentInfo[]

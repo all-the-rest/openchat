@@ -10,6 +10,7 @@ import { accounts } from "./accounts"
 import { approvals } from "./approvals"
 import { apps } from "./apps"
 import { artifacts } from "./artifacts"
+import { browser } from "./browser"
 import { chat } from "./chat"
 import { companion } from "./companion"
 import { dataDeletion } from "./dataDeletion"
@@ -26,6 +27,7 @@ import { render } from "./render"
 import { search } from "./search"
 import { share } from "./share"
 import { settings } from "./settings"
+import { settingsIndex } from "./settingsIndex"
 import { shell } from "./shell"
 import { shortcuts } from "./shortcuts"
 import { tasks } from "./tasks"
@@ -42,6 +44,7 @@ export const messages = {
   ...apps,
   ...approvals,
   ...artifacts,
+  ...browser,
   ...chat,
   ...dictation,
   ...files,
@@ -54,6 +57,7 @@ export const messages = {
   ...pwa,
   ...render,
   ...settings,
+  ...settingsIndex,
   ...tasks,
   ...worktrees,
 } as const

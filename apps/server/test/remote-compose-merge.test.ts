@@ -3,7 +3,7 @@ import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 
 /**
- * The three-file Hans render the deploy actually ships: `compose.yaml` (base),
+ * The three-file Hans render the deploy actually ships: `compose.dev.yaml` (base),
  * `compose.hans.yaml` (Hans backend + sidecars) and `deploy/remote/compose.yaml`
  * (production disks/networks), under `--profile hans`. `docker compose config`
  * emits every service including profiled-off ones, so the active Hans set and
@@ -63,7 +63,7 @@ const MERGED = JSON.parse(
       "--profile",
       "hans",
       "--file",
-      "compose.yaml",
+      "compose.dev.yaml",
       "--file",
       "compose.hans.yaml",
       "--file",
@@ -257,7 +257,7 @@ describe("merged three-file Hans render", () => {
     // as the service image: the pin is a build arg of the local build.
     expect(SERVICES.hans?.image).toBe("openchat-hans:${OPENCHAT_TAG:-local}")
     expect(SERVICES.hans?.build?.args?.HANS_BASE_IMAGE).toBe(
-      "${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.16.0@sha256:d895e44f96a7eeb1b0fafae629722444cdcd5d476894749fcc027ec4b1ba2ce9}",
+      "${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.17.1@sha256:57fa4a2c1b743c3b5fb84a19dab91c85f7bef79843fdd8c124e027dfb736e0b4}",
     )
   })
 })

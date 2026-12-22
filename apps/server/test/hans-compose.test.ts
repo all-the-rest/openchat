@@ -20,7 +20,7 @@ import {
 
 const ENV_TEMPLATE = readFileSync(join(ROOT, "deploy/env.example"), "utf8")
 const ROOT_ENV_TEMPLATE = readFileSync(join(ROOT, ".env.example"), "utf8")
-const BASE_COMPOSE = readFileSync(join(ROOT, "compose.yaml"), "utf8")
+const BASE_COMPOSE = readFileSync(join(ROOT, "compose.dev.yaml"), "utf8")
 const STT_DOCKERFILE = readFileSync(join(ROOT, "deploy/Dockerfile.stt"), "utf8")
 const GOOGLE_DOCKERFILE = readFileSync(
   join(ROOT, "deploy/Dockerfile.google-service"),
@@ -35,7 +35,7 @@ const BASE_SERVICES = serviceBlocks(BASE_COMPOSE)
 
 function baseService(name: string): string {
   const block = BASE_SERVICES.get(name)
-  if (block === undefined) throw new Error(`compose.yaml has no service ${name}`)
+  if (block === undefined) throw new Error(`compose.dev.yaml has no service ${name}`)
   return block
 }
 
@@ -46,7 +46,7 @@ describe("Hans overlay shape", () => {
       /^ {4}build:\n {6}context: \.\n {6}dockerfile: deploy\/hans\/Dockerfile$/m,
     )
     expect(hans).toContain(
-      "HANS_BASE_IMAGE: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.16.0@sha256:d895e44f96a7eeb1b0fafae629722444cdcd5d476894749fcc027ec4b1ba2ce9}",
+      "HANS_BASE_IMAGE: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.17.1@sha256:57fa4a2c1b743c3b5fb84a19dab91c85f7bef79843fdd8c124e027dfb736e0b4}",
     )
     expect(hans).toContain("image: openchat-hans:${OPENCHAT_TAG:-local}")
     // Never pull the locally built tag (a squatted registry name), always

@@ -43,7 +43,7 @@ routing probes against `caddy:2-alpine`.
 | Edge fragment | `deploy/remote/Caddyfile.openchat` | two site blocks on Hans (`chat.`, `artifacts.`), imported by the host Caddy; `/internal/*` refused; the predecessor path had a third `code.` block |
 | Driver | `deploy/remote/deploy.sh` | sync, disks, `.env`, build, swap, Caddy; `--dry-run` |
 | Driver safety | `deploy/remote/ssh-safe.sh` | quoting and validation for every remote command value |
-| Disks | `deploy/remote/mount-disks.sh` | create/mount/unmount the five ext4 images, chown, marker |
+| Disks | `deploy/remote/mount-disks.sh` | create/mount/unmount the four ext4 images, chown, marker |
 | ~~State migration (deprecated, Code surface/rollback only)~~ | ~~`deploy/remote/migrate-opencode-data.sh`~~ | Removed 2026-12-21 with the Code surface; was a one-time copy of the `opencode-data` volume onto its disk (dry run by default, `--apply`, `--rollback`) |
 | ~~State preflight (deprecated, Code surface/rollback only)~~ | ~~`deploy/remote/opencode-data-preflight.sh`~~ | Removed 2026-12-21 with the Code surface; was `swap.sh`'s precondition for a predecessor OpenCode release |
 | Env bootstrap | `deploy/remote/env-bootstrap.sh` | writes `.env` once, escaped, `0600`, never printed |
@@ -78,7 +78,7 @@ with the runbook in [`38-hans-deployment.md`](38-hans-deployment.md); the
 owner executes the deploy there, never an agent or CI.
 
 - **Three compose files, one profile.** Every remote compose call uses
-  `--profile hans -f compose.yaml -f compose.hans.yaml
+  `--profile hans -f compose.dev.yaml -f compose.hans.yaml
   -f deploy/remote/compose.yaml`. `COMPOSE_PROFILES=hans` starts Hans, the BFF,
   the artifact host, the documents service, the three MCP sidecars and `stt`.
   The predecessor `code-host`/`toolbox`/`dind`/`opencode` services were removed
@@ -87,6 +87,12 @@ owner executes the deploy there, never an agent or CI.
   `releases/<utc>/compose.yaml` (mode 0600). `docker compose ... config
   --services` lists `artifact-host, artifact-tool, bff, documents,
   documents-tool, hans, memory-tool, stt` plus `disks-ready`.
+- **CPU baseline of the published images.** Only `linux/amd64` is published.
+  `deploy/Dockerfile.stt` compiles whisper.cpp with `GGML_NATIVE=OFF`, so the
+  stt image targets the generic x86-64 baseline instead of the CI runner's CPU
+  and must start on AMD EPYC-Milan/Zen 3 (no AVX-512). Image `3.1.2` predated
+  that flag and crashed there with SIGILL (#223); verify a fresh image with
+  `docker compose up --wait` before trusting it.
 - **Four size-capped disks, four markers.** `disks/{artifacts,workspace,memory,hans-data}`
   replace the predecessor five: `hans-data` holds `hans.json` (0600, provider
   keys and MCP bearer tokens), `hans.db` and sandboxes, so it is backed up at
@@ -164,7 +170,8 @@ drops the marked gate block for session/basic/absent (the BFF default is
 session), so a deploy cannot silently re-hide the password form behind the
 gate. Header mode keeps it.
 - **Secrets are generated, never carried over.** `env-bootstrap.sh` writes a
-  0600 `.env` once with `HANS_ADMIN_PASSWORD`, `HANS_PASSWORD`, three
+  0600 `.env` once with `HANS_ADMIN_PASSWORD` (first boot only, then cleared;
+  see 38), `HANS_PASSWORD`, three
   `*_MCP_TOKEN`, `DOCUMENTS_INTERNAL_TOKEN`, the BFF internal tokens and the
   STT knobs. It also writes the header-mode auth keys (`AUTH_MODE=header`,
   `AUTH_IDENTITY_HEADER`, `AUTH_HEADER_TRUSTED_PROXY`,
@@ -237,7 +244,7 @@ every word single-quoted:
 env OPENCHAT_TAG=$TAG COMPOSE_PROFILES=opencode \
   docker compose --project-name openchat \
     --env-file /opt/stacks/openchat/.env \
-    --file $SRC/compose.yaml \
+    --file $SRC/compose.dev.yaml \
     --file $SRC/deploy/remote/compose.yaml \
     <subcommand>
 ```
@@ -544,7 +551,8 @@ Caddy install, before the build-cache trim) keeps the newest `--keep` releases
 - `openchat-<service>:<tag>` images whose tag is not kept.
 
 Each release now records its tag in `releases/<name>/tag` (`0644`); the rendered
-`compose.yaml` still carries `${OPENCHAT_TAG}`, so no value is baked into it.
+`releases/<name>/compose.yaml` still carries `${OPENCHAT_TAG}`, so no value is baked
+into it.
 If `current`, `previous`, or any kept release's `tag` file is missing, the script
 deletes **nothing** and says why: releases written before the tag file existed
 are not guessed at. Only refs matching `^openchat-[a-z-]+:[A-Za-z0-9._-]+$` are
@@ -702,7 +710,7 @@ Consequences, and they are deliberate:
 
 ## OpenCode version policy
 
-`compose.yaml` defaults to `ghcr.io/anomalyco/opencode:2.3.2` (interpolated as
+`compose.dev.yaml` defaults to `ghcr.io/anomalyco/opencode:2.3.2` (interpolated as
 `${OPENCODE_IMAGE:-…}`) for the optional Code-surface upstream. The tag is
 versioned and must match the OpenCode major the Code surface supports
 (`OPENCODE_CLIENT_RANGE` in `packages/opencode/src/version.ts`, `^2.3.0`).
@@ -792,7 +800,7 @@ prints that it added it. A file that already has the entry is not rewritten.
 - the runbook states the interpolation rule, `Valid configuration`, the live
   state and the no-HTTP-auth boundary.
 
-`remote-compose-merge.test.ts` merges `compose.yaml` with the overlay through
+`remote-compose-merge.test.ts` merges `compose.dev.yaml` with the overlay through
 `docker compose config --no-interpolate` and asserts that **every** service has a
 `mem_limit`, that `/artifacts`, `/workspace` and the dind storage path are binds
 under `disks/` (never named volumes), and that every image except the pinned
@@ -849,8 +857,12 @@ docker manifest inspect ghcr.io/all-the-rest/openchat/hans:3.1.2
 
 - `/opt/stacks/openchat/.env`, `0600`, from `deploy/env.example`; the agent
   never writes it.
-- A deploy-agent allowlist entry `all-the-rest/openchat openchat
-  deploy/compose.yaml` and a host-side mirror of this repository.
+- A deploy-agent allowlist entry `all-the-rest/openchat deploy/compose.yaml
+  env-required`. The stack name is always `<owner>_<repo>`
+  (`all-the-rest_openchat`). The dev stack now lives in `compose.dev.yaml`, so
+  the agent's candidate detection finds `deploy/compose.yaml` even under a
+  broader `all-the-rest/*` wildcard. The exact entry is still recommended
+  belt-and-braces: `env-required` fails early on a missing `.env`.
 - The `DEPLOY_URL` repository variable (`https://deploy.reisinger.pictures`).
 
 A rollout can be pinned to a version instead of `latest` with the `image_tag`

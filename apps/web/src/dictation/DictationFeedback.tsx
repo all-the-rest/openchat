@@ -45,7 +45,7 @@ export function DictationFeedback({ dictation }: { dictation: DictationControlle
       {progress ? (
         <div data-testid="dictation-progress" className="px-2 text-xs text-muted">
           <p>
-            {t("dictation.model.progress", {
+            {t(progress.resumed ? "dictation.model.resuming" : "dictation.model.progress", {
               loaded: formatBytes(progress.loaded),
               total: formatBytes(progress.total || STT_MODEL_TOTAL_BYTES),
             })}

@@ -155,6 +155,8 @@ describe("speech worker protocol", () => {
       .filter((message) => message.type === "progress")
       .map((message) => (message.type === "progress" ? message.loaded : 0))
     expect([...loaded].sort((a, b) => a - b)).toEqual(loaded)
+    // The progress line can say the download continued (#201).
+    expect(messages.some((message) => message.type === "progress" && message.resumed)).toBe(true)
   })
 
   it("restarts cleanly when the server ignores a range request", async () => {

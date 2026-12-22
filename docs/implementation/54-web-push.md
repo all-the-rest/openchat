@@ -26,7 +26,7 @@ only after the master switch is clicked.
    or none: a half-configured pair refuses boot in every mode, and no value is
    ever written to a log. There is no auto-generation — an ephemeral key would
    silently invalidate every subscription on each restart.
-3. `compose.yaml` forwards the trio to the BFF. The workspace `chats` volume is
+3. `compose.dev.yaml` forwards the trio to the BFF. The workspace `chats` volume is
    writable, so the subscription store survives container restarts.
 4. The public key is returned by authenticated `GET /api/push/vapid-public-key`.
    The private key stays on the host and is used only by the BFF sender.

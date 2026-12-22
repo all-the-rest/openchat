@@ -171,7 +171,7 @@ main() {
 
   if [ "$DRY_RUN" -eq 1 ]; then
     note "would: write $env_file (0600) with APP_ORIGIN=https://chat.$DOMAIN and generated secrets"
-    note "would: generate Hans service/admin passwords, five MCP bearer tokens,"
+    note "would: generate Hans service/admin passwords, six MCP bearer tokens,"
     note "would: generate the four BFF internal/service tokens and STT knobs"
     note "would: NOT read $PREDECESSOR_ENV (deprecated on the Hans path)"
     return 0

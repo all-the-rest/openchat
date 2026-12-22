@@ -8,7 +8,7 @@ import {
   type AccountsApi,
   type AccountsSettingsProps,
 } from "../src/settings/AccountsSettings"
-import { visibleSections } from "../src/settings/SettingsLayout"
+import { visibleSections } from "../src/settings/sections"
 
 const ROWS: AccountSummary[] = [
   { id: "a1", email: "root@example.com", role: "super-admin", disabledAt: null, createdAt: "2026-01-01T00:00:00.000Z" },

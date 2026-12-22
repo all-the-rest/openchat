@@ -51,7 +51,7 @@ export AUTHENTIK_SECRET_KEY AUTHENTIK_PG_PASS AUTHENTIK_BOOTSTRAP_TOKEN
 export AUTHENTIK_BOOTSTRAP_PASSWORD HANS_ADMIN_PASSWORD
 export AUTHENTIK_BOOTSTRAP_EMAIL=admin@example.invalid
 export HANS_SANDBOX_RUNTIME=${HANS_SANDBOX_RUNTIME:-local}
-export HANS_TAG=${HANS_TAG:-0.16.0}
+export HANS_IMAGE=${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.17.1@sha256:57fa4a2c1b743c3b5fb84a19dab91c85f7bef79843fdd8c124e027dfb736e0b4}
 export AUTHENTIK_TAG=${AUTHENTIK_TAG:-2026.11.1}
 # Hans runs as the caller so the 0600 config it writes stays editable here.
 HANS_UID=$(id -u)
@@ -109,7 +109,7 @@ GATEWAY=$(docker network inspect openchat-sso-test_default \
 # openchat-sync): a dedicated admin with a discarded password, never a
 # super-admin. The production seeder creates it; this seeds the same shape.
 # Hans only accepts its own scrypt hash (`hans hash`), so the CLI makes it.
-SYNC_HASH=$(docker run --rm --entrypoint hans "ghcr.io/all-the-rest/hans:$HANS_TAG" \
+SYNC_HASH=$(docker run --rm --entrypoint hans "$HANS_IMAGE" \
   hash discarded-sync-password 2>/dev/null | tail -1)
 python3 - "$RUNTIME/hans/hans.json" "$GATEWAY" "$SYNC_HASH" <<'PY'
 import json, sys

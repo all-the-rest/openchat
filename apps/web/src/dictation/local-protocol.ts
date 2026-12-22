@@ -35,7 +35,7 @@ export type WorkerRequest =
 
 export type WorkerResponse =
   | { type: "ready"; device: LocalDevice }
-  | { type: "progress"; loaded: number; total: number }
+  | { type: "progress"; loaded: number; total: number; resumed?: boolean }
   | { type: "result"; text: string; durationMs: number }
   | { type: "error"; code: LocalErrorCode }
 
@@ -46,6 +46,8 @@ export type WorkerResponse =
 export interface LocalProgress {
   loaded: number
   total: number
+  /** At least one file continued from bytes stored by an earlier attempt. */
+  resumed?: boolean
 }
 
 export interface LocalResult {
@@ -213,15 +215,17 @@ export function createMessageHandler(deps: WorkerDeps) {
   // manifest is the denominator, so the bar spans all eleven files once.
   const fileBytes = new Map<string, number>()
   let lastPercent = -1
+  // Once a file continued from stored bytes the progress line says so (#201).
+  let resumed = false
 
-  function reportProgress(): void {
+  function reportProgress(force = false): void {
     let loaded = 0
     for (const bytes of fileBytes.values()) loaded += bytes
     const total = STT_MODEL_TOTAL_BYTES
     const percent = total > 0 ? Math.floor((loaded * 100) / total) : 0
-    if (percent === lastPercent) return
+    if (percent === lastPercent && !force) return
     lastPercent = percent
-    deps.post({ type: "progress", loaded: Math.min(loaded, total), total })
+    deps.post({ type: "progress", loaded: Math.min(loaded, total), total, resumed })
   }
 
   // Progress only ever moves forward, even when a partial is discarded and the
@@ -252,7 +256,11 @@ export function createMessageHandler(deps: WorkerDeps) {
 
       const partial = await readPartial(cache, key)
       const offset = partial?.byteLength ?? 0
+      const before = lastPercent
+      if (offset > 0) resumed = true
       advance(key, offset)
+      // A continuation is announced even when the percentage did not move.
+      if (offset > 0 && lastPercent === before) reportProgress(true)
 
       const response = await deps.fetchFile(url, resumeInit(init, offset))
       if (!response.ok) {

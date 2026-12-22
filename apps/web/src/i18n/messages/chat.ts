@@ -43,6 +43,10 @@ export const chat = {
   "session.filterPlaceholder": msg({ id: "session.filterPlaceholder", message: "Filter chats" }),
   "session.noMatch": msg({ id: "session.noMatch", message: "No chats match this filter." }),
   "session.pinned": msg({ id: "session.pinned", message: "Pinned" }),
+  "session.recent": msg({ id: "session.recent", message: "Recent" }),
+  "session.rowMenu": msg({ id: "session.rowMenu", message: "Chat actions for {title}" }),
+  "session.archiveDone": msg({ id: "session.archiveDone", message: "Chat archived." }),
+  "session.deleteDone": msg({ id: "session.deleteDone", message: "Chat deleted." }),
   "session.archivedBadge": msg({ id: "session.archivedBadge", message: "Archived" }),
   "session.unarchive": msg({ id: "session.unarchive", message: "Unarchive" }),
   "session.unarchiveTitle": msg({ id: "session.unarchiveTitle", message: "Unarchive {title}" }),
@@ -89,6 +93,10 @@ export const chat = {
   "chat.branchCount": msg({ id: "chat.branchCount", message: "{count, plural, one {# branch} other {# branches}}" }),
   "chat.branchFailed": msg({ id: "chat.branchFailed", message: "The branch could not be created." }),
   "chat.jumpToLatest": msg({ id: "chat.jumpToLatest", message: "Jump to latest message" }),
+  "chat.timeSeparatorLabel": msg({
+    id: "chat.timeSeparatorLabel",
+    message: "Messages after a time gap",
+  }),
 
   "chat.menuTrigger": msg({ id: "chat.menuTrigger", message: "Chat actions" }),
   "chat.download": msg({ id: "chat.download", message: "Download chat" }),
@@ -122,6 +130,7 @@ export const chat = {
   "composer.addFiles": msg({ id: "composer.addFiles", message: "Add files" }),
   "composer.addFilesHint": msg({ id: "composer.addFilesHint", message: "Attach a file from this device" }),
   "composer.addMenuTitle": msg({ id: "composer.addMenuTitle", message: "Add to message" }),
+  "composer.optionsLabel": msg({ id: "composer.optionsLabel", message: "Model, agent and effort" }),
   "composer.addMenuClose": msg({ id: "composer.addMenuClose", message: "Close" }),
   "composer.attachmentsLabel": msg({ id: "composer.attachmentsLabel", message: "Attachments" }),
   "composer.attachmentRemove": msg({ id: "composer.attachmentRemove", message: "Remove {name}" }),
@@ -138,6 +147,7 @@ export const chat = {
 
   "chat.modelLabel": msg({ id: "chat.modelLabel", message: "Model" }),
   "chat.agentLabel": msg({ id: "chat.agentLabel", message: "Agent" }),
+  "chat.effortLabel": msg({ id: "chat.effortLabel", message: "Effort" }),
   "chat.defaultChoice": msg({ id: "chat.defaultChoice", message: "Default" }),
   "chat.activeChoice": msg({ id: "chat.activeChoice", message: "Model: {model} · Agent: {agent}" }),
   "chat.activeChoiceVariant": msg({ id: "chat.activeChoiceVariant", message: "Model: {model} · Variant: {variant} · Agent: {agent}" }),

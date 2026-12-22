@@ -4,10 +4,11 @@ import { useT } from "../i18n/provider"
 
 /**
  * Narrow-width home for the header's secondary controls (spec 04, spec 09).
- * The title and the session menu stay in the bar; the meter, usage panel and
- * completion pickers move behind this trigger so nothing is dropped at 320 px.
- * It is a labelled group, not a `menu`: its children are pickers and panels,
- * not `menuitem`s. `Escape` restores focus and an outside click closes it.
+ * The title and the session menu stay in the bar; the context meter and the
+ * usage panel move behind this trigger so nothing is dropped at 320 px (the
+ * model, agent and effort pickers live beside the composer draft, #211).
+ * It is a labelled group, not a `menu`: its children are panels, not
+ * `menuitem`s. `Escape` restores focus and an outside click closes it.
  */
 export function ChatHeaderActions({ children }: { children: ReactNode }) {
   const t = useT()

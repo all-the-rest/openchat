@@ -250,4 +250,21 @@ describe("companion profile menu", () => {
     await user.click(screen.getByTestId("companion-profile-name"))
     expect(await screen.findByTestId("pet-selection-dialog")).toBeInTheDocument()
   })
+
+  it("backs out of the delete confirmation before closing the profile (#213)", async () => {
+    const user = userEvent.setup()
+    const onClose = renderProfile()
+
+    await user.click(await screen.findByTestId("companion-profile-delete"))
+    expect(screen.getByTestId("companion-delete-confirm-panel")).toBeInTheDocument()
+
+    await user.keyboard("{Escape}")
+    expect(screen.queryByTestId("companion-delete-confirm-panel")).toBeNull()
+    expect(screen.getByTestId("companion-profile")).toBeInTheDocument()
+    expect(screen.getByTestId("companion-profile-delete")).toHaveFocus()
+    expect(onClose).not.toHaveBeenCalled()
+
+    await user.keyboard("{Escape}")
+    expect(onClose).toHaveBeenCalled()
+  })
 })

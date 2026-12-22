@@ -31,6 +31,7 @@ const mocks = vi.hoisted(() => ({ info: vi.fn(), create: vi.fn() }))
 vi.mock("../src/api/client", () => ({ api: mocks }))
 
 vi.mock("../src/auth/provider", () => ({
+  useAuthOrNull: () => null,
   useAuth: () => ({
     status: "authenticated",
     user: "tester",
@@ -114,13 +115,18 @@ describe("viewport safe-area declaration", () => {
 describe("composer coarse targets (JS pointer:coarse mechanism)", () => {
   it("enlarges send/stop/actions to 44px only for a coarse pointer", () => {
     stubMatchMedia({ "(pointer: coarse)": true })
-    render(
+    const view = (running: boolean) => (
       <I18nProvider initialLocale="en">
-        <Composer onSend={vi.fn(async () => undefined)} onStop={vi.fn()} running />
-      </I18nProvider>,
+        <Composer onSend={vi.fn(async () => undefined)} onStop={vi.fn()} running={running} />
+      </I18nProvider>
     )
+    // Send and Stop never render together: idle shows Send, a run shows Stop
+    // as the one primary action (#212).
+    const { rerender } = render(view(false))
     expect(screen.getByTestId("composer-actions")).toHaveClass("min-h-11")
     expect(screen.getByTestId("send")).toHaveClass("min-h-11", "min-w-11")
+
+    rerender(view(true))
     expect(screen.getByTestId("stop")).toHaveClass("min-h-11", "min-w-11")
   })
 })

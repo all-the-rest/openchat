@@ -8,7 +8,7 @@
 > and the atomic swap).
 
 **Status:** 2026-11-18. Implements the deployment half of issue #20: images,
-`compose.yaml`, the agent tool runtime, resource guards, the atomic swap and the
+`compose.dev.yaml`, the agent tool runtime, resource guards, the atomic swap and the
 cutover note. Architecture: [`../architecture/03-auth-deployment.md`](../architecture/03-auth-deployment.md).
 Parity source: [`../research/opencode-web-gate-parity.md`](../research/opencode-web-gate-parity.md) gaps 3–7.
 
@@ -25,7 +25,7 @@ esbuild command the Dockerfiles use, and by running the bundles directly with
 | BFF image | `deploy/Dockerfile.bff` | BFF + built SPA on one origin; the only application port |
 | Artifact host image | `deploy/Dockerfile.artifact-host` | read-only byte server on `artifacts.<domain>` |
 | Documents image | `deploy/Dockerfile.documents` | Debian + LibreOffice for `.dotx` → DOCX/PDF; internal only, no published port (issue #46) |
-| Stack | `compose.yaml` | one project, three services (bff, artifact-host, documents) |
+| Stack | `compose.dev.yaml` | one project, three services (bff, artifact-host, documents) |
 | Swap | `deploy/swap.sh` | candidate validation, link swap, rollback, `--dry-run` |
 | Env template | `deploy/env.example` | host-only `.env` skeleton, every secret empty |
 | Host guard | `deploy/host/` | artifact-disk alert; systemd unit + timer + installer |
@@ -108,7 +108,7 @@ only writable path.
 
 ## Compose stack
 
-`compose.yaml` is one project (`openchat`), one network per trust boundary:
+`compose.dev.yaml` is one project (`openchat`), one network per trust boundary:
 
 | Network | Members | Property |
 | --- | --- | --- |
@@ -135,8 +135,9 @@ only writable path.
 - **Artifact volume.** `artifacts:/artifacts` read-write in the BFF only;
   `artifacts:/artifacts:ro` in the artifact host. An invariant test asserts the
   writer set is exactly `{bff}`.
-- **No profiles.** A plain `docker compose up -d` starts bff, artifact-host and
-  documents; the Hans overlay adds the backend and its sidecars.
+- **No profiles.** A plain `docker compose -f compose.dev.yaml up -d` starts
+  bff, artifact-host and documents; the Hans overlay adds the backend and its
+  sidecars.
 
 ### Upper bounds
 
@@ -202,7 +203,7 @@ Exit codes: `0` swapped or validated no-op, `1` validation/rollback failure,
 
 ## Resource guards
 
-What the stack configures (all in `compose.yaml`):
+What the stack configures (all in `compose.dev.yaml`):
 
 - **Memory.** `mem_limit` + `mem_reservation` per service (table above). Exceeding
   `mem_limit` OOM-kills the container and `restart: unless-stopped` brings it
@@ -349,7 +350,7 @@ volumes.
 
 ## Secrets
 
-- `.env` lives beside `compose.yaml`, mode `0600`, owned by the service user; it
+- `.env` lives beside `compose.dev.yaml`, mode `0600`, owned by the service user; it
   is git-ignored and never synced into an image (the invariant test asserts no
   Dockerfile copies `.env` or bakes an `ENV` secret).
 - Required values use `${VAR:?message}`, so a missing secret is a start failure,
@@ -374,11 +375,12 @@ volumes.
 ## Manual acceptance (not run here)
 
 1. `docker build -f deploy/Dockerfile.bff .` for all three images, then
-   `docker compose config -q` with a filled `.env`.
+   `docker compose -f compose.dev.yaml config -q` with a filled `.env`.
 2. The Hans stack per [`38-hans-deployment.md`](38-hans-deployment.md):
-   `docker compose --profile hans -f compose.yaml -f compose.hans.yaml up -d`,
-   then `docker compose ps` healthy, `/healthz` 200, login, SSE and one
-   artifact.
+   `docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml up -d`,
+   then
+   `docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml ps`
+   healthy, `/healthz` 200, login, SSE and one artifact.
 3. `deploy/swap.sh --dry-run`, then a real swap with a deliberately broken
    candidate to watch the rollback on the host.
 4. Install the host guard (`deploy/host/install.sh --stack-dir /opt/stacks/openchat`),

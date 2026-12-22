@@ -97,7 +97,7 @@ and the recommendation:
 | --- | --- | --- |
 | Issue #49 body | review-gated `memory.json`, approval gate, ~1 500 tokens | **Replace** with the agent-managed design (B, then staged D); the review-gated shape survives only as a named emergency fallback, not a compatibility path (§4.4 G5) |
 | `SessionInfo` / `Message` fields | drop the host's per-session `agent`/`model` (§2.4, weakness 4) | **Add the fields with the provenance slice** — no migration cost while nothing ships (D10) |
-| BFF compose mounts | workspace read-only, `chat-files` writable subtree (`compose.yaml:85-91`) | **Adjust freely**: a `memory-data` volume at `/workspace/.memory` — read-write in the BFF, optional `:ro` visibility in OpenCode only after bootstrap (D1) — reuses the existing pattern; no deployed stack migrates |
+| BFF compose mounts | workspace read-only, `chat-files` writable subtree (`compose.dev.yaml:85-91`) | **Adjust freely**: a `memory-data` volume at `/workspace/.memory` — read-write in the BFF, optional `:ro` visibility in OpenCode only after bootstrap (D1) — reuses the existing pattern; no deployed stack migrates |
 | Deploy seed | two local MCP servers + compaction (`deploy/remote/seed-config.sh:122-156`) | **Extend** with the memory tool entry; the never-rewrite-an-existing-config behaviour stays (`seed-config.sh:91-104`) |
 | Roadmap / milestone | no memory milestone anywhere (§4.4 G3) | **Set it now**: 2.5 substrate, curator and lexical-hybrid as committed follow-on slices |
 | v1 non-goals / anti-patterns wording | `docs/research/agent-memory.md:54-60, 188-193` | **Re-scoped, not overturned**: they govern how the first slice is built; the staged L3 path (§4.3, §6.11) is the standing correction |
@@ -123,8 +123,8 @@ Each option in §5 is scored on four explicit criteria:
 
 | Concern | Owner | Evidence |
 | --- | --- | --- |
-| Host process, version | OpenCode 2.3.2 (official image), client range `^2.3.0` | `compose.yaml:277`; `packages/opencode/src/index.ts:185` |
-| Sessions, messages, transcript persistence | OpenCode (`opencode-data` volume) | `compose.yaml:307` |
+| Host process, version | OpenCode 2.3.2 (official image), client range `^2.3.0` | `compose.dev.yaml:277`; `packages/opencode/src/index.ts:185` |
+| Sessions, messages, transcript persistence | OpenCode (`opencode-data` volume) | `compose.dev.yaml:307` |
 | Prompt assembly (system prompt, `AGENTS.md`, `instructions`, skills, tool schemas, history) | OpenCode — the app never builds a prompt | `docs/architecture/02-opencode-integration.md:158-187` (prompt payload is `text`, `files`, `agents`, `skills`, `metadata`, `delivery`, `resume` — no system-prompt field) |
 | Tools, permissions, MCP servers | OpenCode (MCP config file-based; servers seeded by deploy) | `docs/architecture/02-opencode-integration.md:289-302, 377-384`; `deploy/remote/seed-config.sh:122-156` |
 | Compaction (summarising) | OpenCode, seeded policy `auto=true buffer=35% keep.tokens=12000` | `deploy/remote/seed-config.sh:148-154`; `docs/implementation/27-compaction.md:16-24` |
@@ -146,7 +146,7 @@ has no method for instructions, memory, or context assembly.
 | `AGENTS.md` | always-on project guidance, host-loaded, live edits | `docs/research/agent-memory.md:16`; `AGENTS.md` in this repo |
 | `instructions` config | extra files/globs/URLs loaded after `AGENTS.md` | `docs/research/agent-memory.md:17` |
 | Skills | on-demand procedural knowledge, advertised by id/name/description | `docs/research/agent-memory.md:18` |
-| Session transcripts | every turn persisted in `opencode-data`, browsable via `message.list` | `compose.yaml:307`; `docs/architecture/02-opencode-integration.md:102` |
+| Session transcripts | every turn persisted in `opencode-data`, browsable via `message.list` | `compose.dev.yaml:307`; `docs/architecture/02-opencode-integration.md:102` |
 | Transcript search | chat titles via `session.list({ search })` — no message-level hits or snippets | `apps/server/src/search.ts:45-105`; `packages/opencode/src/hans-search.ts:6-33`; `docs/architecture/02-opencode-integration.md:153-156` |
 | Compaction | host summarises long sessions; summaries are persisted as message rows | `deploy/remote/seed-config.sh:148-154`; `docs/implementation/27-compaction.md` |
 | `experimental.session.instructions.entry.*` | keyed `<context key="…">` blocks per session, updated at the next step boundary; `put` takes `{ sessionID, key, value }` with the value capped at 256 KiB (`MaxValueBytes`, `ValueTooLargeError`); the bare `session.instructions.*` surface is deprecated (removal slated for a next minor) | `docs/research/agent-memory.md:20`; host event `session.instructions.updated` at `docs/architecture/02-opencode-integration.md:248` |
@@ -234,9 +234,9 @@ transcripts; the app is a BFF shell with an allowlisted surface
 
 | External-prompt assumption | Reality in this repo | Evidence |
 | --- | --- | --- |
-| "OpenCode/OpenCore" host | The host is OpenCode 2.3.2, official image, pinned client major `^2.3.0`. "OpenCore" appears nowhere in this repo; no fork is used. | `compose.yaml:277`; `packages/opencode/src/index.ts:185, 190-195` |
+| "OpenCode/OpenCore" host | The host is OpenCode 2.3.2, official image, pinned client major `^2.3.0`. "OpenCore" appears nowhere in this repo; no fork is used. | `compose.dev.yaml:277`; `packages/opencode/src/index.ts:185, 190-195` |
 | "our context builder" assembles the prompt | No context builder exists. The BFF forwards `text` verbatim; the host assembles the full prompt (system prompt, `AGENTS.md`, instructions, skills, tool schemas, history). | `apps/server/src/prompt-route.ts:39-65`; `packages/opencode/src/hans.ts:248`, `packages/opencode/src/hans-turn.ts:120`; `docs/architecture/02-opencode-integration.md:158-187` |
-| "our database" stores conversations and facts | No app database. Transcripts live in the host's `opencode-data` volume; the BFF's writable volumes are only `artifacts/` and `chats/` — the workspace is mounted **read-only** in the BFF. | `compose.yaml:85-91` (`workspace:/workspace:ro`), `:303-312`, `:440-451` |
+| "our database" stores conversations and facts | No app database. Transcripts live in the host's `opencode-data` volume; the BFF's writable volumes are only `artifacts/` and `chats/` — the workspace is mounted **read-only** in the BFF. | `compose.dev.yaml:85-91` (`workspace:/workspace:ro`), `:303-312`, `:440-451` |
 | "invisible injection into the system prompt" | We do not build the system prompt, so we cannot inject into it. The documented mechanism is `experimental.session.instructions.entry.put`, producing a `<context key="…">` block announced at the **next step boundary** (not silently mid-turn), with a 256 KiB value cap (`MaxValueBytes`), observable as `session.instructions.updated`. | `docs/research/agent-memory.md:20, 139-152, 254-255`; `docs/architecture/02-opencode-integration.md:248`; confirmed by the observed `instruction_entry` table (§2.4) |
 
 ### 3.2 The three layers re-checked
@@ -279,8 +279,8 @@ Solved: persistence, ordering, typing, timestamps, compaction summaries
 (§2.4). Not solved by the host, and legitimately ours:
 
 - **Access for retrieval.** The BFF never mounts `opencode-data`
-  (`compose.yaml:85-91`; only the `opencode` service mounts it at
-  `compose.yaml:307`, declared at `:449`), and the documented surface
+  (`compose.dev.yaml:85-91`; only the `opencode` service mounts it at
+  `compose.dev.yaml:307`, declared at `:449`), and the documented surface
   (`session.list` search) matches titles only
   (`docs/architecture/02-opencode-integration.md:153-156`). Message-level
   retrieval needs one of the routes in §6.5.
@@ -551,7 +551,7 @@ via an internal bearer-token route — the proven artifact-tool pattern
 `docs/architecture/02-opencode-integration.md:345-352`), mirrored here as
 `POST /internal/memory` with a `MEMORY_INTERNAL_TOKEN` seeded the same way.
 This avoids the split-UID trap: the OpenCode container runs as root
-(`compose.yaml:306-307`; `deploy/remote/seed-config.sh:17-19`) and would
+(`compose.dev.yaml:306-307`; `deploy/remote/seed-config.sh:17-19`) and would
 spawn the MCP server as root, so root-written `0600` files would be
 unreadable to the `node` BFF, and a root-owned fresh volume would not be
 writable by `node` at all. With the BFF as the only writer, `0700`/`0600`
@@ -576,9 +576,9 @@ fresh `memory-data` volume is root-owned and the BFF cannot create
 `INDEX.md`; this is an explicit step in slices 2–3 (§8).
 
 The optional **`:ro` visibility mount in OpenCode is a later step**, added
-only after that bootstrap has run. `compose.yaml:274-326` declares no
+only after that bootstrap has run. `compose.dev.yaml:274-326` declares no
 `depends_on` from `opencode` to the BFF, and the OpenCode container runs as
-root (`compose.yaml:306-307`) — if it mounted `memory-data` first, it would
+root (`compose.dev.yaml:306-307`) — if it mounted `memory-data` first, it would
 seed a root-owned volume, exactly the state this bootstrap exists to avoid.
 Whoever introduces the `:ro` mount must therefore make the order explicit
 (`depends_on` on the BFF, or a dedicated init step that seeds and chowns the
@@ -883,7 +883,7 @@ and ranking only — which is why L3 is a growth path here, not a redesign.
 
 | # | Decision | Options | Recommended default | Rationale |
 | --- | --- | --- | --- | --- |
-| D1 | Store location/volume and writer model | (a) inside the existing `workspace` volume with direct MCP writes; (b) separate `memory-data` volume, **read-write in the BFF only** (optional `:ro` visibility mount in the OpenCode container, added only after the fresh-volume bootstrap has run — §6.1), all writes through the BFF internal route (§6.1) | **(b) with the single-writer model** | The split UID is the trap: the BFF runs as `node` (`deploy/Dockerfile.bff:72`) while the OpenCode container runs as root (`compose.yaml:306-307`) and would spawn the MCP server as root — root-written `0600` files would be unreadable to `node`, and a root-owned fresh volume unwritable by it. A fresh volume is seeded by the **first image that mounts it** (`deploy/Dockerfile.artifact-host:42-44`), so the bootstrap (`chown node:node` + `chmod 700`) must run before OpenCode is allowed to mount it. (b) reuses the chat-files pattern (`compose.yaml:90-91, 445-448`): the BFF image pre-creates, `chown node:node`s and `chmod 700`s the mount point (`deploy/Dockerfile.bff:57-58, 70-71`), so one UID owns every file and `/memory` edits are synchronous; cost: compose entry + another backup source in `backup.sh` (`docs/implementation/28-operations.md:76-92`). (a) rejected: direct MCP writes reintroduce the UID split or need shared-group gymnastics (`2770`/`0660` + `group_add`), and it widens the BFF's write surface |
+| D1 | Store location/volume and writer model | (a) inside the existing `workspace` volume with direct MCP writes; (b) separate `memory-data` volume, **read-write in the BFF only** (optional `:ro` visibility mount in the OpenCode container, added only after the fresh-volume bootstrap has run — §6.1), all writes through the BFF internal route (§6.1) | **(b) with the single-writer model** | The split UID is the trap: the BFF runs as `node` (`deploy/Dockerfile.bff:72`) while the OpenCode container runs as root (`compose.dev.yaml:306-307`) and would spawn the MCP server as root — root-written `0600` files would be unreadable to `node`, and a root-owned fresh volume unwritable by it. A fresh volume is seeded by the **first image that mounts it** (`deploy/Dockerfile.artifact-host:42-44`), so the bootstrap (`chown node:node` + `chmod 700`) must run before OpenCode is allowed to mount it. (b) reuses the chat-files pattern (`compose.dev.yaml:90-91, 445-448`): the BFF image pre-creates, `chown node:node`s and `chmod 700`s the mount point (`deploy/Dockerfile.bff:57-58, 70-71`), so one UID owns every file and `/memory` edits are synchronous; cost: compose entry + another backup source in `backup.sh` (`docs/implementation/28-operations.md:76-92`). (a) rejected: direct MCP writes reintroduce the UID split or need shared-group gymnastics (`2770`/`0660` + `group_add`), and it widens the BFF's write surface |
 | D2 | Token budget for the push layer | ~400 vs ~1 500 tokens | **400** | Research default (`docs/research/agent-memory.md:274-275`); the 1 500 figure belongs to the inject-the-facts variant (issue #49 body); measure real usage (`session.usage.updated`) before raising |
 | D3 | Injection API | adopt vs re-verify | **Adopt — verified in the pinned client (R1 resolved)** | `experimental.session.instructions.entry.put/list/remove`, `put({ sessionID, key, value })`, `MaxValueBytes = 256 * 1024`, `ValueTooLargeError`, `session.instructions.updated` with rendered `text`/`delta` (§6.3); the bare `session.instructions.*` surface is deprecated — use the `experimental.` namespace; smoke-test per upgrade (`docs/architecture/02-opencode-integration.md:394-398`) |
 | D4 | Prune trigger | automatic at session start vs agent-invoked | **Agent-invoked + weekly dry-run reminder** | Keeps session-start latency off the critical path and avoids surprise deletes (`docs/research/agent-memory.md:276-277`); the curator (option D) automates it later |

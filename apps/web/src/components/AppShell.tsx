@@ -9,6 +9,7 @@ import { UpdateNotice } from "../components/UpdateNotice"
 import { SearchIcon, SettingsIcon } from "../components/icons"
 import { ShortcutsHelp } from "../components/ShortcutsHelp"
 import { useSessions } from "../chat/sessions"
+import { readSidebarCollapsed, writeSidebarCollapsed } from "../chat/sidebar-state"
 import { useT } from "../i18n/provider"
 import { useMediaQuery } from "../lib/useMediaQuery"
 import { SessionSidebar } from "../chat/SessionSidebar"
@@ -39,20 +40,46 @@ export function AppShell() {
   const { create } = useSessions()
   const navigate = useNavigate()
   const [sidebarOpen, setSidebarOpen] = useState(false)
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() => readSidebarCollapsed())
   const [paletteOpen, setPaletteOpen] = useState(false)
   const [paletteNotice, setPaletteNotice] = useState("")
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const wide = useMediaQuery(WIDE_QUERY)
   const drawerRef = useRef<HTMLDivElement>(null)
   const triggerRef = useRef<HTMLButtonElement>(null)
+  const desktopToggleRef = useRef<HTMLButtonElement>(null)
   const paletteTriggerRef = useRef<HTMLButtonElement>(null)
   const paletteReturnFocus = useRef<HTMLElement | null>(null)
   const restoreFocus = useRef(false)
+  const restoreDesktopFocus = useRef(false)
   const creating = useRef(false)
 
   // The drawer is off-canvas only below the wide breakpoint. While it is closed
   // there its content is inert and unmounted, so it cannot be tabbed into.
   const drawerHidden = !wide && !sidebarOpen
+
+  // The desktop collapse is a per-browser preference; the drawer state above
+  // is per visit. Writing after mount also normalises an unreadable value.
+  useEffect(() => {
+    writeSidebarCollapsed(sidebarCollapsed)
+  }, [sidebarCollapsed])
+
+  // Collapsing unmounts the sidebar. If focus was inside it, hand focus to the
+  // toggle (which stays visible) instead of letting it fall to <body>.
+  const toggleSidebar = useCallback(() => {
+    const drawer = drawerRef.current
+    const active = document.activeElement
+    if (!sidebarCollapsed && drawer && active instanceof Node && drawer.contains(active)) {
+      restoreDesktopFocus.current = true
+    }
+    setSidebarCollapsed((current) => !current)
+  }, [sidebarCollapsed])
+
+  useEffect(() => {
+    if (!sidebarCollapsed || !restoreDesktopFocus.current) return
+    restoreDesktopFocus.current = false
+    desktopToggleRef.current?.focus()
+  }, [sidebarCollapsed])
 
   // `Ctrl/Cmd+K` toggles the palette from anywhere in the protected shell; the
   // opener is remembered so closing returns focus to it once the page behind
@@ -135,9 +162,13 @@ export function AppShell() {
       if (restoreFocus.current) {
         restoreFocus.current = false
         if (wide) {
-          // The toggle is `lg:hidden`; on a wide viewport focus a visible
-          // control instead so focus never lands on a hidden element.
-          ;(paletteTriggerRef.current ?? document.getElementById("main-content"))?.focus()
+          // The drawer toggle is `lg:hidden`; on a wide viewport focus a
+          // visible control instead so focus never lands on a hidden element.
+          ;(
+            desktopToggleRef.current ??
+            paletteTriggerRef.current ??
+            document.getElementById("main-content")
+          )?.focus()
         } else {
           triggerRef.current?.focus()
         }
@@ -217,7 +248,7 @@ export function AppShell() {
             sidebarOpen ? "translate-x-0" : "-translate-x-full"
           }`}
         >
-          {wide || sidebarOpen ? (
+          {(wide && !sidebarCollapsed) || sidebarOpen ? (
             <SessionSidebar
               onNavigate={() => setSidebarOpen(false)}
               appsAvailable={appsAvailable === true}
@@ -241,6 +272,17 @@ export function AppShell() {
               open={sidebarOpen}
               onOpen={() => setSidebarOpen(true)}
               className="lg:hidden"
+            />
+            <SidebarToggle
+              ref={desktopToggleRef}
+              open={!sidebarCollapsed}
+              onOpen={toggleSidebar}
+              label={
+                sidebarCollapsed ? t("nav.expandSidebar") : t("nav.collapseSidebar")
+              }
+              testId="sidebar-collapse"
+              controls={sidebarCollapsed ? null : "app-sidebar"}
+              className="hidden lg:inline-flex"
             />
             {/* The desktop sidebar already shows the name; below `lg` it is the
                 only place it appears, and the menu trigger must not wrap. */}

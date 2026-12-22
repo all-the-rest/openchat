@@ -29,9 +29,9 @@ RAM_WARN=10
 RAM_CRIT=5
 MEMINFO=/proc/meminfo
 LOGS=0
-# Hans first-deploy set: the BFF, Hans, the headless documents service, the
-# artifact host and the three MCP sidecars plus the dictation sidecar.
-EXPECT="bff,hans,artifact-host,documents,artifact-tool,memory-tool,documents-tool,stt"
+# Hans first-deploy set: BFF, Hans, LLM egress proxy, headless documents
+# service, artifact host, three MCP sidecars and dictation sidecar.
+EXPECT="bff,hans,llm-proxy,artifact-host,documents,artifact-tool,memory-tool,documents-tool,stt"
 
 FAILURES=0
 
@@ -43,8 +43,8 @@ Options:
   --stack-dir DIR   stack root (default: /opt/stacks/openchat)
   --project NAME    compose project name (default: openchat)
   --base-url URL    BFF URL (default: http://127.0.0.1:${BFF_PORT:-8787} from .env)
-  --expect LIST     services that must run (default: bff,hans,artifact-host,
-                    documents,artifact-tool,memory-tool,documents-tool,stt)
+  --expect LIST     services that must run (default: bff,hans,llm-proxy,
+                    artifact-host,documents,artifact-tool,memory-tool,documents-tool,stt)
   --disk-warn PCT   warn at or above this disk use (default: 85)
   --disk-crit PCT   fail at or above this disk use (default: 95)
   --restart-max N   fail above this RestartCount (default: 3)

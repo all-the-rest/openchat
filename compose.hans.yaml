@@ -1,7 +1,7 @@
 # Hans overlay (issues #65/#66): run the committed stack on the Hans backend
-# instead of OpenCode. Apply on top of compose.yaml, never instead of it:
+# instead of OpenCode. Apply on top of compose.dev.yaml, never instead of it:
 #
-#   docker compose --profile hans -f compose.yaml -f compose.hans.yaml up -d
+#   docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml up -d
 #
 # The profile is mandatory: without it Compose refuses the merged project
 # (`bff` depends on the profiled `hans` service), which is deliberate — a
@@ -71,7 +71,7 @@
 #
 # Hans image: `openchat-hans` is a derived deployment image (issue #97).
 # deploy/hans/Dockerfile builds FROM the pinned Hans release
-# `ghcr.io/all-the-rest/hans:0.16.0@sha256:d895e44f96a7eeb1b0fafae629722444cdcd5d476894749fcc027ec4b1ba2ce9` and adds python3 plus a curated
+# `ghcr.io/all-the-rest/hans:0.17.1@sha256:57fa4a2c1b743c3b5fb84a19dab91c85f7bef79843fdd8c124e027dfb736e0b4` and adds python3 plus a curated
 # document toolset for the *sandboxed* agent shell; python is never an MCP
 # server. HANS_IMAGE is the base-image override, defaulting to that pin.
 # Hans changes fast: always raise this pin to the latest release when
@@ -169,7 +169,7 @@ services:
       context: .
       dockerfile: deploy/hans/Dockerfile
       args:
-        HANS_BASE_IMAGE: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.16.0@sha256:d895e44f96a7eeb1b0fafae629722444cdcd5d476894749fcc027ec4b1ba2ce9}
+        HANS_BASE_IMAGE: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.17.1@sha256:57fa4a2c1b743c3b5fb84a19dab91c85f7bef79843fdd8c124e027dfb736e0b4}
     image: openchat-hans:${OPENCHAT_TAG:-local}
     # Never pull the local tag: a fresh host would otherwise try the registry
     # first (the name is squattable on Docker Hub) before building. `build`
@@ -195,7 +195,7 @@ services:
       # First boot only: the entrypoint creates /data/hans.json with the
       # `admin` account from this value and never rotates it afterwards.
       # Generate it on the host; it is never committed.
-      HANS_ADMIN_PASSWORD: ${HANS_ADMIN_PASSWORD:?set the Hans admin password in .env (first boot only; clear it afterwards, see runbook)}
+      HANS_ADMIN_PASSWORD: ${HANS_ADMIN_PASSWORD:-}
       # Provider/model are configured in /data/hans.json (seeded by the
       # owner), not env: an empty HANS_PROVIDER would override the config
       # with an invalid empty type in Hans' env handling.

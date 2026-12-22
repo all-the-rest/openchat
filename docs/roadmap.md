@@ -191,3 +191,6 @@ V1 is the chat core only. These are specified but not built in v1:
 - Realtime voice mode.
 - Multiplayer.
 - Multi-user.
+- **Rune UI** — the web UI migration to [Rune](https://github.com/anomalyco/rune)
+  is deferred, with no MCP server. Issue #165 stays open as a deferred backlog
+  item; it is not part of the 3.2 release and does not block it.

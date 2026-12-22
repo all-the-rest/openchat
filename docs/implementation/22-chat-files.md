@@ -172,7 +172,7 @@ the PO catalogue, and the compiled bundles are regenerated with
 The BFF writes this directory, so it needs one writable subtree inside a
 workspace that stays read-only for everything else:
 
-- `compose.yaml` gives the BFF its own `chat-files` volume at `/workspace/chats`,
+- `compose.dev.yaml` gives the BFF its own `chat-files` volume at `/workspace/chats`,
   shared at the same path with `hans`, so an uploaded file is the file the
   agent reads.
 - The remote overlay replaces that target with a bind inside the workspace disk:

@@ -16,6 +16,7 @@ import { SettingsLayout } from "../src/settings/SettingsLayout"
 import { MotionProvider } from "../src/theme/motion"
 import { ThemeProvider } from "../src/theme/provider"
 import { CATALOGUE, MODELS } from "./model-fixtures"
+import { restoreSettingsMedia, stubSettingsWide } from "./settings-media"
 
 const SESSION = {
   id: "s1",
@@ -166,10 +167,12 @@ beforeEach(() => {
 afterEach(() => {
   window.localStorage.clear()
   delete document.documentElement.dataset.motion
+  restoreSettingsMedia()
 })
 
 describe("settings sub-navigation (#78)", () => {
   it("marks exactly the active section with aria-current", async () => {
+    stubSettingsWide(true)
     wrapRoutes(["/settings/models"])
     await screen.findByTestId("settings-models")
     const links = screen.getAllByTestId("settings-nav-link")
@@ -178,10 +181,10 @@ describe("settings sub-navigation (#78)", () => {
       "/settings/models",
       "/settings/agents",
       "/settings/appearance",
+      "/settings/notifications",
       "/settings/data",
       "/settings/connectors",
       "/settings/pets",
-      "/settings/notifications",
     ])
     const active = links.filter((link) => link.getAttribute("aria-current") === "page")
     expect(active).toHaveLength(1)
@@ -191,10 +194,13 @@ describe("settings sub-navigation (#78)", () => {
   it("navigates by keyboard from the overview to a sub-view", async () => {
     const user = userEvent.setup()
     wrapRoutes(["/settings"])
+    // Below `lg` the index lives in the drawer: open it, then pick a section.
+    await user.click(screen.getByTestId("settings-index-trigger"))
     const models = await screen.findByRole("link", { name: "Models" })
     models.focus()
     await user.keyboard("{Enter}")
     expect(await screen.findByTestId("settings-models")).toBeInTheDocument()
+    expect(screen.queryByTestId("settings-drawer")).not.toBeInTheDocument()
     // Route-change focus: the sub-view heading receives focus on mount.
     await waitFor(() =>
       expect(screen.getByRole("heading", { name: "Models", level: 2 })).toHaveFocus(),
@@ -205,6 +211,7 @@ describe("settings sub-navigation (#78)", () => {
     await waitFor(() =>
       expect(screen.getByRole("heading", { name: "Server status", level: 2 })).toHaveFocus(),
     )
+    await user.click(screen.getByTestId("settings-index-trigger"))
     const active = screen
       .getAllByTestId("settings-nav-link")
       .filter((link) => link.getAttribute("aria-current") === "page")
@@ -226,6 +233,7 @@ describe("settings sub-navigation (#78)", () => {
   })
 
   it("redirects an unknown sub-route to the overview instead of a blank layout", async () => {
+    stubSettingsWide(true)
     wrapRoutes(["/settings/bogus"])
     expect(await screen.findByTestId("server-status")).toBeInTheDocument()
     const active = screen

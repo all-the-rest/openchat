@@ -1,5 +1,6 @@
-import { render, screen, waitFor } from "@testing-library/react"
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
+import { useState } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { ApiError } from "../src/api/client"
 import { CompanionCreateDialog } from "../src/companion/CompanionCreateDialog"
@@ -128,5 +129,61 @@ describe("companion create dialog", () => {
     await user.click(screen.getByRole("button", { name: "Cancel" }))
     expect(onClose).toHaveBeenCalledTimes(1)
     expect(mocks.createCompanion).not.toHaveBeenCalled()
+  })
+
+  it("wraps Tab and Shift+Tab between the first and last control", async () => {
+    const user = userEvent.setup()
+    renderDialog()
+    const dialog = screen.getByTestId("companion-create-dialog")
+    expect(dialog).toHaveAttribute("role", "dialog")
+    expect(dialog).toHaveAttribute("aria-modal", "true")
+    const name = screen.getByTestId("companion-create-name")
+    await waitFor(() => expect(name).toHaveFocus())
+    const submit = screen.getByTestId("companion-create-submit")
+
+    submit.focus()
+    await user.tab()
+    expect(name).toHaveFocus()
+    await user.tab({ shift: true })
+    expect(submit).toHaveFocus()
+  })
+
+  it("skips a disabled control in the Tab cycle", async () => {
+    const user = userEvent.setup()
+    mocks.agents.mockImplementation(() => new Promise(() => undefined))
+    renderDialog()
+    const name = screen.getByTestId("companion-create-name")
+    await waitFor(() => expect(name).toHaveFocus())
+    expect(screen.getByTestId("companion-create-agent")).toBeDisabled()
+
+    await user.tab()
+    expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus()
+  })
+
+  it("closes on Escape and returns focus to the opener", async () => {
+    const opener = document.createElement("button")
+    opener.textContent = "opener"
+    document.body.append(opener)
+    opener.focus()
+    function Harness() {
+      const [open, setOpen] = useState(true)
+      return open ? (
+        <CompanionCreateDialog onClose={() => setOpen(false)} />
+      ) : (
+        <p>closed</p>
+      )
+    }
+    render(
+      <I18nProvider initialLocale="en">
+        <Harness />
+      </I18nProvider>,
+    )
+    const name = screen.getByTestId("companion-create-name")
+    await waitFor(() => expect(name).toHaveFocus())
+
+    fireEvent.keyDown(name, { key: "Escape" })
+    await waitFor(() => expect(screen.queryByTestId("companion-create-dialog")).toBeNull())
+    expect(opener).toHaveFocus()
+    opener.remove()
   })
 })

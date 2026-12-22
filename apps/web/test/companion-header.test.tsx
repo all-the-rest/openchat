@@ -177,29 +177,29 @@ describe("Companion header cluster", () => {
     expect(screen.getByTestId("companion-profile-pet")).toHaveFocus()
   })
 
-  it("exposes an explanation on every disabled header control", async () => {
+  it("exposes an explanation on the unavailable call control", async () => {
     renderApp()
 
     const call = await screen.findByTestId("companion-header-call")
-    const activity = screen.getByTestId("companion-header-activity")
     expect(call).toHaveAttribute("aria-disabled", "true")
-    expect(activity).toHaveAttribute("aria-disabled", "true")
     // UI-11: one muted foreground treatment; opacity is not stacked on top.
     expect(call.querySelector("svg")).toHaveClass("text-muted")
-    expect(activity.querySelector("svg")).toHaveClass("text-muted")
     expect(call).not.toHaveClass("opacity-60")
-    expect(activity).not.toHaveClass("opacity-60")
     expect(call).toHaveAccessibleDescription(
       "Calling is not available yet: the host offers no call backend.",
     )
-    expect(activity).toHaveAccessibleDescription(
-      "Activity is not available yet: the activity drawer is a later wave.",
-    )
-    // aria-disabled keeps them in the tab order, so the reason is reachable.
+    // aria-disabled keeps it in the tab order, so the reason is reachable.
     call.focus()
     expect(call).toHaveFocus()
-    activity.focus()
-    expect(activity).toHaveFocus()
+  })
+
+  it("enables activity once the shared jobs response arrives", async () => {
+    renderApp()
+
+    const activity = await screen.findByTestId("companion-header-activity")
+    await waitFor(() => expect(activity).not.toHaveAttribute("aria-disabled"))
+    expect(activity).toHaveAttribute("aria-haspopup", "dialog")
+    expect(mocks.jobs).toHaveBeenCalled()
   })
 
   it("keeps the trigger shrinkable for a long Companion name", async () => {

@@ -261,7 +261,41 @@ export const settings = {
   "settings.themeSystem": msg({ id: "settings.themeSystem", message: "System" }),
   "settings.themeLight": msg({ id: "settings.themeLight", message: "Light" }),
   "settings.themeDark": msg({ id: "settings.themeDark", message: "Dark" }),
+  "settings.themeDescription": msg({
+    id: "settings.themeDescription",
+    message: "A fixed theme, or follow the system setting.",
+  }),
+  "settings.languageDescription": msg({
+    id: "settings.languageDescription",
+    message: "Language of the interface in this browser.",
+  }),
   "settings.motionLabel": msg({ id: "settings.motionLabel", message: "Motion" }),
+  "settings.motionDescription": msg({
+    id: "settings.motionDescription",
+    message: "How transitions and animations run.",
+  }),
+  "settings.currentValue": msg({
+    id: "settings.currentValue",
+    message: "Current: {value}",
+  }),
+  "settings.previewLabel": msg({ id: "settings.previewLabel", message: "Preview" }),
+  "settings.previewTitle": msg({ id: "settings.previewTitle", message: "Sample card" }),
+  "settings.previewBody": msg({
+    id: "settings.previewBody",
+    message: "Text, surfaces and the accent in the chosen theme.",
+  }),
+  "settings.previewBubble": msg({ id: "settings.previewBubble", message: "Hello" }),
+  "settings.previewReply": msg({ id: "settings.previewReply", message: "How can I help?" }),
+  "settings.previewTheme": msg({ id: "settings.previewTheme", message: "Theme" }),
+  "settings.previewMotion": msg({ id: "settings.previewMotion", message: "Motion" }),
+  "settings.previewMotionReduced": msg({
+    id: "settings.previewMotionReduced",
+    message: "Reduced: the sample stays still.",
+  }),
+  "settings.previewMotionFull": msg({
+    id: "settings.previewMotionFull",
+    message: "Full: the sample pulses.",
+  }),
   "settings.motionAuto": msg({ id: "settings.motionAuto", message: "Auto (follow system)" }),
   "settings.motionReduce": msg({ id: "settings.motionReduce", message: "Reduced motion" }),
   "settings.motionFull": msg({ id: "settings.motionFull", message: "Full motion" }),

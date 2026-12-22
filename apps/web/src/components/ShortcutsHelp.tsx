@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react"
 import { useT } from "../i18n/provider"
 import { CloseIcon } from "./icons"
+import { SHORTCUT_GROUPS, SHORTCUTS } from "./shortcuts"
 
 /**
  * Small modal overlay listing the shell's keyboard shortcuts (spec 09). It is
@@ -60,12 +61,6 @@ export function ShortcutsHelp({ open, onClose }: { open: boolean; onClose: () =>
 
   if (!open) return null
 
-  const rows = [
-    { keys: t("shortcuts.keys.palette"), label: t("shortcuts.list.palette") },
-    { keys: t("shortcuts.keys.newChat"), label: t("shortcuts.list.newChat") },
-    { keys: t("shortcuts.keys.escape"), label: t("shortcuts.list.escape") },
-  ]
-
   return (
     <div
       className="fixed inset-0 z-50 flex items-start justify-center bg-scrim ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] pt-[max(12vh,env(safe-area-inset-top))]"
@@ -96,16 +91,43 @@ export function ShortcutsHelp({ open, onClose }: { open: boolean; onClose: () =>
             <CloseIcon className="size-4" />
           </button>
         </div>
-        <dl className="mt-3 flex flex-col gap-2">
-          {rows.map((row) => (
-            <div key={row.label} className="flex items-center justify-between gap-3">
-              <dt className="text-sm text-secondary">{row.label}</dt>
-              <dd className="text-sm text-muted">
-                <kbd className="rounded-row border border-subtle px-1.5 py-0.5">{row.keys}</kbd>
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <div className="mt-3 flex flex-col gap-4">
+          {SHORTCUT_GROUPS.map((group) => {
+            const entries = SHORTCUTS.filter((entry) => entry.group === group.id)
+            if (entries.length === 0) return null
+            const headingID = `shortcuts-group-${group.id}`
+            return (
+              <section
+                key={group.id}
+                aria-labelledby={headingID}
+                data-testid={`shortcuts-group-${group.id}`}
+              >
+                <h3
+                  id={headingID}
+                  className="text-xs font-semibold uppercase tracking-wide text-muted"
+                >
+                  {t(group.label)}
+                </h3>
+                <dl className="mt-2 flex flex-col gap-2">
+                  {entries.map((entry) => (
+                    <div
+                      key={entry.id}
+                      data-testid={`shortcut-${entry.id}`}
+                      className="flex items-center justify-between gap-3"
+                    >
+                      <dt className="text-sm text-secondary">{t(entry.label)}</dt>
+                      <dd className="text-sm text-muted">
+                        <kbd className="rounded-row border border-subtle px-1.5 py-0.5">
+                          {t(entry.keys)}
+                        </kbd>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              </section>
+            )
+          })}
+        </div>
       </div>
     </div>
   )

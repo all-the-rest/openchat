@@ -9,7 +9,6 @@ import {
 import { createPortal } from "react-dom"
 import { useSessions } from "../chat/sessions"
 import {
-  ActivityIcon,
   GlobeIcon,
   MoreIcon,
   PauseIcon,
@@ -18,6 +17,7 @@ import {
   SlidersIcon,
 } from "../components/icons"
 import { useT } from "../i18n/provider"
+import { CompanionActivityControl } from "./CompanionActivityControl"
 import { CompanionPetSprite } from "./CompanionPetSprite"
 import { CompanionProfile } from "./CompanionProfile"
 import { PetSelectionDialog } from "./PetSelectionDialog"
@@ -63,7 +63,6 @@ export function CompanionHeader({ companion }: { companion: Companion }) {
   const profilePanelID = useId()
   const morePanelID = useId()
   const callHintID = useId()
-  const activityHintID = useId()
   const browserHintID = useId()
 
   const paused = sessions.sessions.some(
@@ -213,17 +212,11 @@ export function CompanionHeader({ companion }: { companion: Companion }) {
           >
             <PhoneIcon className="size-4 text-muted" />
           </button>
-          <button
-            type="button"
-            data-testid="companion-header-activity"
-            aria-label={t("companion.header.activity")}
-            aria-disabled="true"
-            aria-describedby={activityHintID}
-            title={t("companion.header.activityUnavailable")}
-            className={`${ICON_BUTTON} ${UNAVAILABLE}`}
-          >
-            <ActivityIcon className="size-4 text-muted" />
-          </button>
+          <CompanionActivityControl
+            companion={companion}
+            sessions={sessions.sessions}
+            triggerClassName={ICON_BUTTON}
+          />
           <button
             type="button"
             data-testid="companion-header-customise"
@@ -313,9 +306,6 @@ export function CompanionHeader({ companion }: { companion: Companion }) {
 
       <p id={callHintID} className="sr-only">
         {t("companion.header.callUnavailable")}
-      </p>
-      <p id={activityHintID} className="sr-only">
-        {t("companion.header.activityUnavailable")}
       </p>
 
       {petDialog

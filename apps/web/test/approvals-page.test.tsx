@@ -8,7 +8,6 @@ import { ApprovalsPage } from "../src/approvals/ApprovalsPage"
 import { usePendingApprovals } from "../src/approvals/usePendingApprovals"
 import { ApprovalsNavLink } from "../src/chat/ApprovalsNavLink"
 import { SessionSidebar } from "../src/chat/SessionSidebar"
-import { standingRuleCaveat } from "../src/chat/standingRule"
 import { I18nProvider } from "../src/i18n/provider"
 import { ThemeProvider } from "../src/theme/provider"
 
@@ -97,6 +96,9 @@ describe("approvals queue", () => {
     expect(row).toHaveTextContent("Resources: notes.md")
     const link = screen.getByRole("link", { name: "Open chat Draft chat" })
     expect(link).toHaveAttribute("href", "/c/ses_1")
+    expect(screen.getByTestId("approval-standing-rule")).toHaveTextContent(
+      "Always allow: bash on notes.md",
+    )
     expect(screen.getByText(/create standing rules from requests/)).toBeVisible()
     expect(screen.getByRole("button", { name: "Deny, bash, in Draft chat" })).toBeVisible()
     expect(screen.getByText("Denying a request executes nothing.")).toBeVisible()
@@ -177,46 +179,6 @@ describe("approvals queue", () => {
     expect(
       await screen.findByText(/Only the 50 most recently updated chats were checked/),
     ).toBeVisible()
-  })
-
-  it("shows the code standing-rule caveat before the always click", async () => {
-    mocks.pendingApprovals.mockResolvedValue({
-      ...WITH_REQUEST,
-      requests: [{ ...WITH_REQUEST.requests[0]!, tool: "code", resources: [] }],
-    })
-    wrap(<ApprovalsPage />)
-    const caveat = await screen.findByTestId("approval-standing-caveat")
-    expect(caveat).toHaveTextContent("no standing rule is created for code tools")
-  })
-
-  it("shows the resource caveat when a present resource cannot ground a rule", async () => {
-    mocks.pendingApprovals.mockResolvedValue({
-      ...WITH_REQUEST,
-      requests: [{ ...WITH_REQUEST.requests[0]!, resources: ["x".repeat(300)] }],
-    })
-    wrap(<ApprovalsPage />)
-    expect(await screen.findByTestId("approval-standing-caveat")).toHaveTextContent(
-      "resource this rule would be derived from is empty or too long",
-    )
-  })
-
-  it("ignores a later empty resource: derivation grounds on the first resource only", async () => {
-    mocks.pendingApprovals.mockResolvedValue({
-      ...WITH_REQUEST,
-      requests: [{ ...WITH_REQUEST.requests[0]!, resources: ["valid.md", ""] }],
-    })
-    wrap(<ApprovalsPage />)
-    await screen.findByTestId("approval-request")
-    expect(screen.queryByTestId("approval-standing-caveat")).toBeNull()
-  })
-
-  it("pins the first-resource standing-rule boundary in code points", () => {
-    expect(standingRuleCaveat({ tool: "bash", resources: [""] })).toBe("resource")
-    expect(standingRuleCaveat({ tool: "bash", resources: ["x".repeat(256)] })).toBeNull()
-    expect(standingRuleCaveat({ tool: "bash", resources: ["x".repeat(257)] })).toBe("resource")
-    // Code points, not UTF-16 units: 256 astral chars are within the bound.
-    expect(standingRuleCaveat({ tool: "bash", resources: ["😀".repeat(256)] })).toBeNull()
-    expect(standingRuleCaveat({ tool: "bash", resources: ["😀".repeat(257)] })).toBe("resource")
   })
 
   it("keeps the partial-failure notice and drops the nothing-waiting claim", async () => {

@@ -17,7 +17,7 @@ part of #38 this page does not supply.
 | Place | Value | Why |
 |---|---|---|
 | `deploy/Dockerfile.opencode` | `ghcr.io/anomalyco/opencode:2.3.2@sha256:be07cc4a…015f5a` | the derived image builds from an immutable multi-arch index; the tag alone could be re-pointed |
-| `compose.yaml` | `${OPENCODE_IMAGE:-ghcr.io/anomalyco/opencode:2.3.2}` | the plain upstream image used when the derived image is not built (local dev) |
+| `compose.dev.yaml` | `${OPENCODE_IMAGE:-ghcr.io/anomalyco/opencode:2.3.2}` | the plain upstream image used when the derived image is not built (local dev) |
 | `packages/opencode/src/index.ts` | `SUPPORTED_OPENCODE_MAJOR` | the Code surface warns on a major skew instead of blocking |
 | `apps/server/src/code.ts` | `expectedVersion` in `/api/code/status` | machine-readable form of the same label |
 
@@ -67,7 +67,7 @@ networks, reachable only through the BFF and the Code host), documented in
 2. Update the two pins and, only for a major bump, the supported label:
 
    - `deploy/Dockerfile.opencode`: `ARG OPENCODE_BASE=ghcr.io/anomalyco/opencode:<version>@sha256:<digest>`
-   - `compose.yaml`: the `OPENCODE_IMAGE` default tag
+   - `compose.dev.yaml`: the `OPENCODE_IMAGE` default tag
    - `packages/opencode/src/version.ts`: `OPENCODE_CLIENT_RANGE` (major only;
      `SUPPORTED_OPENCODE_MAJOR` and its label are derived)
 

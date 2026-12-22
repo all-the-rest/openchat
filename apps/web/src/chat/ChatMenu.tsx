@@ -126,10 +126,18 @@ export function ChatMenu({
       if (document.querySelector('[data-testid="chat-archive-dialog"]')?.contains(target)) return
       close(false)
     }
-    // Escape is a no-op while an archive write is in flight.
+    // Escape backs out one layer (#213): a confirmation or the rename form
+    // returns to the action list, a second Escape closes the menu. The archive
+    // dialog is modal and owns Escape; its cancel brings us back here.
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== "Escape" || (mode === "archive" && busy)) return
+      if (event.key !== "Escape" || mode === "archive" || busy) return
       event.preventDefault()
+      if (mode !== "menu") {
+        setMode("menu")
+        setFailed(false)
+        setFlagFailure(null)
+        return
+      }
       close(true)
     }
     // Focus leaving the panel closes the menu, like pointer-down out.
@@ -290,7 +298,7 @@ export function ChatMenu({
         <div
           id={panelID}
           ref={panelRef}
-          role="menu"
+          role={mode === "menu" ? "menu" : "none"}
           aria-label={t("chat.menuLabel")}
           data-testid="chat-menu-panel"
           className="absolute end-0 top-full z-50 mt-1 w-60 rounded-row border border-subtle bg-elevated p-2.5 shadow-lg"
@@ -375,7 +383,10 @@ export function ChatMenu({
             title={title}
             busy={busy}
             failed={failed}
-            onCancel={() => close(true)}
+            onCancel={() => {
+              setMode("menu")
+              setFailed(false)
+            }}
             onConfirm={() => void confirmArchive()}
           />
         </Suspense>

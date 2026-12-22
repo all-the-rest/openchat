@@ -9,6 +9,8 @@ test("the chosen model variant reaches the fake host", async ({ page }) => {
   await login(page)
   const sessionID = await startChat(page)
 
+  // The pickers live beside the draft now (#211): open the composer summary.
+  await page.getByTestId("composer-options-trigger").click()
   await expect(page.getByTestId("model-select")).toBeVisible()
   await page.getByTestId("model-select").click()
   await page.getByRole("menuitem", { name: /Fake Echo: thorough/ }).click()
@@ -68,7 +70,7 @@ test("settings persist across a reload", async ({ page }) => {
   // Language lives in Appearance, the default model in Models (#78).
   await content.locator('[data-testid="settings-nav-link"][href="/settings/appearance"]').click()
   await expect(page).toHaveURL(/\/settings\/appearance$/)
-  await content.getByTestId("locale-select").selectOption("de")
+  await content.getByTestId("settings-appearance").getByTestId("language-setting-de").check()
   await content.locator('[data-testid="settings-nav-link"][href="/settings/models"]').click()
   await expect(page).toHaveURL(/\/settings\/models$/)
   // The language switch above already relabelled the default affordance.
@@ -95,12 +97,14 @@ test("a favourite stays pinned and can be reapplied after a reload", async ({ pa
   await login(page)
   await startChat(page)
 
+  await page.getByTestId("composer-options-trigger").click()
   await expect(page.getByTestId("model-select")).toBeVisible()
   await page.getByTestId("model-select").click()
   await page.getByRole("button", { name: "Add Fake Reasoner to favorites" }).click()
   await expect(page.getByTestId("model-option").first()).toContainText("Fake Reasoner")
   await page.reload()
 
+  await page.getByTestId("composer-options-trigger").click()
   await expect(page.getByTestId("model-select")).toBeVisible()
   await page.getByTestId("model-select").click()
   await expect(page.getByTestId("model-option").first()).toContainText("Fake Reasoner")

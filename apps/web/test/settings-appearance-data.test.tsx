@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
-import { act, render, screen, waitFor } from "@testing-library/react"
+import { act, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
@@ -103,14 +103,14 @@ describe("appearance sub-view", () => {
     wrapRoutes(["/settings/appearance"])
     await screen.findByTestId("settings-appearance")
 
-    await user.selectOptions(screen.getByTestId("theme-setting"), "light")
+    await user.click(screen.getByTestId("theme-setting-light"))
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("light")
     expect(document.documentElement.dataset.theme).toBe("openchat-light")
 
-    await user.selectOptions(screen.getByTestId("theme-setting"), "system")
+    await user.click(screen.getByTestId("theme-setting-system"))
     expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe("system")
 
-    await user.selectOptions(screen.getByTestId("locale-select"), "de")
+    await user.click(screen.getByTestId("language-setting-de"))
     expect(window.localStorage.getItem(LOCALE_STORAGE_KEY)).toBe("de")
     expect(document.documentElement.lang).toBe("de")
   })
@@ -121,23 +121,23 @@ describe("appearance sub-view", () => {
     await screen.findByTestId("settings-appearance")
 
     // Self-describing options and hint linkage (label/#describedby).
-    const motionSelect = screen.getByTestId("motion-setting") as HTMLSelectElement
-    expect(Array.from(motionSelect.options).map((option) => option.textContent)).toEqual([
-      "Auto (follow system)",
-      "Reduced motion",
-      "Full motion",
-    ])
-    expect(motionSelect.getAttribute("aria-describedby")).toBe(
+    const motionGroup = screen.getByRole("radiogroup", { name: "Motion" })
+    expect(
+      within(motionGroup)
+        .getAllByRole("radio")
+        .map((radio) => radio.closest("label")?.textContent),
+    ).toEqual(["Auto (follow system)", "Reduced motion", "Full motion"])
+    expect(motionGroup.getAttribute("aria-describedby")).toBe(
       screen.getByTestId("motion-hint").id,
     )
     expect(screen.getByTestId("motion-hint").id).not.toBe("")
 
-    await user.selectOptions(screen.getByTestId("motion-setting"), "reduce")
+    await user.click(screen.getByTestId("motion-setting-reduce"))
     expect(window.localStorage.getItem(MOTION_STORAGE_KEY)).toBe("reduce")
     expect(document.documentElement.dataset.motion).toBe("reduced")
     expect(screen.getByTestId("motion-hint")).toHaveTextContent(/Reduced motion is on/)
 
-    await user.selectOptions(screen.getByTestId("motion-setting"), "no-preference")
+    await user.click(screen.getByTestId("motion-setting-no-preference"))
     expect(document.documentElement.dataset.motion).toBe("full")
     expect(screen.getByTestId("motion-hint")).toHaveTextContent(/Reduced motion is off/)
 

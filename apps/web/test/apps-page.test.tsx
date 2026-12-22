@@ -155,6 +155,11 @@ describe("apps page", () => {
     expect(within(servers).getByRole("button", { name: "Disconnect beta" })).toBeEnabled()
     expect(within(servers).getByRole("button", { name: "Connect delta" })).toBeEnabled()
     expect(within(servers).getByRole("button", { name: "Connect epsilon" })).toBeEnabled()
+    // Row actions keep the compact desktop size but meet 44×44 on touch.
+    expect(within(servers).getByRole("button", { name: "Disconnect alpha" })).toHaveClass(
+      "pointer-coarse:min-h-11",
+      "pointer-coarse:min-w-11",
+    )
 
     const disabled = rowOf("gamma")
     // No connect/disconnect affordance for a host-disabled row; the tools
@@ -335,6 +340,7 @@ describe("apps page", () => {
     renderPage()
 
     expect(await screen.findByText("Apps could not be loaded.")).toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Diagnostics" })).toHaveAttribute("href", "/settings")
     await user.click(screen.getByRole("button", { name: "Retry" }))
 
     expect(await screen.findByRole("region", { name: "Servers" })).toBeInTheDocument()

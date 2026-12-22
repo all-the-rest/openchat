@@ -37,9 +37,10 @@ test("a fresh host is connected, verified and used for the first prompt", async 
   const body = await response.text()
   expect(body).not.toContain(KEY)
 
-  // The card disappears exactly when the catalogue yields a model.
+  // The card disappears exactly when the catalogue yields a model; the
+  // composer summary (#211) is the picker's new home.
   await expect(card).toHaveCount(0)
-  await expect(page.getByTestId("model-select")).toBeVisible()
+  await expect(page.getByTestId("composer-options-trigger")).toBeVisible()
   await expect(page.getByTestId("composer")).toBeVisible()
 
   const status = await page.request.get(`${ONBOARDING_BFF_REQUEST_ORIGIN}/api/providers/status`)
@@ -72,8 +73,9 @@ test("a fresh host is connected, verified and used for the first prompt", async 
   })
   expect(JSON.stringify(record)).not.toContain(KEY)
 
-  // Model choice is the picker from #51, not a native select: open it and take
-  // the default fake row.
+  // Model choice is the picker from #51, not a native select: open the
+  // composer summary, then the picker, and take the default fake row.
+  await page.getByTestId("composer-options-trigger").click()
   await page.getByTestId("model-select").click()
   await page.getByRole("menuitem", { name: /Fake Echo: thorough/ }).click()
   await page.getByTestId("composer").fill("first run prompt")

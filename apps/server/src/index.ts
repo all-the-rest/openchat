@@ -22,6 +22,7 @@ import { COMPANION_DIR_NAME, createCompanionStore } from "./companion-store"
 import { loadEnv } from "./env"
 import { authSettings } from "./middleware"
 import { createNodeRequestHandler } from "./node-adapter"
+import { attachBrowserUpgrade } from "./browser-upgrade"
 import { PETS_DIR_NAME, createPetsStore } from "./pets-store"
 import {
   migratePrincipalOnce,
@@ -318,6 +319,27 @@ const server = createServer((request, response) => {
     }
     response.end()
   })
+})
+
+// The browser live stream is a WebSocket: it upgrades before Hono sees it, so
+// it authenticates and resolves its Hans identity on the raw request itself.
+attachBrowserUpgrade(server, {
+  config,
+  settings,
+  accounts: accountStore,
+  loginThrottle,
+  backend,
+  canAccessSession: async (user, sessionID) => {
+    const owner = sessionOwners.owner(sessionID)
+    if (owner !== undefined) return owner === user
+    try {
+      const found = (await backend.listSessions()).some((session) => session.id === sessionID)
+      if (found) sessionOwners.record(sessionID, user)
+      return found
+    } catch {
+      return false
+    }
+  },
 })
 
 // The runtime account mirror: one sweep shortly after boot (the boot loop

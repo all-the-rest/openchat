@@ -11,6 +11,7 @@
 import { createHash, randomBytes } from "node:crypto"
 import { compare } from "bcryptjs"
 import { isValidEmail, normalizeEmail } from "./account-email"
+import { strongestPasswordHash } from "./account-password-probe"
 import { AccountStoreError } from "./account-store-error"
 import {
   ACCOUNT_STORE_VERSION,
@@ -38,33 +39,6 @@ export const ACCOUNT_DIR_NAME = ".accounts"
 export const DEFAULT_INVITE_TTL_SECONDS = 7 * 24 * 60 * 60
 /** 32 random bytes, base64url: 43 characters, the token is shown once. */
 export const INVITE_TOKEN_BYTES = 32
-
-/**
- * A valid cost-12 digest of a value no login can supply. Only an empty store
- * reaches it: with any account the unknown-email probe compares against a real
- * stored digest so the work matches the deployment's own bcrypt cost.
- */
-const DUMMY_PASSWORD_HASH = "$2b$12$ubvFH5W4NlOriDToy77JJOZVhykC1B1/x37xd696N15uw7DnfZrPW"
-
-/** bcrypt cost field of a validated `$2x$NN$…` digest. */
-function bcryptCost(hash: string): number {
-  return Number.parseInt(hash.split("$")[2] ?? "", 10) || 0
-}
-
-/**
- * The most expensive stored digest. An unknown-email compare must not be
- * cheaper than the priciest account in a store that mixes costs (an imported
- * low-cost hash beside a production one), or the probe would stand out.
- */
-function strongestPasswordHash(users: AccountUser[]): string {
-  let strongest: string | undefined
-  for (const user of users) {
-    if (!strongest || bcryptCost(user.passwordHash) > bcryptCost(strongest)) {
-      strongest = user.passwordHash
-    }
-  }
-  return strongest ?? DUMMY_PASSWORD_HASH
-}
 
 export interface AccountStoreOptions {
   /** The `.accounts` directory; tests point this at a temporary directory. */
@@ -130,6 +104,14 @@ export interface AccountStore {
   disable(id: string): AccountUser | undefined
   /** Clears `disabledAt`; an already-enabled account is returned unchanged. */
   enable(id: string): AccountUser | undefined
+  /**
+   * Removes the account row. Its cookies die with the missing row; the caller
+   * guards who may delete what and disables the account first. Unused invites
+   * it minted are dropped with it (a live onboarding credential must not
+   * outlive its issuer); used rows stay as audit history. Returns whether a
+   * row was removed.
+   */
+  deleteUser(id: string): boolean
   createInvite(input: { createdBy: string; ttlSeconds?: number }): CreatedInvite
   invites(): AccountInvite[]
   /**
@@ -332,6 +314,15 @@ export function createAccountStore(options: AccountStoreOptions): AccountStore {
         const { disabledAt: _disabledAt, ...rest } = user
         return { ...rest, updatedAt: now().toISOString() }
       })
+    },
+    deleteUser: (id) => {
+      if (!state.users.some((row) => row.id === id)) return false
+      save({
+        ...state,
+        users: state.users.filter((row) => row.id !== id),
+        invites: state.invites.filter((row) => row.usedAt || row.createdBy !== id),
+      })
+      return true
     },
     createInvite: (input) => {
       const token = randomBytes(INVITE_TOKEN_BYTES).toString("base64url")

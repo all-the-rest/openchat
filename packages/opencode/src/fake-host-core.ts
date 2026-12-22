@@ -46,6 +46,18 @@ export class FakeHostSwitchCore {
     return this.backend
   }
 
+  /**
+   * Optional owner browser (openchat#221), delegated to the wrapped backend.
+   * While the host is down it is hidden (undefined), so the BFF answers its
+   * fixed 404 and the pane shows the permanent unavailable state. This is a
+   * deliberate fake-only choice: a guarded port would model an outage as the
+   * retryable 502 the real adapter produces, but no e2e drives the browser
+   * pane through a host outage, and hiding keeps the route gate try-free.
+   */
+  get browser(): ChatBackend["browser"] {
+    return this.down ? undefined : this.backend.browser
+  }
+
   setHostDown(down: boolean): void {
     if (down === this.hostDown) return
     this.hostDown = down

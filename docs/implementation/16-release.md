@@ -191,7 +191,7 @@ release's images, `image_only`).
 
 ### Using a released image
 
-`compose.yaml` still names local images (`openchat-bff:${OPENCHAT_TAG:-local}`),
+`compose.dev.yaml` still names local images (`openchat-bff:${OPENCHAT_TAG:-local}`),
 so the host pulls and retags, or uses its own compose override:
 
 ```bash
@@ -206,7 +206,7 @@ OPENCHAT_TAG=2.0.0 deploy/swap.sh --release releases/2026-11-18 \
 Pass no `--prepare` after the loop: the compose image names carry no registry
 (`openchat-bff:2.0.0`), so `--prepare pull` would ask Docker Hub for them and
 `--prepare build` would rebuild from the release's source tree. The retagged
-images are already what compose starts. The base `compose.yaml` defaults the
+images are already what compose starts. The base `compose.dev.yaml` defaults the
 `opencode` service to the upstream image, so a host that wants the published
 derived image sets `OPENCODE_IMAGE=openchat-opencode:2.0.0` in `.env` — or
 applies `deploy/remote/compose.yaml`, which names
@@ -289,7 +289,7 @@ These are repository or GitHub settings, not code in this slice:
 | `apps/server/test/release-version.test.ts` | bump table patch/minor/major; explicit set; missing manifest version inserted; all packages plus `SERVER_VERSION` plus lockfile importer agree; the artifact-tool manifest is in the plan; dirty-tree refusal and `--allow-dirty`; dry run writes nothing; usage errors; non-git refusal |
 | `apps/server/test/release-changelog.test.ts` | grouping by type and issue; multiple refs; breaking marker; merge exclusion; prose is not a reference; section replacement; empty range writes nothing; history date and `SOURCE_DATE_EPOCH`; invalid date/version |
 | `apps/server/test/release-check.test.ts` | clean pass; package disagreement; missing changelog section; dirty tree before gates; gate failure propagation; `ratchet verify` only when configured; `--with-e2e`; tag mismatch and matching tag |
-| `apps/server/test/release-workflow.test.ts` | triggers; minimal permissions; only `GITHUB_TOKEN`; gates before build; five Dockerfiles that all exist and cover every `dockerfile:` `compose.yaml` and `deploy/remote/compose.yaml` reference; the single `linux/amd64` platform; SBOM/provenance; GHCR tags; every compose-built image in the matrix; non-tag guards; release notes extraction |
+| `apps/server/test/release-workflow.test.ts` | triggers; minimal permissions; only `GITHUB_TOKEN`; gates before build; five Dockerfiles that all exist and cover every `dockerfile:` `compose.dev.yaml` and `deploy/remote/compose.yaml` reference; the single `linux/amd64` platform; SBOM/provenance; GHCR tags; every compose-built image in the matrix; non-tag guards; release notes extraction |
 
 `node scripts/count-tests.ts` includes these and the ratchet floor stays a
 floor: nothing was deleted.

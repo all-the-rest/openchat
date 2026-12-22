@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { EventStreamProvider } from "../src/api/events"
-import { CompletionPickers } from "../src/chat/CompletionPicker"
+import { ComposerOptions } from "../src/chat/ComposerOptions"
 import {
   completeModelValue,
   COMPLETION_STORAGE_KEY,
@@ -44,18 +44,14 @@ beforeEach(() => {
 afterEach(() => window.localStorage.clear())
 
 describe("completion pickers", () => {
-  it("persists the browser-wide choice and shows it beside the title", async () => {
+  it("persists the browser-wide choice and summarises it", async () => {
     const user = userEvent.setup()
-    wrap(<CompletionPickers />)
+    wrap(<ComposerOptions />)
 
+    expect(screen.getByTestId("composer-options-trigger")).toHaveTextContent("Default")
+    await user.click(screen.getByTestId("composer-options-trigger"))
     expect(screen.getByTestId("model-select")).toBeInTheDocument()
     expect(screen.getByTestId("agent-select")).toBeInTheDocument()
-    // Below xl the summary is hidden, so each select keeps a visible label.
-    expect(screen.getByTestId("completion-model-label")).toHaveClass("xl:hidden")
-    expect(screen.getByTestId("completion-agent-label")).toHaveClass("xl:hidden")
-    expect(screen.getByTestId("completion-active")).toHaveTextContent(
-      "Model: Default · Agent: Default",
-    )
 
     await user.click(screen.getByTestId("model-select"))
     await user.click(screen.getByRole("menuitem", { name: /GPT X: Default/ }))
@@ -64,38 +60,38 @@ describe("completion pickers", () => {
     expect(JSON.parse(window.localStorage.getItem(COMPLETION_STORAGE_KEY) ?? "{}")).toEqual({
       model: "gpt-x", variant: null, agent: "build",
     })
-    expect(screen.getByTestId("completion-active")).toHaveTextContent(
-      "Model: GPT X · Agent: Build",
-    )
+    expect(screen.getByTestId("composer-options-trigger")).toHaveTextContent("GPT X")
+    expect(screen.getByTestId("composer-options-trigger")).toHaveTextContent("Build")
   })
 
-  it("hides a picker whose catalogue is unavailable instead of showing it empty", () => {
+  it("hides a picker whose catalogue is unavailable instead of showing it empty", async () => {
+    const user = userEvent.setup()
     render(
       <I18nProvider initialLocale="en">
         <CompletionProvider catalogue={{ models: [], agents: CATALOGUE.agents }}>
-          <CompletionPickers />
+          <ComposerOptions />
         </CompletionProvider>
       </I18nProvider>,
     )
+    // Agents alone still give the summary something to open.
+    await user.click(screen.getByTestId("composer-options-trigger"))
     expect(screen.queryByTestId("model-select")).not.toBeInTheDocument()
     expect(screen.getByTestId("agent-select")).toBeInTheDocument()
-    // The label belongs to its picker: no orphaned "Model" below xl.
-    expect(screen.queryByTestId("completion-model-label")).not.toBeInTheDocument()
-    expect(screen.getByTestId("completion-agent-label")).toBeInTheDocument()
   })
 
-  it("hides the agent picker when the host offers a single agent", () => {
+  it("hides the agent picker when the host offers a single agent", async () => {
+    const user = userEvent.setup()
     render(
       <I18nProvider initialLocale="en">
         <CompletionProvider catalogue={{ models: MODELS, agents: [{ id: "general", name: "General" }] }}>
-          <CompletionPickers />
+          <ComposerOptions />
         </CompletionProvider>
       </I18nProvider>,
     )
+    expect(screen.getByTestId("composer-options-trigger")).not.toHaveTextContent("General")
+    expect(screen.queryByTestId("composer-options-agent")).not.toBeInTheDocument()
+    await user.click(screen.getByTestId("composer-options-trigger"))
     expect(screen.queryByTestId("agent-select")).not.toBeInTheDocument()
-    expect(screen.queryByTestId("completion-agent-label")).not.toBeInTheDocument()
-    // The single agent stays visible as read-only context.
-    expect(screen.getByTestId("completion-active")).toHaveTextContent("Agent: General")
   })
 
   it("hides everything while the catalogues are still loading", () => {
@@ -104,10 +100,11 @@ describe("completion pickers", () => {
     render(
       <I18nProvider initialLocale="en">
         <CompletionProvider>
-          <CompletionPickers />
+          <ComposerOptions />
         </CompletionProvider>
       </I18nProvider>,
     )
+    expect(screen.queryByTestId("composer-options-trigger")).not.toBeInTheDocument()
     expect(screen.queryByTestId("model-select")).not.toBeInTheDocument()
     expect(screen.queryByTestId("agent-select")).not.toBeInTheDocument()
   })
