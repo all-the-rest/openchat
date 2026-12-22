@@ -1,6 +1,6 @@
 # ADR 0007 — Tailwind 4 and daisyUI 5 as the Styling Layer
 
-**Status:** accepted for v1 (2026-11-17)
+**Status:** superseded by [ADR-0012](0012-rune-frontend.md) (2026-12-22); accepted for v1 (2026-11-17)
 **Deciders:** owner, orchestrator
 
 ## Context
