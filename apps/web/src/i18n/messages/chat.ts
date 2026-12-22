@@ -93,6 +93,10 @@ export const chat = {
   "chat.branchCount": msg({ id: "chat.branchCount", message: "{count, plural, one {# branch} other {# branches}}" }),
   "chat.branchFailed": msg({ id: "chat.branchFailed", message: "The branch could not be created." }),
   "chat.jumpToLatest": msg({ id: "chat.jumpToLatest", message: "Jump to latest message" }),
+  "chat.timeSeparatorLabel": msg({
+    id: "chat.timeSeparatorLabel",
+    message: "Messages after a time gap",
+  }),
 
   "chat.menuTrigger": msg({ id: "chat.menuTrigger", message: "Chat actions" }),
   "chat.download": msg({ id: "chat.download", message: "Download chat" }),

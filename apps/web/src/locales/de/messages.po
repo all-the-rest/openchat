@@ -373,14 +373,29 @@ msgid "tasks.status.active"
 msgstr "Aktiv"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.activity.title"
+msgstr "Aktivität"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.title"
 msgstr "Aktivität"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
+msgid "companion.activity.scoped"
+msgstr "Aktivität von {name}."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.header.activityLoading"
+msgstr "Aktivität wird geladen…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
 msgid "companion.header.activityUnavailable"
-msgstr "Aktivität ist noch nicht verfügbar: Das Aktivitäts-Fenster folgt in einer späteren Ausbaustufe."
+msgstr "Aktivität ist nicht verfügbar: Der Host liefert keine Aktivitätsdaten."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -1491,6 +1506,11 @@ msgstr "Schließen"
 #: src/i18n/messages/pets.ts
 msgid "companion.pets.close"
 msgstr "Schließen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.activity.close"
+msgstr "Aktivität schließen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shortcuts.ts
@@ -3794,6 +3814,11 @@ msgstr "Nachricht"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "chat.timeSeparatorLabel"
+msgstr "Nachrichten nach einer zeitlichen Pause"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "chat.loadFailed"
 msgstr "Nachrichten konnten nicht geladen werden."
 
@@ -3961,6 +3986,11 @@ msgstr "Spitzname"
 #: src/i18n/messages/chat.ts
 msgid "session.emptyAllArchived"
 msgstr "Keine aktiven Chats. Archivierte Chats findest du in der Suche."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.activity.workspace"
+msgstr "Keine Aktivität von {name}; alle Aktivitäten des Arbeitsbereichs werden angezeigt."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts

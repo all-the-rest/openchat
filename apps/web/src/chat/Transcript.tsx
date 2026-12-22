@@ -1,5 +1,14 @@
 import type { CompactionNotice, Message } from "@openchat/contracts"
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react"
+import {
+  Fragment,
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react"
 import { DocumentPanelProvider } from "../artifacts/documentPanel"
 import type { OpenDocument } from "../artifacts/documentPanel"
 import { ChatHero } from "../components/ChatHero"
@@ -8,6 +17,7 @@ import { ArrowDownIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
 import { CompactionSections } from "./CompactionSections"
 import { MessageItem } from "./MessageItem"
+import { TimeSeparator, timeSeparatorIndexes } from "./TimeSeparator"
 import { TranscriptRow } from "./TranscriptRow"
 import { useTranscriptWindow } from "./useTranscriptWindow"
 
@@ -76,6 +86,7 @@ export function Transcript({
   )
 
   const anyStreaming = messages.some((message) => message.status === "streaming")
+  const separatorIndexes = useMemo(() => new Set(timeSeparatorIndexes(messages)), [messages])
 
   let lastAssistantID: string | null = null
   for (let index = messages.length - 1; index >= 0; index -= 1) {
@@ -248,37 +259,39 @@ export function Transcript({
                   />
                 ) : null}
                 {messages.slice(windowed.start, windowed.end).map((message, offset) => {
-                  const position = windowed.start + offset + 1
+                  const absolute = windowed.start + offset
+                  const position = absolute + 1
                   return (
-                    <TranscriptRow
-                      key={message.id}
-                      id={message.id}
-                      onHeight={windowed.recordHeight}
-                    >
-                      <MessageItem
-                        message={message}
-                        highlighted={message.id === highlightMessageID}
-                        position={position}
-                        setSize={messages.length}
-                        onContinue={
-                          !anyStreaming &&
-                          message.role === "assistant" &&
-                          message.id === lastAssistantID
-                            ? onContinue
-                            : undefined
-                        }
-                        onRetry={
-                          !anyStreaming &&
-                          message.role === "assistant" &&
-                          message.id === lastAssistantID
-                            ? onRetryLast
-                            : undefined
-                        }
-                        onEdit={message.role === "user" ? onEditMessage : undefined}
-                        onBranch={message.role === "user" ? onBranchMessage : undefined}
-                        branchCount={branchCounts?.get(message.id) ?? 0}
-                      />
-                    </TranscriptRow>
+                    <Fragment key={message.id}>
+                      {separatorIndexes.has(absolute) ? (
+                        <TimeSeparator created={message.created} />
+                      ) : null}
+                      <TranscriptRow id={message.id} onHeight={windowed.recordHeight}>
+                        <MessageItem
+                          message={message}
+                          highlighted={message.id === highlightMessageID}
+                          position={position}
+                          setSize={messages.length}
+                          onContinue={
+                            !anyStreaming &&
+                            message.role === "assistant" &&
+                            message.id === lastAssistantID
+                              ? onContinue
+                              : undefined
+                          }
+                          onRetry={
+                            !anyStreaming &&
+                            message.role === "assistant" &&
+                            message.id === lastAssistantID
+                              ? onRetryLast
+                              : undefined
+                          }
+                          onEdit={message.role === "user" ? onEditMessage : undefined}
+                          onBranch={message.role === "user" ? onBranchMessage : undefined}
+                          branchCount={branchCounts?.get(message.id) ?? 0}
+                        />
+                      </TranscriptRow>
+                    </Fragment>
                   )
                 })}
                 {windowed.end < messages.length ? (

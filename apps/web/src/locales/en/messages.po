@@ -373,14 +373,29 @@ msgid "tasks.status.active"
 msgstr "Active"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.activity.title"
+msgstr "Activity"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.activity.title"
 msgstr "Activity"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
+msgid "companion.activity.scoped"
+msgstr "Activity for {name}."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.header.activityLoading"
+msgstr "Activity is loading…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
 msgid "companion.header.activityUnavailable"
-msgstr "Activity is not available yet: the activity drawer is a later wave."
+msgstr "Activity is unavailable: the host did not provide activity data."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -1491,6 +1506,11 @@ msgstr "Close"
 #: src/i18n/messages/pets.ts
 msgid "companion.pets.close"
 msgstr "Close"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.activity.close"
+msgstr "Close activity"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shortcuts.ts
@@ -3794,6 +3814,11 @@ msgstr "Message"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "chat.timeSeparatorLabel"
+msgstr "Messages after a time gap"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "chat.loadFailed"
 msgstr "Messages could not be loaded."
 
@@ -3961,6 +3986,11 @@ msgstr "Nickname"
 #: src/i18n/messages/chat.ts
 msgid "session.emptyAllArchived"
 msgstr "No active chats. Archived chats are in search."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/companion.ts
+msgid "companion.activity.workspace"
+msgstr "No activity belongs to {name}; showing all workspace activity."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
