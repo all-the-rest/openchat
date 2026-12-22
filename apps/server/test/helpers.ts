@@ -143,6 +143,8 @@ export interface TestServerOptions {
   /** Credential verifier; tests inject one they can hold open. */
   verify?: CredentialVerifier
   provisionAccount?: import("../src/auth-routes").ProvisionAccount
+  /** Runtime account mirror (#205); route tests assert it is triggered. */
+  reconcileAccounts?: import("../src/account-reconcile").ReconcileAccounts
   /** Login concurrency gate; tests shrink it to one permit. */
   verificationGate?: VerificationGate
   /** Account store; defaults to a throwaway store holding the config admin. */
@@ -243,6 +245,7 @@ export function makeServer(options: TestServerOptions = {}): TestServer {
       artifactsFullThreshold: options.artifactsFullThreshold,
       verify: options.verify,
       provisionAccount: options.provisionAccount,
+      reconcileAccounts: options.reconcileAccounts,
       verificationGate: options.verificationGate,
       compactionWaitMs: options.compactionWaitMs,
       chatPolicy: options.chatPolicy,

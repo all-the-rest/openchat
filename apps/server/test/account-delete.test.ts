@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { describe, expect, it, vi } from "vitest"
 import { createAccountStore } from "../src/account-store"
+import { createSessionValue } from "../src/auth"
 import { createPushStore } from "../src/push-store"
 import { login, makeServer, TEST_PASSWORD_HASH } from "./helpers"
 
@@ -33,6 +34,18 @@ describe("account deletion", () => {
       expect(server.accounts.findById(target.id)).toBeDefined()
 
       server.accounts.disable(target.id)
+      // Mint a cookie for the *post-disable* epoch: it is valid except for the
+      // disabled row, so the later 401 cannot be blamed on the epoch bump.
+      const disabled = server.accounts.findById(target.id)
+      if (!disabled) throw new Error("target missing after disable")
+      const currentEpochCookie = `oc_session=${createSessionValue(
+        { secret: server.config.SESSION_SECRET, ttlSeconds: server.config.SESSION_TTL_SECONDS },
+        disabled,
+      )}`
+      expect(
+        (await server.app.request("/api/auth/me", { headers: { cookie: currentEpochCookie } }))
+          .status,
+      ).toBe(401)
       // An unused invite is a live onboarding credential: it must not outlive
       // the account that minted it.
       const { token } = server.accounts.createInvite({ createdBy: target.id })
@@ -59,8 +72,14 @@ describe("account deletion", () => {
         server.principal,
       )
       // The cookie carries a now-missing account id: rejected, not resolved.
+      // Both the pre-disable cookie (stale epoch too) and the post-disable
+      // epoch cookie (only the missing row can explain it now) are 401.
       expect(
         (await server.app.request("/api/auth/me", { headers: { cookie: targetCookie } })).status,
+      ).toBe(401)
+      expect(
+        (await server.app.request("/api/auth/me", { headers: { cookie: currentEpochCookie } }))
+          .status,
       ).toBe(401)
       // A second delete is a plain 404, not a silent success.
       expect((await remove()).status).toBe(404)
@@ -82,6 +101,27 @@ describe("account deletion", () => {
       (await server.app.request("/api/accounts/u_missing", { method: "DELETE", headers })).status,
     ).toBe(404)
     expect(server.accounts.findById(self?.id ?? "")).toBeDefined()
+  })
+
+  it("triggers the Hans mirror after deleting an account", async () => {
+    const reconcileAccounts = vi.fn(async () => undefined)
+    const server = makeServer({ reconcileAccounts })
+    const target = server.accounts.createUser({
+      email: "mirror@example.com",
+      passwordHash: TEST_PASSWORD_HASH,
+    })
+    server.accounts.disable(target.id)
+    const cookie = await login(server)
+    expect(reconcileAccounts).not.toHaveBeenCalled()
+
+    const response = await server.app.request(`/api/accounts/${target.id}`, {
+      method: "DELETE",
+      headers: { cookie, "content-type": "application/json" },
+    })
+    expect(response.status).toBe(204)
+    // The route fires the runtime mirror after the committed delete; the
+    // trigger is fire-and-forget, so wait for the call itself.
+    await vi.waitFor(() => expect(reconcileAccounts).toHaveBeenCalledTimes(1))
   })
 
   it("keeps the row when the downstream provision fails and never echoes it", async () => {

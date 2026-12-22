@@ -133,6 +133,14 @@ to a deployment's data directory.
   accounts are untouched. It answers `404` outside session mode (header mode
   has no password form, Basic mode has no account store).
 
+Password change deliberately keeps the account's open SSE hub and push
+registrations, unlike disable and delete. The epoch bump already kills every
+other cookie, and the person changing the password stays signed in on this
+browser: revoking the hub and push would silently drop every device of the
+account for a routine rotation. When the change is incident-driven (the
+password may have leaked), disable the account first or delete it; those paths
+revoke the hub and push registrations.
+
 Basic mode keeps verifying the environment credential (`OPENCHAT_USER` /
 `OPENCHAT_PASSWORD`) on every request, and its login route sets no cookie.
 It never consults the account store, so disabling an account has no effect on
@@ -141,7 +149,8 @@ instead.
 
 ## Administration API
 
-`auth-routes.ts` also owns the account administration surface:
+`auth-routes.ts` registers the account administration surface, implemented in
+`account-admin-routes.ts`:
 
 - `GET /api/accounts` (admin or super-admin) lists `{ id, email, role,
   disabledAt, createdAt }`; the password digest and the session epoch are
@@ -228,6 +237,19 @@ response. Signed out, keys stay plain, so the login screen and device-level
 state (the `openchat.lastUser` prefill itself) work unchanged. The scope is UX
 isolation, not a security boundary: the session cookie still gates every API
 call.
+
+Drafts (localStorage with the sessionStorage fallback), dictation consent,
+theme, locale, model/agent defaults, favourites, sidebar state and the pet
+creation panel all go through the scoped stores; the downloaded dictation model
+is a shared origin cache, not account data. Onboarding persists no browser key:
+the first-run gate is derived from `/api/info`, Companion onboarding is
+component state and the invite is server-side, so there is nothing
+onboarding-specific to namespace. When an account email is renamed,
+`renameStorageScope(oldEmail, newEmail)` moves that account's localStorage and
+sessionStorage rows to the new namespace instead of orphaning them; a value
+already written under the new email wins over the old copy. Sign-out drops the
+in-memory scope, so no later signed-out screen reads the previous account's
+namespace.
 
 On the first super-admin sign-in after the upgrade the legacy global keys are
 moved into that account's namespace once (marker

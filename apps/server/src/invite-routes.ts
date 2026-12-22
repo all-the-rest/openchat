@@ -19,6 +19,12 @@ import {
 } from "@openchat/contracts"
 import type { InviteAcceptRequest, InviteCreateResponse, LoginResponse } from "@openchat/contracts"
 import { hashAccountPassword } from "./account-bootstrap"
+import {
+  createAccountProvisioner,
+  PROVISION_ERROR_CODE,
+  PROVISION_ERROR_MESSAGE,
+} from "./account-provision"
+import type { ProvisionAccount } from "./account-provision"
 import type { AccountStore } from "./account-store"
 import { AccountStoreError } from "./account-store-error"
 import { sessionCookie } from "./auth"
@@ -38,17 +44,8 @@ import { INVITE_ACCEPT_PATH, clientAddress, requireAdmin } from "./middleware"
 import { SHARED_IDENTITY_MESSAGE, sharesOneHansIdentity } from "./principal-isolation"
 import type { FixedWindowThrottle, VerificationGate } from "./throttle"
 
-/** Fixed, sanitized answer for a provisioning failure; upstream detail never leaks. */
-const PROVISION_ERROR_MESSAGE = "Account setup is temporarily unavailable. Please try again later."
-const PROVISION_ERROR_CODE = "provisioning_unavailable"
-
-/**
- * The deployment maps a freshly accepted account into its downstream identity
- * as an enabled super-admin. Optional: isolated tests and Basic mode keep their
- * old semantics when no provisioner is wired. The app, not the client, picks
- * `actorId`; the callback never receives a token or an upstream secret.
- */
-export type ProvisionAccount = (account: SessionAccount, actorId: string) => Promise<void>
+/** Kept re-exported for callers that imported the seam from this module. */
+export type { ProvisionAccount } from "./account-provision"
 
 export interface InviteRouteDeps {
   config: EnvConfig
@@ -84,22 +81,7 @@ export function registerInviteRoutes(app: Hono<AppEnv>, deps: InviteRouteDeps): 
   const { config, settings, accounts, loginThrottle, verificationGate } = deps
 
   /** Downstream mapping after acceptance; identical in both account modes. */
-  const provision = async (account: SessionAccount): Promise<boolean> => {
-    if (!deps.provisionAccount || !accounts) return true
-    const actorId = accounts
-      .users()
-      .find((user) => user.role === "super-admin" && !user.disabledAt)?.id
-    if (!actorId) return false
-    try {
-      const { passwordHash: _passwordHash, ...safeAccount } =
-        account as import("./account-store").AccountUser
-      await deps.provisionAccount(safeAccount, actorId)
-      return true
-    } catch {
-      // Never echo the upstream error, token or account id.
-      return false
-    }
-  }
+  const provision = createAccountProvisioner(deps)
 
   /** Post-enable mirror trigger; a failed sweep never surfaces to the visitor. */
   const noteAccountChange = (): void => {

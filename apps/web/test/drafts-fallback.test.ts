@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { clearDraft, draftStorageKey, readDraft, writeDraft } from "../src/chat/drafts"
 import { setStorageScope } from "../src/storage/scope"
 
@@ -33,6 +33,8 @@ describe("draft persistence migration and fallback", () => {
     window.localStorage.clear()
     window.sessionStorage.clear()
   })
+
+  afterEach(() => setStorageScope(null))
 
   it("migrates a legacy session draft to localStorage on first read", () => {
     const key = draftStorageKey("ses_migrate")
@@ -178,6 +180,18 @@ describe("draft persistence migration and fallback", () => {
     } finally {
       restore()
     }
+  })
+
+  it("scopes localStorage drafts per account", () => {
+    setStorageScope("owner@example.com")
+    writeDraft("ses_shared", "owner secret")
+    setStorageScope("member@example.com")
+    expect(readDraft("ses_shared")).toBe("")
+    writeDraft("ses_shared", "member text")
+    expect(readDraft("ses_shared")).toBe("member text")
+    setStorageScope("owner@example.com")
+    expect(readDraft("ses_shared")).toBe("owner secret")
+    setStorageScope(null)
   })
 
   it("scopes the sessionStorage fallback per account", () => {

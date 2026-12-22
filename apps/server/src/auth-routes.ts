@@ -12,13 +12,18 @@ import { changePasswordRequestSchema, loginRequestSchema } from "@openchat/contr
 import type { LoginResponse, LogoutResponse } from "@openchat/contracts"
 import { hashAccountPassword } from "./account-bootstrap"
 import { registerAccountAdminRoutes } from "./account-admin-routes"
+import {
+  createAccountProvisioner,
+  PROVISION_ERROR_CODE,
+  PROVISION_ERROR_MESSAGE,
+} from "./account-provision"
+import type { ProvisionAccount } from "./account-provision"
 import { createAdminMutationQueue } from "./admin-mutation-queue"
 import { clearSessionCookie, constantTimeEqual, sessionCookie } from "./auth"
 import type { AuthSettings, CredentialVerifier } from "./auth"
 import { readTrustedDisplayName } from "./header-auth"
 import type { AccountStore } from "./account-store"
 import { registerInviteRoutes } from "./invite-routes"
-import type { ProvisionAccount } from "./invite-routes"
 import { normalizeEmail } from "./account-email"
 import type { AppEnv } from "./app"
 import type { EnvConfig } from "./env"
@@ -35,8 +40,6 @@ import type { FixedWindowThrottle, VerificationGate } from "./throttle"
 
 /** Fixed `Retry-After` for a login rejected by the concurrency gate. */
 export const LOGIN_BUSY_RETRY_AFTER_SECONDS = 1
-const PROVISION_ERROR_MESSAGE = "Account setup is temporarily unavailable. Please try again later."
-const PROVISION_ERROR_CODE = "provisioning_unavailable"
 
 export interface AuthRouteDeps {
   config: EnvConfig
@@ -69,7 +72,7 @@ export interface AuthRouteDeps {
   revokePrincipal?: (principal: string) => void
 }
 
-export type { ProvisionAccount } from "./invite-routes"
+export type { ProvisionAccount } from "./account-provision"
 
 export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void {
   const { config, settings, accounts, loginThrottle, accountThrottle, verificationGate } = deps
@@ -80,20 +83,7 @@ export function registerAuthRoutes(app: Hono<AppEnv>, deps: AuthRouteDeps): void
     deps.verify ??
     ((email, password) =>
       accounts ? accounts.verifyPassword(email, password) : Promise.resolve(null))
-  const provision = async (account: import("./auth").SessionAccount): Promise<boolean> => {
-    if (!deps.provisionAccount || !accounts) return true
-    const actorId = accounts
-      .users()
-      .find((user) => user.role === "super-admin" && !user.disabledAt)?.id
-    if (!actorId) return false
-    try {
-      await deps.provisionAccount(account, actorId)
-      return true
-    } catch {
-      console.warn("[openchat] downstream account provisioning failed")
-      return false
-    }
-  }
+  const provision = createAccountProvisioner(deps)
 
   app.post("/api/auth/login", async (c) => {
     // Header mode has no password: the gate is the only login. The route stays

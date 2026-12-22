@@ -2,6 +2,7 @@ import { act, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { AuthProvider, useAuth } from "../src/auth/provider"
+import { scopedKey, setStorageScope } from "../src/storage/scope"
 
 const fetchMock = vi.fn()
 
@@ -52,6 +53,8 @@ function Probe() {
 }
 
 beforeEach(() => {
+  setStorageScope(null)
+  window.localStorage.clear()
   fetchMock.mockReset()
   fetchMock.mockImplementation((url: string) => {
     if (url === "/api/auth/me") {
@@ -89,6 +92,26 @@ describe("AuthProvider", () => {
     const loginCall = fetchMock.mock.calls.find(([url]) => url === "/api/auth/login")
     const init = loginCall?.[1] as RequestInit | undefined
     expect(JSON.parse(String(init?.body))).toEqual({ user: "owner", password: "secret" })
+  })
+
+  it("clears the in-memory storage scope on sign-out", async () => {
+    const user = userEvent.setup()
+    render(
+      <AuthProvider>
+        <Probe />
+      </AuthProvider>,
+    )
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("unauthenticated"))
+
+    await user.click(screen.getByRole("button", { name: "sign in" }))
+    await waitFor(() => expect(screen.getByTestId("user")).toHaveTextContent("owner"))
+    expect(scopedKey("openchat.theme")).toBe("openchat.user:owner:openchat.theme")
+
+    // The logout call fails under the default mock; local state is cleared
+    // regardless, so no later screen reads the previous account's namespace.
+    await user.click(screen.getByRole("button", { name: "sign out" }))
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("unauthenticated"))
+    expect(scopedKey("openchat.theme")).toBe("openchat.theme")
   })
 
   it("ignores a stale bootstrap answer that lands after a successful sign-in", async () => {

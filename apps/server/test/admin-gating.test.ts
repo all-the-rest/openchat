@@ -93,17 +93,20 @@ describe("admin gating (slice C)", () => {
     ).toBe(404)
   })
 
-  it("never demotes the last super-admin", async () => {
+  it("refuses a super-admin's own role change", async () => {
     const server = makeServer()
-    const last = server.accounts.users().find((user) => user.role === "super-admin")
+    const self = server.accounts.users().find((user) => user.role === "super-admin")
     const cookie = await login(server)
-    const response = await server.app.request(`/api/accounts/${last?.id}/role`, {
+    const response = await server.app.request(`/api/accounts/${self?.id}/role`, {
       method: "PATCH",
       headers: { cookie, "content-type": "application/json" },
       body: JSON.stringify({ role: "admin" }),
     })
+    // Own-account guard, not the last-super-admin count: the same answer
+    // holds with a second super-admin. The last-role branch is covered by
+    // "counts only enabled super-admins..." below.
     expect(response.status).toBe(409)
-    expect(server.accounts.findById(last?.id ?? "")?.role).toBe("super-admin")
+    expect(server.accounts.findById(self?.id ?? "")?.role).toBe("super-admin")
   })
 
   it("serializes concurrent demotions so the last super-admin survives", async () => {

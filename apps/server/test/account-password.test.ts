@@ -1,6 +1,16 @@
 import { describe, expect, it } from "vitest"
+import { FakeBackend } from "@openchat/opencode"
+import { createApp } from "../src/app"
 import { FixedWindowThrottle } from "../src/throttle"
-import { basicHeader, login, makeServer, TEST_ADMIN_EMAIL, TEST_PASSWORD_HASH } from "./helpers"
+import {
+  basicHeader,
+  login,
+  makeConfig,
+  makeServer,
+  testAccountStore,
+  TEST_ADMIN_EMAIL,
+  TEST_PASSWORD_HASH,
+} from "./helpers"
 
 /**
  * Self-service password change (#94, slice 2): proves the current credential,
@@ -113,5 +123,32 @@ describe("password change", () => {
         body: JSON.stringify({ currentPassword: "secret-password", newPassword: "new-password" }),
       })).status,
     ).toBe(404)
+  })
+
+  it("answers 404 in header mode, where the gate has no password form", async () => {
+    // Header mode has no cookie and no password: the route must answer the
+    // same stable 404 as Basic mode, not a misleading 401/400.
+    const uid = "uid-abc.123"
+    const config = makeConfig({
+      AUTH_MODE: "header",
+      AUTH_IDENTITY_HEADER: "x-authentik-uid",
+      AUTH_HEADER_TRUSTED_PROXY: "172.18.0.7/32",
+      AUTHENTIK_END_SESSION_URL: "https://auth.example.com/application/o/logout/",
+    })
+    const app = createApp({
+      config,
+      backend: new FakeBackend({ delayMs: 0, workspace: config.WORKSPACE_DIR }),
+      accountStore: testAccountStore({ externalId: uid }),
+    })
+    const response = await app.request(
+      "/api/auth/password",
+      {
+        method: "POST",
+        headers: { "x-authentik-uid": uid, "content-type": "application/json" },
+        body: JSON.stringify({ currentPassword: "a", newPassword: "new-password" }),
+      },
+      { remoteAddress: "172.18.0.7" },
+    )
+    expect(response.status).toBe(404)
   })
 })

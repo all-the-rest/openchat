@@ -21,13 +21,15 @@ import {
   payloadTooLarge,
   readJson,
 } from "./http"
-import type { ProvisionAccount } from "./invite-routes"
 import { requireAdmin, requireSuperAdmin } from "./middleware"
 import { SHARED_IDENTITY_MESSAGE, sharesOneHansIdentity } from "./principal-isolation"
 import type { ReconcileAccounts } from "./account-reconcile"
-
-const PROVISION_ERROR_MESSAGE = "Account setup is temporarily unavailable. Please try again later."
-const PROVISION_ERROR_CODE = "provisioning_unavailable"
+import {
+  createAccountProvisioner,
+  PROVISION_ERROR_CODE,
+  PROVISION_ERROR_MESSAGE,
+} from "./account-provision"
+import type { ProvisionAccount } from "./account-provision"
 
 export interface AccountAdminRouteDeps {
   config: EnvConfig
@@ -60,20 +62,7 @@ export function registerAccountAdminRoutes(
    * failed provision leaves the store unchanged. The app selects the enabled
    * super-admin actor.
    */
-  const provision = async (account: SessionAccount): Promise<boolean> => {
-    if (!deps.provisionAccount || !accounts) return true
-    const actorId = accounts
-      .users()
-      .find((user) => user.role === "super-admin" && !user.disabledAt)?.id
-    if (!actorId) return false
-    try {
-      await deps.provisionAccount(account, actorId)
-      return true
-    } catch {
-      console.warn("[openchat] downstream account provisioning failed")
-      return false
-    }
-  }
+  const provision = createAccountProvisioner(deps)
 
   /** Post-commit mirror trigger; runs against the committed store state. */
   const noteAccountChange = (): void => {
@@ -117,6 +106,8 @@ export function registerAccountAdminRoutes(
         role !== "super-admin" &&
         accounts.users().filter((user) => user.role === "super-admin" && !user.disabledAt).length <= 1
       ) {
+        // Deliberately conservative: a disabled super-admin is not demoted
+        // while only one enabled one exists (finding 8, kept as a note).
         return jsonError(c, 409, "conflict", "The last super-admin cannot be demoted")
       }
       if (!(await provision({ ...withoutHash(target), role }))) {
@@ -188,6 +179,8 @@ export function registerAccountAdminRoutes(
         target.role === "super-admin" &&
         accounts.users().filter((user) => user.role === "super-admin" && !user.disabledAt).length <= 1
       ) {
+        // Defence in depth: earlier guards cover the ordinary paths; this
+        // keeps the last-enabled-super-admin invariant local (finding 9).
         return jsonError(c, 409, "conflict", "The last enabled super-admin cannot be disabled")
       }
       // Re-enabling a second account without SSO would share one Hans identity.

@@ -81,6 +81,53 @@ export function createScopedStorage(resolve: () => Storage): Storage {
 export const scopedStorage: Storage = createScopedStorage(() => window.localStorage)
 
 /**
+ * Moves every key of one account namespace to another backing store's
+ * namespace, e.g. after an email rename. Data already under the destination is
+ * newer (written after the rename) and wins; the orphaned source copy is
+ * removed either way, so a rename never leaves two namespaces behind.
+ */
+function moveNamespace(backing: Storage, from: string, to: string): void {
+  const source = `${NAMESPACE}${from}:`
+  const destination = `${NAMESPACE}${to}:`
+  const moved: Array<[stored: string, plain: string]> = []
+  for (const key of Object.keys(backing)) {
+    if (key.startsWith(source)) moved.push([key, key.slice(source.length)])
+  }
+  for (const [stored, plain] of moved) {
+    const value = backing.getItem(stored)
+    if (value === null) continue
+    const target = `${destination}${plain}`
+    if (backing.getItem(target) === null) backing.setItem(target, value)
+    backing.removeItem(stored)
+  }
+}
+
+/**
+ * Email-rename migration: the namespace key is the normalized login email, so
+ * a renamed account would otherwise orphan its drafts, preferences and caches.
+ * The caller that performs the rename passes the old and new identity; both
+ * stores are moved (drafts fall back to sessionStorage) and the live scope
+ * follows when it was the renamed account. A blocked store leaves the old
+ * namespace in place.
+ */
+export function renameStorageScope(from: string, to: string): void {
+  if (!from || !to || from === to) return
+  try {
+    moveNamespace(window.localStorage, from, to)
+    // The login prefill is device state, but it must point at the renamed
+    // account or the first paint after a reload reads the old namespace.
+    if (window.localStorage.getItem(LAST_USER_KEY) === from) {
+      window.localStorage.setItem(LAST_USER_KEY, to)
+    }
+    moveNamespace(window.sessionStorage, from, to)
+  } catch {
+    // Best effort like every other browser-storage write.
+  } finally {
+    if (scope === from) scope = to
+  }
+}
+
+/**
  * Moves the pre-upgrade global keys into the current (super-admin) namespace
  * once. Guarded by a marker in the same namespace, so a later sign-in by the
  * admin repeats nothing and another account never inherits the rows.

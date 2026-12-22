@@ -120,7 +120,10 @@ is a single-owner rollback.
 - Every request reloads the account; missing, disabled, deleted or epoch-stale is rejected. Password
   change, disable and delete bump or remove the epoch, so only that user's sessions die;
   `SESSION_SECRET` rotation revokes all. No server-side session list: logout clears the cookie, a
-  copied cookie lives until TTL or an epoch bump.
+  copied cookie lives until TTL or an epoch bump. Password change intentionally does not revoke the
+  account's SSE hub or push registrations: the epoch already kills the other cookies and the
+  changer stays signed in here, while disable and delete do revoke them. Use disable for a
+  suspected compromise.
 - `AUTH_MODE=header`: no OpenChat cookie. The gate session is the browser session; the BFF re-maps the
   uid per request, disable applies immediately, logout is the gate's end-session URL.
 - Login throttles stay per address and per account; header mode has no password oracle, so only
