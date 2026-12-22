@@ -205,7 +205,13 @@ body_has() {
 # `401`: 401 proves the route exists and the guard runs, which is exactly what
 # a deploy needs to know without holding a credential (the probe never sends
 # one). Anything else — 5xx, 404, a dead socket — fails the candidate.
+#
+# The optional first argument overrides the global EXPECT_VERSION for this one
+# call; an explicit empty argument disables the version gate. A rollback passes
+# empty: the previous release reports its own version, never the failed
+# candidate's, so checking it against EXPECT_VERSION would always fail.
 check_release() {
+  local expect=${1-$EXPECT_VERSION}
   local deadline=$((SECONDS + TIMEOUT))
   local version_hit=0
 
@@ -222,7 +228,7 @@ check_release() {
     sleep 2
   done
 
-  if [ -n "$EXPECT_VERSION" ] && body_has "\"version\":\"$EXPECT_VERSION\""; then
+  if [ -n "$expect" ] && body_has "\"version\":\"$expect\""; then
     version_hit=1
   fi
 
@@ -246,8 +252,8 @@ check_release() {
       ;;
   esac
 
-  if [ -n "$EXPECT_VERSION" ] && [ "$version_hit" -ne 1 ]; then
-    printf '%s: /healthz does not report version %s\n' "$PROG" "$EXPECT_VERSION" >&2
+  if [ -n "$expect" ] && [ "$version_hit" -ne 1 ]; then
+    printf '%s: /healthz does not report version %s\n' "$PROG" "$expect" >&2
     return 1
   fi
 
@@ -255,7 +261,9 @@ check_release() {
 }
 
 # Points `current` back at the release that ran before and recreates it. Uses
-# the explicit error path so a failed rollback still exits non-zero.
+# the explicit error path so a failed rollback still exits non-zero. The
+# restored release is validated on health only: EXPECT_VERSION belongs to the
+# failed candidate, and the previous release reports its own version.
 rollback() {
   local target=$1
   printf '%s: validation failed, rolling back to %s\n' "$PROG" "$target" >&2
@@ -264,7 +272,7 @@ rollback() {
     printf '%s: rollback recreate failed; the stack needs manual attention\n' "$PROG" >&2
     return 1
   fi
-  if ! check_release; then
+  if ! check_release ""; then
     printf '%s: rollback release does not validate either; inspect the host\n' "$PROG" >&2
     return 1
   fi

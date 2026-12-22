@@ -51,10 +51,10 @@ Example of a healthy stack:
 
 ```
 release    ok   current -> releases/20261217T120000Z (tag 20261217T120000Z)
-containers ok   8/8 running, 8 healthy
+containers ok   9/9 running, 9 healthy
 uptime     ok   Up 3 days (healthy); restarts 0
 healthz    ok   200 ok:true, mode hans, BFF version 2.6.5 (Hans backend 0.16.0)
-restarts   ok    artifact-host=0 artifact-tool=0 bff=0 documents=0 documents-tool=0 hans=0 memory-tool=0 stt=0
+restarts   ok    artifact-host=0 artifact-tool=0 bff=0 documents=0 documents-tool=0 hans=0 llm-proxy=0 memory-tool=0 stt=0
 disk       ok   warn 85%, crit 95%: / 41% (26.0/48.0 GiB free), stack 41% ...
 ram        ok   2740 MiB of 3900 MiB available (70%)
 ```
@@ -62,7 +62,7 @@ ram        ok   2740 MiB of 3900 MiB available (70%)
 | Signal | Probe | `warn` | `FAIL` | What it means |
 | --- | --- | --- | --- | --- |
 | `release` | `current` is a link into `releases/` and carries a `tag` file | — | link missing, target missing | The stack is not pointing at a release a rollback can name. |
-| `containers` | compose label `com.docker.compose.project=openchat`, state and `.State.Health` per container | `starting` health | expected service missing, not `running`, or `unhealthy` | A compose health check is failing or a container stopped. Expected services default to `bff,hans,artifact-host,documents,artifact-tool,memory-tool,documents-tool,stt` (`--expect`); no `opencode`/`code-host`. |
+| `containers` | compose label `com.docker.compose.project=openchat`, state and `.State.Health` per container | `starting` health | expected service missing, not `running`, or `unhealthy` | A compose health check is failing or a container stopped. Expected services default to `bff,hans,llm-proxy,artifact-host,documents,artifact-tool,memory-tool,documents-tool,stt` (`--expect`); no `opencode`/`code-host`. |
 | `uptime` | BFF `Status` and `RestartCount` | — | BFF not up | Informational: how long the BFF has run. A reset with restarts `0` was a deploy or manual restart, not a crash. |
 | `healthz` | `GET http://127.0.0.1:8787/healthz` (`BFF_PORT` from `.env`) | `mode:fake` on a Hans stack | not `200`, or no `{"ok":true}` | The BFF process answers. **Liveness only**: Hans reachability and the sandbox probe are not part of it — those are owner steps in [`38-hans-deployment.md`](38-hans-deployment.md). |
 | `restarts` | `.RestartCount` per container | — | any container above `--restart-max` (default 3) | A restart loop. Look at that container's logs (`--logs`). |
@@ -228,7 +228,7 @@ entry with the stable path:
 6. **Verify.** `/opt/stacks/openchat/bin/status.sh` must exit `0`, and the login
    plus one artifact read must work. If the image of that release was pruned,
    check out its tag and redeploy from that checkout
-   (`deploy/remote/deploy.sh --tag <tag> --expect-version "$(cat VERSION)"`):
+   (`deploy/remote/deploy.sh --domain all.the.rest --tag <tag> --expect-version "$(cat VERSION)"`):
    the driver syncs the source tree it runs in, not the tag's.
 
 Restoring an old `.env` also restores the secrets of that day. If secrets were
@@ -239,21 +239,27 @@ rotated since, rotate again after the restore (next section).
 This stack has no registry: an upgrade is a git checkout plus a host-side
 rebuild. `deploy.sh --tag` selects the image tag, `--expect-version` makes the
 swap fail unless `/healthz` reports that version, and `deploy.sh` rolls back to
-`previous` by itself when validation fails. Before swapping, the driver stops
-Hans, applies the current idempotent config seeder (including migrations such
-as `limits.loginPerMinute`), and runs its read-only check. If this phase fails,
-it restarts Hans from the current release without rebuilding. Do not manually
-run the check-only command before the driver; use the driver's seed-and-check
-step so older configurations are migrated safely.
+`previous` by itself when validation fails. The driver builds the candidate
+images and proves the Landlock probe first; only then does it stop Hans for the
+short seed window, apply the current idempotent config seeder (including
+migrations such as `limits.loginPerMinute`), and run its read-only check. An
+EXIT trap restarts the release that ran before on any failure until the swap
+succeeds, so build, probe, render or Caddy errors never leave Hans down. Do not
+manually run the check-only command before the driver; use the driver's
+seed-and-check step so older configurations are migrated safely.
 
 ```bash
 # on the laptop, from a clean checkout
 git fetch --tags
 git checkout <release-tag>
 cat VERSION                                  # the value for --expect-version
-deploy/remote/deploy.sh --dry-run --tag <release-tag> --expect-version "$(cat VERSION)"
-deploy/remote/deploy.sh --tag <release-tag> --expect-version "$(cat VERSION)"
+deploy/remote/deploy.sh --domain all.the.rest --dry-run --tag <release-tag> --expect-version "$(cat VERSION)"
+deploy/remote/deploy.sh --domain all.the.rest --tag <release-tag> --expect-version "$(cat VERSION)"
 ```
+
+**Always pass `--domain`:** the driver defaults to `reisinger.pictures`; the
+examples use the live base domain `all.the.rest`. Omitting it rewrites the
+Caddy fragment for the wrong vhost.
 
 Then on the host:
 
@@ -308,7 +314,7 @@ images from the synced source):
 
 ```bash
 git checkout <previous-tag>
-deploy/remote/deploy.sh --tag <previous-tag> --expect-version "$(cat VERSION)"
+deploy/remote/deploy.sh --domain all.the.rest --tag <previous-tag> --expect-version "$(cat VERSION)"
 ```
 
 `swap.sh` moves `current` to the candidate and, on a failed probe, back to the
@@ -428,8 +434,8 @@ are stubbed.
 
 Owner-run, because they need the live host, real images and a browser:
 
-1. `deploy/remote/deploy.sh --dry-run --tag <tag> --expect-version "$(cat VERSION)"`
-2. `deploy/remote/deploy.sh --tag <tag> --expect-version "$(cat VERSION)"`, then
+1. `deploy/remote/deploy.sh --domain all.the.rest --dry-run --tag <tag> --expect-version "$(cat VERSION)"`
+2. `deploy/remote/deploy.sh --domain all.the.rest --tag <tag> --expect-version "$(cat VERSION)"`, then
    `bin/status.sh` exits `0`.
 3. `bin/backup.sh --restore-check` passes for the backup taken before the
    upgrade.
@@ -443,8 +449,8 @@ Owner-run, because they need the live host, real images and a browser:
 | File | Pins |
 | --- | --- |
 | `deploy/remote/test/backup.test.sh` | dry-run writes nothing; six-source archive (`.env`, `hans-data`, artifacts, workspace, memory, accounts) with 0600 secrets and a secret-free manifest; accounts volume resolved by name; sidecar digest; checksum mismatch detected; retention keeps N and spares foreign files; missing/symlinked source refused; inner symlink not followed; an unmounted hans-data image is refused instead of archiving an empty directory; a readable `hans.json` is warned about; restore-check leaves live data alone; `--out-dir` inside the stack refused |
-| `deploy/remote/test/status.test.sh` | one line per signal; the eight Hans services; healthz `mode:hans` and a 500, unhealthy/exited container, restart threshold, disk and RAM thresholds exit `1`; `--logs` tails only failing containers; no write under the stack |
-| `deploy/remote/test/upgrade.test.sh` | A → B → rollback; `--expect-version` rollback; deploy dry run plans tag and version |
+| `deploy/remote/test/status.test.sh` | one line per signal; the nine Hans services; healthz `mode:hans` and a 500, unhealthy/exited container, restart threshold, disk and RAM thresholds exit `1`; `--logs` tails only failing containers; no write under the stack |
+| `deploy/remote/test/upgrade.test.sh` | A → B → rollback; `--expect-version` rollback validates the previous release's own version; deploy dry run plans tag and version; a failed step after the Hans stop restarts the previous release |
 
 Not automated, on purpose:
 

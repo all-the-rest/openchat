@@ -783,13 +783,15 @@ driver as before, with these differences:
   or OpenCode carry-over; the generated `OPENCHAT_PASSWORD` is read from the
   0600 `.env` on the host. Hand-written values with `$` still need doubling.
 - `seed-config.sh` (OpenCode `opencode.json`) was removed with the Code
-  surface. `deploy.sh`
-  stops `hans`, applies the idempotent `deploy/hans/seed-hans-mcp.py`
-  migration, then runs `--check` against the hans-data disk's `hans.json`,
-  reading only the six MCP token lines out of `.env`. If seeding or checking
-  fails, it restarts Hans from the current release without rebuilding. Manual
-  first-boot seeding in step 4 remains useful for initial setup, but is no
-  longer a prerequisite to upgrading an existing deployment.
+  surface. `deploy.sh` builds the candidate images and proves the Landlock
+  probe before touching Hans. It then stops `hans`, applies the idempotent
+  `deploy/hans/seed-hans-mcp.py` migration, and runs `--check` against the
+  hans-data disk's `hans.json`, reading only the six MCP token lines out of
+  `.env`. An EXIT trap restarts the release that ran before from its own tag
+  and compose file if the seed or any later step before the swap fails, so
+  Hans is down only for that short window. Manual first-boot seeding in step 4
+  remains useful for initial setup, but is no longer a prerequisite to
+  upgrading an existing deployment.
 - `backup.sh` archives `.env` + hans-data + artifacts + workspace + memory +
   accounts; hans-data is `.env`-grade (0600, no secret in the manifest).
   `opencode-config` and `opencode-data` are not part of the active backup.
@@ -809,7 +811,7 @@ outside the owner's laptop.
 
 ```sh
 # on the owner's laptop, from the commit you intend to deploy
-deploy/remote/deploy.sh --dry-run --tag "$(git rev-parse --short HEAD)"
+deploy/remote/deploy.sh --domain all.the.rest --dry-run --tag "$(git rev-parse --short HEAD)"
 # on the VPS: confirm container root is not host root
 docker info --format '{{json .SecurityOptions}}'   # expect a user-namespace/rootless mapping
 nproc                                              # STT_THREADS = cores-1 (min 1)
@@ -817,6 +819,10 @@ awk '/^MemAvailable:/ { print $2 }' /proc/meminfo   # KiB; size hans caps beside
 df -h /                                            # free space for the four disks
 docker exec caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 ```
+
+**Always pass `--domain`:** the driver defaults to `reisinger.pictures`; the
+examples use the live base domain `all.the.rest`. Omitting it rewrites the
+Caddy fragment for the wrong vhost.
 
 Rootless Docker or user-namespace remapping is a precondition: if container
 root maps to host root, **stop** and fix the host before `up`. Never widen
@@ -830,10 +836,12 @@ the deploy window.
 ### 1. Install the fragment and deploy
 
 The driver's non-dry run does sync → install boot unit/disks → mount →
-bootstrap `.env` **once** → Hans seed `--check` → build → three-file render →
-validate/swap → Caddy **last** → prune. Caddy is last so a failed deploy never
-takes the host's other sites down and no certificate is requested for a dead
-upstream. Confirm the render on the host before swapping by rendering the
+bootstrap `.env` **once** → build → Landlock probe → Hans seed `--check`
+(Hans stopped) → three-file render → validate/swap → Caddy **last** → prune.
+Caddy is last so a failed deploy never takes the host's other sites down and no
+certificate is requested for a dead upstream. If any step between the Hans stop
+and the swap fails, an EXIT trap restarts the release that ran before.
+Confirm the render on the host before swapping by rendering the
 three files yourself (`docker compose --profile hans -f compose.yaml
 -f compose.hans.yaml -f deploy/remote/compose.yaml config --services`):
 expected services are `artifact-host, artifact-tool, bff, documents,
@@ -860,7 +868,8 @@ GET https://artifacts.reisinger.pictures/...        -> signed bytes, no code. bl
 docker exec caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
                                                     -> Valid configuration
 docker compose --profile hans -f compose.yaml -f compose.hans.yaml \
-  -f deploy/remote/compose.yaml -p openchat ps      -> hans + 3 sidecars + stt + bff
+  -f deploy/remote/compose.yaml -p openchat ps      -> hans + 3 sidecars + stt
+                                                       + llm-proxy + bff
                                                        + artifact-host + documents up,
                                                        no opencode/code-host, no restarts
 docker compose ... exec hans hans sandbox probe     -> {"ok":true,"abi":>=1} (fail closed)

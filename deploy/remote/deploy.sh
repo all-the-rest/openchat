@@ -5,12 +5,14 @@
 # The driver; only the helper scripts under deploy/remote/ and deploy/swap.sh
 # run on the target, from the synced release source tree. One run: sync, install
 # the boot unit and mount the size-capped ext4 images (2/4/1 GiB plus the Hans
-# data disk), bootstrap .env once, verify the Hans MCP seed with Hans stopped,
-# build eight images, prove Landlock with `hans sandbox probe` in a throwaway
-# candidate container (fail closed), render the release from THREE compose files
-# (`config --no-interpolate`, no secret in a file), validate and swap, and
-# install the Caddy fragment. In header mode the gate is installed BEFORE the
-# swap (a header BFF must never run behind an ungated edge, and a Caddy failure
+# data disk), bootstrap .env once, build eight images, prove Landlock with
+# `hans sandbox probe` in a throwaway candidate container (fail closed), verify
+# the Hans MCP seed with Hans stopped for that short window, render the release
+# from THREE compose files (`config --no-interpolate`, no secret in a file),
+# validate and swap, and install the Caddy fragment. An EXIT trap restarts the
+# previous Hans release if any step in the seed-to-swap window fails. In header
+# mode the gate is installed BEFORE the swap (a header BFF must never run
+# behind an ungated edge, and a Caddy failure
 # aborts the deploy before the BFF changes); in session/basic mode the gate is
 # removed after the swap. A failed deploy never takes the existing sites down.
 #
@@ -44,6 +46,9 @@ ACTION=deploy
 WITH_GUARDS=0
 DRY_RUN=0
 EXPECT_VERSION=""
+# Set while Hans is stopped for the config seed; the EXIT trap runs it on any
+# failure before the new release is running, then it is cleared.
+HANS_RESTORE_CMD=""
 ARTIFACTS_SIZE=2G
 WORKSPACE_SIZE=4G
 MEMORY_SIZE=1G
@@ -308,6 +313,43 @@ bootstrap_env() {
   fi
 }
 
+# Arms the EXIT trap with a restart of the release that ran before Hans was
+# stopped. The command pins that release's own tag and compose file (not
+# `current`, which a swap may move), so a failure in the seed, render, Caddy or
+# swap window never leaves Hans down. The trap is cleared after a successful
+# swap, when the new release is already running.
+arm_hans_restore() {
+  local running
+  # A dry run changes nothing, and its stack directory is the remote path:
+  # there is nothing to restore and no local `current` to read.
+  [ "$DRY_RUN" -eq 0 ] || return 0
+  running=$(readlink "$STACK_DIR/current" 2>/dev/null || true)
+  if [ -z "$running" ]; then
+    note "warning: no current release; Hans cannot be restarted automatically"
+    return 0
+  fi
+  case "$running" in
+    /*) ;;
+    *) running="$STACK_DIR/$running" ;;
+  esac
+  HANS_RESTORE_CMD="OPENCHAT_TAG=\$(cat $(shquote "$running/tag")) COMPOSE_PROFILES=hans docker compose \
+    --project-name $(shquote "$PROJECT") --env-file $(shquote "$STACK_DIR/.env") \
+    --file $(shquote "$running/compose.yaml") up -d --no-build --wait --wait-timeout 120 hans"
+}
+
+restore_hans_on_exit() {
+  local status=$? command
+  command=${HANS_RESTORE_CMD:-}
+  if [ -n "$command" ]; then
+    HANS_RESTORE_CMD=""
+    printf '%s: deploy failed after stopping Hans; restarting the previous release\n' "$PROG" >&2
+    if ! remote "$command"; then
+      printf 'WARNING: Hans could not be restarted; manual recovery required\n' >&2
+    fi
+  fi
+  exit "$status"
+}
+
 # The python seeder is the only config path on Hans (no opencode.json). It must
 # see the finished hans.json. Stop Hans first (the config is edited with Hans
 # stopped), check the current config, and only on drift run the idempotent seed
@@ -318,10 +360,11 @@ bootstrap_env() {
 # The BFF account store is passed too when its volume exists: enabling the
 # header trust without a Hans user per account would lock users out, so a
 # missing accounts.json with HANS_SSO_TRUSTED_PROXY set is a hard error.
+# Hans is started again by the swap on success, or by the EXIT trap on failure.
 seed_hans_config() {
   step "Hans MCP config migration and verification (hans stopped)"
   local envfile="$STACK_DIR/.env" config="$STACK_DIR/disks/hans-data/hans.json"
-  local stop_command seed_command restore_command seed_script
+  local stop_command seed_command seed_script
   stop_command=$(compose_remote stop hans)
   seed_script=$(shquote "$SRC/deploy/hans/seed-hans-mcp.py")
   seed_command="export ARTIFACT_MCP_TOKEN=\$(sed -n 's/^ARTIFACT_MCP_TOKEN=//p' $(shquote "$envfile")) \
@@ -344,16 +387,13 @@ else set --; fi; \
   python3 $seed_script --config $(shquote "$config") --check \"\$@\" || \
   { python3 $seed_script --config $(shquote "$config") \"\$@\" && \
     python3 $seed_script --config $(shquote "$config") --check \"\$@\"; }"
-  restore_command="OPENCHAT_TAG=\$(cat $(shquote "$STACK_DIR/current/tag")) COMPOSE_PROFILES=hans docker compose \
-    --project-name $(shquote "$PROJECT") --env-file $(shquote "$envfile") \
-    --file $(shquote "$STACK_DIR/current/compose.yaml") up -d --no-build --wait --wait-timeout 120 hans"
   # No `HANS_ADMIN_PASSWORD` prefix: the compose interpolation is optional
   # (`:-`, #222) and the Hans entrypoint only needs the value on first boot,
   # when no /data/hans.json exists yet.
+  arm_hans_restore
   remote "set -eu; cd $(shquote "$SRC"); $stop_command; \
     if ! { $seed_command; }; then \
-      echo 'Hans config verification failed; restarting the current release' >&2; \
-      $restore_command || echo 'WARNING: current Hans could not be restarted; manual recovery required' >&2; \
+      echo 'Hans config verification failed' >&2; \
       exit 1; \
     fi"
 }
@@ -495,12 +535,16 @@ do_deploy() {
   install_boot_unit
   mount_disks
   bootstrap_env
-  seed_hans_config
   build_images
   hans_sandbox_probe
+  # From here Hans is stopped only for the seed and stays down until the swap;
+  # the EXIT trap restarts the previous release if any later step fails.
+  trap restore_hans_on_exit EXIT
+  seed_hans_config
   render_release
   install_caddy before-swap
   swap_release
+  trap - EXIT
   install_caddy after-swap
   install_guards
   prune_releases

@@ -33,6 +33,7 @@ build_fixture() {
 openchat-artifact-host-1|artifact-host|running|Up 3 days (healthy)
 openchat-bff-1|bff|running|Up 3 days (healthy)
 openchat-hans-1|hans|running|Up 3 days (healthy)
+openchat-llm-proxy-1|llm-proxy|running|Up 3 days (healthy)
 openchat-documents-1|documents|running|Up 3 days (healthy)
 openchat-artifact-tool-1|artifact-tool|running|Up 3 days (healthy)
 openchat-memory-tool-1|memory-tool|running|Up 3 days (healthy)
@@ -43,6 +44,7 @@ EOF
 /openchat-artifact-host-1|running|healthy|0
 /openchat-bff-1|running|healthy|0
 /openchat-hans-1|running|healthy|0
+/openchat-llm-proxy-1|running|healthy|0
 /openchat-documents-1|running|healthy|0
 /openchat-artifact-tool-1|running|healthy|0
 /openchat-memory-tool-1|running|healthy|0

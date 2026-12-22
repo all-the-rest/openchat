@@ -156,8 +156,11 @@ describe("deploy script", { timeout: 60_000 }, () => {
     }
     expect(result.stdout).toContain("== Hans MCP config migration and verification (hans stopped)")
     expect(result.stdout).toContain("--check")
-    expect(result.stdout).toContain("restarting the current release")
-    expect(result.stdout).toContain("--no-build")
+    // The restore lives in the EXIT trap, not in the seed command: a successful
+    // dry run clears the trap after the planned swap and prints no restart.
+    expect(DEPLOY).toContain("trap restore_hans_on_exit EXIT")
+    expect(DEPLOY).toContain("trap - EXIT")
+    expect(DEPLOY).toContain("up -d --no-build --wait --wait-timeout 120 hans")
     // The token values must be exported into the remote python process; shell
     // variables assigned without `export` never reach `os.environ`.
     for (const key of [
@@ -250,15 +253,17 @@ describe("deploy script", { timeout: 60_000 }, () => {
     expect(withoutId.status, withoutId.stderr).toBe(0)
     expect(withoutId.stdout).not.toContain("--admin-external-id")
 
-    // D (#222): the compose interpolation is optional, so neither the stop
-    // nor the restore needs a throwaway password prefix any more.
+    // D (#222): the compose interpolation is optional, so the stop needs no
+    // throwaway password prefix. The restore is a separate EXIT-trap command
+    // that pins the release which was running before.
     const line = withId.stdout
       .split("\n")
       .find((entry) => entry.includes("Hans config verification failed"))
     expect(line).toBeDefined()
     expect(line).not.toContain("HANS_ADMIN_PASSWORD")
     expect(line).toMatch(/'env' 'OPENCHAT_TAG=[^\n]* 'stop' 'hans';/)
-    expect(line).toMatch(/OPENCHAT_TAG=\$\(cat /)
+    expect(DEPLOY).toContain("OPENCHAT_TAG=\\$(cat")
+    expect(DEPLOY).toContain("--file $(shquote \"$running/compose.yaml\")")
   })
 
   it("keeps operator-generated Google secrets out of the sync and build context", () => {
