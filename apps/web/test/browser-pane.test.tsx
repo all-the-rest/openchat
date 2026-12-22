@@ -71,6 +71,12 @@ beforeEach(() => {
   listeners.clear()
 })
 
+/** jsdom has no image decoding: the natural size is a plain readable property. */
+function setNaturalSize(image: HTMLElement, width: number, height: number) {
+  Object.defineProperty(image, "naturalWidth", { configurable: true, value: width })
+  Object.defineProperty(image, "naturalHeight", { configurable: true, value: height })
+}
+
 describe("browser pane", () => {
   it("attaches as viewer, shows frames read-only and detaches", async () => {
     const user = userEvent.setup()
@@ -120,6 +126,7 @@ describe("browser pane", () => {
     const image = await screen.findByTestId("browser-frame")
     image.getBoundingClientRect = () =>
       ({ left: 0, top: 0, width: 640, height: 360 }) as DOMRect
+    setNaturalSize(image, 1280, 720)
     fireEvent.click(image, { clientX: 320, clientY: 180 })
     expect(mocks.action).toHaveBeenCalledWith(SESSION, {
       attachmentID: "att_2",
@@ -127,6 +134,48 @@ describe("browser pane", () => {
       tabID: "tab_1",
       args: { x: 640, y: 360 },
     })
+  })
+
+  it("maps clicks to the image's natural size when the metadata disagrees", async () => {
+    const user = userEvent.setup()
+    mocks.attach.mockResolvedValue({ attachmentID: "att_5", role: "controller", protocol: 1 })
+    mocks.control.mockResolvedValue({ control: "agent", leaseExpiresAt: null })
+    mocks.action.mockResolvedValue({ ok: true })
+    renderPane()
+
+    await user.click(screen.getByTestId("browser-toggle"))
+    await user.click(screen.getByTestId("browser-attach-controller"))
+    // Metadata says 1280x720, the delivered JPEG is 800x600 (Hans #160).
+    frameEvent()
+    const image = await screen.findByTestId("browser-frame")
+    image.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 640, height: 320 }) as DOMRect
+    setNaturalSize(image, 800, 600)
+
+    fireEvent.click(image, { clientX: 320, clientY: 160 })
+    expect(mocks.action).toHaveBeenCalledWith(SESSION, {
+      attachmentID: "att_5",
+      action: "click",
+      tabID: "tab_1",
+      args: { x: 400, y: 300 },
+    })
+  })
+
+  it("ignores clicks while the image has no natural size yet", async () => {
+    const user = userEvent.setup()
+    mocks.attach.mockResolvedValue({ attachmentID: "att_6", role: "controller", protocol: 1 })
+    mocks.action.mockResolvedValue({ ok: true })
+    renderPane()
+
+    await user.click(screen.getByTestId("browser-toggle"))
+    await user.click(screen.getByTestId("browser-attach-controller"))
+    frameEvent()
+    const image = await screen.findByTestId("browser-frame")
+    image.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 640, height: 360 }) as DOMRect
+
+    fireEvent.click(image, { clientX: 320, clientY: 180 })
+    expect(mocks.action).not.toHaveBeenCalled()
   })
 
   it("clears the private sign-in fields before the request is sent", async () => {
