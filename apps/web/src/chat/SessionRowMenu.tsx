@@ -13,6 +13,7 @@ import { ArchiveIcon, MoreIcon, PinIcon, TrashIcon } from "../components/icons"
 import type { MessageKey } from "../i18n"
 import { useT } from "../i18n/provider"
 import { DeleteConfirmPanel, ITEM, RenamePanel } from "./ChatMenuPanels"
+import { neighbourRowTrigger, restoreRowFocus } from "./rowMenuFocus"
 import { runMenuConfirm } from "./useMenuActions"
 
 /** The archive confirmation loads with its first use, like the header menu. */
@@ -73,32 +74,6 @@ export function SessionRowMenu({
     setFailure(null)
     if (restoreFocus) triggerRef.current?.focus()
   }, [])
-
-  /**
-   * Focus after the store update, not before it: pinning remounts the row into
-   * the other section and archive/delete remove it, so the trigger focused
-   * synchronously would be detached in the same commit. The row is looked up
-   * again by session id; when it is gone, focus moves to a captured neighbour.
-   */
-  const restoreFocusAfterUpdate = useCallback(
-    (neighbour: HTMLElement | null) => {
-      requestAnimationFrame(() => {
-        const row = document.querySelector<HTMLElement>(
-          `[data-testid="session-row-menu"][data-session-id="${session.id}"]`,
-        )
-        ;(row ?? neighbour)?.focus()
-      })
-    },
-    [session.id],
-  )
-
-  /** The next (or previous) row trigger, captured before the row disappears. */
-  const neighbourTrigger = (): HTMLElement | null => {
-    const all = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="session-row-menu"]'))
-    const own = all.findIndex((element) => element.dataset.sessionId === session.id)
-    if (own === -1) return null
-    return all[own + 1] ?? all[own - 1] ?? null
-  }
 
   useEffect(() => {
     if (!open) return
@@ -213,13 +188,13 @@ export function SessionRowMenu({
   const togglePin = async () => {
     if (busy || !actions.setPinned) return
     const next = !session.pinned
+    const neighbour = neighbourRowTrigger(session.id)
     setBusy(true)
     setFailure(null)
     try {
       if (await actions.setPinned(next)) {
-        const neighbour = neighbourTrigger()
         close(false)
-        restoreFocusAfterUpdate(neighbour)
+        restoreRowFocus(session.id, neighbour)
         announce(next ? "chat.pinDone" : "chat.unpinDone")
       } else {
         setFailure(next ? "chat.pinFailed" : "chat.unpinFailed")
@@ -233,33 +208,35 @@ export function SessionRowMenu({
     }
   }
 
-  const confirmArchive = () =>
+  const confirmArchive = () => {
+    const neighbour = neighbourRowTrigger(session.id)
     runMenuConfirm({
       run: actions.archive,
       busy,
       setBusy,
       setFailed: (value) => setFailure(value ? "chat.archiveFailed" : null),
       onSuccess: () => {
-        const neighbour = neighbourTrigger()
         close(false)
-        restoreFocusAfterUpdate(neighbour)
+        restoreRowFocus(session.id, neighbour)
         announce("session.archiveDone")
       },
     })
+  }
 
-  const confirmDelete = () =>
+  const confirmDelete = () => {
+    const neighbour = neighbourRowTrigger(session.id)
     runMenuConfirm({
       run: actions.delete,
       busy,
       setBusy,
       setFailed: (value) => setFailure(value ? "chat.deleteFailed" : null),
       onSuccess: () => {
-        const neighbour = neighbourTrigger()
         close(false)
-        restoreFocusAfterUpdate(neighbour)
+        restoreRowFocus(session.id, neighbour)
         announce("session.deleteDone")
       },
     })
+  }
 
   if (!actions.rename && !actions.setPinned && !actions.archive && !actions.delete) {
     return null

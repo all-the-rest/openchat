@@ -22,6 +22,7 @@ import {
   writeExpandedSessions,
 } from "./session-groups"
 import { SessionHistory } from "./SessionHistory"
+import { useSessionRowActions } from "./useSessionRowActions"
 import { SessionSearchRow } from "./SessionRows"
 import { useSessions } from "./sessions"
 
@@ -83,51 +84,13 @@ export function SessionSidebar({
   const mainGroups = useMemo(() => groups.filter((group) => !group.session.pinned), [groups])
 
   // Row-menu mutations go through the same sessions store as the header
-  // menu, so the sidebar row (and any other surface) updates in place. The
-  // boolean result matches ChatMenu: false keeps the panel open with a reason.
-  const renameRow = async (sessionID: string, title: string) => {
-    if (!rename) return false
-    try {
-      await rename(sessionID, title)
-      return true
-    } catch {
-      return false
-    }
-  }
-
-  const setPinnedRow = async (sessionID: string, pinned: boolean) => {
-    if (!setFlags) return false
-    try {
-      await setFlags(sessionID, { pinned })
-      return true
-    } catch {
-      return false
-    }
-  }
-
-  // Archiving never navigates from the sidebar: the row leaves the list and
-  // stays reachable through search, like the header menu's archived state.
-  const archiveRow = async (sessionID: string) => {
-    if (!setFlags) return false
-    try {
-      await setFlags(sessionID, { archived: true })
-      return true
-    } catch {
-      return false
-    }
-  }
-
-  const deleteRow = async (sessionID: string) => {
-    if (!remove) return false
-    const wasActive = sessionID === activeSessionID
-    try {
-      await remove(sessionID)
-      if (wasActive) navigate("/")
-      return true
-    } catch {
-      return false
-    }
-  }
+  // menu (see the hook): a boolean result keeps a refusal visible in the menu.
+  const { renameRow, setPinnedRow, archiveRow, deleteRow } = useSessionRowActions({
+    rename,
+    remove,
+    setFlags,
+    activeSessionID,
+  })
 
   const unarchive = async (sessionID: string) => {
     if (unarchiving || !setFlags) return

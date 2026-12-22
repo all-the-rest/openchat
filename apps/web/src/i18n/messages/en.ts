@@ -26,6 +26,7 @@ import { render } from "./render"
 import { search } from "./search"
 import { share } from "./share"
 import { settings } from "./settings"
+import { settingsIndex } from "./settingsIndex"
 import { shell } from "./shell"
 import { shortcuts } from "./shortcuts"
 import { tasks } from "./tasks"
@@ -54,6 +55,7 @@ export const messages = {
   ...pwa,
   ...render,
   ...settings,
+  ...settingsIndex,
   ...tasks,
   ...worktrees,
 } as const
