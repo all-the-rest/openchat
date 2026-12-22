@@ -856,8 +856,11 @@ docker manifest inspect ghcr.io/all-the-rest/openchat/hans:3.1.2
 
 - `/opt/stacks/openchat/.env`, `0600`, from `deploy/env.example`; the agent
   never writes it.
-- A deploy-agent allowlist entry `all-the-rest/openchat openchat
-  deploy/compose.yaml` and a host-side mirror of this repository.
+- A deploy-agent allowlist entry `all-the-rest/openchat deploy/compose.yaml
+  env-required`. The stack name is always `<owner>_<repo>`
+  (`all-the-rest_openchat`), and the exact entry wins over a broader
+  `all-the-rest/*`: without the compose path the agent picks the first
+  candidate, which is the dev `compose.yaml`, not this production file.
 - The `DEPLOY_URL` repository variable (`https://deploy.reisinger.pictures`).
 
 A rollout can be pinned to a version instead of `latest` with the `image_tag`

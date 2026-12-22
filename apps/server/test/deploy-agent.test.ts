@@ -200,7 +200,10 @@ describe("deploy workflow", () => {
   })
 
   it("calls the deploy-agent for the openchat stack and only from main", () => {
-    expect(DEPLOY_WORKFLOW).toContain("--arg stack openchat")
+    // The deploy-agent stack name is always <owner>_<repo>; the bare
+    // "openchat" was rejected with 403 stack_not_allowed even though the
+    // host allowlist already contains all-the-rest/*.
+    expect(DEPLOY_WORKFLOW).toContain("--arg stack all-the-rest_openchat")
     expect(DEPLOY_WORKFLOW).toContain('"$DEPLOY_URL/v1/deploy"')
     expect(DEPLOY_WORKFLOW).toContain("vars.DEPLOY_URL")
     expect(DEPLOY_WORKFLOW).toContain("github.ref == 'refs/heads/main'")
