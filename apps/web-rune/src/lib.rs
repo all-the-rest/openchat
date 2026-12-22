@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod appearance;
 pub mod i18n;
 pub mod settings;
 pub mod theme;
@@ -137,6 +138,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         settings::SettingsState::from_host,
         settings::apply_props,
         settings::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-appearance",
+        appearance::parse_props,
+        appearance::AppearanceState::from_host,
+        appearance::apply_props,
+        appearance::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
