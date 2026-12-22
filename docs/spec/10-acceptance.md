@@ -159,6 +159,9 @@ tests against a local stub
 
 ## Definition of done
 
+- Rune migration ([ADR-0012](../decisions/0012-rune-frontend.md)): sandboxed
+  iframe surfaces (Artifacts, PDF, E-Mail) are accepted as DOM islands; their
+  done criterion is the iframe host's behaviour, not canvas rendering.
 - All scenarios pass in CI against the fake backend (or are explicitly marked
   manual).
 - `pnpm run lint`, `pnpm run typecheck`, `pnpm run test`, `pnpm run build` pass.

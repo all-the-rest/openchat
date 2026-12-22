@@ -63,6 +63,8 @@ Do not build the design system, artifacts or settings before this works.
 ## Definition of done for a slice
 
 - Acceptance scenarios for the slice pass.
+- Rune surfaces ([ADR-0012](../decisions/0012-rune-frontend.md)) keep their
+  parity suite green, and iframe surfaces count as DOM islands.
 - `pnpm run lint`, `pnpm run typecheck`, `pnpm run test`, `pnpm run build` pass.
 - New UI has keyboard access and visible focus.
 - New backend calls have timeouts, cancellation and user-visible errors.
