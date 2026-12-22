@@ -1,0 +1,199 @@
+//! First OpenChat surface on Rune (issue #165, slice S1).
+//!
+//! This crate is the migration target for `apps/web`. It starts as a small,
+//! headless-testable Rune island that the React app can mount; later slices
+//! move the shell, settings, seats and chat here one surface at a time. The
+//! React app keeps running until a surface is flipped over.
+
+#![forbid(unsafe_code)]
+
+use rune::rune_json::{self, Value};
+use rune::tok::{self, type_};
+use rune::{Cx, El, col, el, row, text};
+
+/// Typed props decoded from the JSON object the React host passes in.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct SurfaceProps {
+    pub queued: u32,
+}
+
+/// Decodes [`SurfaceProps`] with Rune's built-in JSON parser (no serde needed).
+pub fn parse_props(json: &str) -> Result<SurfaceProps, String> {
+    let value = rune_json::parse_owned(json).map_err(|err| format!("invalid props JSON: {err}"))?;
+    if value.as_object().is_none() {
+        return Err("surface props must be a JSON object".into());
+    }
+    Ok(SurfaceProps {
+        queued: value
+            .get("queued")
+            .and_then(Value::as_u64)
+            .unwrap_or(0)
+            .try_into()
+            .unwrap_or(u32::MAX),
+    })
+}
+
+/// Everything the island shows. Rune has no hooks: one owned state struct,
+/// one pure `view`, handlers mutate `&mut State`.
+pub struct State {
+    pub props: SurfaceProps,
+    #[cfg(target_arch = "wasm32")]
+    host: rune::web::IslandHost,
+}
+
+impl State {
+    #[cfg(target_arch = "wasm32")]
+    fn from_host(host: rune::web::IslandHost, props: SurfaceProps) -> Self {
+        Self { props, host }
+    }
+
+    pub fn enqueue(&mut self) {
+        self.props.queued = self.props.queued.saturating_add(1);
+        #[cfg(target_arch = "wasm32")]
+        {
+            let detail = Value::Object(vec![("queued".into(), Value::Int(self.props.queued.into()))]);
+            self.host.emit_value("openchat-surface-change", &detail).ok();
+        }
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn apply_props(state: &mut State, props: SurfaceProps, _tx: &mut rune::Tx) {
+    state.props = props;
+}
+
+pub fn view(s: &State, cx: &mut Cx<State>) -> El {
+    let t = tok::theme(cx.system_dark());
+    let [top, right, bottom, left] = cx.safe_area();
+    col()
+        .w_full()
+        .h_full()
+        .gap(12.0)
+        .pt(16.0 + top)
+        .pr(16.0 + right)
+        .pb(16.0 + bottom)
+        .pl(16.0 + left)
+        .fill(t.bg)
+        .child(
+            row()
+                .key("header")
+                .role("toolbar")
+                .label("OpenChat")
+                .w_full()
+                .center_y()
+                .child(text("OpenChat").key("title").font(type_::TITLE).color(t.text)),
+        )
+        .child(
+            text(format!("{} queued", s.props.queued))
+                .key("queued")
+                .font(type_::BODY)
+                .color(t.text_secondary),
+        )
+        .child(
+            el()
+                .key("enqueue")
+                .role("button")
+                .label("Queue a message")
+                .test_id("rune-enqueue")
+                .focusable(true)
+                .press_on_return()
+                .px(14.0)
+                .py(8.0)
+                .radius(8.0)
+                .fill(t.card)
+                .hover_fill(t.hover)
+                .press_fill(t.press)
+                .on_press(|s: &mut State, _tx: &mut rune::Tx| s.enqueue())
+                .child(text("Queue a message").font(type_::LABEL).color(t.text)),
+        )
+}
+
+/// Registers the `"openchat-surface"` island when the WebAssembly module loads.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen(start)]
+pub fn start() -> Result<(), wasm_bindgen::JsValue> {
+    rune::web::register_json_island(
+        "openchat-surface",
+        parse_props,
+        State::from_host,
+        apply_props,
+        view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+}
+
+/// Native runner for local iteration and headless trees.
+#[cfg(not(target_arch = "wasm32"))]
+pub fn run_app() {
+    rune::run(rune::AppSpec::new(
+        "OpenChat",
+        (390.0, 760.0),
+        || State {
+            props: SurfaceProps::default(),
+        },
+        view,
+    ));
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use rune::rune_json::Value;
+    use rune::{Env, Runtime};
+
+    const DT: f64 = 1.0 / 60.0;
+    const SIZE: (f32, f32) = (390.0, 760.0);
+
+    fn app() -> rune::App<State> {
+        rune::App::new(rune::AppSpec::new(
+            "OpenChat",
+            SIZE,
+            || State {
+                props: SurfaceProps::default(),
+            },
+            view,
+        ))
+    }
+
+    fn by_key<'a>(node: &'a Value, key: &str) -> Option<&'a Value> {
+        if node.get("key").and_then(Value::as_str) == Some(key) {
+            return Some(node);
+        }
+        node.get("children")?
+            .as_array()?
+            .iter()
+            .find_map(|child| by_key(child, key))
+    }
+
+    #[test]
+    fn props_parse_from_json() {
+        assert_eq!(parse_props(r#"{"queued":3}"#).unwrap().queued, 3);
+        assert_eq!(parse_props("{}").unwrap().queued, 0);
+        assert!(parse_props("[]").is_err());
+    }
+
+    #[test]
+    fn surface_renders_and_button_updates_state() {
+        let mut rt: Runtime<State> = app().headless_runtime(SIZE, Env::new(true, 1.0));
+        rt.frame(0.0);
+
+        let tree = rt.accessibility_json();
+        assert!(by_key(&tree, "title").is_some(), "title is in the tree");
+        let button = by_key(&tree, "enqueue").expect("enqueue button");
+        assert_eq!(
+            button.get("name").and_then(Value::as_str),
+            Some("Queue a message")
+        );
+
+        rt.click("enqueue");
+        rt.frame(DT);
+        assert_eq!(rt.state.props.queued, 1, "press handler mutated state");
+
+        let after = rt.accessibility_json();
+        let queued = by_key(&after, "queued").expect("queued label");
+        assert!(
+            queued.to_string().contains("1 queued"),
+            "label shows the new count: {queued}"
+        );
+    }
+}

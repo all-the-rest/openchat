@@ -1,0 +1,45 @@
+# web-rune
+
+The Rune target for the OpenChat web frontend (issue #165). The React app in
+`apps/web` stays the live frontend until a surface is flipped over; this crate
+grows surface by surface (see the slice plan in #165).
+
+## Stack
+
+- Rune pinned to one `dev` revision in `Cargo.toml` (pre-1.0, no released API
+  stability yet).
+- `rune` core only for now. `rune-kit` (components), `rune-i18n` (catalogs) and
+  `rune-theme-*` join in the foundation slice.
+
+## Commands
+
+```sh
+# Native run
+cargo run
+
+# Headless tree (agent tooling is on in debug builds)
+cargo run -- --tree target/tree.json
+
+# Headless tests
+cargo test
+
+# Web bundle: needs a Rune checkout at the pinned rev on RUNE_DIR.
+# The React app loads it from apps/web/public/rune (gitignored).
+RUNE_DIR=/path/to/rune ./build-web.sh --dev --no-html --out ../web/public/rune
+```
+
+The island is mounted by `apps/web/src/rune/RuneSurface.tsx` on the
+`/rune` proof route and covered by `apps/web/e2e/rune.spec.ts`.
+
+The web build uses Rune's own `scripts/web-build.sh`, which needs the
+`wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
+`Cargo.lock` (0.2.129 at the pinned revision).
+
+## Layout notes
+
+- All UI state lives in one owned struct (`State`), the view is a pure
+  `fn(&State, &mut Cx<State>) -> El`. There are no hooks and no component
+  instances: repeated UI is a plain Rust function returning `El`, retained
+  identity comes from `.key(..)`.
+- `El::test_id(..)` is the `data-testid` contract the Playwright suites already
+  use; the web accessibility mirror carries it into the DOM.
