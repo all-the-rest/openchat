@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { useLocation, useNavigate } from "react-router-dom"
 import { api } from "../api/client"
 import { Composer } from "../chat/Composer"
-import { CompletionPickers } from "../chat/CompletionPicker"
 import { ConnectionNotice } from "../chat/ConnectionNotice"
 import { NEW_DRAFT_KEY, clearDraft, readDraft, writeDraft } from "../chat/drafts"
 import { formatAttachmentReferences, withAttachmentReferences } from "../chat/attachment-ref"
@@ -188,8 +187,6 @@ export function LandingPage() {
         ) : null}
 
         <ConnectionNotice />
-
-        <CompletionPickers />
 
         <FirstRunGate>
           <Composer

@@ -1,12 +1,8 @@
 import { useT } from "../i18n/provider"
-import { useCompletionOrNull } from "./completion"
-import { ModelSelect } from "./ModelPicker"
+import { effectiveModel, useCompletionOrNull } from "./completion"
 
 const SELECT =
   "select select-sm max-w-[10rem] border border-subtle bg-surface text-xs text-secondary pointer-coarse:min-h-11"
-
-/** The model is a grouped combobox with variants and favourites. */
-export { ModelSelect }
 
 /** The agent half of the same persisted choice; a single agent needs no picker. */
 export function AgentSelect({ className = "" }: { className?: string }) {
@@ -36,50 +32,41 @@ export function AgentSelect({ className = "" }: { className?: string }) {
   )
 }
 
-/** Header controls plus the active choice shown beside the chat title. */
-export function CompletionPickers() {
+/**
+ * Reasoning effort as this host exposes it. There is no separate effort
+ * field: a reasoning model's variants are its effort choices and ride the
+ * existing `variant` prompt parameter. A model without reasoning support or
+ * without variants has no effort to choose, so no trigger renders.
+ */
+export function EffortSelect({ className = "" }: { className?: string }) {
   const t = useT()
   const completion = useCompletionOrNull()
-  if (!completion) return null
-  const { model, variant, agent, models, agents, loaded } = completion
-  const hasModels = loaded && (models.length > 0 || completion.favorites.length > 0)
-  const hasAgents = loaded && agents.length > 1
-  if (!hasModels && !hasAgents && !(loaded && agents.length === 1)) return null
-
-  const activeModel = models.find((entry) => entry.id === model)
-  const modelName = activeModel?.name ?? t("chat.defaultChoice")
-  // With a single agent the host decides, and its name is read-only context.
-  const agentName =
-    (agents.length === 1 ? agents[0] : agents.find((entry) => entry.id === agent))?.name ??
-    t("chat.defaultChoice")
-  // A variant belongs to a known model; a vanished model shows only Default.
-  const activeVariant = activeModel ? variant : null
-  const activeText = activeVariant
-    ? t("chat.activeChoiceVariant", {
-        model: modelName, variant: activeVariant, agent: agentName,
-      })
-    : t("chat.activeChoice", { model: modelName, agent: agentName })
-
+  if (!completion?.loaded) return null
+  const { model, variant, models, setModel } = completion
+  const active = effectiveModel(models, model)
+  if (!active?.capabilities.reasoning || active.variants.length === 0) return null
+  // A variant only belongs to an explicitly chosen model that still offers
+  // it; the host default starts at its own default.
+  const value =
+    model === active.id && variant && active.variants.includes(variant) ? variant : ""
   return (
-    <div className="flex shrink-0 items-center gap-2">
-      {/* Below xl the full summary is hidden, so each control keeps a short
-          visible label: both selects would otherwise just read "Default".
-          A label renders only together with its picker. */}
-      {hasModels ? (
-        <>
-          <span data-testid="completion-model-label" className="text-xs text-muted xl:hidden">{t("chat.modelLabel")}</span>
-          <ModelSelect />
-        </>
-      ) : null}
-      {hasAgents ? (
-        <>
-          <span data-testid="completion-agent-label" className="text-xs text-muted xl:hidden">{t("chat.agentLabel")}</span>
-          <AgentSelect />
-        </>
-      ) : null}
-      <span data-testid="completion-active" className="hidden text-xs text-muted xl:inline">
-        {activeText}
-      </span>
-    </div>
+    <label className={`flex items-center gap-1 ${className}`.trim()}>
+      <span className="sr-only">{t("chat.effortLabel")}</span>
+      <select
+        data-testid="effort-select"
+        aria-label={t("chat.effortLabel")}
+        title={t("chat.effortLabel")}
+        value={value}
+        onChange={(event) => setModel(active.id, event.target.value || null)}
+        className={`${SELECT}`}
+      >
+        <option value="">{t("chat.defaultChoice")}</option>
+        {active.variants.map((entry) => (
+          <option key={entry} value={entry}>
+            {entry}
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }

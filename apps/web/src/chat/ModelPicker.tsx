@@ -11,7 +11,7 @@ import { useCompletion } from "./completion"
 import { favoriteKey, isStaleFavorite, type ModelFavorite } from "./favorites"
 
 const PANEL =
-  "dropdown-content absolute right-0 top-full z-50 mt-1 w-72 rounded-box " +
+  "dropdown-content absolute right-0 z-50 w-72 rounded-box " +
   "border border-subtle bg-base-200 p-2 shadow-lg"
 const ROW =
   "flex min-w-0 flex-1 items-center gap-2 rounded-field px-2 py-1 text-left text-xs hover:bg-base-300 pointer-coarse:min-h-11"
@@ -123,7 +123,14 @@ function OptionRow({
  * capability badges and favourites. It is a button plus a controlled menu so
  * every row is reachable with Tab and arrow keys without a new dependency.
  */
-export function ModelSelect({ className = "" }: { className?: string }) {
+export function ModelSelect({
+  className = "",
+  menuClassName = "top-full mt-1",
+}: {
+  className?: string
+  /** Panel placement; the composer opens it upward to stay off the draft. */
+  menuClassName?: string
+}) {
   const t = useT()
   const { models, model, variant, setModel, favorites, toggleFavorite, loaded } =
     useCompletion()
@@ -264,8 +271,8 @@ export function ModelSelect({ className = "" }: { className?: string }) {
     })
   }
 
-  // With no catalogue and no favourites there is nothing to choose; the same
-  // guard in CompletionPickers hides the whole header group in that case.
+  // With no catalogue and no favourites there is nothing to choose; the
+  // composer summary applies the same guard before rendering this picker.
   if (!loaded || (models.length === 0 && favorites.length === 0)) return null
 
   return (
@@ -288,7 +295,7 @@ export function ModelSelect({ className = "" }: { className?: string }) {
           ref={panelRef}
           data-testid="model-menu"
           aria-label={t("chat.modelLabel")}
-          className={PANEL}
+          className={`${PANEL} ${menuClassName}`}
         >
           <input
             type="search"

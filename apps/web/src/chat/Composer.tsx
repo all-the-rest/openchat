@@ -11,6 +11,7 @@ import {
 import type { DictationInfo } from "@openchat/contracts"
 import { useT } from "../i18n/provider"
 import { ComposerActions } from "./ComposerActions"
+import { ComposerOptions } from "./ComposerOptions"
 import { AttachmentChipList } from "./AttachmentChips"
 import { useAttachments } from "./useAttachments"
 import { useComposerSubmit } from "./useComposerSubmit"
@@ -306,37 +307,40 @@ export function Composer({
           </button>
         </div>
       ) : null}
-      <div className="flex flex-col gap-2 rounded-composer border border-strong bg-surface ps-4 pe-2 py-2 focus-within:border-focus-ring sm:flex-row sm:items-end">
-        <textarea
-          ref={textareaRef}
-          data-testid="composer"
-          value={value}
-          onChange={handleChange}
-          onKeyDown={handleKeyDown}
-          onPaste={handlePaste}
-          rows={1}
-          autoFocus={autoFocus}
-          disabled={disabled || offline}
-          aria-label={t("composer.label")}
-          placeholder={t("composer.placeholder")}
-          className="max-h-48 min-h-9 w-full min-w-0 resize-none bg-transparent py-1.5 text-base leading-6 text-base-content outline-none placeholder:text-muted sm:w-auto sm:flex-1"
-        />
-        <ComposerActions
-          sessionID={sessionID}
-          addFiles={addFiles}
-          coarsePointer={coarsePointer}
-          dictation={dictation}
-          running={running}
-          canSubmit={canSubmit}
-          sendButtonRef={sendButtonRef}
-          submit={submit}
-          disabled={disabled}
-          offline={offline}
-          hostUnreachable={hostUnreachable}
-          uploading={uploading}
-          sending={sending}
-          onStop={onStop}
-        />
+      <div className="rounded-composer border border-strong bg-surface ps-4 pe-2 py-2 focus-within:border-focus-ring">
+        <ComposerOptions />
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
+          <textarea
+            ref={textareaRef}
+            data-testid="composer"
+            value={value}
+            onChange={handleChange}
+            onKeyDown={handleKeyDown}
+            onPaste={handlePaste}
+            rows={1}
+            autoFocus={autoFocus}
+            disabled={disabled || offline}
+            aria-label={t("composer.label")}
+            placeholder={t("composer.placeholder")}
+            className="max-h-48 min-h-9 w-full min-w-0 resize-none bg-transparent py-1.5 text-base leading-6 text-base-content outline-none placeholder:text-muted sm:w-auto sm:flex-1"
+          />
+          <ComposerActions
+            sessionID={sessionID}
+            addFiles={addFiles}
+            coarsePointer={coarsePointer}
+            dictation={dictation}
+            running={running}
+            canSubmit={canSubmit}
+            sendButtonRef={sendButtonRef}
+            submit={submit}
+            disabled={disabled}
+            offline={offline}
+            hostUnreachable={hostUnreachable}
+            uploading={uploading}
+            sending={sending}
+            onStop={onStop}
+          />
+        </div>
       </div>
       {offline ? (
         <p id="offline-composer-hint" className="px-2 pt-1.5 text-xs text-error">

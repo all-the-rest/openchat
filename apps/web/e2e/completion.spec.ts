@@ -9,6 +9,8 @@ test("the chosen model variant reaches the fake host", async ({ page }) => {
   await login(page)
   const sessionID = await startChat(page)
 
+  // The pickers live beside the draft now (#211): open the composer summary.
+  await page.getByTestId("composer-options-trigger").click()
   await expect(page.getByTestId("model-select")).toBeVisible()
   await page.getByTestId("model-select").click()
   await page.getByRole("menuitem", { name: /Fake Echo: thorough/ }).click()
@@ -95,12 +97,14 @@ test("a favourite stays pinned and can be reapplied after a reload", async ({ pa
   await login(page)
   await startChat(page)
 
+  await page.getByTestId("composer-options-trigger").click()
   await expect(page.getByTestId("model-select")).toBeVisible()
   await page.getByTestId("model-select").click()
   await page.getByRole("button", { name: "Add Fake Reasoner to favorites" }).click()
   await expect(page.getByTestId("model-option").first()).toContainText("Fake Reasoner")
   await page.reload()
 
+  await page.getByTestId("composer-options-trigger").click()
   await expect(page.getByTestId("model-select")).toBeVisible()
   await page.getByTestId("model-select").click()
   await expect(page.getByTestId("model-option").first()).toContainText("Fake Reasoner")

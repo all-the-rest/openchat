@@ -468,6 +468,11 @@ msgid "accounts.roleAdmin"
 msgstr "Admin"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.group.administration"
+msgstr "Verwaltung"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.after"
 msgstr "Nach einer Dauer"
@@ -681,6 +686,11 @@ msgstr "API-Schlüssel"
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.kind.html"
 msgstr "App"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.group.appBehaviour"
+msgstr "App-Verhalten"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
@@ -1543,6 +1553,11 @@ msgid "apps.toolRun.closeFor"
 msgstr "Ausführungsformular für {tool} schließen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.indexClose"
+msgstr "Einstellungsverzeichnis schließen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/render.ts
 msgid "render.code"
 msgstr "Code"
@@ -1581,6 +1596,11 @@ msgstr "Komprimierung abgeschlossen"
 #: src/i18n/messages/chat.ts
 msgid "chat.compactionStarted"
 msgstr "Komprimierung gestartet"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.group.companion"
+msgstr "Companion"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
@@ -2148,6 +2168,11 @@ msgid "settings.navData"
 msgstr "Daten"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.group.dataPrivacy"
+msgstr "Daten & Datenschutz"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.export.date"
 msgstr "Datum"
@@ -2650,7 +2675,7 @@ msgstr "Sprachmodell herunterladen?"
 #. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
 msgid "dictation.model.progress"
-msgstr "{file} wird geladen: {loaded} von {total}"
+msgstr "Sprachmodell wird heruntergeladen: {loaded} von {total}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -2726,6 +2751,11 @@ msgstr "Haustier bearbeiten"
 #: src/i18n/messages/chat.ts
 msgid "composer.editing"
 msgstr "Nachricht wird bearbeitet. Senden erstellt einen neuen Zweig."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.effortLabel"
+msgstr "Aufwand"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
@@ -3318,6 +3348,11 @@ msgid "memory.col.id"
 msgstr "ID"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.group.identity"
+msgstr "Identität"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.kind.image"
 msgstr "Bild"
@@ -3421,6 +3456,11 @@ msgstr "Installiere OpenChat auf diesem Gerät für den schnellen Zugriff."
 #: src/i18n/messages/settings.ts
 msgid "settings.instructionsTooLong"
 msgstr "Anweisungen sind zu lang (max. 8000 Zeichen)."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.group.integrations"
+msgstr "Integrationen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -3844,6 +3884,11 @@ msgstr "Modell-Fallback"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "composer.optionsLabel"
+msgstr "Modell, Agent und Aufwand"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "chat.activeChoice"
 msgstr "Modell: {model} · Agent: {agent}"
 
@@ -4131,6 +4176,11 @@ msgstr "Noch keine Zeitpläne. Lege unten einen an."
 #: src/i18n/messages/tasks.ts
 msgid "tasks.schedules.noSession"
 msgstr "Kein Chat verknüpft"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.searchEmpty"
+msgstr "Keine Einstellungen passen zu „{query}“."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -4471,6 +4521,11 @@ msgstr "Laufergebnis öffnen"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.runs.openResultFrom"
 msgstr "Laufergebnis vom {when} öffnen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.indexOpen"
+msgstr "Einstellungsverzeichnis öffnen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -5283,6 +5338,11 @@ msgid "chat.resume"
 msgstr "Chat fortsetzen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/dictation.ts
+msgid "dictation.model.resuming"
+msgstr "Sprachmodell wird weiter heruntergeladen: {loaded} von {total}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/accounts.ts
 msgid "accounts.retry"
 msgstr "Erneut versuchen"
@@ -5676,6 +5736,16 @@ msgstr "Modelle oder Anbieter suchen"
 #: src/i18n/messages/memory.ts
 msgid "memory.context.searchLink"
 msgstr "Vergangene Chats durchsuchen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.searchLabel"
+msgstr "Einstellungen durchsuchen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.searchPlaceholder"
+msgstr "Einstellungen durchsuchen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts

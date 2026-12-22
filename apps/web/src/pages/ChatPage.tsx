@@ -7,7 +7,6 @@ import { ChatComposerDock } from "../chat/ChatComposerDock"
 import { ChatHeaderActions } from "../chat/ChatHeaderActions"
 import { ChatMenuSlot } from "../chat/ChatMenuSlot"
 import { chatBannerMessage, chatStatusKey } from "../chat/chat-status"
-import { CompletionPickers } from "../chat/CompletionPicker"
 import { ContextMeter } from "../chat/ContextMeter"
 import { clearDraft } from "../chat/drafts"
 import { useForms } from "../chat/forms"
@@ -260,7 +259,6 @@ export function ChatPage({ sessionID, sessionActions = "session", header }: Chat
     <>
       <ContextMeter usage={chat.usage} />
       <UsagePanel report={usage} />
-      <CompletionPickers />
     </>
   )
 

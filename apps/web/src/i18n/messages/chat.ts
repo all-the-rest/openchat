@@ -130,6 +130,7 @@ export const chat = {
   "composer.addFiles": msg({ id: "composer.addFiles", message: "Add files" }),
   "composer.addFilesHint": msg({ id: "composer.addFilesHint", message: "Attach a file from this device" }),
   "composer.addMenuTitle": msg({ id: "composer.addMenuTitle", message: "Add to message" }),
+  "composer.optionsLabel": msg({ id: "composer.optionsLabel", message: "Model, agent and effort" }),
   "composer.addMenuClose": msg({ id: "composer.addMenuClose", message: "Close" }),
   "composer.attachmentsLabel": msg({ id: "composer.attachmentsLabel", message: "Attachments" }),
   "composer.attachmentRemove": msg({ id: "composer.attachmentRemove", message: "Remove {name}" }),
@@ -146,6 +147,7 @@ export const chat = {
 
   "chat.modelLabel": msg({ id: "chat.modelLabel", message: "Model" }),
   "chat.agentLabel": msg({ id: "chat.agentLabel", message: "Agent" }),
+  "chat.effortLabel": msg({ id: "chat.effortLabel", message: "Effort" }),
   "chat.defaultChoice": msg({ id: "chat.defaultChoice", message: "Default" }),
   "chat.activeChoice": msg({ id: "chat.activeChoice", message: "Model: {model} · Agent: {agent}" }),
   "chat.activeChoiceVariant": msg({ id: "chat.activeChoiceVariant", message: "Model: {model} · Variant: {variant} · Agent: {agent}" }),

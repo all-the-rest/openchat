@@ -90,6 +90,7 @@ test("the usage panel shows the fake backend's reported numbers", async ({ page 
 
   // The panel claims a window only for a model the owner chose; the host
   // default is not part of the catalogue, so pick one deliberately.
+  await page.getByTestId("composer-options-trigger").click()
   await page.getByTestId("model-select").click()
   await page.getByRole("menuitem", { name: /Fake Echo: Default/ }).click()
   await expect(page.getByTestId("model-select")).toContainText("Fake Echo")

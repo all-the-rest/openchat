@@ -468,6 +468,11 @@ msgid "accounts.roleAdmin"
 msgstr "Admin"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.group.administration"
+msgstr "Administration"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.after"
 msgstr "After a duration"
@@ -681,6 +686,11 @@ msgstr "API key"
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.kind.html"
 msgstr "App"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.group.appBehaviour"
+msgstr "App behaviour"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
@@ -1543,6 +1553,11 @@ msgid "apps.toolRun.closeFor"
 msgstr "Close run form for {tool}"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.indexClose"
+msgstr "Close settings index"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/render.ts
 msgid "render.code"
 msgstr "Code"
@@ -1581,6 +1596,11 @@ msgstr "Compaction finished"
 #: src/i18n/messages/chat.ts
 msgid "chat.compactionStarted"
 msgstr "Compaction started"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.group.companion"
+msgstr "Companion"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
@@ -2148,6 +2168,11 @@ msgid "settings.navData"
 msgstr "Data"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.group.dataPrivacy"
+msgstr "Data & privacy"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.export.date"
 msgstr "Date"
@@ -2650,7 +2675,7 @@ msgstr "Download the speech model?"
 #. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
 msgid "dictation.model.progress"
-msgstr "Downloading {file}: {loaded} of {total}"
+msgstr "Downloading speech model: {loaded} of {total}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -2726,6 +2751,11 @@ msgstr "Edit pet"
 #: src/i18n/messages/chat.ts
 msgid "composer.editing"
 msgstr "Editing a message. Sending creates a new branch."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.effortLabel"
+msgstr "Effort"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/dictation.ts
@@ -3318,6 +3348,11 @@ msgid "memory.col.id"
 msgstr "ID"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.group.identity"
+msgstr "Identity"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.kind.image"
 msgstr "Image"
@@ -3421,6 +3456,11 @@ msgstr "Install OpenChat on this device for quick access."
 #: src/i18n/messages/settings.ts
 msgid "settings.instructionsTooLong"
 msgstr "Instructions are too long (max 8000 characters)."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.group.integrations"
+msgstr "Integrations"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -3844,6 +3884,11 @@ msgstr "Model fallback"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "composer.optionsLabel"
+msgstr "Model, agent and effort"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "chat.activeChoice"
 msgstr "Model: {model} · Agent: {agent}"
 
@@ -4131,6 +4176,11 @@ msgstr "No schedules yet. Create one below."
 #: src/i18n/messages/tasks.ts
 msgid "tasks.schedules.noSession"
 msgstr "No session link"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.searchEmpty"
+msgstr "No settings match “{query}”."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -4471,6 +4521,11 @@ msgstr "Open run result"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.runs.openResultFrom"
 msgstr "Open run result from {when}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.indexOpen"
+msgstr "Open settings index"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -5283,6 +5338,11 @@ msgid "chat.resume"
 msgstr "Resume chat"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/dictation.ts
+msgid "dictation.model.resuming"
+msgstr "Resuming speech model download: {loaded} of {total}"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/accounts.ts
 msgid "accounts.retry"
 msgstr "Retry"
@@ -5676,6 +5736,16 @@ msgstr "Search models or providers"
 #: src/i18n/messages/memory.ts
 msgid "memory.context.searchLink"
 msgstr "Search past chats"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.searchLabel"
+msgstr "Search settings"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.searchPlaceholder"
+msgstr "Search settings"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
