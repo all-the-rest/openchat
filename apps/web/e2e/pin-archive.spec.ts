@@ -46,7 +46,9 @@ test("pinning moves the chat into the Pinned section and survives reload", async
   // In the drawer the chat sits in the Pinned section only, never duplicated.
   await openDrawer(page)
   const pinnedList = page.getByTestId("sidebar-pinned-list")
-  await expect(pinnedList.locator(`[data-session-id="${sessionID}"]`)).toBeVisible()
+  await expect(
+    pinnedList.locator(`[data-testid="session-item"][data-session-id="${sessionID}"]`),
+  ).toBeVisible()
   await expect(
     page.locator(`[data-testid="session-item"][data-session-id="${sessionID}"]`),
   ).toHaveCount(1)

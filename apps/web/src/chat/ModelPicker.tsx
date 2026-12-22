@@ -128,7 +128,7 @@ export function ModelSelect({
   menuClassName = "top-full mt-1",
 }: {
   className?: string
-  /** Panel placement; the composer opens it upward to stay off the draft. */
+  /** Panel placement; defaults below the trigger. */
   menuClassName?: string
 }) {
   const t = useT()

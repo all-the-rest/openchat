@@ -165,6 +165,23 @@ describe("composer options", () => {
     expect(storedChoice()).toMatchObject({ model: "default/reasoner", variant: "fast" })
   })
 
+  it("opens the model menu downward inside the scrollable options panel", async () => {
+    const user = userEvent.setup()
+    renderComposer({ initial: { model: "gpt-x", variant: null, agent: null } })
+
+    await user.click(screen.getByTestId("composer-options-trigger"))
+    const panel = screen.getByTestId("composer-options-menu")
+    expect(panel.className).toContain("overflow-y-auto")
+    await user.click(screen.getByTestId("model-select"))
+
+    // An upward menu is clipped by the panel's scroll container (the e2e
+    // click landed on the hero heading instead). Downward stays reachable.
+    const menu = screen.getByTestId("model-menu")
+    expect(menu.className).toContain("top-full")
+    expect(menu.className).not.toContain("bottom-full")
+    expect(panel.contains(menu)).toBe(true)
+  })
+
   it("closes on Escape and returns focus to the trigger", async () => {
     const user = userEvent.setup()
     renderComposer({ initial: { model: "gpt-x", variant: null, agent: null } })

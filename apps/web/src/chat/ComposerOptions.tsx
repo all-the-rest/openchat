@@ -99,7 +99,7 @@ export function ComposerOptions() {
           className="absolute start-0 bottom-full z-50 mb-2 flex max-h-[min(24rem,60vh)] w-[min(20rem,calc(100vw-2rem))] flex-col gap-2 overflow-y-auto rounded-row border border-subtle bg-elevated p-2 shadow-lg outline-none"
         >
           {hasModels ? (
-            <ModelSelect className="w-full" menuClassName="bottom-full mb-1" />
+            <ModelSelect className="w-full" menuClassName="top-full mt-1" />
           ) : null}
           <AgentSelect />
           <EffortSelect />

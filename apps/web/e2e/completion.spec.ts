@@ -70,7 +70,7 @@ test("settings persist across a reload", async ({ page }) => {
   // Language lives in Appearance, the default model in Models (#78).
   await content.locator('[data-testid="settings-nav-link"][href="/settings/appearance"]').click()
   await expect(page).toHaveURL(/\/settings\/appearance$/)
-  await content.getByTestId("locale-select").selectOption("de")
+  await content.getByTestId("settings-appearance").getByTestId("language-setting-de").check()
   await content.locator('[data-testid="settings-nav-link"][href="/settings/models"]').click()
   await expect(page).toHaveURL(/\/settings\/models$/)
   // The language switch above already relabelled the default affordance.
