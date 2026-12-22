@@ -11,6 +11,17 @@ grows surface by surface (see the slice plan in #165).
 - `rune` core only for now. `rune-kit` (components), `rune-i18n` (catalogs) and
   `rune-theme-*` join in the foundation slice.
 
+## Design tokens
+
+- `assets/theme.json` carries `docs/spec/08-design-tokens.md` in Rune's theme
+  format: identical semantic names under `light` and `dark`, shared `numbers`
+  (radius, spacing, type, layout, motion).
+- `src/theme.rs` exposes `Tokens::resolve(dark)` with typed accessors and a
+  WCAG contrast helper; tests assert that both appearances define every token
+  and that body text reaches AA on the app and surface backgrounds.
+- Unmeasured light values (elevated surface, strong border, focus) reuse the
+  dark defaults until the spec assigns them; a change there is a spec change.
+
 ## Commands
 
 ```sh
