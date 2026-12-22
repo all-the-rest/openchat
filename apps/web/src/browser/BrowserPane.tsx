@@ -69,9 +69,17 @@ function BrowserDialog({ pane }: { pane: BrowserPaneState }) {
   }
 
   const onClickFrame = (event: MouseEvent<HTMLImageElement>) => {
-    const rect = event.currentTarget.getBoundingClientRect()
+    const image = event.currentTarget
+    const rect = image.getBoundingClientRect()
     if (rect.width <= 0 || rect.height <= 0) return
-    pane.click((event.clientX - rect.left) / rect.width, (event.clientY - rect.top) / rect.height)
+    // Map onto the delivered JPEG, not the frame metadata: Hans may report a
+    // size that disagrees with the image it sent (openchat#225, Hans #160).
+    pane.click(
+      (event.clientX - rect.left) / rect.width,
+      (event.clientY - rect.top) / rect.height,
+      image.naturalWidth,
+      image.naturalHeight,
+    )
   }
 
   const onFill = (event: FormEvent) => {

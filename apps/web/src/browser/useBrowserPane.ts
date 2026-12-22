@@ -42,7 +42,12 @@ export interface BrowserPaneState {
   detach: () => Promise<void>
   takeControl: () => Promise<void>
   releaseControl: () => Promise<void>
-  click: (nx: number, ny: number) => void
+  /**
+   * Click at a normalized point of the rendered frame. `width`/`height` are
+   * the delivered image's natural (JPEG) size, not the frame metadata: Hans
+   * may report a different `browser.frame` size than the pixels it sent.
+   */
+  click: (nx: number, ny: number, width: number, height: number) => void
   fill: (value: string) => Promise<void>
   pressEnter: () => Promise<void>
   scroll: (deltaX: number, deltaY: number) => Promise<void>
@@ -238,12 +243,13 @@ export function useBrowserPane(sessionID: string): BrowserPaneState {
   )
 
   const click = useCallback(
-    (nx: number, ny: number) => {
-      if (!frame || frame.width <= 0 || frame.height <= 0) return
+    (nx: number, ny: number, width: number, height: number) => {
+      // The metadata stays for display and tab ids only (openchat#225).
+      if (!frame || width <= 0 || height <= 0) return
       if (nx < 0 || ny < 0 || nx > 1 || ny > 1) return
       void action("click", {
-        x: Math.round(nx * frame.width),
-        y: Math.round(ny * frame.height),
+        x: Math.round(nx * width),
+        y: Math.round(ny * height),
       })
     },
     [action, frame],
