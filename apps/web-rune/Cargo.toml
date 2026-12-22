@@ -10,6 +10,12 @@ crate-type = ["cdylib", "rlib"]
 [dependencies]
 # Rune is pre-1.0: pin one `dev` revision. `dev` is never rewritten upstream.
 rune = { git = "https://github.com/anomalyco/rune", rev = "62e6d897a5fbf4fc9029e6dbecbe6ce2d3afc424" }
+# Same revision: the catalog runtime (never a crates.io copy of another rev).
+rune-i18n = { git = "https://github.com/anomalyco/rune", rev = "62e6d897a5fbf4fc9029e6dbecbe6ce2d3afc424" }
+
+[build-dependencies]
+# Host build script: catalog codegen only, so no runtime or OS bindings compile.
+rune-i18n = { git = "https://github.com/anomalyco/rune", rev = "62e6d897a5fbf4fc9029e6dbecbe6ce2d3afc424", default-features = false, features = ["codegen"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # Must match the wasm-bindgen-cli version the web build uses (Rune's lock).
