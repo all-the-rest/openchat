@@ -11,6 +11,8 @@ export interface CompanionActivityValue {
   stale: boolean
   /** Silent re-read for actions inside the activity list. */
   refresh: () => Promise<void>
+  /** Explicit retry after a failed first read, from the header trigger. */
+  retry: () => void
 }
 
 /**
@@ -62,5 +64,9 @@ export function useCompanionActivity(): CompanionActivityValue {
     if (ready.current) await load(true)
   }, [load])
 
-  return { jobs, status, stale, refresh }
+  const retry = useCallback(() => {
+    void load(false)
+  }, [load])
+
+  return { jobs, status, stale, refresh, retry }
 }

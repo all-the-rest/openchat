@@ -78,6 +78,26 @@ describe("time separator grouping (pure)", () => {
     expect(timeSeparatorIndexes(messages)).toEqual([])
   })
 
+  it("does not treat a long tool run as idle time", () => {
+    const run = message("m2", BASE, "assistant")
+    run.parts.push({
+      type: "tool",
+      id: "part_tool",
+      callID: "call_1",
+      name: "shell",
+      status: "success",
+      startedAt: BASE,
+      endedAt: BASE + 20 * 60_000,
+    })
+    const messages = [message("m1", BASE), run, message("m3", BASE + 21 * 60_000)]
+    expect(timeSeparatorIndexes(messages)).toEqual([])
+  })
+
+  it("treats an unknown timestamp as no gap", () => {
+    const messages = [message("m1", 0), message("m2", BASE + 20 * 60_000)]
+    expect(timeSeparatorIndexes(messages)).toEqual([])
+  })
+
   it("formats through Intl with the active locale", () => {
     const now = BASE + 60_000
     expect(formatTimeSeparator(BASE, "en", now)).toBe(

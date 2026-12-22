@@ -95,6 +95,12 @@ export function CompanionActivityControl({
         aria-describedby={available ? undefined : hintID}
         title={available ? t("companion.header.activity") : reason}
         onClick={() => {
+          // A failed read is retried from here instead of staying dead for the
+          // lifetime of the page after one transient error.
+          if (activity.status === "error") {
+            activity.retry()
+            return
+          }
           if (!available) return
           if (open) {
             setOpen(false)

@@ -136,6 +136,23 @@ describe("Companion header activity", () => {
     expect(screen.queryByTestId("companion-activity")).toBeNull()
   })
 
+  it("retries a failed read from the trigger instead of staying dead", async () => {
+    const user = userEvent.setup()
+    mocks.jobs.mockRejectedValueOnce(new Error("unavailable"))
+    mocks.jobs.mockResolvedValue([job()])
+    renderControl()
+
+    const trigger = await screen.findByTestId("companion-header-activity")
+    await waitFor(() => expect(trigger).toHaveAttribute("aria-disabled", "true"))
+
+    await user.click(trigger)
+    await waitFor(() => expect(trigger).not.toHaveAttribute("aria-disabled"))
+
+    await user.click(trigger)
+    const panel = await screen.findByTestId("companion-activity")
+    expect(within(panel).getByTestId("tasks-job")).toHaveTextContent("Build docs")
+  })
+
   it("scopes to the Companion's session subtree and hides unrelated jobs", async () => {
     const user = userEvent.setup()
     mocks.jobs.mockResolvedValue([
