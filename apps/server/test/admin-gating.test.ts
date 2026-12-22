@@ -122,35 +122,33 @@ describe("admin gating (slice C)", () => {
       passwordHash: TEST_PASSWORD_HASH,
       role: "super-admin",
     })
-    const supers = server.accounts
+    const actor = server.accounts
       .users()
-      .filter((user) => user.role === "super-admin")
-      .map((user) => user.id)
-    const cookie = await login(server)
+      .find((user) => user.role === "super-admin" && user.id !== secondSuper.id)
+    if (!actor) throw new Error("bootstrap super-admin missing")
+    const actorCookie = await login(server)
+    const secondCookie = await login(server, "secret-password", "second-super@example.com")
     armed = true
     const callsAfterLogin = provisionAccount.mock.calls.length
-    const demote = (id: string) =>
+    const demote = (cookie: string, id: string) =>
       server.app.request(`/api/accounts/${id}/role`, {
         method: "PATCH",
         headers: { cookie, "content-type": "application/json" },
         body: JSON.stringify({ role: "admin" }),
       })
 
-    // The first request passes the guard (two super-admins) and parks inside
-    // the awaited provision; without serialization the second would pass the
-    // same guard and demote the other one, leaving zero.
-    const first = demote(supers[0] ?? "")
+    // Each actor demotes the other: both pass the "two super-admins" guard
+    // before either commits. Without serialization both would commit and leave
+    // zero; the queue makes the second re-read its demoted actor and refuse.
+    const first = demote(actorCookie, secondSuper.id)
     await vi.waitFor(
       () => expect(provisionAccount).toHaveBeenCalledTimes(callsAfterLogin + 1),
       { timeout: 15_000 },
     )
-    const second = demote(secondSuper.id)
+    const second = demote(secondCookie, actor.id)
     release()
 
     expect((await first).status).toBe(200)
-    // #187: the actor demoted itself in the first request; the queued second
-    // request re-reads the actor and is refused instead of acting on a stale
-    // super-admin snapshot.
     expect((await second).status).toBe(403)
     expect(
       server.accounts.users().filter((user) => user.role === "super-admin" && !user.disabledAt),
@@ -174,11 +172,13 @@ describe("admin gating (slice C)", () => {
     })
     const x = server.accounts.createUser({ email: "x@example.com", passwordHash: TEST_PASSWORD_HASH })
     const y = server.accounts.createUser({ email: "y@example.com", passwordHash: TEST_PASSWORD_HASH })
-    const cookie = await login(server)
+    const actorCookie = await login(server)
+    const secondCookie = await login(server, "secret-password", "second-super@example.com")
     const actor = server.accounts.users().find((user) => user.role === "super-admin" && user.id !== secondSuper.id)
+    if (!actor) throw new Error("bootstrap super-admin missing")
     armed = true
     const callsAfterLogin = provisionAccount.mock.calls.length
-    const headers = { cookie, "content-type": "application/json" }
+    const headers = { cookie: actorCookie, "content-type": "application/json" }
     const setDisabled = (id: string, disabled: boolean) =>
       server.app.request(`/api/accounts/${id}/disabled`, {
         method: "PATCH",
@@ -187,17 +187,18 @@ describe("admin gating (slice C)", () => {
       })
 
     // The first disable parks inside the awaited provision while holding the
-    // admin queue; the demotion and the second disable queue behind it. The
-    // second disable passed the outer admin gate while the actor was still a
-    // super-admin, so only the in-queue re-read can refuse it.
+    // admin queue; the demotion by the other super-admin and the second
+    // disable queue behind it. The second disable passed the outer admin gate
+    // while the actor was still a super-admin, so only the in-queue re-read
+    // can refuse it.
     const first = setDisabled(x.id, true)
     await vi.waitFor(
       () => expect(provisionAccount).toHaveBeenCalledTimes(callsAfterLogin + 1),
       { timeout: 15_000 },
     )
-    const demote = server.app.request(`/api/accounts/${actor?.id}/role`, {
+    const demote = server.app.request(`/api/accounts/${actor.id}/role`, {
       method: "PATCH",
-      headers,
+      headers: { cookie: secondCookie, "content-type": "application/json" },
       body: JSON.stringify({ role: "user" }),
     })
     const second = setDisabled(y.id, true)
@@ -264,15 +265,16 @@ describe("admin gating (slice C)", () => {
       role: "super-admin",
     })
     server.accounts.disable(second.id)
-    const last = server.accounts.users().find((user) => user.role === "super-admin" && !user.disabledAt)
     const cookie = await login(server)
-    const response = await server.app.request(`/api/accounts/${last?.id}/role`, {
+    // The actor is the only ENABLED super-admin. Demoting the disabled one
+    // must still be refused: counting it would read two and allow the write.
+    const response = await server.app.request(`/api/accounts/${second.id}/role`, {
       method: "PATCH",
       headers: { cookie, "content-type": "application/json" },
       body: JSON.stringify({ role: "admin" }),
     })
     expect(response.status).toBe(409)
-    expect(server.accounts.findById(last?.id ?? "")?.role).toBe("super-admin")
+    expect(server.accounts.findById(second.id)?.role).toBe("super-admin")
   })
 
   it("synchronizes role and disabled changes before committing the BFF state", async () => {

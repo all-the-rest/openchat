@@ -61,8 +61,9 @@ and optional `usedAt`/`usedBy`. The raw invite token is returned once by
 `createInvite()` and never stored.
 
 The store API: `users`, `count`, `findById`, `findByEmail`, `createUser`,
-`verifyPassword`, `changePassword`, `bumpSessionEpoch`, `disable`,
-`createInvite`, `invites`, `consumeInvite`. `consumeInvite` marks the invite
+`verifyPassword`, `changePassword`, `bumpSessionEpoch`, `disable`, `enable`,
+`setRole`, `deleteUser`, `createInvite`, `invites`, `consumeInvite`.
+`consumeInvite` marks the invite
 used and creates its account in one write, so a crash cannot spend a token
 without creating the user. `changePassword` stores the new hash and bumps the
 epoch in the same write; `disable` does the same with `disabledAt`.
@@ -124,6 +125,13 @@ to a deployment's data directory.
   account id. Downstream stores key their records by that id.
 - Logout clears the cookie; there is no server-side session record, so a
   copied cookie stays valid until its expiry or the next epoch bump.
+- `POST /api/auth/password` changes the signed-in account's own password. It
+  requires the current password first (a stolen cookie alone is not enough),
+  shares the per-address and per-account login throttles and the bcrypt gate,
+  stores the new digest and bumps the epoch in one write, and returns a fresh
+  cookie for this browser. Every other cookie of that account dies; other
+  accounts are untouched. It answers `404` outside session mode (header mode
+  has no password form, Basic mode has no account store).
 
 Basic mode keeps verifying the environment credential (`OPENCHAT_USER` /
 `OPENCHAT_PASSWORD`) on every request, and its login route sets no cookie.
@@ -139,7 +147,8 @@ instead.
   disabledAt, createdAt }`; the password digest and the session epoch are
   never returned.
 - `PATCH /api/accounts/:id/role` `{ role }` (super-admin only) assigns a role;
-  the last super-admin can never be demoted.
+  nobody changes their own role and the last super-admin can never be
+  demoted.
 - `PATCH /api/accounts/:id/disabled` `{ disabled }` disables or re-enables an
   account. A disabled account's cookies are rejected on the next request, and
   its login answers the same `401` as a wrong password. An `admin` may only
@@ -151,6 +160,15 @@ instead.
   public onboarding route. In session mode it takes `{ token, email, password }`
   and sets a cookie; in header mode it takes `{ token, email }` and binds the
   trusted gate identity to the new account (no password).
+- `DELETE /api/accounts/:id` (super-admin only) deletes one account. It must
+  already be disabled (`409` otherwise), nobody deletes their own account, the
+  disabled state is synced downstream once more before the row is removed, and
+  the account's event hub and push registrations are revoked. Its cookie dies
+  with the missing row; unused invites it minted are dropped too (a live
+  onboarding credential must not outlive its issuer), while used invite rows
+  stay as audit history. Deletion never removes the data the account owned -
+  that is Hans' delete path - so the row goes only after the principal is
+  disabled.
 - The bootstrap or the store API remain the only sources of the first
   super-admin; every other account is created by an invite or the optional
   group signup below.
@@ -341,6 +359,17 @@ Header mode is implemented under #112: accounts gained an optional
 - `apps/server/test/account-session.test.ts`: epoch revocation, per-account
   revocation on password change and disable, two accounts in one store and the
   cookie value format.
+- `apps/server/test/account-admin-guards.test.ts`: a regular user is refused
+  on every account admin route when calling it directly, an admin cannot
+  assign roles or delete, and a super-admin cannot change their own role.
+- `apps/server/test/account-delete.test.ts`: deletion requires a disabled
+  account, removes the persisted row, clears push registrations and rejects the
+  old cookie; self-deletion is refused; a downstream failure keeps the row and
+  echoes nothing.
+- `apps/server/test/account-password.test.ts`: the current password is
+  required, the epoch bump kills the other sessions of that account only and
+  reissues this browser's cookie, repeated failures are throttled per account,
+  the body is validated, and the route is `404` in Basic mode.
 - `apps/server/test/header-signup.test.ts`: group-gated JIT creation - one
   enabled `user` account that authenticates the next request, nothing for a
   non-matching group, an empty config, an untrusted peer or an ambiguous uid,

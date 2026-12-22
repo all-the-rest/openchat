@@ -193,6 +193,18 @@ export const inviteAcceptHeaderRequestSchema = z.object({
 
 export type InviteAcceptHeaderRequest = z.infer<typeof inviteAcceptHeaderRequestSchema>
 
+/**
+ * Self-service password change (#94). Proves the current credential first so
+ * a stolen cookie alone cannot lock the owner out; the BFF bumps the session
+ * epoch on success, revoking every other cookie of that account.
+ */
+export const changePasswordRequestSchema = z.object({
+  currentPassword: z.string().min(1).max(256),
+  newPassword: passwordSchema.min(8),
+})
+
+export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>
+
 export const eventEnvelopeSchema = z.object({
   id: z.string(),
   created: z.number(),
