@@ -16,7 +16,7 @@ Login and the session cookie are backed by the account store. Basic mode
 holds the first-boot admin creation):
 
 - Location: `ACCOUNT_STORE_DIR/accounts.json`. The default is
-  `WORKSPACE_DIR/.accounts`; `compose.yaml` sets `/accounts`, a dedicated
+  `WORKSPACE_DIR/.accounts`; `compose.dev.yaml` sets `/accounts`, a dedicated
   named volume mounted into the BFF only. The store used to live in the
   agent-shared chats tree (`WORKSPACE_DIR/chats/.accounts`) where a
   prompt-injected agent could rewrite the admin digest; no agent, sandbox or
@@ -323,7 +323,7 @@ is closed.
 | --- | --- | --- |
 | `OPENCHAT_ADMIN_EMAIL` | `${OPENCHAT_USER}@localhost` | Login email of the bootstrap super-admin. Normalized (trim + lower-case); outside Basic mode (session and header) a value that is not one address fails the boot; Basic mode never reads it. |
 | `AUTH_SIGNUP_GROUP` | empty | Header mode only: comma-separated Authentik groups whose members get a `user` account on first sign-in (#204). Trimmed, de-duplicated, no empty entry, no control bytes, each name at most 128 characters; empty disables signup. |
-| `ACCOUNT_STORE_DIR` | `WORKSPACE_DIR/.accounts` | Directory of `accounts.json`, the principal-migration marker and the import record. `compose.yaml` sets `/accounts`, a BFF-only volume. |
+| `ACCOUNT_STORE_DIR` | `WORKSPACE_DIR/.accounts` | Directory of `accounts.json`, the principal-migration marker and the import record. `compose.dev.yaml` sets `/accounts`, a BFF-only volume. |
 | `OPENCHAT_ACCOUNTS_IMPORT` | on | `off`/`0`/`false`/`no` skips the one-time import of a legacy `chats/.accounts` store and boots with the fresh BFF-only store. |
 
 `OPENCHAT_USER` is the legacy principal: the Basic-mode login name and the

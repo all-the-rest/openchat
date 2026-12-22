@@ -400,9 +400,9 @@ owner runs, on the deployment host:
 ```sh
 nproc   # write cores-minus-one (minimum 1) as a NUMBER into STT_THREADS in .env if not 3; re-check MemAvailable
 export HANS_ADMIN_PASSWORD=$(openssl rand -hex 16)   # throwaway, see 38-hans-deployment.md step 3
-docker compose --profile hans -f compose.yaml -f compose.hans.yaml build stt
-docker compose --profile hans -f compose.yaml -f compose.hans.yaml up -d stt
-docker compose --profile hans -f compose.yaml -f compose.hans.yaml port stt 8090
+docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml build stt
+docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml up -d stt
+docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml port stt 8090
 #   expected: error / no mapping — `stt` publishes nothing (expose only)
 # German clip on a workstation (espeak-ng + ffmpeg), or record ~10 s on a phone:
 espeak-ng -v de -s 150 -w de-test.wav "Hallo, dies ist ein kurzer deutscher Diktiertest. Wir prüfen die Spracherkennung und die Dauer."
@@ -410,9 +410,9 @@ ffmpeg -y -i de-test.wav -c:a libopus de-test.webm
 # Direct timing from inside the BFF container (an `sttnet` peer — the BFF is
 # the sidecar's only peer). Start the stack first so `bff` exists, copy the
 # clip in, then POST the exact BFF shape:
-docker compose --profile hans -f compose.yaml -f compose.hans.yaml up -d bff
-docker compose --profile hans -f compose.yaml -f compose.hans.yaml cp de-test.webm bff:/tmp/de.webm
-docker compose --profile hans -f compose.yaml -f compose.hans.yaml exec -T bff node --input-type=module -e "
+docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml up -d bff
+docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml cp de-test.webm bff:/tmp/de.webm
+docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml exec -T bff node --input-type=module -e "
 import { readFileSync } from 'node:fs';
 const f = new FormData();
 f.append('file', new Blob([readFileSync('/tmp/de.webm')], { type: 'audio/webm' }), 'audio.webm');

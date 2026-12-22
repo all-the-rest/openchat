@@ -16,7 +16,7 @@ would need an owner decision before implementation.
 | `AGENTS.md` | Always-on project guidance, loaded from the global config and from the workspace upwards; edits are picked up live | OpenCode docs "Instructions"; `AGENTS.md` in this repo |
 | `instructions` config | Extra files, globs or URLs loaded after `AGENTS.md`, with live updates | `@opencode/schema/dist/config.d.ts:89` |
 | Skills | On-demand procedural knowledge; only ID, name and description are advertised until the model loads one | OpenCode docs "Skills"; `.opencode/skills/**` |
-| Session transcripts | Every turn is persisted in the `opencode-data` volume and searchable | `compose.yaml:262`; `apps/server/src/search.ts:46` |
+| Session transcripts | Every turn is persisted in the `opencode-data` volume and searchable | `compose.dev.yaml:262`; `apps/server/src/search.ts:46` |
 | `session.instructions.entry.*` | Keyed instruction entries per session, rendered as `<context key="…">` blocks, updated at the next step boundary, with a `ValueTooLargeError` cap | `client/dist/effect/generated/client.d.ts:298-303` |
 | Server plugins | `context`, `prompt` and `compaction` hooks can edit the outgoing request, plus durable `ctx.storage`, custom tools and an event stream | OpenCode docs "Building plugins → Server" |
 

@@ -3,7 +3,7 @@
 # Apply it on top of BOTH the committed stack and the Hans overlay, with the
 # profile, never instead of either:
 #
-#   docker compose --profile hans -f compose.yaml -f compose.hans.yaml \
+#   docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml \
 #     -f deploy/remote/compose.yaml config
 #
 # deploy/remote/deploy.sh renders exactly those three files. The profile is
@@ -30,7 +30,7 @@
 # outside the host. No Hans or sidecar service publishes a port.
 #
 # The overlay is additive: a service that exists only in the base file keeps
-# the base defaults in a non-Hans production. Anything added to compose.yaml
+# the base defaults in a non-Hans production. Anything added to compose.dev.yaml
 # needs an entry here for its memory cap and its disk binds; the merged render
 # test fails when it does not.
 
@@ -192,7 +192,7 @@ networks:
   # The host Caddy container already runs on this network and owns 80/443.
   # `external: true` means Compose never creates or removes it. `sidecars` and
   # `sttnet` are internal networks declared in compose.hans.yaml; `backend`
-  # and `artifacts` come from compose.yaml.
+  # and `artifacts` come from compose.dev.yaml.
   edge:
     external: true
     name: webnet

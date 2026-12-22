@@ -3,7 +3,7 @@
 # This is the single compose file the deploy-agent writes to
 # /opt/stacks/openchat/compose.yaml before it runs
 # `docker compose pull && up -d --wait`. It merges the committed stack
-# (compose.yaml), the Hans overlay (compose.hans.yaml) and the remote overlay
+# (compose.dev.yaml), the Hans overlay (compose.hans.yaml) and the remote overlay
 # (deploy/remote/compose.yaml) with the production topology:
 #
 #   - Every OpenChat image comes from GHCR

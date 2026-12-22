@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest"
 
 const WORKFLOW = join(import.meta.dirname, "..", "..", "..", ".github", "workflows", "release.yml")
 const CI_WORKFLOW = join(import.meta.dirname, "..", "..", "..", ".github", "workflows", "ci.yml")
-const COMPOSE = join(import.meta.dirname, "..", "..", "..", "compose.yaml")
+const COMPOSE = join(import.meta.dirname, "..", "..", "..", "compose.dev.yaml")
 
 function workflow(): string {
   return readFileSync(WORKFLOW, "utf8")
@@ -32,7 +32,7 @@ interface ComposeService {
   built: boolean
 }
 
-/** Services in `compose.yaml`, with their image and whether compose builds them. */
+/** Services in `compose.dev.yaml`, with their image and whether compose builds them. */
 function composeServices(text: string): ComposeService[] {
   const services: ComposeService[] = []
   let current: ComposeService | null = null
@@ -181,7 +181,7 @@ describe("release workflow", () => {
       expect(existsSync(join(root, file)), `${file} must exist`).toBe(true)
     }
 
-    const compose = ["compose.yaml", "deploy/remote/compose.yaml"]
+    const compose = ["compose.dev.yaml", "deploy/remote/compose.yaml"]
       .map((file) => readFileSync(join(root, file), "utf8"))
       .join("\n")
     const referenced = [...compose.matchAll(/^\s+dockerfile: (\S+)$/gm)].flatMap((match) =>
@@ -210,7 +210,7 @@ describe("release workflow", () => {
     for (const image of expected) {
       expect(
         built,
-        `compose.yaml builds openchat-${image}; the release matrix must publish it, or --prepare pull has no image`,
+        `compose.dev.yaml builds openchat-${image}; the release matrix must publish it, or --prepare pull has no image`,
       ).toContain(image)
     }
   })

@@ -24,7 +24,7 @@ family.
 | Tools | `packages/python-tool/src/{template,chat-output,documents-client}.ts`, `tool.ts` | `documents_fill`, `documents_convert` |
 | Generated DOCX | `packages/python-tool/src/{markdown,validate-from-text}.ts`, `python/docx_from_text.py` | `docx_from_text`: blocks or Markdown → DOCX, byte-stable |
 | PDF fonts | `deploy/Dockerfile.opencode`, `python/pdf_from_markdown.py` | `font-dejavu`, embedded subset, Helvetica fallback |
-| Compose | `compose.yaml`, `deploy/remote/compose.yaml` | internal service, token from `.env`, no port |
+| Compose | `compose.dev.yaml`, `deploy/remote/compose.yaml` | internal service, token from `.env`, no port |
 | Deploy | `deploy/remote/{deploy,env-bootstrap,seed-config}.sh` | six-image build, token bootstrap, MCP wiring |
 
 ## Why a second runtime

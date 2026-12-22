@@ -1,7 +1,7 @@
 # Hans overlay (issues #65/#66): run the committed stack on the Hans backend
-# instead of OpenCode. Apply on top of compose.yaml, never instead of it:
+# instead of OpenCode. Apply on top of compose.dev.yaml, never instead of it:
 #
-#   docker compose --profile hans -f compose.yaml -f compose.hans.yaml up -d
+#   docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml up -d
 #
 # The profile is mandatory: without it Compose refuses the merged project
 # (`bff` depends on the profiled `hans` service), which is deliberate — a

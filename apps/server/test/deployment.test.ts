@@ -12,7 +12,7 @@ import { describe, expect, it } from "vitest"
  */
 
 const ROOT = resolve(import.meta.dirname, "..", "..", "..")
-const COMPOSE = readFileSync(join(ROOT, "compose.yaml"), "utf8")
+const COMPOSE = readFileSync(join(ROOT, "compose.dev.yaml"), "utf8")
 const SWAP = readFileSync(join(ROOT, "deploy/swap.sh"), "utf8")
 const ENV_TEMPLATE = readFileSync(join(ROOT, "deploy/env.example"), "utf8")
 const ROOT_ENV_TEMPLATE = readFileSync(join(ROOT, ".env.example"), "utf8")
@@ -47,7 +47,7 @@ const SERVICES = serviceBlocks(COMPOSE)
 
 function service(name: string): string {
   const block = SERVICES.get(name)
-  if (block === undefined) throw new Error(`compose.yaml has no service ${name}`)
+  if (block === undefined) throw new Error(`compose.dev.yaml has no service ${name}`)
   return block
 }
 
@@ -191,7 +191,7 @@ describe("compose stack boundaries", () => {
     ]
     for (const key of secretKeys) {
       const assignments = [...COMPOSE.matchAll(new RegExp(`^\\s*${key}: (.*)$`, "gm"))]
-      expect(assignments.length, `${key} must appear in compose.yaml`).toBeGreaterThan(0)
+      expect(assignments.length, `${key} must appear in compose.dev.yaml`).toBeGreaterThan(0)
       for (const assignment of assignments) {
         expect(assignment[1], `${key} must come from .env`).toMatch(/^\$\{[A-Z_]+:\?/)
       }

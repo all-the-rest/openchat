@@ -20,7 +20,7 @@ import {
 
 const ENV_TEMPLATE = readFileSync(join(ROOT, "deploy/env.example"), "utf8")
 const ROOT_ENV_TEMPLATE = readFileSync(join(ROOT, ".env.example"), "utf8")
-const BASE_COMPOSE = readFileSync(join(ROOT, "compose.yaml"), "utf8")
+const BASE_COMPOSE = readFileSync(join(ROOT, "compose.dev.yaml"), "utf8")
 const STT_DOCKERFILE = readFileSync(join(ROOT, "deploy/Dockerfile.stt"), "utf8")
 const GOOGLE_DOCKERFILE = readFileSync(
   join(ROOT, "deploy/Dockerfile.google-service"),
@@ -35,7 +35,7 @@ const BASE_SERVICES = serviceBlocks(BASE_COMPOSE)
 
 function baseService(name: string): string {
   const block = BASE_SERVICES.get(name)
-  if (block === undefined) throw new Error(`compose.yaml has no service ${name}`)
+  if (block === undefined) throw new Error(`compose.dev.yaml has no service ${name}`)
   return block
 }
 

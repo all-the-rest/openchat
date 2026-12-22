@@ -78,7 +78,7 @@ with the runbook in [`38-hans-deployment.md`](38-hans-deployment.md); the
 owner executes the deploy there, never an agent or CI.
 
 - **Three compose files, one profile.** Every remote compose call uses
-  `--profile hans -f compose.yaml -f compose.hans.yaml
+  `--profile hans -f compose.dev.yaml -f compose.hans.yaml
   -f deploy/remote/compose.yaml`. `COMPOSE_PROFILES=hans` starts Hans, the BFF,
   the artifact host, the documents service, the three MCP sidecars and `stt`.
   The predecessor `code-host`/`toolbox`/`dind`/`opencode` services were removed
@@ -244,7 +244,7 @@ every word single-quoted:
 env OPENCHAT_TAG=$TAG COMPOSE_PROFILES=opencode \
   docker compose --project-name openchat \
     --env-file /opt/stacks/openchat/.env \
-    --file $SRC/compose.yaml \
+    --file $SRC/compose.dev.yaml \
     --file $SRC/deploy/remote/compose.yaml \
     <subcommand>
 ```
@@ -551,7 +551,8 @@ Caddy install, before the build-cache trim) keeps the newest `--keep` releases
 - `openchat-<service>:<tag>` images whose tag is not kept.
 
 Each release now records its tag in `releases/<name>/tag` (`0644`); the rendered
-`compose.yaml` still carries `${OPENCHAT_TAG}`, so no value is baked into it.
+`releases/<name>/compose.yaml` still carries `${OPENCHAT_TAG}`, so no value is baked
+into it.
 If `current`, `previous`, or any kept release's `tag` file is missing, the script
 deletes **nothing** and says why: releases written before the tag file existed
 are not guessed at. Only refs matching `^openchat-[a-z-]+:[A-Za-z0-9._-]+$` are
@@ -709,7 +710,7 @@ Consequences, and they are deliberate:
 
 ## OpenCode version policy
 
-`compose.yaml` defaults to `ghcr.io/anomalyco/opencode:2.3.2` (interpolated as
+`compose.dev.yaml` defaults to `ghcr.io/anomalyco/opencode:2.3.2` (interpolated as
 `${OPENCODE_IMAGE:-…}`) for the optional Code-surface upstream. The tag is
 versioned and must match the OpenCode major the Code surface supports
 (`OPENCODE_CLIENT_RANGE` in `packages/opencode/src/version.ts`, `^2.3.0`).
@@ -799,7 +800,7 @@ prints that it added it. A file that already has the entry is not rewritten.
 - the runbook states the interpolation rule, `Valid configuration`, the live
   state and the no-HTTP-auth boundary.
 
-`remote-compose-merge.test.ts` merges `compose.yaml` with the overlay through
+`remote-compose-merge.test.ts` merges `compose.dev.yaml` with the overlay through
 `docker compose config --no-interpolate` and asserts that **every** service has a
 `mem_limit`, that `/artifacts`, `/workspace` and the dind storage path are binds
 under `disks/` (never named volumes), and that every image except the pinned
@@ -858,9 +859,10 @@ docker manifest inspect ghcr.io/all-the-rest/openchat/hans:3.1.2
   never writes it.
 - A deploy-agent allowlist entry `all-the-rest/openchat deploy/compose.yaml
   env-required`. The stack name is always `<owner>_<repo>`
-  (`all-the-rest_openchat`), and the exact entry wins over a broader
-  `all-the-rest/*`: without the compose path the agent picks the first
-  candidate, which is the dev `compose.yaml`, not this production file.
+  (`all-the-rest_openchat`). The dev stack now lives in `compose.dev.yaml`, so
+  the agent's candidate detection finds `deploy/compose.yaml` even under a
+  broader `all-the-rest/*` wildcard. The exact entry is still recommended
+  belt-and-braces: `env-required` fails early on a missing `.env`.
 - The `DEPLOY_URL` repository variable (`https://deploy.reisinger.pictures`).
 
 A rollout can be pinned to a version instead of `latest` with the `image_tag`

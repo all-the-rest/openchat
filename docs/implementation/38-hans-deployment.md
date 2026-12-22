@@ -31,7 +31,7 @@ the rollback path does not need one either.
 ## The overlay in one page
 
 - Apply on top of the base file, always with the profile:
-  `docker compose --profile hans -f compose.yaml -f compose.hans.yaml …`.
+  `docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml …`.
   Without `--profile hans` Compose refuses the merged project (`bff` depends
   on the profiled `hans` service) — deliberate fail-closed behaviour.
 - `hans` has **no published port** and no `edge` membership: the BFF reaches
@@ -60,7 +60,7 @@ the rollback path does not need one either.
   model context or the MCP sidecar (issue #107).
 - **`deploy/remote/*` is reworked for Hans in #66** (see "Remote overlay" and
   the VPS reactivation runbook below). `deploy.sh` renders **three** compose
-  files (`compose.yaml`, `compose.hans.yaml`, `deploy/remote/compose.yaml`)
+  files (`compose.dev.yaml`, `compose.hans.yaml`, `deploy/remote/compose.yaml`)
   under `--profile hans`, `env-bootstrap.sh` generates every `HANS_*` and
   `*_MCP_TOKEN` plus `DOCUMENTS_INTERNAL_TOKEN`, the `hans-data` loop disk
   replaces the legacy `opencode-data` volume, `backup.sh` archives that disk as `.env`-grade,
@@ -131,7 +131,7 @@ squattable registry name. A rollback reuses an already-built tag with
 `docker compose up --no-build`:
 
 ```sh
-docker compose --profile hans -f compose.yaml -f compose.hans.yaml build hans
+docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml build hans
 ```
 
 ### Browser binary and updates
@@ -189,7 +189,7 @@ one.
 | Artifact MCP sidecar | `POST /internal/artifacts*` (artifact and document cards) on the BFF with `ARTIFACT_INTERNAL_TOKEN`, scoped to the Hans-verified principal's store and sessions | the memory/documents routes, the documents service, workspace files, another user's store | `artifacts-internal.test.ts`, `artifacts-documents-internal.test.ts`, `internal-token-scope.test.ts`, `internal-principal-isolation.test.ts` |
 | Memory MCP sidecar | `POST /internal/memory` with `MEMORY_INTERNAL_TOKEN`, scoped to the principal's memory store | the artifact/documents routes, another user's memory | `memory-route.test.ts`, `internal-token-scope.test.ts`, `internal-principal-isolation.test.ts` |
 | Documents MCP sidecar | `POST /internal/documents` with `DOCUMENTS_INTERNAL_TOKEN`, scoped to the principal's store and its own chat folder | the artifact/memory routes, `DOCUMENTS_TOKEN`, workspace bytes, another user's chat folder | `documents-internal.test.ts`, `internal-token-scope.test.ts`, `internal-principal-isolation.test.ts` |
-| Headless documents service | fill/convert work for the BFF, on `backend` (a bridge shared with Hans and the BFF) | serving a caller without `DOCUMENTS_TOKEN`: any `backend` peer can reach the port, but only the BFF holds the token | `compose.yaml` (`documents`, `DOCUMENTS_TOKEN`), `packages/python-tool/test/env-documents.test.ts`, `remote-compose-merge.test.ts` |
+| Headless documents service | fill/convert work for the BFF, on `backend` (a bridge shared with Hans and the BFF) | serving a caller without `DOCUMENTS_TOKEN`: any `backend` peer can reach the port, but only the BFF holds the token | `compose.dev.yaml` (`documents`, `DOCUMENTS_TOKEN`), `packages/python-tool/test/env-documents.test.ts`, `remote-compose-merge.test.ts` |
 | Google service | HTTPS to Google on `google-egress`; Gmail/Calendar MCP paths with per-path bearers | any other network or peer | `compose.hans.yaml` (`google-service`), `hans-compose.test.ts` |
 | Derived-image Python | only inside the sandboxed-shell row above | MCP registration, unsandboxed execution, network | `apps/server/test/hans-image.test.ts`, `hans-seed-config.test.ts` |
 
@@ -271,7 +271,7 @@ OpenChat one.
 ## Runbook (owner-run, in order)
 
 Paths below assume the stack directory is the OpenChat checkout with `.env`
-beside `compose.yaml`. Adjust once, then keep the commands verbatim.
+beside `compose.dev.yaml`. Adjust once, then keep the commands verbatim.
 
 ### 1. Create the `.env` (host only, mode 0600) — before any Compose command
 
@@ -336,7 +336,7 @@ live in `/data/hans.json` — step 4.
 
 ```sh
 git pull            # record the HEAD you deploy
-docker compose --profile hans -f compose.yaml -f compose.hans.yaml build hans artifact-tool memory-tool documents-tool bff artifact-host stt
+docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml build hans artifact-tool memory-tool documents-tool bff artifact-host stt
 ```
 
 Building `hans` pulls the pinned base image and layers python3 + the pinned
@@ -351,8 +351,8 @@ sha256-verifies the ggml model (a model-pin mismatch fails this build loudly
 ### 3. First boot: create the Hans config, then prove the sandbox
 
 ```sh
-docker compose --profile hans -f compose.yaml -f compose.hans.yaml up -d hans
-docker compose --profile hans -f compose.yaml -f compose.hans.yaml exec hans hans sandbox probe
+docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml up -d hans
+docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml exec hans hans sandbox probe
 ```
 
 The entrypoint creates `/data/hans.json` (mode 0600) with the `admin`
@@ -388,7 +388,7 @@ option this overlay offers.
 
 ```sh
 export HANS_ADMIN_PASSWORD=$(openssl rand -hex 16)  # throwaway only, see step 3
-docker compose --profile hans -f compose.yaml -f compose.hans.yaml stop hans
+docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml stop hans
 docker volume inspect openchat_hans-data --format '{{.Mountpoint}}'   # <MP>
 ```
 
@@ -401,7 +401,7 @@ Edit `<MP>/hans.json` (keep mode 0600; Hans refuses a readable config):
   ```sh
   export HANS_ADMIN_PASSWORD=$(openssl rand -hex 16)  # throwaway only, see step 3
   read -rs HANS_PW_INPUT
-   docker compose --profile hans -f compose.yaml -f compose.hans.yaml run --rm hans hans hash "$HANS_PW_INPUT"
+   docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml run --rm hans hans hash "$HANS_PW_INPUT"
   unset HANS_PW_INPUT
   ```
 
@@ -421,7 +421,7 @@ Edit `<MP>/hans.json` (keep mode 0600; Hans refuses a readable config):
   start cleanly — run the seed before the next start.
 - **Encryption key (recommended).** Same one-off form — `keys generate`
   takes no arguments and prints a fresh 32-byte key:
-  `docker compose --profile hans -f compose.yaml -f compose.hans.yaml run --rm hans hans keys generate`
+  `docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml run --rm hans hans keys generate`
   (same shell: the throwaway exported above satisfies interpolation)
   Put the printed base64 into `encryption.key`. Without it the master key
   derives from `config.secret`; rotating `secret` later makes existing rows
@@ -657,10 +657,10 @@ instead of guessing. See
 
 ```sh
 export HANS_ADMIN_PASSWORD=$(openssl rand -hex 16)  # throwaway only, see step 3
-docker compose --profile hans -f compose.yaml -f compose.hans.yaml config --services
+docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml config --services
 # expected: artifact-host, artifact-tool, bff, documents, documents-tool, hans, llm-proxy, memory-tool, stt
-docker compose --profile hans -f compose.yaml -f compose.hans.yaml up -d
-docker compose --profile hans -f compose.yaml -f compose.hans.yaml ps
+docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml up -d
+docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml ps
 ```
 
 Expected: `hans`, all three MCP sidecars, `stt`, `bff` and `artifact-host` healthy;
@@ -701,7 +701,7 @@ Then, in order:
    read -rs HANS_ADMIN_PASSWORD   # the admin password from step 1 (.env was cleared in step 3)
    ADMIN_B64=$(printf 'admin:%s' "$HANS_ADMIN_PASSWORD" | base64 -w0); unset HANS_ADMIN_PASSWORD
    export HANS_ADMIN_PASSWORD=$(openssl rand -hex 16)  # throwaway only, see step 3
-   docker compose --profile hans -f compose.yaml -f compose.hans.yaml exec hans \
+   docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml exec hans \
      curl -s -H "Authorization: Basic $ADMIN_B64" http://127.0.0.1:8787/api/mcp/servers
    unset ADMIN_B64 HANS_ADMIN_PASSWORD
    ```
@@ -722,7 +722,7 @@ Then, in order:
    the PDF-only path. The sidecar exposes no other tools.
 5. Artifact signed-URL write/read verifies end to end (issue #66
    acceptance), including after
-   `docker compose --profile hans -f compose.yaml -f compose.hans.yaml restart artifact-tool`
+   `docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml restart artifact-tool`
    (with the throwaway exported in that shell; see step 3).
 6. **Dictation (issue #88):** dictate one German sentence in the browser
    (mic button present ⇒ `/api/info` enabled). With server dictation enabled
@@ -756,7 +756,7 @@ removed on 2026-12-21. Do not add one back; there is no service behind it.
 driver as before, with these differences:
 
 - `deploy.sh` exports `COMPOSE_PROFILES=hans` and renders **three** files —
-  `compose.yaml`, `compose.hans.yaml` and `deploy/remote/compose.yaml` — with
+  `compose.dev.yaml`, `compose.hans.yaml` and `deploy/remote/compose.yaml` — with
   `config --no-interpolate` (no secret baked into a release). It builds
   `bff artifact-host documents artifact-tool memory-tool documents-tool stt
   hans`; the Hans image is the derived `openchat-hans` build over the pinned
@@ -842,7 +842,7 @@ Caddy is last so a failed deploy never takes the host's other sites down and no
 certificate is requested for a dead upstream. If any step between the Hans stop
 and the swap fails, an EXIT trap restarts the release that ran before.
 Confirm the render on the host before swapping by rendering the
-three files yourself (`docker compose --profile hans -f compose.yaml
+three files yourself (`docker compose --profile hans -f compose.dev.yaml
 -f compose.hans.yaml -f deploy/remote/compose.yaml config --services`):
 expected services are `artifact-host, artifact-tool, bff, documents,
 documents-tool, hans, llm-proxy, memory-tool, stt` plus `disks-ready`; **no**
@@ -867,7 +867,7 @@ GET https://chat.reisinger.pictures/healthz        -> 200 {"ok":true,"mode":"han
 GET https://artifacts.reisinger.pictures/...        -> signed bytes, no code. block
 docker exec caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
                                                     -> Valid configuration
-docker compose --profile hans -f compose.yaml -f compose.hans.yaml \
+docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml \
   -f deploy/remote/compose.yaml -p openchat ps      -> hans + 3 sidecars + stt
                                                        + llm-proxy + bff
                                                        + artifact-host + documents up,
@@ -888,7 +888,7 @@ or do not deploy; never fall back to `local`/`auto`.
 
 The BFF has one live backend: `BACKEND_MODE` accepts only `fake` and `hans`,
 the OpenCode live adapter (`packages/opencode/src/live*.ts`) and its
-`@opencode/client` dependency are gone, and `compose.yaml` now runs the BFF
+`@opencode/client` dependency are gone, and `compose.dev.yaml` now runs the BFF
 with `BACKEND_MODE: hans`. `HANS_URL`/`HANS_USERNAME`/`HANS_PASSWORD`/
 `HANS_MODEL`/`HANS_SSO_HEADER` replace the BFF's `OPENCODE_*` variables.
 
@@ -963,7 +963,7 @@ no `releases/` tree), check out the release and run compose from there.
 | --- | --- |
 | Compose: `service "bff" depends on undefined service "hans"` | `--profile hans` missing (deliberate fail-closed). |
 | Chat/turns fail, BFF logs warn `Hans will answer 401` | `HANS_PASSWORD` ≠ the service user's password, or `HANS_USERNAME` mismatch. Re-check the `users[]` hash (step 4) and `.env`. |
-| `hans` container exits on boot | `docker compose --profile hans -f compose.yaml -f compose.hans.yaml logs hans` (throwaway exported, see step 3): config mode ≠ 0600, missing config without `HANS_ADMIN_PASSWORD`, service user naming the undefined `openchat` role (run the seed), or Landlock probe failure (step 3 — fix the host, do not downgrade the runtime). |
+| `hans` container exits on boot | `docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml logs hans` (throwaway exported, see step 3): config mode ≠ 0600, missing config without `HANS_ADMIN_PASSWORD`, service user naming the undefined `openchat` role (run the seed), or Landlock probe failure (step 3 — fix the host, do not downgrade the runtime). |
 | `GET /api/mcp/servers` shows a sidecar disconnected/`needs_auth` | Sidecar unhealthy, or bearer mismatch: `ARTIFACT_MCP_TOKEN`/`MEMORY_MCP_TOKEN`/`DOCUMENTS_MCP_TOKEN`/`GMAIL_MCP_TOKEN`/`CALENDAR_MCP_TOKEN`/`EMAIL_MCP_TOKEN` in `.env` vs the `auth` values the seed wrote into `hans.json` (re-run the seed with the current `.env`). |
 | Agent has no artifact/memory/documents tools | Server not allowlisted for the session's agent (`plan` never gets MCP), tools pending-review after a change (admin approves in the Hans inventory/`…/tools/:tool/approve`), or the account's Hans role lacks the `mcp:openchat-*` permissions: only Hans' built-in `admin` role (OpenChat super-admins) may call them until sidecar permissions are reopened for regular users (owner policy, #94/#99), and the seed removes any such grant from the `openchat` role. |
 | Artifact write answers 401/403 from the BFF | 401: sidecar's `ARTIFACT_INTERNAL_TOKEN` ≠ BFF's. 403 `principal_invalid`: the sidecar's `HANS_MCP_PRINCIPAL_SECRET`/`HANS_MCP_SERVER_NAME` ≠ what Hans signs with (`principalSecret` in `hans.json`) or clocks differ by more than 60 s; 403 `principal_unknown`: the user has no enabled BFF account; 403 `principal_mismatch`: the call names another user's session. Memory twin: `MEMORY_INTERNAL_TOKEN`. Documents twin: `DOCUMENTS_INTERNAL_TOKEN`; its service-side credential is `DOCUMENTS_TOKEN` and is never in the sidecar. |

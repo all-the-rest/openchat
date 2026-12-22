@@ -105,7 +105,7 @@ is required for the in-stack backend):
 
 ```bash
 cp .env.example .env
-docker compose --profile hans -f compose.yaml -f compose.hans.yaml up -d --build
+docker compose --profile hans -f compose.dev.yaml -f compose.hans.yaml up -d --build
 ```
 
 The BFF answers `GET /healthz` with the app version; the chat surface is

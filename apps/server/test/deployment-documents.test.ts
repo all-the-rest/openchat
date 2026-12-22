@@ -11,7 +11,7 @@ import { describe, expect, it } from "vitest"
  */
 
 const ROOT = resolve(import.meta.dirname, "..", "..", "..")
-const COMPOSE = readFileSync(join(ROOT, "compose.yaml"), "utf8")
+const COMPOSE = readFileSync(join(ROOT, "compose.dev.yaml"), "utf8")
 const IMAGE = readFileSync(join(ROOT, "deploy/Dockerfile.documents"), "utf8")
 
 function serviceBlocks(source: string): Map<string, string> {
@@ -41,7 +41,7 @@ function serviceBlocks(source: string): Map<string, string> {
 
 const SERVICES = [...serviceBlocks(COMPOSE)]
 const block = serviceBlocks(COMPOSE).get("documents")
-if (block === undefined) throw new Error("compose.yaml has no documents service")
+if (block === undefined) throw new Error("compose.dev.yaml has no documents service")
 
 describe("documents service boundaries", () => {
   it("is a local, unpublished glibc service on the backend network only", () => {

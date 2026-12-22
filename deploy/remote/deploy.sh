@@ -56,7 +56,7 @@ HANS_DATA_SIZE=2G
 RESERVE=10G
 
 REQUIRED_FILES=(
-  compose.yaml compose.hans.yaml deploy/swap.sh
+  compose.dev.yaml compose.hans.yaml deploy/swap.sh
   deploy/Dockerfile.documents deploy/Dockerfile.artifact-tool
   deploy/Dockerfile.memory-tool deploy/Dockerfile.documents-tool
   deploy/Dockerfile.stt
@@ -227,7 +227,7 @@ compose_remote() {
   shift
   quote_cmd env "OPENCHAT_TAG=$TAG" "COMPOSE_PROFILES=$(profiles)" docker compose \
     --project-name "$PROJECT" --env-file "$STACK_DIR/.env" \
-    --file "$SRC/compose.yaml" --file "$SRC/compose.hans.yaml" \
+    --file "$SRC/compose.dev.yaml" --file "$SRC/compose.hans.yaml" \
     --file "$SRC/deploy/remote/compose.yaml" "$sub" "$@"
 }
 
@@ -434,7 +434,7 @@ render_release() {
 cd $(shquote "$SRC"); \
 $(quote_cmd env "OPENCHAT_TAG=$TAG" COMPOSE_PROFILES=hans docker compose \
   --project-name "$PROJECT" --env-file "$STACK_DIR/.env" \
-  --file "$SRC/compose.yaml" --file "$SRC/compose.hans.yaml" \
+  --file "$SRC/compose.dev.yaml" --file "$SRC/compose.hans.yaml" \
   --file "$SRC/deploy/remote/compose.yaml" \
   config --no-interpolate) > $(shquote "$compose_file"); \
 chmod 600 $(shquote "$compose_file"); \

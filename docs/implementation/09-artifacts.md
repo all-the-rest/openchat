@@ -807,7 +807,7 @@ Every new visible string is in `artifacts.ts` and both catalogues;
 
 **Deliberately not in this slice:** image generation and its provider;
 video/audio and their players; a media store outside the artifact store;
-changes to `deploy/remote/**` or `compose.yaml` (owned by another slice).
+changes to `deploy/remote/**` or `compose.dev.yaml` (owned by another slice).
 
 ## Addendum F17 — artifact origin pin (#104)
 

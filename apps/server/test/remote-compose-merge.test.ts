@@ -3,7 +3,7 @@ import { join, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 
 /**
- * The three-file Hans render the deploy actually ships: `compose.yaml` (base),
+ * The three-file Hans render the deploy actually ships: `compose.dev.yaml` (base),
  * `compose.hans.yaml` (Hans backend + sidecars) and `deploy/remote/compose.yaml`
  * (production disks/networks), under `--profile hans`. `docker compose config`
  * emits every service including profiled-off ones, so the active Hans set and
@@ -63,7 +63,7 @@ const MERGED = JSON.parse(
       "--profile",
       "hans",
       "--file",
-      "compose.yaml",
+      "compose.dev.yaml",
       "--file",
       "compose.hans.yaml",
       "--file",
