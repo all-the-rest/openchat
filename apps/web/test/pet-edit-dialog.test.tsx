@@ -156,6 +156,17 @@ describe("pet edit dialog", () => {
     expect(save).toHaveFocus()
   })
 
+  it("pulls Tab back into the panel when focus fell to the page behind", async () => {
+    const user = userEvent.setup()
+    renderDialog()
+    const name = screen.getByTestId("pet-edit-name")
+    ;(document.activeElement as HTMLElement | null)?.blur()
+    expect(document.body).toHaveFocus()
+
+    await user.tab()
+    expect(name).toHaveFocus()
+  })
+
   it("skips the disabled save button in the Tab cycle", async () => {
     const user = userEvent.setup()
     renderDialog()

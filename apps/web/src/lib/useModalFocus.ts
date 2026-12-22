@@ -47,6 +47,26 @@ export function useModalFocus<T extends HTMLElement>({
     return () => restoreTo.current?.focus()
   }, [initialFocus, returnFocus])
 
+  /**
+   * The panel handler above only sees keys while focus is inside it. A press on
+   * the scrim can move focus to `<body>`, so a document-level guard pulls Tab
+   * back into the panel from anywhere while the modal is mounted.
+   */
+  useEffect(() => {
+    const onDocumentKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Tab" || event.defaultPrevented) return
+      const panel = panelRef.current
+      if (!panel) return
+      const active = document.activeElement
+      if (active instanceof HTMLElement && panel.contains(active)) return
+      const first = panel.querySelector<HTMLElement>(FOCUSABLE)
+      event.preventDefault()
+      ;(first ?? panel).focus()
+    }
+    document.addEventListener("keydown", onDocumentKeyDown, true)
+    return () => document.removeEventListener("keydown", onDocumentKeyDown, true)
+  }, [])
+
   const onKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
     if (event.key !== "Tab") return
     const panel = panelRef.current
