@@ -43,6 +43,7 @@ import type {
   WorktreeInfo,
 } from "@openchat/contracts"
 import type { GoogleConnectPort } from "./google-port"
+import type { BrowserPort } from "./browser"
 import type { CreateScheduleInput } from "./schedule-input"
 
 export { BackendError } from "./errors"
@@ -185,6 +186,8 @@ export interface HansReconcileSummary {
  * implement it; keeping the surface small keeps both adapters honest.
  */
 export interface ChatBackend extends GoogleConnectPort {
+  /** Optional owner browser surface (openchat#221); an absent host answers a fixed 404. */
+  browser?: BrowserPort
   /**
    * Ensures the account has the corresponding Hans principal. Only the Hans
    * adapter implements this; callers provide the enabled super-admin actor
@@ -393,4 +396,5 @@ export type { CompactionRecord } from "./fake-compaction"
 export { FakeHostSwitch } from "./fake-host"
 export { HansBackend } from "./hans"
 export type { HansBackendOptions } from "./hans"
+export { BrowserPortError, type BrowserPort, type BrowserFrameBytes, type BrowserStreamTarget } from "./browser"
 export { runWithHansUser, currentHansUser } from "./hans-identity"

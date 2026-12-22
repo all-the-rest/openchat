@@ -473,7 +473,7 @@ msgid "accounts.roleAdmin"
 msgstr "Admin"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/settingsIndex.ts
 msgid "settings.group.administration"
 msgstr "Verwaltung"
 
@@ -693,7 +693,7 @@ msgid "artifacts.kind.html"
 msgstr "App"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/settingsIndex.ts
 msgid "settings.group.appBehaviour"
 msgstr "App-Verhalten"
 
@@ -908,6 +908,16 @@ msgid "composer.attach"
 msgstr "Dateien anhängen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.attachedController"
+msgstr "Als Steuernder verbunden"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.attaching"
+msgstr "Wird verbunden…"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "composer.attachmentsLabel"
 msgstr "Anhänge"
@@ -1091,6 +1101,11 @@ msgstr "Zweig von {title}"
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.create.fromHint"
 msgstr "Branch oder Commit als Ausgangspunkt. Leer bedeutet die Host-Vorgabe."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.title"
+msgstr "Browser"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -1543,6 +1558,11 @@ msgid "shortcuts.list.escape"
 msgstr "Overlay schließen oder Bearbeitung beenden"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.close"
+msgstr "Browser schließen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
 msgid "nav.closeSidebar"
 msgstr "Chatliste schließen"
@@ -1568,7 +1588,7 @@ msgid "apps.toolRun.closeFor"
 msgstr "Ausführungsformular für {tool} schließen"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/settingsIndex.ts
 msgid "settings.indexClose"
 msgstr "Einstellungsverzeichnis schließen"
 
@@ -1623,7 +1643,7 @@ msgid "companion.onboarding.name.placeholder"
 msgstr "Begleiter"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/settingsIndex.ts
 msgid "settings.group.companion"
 msgstr "Companion"
 
@@ -1901,6 +1921,11 @@ msgstr "Fortsetzen"
 #: src/i18n/messages/companion.ts
 msgid "companion.onboarding.next"
 msgstr "Weiter"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.attachController"
+msgstr "Steuern"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -2198,7 +2223,7 @@ msgid "settings.navData"
 msgstr "Daten"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/settingsIndex.ts
 msgid "settings.group.dataPrivacy"
 msgstr "Daten & Datenschutz"
 
@@ -2476,6 +2501,11 @@ msgstr "Die Beschreibung ist zu lang (max. 512 Zeichen)."
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.destination"
 msgstr "Zielunterhaltung"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.detach"
+msgstr "Trennen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -2863,6 +2893,11 @@ msgid "language.en"
 msgstr "English"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.enter"
+msgstr "Enter"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/shortcuts.ts
 msgid "shortcuts.keys.menuChoose"
 msgstr "Eingabe"
@@ -3163,6 +3198,11 @@ msgid "files.panelTitle"
 msgstr "Dateien in diesem Chat"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.fill"
+msgstr "Einfügen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "session.filterPlaceholder"
 msgstr "Chats filtern"
@@ -3201,6 +3241,11 @@ msgstr "Beendet: {when}"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.cronHint"
 msgstr "Fünf Felder: Minute Stunde Tag-des-Monats Monat Wochentag."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.signinHint"
+msgstr "Fokussiere zuerst das Feld auf der Seite. Die Werte werden einmal gesendet und nie gespeichert."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -3408,7 +3453,7 @@ msgid "memory.col.id"
 msgstr "ID"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/settingsIndex.ts
 msgid "settings.group.identity"
 msgstr "Identität"
 
@@ -3523,7 +3568,7 @@ msgid "settings.instructionsTooLong"
 msgstr "Anweisungen sind zu lang (max. 8000 Zeichen)."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/settingsIndex.ts
 msgid "settings.group.integrations"
 msgstr "Integrationen"
 
@@ -3651,6 +3696,11 @@ msgstr "Beobachtete Ereignisse auflisten"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.eventHint"
 msgstr "Das Auflisten zeigt nur, was beobachtet werden könnte. Nichts wird überwacht, bis du den Zeitplan erstellst."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.frameAlt"
+msgstr "Live-Browserbild"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -4263,7 +4313,7 @@ msgid "tasks.schedules.noSession"
 msgstr "Kein Chat verknüpft"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/settingsIndex.ts
 msgid "settings.searchEmpty"
 msgstr "Keine Einstellungen passen zu „{query}“."
 
@@ -4538,6 +4588,11 @@ msgid "settings.connectorsOpenApps"
 msgstr "Apps öffnen, um Server zu verbinden oder zu trennen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.open"
+msgstr "Browser öffnen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/approvals.ts
 msgid "approvals.openChatFor"
 msgstr "Chat öffnen: {title}"
@@ -4613,7 +4668,7 @@ msgid "tasks.runs.openResultFrom"
 msgstr "Laufergebnis vom {when} öffnen"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/settingsIndex.ts
 msgid "settings.indexOpen"
 msgstr "Einstellungsverzeichnis öffnen"
 
@@ -4746,6 +4801,11 @@ msgstr "Limit für kostenpflichtige Turns"
 #: src/i18n/messages/worktrees.ts
 msgid "worktrees.note"
 msgstr "Parallele Aufgaben sollten jeweils in einem eigenen Worktree laufen. Solange unbestätigte Änderungen existieren, wird das Entfernen abgelehnt; Erzwingen verwirft sie."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.password"
+msgstr "Passwort"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -5246,6 +5306,11 @@ msgstr "Refresh-Token"
 #: src/i18n/messages/apps.ts
 msgid "apps.tools.refresh"
 msgstr "Werkzeuge aktualisieren"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.releaseControl"
+msgstr "Kontrolle abgeben"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -5793,6 +5858,26 @@ msgid "memory.filter.scopeLabel"
 msgstr "Bereich"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.scrollDown"
+msgstr "Nach unten scrollen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.scrollLeft"
+msgstr "Nach links scrollen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.scrollRight"
+msgstr "Nach rechts scrollen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.scrollUp"
+msgstr "Nach oben scrollen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
 msgid "pwa.shortcutSearch"
 msgstr "Suche"
@@ -5848,12 +5933,12 @@ msgid "memory.context.searchLink"
 msgstr "Vergangene Chats durchsuchen"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/settingsIndex.ts
 msgid "settings.searchLabel"
 msgstr "Einstellungen durchsuchen"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/settings.ts
+#: src/i18n/messages/settingsIndex.ts
 msgid "settings.searchPlaceholder"
 msgstr "Einstellungen durchsuchen"
 
@@ -6121,6 +6206,16 @@ msgstr "Anmelden"
 #: src/i18n/messages/chat.ts
 msgid "auth.headerSignIn"
 msgstr "Erneut anmelden"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.signinSubmit"
+msgstr "Anmelden und absenden"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.signinTitle"
+msgstr "Auf der Seite anmelden"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -6543,6 +6638,11 @@ msgid "memory.col.tags"
 msgstr "Tags"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.takeControl"
+msgstr "Kontrolle übernehmen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.title"
 msgstr "Aufgaben"
@@ -6608,6 +6708,11 @@ msgid "memory.col.text"
 msgstr "Text"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.fillPlaceholder"
+msgstr "Text für die Seite"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.previewBody"
 msgstr "Text, Flächen und Akzent im gewählten Design."
@@ -6656,6 +6761,11 @@ msgstr "Das aktive Haustier wird in diesem Browser gemerkt."
 #: src/i18n/messages/chat.ts
 msgid "chat.formExternalHint"
 msgstr "Der Agent erledigt diesen Schritt auf einer anderen Seite."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.controlAgent"
+msgstr "Der Agent hat die Kontrolle."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -6716,6 +6826,26 @@ msgstr "Der Assistent hat noch kein Sheet gespeichert."
 #: src/i18n/messages/chat.ts
 msgid "chat.branchFailed"
 msgstr "Der Zweig konnte nicht erstellt werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.attachFailed"
+msgstr "Der Browser konnte nicht verbunden werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.actionFailed"
+msgstr "Der Browser hat das nicht angenommen."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.conflict"
+msgstr "Der Browser wird von einer anderen Verbindung gesteuert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.unavailable"
+msgstr "Der Browser ist in dieser Installation nicht verfügbar."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
@@ -8018,6 +8148,11 @@ msgid "accounts.roleUser"
 msgstr "Benutzer"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.username"
+msgstr "Benutzername"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.timezoneHint"
 msgstr "UTC, ein fester Versatz wie +02:00 oder ein IANA-Name wie Europe/Vienna."
@@ -8063,6 +8198,11 @@ msgid "library.viewAllImages"
 msgstr "Alle Bilder anzeigen"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.viewerHint"
+msgstr "Betrachter können zuschauen, aber keine Eingaben senden."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
 msgid "update.streamingHint"
 msgstr "Warte, bis die aktuelle Antwort abgeschlossen ist, bevor du neu lädst."
@@ -8071,6 +8211,11 @@ msgstr "Warte, bis die aktuelle Antwort abgeschlossen ist, bevor du neu lädst."
 #: src/i18n/messages/approvals.ts
 msgid "approvals.waitingHeading"
 msgstr "Wartet auf Freigabe"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.waitingForFrame"
+msgstr "Warte auf das erste Bild…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -8093,9 +8238,19 @@ msgid "composer.sharedFilePending"
 msgstr "Wartet auf Senden"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.attachViewer"
+msgstr "Zuschauen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.eventsWatched"
 msgstr "Beobachtetes Ereignis"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.attachedViewer"
+msgstr "Du schaust als Betrachter zu"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
@@ -8221,6 +8376,11 @@ msgstr "Du"
 #: src/i18n/messages/pwa.ts
 msgid "offline.title"
 msgstr "Du bist offline"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/browser.ts
+msgid "browser.controlOwner"
+msgstr "Du hast die Kontrolle."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts

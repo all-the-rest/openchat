@@ -82,13 +82,13 @@ The `hans` service runs the derived deployment image `openchat-hans` (issue
 #97), built from `deploy/hans/Dockerfile`:
 
 ```dockerfile
-ARG HANS_BASE_IMAGE=ghcr.io/all-the-rest/hans:0.16.0@sha256:d895e44f96a7eeb1b0fafae629722444cdcd5d476894749fcc027ec4b1ba2ce9
+ARG HANS_BASE_IMAGE=ghcr.io/all-the-rest/hans:0.17.0@sha256:0e27c93a90fe8882ab8c0950fec5ad4fc1ef70f90171685320e2d370bf801ac4
 FROM ${HANS_BASE_IMAGE}
 # … python3 + pip, then the full locked closure with --no-deps --require-hashes …
 ```
 
 - **Base pin.** `compose.hans.yaml` passes
-  `HANS_BASE_IMAGE: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.16.0@sha256:d895e44f96a7eeb1b0fafae629722444cdcd5d476894749fcc027ec4b1ba2ce9}` to the
+  `HANS_BASE_IMAGE: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.17.0@sha256:0e27c93a90fe8882ab8c0950fec5ad4fc1ef70f90171685320e2d370bf801ac4}` to the
   build, so `HANS_IMAGE` is only a base-image override (for example a local
   Hans checkout built as `<tag>`), never the service image. The pin is always
   raised to the latest release (owner decision 2026-12-17): review Hans'
@@ -133,6 +133,24 @@ squattable registry name. A rollback reuses an already-built tag with
 ```sh
 docker compose --profile hans -f compose.yaml -f compose.hans.yaml build hans
 ```
+
+### Browser binary and updates
+
+The Chromium-based browser binary is operator-supplied on the host: it is
+neither bundled in the OpenChat/Hans image nor installed by Hans, and nothing
+inside the sandbox updates it. Hans validates the pinned executable at start
+(absolute, canonical, executable, not writable by the sandbox UID/GID class)
+and `hans doctor` reports its sanitized status, including the detected version
+read from `<binary> --version` (only the first dotted numeric token).
+
+Updates therefore happen on the host, independently of an OpenChat deploy:
+patch or replace the binary, keep the configured path stable, restart Hans so
+it re-validates the pin, and re-run `hans doctor`. OpenChat only renders frames
+and sends whitelisted input over the documented browser protocol, so a browser
+update needs no OpenChat release, adapter change or configuration change. The
+operator owns version pinning, CVE monitoring and the supply chain of that
+binary; the per-user browser profile holds cookies and logins and is
+credential-equivalent.
 
 ## Sidecar hardening (issue #97)
 
@@ -961,7 +979,7 @@ no `releases/` tree), check out the release and run compose from there.
    removal" below).
    No hand-edited token is needed after bootstrap.
 4. **Hans image.** Resolved as the derived `openchat-hans` image over the
-   pinned `ghcr.io/all-the-rest/hans:0.16.0@sha256:d895e44f96a7eeb1b0fafae629722444cdcd5d476894749fcc027ec4b1ba2ce9` (see "Hans image" above). The
+   pinned `ghcr.io/all-the-rest/hans:0.17.0@sha256:0e27c93a90fe8882ab8c0950fec5ad4fc1ef70f90171685320e2d370bf801ac4` (see "Hans image" above). The
    base pin is always raised to the latest release deliberately, then the
    adapter pair is re-verified on the host. Raise it in every file that names
    it at once: `compose.hans.yaml`, `deploy/hans/Dockerfile`, docs 37/38,

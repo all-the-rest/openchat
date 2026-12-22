@@ -4,6 +4,7 @@ import type { PromptNotice } from "./compaction"
 
 export * from "./apps"
 export * from "./artifacts"
+export * from "./browser"
 export * from "./compaction"
 export * from "./companion"
 export * from "./deletion"

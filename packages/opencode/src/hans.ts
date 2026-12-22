@@ -28,6 +28,7 @@ import { currentHansUser } from "./hans-identity"
 import { provisionHansAccount } from "./hans-user-admin"
 import { reconcileHansAccounts } from "./hans-account-sync"
 import { HansModelCatalogue } from "./hans-models"
+import { HansBrowserSurface } from "./hans-browser"
 import { HansPhase3Surface } from "./hans-phase3"
 import { HansRun } from "./hans-run"
 import {
@@ -93,6 +94,7 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
   private readonly model?: string
   private readonly catalogue: HansModelCatalogue
   private readonly events: HansEvents
+  readonly browser = new HansBrowserSurface(this.client)
   /** One global stream per principal (#99); created lazily in its context. */
   private readonly globalEvents = new Map<string, HansGlobalEventsConsumer>()
   private readonly globalEventsOptions: HansGlobalEventsOptions

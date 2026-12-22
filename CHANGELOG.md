@@ -19,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - per-row chat actions menu and a collapsible Recent section (#208)
 - shared modal focus hook: Tab containment, focus restore and coarse-pointer targets (#218)
 - an interrupted dictation download says that it resumes (#201)
+- Hans browser pane: view and drive the server-side browser from a chat through the BFF proxy (#221)
 
 ### Changed
 

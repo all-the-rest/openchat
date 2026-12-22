@@ -161,6 +161,73 @@ export function translateHansGlobalEvent(
       if (durationMs !== undefined) out.durationMs = durationMs
       return { type: EVENT.automationRunFinished, data: out }
     }
+    // Owner browser surface (#221): the pane renders frames and follows the
+    // control lease from these ids/metadata. Bytes, page content, form values,
+    // URLs and credentials are never part of the forwarded shape.
+    case "browser.frame": {
+      const sessionID = sessionIDOf(data, sanitize)
+      const frameID = boundedId(data.frameID, sanitize)
+      const tabID = boundedId(data.tabID, sanitize)
+      if (!sessionID || !frameID || !tabID) return undefined
+      const out: Record<string, unknown> = { sessionID, frameID, tabID }
+      const attachmentID = boundedId(data.attachmentID, sanitize)
+      if (attachmentID) out.attachmentID = attachmentID
+      const width = finiteCount(data.width)
+      const height = finiteCount(data.height)
+      if (width !== undefined && width > 0) out.width = width
+      if (height !== undefined && height > 0) out.height = height
+      const seq = finiteCount(data.seq)
+      if (seq !== undefined) out.seq = seq
+      return { type: "browser.frame", data: out }
+    }
+    case "browser.control": {
+      const sessionID = sessionIDOf(data, sanitize)
+      const control =
+        data.control === "owner" ? "owner" : data.control === "agent" ? "agent" : undefined
+      if (!sessionID || !control) return undefined
+      const out: Record<string, unknown> = { sessionID, control }
+      const attachmentID = boundedId(data.attachmentId ?? data.attachmentID, sanitize)
+      if (attachmentID) out.attachmentID = attachmentID
+      const status = boundedText(data.status, sanitize)
+      if (status) out.status = status
+      const lease = finiteCount(data.leaseExpiresAt)
+      if (lease !== undefined) out.leaseExpiresAt = lease
+      return { type: "browser.control", data: out }
+    }
+    case "attachment.attached": {
+      const sessionID = sessionIDOf(data, sanitize)
+      const attachmentID = boundedId(data.attachmentId ?? data.attachmentID, sanitize)
+      if (!sessionID || !attachmentID) return undefined
+      const out: Record<string, unknown> = { sessionID, attachmentID }
+      const surface = boundedText(data.surface, sanitize)
+      if (surface) out.surface = surface
+      if (data.role === "viewer" || data.role === "controller") out.role = data.role
+      const seq = finiteCount(data.seq)
+      if (seq !== undefined) out.seq = seq
+      return { type: "attachment.attached", data: out }
+    }
+    case "attachment.replaced": {
+      const sessionID = sessionIDOf(data, sanitize)
+      const attachmentID = boundedId(data.attachmentId ?? data.attachmentID, sanitize)
+      const replaced = boundedId(data.replacedAttachmentId, sanitize)
+      if (!sessionID || !attachmentID || !replaced) return undefined
+      const out: Record<string, unknown> = { sessionID, attachmentID, replacedAttachmentID: replaced }
+      const surface = boundedText(data.surface, sanitize)
+      if (surface) out.surface = surface
+      if (data.role === "viewer" || data.role === "controller") out.role = data.role
+      return { type: "attachment.replaced", data: out }
+    }
+    case "attachment.detached": {
+      const sessionID = sessionIDOf(data, sanitize)
+      const attachmentID = boundedId(data.attachmentId ?? data.attachmentID, sanitize)
+      if (!sessionID || !attachmentID) return undefined
+      const out: Record<string, unknown> = { sessionID, attachmentID }
+      const surface = boundedText(data.surface, sanitize)
+      if (surface) out.surface = surface
+      const reason = boundedText(data.reason, sanitize)
+      if (reason) out.reason = reason
+      return { type: "attachment.detached", data: out }
+    }
     default:
       // message.added / run.* / permission.* / form.* / handoff.requested /
       // resync_required: covered by local synthesis (see the table above) or

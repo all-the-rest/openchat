@@ -48,6 +48,8 @@ const SubagentRunList = lazy(() =>
 const SubagentStatus = lazy(() =>
   import("../chat/SubagentStatus").then((module) => ({ default: module.SubagentStatus })),
 )
+/** Hans browser pane (#221) rides its own chunk like the side panel. */
+const BrowserPaneSlot = lazy(() => import("../browser/BrowserPane").then((module) => ({ default: module.BrowserPaneSlot })))
 
 export interface ChatPageProps {
   /** Overrides the route param for the Companion conversation route (#69). */
@@ -308,6 +310,9 @@ export function ChatPage({ sessionID, sessionActions = "session", header }: Chat
               {wide && !squeezedByRail ? secondaryControls : <ChatHeaderActions>{secondaryControls}</ChatHeaderActions>}
               <Suspense fallback={null}>
                 <SessionSidePanelToggle panel={sidePanel} />
+              </Suspense>
+              <Suspense fallback={null}>
+                <BrowserPaneSlot sessionID={sessionId} />
               </Suspense>
               {sessionActions === "session" ? (
                 <ChatMenuSlot

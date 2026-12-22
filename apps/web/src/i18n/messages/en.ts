@@ -10,6 +10,7 @@ import { accounts } from "./accounts"
 import { approvals } from "./approvals"
 import { apps } from "./apps"
 import { artifacts } from "./artifacts"
+import { browser } from "./browser"
 import { chat } from "./chat"
 import { companion } from "./companion"
 import { dataDeletion } from "./dataDeletion"
@@ -43,6 +44,7 @@ export const messages = {
   ...apps,
   ...approvals,
   ...artifacts,
+  ...browser,
   ...chat,
   ...dictation,
   ...files,
