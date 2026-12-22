@@ -107,7 +107,7 @@ export function createLocalSession(
     created.onmessage = (event: MessageEvent<WorkerResponse>) => {
       const message = event.data
       if (message.type === "progress") {
-        callbacks.onProgress?.({ loaded: message.loaded, total: message.total })
+        callbacks.onProgress?.({ loaded: message.loaded, total: message.total, resumed: message.resumed })
         return
       }
       if (message.type === "ready") {
