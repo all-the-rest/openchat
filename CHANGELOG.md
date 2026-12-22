@@ -20,17 +20,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - shared modal focus hook: Tab containment, focus restore and coarse-pointer targets (#218)
 - an interrupted dictation download says that it resumes (#201)
 - Hans browser pane: view and drive the server-side browser from a chat through the BFF proxy (#221)
+- multi-user accounts: roles, per-account sessions with immediate revocation, account invites/disable/delete, password change and browser state scoped per person (#94)
 
 ### Changed
 
 - sidebar history rows are one line: truncated title, trailing time (#209)
 - one primary trailing composer action: send, or stop during a run (#212)
+- the owner deploy probes the Hans sandbox first and aborts without switching the release when Landlock is unavailable (#66)
 
 ### Fixed
 
 - Escape backs out one menu layer before it closes the menu (#213)
 - assistant prose keeps the 72ch measure; wide tables scroll inside themselves (#210)
 - the first-boot Hans admin password is optional once the config exists (#222)
+- browser pointer input maps to the delivered JPEG size, not the frame metadata (#225)
 
 ### Documentation
 
