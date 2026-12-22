@@ -286,19 +286,20 @@ describe("chat archive", () => {
     expect(screen.getByTestId("chat-archive-confirm")).toHaveAttribute("aria-describedby", "chat-archive-ack-label")
     expect(document.getElementById("chat-archive-ack-label")).toHaveTextContent("I understand this chat will be archived")
 
+    // #213: cancelling backs out one layer; the menu stays open on the list.
     await user.click(screen.getByTestId("chat-archive-cancel"))
     expect(screen.queryByTestId("chat-archive-dialog")).toBeNull()
-    expect(screen.queryByTestId("chat-menu-panel")).toBeNull()
-    expect(document.activeElement).toBe(trigger)
+    const panel = screen.getByTestId("chat-menu-panel")
+    expect(panel).toBeVisible()
+    expect(panel.contains(document.activeElement)).toBe(true)
     expect(mocks.setSessionFlags).not.toHaveBeenCalled()
 
-    // Escape cancels too and focus lands back on the menu trigger.
-    await user.click(trigger)
+    // Escape takes the same path: the dialog closes, the menu stays open.
     await user.click(screen.getByTestId("chat-archive"))
     expect(await screen.findByTestId("chat-archive-dialog")).toBeVisible()
     await user.keyboard("{Escape}")
     expect(screen.queryByTestId("chat-archive-dialog")).toBeNull()
-    expect(document.activeElement).toBe(trigger)
+    expect(screen.getByTestId("chat-menu-panel").contains(document.activeElement)).toBe(true)
   })
 
   it("ignores Escape while the archive write is in flight", async () => {
