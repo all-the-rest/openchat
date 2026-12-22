@@ -52,6 +52,10 @@ const ApprovalsPage = lazy(() =>
   import("./approvals/ApprovalsPage").then((m) => ({ default: m.ApprovalsPage })),
 )
 const MemoryPage = lazy(() => import("./pages/MemoryPage").then((m) => ({ default: m.MemoryPage })))
+// Rune migration proof route (#165); removed once real surfaces are flipped.
+const RunePreviewPage = lazy(() =>
+  import("./pages/RunePreviewPage").then((m) => ({ default: m.RunePreviewPage })),
+)
 const TasksPage = lazy(() => import("./tasks/TasksPage").then((m) => ({ default: m.TasksPage })))
 const WorktreesPage = lazy(() =>
   import("./worktrees/WorktreesPage").then((m) => ({ default: m.WorktreesPage })),
@@ -183,6 +187,19 @@ function AppRoutes() {
             </LazyRoute>
           }
         />
+        {/* Proof route for the Rune migration (#165), development only: the
+            wasm bundle is a local build artifact until the deploy pipeline
+            builds it. */}
+        {import.meta.env.DEV && (
+          <Route
+            path="/rune"
+            element={
+              <LazyRoute>
+                <RunePreviewPage />
+              </LazyRoute>
+            }
+          />
+        )}
         <Route
           path="/c/:sessionId"
           element={

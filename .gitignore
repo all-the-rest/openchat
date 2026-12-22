@@ -34,3 +34,9 @@ __pycache__/
 # Desktop client secret. Never committed, synced or built.
 google-refresh-token.json
 client_secret_*.json
+
+# Rust build output (apps/web-rune)
+apps/web-rune/target/
+
+# Rune wasm bundle (built by apps/web-rune/build-web.sh)
+apps/web/public/rune/

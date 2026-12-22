@@ -8,7 +8,7 @@
       "value": 0
     },
     "test-count": {
-      "value": 4214,
+      "value": 4218,
       "reason": "Lowered in #67: the Code surface (apps/code-host, packages/code-ticket, the /code UI and its BFF routes), the derived OpenCode image and its deployment tests, the host RAM watchdog and dind GC guards, and the predecessor seed/migration scripts were removed with their tests. Mixed suites were adapted, not weakened."
     },
     "ui-review-blockers": {
