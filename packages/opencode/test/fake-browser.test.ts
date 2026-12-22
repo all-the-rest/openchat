@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest"
+import { FakeBackend } from "../src/fake"
 import { FakeBrowserSurface } from "../src/fake-browser"
+import { FakeHostSwitch } from "../src/fake-host"
 
 const attach = (role?: "viewer" | "controller") => ({
   surface: "browser" as const,
@@ -60,5 +62,16 @@ describe("fake browser surface", () => {
     await expect(surface.attach("s1", attach("viewer"))).rejects.toMatchObject({
       code: "conflict",
     })
+  })
+
+  it("is exposed through the fake host switch and hidden while it is down", async () => {
+    const backend = new FakeBackend()
+    const host = new FakeHostSwitch(backend)
+    expect(host.browser).toBe(backend.browser)
+    await expect(host.browser?.attach("s1", attach("viewer"))).resolves.toMatchObject({
+      role: "viewer",
+    })
+    host.setHostDown(true)
+    expect(host.browser).toBeUndefined()
   })
 })
