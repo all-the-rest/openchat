@@ -70,6 +70,7 @@ export function ComposerOptions() {
         data-testid="composer-options-trigger"
         aria-expanded={open}
         aria-controls={open ? panelID : undefined}
+        aria-haspopup="true"
         onClick={() => setOpen((value) => !value)}
         className="btn btn-ghost btn-xs min-w-0 gap-1 px-1 text-xs text-muted pointer-coarse:min-h-11"
       >
@@ -95,7 +96,7 @@ export function ComposerOptions() {
           aria-label={t("composer.optionsLabel")}
           tabIndex={-1}
           data-testid="composer-options-menu"
-          className="absolute start-0 bottom-full z-50 mb-2 flex w-[min(20rem,calc(100vw-2rem))] flex-col gap-2 rounded-row border border-subtle bg-elevated p-2 shadow-lg outline-none"
+          className="absolute start-0 bottom-full z-50 mb-2 flex max-h-[min(24rem,60vh)] w-[min(20rem,calc(100vw-2rem))] flex-col gap-2 overflow-y-auto rounded-row border border-subtle bg-elevated p-2 shadow-lg outline-none"
         >
           {hasModels ? (
             <ModelSelect className="w-full" menuClassName="bottom-full mb-1" />

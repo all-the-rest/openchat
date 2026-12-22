@@ -29,7 +29,7 @@ function findByTestIdAndModel(testid: string, modelID: string): HTMLElement | nu
  * positive limit (`0` means unreported), capability badges only when true,
  * no cost (no host reports one), and no credential-shaped field ever.
  * "Default for new chats on this browser" is the browser-local completion
- * choice the header picker persists (`openchat.completion`); the host-wide
+ * choice the composer summary persists (`openchat.completion`); the host-wide
  * default is read-only configuration below, unchanged by this choice.
  * Focus lifecycle (a11y fix round): activating a default button parks focus
  * on the always-mounted status region and settles there after the commit

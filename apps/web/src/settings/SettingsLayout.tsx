@@ -8,9 +8,6 @@ import { SettingsIndexDrawer } from "./SettingsIndexDrawer"
 import { SettingsNav } from "./SettingsNav"
 import { visibleSections } from "./sections"
 
-export { SETTINGS_SECTIONS, visibleSections } from "./sections"
-export type { SettingsGroupID, SettingsSection } from "./sections"
-
 /** Desktop layout breakpoint, matching Tailwind's `lg` (spec 08). */
 const WIDE_QUERY = "(min-width: 1024px)"
 

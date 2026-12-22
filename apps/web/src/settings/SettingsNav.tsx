@@ -1,4 +1,4 @@
-import { useId, useState } from "react"
+import { useId, useState, type RefObject } from "react"
 import { NavLink } from "react-router-dom"
 import { SearchIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
@@ -18,11 +18,14 @@ export function SettingsNav({
   sections,
   testId = "settings-nav",
   onNavigate,
+  searchRef,
 }: {
   sections: readonly SettingsSection[]
   testId?: string
   /** Runs on every entry activation, e.g. to dismiss a containing drawer. */
   onNavigate?: () => void
+  /** Lets a containing drawer land focus in the filter field. */
+  searchRef?: RefObject<HTMLInputElement | null>
 }) {
   const t = useT()
   const id = useId()
@@ -45,6 +48,7 @@ export function SettingsNav({
       <div className="relative">
         <SearchIcon className="pointer-events-none absolute start-3 top-1/2 size-4 -translate-y-1/2 text-muted" />
         <input
+          ref={searchRef}
           id={`${id}-search`}
           type="search"
           data-testid="settings-search"

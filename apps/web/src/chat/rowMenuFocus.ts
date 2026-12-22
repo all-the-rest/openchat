@@ -22,6 +22,12 @@ export function restoreRowFocus(sessionID: string, neighbour: HTMLElement | null
     const row = document.querySelector<HTMLElement>(
       `[data-testid="session-row-menu"][data-session-id="${sessionID}"]`,
     )
-    ;(row ?? neighbour)?.focus()
+    // A collapsed section keeps its list mounted under `hidden`; focusing a
+    // hidden row silently does nothing, so fall through to the neighbour.
+    if (row && !row.closest("[hidden]")) {
+      row.focus()
+      return
+    }
+    if (neighbour && !neighbour.closest("[hidden]")) neighbour.focus()
   })
 }
