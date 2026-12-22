@@ -144,6 +144,8 @@ describe("sidebar row actions", () => {
     await waitFor(() => expect(screen.getByTestId("sidebar-status")).toHaveTextContent("Chat pinned."))
     const pinned = screen.getByTestId("sidebar-pinned-list")
     expect(within(pinned).getByText("Alpha notes")).toBeVisible()
+    // The row moved sections; focus follows it instead of falling to <body>.
+    await waitFor(() => expect(within(pinned).getByTestId("session-row-menu")).toHaveFocus())
     expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/)
 
     // The stored flag flips the item label without a reload.
@@ -180,11 +182,14 @@ describe("sidebar row actions", () => {
     expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/)
   })
 
-  it("deletes only after confirmation and announces the removal", async () => {
+  it("deletes only after confirmation, announces the removal and leaves the open chat", async () => {
     const user = userEvent.setup()
-    mocks.listSessions.mockResolvedValue([session({ id: "ses_a", title: "Alpha notes" })])
+    mocks.listSessions.mockResolvedValue([
+      session({ id: "ses_a", title: "Alpha notes" }),
+      session({ id: "ses_b", title: "Beta notes" }),
+    ])
     mocks.deleteSession.mockResolvedValue(undefined)
-    renderSidebar()
+    renderSidebar("/c/ses_a")
 
     await screen.findByText("Alpha notes")
     await user.click(screen.getByRole("button", { name: "Chat actions for Alpha notes" }))
@@ -197,6 +202,13 @@ describe("sidebar row actions", () => {
       expect(screen.getByTestId("sidebar-status")).toHaveTextContent("Chat deleted."),
     )
     expect(screen.queryByText("Alpha notes")).toBeNull()
+    // The removed chat was open: the route leaves it instead of pointing at a
+    // session that no longer exists.
+    expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/)
+    // Focus moves to the neighbouring row instead of <body>.
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Chat actions for Beta notes" })).toHaveFocus(),
+    )
   })
 
   it("announces a refused pin and keeps the menu open with its reason", async () => {

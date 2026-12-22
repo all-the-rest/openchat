@@ -74,6 +74,32 @@ export function SessionRowMenu({
     if (restoreFocus) triggerRef.current?.focus()
   }, [])
 
+  /**
+   * Focus after the store update, not before it: pinning remounts the row into
+   * the other section and archive/delete remove it, so the trigger focused
+   * synchronously would be detached in the same commit. The row is looked up
+   * again by session id; when it is gone, focus moves to a captured neighbour.
+   */
+  const restoreFocusAfterUpdate = useCallback(
+    (neighbour: HTMLElement | null) => {
+      requestAnimationFrame(() => {
+        const row = document.querySelector<HTMLElement>(
+          `[data-testid="session-row-menu"][data-session-id="${session.id}"]`,
+        )
+        ;(row ?? neighbour)?.focus()
+      })
+    },
+    [session.id],
+  )
+
+  /** The next (or previous) row trigger, captured before the row disappears. */
+  const neighbourTrigger = (): HTMLElement | null => {
+    const all = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="session-row-menu"]'))
+    const own = all.findIndex((element) => element.dataset.sessionId === session.id)
+    if (own === -1) return null
+    return all[own + 1] ?? all[own - 1] ?? null
+  }
+
   useEffect(() => {
     if (!open) return
 
@@ -191,7 +217,9 @@ export function SessionRowMenu({
     setFailure(null)
     try {
       if (await actions.setPinned(next)) {
-        close(true)
+        const neighbour = neighbourTrigger()
+        close(false)
+        restoreFocusAfterUpdate(neighbour)
         announce(next ? "chat.pinDone" : "chat.unpinDone")
       } else {
         setFailure(next ? "chat.pinFailed" : "chat.unpinFailed")
@@ -212,7 +240,9 @@ export function SessionRowMenu({
       setBusy,
       setFailed: (value) => setFailure(value ? "chat.archiveFailed" : null),
       onSuccess: () => {
+        const neighbour = neighbourTrigger()
         close(false)
+        restoreFocusAfterUpdate(neighbour)
         announce("session.archiveDone")
       },
     })
@@ -224,7 +254,9 @@ export function SessionRowMenu({
       setBusy,
       setFailed: (value) => setFailure(value ? "chat.deleteFailed" : null),
       onSuccess: () => {
+        const neighbour = neighbourTrigger()
         close(false)
+        restoreFocusAfterUpdate(neighbour)
         announce("session.deleteDone")
       },
     })
@@ -261,7 +293,7 @@ export function SessionRowMenu({
         <div
           id={panelID}
           ref={panelRef}
-          role="menu"
+          role={mode === "menu" ? "menu" : "none"}
           aria-label={t("chat.menuLabel")}
           data-testid="session-row-menu-panel"
           data-session-id={session.id}

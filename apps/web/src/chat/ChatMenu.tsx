@@ -298,7 +298,7 @@ export function ChatMenu({
         <div
           id={panelID}
           ref={panelRef}
-          role="menu"
+          role={mode === "menu" ? "menu" : "none"}
           aria-label={t("chat.menuLabel")}
           data-testid="chat-menu-panel"
           className="absolute end-0 top-full z-50 mt-1 w-60 rounded-row border border-subtle bg-elevated p-2.5 shadow-lg"

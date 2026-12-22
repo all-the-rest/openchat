@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react"
-import { NavLink, useNavigate } from "react-router-dom"
+import { NavLink, useLocation, useNavigate } from "react-router-dom"
 import { useAuth } from "../auth/provider"
 import {
   AppsIcon,
@@ -39,6 +39,9 @@ export function SessionSidebar({
   const t = useT()
   const auth = useAuth()
   const navigate = useNavigate()
+  const location = useLocation()
+  // `/c/:id` is the open chat; deleting that row must leave the route behind.
+  const activeSessionID = /^\/c\/([^/]+)/.exec(location.pathname)?.[1]
   const { sessions, loading, failed, create, rename, remove, setFlags } = useSessions()
   // Same shared store the Companion rows use: no second fetch. Companion
   // sessions are shown once, by their Companion row, not as ordinary chats.
@@ -49,6 +52,10 @@ export function SessionSidebar({
   const [unarchiving, setUnarchiving] = useState(false)
   const [flagFailed, setFlagFailed] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  // An identical outcome must still be announced: the invisible marker makes
+  // the live region's text really change between two equal messages.
+  const announce = (message: string) =>
+    setNotice((current) => (current === message ? `${message}\u200b` : message))
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(() => readExpandedSessions())
 
   // Archived chats leave both sidebar sections (MV-04) but stay in the loaded
@@ -112,8 +119,10 @@ export function SessionSidebar({
 
   const deleteRow = async (sessionID: string) => {
     if (!remove) return false
+    const wasActive = sessionID === activeSessionID
     try {
       await remove(sessionID)
+      if (wasActive) navigate("/")
       return true
     } catch {
       return false
@@ -361,7 +370,7 @@ export function SessionSidebar({
               onSetPinned={setPinnedRow}
               onArchive={archiveRow}
               onDelete={deleteRow}
-              onAnnounce={setNotice}
+              onAnnounce={announce}
             />
           )}
         </div>
