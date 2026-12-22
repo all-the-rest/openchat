@@ -2,6 +2,7 @@ import { useId, useRef, useState } from "react"
 import type { McpToolMode, McpToolPolicy } from "@openchat/contracts"
 import { useT } from "../i18n/provider"
 import type { MessageKey } from "../i18n"
+import { toolStandingRuleMessage } from "../chat/standingRule"
 import type { AppNotice } from "./errors"
 import { ToolRunForm, type ToolRunOutcome } from "./ToolRunForm"
 
@@ -12,8 +13,9 @@ const MODE_LABELS: Record<McpToolMode, MessageKey> = {
   block: "apps.toolMode.block",
 }
 
-const RULE_KEYS: Record<McpToolMode, MessageKey> = {
-  allow: "apps.toolRule.allow",
+// Allow is rendered through the shared standing-rule formatter instead, so
+// its exact rule text is not a second copy here.
+const RULE_KEYS: Record<Exclude<McpToolMode, "allow">, MessageKey> = {
   ask: "apps.toolRule.ask",
   block: "apps.toolRule.block",
 }
@@ -65,6 +67,13 @@ export function ToolPolicyRow({
   }
   const classificationLabel = t(classificationKey(tool.classification))
   const runnable = tool.enabled && !tool.pending
+  const ruleMessage =
+    tool.mode === "allow"
+      ? toolStandingRuleMessage(tool.name)
+      : {
+          key: RULE_KEYS[tool.mode],
+          values: { tool: tool.name, classification: classificationLabel },
+        }
 
   return (
     <li
@@ -123,7 +132,7 @@ export function ToolPolicyRow({
       <p id={ruleID} data-testid="apps-tool-rule" className="text-xs text-muted">
         {tool.pending
           ? t("apps.toolRule.pending", { tool: tool.name, classification: classificationLabel })
-          : t(RULE_KEYS[tool.mode], { tool: tool.name, classification: classificationLabel })}
+          : t(ruleMessage.key, ruleMessage.values)}
       </p>
       {!tool.pending && tool.classification === "write" && tool.mode === "ask" ? (
         <p className="text-xs text-muted">{t("apps.toolWriteDefault")}</p>

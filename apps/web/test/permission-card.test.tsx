@@ -124,10 +124,39 @@ describe("permission card", () => {
     expect(screen.getByTestId("permission-deny")).toBeInTheDocument()
   })
 
-  it("shows the corrected generic standing-rule note for a normal request", () => {
+  it("shows the exact standing rule next to the always choice", () => {
     render(withI18n(<PermissionCard value={value} />))
-    expect(screen.getByTestId("permission-standing-rule")).toHaveTextContent("host derives the pattern from this exact request")
-    expect(screen.getByTestId("permission-standing-rule")).toHaveTextContent("review the created rules afterwards in Settings under Custom rules")
+    expect(screen.getByTestId("permission-standing-rule")).toHaveTextContent(
+      "Always allow: bash on pnpm test",
+    )
+  })
+
+  it("keeps the generic note when the request shows no resource", () => {
+    render(
+      withI18n(
+        <PermissionCard value={{ ...value, requests: [{ ...request, resources: [] }] }} />,
+      ),
+    )
+    expect(screen.getByTestId("permission-standing-rule")).toHaveTextContent(
+      "host derives the pattern from this exact request",
+    )
+    expect(screen.getByTestId("permission-standing-rule")).toHaveTextContent(
+      "review the created rules afterwards in Settings under Custom rules",
+    )
+  })
+
+  it.each([
+    ["derivable", request],
+    ["caveat", { ...request, tool: "code", resources: [] }],
+  ])("attaches standing-rule text only to always (%s)", (_name, request) => {
+    render(withI18n(<PermissionCard value={{ ...value, requests: [request] }} />))
+    const once = screen.getByTestId("permission-allow-once")
+    const always = screen.getByTestId("permission-allow-always")
+    const rule = screen.getByTestId("permission-standing-rule")
+    expect(rule.parentElement).toBe(always.parentElement)
+    expect(once.parentElement).not.toContainElement(rule)
+    expect(once).not.toHaveAttribute("aria-describedby")
+    expect(always).toHaveAttribute("aria-describedby", rule.id)
   })
 
   it("shows the code caveat instead of the generic note for a code request", () => {

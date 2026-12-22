@@ -84,7 +84,7 @@ test.describe.serial("tool detail (#71)", () => {
     )
     await tool("read_file").getByLabel("Permission for read_file").selectOption("allow")
     await expect(tool("read_file").getByTestId("apps-tool-rule")).toContainText(
-      "runs without asking",
+      "Always allow: read_file on any resource",
     )
 
     // Running the allow-mode read tool renders the host's plain result.

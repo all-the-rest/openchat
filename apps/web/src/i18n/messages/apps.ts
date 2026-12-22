@@ -141,7 +141,6 @@ export const apps = {
   "apps.toolMode.allow": msg({ id: "apps.toolMode.allow", message: "Allow" }),
   "apps.toolMode.ask": msg({ id: "apps.toolMode.ask", message: "Ask first" }),
   "apps.toolMode.block": msg({ id: "apps.toolMode.block", message: "Block" }),
-  "apps.toolRule.allow": msg({ id: "apps.toolRule.allow", message: "{tool} · {classification} · runs without asking" }),
   "apps.toolRule.ask": msg({ id: "apps.toolRule.ask", message: "{tool} · {classification} · asks before acting" }),
   "apps.toolRule.block": msg({ id: "apps.toolRule.block", message: "{tool} · {classification} · never runs" }),
   "apps.toolRule.pending": msg({ id: "apps.toolRule.pending", message: "{tool} · {classification} · pending review" }),

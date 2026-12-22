@@ -198,11 +198,6 @@ msgid "apps.toolRule.pending"
 msgstr "{tool} · {classification} · Freigabe ausstehend"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.toolRule.allow"
-msgstr "{tool} · {classification} · läuft ohne Rückfrage"
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.permissionTool"
 msgstr "{tool} möchte:"
@@ -601,6 +596,16 @@ msgstr "Bereits gelöscht"
 #: src/i18n/messages/apps.ts
 msgid "apps.email.allowSelf"
 msgstr "Auch die eigene Adresse jedes Postfachs erlauben"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.standingRuleExact"
+msgstr "Immer erlauben: {tool} für {resource}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/approvals.ts
+msgid "approvals.standingRuleExactTool"
+msgstr "Immer erlauben: {tool} für jede Ressource"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/notifications.ts

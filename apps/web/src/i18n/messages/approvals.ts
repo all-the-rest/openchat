@@ -37,6 +37,14 @@ export const approvals = {
     message: "Expires {left}",
   }),
   "approvals.requestExpired": msg({ id: "approvals.requestExpired", message: "Expired" }),
+  "approvals.standingRuleExact": msg({
+    id: "approvals.standingRuleExact",
+    message: "Always allow: {tool} on {resource}",
+  }),
+  "approvals.standingRuleExactTool": msg({
+    id: "approvals.standingRuleExactTool",
+    message: "Always allow: {tool} on any resource",
+  }),
   "approvals.standingRuleNote": msg({
     id: "approvals.standingRuleNote",
     message:

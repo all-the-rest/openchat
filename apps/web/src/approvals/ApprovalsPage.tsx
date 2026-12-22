@@ -6,39 +6,13 @@ import type {
 import { useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { api } from "../api/client"
-import { ApiError } from "../api/transport"
 import { useI18n, useT } from "../i18n/provider"
-import { standingRuleCaveat } from "../chat/standingRule"
+import { StandingRuleText } from "../chat/StandingRuleText"
+import { standingRuleMessage } from "../chat/standingRule"
 import { RequestAge } from "./RequestAge"
+import { SessionLink } from "./SessionLink"
+import { detailText, retrySeconds } from "./rowText"
 import { usePendingApprovals } from "./usePendingApprovals"
-
-/** Bounded plain-text rendering of a handoff detail (host-sanitized already). */
-function detailText(detail: unknown): string {
-  const text =
-    typeof detail === "string" ? detail : detail === null ? "" : JSON.stringify(detail)
-  return text.length > 500 ? `${text.slice(0, 500)}…` : text
-}
-
-/** Seconds to show for a 429 decision failure, with the neutral fallback. */
-function retrySeconds(error: unknown): number | undefined {
-  return error instanceof ApiError && error.status === 429
-    ? (error.retryAfter ?? 60)
-    : undefined
-}
-
-function SessionLink({ request }: { request: PendingPermissionRequest | PendingHandoff }) {
-  const t = useT()
-  const title = request.sessionTitle || t("session.untitled")
-  return (
-    <Link
-      to={`/c/${request.sessionID}`}
-      aria-label={t("approvals.openChatFor", { title })}
-      className="block min-w-0 truncate font-medium text-secondary underline-offset-2 hover:underline"
-    >
-      {title}
-    </Link>
-  )
-}
 
 interface SettledInfo {
   ok: boolean
@@ -69,7 +43,8 @@ function RequestRow({
   const [busy, setBusy] = useState(false)
   const [retryAfter, setRetryAfter] = useState<number | undefined>(undefined)
   const [failed, setFailed] = useState(false)
-  const caveat = standingRuleCaveat(request)
+  const ruleID = `approval-standing-${request.sessionID}-${request.id}`
+  const hasStandingRule = standingRuleMessage(request) !== null
   const context = { tool: request.tool, session: request.sessionTitle || t("session.untitled") }
 
   const decide = async (
@@ -113,42 +88,52 @@ function RequestRow({
       ) : null}
       <p className="mt-1 text-xs text-muted"><SessionLink request={request} /></p>
       <RequestAge request={request} locale={locale} t={t} />
-      {caveat !== null ? (
-        <p className="mt-1 text-xs text-muted" data-testid="approval-standing-caveat">
-          {t(caveat === "code" ? "approvals.standingRuleCode" : "approvals.standingRuleResource")}
-        </p>
-      ) : null}
-      <div className="mt-2 flex flex-wrap gap-2">
-        <button
-          type="button"
-          data-testid="approval-allow-once"
-          aria-label={t("approvals.allowOnceFor", context)}
-          disabled={busy}
-          onClick={(event) => void decide("once", event.currentTarget)}
-          className="btn btn-primary btn-xs pointer-coarse:min-h-11"
+      <div className="mt-2 flex flex-wrap items-start gap-2">
+        <div data-testid="approval-once-choice">
+          <button
+            type="button"
+            data-testid="approval-allow-once"
+            aria-label={t("approvals.allowOnceFor", context)}
+            disabled={busy}
+            onClick={(event) => void decide("once", event.currentTarget)}
+            className="btn btn-primary btn-xs pointer-coarse:min-h-11"
+          >
+            {t("chat.permissionAllowOnce")}
+          </button>
+        </div>
+        <div
+          data-testid="approval-always-choice"
+          className="flex flex-col items-start gap-1"
         >
-          {t("chat.permissionAllowOnce")}
-        </button>
-        <button
-          type="button"
-          data-testid="approval-allow-always"
-          aria-label={t("approvals.allowAlwaysFor", context)}
-          disabled={busy}
-          onClick={(event) => void decide("always", event.currentTarget)}
-          className="btn btn-xs pointer-coarse:min-h-11"
-        >
-          {t("chat.permissionAllowAlways")}
-        </button>
-        <button
-          type="button"
-          data-testid="approval-deny"
-          aria-label={t("approvals.denyFor", context)}
-          disabled={busy}
-          onClick={(event) => void decide("deny", event.currentTarget)}
-          className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
-        >
-          {t("chat.permissionDeny")}
-        </button>
+          <button
+            type="button"
+            data-testid="approval-allow-always"
+            aria-label={t("approvals.allowAlwaysFor", context)}
+            aria-describedby={hasStandingRule ? ruleID : undefined}
+            disabled={busy}
+            onClick={(event) => void decide("always", event.currentTarget)}
+            className="btn btn-xs pointer-coarse:min-h-11"
+          >
+            {t("chat.permissionAllowAlways")}
+          </button>
+          <StandingRuleText
+            id={ruleID}
+            request={request}
+            testId="approval-standing-rule"
+          />
+        </div>
+        <div data-testid="approval-deny-choice">
+          <button
+            type="button"
+            data-testid="approval-deny"
+            aria-label={t("approvals.denyFor", context)}
+            disabled={busy}
+            onClick={(event) => void decide("deny", event.currentTarget)}
+            className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
+          >
+            {t("chat.permissionDeny")}
+          </button>
+        </div>
       </div>
       {failed ? (
         <p role="alert" className="mt-2 text-xs text-error">
