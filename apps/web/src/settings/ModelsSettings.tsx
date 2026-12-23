@@ -1,11 +1,6 @@
-import type { ModelInfo } from "@openchat/contracts"
-import { useCallback, useEffect, useRef, useState } from "react"
-import { api } from "../api/client"
-import { useCompletionOrNull } from "../chat/completion"
 import { useI18n, useT } from "../i18n/provider"
-import { useHeadingFocus, useSettleFocus } from "./useSettleFocus"
-
-type LoadStatus = "loading" | "ready" | "error"
+import { useHeadingFocus } from "./useSettleFocus"
+import { useModelsSettings } from "./useModelsSettings"
 
 const HEADING = "text-xl font-semibold"
 
@@ -14,14 +9,6 @@ const STATUS_KEY = {
   alpha: "settings.modelStatusAlpha",
   beta: "settings.modelStatusBeta",
 } as const
-
-function findByTestIdAndModel(testid: string, modelID: string): HTMLElement | null {
-  const buttons = document.querySelectorAll<HTMLElement>(`[data-testid="${testid}"]`)
-  for (const button of buttons) {
-    if (button.dataset.modelId === modelID) return button
-  }
-  return null
-}
 
 /**
  * Models sub-view (#78): the host-reported catalogue grouped by provider.
@@ -39,100 +26,21 @@ function findByTestIdAndModel(testid: string, modelID: string): HTMLElement | nu
 export function ModelsSettings() {
   const t = useT()
   const { locale } = useI18n()
-  const completion = useCompletionOrNull()
   const headingRef = useHeadingFocus()
-  const [status, setStatus] = useState<LoadStatus>("loading")
-  const [models, setModels] = useState<ModelInfo[]>([])
-  const [hostDefault, setHostDefault] = useState<ModelInfo | null | "error" | undefined>(undefined)
-  const [announcement, setAnnouncement] = useState("")
-  const statusMirror = useRef(status)
-  statusMirror.current = status
-  const modelMirror = useRef<string | null>(completion?.model ?? null)
-  modelMirror.current = completion?.model ?? null
-  const { statusProps, park, settle } = useSettleFocus([status, completion?.model])
-
-  const load = useCallback(() => {
-    setStatus("loading")
-    return api.models().then(
-      (value) => {
-        setModels(value)
-        setStatus("ready")
-      },
-      () => setStatus("error"),
-    )
-  }, [])
-
-  useEffect(() => {
-    void load()
-  }, [load])
-
-  useEffect(() => {
-    let active = true
-    void api.hostDefaultModel().then(
-      (value) => {
-        if (active) setHostDefault(value.model)
-      },
-      () => {
-        if (active) setHostDefault("error")
-      },
-    )
-    return () => {
-      active = false
-    }
-  }, [])
-
-  const retry = () => {
-    park()
-    settle(
-      () => document.querySelector<HTMLElement>('[data-testid="models-retry"]') ?? headingRef.current,
-      () => statusMirror.current !== "loading",
-    )
-    void load()
-  }
-
-  const setDefault = (model: ModelInfo) => {
-    if (!completion) return
-    park()
-    try {
-      completion.setModel(model.id)
-      setAnnouncement(t("settings.modelsDefaultSet", { model: model.name }))
-      settle(
-        () => null,
-        () => modelMirror.current === model.id,
-      )
-    } catch {
-      settle(() => findByTestIdAndModel("model-set-default", model.id))
-    }
-  }
-
-  const clearDefault = () => {
-    if (!completion) return
-    park()
-    try {
-      completion.setModel(null)
-      setAnnouncement(t("settings.modelsDefaultCleared"))
-      settle(
-        () => null,
-        () => modelMirror.current === null,
-      )
-    } catch {
-      settle(() => document.querySelector<HTMLElement>('[data-testid="model-clear-default"]'))
-    }
-  }
-
-  const providers: { providerID: string; providerName: string; entries: ModelInfo[] }[] = []
-  for (const model of models) {
-    const group = providers.find((entry) => entry.providerID === model.providerID)
-    if (group) group.entries.push(model)
-    else providers.push({ providerID: model.providerID, providerName: model.providerName, entries: [model] })
-  }
-
-  const currentModel = completion?.model
-    ? models.find((entry) => entry.id === completion.model)
-    : undefined
-  const currentModelContext = currentModel
-    ? `${currentModel.providerName} ${currentModel.name} (${currentModel.id})`
-    : (completion?.model ?? "")
+  const {
+    status,
+    models,
+    hostDefault,
+    announcement,
+    providers,
+    currentModelContext,
+    browserDefault,
+    statusProps,
+    hasCompletion,
+    retry,
+    setDefault,
+    clearDefault,
+  } = useModelsSettings()
 
   const number = (value: number) => value.toLocaleString(locale)
 
@@ -168,7 +76,7 @@ export function ModelsSettings() {
           <button
             type="button"
             data-testid="models-retry"
-            onClick={retry}
+            onClick={() => retry(() => headingRef.current)}
             className="btn btn-sm mt-2 min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
           >
             {t("approvals.retry")}
@@ -183,7 +91,7 @@ export function ModelsSettings() {
               <h3 className="text-sm font-semibold text-secondary">{group.providerName}</h3>
               <ul className="mt-2 flex flex-col gap-2">
                 {group.entries.map((model) => {
-                  const isBrowserDefault = completion?.model === model.id
+                  const isBrowserDefault = browserDefault === model.id
                   const statusKey = STATUS_KEY[model.status as keyof typeof STATUS_KEY]
                   return (
                     <li
@@ -230,7 +138,7 @@ export function ModelsSettings() {
                             data-testid="model-set-default"
                             data-model-id={model.id}
                             aria-label={`${t("settings.modelsUseDefault")}: ${model.providerName} ${model.name} (${model.id})`}
-                            disabled={!completion}
+                            disabled={!hasCompletion}
                             onClick={() => setDefault(model)}
                             className="btn btn-ghost btn-sm min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
                           >
@@ -245,7 +153,7 @@ export function ModelsSettings() {
             </section>
           ))}
 
-          {completion?.model ? (
+          {browserDefault ? (
             <p className="text-sm">
               <button
                 type="button"

@@ -65,7 +65,12 @@ arbitrary `data-*` attributes, so the React preview's
 the `preview-*` rows carry that information instead. `openchat-connectors`
 renders the `/apps` status and server rows that React loads, reporting retry
 and `/apps` navigation back, on `/rune/settings/connectors`
-(`apps/web/e2e/rune-connectors.spec.ts`). All routes are development-only;
+(`apps/web/e2e/rune-connectors.spec.ts`). `openchat-notifications` renders the
+push switches and messages that React loads through `usePushSettings`, on
+`/rune/settings/notifications` (`apps/web/e2e/rune-notifications.spec.ts`), and
+`openchat-models` renders the host catalogue with the host default and the
+browser-local completion choice, on `/rune/settings/models`
+(`apps/web/e2e/rune-models.spec.ts`). All routes are development-only;
 `/settings` stays React-owned until the parity suite covers every sub-view.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
