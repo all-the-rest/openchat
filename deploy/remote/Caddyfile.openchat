@@ -44,7 +44,7 @@ chat.__OPENCHAT_DOMAIN__ {
 		# also sets it, and both are enforced (identical, so no directive is
 		# narrowed). No inline script exists in index.html; the artifact
 		# preview is the one framed origin.
-		Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-src 'self' https://artifacts.__OPENCHAT_DOMAIN__; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+		Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; frame-src 'self' https://artifacts.__OPENCHAT_DOMAIN__; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
 	}
 	# Everything on this origin lives inside ONE `route`: Caddy's directive
 	# order is `invoke, handle, handle_path, route`, so a top-level `route`
