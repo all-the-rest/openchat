@@ -2,6 +2,7 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom"
 import { lazy } from "react"
 import { ArtifactsAlias, ImagesPage, LibraryPage } from "./artifacts/LibraryRoutes"
 import { LazyRoute } from "./components/LazyRoute"
+import { runeDevRoutes } from "./rune/devRoutes"
 import {
   AgentsSettings,
   AppearanceSettings,
@@ -52,22 +53,6 @@ const ApprovalsPage = lazy(() =>
   import("./approvals/ApprovalsPage").then((m) => ({ default: m.ApprovalsPage })),
 )
 const MemoryPage = lazy(() => import("./pages/MemoryPage").then((m) => ({ default: m.MemoryPage })))
-// Rune migration proof route (#165); removed once real surfaces are flipped.
-const RunePreviewPage = lazy(() =>
-  import("./pages/RunePreviewPage").then((m) => ({ default: m.RunePreviewPage })),
-)
-const RuneSettingsPage = lazy(() =>
-  import("./pages/RuneSettingsPage").then((m) => ({ default: m.RuneSettingsPage })),
-)
-const RuneAppearancePage = lazy(() =>
-  import("./pages/RuneAppearancePage").then((m) => ({ default: m.RuneAppearancePage })),
-)
-const RuneConnectorsPage = lazy(() =>
-  import("./pages/RuneConnectorsPage").then((m) => ({ default: m.RuneConnectorsPage })),
-)
-const RuneNotificationsPage = lazy(() =>
-  import("./pages/RuneNotificationsPage").then((m) => ({ default: m.RuneNotificationsPage })),
-)
 const TasksPage = lazy(() => import("./tasks/TasksPage").then((m) => ({ default: m.TasksPage })))
 const WorktreesPage = lazy(() =>
   import("./worktrees/WorktreesPage").then((m) => ({ default: m.WorktreesPage })),
@@ -199,53 +184,8 @@ function AppRoutes() {
             </LazyRoute>
           }
         />
-        {/* Proof route for the Rune migration (#165), development only: the
-            wasm bundle is a local build artifact until the deploy pipeline
-            builds it. */}
-        {import.meta.env.DEV && (
-          <>
-            <Route
-              path="/rune"
-              element={
-                <LazyRoute>
-                  <RunePreviewPage />
-                </LazyRoute>
-              }
-            />
-            <Route
-              path="/rune/settings"
-              element={
-                <LazyRoute>
-                  <RuneSettingsPage />
-                </LazyRoute>
-              }
-            />
-            <Route
-              path="/rune/settings/appearance"
-              element={
-                <LazyRoute>
-                  <RuneAppearancePage />
-                </LazyRoute>
-              }
-            />
-            <Route
-              path="/rune/settings/connectors"
-              element={
-                <LazyRoute>
-                  <RuneConnectorsPage />
-                </LazyRoute>
-              }
-            />
-            <Route
-              path="/rune/settings/notifications"
-              element={
-                <LazyRoute>
-                  <RuneNotificationsPage />
-                </LazyRoute>
-              }
-            />
-          </>
-        )}
+        {/* Development-only Rune proof routes (#165); see rune/devRoutes. */}
+        {import.meta.env.DEV && runeDevRoutes}
         <Route
           path="/c/:sessionId"
           element={

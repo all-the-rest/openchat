@@ -7,6 +7,8 @@ fn main() {
         openchat_rune::connectors::run_connectors();
     } else if std::env::args().any(|arg| arg == "--notifications") {
         openchat_rune::notifications::run_notifications();
+    } else if std::env::args().any(|arg| arg == "--models") {
+        openchat_rune::models::run_models();
     } else {
         openchat_rune::run_app();
     }
