@@ -1,78 +1,15 @@
-import { DELETE_ALL_DATA_CONFIRM, type DeleteAllDataArea } from "@openchat/contracts"
-import { useState } from "react"
-import { api } from "../api/client"
-import type { MessageKey } from "../i18n"
 import { useT } from "../i18n/provider"
-
-type Phase = "idle" | "pending" | "success" | "partial" | "error"
-
-/**
- * Stable area codes from the response, rendered through i18n only. Slice A of
- * #89 adds the BFF `pets` area; its localized label lands with the pets UI in
- * slice B, so an unlabelled area uses the existing fallback message.
- */
-const AREA_LABELS: Partial<Record<DeleteAllDataArea, MessageKey>> = {
-  sessions: "settings.dataDeleteArea.sessions",
-  schedules: "settings.dataDeleteArea.schedules",
-  companions: "settings.dataDeleteArea.companions",
-  chatFiles: "settings.dataDeleteArea.chatFiles",
-  artifacts: "settings.dataDeleteArea.artifacts",
-  memory: "settings.dataDeleteArea.memory",
-  push: "settings.dataDeleteArea.push",
-}
+import { useDataDeletion } from "./useDataDeletion"
 
 /**
- * Destructive section of `/settings/data` (#109). The exact confirmation token
- * is a contract constant rendered through a message variable, never a literal
- * UI string. A refused, failed or partial deletion never claims success: the
- * status region reports it and the instance stays usable for a retry.
+ * Destructive section of `/settings/data` (#109). The state and the BFF call
+ * live in `useDataDeletion`; this view only renders them. The exact
+ * confirmation token is a contract constant rendered through a message
+ * variable, never a literal UI string.
  */
 export function DataDeletionSection() {
   const t = useT()
-  const [value, setValue] = useState("")
-  const [phase, setPhase] = useState<Phase>("idle")
-  const [failed, setFailed] = useState<DeleteAllDataArea[]>([])
-  const [skipped, setSkipped] = useState<DeleteAllDataArea[]>([])
-  const pending = phase === "pending"
-
-  const run = async () => {
-    if (pending || value !== DELETE_ALL_DATA_CONFIRM) return
-    setPhase("pending")
-    setFailed([])
-    setSkipped([])
-    try {
-      const response = await api.deleteAllData()
-      setSkipped(response.skipped ?? [])
-      if (response.ok && !response.partial) {
-        setPhase("success")
-      } else {
-        setFailed(response.failed)
-        setPhase("partial")
-      }
-    } catch {
-      setPhase("error")
-    }
-  }
-
-  const areaNames = failed
-    .map((area) => t(AREA_LABELS[area] ?? "settings.dataDeleteUnknownArea"))
-    .join(", ")
-  const skippedNames = skipped
-    .map((area) => t(AREA_LABELS[area] ?? "settings.dataDeleteUnknownArea"))
-    .join(", ")
-
-  const message =
-    phase === "pending"
-      ? t("settings.dataDeletePending")
-      : phase === "success"
-        ? t("settings.dataDeleteSuccess")
-        : phase === "partial"
-          ? failed.length > 0
-            ? t("settings.dataDeletePartial", { areas: areaNames })
-            : t("settings.dataDeleteSkipped", { areas: skippedNames })
-          : phase === "error"
-            ? t("settings.dataDeleteFailed")
-            : ""
+  const { token, value, setValue, phase, pending, message, run } = useDataDeletion()
 
   return (
     <section
@@ -102,7 +39,7 @@ export function DataDeletionSection() {
 
       <div className="mt-4 flex flex-col gap-2">
         <label htmlFor="data-delete-confirm" className="text-sm">
-          {t("settings.dataDeleteLabel", { token: DELETE_ALL_DATA_CONFIRM })}
+          {t("settings.dataDeleteLabel", { token })}
         </label>
         <input
           id="data-delete-confirm"
@@ -117,7 +54,7 @@ export function DataDeletionSection() {
         <button
           type="button"
           data-testid="data-delete-button"
-          disabled={value !== DELETE_ALL_DATA_CONFIRM || pending}
+          disabled={value !== token || pending}
           aria-busy={pending}
           onClick={() => void run()}
           className="btn btn-error btn-sm w-fit min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"

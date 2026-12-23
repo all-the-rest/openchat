@@ -5,7 +5,8 @@ import { guardExternalRequests, login } from "./helpers"
  * Parity proof for the Rune Data sub-view (#165): the island renders the
  * export state React loaded and reports intents back. The export round-trip
  * clicks a session's export button and waits for the Markdown download.
- * `/settings/data` stays React-owned (its delete-all section is not mirrored).
+ * `/settings/data` stays React-owned (the delete-all section is mirrored, but
+ * its BFF call and the invite-style credential handling stay in React).
  */
 test.describe("Rune data settings", () => {
   test.beforeEach(async ({ page, request }) => {
@@ -38,6 +39,15 @@ test.describe("Rune data settings", () => {
       await expect(page.getByTestId("data-export-all")).toBeVisible()
       await expect(page.getByTestId("data-session-row").first()).toBeVisible()
       await expect(page.getByTestId("data-note")).toBeVisible()
+      // The delete-all section is mirrored too; the token field starts empty,
+      // so the destructive button is unavailable until the exact token is typed.
+      await expect(page.getByTestId("data-delete-section")).toBeVisible()
+      await expect(page.getByTestId("data-delete-confirm")).toBeVisible()
+      await expect(page.getByTestId("data-delete-memory-link")).toBeVisible()
+      await expect(page.getByTestId("data-delete-button")).toHaveAttribute(
+        "aria-disabled",
+        "true",
+      )
 
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
