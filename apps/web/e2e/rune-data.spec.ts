@@ -29,7 +29,7 @@ test.describe("Rune data settings", () => {
       await page.setViewportSize({ width, height: 844 })
       await page.goto("/")
       await login(page)
-      await page.goto("/rune/settings/data")
+      await page.goto("/settings/data")
 
       const surface = page.getByTestId("rune-surface")
       await expect(surface).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
@@ -60,7 +60,7 @@ test.describe("Rune data settings", () => {
   test("exporting a session downloads its Markdown transcript", async ({ page }) => {
     await page.goto("/")
     await login(page)
-    await page.goto("/rune/settings/data")
+    await page.goto("/settings/data")
     await expect(page.getByTestId("rune-surface")).toHaveAttribute(
       "data-rune-status",
       "ready",

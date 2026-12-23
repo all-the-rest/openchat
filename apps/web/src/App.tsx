@@ -6,7 +6,6 @@ import { runeDevRoutes } from "./rune/devRoutes"
 import {
   AgentsSettings,
   AccountsSettings,
-  DataSettings,
   PetsSettings,
   SettingsIndex,
   SettingsLayout,
@@ -62,6 +61,9 @@ const RuneConnectorsPage = lazy(() =>
 )
 const RuneModelsPage = lazy(() =>
   import("./pages/RuneModelsPage").then((m) => ({ default: m.RuneModelsPage })),
+)
+const RuneDataPage = lazy(() =>
+  import("./pages/RuneDataPage").then((m) => ({ default: m.RuneDataPage })),
 )
 const TasksPage = lazy(() => import("./tasks/TasksPage").then((m) => ({ default: m.TasksPage })))
 const WorktreesPage = lazy(() =>
@@ -240,7 +242,14 @@ function AppRoutes() {
               </LazyRoute>
             }
           />
-          <Route path="data" element={<LazyRoute><DataSettings /></LazyRoute>} />
+          <Route
+            path="data"
+            element={
+              <LazyRoute>
+                <RuneDataPage />
+              </LazyRoute>
+            }
+          />
           <Route
             path="connectors"
             element={
