@@ -76,7 +76,10 @@ export state and chat rows, on `/rune/settings/data`
 `openchat-pets` renders the preset and owner-pet radio list with the
 load/error/empty states, on `/rune/settings/pets`
 (`apps/web/e2e/rune-pets.spec.ts`); upload, creation, the row menu and the
-edit dialog stay React-owned.
+edit dialog stay React-owned. `openchat-agents` renders the agent catalogue
+with the browser-local default and the approvals link, on
+`/rune/settings/agents` (`apps/web/e2e/rune-agents.spec.ts`); the
+personalization editors stay React-owned.
 All routes are development-only;
 `/settings` stays React-owned until the parity suite covers every sub-view.
 

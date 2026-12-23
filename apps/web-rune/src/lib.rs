@@ -7,6 +7,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod agents;
 pub mod appearance;
 pub mod connectors;
 pub mod data;
@@ -191,6 +192,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         pets::PetsState::from_host,
         pets::apply_props,
         pets::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-agents",
+        agents::parse_props,
+        agents::AgentsState::from_host,
+        agents::apply_props,
+        agents::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
