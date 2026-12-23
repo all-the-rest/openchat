@@ -74,7 +74,11 @@ browser-local completion choice, on `/rune/settings/models`
 export state and chat rows, on `/rune/settings/data`
 (`apps/web/e2e/rune-data.spec.ts`); its delete-all section is mirrored too
 (the token field is island-local, the BFF call stays in React).
-`openchat-pets` renders the preset and owner-pet radio list with the
+`openchat-pet-creation` renders the "create with the assistant" panel
+(start, the pending session with the name field, import and dismiss, and
+their errors) on `/rune/settings/pet-creation`
+(`apps/web/e2e/rune-pet-creation.spec.ts`); the round-trips and the
+storage stay in React (`usePetCreation`). `openchat-pets` renders the preset and owner-pet radio list with the
 load/error/empty states and the row action menu (edit/download intents and
 the confirmed delete), on `/rune/settings/pets`
 (`apps/web/e2e/rune-pets.spec.ts`); upload, creation and the edit dialog

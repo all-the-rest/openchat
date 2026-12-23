@@ -19,6 +19,7 @@ pub mod rules;
 pub mod i18n;
 pub mod models;
 pub mod notifications;
+pub mod pet_creation;
 pub mod pets;
 pub mod settings;
 pub mod theme;
@@ -189,6 +190,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         data::DataState::from_host,
         data::apply_props,
         data::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-pet-creation",
+        pet_creation::parse_props,
+        pet_creation::PetCreationState::from_host,
+        pet_creation::apply_props,
+        pet_creation::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island(
