@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 
 pub mod accounts;
+pub mod attachment_chips;
 pub mod chat_hero;
 pub mod context_meter;
 pub mod agents;
@@ -273,6 +274,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         chat_hero::ChatHeroState::from_host,
         chat_hero::apply_props,
         chat_hero::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-attachment-chips",
+        attachment_chips::parse_props,
+        attachment_chips::AttachmentChipsState::from_host,
+        attachment_chips::apply_props,
+        attachment_chips::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island(

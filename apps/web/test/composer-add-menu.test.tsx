@@ -11,6 +11,18 @@ vi.mock("../src/api/client", async (importOriginal) => {
   return { ...actual, api: { ...actual.api, uploadChatFile: mocks.uploadChatFile } }
 })
 
+/** What the attachment strip island was last given (the rest is Rust-tested). */
+const rune = vi.hoisted(() => ({
+  seen: [] as Array<{ island: string; props: Record<string, unknown> }>,
+}))
+
+vi.mock("../src/rune/RuneSurface", () => ({
+  RuneSurface: ({ island, props }: { island: string; props: Record<string, unknown> }) => {
+    rune.seen.push({ island, props })
+    return <div data-testid="rune-surface" data-rune-island={island} />
+  },
+}))
+
 const SESSION = "ses_addmenu"
 
 /** Media-query stub in the mobile-flow.test.tsx convention. */
@@ -55,6 +67,7 @@ async function openMenu(user: ReturnType<typeof userEvent.setup>) {
 
 beforeEach(() => {
   mocks.uploadChatFile.mockReset()
+  rune.seen.length = 0
   mocks.uploadChatFile.mockResolvedValue({
     name: "report.pdf",
     displayName: "report.pdf",
@@ -143,9 +156,12 @@ describe("composer add menu (desktop panel)", () => {
         target: { files: [new File(["%PDF-1.7\n"], "report.pdf", { type: "application/pdf" })] },
       })
 
-      await waitFor(() =>
-        expect(screen.getByTestId("attachment-chip")).toHaveAttribute("data-status", "ready"),
-      )
+      await waitFor(() => {
+        const props = rune.seen.at(-1)?.props as
+          | { items?: Array<{ status: string }> }
+          | undefined
+        expect(props?.items?.[0]?.status).toBe("ready")
+      })
       expect(mocks.uploadChatFile).toHaveBeenCalledWith(SESSION, "report.pdf", expect.any(File))
       expect(document.activeElement).toBe(trigger)
     } finally {

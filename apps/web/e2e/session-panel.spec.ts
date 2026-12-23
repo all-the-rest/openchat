@@ -1,6 +1,12 @@
 import { expect, test, type Page } from "@playwright/test"
-import { guardExternalRequests, login, startChat } from "./helpers"
+import { guardExternalRequests, login, readyAttachmentChip, runeInit, startChat } from "./helpers"
 import { E2E_PDF_BYTES, E2E_PDF_NAME } from "./upload-fixture"
+
+// The composer's attachment strip is a Rune island (#165): CPU rasterizer on
+// a headless CI.
+test.beforeEach(async ({ page }) => {
+  await runeInit(page)
+})
 
 /** Uploads one PDF so the chat owns a file (and the toggle exists). */
 async function uploadPdf(page: Page): Promise<void> {
@@ -9,7 +15,7 @@ async function uploadPdf(page: Page): Promise<void> {
     mimeType: "application/pdf",
     buffer: E2E_PDF_BYTES,
   })
-  await expect(page.getByTestId("attachment-chip")).toHaveAttribute("data-status", "ready")
+  await readyAttachmentChip(page, E2E_PDF_NAME)
 }
 
 async function send(page: Page, text: string): Promise<void> {
