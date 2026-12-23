@@ -88,7 +88,10 @@ one-time invite card and its clipboard copy stay React-owned.
 chips instead of React's `<select>`, the shared draft, the counter, the
 save/cancel state and the retry), on `/rune/settings/instructions`
 (`apps/web/e2e/rune-instructions.spec.ts`); the save round-trip and the
-focus lifecycle stay React-owned.
+focus lifecycle stay React-owned. `openchat-memory` renders the
+shared-memory switch with its load, unsupported, failed and saved states,
+on `/rune/settings/memory` (`apps/web/e2e/rune-memory.spec.ts`); the BFF
+round-trip stays React-owned.
 All routes are development-only;
 `/settings` stays React-owned until the parity suite covers every sub-view.
 

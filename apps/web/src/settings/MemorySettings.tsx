@@ -1,15 +1,7 @@
-import type { MemorySettings as MemorySettingsValue } from "@openchat/contracts"
-import { useEffect, useId, useState } from "react"
+import { useId } from "react"
 import { Link } from "react-router-dom"
-import { api } from "../api/client"
-import { ApiError } from "../api/transport"
 import { useT } from "../i18n/provider"
-
-type LoadStatus = "loading" | "ready" | "unsupported" | "error"
-
-function isUnsupported(error: unknown): boolean {
-  return error instanceof ApiError && (error.status === 501 || error.code === "unsupported")
-}
+import { useMemorySettings } from "./useMemorySettings"
 
 /**
  * Shared-memory master switch (#74) in Personalization. It is a real BFF
@@ -18,54 +10,13 @@ function isUnsupported(error: unknown): boolean {
  * notes stay available and the owner archive keeps showing every row. The
  * copy states the honesty rule: toggling never rewrites facts already saved,
  * and own notes are removed by deleting the agent or all data, not by this
- * switch.
+ * switch. The state and the BFF round-trip live in `useMemorySettings`.
  */
 export function MemorySettings() {
   const t = useT()
   const fieldID = useId()
-  const [status, setStatus] = useState<LoadStatus>("loading")
-  const [value, setValue] = useState<MemorySettingsValue>({ sharedMemory: true })
-  const [busy, setBusy] = useState(false)
-  const [saveFailed, setSaveFailed] = useState(false)
-  const [announcement, setAnnouncement] = useState("")
-  const [reloadTick, setReloadTick] = useState(0)
-
-  useEffect(() => {
-    let active = true
-    setStatus("loading")
-    setSaveFailed(false)
-    void api.memorySettings().then(
-      (settings) => {
-        if (!active) return
-        setValue(settings)
-        setStatus("ready")
-      },
-      (error: unknown) => {
-        if (!active) return
-        setStatus(isUnsupported(error) ? "unsupported" : "error")
-      },
-    )
-    return () => {
-      active = false
-    }
-  }, [reloadTick])
-
-  const toggleShared = async (next: boolean) => {
-    if (busy || status !== "ready") return
-    setBusy(true)
-    setSaveFailed(false)
-    setAnnouncement("")
-    try {
-      // The server answers with the stored value; a rejected save leaves the
-      // switch at its previous position instead of pretending it moved.
-      setValue(await api.setMemorySettings({ sharedMemory: next }))
-      setAnnouncement(t("settings.memorySaved"))
-    } catch {
-      setSaveFailed(true)
-    } finally {
-      setBusy(false)
-    }
-  }
+  const { status, value, busy, saveFailed, announcement, retry, toggleShared } =
+    useMemorySettings()
 
   return (
     <div data-testid="memory-settings" className="mt-6">
@@ -94,7 +45,7 @@ export function MemorySettings() {
           <button
             type="button"
             data-testid="memory-settings-retry"
-            onClick={() => setReloadTick((tick) => tick + 1)}
+            onClick={retry}
             className="btn btn-sm mt-2 min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
           >
             {t("approvals.retry")}

@@ -13,6 +13,8 @@ fn main() {
         openchat_rune::data::run_data();
     } else if std::env::args().any(|arg| arg == "--instructions") {
         openchat_rune::instructions::run_instructions();
+    } else if std::env::args().any(|arg| arg == "--memory") {
+        openchat_rune::memory::run_memory();
     } else if std::env::args().any(|arg| arg == "--pets") {
         openchat_rune::pets::run_pets();
     } else if std::env::args().any(|arg| arg == "--agents") {

@@ -13,6 +13,7 @@ pub mod appearance;
 pub mod connectors;
 pub mod data;
 pub mod instructions;
+pub mod memory;
 pub mod i18n;
 pub mod models;
 pub mod notifications;
@@ -202,6 +203,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         instructions::InstructionsState::from_host,
         instructions::apply_props,
         instructions::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-memory",
+        memory::parse_props,
+        memory::MemoryState::from_host,
+        memory::apply_props,
+        memory::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island(
