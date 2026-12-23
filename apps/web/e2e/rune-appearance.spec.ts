@@ -28,7 +28,7 @@ test.describe("Rune appearance settings", () => {
       await page.setViewportSize({ width, height: 844 })
       await page.goto("/")
       await login(page)
-      await page.goto("/rune/settings/appearance")
+      await page.goto("/settings/appearance")
 
       const surface = page.getByTestId("rune-surface")
       await expect(surface).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
@@ -71,7 +71,7 @@ test.describe("Rune appearance settings", () => {
     const external = guardExternalRequests(page)
     await page.goto("/")
     await login(page)
-    await page.goto("/rune/settings/appearance")
+    await page.goto("/settings/appearance")
     await expect(page.getByTestId("rune-surface")).toHaveAttribute(
       "data-rune-status",
       "ready",
