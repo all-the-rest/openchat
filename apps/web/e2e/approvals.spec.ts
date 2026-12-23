@@ -4,6 +4,15 @@ import { guardExternalRequests, login, startChat } from "./helpers"
 const BFF = "http://localhost:8787"
 
 test.describe.serial("approvals queue, personalization and pause (#73)", () => {
+  test.beforeEach(async ({ page }) => {
+    // /settings/agents hosts a Rune island since #165 and CI has no GPU: ask
+    // for the CPU rasterizer instead of letting it search for adapters.
+    await page.addInitScript(() => {
+      const host = globalThis as { RUNE_CPU_FIRST?: string }
+      host.RUNE_CPU_FIRST = "only"
+    })
+  })
+
   test("a seeded request appears in the queue and denying it clears the row", async ({ page }) => {
     const external = guardExternalRequests(page)
     await page.goto("/")

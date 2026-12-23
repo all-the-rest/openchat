@@ -221,7 +221,7 @@ describe("landing suggestions", () => {
     // Nothing was created or sent: the create call behind LandingPage's
     // send path was never invoked and we are still on the landing route.
     expect(state.create).not.toHaveBeenCalled()
-    expect(screen.getByRole("heading", { level: 1 })).toBeInTheDocument()
+    expect(screen.getByTestId("rune-surface")).toHaveAttribute("data-rune-island", "openchat-chat-hero")
   })
 
   it("Enter on a suggestion fills the draft natively and keeps it editable", async () => {
