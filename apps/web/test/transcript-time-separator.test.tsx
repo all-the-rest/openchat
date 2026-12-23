@@ -1,5 +1,5 @@
 import type { Message, MessageStatus, Role } from "@openchat/contracts"
-import { render, screen } from "@testing-library/react"
+import { render } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { Transcript } from "../src/chat/Transcript"
 import {
@@ -21,6 +21,11 @@ vi.mock("../src/rune/RuneSurface", () => ({
     return <div data-testid="rune-surface" data-rune-island={island} />
   },
 }))
+
+/** The separator seats only: every message also mounts its action row. */
+function separators() {
+  return seen.filter((entry) => entry.island === "openchat-time-separator")
+}
 
 const BASE = Date.UTC(2026, 11, 22, 9, 0, 0)
 
@@ -139,11 +144,10 @@ describe("transcript time separators", () => {
     // The separator is a Rune island (#165): jsdom has no wasm, so assert the
     // island seat. Its named group and the formatted time are covered by the
     // Rust tests; the grouping above by `timeSeparatorIndexes`.
-    expect(seen).toHaveLength(1)
-    expect(seen[0]?.island).toBe("openchat-time-separator")
+    expect(separators()).toHaveLength(1)
     // The component formats with Date.now() as "now"; the pure formatter is
     // asserted separately above, so compare against it rather than Intl again.
-    expect(seen[0]?.props.when).toBe(formatTimeSeparator(BASE + 12 * 60_000, "en"))
+    expect(separators()[0]?.props.when).toBe(formatTimeSeparator(BASE + 12 * 60_000, "en"))
   })
 
   it("renders no separator for a short exchange or a streaming answer", () => {
@@ -151,8 +155,8 @@ describe("transcript time separators", () => {
       message("m1", BASE),
       message("m2", BASE + 2 * 60_000, "assistant"),
     ])
-    expect(seen).toHaveLength(0)
-    expect(screen.queryByTestId("rune-surface")).toBeNull()
+    expect(separators()).toHaveLength(0)
+    expect(document.querySelector('[data-rune-island="openchat-time-separator"]')).toBeNull()
 
     rerender(
       <ThemeProvider initialTheme="dark">
@@ -169,7 +173,7 @@ describe("transcript time separators", () => {
         </I18nProvider>
       </ThemeProvider>,
     )
-    expect(seen).toHaveLength(0)
+    expect(separators()).toHaveLength(0)
   })
 
   it("formats the separator through the German locale", () => {
@@ -180,7 +184,7 @@ describe("transcript time separators", () => {
     // The host formats through the active locale before handing the string to
     // the island; the German catalogue name is covered by the Rune i18n tests.
     const at = BASE + 12 * 60_000
-    expect(seen).toHaveLength(1)
-    expect(seen[0]?.props.when).toBe(formatTimeSeparator(at, "de"))
+    expect(separators()).toHaveLength(1)
+    expect(separators()[0]?.props.when).toBe(formatTimeSeparator(at, "de"))
   })
 })

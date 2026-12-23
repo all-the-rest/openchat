@@ -1,11 +1,30 @@
 import { messageText, type Message } from "@openchat/contracts"
 import { memo, useEffect, useId, useRef, useState } from "react"
 import { api } from "../api/client"
-import { CopyIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
 import { copyText } from "../lib/clipboard"
 import { MessagePart } from "../render/MessagePart"
+import { RuneSurface } from "../rune/RuneSurface"
 import { isImageFileName, parseAttachmentReferences } from "./attachment-ref"
+
+/** One intent the `openchat-message-actions` island can emit. */
+type ActionID = "copy" | "continue" | "retry" | "edit" | "branch"
+
+/** The island's intent, or null for anything else it may bubble. */
+function actionID(detail: unknown): ActionID | null {
+  if (typeof detail !== "object" || detail === null) return null
+  const { action } = detail as { action?: unknown }
+  switch (action) {
+    case "copy":
+    case "continue":
+    case "retry":
+    case "edit":
+    case "branch":
+      return action
+    default:
+      return null
+  }
+}
 
 function MessageActions({
   message,
@@ -42,56 +61,53 @@ function MessageActions({
     timer.current = window.setTimeout(() => setCopied(false), 2000)
   }
 
+  // The row is the Rune island `openchat-message-actions` (#165, #261). The
+  // host keeps the clipboard, the handlers, the branch count and the catalogue:
+  // the island renders the actions and emits one intent per press. Its status
+  // node is the `aria-live` announcement, so the copied state stays here and
+  // only the localized text goes in.
+  const actions: Array<{ id: ActionID; label: string }> = [
+    { id: "copy", label: t("chat.copyMessage") },
+  ]
+  if (onContinue) actions.push({ id: "continue", label: t("chat.continue") })
+  if (onRetry) actions.push({ id: "retry", label: t("chat.retryLast") })
+  if (onEdit) actions.push({ id: "edit", label: t("chat.editMessage") })
+  if (onBranch) actions.push({ id: "branch", label: t("chat.branchMessage") })
+
+  const onAction = (detail: unknown) => {
+    switch (actionID(detail)) {
+      case "copy":
+        void copy()
+        break
+      case "continue":
+        onContinue?.()
+        break
+      case "retry":
+        onRetry?.()
+        break
+      case "edit":
+        onEdit?.(message)
+        break
+      case "branch":
+        onBranch?.(message)
+        break
+    }
+  }
+
   return (
-    <div className={`flex items-center gap-1 ${align === "end" ? "justify-end" : ""}`.trim()}>
-      <button
-        type="button"
-        onClick={() => void copy()}
-        aria-label={t("chat.copyMessage")}
-        title={t("chat.copyMessage")}
-        className="btn btn-ghost btn-xs btn-square text-muted"
-      >
-        <CopyIcon className="size-3.5" />
-      </button>
-      {onContinue ? (
-        <button type="button" onClick={onContinue} className="btn btn-ghost btn-xs">
-          {t("chat.continue")}
-        </button>
-      ) : null}
-      {onRetry ? (
-        <button type="button" onClick={onRetry} className="btn btn-ghost btn-xs">
-          {t("chat.retryLast")}
-        </button>
-      ) : null}
-      {onEdit ? (
-        <button
-          type="button"
-          data-testid="message-edit"
-          onClick={() => onEdit(message)}
-          className="btn btn-ghost btn-xs"
-        >
-          {t("chat.editMessage")}
-        </button>
-      ) : null}
-      {onBranch ? (
-        <button
-          type="button"
-          data-testid="message-branch"
-          onClick={() => onBranch(message)}
-          className="btn btn-ghost btn-xs"
-        >
-          {t("chat.branchMessage")}
-        </button>
-      ) : null}
-      {branchCount ? (
-        <span data-testid="message-branch-count" className="text-xs text-muted">
-          {t("chat.branchCount", { count: branchCount })}
-        </span>
-      ) : null}
-      <span role="status" aria-live="polite" className="sr-only">
-        {copied ? t("chat.copied") : ""}
-      </span>
-    </div>
+    <RuneSurface
+      island="openchat-message-actions"
+      props={{
+        align: align === "end" ? "end" : "start",
+        actions,
+        branchCountText: branchCount ? t("chat.branchCount", { count: branchCount }) : null,
+        copiedText: copied ? t("chat.copied") : "",
+      }}
+      onChange={onAction}
+      // One btn-xs row (24px), full article width so the island can align
+      // itself to either edge.
+      className="h-6 w-full"
+    />
   )
 }
 

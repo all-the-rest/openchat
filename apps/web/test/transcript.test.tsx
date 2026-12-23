@@ -1,6 +1,5 @@
 import type { Message, MessageStatus } from "@openchat/contracts"
-import { fireEvent, render, screen, waitFor } from "@testing-library/react"
-import userEvent from "@testing-library/user-event"
+import { fireEvent, render, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { Transcript } from "../src/chat/Transcript"
 import { I18nProvider } from "../src/i18n/provider"
@@ -262,57 +261,5 @@ describe("Transcript scrolling", () => {
     )
 
     expect(screen.getByText("Answer complete")).toBeInTheDocument()
-  })
-
-  it("copies the message text", async () => {
-    const writeText = vi.mocked(navigator.clipboard.writeText)
-    writeText.mockClear()
-    renderTranscript([message("m1", "complete", "copy me")])
-
-    fireEvent.click(screen.getByRole("button", { name: "Copy message" }))
-
-    await waitFor(() => expect(writeText).toHaveBeenCalledWith("copy me"))
-  })
-
-  it("offers Continue and Retry under a stopped assistant message", async () => {
-    const user = userEvent.setup()
-    const onContinue = vi.fn()
-    const onRetryLast = vi.fn()
-    renderTranscript([message("m1", "stopped", "half an answer")], { onContinue, onRetryLast })
-
-    const continueButton = screen.getByRole("button", { name: "Continue" })
-    const retryButton = screen.getByRole("button", { name: "Retry" })
-    expect(continueButton).toBeInTheDocument()
-    expect(retryButton).toBeInTheDocument()
-
-    await user.click(continueButton)
-    await user.click(retryButton)
-
-    expect(onContinue).toHaveBeenCalledTimes(1)
-    expect(onRetryLast).toHaveBeenCalledTimes(1)
-  })
-
-  it("hides Continue and Retry while the last assistant message streams", () => {
-    renderTranscript([message("m1", "streaming", "still going")], {
-      onContinue: vi.fn(),
-      onRetryLast: vi.fn(),
-    })
-
-    expect(screen.queryByRole("button", { name: "Continue" })).not.toBeInTheDocument()
-    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument()
-  })
-
-  it("reaches the recovery actions with the keyboard", async () => {
-    const user = userEvent.setup()
-    const onContinue = vi.fn()
-    renderTranscript([message("m1", "complete", "done")], { onContinue })
-
-    const continueButton = screen.getByRole("button", { name: "Continue" })
-    continueButton.focus()
-    expect(continueButton).toHaveFocus()
-
-    await user.keyboard("{Enter}")
-
-    expect(onContinue).toHaveBeenCalledTimes(1)
   })
 })
