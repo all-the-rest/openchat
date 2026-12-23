@@ -1,6 +1,6 @@
 import type { Message, MessageStatus, Role } from "@openchat/contracts"
 import { render, screen } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { Transcript } from "../src/chat/Transcript"
 import {
   TIME_SEPARATOR_THRESHOLD_MS,
@@ -9,6 +9,18 @@ import {
 } from "../src/chat/TimeSeparator"
 import { I18nProvider } from "../src/i18n/provider"
 import { ThemeProvider } from "../src/theme/provider"
+
+const seen = vi.hoisted(() => [] as Array<{ island: string; props: Record<string, unknown> }>)
+
+// jsdom has no wasm: stand in for the island host and record what it is given,
+// so a missing separator or a locale regression is caught here. The Rune side
+// reads these props in `apps/web-rune/src/time_separator.rs`.
+vi.mock("../src/rune/RuneSurface", () => ({
+  RuneSurface: ({ island, props }: { island: string; props: Record<string, unknown> }) => {
+    seen.push({ island, props })
+    return <div data-testid="rune-surface" data-rune-island={island} />
+  },
+}))
 
 const BASE = Date.UTC(2026, 11, 22, 9, 0, 0)
 
@@ -29,6 +41,7 @@ function message(
 }
 
 function renderTranscript(messages: Message[], locale: "en" | "de" = "en") {
+  seen.length = 0
   return render(
     <ThemeProvider initialTheme="dark">
       <I18nProvider initialLocale={locale}>
@@ -123,14 +136,14 @@ describe("transcript time separators", () => {
       message("m4", BASE + 12 * 60_000 + 1_000, "assistant"),
     ])
 
-    const separators = screen.getAllByTestId("transcript-time-separator")
-    expect(separators).toHaveLength(1)
-    expect(separators[0]).toHaveAttribute("role", "separator")
-    expect(separators[0]).toHaveAccessibleName("Messages after a time gap")
-    expect(separators[0]?.querySelector("time")).toHaveAttribute(
-      "dateTime",
-      new Date(BASE + 12 * 60_000).toISOString(),
-    )
+    // The separator is a Rune island (#165): jsdom has no wasm, so assert the
+    // island seat. Its named group and the formatted time are covered by the
+    // Rust tests; the grouping above by `timeSeparatorIndexes`.
+    expect(seen).toHaveLength(1)
+    expect(seen[0]?.island).toBe("openchat-time-separator")
+    // The component formats with Date.now() as "now"; the pure formatter is
+    // asserted separately above, so compare against it rather than Intl again.
+    expect(seen[0]?.props.when).toBe(formatTimeSeparator(BASE + 12 * 60_000, "en"))
   })
 
   it("renders no separator for a short exchange or a streaming answer", () => {
@@ -138,7 +151,8 @@ describe("transcript time separators", () => {
       message("m1", BASE),
       message("m2", BASE + 2 * 60_000, "assistant"),
     ])
-    expect(screen.queryByTestId("transcript-time-separator")).toBeNull()
+    expect(seen).toHaveLength(0)
+    expect(screen.queryByTestId("rune-surface")).toBeNull()
 
     rerender(
       <ThemeProvider initialTheme="dark">
@@ -155,16 +169,18 @@ describe("transcript time separators", () => {
         </I18nProvider>
       </ThemeProvider>,
     )
-    expect(screen.queryByTestId("transcript-time-separator")).toBeNull()
+    expect(seen).toHaveLength(0)
   })
 
-  it("uses the German catalogue for the separator's accessible name", () => {
+  it("formats the separator through the German locale", () => {
     renderTranscript(
       [message("m1", BASE), message("m2", BASE + 12 * 60_000)],
       "de",
     )
-    expect(screen.getByTestId("transcript-time-separator")).toHaveAccessibleName(
-      "Nachrichten nach einer zeitlichen Pause",
-    )
+    // The host formats through the active locale before handing the string to
+    // the island; the German catalogue name is covered by the Rune i18n tests.
+    const at = BASE + 12 * 60_000
+    expect(seen).toHaveLength(1)
+    expect(seen[0]?.props.when).toBe(formatTimeSeparator(at, "de"))
   })
 })
