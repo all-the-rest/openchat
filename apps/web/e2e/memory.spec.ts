@@ -125,7 +125,10 @@ test("memory archive: cards, superseded filter, chain jump and prune preview", a
     "also erases memory",
   )
   await page.getByTestId("memory-data-settings-link").click()
-  await expect(page.getByTestId("data-delete-section")).toBeVisible()
+  // The data sub-view is a Rune island now (#165): the host proves the
+  // navigation, the delete-all mirror itself is covered by rune-data.spec.
+  await expect(page).toHaveURL(/\/settings\/data$/)
+  await expect(page.getByTestId("rune-data")).toBeVisible()
 
   expect(external).toEqual([])
 })

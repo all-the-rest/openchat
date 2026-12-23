@@ -11,7 +11,7 @@ const SUBVIEWS = [
   { path: "/settings/models", testid: "rune-models" },
   { path: "/settings/agents", testid: "settings-agents" },
   { path: "/settings/appearance", testid: "rune-appearance" },
-  { path: "/settings/data", testid: "settings-data" },
+  { path: "/settings/data", testid: "rune-data" },
   { path: "/settings/connectors", testid: "rune-connectors" },
   // Flipped to Rune (#165): the sub-view is an island inside the layout.
   { path: "/settings/notifications", testid: "rune-notifications" },
