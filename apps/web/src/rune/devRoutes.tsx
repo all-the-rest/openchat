@@ -17,9 +17,6 @@ const RuneSettingsPage = lazy(() =>
 const RunePetCreationPage = lazy(() =>
   import("../pages/RunePetCreationPage").then((m) => ({ default: m.RunePetCreationPage })),
 )
-const RunePetsPage = lazy(() =>
-  import("../pages/RunePetsPage").then((m) => ({ default: m.RunePetsPage })),
-)
 const RuneAccountsPage = lazy(() =>
   import("../pages/RuneAccountsPage").then((m) => ({ default: m.RuneAccountsPage })),
 )
@@ -39,7 +36,6 @@ const RuneRuleFormPage = lazy(() =>
 const pages: Record<string, React.LazyExoticComponent<() => ReactElement>> = {
   "/rune": RunePreviewPage,
   "/rune/settings": RuneSettingsPage,
-  "/rune/settings/pets": RunePetsPage,
   "/rune/settings/pet-creation": RunePetCreationPage,
   "/rune/settings/instructions": RuneInstructionsPage,
   "/rune/settings/memory": RuneMemoryPage,

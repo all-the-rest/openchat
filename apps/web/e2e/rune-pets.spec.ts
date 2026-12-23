@@ -29,7 +29,7 @@ test.describe("Rune pets settings", () => {
       await page.setViewportSize({ width, height: 844 })
       await page.goto("/")
       await login(page)
-      await page.goto("/rune/settings/pets")
+      await page.goto("/settings/pets")
 
       const surface = page.getByTestId("rune-surface")
       await expect(surface).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
@@ -55,7 +55,7 @@ test.describe("Rune pets settings", () => {
     // The row actions only exist for an owner pet, and the fake backend is
     // shared by parallel workers: seed one through the real BFF.
     await seedPet(page.request, uniquePetName("Rune menu"))
-    await page.goto("/rune/settings/pets")
+    await page.goto("/settings/pets")
     await expect(page.getByTestId("rune-surface")).toHaveAttribute(
       "data-rune-status",
       "ready",
