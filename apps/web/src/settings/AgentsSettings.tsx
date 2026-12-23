@@ -1,24 +1,11 @@
-import type { AgentInfo } from "@openchat/contracts"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useEffect } from "react"
 import { Link, useLocation } from "react-router-dom"
-import { api } from "../api/client"
-import { useCompletionOrNull } from "../chat/completion"
 import { useT } from "../i18n/provider"
 import { AgentInstructionsEditor } from "./AgentInstructionsEditor"
 import { MemorySettings } from "./MemorySettings"
 import { RulesEditor } from "./RulesEditor"
-import { useHeadingFocus, useSettleFocus } from "./useSettleFocus"
-
-type LoadStatus = "loading" | "ready" | "error"
-
-function findButton(testid: string, agentID?: string): HTMLElement | null {
-  const buttons = document.querySelectorAll<HTMLElement>(`[data-testid="${testid}"]`)
-  if (agentID === undefined) return buttons[0] ?? null
-  for (const button of buttons) {
-    if (button.dataset.agentId === agentID) return button
-  }
-  return null
-}
+import { useHeadingFocus } from "./useSettleFocus"
+import { useAgentsSettings } from "./useAgentsSettings"
 
 /**
  * Agents sub-view (#78): the host-reported agent catalogue (id, name and
@@ -38,33 +25,21 @@ function findButton(testid: string, agentID?: string): HTMLElement | null {
 export function AgentsSettings() {
   const t = useT()
   const location = useLocation()
-  const completion = useCompletionOrNull()
   // Hash arrival owns focus (rules heading below), so the view h2 must not
   // also grab it while the viewport scrolls to the rules section.
   const headingRef = useHeadingFocus(location.hash === "")
-  const [status, setStatus] = useState<LoadStatus>("loading")
-  const [agents, setAgents] = useState<AgentInfo[]>([])
-  const [announcement, setAnnouncement] = useState("")
-  const statusMirror = useRef(status)
-  statusMirror.current = status
-  const agentMirror = useRef<string | null>(completion?.agent ?? null)
-  agentMirror.current = completion?.agent ?? null
-  const { statusProps, park, settle } = useSettleFocus([status, completion?.agent])
-
-  const load = useCallback(() => {
-    setStatus("loading")
-    return api.agents().then(
-      (value) => {
-        setAgents(value)
-        setStatus("ready")
-      },
-      () => setStatus("error"),
-    )
-  }, [])
-
-  useEffect(() => {
-    void load()
-  }, [load])
+  const {
+    status,
+    agents,
+    announcement,
+    statusProps,
+    browserDefault,
+    hasCompletion,
+    currentAgentName,
+    retry,
+    setDefault,
+    clearDefault,
+  } = useAgentsSettings()
 
   // Deep link (#73, relocated by #78): `/settings/agents#custom-rules` — and
   // `/settings#custom-rules`, which the layout redirects here — lands on the
@@ -77,49 +52,6 @@ export function AgentsSettings() {
     target?.scrollIntoView?.({ block: "start" })
     target?.querySelector<HTMLElement>("h4")?.focus({ preventScroll: true })
   }, [location.hash])
-
-  const retry = () => {
-    park()
-    settle(
-      () => findButton("agents-retry") ?? headingRef.current,
-      () => statusMirror.current !== "loading",
-    )
-    void load()
-  }
-
-  const setDefault = (agent: AgentInfo) => {
-    if (!completion) return
-    park()
-    try {
-      completion.setAgent(agent.id)
-      setAnnouncement(t("settings.agentsDefaultSet", { agent: agent.name }))
-      settle(
-        () => null,
-        () => agentMirror.current === agent.id,
-      )
-    } catch {
-      settle(() => findButton("agent-set-default", agent.id))
-    }
-  }
-
-  const clearDefault = () => {
-    if (!completion?.agent) return
-    park()
-    try {
-      completion.setAgent(null)
-      setAnnouncement(t("settings.agentsDefaultCleared"))
-      settle(
-        () => null,
-        () => agentMirror.current === null,
-      )
-    } catch {
-      settle(() => findButton("agent-clear-default"))
-    }
-  }
-
-  const currentAgentName = completion?.agent
-    ? (agents.find((agent) => agent.id === completion.agent)?.name ?? completion.agent)
-    : null
 
   return (
     <div className="flex flex-col gap-6" data-testid="settings-agents">
@@ -153,7 +85,7 @@ export function AgentsSettings() {
           <button
             type="button"
             data-testid="agents-retry"
-            onClick={retry}
+            onClick={() => retry(() => headingRef.current)}
             className="btn btn-sm mt-2 min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
           >
             {t("approvals.retry")}
@@ -164,7 +96,7 @@ export function AgentsSettings() {
       ) : (
         <ul className="flex flex-col gap-2">
           {agents.map((agent) => {
-            const isBrowserDefault = completion?.agent === agent.id
+            const isBrowserDefault = browserDefault === agent.id
             return (
               <li
                 key={agent.id}
@@ -189,7 +121,7 @@ export function AgentsSettings() {
                       data-testid="agent-set-default"
                       data-agent-id={agent.id}
                       aria-label={`${t("settings.agentsUseDefault")} ${agent.name}`}
-                      disabled={!completion}
+                      disabled={!hasCompletion}
                       onClick={() => setDefault(agent)}
                       className="btn btn-ghost btn-sm min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
                     >
@@ -203,7 +135,7 @@ export function AgentsSettings() {
         </ul>
       )}
 
-      {completion?.agent ? (
+      {browserDefault ? (
         <p className="text-sm">
           <button
             type="button"
