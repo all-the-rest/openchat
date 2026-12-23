@@ -25,6 +25,7 @@ pub mod pet_creation;
 pub mod pets;
 pub mod settings;
 pub mod theme;
+pub mod time_separator;
 
 use rune::rune_json::{self, Value};
 use rune::tok::type_;
@@ -280,6 +281,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         context_meter::ContextMeterState::from_host,
         context_meter::apply_props,
         context_meter::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-time-separator",
+        time_separator::parse_props,
+        time_separator::TimeSeparatorState::from_host,
+        time_separator::apply_props,
+        time_separator::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
