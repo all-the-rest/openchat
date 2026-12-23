@@ -168,6 +168,20 @@ mod tests {
             let tree = rt.accessibility_json();
             let heading = by_key(&tree, key).expect("the heading is in the tree");
             assert_eq!(heading.get("level").and_then(Value::as_u64), Some(if key.ends_with("h1") { 1 } else { 2 }));
+            // Centred in the seat, not flushed to its top-left corner: before
+            // the canvas fix the hero started at (0, 0) and painted black.
+            let bounds = heading
+                .get("bounds")
+                .and_then(Value::as_array)
+                .expect("the heading has bounds");
+            let number = |value: &Value| match value {
+                Value::Float(f) => *f,
+                Value::Int(i) => *i as f64,
+                Value::Uint(u) => *u as f64,
+                _ => f64::NAN,
+            };
+            assert!(number(&bounds[0]) > 0.0, "the heading is centred horizontally");
+            assert!(number(&bounds[1]) > 0.0, "the heading is centred vertically");
             assert!(by_key(&tree, "chat-hero-description").is_some());
         }
     }
