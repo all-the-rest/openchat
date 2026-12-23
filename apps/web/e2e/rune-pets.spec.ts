@@ -1,11 +1,12 @@
 import { expect, test } from "@playwright/test"
 import { guardExternalRequests, login } from "./helpers"
+import { seedPet, uniquePetName } from "./pets-fixture"
 
 /**
  * Parity proof for the Rune Pets sub-view (#165): the island renders the pet
- * choice that React loaded through `usePets` and exposes the radio state.
- * Upload, creation, the row menu and the edit dialog stay React-owned, so
- * `/settings/pets` stays the React view.
+ * choice that React loaded through `usePets`, exposes the radio state and
+ * round-trips a row menu intent (the sheet download). Upload, creation and the
+ * edit dialog stay React-owned, so `/settings/pets` stays the React view.
  */
 test.describe("Rune pets settings", () => {
   test.beforeEach(async ({ page, request }) => {
@@ -46,4 +47,28 @@ test.describe("Rune pets settings", () => {
       expect(external).toEqual([])
     })
   }
+
+  test("the row menu round-trips the download intent", async ({ page }) => {
+    const external = guardExternalRequests(page)
+    await page.goto("/")
+    await login(page)
+    // The row actions only exist for an owner pet, and the fake backend is
+    // shared by parallel workers: seed one through the real BFF.
+    await seedPet(page.request, uniquePetName("Rune menu"))
+    await page.goto("/rune/settings/pets")
+    await expect(page.getByTestId("rune-surface")).toHaveAttribute(
+      "data-rune-status",
+      "ready",
+      { timeout: 60_000 },
+    )
+
+    await page.getByTestId("pet-actions").first().click()
+    await expect(page.getByTestId("pet-menu")).toBeVisible()
+    const download = page.waitForEvent("download")
+    await page.getByTestId("pet-menu-download").first().click()
+    expect((await download).suggestedFilename()).toMatch(/\.png$/)
+    // The menu closes after an action.
+    await expect(page.getByTestId("pet-menu")).toHaveCount(0)
+    expect(external).toEqual([])
+  })
 })

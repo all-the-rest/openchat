@@ -75,9 +75,10 @@ export state and chat rows, on `/rune/settings/data`
 (`apps/web/e2e/rune-data.spec.ts`); its delete-all section is mirrored too
 (the token field is island-local, the BFF call stays in React).
 `openchat-pets` renders the preset and owner-pet radio list with the
-load/error/empty states, on `/rune/settings/pets`
-(`apps/web/e2e/rune-pets.spec.ts`); upload, creation, the row menu and the
-edit dialog stay React-owned. `openchat-agents` renders the agent catalogue
+load/error/empty states and the row action menu (edit/download intents and
+the confirmed delete), on `/rune/settings/pets`
+(`apps/web/e2e/rune-pets.spec.ts`); upload, creation and the edit dialog
+stay React-owned. `openchat-agents` renders the agent catalogue
 with the browser-local default and the approvals link, on
 `/rune/settings/agents` (`apps/web/e2e/rune-agents.spec.ts`); the
 personalization editors stay React-owned. `openchat-accounts` renders the
