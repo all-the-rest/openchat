@@ -5,7 +5,6 @@ import { LazyRoute } from "./components/LazyRoute"
 import { runeDevRoutes } from "./rune/devRoutes"
 import {
   AgentsSettings,
-  AppearanceSettings,
   AccountsSettings,
   ConnectorsSettings,
   DataSettings,
@@ -56,6 +55,9 @@ const MemoryPage = lazy(() => import("./pages/MemoryPage").then((m) => ({ defaul
 // route served by a Rune island inside the production layout.
 const RuneNotificationsPage = lazy(() =>
   import("./pages/RuneNotificationsPage").then((m) => ({ default: m.RuneNotificationsPage })),
+)
+const RuneAppearancePage = lazy(() =>
+  import("./pages/RuneAppearancePage").then((m) => ({ default: m.RuneAppearancePage })),
 )
 const TasksPage = lazy(() => import("./tasks/TasksPage").then((m) => ({ default: m.TasksPage })))
 const WorktreesPage = lazy(() =>
@@ -219,7 +221,14 @@ function AppRoutes() {
           <Route index element={<LazyRoute><SettingsIndex /></LazyRoute>} />
           <Route path="models" element={<LazyRoute><ModelsSettings /></LazyRoute>} />
           <Route path="agents" element={<LazyRoute><AgentsSettings /></LazyRoute>} />
-          <Route path="appearance" element={<LazyRoute><AppearanceSettings /></LazyRoute>} />
+          <Route
+            path="appearance"
+            element={
+              <LazyRoute>
+                <RuneAppearancePage />
+              </LazyRoute>
+            }
+          />
           <Route path="data" element={<LazyRoute><DataSettings /></LazyRoute>} />
           <Route path="connectors" element={<LazyRoute><ConnectorsSettings /></LazyRoute>} />
           <Route path="pets" element={<LazyRoute><PetsSettings /></LazyRoute>} />

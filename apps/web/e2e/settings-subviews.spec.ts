@@ -10,7 +10,7 @@ import { guardExternalRequests, login, storedKey, submitLogin } from "./helpers"
 const SUBVIEWS = [
   { path: "/settings/models", testid: "settings-models" },
   { path: "/settings/agents", testid: "settings-agents" },
-  { path: "/settings/appearance", testid: "settings-appearance" },
+  { path: "/settings/appearance", testid: "rune-appearance" },
   { path: "/settings/data", testid: "settings-data" },
   { path: "/settings/connectors", testid: "settings-connectors" },
   // Flipped to Rune (#165): the sub-view is an island inside the layout.
@@ -54,7 +54,10 @@ test("the reduced-motion toggle collapses computed transition durations", async 
   await page.goto("/")
   await login(page)
   await page.goto("/settings/appearance")
-  await expect(page.getByTestId("settings-appearance")).toBeVisible()
+  await expect(page.getByTestId("rune-appearance")).toBeVisible()
+  await expect(page.getByTestId("rune-surface")).toHaveAttribute("data-rune-status", "ready", {
+    timeout: 60_000,
+  })
 
   const probeDuration = () =>
     page.evaluate(() => {
@@ -70,16 +73,22 @@ test("the reduced-motion toggle collapses computed transition durations", async 
   await expect(page.locator("html")).toHaveAttribute("data-motion", "full")
   expect(parseFloat(await probeDuration())).toBeGreaterThanOrEqual(0.1)
 
-  await page.getByTestId("motion-setting-reduce").check()
+  // The motion controls live in the Rune Appearance island now (#165),
+  // whose switches the accessibility mirror cannot operate: seed the
+  // persisted setting and reload, exactly what a switch stores.
+  await page.evaluate(
+    (key) => window.localStorage.setItem(key, "reduce"),
+    storedKey("openchat.motion"),
+  )
+  await page.reload()
   await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced")
   expect(parseFloat(await probeDuration())).toBeLessThan(0.01)
-  await expect
-    .poll(() =>
-      page.evaluate((key) => window.localStorage.getItem(key), storedKey("openchat.motion")),
-    )
-    .toBe("reduce")
 
-  await page.getByTestId("motion-setting-no-preference").check()
+  await page.evaluate(
+    (key) => window.localStorage.setItem(key, "no-preference"),
+    storedKey("openchat.motion"),
+  )
+  await page.reload()
   await expect(page.locator("html")).toHaveAttribute("data-motion", "full")
   expect(parseFloat(await probeDuration())).toBeGreaterThanOrEqual(0.1)
 
@@ -139,7 +148,10 @@ test.describe("with OS reduced motion preferred", () => {
     await page.goto("/")
     await login(page)
     await page.goto("/settings/appearance")
-    await expect(page.getByTestId("settings-appearance")).toBeVisible()
+    await expect(page.getByTestId("rune-appearance")).toBeVisible()
+    await expect(page.getByTestId("rune-surface")).toHaveAttribute("data-rune-status", "ready", {
+      timeout: 60_000,
+    })
 
     const probeDuration = () =>
       page.evaluate(() => {
@@ -155,8 +167,13 @@ test.describe("with OS reduced motion preferred", () => {
     await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced")
     expect(parseFloat(await probeDuration())).toBeLessThan(0.01)
 
-    // Explicit Full must override the OS media query, not just set the flag.
-    await page.getByTestId("motion-setting-no-preference").check()
+    // Explicit Full must override the OS media query, not just set the
+    // flag. The island owns the switch (#165), so seed and reload.
+    await page.evaluate(
+      (key) => window.localStorage.setItem(key, "no-preference"),
+      storedKey("openchat.motion"),
+    )
+    await page.reload()
     await expect(page.locator("html")).toHaveAttribute("data-motion", "full")
     expect(parseFloat(await probeDuration())).toBeGreaterThanOrEqual(0.1)
 
