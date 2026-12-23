@@ -125,7 +125,8 @@ test.describe("Rune notifications settings", () => {
       await page.setViewportSize({ width, height: 844 })
       await page.goto("/")
       await login(page)
-      await page.goto("/rune/settings/notifications")
+      // Flipped to Rune (#165): the real settings route serves the island.
+      await page.goto("/settings/notifications")
 
       const surface = page.getByTestId("rune-surface")
       await expect(surface).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
@@ -149,4 +150,40 @@ test.describe("Rune notifications settings", () => {
       expect(external).toEqual([])
     })
   }
+
+  test("the island sits inside the production settings layout", async ({ page }) => {
+    const external = guardExternalRequests(page)
+    await page.goto("/")
+    await login(page)
+    await page.goto("/settings/notifications")
+    // The layout's navigation is still React: the island replaces only the
+    // sub-view content.
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
+    await expect(page.getByTestId("rune-notifications")).toBeVisible()
+    await expect(page.getByTestId("rune-surface")).toHaveAttribute("data-rune-status", "ready", {
+      timeout: 60_000,
+    })
+    expect(external).toEqual([])
+  })
+
+  test("the app locale reaches the island", async ({ page }) => {
+    const external = guardExternalRequests(page)
+    await page.goto("/")
+    await login(page)
+    // No language control is rendered anywhere: the palette owns the switch.
+    await expect(page.getByTestId("palette-open")).toBeVisible()
+    await page.keyboard.press("Control+k")
+    await expect(page.getByTestId("palette-input")).toBeFocused()
+    await page.getByTestId("palette-input").fill("language")
+    await page.getByRole("option", { name: /language/i }).first().click()
+    await page.goto("/settings/notifications")
+    await expect(page.getByTestId("rune-surface")).toHaveAttribute("data-rune-status", "ready", {
+      timeout: 60_000,
+    })
+    // The German accessible name proves `set_locale` reached the island.
+    await expect(
+      page.getByRole("switch", { name: "Push-Benachrichtigungen" }),
+    ).toBeVisible()
+    expect(external).toEqual([])
+  })
 })

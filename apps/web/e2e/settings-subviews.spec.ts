@@ -13,7 +13,8 @@ const SUBVIEWS = [
   { path: "/settings/appearance", testid: "settings-appearance" },
   { path: "/settings/data", testid: "settings-data" },
   { path: "/settings/connectors", testid: "settings-connectors" },
-  { path: "/settings/notifications", testid: "notifications-settings" },
+  // Flipped to Rune (#165): the sub-view is an island inside the layout.
+  { path: "/settings/notifications", testid: "rune-notifications" },
 ] as const
 
 test("an unauthenticated deep link to /settings/models returns there after login", async ({

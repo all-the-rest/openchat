@@ -10,7 +10,6 @@ import {
   ConnectorsSettings,
   DataSettings,
   ModelsSettings,
-  NotificationsSettings,
   PetsSettings,
   SettingsIndex,
   SettingsLayout,
@@ -53,6 +52,11 @@ const ApprovalsPage = lazy(() =>
   import("./approvals/ApprovalsPage").then((m) => ({ default: m.ApprovalsPage })),
 )
 const MemoryPage = lazy(() => import("./pages/MemoryPage").then((m) => ({ default: m.MemoryPage })))
+// The /settings flip (#165): the notifications sub-view is the first real
+// route served by a Rune island inside the production layout.
+const RuneNotificationsPage = lazy(() =>
+  import("./pages/RuneNotificationsPage").then((m) => ({ default: m.RuneNotificationsPage })),
+)
 const TasksPage = lazy(() => import("./tasks/TasksPage").then((m) => ({ default: m.TasksPage })))
 const WorktreesPage = lazy(() =>
   import("./worktrees/WorktreesPage").then((m) => ({ default: m.WorktreesPage })),
@@ -219,7 +223,14 @@ function AppRoutes() {
           <Route path="data" element={<LazyRoute><DataSettings /></LazyRoute>} />
           <Route path="connectors" element={<LazyRoute><ConnectorsSettings /></LazyRoute>} />
           <Route path="pets" element={<LazyRoute><PetsSettings /></LazyRoute>} />
-          <Route path="notifications" element={<LazyRoute><NotificationsSettings /></LazyRoute>} />
+          <Route
+            path="notifications"
+            element={
+              <LazyRoute>
+                <RuneNotificationsPage />
+              </LazyRoute>
+            }
+          />
           <Route path="accounts" element={<LazyRoute><AccountsSettings /></LazyRoute>} />
           <Route path="*" element={<Navigate to="/settings" replace />} />
         </Route>
