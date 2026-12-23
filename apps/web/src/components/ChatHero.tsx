@@ -14,5 +14,5 @@ export interface ChatHeroProps {
  * treatment and the copy must not drift apart.
  */
 export function ChatHero({ level = "h1" }: ChatHeroProps) {
-  return <RuneSurface island="openchat-chat-hero" props={{ level }} className="w-full" />
+  return <RuneSurface island="openchat-chat-hero" props={{ level }} className="h-16 w-full" />
 }

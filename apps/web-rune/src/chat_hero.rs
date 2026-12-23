@@ -78,10 +78,15 @@ pub(crate) fn apply_props(state: &mut ChatHeroState, props: ChatHeroProps, tx: &
 pub fn view(state: &ChatHeroState, cx: &mut Cx<ChatHeroState>) -> El {
     let t = Tokens::resolve(cx.system_dark());
     let level = state.props.level.as_str();
+    // The island owns its whole canvas: an unpainted seat clears to black. The
+    // landing page and the empty chat are both `bg-app`, so the hero paints the
+    // same and centres its two lines in the seat.
     col()
         .w_full()
+        .h_full()
+        .center()
         .gap(8.0)
-        .items_center()
+        .fill(t.bg_app())
         .test_id("chat-hero")
         .child(
             text(i18n::text(i18n::key("landing.heading")))
@@ -122,7 +127,8 @@ mod tests {
     use super::*;
     use rune::{Env, Runtime};
 
-    const SIZE: (f32, f32) = (390.0, 240.0);
+    // The shipped seat (apps/web/src/components/ChatHero.tsx): one hero block.
+    const SIZE: (f32, f32) = (640.0, 64.0);
 
     fn by_key<'a>(node: &'a Value, key: &str) -> Option<&'a Value> {
         if node.get("key").and_then(Value::as_str) == Some(key) {
