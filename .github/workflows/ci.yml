@@ -33,9 +33,46 @@ jobs:
       - run: pnpm run deploy:test
       - run: pnpm run build
 
+  rune:
+    name: rune
+    needs: fast
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/web-rune
+      # Rust tests: the crate's own suite (islands, theme, i18n, settings).
+      - run: cargo test --manifest-path apps/web-rune/Cargo.toml
+      # Must match Rune's own lock (apps/web-rune/README.md).
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@0.2.129
+      # Rune's web build script lives in the Rune checkout at the pinned rev.
+      - name: Check out Rune at the pinned revision
+        run: |
+          rev=$(sed -n 's/.*rev = "\([0-9a-f]*\)".*/\1/p' apps/web-rune/Cargo.toml | head -1)
+          git init "$RUNNER_TEMP/rune"
+          git -C "$RUNNER_TEMP/rune" remote add origin https://github.com/anomalyco/rune
+          git -C "$RUNNER_TEMP/rune" fetch --depth 1 origin "$rev"
+          git -C "$RUNNER_TEMP/rune" checkout FETCH_HEAD
+      - name: Build the wasm bundle
+        # `--out` is relative to apps/web-rune (build-web.sh cds there first).
+        run: RUNE_DIR="$RUNNER_TEMP/rune" apps/web-rune/build-web.sh --dev --no-html --out ../web/public/rune
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rune-wasm-bundle
+          path: apps/web/public/rune
+          if-no-files-found: error
+          retention-days: 7
+
   e2e:
     name: e2e
-    needs: fast
+    needs: [fast, rune]
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -46,6 +83,11 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The Rune specs run against the bundle built by the `rune` job.
+      - uses: actions/download-artifact@v4
+        with:
+          name: rune-wasm-bundle
+          path: apps/web/public/rune
       - run: pnpm --filter @openchat/web exec playwright install --with-deps chromium
       # The Playwright config starts the fake BFF (8787) and Vite (5173).
       - run: pnpm run test:e2e
