@@ -160,6 +160,7 @@ fn switch(
     label: Key,
     checked: bool,
     disabled: bool,
+    busy: bool,
     on_press: impl Fn(&mut NotificationsState) + 'static,
 ) -> El {
     let mut control = el()
@@ -179,17 +180,26 @@ fn switch(
         } else {
             t.border_subtle()
         });
-    if !disabled {
+    if disabled {
+        // Announce the unavailable state to assistive technology; the press
+        // handler stays off either way.
+        control = control.disabled(true);
+    } else {
         control = control
             .focusable(true)
             .press_on_return()
             .on_press(move |s: &mut NotificationsState, _tx: &mut rune::Tx| on_press(s));
+    }
+    if busy {
+        control = control.busy(true);
     }
     control.child(
         el()
             .key("knob")
             .size(16.0, 16.0)
             .radius(8.0)
+            // Travel inside the 44x24 track with its 4 px padding.
+            .ml(if checked { 20.0 } else { 0.0 })
             .fill(t.bg_app()),
     )
 }
@@ -284,6 +294,7 @@ pub fn view(state: &NotificationsState, cx: &mut Cx<NotificationsState>) -> El {
                     i18n::key("notifications.master"),
                     p.on(),
                     p.controls_disabled(),
+                    p.busy(),
                     |s| s.toggle_master(),
                 ),
                 false,
@@ -300,6 +311,7 @@ pub fn view(state: &NotificationsState, cx: &mut Cx<NotificationsState>) -> El {
                     i18n::key("notifications.turns"),
                     p.turns,
                     p.controls_disabled() || !p.on(),
+                    p.busy(),
                     |s| s.toggle_category("turns"),
                 ),
                 true,
@@ -316,6 +328,7 @@ pub fn view(state: &NotificationsState, cx: &mut Cx<NotificationsState>) -> El {
                     i18n::key("notifications.automations"),
                     p.automations,
                     p.controls_disabled() || !p.on(),
+                    p.busy(),
                     |s| s.toggle_category("automations"),
                 ),
                 true,
@@ -332,6 +345,7 @@ pub fn view(state: &NotificationsState, cx: &mut Cx<NotificationsState>) -> El {
                     i18n::key("notifications.permissions"),
                     p.permissions,
                     p.controls_disabled() || !p.on(),
+                    p.busy(),
                     |s| s.toggle_category("permissions"),
                 ),
                 true,
@@ -496,6 +510,26 @@ mod tests {
         let tree = rt.accessibility_json();
         assert!(by_key(&tree, "notifications-unsupported").is_some());
         assert!(by_key(&tree, "notifications-master").is_none());
+    }
+
+    #[test]
+    fn disabled_switches_ignore_presses() {
+        let mut rt: Runtime<NotificationsState> = rune::App::new(rune::AppSpec::new(
+            "OpenChat",
+            SIZE,
+            || {
+                NotificationsState::from_props(NotificationsProps {
+                    mode: "denied".into(),
+                    ..NotificationsProps::default()
+                })
+            },
+            view,
+        ))
+        .headless_runtime(SIZE, Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.click("notifications-master");
+        rt.frame(DT);
+        assert_eq!(rt.state.last, None);
     }
 
     #[test]
