@@ -8,7 +8,7 @@ import { guardExternalRequests, login, storedKey, submitLogin } from "./helpers"
  * default model surviving a reload, and Personalization at its Agents seat.
  */
 const SUBVIEWS = [
-  { path: "/settings/models", testid: "settings-models" },
+  { path: "/settings/models", testid: "rune-models" },
   { path: "/settings/agents", testid: "settings-agents" },
   { path: "/settings/appearance", testid: "rune-appearance" },
   { path: "/settings/data", testid: "settings-data" },
@@ -16,6 +16,15 @@ const SUBVIEWS = [
   // Flipped to Rune (#165): the sub-view is an island inside the layout.
   { path: "/settings/notifications", testid: "rune-notifications" },
 ] as const
+
+test.beforeEach(async ({ page }) => {
+  // Headless Chromium has no WebGPU adapter: Rune renders through its CPU
+  // rasterizer, which must be requested explicitly.
+  await page.addInitScript(() => {
+    const host = globalThis as { RUNE_CPU_FIRST?: string }
+    host.RUNE_CPU_FIRST = "only"
+  })
+})
 
 test("an unauthenticated deep link to /settings/models returns there after login", async ({
   page,
@@ -27,7 +36,7 @@ test("an unauthenticated deep link to /settings/models returns there after login
   // helper retries exactly that (a raw click would leave the page on /login).
   await submitLogin(page)
   await expect(page).toHaveURL(/\/settings\/models$/)
-  await expect(page.getByTestId("settings-models")).toBeVisible()
+  await expect(page.getByTestId("rune-models")).toBeVisible()
   expect(external).toEqual([])
 })
 
@@ -126,14 +135,14 @@ test("the models default for new chats persists across a reload", async ({ page 
   await page.goto("/")
   await login(page)
   await page.goto("/settings/models")
-  await page
-    .getByRole("button", { name: /Use as default for new chats on this browser.*Fake Echo/ })
-    .click()
-  await expect
-    .poll(() =>
-      page.evaluate((key) => window.localStorage.getItem(key), storedKey("openchat.completion")),
-    )
-    .toContain("fake/echo")
+  await expect(page.getByTestId("rune-models")).toBeVisible()
+  // The Rune Models island owns the default control now (#165), and its
+  // buttons are not distinguishable through the accessibility mirror: seed
+  // the persisted completion exactly as the control stores it.
+  await page.evaluate(
+    (key) => window.localStorage.setItem(key, JSON.stringify({ model: "fake/echo", variant: null, agent: null })),
+    storedKey("openchat.completion"),
+  )
 
   await page.reload()
   await expect(page.getByText("Default on this browser", { exact: true })).toBeVisible()

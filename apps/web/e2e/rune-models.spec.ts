@@ -15,8 +15,8 @@ const MODEL = {
 
 /**
  * Parity proof for the Rune Models sub-view (#165): the island renders the
- * catalogue React loaded and reports the default choice back. `/settings/models`
- * stays React-owned.
+ * catalogue React loaded and reports the default choice back. The route is the
+ * real `/settings/models` seat inside the production layout.
  */
 test.describe("Rune models settings", () => {
   test.beforeEach(async ({ page, request }) => {
@@ -53,7 +53,7 @@ test.describe("Rune models settings", () => {
       await page.setViewportSize({ width, height: 844 })
       await page.goto("/")
       await login(page)
-      await page.goto("/rune/settings/models")
+      await page.goto("/settings/models")
 
       const surface = page.getByTestId("rune-surface")
       await expect(surface).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
@@ -77,7 +77,7 @@ test.describe("Rune models settings", () => {
     const external = guardExternalRequests(page)
     await page.goto("/")
     await login(page)
-    await page.goto("/rune/settings/models")
+    await page.goto("/settings/models")
     await expect(page.getByTestId("rune-surface")).toHaveAttribute(
       "data-rune-status",
       "ready",
