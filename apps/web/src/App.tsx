@@ -5,7 +5,6 @@ import { LazyRoute } from "./components/LazyRoute"
 import { runeDevRoutes } from "./rune/devRoutes"
 import {
   AccountsSettings,
-  PetsSettings,
   SettingsIndex,
   SettingsLayout,
 } from "./settings/SettingsRoutes"
@@ -66,6 +65,9 @@ const RuneDataPage = lazy(() =>
 )
 const RuneAgentsPage = lazy(() =>
   import("./pages/RuneAgentsPage").then((m) => ({ default: m.RuneAgentsPage })),
+)
+const RunePetsPage = lazy(() =>
+  import("./pages/RunePetsPage").then((m) => ({ default: m.RunePetsPage })),
 )
 const TasksPage = lazy(() => import("./tasks/TasksPage").then((m) => ({ default: m.TasksPage })))
 const WorktreesPage = lazy(() =>
@@ -267,7 +269,14 @@ function AppRoutes() {
               </LazyRoute>
             }
           />
-          <Route path="pets" element={<LazyRoute><PetsSettings /></LazyRoute>} />
+          <Route
+            path="pets"
+            element={
+              <LazyRoute>
+                <RunePetsPage />
+              </LazyRoute>
+            }
+          />
           <Route
             path="notifications"
             element={

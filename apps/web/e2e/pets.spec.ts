@@ -18,6 +18,17 @@ function petRow(page: Page, name: string): Locator {
   return page.locator('[data-testid="pet-row"]', { hasText: name })
 }
 
+test.beforeEach(async ({ page }) => {
+  // The pets list is a Rune island now (#165): its controls are only
+  // reachable through the accessibility mirror in automation mode, and the
+  // headless browser needs the CPU rasterizer.
+  await page.addInitScript(() => {
+    const host = globalThis as { RUNE_AUTOMATION?: boolean; RUNE_CPU_FIRST?: string }
+    host.RUNE_AUTOMATION = true
+    host.RUNE_CPU_FIRST = "only"
+  })
+})
+
 async function openPets(page: Page): Promise<void> {
   await page.goto("/")
   await login(page)
