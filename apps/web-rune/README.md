@@ -57,7 +57,15 @@ The islands are mounted by `apps/web/src/rune/RuneSurface.tsx`:
 React, on `/rune/settings` (`apps/web/e2e/rune-settings.spec.ts`), and
 `openchat-appearance`, the theme/language/motion choices whose changes React
 applies through its providers, on `/rune/settings/appearance`
-(`apps/web/e2e/rune-appearance.spec.ts`). All routes are development-only;
+(`apps/web/e2e/rune-appearance.spec.ts`). `openchat-connectors` renders the
+`/apps` status and server rows that React loads, reporting retry and `/apps`
+navigation back, on `/rune/settings/connectors`
+(`apps/web/e2e/rune-connectors.spec.ts`). The island receives the resolved
+theme and effective motion state, not just the stored settings, so its preview
+matches what the document renders. Rune elements expose no arbitrary `data-*`
+attributes, so the React preview's `data-theme`/`data-motion` hooks have no
+Rune equivalent; the token colors and the `preview-*` rows carry that
+information instead. All routes are development-only;
 `/settings` stays React-owned until the parity suite covers every sub-view.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the

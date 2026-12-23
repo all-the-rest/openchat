@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 
 pub mod appearance;
+pub mod connectors;
 pub mod i18n;
 pub mod settings;
 pub mod theme;
@@ -146,6 +147,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         appearance::AppearanceState::from_host,
         appearance::apply_props,
         appearance::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-connectors",
+        connectors::parse_props,
+        connectors::ConnectorsState::from_host,
+        connectors::apply_props,
+        connectors::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
