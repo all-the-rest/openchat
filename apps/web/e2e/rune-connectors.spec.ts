@@ -27,7 +27,7 @@ test.describe("Rune connectors settings", () => {
       await page.setViewportSize({ width, height: 844 })
       await page.goto("/")
       await login(page)
-      await page.goto("/rune/settings/connectors")
+      await page.goto("/settings/connectors")
 
       const surface = page.getByTestId("rune-surface")
       await expect(surface).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
@@ -70,7 +70,7 @@ test.describe("Rune connectors settings", () => {
     })
     await page.goto("/")
     await login(page)
-    await page.goto("/rune/settings/connectors")
+    await page.goto("/settings/connectors")
     await expect(page.getByTestId("rune-surface")).toHaveAttribute(
       "data-rune-status",
       "ready",
@@ -90,7 +90,7 @@ test.describe("Rune connectors settings", () => {
     const external = guardExternalRequests(page)
     await page.goto("/")
     await login(page)
-    await page.goto("/rune/settings/connectors")
+    await page.goto("/settings/connectors")
     await expect(page.getByTestId("rune-surface")).toHaveAttribute(
       "data-rune-status",
       "ready",
