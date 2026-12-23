@@ -79,7 +79,10 @@ load/error/empty states, on `/rune/settings/pets`
 edit dialog stay React-owned. `openchat-agents` renders the agent catalogue
 with the browser-local default and the approvals link, on
 `/rune/settings/agents` (`apps/web/e2e/rune-agents.spec.ts`); the
-personalization editors stay React-owned.
+personalization editors stay React-owned. `openchat-accounts` renders the
+account list with role chips and the disable confirmation, on
+`/rune/settings/accounts` (`apps/web/e2e/rune-accounts.spec.ts`); the
+one-time invite card and its clipboard copy stay React-owned.
 All routes are development-only;
 `/settings` stays React-owned until the parity suite covers every sub-view.
 
