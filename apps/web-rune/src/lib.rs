@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 
 pub mod accounts;
+pub mod chat_hero;
 pub mod agents;
 pub mod appearance;
 pub mod connectors;
@@ -262,6 +263,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         accounts::AccountsState::from_host,
         accounts::apply_props,
         accounts::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-chat-hero",
+        chat_hero::parse_props,
+        chat_hero::ChatHeroState::from_host,
+        chat_hero::apply_props,
+        chat_hero::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
