@@ -14,6 +14,7 @@ pub mod connectors;
 pub mod data;
 pub mod instructions;
 pub mod memory;
+pub mod rule_form;
 pub mod rules;
 pub mod i18n;
 pub mod models;
@@ -212,6 +213,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         memory::MemoryState::from_host,
         memory::apply_props,
         memory::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-rule-form",
+        rule_form::parse_props,
+        rule_form::RuleFormState::from_host,
+        rule_form::apply_props,
+        rule_form::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island(

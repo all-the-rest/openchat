@@ -17,6 +17,8 @@ fn main() {
         openchat_rune::memory::run_memory();
     } else if std::env::args().any(|arg| arg == "--rules") {
         openchat_rune::rules::run_rules();
+    } else if std::env::args().any(|arg| arg == "--rule-form") {
+        openchat_rune::rule_form::run_rule_form();
     } else if std::env::args().any(|arg| arg == "--pets") {
         openchat_rune::pets::run_pets();
     } else if std::env::args().any(|arg| arg == "--agents") {
