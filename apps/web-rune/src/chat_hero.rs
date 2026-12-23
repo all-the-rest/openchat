@@ -25,6 +25,14 @@ impl Level {
             Level::H2 => "h2",
         }
     }
+
+    /// The ARIA heading level, so the h1/h2 distinction survives the flip.
+    fn aria(self) -> u32 {
+        match self {
+            Level::H1 => 1,
+            Level::H2 => 2,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -79,6 +87,7 @@ pub fn view(state: &ChatHeroState, cx: &mut Cx<ChatHeroState>) -> El {
             text(i18n::text(i18n::key("landing.heading")))
                 .key(format!("chat-hero-heading-{level}"))
                 .role("heading")
+                .level(state.props.level.aria())
                 .font(type_::TITLE)
                 .color(t.text_primary()),
         )
@@ -151,7 +160,8 @@ mod tests {
                     .headless_runtime(SIZE, Env::new(true, 1.0));
             rt.frame(0.0);
             let tree = rt.accessibility_json();
-            assert!(by_key(&tree, key).is_some(), "{key} is in the tree");
+            let heading = by_key(&tree, key).expect("the heading is in the tree");
+            assert_eq!(heading.get("level").and_then(Value::as_u64), Some(if key.ends_with("h1") { 1 } else { 2 }));
             assert!(by_key(&tree, "chat-hero-description").is_some());
         }
     }
