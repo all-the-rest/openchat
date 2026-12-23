@@ -112,3 +112,38 @@ test("a failed compaction shows its reason and retries", async ({ page }) => {
   expect(await compactionRecord(page, sessionID)).toMatchObject({ count: 2, failures: 1 })
   expect(external).toEqual([])
 })
+
+test("the header meter stays neutral while no usage is reported", async ({ page, request }) => {
+  const external = guardExternalRequests(page)
+  // The wasm bundle is a gitignored build artifact: skip instead of failing on
+  // a fresh checkout (same guard as rune.spec.ts).
+  const bundle = await request.get("/rune/app.js")
+  const isBundle = bundle.ok() && (bundle.headers()["content-type"] ?? "").includes("javascript")
+  test.skip(!isBundle, "Rune bundle not built (apps/web-rune/build-web.sh)")
+
+  // The meter is a Rune island (#165): CI has no GPU, so ask for the CPU
+  // rasterizer before the session page mounts it.
+  await page.addInitScript(() => {
+    ;(globalThis as { RUNE_CPU_FIRST?: string }).RUNE_CPU_FIRST = "only"
+  })
+  await page.goto("/")
+  await login(page)
+  await startChat(page)
+
+  // The canvas carries the island name too; the seat is the host element.
+  const meter = page.locator(
+    '[data-testid="rune-surface"][data-rune-island="openchat-context-meter"]',
+  )
+  await expect(meter).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
+  // The canvas fills its host: without a pinned seat it claims 300x150 and
+  // stretches the 52px header. This is the layout guard the reviewer asked for.
+  await expect(meter).toHaveCSS("height", "20px")
+  // No fake turn reports usage, so the honest state is the indeterminate
+  // meter: never an invented number, and its explanation reaches assistive
+  // tech as the name (React's aria-label). The hint description and the
+  // formatted known state are pinned by the Rust tests.
+  const bar = meter.getByRole("progressbar", { name: "Context usage unknown" })
+  await expect(bar).toBeVisible()
+  await expect(bar).not.toHaveAttribute("aria-valuenow")
+  expect(external).toEqual([])
+})

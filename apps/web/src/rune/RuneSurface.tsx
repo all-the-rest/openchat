@@ -98,8 +98,16 @@ export function RuneSurface({ island, props, onChange, className }: RuneSurfaceP
   }, [island, locale])
 
   useEffect(() => {
-    handleRef.current?.update(propsJson)
-  }, [propsJson])
+    // Props before the mount are already covered: the mount reads
+    // `propsRef.current`. After a failed mount or an unmount the handle is
+    // gone and `update` throws, so never let that escape into React.
+    if (status !== "ready") return
+    try {
+      handleRef.current?.update(propsJson)
+    } catch (error) {
+      console.error("Rune surface update failed", error)
+    }
+  }, [propsJson, status])
 
   return (
     <div

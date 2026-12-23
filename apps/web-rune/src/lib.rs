@@ -9,6 +9,7 @@
 
 pub mod accounts;
 pub mod chat_hero;
+pub mod context_meter;
 pub mod agents;
 pub mod appearance;
 pub mod connectors;
@@ -271,6 +272,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         chat_hero::ChatHeroState::from_host,
         chat_hero::apply_props,
         chat_hero::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-context-meter",
+        context_meter::parse_props,
+        context_meter::ContextMeterState::from_host,
+        context_meter::apply_props,
+        context_meter::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
