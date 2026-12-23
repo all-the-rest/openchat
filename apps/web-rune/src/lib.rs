@@ -9,6 +9,7 @@
 
 pub mod appearance;
 pub mod connectors;
+pub mod data;
 pub mod i18n;
 pub mod models;
 pub mod notifications;
@@ -173,6 +174,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         models::ModelsState::from_host,
         models::apply_props,
         models::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-data",
+        data::parse_props,
+        data::DataState::from_host,
+        data::apply_props,
+        data::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }

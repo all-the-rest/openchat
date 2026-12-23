@@ -9,6 +9,8 @@ fn main() {
         openchat_rune::notifications::run_notifications();
     } else if std::env::args().any(|arg| arg == "--models") {
         openchat_rune::models::run_models();
+    } else if std::env::args().any(|arg| arg == "--data") {
+        openchat_rune::data::run_data();
     } else {
         openchat_rune::run_app();
     }
