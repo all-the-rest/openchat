@@ -8,7 +8,7 @@
 include!(concat!(env!("OUT_DIR"), "/i18n.rs"));
 
 use rune_i18n::I18n;
-pub use rune_i18n::Key;
+pub use rune_i18n::{Arg, Key};
 
 /// The app translator. Locale 0 is the source locale (English).
 pub static I18N: I18n = I18n::new(&CATALOG);
@@ -27,6 +27,12 @@ pub fn text(key: Key) -> &'static str {
 /// The message for `key` in an explicit locale index.
 pub fn text_in(locale: usize, key: Key) -> &'static str {
     I18N.text_in(locale, key)
+}
+
+/// Formats an ICU message, e.g.
+/// `format(key("settings.currentValue"), &[("value", Arg::Text(label))])`.
+pub fn format(key: Key, args: &[(&str, Arg<'_>)]) -> String {
+    I18N.format_args(key, args)
 }
 
 /// A catalog message by literal key, compile-checked: `t!("app.tagline")`.

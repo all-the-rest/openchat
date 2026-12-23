@@ -52,11 +52,13 @@ RUNE_DIR=/path/to/rune ./build-web.sh --dev --no-html --out ../web/public/rune
 ```
 
 The islands are mounted by `apps/web/src/rune/RuneSurface.tsx`:
-`openchat-surface` on the `/rune` proof route (`apps/web/e2e/rune.spec.ts`)
-and `openchat-settings`, the Settings index with navigation reported back to
-React, on `/rune/settings` (`apps/web/e2e/rune-settings.spec.ts`). Both
-routes are development-only; `/settings` stays React-owned until the parity
-suite covers every sub-view.
+`openchat-surface` on the `/rune` proof route (`apps/web/e2e/rune.spec.ts`),
+`openchat-settings`, the Settings index with navigation reported back to
+React, on `/rune/settings` (`apps/web/e2e/rune-settings.spec.ts`), and
+`openchat-appearance`, the theme/language/motion choices whose changes React
+applies through its providers, on `/rune/settings/appearance`
+(`apps/web/e2e/rune-appearance.spec.ts`). All routes are development-only;
+`/settings` stays React-owned until the parity suite covers every sub-view.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's

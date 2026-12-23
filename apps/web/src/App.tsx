@@ -59,6 +59,9 @@ const RunePreviewPage = lazy(() =>
 const RuneSettingsPage = lazy(() =>
   import("./pages/RuneSettingsPage").then((m) => ({ default: m.RuneSettingsPage })),
 )
+const RuneAppearancePage = lazy(() =>
+  import("./pages/RuneAppearancePage").then((m) => ({ default: m.RuneAppearancePage })),
+)
 const TasksPage = lazy(() => import("./tasks/TasksPage").then((m) => ({ default: m.TasksPage })))
 const WorktreesPage = lazy(() =>
   import("./worktrees/WorktreesPage").then((m) => ({ default: m.WorktreesPage })),
@@ -208,6 +211,14 @@ function AppRoutes() {
               element={
                 <LazyRoute>
                   <RuneSettingsPage />
+                </LazyRoute>
+              }
+            />
+            <Route
+              path="/rune/settings/appearance"
+              element={
+                <LazyRoute>
+                  <RuneAppearancePage />
                 </LazyRoute>
               }
             />
