@@ -9,7 +9,7 @@ import { guardExternalRequests, login, storedKey, submitLogin } from "./helpers"
  */
 const SUBVIEWS = [
   { path: "/settings/models", testid: "rune-models" },
-  { path: "/settings/agents", testid: "settings-agents" },
+  { path: "/settings/agents", testid: "rune-agents" },
   { path: "/settings/appearance", testid: "rune-appearance" },
   { path: "/settings/data", testid: "rune-data" },
   { path: "/settings/connectors", testid: "rune-connectors" },
