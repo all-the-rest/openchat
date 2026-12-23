@@ -4,7 +4,6 @@ import { ArtifactsAlias, ImagesPage, LibraryPage } from "./artifacts/LibraryRout
 import { LazyRoute } from "./components/LazyRoute"
 import { runeDevRoutes } from "./rune/devRoutes"
 import {
-  AccountsSettings,
   SettingsIndex,
   SettingsLayout,
 } from "./settings/SettingsRoutes"
@@ -68,6 +67,9 @@ const RuneAgentsPage = lazy(() =>
 )
 const RunePetsPage = lazy(() =>
   import("./pages/RunePetsPage").then((m) => ({ default: m.RunePetsPage })),
+)
+const RuneAccountsPage = lazy(() =>
+  import("./pages/RuneAccountsPage").then((m) => ({ default: m.RuneAccountsPage })),
 )
 const TasksPage = lazy(() => import("./tasks/TasksPage").then((m) => ({ default: m.TasksPage })))
 const WorktreesPage = lazy(() =>
@@ -229,63 +231,14 @@ function AppRoutes() {
           }
         >
           <Route index element={<LazyRoute><SettingsIndex /></LazyRoute>} />
-          <Route
-            path="models"
-            element={
-              <LazyRoute>
-                <RuneModelsPage />
-              </LazyRoute>
-            }
-          />
-          <Route
-            path="agents"
-            element={
-              <LazyRoute>
-                <RuneAgentsPage />
-              </LazyRoute>
-            }
-          />
-          <Route
-            path="appearance"
-            element={
-              <LazyRoute>
-                <RuneAppearancePage />
-              </LazyRoute>
-            }
-          />
-          <Route
-            path="data"
-            element={
-              <LazyRoute>
-                <RuneDataPage />
-              </LazyRoute>
-            }
-          />
-          <Route
-            path="connectors"
-            element={
-              <LazyRoute>
-                <RuneConnectorsPage />
-              </LazyRoute>
-            }
-          />
-          <Route
-            path="pets"
-            element={
-              <LazyRoute>
-                <RunePetsPage />
-              </LazyRoute>
-            }
-          />
-          <Route
-            path="notifications"
-            element={
-              <LazyRoute>
-                <RuneNotificationsPage />
-              </LazyRoute>
-            }
-          />
-          <Route path="accounts" element={<LazyRoute><AccountsSettings /></LazyRoute>} />
+          <Route path="models" element={<LazyRoute><RuneModelsPage /></LazyRoute>} />
+          <Route path="agents" element={<LazyRoute><RuneAgentsPage /></LazyRoute>} />
+          <Route path="appearance" element={<LazyRoute><RuneAppearancePage /></LazyRoute>} />
+          <Route path="data" element={<LazyRoute><RuneDataPage /></LazyRoute>} />
+          <Route path="connectors" element={<LazyRoute><RuneConnectorsPage /></LazyRoute>} />
+          <Route path="pets" element={<LazyRoute><RunePetsPage /></LazyRoute>} />
+          <Route path="notifications" element={<LazyRoute><RuneNotificationsPage /></LazyRoute>} />
+          <Route path="accounts" element={<LazyRoute><RuneAccountsPage /></LazyRoute>} />
           <Route path="*" element={<Navigate to="/settings" replace />} />
         </Route>
         <Route

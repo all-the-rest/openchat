@@ -1,5 +1,8 @@
 import type { AccountRole } from "@openchat/contracts"
+import { useT } from "../i18n/provider"
+import { AccountsInviteCard } from "../settings/AccountsInviteCard"
 import { useAccountsSettings } from "../settings/useAccountsSettings"
+import { useHeadingFocus } from "../settings/useSettleFocus"
 import { RuneSurface } from "../rune/RuneSurface"
 
 const ROLES: readonly AccountRole[] = ["user", "admin", "super-admin"]
@@ -9,26 +12,36 @@ function isRole(value: unknown): value is AccountRole {
 }
 
 /**
- * Development parity route for the Rune Accounts sub-view (#165). The list,
- * the mutations and the permission mirror stay in React
- * (`useAccountsSettings`); the island renders them and reports intents back.
- * The one-time invite card and its clipboard copy stay React-owned, so
- * `/settings/accounts` keeps the React view.
+ * The Accounts sub-view: the list, the mutations and the permission mirror
+ * stay in React (`useAccountsSettings`); the island renders them and reports
+ * intents back. The one-time invite card and its clipboard copy stay
+ * React-owned (the island never receives the invite URL).
  *
  * The host is deliberately taller than the viewport: a Rune canvas clips what
  * does not fit, so a short host would hide the lower rows.
  */
 export function RuneAccountsPage() {
+  const t = useT()
+  // The layout delegates focus to the arriving view: the canvas heading is
+  // not a DOM node, so a hidden heading takes the focus seat.
+  const headingRef = useHeadingFocus()
   const {
     client,
     rows,
     loadFailed,
+    inviteUrl,
+    inviteCopied,
+    inviteBusy,
+    inviteError,
+    inviteUrlRef,
     busyId,
     failedId,
     email,
     isAdmin,
     reload,
     run,
+    create,
+    copy,
     mayAdminister,
     mayAssignRole,
   } = useAccountsSettings()
@@ -37,6 +50,9 @@ export function RuneAccountsPage() {
 
   return (
     <div data-testid="rune-accounts" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+      <h2 ref={headingRef} tabIndex={-1} className="sr-only">
+        {t("accounts.title")}
+      </h2>
       <div className="mx-auto w-full max-w-[768px] p-4">
         <RuneSurface
           island="openchat-accounts"
@@ -77,6 +93,19 @@ export function RuneAccountsPage() {
           }}
         />
       </div>
+      {isAdmin ? (
+        <div className="mx-auto w-full max-w-[768px] px-4 pb-4">
+          <AccountsInviteCard
+            inviteUrl={inviteUrl}
+            inviteCopied={inviteCopied}
+            inviteBusy={inviteBusy}
+            inviteError={inviteError}
+            inviteUrlRef={inviteUrlRef}
+            create={() => void create()}
+            copy={() => void copy()}
+          />
+        </div>
+      ) : null}
     </div>
   )
 }

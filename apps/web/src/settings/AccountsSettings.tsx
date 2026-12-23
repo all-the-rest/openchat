@@ -1,6 +1,7 @@
 import type { AccountRole, AccountSummary } from "@openchat/contracts"
 import type { ReactNode } from "react"
 import { useT } from "../i18n/provider"
+import { AccountsInviteCard } from "./AccountsInviteCard"
 import type { MessageKey } from "../i18n"
 import { useHeadingFocus } from "./useSettleFocus"
 import { useAccountsSettings, type AccountsSettingsProps } from "./useAccountsSettings"
@@ -118,64 +119,15 @@ export function AccountsSettings({ client, viewer }: AccountsSettingsProps = {})
       <p className="mt-1 text-sm text-secondary">{t("accounts.description")}</p>
 
       {isAdmin ? (
-        <div className="mt-4 rounded-card border border-subtle bg-surface p-4" data-testid="accounts-invite">
-          {/* Mounted before any announcement: a live region created together
-              with its text is not reliably announced. */}
-          <span role="status" aria-live="polite" className="sr-only" data-testid="invite-live">
-            {inviteUrl
-              ? inviteCopied
-                ? t("invites.copied")
-                : t("invites.revealNotice")
-              : ""}
-          </span>
-          <h3 className="text-sm font-semibold">{t("invites.createTitle")}</h3>
-          <p className="mt-1 text-xs text-muted">{t("invites.createDescription")}</p>
-          <button
-            type="button"
-            data-testid="invite-create"
-            disabled={inviteBusy}
-            aria-busy={inviteBusy}
-            onClick={() => void create()}
-            className="btn btn-sm mt-3 min-h-11 pointer-coarse:min-h-11 lg:min-h-0"
-          >
-            {inviteBusy
-              ? t("invites.creating")
-              : t(inviteUrl ? "invites.createAnother" : "invites.create")}
-          </button>
-
-          {inviteUrl ? (
-            <div className="mt-3" data-testid="invite-reveal">
-              <div className="alert alert-warning text-xs">
-                {t("invites.revealNotice")}
-              </div>
-              <div className="join mt-2 w-full">
-                <input
-                  readOnly
-                  ref={inviteUrlRef}
-                  aria-label={t("invites.revealTitle")}
-                  data-testid="invite-url"
-                  value={inviteUrl}
-                  onFocus={(event) => event.currentTarget.select()}
-                  className="input join-item min-w-0 flex-1 overflow-x-auto font-mono"
-                />
-                <button
-                  type="button"
-                  data-testid="invite-copy"
-                  onClick={() => void copy()}
-                  className="btn join-item"
-                >
-                  {t(inviteCopied ? "invites.copied" : "invites.copy")}
-                </button>
-              </div>
-            </div>
-          ) : null}
-
-          {inviteError ? (
-            <p role="alert" className="mt-2 text-sm text-error" data-testid="invite-error">
-              {t(inviteError === "copyFailed" ? "invites.copyFailed" : "invites.createFailed")}
-            </p>
-          ) : null}
-        </div>
+        <AccountsInviteCard
+          inviteUrl={inviteUrl}
+          inviteCopied={inviteCopied}
+          inviteBusy={inviteBusy}
+          inviteError={inviteError}
+          inviteUrlRef={inviteUrlRef}
+          create={() => void create()}
+          copy={() => void copy()}
+        />
       ) : null}
 
       {!isAdmin ? (
