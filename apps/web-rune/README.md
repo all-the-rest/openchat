@@ -91,7 +91,10 @@ save/cancel state and the retry), on `/rune/settings/instructions`
 focus lifecycle stay React-owned. `openchat-memory` renders the
 shared-memory switch with its load, unsupported, failed and saved states,
 on `/rune/settings/memory` (`apps/web/e2e/rune-memory.spec.ts`); the BFF
-round-trip stays React-owned.
+round-trip stays React-owned. `openchat-rules` renders the custom-rule
+list with modes, the inline delete confirmation and the status notes, on
+`/rune/settings/rules` (`apps/web/e2e/rune-rules.spec.ts`); the add/edit
+form stays React-owned for now.
 All routes are development-only;
 `/settings` stays React-owned until the parity suite covers every sub-view.
 
