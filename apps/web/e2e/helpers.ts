@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test"
+import { expect, type Locator, type Page } from "@playwright/test"
 
 /** Hosts the app itself uses in the E2E run (BFF on 8787, Vite on 5173). */
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"])
@@ -87,6 +87,47 @@ export async function startChat(page: Page): Promise<string> {
   ).toHaveAttribute("href", `/c/${sessionID}`)
   await transcript
   return sessionID
+}
+
+/**
+ * Prepares the Rune runtime before the page mounts. The composer's attachment
+ * strip is a Rune island (#165) and headless CI has no usable GPU, so ask for
+ * the CPU rasterizer; `automation` additionally lets Playwright press mirrored
+ * controls like normal DOM elements.
+ */
+export async function runeInit(
+  page: Page,
+  options: { automation?: boolean } = {},
+): Promise<void> {
+  await page.addInitScript((automation: boolean) => {
+    const host = globalThis as { RUNE_AUTOMATION?: boolean; RUNE_CPU_FIRST?: string }
+    host.RUNE_CPU_FIRST = "only"
+    if (automation) host.RUNE_AUTOMATION = true
+  }, options.automation ?? false)
+}
+
+/** The composer attachment strip's island host. */
+export function attachmentChips(page: Page): Locator {
+  return page.locator(
+    '[data-testid="rune-surface"][data-rune-island="openchat-attachment-chips"]',
+  )
+}
+
+/**
+ * Waits for the strip island to render the chip for `name` and for its upload
+ * to settle (uploading is `aria-busy`, rejected is `aria-invalid`). The island
+ * replaces the old React chip DOM, so role, name and text are the contract now.
+ */
+export async function readyAttachmentChip(page: Page, name: string): Promise<Locator> {
+  const host = attachmentChips(page)
+  await expect(host).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
+  const chip = host.getByRole("listitem").filter({ hasText: name })
+  await expect(chip).toBeVisible()
+  // Ready is neither busy (uploading) nor invalid (rejected): without both
+  // checks an error chip would satisfy a readiness wait.
+  await expect(chip).not.toHaveAttribute("aria-busy", "true")
+  await expect(chip).not.toHaveAttribute("aria-invalid", "true")
+  return chip
 }
 
 export async function asSeparateClient(page: Page, address: string): Promise<void> {

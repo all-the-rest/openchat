@@ -1,10 +1,16 @@
 import { expect, test } from "@playwright/test"
-import { guardExternalRequests, login, startChat } from "./helpers"
+import { guardExternalRequests, login, readyAttachmentChip, runeInit, startChat } from "./helpers"
 import { E2E_PDF_BYTES, E2E_PDF_NAME } from "./upload-fixture"
 
 const BFF = "http://localhost:8787"
 const SUBAGENT_JOB_ID = "job_e2e_subagent_run"
 const SUBAGENT_TITLE = "Check the quarterly figures"
+
+// The composer's attachment strip is a Rune island (#165): CPU rasterizer on
+// a headless CI.
+test.beforeEach(async ({ page }) => {
+  await runeInit(page)
+})
 
 test("groups a subagent under its parent and opens it with a back link", async ({ page }) => {
   const external = guardExternalRequests(page)
@@ -198,7 +204,7 @@ test("keeps the Status panel inside a 390px header with the files toggle visible
     mimeType: "application/pdf",
     buffer: E2E_PDF_BYTES,
   })
-  await expect(page.getByTestId("attachment-chip")).toHaveAttribute("data-status", "ready")
+  await readyAttachmentChip(page, E2E_PDF_NAME)
   await page.getByTestId("composer").fill("Status overflow probe")
   await page.getByTestId("send").click()
   await expect(page.getByTestId("message-user").last()).toContainText("Status overflow probe")

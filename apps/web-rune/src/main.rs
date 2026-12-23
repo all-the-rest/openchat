@@ -27,6 +27,8 @@ fn main() {
         openchat_rune::agents::run_agents();
     } else if std::env::args().any(|arg| arg == "--accounts") {
         openchat_rune::accounts::run_accounts();
+    } else if std::env::args().any(|arg| arg == "--attachment-chips") {
+        openchat_rune::attachment_chips::run_attachment_chips();
     } else {
         openchat_rune::run_app();
     }
