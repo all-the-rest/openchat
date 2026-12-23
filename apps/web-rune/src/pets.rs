@@ -1,8 +1,9 @@
 //! The Pets settings sub-view as a Rune island (#165). The pet store
-//! (`usePets`), upload, creation, the row action menu and the edit dialog stay
-//! in React; the island renders the choice list and reports selection/retry
-//! intents as `openchat-pets-change`. `/settings/pets` stays React-owned until
-//! the interactive parts have a verified Rune equivalent.
+//! (`usePets`), upload, creation and the edit dialog stay in React; the island
+//! renders the choice list and the row action menu (edit/download intents and
+//! the confirmed delete) and reports intents as `openchat-pets-change`.
+//! `/settings/pets` stays React-owned until the remaining parts have a
+//! verified Rune equivalent.
 
 use rune::rune_json::{self, Value};
 use rune::tok::type_;
@@ -28,6 +29,10 @@ pub struct PetsProps {
     /// The active owner pet id, empty when the preset is active.
     pub active_id: String,
     pub pets: Vec<Pet>,
+    /// The pet whose delete request is in flight, empty when none.
+    pub deleting_id: String,
+    /// The pet whose delete failed, empty when none.
+    pub delete_failed_id: String,
 }
 
 fn field(value: &Value, name: &str) -> String {
@@ -65,6 +70,8 @@ pub fn parse_props(json: &str) -> Result<PetsProps, String> {
         failed: flag(&value, "failed"),
         preset_active: flag(&value, "presetActive"),
         active_id: field(&value, "activeId"),
+        deleting_id: field(&value, "deletingId"),
+        delete_failed_id: field(&value, "deleteFailedId"),
         pets: value
             .get("pets")
             .and_then(Value::as_array)
@@ -78,6 +85,10 @@ pub struct PetsState {
     pub props: PetsProps,
     /// `(action, pet id)` of the last press, for native tests.
     pub last: Option<(String, String)>,
+    /// The row whose action menu is open.
+    pub menu_open: Option<String>,
+    /// The row whose delete confirmation is open.
+    pub confirm_id: Option<String>,
     #[cfg(target_arch = "wasm32")]
     host: rune::web::IslandHost,
 }
@@ -85,12 +96,12 @@ pub struct PetsState {
 impl PetsState {
     #[cfg(target_arch = "wasm32")]
     pub(crate) fn from_host(host: rune::web::IslandHost, props: PetsProps) -> Self {
-        Self { props, last: None, host }
+        Self { props, last: None, menu_open: None, confirm_id: None, host }
     }
 
     #[cfg(not(target_arch = "wasm32"))]
     fn from_props(props: PetsProps) -> Self {
-        Self { props, last: None }
+        Self { props, last: None, menu_open: None, confirm_id: None }
     }
 
     fn emit(&mut self, action: &str, pet: &str) {
@@ -122,6 +133,46 @@ impl PetsState {
     pub fn retry(&mut self) {
         self.emit("retry", "");
     }
+
+    pub fn toggle_menu(&mut self, pet: &str) {
+        if self.menu_open.as_deref() == Some(pet) {
+            self.menu_open = None;
+        } else {
+            self.menu_open = Some(pet.to_owned());
+            self.confirm_id = None;
+        }
+    }
+
+    pub fn edit(&mut self, pet: &str) {
+        self.menu_open = None;
+        self.emit("edit", pet);
+    }
+
+    pub fn download(&mut self, pet: &str) {
+        self.menu_open = None;
+        self.emit("download", pet);
+    }
+
+    pub fn request_delete(&mut self, pet: &str) {
+        self.menu_open = None;
+        self.confirm_id = Some(pet.to_owned());
+        self.emit("request-delete", pet);
+    }
+
+    pub fn cancel_delete(&mut self, pet: &str) {
+        if !self.props.deleting_id.is_empty() {
+            return;
+        }
+        self.confirm_id = None;
+        self.emit("cancel-delete", pet);
+    }
+
+    pub fn confirm_delete(&mut self, pet: &str) {
+        if !self.props.deleting_id.is_empty() {
+            return;
+        }
+        self.emit("confirm-delete", pet);
+    }
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -147,8 +198,35 @@ fn radio(t: &Tokens, test_id: &str, label: String, checked: bool) -> El {
         .press_on_return()
 }
 
-fn pet_row(t: &Tokens, pet: &Pet, active: bool) -> El {
+fn menu_action(t: &Tokens, pet: &str, test_id: &str, label: rune_i18n::Key, enabled: bool) -> El {
+    let mut control = el()
+        .key(format!("{test_id}-{pet}"))
+        .test_id(test_id)
+        .role("menuitem")
+        .label(i18n::text(label))
+        .px(8.0)
+        .py(4.0)
+        .radius(6.0)
+        .fill(t.bg_app())
+        .border(1.0, t.border_subtle());
+    if enabled {
+        control = control.focusable(true).press_on_return();
+    } else {
+        control = control.disabled(true);
+    }
+    control.child(
+        text(i18n::text(label))
+            .font(type_::BODY)
+            .color(t.text_primary()),
+    )
+}
+
+fn pet_row(t: &Tokens, state: &PetsState, pet: &Pet, active: bool) -> El {
     let id = pet.id.clone();
+    let menu_open = state.menu_open.as_deref() == Some(pet.id.as_str());
+    let confirming = state.confirm_id.as_deref() == Some(pet.id.as_str());
+    let deleting = state.props.deleting_id == pet.id;
+    let delete_failed = state.props.delete_failed_id == pet.id;
     let mut details = col()
         .key(format!("pet-details-{}", pet.id))
         .gap(2.0)
@@ -160,22 +238,150 @@ fn pet_row(t: &Tokens, pet: &Pet, active: bool) -> El {
                 .color(t.text_muted()),
         );
     }
-    row()
+    let toggle_id = id.clone();
+    let mut card = col()
         .key(format!("pet-row-{}", pet.id))
         .test_id("pet-row")
         .w_full()
-        .gap(12.0)
-        .center_y()
+        .gap(4.0)
         .px(8.0)
         .py(8.0)
         .radius(12.0)
         .fill(t.bg_surface())
         .border(1.0, if active { t.accent() } else { t.border_subtle() })
         .child(
-            radio(t, "pet-radio", pet.name.clone(), active)
-                .on_press(move |s: &mut PetsState, _tx: &mut rune::Tx| s.select_pet(&id)),
-        )
-        .child(details)
+            row()
+                .key("pet-row-main")
+                .w_full()
+                .gap(12.0)
+                .center_y()
+                .child(
+                    radio(t, "pet-radio", pet.name.clone(), active)
+                        .on_press(move |s: &mut PetsState, _tx: &mut rune::Tx| s.select_pet(&id)),
+                )
+                .child(details)
+                .child(
+                    el()
+                        .key("pet-actions")
+                        .test_id("pet-actions")
+                        .role("button")
+                        .label(i18n::format(
+                            i18n::key("pets.row.actions"),
+                            &[("name", i18n::Arg::Text(&pet.name))],
+                        ))
+                        .focusable(true)
+                        .press_on_return()
+                        .px(8.0)
+                        .py(4.0)
+                        .radius(6.0)
+                        .fill(t.bg_app())
+                        .border(1.0, t.border_subtle())
+                        .on_press(move |s: &mut PetsState, _tx: &mut rune::Tx| {
+                            s.toggle_menu(&toggle_id)
+                        })
+                        .child(text("\u{22ef}").font(type_::LABEL).color(t.text_primary())),
+                ),
+        );
+
+    if menu_open {
+        let edit_id = pet.id.clone();
+        let download_id = pet.id.clone();
+        let delete_id = pet.id.clone();
+        card = card.child(
+            row()
+                .key("pet-menu")
+                .test_id("pet-menu")
+                .w_full()
+                .gap(4.0)
+                .flex_wrap()
+                .pt(4.0)
+                .border(0.0, t.border_subtle())
+                .child(
+                    menu_action(t, &pet.id, "pet-menu-edit", i18n::key("pets.row.edit"), true)
+                        .on_press(move |s: &mut PetsState, _tx: &mut rune::Tx| s.edit(&edit_id)),
+                )
+                .child(
+                    menu_action(
+                        t,
+                        &pet.id,
+                        "pet-menu-download",
+                        i18n::key("pets.row.download"),
+                        true,
+                    )
+                    .on_press(move |s: &mut PetsState, _tx: &mut rune::Tx| {
+                        s.download(&download_id)
+                    }),
+                )
+                .child(
+                    menu_action(t, &pet.id, "pet-menu-delete", i18n::key("pets.row.delete"), true)
+                        .on_press(move |s: &mut PetsState, _tx: &mut rune::Tx| {
+                            s.request_delete(&delete_id)
+                        }),
+                ),
+        );
+    }
+
+    if confirming {
+        let cancel_id = pet.id.clone();
+        let confirm_id = pet.id.clone();
+        let mut confirm = col()
+            .key("pet-delete-confirm")
+            .test_id("pet-delete-confirm")
+            .w_full()
+            .gap(4.0)
+            .padding(8.0)
+            .radius(8.0)
+            .border(1.0, t.danger())
+            .child(
+                text(i18n::text(i18n::key("pets.delete.confirmTitle")))
+                    .font(type_::LABEL)
+                    .color(t.text_primary()),
+            )
+            .child(
+                text(i18n::text(i18n::key("pets.delete.confirmBody")))
+                    .font(type_::BODY)
+                    .color(t.text_muted()),
+            );
+        if delete_failed {
+            confirm = confirm.child(
+                text(i18n::text(i18n::key("pets.delete.failed")))
+                    .key("pet-delete-error")
+                    .test_id("pet-delete-error")
+                    .role("alert")
+                    .font(type_::BODY)
+                    .color(t.danger()),
+            );
+        }
+        let confirm_label = if deleting {
+            i18n::key("pets.delete.deleting")
+        } else {
+            i18n::key("pets.delete.confirm")
+        };
+        card = card.child(confirm.child(
+            row()
+                .key("pet-delete-actions")
+                .gap(8.0)
+                .child(
+                    menu_action(
+                        t,
+                        &pet.id,
+                        "pet-delete-cancel",
+                        i18n::key("pets.delete.cancel"),
+                        !deleting,
+                    )
+                    .on_press(move |s: &mut PetsState, _tx: &mut rune::Tx| {
+                        s.cancel_delete(&cancel_id)
+                    }),
+                )
+                .child(
+                    menu_action(t, &pet.id, "pet-delete-confirm-button", confirm_label, !deleting)
+                        .on_press(move |s: &mut PetsState, _tx: &mut rune::Tx| {
+                            s.confirm_delete(&confirm_id)
+                        }),
+                ),
+        ));
+    }
+    card
 }
 
 pub fn view(state: &PetsState, cx: &mut Cx<PetsState>) -> El {
@@ -324,7 +530,7 @@ pub fn view(state: &PetsState, cx: &mut Cx<PetsState>) -> El {
         );
     } else {
         for pet in &p.pets {
-            root = root.child(pet_row(&t, pet, p.active_id == pet.id));
+            root = root.child(pet_row(&t, state, pet, p.active_id == pet.id));
         }
     }
 
@@ -432,6 +638,99 @@ mod tests {
         let tree = rt.accessibility_json();
         assert!(by_key(&tree, "pets-load-error").is_some());
         assert!(by_key(&tree, "pets-retry").is_some());
+    }
+
+    #[test]
+    fn the_row_menu_reports_edit_download_and_delete() {
+        let mut rt: Runtime<PetsState> = app().headless_runtime(SIZE, Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.click("pet-actions");
+        rt.frame(DT);
+        rt.click("pet-menu-edit-p1");
+        rt.frame(DT);
+        assert_eq!(rt.state.last, Some(("edit".into(), "p1".into())));
+
+        rt.click("pet-actions");
+        rt.frame(DT);
+        rt.click("pet-menu-download-p1");
+        rt.frame(DT);
+        assert_eq!(rt.state.last, Some(("download".into(), "p1".into())));
+
+        rt.click("pet-actions");
+        rt.frame(DT);
+        rt.click("pet-menu-delete-p1");
+        rt.frame(DT);
+        assert_eq!(rt.state.last, Some(("request-delete".into(), "p1".into())));
+
+        rt.click("pet-delete-cancel-p1");
+        rt.frame(DT);
+        assert_eq!(rt.state.last, Some(("cancel-delete".into(), "p1".into())));
+
+        rt.click("pet-actions");
+        rt.frame(DT);
+        rt.click("pet-menu-delete-p1");
+        rt.frame(DT);
+        rt.click("pet-delete-confirm-button-p1");
+        rt.frame(DT);
+        assert_eq!(rt.state.last, Some(("confirm-delete".into(), "p1".into())));
+    }
+
+    #[test]
+    fn a_deleting_row_disables_the_confirmation() {
+        // The request still opens the confirm, but the confirm press is ignored.
+        let mut rt: Runtime<PetsState> = rune::App::new(rune::AppSpec::new(
+            "OpenChat",
+            SIZE,
+            || {
+                PetsState::from_props(PetsProps {
+                    pets: vec![Pet {
+                        id: "p1".into(),
+                        name: "Milo".into(),
+                        ..Pet::default()
+                    }],
+                    deleting_id: "p1".into(),
+                    ..PetsProps::default()
+                })
+            },
+            view,
+        ))
+        .headless_runtime(SIZE, Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.click("pet-actions");
+        rt.frame(DT);
+        rt.click("pet-menu-delete-p1");
+        rt.frame(DT);
+        rt.click("pet-delete-confirm-button-p1");
+        rt.frame(DT);
+        assert_eq!(rt.state.last, Some(("request-delete".into(), "p1".into())));
+    }
+
+    #[test]
+    fn the_delete_failure_note_is_rendered() {
+        let mut rt: Runtime<PetsState> = rune::App::new(rune::AppSpec::new(
+            "OpenChat",
+            SIZE,
+            || {
+                PetsState::from_props(PetsProps {
+                    pets: vec![Pet {
+                        id: "p1".into(),
+                        name: "Milo".into(),
+                        ..Pet::default()
+                    }],
+                    delete_failed_id: "p1".into(),
+                    ..PetsProps::default()
+                })
+            },
+            view,
+        ))
+        .headless_runtime(SIZE, Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.click("pet-actions");
+        rt.frame(DT);
+        rt.click("pet-menu-delete-p1");
+        rt.frame(DT);
+        let tree = rt.accessibility_json();
+        assert!(by_key(&tree, "pet-delete-error").is_some());
     }
 
     #[test]
