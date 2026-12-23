@@ -26,6 +26,9 @@ const RuneNotificationsPage = lazy(() =>
 const RuneModelsPage = lazy(() =>
   import("../pages/RuneModelsPage").then((m) => ({ default: m.RuneModelsPage })),
 )
+const RuneDataPage = lazy(() =>
+  import("../pages/RuneDataPage").then((m) => ({ default: m.RuneDataPage })),
+)
 
 const pages: Record<string, React.LazyExoticComponent<() => ReactElement>> = {
   "/rune": RunePreviewPage,
@@ -34,6 +37,7 @@ const pages: Record<string, React.LazyExoticComponent<() => ReactElement>> = {
   "/rune/settings/connectors": RuneConnectorsPage,
   "/rune/settings/notifications": RuneNotificationsPage,
   "/rune/settings/models": RuneModelsPage,
+  "/rune/settings/data": RuneDataPage,
 }
 
 /** Route elements for the `/rune` proof surface; spread into `<Routes>`. */
