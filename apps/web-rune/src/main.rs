@@ -11,6 +11,8 @@ fn main() {
         openchat_rune::models::run_models();
     } else if std::env::args().any(|arg| arg == "--data") {
         openchat_rune::data::run_data();
+    } else if std::env::args().any(|arg| arg == "--instructions") {
+        openchat_rune::instructions::run_instructions();
     } else if std::env::args().any(|arg| arg == "--pets") {
         openchat_rune::pets::run_pets();
     } else if std::env::args().any(|arg| arg == "--agents") {

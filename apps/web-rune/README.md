@@ -84,6 +84,11 @@ personalization editors stay React-owned. `openchat-accounts` renders the
 account list with role chips and the disable confirmation, on
 `/rune/settings/accounts` (`apps/web/e2e/rune-accounts.spec.ts`); the
 one-time invite card and its clipboard copy stay React-owned.
+`openchat-instructions` renders the per-agent instructions editor (agent
+chips instead of React's `<select>`, the shared draft, the counter, the
+save/cancel state and the retry), on `/rune/settings/instructions`
+(`apps/web/e2e/rune-instructions.spec.ts`); the save round-trip and the
+focus lifecycle stay React-owned.
 All routes are development-only;
 `/settings` stays React-owned until the parity suite covers every sub-view.
 
