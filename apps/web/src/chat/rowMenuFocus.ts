@@ -18,7 +18,12 @@ export function neighbourRowTrigger(sessionID: string): HTMLElement | null {
 
 /** Restores focus after the store update committed: own row first, else neighbour. */
 export function restoreRowFocus(sessionID: string, neighbour: HTMLElement | null): void {
-  requestAnimationFrame(() => {
+  const neighbourID = neighbour?.dataset.sessionId
+  // The store update commits after the current async turn; a macrotask runs
+  // after that commit without waiting for a rendered frame, whose timer can be
+  // delayed under load. Re-query the neighbour by id because a re-render may
+  // replace the captured node.
+  setTimeout(() => {
     const row = document.querySelector<HTMLElement>(
       `[data-testid="session-row-menu"][data-session-id="${sessionID}"]`,
     )
@@ -28,6 +33,11 @@ export function restoreRowFocus(sessionID: string, neighbour: HTMLElement | null
       row.focus()
       return
     }
-    if (neighbour && !neighbour.closest("[hidden]")) neighbour.focus()
-  })
+    const next = neighbourID
+      ? document.querySelector<HTMLElement>(
+          `[data-testid="session-row-menu"][data-session-id="${neighbourID}"]`,
+        )
+      : neighbour
+    if (next && !next.closest("[hidden]")) next.focus()
+  }, 0)
 }

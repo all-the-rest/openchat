@@ -11,6 +11,7 @@ pub mod accounts;
 pub mod attachment_chips;
 pub mod chat_hero;
 pub mod context_meter;
+pub mod error_card;
 pub mod agents;
 pub mod appearance;
 pub mod connectors;
@@ -25,6 +26,7 @@ pub mod models;
 pub mod notifications;
 pub mod pet_creation;
 pub mod pets;
+pub mod reasoning_block;
 pub mod settings;
 pub mod theme;
 pub mod time_separator;
@@ -291,6 +293,22 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         message_actions::MessageActionsState::from_host,
         message_actions::apply_props,
         message_actions::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-error-card",
+        error_card::parse_props,
+        error_card::ErrorCardState::from_host,
+        error_card::apply_props,
+        error_card::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-reasoning-block",
+        reasoning_block::parse_props,
+        reasoning_block::ReasoningBlockState::from_host,
+        reasoning_block::apply_props,
+        reasoning_block::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island(

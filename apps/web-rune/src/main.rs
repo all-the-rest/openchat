@@ -31,6 +31,10 @@ fn main() {
         openchat_rune::attachment_chips::run_attachment_chips();
     } else if std::env::args().any(|arg| arg == "--message-actions") {
         openchat_rune::message_actions::run_message_actions();
+    } else if std::env::args().any(|arg| arg == "--error-card") {
+        openchat_rune::error_card::run_error_card();
+    } else if std::env::args().any(|arg| arg == "--reasoning-block") {
+        openchat_rune::reasoning_block::run_reasoning_block();
     } else {
         openchat_rune::run_app();
     }

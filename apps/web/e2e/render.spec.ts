@@ -1,8 +1,10 @@
 import { expect, test } from "@playwright/test"
-import { guardExternalRequests, login, startChat } from "./helpers"
+import { guardExternalRequests, login, runeInit, startChat } from "./helpers"
 
 test("rich scenario renders table, math, code and mermaid", async ({ page }) => {
   const external = guardExternalRequests(page)
+  // The chat surface mounts Rune islands (composer strip, action rows).
+  await runeInit(page)
 
   await page.goto("/")
   await expect(page).toHaveURL(/\/login$/)
