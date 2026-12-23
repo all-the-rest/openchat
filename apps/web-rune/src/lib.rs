@@ -17,6 +17,7 @@ pub mod connectors;
 pub mod data;
 pub mod instructions;
 pub mod memory;
+pub mod message_actions;
 pub mod rule_form;
 pub mod rules;
 pub mod i18n;
@@ -282,6 +283,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         attachment_chips::AttachmentChipsState::from_host,
         attachment_chips::apply_props,
         attachment_chips::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-message-actions",
+        message_actions::parse_props,
+        message_actions::MessageActionsState::from_host,
+        message_actions::apply_props,
+        message_actions::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island(
