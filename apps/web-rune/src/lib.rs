@@ -10,6 +10,7 @@
 pub mod appearance;
 pub mod connectors;
 pub mod i18n;
+pub mod notifications;
 pub mod settings;
 pub mod theme;
 
@@ -155,6 +156,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         connectors::ConnectorsState::from_host,
         connectors::apply_props,
         connectors::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-notifications",
+        notifications::parse_props,
+        notifications::NotificationsState::from_host,
+        notifications::apply_props,
+        notifications::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
