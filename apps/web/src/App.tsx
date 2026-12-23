@@ -4,7 +4,6 @@ import { ArtifactsAlias, ImagesPage, LibraryPage } from "./artifacts/LibraryRout
 import { LazyRoute } from "./components/LazyRoute"
 import { runeDevRoutes } from "./rune/devRoutes"
 import {
-  AgentsSettings,
   AccountsSettings,
   PetsSettings,
   SettingsIndex,
@@ -64,6 +63,9 @@ const RuneModelsPage = lazy(() =>
 )
 const RuneDataPage = lazy(() =>
   import("./pages/RuneDataPage").then((m) => ({ default: m.RuneDataPage })),
+)
+const RuneAgentsPage = lazy(() =>
+  import("./pages/RuneAgentsPage").then((m) => ({ default: m.RuneAgentsPage })),
 )
 const TasksPage = lazy(() => import("./tasks/TasksPage").then((m) => ({ default: m.TasksPage })))
 const WorktreesPage = lazy(() =>
@@ -233,7 +235,14 @@ function AppRoutes() {
               </LazyRoute>
             }
           />
-          <Route path="agents" element={<LazyRoute><AgentsSettings /></LazyRoute>} />
+          <Route
+            path="agents"
+            element={
+              <LazyRoute>
+                <RuneAgentsPage />
+              </LazyRoute>
+            }
+          />
           <Route
             path="appearance"
             element={

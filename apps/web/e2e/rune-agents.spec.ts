@@ -31,7 +31,7 @@ test.describe("Rune agents settings", () => {
       await page.setViewportSize({ width, height: 844 })
       await page.goto("/")
       await login(page)
-      await page.goto("/rune/settings/agents")
+      await page.goto("/settings/agents")
 
       const surface = page.getByTestId("rune-surface")
       await expect(surface).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
@@ -55,7 +55,7 @@ test.describe("Rune agents settings", () => {
     const external = guardExternalRequests(page)
     await page.goto("/")
     await login(page)
-    await page.goto("/rune/settings/agents")
+    await page.goto("/settings/agents")
     await expect(page.getByTestId("rune-surface")).toHaveAttribute(
       "data-rune-status",
       "ready",
