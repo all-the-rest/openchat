@@ -39,13 +39,16 @@ export interface RulesState {
   savedStale: boolean
   retryAfter: number | undefined
   busy: boolean
+  /** Bumped whenever the draft is reset or re-seeded from a rule. */
+  draftRevision: number
   /** Bumped after every settled delete, for the view's focus settle. */
   deleteTick: number
   reload: () => Promise<boolean>
   startEdit: (rule: CustomRule) => void
   cancelEdit: () => void
   changeDraft: (next: Draft) => void
-  save: () => Promise<SaveOutcome | null>
+  /** Saves the given draft (an island reports the whole draft) or the hook's. */
+  save: (next?: Draft) => Promise<SaveOutcome | null>
   requestDelete: (id: string) => void
   cancelDelete: () => void
   remove: (id: string) => Promise<RemoveOutcome | null>
@@ -71,6 +74,7 @@ export function useRules(): RulesState {
   const [retryAfter, setRetryAfter] = useState<number | undefined>(undefined)
   const [busy, setBusy] = useState(false)
   const [deleteTick, setDeleteTick] = useState(0)
+  const [draftRevision, setDraftRevision] = useState(0)
 
   const reload = async (): Promise<boolean> => {
     try {
@@ -91,6 +95,7 @@ export function useRules(): RulesState {
   }, [])
 
   const clearDraft = () => {
+    setDraftRevision((revision) => revision + 1)
     setEditingID(null)
     setDraft(EMPTY_DRAFT)
     setFieldError(null)
@@ -99,6 +104,7 @@ export function useRules(): RulesState {
   }
 
   const startEdit = (rule: CustomRule) => {
+    setDraftRevision((revision) => revision + 1)
     setEditingID(rule.id)
     setConfirmDeleteID(null)
     setFieldError(null)
@@ -122,9 +128,10 @@ export function useRules(): RulesState {
     setFieldError(null)
   }
 
-  const save = async (): Promise<SaveOutcome | null> => {
+  const save = async (next?: Draft): Promise<SaveOutcome | null> => {
     if (busy) return null
-    const invalid = validateDraft(draft)
+    const current = next ?? draft
+    const invalid = validateDraft(current)
     if (invalid !== null) {
       setFieldError(invalid)
       return { kind: "invalid", field: invalid.field }
@@ -135,19 +142,19 @@ export function useRules(): RulesState {
     setSavedStale(false)
     setRetryAfter(undefined)
     const wasEditingID = editingID
-    const actionPattern = draftActionPattern(draft)
-    const note = draft.note.trim()
+    const actionPattern = draftActionPattern(current)
+    const note = current.note.trim()
     try {
       if (wasEditingID === null) {
         await api.createRule({
           actionPattern,
-          mode: draft.mode,
+          mode: current.mode,
           ...(note.length > 0 ? { note } : {}),
         })
       } else {
         await api.updateRule(wasEditingID, {
           actionPattern,
-          mode: draft.mode,
+          mode: current.mode,
           note: note.length > 0 ? note : null,
         })
       }
@@ -214,6 +221,7 @@ export function useRules(): RulesState {
     savedStale,
     retryAfter,
     busy,
+    draftRevision,
     deleteTick,
     reload,
     startEdit,
