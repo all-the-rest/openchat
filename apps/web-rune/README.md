@@ -73,6 +73,10 @@ browser-local completion choice, on `/rune/settings/models`
 (`apps/web/e2e/rune-models.spec.ts`). `openchat-data` renders the Markdown
 export state and chat rows, on `/rune/settings/data`
 (`apps/web/e2e/rune-data.spec.ts`); its delete-all section stays React-owned.
+`openchat-pets` renders the preset and owner-pet radio list with the
+load/error/empty states, on `/rune/settings/pets`
+(`apps/web/e2e/rune-pets.spec.ts`); upload, creation, the row menu and the
+edit dialog stay React-owned.
 All routes are development-only;
 `/settings` stays React-owned until the parity suite covers every sub-view.
 
