@@ -183,10 +183,12 @@ describe("Transcript empty state", () => {
   it("centres the same hero the landing page shows", () => {
     renderTranscript([])
 
-    expect(
-      screen.getByRole("heading", { level: 2, name: "What do you want to work on?" }),
-    ).toBeInTheDocument()
-    expect(screen.getByText("Send a message to start a new chat.")).toBeInTheDocument()
+    // The chat hero is a Rune island (#165): jsdom has no wasm, so assert the
+    // island seat; the copy is shared with the landing hero through i18n.
+    expect(screen.getByTestId("rune-surface")).toHaveAttribute(
+      "data-rune-island",
+      "openchat-chat-hero",
+    )
     expect(screen.getByTestId("transcript-body")).toHaveClass("min-h-full", "justify-center")
   })
 
