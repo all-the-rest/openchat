@@ -42,14 +42,17 @@ test.describe("Rune appearance settings", () => {
         "theme-setting-dark",
         "theme-current",
         "language-setting",
+        "language-setting-en",
         "language-setting-de",
         "language-current",
         "motion-setting",
+        "motion-setting-auto",
         "motion-setting-reduce",
         "motion-setting-no-preference",
         "motion-hint",
         "motion-current",
         "appearance-preview",
+        "motion-sample",
         "preview-theme",
         "preview-motion",
       ]) {
@@ -75,14 +78,26 @@ test.describe("Rune appearance settings", () => {
       { timeout: 60_000 },
     )
 
-    await page.getByTestId("theme-setting-dark").click()
-    await expect(page.locator("html")).toHaveAttribute("data-theme", "openchat")
+    // Pin the pre-state and click the other theme, so the assertion cannot
+    // pass vacuously whatever the OS preference is.
+    const initialTheme = await page.locator("html").getAttribute("data-theme")
+    expect(["openchat", "openchat-light"]).toContain(initialTheme)
+    const switchTo = initialTheme === "openchat" ? "light" : "dark"
+    const expectedTheme = switchTo === "dark" ? "openchat" : "openchat-light"
+    await page.getByTestId(`theme-setting-${switchTo}`).click()
+    await expect(page.locator("html")).toHaveAttribute("data-theme", expectedTheme)
+    await expect(page.getByTestId("preview-theme")).toContainText(
+      switchTo === "dark" ? "Dark" : "Light",
+    )
 
     await page.getByTestId("motion-setting-reduce").click()
     await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced")
 
     await page.getByTestId("motion-setting-no-preference").click()
     await expect(page.locator("html")).toHaveAttribute("data-motion", "full")
+
+    await page.getByTestId("language-setting-de").click()
+    await expect(page.locator("html")).toHaveAttribute("lang", "de")
     expect(external).toEqual([])
   })
 })

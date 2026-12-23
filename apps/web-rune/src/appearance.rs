@@ -37,10 +37,12 @@ pub const MOTIONS: &[Choice] = &[
     },
 ];
 
-/// Typed props from the React host; `reduced` is the effective motion state.
+/// Typed props from the React host; `resolved` is the effective theme
+/// (`dark`/`light`, after `system`) and `reduced` the effective motion state.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct AppearanceProps {
     pub theme: String,
+    pub resolved: String,
     pub motion: String,
     pub locale: String,
     pub reduced: bool,
@@ -50,6 +52,7 @@ impl Default for AppearanceProps {
     fn default() -> Self {
         Self {
             theme: "system".into(),
+            resolved: "dark".into(),
             motion: "auto".into(),
             locale: "en".into(),
             reduced: false,
@@ -74,6 +77,7 @@ pub fn parse_props(json: &str) -> Result<AppearanceProps, String> {
     }
     Ok(AppearanceProps {
         theme: choice(&value, "theme", "system"),
+        resolved: choice(&value, "resolved", "dark"),
         motion: choice(&value, "motion", "auto"),
         locale: choice(&value, "locale", "en"),
         reduced: value.get("reduced").and_then(Value::as_bool).unwrap_or(false),
@@ -99,12 +103,22 @@ impl AppearanceState {
     }
 
     /// Records one choice and tells the React shell which provider to update.
+    ///
+    /// `auto` motion leaves `reduced` alone: only the host can resolve the OS
+    /// preference, and an optimistic guess here would desync the hint when the
+    /// host's props do not change.
     pub fn choose(&mut self, kind: &str, value: &str) {
+        // The language group is keyed `language`, the provider field `locale`.
+        let kind = if kind == "language" { "locale" } else { kind };
         match kind {
             "theme" => self.props.theme = value.to_owned(),
             "motion" => {
                 self.props.motion = value.to_owned();
-                self.props.reduced = value == "reduce";
+                match value {
+                    "reduce" => self.props.reduced = true,
+                    "no-preference" => self.props.reduced = false,
+                    _ => {}
+                }
             }
             "locale" => self.props.locale = value.to_owned(),
             _ => return,
@@ -118,8 +132,13 @@ impl AppearanceState {
 }
 
 #[cfg(target_arch = "wasm32")]
-pub(crate) fn apply_props(state: &mut AppearanceState, props: AppearanceProps, _tx: &mut rune::Tx) {
+/// Applies host props and forces a redraw. A targeted island update does not
+/// dirty the view's memos at the pinned Rune revision, so without the
+/// invalidation the canvas keeps the pre-update text.
+pub(crate) fn apply_props(state: &mut AppearanceState, props: AppearanceProps, tx: &mut rune::Tx) {
     state.props = props;
+    tx.invalidate_memos_by_prefix("");
+    tx.request_urgent_frame();
 }
 
 fn current(t: &Tokens, test_id: &str, label: Key) -> El {
@@ -150,6 +169,8 @@ fn group(
     let mut list = col()
         .key(key)
         .test_id(test_id)
+        .role("radiogroup")
+        .label(i18n::text(heading))
         .w_full()
         .gap(4.0)
         .child(
@@ -170,15 +191,14 @@ fn group(
         let name = i18n::text(option.label);
         let kind = key.to_owned();
         let value = option.value.to_owned();
+        // `checked` is a no-op in Rune's flat core at the pinned revision, so
+        // the marker text and the current line carry the selection visually.
         list = list.child(
             el()
                 .key(format!("{test_id}-{}", option.value))
-                .role("button")
-                .label(if active {
-                    format!("{name}, selected")
-                } else {
-                    name.to_owned()
-                })
+                .role("radio")
+                .checked(active)
+                .label(name)
                 .test_id(&format!("{test_id}-{}", option.value))
                 .focusable(true)
                 .press_on_return()
@@ -208,7 +228,11 @@ fn group(
     list.child(current(t, &current_id, active_label))
 }
 
-fn preview(t: &Tokens, reduced: bool) -> El {
+/// The token sample. The React preview also carries `data-theme`/`data-motion`
+/// on its section; Rune elements expose no arbitrary data attributes, so the
+/// resolved theme and motion are visible through the token colors and the
+/// `preview-*` rows instead.
+fn preview(t: &Tokens, reduced: bool, dark: bool) -> El {
     col()
         .key("appearance-preview")
         .test_id("appearance-preview")
@@ -265,6 +289,23 @@ fn preview(t: &Tokens, reduced: bool) -> El {
                                 .font(type_::BODY)
                                 .color(t.text_secondary()),
                         ),
+                )
+                .child(
+                    el()
+                        .key("preview-motion-track")
+                        .w_full()
+                        .h(8.0)
+                        .radius(4.0)
+                        .fill(t.bg_hover())
+                        .child(
+                            el()
+                                .key("motion-sample")
+                                .test_id("motion-sample")
+                                .w(96.0)
+                                .h(8.0)
+                                .radius(4.0)
+                                .fill(t.focus()),
+                        ),
                 ),
         )
         .child(
@@ -272,9 +313,14 @@ fn preview(t: &Tokens, reduced: bool) -> El {
                 .key("preview-theme")
                 .test_id("preview-theme")
                 .child(
-                    text(i18n::format(
-                        i18n::key("settings.previewTheme"),
-                        &[("value", Arg::Text(i18n::text(i18n::key("settings.themeDark"))))],
+                    text(format!(
+                        "{} {}",
+                        i18n::text(i18n::key("settings.previewTheme")),
+                        i18n::text(i18n::key(if dark {
+                            "settings.themeDark"
+                        } else {
+                            "settings.themeLight"
+                        })),
                     ))
                     .font(type_::BODY)
                     .color(t.text_secondary()),
@@ -297,8 +343,9 @@ fn preview(t: &Tokens, reduced: bool) -> El {
 }
 
 pub fn view(state: &AppearanceState, cx: &mut Cx<AppearanceState>) -> El {
-    let t = Tokens::resolve(cx.system_dark());
     let p = &state.props;
+    let dark = p.resolved != "light";
+    let t = Tokens::resolve(dark);
     let [top, right, bottom, left] = cx.safe_area();
     col()
         .w_full()
@@ -369,7 +416,7 @@ pub fn view(state: &AppearanceState, cx: &mut Cx<AppearanceState>) -> El {
                     .color(t.text_muted()),
                 ),
         )
-        .child(preview(&t, p.reduced))
+        .child(preview(&t, p.reduced, dark))
 }
 
 /// Native runner for local iteration on the Appearance view.
@@ -394,6 +441,7 @@ mod tests {
     fn props() -> AppearanceProps {
         AppearanceProps {
             theme: "dark".into(),
+            resolved: "dark".into(),
             motion: "reduce".into(),
             locale: "de".into(),
             reduced: true,
@@ -421,8 +469,10 @@ mod tests {
 
     #[test]
     fn props_parse_with_defaults() {
-        let parsed = parse_props(r#"{"theme":"light","locale":"de","reduced":true}"#).unwrap();
+        let parsed = parse_props(r#"{"theme":"light","resolved":"light","locale":"de","reduced":true}"#)
+            .unwrap();
         assert_eq!(parsed.theme, "light");
+        assert_eq!(parsed.resolved, "light");
         assert_eq!(parsed.motion, "auto");
         assert_eq!(parsed.locale, "de");
         assert!(parsed.reduced);
@@ -442,6 +492,7 @@ mod tests {
             "motion-setting-reduce",
             "theme-current",
             "appearance-preview",
+            "motion-sample",
         ] {
             assert!(by_key(&tree, key).is_some(), "{key} is in the tree");
         }
@@ -450,6 +501,46 @@ mod tests {
             preview.to_string().contains("Reduced"),
             "reduced motion is reported: {preview}"
         );
+        let theme = by_key(&tree, "preview-theme").expect("preview theme row");
+        assert!(
+            theme.to_string().contains("Dark"),
+            "the resolved theme is reported: {theme}"
+        );
+    }
+
+    #[test]
+    fn the_preview_follows_the_resolved_theme() {
+        let mut light = rune::App::new(rune::AppSpec::new(
+            "OpenChat",
+            SIZE,
+            || {
+                AppearanceState::from_props(AppearanceProps {
+                    resolved: "light".into(),
+                    ..props()
+                })
+            },
+            view,
+        ))
+        .headless_runtime(SIZE, Env::new(false, 1.0));
+        light.frame(0.0);
+        let tree = light.accessibility_json();
+        let theme = by_key(&tree, "preview-theme").expect("preview theme row");
+        assert!(
+            theme.to_string().contains("Light"),
+            "a light theme is reported as light: {theme}"
+        );
+    }
+
+    #[test]
+    fn choosing_auto_motion_keeps_the_host_resolved_state() {
+        let mut rt: Runtime<AppearanceState> = app().headless_runtime(SIZE, Env::new(true, 1.0));
+        rt.frame(0.0);
+        assert!(rt.state.props.reduced);
+        rt.click("motion-setting-auto");
+        rt.frame(DT);
+        assert_eq!(rt.state.props.motion, "auto");
+        // Only the host can resolve the OS preference; no optimistic guess.
+        assert!(rt.state.props.reduced);
     }
 
     #[test]
@@ -463,5 +554,8 @@ mod tests {
         rt.frame(DT);
         assert_eq!(rt.state.props.motion, "no-preference");
         assert!(!rt.state.props.reduced);
+        rt.click("language-setting-de");
+        rt.frame(DT);
+        assert_eq!(rt.state.props.locale, "de");
     }
 }

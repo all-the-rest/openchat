@@ -120,9 +120,12 @@ fn section_index(id: &str) -> usize {
 }
 
 #[cfg(target_arch = "wasm32")]
-pub(crate) fn apply_props(state: &mut SettingsState, props: SettingsProps, _tx: &mut rune::Tx) {
+/// Applies host props and forces a redraw (see `appearance::apply_props`).
+pub(crate) fn apply_props(state: &mut SettingsState, props: SettingsProps, tx: &mut rune::Tx) {
     state.selected = section_index(&props.section);
     state.props = props;
+    tx.invalidate_memos_by_prefix("");
+    tx.request_urgent_frame();
 }
 
 fn availability(t: &Tokens, enabled: bool) -> El {

@@ -19,7 +19,7 @@ const MOTION_SETTINGS: readonly MotionSetting[] = ["auto", "reduce", "no-prefere
  * surface will size the island to the real layout instead.
  */
 export function RuneAppearancePage() {
-  const { setting: theme, setSetting: setTheme } = useTheme()
+  const { setting: theme, theme: resolved, setSetting: setTheme } = useTheme()
   const { setting: motion, reduced, setMotion } = useMotion()
   const { locale, setLocale } = useI18n()
 
@@ -32,7 +32,7 @@ export function RuneAppearancePage() {
         <RuneSurface
           island="openchat-appearance"
           className="h-[1600px] w-full"
-          props={{ theme, motion, locale, reduced }}
+          props={{ theme, resolved, motion, locale, reduced }}
           onChange={(detail) => {
             const change = (detail ?? {}) as {
               theme?: unknown
