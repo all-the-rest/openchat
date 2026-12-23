@@ -45,6 +45,47 @@ test.describe("Rune connectors settings", () => {
     })
   }
 
+  test("server rows render and retry reloads after an error", async ({ page }) => {
+    const external = guardExternalRequests(page)
+    // Fail until the retry is clicked; the dev StrictMode mounts twice.
+    let fail = true
+    await page.route("**/api/apps", async (route) => {
+      if (fail) {
+        await route.fulfill({
+          status: 500,
+          contentType: "application/json",
+          body: JSON.stringify({ error: "apps_unavailable" }),
+        })
+        return
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          available: true,
+          servers: [{ name: "github", title: "GitHub", status: "connected" }],
+          skills: [],
+        }),
+      })
+    })
+    await page.goto("/")
+    await login(page)
+    await page.goto("/rune/settings/connectors")
+    await expect(page.getByTestId("rune-surface")).toHaveAttribute(
+      "data-rune-status",
+      "ready",
+      { timeout: 60_000 },
+    )
+
+    await expect(page.getByTestId("connectors-retry")).toBeVisible()
+    fail = false
+    await page.getByTestId("connectors-retry").click()
+
+    await expect(page.getByTestId("connector-row")).toContainText("GitHub")
+    await expect(page.getByTestId("connectors-open-apps")).toBeVisible()
+    expect(external).toEqual([])
+  })
+
   test("the apps link navigates through the shell", async ({ page }) => {
     const external = guardExternalRequests(page)
     await page.goto("/")

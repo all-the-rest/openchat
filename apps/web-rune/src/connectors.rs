@@ -45,8 +45,9 @@ pub fn parse_props(json: &str) -> Result<ConnectorsProps, String> {
                     let title = item
                         .get("title")
                         .and_then(Value::as_str)
-                        .unwrap_or(&name)
-                        .to_owned();
+                        .filter(|title| !title.is_empty())
+                        .map(str::to_owned)
+                        .unwrap_or_else(|| name.clone());
                     let status = item
                         .get("status")
                         .and_then(Value::as_str)
@@ -385,6 +386,9 @@ mod tests {
         assert_eq!(parsed.servers[0].name, "github");
         // No title: the name is the display label.
         assert_eq!(parsed.servers[0].title, "github");
+        // An empty title from the host is the same as a missing one.
+        let empty = parse_props(r#"{"servers":[{"name":"files","title":"","status":"connected"}]}"#).unwrap();
+        assert_eq!(empty.servers[0].title, "files");
         assert_eq!(parse_props("{}").unwrap().status, "loading");
         assert!(parse_props("[]").is_err());
     }
