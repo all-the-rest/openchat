@@ -1,9 +1,22 @@
 import type { TokenUsage } from "@openchat/contracts"
-import { render, screen } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { render } from "@testing-library/react"
+import { describe, expect, it, vi } from "vitest"
 import { CompletionProvider } from "../src/chat/completion"
 import { ContextMeter } from "../src/chat/ContextMeter"
 import { I18nProvider } from "../src/i18n/provider"
+
+const seen = vi.hoisted(() => [] as Array<{ island: string; props: Record<string, unknown> }>)
+
+// jsdom has no wasm: stand in for the island host and record what it is given,
+// so a prop rename or a lost fill is caught here. The Rune side reads these
+// props in `apps/web-rune/src/context_meter.rs`; its formatting is covered by
+// the Rust tests, and the neutral state by `e2e/compaction.spec.ts`.
+vi.mock("../src/rune/RuneSurface", () => ({
+  RuneSurface: ({ island, props }: { island: string; props: Record<string, unknown> }) => {
+    seen.push({ island, props })
+    return <div data-testid="rune-surface" data-rune-island={island} />
+  },
+}))
 
 const usage: TokenUsage = {
   input: 1_000,
@@ -13,6 +26,7 @@ const usage: TokenUsage = {
 }
 
 function renderMeter(value: TokenUsage | null, contextLimit?: number) {
+  seen.length = 0
   return render(
     <I18nProvider initialLocale="en">
       <CompletionProvider
@@ -40,22 +54,21 @@ function renderMeter(value: TokenUsage | null, contextLimit?: number) {
 }
 
 describe("ContextMeter", () => {
-  it("shows used, limit and percent from the default model", () => {
+  it("hands the computed fill to the island", () => {
     renderMeter(usage, 200_000)
-    const meter = screen.getByTestId("context-fill")
-    expect(meter).toHaveTextContent("1,000 / 200,000 (1%)")
-    expect(meter).toHaveAttribute("title", expect.stringContaining("100% minus"))
+    expect(seen.at(-1)).toEqual({
+      island: "openchat-context-meter",
+      props: { fill: { used: 1_000, limit: 200_000, percent: 1 } },
+    })
   })
 
-  it("stays neutral without usage", () => {
+  it("passes no fill without usage", () => {
     renderMeter(null, 200_000)
-    expect(screen.getByTestId("context-fill-unknown")).toBeInTheDocument()
-    expect(screen.queryByTestId("context-fill")).toBeNull()
+    expect(seen.at(-1)).toEqual({ island: "openchat-context-meter", props: { fill: null } })
   })
 
-  it("stays neutral when the host reports no window", () => {
+  it("passes no fill when the host reports no window", () => {
     renderMeter(usage)
-    expect(screen.getByTestId("context-fill-unknown")).toBeInTheDocument()
-    expect(screen.queryByText(/\d+ \/ \d+/)).toBeNull()
+    expect(seen.at(-1)).toEqual({ island: "openchat-context-meter", props: { fill: null } })
   })
 })

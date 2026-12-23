@@ -83,6 +83,11 @@ test("Download chat writes the slugified title and the loaded transcript", async
 
 test("the usage panel shows the fake backend's reported numbers", async ({ page }) => {
   const external = guardExternalRequests(page)
+  // The header meter is a Rune island (#165) and this test pins its known
+  // state: CI has no GPU, so ask for the CPU rasterizer up front.
+  await page.addInitScript(() => {
+    ;(globalThis as { RUNE_CPU_FIRST?: string }).RUNE_CPU_FIRST = "only"
+  })
 
   await page.goto("/")
   await login(page)
@@ -107,7 +112,16 @@ test("the usage panel shows the fake backend's reported numbers", async ({ page 
   await expect(page.getByTestId("usage-output")).toHaveText("333")
   await expect(page.getByTestId("usage-cached")).toHaveText("500")
   await expect(page.getByTestId("usage-limit")).toHaveText("128,000")
-  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1")
+  await expect(panel.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1")
+
+  // The header meter renders the same numbers as a Rune progressbar: the
+  // formatted label is its name, the percent its value. used = 1,200 input +
+  // 500 cached; 1,700 of 128,000 rounds to 1%.
+  const meter = page
+    .locator('[data-testid="rune-surface"][data-rune-island="openchat-context-meter"]')
+    .getByRole("progressbar")
+  await expect(meter).toHaveAttribute("aria-label", "1,700 / 128,000 (1%)", { timeout: 60_000 })
+  await expect(meter).toHaveAttribute("aria-valuenow", "1")
 
   expect(external).toEqual([])
 })
