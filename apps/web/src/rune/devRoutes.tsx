@@ -38,6 +38,9 @@ const RuneAgentsPage = lazy(() =>
 const RuneAccountsPage = lazy(() =>
   import("../pages/RuneAccountsPage").then((m) => ({ default: m.RuneAccountsPage })),
 )
+const RuneInstructionsPage = lazy(() =>
+  import("../pages/RuneInstructionsPage").then((m) => ({ default: m.RuneInstructionsPage })),
+)
 
 const pages: Record<string, React.LazyExoticComponent<() => ReactElement>> = {
   "/rune": RunePreviewPage,
@@ -49,6 +52,7 @@ const pages: Record<string, React.LazyExoticComponent<() => ReactElement>> = {
   "/rune/settings/data": RuneDataPage,
   "/rune/settings/pets": RunePetsPage,
   "/rune/settings/agents": RuneAgentsPage,
+  "/rune/settings/instructions": RuneInstructionsPage,
   "/rune/settings/accounts": RuneAccountsPage,
 }
 

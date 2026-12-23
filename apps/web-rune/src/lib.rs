@@ -12,6 +12,7 @@ pub mod agents;
 pub mod appearance;
 pub mod connectors;
 pub mod data;
+pub mod instructions;
 pub mod i18n;
 pub mod models;
 pub mod notifications;
@@ -193,6 +194,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         pets::PetsState::from_host,
         pets::apply_props,
         pets::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-instructions",
+        instructions::parse_props,
+        instructions::InstructionsState::from_host,
+        instructions::apply_props,
+        instructions::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island(

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react"
+import { act, render, renderHook, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
 import { MemoryRouter, Navigate, Route, Routes, useLocation } from "react-router-dom"
@@ -12,6 +12,7 @@ import { ConnectorsSettings } from "../src/settings/ConnectorsSettings"
 import { DataSettings } from "../src/settings/DataSettings"
 import { ModelsSettings } from "../src/settings/ModelsSettings"
 import { SettingsIndex } from "../src/settings/SettingsIndex"
+import { useAgentInstructions } from "../src/settings/useAgentInstructions"
 import { SettingsLayout } from "../src/settings/SettingsLayout"
 import { MotionProvider } from "../src/theme/motion"
 import { ThemeProvider } from "../src/theme/provider"
@@ -307,6 +308,16 @@ describe("login redirect target (#78)", () => {
 })
 
 describe("agents sub-view and personalization seat", () => {
+  it("saves the text an island intent carried, not the stale draft", async () => {
+    mocks.putAgentInstructions.mockClear()
+    const { result } = renderHook(() => useAgentInstructions())
+    await waitFor(() => expect(result.current.loaded).not.toBeNull())
+    await act(async () => {
+      await result.current.save("island draft")
+    })
+    expect(mocks.putAgentInstructions).toHaveBeenCalledWith("build", "island draft")
+  })
+
   it("lists agents and sets/clears the browser default agent", async () => {
     const user = userEvent.setup()
     wrapRoutes(["/settings/agents"])
