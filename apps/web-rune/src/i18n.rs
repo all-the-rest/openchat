@@ -84,3 +84,25 @@ mod tests {
         );
     }
 }
+
+/// The catalog index for a locale tag, in `catalogs/locales.json` order.
+pub fn locale_index(locale: &str) -> usize {
+    match locale.split(['-', '_']).next().unwrap_or("en") {
+        "de" => 1,
+        _ => 0,
+    }
+}
+
+#[cfg(test)]
+mod locale_tests {
+    use super::locale_index;
+
+    #[test]
+    fn locale_tags_map_to_their_catalog_index() {
+        assert_eq!(locale_index("en"), 0);
+        assert_eq!(locale_index("de"), 1);
+        assert_eq!(locale_index("de-DE"), 1);
+        assert_eq!(locale_index(""), 0);
+        assert_eq!(locale_index("fr"), 0);
+    }
+}

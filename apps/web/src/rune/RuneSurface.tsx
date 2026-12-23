@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { useI18n } from "../i18n/provider"
 
 /**
  * Host for a Rune island inside the React shell (issue #165).
@@ -16,6 +17,8 @@ interface JsIslandHandle {
 
 interface RuneGlue {
   default: (input?: unknown) => Promise<unknown>
+  /** Sets the island catalog locale; exported by the Rune bundle. */
+  set_locale(locale: string): void
   mount_rune_island(
     element: HTMLElement,
     name: string,
@@ -53,6 +56,7 @@ export interface RuneSurfaceProps {
 }
 
 export function RuneSurface({ island, props, onChange, className }: RuneSurfaceProps) {
+  const { locale } = useI18n()
   const hostRef = useRef<HTMLDivElement | null>(null)
   const handleRef = useRef<JsIslandHandle | null>(null)
   const propsJson = JSON.stringify(props)
@@ -75,6 +79,8 @@ export function RuneSurface({ island, props, onChange, className }: RuneSurfaceP
     void loadRuntime()
       .then((glue) => {
         if (cancelled) return
+        // Islands render in the app locale; a locale switch remounts them.
+        glue.set_locale(locale)
         handleRef.current = glue.mount_rune_island(element, island, propsRef.current)
         setStatus("ready")
       })
@@ -89,7 +95,7 @@ export function RuneSurface({ island, props, onChange, className }: RuneSurfaceP
       handleRef.current?.unmount()
       handleRef.current = null
     }
-  }, [island])
+  }, [island, locale])
 
   useEffect(() => {
     handleRef.current?.update(propsJson)

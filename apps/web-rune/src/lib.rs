@@ -132,6 +132,14 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
         )
 }
 
+/// Sets the island locale from the app locale before an island mounts.
+/// The React host calls it on every mount with the app's locale.
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen]
+pub fn set_locale(locale: &str) {
+    i18n::I18N.set_locale(i18n::locale_index(locale));
+}
+
 /// Registers the `"openchat-surface"` island when the WebAssembly module loads.
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen(start)]
