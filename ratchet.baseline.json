@@ -7,10 +7,6 @@
     "i18n-literals": {
       "value": 0
     },
-    "test-count": {
-      "value": 4272,
-      "reason": "Lowered in #67: the Code surface (apps/code-host, packages/code-ticket, the /code UI and its BFF routes), the derived OpenCode image and its deployment tests, the host RAM watchdog and dind GC guards, and the predecessor seed/migration scripts were removed with their tests. Mixed suites were adapted, not weakened."
-    },
     "rust-file-excess-lines": {
       "value": 0,
       "reason": "Paid down from 650 to 0 in #274 by splitting the oversized first-party Rust test modules from the #165 Rune migration into sibling *_tests.rs files; this baseline stays 0 while the counter limit is 600."
@@ -18,6 +14,10 @@
     "rust-file-length": {
       "value": 0,
       "reason": "Paid down from 8 to 0 in #274 by splitting the eight oversized first-party Rust modules from the #165 Rune migration into sibling *_tests.rs files; this baseline stays 0 while the counter limit is 600."
+    },
+    "test-count": {
+      "value": 4352,
+      "reason": "Lowered in #67: the Code surface (apps/code-host, packages/code-ticket, the /code UI and its BFF routes), the derived OpenCode image and its deployment tests, the host RAM watchdog and dind GC guards, and the predecessor seed/migration scripts were removed with their tests. Mixed suites were adapted, not weakened."
     },
     "ui-review-blockers": {
       "value": 0

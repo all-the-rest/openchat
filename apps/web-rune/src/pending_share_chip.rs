@@ -9,24 +9,22 @@
 //! Strict props `{nameText, sizeText, statusText, failed, seat}`: all three
 //! strings are host-resolved (including `Intl` size and localized pending /
 //! failed status), `failed` is a strict boolean and `seat` is the exact 24 pt
-//! chip text-row height mirrored by `PENDING_SHARE_CHIP_SEAT` in
+//! outer badge height mirrored by `PENDING_SHARE_CHIP_SEAT` in
 //! `PendingShareFiles.tsx`. No ids, events or credentials cross the boundary.
 //! The root is `.a11y_hidden()` with no tab stops.
 //!
 //! Backdrop derivation (daisyUI 5.8.1 `.badge` / `.badge-ghost` /
 //! `.badge-error` in `apps/web/src/styles.css`): the base `.badge` sets
 //! `--size: calc(var(--size-selector, .25rem) * 6)` = 24 px (with
-//! `--size-selector: 0.25rem`), `height: var(--size)` and
-//! `border: 1px solid var(--badge-color, var(--color-base-200))`.
-//! `.badge-ghost` sets `background-color: var(--color-base-200)` — the
-//! composer's `--color-surface`, opaque `#ffffff` light / `#1b1b1b` dark —
-//! mapped to Rune `bg_surface` (`#ffffff` light / `#161a21` dark; the dark
-//! divergence matches the other badge islands). `.badge-error` sets
+//! `--size-selector: 0.25rem`), `height: var(--size)` and a 1 px border.
+//! The 24 px host text wrapper overlays the `py-1` padding; the canvas uses a
+//! 1 px inset on all sides and paints only the 22 px badge interior. The host
+//! border remains visible and is never repainted. `.badge-ghost` sets
+//! `background-color: var(--color-base-200)` — `#ffffff` light / `#1b1b1b`
+//! dark — mapped exactly by this island. `.badge-error` sets
 //! `--badge-color: var(--color-error)`, so `--badge-bg` resolves to the full
 //! opaque error colour (`#c22b22` light / `#f85149` dark), mapped exactly to
-//! Rune `danger` — not a tinted approximation. Both fills are opaque, so
-//! `clear_color()` is never black; no precompositing or island border is
-//! needed (the host badge border is sole).
+//! Rune `danger`. Both fills are opaque, so `clear_color()` is never black.
 
 use rune::rune_json::{self, Value};
 use rune::tok::TextStyle;
@@ -35,12 +33,15 @@ use rune::{Cx, Color, El, row, text};
 use crate::theme::{Tokens, opaque_over};
 
 /// daisyUI `.badge` (md) `height: var(--size)` = `0.25rem * 6` = 24 px.
-/// `py-1` (4 pt each side) and the 1 pt border bound the name span's 21 pt
-/// line (14 px `.badge` font × Tailwind preflight's unitless 1.5 line-height),
-/// which is centered inside the fixed 24 pt pill; the seat covers the whole
-/// text-bearing box without spilling past the pill's top/bottom edges.
-/// Mirrored by `PENDING_SHARE_CHIP_SEAT` in `PendingShareFiles.tsx`.
+/// The host text wrapper is 24 px tall; the island canvas is inset by the
+/// 1 px host border and fits the resulting 22 px interior. The 21 px name line
+/// (14 px font × Tailwind preflight's 1.5 line-height) remains fully visible.
+/// Mirrored by the seat/border constants in `PendingShareFiles.tsx`.
 pub const SEAT: i32 = 24;
+/// The border stays host-painted; the canvas is inset by this amount.
+pub const BORDER_INSET: f32 = 1.0;
+/// Height of the canvas inside the host badge border.
+pub const INTERIOR_SEAT: f32 = SEAT as f32 - 2.0 * BORDER_INSET;
 pub const MIN_SEAT: i32 = SEAT;
 pub const MAX_SEAT: i32 = SEAT;
 
@@ -68,7 +69,7 @@ pub struct PendingShareChipProps {
     pub status_text: String,
     /// Mirrors `failed.includes(file.name)` (`badge-error` vs `badge-ghost`).
     pub failed: bool,
-    /// Exact host chip text-row height in points (`24`).
+    /// Exact outer host badge height in points (`24`); the Rune canvas is inset.
     pub seat: i32,
 }
 
@@ -155,17 +156,21 @@ pub(crate) fn apply_props(
     tx.request_urgent_frame();
 }
 
-/// Opaque chip fill: `bg_surface` for `badge-ghost`, `danger` for `badge-error`.
+/// Opaque chip fill matching daisyUI `badge-ghost` / `badge-error`.
 pub fn fill(t: &Tokens, failed: bool) -> Color {
     if failed {
         t.danger()
+    } else if t.is_dark() {
+        // `badge-ghost` uses styles.css `--color-base-200`, not the Rune
+        // `bg-surface` token (`#161a21`); preserve the host's exact #1b1b1b.
+        Color::srgb_u8(0x1b, 0x1b, 0x1b)
     } else {
         t.bg_surface()
     }
 }
 
-/// `--color-base-content` (`text_primary`) for pending, `--color-error-content`
-/// (`text_inverse`) for failed; both reach AA on their fill in both themes.
+/// Rune ink for the host badge foreground states: `text-primary` for pending
+/// and `text-inverse` for failed (`--color-error-content`).
 pub fn name_ink(t: &Tokens, failed: bool) -> Color {
     if failed {
         t.text_inverse()
@@ -174,20 +179,15 @@ pub fn name_ink(t: &Tokens, failed: bool) -> Color {
     }
 }
 
-/// Opaque AA-safe ink for the size/status spans, derived from the host's
-/// `opacity-70` on the name ink over the chip fill. Pending reaches AA at 0.70
-/// alpha in both themes (7.34:1 light, 7.74:1 dark). On the full `danger` fill
-/// the same 0.70 alpha falls below AA (3.49:1 light, 3.92:1 dark), so the
-/// failed meta is brightened toward full `text_inverse` at 0.90 alpha
-/// (4.91:1 light, 5.29:1 dark) while staying dimmer than the name.
-pub fn meta_ink(t: &Tokens, failed: bool) -> Color {
+/// Host size ink: pending uses the host's 70% foreground blend; failed inherits
+/// the full `badge-error` foreground because its unblended ink is AA-safe.
+pub fn size_ink(t: &Tokens, failed: bool) -> Color {
     let bg = fill(t, failed);
     let ink = name_ink(t, failed);
-    let host_like = opaque_over(ink.alpha(0.70), bg);
-    if t.contrast(host_like, bg) >= MIN_TEXT_CONTRAST {
-        host_like
+    if failed {
+        ink
     } else {
-        opaque_over(ink.alpha(0.90), bg)
+        opaque_over(ink.alpha(0.70), bg)
     }
 }
 
@@ -198,7 +198,7 @@ pub fn view(state: &PendingShareChipState, cx: &mut Cx<PendingShareChipState>) -
         .key("pending-share-chip")
         .test_id("pending-share-chip")
         .w_full()
-        .h_full()
+        .h(INTERIOR_SEAT)
         .min_w(0.0)
         .center_y()
         .gap(GAP)
@@ -223,7 +223,7 @@ pub fn view(state: &PendingShareChipState, cx: &mut Cx<PendingShareChipState>) -
                 .key("pending-share-chip-size")
                 .test_id("pending-share-chip-size")
                 .font(META_FONT)
-                .color(meta_ink(&t, p.failed))
+                .color(size_ink(&t, p.failed))
                 .a11y_hidden(),
         )
         .child(
@@ -231,7 +231,7 @@ pub fn view(state: &PendingShareChipState, cx: &mut Cx<PendingShareChipState>) -
                 .key("pending-share-chip-status")
                 .test_id("pending-share-chip-status")
                 .font(META_FONT)
-                .color(meta_ink(&t, p.failed))
+                .color(name_ink(&t, p.failed))
                 .a11y_hidden(),
         )
 }
@@ -252,7 +252,7 @@ fn demo_state() -> PendingShareChipState {
 pub fn run_pending_share_chip() {
     rune::run(rune::AppSpec::new(
         "OpenChat Pending Share Chip",
-        (280.0, SEAT as f32),
+        (280.0, INTERIOR_SEAT),
         demo_state,
         view,
     ));

@@ -20,13 +20,18 @@ import { formatChatFileSize } from "./files"
 /**
  * Exact daisyUI 5.8.1 `.badge` (md) border-box height in points:
  * `--size: calc(var(--size-selector, .25rem) * 6)` with
- * `--size-selector: 0.25rem` in `apps/web/src/styles.css` → 24 px. The name
- * span inherits `.badge`'s 14 px font and Tailwind preflight's unitless 1.5
- * line-height (21 pt), bounded by `py-1` (4 pt per side) and the 1 pt border
- * inside that fixed 24 pt pill; `max-w-48 truncate` keeps it one line.
- * Mirrored by `SEAT` / `MIN_SEAT` / `MAX_SEAT` in `pending_share_chip.rs`.
+ * `--size-selector: 0.25rem` in `apps/web/src/styles.css` → 24 px, including
+ * the 1 px border. The text wrapper remains 24 px so its 21 px name line keeps
+ * the host layout; the canvas is inset by the badge's 1 px border on every
+ * side and therefore paints only the 22 px interior. `py-1` (4 px per side)
+ * remains host-owned. `max-w-48 truncate` keeps the name on one line.
+ * Mirrored by `SEAT` / `BORDER_INSET` / `INTERIOR_SEAT` in
+ * `pending_share_chip.rs`.
  */
 export const PENDING_SHARE_CHIP_SEAT = 24
+export const PENDING_SHARE_CHIP_BORDER = 1
+export const PENDING_SHARE_CHIP_INTERIOR =
+  PENDING_SHARE_CHIP_SEAT - 2 * PENDING_SHARE_CHIP_BORDER
 
 export interface PendingShareFilesProps {
   files: readonly File[]
@@ -75,9 +80,11 @@ export function PendingShareFiles({ files, failed, onRemove }: PendingShareFiles
               >
                 {file.name}
               </span>
-              <span className="text-xs opacity-70">{sizeText}</span>
+              <span className={`text-xs ${isFailed ? "" : "opacity-70"}`.trim()}>
+                {sizeText}
+              </span>
               <span className="text-xs">{statusText}</span>
-              <span aria-hidden="true" className="pointer-events-none absolute inset-0 block">
+              <span aria-hidden="true" className="pointer-events-none absolute inset-px block">
                 <RuneSurface
                   island="openchat-pending-share-chip"
                   props={{
@@ -87,7 +94,7 @@ export function PendingShareFiles({ files, failed, onRemove }: PendingShareFiles
                     failed: isFailed,
                     seat: PENDING_SHARE_CHIP_SEAT,
                   }}
-                  className="h-[var(--pending-share-chip-seat)] w-full"
+                  className="h-full w-full"
                 />
               </span>
             </span>

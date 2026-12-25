@@ -32,7 +32,7 @@ fn runtime(
     dark: bool,
     width: f32,
 ) -> Runtime<PendingShareChipState> {
-    let seat = (width, props.seat as f32);
+    let seat = (width, INTERIOR_SEAT);
     let mut rt = rune::AppSpec::without_init("OpenChat", seat, view)
         .with_state(PendingShareChipState::from_props(props))
         .headless_runtime(seat, Env::new(dark, 1.0));
@@ -184,39 +184,59 @@ fn opaque_fill_matches_daisyui_and_both_inks_reach_aa_in_both_themes_and_states(
     for dark in [false, true] {
         let t = Tokens::resolve(dark);
         for failed in [false, true] {
-            let expected_fill = if failed { t.danger() } else { t.bg_surface() };
+            let expected_fill = if failed {
+                t.danger()
+            } else if dark {
+                Color::srgb_u8(0x1b, 0x1b, 0x1b)
+            } else {
+                t.bg_surface()
+            };
             assert_eq!(fill(&t, failed), expected_fill);
             assert_eq!(expected_fill.a, 1.0, "opaque badge fill in dark={dark}, failed={failed}");
+            if !failed {
+                assert_eq!(
+                    &expected_fill.hex()[..7],
+                    if dark { "#1b1b1b" } else { "#ffffff" },
+                    "badge-ghost fill matches host in dark={dark}"
+                );
+            }
 
             let name = name_ink(&t, failed);
-            let meta = meta_ink(&t, failed);
+            let size = size_ink(&t, failed);
             assert_eq!(name.a, 1.0);
-            assert_eq!(meta.a, 1.0);
+            assert_eq!(size.a, 1.0);
             assert!(
                 t.contrast(name, expected_fill) >= MIN_TEXT_CONTRAST,
                 "name ink AA in dark={dark}, failed={failed}: {:.2}",
                 t.contrast(name, expected_fill)
             );
             assert!(
-                t.contrast(meta, expected_fill) >= MIN_TEXT_CONTRAST,
-                "meta ink AA in dark={dark}, failed={failed}: {:.2}",
-                t.contrast(meta, expected_fill)
+                t.contrast(size, expected_fill) >= MIN_TEXT_CONTRAST,
+                "size ink AA in dark={dark}, failed={failed}: {:.2}",
+                t.contrast(size, expected_fill)
             );
             if failed {
-                // The host's raw `opacity-70` over the full error fill is below
-                // AA; the island uses an AA-safe 0.90 blend instead.
+                // Failed host size and status inherit the full error-content
+                // ink, unlike pending size which alone uses opacity-70.
                 let raw = opaque_over(t.text_inverse().alpha(0.70), t.danger());
                 assert!(t.contrast(raw, t.danger()) < MIN_TEXT_CONTRAST);
-                assert_ne!(meta, name, "failed meta stays dimmer than the name");
+                assert_eq!(size, name, "failed size matches the host error-content ink");
+            } else {
+                assert_ne!(size, name, "pending size retains its host opacity-70 treatment");
             }
 
             let mut props = parse_props(&props_json()).unwrap();
             props.failed = failed;
             let rt = runtime(props, dark, WIDTH);
+            assert_eq!(
+                elem(&rt, "pending-share-chip").rect,
+                [0.0, 0.0, WIDTH, INTERIOR_SEAT],
+                "canvas occupies only the {BORDER_INSET}px-inset interior"
+            );
             assert_eq!(elem(&rt, "pending-share-chip").fill, expected_fill);
             assert_eq!(elem(&rt, "pending-share-chip-name").text_color, Some(name));
-            assert_eq!(elem(&rt, "pending-share-chip-size").text_color, Some(meta));
-            assert_eq!(elem(&rt, "pending-share-chip-status").text_color, Some(meta));
+            assert_eq!(elem(&rt, "pending-share-chip-size").text_color, Some(size));
+            assert_eq!(elem(&rt, "pending-share-chip-status").text_color, Some(name));
             assert_opaque_clear(&rt, expected_fill, &format!("dark={dark}, failed={failed}"));
         }
     }
@@ -241,7 +261,7 @@ fn longest_en_de_names_sizes_and_statuses_fit_the_24pt_seat_on_one_line() {
                 let rt = runtime(props, dark, width);
 
                 let root = elem(&rt, "pending-share-chip");
-                assert_eq!(root.rect, [0.0, 0.0, width, SEAT as f32]);
+                assert_eq!(root.rect, [0.0, 0.0, width, INTERIOR_SEAT]);
                 for element in rt.elements() {
                     assert!(
                         element.rect[0] >= 0.0
@@ -252,15 +272,15 @@ fn longest_en_de_names_sizes_and_statuses_fit_the_24pt_seat_on_one_line() {
                     );
                     assert!(
                         element.rect[1] >= 0.0
-                            && element.rect[1] + element.rect[3] <= SEAT as f32 + 0.5,
-                        "{} fits the {SEAT}pt seat (dark={dark}, failed={failed}, width={width}): {:?}",
+                            && element.rect[1] + element.rect[3] <= INTERIOR_SEAT + 0.5,
+                        "{} fits the {INTERIOR_SEAT}pt canvas interior (dark={dark}, failed={failed}, width={width}): {:?}",
                         element.key.unwrap_or_default(),
                         element.rect
                     );
                     let text_size = element.text_size.unwrap_or([0.0, 0.0]);
                     assert!(
-                        text_size[1] <= SEAT as f32 + 0.5,
-                        "{} is single-line (dark={dark}, failed={failed}, width={width}): text_size={text_size:?}",
+                        text_size[1] <= INTERIOR_SEAT + 0.5,
+                        "{} is single-line in the inset canvas (dark={dark}, failed={failed}, width={width}): text_size={text_size:?}",
                         element.key.unwrap_or_default()
                     );
                 }
@@ -300,7 +320,7 @@ fn very_long_name_ellipsizes_without_second_line_or_overflow() {
             assert_eq!(name.text.as_deref(), Some(long.as_str()));
             assert!(name.rect[2] <= NAME_MAX_W + 0.5);
             let text_size = name.text_size.expect("laid-out text size");
-            assert!(text_size[1] <= SEAT as f32 + 0.5, "single line only: {text_size:?}");
+            assert!(text_size[1] <= INTERIOR_SEAT + 0.5, "single line only: {text_size:?}");
             assert_eq!(rt.scroll_max_f64("pending-share-chip"), None);
         }
     }
