@@ -1,8 +1,28 @@
 import { render, screen } from "@testing-library/react"
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
 import { I18nProvider } from "../src/i18n/provider"
 import { Markdown } from "../src/render/Markdown"
 import { ThemeProvider } from "../src/theme/provider"
+
+// Fenced code blocks are the `openchat-code-block` Rune island; jsdom has no
+// wasm, so stand in for the host and render its props as DOM text.
+vi.mock("../src/rune/RuneSurface", () => ({
+  RuneSurface: ({
+    island,
+    props,
+  }: {
+    island: string
+    props: Record<string, unknown>
+  }) => (
+    <div data-testid="rune-surface" data-rune-island={island}>
+      <span>{String(props.languageText ?? "")}</span>
+      <button type="button" aria-label={String(props.copyLabel ?? "")} />
+      <pre>
+        <code>{String(props.code ?? "")}</code>
+      </pre>
+    </div>
+  ),
+}))
 
 function renderMarkdown(text: string) {
   const view = render(
