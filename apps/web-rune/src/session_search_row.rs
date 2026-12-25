@@ -6,10 +6,11 @@
 //! background, truncated title, optional archived badge and trailing time text.
 //!
 //! There are no interactive nodes or tab stops here: keyboard focus belongs to
-//! the host `NavLink`. The island root is `.a11y_hidden()` so the host
-//! `aria-label` is the sole accessible name in the mirrored DOM, and the mirror
-//! still exposes `session-row-title`, `session-row-time` and
-//! `session-archived-badge` as `data-testid` hooks. The host also owns the
+//! the host `NavLink` and the host `aria-label` is the sole accessible name
+//! because the host wraps the mirror in `aria-hidden="true"`. Keeping the
+//! island in the a11y tree lets the mirror expose `session-row-title`,
+//! `session-row-time` and `session-archived-badge` as `data-testid` hooks for
+//! Playwright. The host also owns the
 //! explicit `--search-row-seat` (35 pt fine pointer, 44 pt coarse pointer) and
 //! passes it as `seat` so the contract is checked strictly and can be previewed
 //! natively.
@@ -186,7 +187,6 @@ pub fn view(state: &SessionSearchRowState, cx: &mut Cx<SessionSearchRowState>) -
                 // cannot squash the title.
                 .truncate()
                 .max_w_frac(0.5)
-                .grow(0.0)
                 .font(META_FONT)
                 .color(t.text_secondary()),
         );
@@ -215,10 +215,6 @@ pub fn view(state: &SessionSearchRowState, cx: &mut Cx<SessionSearchRowState>) -
         .radius(t.radius_sm())
         .fill(base_fill)
         .hover_fill(hover_fill)
-        // The host NavLink's `aria-label` is the sole accessible name; hiding
-        // the root prunes the island from the mirror's a11y tree and keeps
-        // every potential focusable node out of it.
-        .a11y_hidden()
         .child(content)
 }
 

@@ -1,5 +1,11 @@
 import { expect, test, type Page } from "@playwright/test"
-import { guardExternalRequests, login } from "./helpers"
+import { guardExternalRequests, login, runeInit } from "./helpers"
+
+// Sidebar search hits are Rune islands (#165, #261): CPU rasterizer on a
+// headless CI without WebGPU.
+test.beforeEach(async ({ page }) => {
+  await runeInit(page)
+})
 
 /**
  * Pin/archive flows at a phone viewport (issue #80, spec 15 MV-03/MV-04,

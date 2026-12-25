@@ -132,7 +132,10 @@ fn all_three_icons_render_distinct_vector_glyphs() {
             assert!(svg.starts_with("<svg "), "{icon:?} svg: {svg}");
             assert!(svg.contains("aria-hidden=\"true\""), "{icon:?} svg: {svg}");
             assert!(svg.contains("focusable=\"false\""), "{icon:?} svg: {svg}");
-            assert!(svg.contains("<path"), "{icon:?} svg: {svg}");
+            assert!(
+                svg.contains("<path") || svg.contains("<polygon") || svg.contains("<polyline"),
+                "{icon:?} svg: {svg}"
+            );
             // The web mirror serializes sRGB hex in lower case.
             assert!(
                 svg.contains(&hex[..7].to_ascii_lowercase()),

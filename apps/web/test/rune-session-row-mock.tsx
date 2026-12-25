@@ -1,7 +1,8 @@
 import type { ReactNode } from "react"
 
 /**
- * Test double for the `openchat-session-row-label` Rune island (#165, #261).
+ * Test double for the `openchat-session-row-label` and
+ * `openchat-session-search-row` Rune islands (#165, #261).
  *
  * jsdom has no wasm, so the visual side is covered by the Rust native tests and
  * the browser mirror by Playwright. Here the host's props are mirrored into
@@ -24,7 +25,8 @@ export function SessionRowSurfaceMock({
   onChange?: (detail: unknown) => void
   className?: string
 }): ReactNode {
-  if (island !== "openchat-session-row-label") {
+  const isRow = island === "openchat-session-row-label" || island === "openchat-session-search-row"
+  if (!isRow) {
     return <div data-testid="rune-surface" data-rune-island={island} className={className} />
   }
   runeRows.seen.push({ island, props, className })
@@ -32,6 +34,9 @@ export function SessionRowSurfaceMock({
     <div data-testid="rune-surface" data-rune-island={island} className={className}>
       {typeof props.orphanBadgeText === "string" ? (
         <span data-testid="session-orphan-badge">{props.orphanBadgeText}</span>
+      ) : null}
+      {typeof props.archivedBadgeText === "string" ? (
+        <span data-testid="session-archived-badge">{props.archivedBadgeText}</span>
       ) : null}
       <span data-testid="session-row-title">{String(props.title)}</span>
       <span data-testid="session-row-time">{String(props.timeText)}</span>

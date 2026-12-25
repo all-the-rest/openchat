@@ -82,7 +82,10 @@ fn parse_props_accepts_plain_contract_and_rejects_bad_values() {
         (replace("\"tone\": \"danger\",\n        \"seat\": 56", "\"tone\": \"danger\""), "40..=96"),
     ] {
         let err = parse_props(&json).expect_err(&format!("should reject: {json}"));
-        assert!(err.contains(expected), "error `{err}` should mention `{expected}`");
+        assert!(
+            err.contains(expected),
+            "error `{err}` should mention `{expected}` for `{json}`"
+        );
     }
 }
 

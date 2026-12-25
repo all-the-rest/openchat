@@ -86,8 +86,22 @@ fn parse_props_rejects_missing_blank_and_wrong_types() {
     }
 }
 
+fn by_key<'a>(node: &'a Value, key: &str) -> Option<&'a Value> {
+    if node.get("key").and_then(Value::as_str) == Some(key) {
+        return Some(node);
+    }
+    node.get("children")?
+        .as_array()?
+        .iter()
+        .find_map(|child| by_key(child, key))
+}
+
+fn name(node: &Value) -> &str {
+    node.get("name").and_then(Value::as_str).unwrap_or_default()
+}
+
 #[test]
-fn a11y_mirror_is_hidden_and_exposes_test_ids_with_no_tab_stops() {
+fn a11y_mirror_exposes_test_ids_and_text_with_no_tab_stops() {
     for archived in [false, true] {
         let mut props = parse_props(&props_json()).unwrap();
         if !archived {
@@ -96,16 +110,19 @@ fn a11y_mirror_is_hidden_and_exposes_test_ids_with_no_tab_stops() {
         let mut rt = runtime(props, true);
         rt.set_tab_visits_controls(true);
 
-        // The host NavLink's aria-label is the sole accessible name in the
-        // mirror; none of the island's words leak into the a11y tree.
-        let raw = rt.a11y_json();
-        let entries: Vec<Value> =
-            rune_json::parse_owned(&raw).expect("a11y_json is valid").into_array().expect("array");
-        assert!(entries.is_empty(), "a11y-hidden island leaks into mirror: {raw}");
-        assert!(!raw.contains("Old plan"));
-        assert!(!raw.contains("Archived"));
-        assert!(!raw.contains("2 min ago"));
-        assert_eq!(elem(&rt, "session-search-row-label").label, None);
+        // The host wraps the mirror in `aria-hidden="true"` and owns the
+        // NavLink `aria-label`; the mirror's a11y tree keeps the title, time
+        // and optional badge nodes so Playwright testid hooks are emitted.
+        let tree = rt.accessibility_json();
+        assert_eq!(name(by_key(&tree, "session-row-title").unwrap()), "Old plan");
+        assert_eq!(name(by_key(&tree, "session-row-time").unwrap()), "2 min ago");
+        assert_eq!(
+            by_key(&tree, "session-search-row-badge-text").is_none(),
+            !archived
+        );
+        if archived {
+            assert_eq!(name(by_key(&tree, "session-search-row-badge-text").unwrap()), "Archived");
+        }
 
         assert_eq!(
             elem(&rt, "session-search-row-label").test_id.as_deref(),

@@ -94,14 +94,15 @@ pub fn parse_props(raw: &str) -> Result<BannerNoticeProps, String> {
     if !matches!(value, Value::Object(_)) {
         return Err("banner notice props must be an object".into());
     }
-    let tone = value
-        .get("tone")
-        .and_then(Value::as_str)
-        .ok_or_else(|| "banner notice needs a string `tone`".to_owned())?;
     Ok(BannerNoticeProps {
         title_text: required_non_empty(&value, "titleText")?,
         hint_text: required_non_empty(&value, "hintText")?,
-        tone: Tone::parse(tone)?,
+        tone: Tone::parse(
+            value
+                .get("tone")
+                .and_then(Value::as_str)
+                .ok_or_else(|| "banner notice needs a string `tone`".to_owned())?,
+        )?,
         seat: seat(&value)?,
     })
 }
@@ -190,7 +191,7 @@ pub fn view(state: &BannerNoticeState, cx: &mut Cx<BannerNoticeState>) -> El {
         .child(
             col()
                 .key("banner-notice-text")
-                .w_full()
+                .grow(1.0)
                 .min_w(0.0)
                 .gap(0.0)
                 .a11y_hidden()

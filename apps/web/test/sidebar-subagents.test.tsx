@@ -144,6 +144,10 @@ describe("subagent sessions in the sidebar", () => {
     expect(screen.queryByTestId("session-child")).toBeNull()
     expect(screen.queryByTestId("session-orphan-badge")).toBeNull()
     expect(screen.queryByText("Agent")).toBeNull()
-    expect(runeRows.seen.every((entry) => entry.props.orphanBadgeText === null)).toBe(true)
+    expect(
+      runeRows.seen
+        .filter((entry) => entry.island === "openchat-session-row-label")
+        .every((entry) => entry.props.orphanBadgeText === null),
+    ).toBe(true)
   })
 })
