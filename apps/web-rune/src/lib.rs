@@ -10,6 +10,7 @@
 pub mod accounts;
 pub mod attachment_chips;
 pub mod chat_hero;
+pub mod code_block;
 pub mod context_meter;
 pub mod error_card;
 pub mod agents;
@@ -318,6 +319,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         tool_card::ToolCardState::from_host,
         tool_card::apply_props,
         tool_card::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-code-block",
+        code_block::parse_props,
+        code_block::CodeBlockState::from_host,
+        code_block::apply_props,
+        code_block::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island(
