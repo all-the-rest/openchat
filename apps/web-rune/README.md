@@ -434,6 +434,26 @@ contrast in both themes and both seats. Its mirror test ids are distinct from
 the host's `diagnostics-link` (`diagnostics-link-island`,
 `diagnostics-link-label`). `--diagnostics-link` previews it natively.
 
+`openchat-subagent-status-badge` paints the `badge badge-sm` status pill in
+`SubagentRunRow` from strict `{statusText, seat}` props (`statusText` non-empty
+and host-localized via `subagentStatusKey` + `t(...)`; `seat` exactly 20 pt, the
+`badge-sm` height `calc(var(--size-selector, .25rem) * 5)` with
+`--size-selector: .25rem` in `apps/web/src/styles.css`). The React host keeps
+`<span data-testid="subagent-run-status" class="badge badge-sm relative">`, its
+visible localized status text as the fallback under the opaque canvas and
+accessible name, and wraps `RuneSurface` in an `aria-hidden="true"`
+`pointer-events-none absolute inset-0` layer; the island root is `.a11y_hidden()`
+with no tab stops. The canvas fills the host's shrink-to-content span box, so
+its width comes from the host fallback text and every en/de status string stays
+on a single 20 pt line. Colours mirror daisyUI 5.8.1's `.badge` with no colour
+variant: `--badge-bg: var(--color-base-100)` → `bg_app`, `--badge-fg:
+var(--color-base-content)` → `text_primary` (measured 18.94:1 light and 15.93:1
+dark on `bg_app`, so AA needs no ink adjustment), and `border: 1px solid
+var(--color-base-200)` → `bg_surface` (`--color-surface`), with `--radius-selector`
+(1rem = 16 pt) and 12/400/18 pt `badge-sm` typography. All paints are opaque in
+both themes, so `clear_color()` never turns black; `--subagent-status-badge`
+previews it natively.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

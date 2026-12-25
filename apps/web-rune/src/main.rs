@@ -75,6 +75,8 @@ fn main() {
         openchat_rune::diagnostics_link::run_diagnostics_link();
     } else if std::env::args().any(|arg| arg == "--connection-notice") {
         openchat_rune::connection_notice::run_connection_notice();
+    } else if std::env::args().any(|arg| arg == "--subagent-status-badge") {
+        openchat_rune::subagent_status_badge::run_subagent_status_badge();
     } else {
         openchat_rune::run_app();
     }

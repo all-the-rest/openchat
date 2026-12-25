@@ -2,6 +2,7 @@ import { useId, useState } from "react"
 import { Link } from "react-router-dom"
 import { ChevronDownIcon } from "../components/icons"
 import { useI18n, useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { formatWhen } from "../tasks/format"
 import {
   subagentRunDuration,
@@ -14,7 +15,11 @@ import {
  * One delegated background run in the parent transcript (#93): a single
  * collapsible row with its status word in the accessible name and a frozen
  * terminal duration. Expansion shows only honest fields (times, where the
- * result lives, the child-thread link); no fake result/timeline sections.
+ * result lives, the child-thread link); no fake result/timeline sections. The
+ * `badge badge-sm` status pill visual is painted by the
+ * `openchat-subagent-status-badge` Rune island in an `aria-hidden` absolute
+ * layer over the visible localized status text; i18n and the accessible name
+ * stay in React.
  */
 export function SubagentRunRow({ run, now }: { run: SubagentRun; now?: number }) {
   const t = useT()
@@ -52,8 +57,15 @@ export function SubagentRunRow({ run, now }: { run: SubagentRun; now?: number })
             {title}
           </span>
         </button>
-        <span data-testid="subagent-run-status" className="badge badge-sm">
+        <span data-testid="subagent-run-status" className="badge badge-sm relative">
           {status}
+          <span aria-hidden="true" className="pointer-events-none absolute inset-0">
+            <RuneSurface
+              island="openchat-subagent-status-badge"
+              props={{ statusText: status, seat: 20 }}
+              className="h-full w-full"
+            />
+          </span>
         </span>
         {duration ? (
           <span data-testid="subagent-run-duration" className="text-xs text-muted">

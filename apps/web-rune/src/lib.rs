@@ -43,6 +43,10 @@ pub mod session_row_label;
 pub mod session_search_row;
 pub mod settings;
 pub mod standing_rule_text;
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+pub mod subagent_status_badge;
 pub mod system_message;
 pub mod theme;
 pub mod time_separator;
@@ -505,6 +509,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         connection_notice::ConnectionNoticeState::from_host,
         connection_notice::apply_props,
         connection_notice::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-subagent-status-badge",
+        subagent_status_badge::parse_props,
+        subagent_status_badge::SubagentStatusBadgeState::from_host,
+        subagent_status_badge::apply_props,
+        subagent_status_badge::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }

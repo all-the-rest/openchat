@@ -19,6 +19,24 @@ import { I18nProvider } from "../src/i18n/provider"
 import { formatDuration } from "../src/lib/format"
 import { ThemeProvider } from "../src/theme/provider"
 
+const seen = vi.hoisted(() => [] as Array<{ island: string; props: Record<string, unknown> }>)
+
+// jsdom has no wasm: record the island contract while the React host keeps the
+// accessible/visible status text and its shrink-to-content badge box.
+vi.mock("../src/rune/RuneSurface", () => ({
+  RuneSurface: ({ island, props }: { island: string; props: Record<string, unknown> }) => {
+    seen.push({ island, props })
+    return (
+      <div
+        data-testid="rune-surface"
+        data-rune-island={island}
+        data-rune-status="ready"
+        className="h-full w-full"
+      />
+    )
+  },
+}))
+
 const parent: SessionInfo = {
   id: "ses_parent",
   title: "Quarterly report review",
@@ -102,6 +120,7 @@ function renderList(
 
 beforeEach(() => {
   vi.clearAllMocks()
+  seen.length = 0
 })
 
 describe("subagent run selection", () => {
@@ -330,5 +349,29 @@ describe("SubagentRunList / SubagentRunRow", () => {
     expect(
       screen.getByRole("button", { name: "Subagent run: Subagent run, Running" }),
     ).toBeInTheDocument()
+  })
+
+  it("paints the status badge island with the localized string and exact 20 pt seat", () => {
+    renderList([job()])
+    const badge = screen.getByTestId("subagent-run-status")
+    expect(badge.className).toContain("relative")
+    const surface = within(badge).getByTestId("rune-surface")
+    expect(surface).toHaveAttribute("data-rune-island", "openchat-subagent-status-badge")
+    const layer = surface.parentElement
+    expect(layer).toHaveAttribute("aria-hidden", "true")
+    expect(layer?.className).toContain("pointer-events-none")
+    expect(layer?.className).toContain("absolute")
+    expect(layer?.className).toContain("inset-0")
+    expect(seen).toContainEqual({
+      island: "openchat-subagent-status-badge",
+      props: { statusText: "Running", seat: 20 },
+    })
+
+    seen.length = 0
+    renderList([job({ status: "cancelled" })], { locale: "de" })
+    expect(seen).toContainEqual({
+      island: "openchat-subagent-status-badge",
+      props: { statusText: "Gestoppt", seat: 20 },
+    })
   })
 })
