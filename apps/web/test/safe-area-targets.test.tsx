@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import type { SessionInfo } from "@openchat/contracts"
-import { render, screen } from "@testing-library/react"
+import { render, screen, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, describe, expect, it, vi } from "vitest"
@@ -230,6 +230,23 @@ describe("header overflow (ChatHeaderActions)", () => {
       "pointer-coarse:min-h-11",
       "pointer-coarse:min-w-11",
     )
+  })
+
+  it("hands the sliders glyph to the chrome-icon island in an a11y-hidden seat", () => {
+    stubMatchMedia({ "(pointer: coarse)": true })
+    render(
+      <I18nProvider initialLocale="en">
+        <ChatHeaderActions>
+          <button type="button">Overflow child</button>
+        </ChatHeaderActions>
+      </I18nProvider>,
+    )
+    const trigger = screen.getByTestId("chat-header-more")
+    expect(trigger.querySelector("svg")).toBeNull()
+    const surface = within(trigger).getByTestId("rune-surface")
+    expect(surface).toHaveAttribute("data-rune-island", "openchat-chrome-icon")
+    expect(surface.parentElement).toHaveAttribute("aria-hidden", "true")
+    expect(surface.parentElement?.getAttribute("style")).toContain("--chrome-icon-seat: 44px")
   })
 })
 

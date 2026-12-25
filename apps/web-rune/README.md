@@ -246,12 +246,14 @@ reaches 4.78:1 (light) and 5.14:1 (dark) on its tint; `text_ink` falls back to
 `opaque_over(danger.alpha(0.60), text_primary)` if a future token change drops
 below 4.5:1. `--error-banner` previews it natively.
 
-`openchat-chrome-icon` paints the icon only of `ThemeToggle` and `SidebarToggle`
-(`sun`, `moon` or `menu`, plus the integer `seat`: 32 pt fine pointer, 44 pt
-coarse). The React host keeps the `<button>` with its `btn btn-ghost btn-sm
+`openchat-chrome-icon` paints the icon only of `ThemeToggle`, `SidebarToggle`
+and the `ChatHeaderActions` overflow trigger (`sun`, `moon`, `menu` or `sliders`,
+plus the integer `seat`: 32 pt fine pointer, 44 pt coarse). The React host keeps
+the `<button>` with its `btn btn-ghost btn-sm
 btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11` classes, refs,
 `data-testid`, `aria-label`, `title`, `aria-expanded`, `aria-controls`,
-`onClick`, `useT()` and `useTheme()`; it wraps the island in
+`onClick`, `useT()` and `useTheme()` (plus `ChatHeaderActions`' panel, focus,
+`Escape` and outside-click handling); it wraps the island in
 `aria-hidden="true"` and sets `--chrome-icon-seat` for the explicit seat. The
 island root is `.a11y_hidden()` with no tab stops. The glyph is stroked with
 Rune `Shape` paths mirroring `icons.tsx` at 20 pt (`strokeWidth` 1.5 pt from

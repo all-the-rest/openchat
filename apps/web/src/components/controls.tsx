@@ -5,13 +5,15 @@ import { useMediaQuery } from "../lib/useMediaQuery"
 import { RuneSurface } from "../rune/RuneSurface"
 import { useTheme } from "../theme/provider"
 
+export type ChromeIconName = "sun" | "moon" | "menu" | "sliders"
+
 /**
- * Icon only of the theme/sidebar toggle buttons as a Rune island (#165, #261).
- * The host button owns semantics, i18n, classes and coarse target sizing; the
- * island is a11y-hidden so the host's `aria-label` stays the sole accessible
- * name before wasm loads and in the a11y mirror.
+ * Icon only of the theme/sidebar toggle and header overflow buttons as a Rune
+ * island (#165, #261). The host button owns semantics, i18n, classes and coarse
+ * target sizing; the island is a11y-hidden so the host's `aria-label` stays the
+ * sole accessible name before wasm loads and in the a11y mirror.
  */
-function ChromeIcon({ icon }: { icon: "sun" | "moon" | "menu" }) {
+export function ChromeIcon({ icon }: { icon: ChromeIconName }) {
   const seat = useMediaQuery("(pointer: coarse)") ? 44 : 32
   const seatStyle = { "--chrome-icon-seat": `${seat}px` } as CSSProperties
   return (

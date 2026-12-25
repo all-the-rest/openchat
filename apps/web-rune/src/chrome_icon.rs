@@ -1,5 +1,5 @@
-//! The icon only of the theme and sidebar toggle buttons as a Rune island
-//! (#165, #261). The React host keeps `<button>` with its classes, refs,
+//! The icon only of the theme, sidebar and header overflow toggle buttons as a
+//! Rune island (#165, #261). The React host keeps `<button>` with its classes, refs,
 //! `data-testid`, `aria-label`, `title`, `aria-expanded`, `aria-controls`,
 //! `onClick`, `useT()` and `useTheme()`, wraps the island in
 //! `aria-hidden="true"` and sizes the seat (32 pt fine pointer, 44 pt coarse).
@@ -24,12 +24,13 @@ pub const GLYPH_SIZE: f32 = 20.0;
 /// Base icons use `strokeWidth=1.8` in a 24×24 viewBox: 1.5 pt at 20 pt.
 pub const STROKE_WIDTH: f32 = 1.8 * GLYPH_SIZE / 24.0;
 
-/// The three chrome icons; only these exact lowercase strings are accepted.
+/// The four chrome icons; only these exact lowercase strings are accepted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ChromeIconKind {
     Sun,
     Moon,
     Menu,
+    Sliders,
 }
 
 impl ChromeIconKind {
@@ -38,6 +39,7 @@ impl ChromeIconKind {
             "sun" => Some(Self::Sun),
             "moon" => Some(Self::Moon),
             "menu" => Some(Self::Menu),
+            "sliders" => Some(Self::Sliders),
             _ => None,
         }
     }
@@ -53,6 +55,12 @@ impl ChromeIconKind {
             ),
             Self::Moon => "M21 12.8A8.5 8.5 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z",
             Self::Menu => "M4 7H20 M4 12H20 M4 17H20",
+            // Three horizontal tracks with knobs at (16,6), (10,12), (18,18), r=3.
+            Self::Sliders => concat!(
+                "M4 6H13 M19 6A3 3 0 1 1 13 6A3 3 0 1 1 19 6Z ",
+                "M4 12H7 M13 12A3 3 0 1 1 7 12A3 3 0 1 1 13 12Z M16 12H20 ",
+                "M4 18H15 M21 18A3 3 0 1 1 15 18A3 3 0 1 1 21 18Z"
+            ),
         }
     }
 }

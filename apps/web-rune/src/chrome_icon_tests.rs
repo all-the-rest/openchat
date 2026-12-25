@@ -4,6 +4,12 @@ use super::*;
 use rune::{Color, Env, Key, KeyEvent, Mods, Runtime};
 
 const DT: f64 = 1.0 / 60.0;
+const ALL_ICONS: [ChromeIconKind; 4] = [
+    ChromeIconKind::Sun,
+    ChromeIconKind::Moon,
+    ChromeIconKind::Menu,
+    ChromeIconKind::Sliders,
+];
 
 fn props_json() -> String {
     r#"{
@@ -37,7 +43,12 @@ fn parse_props_accepts_the_strict_icon_and_seat_contract() {
     assert_eq!(parsed.seat, 32);
 
     let replace = |from: &str, to: &str| base.replace(from, to);
-    for (name, kind) in [("sun", ChromeIconKind::Sun), ("moon", ChromeIconKind::Moon), ("menu", ChromeIconKind::Menu)] {
+    for (name, kind) in [
+        ("sun", ChromeIconKind::Sun),
+        ("moon", ChromeIconKind::Moon),
+        ("menu", ChromeIconKind::Menu),
+        ("sliders", ChromeIconKind::Sliders),
+    ] {
         assert_eq!(
             parse_props(&replace("\"sun\"", &format!("\"{name}\""))).unwrap().icon,
             kind
@@ -57,6 +68,7 @@ fn parse_props_accepts_the_strict_icon_and_seat_contract() {
         (replace("\"icon\": \"sun\"", "\"icon\": \"\""), "unknown `icon`"),
         (replace("\"icon\": \"sun\"", "\"icon\": \"Sun\""), "unknown `icon`"),
         (replace("\"icon\": \"sun\"", "\"icon\": \"search\""), "unknown `icon`"),
+        (replace("\"icon\": \"sun\"", "\"icon\": \"sliders,sessionId\""), "unknown `icon`"),
         (replace("\"icon\": \"sun\"", "\"icon\": 7"), "string `icon`"),
         (replace("\"icon\": \"sun\",", ""), "`icon`"),
         (replace("\"seat\": 32", "\"seat\": 19"), "20..=80"),
@@ -79,7 +91,7 @@ fn parse_props_accepts_the_strict_icon_and_seat_contract() {
 
 #[test]
 fn a11y_mirror_prunes_the_island_and_adds_no_tab_stops() {
-    for icon in [ChromeIconKind::Sun, ChromeIconKind::Moon, ChromeIconKind::Menu] {
+    for icon in ALL_ICONS {
         for dark in [false, true] {
             let mut rt = runtime(ChromeIconProps { icon, seat: 32 }, dark);
             rt.set_tab_visits_controls(true);
@@ -110,12 +122,12 @@ fn a11y_mirror_prunes_the_island_and_adds_no_tab_stops() {
 }
 
 #[test]
-fn all_three_icons_render_distinct_vector_glyphs() {
+fn all_four_icons_render_distinct_vector_glyphs() {
     for dark in [false, true] {
         let color = Tokens::resolve(dark).text_secondary();
         let hex = color.hex();
         let mut svg_by_icon = std::collections::BTreeMap::new();
-        for icon in [ChromeIconKind::Sun, ChromeIconKind::Moon, ChromeIconKind::Menu] {
+        for icon in ALL_ICONS {
             let shape = glyph_shape(icon, color);
             assert!(!shape.is_empty(), "{icon:?} drew no shape");
             assert_eq!(shape.view_box, Some([24.0, 24.0]));
@@ -145,14 +157,25 @@ fn all_three_icons_render_distinct_vector_glyphs() {
             let previous = svg_by_icon.insert(icon, svg.clone());
             assert_ne!(previous, Some(svg.clone()), "distinct glyphs must differ");
         }
-        assert_eq!(svg_by_icon.len(), 3);
+        assert_eq!(svg_by_icon.len(), ALL_ICONS.len());
     }
+}
+
+#[test]
+fn sliders_path_mirrors_the_svg_icon_geometry() {
+    // `SlidersIcon` in `icons.tsx`: three tracks and knobs at (16,6), (10,12),
+    // (18,18) with r=3 in a 24×24 viewBox, stroked at 1.8.
+    let path = ChromeIconKind::Sliders.path();
+    assert_eq!(STROKE_WIDTH, 1.8 * GLYPH_SIZE / 24.0);
+    assert!(path.contains("M4 6H13 M19 6A3 3 0 1 1 13 6A3 3 0 1 1 19 6Z"));
+    assert!(path.contains("M4 12H7 M13 12A3 3 0 1 1 7 12A3 3 0 1 1 13 12Z M16 12H20"));
+    assert!(path.contains("M4 18H15 M21 18A3 3 0 1 1 15 18A3 3 0 1 1 21 18Z"));
 }
 
 #[test]
 fn fine_and_coarse_seats_center_the_20pt_glyph_without_overflow() {
     for seat in [32, 44] {
-        for icon in [ChromeIconKind::Sun, ChromeIconKind::Moon, ChromeIconKind::Menu] {
+        for icon in ALL_ICONS {
             let rt = runtime(ChromeIconProps { icon, seat }, true);
             assert_eq!(elem(&rt, "chrome-icon").rect, [0.0, 0.0, seat as f32, seat as f32]);
             let glyph = elem(&rt, "chrome-icon-glyph");
@@ -214,7 +237,7 @@ fn clear_color_and_glyph_color_are_opaque_and_reach_aa_in_both_themes() {
         }
 
         for seat in [32, 44] {
-            for icon in [ChromeIconKind::Sun, ChromeIconKind::Moon, ChromeIconKind::Menu] {
+            for icon in ALL_ICONS {
                 let rt = runtime(ChromeIconProps { icon, seat }, dark);
                 let root = elem(&rt, "chrome-icon");
                 assert_eq!(root.fill, fill, "root fill in dark={dark}, seat={seat}, icon={icon:?}");
@@ -232,7 +255,7 @@ fn clear_color_and_glyph_color_are_opaque_and_reach_aa_in_both_themes() {
             }
         }
 
-        for icon in [ChromeIconKind::Sun, ChromeIconKind::Moon, ChromeIconKind::Menu] {
+        for icon in ALL_ICONS {
             let mut rt = runtime(ChromeIconProps { icon, seat: 32 }, dark);
             rt.pointer_move(16.0, 16.0);
             for _ in 0..45 {
