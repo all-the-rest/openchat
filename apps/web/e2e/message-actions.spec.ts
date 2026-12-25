@@ -37,10 +37,18 @@ test("the action row runs as a Rune island and its intents reach the host", asyn
   await expect(edit).toBeVisible({ timeout: 30_000 })
 
   await edit.click()
-  await expect(page.getByTestId("composer-editing")).toBeVisible()
+  const editing = page.getByTestId("composer-editing")
+  await expect(editing).toBeVisible()
+  const notice = editing.locator(
+    '[data-testid="rune-surface"][data-rune-island="openchat-composer-edit-notice"]',
+  )
+  await expect(notice).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
+  await expect(notice.getByText("Editing a message. Sending creates a new branch.")).toBeVisible({
+    timeout: 30_000,
+  })
   await expect(page.getByTestId("composer")).toHaveValue("hello actions")
-  await page.getByTestId("composer-edit-cancel").click()
-  await expect(page.getByTestId("composer-editing")).toBeHidden()
+  await notice.getByRole("button", { name: "Cancel" }).click()
+  await expect(editing).toBeHidden()
 
   // The assistant row has no user-only action.
   const assistant = page.getByTestId("message-assistant").last()

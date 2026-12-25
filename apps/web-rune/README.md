@@ -112,8 +112,15 @@ All routes are development-only;
 `/settings` stays React-owned until the parity suite covers every sub-view.
 
 On the chat surface the transcript pieces are islands too: the chat hero, the
-composer's attachment chips, the message action row, the error card, the
-reasoning block, the tool card, the context meter and the time separator. The
+composer's attachment chips and edit notice, the message action row, the error
+card, the reasoning block, the tool card, the context meter and the time
+separator. `openchat-composer-edit-notice` renders the localized editing label
+and cancel button in a host-seated row (`--composer-edit-seat`: 30 pt fine,
+50 pt coarse, each with 6 pt focus slack = 3 pt per side) and emits
+`openchat-composer-edit-notice-change` with `{action:"cancel"}`; the host owns
+i18n, `cancelEdit()` and draft/caret restore. Its small text uses
+`text_secondary` for AA on light `bg_app`, and translucent hover/press tokens
+are precomposited over `bg_app` so the canvas clear colour stays opaque. The
 sidebar's top-level and child session rows use `openchat-session-row-label` for
 their optional agent/orphan badge, truncated title and trailing meta text; the
 React host keeps `NavLink`, routing, `data-testid="session-item"`,

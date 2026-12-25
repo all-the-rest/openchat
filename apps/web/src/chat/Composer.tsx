@@ -3,6 +3,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type CSSProperties,
   type ChangeEvent,
   type ClipboardEvent,
   type DragEvent,
@@ -22,6 +23,7 @@ import { useDictation } from "../dictation/useDictation"
 import { useDictationConfig } from "../dictation/useDictationConfig"
 import { useMediaQuery } from "../lib/useMediaQuery"
 import { useOffline } from "../pwa/offline"
+import { RuneSurface } from "../rune/RuneSurface"
 import { readDraft, writeDraft } from "./drafts"
 
 export interface ComposerProps {
@@ -59,6 +61,14 @@ export interface ComposerProps {
 }
 
 const MAX_HEIGHT = 8 * 24
+
+/** The island's exact cancel intent, or null for any other detail. */
+function parseIntent(detail: unknown): "cancel" | null {
+  if (typeof detail !== "object" || detail === null || Array.isArray(detail)) return null
+  const keys = Object.keys(detail)
+  if (keys.length !== 1 || keys[0] !== "action") return null
+  return (detail as { action?: unknown }).action === "cancel" ? "cancel" : null
+}
 
 export function Composer({
   onSend,
@@ -274,6 +284,10 @@ export function Composer({
   // During a run Stop is the one primary action; queueing a turn stays a
   // secondary affordance and only shows when there is something to queue.
   const canSubmit = value.trim().length > 0 || canSendEmpty
+  // Explicit canvas seat: one btn-xs row (24 px, 44 px on coarse pointers)
+  // plus 3 px of focus-ring slack per side, mirrored by `FOCUS_RING` in the island.
+  const editSeat = coarsePointer ? 50 : 30
+  const editSeatStyle = { "--composer-edit-seat": `${editSeat}px` } as CSSProperties
 
   return (
     <div
@@ -292,19 +306,19 @@ export function Composer({
         />
       ) : null}
       {edit ? (
-        <div
-          data-testid="composer-editing"
-          className="mb-1.5 flex flex-wrap items-center gap-2 px-2 text-xs text-muted"
-        >
-          <span>{t("composer.editing")}</span>
-          <button
-            type="button"
-            data-testid="composer-edit-cancel"
-            onClick={cancelEdit}
-            className="btn btn-ghost btn-xs pointer-coarse:min-h-11"
-          >
-            {t("composer.cancelEdit")}
-          </button>
+        <div data-testid="composer-editing" className="mb-1.5" style={editSeatStyle}>
+          <RuneSurface
+            island="openchat-composer-edit-notice"
+            props={{
+              label: t("composer.editing"),
+              cancelLabel: t("composer.cancelEdit"),
+              seat: editSeat,
+            }}
+            onChange={(detail) => {
+              if (parseIntent(detail) === "cancel") cancelEdit()
+            }}
+            className="h-[var(--composer-edit-seat)] w-full"
+          />
         </div>
       ) : null}
       <div className="rounded-composer border border-strong bg-surface ps-4 pe-2 py-2 focus-within:border-focus-ring">
