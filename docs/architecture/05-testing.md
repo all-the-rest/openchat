@@ -36,11 +36,12 @@ The fast ratchet rules live in `ratchet.config.jsonc` and are pinned by
   strictly greater than 400 lines. **Ceiling:** the limit is 400, new oversized
   files need a split, not a baseline update.
 - `rust-file-length` — first-party Rust source files over 600 lines (`--rust`);
-  baselined at 8 from the #165 Rune migration. **Ceiling:** follow-up slices
-  split those eight modules to pay the baseline down toward 0 (tracked in #274).
+  baselined at 8 from the #165 Rune migration (#274) and paid down to 0 by
+  splitting those modules' test blocks into sibling `*_tests.rs` files.
+  **Ceiling:** the baseline stays 0.
 - `rust-file-excess-lines` — total lines over 600 in first-party Rust sources
-  (`--rust --excess`); baselined at 650 from the #165 Rune migration.
-  **Ceiling:** the same module splits lower this baseline toward 0 (#274).
+  (`--rust --excess`); baselined at 650 from the #165 Rune migration (#274) and
+  paid down to 0 by the same module splits. **Ceiling:** the baseline stays 0.
 
 The fast tier floor is six rules, so a run that selects nothing fails instead
 of passing vacuously.
