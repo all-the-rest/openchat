@@ -25,7 +25,7 @@ export function standingRuleSeat(text: string): number {
  * the approval queue render this one component so the wording never forks;
  * callers place it with the always choice, never with allow once.
  *
- * The host keeps `standingRuleMessage`, `t(...)`, the `<span>` semantics and
+ * The host keeps `standingRuleMessage`, `t(...)`, the `<div>` semantics and
  * its visible text content as the accessible fallback under the opaque canvas;
  * `openchat-standing-rule-text` paints only the resolved localized text.
  */

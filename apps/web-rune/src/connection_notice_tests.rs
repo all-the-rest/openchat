@@ -8,8 +8,9 @@ const WIDTH: f32 = 390.0;
 const TEXT: &str = "Connection lost — reconnecting…";
 
 /// Mirrors `connectionNoticeSeat(text, coarse, signInAction)` in
-/// `ConnectionNotice.tsx`: 15 conservative columns (10 for the narrower
-/// header-mode sign-in action column), 20 pt per `text-sm` line + 18 pt
+/// `ConnectionNotice.tsx`: 15 conservative columns beside the dismiss
+/// action (10 beside the wider header-mode sign-in action, whose text
+/// column is narrower), 20 pt per `text-sm` line + 18 pt
 /// host vertical padding/border allowance, floored at 40 pt fine /
 /// 48 pt coarse, capped at 300 pt.
 fn host_seat(text: &str, coarse: bool, sign_in_action: bool) -> i32 {

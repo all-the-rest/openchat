@@ -161,7 +161,7 @@ pub fn view(state: &SubagentStatusBadgeState, cx: &mut Cx<SubagentStatusBadgeSta
         .radius(RADIUS)
         .fill(badge_fill(&t))
         .border(BORDER, badge_border(&t))
-        // The host span carries the localized status word; hiding the mirror
+        // The host div carries the localized status word; hiding the mirror
         // avoids duplicate announcements and adds no tab stops.
         .a11y_hidden()
         .child(

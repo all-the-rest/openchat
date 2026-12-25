@@ -6,7 +6,7 @@ use rune::{Env, Key, KeyEvent, Mods, Runtime};
 
 const DT: f64 = 1.0 / 60.0;
 
-/// Width of the host's shrink-to-content `<span class="badge badge-sm">` for a
+/// Width of the host's shrink-to-content `<div class="badge badge-sm">` for a
 /// status word: 12 pt CSS text plus 9 pt inline padding on each side and 1 pt
 /// border on each side (20 pt of chrome). 8.5 pt/char is a conservative upper
 /// bound for 12 pt system-ui and Rune's headless glyph advances (7.5 pt/char).

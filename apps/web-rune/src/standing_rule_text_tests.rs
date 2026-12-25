@@ -158,7 +158,7 @@ fn a11y_mirror_is_pruned_and_adds_no_tab_stops() {
             let entries: Vec<Value> =
                 rune_json::parse_owned(&raw).expect("a11y_json is valid").into_array().expect("array");
             assert!(entries.is_empty(), "a11y-hidden island leaks into mirror: {raw}");
-            assert!(!raw.contains(TEXT), "the host span owns the standing-rule text");
+            assert!(!raw.contains(TEXT), "the host div owns the standing-rule text");
             let tree = rt.accessibility_json();
             assert!(
                 !tree.to_string().contains("standing-rule-text"),
