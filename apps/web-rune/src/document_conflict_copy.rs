@@ -25,8 +25,8 @@
 //! `bg-elevated`. The exact seat formula uses the narrowest 320 px rail column
 //! (261 pt), so the single opaque backdrop token is `bg_app`: `fill =
 //! opaque_over(warning.alpha(0.05), bg_app)`. This matches the real card tint
-//! in rail/fullscreen; on the sheet presentation the tint differs by <= 14/255
-//! (dark) / <= 5/255 (light) from `warning@0.05` over `bg_elevated`, and the
+//! in rail/fullscreen; on the sheet presentation the tint differs by <= 21/255
+//! (dark) / <= 10/255 (light) from `warning@0.05` over `bg_elevated`, and the
 //! pinned Rune light `warning` (`#d29922`) differs from CSS `#9a6b00` (#268).
 
 use rune::rune_json::{self, Value};

@@ -694,7 +694,7 @@ from `text_muted` and is darkened toward `text_primary` via `opaque_over` where
 it falls below AA on either backdrop composite (light 3.02:1 → 6.35:1 on the
 rail tint; dark muted passes the rail at 4.55:1 but fails the sheet tint, so
 it mixes there too). Accepted caveats: the wider sheet presentation (640–1023 px) uses
-`bg-elevated` behind the card, so its tint differs by ≤14/255 (dark) / ≤5/255
+`bg-elevated` behind the card, so its tint differs by ≤21/255 (dark) / ≤10/255
 (light) from the single `bg_app`-derived canvas, and the pinned Rune light
 `warning` (`#d29922`) differs from CSS `#9a6b00` (#268). `--document-conflict-copy`
 previews it natively.

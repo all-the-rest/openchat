@@ -153,6 +153,9 @@ pub fn parse_props(raw: &str) -> Result<ChromeIconProps, String> {
             return Err(format!("chrome icon `seat` must be an integer in {MIN_SEAT}..={MAX_SEAT}"))
         }
     };
+    if fields.len() != 2 {
+        return Err("chrome icon needs exactly icon and seat".into());
+    }
     Ok(ChromeIconProps { icon, seat })
 }
 
