@@ -39,6 +39,8 @@ fn main() {
         openchat_rune::tool_card::run_tool_card();
     } else if std::env::args().any(|arg| arg == "--code-block") {
         openchat_rune::code_block::run_code_block();
+    } else if std::env::args().any(|arg| arg == "--session-row-label") {
+        openchat_rune::session_row_label::run_session_row_label();
     } else {
         openchat_rune::run_app();
     }

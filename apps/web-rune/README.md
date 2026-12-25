@@ -113,7 +113,24 @@ All routes are development-only;
 
 On the chat surface the transcript pieces are islands too: the chat hero, the
 composer's attachment chips, the message action row, the error card, the
-reasoning block, the tool card, the context meter and the time separator. Their
+reasoning block, the tool card, the context meter and the time separator. The
+sidebar's top-level and child session rows use `openchat-session-row-label` for
+their optional agent/orphan badge, truncated title and trailing meta text; the
+React host keeps `NavLink`, routing, `data-testid="session-item"`,
+`data-session-id`, `aria-current`, `aria-label`, focus ring, the children toggle,
+the row menu and all i18n / `Intl` relative-time formatting, and passes an
+explicit `--session-row-seat` (35 pt fine pointer, 44 pt coarse pointer) as
+`seat`. The island paints `bg_app` (unselected) or `bg_selected` (selected)
+with `hover_fill(bg_hover)` only on unselected rows and contains no interactive
+nodes or tab stops. The trailing meta is capped at 50% of the row and
+ellipsizes so a long child origin cannot squash the title. Time and badge text
+use `text_secondary` instead of `text_muted` because muted drops to 2.81:1 on
+the light `bg_selected` tint, below the 3:1 meta-text minimum; secondary stays
+at 5.73:1. Accepted focus tradeoff: the host's `focus-visible:bg-hover` tint
+was dropped (the island's opaque canvas covers the host background, and Rune's
+`hover_fill` is pointer-only), so keyboard focus on an unselected row shows only
+the host `focus-visible` outline ring (WCAG focus-visible is met; #270 tracks
+the separate ring contrast). Their
 browser contracts live in the matching specs under `apps/web/e2e/` (for the
 error card, the reasoning block and the tool card, `part-cards.spec.ts`); the
 Markdown, Mermaid, code and artifact renderers stay React-owned. A canvas seat

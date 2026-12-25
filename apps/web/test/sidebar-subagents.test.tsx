@@ -2,15 +2,21 @@ import type { SessionInfo } from "@openchat/contracts"
 import { render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router-dom"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { SessionSidebar } from "../src/chat/SessionSidebar"
 import { EXPANDED_SESSIONS_STORAGE_KEY } from "../src/chat/session-groups"
 import { I18nProvider } from "../src/i18n/provider"
 import { ThemeProvider } from "../src/theme/provider"
+import { runeRows } from "./rune-session-row-mock"
 
 const state = vi.hoisted(() => ({
   sessions: [] as SessionInfo[],
 }))
+
+vi.mock("../src/rune/RuneSurface", async () => {
+  const { SessionRowSurfaceMock } = await import("./rune-session-row-mock")
+  return { RuneSurface: SessionRowSurfaceMock }
+})
 
 vi.mock("../src/auth/provider", () => ({
   useAuth: () => ({
@@ -50,6 +56,10 @@ function renderSidebar() {
     </ThemeProvider>,
   )
 }
+
+beforeEach(() => {
+  runeRows.seen.length = 0
+})
 
 describe("subagent sessions in the sidebar", () => {
   it("collapses a parent's children by default and expands them with the keyboard", async () => {
@@ -104,7 +114,17 @@ describe("subagent sessions in the sidebar", () => {
     const row = screen.getByTestId("session-item")
     expect(row).toHaveTextContent("Agent: lost parent")
     expect(screen.getByTestId("session-orphan-badge")).toHaveTextContent("Agent")
-    expect(screen.getByTestId("session-orphan-badge")).toHaveClass("badge-ghost")
+    expect(runeRows.seen).toContainEqual(
+      expect.objectContaining({
+        island: "openchat-session-row-label",
+        props: expect.objectContaining({
+          title: "Agent: lost parent",
+          orphanBadgeText: "Agent",
+          selected: false,
+          seat: 35,
+        }),
+      }),
+    )
     expect(screen.queryByTestId("session-children-toggle")).toBeNull()
   })
 
@@ -124,5 +144,6 @@ describe("subagent sessions in the sidebar", () => {
     expect(screen.queryByTestId("session-child")).toBeNull()
     expect(screen.queryByTestId("session-orphan-badge")).toBeNull()
     expect(screen.queryByText("Agent")).toBeNull()
+    expect(runeRows.seen.every((entry) => entry.props.orphanBadgeText === null)).toBe(true)
   })
 })

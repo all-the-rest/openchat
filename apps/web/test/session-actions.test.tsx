@@ -38,6 +38,11 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../src/api/client", () => ({ api: mocks }))
 
+vi.mock("../src/rune/RuneSurface", async () => {
+  const { SessionRowSurfaceMock } = await import("./rune-session-row-mock")
+  return { RuneSurface: SessionRowSurfaceMock }
+})
+
 vi.mock("../src/auth/provider", () => ({
   useAuth: () => ({
     status: "authenticated",

@@ -169,6 +169,23 @@ impl Tokens {
     }
 }
 
+/// Precomposite a translucent token over an opaque base in sRGB (the theme's
+/// `blend.mode`) to produce an opaque colour. An island root must never carry a
+/// translucent fill: Rune derives the canvas clear colour from it and clears
+/// unpainted seats to opaque black, so a light `bg-selected` (`#0000000d`)
+/// painted directly would render as a black canvas.
+pub fn opaque_over(top: Color, bottom: Color) -> Color {
+    debug_assert_eq!(bottom.a, 1.0, "the base colour must be opaque");
+    let a = top.a.clamp(0.0, 1.0);
+    let srgb = |color: Color| -> [u8; 3] {
+        let hex = color.hex();
+        [1, 3, 5].map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+    };
+    let (t, b) = (srgb(top), srgb(bottom));
+    let mix = |i: usize| (a * f32::from(t[i]) + (1.0 - a) * f32::from(b[i])).round() as u8;
+    Color::srgb_u8(mix(0), mix(1), mix(2))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

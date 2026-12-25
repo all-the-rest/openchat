@@ -28,6 +28,7 @@ pub mod notifications;
 pub mod pet_creation;
 pub mod pets;
 pub mod reasoning_block;
+pub mod session_row_label;
 pub mod settings;
 pub mod theme;
 pub mod time_separator;
@@ -343,6 +344,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         time_separator::TimeSeparatorState::from_host,
         time_separator::apply_props,
         time_separator::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-session-row-label",
+        session_row_label::parse_props,
+        session_row_label::SessionRowState::from_host,
+        session_row_label::apply_props,
+        session_row_label::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }

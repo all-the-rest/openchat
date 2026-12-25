@@ -3,15 +3,26 @@ import userEvent from "@testing-library/user-event"
 import { MemoryRouter } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { SessionSidebar } from "../src/chat/SessionSidebar"
+import { EXPANDED_SESSIONS_STORAGE_KEY } from "../src/chat/session-groups"
 import { I18nProvider } from "../src/i18n/provider"
+import { relativeTime } from "../src/lib/format"
 import { ThemeProvider } from "../src/theme/provider"
+import { runeRows } from "./rune-session-row-mock"
 
 /**
  * Issue #209: history, pinned, search-hit and child rows are one line -
  * truncated title plus a non-shrinking trailing slot - never a column stack.
  * Tailwind is not evaluated in jsdom, so the declarations are pinned here;
- * the real heights are measured by the mobile E2E suite.
+ * the real heights are measured by the mobile E2E suite. Since #261 the
+ * read-only content of top-level and child rows is the
+ * `openchat-session-row-label` Rune island; the host keeps the NavLink, ids,
+ * toggle and menu.
  */
+
+vi.mock("../src/rune/RuneSurface", async () => {
+  const { SessionRowSurfaceMock } = await import("./rune-session-row-mock")
+  return { RuneSurface: SessionRowSurfaceMock }
+})
 
 const mocks = vi.hoisted(() => ({
   sessions: [] as Array<{
@@ -50,6 +61,7 @@ vi.mock("../src/chat/sessions", () => ({
 
 beforeEach(() => {
   mocks.sessions = []
+  runeRows.seen.length = 0
   window.localStorage.clear()
 })
 
@@ -84,15 +96,50 @@ function chat(partial: {
   }
 }
 
-/** A row is one line: no column stack, vertically centred. */
+/** A row is one line: no column stack, vertically centred, focus ring on host. */
 function expectOneLine(row: HTMLElement) {
   expect(row.className).not.toMatch(/\bflex-col\b/)
   expect(row.className).toMatch(/\bitems-center\b/)
   expect(row.className).toContain("min-h-[35px]")
   expect(row.className).toMatch(/\bpointer-coarse:min-h-11\b/)
+  expect(row.className).toMatch(/\bfocus-visible:outline-focus-ring\b/)
 }
 
-/** The title truncates; the trailing slot never shrinks away. */
+/** The island name, seat class and exact props for one row's label. */
+function expectIsland(
+  row: HTMLElement,
+  expected: {
+    title: string
+    timeText: string
+    orphanBadgeText: string | null
+    selected: boolean
+  },
+) {
+  // The island paints the row background and text colours now; the host keeps
+  // an accessible name before wasm mounts and when the runtime is unavailable.
+  expect(row.className).not.toMatch(/\bbg-selected\b|\bbg-hover\b|\btext-secondary\b/)
+  expect(row).toHaveAttribute(
+    "aria-label",
+    [expected.orphanBadgeText, expected.title, expected.timeText].filter(Boolean).join(" "),
+  )
+  const surface = within(row).getByTestId("rune-surface")
+  // The host aria-label is the sole accessible representation; hide the island
+  // mirror from the a11y tree so screen readers do not read its text twice.
+  expect(surface.parentElement).toHaveAttribute("aria-hidden", "true")
+  expect(surface).toHaveAttribute("data-rune-island", "openchat-session-row-label")
+  expect(surface.className).toContain("h-[var(--session-row-seat)]")
+  expect(surface.className).toContain("w-full")
+  expect(within(surface).getByTestId("session-row-title")).toHaveTextContent(expected.title)
+  expect(within(surface).getByTestId("session-row-time")).toHaveTextContent(expected.timeText)
+  const entry = runeRows.seen.findLast(
+    (item) => item.island === "openchat-session-row-label" && item.props.title === expected.title,
+  )
+  expect(entry).toBeDefined()
+  expect(entry?.props).toEqual({ ...expected, seat: 35 })
+  expect(entry?.className).toBe("h-[var(--session-row-seat)] w-full")
+}
+
+/** React's one-line search row keeps its DOM title, archived badge and time. */
 function expectTitleAndTrailingSlot(row: HTMLElement, title: string) {
   expect(within(row).getByText(title).className).toMatch(/\btruncate\b/)
   const trailing = row.lastElementChild as HTMLElement
@@ -101,23 +148,35 @@ function expectTitleAndTrailingSlot(row: HTMLElement, title: string) {
 }
 
 describe("compact sidebar rows", () => {
-  it("renders history rows on one line", () => {
+  it("renders history rows on one line with the island label", () => {
     mocks.sessions = [chat({ id: "ses_a", title: "Alpha notes" })]
     renderSidebar()
 
     const row = screen.getByTestId("session-item")
     expectOneLine(row)
-    expectTitleAndTrailingSlot(row, "Alpha notes")
+    expect(row).toHaveAttribute("data-session-id", "ses_a")
+    expectIsland(row, {
+      title: "Alpha notes",
+      timeText: relativeTime(2, "en"),
+      orphanBadgeText: null,
+      selected: false,
+    })
   })
 
-  it("renders pinned rows on one line", () => {
+  it("renders pinned rows on one line with the island label", () => {
     mocks.sessions = [chat({ id: "ses_pin", title: "Pinned plan", pinned: true })]
     renderSidebar()
 
     const pinned = screen.getByTestId("sidebar-pinned-list")
     const row = within(pinned).getByTestId("session-item")
     expectOneLine(row)
-    expectTitleAndTrailingSlot(row, "Pinned plan")
+    expect(row).toHaveAttribute("data-session-id", "ses_pin")
+    expectIsland(row, {
+      title: "Pinned plan",
+      timeText: relativeTime(2, "en"),
+      orphanBadgeText: null,
+      selected: false,
+    })
   })
 
   it("keeps search hits on one line with their archived marker", async () => {
@@ -131,6 +190,7 @@ describe("compact sidebar rows", () => {
     expectOneLine(within(row).getByTestId("session-item"))
     expectTitleAndTrailingSlot(within(row).getByTestId("session-item"), "Old plan")
     expect(within(row).getByTestId("session-archived-badge")).toBeVisible()
+    expect(runeRows.seen).toHaveLength(0)
   })
 
   it("renders expanded child rows on one line with the agent marker", async () => {
@@ -145,7 +205,75 @@ describe("compact sidebar rows", () => {
 
     const row = screen.getByTestId("session-child")
     expectOneLine(row)
-    expect(within(row).getByText("Agent: check the figures").className).toMatch(/\btruncate\b/)
-    expect(within(row).getByText("Agent")).toBeVisible()
+    expect(row).toHaveAttribute("data-session-id", "ses_child")
+    expectIsland(row, {
+      title: "Agent: check the figures",
+      timeText: `in Quarterly report review · ${relativeTime(2, "en")}`,
+      orphanBadgeText: "Agent",
+      selected: false,
+    })
+    expect(within(row).getByTestId("session-orphan-badge")).toBeVisible()
+  })
+
+  it("passes the active state to the island and keeps unique session ids on the host", () => {
+    mocks.sessions = [
+      chat({ id: "ses_a", title: "Alpha notes" }),
+      chat({ id: "ses_b", title: "Beta plan" }),
+    ]
+    render(
+      <ThemeProvider initialTheme="dark">
+        <I18nProvider initialLocale="en">
+          <MemoryRouter initialEntries={["/c/ses_b"]}>
+            <SessionSidebar />
+          </MemoryRouter>
+        </I18nProvider>
+      </ThemeProvider>,
+    )
+
+    const [alpha, beta] = screen.getAllByTestId("session-item")
+    expect([alpha, beta].map((row) => row?.getAttribute("data-session-id"))).toEqual([
+      "ses_a",
+      "ses_b",
+    ])
+    expectIsland(alpha!, {
+      title: "Alpha notes",
+      timeText: relativeTime(2, "en"),
+      orphanBadgeText: null,
+      selected: false,
+    })
+    expectIsland(beta!, {
+      title: "Beta plan",
+      timeText: relativeTime(2, "en"),
+      orphanBadgeText: null,
+      selected: true,
+    })
+    expect(beta).toHaveAttribute("aria-current", "page")
+  })
+
+  it("keeps a child row selected on a deep message link", () => {
+    window.localStorage.setItem(EXPANDED_SESSIONS_STORAGE_KEY, JSON.stringify(["ses_parent"]))
+    mocks.sessions = [
+      chat({ id: "ses_parent", title: "Quarterly report review" }),
+      chat({ id: "ses_child", title: "Agent: check the figures", parentID: "ses_parent" }),
+    ]
+    render(
+      <ThemeProvider initialTheme="dark">
+        <I18nProvider initialLocale="en">
+          <MemoryRouter initialEntries={["/c/ses_child/msg_1"]}>
+            <SessionSidebar />
+          </MemoryRouter>
+        </I18nProvider>
+      </ThemeProvider>,
+    )
+
+    const child = screen.getByTestId("session-child")
+    expect(child).toHaveAttribute("aria-current", "page")
+    expectIsland(child, {
+      title: "Agent: check the figures",
+      timeText: `in Quarterly report review · ${relativeTime(2, "en")}`,
+      orphanBadgeText: "Agent",
+      selected: true,
+    })
+    expect(screen.getByTestId("session-item")).not.toHaveAttribute("aria-current")
   })
 })
