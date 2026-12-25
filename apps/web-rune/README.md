@@ -373,6 +373,21 @@ summary text with `.wrap_anywhere()` (AA in both themes, no horizontal
 overflow on long lines; long de copy wraps instead of ellipsizing).
 `--compaction-notice` previews it natively.
 
+`openchat-standing-rule-text` paints the resolved localized standing-rule line of
+`StandingRuleText` (`--standing-rule-seat` computed by `standingRuleSeat(text)`,
+16 pt per `text-xs-line` + 4 pt slack over a conservative 32-column wrapped-line
+estimate, 20..=320 pt, mirrored by `MIN_SEAT`/`MAX_SEAT`). The React host keeps
+`standingRuleMessage(request)`, `t(...)` resolution, the outer `<span id
+data-testid className="block break-words text-xs text-muted">` semantics and its
+visible text content as an accessible fallback under the opaque canvas, wraps
+`RuneSurface` in `aria-hidden="true"`, and passes strictly parsed `{text, seat}`
+with no ids, events or credentials. The `.a11y_hidden()` root has no tab stops
+or scroll viewport, paints opaque `bg_surface` (so `clear_color()` is opaque in
+both themes) and wraps the 12/16 pt text anywhere; its ink starts from
+`text_muted` and darkens toward `text_primary` when below 4.5:1 on the card
+background (3.23:1 light, 4.48:1 dark). `--standing-rule-text` previews it
+natively.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

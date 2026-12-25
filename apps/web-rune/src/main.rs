@@ -69,6 +69,8 @@ fn main() {
         openchat_rune::install_hint::run_install_hint();
     } else if std::env::args().any(|arg| arg == "--compaction-notice") {
         openchat_rune::compaction_notice::run_compaction_notice();
+    } else if std::env::args().any(|arg| arg == "--standing-rule-text") {
+        openchat_rune::standing_rule_text::run_standing_rule_text();
     } else {
         openchat_rune::run_app();
     }

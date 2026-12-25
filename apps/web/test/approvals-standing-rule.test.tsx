@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react"
 import { MemoryRouter } from "react-router-dom"
 import { describe, expect, it, vi } from "vitest"
 import { ApprovalsPage } from "../src/approvals/ApprovalsPage"
+import { standingRuleSeat } from "../src/chat/StandingRuleText"
 import { I18nProvider } from "../src/i18n/provider"
 import { ThemeProvider } from "../src/theme/provider"
 
@@ -44,13 +45,32 @@ function wrap() {
   )
 }
 
+describe("standingRuleSeat", () => {
+  it("sizes the seat from the wrapped line count of the resolved text", () => {
+    // 30 chars = 1 line at 32 columns -> 16 + 4 = 20 pt floor.
+    expect(standingRuleSeat("Always allow: bash on notes.md")).toBe(20)
+    // 32 chars = 1 line, 33 chars = 2 lines -> 36 pt.
+    expect(standingRuleSeat("x".repeat(32))).toBe(20)
+    expect(standingRuleSeat("x".repeat(33))).toBe(36)
+    // Longest real en/de fallback notes (504 / 600 chars) stay within the cap.
+    expect(standingRuleSeat("x".repeat(504))).toBe(260)
+    expect(standingRuleSeat("x".repeat(600))).toBe(308)
+    // Cap matches MAX_SEAT in apps/web-rune/src/standing_rule_text.rs.
+    expect(standingRuleSeat("x".repeat(10_000))).toBe(320)
+  })
+})
+
 describe("approvals standing rule", () => {
   it("shows the exact rule before the always click", async () => {
     mocks.pendingApprovals.mockResolvedValue(WITH_REQUEST)
     wrap()
-    expect(await screen.findByTestId("approval-standing-rule")).toHaveTextContent(
-      "Always allow: bash on notes.md",
-    )
+    const rule = await screen.findByTestId("approval-standing-rule")
+    expect(rule).toHaveTextContent("Always allow: bash on notes.md")
+    expect(rule).toHaveClass("relative", "block", "break-words", "text-xs", "text-muted")
+    expect(rule.style.getPropertyValue("--standing-rule-seat")).toBe("20px")
+    const overlay = rule.querySelector('[aria-hidden="true"]')
+    expect(overlay).not.toBeNull()
+    expect(overlay?.querySelector('[data-rune-island="openchat-standing-rule-text"]')).not.toBeNull()
   })
 
   it.each([
