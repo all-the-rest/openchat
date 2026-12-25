@@ -87,7 +87,7 @@ fn parse_props_requires_exact_text_tone_and_seat() {
         (replace(&quoted, "\"\""), "non-empty `text`"),
         (replace(&quoted, "\"   \""), "non-empty `text`"),
         (replace(&quoted, "7"), "string `text`"),
-        (replace(&format!("{quoted},"), ""), "string `text`"),
+        (replace(&format!("\"text\":{quoted},"), ""), "string `text`"),
         (replace("\"warning\"", "\"error\""), "`tone`"),
         (replace("\"warning\"", "\"WARNING\""), "`tone`"),
         (replace("\"tone\":\"warning\"", "\"tone\":1"), "string `tone`"),

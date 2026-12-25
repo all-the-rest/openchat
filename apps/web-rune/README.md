@@ -250,35 +250,6 @@ below 4.5:1. `--error-banner` previews it natively.
 and the `ChatHeaderActions` overflow trigger (`sun`, `moon`, `menu` or `sliders`,
 plus the integer `seat`: 32 pt fine pointer, 44 pt coarse). The React host keeps
 the `<button>` with its `btn btn-ghost btn-sm
-
-`openchat-connection-notice` paints the visual icon and message of
-`ConnectionNotice` from strict `{text, tone, seat}` props (`text` non-empty,
-`tone` `"warning"` for outage / `"success"` for recovery selecting both the
-icon and the semantic colours, `seat` an integer 40..=300; no ids, events or
-credentials). The React host keeps both always-mounted `aria-live` regions
-(`connection-lost` assertive, `connection-reconnected` polite), their
-`empty:absolute` hidden behaviour, focus tracking/restore effects, the
-dismiss / sign-in buttons, timers, all i18n strings and the visible `<p>` and
-`AlertIcon`/`CheckIcon` fallback under the opaque canvas; it wraps `RuneSurface`
-in `aria-hidden="true"` with `pointer-events-none` over the icon+text area only,
-so the action button stays reachable, and fixes the visible region height to
-`--connection-notice-seat` computed by `connectionNoticeSeat(text, coarse)`
-(28 conservative columns; 20 pt per `text-sm` line + 18 pt padding/border,
-floored at 40 pt fine / 48 pt coarse, capped at 300 pt). The `.a11y_hidden()`
-root has no interactive nodes or tab stops, paints the `AlertIcon` triangle or
-`CheckIcon` with Rune `Shape` strokes (16 pt, 1.2 pt stroke), precomposites
-`bg-warning/10` or `bg-success/10` (`opaque_over(tone.alpha(0.1), bg_app)`) and
-the matching `@0.4` border over `bg_app` so `clear_color()` is opaque, and wraps
-the 14/20 pt message anywhere with no scroll viewport. Both the text and the
-icon use opaque AA ink: the pinned light `warning` (`#d29922`, 2.26:1) and
-`success` (`#3fb950`, 2.27:1) are darkened toward `text_primary` with
-`opaque_over(tone.alpha(0.60), text_primary)` (5.10:1 / 5.13:1), while dark
-themes use the full semantic tokens (6.52:1 / 6.49:1).
-`--connection-notice` previews it natively.
-
-`openchat-chrome-icon` paints the icon only of `ThemeToggle` and `SidebarToggle`
-(`sun`, `moon` or `menu`, plus the integer `seat`: 32 pt fine pointer, 44 pt
-coarse). The React host keeps the `<button>` with its `btn btn-ghost btn-sm
 btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11` classes, refs,
 `data-testid`, `aria-label`, `title`, `aria-expanded`, `aria-controls`,
 `onClick`, `useT()` and `useTheme()` (plus `ChatHeaderActions`' panel, focus,
@@ -433,6 +404,31 @@ daisyUI `btn-sm` typography (12 pt, 600 weight, 18 pt line height) with AA
 contrast in both themes and both seats. Its mirror test ids are distinct from
 the host's `diagnostics-link` (`diagnostics-link-island`,
 `diagnostics-link-label`). `--diagnostics-link` previews it natively.
+
+`openchat-connection-notice` paints the visual icon and message of
+`ConnectionNotice` from strict `{text, tone, seat}` props (`text` non-empty,
+`tone` `"warning"` for outage / `"success"` for recovery selecting both the
+icon and the semantic colours, `seat` an integer 40..=300; no ids, events or
+credentials). The React host keeps both always-mounted `aria-live` regions
+(`connection-lost` assertive, `connection-reconnected` polite), their
+`empty:absolute` hidden behaviour, focus tracking/restore effects, the
+dismiss / sign-in buttons, timers, all i18n strings and the visible `<p>` and
+`AlertIcon`/`CheckIcon` fallback under the opaque canvas; it wraps `RuneSurface`
+in `aria-hidden="true"` with `pointer-events-none` over the icon+text area only,
+so the action button stays reachable, and fixes the visible region height to
+`--connection-notice-seat` computed by `connectionNoticeSeat(text, coarse)`
+(28 conservative columns; 20 pt per `text-sm` line + 18 pt padding/border,
+floored at 40 pt fine / 48 pt coarse, capped at 300 pt). The `.a11y_hidden()`
+root has no interactive nodes or tab stops, paints the `AlertIcon` triangle or
+`CheckIcon` with Rune `Shape` strokes (16 pt, 1.2 pt stroke), precomposites
+`bg-warning/10` or `bg-success/10` (`opaque_over(tone.alpha(0.1), bg_app)`) and
+the matching `@0.4` border over `bg_app` so `clear_color()` is opaque, and wraps
+the 14/20 pt message anywhere with no scroll viewport. Both the text and the
+icon use opaque AA ink: the pinned light `warning` (`#d29922`, 2.26:1) and
+`success` (`#3fb950`, 2.27:1) are darkened toward `text_primary` with
+`opaque_over(tone.alpha(0.60), text_primary)` (5.10:1 / 5.13:1), while dark
+themes use the full semantic tokens (6.52:1 / 6.49:1).
+`--connection-notice` previews it natively.
 
 `openchat-subagent-status-badge` paints the `badge badge-sm` status pill in
 `SubagentRunRow` from strict `{statusText, seat}` props (`statusText` non-empty

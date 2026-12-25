@@ -234,13 +234,7 @@ describe("header overflow (ChatHeaderActions)", () => {
 
   it("hands the sliders glyph to the chrome-icon island in an a11y-hidden seat", () => {
     stubMatchMedia({ "(pointer: coarse)": true })
-    render(
-      <I18nProvider initialLocale="en">
-        <ChatHeaderActions>
-          <button type="button">Overflow child</button>
-        </ChatHeaderActions>
-      </I18nProvider>,
-    )
+    render(<I18nProvider initialLocale="en"><ChatHeaderActions><button type="button">Overflow child</button></ChatHeaderActions></I18nProvider>)
     const trigger = screen.getByTestId("chat-header-more")
     expect(trigger.querySelector("svg")).toBeNull()
     const surface = within(trigger).getByTestId("rune-surface")

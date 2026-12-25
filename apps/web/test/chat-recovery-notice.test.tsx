@@ -5,30 +5,12 @@ import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { EventStreamProvider } from "../src/api/events"
 import { setAuthMode } from "../src/auth/header-mode"
-import { ConnectionNotice, connectionNoticeSeat } from "../src/chat/ConnectionNotice"
+import { ConnectionNotice } from "../src/chat/ConnectionNotice"
 import { SessionsProvider } from "../src/chat/sessions"
 import { I18nProvider } from "../src/i18n/provider"
 import { ChatPage } from "../src/pages/ChatPage"
 import { LandingPage } from "../src/pages/LandingPage"
 import { ThemeProvider } from "../src/theme/provider"
-
-const seen = vi.hoisted(() => [] as Array<{ island: string; props: Record<string, unknown> }>)
-
-// jsdom has no wasm: record the island contract while the React live regions
-// keep the accessible/visible notice text. The visual side is covered by Rust tests.
-vi.mock("../src/rune/RuneSurface", () => ({
-  RuneSurface: ({ island, props }: { island: string; props: Record<string, unknown> }) => {
-    seen.push({ island, props })
-    return (
-      <div
-        data-testid="rune-surface"
-        data-rune-island={island}
-        data-rune-status="ready"
-        className="h-[var(--connection-notice-seat)] w-full"
-      />
-    )
-  },
-}))
 
 const mocks = vi.hoisted(() => ({
   listMessages: vi.fn(),
@@ -140,7 +122,6 @@ function renderLanding() {
 
 beforeEach(() => {
   setAuthMode(null)
-  seen.length = 0
   FakeEventSource.instances = []
   vi.stubGlobal("EventSource", FakeEventSource)
   for (const mock of Object.values(mocks)) mock.mockReset()
@@ -391,81 +372,5 @@ describe("connection recovery notice", () => {
     // A visible notice is one normal flex item again.
     expect(lost).not.toHaveClass("empty:absolute")
     expect(back).toHaveClass("empty:absolute")
-  })
-
-  it("computes the island seat from wrapped lines with fine/coarse floors and a cap", () => {
-    expect(connectionNoticeSeat("Reconnected", false)).toBe(40)
-    expect(connectionNoticeSeat("Reconnected", true)).toBe(48)
-    expect(connectionNoticeSeat("", false)).toBe(40)
-    expect(connectionNoticeSeat("Connection lost — reconnecting…", false)).toBe(58)
-    expect(connectionNoticeSeat("Verbindung unterbrochen – neuer Versuch läuft…", true)).toBe(58)
-    expect(connectionNoticeSeat("Your sign-in expired. Sign in again to resume live updates.", false)).toBe(78)
-    expect(connectionNoticeSeat("Deine Anmeldung ist abgelaufen. Melde dich erneut an, um Live-Updates fortzusetzen.", true)).toBe(78)
-    expect(connectionNoticeSeat("X".repeat(8_000), false)).toBe(300)
-    expect(connectionNoticeSeat("X".repeat(8_000), true)).toBe(300)
-  })
-
-  it("mounts the visual island over icon and text only with exact seat and tone", async () => {
-    renderChat()
-    await waitFor(() => expect(mocks.listMessages).toHaveBeenCalledTimes(1))
-    const lost = screen.getByTestId("connection-lost")
-    const back = screen.getByTestId("connection-reconnected")
-    expect(within(lost).queryByTestId("rune-surface")).toBeNull()
-    expect(within(back).queryByTestId("rune-surface")).toBeNull()
-
-    act(() => source().emit("open"))
-    act(() => source().emit("error"))
-    await waitFor(() => expect(lost).toHaveTextContent("Connection lost — reconnecting…"))
-    expect(within(back).queryByTestId("rune-surface")).toBeNull()
-    expect(lost).toHaveClass("h-[var(--connection-notice-seat)]")
-    expect(lost.style.getPropertyValue("--connection-notice-seat")).toBe("58px")
-    const lostSurface = within(lost).getByTestId("rune-surface")
-    expect(lostSurface).toHaveAttribute("data-rune-island", "openchat-connection-notice")
-    expect(lostSurface.className).toContain("h-[var(--connection-notice-seat)]")
-    expect(lostSurface.parentElement).toHaveAttribute("aria-hidden", "true")
-    expect(lostSurface.parentElement?.className).toContain("pointer-events-none")
-    expect(seen.at(-1)).toEqual({
-      island: "openchat-connection-notice",
-      props: {
-        text: "Connection lost — reconnecting…",
-        tone: "warning",
-        seat: connectionNoticeSeat("Connection lost — reconnecting…", false),
-      },
-    })
-
-    act(() => source().emit("open"))
-    await waitFor(() => expect(back).toHaveTextContent("Reconnected"))
-    expect(within(lost).queryByTestId("rune-surface")).toBeNull()
-    expect(back.style.getPropertyValue("--connection-notice-seat")).toBe("40px")
-    const backSurface = within(back).getByTestId("rune-surface")
-    expect(backSurface).toHaveAttribute("data-rune-island", "openchat-connection-notice")
-    expect(backSurface.parentElement).toHaveAttribute("aria-hidden", "true")
-    expect(backSurface.parentElement?.className).toContain("pointer-events-none")
-    expect(seen.at(-1)).toEqual({
-      island: "openchat-connection-notice",
-      props: { text: "Reconnected", tone: "success", seat: 40 },
-    })
-  })
-
-  it("passes the sign-in copy and its seat in header mode", async () => {
-    setAuthMode("header")
-    renderChat()
-    await waitFor(() => expect(mocks.listMessages).toHaveBeenCalledTimes(1))
-
-    act(() => source().emit("open"))
-    act(() => source().emit("error"))
-    const text = "Your sign-in expired. Sign in again to resume live updates."
-    const lost = screen.getByTestId("connection-lost")
-    await waitFor(() => expect(lost).toHaveTextContent(text))
-    expect(lost.style.getPropertyValue("--connection-notice-seat")).toBe("78px")
-    expect(within(lost).getByTestId("connection-sign-in")).toHaveTextContent("Sign in again")
-    expect(seen.at(-1)).toEqual({
-      island: "openchat-connection-notice",
-      props: {
-        text,
-        tone: "warning",
-        seat: connectionNoticeSeat(text, false),
-      },
-    })
   })
 })

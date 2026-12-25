@@ -8,10 +8,10 @@ const DT: f64 = 1.0 / 60.0;
 
 /// Width of the host's shrink-to-content `<span class="badge badge-sm">` for a
 /// status word: 12 pt CSS text plus 9 pt inline padding on each side and 1 pt
-/// border on each side (20 pt of chrome). 7.2 pt/char is a conservative upper
-/// bound for 12 pt system-ui glyph advances in these en/de status strings.
+/// border on each side (20 pt of chrome). 8.5 pt/char is a conservative upper
+/// bound for 12 pt system-ui and Rune's headless glyph advances (7.5 pt/char).
 fn host_width(status_text: &str) -> f32 {
-    status_text.chars().count() as f32 * 7.2 + 20.0
+    status_text.chars().count() as f32 * 8.5 + 20.0
 }
 
 fn props_json() -> String {
@@ -78,7 +78,10 @@ fn parse_props_enforces_strict_status_text_and_seat_contract() {
         (replace("\"Running\"", "7"), "string `statusText`"),
         (replace("\"Running\"", "null"), "string `statusText`"),
         (replace("\"Running\"", "true"), "string `statusText`"),
-        (replace("\"Running\",", ""), "`seat`"),
+        (
+            replace("\"Running\",\n        \"seat\": 20", "\"Running\""),
+            "`seat`",
+        ),
         (replace("\"seat\": 20", "\"seat\": 19"), "must be the integer 20"),
         (replace("\"seat\": 20", "\"seat\": 21"), "must be the integer 20"),
         (replace("\"seat\": 20", "\"seat\": 0"), "must be the integer 20"),
@@ -264,7 +267,13 @@ fn all_status_strings_en_de_fit_single_line_at_seat() {
                 text_size[0],
                 host_width(status_text) - 20.0
             );
-            assert_eq!(root.rect, [0.0, 0.0, host_width(status_text), SEAT as f32]);
+            // Rune quantizes layout to 1/64 pt.
+            assert_eq!((root.rect[0], root.rect[1], root.rect[3]), (0.0, 0.0, SEAT as f32));
+            assert!(
+                (root.rect[2] - host_width(status_text)).abs() < 0.05,
+                "host canvas width for `{status_text}`: {:?}",
+                root.rect
+            );
             assert!(label.rect[0] >= 0.0 && label.rect[0] + label.rect[2] <= root.rect[2]);
             assert!(label.rect[1] >= 0.0 && label.rect[1] + label.rect[3] <= SEAT as f32);
             assert_eq!(

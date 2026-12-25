@@ -18,7 +18,6 @@ pub mod compaction_notice;
 pub mod composer_edit_notice;
 pub mod connection_notice;
 pub mod context_meter;
-pub mod diagnostics_link;
 pub mod error_banner;
 pub mod error_card;
 pub mod history_heading;
@@ -26,6 +25,7 @@ pub mod agents;
 pub mod appearance;
 pub mod connectors;
 pub mod data;
+pub mod diagnostics_link;
 pub mod instructions;
 pub mod install_hint;
 pub mod memory;
@@ -43,9 +43,6 @@ pub mod session_row_label;
 pub mod session_search_row;
 pub mod settings;
 pub mod standing_rule_text;
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
 pub mod subagent_status_badge;
 pub mod system_message;
 pub mod theme;
@@ -53,8 +50,8 @@ pub mod time_separator;
 pub mod transcript_skeleton;
 pub mod tool_card;
 pub mod update_notice;
-pub mod unknown_part;
 pub mod usage_panel;
+pub mod unknown_part;
 
 use rune::rune_json::{self, Value};
 use rune::tok::type_;
@@ -489,45 +486,26 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island(
-        "openchat-standing-rule-text",
-        standing_rule_text::parse_props,
-        standing_rule_text::StandingRuleTextState::from_host,
-        standing_rule_text::apply_props,
-        standing_rule_text::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+        "openchat-standing-rule-text", standing_rule_text::parse_props, standing_rule_text::StandingRuleTextState::from_host,
+        standing_rule_text::apply_props, standing_rule_text::view,
+    ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island(
-        "openchat-diagnostics-link",
-        diagnostics_link::parse_props,
-        diagnostics_link::DiagnosticsLinkState::from_host,
-        diagnostics_link::apply_props,
-        diagnostics_link::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+        "openchat-diagnostics-link", diagnostics_link::parse_props, diagnostics_link::DiagnosticsLinkState::from_host,
+        diagnostics_link::apply_props, diagnostics_link::view,
+    ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island(
-        "openchat-connection-notice",
-        connection_notice::parse_props,
-        connection_notice::ConnectionNoticeState::from_host,
-        connection_notice::apply_props,
-        connection_notice::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+        "openchat-connection-notice", connection_notice::parse_props, connection_notice::ConnectionNoticeState::from_host,
+        connection_notice::apply_props, connection_notice::view,
+    ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island(
-        "openchat-subagent-status-badge",
-        subagent_status_badge::parse_props,
-        subagent_status_badge::SubagentStatusBadgeState::from_host,
-        subagent_status_badge::apply_props,
-        subagent_status_badge::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+        "openchat-subagent-status-badge", subagent_status_badge::parse_props, subagent_status_badge::SubagentStatusBadgeState::from_host,
+        subagent_status_badge::apply_props, subagent_status_badge::view,
+    ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island(
-        "openchat-usage-panel",
-        usage_panel::parse_props,
-        usage_panel::UsagePanelState::from_host,
-        usage_panel::apply_props,
+        "openchat-usage-panel", usage_panel::parse_props,
+        usage_panel::UsagePanelState::from_host, usage_panel::apply_props,
         usage_panel::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.

@@ -148,7 +148,7 @@ fn a11y_mirror_prunes_the_island_and_adds_no_tab_stops() {
                 "a11y tree must not contain the island: {tree}"
             );
 
-            let root = elem(&rt, "diagnostics-link-island");
+            let root = elem(&rt, "diagnostics-link");
             let label = elem(&rt, "diagnostics-link-label");
             assert_eq!(root.test_id.as_deref(), Some("diagnostics-link-island"));
             assert_eq!(label.test_id.as_deref(), Some("diagnostics-link-label"));
@@ -187,9 +187,9 @@ fn label_text_is_present_in_the_web_mirror() {
                 node.inner
             );
             assert!(
-                node.inner.contains("aria-hidden=\"true\""),
+                node.attrs.contains("aria-hidden=\"true\""),
                 "mirror label stays a11y-hidden: {}",
-                node.inner
+                node.attrs
             );
         }
     }
@@ -208,7 +208,7 @@ fn clear_color_is_opaque_and_label_reaches_aa_in_both_themes_and_seats() {
             let mut props = parse_props(&props_json()).unwrap();
             props.seat = seat;
             let rt = runtime(props, dark);
-            let root = elem(&rt, "diagnostics-link-island");
+            let root = elem(&rt, "diagnostics-link");
             let label = elem(&rt, "diagnostics-link-label");
 
             assert_eq!(root.fill, fill, "root fill in dark={dark}, seat={seat}");
@@ -245,7 +245,7 @@ fn clear_color_is_opaque_and_label_reaches_aa_in_both_themes_and_seats() {
         for _ in 0..45 {
             rt.frame(DT);
         }
-        let root = elem(&rt, "diagnostics-link-island");
+        let root = elem(&rt, "diagnostics-link");
         assert!(root.hover > 0.9, "hover activates in dark={dark}");
         assert_eq!(root.effective_fill, Some(hover), "composited hover fill in dark={dark}");
         assert_opaque_clear(&rt, fill, &format!("hover, dark={dark}"));
@@ -261,7 +261,7 @@ fn fine_and_coarse_seats_center_the_label_without_overflow() {
             let rt = runtime(props, dark);
 
             assert_eq!(
-                elem(&rt, "diagnostics-link-island").rect,
+                elem(&rt, "diagnostics-link").rect,
                 [0.0, 0.0, WIDTH, seat as f32]
             );
             let label = elem(&rt, "diagnostics-link-label");
@@ -284,7 +284,7 @@ fn fine_and_coarse_seats_center_the_label_without_overflow() {
                     element.rect
                 );
             }
-            assert_eq!(rt.scroll_max_f64("diagnostics-link-island"), None);
+            assert_eq!(rt.scroll_max_f64("diagnostics-link"), None);
         }
     }
 }
@@ -296,7 +296,7 @@ fn extreme_accepted_seats_stay_opaque_without_overflow() {
         props.seat = seat;
         let rt = runtime(props, false);
         assert_eq!(
-            elem(&rt, "diagnostics-link-island").rect,
+            elem(&rt, "diagnostics-link").rect,
             [0.0, 0.0, WIDTH, seat as f32]
         );
         assert_opaque_clear(&rt, Tokens::resolve(false).bg_app(), &format!("seat={seat}"));
