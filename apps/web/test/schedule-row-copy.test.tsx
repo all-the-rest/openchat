@@ -119,8 +119,8 @@ afterEach(() => {
 
 describe("openchat-schedule-row-copy host contract (#165, #261)", () => {
   it("mirrors the Rust seat formula, including empty and long user schedule names", () => {
-    expect(scheduleRowCopySeat(EN_COPY)).toBe(85)
-    expect(scheduleRowCopySeat(DE_COPY)).toBe(184)
+    expect(scheduleRowCopySeat(EN_COPY)).toBe(153)
+    expect(scheduleRowCopySeat(DE_COPY)).toBe(354)
     expect(scheduleRowCopySeat({
       ...EN_COPY,
       titleText: "",
@@ -144,7 +144,7 @@ describe("openchat-schedule-row-copy host contract (#165, #261)", () => {
     const link = within(row).getByTestId("tasks-schedule-session")
     const copyBox = status.parentElement!.parentElement!
     expect(copyBox).toHaveClass("relative", "min-h-[var(--schedule-row-copy-seat)]")
-    expect(copyBox.getAttribute("style")).toContain("--schedule-row-copy-seat: 85px")
+    expect(copyBox.getAttribute("style")).toContain("--schedule-row-copy-seat: 153px")
 
     // Host fallback text survives under the opaque canvas for AT and tests.
     expect(within(copyBox).getByText("Weekly summary")).toBeVisible()
@@ -175,7 +175,7 @@ describe("openchat-schedule-row-copy host contract (#165, #261)", () => {
         ...EN_COPY,
         metaLines: [`Next run: ${when}`, `Ends: ${when}`, "1 run"],
         statusText: "Active",
-        seat: 85,
+        seat: 153,
       },
     }])
   })
@@ -259,6 +259,59 @@ describe("openchat-schedule-row-copy host contract (#165, #261)", () => {
     expect(props?.seat).toBeGreaterThan(85)
     expect(screen.getByTestId("tasks-schedule-status").parentElement!.parentElement!.getAttribute("style"))
       .toContain(`--schedule-row-copy-seat: ${props?.seat}px`)
+  })
+
+  it("seats individually wrapping metadata rows and gives host spans matching wrap rules", () => {
+    const splitMetaCopy = {
+      ...EN_COPY,
+      titleText: "Short",
+      promptText: "Prompt: x",
+      metaLines: ["W".repeat(18), "W".repeat(18)],
+    }
+    expect(scheduleRowCopySeat(splitMetaCopy)).toBe(82)
+
+    const longUnbroken = "W".repeat(70)
+    const row = {
+      ...schedule,
+      title: "Short",
+      prompt: "x",
+      triggerKind: "event" as const,
+      triggerDetail: longUnbroken,
+      timezone: longUnbroken,
+      nextRunAt: undefined,
+      endsAt: undefined,
+      lastError: longUnbroken,
+      sessionID: "",
+    }
+    renderList([row])
+
+    const hostRow = screen.getByTestId("tasks-schedule")
+    const copyBox = within(hostRow).getByTestId("tasks-schedule-status").parentElement!.parentElement!
+    expect(copyBox).toHaveClass("relative", "min-h-[var(--schedule-row-copy-seat)]")
+    expect(within(hostRow).getByTestId("tasks-schedule-trigger"))
+      .toHaveClass("min-w-0", "break-words")
+    expect(within(hostRow).getByTestId("tasks-schedule-timezone"))
+      .toHaveClass("min-w-0", "break-words")
+    expect(within(hostRow).getByTestId("tasks-schedule-prompt"))
+      .toHaveClass("min-w-0", "break-words")
+    expect(hostRow.querySelector(".text-error"))
+      .toHaveClass("min-w-0", "break-words")
+    expect(within(hostRow).getByText(/failed run keeps its error/))
+      .toHaveClass("min-w-0", "break-words")
+    expect(within(hostRow).getByText(/No session link/))
+      .toHaveClass("min-w-0", "break-words")
+
+    const props = seen[0]?.props
+    expect(props?.seat).toBe(scheduleRowCopySeat({
+      titleText: "Short",
+      promptText: String(props?.promptText),
+      metaLines: props?.metaLines as string[],
+      errorText: String(props?.errorText),
+      errorKeptText: String(props?.errorKeptText),
+      noSessionText: String(props?.noSessionText),
+    }))
+    expect(Number(props?.seat)).toBeGreaterThan(82)
+    expect(copyBox.getAttribute("style")).toContain(`--schedule-row-copy-seat: ${props?.seat}px`)
   })
 
   it("keeps the delete-confirm flow, focus settle and busy states untouched", async () => {

@@ -26,7 +26,7 @@ fn en_json() -> String {
         "errorText": null,
         "errorKeptText": null,
         "noSessionText": null,
-        "seat": 85
+        "seat": 153
     }"#
     .to_owned()
 }
@@ -40,7 +40,7 @@ fn de_json() -> String {
         "errorText": "Letzter Lauf fehlgeschlagen: Der Host hat nicht geantwortet.",
         "errorKeptText": "Der fehlgeschlagene Lauf behält seinen Fehler oben.",
         "noSessionText": "Kein Chat verknüpft",
-        "seat": 184
+        "seat": 354
     }"#
     .to_owned()
 }
@@ -123,7 +123,7 @@ fn parse_props_requires_exact_eight_host_fields() {
         error_text: None,
         error_kept_text: None,
         no_session_text: None,
-        seat: 85,
+        seat: 153,
     });
 
     let de = parse_props(&de_json()).unwrap();
@@ -131,7 +131,7 @@ fn parse_props_requires_exact_eight_host_fields() {
     assert_eq!(de.status_text, STATUS_DE);
     assert_eq!(de.meta_lines.len(), 3);
     assert!(de.error_text.is_some() && de.error_kept_text.is_some() && de.no_session_text.is_some());
-    assert_eq!(de.seat, 184);
+    assert_eq!(de.seat, 354);
 
     // User schedule names are arbitrary-length data; an empty title is legal.
     let long = "S".repeat(4_000);
@@ -141,7 +141,7 @@ fn parse_props_requires_exact_eight_host_fields() {
 
     let replace = |from: &str, to: &str| base.replace(from, to);
     for seat in [MIN_SEAT, 85, 184, MAX_SEAT] {
-        assert_eq!(parse_props(&replace("\"seat\": 85", &format!("\"seat\": {seat}"))).unwrap().seat, seat);
+        assert_eq!(parse_props(&replace("\"seat\": 153", &format!("\"seat\": {seat}"))).unwrap().seat, seat);
     }
 
     for (json, expected) in [
@@ -162,14 +162,14 @@ fn parse_props_requires_exact_eight_host_fields() {
         (replace("\"errorText\": null", "\"errorText\": 1"), "string or null"),
         (replace("\"errorKeptText\": null", "\"errorKeptText\": false"), "string or null"),
         (replace("\"noSessionText\": null", "\"noSessionText\": \"  \""), "non-empty string or null"),
-        (replace("\"seat\": 85", "\"seat\": 59"), "60..=480"),
-        (replace("\"seat\": 85", "\"seat\": 481"), "60..=480"),
-        (replace("\"seat\": 85", "\"seat\": 85.5"), "60..=480"),
-        (replace("\"seat\": 85", "\"seat\": \"102\""), "60..=480"),
-        (replace("\"seat\": 85", "\"seat\": null"), "60..=480"),
-        (replace("\"seat\": 85", "\"seat\": 85, \"sessionID\": \"ses_1\""), "exactly"),
-        (replace("\"seat\": 85", "\"seat\": 85, \"onClick\": \"delete\""), "exactly"),
-        (base.replace(",\n        \"seat\": 85", ""), "60..=480"),
+        (replace("\"seat\": 153", "\"seat\": 59"), "60..=480"),
+        (replace("\"seat\": 153", "\"seat\": 481"), "60..=480"),
+        (replace("\"seat\": 153", "\"seat\": 153.5"), "60..=480"),
+        (replace("\"seat\": 153", "\"seat\": \"102\""), "60..=480"),
+        (replace("\"seat\": 153", "\"seat\": null"), "60..=480"),
+        (replace("\"seat\": 153", "\"seat\": 153, \"sessionID\": \"ses_1\""), "exactly"),
+        (replace("\"seat\": 153", "\"seat\": 153, \"onClick\": \"delete\""), "exactly"),
+        (base.replace(",\n        \"seat\": 153", ""), "60..=480"),
     ] {
         let err = parse_props(&json).expect_err(&format!("should reject: {json}"));
         assert!(
@@ -265,21 +265,43 @@ fn demo_props_match_the_host_seat_formula() {
     {
         let demo = demo_state().props;
         assert_eq!(demo.seat, host_seat(&demo));
-        assert_eq!(demo.seat, 144);
+        assert_eq!(demo.seat, 280);
     }
 }
 
 #[test]
 fn host_seat_formula_matches_real_en_de_and_long_user_names() {
     let en = parse_props(&en_json()).unwrap();
-    assert_eq!(host_seat(&en), 85);
+    assert_eq!(host_seat(&en), 153);
     // 20 (one header line) + 4 + 2*20 (prompt at 26 conservative columns) +
-    // 4 + 17 (three packed meta items on one line) = 85 pt.
-    assert_eq!(en.seat, 85);
+    // 4 + 17*(2 + 2 + 1) (each meta span wraps within its own row) = 153 pt.
+    assert_eq!(en.seat, 153);
 
     let de = parse_props(&de_json()).unwrap();
-    assert_eq!(host_seat(&de), 184);
-    assert_eq!(de.seat, 184);
+    assert_eq!(host_seat(&de), 354);
+    assert_eq!(de.seat, 354);
+
+    // Regression: even when two wide metadata spans wrap onto separate rows,
+    // the row seat reserves both lines instead of packing them as small chips.
+    let mut wrapped_meta = en.clone();
+    wrapped_meta.title_text = "Short".into();
+    wrapped_meta.prompt_text = "Prompt: x".into();
+    wrapped_meta.meta_lines = vec!["W".repeat(META_COLUMNS); 2];
+    wrapped_meta.error_text = None;
+    wrapped_meta.error_kept_text = None;
+    wrapped_meta.no_session_text = None;
+    wrapped_meta.seat = host_seat(&wrapped_meta);
+    assert_eq!(wrapped_meta.seat, 82);
+    let rt = runtime_at(wrapped_meta.clone(), false, NARROW_WIDTH);
+    let first_meta = elem(&rt, "schedule-row-copy-meta-0");
+    let second_meta = elem(&rt, "schedule-row-copy-meta-1");
+    assert!(
+        second_meta.rect[1] > first_meta.rect[1],
+        "separately wrapping metadata spans occupy distinct rows: {:?} vs {:?}",
+        first_meta.rect,
+        second_meta.rect
+    );
+    assert_inside_seat(&rt, NARROW_WIDTH, wrapped_meta.seat, "two wrapped metadata rows");
 
     // Empty optional fields still produce a valid minimal seat.
     let mut minimal = en.clone();

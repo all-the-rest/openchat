@@ -33,9 +33,9 @@ pub const MAX_SEAT: i32 = 480;
 pub const TITLE_COLUMNS: usize = 23; // full-width wrapped title, 14 px medium
 pub const TITLE_FIRST_COLUMNS: usize = 15; // beside the status badge + gap-2
 pub const PROMPT_COLUMNS: usize = 26; // 14 px regular
-pub const META_COLUMNS: usize = 32; // 13 px regular
-/// `gap-x-4` (16 pt) in conservative 13 px meta columns.
-pub const META_GAP_COLUMNS: usize = 2;
+/// One meta span has at most 262 - 16 = 246 pt after budgeting one `gap-x-4`;
+/// one full 13 px em per character gives floor(246 / 13) = 18 columns.
+pub const META_COLUMNS: usize = 18;
 
 /// React's `text-sm` / `--text-sm--line-height` (14 px, 20 px) and `text-xs` /
 /// `--text-xs--line-height` (13 px, 17 px); `badge-sm` is 12/400/18 pt.
@@ -76,7 +76,10 @@ pub struct ScheduleRowCopyProps {
     pub error_kept_text: Option<String>,
     /// Host-localized `tasks.schedules.noSession`, when `sessionID` is absent.
     pub no_session_text: Option<String>,
-    /// Exact host-computed text-block height in points, 60..=480.
+    /// Host-computed text-block height in points, 60..=480. If pathological
+    /// copy exceeds the cap, the host's normal-flow min-height still grows the
+    /// row and keeps following controls below it; only the painted canvas ends
+    /// at the cap.
     pub seat: i32,
 }
 
@@ -97,18 +100,13 @@ pub fn host_seat(p: &ScheduleRowCopyProps) -> i32 {
         items.push(error);
     }
     if !items.is_empty() {
-        let mut lines = 1;
-        let mut used = 0usize;
-        for item in items {
-            let cols = item.chars().count().div_ceil(META_COLUMNS).clamp(1, META_COLUMNS);
-            if used > 0 && used + META_GAP_COLUMNS + cols > META_COLUMNS {
-                lines += 1;
-                used = cols;
-            } else {
-                used += if used > 0 { META_GAP_COLUMNS } else { 0 } + cols;
-            }
-        }
-        height += GAP as i32 + META_LINE * lines;
+        // The host uses a flex-wrap row of separately wrapping spans. Their
+        // max-content widths cannot safely be packed from character counts.
+        let lines: usize = items
+            .iter()
+            .map(|item| item.chars().count().div_ceil(META_COLUMNS).max(1))
+            .sum();
+        height += GAP as i32 + META_LINE * lines as i32;
     }
     for optional in [&p.error_kept_text, &p.no_session_text] {
         if let Some(line) = optional {
@@ -415,7 +413,7 @@ const DEMO_PROPS: &str = r#"{
     "errorText": "Last run failed: The host did not answer in time.",
     "errorKeptText": "The failed run keeps its error above.",
     "noSessionText": "No session link",
-    "seat": 144
+    "seat": 280
 }"#;
 
 #[cfg(not(target_arch = "wasm32"))]

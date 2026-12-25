@@ -32,8 +32,10 @@ interface ScheduleRowCopyText {
 const TITLE_COLUMNS = 23
 const TITLE_FIRST_COLUMNS = 15
 const PROMPT_COLUMNS = 26
-const META_COLUMNS = 32
-const META_GAP_COLUMNS = 2
+// One meta span can use at most 262 - 16 = 246 pt after budgeting one
+// gap-x-4; at 13 px, using a full em per character gives floor(246 / 13) = 18
+// conservative columns. Count each independently wrapping span vertically.
+const META_COLUMNS = 18
 const HEADER_LINE = 20
 const PROMPT_LINE = 20
 const META_LINE = 17
@@ -51,17 +53,12 @@ export function scheduleRowCopySeat(copy: ScheduleRowCopyText): number {
   height += COPY_GAP + PROMPT_LINE * Math.max(1, Math.ceil([...copy.promptText].length / PROMPT_COLUMNS))
   const items = [...copy.metaLines, ...(copy.errorText ? [copy.errorText] : [])]
   if (items.length > 0) {
-    let lines = 1
-    let used = 0
-    for (const item of items) {
-      const cols = Math.min(META_COLUMNS, Math.max(1, Math.ceil([...item].length / META_COLUMNS)))
-      if (used > 0 && used + META_GAP_COLUMNS + cols > META_COLUMNS) {
-        lines += 1
-        used = cols
-      } else {
-        used += (used > 0 ? META_GAP_COLUMNS : 0) + cols
-      }
-    }
+    // The host is a flex-wrap row of separately wrapping spans, not text chips:
+    // their max-content widths cannot safely be packed from character counts.
+    const lines = items.reduce(
+      (total, item) => total + Math.max(1, Math.ceil([...item].length / META_COLUMNS)),
+      0,
+    )
     height += COPY_GAP + META_LINE * lines
   }
   if (copy.errorKeptText)
@@ -252,6 +249,8 @@ export function ScheduleList({ sessions, schedules, stale, onChanged }: Schedule
                 data-testid="tasks-schedule"
                 className="rounded-card border border-subtle bg-surface p-3"
               >
+                {/* Keep host text in normal flow: if its conservative seat is
+                    capped, the row can still grow and leave sibling actions below. */}
                 <div
                   className="relative min-h-[var(--schedule-row-copy-seat)]"
                   style={seatStyle}
@@ -267,24 +266,24 @@ export function ScheduleList({ sessions, schedules, stale, onChanged }: Schedule
                   </p>
                   <div className="mt-1 flex flex-wrap gap-x-4 text-xs text-muted">
                     {triggerText ? (
-                      <span data-testid="tasks-schedule-trigger">{triggerText}</span>
+                      <span data-testid="tasks-schedule-trigger" className="min-w-0 break-words">{triggerText}</span>
                     ) : null}
                     {timezoneText ? (
-                      <span data-testid="tasks-schedule-timezone">{timezoneText}</span>
+                      <span data-testid="tasks-schedule-timezone" className="min-w-0 break-words">{timezoneText}</span>
                     ) : null}
-                    {nextRunText ? <span>{nextRunText}</span> : null}
-                    {endsAtText ? <span>{endsAtText}</span> : null}
-                    <span>{runsText}</span>
-                    {lastRunText ? <span>{lastRunText}</span> : null}
+                    {nextRunText ? <span className="min-w-0 break-words">{nextRunText}</span> : null}
+                    {endsAtText ? <span className="min-w-0 break-words">{endsAtText}</span> : null}
+                    <span className="min-w-0 break-words">{runsText}</span>
+                    {lastRunText ? <span className="min-w-0 break-words">{lastRunText}</span> : null}
                     {rowCopy.errorText ? (
-                      <span className="text-error">{rowCopy.errorText}</span>
+                      <span className="min-w-0 break-words text-error">{rowCopy.errorText}</span>
                     ) : null}
                   </div>
                   {rowCopy.errorKeptText ? (
-                    <p className="mt-1 text-xs text-muted">{rowCopy.errorKeptText}</p>
+                    <p className="mt-1 min-w-0 break-words text-xs text-muted">{rowCopy.errorKeptText}</p>
                   ) : null}
                   {rowCopy.noSessionText ? (
-                    <span className="mt-1 block text-xs text-muted">{rowCopy.noSessionText}</span>
+                    <span className="mt-1 block min-w-0 break-words text-xs text-muted">{rowCopy.noSessionText}</span>
                   ) : null}
                   <ScheduleRowCopy copy={rowCopy} statusText={statusText} seat={seat} />
                 </div>
