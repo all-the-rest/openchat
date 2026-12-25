@@ -8,11 +8,12 @@ const WIDTH: f32 = 390.0;
 const TEXT: &str = "Connection lost — reconnecting…";
 
 /// Mirrors `connectionNoticeSeat(text, coarse, signInAction)` in
-/// `ConnectionNotice.tsx`: 19 conservative columns (16 for the narrower
+/// `ConnectionNotice.tsx`: 15 conservative columns (10 for the narrower
 /// header-mode sign-in action column), 20 pt per `text-sm` line + 18 pt
-/// padding/border, floored at 40 pt fine / 48 pt coarse, capped at 300 pt.
+/// host vertical padding/border allowance, floored at 40 pt fine /
+/// 48 pt coarse, capped at 300 pt.
 fn host_seat(text: &str, coarse: bool, sign_in_action: bool) -> i32 {
-    let columns = if sign_in_action { 16 } else { 19 };
+    let columns = if sign_in_action { 10 } else { 15 };
     let lines = (text.chars().count() + columns - 1) / columns;
     (20 * (lines.max(1) as i32) + 18).max(if coarse { 48 } else { 40 }).min(MAX_SEAT)
 }
@@ -249,15 +250,15 @@ fn longest_real_en_and_de_strings_fit_their_formula_seats() {
     // strings of `chat.connectionLost`, `chat.connectionExpiredSignIn` and
     // `chat.reconnected` in both locales.
     // (text, tone, sign-in action, fine seat, coarse seat): expired-sign-in
-    // copy rides beside the wider header-mode action, hence 16 columns.
+    // copy rides beside the wider header-mode action, hence 10 columns.
     let cases: &[(&str, Tone, bool, i32, i32)] = &[
-        ("Connection lost — reconnecting…", Tone::Warning, false, 58, 58),
-        ("Your sign-in expired. Sign in again to resume live updates.", Tone::Warning, true, 98, 98),
+        ("Connection lost — reconnecting…", Tone::Warning, false, 78, 78),
+        ("Your sign-in expired. Sign in again to resume live updates.", Tone::Warning, true, 138, 138),
         ("Reconnected", Tone::Success, false, 40, 48),
-        ("Verbindung unterbrochen – neuer Versuch läuft…", Tone::Warning, false, 78, 78),
+        ("Verbindung unterbrochen – neuer Versuch läuft…", Tone::Warning, false, 98, 98),
         ("Deine Anmeldung ist abgelaufen. Melde dich erneut an, um Live-Updates fortzusetzen.",
-            Tone::Warning, true, 138, 138),
-        ("Wieder verbunden", Tone::Success, false, 40, 48),
+            Tone::Warning, true, 198, 198),
+        ("Wieder verbunden", Tone::Success, false, 58, 58),
     ];
     for (text, tone, sign_in, fine, coarse) in cases {
         assert_eq!(host_seat(text, false, *sign_in), *fine, "fine seat for {text:?}");
@@ -278,11 +279,11 @@ fn longest_real_en_and_de_strings_fit_their_formula_seats() {
 
 #[test]
 fn long_wrapped_message_fits_its_host_sized_seat_without_scrolling() {
-    // Mirrors `connectionNoticeSeat`: 20 pt per line at 19 columns + 18 pt
-    // (265 chars -> 14 lines).
+    // Mirrors `connectionNoticeSeat`: 20 pt per line at 15 columns + 18 pt,
+    // capped at MAX_SEAT (266 chars -> 18 estimated lines -> cap 300).
     let text = format!("Reconnected: {} ", "X".repeat(252));
     let seat = host_seat(&text, false, false);
-    assert_eq!(seat, 20 * 14 + 18);
+    assert_eq!(seat, MAX_SEAT);
     let props = ConnectionNoticeProps { text, tone: Tone::Success, seat };
     for dark in [false, true] {
         let rt = runtime(props.clone(), dark);
@@ -311,18 +312,19 @@ fn seat_bounds_hold_every_seat_in_both_themes_and_tones() {
 
 #[test]
 fn longest_real_strings_fit_at_the_narrowest_text_column() {
-    // 320 pt viewport: the notice is 288 pt wide; the island spans only the
-    // icon+text area, leaving a ~151 pt text column beside the dismiss
-    // action (~126 pt beside the wider sign-in action). Island widths below
-    // add back the icon/gap/padding the text column sits inside.
+    // 320 pt viewport: the notice is 288 pt wide; with daisyUI `btn-xs`
+    // action widths the `<p>` column is ~131 pt beside the dismiss action
+    // (~98 pt beside the wider sign-in action). The island spans only the
+    // icon+text area, so its width is the text column + 52 pt (icon 16 +
+    // gaps 24 + island px 12).
     let cases: &[(&str, Tone, bool, i32, f32)] = &[
-        ("Connection lost — reconnecting…", Tone::Warning, false, 58, 216.0),
-        ("Verbindung unterbrochen – neuer Versuch läuft…", Tone::Warning, false, 78, 216.0),
-        ("Your sign-in expired. Sign in again to resume live updates.", Tone::Warning, true, 98, 190.0),
+        ("Connection lost — reconnecting…", Tone::Warning, false, 78, 183.0),
+        ("Verbindung unterbrochen – neuer Versuch läuft…", Tone::Warning, false, 98, 183.0),
+        ("Your sign-in expired. Sign in again to resume live updates.", Tone::Warning, true, 138, 150.0),
         ("Deine Anmeldung ist abgelaufen. Melde dich erneut an, um Live-Updates fortzusetzen.",
-            Tone::Warning, true, 138, 190.0),
-        ("Reconnected", Tone::Success, false, 40, 216.0),
-        ("Wieder verbunden", Tone::Success, false, 40, 216.0),
+            Tone::Warning, true, 198, 150.0),
+        ("Reconnected", Tone::Success, false, 40, 183.0),
+        ("Wieder verbunden", Tone::Success, false, 58, 183.0),
     ];
     for (text, tone, sign_in, seat, width) in cases {
         assert_eq!(host_seat(text, false, *sign_in), *seat, "fine seat for {text:?}");

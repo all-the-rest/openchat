@@ -116,7 +116,7 @@ pub(crate) fn apply_props(
 }
 
 /// Opaque card background (`bg-surface` in both appearances), matching the
-/// approval / permission card behind the host span.
+/// approval / permission card behind the host div.
 pub fn fill(t: &Tokens) -> Color {
     t.bg_surface()
 }
@@ -149,7 +149,7 @@ pub fn view(state: &StandingRuleTextState, cx: &mut Cx<StandingRuleTextState>) -
         .w_full()
         .h_full()
         .fill(background)
-        // The host span is the sole accessible representation; hiding the
+        // The host div is the sole accessible representation; hiding the
         // mirror avoids duplicate text and adds no tab stops.
         .a11y_hidden()
         .child(

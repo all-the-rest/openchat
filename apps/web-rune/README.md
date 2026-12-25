@@ -390,13 +390,13 @@ natively.
 
 `openchat-diagnostics-link` paints the visual label of `DiagnosticsLink` in a
 failed transcript from strict `{labelText, seat}` props (non-empty localized
-label, integer `seat` 20..=80; `--diagnostics-link-seat` is 32 pt fine pointer,
-matching daisyUI `btn-sm`'s 2rem height, and 44 pt coarse pointer, matching
+label, integer `seat` 20..=80; `seat` is 32 pt fine pointer, matching daisyUI
+`btn-sm`'s 2rem height, and 44 pt coarse pointer, matching
 `pointer-coarse:min-h-11`). The React host keeps `<Link to="/settings">`,
 `data-testid="diagnostics-link"`, all `btn btn-ghost btn-sm
 pointer-coarse:min-h-11` classes, routing, i18n and the visible label text as the
 fallback under the opaque canvas; it adds `relative` to the link and wraps
-`RuneSurface` in an `aria-hidden="true"` `absolute inset-0` span so the canvas
+`RuneSurface` in an `aria-hidden="true"` `absolute inset-0` div so the canvas
 is `w-full h-full` of the shrink-to-content link box and adds no tab stops. The
 `.a11y_hidden()` root paints opaque `bg_app` (with `bg_hover` precomposited over
 it for hover feedback) and centers the label in `text_primary`, mirroring
@@ -417,7 +417,7 @@ dismiss / sign-in buttons, timers, all i18n strings and the visible `<p>` and
 in `aria-hidden="true"` with `pointer-events-none` over the icon+text area only,
 so the action button stays reachable, and fixes the visible region height to
 `--connection-notice-seat` computed by `connectionNoticeSeat(text, coarse,
-signInAction)` (19 conservative columns beside the dismiss action, 16 beside
+signInAction)` (15 conservative columns beside the dismiss action, 10 beside
 the wider header-mode sign-in action, both for the 320 pt narrowest column;
 20 pt per `text-sm` line + 18 pt padding/border, floored at 40 pt fine /
 48 pt coarse, capped at 300 pt). The `.a11y_hidden()` root has no interactive
@@ -438,11 +438,11 @@ themes use the full semantic tokens (6.52:1 / 6.49:1).
 and host-localized via `subagentStatusKey` + `t(...)`; `seat` exactly 20 pt, the
 `badge-sm` height `calc(var(--size-selector, .25rem) * 5)` with
 `--size-selector: .25rem` in `apps/web/src/styles.css`). The React host keeps
-`<span data-testid="subagent-run-status" class="badge badge-sm relative">`, its
+`<div data-testid="subagent-run-status" class="badge badge-sm relative">`, its
 visible localized status text as the fallback under the opaque canvas and
 accessible name, and wraps `RuneSurface` in an `aria-hidden="true"`
 `pointer-events-none absolute inset-0` layer; the island root is `.a11y_hidden()`
-with no tab stops. The canvas fills the host's shrink-to-content span box, so
+with no tab stops. The canvas fills the host's shrink-to-content div box, so
 its width comes from the host fallback text and every en/de status string stays
 on a single 20 pt line. Colours mirror daisyUI 5.8.1's `.badge` with no colour
 variant: `--badge-bg: var(--color-base-100)` → `bg_app`, `--badge-fg:

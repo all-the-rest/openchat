@@ -13,7 +13,7 @@
 //! the icon and the colours; no ids, events, labels or credentials cross the
 //! boundary. The host computes the exact integer `seat` from the wrapped line
 //! count of the actual notice text (`connectionNoticeSeat(text, coarse,
-//! signInAction)` in `ConnectionNotice.tsx`; 19 columns, or 16 for the wider
+//! signInAction)` in `ConnectionNotice.tsx`; 15 columns, or 10 for the wider
 //! header-mode sign-in action, 20 pt per line + 18 pt padding/border, floors
 //! 40 fine / 48 coarse, capped at 300) and fixes the
 //! visible region height to it. Translucent React tokens are precomposited over

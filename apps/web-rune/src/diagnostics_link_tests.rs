@@ -213,6 +213,7 @@ fn clear_color_is_opaque_and_label_reaches_aa_in_both_themes_and_seats() {
 
             assert_eq!(root.fill, fill, "root fill in dark={dark}, seat={seat}");
             assert_eq!(root.effective_fill, Some(fill));
+            assert_eq!(root.radius, t.radius_sm(), "daisyUI btn-sm corners in dark={dark}, seat={seat}");
             assert_eq!(label.text_color, Some(t.text_primary()));
             assert_eq!(label.text.as_deref(), Some(TEXT));
             assert_eq!(

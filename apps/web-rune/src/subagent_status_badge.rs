@@ -1,5 +1,5 @@
 //! The `badge badge-sm` status pill of `SubagentRunRow` as a Rune island
-//! (#165, #261). The React host keeps the `<span data-testid="subagent-run-status"
+//! (#165, #261). The React host keeps the `<div data-testid="subagent-run-status"
 //! class="badge badge-sm relative">`, its visible localized status text as the
 //! accessible name and fallback under the opaque canvas, `subagentStatusKey` +
 //! `t(...)` i18n and the absolute `aria-hidden="true"` / `pointer-events-none`
@@ -16,7 +16,7 @@
 //! `text_primary` reaches AA on `bg_app` in both themes (15.93:1 dark,
 //! 18.94:1 light), so no ink adjustment is needed either.
 //!
-//! The island root is `.a11y_hidden()` with no tab stops: the host span owns
+//! The island root is `.a11y_hidden()` with no tab stops: the host div owns
 //! the status text for assistive tech and existing e2e queries.
 
 use rune::rune_json::{self, Value};

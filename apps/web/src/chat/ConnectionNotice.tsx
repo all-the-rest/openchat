@@ -11,11 +11,12 @@ import { RuneSurface } from "../rune/RuneSurface"
 export const RECONNECTED_VISIBLE_MS = 5_000
 
 // Conservative wrapped-line columns for the narrowest supported viewport
-// (320 pt): the notice text column is only ~151 pt beside the icon, gaps and
-// the dismiss action (~126 pt beside the wider header-mode sign-in action),
-// i.e. roughly 19 / 16 glyphs per line at 14 pt.
-const NOTICE_COLUMNS = 19
-const SIGN_IN_COLUMNS = 16
+// (320 pt): with daisyUI `btn-xs` action widths the notice text column is
+// only ~131 pt beside the icon, gaps and dismiss action (~98 pt beside the
+// wider header-mode sign-in action), i.e. roughly 15 / 10 glyphs per line
+// at 14 pt in the resolved system-ui metrics.
+const NOTICE_COLUMNS = 15
+const SIGN_IN_COLUMNS = 10
 
 /**
  * Explicit island canvas height in points, computed from the wrapped line
