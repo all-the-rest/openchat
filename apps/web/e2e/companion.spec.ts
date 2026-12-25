@@ -180,6 +180,11 @@ test("onboarding keeps a typed name and creates one conversation", async ({ page
   await openApp(page)
   const name = uniqueCompanionName("Onboarded")
 
+  // `appsAvailable` resolves asynchronously from `/api/info`. The steps array
+  // is computed from it, so advancing past `name` before it resolves skips the
+  // optional apps step entirely under CI load. Wait for the same flag in the
+  // sidebar (`nav-apps`) before driving the step machine.
+  await expect(page.getByTestId("nav-apps")).toBeVisible()
   await page.getByTestId("companion-onboarding-start").click()
   release()
   await page.getByTestId("companion-onboarding-next").click()
