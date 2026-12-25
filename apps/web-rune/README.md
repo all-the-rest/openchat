@@ -780,6 +780,42 @@ background as `ServerStatus`), `text_primary` for both label and value (AA
 18.94:1 light / 15.93:1 dark), and `clear_color()` is opaque in both themes.
 `--fallback-settings-rows` previews it natively with host-resolved en values.
 
+`openchat-pending-share-chip` paints only the name + size + status text row of
+each `PendingShareFiles` chip (`apps/web/src/chat/PendingShareFiles.tsx`) from
+strict `{nameText, sizeText, statusText, failed, seat}` props. The React host
+keeps `<ul>` / `<li data-testid="pending-share-file" data-status>`, the daisyUI
+`badge gap-1.5 py-1 badge-ghost|badge-error` classes, the name fallback span
+(`max-w-48 truncate`, `title`), the visible size/status fallback spans,
+`formatChatFileSize(file.size, locale)` and i18n, and the remove `<button>` with
+its `onRemove(index)` handler. Only the three text spans sit inside a `relative`
+wrapper whose `absolute inset-0` `aria-hidden="true" pointer-events-none`
+overlay carries `RuneSurface`; the remove button is a sibling outside the
+canvas, so its focus ring and clicks stay host-owned and no tab stops are added
+(`.a11y_hidden()` root). `seat` is the exact 24 pt `.badge` (md) height,
+mirrored by `PENDING_SHARE_CHIP_SEAT` and `MIN_SEAT`/`MAX_SEAT`: daisyUI 5.8.1
+sets `--size: calc(var(--size-selector, .25rem) * 6)` = 24 px with
+`--size-selector: 0.25rem` and `height: var(--size)` (border-box); the name
+span inherits `.badge`'s `.875rem` = 14 px font and Tailwind preflight's
+unitless `line-height: 1.5` → 21 pt, while `py-1` (4 pt per side) plus the 1 pt
+border bound that single line inside the fixed 24 pt pill (the host's
+`max-w-48 truncate` guarantees one line). The island renders name at 14/21 pt
+with `.truncate().max_w(192.0)` and size/status at 13/17 pt (`text-xs`), with
+the host's 6 pt `gap-1.5`. Backdrop derivation: `.badge-ghost` sets
+`background-color: var(--color-base-200)` (the composer's `--color-surface`,
+opaque `#ffffff` light / `#1b1b1b` dark) → opaque Rune `bg_surface`
+(`#ffffff` light / `#161a21` dark; the dark divergence matches the other badge
+islands), and `.badge-error` sets `--badge-color: var(--color-error)`, so
+`--badge-bg` is the full opaque error colour (`#c22b22` light / `#f85149`
+dark) → exact Rune `danger`. Both fills are opaque, so `clear_color()` is never
+black and no precompositing is needed; there is no island border (the host
+badge border is sole). Name ink is `text_primary` (pending) / `text_inverse`
+(failed, mirroring `--color-error-content`), both AA in both themes. Size/status
+derive from the host's `opacity-70` on that ink over the fill: pending at 0.70
+alpha reaches AA (7.34:1 light, 7.74:1 dark), while the same alpha on the full
+`danger` fill falls below AA (3.49:1 / 3.92:1), so the failed meta brightens
+toward full `text_inverse` at 0.90 alpha (4.91:1 / 5.29:1) while remaining
+dimmer than the name. `--pending-share-chip` previews it natively.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

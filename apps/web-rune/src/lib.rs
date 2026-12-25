@@ -42,6 +42,7 @@ pub mod models;
 pub mod notifications;
 pub mod not_found_copy;
 pub mod palette_icon;
+pub mod pending_share_chip;
 pub mod pet_creation;
 pub mod pets;
 pub mod queued_turns;
@@ -511,7 +512,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-server-status-rows", server_status_rows::parse_props, server_status_rows::ServerStatusRowsState::from_host, server_status_rows::apply_props, server_status_rows::view,
     ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-fallback-settings-rows", fallback_settings_rows::parse_props, fallback_settings_rows::FallbackSettingsRowsState::from_host, fallback_settings_rows::apply_props, fallback_settings_rows::view,
-    ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-pending-share-chip", pending_share_chip::parse_props, pending_share_chip::PendingShareChipState::from_host, pending_share_chip::apply_props, pending_share_chip::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.

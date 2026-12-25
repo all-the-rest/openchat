@@ -103,6 +103,8 @@ fn main() {
         openchat_rune::server_status_rows::run_server_status_rows();
     } else if std::env::args().any(|arg| arg == "--fallback-settings-rows") {
         openchat_rune::fallback_settings_rows::run_fallback_settings_rows();
+    } else if std::env::args().any(|arg| arg == "--pending-share-chip") {
+        openchat_rune::pending_share_chip::run_pending_share_chip();
     } else {
         openchat_rune::run_app();
     }
