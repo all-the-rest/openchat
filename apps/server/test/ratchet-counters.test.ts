@@ -24,6 +24,10 @@ function source(lines: number): string {
   return `${Array.from({ length: lines }, (_, index) => `export const v${index} = ${index}`).join("\n")}\n`
 }
 
+function rustSource(lines: number): string {
+  return `${Array.from({ length: lines }, (_, index) => `pub const V${index}: u32 = ${index};`).join("\n")}\n`
+}
+
 function run(script: string, root: string, ...args: string[]) {
   return spawnSync(process.execPath, [script, "--root", root, ...args], { encoding: "utf8" })
 }
@@ -96,6 +100,80 @@ describe("file-length counter", () => {
         "",
       ].join("\n"),
     )
+  })
+
+  it("skips target build artifacts", () => {
+    const root = fixture({
+      "apps/web-rune/target/debug/build/out/gen.ts": source(401),
+      "apps/web-rune/src/keep.ts": source(401),
+    })
+    expect(run(LENGTH_COUNTER, root, "--list").stdout).toBe("401\tapps/web-rune/src/keep.ts\n")
+  })
+})
+
+describe("rust file-length counter", () => {
+  it("counts only .rs sources and skips target, node_modules and dist", () => {
+    const root = fixture({
+      "apps/web-rune/src/short.rs": rustSource(600),
+      "apps/web-rune/src/long.rs": rustSource(601),
+      "apps/web-rune/src/ignored.ts": source(700),
+      "apps/web-rune/target/debug/build/out/gen.rs": rustSource(700),
+      "apps/web-rune/node_modules/pkg/lib.rs": rustSource(700),
+      "packages/foo/dist/index.rs": rustSource(700),
+      "scripts/target/generated.rs": rustSource(700),
+    })
+    const result = run(LENGTH_COUNTER, root, "--rust")
+    expect(result.stderr).toBe("")
+    expect(result.stdout).toBe("1\n")
+    expect(run(LENGTH_COUNTER, root, "--rust", "--list").stdout).toBe(
+      "601\tapps/web-rune/src/long.rs\n",
+    )
+  })
+
+  it("overrides the ceiling with --limit", () => {
+    const root = fixture({
+      "apps/server/src/a.ts": source(101),
+      "apps/server/src/b.ts": source(100),
+      "apps/web-rune/src/a.rs": rustSource(301),
+      "apps/web-rune/src/b.rs": rustSource(300),
+    })
+    expect(run(LENGTH_COUNTER, root, "--limit", "100").stdout).toBe("1\n")
+    expect(run(LENGTH_COUNTER, root, "--rust").stdout).toBe("0\n")
+    expect(run(LENGTH_COUNTER, root, "--rust", "--limit=300", "--list").stdout).toBe(
+      "301\tapps/web-rune/src/a.rs\n",
+    )
+    for (const invalid of ["0", "-5", "abc"]) {
+      const result = run(LENGTH_COUNTER, root, "--limit", invalid)
+      expect(result.status).toBe(2)
+      expect(result.stderr).toBe("--limit needs a positive integer\n")
+    }
+  })
+
+  it("prints <lines>\\t<path> sorted with --list", () => {
+    const root = fixture({
+      "apps/web-rune/src/z.rs": rustSource(610),
+      "packages/rune-core/src/a.rs": rustSource(620),
+      "scripts/check.rs": rustSource(630),
+      "apps/web-rune/src/a.rs": rustSource(600),
+    })
+    expect(run(LENGTH_COUNTER, root, "--rust", "--list").stdout).toBe(
+      [
+        "610\tapps/web-rune/src/z.rs",
+        "620\tpackages/rune-core/src/a.rs",
+        "630\tscripts/check.rs",
+        "",
+      ].join("\n"),
+    )
+  })
+
+  it("sums lines - limit with --excess", () => {
+    const root = fixture({
+      "apps/web-rune/src/a.rs": rustSource(610),
+      "apps/web-rune/src/b.rs": rustSource(600),
+      "apps/web-rune/src/c.rs": rustSource(701),
+    })
+    expect(run(LENGTH_COUNTER, root, "--rust", "--excess").stdout).toBe("111\n")
+    expect(run(LENGTH_COUNTER, root, "--rust", "--limit", "650", "--excess").stdout).toBe("51\n")
   })
 })
 
