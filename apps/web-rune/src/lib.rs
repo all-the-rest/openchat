@@ -36,6 +36,7 @@ pub mod rules;
 pub mod i18n;
 pub mod models;
 pub mod notifications;
+pub mod not_found_copy;
 pub mod pet_creation;
 pub mod pets;
 pub mod queued_turns;
@@ -512,6 +513,10 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island(
         "openchat-subagent-status-trigger", subagent_status_trigger::parse_props, subagent_status_trigger::SubagentStatusTriggerState::from_host,
         subagent_status_trigger::apply_props, subagent_status_trigger::view,
+    ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-not-found-copy", not_found_copy::parse_props, not_found_copy::NotFoundCopyState::from_host,
+        not_found_copy::apply_props, not_found_copy::view,
     ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island(
         "openchat-usage-panel", usage_panel::parse_props,

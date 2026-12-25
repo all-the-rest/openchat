@@ -5,7 +5,28 @@ import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import App from "../src/App"
 import { I18nProvider } from "../src/i18n/provider"
-import { boundedNotFoundPath, NotFoundPage } from "../src/pages/NotFoundPage"
+import { boundedNotFoundPath, notFoundCopySeat, NotFoundPage } from "../src/pages/NotFoundPage"
+
+// jsdom has no wasm: record the island contract while the React h1/p and links
+// keep the accessible/visible copy and actions. Rust tests cover the visuals.
+const seen = vi.hoisted(() => [] as Array<{ island: string; props: Record<string, unknown> }>)
+vi.mock("../src/rune/RuneSurface", () => ({
+  RuneSurface: ({ island, props, className }: {
+    island: string
+    props: Record<string, unknown>
+    className?: string
+  }) => {
+    seen.push({ island, props })
+    return (
+      <div
+        data-testid="rune-surface"
+        data-rune-island={island}
+        data-rune-status="ready"
+        className={className}
+      />
+    )
+  },
+}))
 
 const mocks = vi.hoisted(() => ({
   api: {
@@ -111,6 +132,7 @@ function renderApp(initialEntry: string) {
 }
 
 beforeEach(() => {
+  seen.length = 0
   window.localStorage.clear()
   document.title = "OpenChat"
   for (const fn of [...Object.values(mocks.api), mocks.auth.signIn, mocks.auth.signOut, mocks.auth.retry, mocks.createSession, mocks.refreshSessions, mocks.setFlags]) {
@@ -286,5 +308,72 @@ describe("not-found routing in App (MV-06)", () => {
     expect(document.title).toBe("Page not found")
     // Mount focus lands on the h1 after the login round trip as well.
     await waitFor(() => expect(heading).toHaveFocus())
+  })
+})
+
+describe("not-found copy island (#165, #261)", () => {
+  const bounded = `/${"x".repeat(79)}…`
+
+  it("computes exact host seats for short and worst-case en/de copy", () => {
+    const enShort = "The page /no-such-page does not exist or has moved."
+    const deShort = "Die Seite /no-such-page existiert nicht oder wurde verschoben."
+    const enWorst = `The page ${bounded} does not exist or has moved.`
+    const deWorst = `Die Seite ${bounded} existiert nicht oder wurde verschoben.`
+    expect(notFoundCopySeat("Page not found", enShort)).toBe(89)
+    expect(notFoundCopySeat("Seite nicht gefunden", deShort)).toBe(109)
+    expect(notFoundCopySeat("Page not found", enWorst)).toBe(129)
+    expect(notFoundCopySeat("Seite nicht gefunden", deWorst)).toBe(149)
+    // de title fits one line at 20 conservative columns (>= 69, <= 320).
+    expect(notFoundCopySeat("Seite nicht gefunden", "x")).toBe(69)
+    expect(notFoundCopySeat("Page not found", "x".repeat(4_000))).toBe(320)
+  })
+
+  it("passes strict title/body/seat props while keeping host semantics and bounded path", async () => {
+    const long = `/${"y".repeat(200)}`
+    renderNotFound(long)
+
+    const heading = screen.getByRole("heading", { name: "Page not found", level: 1 })
+    const description = screen.getByText(/does not exist or has moved/)
+    const seat = 129
+    const bodyText = `The page /${"y".repeat(79)}… does not exist or has moved.`
+
+    expect(heading).toHaveAttribute("tabindex", "-1")
+    expect(heading).toHaveClass("text-2xl", "font-semibold", "outline-none")
+    expect(description.tagName).toBe("P")
+    expect(description).toHaveClass("max-w-full", "break-all", "text-sm", "text-muted")
+    expect(description).toHaveTextContent(bodyText)
+    await waitFor(() => expect(heading).toHaveFocus())
+
+    // Only h1 + p sit inside the relative seated overlay; both Links stay
+    // React/DOM outside it and remain clickable.
+    const overlay = heading.parentElement!
+    expect(overlay).toHaveClass("relative")
+    expect(overlay).toHaveStyle({ "--not-found-copy-seat": `${seat}px` })
+    expect(overlay.getAttribute("style")).toContain(`--not-found-copy-seat: ${seat}px`)
+    const surfaceWrap = overlay.querySelector('[aria-hidden="true"]')
+    expect(surfaceWrap).toHaveClass("pointer-events-none", "absolute", "inset-0")
+    expect(surfaceWrap?.querySelector('[data-rune-island="openchat-not-found-copy"]'))
+      .toHaveClass("h-[var(--not-found-copy-seat)]", "w-full")
+    expect(overlay.querySelector('[data-testid="rune-surface"]')).not.toBeNull()
+
+    const link = screen.getByRole("link", { name: "Start a new chat" })
+    expect(overlay.contains(link)).toBe(false)
+    expect(link).toHaveClass("btn", "btn-primary", "min-h-[44px]")
+
+    expect(seen).toEqual([
+      { island: "openchat-not-found-copy", props: { titleText: "Page not found", bodyText, seat } },
+    ])
+    expect(document.title).toBe("Page not found")
+  })
+
+  it("passes German title/body and seat to the island", () => {
+    renderNotFound("/<script>alert(1)</script>", "de")
+    const bodyText = "Die Seite /<script>alert(1)</script> existiert nicht oder wurde verschoben."
+    expect(screen.getByRole("heading", { name: "Seite nicht gefunden", level: 1 })).toBeInTheDocument()
+    expect(screen.getByText(bodyText)).toBeInTheDocument()
+    expect(seen).toEqual([{
+      island: "openchat-not-found-copy",
+      props: { titleText: "Seite nicht gefunden", bodyText, seat: 109 },
+    }])
   })
 })

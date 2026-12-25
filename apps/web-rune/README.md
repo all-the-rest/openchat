@@ -568,6 +568,24 @@ light-theme `success`/`warning` values differ from CSS
 `--color-success`/`--color-warning` (#268). `--companion-status-line` previews
 it natively.
 
+`openchat-not-found-copy` paints the title and bounded-path description of
+`NotFoundPage` from strict `{titleText, bodyText, seat}` props (both strings
+host-resolved including the 80-code-point `boundedNotFoundPath`, `seat` an
+integer 69..=320 from `notFoundCopySeat(titleText, bodyText)`: 33 pt per
+`text-2xl` title line over 20 conservative columns, 16 pt `gap-4`, 20 pt per
+`text-sm` body line over 30 conservative columns for the 288 pt 320 px text
+column). The React host keeps the sole `<h1 ref tabIndex={-1}>` with
+`useHeadingFocus`, the `document.title` effect, i18n, the visible `<p>` fallback
+and both action `Link`s; it wraps only the heading and paragraph in a `relative`
+box sized to `--not-found-copy-seat` and overlays `RuneSurface` in an
+`aria-hidden="true" pointer-events-none absolute inset-0` layer. The
+`.a11y_hidden()` root has no tab stops (h1 focus stays host-side), no scroll
+viewport, paints opaque `bg_app`, centers both lines with `Align::Center`
+matching `text-center`, uses `text_primary` for the title and darkens
+`text_muted` toward `text_primary` via `opaque_over` for the 14 px body so both
+reach AA in light and dark. `--not-found-copy` previews it natively with a fake
+80-code-point path.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

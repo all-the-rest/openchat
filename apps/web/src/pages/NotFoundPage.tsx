@@ -1,6 +1,8 @@
+import type { CSSProperties } from "react"
 import { useEffect } from "react"
 import { Link, useLocation } from "react-router-dom"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { useHeadingFocus } from "../settings/useSettleFocus"
 
 /**
@@ -16,6 +18,32 @@ export function boundedNotFoundPath(pathname: string): string {
   const points = [...pathname]
   if (points.length <= NOT_FOUND_PATH_LIMIT) return pathname
   return `${points.slice(0, NOT_FOUND_PATH_LIMIT).join("")}…`
+}
+
+const TITLE_COLUMNS = 20 // ~12.5 pt per glyph at 25 pt semibold in the 288 pt narrow column
+const BODY_COLUMNS = 30 // ~7 pt per glyph at 14 pt in the same 288 pt column
+const TITLE_LINE = 33 // --text-2xl--line-height: 2.0625rem
+const BODY_LINE = 20 // --text-sm--line-height: 1.25rem
+const COPY_GAP = 16 // gap-4
+
+/**
+ * Exact island canvas height in points for the title + description copy,
+ * mirrored by `MIN_SEAT`/`MAX_SEAT` in `apps/web-rune/src/not_found_copy.rs`
+ * (69..=320). 33 pt per `text-2xl` title line (de "Seite nicht gefunden" is
+ * 20 code points, so it fits one line within the 20 conservative columns at
+ * 320 px), plus `gap-4` (16 pt) plus 20 pt per `text-sm` body line over 30
+ * conservative columns in the ~288 pt narrow text column; the body is the
+ * localized template plus the bounded 80-code-point path + ellipsis (~130
+ * chars worst case en/de). No scroll viewport: the seat covers every wrapped
+ * line at 320 px and 390 px, and the island has no focusable nodes.
+ */
+export function notFoundCopySeat(titleText: string, bodyText: string): number {
+  const titleLines = Math.max(1, Math.ceil([...titleText].length / TITLE_COLUMNS))
+  const bodyLines = Math.max(1, Math.ceil([...bodyText].length / BODY_COLUMNS))
+  return Math.min(
+    320,
+    Math.max(69, TITLE_LINE * titleLines + COPY_GAP + BODY_LINE * bodyLines),
+  )
 }
 
 /**
@@ -36,6 +64,11 @@ export function NotFoundPage() {
   const location = useLocation()
   const headingRef = useHeadingFocus()
   const title = t("notFound.title")
+  const bodyText = t("notFound.description", {
+    path: boundedNotFoundPath(location.pathname),
+  })
+  const seat = notFoundCopySeat(title, bodyText)
+  const seatStyle = { "--not-found-copy-seat": `${seat}px` } as CSSProperties
 
   useEffect(() => {
     const previous = document.title
@@ -48,12 +81,22 @@ export function NotFoundPage() {
   return (
     <div data-testid="not-found" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="mx-auto flex w-full max-w-[768px] flex-1 flex-col items-center justify-center gap-4 px-4 py-10 text-center">
-        <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold outline-none">
-          {title}
-        </h1>
-        <p className="max-w-full break-all text-sm text-muted">
-          {t("notFound.description", { path: boundedNotFoundPath(location.pathname) })}
-        </p>
+        <div
+          className="relative flex h-[var(--not-found-copy-seat)] w-full flex-col items-center gap-4"
+          style={seatStyle}
+        >
+          <h1 ref={headingRef} tabIndex={-1} className="text-2xl font-semibold outline-none">
+            {title}
+          </h1>
+          <p className="max-w-full break-all text-sm text-muted">{bodyText}</p>
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+            <RuneSurface
+              island="openchat-not-found-copy"
+              props={{ titleText: title, bodyText, seat }}
+              className="h-[var(--not-found-copy-seat)] w-full"
+            />
+          </div>
+        </div>
         <div className="mt-2 flex flex-wrap items-center justify-center gap-3">
           <Link to="/" className="btn btn-primary min-h-[44px]">
             {t("notFound.newChat")}
