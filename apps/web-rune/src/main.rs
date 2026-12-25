@@ -85,6 +85,8 @@ fn main() {
         openchat_rune::usage_panel::run_usage_panel();
     } else if std::env::args().any(|arg| arg == "--session-link") {
         openchat_rune::session_link::run_session_link();
+    } else if std::env::args().any(|arg| arg == "--companion-status-line") {
+        openchat_rune::companion_status_line::run_companion_status_line();
     } else {
         openchat_rune::run_app();
     }

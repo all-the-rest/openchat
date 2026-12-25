@@ -14,6 +14,7 @@ pub mod banner_notice;
 pub mod chat_hero;
 pub mod chrome_icon;
 pub mod code_block;
+pub mod companion_status_line;
 pub mod compaction_notice;
 pub mod composer_edit_notice;
 pub mod connection_notice;
@@ -520,6 +521,11 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island(
         "openchat-session-link", session_link::parse_props, session_link::SessionLinkState::from_host,
         session_link::apply_props, session_link::view,
+    ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-companion-status-line", companion_status_line::parse_props,
+        companion_status_line::CompanionStatusLineState::from_host,
+        companion_status_line::apply_props, companion_status_line::view,
     ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 

@@ -7,6 +7,14 @@ import type { MessageKey } from "../i18n"
  */
 export type CompanionStatus = "active" | "paused" | "waiting"
 
+/**
+ * Exact host helper-line height in points: `styles.css` sets `--text-xs` to
+ * 0.8125rem (13 px) and `--text-xs--line-height` to 1.0625rem (17 px), so the
+ * single-line `text-xs` status span is 17 px = 17 pt tall. Mirrored by `SEAT` /
+ * `MIN_SEAT` / `MAX_SEAT` in `apps/web-rune/src/companion_status_line.rs`.
+ */
+export const COMPANION_STATUS_SEAT = 17
+
 export interface CompanionStatusSignals {
   /** `session.paused` from the sessions list; undefined while it is not listed. */
   paused?: boolean

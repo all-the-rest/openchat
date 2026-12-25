@@ -541,6 +541,33 @@ are end-aligned but not digit-column aligned — a documented caveat. The host
 `border-subtle` border stays visible around the canvas; `clear_color()` is
 opaque `bg_elevated` in both themes. `--usage-panel` previews it natively.
 
+`openchat-companion-status-line` paints the 8 pt decorative dot and single-line
+truncated localized status text of `CompanionStatusLine`
+(`apps/web/src/companion/CompanionStatusLine.tsx`) from strict `{text, status,
+seat}` props: `text` is host-localized via `t(COMPANION_STATUS_KEY[status])`,
+`status` is exactly `"active"` / `"paused"` / `"waiting"` and `seat` is the
+exact 17 pt `text-xs` line-height (`styles.css --text-xs--line-height:
+1.0625rem`, mirrored by `COMPANION_STATUS_SEAT` in `companion-status.ts` and
+`SEAT`/`MIN_SEAT`/`MAX_SEAT` in `companion_status_line.rs`). The React host keeps
+`data-testid="companion-status"`, `data-status`, `relative`, the visible
+`aria-hidden` dot span and the localized text as the accessible fallback under
+the opaque canvas, and wraps `RuneSurface` in an `aria-hidden="true"`
+`pointer-events-none absolute inset-0` layer with `--companion-status-seat`;
+the island root is `.a11y_hidden()` with no tab stops. The dot uses the exact
+Rune `success` / `warning` / `accent` tokens (the latter matching CSS
+`--color-primary` `#4f8cff`); the status text starts from `text_muted` and
+mixes toward `text_primary` via `opaque_over` where muted falls below 4.5:1 on
+the companion row backgrounds (`bg_app`, composited `bg_selected`/`bg_hover`)
+in both themes. The opaque root is `bg_app` (the sidebar / resting row), so
+`clear_color()` is opaque; on active or hovered rows its 17 pt strip covers the
+host's `bg-selected` / `bg-hover` tint because no selected/hover flag crosses
+the strict prop contract. Accepted caveat: the host's
+`motion-safe:animate-pulse` on the waiting dot has no Rune equivalent, so the
+waiting dot is static (the wave-4 running-dot pattern). The pinned Rune
+light-theme `success`/`warning` values differ from CSS
+`--color-success`/`--color-warning` (#268). `--companion-status-line` previews
+it natively.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).
