@@ -54,6 +54,7 @@ pub mod transcript_skeleton;
 pub mod tool_card;
 pub mod update_notice;
 pub mod unknown_part;
+pub mod usage_panel;
 
 use rune::rune_json::{self, Value};
 use rune::tok::type_;
@@ -517,6 +518,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         subagent_status_badge::SubagentStatusBadgeState::from_host,
         subagent_status_badge::apply_props,
         subagent_status_badge::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-usage-panel",
+        usage_panel::parse_props,
+        usage_panel::UsagePanelState::from_host,
+        usage_panel::apply_props,
+        usage_panel::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }

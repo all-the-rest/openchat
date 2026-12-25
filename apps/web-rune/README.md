@@ -454,6 +454,35 @@ var(--color-base-200)` → `bg_surface` (`--color-surface`), with `--radius-sele
 both themes, so `clear_color()` never turns black; `--subagent-status-badge`
 previews it natively.
 
+`openchat-usage-panel` paints the visual rows and context-fill bar of the open
+`UsagePanel` popover (`apps/web/src/chat/UsagePanel.tsx`) from strictly ten plain
+fields: `{inputLabel, inputValue, outputLabel, outputValue, cachedLabel,
+cachedValue, limitLabel, limitText, fillPermille, seat}`. The host keeps the
+trigger button, open/close state, outside-click/Escape close with focus restore,
+`role="dialog"`, all i18n strings, `Intl.NumberFormat` formatting, the `<dl>`
+semantics with `usage-input`/`usage-output`/`usage-cached`/`usage-limit` testids
+as visible fallback under the opaque canvas, the `role="progressbar"` div with
+aria values (visually covered by the island's own track and fill; AT reads the
+host), and the not-reported `<p>` — the island mounts only in the reported
+branch. `cachedLabel`/`cachedValue` are both empty when no cached row exists;
+`fillPermille` is `-1` with no bar, else `0..=1000` computed from the host's
+existing `fill.ratio` (no usage math moves into the island). The host computes
+`--usage-panel-seat` from `usagePanelSeat(hasCached, hasFill)`: `p-3` (24) +
+3 or 4 `text-sm` rows (20 pt each) + `gap-y-1` (4 pt) gaps + the optional
+`mt-3 h-1.5` bar (12 + 6), i.e. 92 / 116 / 110 / 134 pt, mirrored by
+`MIN_SEAT`/`MAX_SEAT` and checked against `expected_seat` in
+`src/usage_panel.rs`. The `w-64` (256 pt) popover's padding box is 254 × seat,
+giving the island's `p-3` content box 230 pt (the `<dl>` width). The host wraps
+`RuneSurface` in `aria-hidden="true"`, and the island root is `.a11y_hidden()`
+with no tab stops; it paints opaque `bg_elevated`, precomposited
+`opaque_over(bg_hover, bg_elevated)` for the track and `accent` for the fill,
+`text_secondary` labels and `text_primary` values (AA >= 4.5:1 in both themes;
+the "Not reported" placeholder uses AA-safe `text_secondary` instead of the
+host's `text-muted`). Rune has no tabular-nums font feature, so formatted values
+are end-aligned but not digit-column aligned — a documented caveat. The host
+`border-subtle` border stays visible around the canvas; `clear_color()` is
+opaque `bg_elevated` in both themes. `--usage-panel` previews it natively.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

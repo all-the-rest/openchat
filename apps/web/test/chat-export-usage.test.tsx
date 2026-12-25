@@ -5,7 +5,7 @@ import type { ReactNode } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { ChatMenu } from "../src/chat/ChatMenu"
 import { CompletionProvider } from "../src/chat/completion"
-import { UsagePanel } from "../src/chat/UsagePanel"
+import { UsagePanel, usagePanelSeat } from "../src/chat/UsagePanel"
 import { buildChatMarkdown } from "../src/chat/export"
 import { I18nProvider } from "../src/i18n/provider"
 import { ThemeProvider } from "../src/theme/provider"
@@ -179,5 +179,20 @@ describe("usage panel", () => {
     expect(screen.getByTestId("usage-not-reported")).toHaveTextContent(
       "Für diesen Chat wurde keine Token-Nutzung gemeldet.",
     )
+  })
+
+  it("computes the exact Rune canvas seat from rows and fill bar", () => {
+    // p-3 (24) + 3 or 4 text-sm lines (20) + gap-y-1 (4) gaps + optional mt-3 h-1.5 (18).
+    const seat = (hasCached: boolean, hasFill: boolean) =>
+      24 + (hasCached ? 4 : 3) * 20 + (hasCached ? 3 : 2) * 4 + (hasFill ? 18 : 0)
+    expect(usagePanelSeat(false, false)).toBe(92)
+    expect(usagePanelSeat(true, false)).toBe(116)
+    expect(usagePanelSeat(false, true)).toBe(110)
+    expect(usagePanelSeat(true, true)).toBe(134)
+    for (const hasCached of [false, true]) {
+      for (const hasFill of [false, true]) {
+        expect(usagePanelSeat(hasCached, hasFill)).toBe(seat(hasCached, hasFill))
+      }
+    }
   })
 })
