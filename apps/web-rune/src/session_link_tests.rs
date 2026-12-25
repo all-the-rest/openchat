@@ -87,7 +87,7 @@ fn parse_props_requires_exact_text_and_seat() {
             replace("\"text\": \"Draft chat\"", "\"text\": 7"),
             "string `text`",
         ),
-        (replace("\"text\": \"Draft chat\",\n        ", ""), "17..=17"),
+        (replace("\"text\": \"Draft chat\",\n        ", ""), "string `text`"),
         (replace("\"seat\": 17", "\"seat\": 16"), "17..=17"),
         (replace("\"seat\": 17", "\"seat\": 26"), "17..=17"),
         (replace("\"seat\": 17", "\"seat\": 81"), "17..=17"),

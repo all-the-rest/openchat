@@ -23,7 +23,10 @@ use rune::rune_json::{self, Value};
 use rune::tok::TextStyle;
 use rune::{Cx, El, row, text};
 
-use crate::theme::{MIN_TEXT_CONTRAST, Tokens};
+use crate::theme::Tokens;
+
+/// Minimum WCAG AA contrast for the title ink in both appearances.
+pub const MIN_TEXT_CONTRAST: f32 = 4.5;
 
 /// One `text-xs` line in `apps/web/src/styles.css`: `--text-xs` = 0.8125rem
 /// (13 pt) and `--text-xs--line-height` = 1.0625rem (17 pt). Both host usages

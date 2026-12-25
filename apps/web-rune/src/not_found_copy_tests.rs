@@ -246,8 +246,11 @@ fn clear_color_is_opaque_and_both_inks_reach_aa_in_both_themes() {
             "title AA (dark={dark}): {:.2}", t.contrast(title_ink, background));
         assert!(t.contrast(body, background) >= MIN_TEXT_CONTRAST,
             "body AA (dark={dark}): {:.2}", t.contrast(body, background));
-        // Why the island darkens `text_muted` instead of using it directly.
-        assert!(t.contrast(t.text_muted(), background) < MIN_TEXT_CONTRAST);
+        // Why the island darkens `text_muted` instead of using it directly:
+        // it fails AA in the light theme (dark muted passes on `bg_app`).
+        if !dark {
+            assert!(t.contrast(t.text_muted(), background) < MIN_TEXT_CONTRAST);
+        }
 
         for seat in [MIN_SEAT, 89, 149, MAX_SEAT] {
             let props = NotFoundCopyProps {
@@ -281,10 +284,10 @@ fn demo_props_match_the_host_seat_formula() {
 fn host_seat_formula_matches_worst_case_en_and_de_copy() {
     let en_worst = worst_body("en");
     let de_worst = worst_body("de");
-    let short = [TITLE_EN, BODY_EN, 89];
-    let short_de = [TITLE_DE, BODY_DE, 109];
-    let worst_en = [TITLE_EN, en_worst.as_str(), 129];
-    let worst_de = [TITLE_DE, de_worst.as_str(), 149];
+    let short = (TITLE_EN, BODY_EN, 89);
+    let short_de = (TITLE_DE, BODY_DE, 109);
+    let worst_en = (TITLE_EN, en_worst.as_str(), 129);
+    let worst_de = (TITLE_DE, de_worst.as_str(), 149);
     for (title, body, expected) in [short, short_de, worst_en, worst_de] {
         assert_eq!(host_seat(title, body), expected, "seat for {title:?} / {} chars", body.chars().count());
         assert!((MIN_SEAT..=MAX_SEAT).contains(&expected));
@@ -415,11 +418,14 @@ fn worst_case_real_strings_fit_the_288pt_narrow_column_without_scrolling() {
 
 #[test]
 fn seat_bounds_hold_every_seat_in_both_themes() {
+    // Minimal copy (one title line + one body line = the 69 pt minimum seat)
+    // so EVERY seat in the sweep can fit its content; worst-case copy fit at
+    // its formula seat is covered by the narrow/wide tests above.
     for dark in [false, true] {
         for seat in [MIN_SEAT, 89, 129, 149, 308, MAX_SEAT] {
             let props = NotFoundCopyProps {
-                title_text: TITLE_DE.to_owned(),
-                body_text: worst_body("de"),
+                title_text: TITLE_EN.to_owned(),
+                body_text: "Gone.".to_owned(),
                 seat,
             };
             let rt = runtime(props, dark);

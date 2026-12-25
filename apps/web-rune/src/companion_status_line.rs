@@ -176,11 +176,18 @@ pub fn fill(t: &Tokens) -> Color {
 }
 
 /// Opaque AA-safe ink derived from the host's `text_muted`, mixed toward
-/// `text_primary` with `opaque_over` when muted falls below 4.5:1 on the row
-/// background (3.17:1 dark, 2.90:1 light on the composited `bg_selected` tint).
+/// `text_primary` with `opaque_over` when muted falls below 4.5:1 on ANY row
+/// background (resting `bg_app` or the composited `bg_selected`/`bg_hover`
+/// tints; muted reaches only 3.34:1 dark / 2.82:1 light on `bg_selected`,
+/// even though dark muted passes on `bg_app` alone at 4.85:1).
 pub fn text_ink(t: &Tokens) -> Color {
     let muted = t.text_muted();
-    if t.contrast(muted, fill(t)) >= MIN_TEXT_CONTRAST {
+    let backgrounds = [
+        fill(t),
+        opaque_over(t.bg_selected(), t.bg_app()),
+        opaque_over(t.bg_hover(), t.bg_app()),
+    ];
+    if backgrounds.iter().all(|bg| t.contrast(muted, *bg) >= MIN_TEXT_CONTRAST) {
         muted
     } else {
         opaque_over(muted.alpha(0.60), t.text_primary())
