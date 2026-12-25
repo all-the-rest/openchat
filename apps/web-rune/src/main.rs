@@ -51,6 +51,8 @@ fn main() {
         openchat_rune::chrome_icon::run_chrome_icon();
     } else if std::env::args().any(|arg| arg == "--system-message") {
         openchat_rune::system_message::run_system_message();
+    } else if std::env::args().any(|arg| arg == "--transcript-skeleton") {
+        openchat_rune::transcript_skeleton::run_transcript_skeleton();
     } else {
         openchat_rune::run_app();
     }

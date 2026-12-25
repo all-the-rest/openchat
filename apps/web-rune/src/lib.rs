@@ -37,6 +37,7 @@ pub mod settings;
 pub mod system_message;
 pub mod theme;
 pub mod time_separator;
+pub mod transcript_skeleton;
 pub mod tool_card;
 
 use rune::rune_json::{self, Value};
@@ -397,6 +398,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         system_message::SystemMessageState::from_host,
         system_message::apply_props,
         system_message::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-transcript-skeleton",
+        transcript_skeleton::parse_props,
+        transcript_skeleton::TranscriptSkeletonState::from_host,
+        transcript_skeleton::apply_props,
+        transcript_skeleton::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }

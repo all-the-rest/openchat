@@ -235,6 +235,16 @@ a11y-hidden island paints `text_secondary` (or `text_primary` when highlighted)
 on opaque `bg_app`, wrapping anywhere and scrolling inside that capped seat.
 `--system-message` previews it natively.
 
+`openchat-transcript-skeleton` paints the three transcript loading bars while
+the React host keeps the `aria-hidden="true"` wrapper, the fixed 72 pt seat
+(`3 * 16 + 2 * 12`, `--transcript-skeleton-seat`) and the `w-2/3`, `w-1/2`,
+`w-3/5` fractions (passed as strict `num/den` strings plus `seat`, 40..=160).
+The root stays opaque `bg_app` and the bars use `opaque_over(bg_hover, bg_app)`
+(`#efefef` light, `#232935` dark) so `clear_color()` is opaque in both themes;
+the island is `.a11y_hidden()` with no tab stops. The pinned Rune revision has
+no public shimmer API for arbitrary boxes, so the bars are static — a
+documented tradeoff. `--transcript-skeleton` previews it natively.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).
