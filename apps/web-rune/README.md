@@ -914,15 +914,22 @@ to `SS` in both), `rows` is an array of 1..=12 exactly paired two-element
 string arrays `[t(entry.label), t(entry.keys)]` (no parallel arrays, no extra
 fields, no empty strings), and `seat` is the exact wrapper height from
 `shortcutsGroupSeat(headingText, rows)`, mirrored by `expected_seat`: one
-`text-xs` heading line (17) + `mt-2` (8) + n rows whose height comes from the
-`<kbd>` box + (n − 1) `gap-2` (8). `<kbd>` uses `text-sm` (20 px line),
-`py-0.5` (2 + 2) and `border` (1 + 1), so its border box is 20 + 4 + 2 = 26 pt
-and, being taller than the `dt` text line, sets the flex row height to 26 pt;
-seat = `17 + 8 + n*26 + (n-1)*8` (51 / 85 / 153 pt for 1 / 2 / 4 rows). Rune
-paints the 1 pt border inside the element rect, so the island uses `h(26)`,
-`px(7)` / `py(3)` (= host `px-1.5` / `py-0.5` plus 1 pt stroke), `radius(8)`
-(`rounded-row`) and opaque `opaque_over(border_subtle, bg_elevated)`; the kbd
-box width is keys text + 14 pt. The React host keeps the entire modal shell,
+`text-xs` heading line (17 pt from `--text-xs--line-height` in `styles.css`),
+then `mt-2` (8), n rows and (n − 1) `gap-2` (8). Tailwind preflight resets
+`h3` margins and globally uses `border-box`, and its `kbd` rule selects the
+configured `--font-mono`; `text-sm` supplies the 14/20 pt size/line. The host
+uses `inline-flex items-center` on `<kbd>` so the vertical padding participates
+in its measured border box and drives a 26 pt row: 20 line + `py-0.5` (2 + 2)
+and border (1 + 1). The exact seat is therefore
+`17 + 8 + n*26 + (n-1)*8` (51 / 85 / 153 pt for 1 / 2 / 4 rows). Rune key text
+uses `Family::Mono` to match Tailwind's host reset; kbd width is the measured
+monospace text plus 14 pt (`px-1.5` = 6 each + border = 1 each). Rune paints the
+1 pt border inside the element rect, so the island uses `h(26)`, `px(7)` /
+`py(3)` (= host padding plus 1 pt stroke), `radius(8)` (`rounded-row`) and
+opaque `opaque_over(border_subtle, bg_elevated)`. The relative host wrapper has
+an explicit `height: seat px`, independent of canvas sizing, so the following
+group starts after the exact computed seat. The React host keeps the entire
+modal shell,
 scrim click, `role="dialog"` / `aria-modal` / `aria-labelledby`, focus
 tracking/containment/restore, sticky header and close button, section
 `aria-labelledby` / `data-testid`, `h3` fallback, and `dl`/`dt`/`dd`/`kbd`

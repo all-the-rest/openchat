@@ -13,9 +13,10 @@ const MAX_GROUP_ROWS = 12
 /**
  * Exact `h3` + `dl` wrapper height in points, mirrored by `expected_seat` in
  * `apps/web-rune/src/shortcuts_help_group.rs`: one `text-xs` heading line (17)
- * + `mt-2` (8) + n `text-sm` rows whose height is driven by the `<kbd>` box
- * (`20` line-height + `py-0.5` 4 + `border` 2 = 26) + (n - 1) `gap-2` (8).
- * Group headings are short localized task names that stay on one line.
+ * + `mt-2` (8) + n `text-sm` rows whose height is driven by the inline-flex
+ * `<kbd>` border box (`20` line-height + `py-0.5` 4 + `border` 2 = 26) +
+ * (n - 1) `gap-2` (8). Group headings are short localized task names that stay
+ * on one line.
  */
 export function shortcutsGroupSeat(
   headingText: string,
@@ -128,7 +129,10 @@ export function ShortcutsHelp({ open, onClose }: { open: boolean; onClose: () =>
             const headingText = t(group.label).toUpperCase()
             const rows = entries.map((entry): [string, string] => [t(entry.label), t(entry.keys)])
             const seat = shortcutsGroupSeat(headingText, rows)
-            const seatStyle = { "--shortcuts-group-seat": `${seat}px` } as CSSProperties
+            const seatStyle = {
+              height: `${seat}px`,
+              "--shortcuts-group-seat": `${seat}px`,
+            } as CSSProperties
             return (
               <section
                 key={group.id}
@@ -151,7 +155,7 @@ export function ShortcutsHelp({ open, onClose }: { open: boolean; onClose: () =>
                       >
                         <dt className="min-w-0 truncate text-sm text-secondary">{t(entry.label)}</dt>
                         <dd className="shrink-0 text-sm text-muted">
-                          <kbd className="rounded-row border border-subtle px-1.5 py-0.5">
+                          <kbd className="inline-flex items-center rounded-row border border-subtle px-1.5 py-0.5">
                             {t(entry.keys)}
                           </kbd>
                         </dd>

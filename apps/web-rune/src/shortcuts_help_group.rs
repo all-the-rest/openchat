@@ -30,19 +30,31 @@ pub const MAX_ROWS: usize = 12;
 pub const HEADING_FONT: TextStyle = TextStyle::new(13.0, 600.0)
     .lh(17.0)
     .tracking(0.325);
-/// React's `text-sm` (14 px / 20 px line, 400).
+/// React's `text-sm` sans label (14 px / 20 px line, 400).
 pub const ROW_FONT: TextStyle = TextStyle::new(14.0, 400.0).lh(20.0);
+/// Tailwind preflight gives host `<kbd>` the configured monospace family.
+pub const KBD_FONT: TextStyle = TextStyle {
+    size: 14.0,
+    weight: 400.0,
+    family: rune::Family::Mono,
+    line_height: 20.0,
+    tracking: 0.0,
+    variations: "",
+    features: "",
+    optical_size: rune::OpticalSize::Auto,
+    italic: false,
+};
 
 /// Exact host geometry, mirrored by `shortcutsGroupSeat` in `ShortcutsHelp.tsx`.
 pub const HEADING_LINE: f32 = 17.0;
 pub const DL_MARGIN: f32 = 8.0;
-/// `kbd` is `text-sm` line (20) + `py-0.5` (2 + 2) + `border` (1 + 1) = 26 pt;
-/// it is taller than the `dt` text line (20), so it drives the flex row height.
+/// Host `inline-flex` kbd border box: `text-sm` line (20) + `py-0.5` (2 + 2)
+/// + `border` (1 + 1) = 26 pt; it drives the flex row height.
 pub const ROW_HEIGHT: f32 = 26.0;
 pub const ROW_GAP: f32 = 8.0;
 pub const COLUMN_GAP: f32 = 12.0;
-/// `kbd` padding (`px-1.5` / `py-0.5`) and `border` (1 pt), matching the host
-/// border box: width = keys text + 2 * (6 + 1), height = 20 + 2 * (2 + 1).
+/// `kbd` padding (`px-1.5` / `py-0.5`) and border (1 pt), matching the host
+/// border box: width = monospace keys text + 2 * (6 + 1), height = 20 + 2 * (2 + 1).
 pub const KBD_PAD_X: f32 = 6.0;
 pub const KBD_PAD_Y: f32 = 2.0;
 pub const KBD_BORDER: f32 = 1.0;
@@ -256,7 +268,7 @@ fn kbd_box(
         .child(
             text(keys)
                 .key(format!("{key}-text"))
-                .font(ROW_FONT)
+                .font(KBD_FONT)
                 .color(ink)
                 .a11y_hidden(),
         )

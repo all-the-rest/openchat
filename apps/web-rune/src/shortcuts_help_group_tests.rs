@@ -302,14 +302,24 @@ fn real_en_and_de_groups_fit_seat_at_254pt() {
                         kbd_text.text_style.map(|s| (s.size, s.weight, s.line_height)),
                         Some((14.0, 400.0, 20.0))
                     );
+                    assert_eq!(
+                        kbd_text.text_style.map(|s| s.family),
+                        Some(rune::Family::Mono),
+                        "kbd follows Tailwind's monospace reset ({context})"
+                    );
                     assert!(label_el.rect[1] >= y - 0.01 && label_el.rect[1] + label_el.rect[3] <= y + ROW_HEIGHT + 0.01);
                     assert_eq!(kbd.rect[1], y);
                     assert_eq!(kbd.rect[3], KBD_HEIGHT);
+                    assert!(
+                        kbd.rect[1] + kbd.rect[3] <= seat as f32 + 0.01,
+                        "kbd stays inside the reserved seat ({context}): {:?}",
+                        kbd.rect
+                    );
 
                     // At 254 pt, a pair whose combined single-line width exceeds the
                     // column truncates its label rather than wrapping or overflowing.
                     let label_width = measure_text_width(label, dark);
-                    let keys_width = measure_text_width(keys, dark);
+                    let keys_width = kbd_text.text_size.expect("laid-out monospace key text")[0];
                     let available = CANVAS_WIDTH - COLUMN_GAP - (keys_width + KBD_WIDTH_OVERHEAD);
                     assert_eq!(
                         label_el.text_cut,
@@ -323,6 +333,15 @@ fn real_en_and_de_groups_fit_seat_at_254pt() {
                         keys_width + KBD_WIDTH_OVERHEAD
                     );
                 }
+                let last_row = elem(
+                    &rt,
+                    &format!("shortcuts-help-group-row-{}", props.rows.len() - 1),
+                );
+                assert!(
+                    (last_row.rect[1] + last_row.rect[3] - seat as f32).abs() < 0.01,
+                    "last row ends at the wrapper seat ({context}): {:?} vs {seat}",
+                    last_row.rect
+                );
                 assert_inside_seat(&rt, seat, &context);
                 assert_eq!(rt.scroll_max_f64("shortcuts-help-group"), None);
             }
@@ -336,6 +355,7 @@ fn kbd_box_geometry_matches_host_px_1_5_py_0_5_border() {
         let t = Tokens::resolve(dark);
         let rt = runtime(parse_props(&props_json()).unwrap(), dark);
         let kbd = elem(&rt, "shortcuts-help-group-row-0-kbd");
+        let kbd_text = elem(&rt, "shortcuts-help-group-row-0-kbd-text");
         assert_eq!(kbd.rect[3], 26.0);
         assert_eq!(kbd.radius, KBD_RADIUS);
         assert_eq!(kbd.radius, t.radius_sm());
@@ -345,7 +365,12 @@ fn kbd_box_geometry_matches_host_px_1_5_py_0_5_border() {
         assert!(kbd.inset[0] <= KBD_PAD_X + KBD_BORDER + 0.01 && kbd.inset[1] <= KBD_PAD_Y + KBD_BORDER + 0.01);
         assert_eq!(kbd.border_color, Some(kbd_border(&t)));
         assert_eq!(kbd.fill, fill(&t));
-        let expected_width = measure_text_width("Ctrl/Cmd + K", dark) + KBD_WIDTH_OVERHEAD;
+        assert_eq!(
+            kbd_text.text_style.map(|s| s.family),
+            Some(rune::Family::Mono)
+        );
+        let expected_width = kbd_text.text_size.expect("laid-out monospace key text")[0]
+            + KBD_WIDTH_OVERHEAD;
         assert!((kbd.rect[2] - expected_width).abs() < 0.5);
     }
 }

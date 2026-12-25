@@ -131,7 +131,8 @@ describe("shortcuts help (#215)", () => {
     ])
 
     const section = screen.getByTestId("shortcuts-group-navigation")
-    const wrapper = section.querySelector("div.relative")!
+    const wrapper = section.querySelector<HTMLDivElement>("div.relative")!
+    expect(wrapper.style.height).toBe("153px")
     expect(wrapper.getAttribute("style")).toContain("--shortcuts-group-seat: 153px")
     const overlay = wrapper.querySelector('[aria-hidden="true"]')!
     expect(overlay).toHaveClass("pointer-events-none", "absolute", "inset-0")
@@ -225,6 +226,7 @@ describe("shortcuts help (#215)", () => {
     const row = screen.getByTestId("shortcut-palette")
     expect(row.querySelector("dt")).toHaveTextContent("Open the command palette")
     expect(row.querySelector("dd kbd")).toHaveTextContent("Ctrl/Cmd + K")
+    expect(row.querySelector("dd kbd")).toHaveClass("inline-flex", "items-center")
     expect(row.querySelector("dt")).toHaveClass("truncate")
     expect(row.querySelector("dd")).toHaveClass("shrink-0")
 
