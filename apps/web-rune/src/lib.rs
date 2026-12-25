@@ -29,6 +29,7 @@ pub mod data;
 pub mod diagnostics_link;
 pub mod instructions;
 pub mod install_hint;
+pub mod library_empty_copy;
 pub mod memory;
 pub mod message_actions;
 pub mod rule_form;
@@ -515,6 +516,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-skill-auto-badge", skill_auto_badge::parse_props, skill_auto_badge::SkillAutoBadgeState::from_host, skill_auto_badge::apply_props, skill_auto_badge::view,
     ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-palette-icon", palette_icon::parse_props, palette_icon::PaletteIconState::from_host, palette_icon::apply_props, palette_icon::view,
+    ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-library-empty-copy", library_empty_copy::parse_props, library_empty_copy::LibraryEmptyCopyState::from_host, library_empty_copy::apply_props, library_empty_copy::view,
     ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 

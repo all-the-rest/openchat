@@ -93,6 +93,8 @@ fn main() {
         openchat_rune::skill_auto_badge::run_skill_auto_badge();
     } else if std::env::args().any(|arg| arg == "--palette-icon") {
         openchat_rune::palette_icon::run_palette_icon();
+    } else if std::env::args().any(|arg| arg == "--library-empty-copy") {
+        openchat_rune::library_empty_copy::run_library_empty_copy();
     } else {
         openchat_rune::run_app();
     }

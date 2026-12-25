@@ -645,6 +645,27 @@ Rune light `bg_elevated` (`#f5f5f5`) differs slightly from CSS
 `--oc-bg-elevated` (`#ffffff`), and dark `text_secondary` (`#a7b0bd`) from
 `--oc-text-secondary` (`#c9c9c9`). `--palette-icon` previews it natively.
 
+`openchat-library-empty-copy` paints the title and body copy of `LibraryEmpty`
+(`apps/web/src/artifacts/LibraryStates.tsx`, used by `LibraryPage` and
+`ImagesPage`) from strict `{titleText, bodyText, seat}` props: both strings are
+host-resolved via `t(...)` and `seat` is an integer 44..=200 from
+`libraryEmptySeat(titleText, bodyText)` (20 pt per `text-sm` line, 4 pt `mt-1`
+gap, 24 conservative title columns and 28 body columns for the 246 pt narrow
+column at a 320 px viewport: 320 - 32 page `px-4` - 2 card border - 40 card
+`p-5`; mirrored by `MIN_SEAT`/`MAX_SEAT` in `src/library_empty_copy.rs`). The
+React host keeps `<section data-testid>`, the rounded-card border and
+`bg-surface` fallback, the visible `<h2>`/`<p>` fallback text and the `mt-3`
+`children` action (button/link host DOM below the overlay). It wraps only the
+title + body in a `relative` box sized to `--library-empty-seat` and overlays
+`RuneSurface` in an `aria-hidden="true" pointer-events-none absolute inset-0`
+layer covering only that block — not the children area, not the card's bottom
+padding. The `.a11y_hidden()` root has no tab stops and no scroll viewport,
+paints opaque `bg_surface` (no island border; the host border is sole) with
+`text_primary` title and `text_muted` darkened toward `text_primary` via
+`opaque_over` for AA >= 4.5:1 on the 14 px body in both themes. Unlike the
+centered `not_found_copy`, both lines are left-aligned to match the host block.
+`--library-empty-copy` previews the real English library copy natively.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).
