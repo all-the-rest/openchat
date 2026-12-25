@@ -73,6 +73,8 @@ fn main() {
         openchat_rune::standing_rule_text::run_standing_rule_text();
     } else if std::env::args().any(|arg| arg == "--diagnostics-link") {
         openchat_rune::diagnostics_link::run_diagnostics_link();
+    } else if std::env::args().any(|arg| arg == "--connection-notice") {
+        openchat_rune::connection_notice::run_connection_notice();
     } else {
         openchat_rune::run_app();
     }

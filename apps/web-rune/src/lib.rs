@@ -16,6 +16,7 @@ pub mod chrome_icon;
 pub mod code_block;
 pub mod compaction_notice;
 pub mod composer_edit_notice;
+pub mod connection_notice;
 pub mod context_meter;
 pub mod diagnostics_link;
 pub mod error_banner;
@@ -496,6 +497,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         diagnostics_link::DiagnosticsLinkState::from_host,
         diagnostics_link::apply_props,
         diagnostics_link::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-connection-notice",
+        connection_notice::parse_props,
+        connection_notice::ConnectionNoticeState::from_host,
+        connection_notice::apply_props,
+        connection_notice::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
