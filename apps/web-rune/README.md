@@ -442,6 +442,28 @@ hover-conditional text-decoration API in `view`, and the host overlay is
 `pointer-events-none`, so hover cannot reach the island to paint an underline.
 `--session-link` previews it natively.
 
+`openchat-subagent-status-trigger` paints the visual label of the top-bar
+`SubagentStatus` trigger button from strict `{labelText, seat}` props (non-empty
+localized label — en/de both use "Status" today, but the island stays generic —
+integer `seat` 20..=80; `subagentStatusTriggerSeat` gives 24 pt fine pointer,
+daisyUI `btn-xs`'s `calc(var(--size-field, .25rem) * 6)` = 1.5rem height, and
+44 pt coarse pointer, matching `pointer-coarse:min-h-11`). The React host keeps
+the `<button>` with `data-testid="subagent-status-trigger"`, `aria-haspopup`,
+`aria-expanded`, `aria-controls`, `onClick`, ref/focus, all `btn btn-ghost btn-xs
+relative px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11` classes, i18n and
+the visible label text as the sole accessible name and fallback under the opaque
+canvas; it adds `relative` and wraps `RuneSurface` in an `aria-hidden="true"`
+`pointer-events-none absolute inset-0` `<span>` (phrasing content inside a
+button) so the canvas is `w-full h-full` of the shrink-to-content button box and
+adds no tab stops. The `.a11y_hidden()` root paints opaque `bg_app` (with
+`bg_hover` precomposited over it for hover feedback), `radius_sm` (daisyUI
+`--radius-field` 0.5rem corners) and centers the 11/16.5 pt 600-weight
+`btn-xs` label in `text_primary` (daisyUI's `.btn-ghost` `--color-base-content`
+ink: AA in both themes on the base and composited hover tint). Its mirror test
+ids are distinct from the host's `subagent-status-trigger`
+(`subagent-status-trigger-island`, `subagent-status-trigger-label`).
+`--subagent-status-trigger` previews it natively.
+
 `openchat-connection-notice` paints the visual icon and message of
 `ConnectionNotice` from strict `{text, tone, seat}` props (`text` non-empty,
 `tone` `"warning"` for outage / `"success"` for recovery selecting both the

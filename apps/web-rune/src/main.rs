@@ -79,6 +79,8 @@ fn main() {
         openchat_rune::connection_notice::run_connection_notice();
     } else if std::env::args().any(|arg| arg == "--subagent-status-badge") {
         openchat_rune::subagent_status_badge::run_subagent_status_badge();
+    } else if std::env::args().any(|arg| arg == "--subagent-status-trigger") {
+        openchat_rune::subagent_status_trigger::run_subagent_status_trigger();
     } else if std::env::args().any(|arg| arg == "--usage-panel") {
         openchat_rune::usage_panel::run_usage_panel();
     } else if std::env::args().any(|arg| arg == "--session-link") {

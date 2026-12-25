@@ -1,8 +1,19 @@
 import { useEffect, useId, useRef, useState } from "react"
 import type { SessionInfo } from "@openchat/contracts"
 import { useT } from "../i18n/provider"
+import { useMediaQuery } from "../lib/useMediaQuery"
+import { RuneSurface } from "../rune/RuneSurface"
 import { SubagentStatusPanel } from "./SubagentStatusPanel"
 import type { SubagentRunsValue } from "./useSubagentRuns"
+
+/**
+ * Exact island canvas height in points: 24 pt fine pointer (daisyUI `btn-xs`
+ * `--size` = `calc(var(--size-field, .25rem) * 6)`) and 44 pt coarse pointer
+ * (`pointer-coarse:min-h-11`). The island contract accepts 20..=80 pt.
+ */
+export function subagentStatusTriggerSeat(coarse: boolean): number {
+  return coarse ? 44 : 24
+}
 
 interface SubagentStatusProps {
   state: SubagentRunsValue
@@ -16,6 +27,8 @@ interface SubagentStatusProps {
  */
 export function SubagentStatus({ state, sessions }: SubagentStatusProps) {
   const t = useT()
+  const labelText = t("chat.subagents.status")
+  const seat = subagentStatusTriggerSeat(useMediaQuery("(pointer: coarse)"))
   const [open, setOpen] = useState(false)
   const triggerRef = useRef<HTMLButtonElement>(null)
   const panelRef = useRef<HTMLDivElement>(null)
@@ -54,9 +67,16 @@ export function SubagentStatus({ state, sessions }: SubagentStatusProps) {
         aria-expanded={open}
         aria-controls={panelID}
         onClick={() => setOpen((value) => !value)}
-        className="btn btn-ghost btn-xs px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+        className="btn btn-ghost btn-xs relative px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
       >
-        {t("chat.subagents.status")}
+        {labelText}
+        <span aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <RuneSurface
+            island="openchat-subagent-status-trigger"
+            props={{ labelText, seat }}
+            className="h-full w-full"
+          />
+        </span>
       </button>
       {open ? (
         <div
