@@ -40,6 +40,7 @@ pub mod pets;
 pub mod queued_turns;
 pub mod reasoning_block;
 pub mod request_age;
+pub mod session_link;
 pub mod session_row_label;
 pub mod session_search_row;
 pub mod settings;
@@ -510,6 +511,10 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         "openchat-usage-panel", usage_panel::parse_props,
         usage_panel::UsagePanelState::from_host, usage_panel::apply_props,
         usage_panel::view,
+    ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-session-link", session_link::parse_props, session_link::SessionLinkState::from_host,
+        session_link::apply_props, session_link::view,
     ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 

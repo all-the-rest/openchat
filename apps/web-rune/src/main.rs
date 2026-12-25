@@ -81,6 +81,8 @@ fn main() {
         openchat_rune::subagent_status_badge::run_subagent_status_badge();
     } else if std::env::args().any(|arg| arg == "--usage-panel") {
         openchat_rune::usage_panel::run_usage_panel();
+    } else if std::env::args().any(|arg| arg == "--session-link") {
+        openchat_rune::session_link::run_session_link();
     } else {
         openchat_rune::run_app();
     }

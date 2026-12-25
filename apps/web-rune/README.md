@@ -422,6 +422,26 @@ contrast in both themes and both seats. Its mirror test ids are distinct from
 the host's `diagnostics-link` (`diagnostics-link-island`,
 `diagnostics-link-label`). `--diagnostics-link` previews it natively.
 
+`openchat-session-link` paints the visual title text of `SessionLink` in the
+approval queue from strict `{text, seat}` props (non-empty single-line localized
+or user title, exact integer `seat` 17..=17). The React host keeps `<Link to="/c/{sessionID}">`,
+`aria-label` (`approvals.openChatFor`), `font-medium text-secondary
+underline-offset-2 hover:underline`, routing, i18n and the visible title text as
+the fallback and sole accessible name; it adds `relative` and
+`h-[var(--session-link-seat)]`, wraps `RuneSurface` in an `aria-hidden="true"
+pointer-events-none absolute inset-0` div, and exports `sessionLinkSeat = 17`
+from `--text-xs--line-height` (`1.0625rem` = 17 pt, inherited from the enclosing
+`text-xs` `<p>` in `ApprovalsPage.tsx`; 13 pt / 500 weight). The `.a11y_hidden()`
+root has no tab stops, paints opaque `bg_surface` matching the queue card, and
+renders `.truncate()` `text_secondary` ink (AA in both themes: 6.58:1 light,
+7.96:1 dark) so long en/de titles ellipsize on one line without horizontal
+overflow at 120 pt width. Caveat: the host's `hover:underline` class remains
+for the non-wasm fallback but is covered by the opaque canvas while the island
+is mounted; Rune has paint-only `Span::underline` / `TextDecoration` but no
+hover-conditional text-decoration API in `view`, and the host overlay is
+`pointer-events-none`, so hover cannot reach the island to paint an underline.
+`--session-link` previews it natively.
+
 `openchat-connection-notice` paints the visual icon and message of
 `ConnectionNotice` from strict `{text, tone, seat}` props (`text` non-empty,
 `tone` `"warning"` for outage / `"success"` for recovery selecting both the
