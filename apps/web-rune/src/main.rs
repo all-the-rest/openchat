@@ -89,6 +89,8 @@ fn main() {
         openchat_rune::session_link::run_session_link();
     } else if std::env::args().any(|arg| arg == "--companion-status-line") {
         openchat_rune::companion_status_line::run_companion_status_line();
+    } else if std::env::args().any(|arg| arg == "--skill-auto-badge") {
+        openchat_rune::skill_auto_badge::run_skill_auto_badge();
     } else {
         openchat_rune::run_app();
     }

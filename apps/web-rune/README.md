@@ -512,6 +512,27 @@ var(--color-base-200)` → `bg_surface` (`--color-surface`), with `--radius-sele
 both themes, so `clear_color()` never turns black; `--subagent-status-badge`
 previews it natively.
 
+`openchat-skill-auto-badge` paints the `badge badge-sm badge-outline` "Auto" pill
+in `SkillList` from strict `{text, seat}` props (`text` non-empty and
+host-localized via `t("apps.auto")`; `seat` exactly 20 pt, the `badge-sm` height
+`calc(var(--size-selector, .25rem) * 5)` with `--size-selector: .25rem` in
+`apps/web/src/styles.css`). The host converts the badge `<span>` to a
+`<div data-testid="apps-skill-auto" title class="badge badge-sm badge-outline relative">`
+(valid flow content inside the card's flex row), keeps its visible localized
+fallback text and `title` hint as the accessible name, and wraps `RuneSurface`
+in an `aria-hidden="true"` `pointer-events-none absolute inset-0` layer; the
+island root is `.a11y_hidden()` with no tab stops. The canvas fills the host's
+shrink-to-content div box, so its width comes from the host fallback text and
+"Auto" (en/de) plus long synthetic strings stay on one 20 pt line. Colours mirror
+daisyUI 5.8.1's `.badge` + `.badge-outline`: `--badge-bg: #0000` over the card's
+`--color-surface` → `bg_surface` (`#161a21` dark, `#ffffff` light), precomposited
+with `opaque_over` so `clear_color()` is opaque; with no `--badge-color` variant
+the inherited `--color-base-content` drives both `color` and
+`border-color: currentColor` (`1px solid`, full alpha), mapped to `text_primary`
+(`#e8ecf1` dark, `#0d0d0d` light) and measured AA on `bg_surface` (14.70:1 dark,
+19.44:1 light) with no ink darkening. Radius is `--radius-selector` (16 pt) and
+typography 12/400/18 pt `badge-sm`; `--skill-auto-badge` previews it natively.
+
 `openchat-usage-panel` paints the visual rows and context-fill bar of the open
 `UsagePanel` popover (`apps/web/src/chat/UsagePanel.tsx`) from strictly ten plain
 fields: `{inputLabel, inputValue, outputLabel, outputValue, cachedLabel,

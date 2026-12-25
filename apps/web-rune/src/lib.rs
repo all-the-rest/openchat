@@ -46,6 +46,7 @@ pub mod session_link;
 pub mod session_row_label;
 pub mod session_search_row;
 pub mod settings;
+pub mod skill_auto_badge;
 pub mod standing_rule_text;
 pub mod subagent_status_badge;
 pub mod subagent_status_trigger;
@@ -531,6 +532,11 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         "openchat-companion-status-line", companion_status_line::parse_props,
         companion_status_line::CompanionStatusLineState::from_host,
         companion_status_line::apply_props, companion_status_line::view,
+    ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-skill-auto-badge", skill_auto_badge::parse_props,
+        skill_auto_badge::SkillAutoBadgeState::from_host,
+        skill_auto_badge::apply_props, skill_auto_badge::view,
     ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
