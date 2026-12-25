@@ -105,6 +105,8 @@ fn main() {
         openchat_rune::fallback_settings_rows::run_fallback_settings_rows();
     } else if std::env::args().any(|arg| arg == "--pending-share-chip") {
         openchat_rune::pending_share_chip::run_pending_share_chip();
+    } else if std::env::args().any(|arg| arg == "--archive-dialog-copy") {
+        openchat_rune::archive_dialog_copy::run_archive_dialog_copy();
     } else {
         openchat_rune::run_app();
     }
