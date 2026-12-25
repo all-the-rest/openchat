@@ -416,13 +416,16 @@ dismiss / sign-in buttons, timers, all i18n strings and the visible `<p>` and
 `AlertIcon`/`CheckIcon` fallback under the opaque canvas; it wraps `RuneSurface`
 in `aria-hidden="true"` with `pointer-events-none` over the icon+text area only,
 so the action button stays reachable, and fixes the visible region height to
-`--connection-notice-seat` computed by `connectionNoticeSeat(text, coarse)`
-(28 conservative columns; 20 pt per `text-sm` line + 18 pt padding/border,
-floored at 40 pt fine / 48 pt coarse, capped at 300 pt). The `.a11y_hidden()`
-root has no interactive nodes or tab stops, paints the `AlertIcon` triangle or
-`CheckIcon` with Rune `Shape` strokes (16 pt, 1.2 pt stroke), precomposites
-`bg-warning/10` or `bg-success/10` (`opaque_over(tone.alpha(0.1), bg_app)`) and
-the matching `@0.4` border over `bg_app` so `clear_color()` is opaque, and wraps
+`--connection-notice-seat` computed by `connectionNoticeSeat(text, coarse,
+signInAction)` (19 conservative columns beside the dismiss action, 16 beside
+the wider header-mode sign-in action, both for the 320 pt narrowest column;
+20 pt per `text-sm` line + 18 pt padding/border, floored at 40 pt fine /
+48 pt coarse, capped at 300 pt). The `.a11y_hidden()` root has no interactive
+nodes or tab stops and no border of its own (the host notice border stays
+sole), paints the `AlertIcon` triangle or `CheckIcon` with Rune `Shape` strokes
+(16 pt, 1.2 pt stroke), precomposites `bg-warning/10` or `bg-success/10`
+(`opaque_over(tone.alpha(0.1), bg_app)`) over `bg_app` so `clear_color()` is
+opaque, and wraps
 the 14/20 pt message anywhere with no scroll viewport. Both the text and the
 icon use opaque AA ink: the pinned light `warning` (`#d29922`, 2.26:1) and
 `success` (`#3fb950`, 2.27:1) are darkened toward `text_primary` with

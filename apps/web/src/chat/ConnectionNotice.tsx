@@ -10,7 +10,12 @@ import { RuneSurface } from "../rune/RuneSurface"
 /** How long the "reconnected" confirmation stays visible (spec 10 M). */
 export const RECONNECTED_VISIBLE_MS = 5_000
 
-const NOTICE_COLUMNS = 28 // ~9 pt per glyph at 14 pt in the narrowest (~250 pt) text column
+// Conservative wrapped-line columns for the narrowest supported viewport
+// (320 pt): the notice text column is only ~151 pt beside the icon, gaps and
+// the dismiss action (~126 pt beside the wider header-mode sign-in action),
+// i.e. roughly 19 / 16 glyphs per line at 14 pt.
+const NOTICE_COLUMNS = 19
+const SIGN_IN_COLUMNS = 16
 
 /**
  * Explicit island canvas height in points, computed from the wrapped line
@@ -19,10 +24,16 @@ const NOTICE_COLUMNS = 28 // ~9 pt per glyph at 14 pt in the narrowest (~250 pt)
  * covers the visible `<p>` mirror and every line fits without scrolling:
  * 20 pt per `text-sm` line + 16 pt `py-2` + 2 pt border, floored at 40 pt
  * fine (single line) / 48 pt coarse (44 pt touch-target action button).
+ * `signInAction` selects the narrower header-mode column estimate.
  * The island has no focusable nodes, so no 3 pt Rune focus-ring slack is needed.
  */
-export function connectionNoticeSeat(text: string, coarse: boolean): number {
-  const lines = Math.max(1, Math.ceil([...text].length / NOTICE_COLUMNS))
+export function connectionNoticeSeat(
+  text: string,
+  coarse: boolean,
+  signInAction = false,
+): number {
+  const columns = signInAction ? SIGN_IN_COLUMNS : NOTICE_COLUMNS
+  const lines = Math.max(1, Math.ceil([...text].length / columns))
   return Math.min(300, Math.max(coarse ? 48 : 40, 20 * lines + 18))
 }
 
@@ -113,7 +124,7 @@ export function ConnectionNotice({
   const lostText = headerMode ? t("chat.connectionExpiredSignIn") : t("chat.connectionLost")
   const reconnectedText = t("chat.reconnected")
   const noticeText = visible === "lost" ? lostText : visible === "reconnected" ? reconnectedText : ""
-  const seat = connectionNoticeSeat(noticeText, coarse)
+  const seat = connectionNoticeSeat(noticeText, coarse, visible === "lost" && headerMode)
   const seatStyle = { "--connection-notice-seat": `${seat}px` } as CSSProperties
 
   // After a switch, keep keyboard focus on the notice's action. A switch can

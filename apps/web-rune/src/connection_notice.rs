@@ -4,17 +4,18 @@
 //! `empty:absolute` hidden behaviour, focus tracking/restore effects, the
 //! dismiss / sign-in buttons, timers, all i18n strings and the visible `<p>`
 //! text plus `AlertIcon`/`CheckIcon` fallback under the opaque canvas. The
-//! island paints the matching icon, tint, border and message text, and is
-//! a11y-hidden with no tab stops so every live-region and focus query stays on
-//! the host.
+//! island paints the matching icon, tint and message text (no border of its
+//! own — the host notice border stays sole), and is a11y-hidden with no tab
+//! stops so every live-region and focus query stays on the host.
 //!
 //! Props are strictly `{text, tone, seat}`: `tone` is `"warning"` (outage,
 //! alert triangle) or `"success"` (recovery, check mark) and determines both
 //! the icon and the colours; no ids, events, labels or credentials cross the
 //! boundary. The host computes the exact integer `seat` from the wrapped line
-//! count of the actual notice text (`connectionNoticeSeat(text, coarse)` in
-//! `ConnectionNotice.tsx`; 28 conservative columns, 20 pt per line + 18 pt
-//! padding/border, floors 40 fine / 48 coarse, capped at 300) and fixes the
+//! count of the actual notice text (`connectionNoticeSeat(text, coarse,
+//! signInAction)` in `ConnectionNotice.tsx`; 19 columns, or 16 for the wider
+//! header-mode sign-in action, 20 pt per line + 18 pt padding/border, floors
+//! 40 fine / 48 coarse, capped at 300) and fixes the
 //! visible region height to it. Translucent React tokens are precomposited over
 //! `bg_app` with `crate::theme::opaque_over` so Rune's canvas clear colour
 //! stays opaque; both text and icon use opaque AA ink in every theme.
@@ -41,8 +42,7 @@ pub const ALERT_PATH: &str = "M12 3 2.5 20h19L12 3Z M12 9v5 M12 17h.01";
 /// `CheckIcon` in `apps/web/src/components/icons.tsx`, in a 24×24 viewBox.
 pub const CHECK_PATH: &str = "m4 12 5 5L20 6";
 
-/// Root border and vertical padding, matching React's `px-3 py-2`.
-const BORDER: f32 = 1.0;
+/// Root vertical padding, matching React's `px-3 py-2`.
 const PAD_X: f32 = 12.0;
 const PAD_Y: f32 = 8.0;
 const GAP: f32 = 12.0;
@@ -210,7 +210,8 @@ pub fn view(state: &ConnectionNoticeState, cx: &mut Cx<ConnectionNoticeState>) -
     let t = Tokens::resolve(cx.system_dark());
     let p = &state.props;
     let fill = tone_fill(&t, p.tone);
-    let edge = tone_border(&t, p.tone);
+    // No island border: the host notice div's warning/success border is the
+    // sole border (an island border would double it inside the overlay).
     let ink = text_ink(&t, p.tone);
     // No scroll viewport: the host sizes the seat from the wrapped line count,
     // so every line fits inside the canvas (a pointer-only scroll region inside
@@ -227,7 +228,6 @@ pub fn view(state: &ConnectionNoticeState, cx: &mut Cx<ConnectionNoticeState>) -
         .py(PAD_Y)
         .radius(t.radius_md())
         .fill(fill)
-        .border(BORDER, edge)
         // The host live regions own the accessible text and action button;
         // hiding the mirror avoids duplicate announcements and adds no tab stops.
         .a11y_hidden()

@@ -156,9 +156,11 @@ describe("connection notice island", () => {
     expect(connectionNoticeSeat("Reconnected", true)).toBe(48)
     expect(connectionNoticeSeat("", false)).toBe(40)
     expect(connectionNoticeSeat("Connection lost — reconnecting…", false)).toBe(58)
-    expect(connectionNoticeSeat("Verbindung unterbrochen – neuer Versuch läuft…", true)).toBe(58)
-    expect(connectionNoticeSeat("Your sign-in expired. Sign in again to resume live updates.", false)).toBe(78)
-    expect(connectionNoticeSeat("Deine Anmeldung ist abgelaufen. Melde dich erneut an, um Live-Updates fortzusetzen.", true)).toBe(78)
+    // de copy beside the dismiss action: 46 chars at 19 columns = 3 lines.
+    expect(connectionNoticeSeat("Verbindung unterbrochen – neuer Versuch läuft…", true)).toBe(78)
+    // Header-mode sign-in copy rides beside the wider action: 16 columns.
+    expect(connectionNoticeSeat("Your sign-in expired. Sign in again to resume live updates.", false, true)).toBe(98)
+    expect(connectionNoticeSeat("Deine Anmeldung ist abgelaufen. Melde dich erneut an, um Live-Updates fortzusetzen.", true, true)).toBe(138)
     expect(connectionNoticeSeat("X".repeat(8_000), false)).toBe(300)
     expect(connectionNoticeSeat("X".repeat(8_000), true)).toBe(300)
   })
@@ -215,14 +217,14 @@ describe("connection notice island", () => {
     const text = "Your sign-in expired. Sign in again to resume live updates."
     const lost = screen.getByTestId("connection-lost")
     await waitFor(() => expect(lost).toHaveTextContent(text))
-    expect(lost.style.getPropertyValue("--connection-notice-seat")).toBe("78px")
+    expect(lost.style.getPropertyValue("--connection-notice-seat")).toBe("98px")
     expect(within(lost).getByTestId("connection-sign-in")).toHaveTextContent("Sign in again")
     expect(seen.at(-1)).toEqual({
       island: "openchat-connection-notice",
       props: {
         text,
         tone: "warning",
-        seat: connectionNoticeSeat(text, false),
+        seat: connectionNoticeSeat(text, false, true),
       },
     })
   })

@@ -7,11 +7,13 @@ const DT: f64 = 1.0 / 60.0;
 const WIDTH: f32 = 390.0;
 const TEXT: &str = "Connection lost — reconnecting…";
 
-/// Mirrors `connectionNoticeSeat(text, coarse)` in `ConnectionNotice.tsx`:
-/// 28 conservative columns, 20 pt per `text-sm` line + 18 pt padding/border,
-/// floored at 40 pt fine / 48 pt coarse, capped at 300 pt.
-fn host_seat(text: &str, coarse: bool) -> i32 {
-    let lines = (text.chars().count() + 27) / 28;
+/// Mirrors `connectionNoticeSeat(text, coarse, signInAction)` in
+/// `ConnectionNotice.tsx`: 19 conservative columns (16 for the narrower
+/// header-mode sign-in action column), 20 pt per `text-sm` line + 18 pt
+/// padding/border, floored at 40 pt fine / 48 pt coarse, capped at 300 pt.
+fn host_seat(text: &str, coarse: bool, sign_in_action: bool) -> i32 {
+    let columns = if sign_in_action { 16 } else { 19 };
+    let lines = (text.chars().count() + columns - 1) / columns;
     (20 * (lines.max(1) as i32) + 18).max(if coarse { 48 } else { 40 }).min(MAX_SEAT)
 }
 
@@ -238,18 +240,20 @@ fn longest_real_en_and_de_strings_fit_their_formula_seats() {
     // Exact `connectionNoticeSeat` results for the longest host-localized
     // strings of `chat.connectionLost`, `chat.connectionExpiredSignIn` and
     // `chat.reconnected` in both locales.
-    let cases: &[(&str, Tone, i32, i32)] = &[
-        ("Connection lost — reconnecting…", Tone::Warning, 58, 58),
-        ("Your sign-in expired. Sign in again to resume live updates.", Tone::Warning, 78, 78),
-        ("Reconnected", Tone::Success, 40, 48),
-        ("Verbindung unterbrochen – neuer Versuch läuft…", Tone::Warning, 58, 58),
+    // (text, tone, sign-in action, fine seat, coarse seat): expired-sign-in
+    // copy rides beside the wider header-mode action, hence 16 columns.
+    let cases: &[(&str, Tone, bool, i32, i32)] = &[
+        ("Connection lost — reconnecting…", Tone::Warning, false, 58, 58),
+        ("Your sign-in expired. Sign in again to resume live updates.", Tone::Warning, true, 98, 98),
+        ("Reconnected", Tone::Success, false, 40, 48),
+        ("Verbindung unterbrochen – neuer Versuch läuft…", Tone::Warning, false, 78, 78),
         ("Deine Anmeldung ist abgelaufen. Melde dich erneut an, um Live-Updates fortzusetzen.",
-            Tone::Warning, 78, 78),
-        ("Wieder verbunden", Tone::Success, 40, 48),
+            Tone::Warning, true, 138, 138),
+        ("Wieder verbunden", Tone::Success, false, 40, 48),
     ];
-    for (text, tone, fine, coarse) in cases {
-        assert_eq!(host_seat(text, false), *fine, "fine seat for {text:?}");
-        assert_eq!(host_seat(text, true), *coarse, "coarse seat for {text:?}");
+    for (text, tone, sign_in, fine, coarse) in cases {
+        assert_eq!(host_seat(text, false, *sign_in), *fine, "fine seat for {text:?}");
+        assert_eq!(host_seat(text, true, *sign_in), *coarse, "coarse seat for {text:?}");
         for (seat, dark) in [(*fine, false), (*coarse, true)] {
             let props = ConnectionNoticeProps { text: (*text).to_owned(), tone: *tone, seat };
             let rt = runtime(props, dark);
@@ -266,10 +270,11 @@ fn longest_real_en_and_de_strings_fit_their_formula_seats() {
 
 #[test]
 fn long_wrapped_message_fits_its_host_sized_seat_without_scrolling() {
-    // Mirrors `connectionNoticeSeat`: 20 pt per line at 28 columns + 18 pt.
+    // Mirrors `connectionNoticeSeat`: 20 pt per line at 19 columns + 18 pt
+    // (265 chars -> 14 lines).
     let text = format!("Reconnected: {} ", "X".repeat(252));
-    let seat = host_seat(&text, false);
-    assert_eq!(seat, 20 * 10 + 18);
+    let seat = host_seat(&text, false, false);
+    assert_eq!(seat, 20 * 14 + 18);
     let props = ConnectionNoticeProps { text, tone: Tone::Success, seat };
     for dark in [false, true] {
         let rt = runtime(props.clone(), dark);

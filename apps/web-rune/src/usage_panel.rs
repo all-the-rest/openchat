@@ -162,9 +162,11 @@ pub fn label_ink(t: &Tokens) -> Color {
     t.text_secondary()
 }
 
+/// Ink for the context-limit value only: React paints the "Not reported"
+/// placeholder in `text-muted`; Rune uses AA-safe `text_secondary` for that
+/// placeholder without adding a prop to distinguish it. Numeric values (and
+/// every other row) stay `text_primary`.
 pub fn value_ink(t: &Tokens, limit_text: &str) -> Color {
-    // React paints the "Not reported" placeholder in `text-muted`; Rune uses
-    // AA-safe `text_secondary` without adding a prop to distinguish it.
     if limit_text == crate::t!("usage.notReportedShort") {
         t.text_secondary()
     } else {
@@ -238,7 +240,8 @@ pub fn view(state: &UsagePanelState, cx: &mut Cx<UsagePanelState>) -> El {
     let t = Tokens::resolve(cx.system_dark());
     let p = &state.props;
     let label_color = label_ink(&t);
-    let value_color = value_ink(&t, &p.limit_text);
+    let value_color = t.text_primary();
+    let limit_value_color = value_ink(&t, &p.limit_text);
     let mut rows = col()
         .key("usage-panel-rows")
         .w_full()
@@ -272,7 +275,7 @@ pub fn view(state: &UsagePanelState, cx: &mut Cx<UsagePanelState>) -> El {
         p.limit_label.clone(),
         p.limit_text.clone(),
         label_color,
-        value_color,
+        limit_value_color,
     ));
 
     let mut root = col()

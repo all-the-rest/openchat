@@ -49,7 +49,7 @@ export function StandingRuleText({
   const seat = standingRuleSeat(text)
   const seatStyle = { "--standing-rule-seat": `${seat}px` } as CSSProperties
   return (
-    <span
+    <div
       id={id}
       data-testid={testId}
       className="relative block h-[var(--standing-rule-seat)] break-words text-xs text-muted"
@@ -63,6 +63,6 @@ export function StandingRuleText({
           className="h-[var(--standing-rule-seat)] w-full"
         />
       </div>
-    </span>
+    </div>
   )
 }
