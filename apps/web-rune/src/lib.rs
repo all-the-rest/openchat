@@ -37,6 +37,7 @@ pub mod i18n;
 pub mod models;
 pub mod notifications;
 pub mod not_found_copy;
+pub mod palette_icon;
 pub mod pet_creation;
 pub mod pets;
 pub mod queued_turns;
@@ -512,6 +513,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-companion-status-line", companion_status_line::parse_props, companion_status_line::CompanionStatusLineState::from_host, companion_status_line::apply_props, companion_status_line::view,
     ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-skill-auto-badge", skill_auto_badge::parse_props, skill_auto_badge::SkillAutoBadgeState::from_host, skill_auto_badge::apply_props, skill_auto_badge::view,
+    ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-palette-icon", palette_icon::parse_props, palette_icon::PaletteIconState::from_host, palette_icon::apply_props, palette_icon::view,
     ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 

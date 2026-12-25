@@ -621,6 +621,30 @@ matching `text-center`, uses `text_primary` for the title and darkens
 reach AA in light and dark. `--not-found-copy` previews it natively with a fake
 80-code-point path.
 
+`openchat-palette-icon` paints only the leading 16 pt glyph of `PaletteOption`
+in the command palette from strict `{icon, seat}` props (`icon` one of `plus`,
+`search`, `settings`, `apps`, `artifacts`, `tool`, `sun`, `chevron-down`, `copy`
+mirroring `PaletteAction` with `search` as the chat/default fallback; `seat` the
+exact `size-4` box 16 pt, mirrored by `paletteIconSeat` in `PaletteOption.tsx`
+and `SEAT`/`MIN_SEAT`/`MAX_SEAT` in `palette_icon.rs`). The React host keeps the
+`li role="option"` with `id`, `aria-selected`, `aria-disabled`, `data-testid`,
+mouse handlers, localized label/hint and `text-secondary`/`bg-selected`/
+`opacity-60` classes; it replaces the icon `<svg>` with an `aria-hidden="true"`
+`<span>` of `--palette-icon-seat` wrapping `RuneSurface`. The `.a11y_hidden()`
+root and glyph add no tab stops. Nine Rune `Shape` paths mirror `icons.tsx` in
+a 24×24 viewBox at 16 pt (1.2 pt stroke), painted in `text_secondary` (AA
+≥4.5:1 on `bg_app`, `bg_elevated`, and `bg_selected` composited over both in
+both themes, so no darkening is needed). Following `chrome_icon`, the root
+fill is opaque resting `bg_elevated` (matching the palette dialog) with
+`hover_fill` precompositing `bg_selected` over it for the active row tint under
+pointer hover, so Rune's derived `clear_color()` never turns black and only the
+glyph is visible; keyboard-driven active rows (without pointer hover) keep the
+resting fill in the 16 pt seat, and the host's `opacity-60` disabled class
+fades the whole row stack including the canvas. Accepted caveats: the pinned
+Rune light `bg_elevated` (`#f5f5f5`) differs slightly from CSS
+`--oc-bg-elevated` (`#ffffff`), and dark `text_secondary` (`#a7b0bd`) from
+`--oc-text-secondary` (`#c9c9c9`). `--palette-icon` previews it natively.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

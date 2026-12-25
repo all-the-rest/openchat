@@ -91,6 +91,8 @@ fn main() {
         openchat_rune::companion_status_line::run_companion_status_line();
     } else if std::env::args().any(|arg| arg == "--skill-auto-badge") {
         openchat_rune::skill_auto_badge::run_skill_auto_badge();
+    } else if std::env::args().any(|arg| arg == "--palette-icon") {
+        openchat_rune::palette_icon::run_palette_icon();
     } else {
         openchat_rune::run_app();
     }
