@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react"
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react"
 import { RuneSurface } from "../rune/RuneSurface"
 import { ErrorBanner } from "../components/ErrorBanner"
@@ -6,15 +5,12 @@ import { useT } from "../i18n/provider"
 
 // Narrowest dialog copy column: 320 px viewport − 32 pt fixed inset
 // `ps/pe-[max(1rem,env(safe-area-inset-*))]` − 32 pt card `p-4` − 2 pt card
-// `border-subtle` = 254 pt. The title is a fixed localized UI string:
-// DejaVu Sans Bold at 16 px measures 161.8 pt for en "Archive this chat?"
-// (18 chars) and 225.4 pt for de "Diesen Chat archivieren?" (24 chars), both
-// ≤ 254 pt; 24 columns = 10.58 pt/char gives ≥13 % headroom over the longest
-// title and keeps both locales on one line. DejaVu Sans regular at 14 px
-// averages ~8.65 pt/glyph across the alphabet, so 28 columns (242 pt ≤ 254 pt)
-// is conservative for the body, including an arbitrary-length user chat title.
-const TITLE_COLUMNS = 24
-const BODY_COLUMNS = 28
+// `border-subtle` = 254 pt. Both estimates use 18 Unicode code points per line:
+// 254 / 18 = 14.1 pt per column, wider than a full-em glyph at the 16 px title
+// size (12 pt) or 14 px body size (10.5 pt). This leaves margin for wide CJK
+// and emoji glyphs; ZWJ sequences are conservatively counted by their members.
+const TITLE_COLUMNS = 18
+const BODY_COLUMNS = 18
 const TITLE_LINE = 24 // --text-base--line-height: 1.5rem
 const BODY_LINE = 20 // --text-sm--line-height: 1.25rem
 const COPY_GAP = 12 // flex-col gap-3
@@ -26,16 +22,15 @@ const MAX_SEAT = 320
  * `MIN_SEAT`/`MAX_SEAT`/`host_seat` in
  * `apps/web-rune/src/archive_dialog_copy.rs` (56..=320). `bodyText` already
  * contains the full display title interpolated by `t()`, so a long user title
- * increases the wrapped body line count; extreme titles hit `MAX_SEAT`.
- * No scroll viewport: the seat covers every wrapped line at 320 px.
+ * increases the wrapped body line count. Return null instead of clipping when
+ * the uncapped height exceeds the canvas limit; the host then shows the DOM
+ * copy and makes the dialog card scrollable.
  */
-export function archiveDialogCopySeat(titleText: string, bodyText: string): number {
+export function archiveDialogCopySeat(titleText: string, bodyText: string): number | null {
   const titleLines = Math.max(1, Math.ceil([...titleText].length / TITLE_COLUMNS))
   const bodyLines = Math.max(1, Math.ceil([...bodyText].length / BODY_COLUMNS))
-  return Math.min(
-    MAX_SEAT,
-    Math.max(MIN_SEAT, TITLE_LINE * titleLines + COPY_GAP + BODY_LINE * bodyLines),
-  )
+  const required = TITLE_LINE * titleLines + COPY_GAP + BODY_LINE * bodyLines
+  return required > MAX_SEAT ? null : Math.max(MIN_SEAT, required)
 }
 
 /**
@@ -44,9 +39,11 @@ export function archiveDialogCopySeat(titleText: string, bodyText: string): numb
  * inside the dialog, and `Escape` takes the same cancel path as the button —
  * except while a write is in flight, when it is a no-op like the buttons.
  * The confirm stays disabled until the acknowledgement is checked; the caller
- * restores focus to the menu trigger on close. Only the h2 + p copy is painted
- * by the `openchat-archive-dialog-copy` Rune island; the dialog role, labels,
- * focus cycle, acknowledgement, error banner and buttons stay 100% host DOM.
+ * restores focus to the menu trigger on close. The h2 + p copy is painted by
+ * the `openchat-archive-dialog-copy` Rune island when it fits the capped canvas;
+ * oversized copy stays visible in host DOM inside a scrollable card. The dialog
+ * role, labels, focus cycle, acknowledgement, error banner and buttons stay
+ * 100% host DOM.
  */
 export function ArchiveSessionDialog({
   title,
@@ -112,7 +109,8 @@ export function ArchiveSessionDialog({
   const titleText = t("chat.archiveTitle")
   const bodyText = t("chat.archiveBody", { title })
   const seat = archiveDialogCopySeat(titleText, bodyText)
-  const seatStyle = { "--archive-dialog-copy-seat": `${seat}px` } as CSSProperties
+  const copyClassName = seat === null ? "flex flex-col gap-3" : "relative flex flex-col gap-3"
+  const cardScrollClassName = seat === null ? "max-h-[calc(100dvh-2rem)] overflow-y-auto" : ""
 
   return (
     <div
@@ -126,21 +124,28 @@ export function ArchiveSessionDialog({
       data-testid="chat-archive-dialog"
       className="fixed inset-0 z-50 flex items-center justify-center bg-app/70 ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
     >
-      <div className="flex w-full max-w-md flex-col gap-3 rounded-card border border-subtle bg-elevated p-4">
-        <div className="relative h-[var(--archive-dialog-copy-seat)]" style={seatStyle}>
-          <h2 id="chat-archive-title" className="text-base font-semibold">
+      <div
+        className={`flex w-full max-w-md flex-col gap-3 rounded-card border border-subtle bg-elevated p-4 ${cardScrollClassName}`}
+      >
+        <div
+          className={copyClassName}
+          style={seat === null ? undefined : { height: `${seat}px` }}
+        >
+          <h2 id="chat-archive-title" className="break-words text-base font-semibold">
             {titleText}
           </h2>
-          <p id="chat-archive-body" className="text-sm text-secondary">
+          <p id="chat-archive-body" className="break-words text-sm text-secondary">
             {bodyText}
           </p>
-          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
-            <RuneSurface
-              island="openchat-archive-dialog-copy"
-              props={{ titleText, bodyText, seat }}
-              className="h-[var(--archive-dialog-copy-seat)] w-full"
-            />
-          </div>
+          {seat === null ? null : (
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+              <RuneSurface
+                island="openchat-archive-dialog-copy"
+                props={{ titleText, bodyText, seat }}
+                className="h-full w-full"
+              />
+            </div>
+          )}
         </div>
         <label id="chat-archive-ack-label" className="flex items-start gap-2 text-sm">
           <input

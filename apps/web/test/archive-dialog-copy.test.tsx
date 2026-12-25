@@ -65,18 +65,22 @@ beforeEach(() => {
 
 describe("archive dialog copy island (#165, #261)", () => {
   it("computes exact host seats for en/de, long titles, the floor and the cap", () => {
-    // 254 pt narrow copy column: 24 pt title + 12 pt gap-3 + 4 * 20 pt body.
-    expect(archiveDialogCopySeat(EN_TITLE, EN_BODY(CHAT_TITLE))).toBe(116)
-    expect(archiveDialogCopySeat(DE_TITLE, DE_BODY(CHAT_TITLE))).toBe(156)
-    expect(archiveDialogCopySeat(EN_TITLE, EN_BODY(LONG_TITLE))).toBe(156)
-    expect(archiveDialogCopySeat(DE_TITLE, DE_BODY(LONG_TITLE))).toBe(176)
+    // 254 pt narrow copy column: 18 columns for both lines, 24 pt title,
+    // 12 pt gap-3, and 20 pt body.
+    expect(archiveDialogCopySeat(EN_TITLE, EN_BODY(CHAT_TITLE))).toBe(176)
+    expect(archiveDialogCopySeat(DE_TITLE, DE_BODY(CHAT_TITLE))).toBe(220)
+    expect(archiveDialogCopySeat(EN_TITLE, EN_BODY(LONG_TITLE))).toBe(216)
+    expect(archiveDialogCopySeat(DE_TITLE, DE_BODY(LONG_TITLE))).toBe(260)
     // One title line + gap-3 + one body line = 56 pt floor.
     expect(archiveDialogCopySeat("x", "x")).toBe(56)
     expect(archiveDialogCopySeat("", "")).toBe(56)
-    // Arbitrary-length user titles reach the 320 pt cap.
-    expect(archiveDialogCopySeat(EN_TITLE, EN_BODY("X".repeat(400)))).toBe(320)
-    expect(archiveDialogCopySeat("X".repeat(400), "x")).toBe(320)
-    // Cover the conservative wrap: 24 title columns, 28 body columns.
+    // Reject oversized copy instead of clamping it into a clipping canvas.
+    expect(archiveDialogCopySeat(EN_TITLE, EN_BODY("X".repeat(400)))).toBeNull()
+    expect(archiveDialogCopySeat("X".repeat(400), "x")).toBeNull()
+    // The exact 320 pt boundary still mounts; the next wrapped body line does not.
+    expect(archiveDialogCopySeat("x".repeat(19), "x".repeat(217))).toBe(320)
+    expect(archiveDialogCopySeat("x".repeat(19), "x".repeat(235))).toBeNull()
+    // Cover the conservative wrap: 18 title columns and 18 body columns.
     expect(archiveDialogCopySeat("x".repeat(25), "x".repeat(29))).toBe(100)
   })
 
@@ -103,12 +107,12 @@ describe("archive dialog copy island (#165, #261)", () => {
     // Only h2 + p sit inside the relative seated overlay; ack, buttons and
     // error banner stay React/DOM outside it and reachable.
     const overlay = heading.parentElement!
-    expect(overlay).toHaveClass("relative", "h-[var(--archive-dialog-copy-seat)]")
-    expect(overlay.getAttribute("style")).toContain("--archive-dialog-copy-seat: 116px")
+    expect(overlay).toHaveClass("relative", "flex", "flex-col", "gap-3")
+    expect((overlay as HTMLElement).style.height).toBe("176px")
     const surfaceWrap = overlay.querySelector('[aria-hidden="true"]')
     expect(surfaceWrap).toHaveClass("pointer-events-none", "absolute", "inset-0")
     expect(surfaceWrap?.querySelector('[data-rune-island="openchat-archive-dialog-copy"]'))
-      .toHaveClass("h-[var(--archive-dialog-copy-seat)]", "w-full")
+      .toHaveClass("h-full", "w-full")
 
     const ack = screen.getByTestId("chat-archive-ack")
     const cancel = screen.getByTestId("chat-archive-cancel")
@@ -130,7 +134,7 @@ describe("archive dialog copy island (#165, #261)", () => {
 
     expect(seen).toEqual([{
       island: "openchat-archive-dialog-copy",
-      props: { titleText: EN_TITLE, bodyText: EN_BODY(CHAT_TITLE), seat: 116 },
+      props: { titleText: EN_TITLE, bodyText: EN_BODY(CHAT_TITLE), seat: 176 },
     }])
   })
 
@@ -141,11 +145,11 @@ describe("archive dialog copy island (#165, #261)", () => {
     expect(screen.getByText(DE_BODY(LONG_TITLE)))
       .toHaveAttribute("id", "chat-archive-body")
     expect(screen.getByRole("alert")).toBeInTheDocument()
-    expect(screen.getByTestId("chat-archive-dialog").firstElementChild!.firstElementChild!
-      .getAttribute("style")).toContain("--archive-dialog-copy-seat: 176px")
+    expect((screen.getByTestId("chat-archive-dialog").firstElementChild!.firstElementChild! as HTMLElement)
+      .style.height).toBe("260px")
     expect(seen.find((entry) => entry.island === "openchat-archive-dialog-copy")).toEqual({
       island: "openchat-archive-dialog-copy",
-      props: { titleText: DE_TITLE, bodyText: DE_BODY(LONG_TITLE), seat: 176 },
+      props: { titleText: DE_TITLE, bodyText: DE_BODY(LONG_TITLE), seat: 260 },
     })
     // The ErrorBanner remains its own island below the copy overlay.
     expect(seen.some((entry) => entry.island === "openchat-error-banner")).toBe(true)
@@ -169,6 +173,33 @@ describe("archive dialog copy island (#165, #261)", () => {
     expect(screen.getByTestId("chat-archive-dialog")
       .querySelector('[data-rune-island="openchat-archive-dialog-copy"]'))
       .toBeInTheDocument()
+  })
+
+  it("keeps oversized ASCII, CJK, and emoji titles in scrolling host DOM without mounting the copy island", () => {
+    for (const title of ["A".repeat(400), "界".repeat(400), "🙂".repeat(400)]) {
+      expect(archiveDialogCopySeat(EN_TITLE, EN_BODY(title))).toBeNull()
+      expect(archiveDialogCopySeat(title, "x")).toBeNull()
+
+      const view = renderDialog("en", title)
+      const dialog = screen.getByTestId("chat-archive-dialog")
+      const card = dialog.firstElementChild!
+      const heading = screen.getByRole("heading", { name: EN_TITLE, level: 2 })
+      const body = screen.getByText(EN_BODY(title))
+
+      expect(card).toHaveClass("max-h-[calc(100dvh-2rem)]", "overflow-y-auto")
+      expect(heading).toHaveAttribute("id", "chat-archive-title")
+      expect(heading).toHaveClass("break-words")
+      expect(heading).toBeVisible()
+      expect(body).toHaveAttribute("id", "chat-archive-body")
+      expect(body).toHaveClass("break-words")
+      expect(body).toBeVisible()
+      expect(screen.getByTestId("chat-archive-ack")).toBeInTheDocument()
+      expect(screen.getByTestId("chat-archive-cancel")).toBeInTheDocument()
+      expect(screen.getByTestId("chat-archive-confirm")).toBeInTheDocument()
+      expect(dialog.querySelector('[data-rune-island="openchat-archive-dialog-copy"]')).toBeNull()
+      expect(seen.some((entry) => entry.island === "openchat-archive-dialog-copy")).toBe(false)
+      view.unmount()
+    }
   })
 
   it("keeps the Tab cycle and Escape host-only", async () => {

@@ -5,11 +5,12 @@
 //! overlay, the `rounded-card border border-subtle bg-elevated p-4 max-w-md`
 //! card and every interactive child — acknowledgement checkbox + label,
 //! `ErrorBanner`, cancel/confirm buttons, busy logic and focus-wrapping
-//! `keydown` stay 100% host DOM. The island paints only the localized title
-//! and body over an opaque `bg_elevated` canvas inside an `aria-hidden`
-//! `pointer-events-none absolute inset-0` overlay sized to
-//! `--archive-dialog-copy-seat`, covering only the h2 + p block (never the
-//! checkbox, error banner or buttons).
+//! `keydown` stay 100% host DOM. When the conservative host estimate fits in
+//! 320 pt, the island paints only the localized title and body over an opaque
+//! `bg_elevated` canvas inside an `aria-hidden`
+//! `pointer-events-none absolute inset-0` overlay covering only the h2 + p
+//! block (never the checkbox, error banner or buttons). Oversized copy stays
+//! visible in the host DOM; the card scrolls and no island is mounted.
 //!
 //! Props are strictly `{titleText, bodyText, seat}`: both strings are
 //! host-resolved via `t()` (the body interpolates the archived chat's display
@@ -33,22 +34,15 @@ use crate::theme::Tokens;
 pub const MIN_SEAT: i32 = 56;
 pub const MAX_SEAT: i32 = 320;
 
-/// Conservative character columns for the narrowest 254 pt dialog copy column
+/// Conservative code-point columns for the narrowest 254 pt dialog copy column
 /// (320 px viewport − 32 pt fixed inset `p-4` sides − 32 pt card `p-4` −
-/// 2 pt card `border`), mirrored by `ArchiveSessionDialog.tsx`.
-/// The title is a fixed UI string (not user data): DejaVu Sans Bold at 16 px
-/// measures 161.8 pt for en "Archive this chat?" (18 chars, 9.0 pt/char) and
-/// 225.4 pt for de "Diesen Chat archivieren?" (24 chars, 9.39 pt/char), both
-/// ≤ 254 pt. 24 columns = 10.58 pt/char gives ≥13 % headroom over the longest
-/// fixed locale title and keeps both en/de on one 24 pt line. (The full
-/// alphabet averages ~11.13 pt/glyph, so arbitrary copy would need 22 columns;
-/// here the fixed strings are verified directly.)
-pub const TITLE_COLUMNS: usize = 24;
-/// DejaVu Sans regular at 14 px averages ~8.65 pt/glyph across the alphabet:
-/// 254 / 8.65 ≈ 29.4 → 28 columns (242 pt ≤ 254 pt). The real localized bodies
-/// average ~7.1 pt/char, so 28 columns is conservative on both locales and on
-/// arbitrary-length chat titles inside the body.
-pub const BODY_COLUMNS: usize = 28;
+/// 2 pt card `border`), mirrored by `ArchiveSessionDialog.tsx`. At 18 columns,
+/// each column gets 14.1 pt; that exceeds one em for the 16 px (12 pt) title
+/// and 14 px (10.5 pt) body, leaving margin for wide CJK and emoji glyphs.
+pub const TITLE_COLUMNS: usize = 18;
+/// The body uses the same conservative estimate. ZWJ emoji sequences count
+/// their component code points separately, which errs toward a taller seat.
+pub const BODY_COLUMNS: usize = 18;
 /// React's `text-base font-semibold` / `--text-base--line-height` (16 px, 600, 24 px).
 pub const TITLE_FONT: TextStyle = TextStyle::new(16.0, 600.0).lh(24.0);
 /// React's `text-sm` / `--text-sm--line-height` (14 px, 400, 20 px).
@@ -68,23 +62,30 @@ pub struct ArchiveDialogCopyProps {
     pub title_text: String,
     /// Already localized `chat.archiveBody` with `{title}` interpolated by the host.
     pub body_text: String,
-    /// Exact host-computed copy height in points, 56..=320.
+    /// Exact host-computed copy height in points, 56..=320; oversized copy is
+    /// kept in host DOM and never passed as island props.
     pub seat: i32,
 }
 
 /// Exact mirror of `archiveDialogCopySeat(titleText, bodyText)` in
-/// `ArchiveSessionDialog.tsx`: 24 pt per `text-base` title line over 24
-/// conservative columns, 12 pt `gap-3`, 20 pt per `text-sm` body line over
-/// 28 conservative columns, clamped to 56..=320 pt. The body string already
-/// contains the full arbitrary-length user title, so its character count
-/// drives the wrapped line count; extreme titles hit `MAX_SEAT`.
-pub fn host_seat(title: &str, body: &str) -> i32 {
+/// `ArchiveSessionDialog.tsx`: 24 pt per `text-base` title line over 18
+/// conservative columns, 12 pt `gap-3`, and 20 pt per `text-sm` body line over
+/// 18 columns. Return `None` when the uncapped height exceeds 320 pt so the host
+/// can keep the DOM copy visible and omit the canvas; otherwise return the
+/// required height, floored at 56 pt. The body already includes the full
+/// arbitrary-length user title, so its code-point count drives line wrapping.
+pub fn host_seat(title: &str, body: &str) -> Option<i32> {
     let title_lines = (title.chars().count() + TITLE_COLUMNS - 1) / TITLE_COLUMNS;
     let body_lines = (body.chars().count() + BODY_COLUMNS - 1) / BODY_COLUMNS;
-    (TITLE_LINE * title_lines.max(1) as i32
-        + GAP as i32
-        + BODY_LINE * body_lines.max(1) as i32)
-        .clamp(MIN_SEAT, MAX_SEAT)
+    let required = (TITLE_LINE as usize)
+        .saturating_mul(title_lines.max(1))
+        .saturating_add(GAP as usize)
+        .saturating_add((BODY_LINE as usize).saturating_mul(body_lines.max(1)));
+    if required > MAX_SEAT as usize {
+        None
+    } else {
+        Some((required.max(MIN_SEAT as usize)) as i32)
+    }
 }
 
 fn required_non_empty(value: &Value, name: &str) -> Result<String, String> {
@@ -214,12 +215,12 @@ pub fn view(state: &ArchiveDialogCopyState, cx: &mut Cx<ArchiveDialogCopyState>)
 }
 
 /// Native preview uses the real en locale strings with a short chat title
-/// ("Debug session") and their exact `archiveDialogCopySeat` result (116 pt).
+/// ("Debug session") and their exact `archiveDialogCopySeat` result (176 pt).
 #[cfg(not(target_arch = "wasm32"))]
 const DEMO_PROPS: &str = r#"{
     "titleText": "Archive this chat?",
     "bodyText": "Archive Debug session? It will leave the sidebar and stay reachable through search, where you can unarchive it.",
-    "seat": 116
+    "seat": 176
 }"#;
 
 #[cfg(not(target_arch = "wasm32"))]

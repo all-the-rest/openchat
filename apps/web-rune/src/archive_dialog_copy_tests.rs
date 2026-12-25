@@ -26,7 +26,7 @@ fn props_json() -> String {
     r#"{
         "titleText": "Archive this chat?",
         "bodyText": "Archive Debug session? It will leave the sidebar and stay reachable through search, where you can unarchive it.",
-        "seat": 116
+        "seat": 176
     }"#
     .to_owned()
 }
@@ -104,7 +104,7 @@ fn parse_props_requires_exact_title_text_and_seat() {
     assert_eq!(parsed, ArchiveDialogCopyProps {
         title_text: TITLE_EN.to_owned(),
         body_text: BODY_EN.to_owned(),
-        seat: 116,
+        seat: 176,
     });
 
     let replace = |from: &str, to: &str| base.replace(from, to);
@@ -131,7 +131,7 @@ fn parse_props_requires_exact_title_text_and_seat() {
     );
     for seat in [MIN_SEAT, 116, 176, MAX_SEAT] {
         assert_eq!(
-            parse_props(&replace("\"seat\": 116", &format!("\"seat\": {seat}")))
+            parse_props(&replace("\"seat\": 176", &format!("\"seat\": {seat}")))
                 .unwrap()
                 .seat,
             seat
@@ -150,18 +150,18 @@ fn parse_props_requires_exact_title_text_and_seat() {
         (replace(&body_quoted, "\"  \""), "non-empty `bodyText`"),
         (replace(&body_quoted, "3"), "string `bodyText`"),
         (replace("\"bodyText\": \"Archive Debug session? It will leave the sidebar and stay reachable through search, where you can unarchive it.\",", ""), "string `bodyText`"),
-        (replace("\"seat\": 116", "\"seat\": 55"), "56..=320"),
-        (replace("\"seat\": 116", "\"seat\": 321"), "56..=320"),
-        (replace("\"seat\": 116", "\"seat\": 0"), "56..=320"),
-        (replace("\"seat\": 116", "\"seat\": -116"), "56..=320"),
-        (replace("\"seat\": 116", "\"seat\": 116.5"), "56..=320"),
-        (replace("\"seat\": 116", "\"seat\": \"116\""), "56..=320"),
-        (replace("\"seat\": 116", "\"seat\": null"), "56..=320"),
-        (replace("\"seat\": 116", "\"seat\": true"), "56..=320"),
-        (replace("\"seat\": 116", "\"seat\": 116, \"id\": \"chat-archive-title\""), "exactly titleText, bodyText and seat"),
-        (replace("\"seat\": 116", "\"seat\": 116, \"title\": \"secret\""), "exactly titleText, bodyText and seat"),
-        (replace("\"seat\": 116", "\"seat\": 116, \"onClick\": \"confirm\""), "exactly titleText, bodyText and seat"),
-        (base.replace(",\n        \"seat\": 116", ""), "56..=320"),
+        (replace("\"seat\": 176", "\"seat\": 55"), "56..=320"),
+        (replace("\"seat\": 176", "\"seat\": 321"), "56..=320"),
+        (replace("\"seat\": 176", "\"seat\": 0"), "56..=320"),
+        (replace("\"seat\": 176", "\"seat\": -116"), "56..=320"),
+        (replace("\"seat\": 176", "\"seat\": 176.5"), "56..=320"),
+        (replace("\"seat\": 176", "\"seat\": \"176\""), "56..=320"),
+        (replace("\"seat\": 176", "\"seat\": null"), "56..=320"),
+        (replace("\"seat\": 176", "\"seat\": true"), "56..=320"),
+        (replace("\"seat\": 176", "\"seat\": 176, \"id\": \"chat-archive-title\""), "exactly titleText, bodyText and seat"),
+        (replace("\"seat\": 176", "\"seat\": 176, \"title\": \"secret\""), "exactly titleText, bodyText and seat"),
+        (replace("\"seat\": 176", "\"seat\": 176, \"onClick\": \"confirm\""), "exactly titleText, bodyText and seat"),
+        (base.replace(",\n        \"seat\": 176", ""), "56..=320"),
     ] {
         let err = parse_props(&json).expect_err(&format!("should reject: {json}"));
         assert!(
@@ -244,35 +244,44 @@ fn demo_props_match_the_host_seat_formula() {
         let demo = demo_state().props;
         assert_eq!(demo.title_text, TITLE_EN);
         assert_eq!(demo.body_text, BODY_EN);
-        assert_eq!(host_seat(&demo.title_text, &demo.body_text), demo.seat);
-        assert_eq!(demo.seat, 116);
+        assert_eq!(host_seat(&demo.title_text, &demo.body_text), Some(demo.seat));
+        assert_eq!(demo.seat, 176);
     }
 }
 
 #[test]
 fn host_seat_formula_matches_real_en_and_de_copy_and_long_titles() {
-    let short = (TITLE_EN, BODY_EN, 116);
-    let short_de = (TITLE_DE, BODY_DE, 156);
-    let long = (TITLE_EN, BODY_EN_LONG, 156);
-    let long_de = (TITLE_DE, BODY_DE_LONG, 176);
+    let short = (TITLE_EN, BODY_EN, 176);
+    let short_de = (TITLE_DE, BODY_DE, 220);
+    let long = (TITLE_EN, BODY_EN_LONG, 216);
+    let long_de = (TITLE_DE, BODY_DE_LONG, 260);
     let empty = ("x", "", MIN_SEAT);
-    let repeated = "X".repeat(4_000);
-    let capped = (TITLE_EN, repeated.as_str(), MAX_SEAT);
-    for (title, body, expected) in [short, short_de, long, long_de, empty, capped] {
-        assert_eq!(host_seat(title, body), expected,
+    for (title, body, expected) in [short, short_de, long, long_de, empty] {
+        assert_eq!(host_seat(title, body), Some(expected),
             "seat for {title:?} / {} chars", body.chars().count());
         assert!((MIN_SEAT..=MAX_SEAT).contains(&expected));
     }
-    // Both fixed titles stay on one line at 24 conservative columns (18 and 24
-    // chars; measured DejaVu Sans Bold 16 px: 161.8 pt and 225.4 pt ≤ 254 pt).
+    // At 18 conservative columns, the English title stays on one line and the
+    // 24-code-point German title wraps to two.
     assert_eq!((TITLE_EN.chars().count() + TITLE_COLUMNS - 1) / TITLE_COLUMNS, 1);
-    assert_eq!((TITLE_DE.chars().count() + TITLE_COLUMNS - 1) / TITLE_COLUMNS, 1);
-    assert_eq!((BODY_EN.chars().count() + BODY_COLUMNS - 1) / BODY_COLUMNS, 4);
-    assert_eq!((BODY_DE.chars().count() + BODY_COLUMNS - 1) / BODY_COLUMNS, 6);
-    // A very long user title in the body increases wrapped lines and hits the cap.
-    assert_eq!(host_seat(TITLE_EN, BODY_EN_LONG), 156);
-    assert_eq!(host_seat(TITLE_DE, BODY_DE_LONG), 176);
-    assert!(host_seat(TITLE_EN, "x".repeat(1_000)) == MAX_SEAT);
+    assert_eq!((TITLE_DE.chars().count() + TITLE_COLUMNS - 1) / TITLE_COLUMNS, 2);
+    assert_eq!((BODY_EN.chars().count() + BODY_COLUMNS - 1) / BODY_COLUMNS, 7);
+    assert_eq!((BODY_DE.chars().count() + BODY_COLUMNS - 1) / BODY_COLUMNS, 8);
+    assert_eq!(host_seat(TITLE_EN, BODY_EN_LONG), Some(216));
+    assert_eq!(host_seat(TITLE_DE, BODY_DE_LONG), Some(260));
+    assert_eq!(host_seat(&"x".repeat(19), &"x".repeat(217)), Some(MAX_SEAT));
+    assert_eq!(host_seat(&"x".repeat(19), &"x".repeat(235)), None);
+    assert_eq!(host_seat(TITLE_EN, &"x".repeat(1_000)), None);
+}
+
+#[test]
+fn host_seat_rejects_long_ascii_cjk_and_emoji_without_clamping() {
+    let oversized_titles = ["A", "界", "🙂"].map(|glyph| glyph.repeat(400));
+    for title in &oversized_titles {
+        assert_eq!(host_seat(title, "x"), None, "oversized title {title:?}");
+        let body = format!("Archive {title}? It will stay reachable through search.");
+        assert_eq!(host_seat(TITLE_EN, &body), None, "oversized body {body:?}");
+    }
 }
 
 #[test]
@@ -286,7 +295,7 @@ fn narrow_seat_fits_real_en_and_de_copy_with_short_and_long_titles() {
         (TITLE_EN, BODY_EN_LONG),
         (TITLE_DE, BODY_DE_LONG),
     ] {
-        let seat = host_seat(title, body);
+        let seat = host_seat(title, body).expect("localized copy fits the capped canvas");
         let props = ArchiveDialogCopyProps {
             title_text: title.to_owned(),
             body_text: body.to_owned(),
@@ -343,7 +352,7 @@ fn web_mirror_paints_both_lines_a11y_hidden() {
         let props = ArchiveDialogCopyProps {
             title_text: title.to_owned(),
             body_text: body.to_owned(),
-            seat: host_seat(title, body),
+            seat: host_seat(title, body).expect("localized copy fits the capped canvas"),
         };
         for dark in [false, true] {
             let mut rt = runtime(props.clone(), dark);

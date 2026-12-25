@@ -729,23 +729,27 @@ previews it natively with the real en locale strings.
 `{titleText, bodyText, seat}` props (both strings host-resolved via `t()`, the
 body interpolating the archived chat's arbitrary-length display title host-side;
 `seat` an integer 56..=320 from `archiveDialogCopySeat(titleText, bodyText)`:
-24 pt per `text-base` title line over 24 conservative columns — the 254 pt
-narrow copy column = 320 px viewport − 32 pt fixed inset `p-4` sides − 32 pt
-card `p-4` − 2 pt card border, divided by 10.58 pt/char, ≥13 % above the
-longest fixed locale title's measured DejaVu Sans Bold 16 px width — plus
-12 pt `gap-3` plus 20 pt per `text-sm` body line over 28 conservative columns —
-254 pt ÷ ~8.65 pt/glyph at 14 px DejaVu Sans regular; extreme user titles clamp
-to 320 pt). The React host keeps `role="alertdialog"`, `aria-modal="true"`,
+24 pt per `text-base` title line and 20 pt per `text-sm` body line, both
+estimated at 18 Unicode code points per line, plus the 12 pt `gap-3`. The
+narrowest 254 pt copy column is 320 px viewport − 32 pt fixed inset `p-4` sides
+− 32 pt card `p-4` − 2 pt card border; 18 columns allocate 14.1 pt per code
+point, more than one em at either 16 px (12 pt) or 14 px (10.5 pt), leaving
+margin for wide CJK and emoji glyphs. The uncapped height is compared with the
+320 pt canvas limit: if it exceeds the limit, the host returns no seat, does
+not mount this island, keeps the visible h2/p DOM copy with `break-words`, and
+lets the dialog card scroll. Otherwise it reserves exactly the computed height.
+The React host keeps `role="alertdialog"`, `aria-modal="true"`,
 `aria-labelledby="chat-archive-title"`, `aria-describedby="chat-archive-body"`,
 `data-testid="chat-archive-dialog"`, the fixed overlay and card framing
 (`rounded-card border border-subtle bg-elevated p-4 max-w-md`), the focus-wrapping
 `keydown`, the acknowledgement checkbox + label, `ErrorBanner`, cancel/confirm
 buttons and all busy logic 100% host-side. It wraps only h2 + p in a `relative`
-div sized to `--archive-dialog-copy-seat` and overlays `RuneSurface` in an
-`aria-hidden="true" pointer-events-none absolute inset-0` layer, never covering
-the controls. The `.a11y_hidden()` root has no tab stops and no scroll viewport;
-it is left- and top-aligned with no `center_y()` and paints opaque `bg_elevated`
-(the host card keeps `bg-elevated` as fallback; the island adds no border).
+flex column with `gap-3` and the exact seat height and overlays `RuneSurface` in
+an `aria-hidden="true" pointer-events-none absolute inset-0` layer, never
+covering the controls. The `.a11y_hidden()` root has no tab stops and no scroll
+viewport; it is left- and top-aligned with no `center_y()` and paints opaque
+`bg_elevated` (the host card keeps `bg-elevated` as fallback; the island adds no
+border).
 Title uses `text_primary` and body `text_secondary`, both AA on `bg_elevated` in
 light and dark themes with no ink darkening; `clear_color()` is opaque
 `bg_elevated`. `--archive-dialog-copy` previews it natively with the real en
