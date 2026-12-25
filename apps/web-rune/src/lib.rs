@@ -27,6 +27,7 @@ pub mod appearance;
 pub mod connectors;
 pub mod data;
 pub mod diagnostics_link;
+pub mod document_conflict_copy;
 pub mod instructions;
 pub mod install_hint;
 pub mod library_empty_copy;
@@ -518,6 +519,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-palette-icon", palette_icon::parse_props, palette_icon::PaletteIconState::from_host, palette_icon::apply_props, palette_icon::view,
     ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-library-empty-copy", library_empty_copy::parse_props, library_empty_copy::LibraryEmptyCopyState::from_host, library_empty_copy::apply_props, library_empty_copy::view,
+    ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-document-conflict-copy", document_conflict_copy::parse_props, document_conflict_copy::DocumentConflictCopyState::from_host, document_conflict_copy::apply_props, document_conflict_copy::view,
     ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 

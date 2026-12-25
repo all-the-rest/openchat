@@ -666,6 +666,38 @@ paints opaque `bg_surface` (no island border; the host border is sole) with
 centered `not_found_copy`, both lines are left-aligned to match the host block.
 `--library-empty-copy` previews the real English library copy natively.
 
+`openchat-document-conflict-copy` paints the title and version-number body of
+`DocumentConflict` (`apps/web/src/artifacts/DocumentConflict.tsx`) from strict
+`{titleText, bodyText, seat}` props (both strings host-resolved via `t(...)`,
+`seat` an integer 45..=320 from `documentConflictSeat(titleText, bodyText)`:
+20 pt per `text-sm` title line over 26 conservative columns, 8 pt `gap-2`,
+17 pt per `text-xs` body line over 32 conservative columns). The narrowest
+mount column is the 320 px `SessionSidePanelView` rail (`bg-app`): 320 − 1 px
+border − 2×16 px `px-4` − 2×12 px card `p-3` − 2×1 px card border = 261 pt,
+which DejaVu Sans system-ui metrics bound at 26 × ~9.7 pt (semibold title) and
+32 × ~8.03 pt (regular body alphabet average). The React host keeps
+`role="alert"`, `data-testid="document-conflict"`, `aria-labelledby`, the
+`<h3 id>` and `<p>` fallbacks, the `border-warning/40 bg-warning/5 rounded-card`
+classes, `useT()` and version-number resolution, **both scrollable `<pre>`
+draft/version panes with their error/loading paragraphs, and both action
+buttons** — scrollable user content and interactive controls stay DOM below the
+`aria-hidden="true" pointer-events-none absolute inset-0` overlay so they are
+never islanded and no tab stops are added. Only `h3` + `p` sit inside the
+`relative` box sized to `--document-conflict-copy-seat`, and the overlay height
+equals the seat so it never covers the panes or buttons. The card's
+`bg-warning/5` is translucent over the panel background, so the island
+precomposites the opaque `opaque_over(warning.alpha(0.05), bg_app)` to match
+the rail/fullscreen backdrop and keep `clear_color()` opaque; there is no island
+border (the host `border-warning/40` stays sole, connection-notice lesson) and
+no scroll viewport. `text_primary` titles in both themes; the 13 px body starts
+from `text_muted` and is darkened toward `text_primary` via `opaque_over` where
+it falls below AA on the composite (light 3.02:1 → 6.35:1; dark muted passes at
+4.55:1). Accepted caveats: the wider sheet presentation (640–1023 px) uses
+`bg-elevated` behind the card, so its tint differs by ≤14/255 (dark) / ≤5/255
+(light) from the single `bg_app`-derived canvas, and the pinned Rune light
+`warning` (`#d29922`) differs from CSS `#9a6b00` (#268). `--document-conflict-copy`
+previews it natively.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).
