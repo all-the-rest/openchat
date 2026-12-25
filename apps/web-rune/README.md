@@ -904,6 +904,44 @@ on both themes with an opaque `clear_color()`. `.wrap_anywhere()` mirrors host
 480 pt cap, the host fallback below the overlay remains visible as a
 degradation rather than clipping text. `--schedule-row-copy` previews it
 natively.
+`openchat-shortcuts-help-group` paints one per-group `h3` + `dl` content
+wrapper of `ShortcutsHelp` (`apps/web/src/components/ShortcutsHelp.tsx`), with
+one island instance per non-empty group (`navigation`, `composer`, `overlays`).
+Props are strictly `{headingText, rows, seat}`: `headingText` is the
+host-localized, host-uppercased `t(group.label)` (JS `toUpperCase()` mirrors
+the host `h3`'s CSS `uppercase` for these short task names; German `ß` would map
+to `SS` in both), `rows` is an array of 1..=12 exactly paired two-element
+string arrays `[t(entry.label), t(entry.keys)]` (no parallel arrays, no extra
+fields, no empty strings), and `seat` is the exact wrapper height from
+`shortcutsGroupSeat(headingText, rows)`, mirrored by `expected_seat`: one
+`text-xs` heading line (17) + `mt-2` (8) + n rows whose height comes from the
+`<kbd>` box + (n − 1) `gap-2` (8). `<kbd>` uses `text-sm` (20 px line),
+`py-0.5` (2 + 2) and `border` (1 + 1), so its border box is 20 + 4 + 2 = 26 pt
+and, being taller than the `dt` text line, sets the flex row height to 26 pt;
+seat = `17 + 8 + n*26 + (n-1)*8` (51 / 85 / 153 pt for 1 / 2 / 4 rows). Rune
+paints the 1 pt border inside the element rect, so the island uses `h(26)`,
+`px(7)` / `py(3)` (= host `px-1.5` / `py-0.5` plus 1 pt stroke), `radius(8)`
+(`rounded-row`) and opaque `opaque_over(border_subtle, bg_elevated)`; the kbd
+box width is keys text + 14 pt. The React host keeps the entire modal shell,
+scrim click, `role="dialog"` / `aria-modal` / `aria-labelledby`, focus
+tracking/containment/restore, sticky header and close button, section
+`aria-labelledby` / `data-testid`, `h3` fallback, and `dl`/`dt`/`dd`/`kbd`
+fallback copy and testids; overlay placement is an `aria-hidden="true"`
+`pointer-events-none absolute inset-0` layer over a `relative` wrapper sized to
+`--shortcuts-group-seat`. The root paints opaque `bg_elevated` and is
+`.a11y_hidden()` with no tab stops. Labels use `text_secondary`; the heading and
+keys start from `text_muted` (2.97:1 light / 4.09:1 dark on `bg_elevated`) and
+are mixed toward `text_primary` in 5% steps until they clear WCAG AA (4.5:1)
+in both themes. Accepted caveat: at a 320 px viewport the dialog content column
+is 254 pt (320 − 32 overlay `ps/pe` − 32 card `px-4` − 2 card border), where
+the longest real en/de overlay pair ("Open or close this shortcut reference" /
+"Ctrl/Cmd + /" and "Diese Tastenkürzel-Übersicht öffnen oder schließen" /
+"Strg/Cmd + /") exceeds one line; host `dt` uses `truncate` and the island uses
+`min_w(0).truncate()` so both stay on the single-line seat with an ellipsis
+while full copy remains in the DOM/AT/testids; wider viewports give more room
+but the exact truncation threshold depends on the resolved system font metrics.
+`--shortcuts-help-group` previews it natively
+with fake group rows.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's

@@ -109,6 +109,8 @@ fn main() {
         openchat_rune::archive_dialog_copy::run_archive_dialog_copy();
     } else if std::env::args().any(|arg| arg == "--subagent-run-detail") {
         openchat_rune::subagent_run_detail::run_subagent_run_detail();
+    } else if std::env::args().any(|arg| arg == "--shortcuts-help-group") {
+        openchat_rune::shortcuts_help_group::run_shortcuts_help_group();
     } else if std::env::args().any(|arg| arg == "--schedule-row-copy") {
         openchat_rune::schedule_row_copy::run_schedule_row_copy();
     } else {

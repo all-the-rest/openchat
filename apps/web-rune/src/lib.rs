@@ -1,9 +1,7 @@
 //! First OpenChat surface on Rune (issue #165, slice S1).
 //!
-//! This crate is the migration target for `apps/web`. It starts as a small,
-//! headless-testable Rune island that the React app can mount; later slices
-//! move the shell, settings, seats and chat here one surface at a time. The
-//! React app keeps running until a surface is flipped over.
+//! This crate migrates `apps/web` to headless-testable Rune islands mounted by React.
+//! Later slices move shell, settings, seats and chat while React stays until each surface flips over.
 
 #![forbid(unsafe_code)]
 
@@ -55,6 +53,7 @@ pub mod session_row_label;
 pub mod session_search_row;
 pub mod server_status_rows;
 pub mod settings;
+pub mod shortcuts_help_group;
 pub mod skill_auto_badge;
 pub mod standing_rule_text;
 pub mod subagent_run_detail;
@@ -516,6 +515,7 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-pending-share-chip", pending_share_chip::parse_props, pending_share_chip::PendingShareChipState::from_host, pending_share_chip::apply_props, pending_share_chip::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-archive-dialog-copy", archive_dialog_copy::parse_props, archive_dialog_copy::ArchiveDialogCopyState::from_host, archive_dialog_copy::apply_props, archive_dialog_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-subagent-run-detail", subagent_run_detail::parse_props, subagent_run_detail::SubagentRunDetailState::from_host, subagent_run_detail::apply_props, subagent_run_detail::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-shortcuts-help-group", shortcuts_help_group::parse_props, shortcuts_help_group::ShortcutsHelpGroupState::from_host, shortcuts_help_group::apply_props, shortcuts_help_group::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-schedule-row-copy", schedule_row_copy::parse_props, schedule_row_copy::ScheduleRowCopyState::from_host, schedule_row_copy::apply_props, schedule_row_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
