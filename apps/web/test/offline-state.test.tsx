@@ -1,7 +1,7 @@
 import { act, render, screen, within } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { Composer } from "../src/chat/Composer"
-import { OFFLINE_BANNER_SEAT, OfflineBanner } from "../src/components/OfflineBanner"
+import { OFFLINE_BANNER_SEAT, OfflineBanner, bannerNoticeSeat } from "../src/components/OfflineBanner"
 import { I18nProvider } from "../src/i18n/provider"
 
 const seen = vi.hoisted(() => [] as Array<{ island: string; props: Record<string, unknown> }>)
@@ -62,10 +62,17 @@ describe("offline state", () => {
         titleText: "You are offline",
         hintText: "OpenChat needs a connection to load chats and send messages. Reconnect to continue.",
         tone: "danger",
-        seat: OFFLINE_BANNER_SEAT,
+        seat: bannerNoticeSeat(
+          "You are offline",
+          "OpenChat needs a connection to load chats and send messages. Reconnect to continue.",
+        ),
       },
     })
     expect(OFFLINE_BANNER_SEAT).toBe(56)
+    expect(bannerNoticeSeat(
+      "You are offline",
+      "OpenChat needs a connection to load chats and send messages. Reconnect to continue.",
+    )).toBe(60)
 
     setOnline(true)
     expect(screen.queryByTestId("offline-banner")).toBeNull()

@@ -192,12 +192,12 @@ function UserText({ text, sessionID }: { text: string; sessionID: string }) {
 }
 
 /** Seat constants mirrored by `apps/web-rune/src/system_message.rs`. */
-const TRANSCRIPT_MEASURE = 736 // 768 px transcript minus px-4 on each side
-const WRAP_COLUMNS = 112 // ~6.5 px per glyph at text-xs (12 px), conservative for Latin text
+const WRAP_COLUMNS = 80 // conservative ~9.2 px per glyph at 12 px, covers wide/CJK text
 const LINE_HEIGHT = 16 // text-xs-line
 const SEAT_SLACK = 4
 const MIN_SEAT = 20
-const MAX_SEAT = 600
+// ~99 wrapped lines (~7 900 characters), above every host-generated notice.
+const MAX_SEAT = 1600
 
 /** Explicit canvas seat for the system notice: wrapped lines × 16 px + 4 px. */
 export function systemMessageSeat(text: string): number {
@@ -243,7 +243,7 @@ export const MessageItem = memo(function MessageItem({
     const seat = systemMessageSeat(text)
     const seatStyle = { "--system-message-seat": `${seat}px` } as CSSProperties
     return (
-      <p
+      <div
         id={`message-${message.id}`}
         data-highlighted={highlighted ? "true" : undefined}
         tabIndex={highlighted ? -1 : undefined}
@@ -257,7 +257,7 @@ export const MessageItem = memo(function MessageItem({
             className="h-[var(--system-message-seat)] w-full"
           />
         </span>
-      </p>
+      </div>
     )
   }
 

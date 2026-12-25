@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { EventStreamProvider } from "../src/api/events"
 import { SurfaceProvider } from "../src/surface/SurfaceProvider"
 import { AppShell } from "../src/components/AppShell"
-import { bannerNoticeSeat } from "../src/components/HostStatusBanner"
+import { bannerNoticeSeat } from "../src/components/OfflineBanner"
 import { I18nProvider } from "../src/i18n/provider"
 import { LandingPage } from "../src/pages/LandingPage"
 import { ThemeProvider } from "../src/theme/provider"
@@ -196,10 +196,20 @@ describe("host unreachable banner", () => {
       titleText: "OpenCode host not reachable",
       hintText: "The app is running, but the OpenCode host did not answer. Retry once the tunnel is back.",
       tone: "warning",
-      seat: bannerNoticeSeat(false),
+      seat: bannerNoticeSeat(
+        "OpenCode host not reachable",
+        "The app is running, but the OpenCode host did not answer. Retry once the tunnel is back.",
+      ),
     })
-    expect(bannerNoticeSeat(false)).toBe(56)
-    expect(bannerNoticeSeat(true)).toBe(64)
+    expect(bannerNoticeSeat(
+      "OpenCode host not reachable",
+      "The app is running, but the OpenCode host did not answer. Retry once the tunnel is back.",
+    )).toBe(60)
+    expect(bannerNoticeSeat(
+      "OpenCode host not reachable",
+      "The app is running, but the OpenCode host did not answer. Retry once the tunnel is back.",
+      true,
+    )).toBe(64)
   })
 
   it("treats a failed info request as unreachable", async () => {

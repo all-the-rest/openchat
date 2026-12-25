@@ -25,7 +25,7 @@ pub const HINT_FONT: TextStyle = TextStyle::new(12.0, 400.0);
 
 /// Host seat bounds; mirrored by `BANNER_NOTICE_SEAT` in the React hosts.
 pub const MIN_SEAT: i32 = 40;
-pub const MAX_SEAT: i32 = 96;
+pub const MAX_SEAT: i32 = 144;
 
 /// Minimum WCAG AA contrast for both text lines on the composited tint.
 pub const MIN_TEXT_CONTRAST: f32 = 4.5;
@@ -171,7 +171,6 @@ pub fn text_ink(t: &Tokens, tone: Tone) -> Color {
 pub fn view(state: &BannerNoticeState, cx: &mut Cx<BannerNoticeState>) -> El {
     let t = Tokens::resolve(cx.system_dark());
     let p = &state.props;
-    let accent = p.tone.color(&t);
     let fill = tone_fill(&t, p.tone);
     let border = tone_border(&t, p.tone);
     let ink = text_ink(&t, p.tone);
@@ -193,7 +192,8 @@ pub fn view(state: &BannerNoticeState, cx: &mut Cx<BannerNoticeState>) -> El {
             text("⚠")
                 .key("banner-notice-icon")
                 .font(type_::LABEL)
-                .color(accent)
+                // Use the AA ink, not the raw light `warning` token (2.26:1).
+                .color(ink)
                 .a11y_hidden(),
         )
         .child(
@@ -209,7 +209,7 @@ pub fn view(state: &BannerNoticeState, cx: &mut Cx<BannerNoticeState>) -> El {
                         .test_id("banner-notice-title")
                         .w_full()
                         .min_w(0.0)
-                        .truncate()
+                        .wrap_anywhere()
                         .font(TITLE_FONT)
                         .color(ink)
                         .a11y_hidden(),
@@ -220,7 +220,7 @@ pub fn view(state: &BannerNoticeState, cx: &mut Cx<BannerNoticeState>) -> El {
                         .test_id("banner-notice-hint")
                         .w_full()
                         .min_w(0.0)
-                        .truncate()
+                        .wrap_anywhere()
                         .font(HINT_FONT)
                         .color(ink)
                         .a11y_hidden(),

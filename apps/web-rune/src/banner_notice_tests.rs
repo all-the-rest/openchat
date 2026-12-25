@@ -71,15 +71,15 @@ fn parse_props_accepts_plain_contract_and_rejects_bad_values() {
         (replace("\"danger\"", "\"DANGER\""), "`tone`"),
         (replace("\"tone\": \"danger\"", "\"tone\": 1"), "string `tone`"),
         (replace("\"tone\": \"danger\",", ""), "`tone`"),
-        (replace("\"seat\": 56", "\"seat\": 39"), "40..=96"),
-        (replace("\"seat\": 56", "\"seat\": 97"), "40..=96"),
-        (replace("\"seat\": 56", "\"seat\": 0"), "40..=96"),
-        (replace("\"seat\": 56", "\"seat\": -56"), "40..=96"),
-        (replace("\"seat\": 56", "\"seat\": 56.5"), "40..=96"),
-        (replace("\"seat\": 56", "\"seat\": \"56\""), "40..=96"),
-        (replace("\"seat\": 56", "\"seat\": null"), "40..=96"),
-        (replace("\"seat\": 56", "\"seat\": true"), "40..=96"),
-        (replace("\"tone\": \"danger\",\n        \"seat\": 56", "\"tone\": \"danger\""), "40..=96"),
+        (replace("\"seat\": 56", "\"seat\": 39"), "40..=144"),
+        (replace("\"seat\": 56", "\"seat\": 145"), "40..=144"),
+        (replace("\"seat\": 56", "\"seat\": 0"), "40..=144"),
+        (replace("\"seat\": 56", "\"seat\": -56"), "40..=144"),
+        (replace("\"seat\": 56", "\"seat\": 56.5"), "40..=144"),
+        (replace("\"seat\": 56", "\"seat\": \"56\""), "40..=144"),
+        (replace("\"seat\": 56", "\"seat\": null"), "40..=144"),
+        (replace("\"seat\": 56", "\"seat\": true"), "40..=144"),
+        (replace("\"tone\": \"danger\",\n        \"seat\": 56", "\"tone\": \"danger\""), "40..=144"),
         (props_json().trim_end_matches('}').to_owned() + ", \"sessionId\": \"ses_1\"}", "exactly"),
         (props_json().trim_end_matches('}').to_owned() + ", \"token\": \"secret\"}", "exactly"),
     ] {
@@ -159,24 +159,45 @@ fn exact_host_seats_fit_icon_and_two_localized_lines_without_overflow() {
 }
 
 #[test]
-fn long_localized_lines_truncate_inside_the_seat() {
-    for seat in [56, 64] {
+fn real_localized_hints_wrap_without_truncation_inside_the_host_seat() {
+    // Exact host seats from `bannerNoticeSeat(title, hint, coarse)` for the
+    // real English/German strings: the recovery instruction must stay readable
+    // rather than being ellipsized at 390 pt.
+    let cases = [
+        (
+            "You are offline",
+            "OpenChat needs a connection to load chats and send messages. Reconnect to continue.",
+            60,
+        ),
+        (
+            "OpenCode host not reachable",
+            "The app is running, but the OpenCode host did not answer. Retry once the tunnel is back.",
+            60,
+        ),
+        (
+            "Du bist offline",
+            "OpenChat braucht eine Verbindung, um Chats zu laden und Nachrichten zu senden. Verbinde dich erneut, um fortzufahren.",
+            76,
+        ),
+    ];
+    for (title_text, hint_text, seat) in cases {
         let mut props = parse_props(&props_json()).unwrap();
-        props.title_text = "OpenCode host not reachable ".repeat(12);
-        props.hint_text = "The app is running, but the OpenCode host did not answer. ".repeat(12);
+        props.title_text = title_text.to_owned();
+        props.hint_text = hint_text.to_owned();
         props.seat = seat;
         let rt = runtime(props, false);
 
-        for key in ["banner-notice-title", "banner-notice-hint"] {
+        for (key, expected) in [
+            ("banner-notice-title", title_text),
+            ("banner-notice-hint", hint_text),
+        ] {
             let line = elem(&rt, key);
-            assert!(line.truncate && line.text_cut, "{key} ellipsizes at seat {seat}");
-            assert!(
-                line.rect[0] + line.rect[2] <= WIDTH,
-                "{key} stays inside 390pt"
-            );
+            assert!(!line.truncate && !line.text_cut, "{key} does not ellipsize");
+            assert_eq!(line.text.as_deref(), Some(expected), "{key} keeps the full text");
+            assert!(line.rect[0] >= 0.0 && line.rect[0] + line.rect[2] <= WIDTH);
             assert!(
                 line.rect[1] + line.rect[3] <= seat as f32,
-                "{key} stays inside the {seat}pt seat"
+                "{key} fits the {seat}pt seat"
             );
         }
         assert_eq!(rt.scroll_max_f64("banner-notice"), None);
@@ -236,7 +257,7 @@ fn clear_color_is_opaque_and_text_reaches_aa_in_both_themes_and_tones() {
                 let root = elem(&rt, "banner-notice");
                 assert_eq!(root.fill, fill, "root fill in dark={dark}, tone={tone:?}, seat={seat}");
                 assert_eq!(root.text_color, None);
-                assert_eq!(elem(&rt, "banner-notice-icon").text_color, Some(accent));
+                assert_eq!(elem(&rt, "banner-notice-icon").text_color, Some(ink));
                 assert_eq!(elem(&rt, "banner-notice-title").text_color, Some(ink));
                 assert_eq!(elem(&rt, "banner-notice-hint").text_color, Some(ink));
                 assert_opaque_clear(&rt, fill, &format!("dark={dark}, tone={tone:?}, seat={seat}"));

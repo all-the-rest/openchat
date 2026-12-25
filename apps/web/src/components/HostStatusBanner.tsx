@@ -4,21 +4,11 @@ import { useMediaQuery } from "../lib/useMediaQuery"
 import { useSurface } from "../surface/SurfaceProvider"
 import { useT } from "../i18n/provider"
 import { RuneSurface } from "../rune/RuneSurface"
+import { bannerNoticeSeat } from "./OfflineBanner"
 import { AlertIcon } from "./icons"
 
 /** Id the composer's send control points at while the host is down. */
 export const HOST_BANNER_ID = "host-unreachable-banner"
-
-/**
- * Exact island canvas heights in points: 56 pt fine pointer (20 pt title +
- * 16 pt hint + 16 pt vertical padding + 4 pt slack) and 64 pt coarse pointer
- * (44 pt Retry button + 16 pt vertical padding + 4 pt slack). The island has no
- * focusable nodes, so no 3 pt Rune focus-ring slack is needed; Retry is a React
- * button outside the canvas seat.
- */
-export function bannerNoticeSeat(coarse: boolean): number {
-  return coarse ? 64 : 56
-}
 
 /**
  * Shell-wide state for a dead OpenCode host. The app answering at all proves
@@ -37,7 +27,7 @@ export function HostStatusBanner() {
   const { hostReachable, refresh } = useSurface()
   const connection = useEventStreamOrNull()?.connection
   const [retrying, setRetrying] = useState(false)
-  const seat = bannerNoticeSeat(useMediaQuery("(pointer: coarse)"))
+  const coarse = useMediaQuery("(pointer: coarse)")
 
   // The stream is the cheapest proof that the host path changed: it closes
   // when the upstream goes away and reopens when it is back. Ask then, not on a
@@ -60,6 +50,7 @@ export function HostStatusBanner() {
 
   const titleText = t("host.unreachable")
   const hintText = t("host.unreachableHint")
+  const seat = bannerNoticeSeat(titleText, hintText, coarse)
   const seatStyle = { "--banner-notice-seat": `${seat}px` } as CSSProperties
 
   return (

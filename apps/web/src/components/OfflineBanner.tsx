@@ -7,12 +7,27 @@ import { AlertIcon } from "./icons"
 /** Id the offline composer points at for its explanation. */
 export const OFFLINE_BANNER_ID = "offline-banner"
 
-/**
- * Exact island canvas height in points: 20 pt title + 16 pt hint + 16 pt vertical
- * padding + 4 pt slack. The island has no focusable nodes, so no 3 pt Rune
- * focus-ring slack is needed.
- */
+/** Minimum island canvas height in points (fine pointer, single-line copy). */
 export const OFFLINE_BANNER_SEAT = 56
+
+const TITLE_COLUMNS = 34 // ~10 pt per glyph at 16 pt title in the ~340 pt text column
+const HINT_COLUMNS = 48 // ~7 pt per glyph at 12 pt hint in the ~340 pt text column
+
+/**
+ * Explicit island canvas height for wrapped localized copy: 20 pt per title
+ * line + 16 pt per hint line + 8 pt vertical padding, with a 56 pt fine /
+ * 64 pt coarse floor (the coarse floor covers the 44 pt Retry button).
+ * The island has no focusable nodes, so no 3 pt Rune focus-ring slack is needed.
+ */
+export function bannerNoticeSeat(
+  titleText: string,
+  hintText: string,
+  coarse = false,
+): number {
+  const titleLines = Math.max(1, Math.ceil([...titleText].length / TITLE_COLUMNS))
+  const hintLines = Math.max(1, Math.ceil([...hintText].length / HINT_COLUMNS))
+  return Math.max(coarse ? 64 : OFFLINE_BANNER_SEAT, 20 * titleLines + 16 * hintLines + 8)
+}
 
 /**
  * Shell-wide offline state. Unlike the host banner, this is about the browser's
@@ -31,7 +46,8 @@ export function OfflineBanner() {
 
   const titleText = t("offline.title")
   const hintText = t("offline.hint")
-  const seatStyle = { "--banner-notice-seat": `${OFFLINE_BANNER_SEAT}px` } as CSSProperties
+  const seat = bannerNoticeSeat(titleText, hintText)
+  const seatStyle = { "--banner-notice-seat": `${seat}px` } as CSSProperties
 
   return (
     <div
@@ -54,7 +70,7 @@ export function OfflineBanner() {
         >
           <RuneSurface
             island="openchat-banner-notice"
-            props={{ titleText, hintText, tone: "danger", seat: OFFLINE_BANNER_SEAT }}
+            props={{ titleText, hintText, tone: "danger", seat }}
             className="h-[var(--banner-notice-seat)] w-full"
           />
         </div>

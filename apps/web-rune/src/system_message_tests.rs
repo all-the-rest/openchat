@@ -92,17 +92,17 @@ fn parse_props_requires_exact_text_highlighted_and_seat() {
         (replace("\"text\": \"Context was compacted before sending your message.\",", ""), "string `text`"),
         (replace("\"highlighted\": false", "\"highlighted\": \"false\""), "boolean `highlighted`"),
         (replace("\"highlighted\": false,", ""), "boolean `highlighted`"),
-        (replace("\"seat\": 20", "\"seat\": 19"), "20..=600"),
-        (replace("\"seat\": 20", "\"seat\": 601"), "20..=600"),
-        (replace("\"seat\": 20", "\"seat\": 0"), "20..=600"),
-        (replace("\"seat\": 20", "\"seat\": -20"), "20..=600"),
-        (replace("\"seat\": 20", "\"seat\": 20.5"), "20..=600"),
-        (replace("\"seat\": 20", "\"seat\": \"20\""), "20..=600"),
-        (replace("\"seat\": 20", "\"seat\": null"), "20..=600"),
-        (replace("\"seat\": 20", "\"seat\": true"), "20..=600"),
+        (replace("\"seat\": 20", "\"seat\": 19"), "20..=1600"),
+        (replace("\"seat\": 20", "\"seat\": 1601"), "20..=1600"),
+        (replace("\"seat\": 20", "\"seat\": 0"), "20..=1600"),
+        (replace("\"seat\": 20", "\"seat\": -20"), "20..=1600"),
+        (replace("\"seat\": 20", "\"seat\": 20.5"), "20..=1600"),
+        (replace("\"seat\": 20", "\"seat\": \"20\""), "20..=1600"),
+        (replace("\"seat\": 20", "\"seat\": null"), "20..=1600"),
+        (replace("\"seat\": 20", "\"seat\": true"), "20..=1600"),
         (replace("\"seat\": 20", "\"seat\": 20, \"sessionID\": \"ses_1\""), "exactly text"),
         (replace("\"seat\": 20", "\"seat\": 20, \"credential\": \"secret\""), "exactly text"),
-        (base.replace(",\n        \"seat\": 20", ""), "20..=600"),
+        (base.replace(",\n        \"seat\": 20", ""), "20..=1600"),
     ] {
         let err = parse_props(&json).expect_err(&format!("should reject: {json}"));
         assert!(
@@ -197,20 +197,20 @@ fn short_notice_uses_text_xs_and_fits_its_seat() {
 }
 
 #[test]
-fn long_text_wraps_and_scrolls_without_horizontal_overflow() {
-    // 8 000 unbroken characters force many wrapped lines in the capped seat.
+fn long_notice_wraps_without_scroll_or_horizontal_overflow() {
+    // A long (but realistic) notice uses the host's conservative 80-column
+    // wrap estimate: 25 lines × 16 px + 4 px slack, with no scroll viewport.
     let mut props = parse_props(&props_json()).unwrap();
-    props.text = format!("Context was compacted: {}", "X".repeat(8_000));
-    props.seat = MAX_SEAT;
+    props.text = format!("Context was compacted: {}", "X".repeat(1_900));
+    props.seat = 420;
     let rt = runtime(props, true);
 
-    assert_eq!(elem(&rt, "system-message").rect, [0.0, 0.0, WIDTH, MAX_SEAT as f32]);
-    let viewport = elem(&rt, "system-message-viewport");
-    assert_eq!(viewport.rect[3], MAX_SEAT as f32, "viewport caps at the seat");
-    let (max_x, max_y) = rt.scroll_max_f64("system-message-viewport").expect("viewport scrolls");
-    assert_eq!(max_x, 0.0, "wrap_anywhere removes horizontal overflow");
-    assert!(max_y > 0.0, "many wrapped lines overflow vertically");
-
+    assert_eq!(elem(&rt, "system-message").rect, [0.0, 0.0, WIDTH, 420.0]);
+    assert_eq!(
+        rt.scroll_max_f64("system-message-viewport"),
+        None,
+        "no pointer-only scroll viewport inside an a11y-hidden island"
+    );
     for element in rt.elements() {
         assert!(
             element.rect[0] >= 0.0 && element.rect[0] + element.rect[2] <= WIDTH,

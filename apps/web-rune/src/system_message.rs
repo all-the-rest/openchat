@@ -1,25 +1,27 @@
 //! The transcript's system notice as a Rune island (#165, #261). The React host
-//! keeps `<p id="message-…">`, `data-highlighted`, `tabIndex`, the focus ring and
-//! an `sr-only` mirror carrying `messageText(message)`; the island only paints
-//! the centered notice. It is a11y-hidden so the screen reader and the existing
-//! text / deep-link selectors stay on the host element, with no duplicated text
-//! and no interactive nodes or tab stops.
+//! keeps `<div id="message-…">` (not `<p>`: Rune's DOM mirror uses `<div>`),
+//! `data-highlighted`, `tabIndex`, the focus ring and an `sr-only` mirror
+//! carrying `messageText(message)`; the island only paints the centered notice.
+//! It is a11y-hidden so the screen reader and the existing text / deep-link
+//! selectors stay on the host element, with no duplicated text and no
+//! interactive nodes or tab stops.
 //!
 //! A Rune island canvas cannot size itself to its content at this revision, so
-//! the host passes an explicit integer `seat` computed from the wrapped line
-//! estimate for the 768 px transcript measure (line-height `text-xs-line`: 16,
-//! plus 4 px slack). The notice wraps anywhere and scrolls inside that capped
-//! seat when the text is very long.
+//! the host passes an explicit integer `seat` computed from a conservative
+//! wrapped line estimate (80 columns at line-height `text-xs-line`: 16, plus
+//! 4 px slack). The seat caps at 1600 pt (~99 lines / ~7 900 characters),
+//! above every host-generated notice, so the notice wraps anywhere and fits
+//! without a pointer-only scroll trap or a focusable node inside `aria-hidden`.
 
 use rune::rune_json::{self, Value};
 use rune::tok::TextStyle;
-use rune::{Align, Cx, El, ScrollSpec, col, text};
+use rune::{Align, Cx, El, col, text};
 
 use crate::theme::Tokens;
 
 /// Seat bounds in points, mirrored by `systemMessageSeat` in `MessageItem.tsx`.
 pub const MIN_SEAT: i32 = 20;
-pub const MAX_SEAT: i32 = 600;
+pub const MAX_SEAT: i32 = 1600;
 
 /// React's `text-xs` / `text-xs-line` (12 px / 16 px).
 pub const NOTICE_FONT: TextStyle = TextStyle::new(12.0, 400.0).lh(16.0);
@@ -135,16 +137,14 @@ pub fn view(state: &SystemMessageState, cx: &mut Cx<SystemMessageState>) -> El {
         .h_full()
         .center()
         .fill(fill)
-        // The host `<p>` and its `sr-only` mirror own the accessible text and
+        // The host `<div>` and its `sr-only` mirror own the accessible text and
         // focus; pruning the whole mirror avoids duplicates and tab stops.
         .a11y_hidden()
         .child(
             col()
                 .key("system-message-viewport")
                 .w_full()
-                .h_fit()
-                .max_h(p.seat.min(MAX_SEAT) as f32)
-                .scroll(ScrollSpec::default())
+                .h_full()
                 .px(8.0)
                 .py(2.0)
                 .child(

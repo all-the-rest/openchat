@@ -213,14 +213,17 @@ previews it natively.
 
 `openchat-banner-notice` paints the icon and the two localized lines shared by
 `OfflineBanner` and `HostStatusBanner` (`tone` `"danger"`/`"warning"`, explicit
-56 pt fine or 64 pt coarse `seat`). Both React hosts keep the `role="status"`
-region, safe-area padding, i18n strings, an accessible/visible React fallback
-under the opaque canvas, and (for the host outage) the Retry button; the island
-root is `.a11y_hidden()` with no tab stops. The tinted background is
-precomposited over `bg_app` so the canvas clear colour stays opaque, and the text
-ink is opaque and reaches AA in both themes (light `warning` is darkened with
-`text_primary` because the pinned `#d29922` token is only 2.26:1 on its own
-tint). `--banner-notice` previews it natively.
+`seat` computed by `bannerNoticeSeat(titleText, hintText, coarse)` so the real
+English/German recovery hints wrap instead of being ellipsized; 56 pt fine /
+64 pt coarse floors). Both React hosts keep the `role="status"` region,
+safe-area padding, i18n strings, an accessible/visible React fallback under the
+opaque canvas, and (for the host outage) the Retry button; the island root is
+`.a11y_hidden()` with no tab stops and `.wrap_anywhere()` on both lines. The
+tinted background is precomposited over `bg_app` so the canvas clear colour
+stays opaque, and both the text and warning icon use opaque AA ink in both
+themes (light `warning` is darkened with `text_primary` because the pinned
+`#d29922` token is only 2.26:1 on its own tint). `--banner-notice` previews it
+natively.
 
 `openchat-chrome-icon` paints the icon only of `ThemeToggle` and `SidebarToggle`
 (`sun`, `moon` or `menu`, plus the integer `seat`: 32 pt fine pointer, 44 pt
@@ -239,14 +242,16 @@ with `bg-hover` precomposited over `bg_app`), so the island is opaque and
 it natively.
 
 `openchat-system-message` paints the centered system notice in the transcript
-while the React host keeps `<p id="message-…">`, `data-highlighted`, `tabIndex`,
-the focus ring and an `sr-only` mirror of `messageText(message)` for existing
-text and deep-link selectors. The host computes an explicit `--system-message-seat`
-(`text-xs-line` 16 pt × estimated wrapped lines for the 768 pt transcript measure
-+ 4 pt slack, 20..=600), passes `{text, highlighted, seat}` strictly, and the
-a11y-hidden island paints `text_secondary` (or `text_primary` when highlighted)
-on opaque `bg_app`, wrapping anywhere and scrolling inside that capped seat.
-`--system-message` previews it natively.
+while the React host keeps `<div id="message-…">` (a `<p>` cannot contain
+Rune's `<div>` mirror), `data-highlighted`, `tabIndex`, the focus ring and an
+`sr-only` mirror of `messageText(message)` for existing text and deep-link
+selectors. The host computes an explicit `--system-message-seat`
+(`text-xs-line` 16 pt × conservative 80-column wrapped line estimate + 4 pt
+slack, 20..=1600 pt ≈ 99 lines / 7 900 chars, above every host-generated
+notice), passes `{text, highlighted, seat}` strictly, and the a11y-hidden island
+paints `text_secondary` (or `text_primary` when highlighted) on opaque `bg_app`,
+wrapping anywhere without a pointer-only scroll viewport or a focusable node
+inside `aria-hidden`. `--system-message` previews it natively.
 
 `openchat-transcript-skeleton` paints the three transcript loading bars while
 the React host keeps the `aria-hidden="true"` wrapper, the fixed 72 pt seat
