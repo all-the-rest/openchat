@@ -31,7 +31,7 @@ test.describe("Rune pets settings", () => {
       await login(page)
       await page.goto("/settings/pets")
 
-      const surface = page.getByTestId("rune-surface")
+      const surface = page.locator('[data-testid="rune-surface"][data-rune-island="openchat-pets"]')
       await expect(surface).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
       await expect(surface).toHaveAttribute("data-rune-island", "openchat-pets")
 
@@ -56,7 +56,7 @@ test.describe("Rune pets settings", () => {
     // shared by parallel workers: seed one through the real BFF.
     await seedPet(page.request, uniquePetName("Rune menu"))
     await page.goto("/settings/pets")
-    await expect(page.getByTestId("rune-surface")).toHaveAttribute(
+    await expect(page.locator('[data-testid="rune-surface"][data-rune-island="openchat-pets"]')).toHaveAttribute(
       "data-rune-status",
       "ready",
       { timeout: 60_000 },

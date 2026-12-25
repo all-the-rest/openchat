@@ -14,6 +14,7 @@ pub mod code_block;
 pub mod composer_edit_notice;
 pub mod context_meter;
 pub mod error_card;
+pub mod history_heading;
 pub mod agents;
 pub mod appearance;
 pub mod connectors;
@@ -361,6 +362,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         composer_edit_notice::ComposerEditNoticeState::from_host,
         composer_edit_notice::apply_props,
         composer_edit_notice::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-history-section-toggle",
+        history_heading::parse_props,
+        history_heading::HistoryHeadingState::from_host,
+        history_heading::apply_props,
+        history_heading::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }

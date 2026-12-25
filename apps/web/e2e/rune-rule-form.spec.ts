@@ -29,7 +29,7 @@ test.describe("Rune rule form", () => {
       await login(page)
       await page.goto("/rune/settings/rule-form")
 
-      const surface = page.getByTestId("rune-surface")
+      const surface = page.locator('[data-testid="rune-surface"][data-rune-island="openchat-rule-form"]')
       await expect(surface).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
       await expect(surface).toHaveAttribute("data-rune-island", "openchat-rule-form")
 
@@ -50,7 +50,7 @@ test.describe("Rune rule form", () => {
     await page.goto("/")
     await login(page)
     await page.goto("/rune/settings/rule-form")
-    await expect(page.getByTestId("rune-surface")).toHaveAttribute(
+    await expect(page.locator('[data-testid="rune-surface"][data-rune-island="openchat-rule-form"]')).toHaveAttribute(
       "data-rune-status",
       "ready",
       { timeout: 60_000 },

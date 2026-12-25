@@ -43,6 +43,8 @@ fn main() {
         openchat_rune::session_row_label::run_session_row_label();
     } else if std::env::args().any(|arg| arg == "--composer-edit-notice") {
         openchat_rune::composer_edit_notice::run_composer_edit_notice();
+    } else if std::env::args().any(|arg| arg == "--history-section-toggle") {
+        openchat_rune::history_heading::run_history_heading();
     } else {
         openchat_rune::run_app();
     }

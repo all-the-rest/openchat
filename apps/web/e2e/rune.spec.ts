@@ -29,7 +29,7 @@ test("Rune island mounts in the shell and round-trips state", async ({ page, req
   await login(page)
   await page.goto("/rune")
 
-  const surface = page.getByTestId("rune-surface")
+  const surface = page.locator('[data-testid="rune-surface"][data-rune-island="openchat-surface"]')
   await expect(surface).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
   await expect(page.locator("canvas[data-rune-canvas]")).toBeVisible()
 

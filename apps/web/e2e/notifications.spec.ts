@@ -130,7 +130,7 @@ for (const width of [390, 1280]) {
     // contract is covered by the component unit tests and the keyboard
     // round-trip by the island's Rust tests, so this checks the seat.
     await expect(page.getByTestId("rune-notifications")).toBeVisible()
-    await expect(page.getByTestId("rune-surface")).toHaveAttribute("data-rune-status", "ready", {
+    await expect(page.locator('[data-testid="rune-surface"][data-rune-island="openchat-notifications"]')).toHaveAttribute("data-rune-status", "ready", {
       timeout: 60_000,
     })
 
@@ -153,7 +153,7 @@ test("a denied permission explains recovery and never retries in a loop", async 
   // The denied copy and the disabled switch are covered by the component
   // unit tests; the mirror only guarantees the island seat.
   await expect(page.getByTestId("rune-notifications")).toBeVisible()
-  await expect(page.getByTestId("rune-surface")).toHaveAttribute("data-rune-status", "ready", {
+  await expect(page.locator('[data-testid="rune-surface"][data-rune-island="openchat-notifications"]')).toHaveAttribute("data-rune-status", "ready", {
     timeout: 60_000,
   })
   expect((await stubState(page)).requests).toBe(0)
@@ -171,7 +171,7 @@ test("an unsupported environment shows an explanation instead of a dead switch",
   // The unsupported copy is covered by the component unit tests; the
   // mirror only guarantees the island seat.
   await expect(page.getByTestId("rune-notifications")).toBeVisible()
-  await expect(page.getByTestId("rune-surface")).toHaveAttribute("data-rune-status", "ready", {
+  await expect(page.locator('[data-testid="rune-surface"][data-rune-island="openchat-notifications"]')).toHaveAttribute("data-rune-status", "ready", {
     timeout: 60_000,
   })
   expect(external).toEqual([])
@@ -188,7 +188,7 @@ test("a failed subscribe leaves the switch off with a working Retry", async ({ p
   // The failed-subscribe round-trip is covered by the component unit tests
   // and the island's Rust tests; the mirror only guarantees the seat.
   await expect(page.getByTestId("rune-notifications")).toBeVisible()
-  await expect(page.getByTestId("rune-surface")).toHaveAttribute("data-rune-status", "ready", {
+  await expect(page.locator('[data-testid="rune-surface"][data-rune-island="openchat-notifications"]')).toHaveAttribute("data-rune-status", "ready", {
     timeout: 60_000,
   })
   expect(external).toEqual([])
@@ -204,7 +204,7 @@ test.skip("each fake trigger sends only a minimal payload through the fake sende
   await login(page)
   await resetPushPreferences(page)
   await openSettings(page)
-  await expect(page.getByTestId("rune-surface")).toHaveAttribute("data-rune-status", "ready", {
+  await expect(page.locator('[data-testid="rune-surface"][data-rune-island="openchat-notifications"]')).toHaveAttribute("data-rune-status", "ready", {
     timeout: 60_000,
   })
   // The mirror's accessible name is not guaranteed: the first switch is the

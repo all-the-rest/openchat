@@ -189,6 +189,15 @@ a `.focusable(true)` / `.wrap_anywhere()` scroll viewport; it prints its title
 and text in `danger` and intentionally has no `alert` role, matching the React
 card.
 
+`openchat-history-section-toggle` paints the sidebar Pinned/Recent heading
+label and chevron while the React host keeps `<section>`, `<h2>`, the toggle
+`<button>` (`aria-label`, `aria-expanded`, `aria-controls`), the `<ul>` and the
+35/44 pt coarse seat (`--history-heading-seat`). The island root is
+`.a11y_hidden()` with no tab stops so the host `aria-label` stays the sole
+accessible name; `text_secondary` is used instead of `text-muted` for AA
+contrast on `bg_app` and its composited hover tint in both themes. `--history-section-toggle`
+previews it natively.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).
