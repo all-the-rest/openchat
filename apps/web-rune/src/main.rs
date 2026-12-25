@@ -97,6 +97,8 @@ fn main() {
         openchat_rune::library_empty_copy::run_library_empty_copy();
     } else if std::env::args().any(|arg| arg == "--document-conflict-copy") {
         openchat_rune::document_conflict_copy::run_document_conflict_copy();
+    } else if std::env::args().any(|arg| arg == "--first-run-header") {
+        openchat_rune::first_run_header::run_first_run_header();
     } else {
         openchat_rune::run_app();
     }

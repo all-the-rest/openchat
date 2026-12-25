@@ -698,6 +698,31 @@ it falls below AA on the composite (light 3.02:1 → 6.35:1; dark muted passes a
 `warning` (`#d29922`) differs from CSS `#9a6b00` (#268). `--document-conflict-copy`
 previews it natively.
 
+`openchat-first-run-header` paints the heading and description copy of
+`FirstRunCard` (`apps/web/src/onboarding/FirstRunCard.tsx`) from strict
+`{titleText, bodyText, seat}` props (both strings host-resolved via `t()`,
+`seat` an integer 52..=320 from `firstRunHeaderSeat(titleText, bodyText)`:
+28 pt per `text-lg` title line over 22 conservative columns — 248 pt narrow
+text column ÷ ~11 pt/glyph at 18 px semibold — plus 4 pt `mt-1` plus 20 pt per
+`text-sm` body line over 25 conservative columns — 248 pt ÷ ~9.9 pt/glyph at
+14 px regular; the 248 pt column is derived from the 320 px viewport minus the
+`ChatComposerDock`/`LandingPage` `ps/pe-[max(1rem,...)]` (32 pt) and the card's
+`p-5` (40 pt)). The React host keeps `aria-labelledby="first-run-title"` and
+`data-testid="first-run-card"` on the section, the sole `<h2 id="first-run-title">`
+with its localized fallback text, the `<p>` fallback, and the whole rest of the
+card — provider catalogue, method forms, OAuth flow, notice and verify row stay
+React/DOM untouched. It wraps only h2 + p in a `relative` div sized to
+`--first-run-header-seat` and overlays `RuneSurface` in an `aria-hidden="true"`
+`pointer-events-none absolute inset-0` layer. The `.a11y_hidden()` root has no
+tab stops, no scroll viewport and paints opaque `bg_surface` (the host section
+keeps `bg-surface` as fallback; the island adds no border). Unlike
+`openchat-not-found-copy`, the column is left- and top-aligned with no
+`center_y()` (wave-6 R2 lesson), so it tracks the host h2 / p edges even when
+the conservative seat exceeds the laid-out need. Title uses `text_primary` and
+body `text_secondary`, both AA on `bg_surface` in light and dark themes with no
+ink darkening; `clear_color()` is opaque `bg_surface`. `--first-run-header`
+previews it natively with the real en locale strings.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

@@ -21,6 +21,7 @@ pub mod connection_notice;
 pub mod context_meter;
 pub mod error_banner;
 pub mod error_card;
+pub mod first_run_header;
 pub mod history_heading;
 pub mod agents;
 pub mod appearance;
@@ -514,6 +515,7 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-companion-status-line", companion_status_line::parse_props, companion_status_line::CompanionStatusLineState::from_host, companion_status_line::apply_props, companion_status_line::view,
     ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-first-run-header", first_run_header::parse_props, first_run_header::FirstRunHeaderState::from_host, first_run_header::apply_props, first_run_header::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-skill-auto-badge", skill_auto_badge::parse_props, skill_auto_badge::SkillAutoBadgeState::from_host, skill_auto_badge::apply_props, skill_auto_badge::view,
     ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-palette-icon", palette_icon::parse_props, palette_icon::PaletteIconState::from_host, palette_icon::apply_props, palette_icon::view,
