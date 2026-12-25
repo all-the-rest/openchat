@@ -113,12 +113,12 @@ All routes are development-only;
 
 On the chat surface the transcript pieces are islands too: the chat hero, the
 composer's attachment chips, the message action row, the error card, the
-reasoning block, the context meter and the time separator. Their browser
-contracts live in the matching specs under `apps/web/e2e/` (for the error card
-and the reasoning block, `part-cards.spec.ts`); the Markdown, Mermaid, code,
-tool and artifact renderers stay React-owned. A canvas seat never sizes itself
-to its content at the pinned revision, so each host gives an explicit height
-and the island scrolls or caps inside it.
+reasoning block, the tool card, the context meter and the time separator. Their
+browser contracts live in the matching specs under `apps/web/e2e/` (for the
+error card, the reasoning block and the tool card, `part-cards.spec.ts`); the
+Markdown, Mermaid, code and artifact renderers stay React-owned. A canvas seat
+never sizes itself to its content at the pinned revision, so each host gives an
+explicit height and the island scrolls or caps inside it.
 
 The error card mirrors as a `role="alert"` / `aria-live="assertive"` region;
 its code line uses the monospace caption face and the full danger token (the
@@ -144,6 +144,26 @@ instead of an always-mounted populated `role="status"` node; text deltas and
 settling stay silent. The Rune revision pinned here lets automation-mode
 keyboard activation (Enter/Space) reach mirrored buttons and forwards keys to
 the focused error card, which `part-cards.spec.ts` exercises.
+
+The tool card renders header → input → output → error in the base React order:
+the header has the name, host-formatted duration, status dot and
+`text_secondary` status label, followed by optional input/output disclosures
+and an optional error section, all rendered from host-formatted strings. The
+host owns the four UI states (`expanded` and `full` for each section) and sizes
+the seat from them; island presses emit `openchat-tool-card-change` with a
+strictly typed `{section, expanded}` or `{section, full}` detail, and
+`apply_props` adopts host props on a locale remount. Each disclosure button
+names a labelled `group` panel by a per-instance sanitized `panelId` from React
+`useId()`, and that panel stays mounted while collapsed so `aria-controls`
+resolves in both states; as in the reasoning block, Rune exposes no DOM anchor
+without an a11y node, so an empty labelled group is the tradeoff. Panel
+viewports are `.focusable(true)` with `.wrap_anywhere()` and a 288 pt cap, and
+the host's seat height includes 4 pt of focus-ring slack per section. The host
+also passes the exact integer `errorHeight` (41 pt chrome + 18 pt per wrapped
+line capped at 96 pt of text) so the error section fills its reserved seat with
+a `.focusable(true)` / `.wrap_anywhere()` scroll viewport; it prints its title
+and text in `danger` and intentionally has no `alert` role, matching the React
+card.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's

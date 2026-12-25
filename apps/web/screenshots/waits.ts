@@ -14,7 +14,13 @@ export const waitForMermaid = async (page: Page) => {
 }
 
 export const waitForToolCards = async (page: Page) => {
-  await page.locator('[data-testid="tool-card"]').first().waitFor({ timeout: 30_000 })
+  // ToolCard is the `openchat-tool-card` Rune island (#165, #261): its a11y
+  // mirror exposes disclosure buttons, not the React `data-testid="tool-card"`
+  // DOM node. Wait for the first mirror toggle inside a ready island.
+  await page
+    .locator('[data-rune-island="openchat-tool-card"][data-rune-status="ready"] button[aria-expanded]')
+    .first()
+    .waitFor({ timeout: 30_000 })
 }
 
 /**

@@ -2,13 +2,13 @@ import { expect, test, type Locator, type Page } from "@playwright/test"
 import { installPartCardsSseHook, watchPoliteAnnouncements } from "./part-cards-fixture"
 import { guardExternalRequests, login, runeInit, startChat } from "./helpers"
 
-// The error card and the reasoning block are the Rune islands
-// `openchat-error-card` / `openchat-reasoning-block` (#165, #261). The fake
-// backend can produce both parts deterministically (`error:` / `reasoning:`),
-// so this spec owns their browser contract: the seats mount, the mirrors carry
-// the alert and the labelled disclosure panel, keyboard activation toggles it,
-// the disclosure's intent resizes the seat, and distinct blocks keep distinct
-// `aria-controls` anchors.
+// The error card, the reasoning block and the tool card are the Rune islands
+// `openchat-error-card` / `openchat-reasoning-block` / `openchat-tool-card`
+// (#165, #261). The fake backend produces all three parts deterministically
+// (`error:` / `reasoning:` / `tools:`), so this spec owns their browser
+// contract: the seats mount, the mirrors carry the alert and labelled
+// disclosure panels, keyboard activation toggles them, intents resize the
+// seats, and distinct blocks keep distinct `aria-controls` anchors.
 test.beforeEach(async ({ page }) => {
   // CPU rasterizer (headless CI has no GPU) plus the automation mirror so the
   // mirrored controls can be pressed like DOM controls.
@@ -25,8 +25,15 @@ function islands(page: Page, name: string): Locator {
   return page.locator(`[data-testid="rune-surface"][data-rune-island="${name}"]`)
 }
 
-/** Resolves the toggle's `aria-controls` id in the DOM and checks the group. */
-async function controlledPanel(page: Page, toggle: Locator): Promise<string> {
+/**
+ * Resolves the toggle's `aria-controls` id in the DOM and checks the labelled
+ * group (Rune exposes no DOM anchor without an a11y node).
+ */
+async function controlledPanel(
+  page: Page,
+  toggle: Locator,
+  label = "Reasoning",
+): Promise<string> {
   const controls = await toggle.getAttribute("aria-controls")
   expect(controls).toBeTruthy()
   if (!controls) throw new Error("the toggle has no aria-controls")
@@ -39,7 +46,7 @@ async function controlledPanel(page: Page, toggle: Locator): Promise<string> {
         }
       : null
   }, controls)
-  expect(panel).toEqual({ role: "group", label: "Reasoning" })
+  expect(panel).toEqual({ role: "group", label })
   return controls
 }
 
@@ -277,6 +284,86 @@ test("two reasoning blocks keep distinct aria-controls panel anchors", async ({ 
   }
   expect(await controlledPanel(page, toggles.nth(0))).toBe(first)
   expect(await controlledPanel(page, toggles.nth(1))).toBe(second)
+
+  expect(external).toEqual([])
+})
+
+test("tool cards disclose their panels, resize their seats and show the error status", async ({
+  page,
+}) => {
+  const external = guardExternalRequests(page)
+
+  await page.goto("/")
+  await expect(page).toHaveURL(/\/login$/)
+  await login(page)
+  await startChat(page)
+
+  await page.getByTestId("composer").fill("tools: run two tools")
+  await page.getByTestId("send").click()
+  await expect(page.getByTestId("message-assistant").last()).toContainText(
+    "Running two scripted tools: one succeeds, one fails.",
+    { timeout: 60_000 },
+  )
+
+  const hosts = islands(page, "openchat-tool-card")
+  await expect(hosts).toHaveCount(2, { timeout: 60_000 })
+  for (const host of await hosts.all()) {
+    await expect(host).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
+  }
+  const bash = hosts.nth(0)
+  const read = hosts.nth(1)
+
+  // The bash card finished successfully; both disclosures start collapsed.
+  await expect(bash.getByText("bash")).toBeVisible()
+  await expect(bash.getByText("Done")).toBeVisible()
+  const input = bash.locator("button[aria-label='Input']")
+  const output = bash.locator("button[aria-label='Output']")
+  await expect(input).toHaveAttribute("aria-expanded", "false")
+  await expect(output).toHaveAttribute("aria-expanded", "false")
+  expect((await bash.boundingBox())?.height).toBeCloseTo(100, 0)
+  const inputId = await controlledPanel(page, input, "Input")
+  const outputId = await controlledPanel(page, output, "Output")
+  expect(inputId).not.toBe(outputId)
+  await expect(bash.getByText(/\{"command":"pnpm test"\}/)).toHaveCount(0)
+  await expect(bash.getByText("tests passed")).toHaveCount(0)
+
+  // Enter opens Input and the host grows the seat by the panel height.
+  await input.focus()
+  await expect(input).toBeFocused()
+  await page.keyboard.press("Enter")
+  await expect(input).toHaveAttribute("aria-expanded", "true")
+  expect(await controlledPanel(page, input, "Input")).toBe(inputId)
+  await expect(bash.getByText(/\{"command":"pnpm test"\}/)).toBeVisible()
+  await expect.poll(async () => (await bash.boundingBox())?.height ?? 0).toBeCloseTo(396, 0)
+
+  // Opening Output adds a second 288 pt panel; Space collapses Input again.
+  await output.focus()
+  await page.keyboard.press("Enter")
+  await expect(output).toHaveAttribute("aria-expanded", "true")
+  expect(await controlledPanel(page, output, "Output")).toBe(outputId)
+  await expect(bash.getByText("tests passed")).toBeVisible()
+  await expect.poll(async () => (await bash.boundingBox())?.height ?? 0).toBeCloseTo(692, 0)
+
+  await input.focus()
+  await page.keyboard.press("Space")
+  await expect(input).toHaveAttribute("aria-expanded", "false")
+  await expect(bash.getByText(/\{"command":"pnpm test"\}/)).toHaveCount(0)
+  expect(await controlledPanel(page, input, "Input")).toBe(inputId)
+  await expect.poll(async () => (await bash.boundingBox())?.height ?? 0).toBeCloseTo(396, 0)
+
+  // The read card shows the error status and text without an assertive alert,
+  // and its panel ids never collide with the bash card's.
+  await expect(read.getByText("read")).toBeVisible()
+  await expect(read.getByText("Error").first()).toBeVisible()
+  const errorText = read.getByText("File not found: missing.txt")
+  await expect(errorText).toBeVisible()
+  // The error section is not an assertive alert (the bridge still mounts its
+  // own empty live regions beside every island mirror).
+  expect(
+    await errorText.evaluate((element) => element.closest("[role='alert']") !== null),
+  ).toBe(false)
+  const readInput = read.locator("button[aria-label='Input']")
+  expect(await controlledPanel(page, readInput, "Input")).not.toBe(inputId)
 
   expect(external).toEqual([])
 })

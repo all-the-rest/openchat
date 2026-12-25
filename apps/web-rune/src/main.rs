@@ -35,6 +35,8 @@ fn main() {
         openchat_rune::error_card::run_error_card();
     } else if std::env::args().any(|arg| arg == "--reasoning-block") {
         openchat_rune::reasoning_block::run_reasoning_block();
+    } else if std::env::args().any(|arg| arg == "--tool-card") {
+        openchat_rune::tool_card::run_tool_card();
     } else {
         openchat_rune::run_app();
     }
