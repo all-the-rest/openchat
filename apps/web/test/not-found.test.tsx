@@ -323,6 +323,12 @@ describe("not-found copy island (#165, #261)", () => {
     expect(notFoundCopySeat("Seite nicht gefunden", deShort)).toBe(142)
     expect(notFoundCopySeat("Page not found", enWorst)).toBe(129)
     expect(notFoundCopySeat("Seite nicht gefunden", deWorst)).toBe(182)
+    // Regression (wave-6 review): under the resolved system-ui (DejaVu Sans
+    // Bold) the host need at 320 px is 122 pt short / 162 pt worst-case for
+    // de; the formula seats must cover the measured host wrap, not only the
+    // Rune shaper's Inter metrics.
+    expect(notFoundCopySeat("Seite nicht gefunden", deShort)).toBeGreaterThanOrEqual(122)
+    expect(notFoundCopySeat("Seite nicht gefunden", deWorst)).toBeGreaterThanOrEqual(162)
     // de title wraps to 2 lines at 15 conservative columns (66+16+20=102).
     expect(notFoundCopySeat("Seite nicht gefunden", "x")).toBe(102)
     expect(notFoundCopySeat("Page not found", "x".repeat(4_000))).toBe(320)

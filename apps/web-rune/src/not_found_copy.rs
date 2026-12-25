@@ -148,12 +148,15 @@ pub fn view(state: &NotFoundCopyState, cx: &mut Cx<NotFoundCopyState>) -> El {
     // unpainted seats to opaque black, so the opaque `bg_app` is used directly.
     // No scroll viewport: the host sizes the seat from the wrapped line count,
     // so every line fits inside the canvas with no tab stops inside `aria-hidden`.
+    // `center_y()` centers children horizontally only (align-items); the
+    // column stays top-aligned so the island title tracks the host `<h1>` top
+    // even when the formula seat exceeds the laid-out need (e.g. 390 px de).
     col()
         .key("not-found-copy")
         .test_id("not-found-copy")
         .w_full()
         .h_full()
-        .center()
+        .center_y()
         .gap(GAP)
         .fill(fill(&t))
         // The host h1 / p are the sole accessible representation; hiding the

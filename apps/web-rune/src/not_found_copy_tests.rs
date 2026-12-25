@@ -21,7 +21,7 @@ const BODY_LINE: i32 = 20;
 const GAP_PT: i32 = 16;
 
 /// Exact mirror of `notFoundCopySeat(titleText, bodyText)` in `NotFoundPage.tsx`:
-/// 33 pt per `text-2xl` title line (20 conservative columns), 16 pt `gap-4`,
+/// 33 pt per `text-2xl` title line (15 conservative columns), 16 pt `gap-4`,
 /// 20 pt per `text-sm` body line (30 conservative columns), 69..=320 pt.
 fn host_seat(title: &str, body: &str) -> i32 {
     let title_lines = (title.chars().count() + TITLE_COLUMNS - 1) / TITLE_COLUMNS;
