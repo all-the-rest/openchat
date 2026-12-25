@@ -24,10 +24,10 @@ export function SessionRowSurfaceMock({
   onChange?: (detail: unknown) => void
   className?: string
 }): ReactNode {
-  runeRows.seen.push({ island, props, className })
   if (island !== "openchat-session-row-label") {
     return <div data-testid="rune-surface" data-rune-island={island} className={className} />
   }
+  runeRows.seen.push({ island, props, className })
   return (
     <div data-testid="rune-surface" data-rune-island={island} className={className}>
       {typeof props.orphanBadgeText === "string" ? (
