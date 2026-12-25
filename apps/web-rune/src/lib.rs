@@ -30,6 +30,7 @@ pub mod reasoning_block;
 pub mod settings;
 pub mod theme;
 pub mod time_separator;
+pub mod tool_card;
 
 use rune::rune_json::{self, Value};
 use rune::tok::type_;
@@ -309,6 +310,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         reasoning_block::ReasoningBlockState::from_host,
         reasoning_block::apply_props,
         reasoning_block::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-tool-card",
+        tool_card::parse_props,
+        tool_card::ToolCardState::from_host,
+        tool_card::apply_props,
+        tool_card::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island(
