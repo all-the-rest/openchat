@@ -41,6 +41,7 @@ pub mod theme;
 pub mod time_separator;
 pub mod transcript_skeleton;
 pub mod tool_card;
+pub mod update_notice;
 pub mod unknown_part;
 
 use rune::rune_json::{self, Value};
@@ -433,6 +434,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         approvals_badge::ApprovalsBadgeState::from_host,
         approvals_badge::apply_props,
         approvals_badge::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-update-notice",
+        update_notice::parse_props,
+        update_notice::UpdateNoticeState::from_host,
+        update_notice::apply_props,
+        update_notice::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }

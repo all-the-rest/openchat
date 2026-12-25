@@ -283,6 +283,26 @@ shield is a Rune `Shape` stroke mirroring `ShieldIcon`; the pill uses `accent`
 with `text_inverse` and precomposited `bg_hover` over opaque `bg_app` so the
 canvas clear colour stays opaque and both inks reach AA in both themes.
 Multi-digit counts shrink to fit the seat; `--approvals-badge` previews it
+
+`openchat-update-notice` paints the visual text block (title, hint, optional
+streaming hint) of `UpdateNotice` in `apps/web/src/components/UpdateNotice.tsx`.
+The React host keeps `role="status"`, `aria-describedby` with `STREAM_HINT_ID`,
+safe-area padding, the injectable `subscribe`/`reload` props, `useStreamActive`,
+the dismissed state, both buttons (`update-reload`, `update-dismiss`), all i18n
+and an `sr-only` mirror carrying the localized lines inside the host `<div>` so
+existing Vitest text queries and `pwa.spec.ts` stay green. It wraps
+`RuneSurface` in `aria-hidden="true"` and passes strictly parsed `{titleText,
+hintText, streamingHintText: string|null, seat}` — no ids, events or
+credentials. The host computes `--update-notice-seat` explicitly: 48 pt fine
+pointer (20 pt title + 16 pt hint + 2 pt gap + 4 pt canvas py + 2 pt border +
+4 pt slack), 56 pt coarse pointer (48 pt + 8 pt slack to align the 44 pt
+buttons), and 76 pt while streaming (20 + 16 + 16 pt lines + 4 pt gaps +
+4 pt canvas py + 2 pt border + 14 pt slack for wrapped German copy). The island root paints the opaque accent tint
+`opaque_over(accent@0.1, bg_app)` (matching React's `bg-accent/10` over
+`bg_app`), with a precomposited `accent@0.4` border, `text_primary` title and
+`text_secondary` hint/streaming lines (both >= 4.5:1 in light and dark),
+`.wrap_anywhere()`, `.a11y_hidden()` and no interactive nodes or tab stops;
+`rt.clear_color()` is opaque in both themes. `--update-notice` previews it
 natively.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
