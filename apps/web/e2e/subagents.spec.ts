@@ -40,6 +40,12 @@ test("groups a subagent under its parent and opens it with a back link", async (
   await expect(toggle).toHaveAttribute("aria-expanded", "true")
   await expect(child).toBeVisible()
   await expect(child).toContainText("in Quarterly report review")
+  // The row label is a Rune island (#165, #261): the host aria-label is the
+  // sole accessible representation, with the mirror hidden from the a11y tree.
+  await expect(
+    child.locator('[data-testid="rune-surface"][data-rune-island="openchat-session-row-label"]'),
+  ).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
+  expect(await child.ariaSnapshot()).not.toContain("document:")
 
   await child.click()
   await expect(page).toHaveURL(/\/c\/ses_subagent_child$/)

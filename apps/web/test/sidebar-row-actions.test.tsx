@@ -8,6 +8,7 @@ import { SessionSidebar } from "../src/chat/SessionSidebar"
 import { SessionsProvider } from "../src/chat/sessions"
 import { I18nProvider } from "../src/i18n/provider"
 import { ThemeProvider } from "../src/theme/provider"
+import { runeRows } from "./rune-session-row-mock"
 
 /**
  * Issue #208: history rows expose their own actions menu (rename, pin,
@@ -26,6 +27,11 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock("../src/api/client", () => ({ api: mocks }))
+
+vi.mock("../src/rune/RuneSurface", async () => {
+  const { SessionRowSurfaceMock } = await import("./rune-session-row-mock")
+  return { RuneSurface: SessionRowSurfaceMock }
+})
 
 vi.mock("../src/auth/provider", () => ({
   useAuth: () => ({
@@ -240,14 +246,27 @@ describe("sidebar row actions", () => {
 
     const active = await screen.findByRole("link", { name: /Alpha notes/ })
     const other = screen.getByRole("link", { name: /Beta plan/ })
-    expect(active).toHaveClass("bg-selected")
-    expect(other).not.toHaveClass("bg-selected")
+    // The island paints the selected background; the host owns aria-current.
+    expect(active).toHaveAttribute("aria-current", "page")
+    expect(other).not.toHaveAttribute("aria-current")
+    expect(runeRows.seen).toContainEqual(
+      expect.objectContaining({
+        island: "openchat-session-row-label",
+        props: expect.objectContaining({ title: "Alpha notes", selected: true, seat: 35 }),
+      }),
+    )
+    expect(runeRows.seen).toContainEqual(
+      expect.objectContaining({
+        island: "openchat-session-row-label",
+        props: expect.objectContaining({ title: "Beta plan", selected: false, seat: 35 }),
+      }),
+    )
 
     const trigger = screen.getByRole("button", { name: "Chat actions for Alpha notes" })
     expect(trigger).not.toHaveClass("bg-selected")
     await user.click(trigger)
     expect(trigger).toHaveClass("bg-hover")
-    expect(active).toHaveClass("bg-selected")
+    expect(active).toHaveAttribute("aria-current", "page")
   })
 })
 

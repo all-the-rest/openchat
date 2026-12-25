@@ -25,6 +25,11 @@ const sessionHarness = vi.hoisted(() => ({
 
 vi.mock("../src/api/client", () => ({ api: mocks }))
 
+vi.mock("../src/rune/RuneSurface", async () => {
+  const { SessionRowSurfaceMock } = await import("./rune-session-row-mock")
+  return { RuneSurface: SessionRowSurfaceMock }
+})
+
 beforeEach(() => {
   mocks.info.mockResolvedValue({})
   mocks.listCompanions.mockReset().mockResolvedValue([])
