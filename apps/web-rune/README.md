@@ -889,9 +889,11 @@ and no tab stop is added (`a11y_hidden()` root). `seat` comes from
 20 pt per `text-sm` header line (23 full-width / 15 beside the badge + 84 pt
 status reservation over the 262 pt narrowest card text column at 320 px =
 `320 − 32 px-4 − 2 border − 24 p-3`), 4 pt `mt-1`, 20 pt per 26-column prompt
-line, 4 pt, 17 pt per flex-packed 32-column `text-xs` meta line (16 pt column
-gap), plus `mt-1` + 17 pt per `errorKept` / `noSession` line, clamped to
-60..=480 pt. The root paints opaque `bg_surface` matching the `bg-surface`
+line, 4 pt, then 17 pt per independently wrapped `text-xs` line: every meta
+span — and the error line appended to that flex-wrap row — counts
+`ceil(chars / 18)` lines on its own (one `gap-x-4` budgeted first: 246 pt /
+13 px em = 18 columns), never packed by estimated width; `errorKept` /
+`noSession` likewise, each preceded by `mt-1`. Clamped to 60..=480 pt. The root paints opaque `bg_surface` matching the `bg-surface`
 card (the host `rounded-card border border-subtle` frame stays sole), the badge
 mirrors daisyUI `badge-sm` (`bg_app` fill, `bg_surface` border, 16 pt radius,
 12/400/18 pt `text_primary` ink), prompt uses `text_secondary`, error uses
