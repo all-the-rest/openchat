@@ -14,6 +14,7 @@ pub mod banner_notice;
 pub mod chat_hero;
 pub mod chrome_icon;
 pub mod code_block;
+pub mod compaction_notice;
 pub mod composer_edit_notice;
 pub mod context_meter;
 pub mod error_card;
@@ -460,6 +461,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         queued_turns::QueuedTurnsState::from_host,
         queued_turns::apply_props,
         queued_turns::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-compaction-notice",
+        compaction_notice::parse_props,
+        compaction_notice::CompactionNoticeState::from_host,
+        compaction_notice::apply_props,
+        compaction_notice::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }

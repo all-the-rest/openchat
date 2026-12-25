@@ -329,6 +329,20 @@ with a precomposited `border_subtle` border, a `badge-soft` pill in composited
 entry text in `text_secondary` (AA against the real opaque canvas clear colour
 in both themes); `--queued-turns` previews it natively.
 
+`openchat-compaction-notice` paints the `<summary>` line of each
+`CompactionSections` `<details>` (`--compaction-notice-seat`: 24 pt fine pointer,
+44 pt coarse pointer) from the host-localized `summaryLine`, `status`
+(`"started"`/`"ended"`/`"failed"`) and exact `seat`. The React host keeps
+`<details>` / `<summary>`, `data-testid="compaction-${status}"`, the
+`compaction-summary` and `role="alert"` `compaction-reason` paragraphs, the
+Retry button, all i18n and `onRetry`, with an `sr-only` span inside `<summary>`
+and an `aria-hidden="true"` wrapper around `RuneSurface`. The island root is
+`.a11y_hidden()` with no tab stops; it paints opaque `bg_surface` with a
+precomposited `border_subtle` border, a status dot on an opaque precomposited
+tint, and single-line clamped `text_secondary` summary text with
+`.wrap_anywhere()` (AA in both themes, no horizontal overflow on long lines).
+`--compaction-notice` previews it natively.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

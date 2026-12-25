@@ -65,6 +65,8 @@ fn main() {
         openchat_rune::update_notice::run_update_notice();
     } else if std::env::args().any(|arg| arg == "--install-hint") {
         openchat_rune::install_hint::run_install_hint();
+    } else if std::env::args().any(|arg| arg == "--compaction-notice") {
+        openchat_rune::compaction_notice::run_compaction_notice();
     } else {
         openchat_rune::run_app();
     }
