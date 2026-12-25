@@ -17,8 +17,13 @@ grows surface by surface (see the slice plan in #165).
   format: identical semantic names under `light` and `dark`, shared `numbers`
   (radius, spacing, type, layout, motion).
 - `src/theme.rs` exposes `Tokens::resolve(dark)` with typed accessors and a
-  WCAG contrast helper; tests assert that both appearances define every token
-  and that body text reaches AA on the app and surface backgrounds.
+  WCAG contrast helper; tests assert that both appearances define every token,
+  body text reaches AA on the app and surface backgrounds, and `danger` reaches
+  AA on `bg_app` and on `danger@0.1` composited over `bg_app` (sRGB space,
+  matching `theme.json`'s `blend` mode).
+- Light `color-danger` is `#c22b22` (4.78:1 on the composited error tint);
+  dark stays `#f85149` (5.14:1 on the composited error tint). Other
+  light-theme palette divergences from the spec are tracked in #268.
 - Unmeasured light values (elevated surface, strong border, focus) reuse the
   dark defaults until the spec assigns them; a change there is a spec change.
 
@@ -105,6 +110,40 @@ input has no per-keystroke callback) and the whole draft is reported on
 save; the modes are chips because Rune has no select widget.
 All routes are development-only;
 `/settings` stays React-owned until the parity suite covers every sub-view.
+
+On the chat surface the transcript pieces are islands too: the chat hero, the
+composer's attachment chips, the message action row, the error card, the
+reasoning block, the context meter and the time separator. Their browser
+contracts live in the matching specs under `apps/web/e2e/` (for the error card
+and the reasoning block, `part-cards.spec.ts`); the Markdown, Mermaid, code,
+tool and artifact renderers stay React-owned. A canvas seat never sizes itself
+to its content at the pinned revision, so each host gives an explicit height
+and the island scrolls or caps inside it.
+
+The error card mirrors as a `role="alert"` / `aria-live="assertive"` region;
+its code line uses the monospace caption face and the full danger token (the
+remaining light-theme palette divergence is tracked in #268). The card itself
+is `.focusable(true)` and the message uses `.wrap_anywhere()`, so an
+overflowing error stays inside the 160 pt seat and scrolls by keyboard (Tab to
+focus, then arrow / Page keys), keeping the alert live region intact.
+
+The reasoning block is a disclosure: the header button reports
+`aria-expanded`, carries `aria-controls` naming the labelled `group` panel, and
+the React host owns the `expanded` state and passes a per-instance sanitized
+`panelId`, so two blocks keep distinct panel ids (`apps/web/test/blocks.test.tsx`).
+The panel key stays in the tree in both collapsed and expanded states so
+`aria-controls` always resolves; Rune exposes no DOM anchor without an a11y
+node at this revision, so a labelled group in the collapsed state is the
+tradeoff. The title uses `text_secondary` for AA contrast on `bg-surface`
+(6.58:1 vs 3.23:1 for `text_muted`), while the icon, dots and chevron stay
+decorative and muted; panel text also uses `.wrap_anywhere()`. Streaming opens
+the disclosure and settling collapses it. A single polite announcement
+(`Tx::announce(.., LiveRegion::Polite)`) marks the start of reasoning — on
+initial mount mid-stream or on a false → true `streaming` props update —
+instead of an always-mounted populated `role="status"` node; text deltas and
+settling stay silent. The Rune revision pinned here lets automation-mode
+keyboard activation (Enter/Space) reach mirrored buttons and forwards keys to
+the focused error card, which `part-cards.spec.ts` exercises.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's

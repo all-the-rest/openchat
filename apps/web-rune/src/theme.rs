@@ -237,6 +237,58 @@ mod tests {
         }
     }
 
+    /// Composites `top` at `alpha` over `bottom` in sRGB space, matching the
+    /// authored `blend.mode = "srgb"` in `assets/theme.json` (Rune's default
+    /// runtime blend). `Color` stores linear light, so mixing here goes through
+    /// the sRGB bytes `Color::hex` / `Color::srgb_u8` expose.
+    fn srgb_over(top: Color, alpha: f32, bottom: Color) -> Color {
+        let channels = |color: Color| -> [u8; 3] {
+            let hex = color.hex();
+            let byte = |i: usize| u8::from_str_radix(&hex[i..i + 2], 16).unwrap();
+            [byte(1), byte(3), byte(5)]
+        };
+        let (t, b) = (channels(top), channels(bottom));
+        let mix = |i: usize| {
+            (alpha * f32::from(t[i]) + (1.0 - alpha) * f32::from(b[i])).round() as u8
+        };
+        Color::srgb_u8(mix(0), mix(1), mix(2))
+    }
+
+    #[test]
+    fn danger_reaches_aa_on_app_surface_and_error_tint() {
+        for tokens in appearances() {
+            for background in [tokens.bg_app(), tokens.bg_surface()] {
+                assert!(
+                    tokens.contrast(tokens.danger(), background) >= 4.5,
+                    "danger text on {background:?} in dark={}",
+                    tokens.is_dark()
+                );
+            }
+            // The error card paints `danger@0.1` over `bg-app` and prints its
+            // text and code lines in full `danger` on that tint.
+            let tint = srgb_over(tokens.danger(), 0.1, tokens.bg_app());
+            assert!(
+                tokens.contrast(tokens.danger(), tint) >= 4.5,
+                "danger text on the error tint {tint:?} in dark={}",
+                tokens.is_dark()
+            );
+        }
+    }
+
+    #[test]
+    fn text_inverse_reaches_aa_on_danger_in_both_appearances() {
+        // The danger-filled confirm-disable chip (accounts.rs) and error
+        // attachment chips (attachment_chips.rs) print `text_inverse` on
+        // `danger`: 5.73:1 in light, 5.80:1 in dark.
+        for tokens in appearances() {
+            assert!(
+                tokens.contrast(tokens.text_inverse(), tokens.danger()) >= 4.5,
+                "inverse label on danger in dark={}",
+                tokens.is_dark()
+            );
+        }
+    }
+
     #[test]
     fn numbers_match_the_spec() {
         let tokens = Tokens::resolve(true);

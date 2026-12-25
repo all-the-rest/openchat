@@ -7,7 +7,7 @@
 
 use rune::rune_json::{self, Value};
 use rune::tok::type_;
-use rune::{Cx, El, col, el, row, text};
+use rune::{Color, Cx, El, col, el, row, text};
 
 use crate::i18n::{self, Arg};
 use crate::theme::Tokens;
@@ -165,7 +165,14 @@ pub(crate) fn apply_props(state: &mut AccountsState, props: AccountsProps, tx: &
     tx.request_urgent_frame();
 }
 
-fn chip(t: &Tokens, test_id: &str, label: String, active: bool, enabled: bool) -> El {
+fn chip(
+    t: &Tokens,
+    test_id: &str,
+    label: String,
+    active: bool,
+    enabled: bool,
+    label_color: Option<Color>,
+) -> El {
     let mut control = el()
         .key(test_id)
         .test_id(test_id)
@@ -182,7 +189,7 @@ fn chip(t: &Tokens, test_id: &str, label: String, active: bool, enabled: bool) -
     control.child(
         text(label)
             .font(type_::LABEL)
-            .color(if active { t.bg_app() } else { t.text_primary() }),
+            .color(label_color.unwrap_or(if active { t.bg_app() } else { t.text_primary() })),
     )
 }
 
@@ -247,6 +254,7 @@ fn account_row(state: &AccountsState, account: &Account, t: &Tokens) -> El {
                     i18n::text(i18n::key(role_label(role))).to_owned(),
                     account.role == role,
                     !busy,
+                    None,
                 )
                 .on_press(move |s: &mut AccountsState, _tx: &mut rune::Tx| {
                     s.set_role(&id, &role_owned)
@@ -273,6 +281,7 @@ fn account_row(state: &AccountsState, account: &Account, t: &Tokens) -> El {
                     i18n::text(i18n::key("accounts.enable")).to_owned(),
                     false,
                     !busy,
+                    None,
                 )
                 .on_press(move |s: &mut AccountsState, _tx: &mut rune::Tx| s.enable(&id)),
             );
@@ -294,6 +303,7 @@ fn account_row(state: &AccountsState, account: &Account, t: &Tokens) -> El {
                         i18n::text(i18n::key("accounts.disable")).to_owned(),
                         false,
                         !busy,
+                        Some(t.text_inverse()),
                     )
                     .fill(t.danger())
                     .on_press(move |s: &mut AccountsState, _tx: &mut rune::Tx| {
@@ -307,6 +317,7 @@ fn account_row(state: &AccountsState, account: &Account, t: &Tokens) -> El {
                         i18n::text(i18n::key("accounts.cancel")).to_owned(),
                         false,
                         true,
+                        None,
                     )
                     .on_press(|s: &mut AccountsState, _tx: &mut rune::Tx| s.cancel_disable()),
                 );
@@ -319,6 +330,7 @@ fn account_row(state: &AccountsState, account: &Account, t: &Tokens) -> El {
                     i18n::text(i18n::key("accounts.disable")).to_owned(),
                     false,
                     !busy,
+                    None,
                 )
                 .on_press(move |s: &mut AccountsState, _tx: &mut rune::Tx| s.ask_disable(&id)),
             );
@@ -382,6 +394,7 @@ pub fn view(state: &AccountsState, cx: &mut Cx<AccountsState>) -> El {
                         i18n::text(i18n::key("accounts.retry")).to_owned(),
                         false,
                         true,
+                        None,
                     )
                     .on_press(|s: &mut AccountsState, _tx: &mut rune::Tx| s.retry()),
                 );
@@ -547,6 +560,23 @@ mod tests {
         rt.frame(DT);
         assert_eq!(rt.state.last, Some(("disable".into(), "2".into())));
         assert_eq!(rt.state.confirm_id, "");
+    }
+
+    #[test]
+    fn confirm_disable_chip_label_uses_inverse_text_on_danger() {
+        let mut rt: Runtime<AccountsState> = app().headless_runtime(SIZE, Env::new(true, 1.0));
+        rt.frame(0.0);
+        rt.click("account-toggle-user@example.com");
+        rt.frame(DT);
+
+        let tokens = Tokens::resolve(true);
+        let label = rt
+            .elements()
+            .into_iter()
+            .find(|el| el.text.as_deref() == Some("Disable"))
+            .expect("the confirm-disable chip label is rendered");
+        assert_eq!(label.text_color, Some(tokens.text_inverse()));
+        assert!(tokens.contrast(tokens.text_inverse(), tokens.danger()) >= 4.5);
     }
 
     #[test]
