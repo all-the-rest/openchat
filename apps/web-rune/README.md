@@ -305,6 +305,17 @@ buttons), and 76 pt while streaming (20 + 16 + 16 pt lines + 4 pt gaps +
 `rt.clear_color()` is opaque in both themes. `--update-notice` previews it
 natively.
 
+`openchat-install-hint` paints the localized hint text of `InstallHint` (`--install-hint-seat`:
+36 pt fine pointer, 44 pt coarse pointer, passed strictly as `{hintText, seat}`).
+The React host keeps `role="status"`, `data-testid="install-hint"`, the safe-area
+padding, `beforeinstallprompt` / standalone / dismissed logic, `scopedStorage`,
+both buttons (Install and `install-dismiss` with its `aria-label`), all i18n and
+an `sr-only` span carrying `t("install.hint")`; it wraps `RuneSurface` in
+`aria-hidden="true"`. The island root is `.a11y_hidden()` with no tab stops and
+paints opaque `opaque_over(bg_elevated, bg_app)` with `text_secondary`
+(AA in both themes, unlike `text_muted` on light `bg_elevated`) and
+`.wrap_anywhere()`; `--install-hint` previews it natively.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

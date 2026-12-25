@@ -61,6 +61,8 @@ fn main() {
         openchat_rune::approvals_badge::run_approvals_badge();
     } else if std::env::args().any(|arg| arg == "--update-notice") {
         openchat_rune::update_notice::run_update_notice();
+    } else if std::env::args().any(|arg| arg == "--install-hint") {
+        openchat_rune::install_hint::run_install_hint();
     } else {
         openchat_rune::run_app();
     }

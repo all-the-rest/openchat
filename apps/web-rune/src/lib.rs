@@ -23,6 +23,7 @@ pub mod appearance;
 pub mod connectors;
 pub mod data;
 pub mod instructions;
+pub mod install_hint;
 pub mod memory;
 pub mod message_actions;
 pub mod rule_form;
@@ -442,6 +443,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         update_notice::UpdateNoticeState::from_host,
         update_notice::apply_props,
         update_notice::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-install-hint",
+        install_hint::parse_props,
+        install_hint::InstallHintState::from_host,
+        install_hint::apply_props,
+        install_hint::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
