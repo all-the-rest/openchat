@@ -19,6 +19,14 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("../src/api/client", () => ({ api: mocks }))
 
+// jsdom has no wasm runtime; the island's visual side is covered by Rust
+// native tests and the browser mirror by Playwright.
+vi.mock("../src/rune/RuneSurface", () => ({
+  RuneSurface: ({ island }: { island: string }) => (
+    <div data-testid="rune-surface" data-rune-island={island} data-rune-status="ready" />
+  ),
+}))
+
 vi.mock("../src/auth/provider", () => ({
   useAuth: () => ({
     status: "authenticated",

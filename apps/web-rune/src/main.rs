@@ -57,6 +57,8 @@ fn main() {
         openchat_rune::unknown_part::run_unknown_part();
     } else if std::env::args().any(|arg| arg == "--session-search-row") {
         openchat_rune::session_search_row::run_session_search_row();
+    } else if std::env::args().any(|arg| arg == "--approvals-badge") {
+        openchat_rune::approvals_badge::run_approvals_badge();
     } else {
         openchat_rune::run_app();
     }

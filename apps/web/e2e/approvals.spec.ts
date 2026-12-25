@@ -1,16 +1,13 @@
 import { expect, test } from "@playwright/test"
-import { guardExternalRequests, login, startChat } from "./helpers"
+import { guardExternalRequests, login, runeInit, startChat } from "./helpers"
 
 const BFF = "http://localhost:8787"
 
 test.describe.serial("approvals queue, personalization and pause (#73)", () => {
   test.beforeEach(async ({ page }) => {
-    // /settings/agents hosts a Rune island since #165 and CI has no GPU: ask
-    // for the CPU rasterizer instead of letting it search for adapters.
-    await page.addInitScript(() => {
-      const host = globalThis as { RUNE_CPU_FIRST?: string }
-      host.RUNE_CPU_FIRST = "only"
-    })
+    // The sidebar approvals badge and /settings/agents host Rune islands;
+    // headless CI has no GPU, so ask for the CPU rasterizer.
+    await runeInit(page)
   })
 
   test("a seeded request appears in the queue and denying it clears the row", async ({ page }) => {
@@ -26,6 +23,9 @@ test.describe.serial("approvals queue, personalization and pause (#73)", () => {
 
     // Remount so the sidebar badge's first poll sees the seeded request.
     await page.reload()
+    await expect(
+      page.locator('[data-testid="rune-surface"][data-rune-island="openchat-approvals-badge"]'),
+    ).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
     await expect(page.getByTestId("nav-approvals-badge")).toBeVisible()
     await expect(page.getByTestId("nav-approvals-live")).toContainText(
       "waiting for approval",

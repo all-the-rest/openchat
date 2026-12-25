@@ -8,6 +8,7 @@
 #![forbid(unsafe_code)]
 
 pub mod accounts;
+pub mod approvals_badge;
 pub mod attachment_chips;
 pub mod banner_notice;
 pub mod chat_hero;
@@ -424,6 +425,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         unknown_part::UnknownPartState::from_host,
         unknown_part::apply_props,
         unknown_part::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-approvals-badge",
+        approvals_badge::parse_props,
+        approvals_badge::ApprovalsBadgeState::from_host,
+        approvals_badge::apply_props,
+        approvals_badge::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }

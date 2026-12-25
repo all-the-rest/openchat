@@ -272,6 +272,19 @@ host-localized `text` and the exact `seat`. The React host keeps i18n and an
 `.wrap_anywhere()` text in `text_secondary` (AA on light `bg_surface`);
 `--unknown-part` previews it natively.
 
+`openchat-approvals-badge` paints the sidebar approvals entry's shield glyph
+and `bg-primary` pending-count pill from strict `{count, seat}` props (integer
+count `0..=9999`, seat `20..=80`; `--approvals-badge-seat` is 24 pt fine,
+44 pt coarse). The React host keeps `NavLink`, routing, `data-testid`,
+`onClick`, active/focus classes, `usePendingApprovals`, `useLocation`, i18n,
+the always-mounted polite live span and an `aria-hidden` `sr-only` count mirror;
+it wraps the island in `aria-hidden="true"` and no tab stops are added. The
+shield is a Rune `Shape` stroke mirroring `ShieldIcon`; the pill uses `accent`
+with `text_inverse` and precomposited `bg_hover` over opaque `bg_app` so the
+canvas clear colour stays opaque and both inks reach AA in both themes.
+Multi-digit counts shrink to fit the seat; `--approvals-badge` previews it
+natively.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).
