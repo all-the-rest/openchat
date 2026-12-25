@@ -5,19 +5,27 @@ import { useMediaQuery } from "../lib/useMediaQuery"
 import { RuneSurface } from "../rune/RuneSurface"
 import { useTheme } from "../theme/provider"
 
-export type ChromeIconName = "sun" | "moon" | "menu" | "sliders"
+export type ChromeIconName = "sun" | "moon" | "menu" | "sliders" | "send" | "stop"
 
 /**
- * Icon only of the theme/sidebar toggle and header overflow buttons as a Rune
- * island (#165, #261). The host button owns semantics, i18n, classes and coarse
- * target sizing; the island is a11y-hidden so the host's `aria-label` stays the
- * sole accessible name before wasm loads and in the a11y mirror.
+ * Icon only of the theme/sidebar toggle, header overflow and primary composer
+ * send/stop buttons as a Rune island (#165, #261). The host button owns
+ * semantics, i18n, classes and coarse target sizing; the island is a11y-hidden
+ * so the host's `aria-label` stays the sole accessible name before wasm loads
+ * and in the a11y mirror.
  */
 export function ChromeIcon({ icon }: { icon: ChromeIconName }) {
   const seat = useMediaQuery("(pointer: coarse)") ? 44 : 32
   const seatStyle = { "--chrome-icon-seat": `${seat}px` } as CSSProperties
+  // The island canvas is opaque: primary send/stop paint `accent` to match the
+  // `btn-primary btn-circle` ground, so clip its square corners to the circle.
+  const primary = icon === "send" || icon === "stop"
   return (
-    <span aria-hidden="true" className="inline-flex shrink-0 items-center justify-center" style={seatStyle}>
+    <span
+      aria-hidden="true"
+      className={`inline-flex shrink-0 items-center justify-center ${primary ? "overflow-hidden rounded-full" : ""}`.trim()}
+      style={seatStyle}
+    >
       <RuneSurface
         island="openchat-chrome-icon"
         props={{ icon, seat }}

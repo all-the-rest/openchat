@@ -1,8 +1,18 @@
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
-import { describe, expect, it, vi } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { Composer } from "../src/chat/Composer"
 import { I18nProvider } from "../src/i18n/provider"
+
+/** Props passed to Rune islands (glyph geometry and ink are Rust-tested). */
+const rune = vi.hoisted(() => ({ seen: [] as Array<Record<string, unknown>> }))
+vi.mock("../src/rune/RuneSurface", () => ({
+  RuneSurface: ({ island, props }: { island: string; props: Record<string, unknown> }) => {
+    rune.seen.push({ island, props })
+    return <div data-testid="rune-surface" data-rune-island={island} />
+  },
+}))
+beforeEach(() => { rune.seen.length = 0 })
 
 function renderComposer(
   onSend = vi.fn(async (_text: string): Promise<void> => undefined),
@@ -347,5 +357,39 @@ describe("Composer", () => {
     await waitFor(() => expect(onSend).toHaveBeenCalledWith("Next question"))
     expect((textarea as HTMLTextAreaElement).value).toBe("")
     expect(screen.queryByTestId("send")).not.toBeInTheDocument()
+  })
+
+  it("hands the primary send glyph to the chrome-icon island and keeps the spinner", async () => {
+    let release!: () => void
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    const onSend = vi.fn((_text: string) => gate)
+    const user = userEvent.setup()
+    renderComposer(onSend)
+    const textarea = screen.getByTestId("composer")
+    const send = screen.getByTestId("send")
+    expect(send).toHaveAttribute("aria-label", "Send")
+    expect(send.querySelector('[data-rune-island="openchat-chrome-icon"]')).not.toBeNull()
+    expect(rune.seen).toContainEqual({ island: "openchat-chrome-icon", props: { icon: "send", seat: 32 } })
+    await user.type(textarea, "hello{Enter}")
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith("hello"))
+    expect(send).toBeDisabled()
+    expect(send.querySelector(".loading-spinner")).not.toBeNull()
+    expect(send.querySelector('[data-rune-island="openchat-chrome-icon"]')).toBeNull()
+    await act(async () => { release() })
+    await waitFor(() => expect((textarea as HTMLTextAreaElement).value).toBe(""))
+  })
+
+  it("hands stop to the chrome-icon island while keeping the ghost send SVG during a run", async () => {
+    const user = userEvent.setup()
+    render(<I18nProvider initialLocale="en"><Composer onSend={vi.fn(async () => undefined)} onStop={vi.fn()} running /></I18nProvider>)
+    const stop = screen.getByTestId("stop")
+    expect(stop).toHaveAttribute("aria-label", "Stop response")
+    expect(stop.querySelector('[data-rune-island="openchat-chrome-icon"]')).not.toBeNull()
+    expect(rune.seen).toContainEqual({ island: "openchat-chrome-icon", props: { icon: "stop", seat: 32 } })
+    await user.type(screen.getByTestId("composer"), "queued")
+    const send = screen.getByTestId("send")
+    expect(send).toHaveClass("btn-ghost")
+    expect(send.querySelector("svg")).not.toBeNull()
+    expect(send.querySelector('[data-rune-island="openchat-chrome-icon"]')).toBeNull()
   })
 })

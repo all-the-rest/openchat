@@ -1,17 +1,19 @@
-//! The icon only of the theme, sidebar and header overflow toggle buttons as a
-//! Rune island (#165, #261). The React host keeps `<button>` with its classes, refs,
-//! `data-testid`, `aria-label`, `title`, `aria-expanded`, `aria-controls`,
-//! `onClick`, `useT()` and `useTheme()`, wraps the island in
-//! `aria-hidden="true"` and sizes the seat (32 pt fine pointer, 44 pt coarse).
+//! The icon only of the theme, sidebar and header overflow toggle buttons and
+//! the composer's primary send/stop buttons as a Rune island (#165, #261). The
+//! React host keeps `<button>` with its classes, refs, `data-testid`,
+//! `aria-label`, `title`, `aria-expanded`, `aria-controls`, `onClick`, `useT()`
+//! and `useTheme()`, wraps the island in `aria-hidden="true"` and sizes the seat
+//! (32 pt fine pointer, 44 pt coarse).
 //!
 //! The island is purely visual (`.a11y_hidden()`): the host button is the sole
 //! accessible name, so existing a11y and e2e queries stay intact. There are no
 //! interactive nodes or tab stops here. The glyph is drawn with Rune `Shape`
-//! strokes mirroring the base SVG icons (`icons.tsx`), avoiding a font
-//! dependency in the wasm bundle and staying crisp at both seats.
+//! strokes (or a filled rounded rect for Stop) mirroring the base SVG icons
+//! (`icons.tsx`), avoiding a font dependency in the wasm bundle and staying
+//! crisp at both seats.
 
 use rune::rune_json::{self, Value};
-use rune::{Cx, El, LineCap, Shape, canvas, row};
+use rune::{Color, Cx, El, LineCap, Shape, canvas, row};
 
 use crate::theme::{Tokens, opaque_over};
 
@@ -24,13 +26,15 @@ pub const GLYPH_SIZE: f32 = 20.0;
 /// Base icons use `strokeWidth=1.8` in a 24×24 viewBox: 1.5 pt at 20 pt.
 pub const STROKE_WIDTH: f32 = 1.8 * GLYPH_SIZE / 24.0;
 
-/// The four chrome icons; only these exact lowercase strings are accepted.
+/// The six chrome icons; only these exact lowercase strings are accepted.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ChromeIconKind {
     Sun,
     Moon,
     Menu,
     Sliders,
+    Send,
+    Stop,
 }
 
 impl ChromeIconKind {
@@ -40,11 +44,15 @@ impl ChromeIconKind {
             "moon" => Some(Self::Moon),
             "menu" => Some(Self::Menu),
             "sliders" => Some(Self::Sliders),
+            "send" => Some(Self::Send),
+            "stop" => Some(Self::Stop),
             _ => None,
         }
     }
 
     /// SVG 2 path data in a 24×24 viewBox, mirroring `apps/web/src/components/icons.tsx`.
+    /// `Stop` is documented here as the equivalent rounded-rect path; `glyph_shape`
+    /// paints it with `Shape::rounded_rect` (a filled box primitive).
     pub fn path(self) -> &'static str {
         match self {
             // Circle cx=12 cy=12 r=4 plus eight rays.
@@ -61,7 +69,51 @@ impl ChromeIconKind {
                 "M4 12H7 M13 12A3 3 0 1 1 7 12A3 3 0 1 1 13 12Z M16 12H20 ",
                 "M4 18H15 M21 18A3 3 0 1 1 15 18A3 3 0 1 1 21 18Z"
             ),
+            // `SendIcon`: a vertical stroke plus an upward chevron (two subpaths).
+            Self::Send => "M12 19V5 M5 12 L12 5 L19 12",
+            // `StopIcon`: <rect x="6" y="6" width="12" height="12" rx="2" />.
+            Self::Stop => "M8 6H16A2 2 0 0 1 18 8V16A2 2 0 0 1 16 18H8A2 2 0 0 1 6 16V8A2 2 0 0 1 8 6Z",
         }
+    }
+}
+
+/// Whether the icon sits inside a `btn-primary btn-circle` composer button.
+pub fn is_primary(icon: ChromeIconKind) -> bool {
+    matches!(icon, ChromeIconKind::Send | ChromeIconKind::Stop)
+}
+
+/// AA ink for glyphs on the primary `accent` fill. Host `--color-primary-content`
+/// is `#0b0d11` in both themes; the Rune tokens resolve that dark ink from
+/// `text-inverse` in dark and `text_primary` in light (6.04:1 on `accent`),
+/// choosing the token that actually clears 4.5:1 rather than assuming a name.
+pub fn primary_ink(t: &Tokens) -> Color {
+    if t.contrast(t.text_inverse(), t.accent()) >= 4.5 {
+        t.text_inverse()
+    } else {
+        t.text_primary()
+    }
+}
+
+/// Glyph ink derived from the variant; the strict `{icon, seat}` contract stays
+/// unchanged (no colour or state props).
+pub fn glyph_ink(icon: ChromeIconKind, t: &Tokens) -> Color {
+    if is_primary(icon) {
+        primary_ink(t)
+    } else {
+        t.text_secondary()
+    }
+}
+
+/// Opaque seat ground and hover ground for one variant. Rune islands render to a
+/// `<canvas>` cleared to the root fill, so the ground cannot be transparent:
+/// ghost buttons use `bg_app` (with `bg-hover` precomposited on hover), while
+/// primary composer buttons paint `accent` / `accent-hover` and the host clips
+/// the square seat to `rounded-full` to match `btn-circle`.
+pub fn ground_fill(icon: ChromeIconKind, t: &Tokens) -> (Color, Color) {
+    if is_primary(icon) {
+        (t.accent(), t.accent_hover())
+    } else {
+        (t.bg_app(), opaque_over(t.bg_hover(), t.bg_app()))
     }
 }
 
@@ -127,37 +179,46 @@ pub(crate) fn apply_props(state: &mut ChromeIconState, props: ChromeIconProps, t
     tx.request_urgent_frame();
 }
 
-/// Strokes the icon path in `color`, stretched from the 24×24 viewBox to the
-/// 20×20 canvas while stroke widths stay in points.
-pub fn glyph_shape(icon: ChromeIconKind, color: rune::Color) -> Shape {
-    Shape::new()
-        .view_box(24.0, 24.0)
-        .stroke_svg(icon.path(), STROKE_WIDTH, LineCap::Round, color)
+/// Draws the glyph in `color`, stretched from the 24×24 viewBox to the 20×20
+/// canvas while stroke widths stay in points. Stroked icons use `stroke_svg`;
+/// the filled Stop square uses `Shape::rounded_rect([6, 6, 12, 12], 2, color)`,
+/// which maps to a 10 pt box with a 1.667 pt corner radius at 20 pt.
+pub fn glyph_shape(icon: ChromeIconKind, color: Color) -> Shape {
+    let shape = Shape::new().view_box(24.0, 24.0);
+    match icon {
+        ChromeIconKind::Stop => shape.rounded_rect([6.0, 6.0, 12.0, 12.0], 2.0, color),
+        _ => shape.stroke_svg(icon.path(), STROKE_WIDTH, LineCap::Round, color),
+    }
 }
 
 pub fn view(state: &ChromeIconState, cx: &mut Cx<ChromeIconState>) -> El {
     let t = Tokens::resolve(cx.system_dark());
+    let icon = state.props.icon;
     // Rune derives the canvas clear colour from the root fill and clears
-    // unpainted seats to opaque black. Keep the root opaque `bg_app` and
-    // precomposite the translucent light `bg-hover` over it so pointer hover
-    // on the seat still matches the host button's ghost hover.
-    let fill = t.bg_app();
-    let hover_fill = opaque_over(t.bg_hover(), fill);
-    // `text_secondary` reaches AA on `bg_app` and on the composited hover tint
-    // in both themes; `text_muted` drops below 4.5:1 on light `bg_app`.
-    row()
+    // unpainted seats to opaque black, so both grounds are opaque: `bg_app`
+    // with `bg-hover` precomposited for ghost chrome buttons, `accent` /
+    // `accent-hover` for the primary composer circles.
+    let (fill, hover_fill) = ground_fill(icon, &t);
+    // Ghost icons use `text_secondary` (AA on both `bg_app` and the composited
+    // hover tint); primary icons use the AA inverse ink on `accent`.
+    let ink = glyph_ink(icon, &t);
+    let mut root = row()
         .key("chrome-icon")
         .test_id("chrome-icon")
         .w_full()
         .h_full()
         .center()
         .fill(fill)
-        .hover_fill(hover_fill)
+        .hover_fill(hover_fill);
+    if is_primary(icon) {
+        root = root.radius(t.radius_full());
+    }
+    root
         // The host button's `aria-label` is the sole accessible name; hiding
         // the whole mirror also removes every potential focusable node.
         .a11y_hidden()
         .child(
-            canvas(glyph_shape(state.props.icon, t.text_secondary()))
+            canvas(glyph_shape(icon, ink))
                 .key("chrome-icon-glyph")
                 .size(GLYPH_SIZE, GLYPH_SIZE)
                 .a11y_hidden(),

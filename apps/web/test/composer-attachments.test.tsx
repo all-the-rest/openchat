@@ -155,7 +155,7 @@ describe("composer attachments", () => {
         "Summarize this\n\nAttached files:\n- report.pdf (/workspace/chats/ses_upload/files/report.pdf)",
       ),
     )
-    expect(screen.queryByTestId("rune-surface")).toBeNull()
+    expect(document.querySelector('[data-rune-island="openchat-attachment-chips"]')).toBeNull()
   })
 
   it("C2: keeps a chip added during the send flight and clears only the sent chip", async () => {
@@ -228,7 +228,7 @@ describe("composer attachments", () => {
     expect(chip(1)?.uploadingText).toBeUndefined()
 
     act(() => rune.onChange?.({ action: "remove", id: 1 }))
-    expect(screen.queryByTestId("rune-surface")).toBeNull()
+    expect(document.querySelector('[data-rune-island="openchat-attachment-chips"]')).toBeNull()
   })
 
   it("grows the seat and the remove target on a coarse pointer", async () => {

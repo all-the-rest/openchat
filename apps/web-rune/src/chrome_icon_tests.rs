@@ -4,11 +4,13 @@ use super::*;
 use rune::{Color, Env, Key, KeyEvent, Mods, Runtime};
 
 const DT: f64 = 1.0 / 60.0;
-const ALL_ICONS: [ChromeIconKind; 4] = [
+const ALL_ICONS: [ChromeIconKind; 6] = [
     ChromeIconKind::Sun,
     ChromeIconKind::Moon,
     ChromeIconKind::Menu,
     ChromeIconKind::Sliders,
+    ChromeIconKind::Send,
+    ChromeIconKind::Stop,
 ];
 
 fn props_json() -> String {
@@ -48,6 +50,8 @@ fn parse_props_accepts_the_strict_icon_and_seat_contract() {
         ("moon", ChromeIconKind::Moon),
         ("menu", ChromeIconKind::Menu),
         ("sliders", ChromeIconKind::Sliders),
+        ("send", ChromeIconKind::Send),
+        ("stop", ChromeIconKind::Stop),
     ] {
         assert_eq!(
             parse_props(&replace("\"sun\"", &format!("\"{name}\""))).unwrap().icon,
@@ -122,12 +126,13 @@ fn a11y_mirror_prunes_the_island_and_adds_no_tab_stops() {
 }
 
 #[test]
-fn all_four_icons_render_distinct_vector_glyphs() {
+fn all_six_icons_render_distinct_vector_glyphs() {
     for dark in [false, true] {
-        let color = Tokens::resolve(dark).text_secondary();
-        let hex = color.hex();
+        let t = Tokens::resolve(dark);
         let mut svg_by_icon = std::collections::BTreeMap::new();
         for icon in ALL_ICONS {
+            let color = glyph_ink(icon, &t);
+            let hex = color.hex();
             let shape = glyph_shape(icon, color);
             assert!(!shape.is_empty(), "{icon:?} drew no shape");
             assert_eq!(shape.view_box, Some([24.0, 24.0]));
@@ -144,20 +149,53 @@ fn all_four_icons_render_distinct_vector_glyphs() {
             assert!(svg.starts_with("<svg "), "{icon:?} svg: {svg}");
             assert!(svg.contains("aria-hidden=\"true\""), "{icon:?} svg: {svg}");
             assert!(svg.contains("focusable=\"false\""), "{icon:?} svg: {svg}");
-            assert!(
-                svg.contains("<path") || svg.contains("<polygon") || svg.contains("<polyline"),
-                "{icon:?} svg: {svg}"
-            );
+            if icon == ChromeIconKind::Stop {
+                // A filled rounded rect, mirroring StopIcon's <rect ... rx="2">.
+                assert!(
+                    svg.contains("<rect x=\"6\" y=\"6\" width=\"12\" height=\"12\" rx=\"2\" ry=\"2\""),
+                    "stop glyph svg: {svg}"
+                );
+            } else {
+                assert!(
+                    svg.contains("<path") || svg.contains("<polygon") || svg.contains("<polyline"),
+                    "{icon:?} svg: {svg}"
+                );
+            }
             // The web mirror serializes sRGB hex in lower case.
             assert!(
                 svg.contains(&hex[..7].to_ascii_lowercase()),
-                "{icon:?} must paint text_secondary (#{}) in svg: {svg}",
+                "{icon:?} must paint its variant ink (#{}) in svg: {svg}",
                 &hex[..7]
             );
             let previous = svg_by_icon.insert(icon, svg.clone());
             assert_ne!(previous, Some(svg.clone()), "distinct glyphs must differ");
         }
         assert_eq!(svg_by_icon.len(), ALL_ICONS.len());
+    }
+}
+
+#[test]
+fn send_and_stop_paths_mirror_the_svg_icon_geometry() {
+    // `SendIcon` in `icons.tsx`: a vertical stroke plus an upward chevron.
+    assert_eq!(ChromeIconKind::Send.path(), "M12 19V5 M5 12 L12 5 L19 12");
+    // `StopIcon` in `icons.tsx`: <rect x="6" y="6" width="12" height="12" rx="2" />
+    // in a 24×24 viewBox → 10 pt square at (5,5) with 1.667 pt corners at 20 pt.
+    assert_eq!(
+        ChromeIconKind::Stop.path(),
+        "M8 6H16A2 2 0 0 1 18 8V16A2 2 0 0 1 16 18H8A2 2 0 0 1 6 16V8A2 2 0 0 1 8 6Z"
+    );
+    for dark in [false, true] {
+        let color = glyph_ink(ChromeIconKind::Stop, &Tokens::resolve(dark));
+        let shape = glyph_shape(ChromeIconKind::Stop, color);
+        assert_eq!(shape.ops.len(), 1, "stop is one filled rounded rect");
+        match &shape.ops[0] {
+            rune::shape::Op::Rect { rect, radius, color: op_color } => {
+                assert_eq!(*rect, [6.0, 6.0, 12.0, 12.0]);
+                assert_eq!(*radius, 2.0);
+                assert_eq!(*op_color, color);
+            }
+            other => panic!("expected a filled rounded rect, got {other:?}"),
+        }
     }
 }
 
@@ -225,19 +263,30 @@ fn assert_opaque_clear(rt: &Runtime<ChromeIconState>, expected: Color, context: 
 fn clear_color_and_glyph_color_are_opaque_and_reach_aa_in_both_themes() {
     for dark in [false, true] {
         let t = Tokens::resolve(dark);
-        let fill = t.bg_app();
-        let hover = opaque_over(t.bg_hover(), fill);
-        assert_eq!(fill.a, 1.0);
-        assert_eq!(hover.a, 1.0, "composited hover fill is opaque in dark={dark}");
-        assert!(t.contrast(t.text_secondary(), fill) >= 4.5, "glyph on bg_app in dark={dark}");
-        assert!(t.contrast(t.text_secondary(), hover) >= 4.5, "glyph on composited hover in dark={dark}");
+        // Ghost icons print `text_secondary` on `bg_app` (or composited hover);
+        // primary send/stop print the AA inverse ink on `accent` (`--color-primary-content`).
+        assert!(t.contrast(t.text_secondary(), t.bg_app()) >= 4.5);
+        assert!(t.contrast(t.text_secondary(), opaque_over(t.bg_hover(), t.bg_app())) >= 4.5);
+        assert!(t.contrast(primary_ink(&t), t.accent()) >= 4.5, "primary ink on accent in dark={dark}");
+        assert!(t.contrast(primary_ink(&t), t.accent_hover()) >= 4.5, "primary ink on accent-hover in dark={dark}");
         if !dark {
             // Why the island prints `text_secondary` instead of `text_muted`.
-            assert!(t.contrast(t.text_muted(), fill) < 4.5);
+            assert!(t.contrast(t.text_muted(), t.bg_app()) < 4.5);
+            // Why the primary ink falls back to `text_primary` instead of `text_inverse`.
+            assert!(t.contrast(t.text_inverse(), t.accent()) < 4.5);
+        } else {
+            assert!(t.contrast(t.text_primary(), t.accent()) < 4.5);
         }
 
         for seat in [32, 44] {
             for icon in ALL_ICONS {
+                let (fill, hover) = ground_fill(icon, &t);
+                let ink = glyph_ink(icon, &t);
+                assert_eq!(fill.a, 1.0);
+                assert_eq!(hover.a, 1.0, "hover fill is opaque in dark={dark}, icon={icon:?}");
+                assert!(t.contrast(ink, fill) >= 4.5, "glyph AA on ground in dark={dark}, icon={icon:?}");
+                assert!(t.contrast(ink, hover) >= 4.5, "glyph AA on hover in dark={dark}, icon={icon:?}");
+
                 let rt = runtime(ChromeIconProps { icon, seat }, dark);
                 let root = elem(&rt, "chrome-icon");
                 assert_eq!(root.fill, fill, "root fill in dark={dark}, seat={seat}, icon={icon:?}");
@@ -245,7 +294,7 @@ fn clear_color_and_glyph_color_are_opaque_and_reach_aa_in_both_themes() {
                 let glyph = elem(&rt, "chrome-icon-glyph");
                 assert!(
                     glyph.text_color.is_none(),
-                    "vector strokes carry their colour, not a text run"
+                    "vector shapes carry their colour, not a text run"
                 );
                 assert_opaque_clear(
                     &rt,
@@ -256,6 +305,7 @@ fn clear_color_and_glyph_color_are_opaque_and_reach_aa_in_both_themes() {
         }
 
         for icon in ALL_ICONS {
+            let (fill, hover) = ground_fill(icon, &t);
             let mut rt = runtime(ChromeIconProps { icon, seat: 32 }, dark);
             rt.pointer_move(16.0, 16.0);
             for _ in 0..45 {
@@ -263,7 +313,7 @@ fn clear_color_and_glyph_color_are_opaque_and_reach_aa_in_both_themes() {
             }
             let root = elem(&rt, "chrome-icon");
             assert!(root.hover > 0.9, "hover activates (icon={icon:?}, dark={dark})");
-            assert_eq!(root.effective_fill, Some(hover), "hover fill in dark={dark}");
+            assert_eq!(root.effective_fill, Some(hover), "hover fill in dark={dark}, icon={icon:?}");
             assert_opaque_clear(&rt, fill, &format!("hover icon={icon:?}, dark={dark}"));
         }
     }

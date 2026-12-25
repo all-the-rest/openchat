@@ -246,23 +246,30 @@ reaches 4.78:1 (light) and 5.14:1 (dark) on its tint; `text_ink` falls back to
 `opaque_over(danger.alpha(0.60), text_primary)` if a future token change drops
 below 4.5:1. `--error-banner` previews it natively.
 
-`openchat-chrome-icon` paints the icon only of `ThemeToggle`, `SidebarToggle`
-and the `ChatHeaderActions` overflow trigger (`sun`, `moon`, `menu` or `sliders`,
-plus the integer `seat`: 32 pt fine pointer, 44 pt coarse). The React host keeps
-the `<button>` with its `btn btn-ghost btn-sm
-btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11` classes, refs,
-`data-testid`, `aria-label`, `title`, `aria-expanded`, `aria-controls`,
-`onClick`, `useT()` and `useTheme()` (plus `ChatHeaderActions`' panel, focus,
-`Escape` and outside-click handling); it wraps the island in
-`aria-hidden="true"` and sets `--chrome-icon-seat` for the explicit seat. The
-island root is `.a11y_hidden()` with no tab stops. The glyph is stroked with
-Rune `Shape` paths mirroring `icons.tsx` at 20 pt (`strokeWidth` 1.5 pt from
-the 24×24 viewBox) rather than a Unicode glyph, so it does not depend on a font
-in the wasm bundle and stays crisp at both seats; the tradeoff is that the
-opaque `bg_app` canvas covers the host button's background (restored on hover
-with `bg-hover` precomposited over `bg_app`), so the island is opaque and
-`text_secondary` reaches AA contrast in both themes. `--chrome-icon` previews
-it natively.
+`openchat-chrome-icon` paints the icon only of `ThemeToggle`, `SidebarToggle`,
+the `ChatHeaderActions` overflow trigger and the composer's primary send/stop
+buttons (`sun`, `moon`, `menu`, `sliders`, `send` or `stop`, plus the integer
+`seat`: 32 pt fine pointer, 44 pt coarse). The React host keeps the `<button>`
+with its classes, refs, `data-testid`, `aria-label`, `title`,
+`aria-expanded`, `aria-controls`, `onClick`, `useT()` and `useTheme()` (plus
+`ChatHeaderActions`' panel, focus, `Escape` and outside-click handling); it
+wraps the island in `aria-hidden="true"` and sets `--chrome-icon-seat` for the
+explicit seat. The island root is `.a11y_hidden()` with no tab stops. The glyph
+is drawn with Rune `Shape` at 20 pt mirroring `icons.tsx` (`strokeWidth` 1.5 pt
+from the 24×24 viewBox for the five stroked icons; Stop uses a filled
+`Shape::rounded_rect([6, 6, 12, 12], 2, ink)`, i.e. a 10 pt square with 1.667 pt
+corners) rather than a Unicode glyph, so it does not depend on a font in the
+wasm bundle and stays crisp at both seats. Because Rune islands render to a
+`<canvas>` cleared to the opaque root fill, the ground and ink are derived from
+the variant inside the island with no extra props: ghost chrome icons paint
+`bg_app` (`bg-hover` precomposited on hover) with `text_secondary` ink (AA in
+both themes), while `send`/`stop` paint `accent` (`accent-hover` on hover) with
+`primary_ink` = `text_inverse` (dark) or `text_primary` (light), matching the
+host's `--color-primary-content` `#0b0d11` at 6.04:1 on `accent` (7.49:1 on
+`accent-hover`). `ChromeIcon` clips those two seats with `overflow-hidden
+rounded-full` so the square canvas corners match `btn-circle`; the secondary
+ghost send button during a run keeps its `SendIcon` SVG because the single
+`icon` prop cannot express both grounds. `--chrome-icon` previews it natively.
 
 `openchat-system-message` paints the centered system notice in the transcript
 while the React host keeps `<div id="message-…">` (a `<p>` cannot contain
