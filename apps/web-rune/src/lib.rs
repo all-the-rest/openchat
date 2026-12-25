@@ -9,6 +9,7 @@
 
 pub mod accounts;
 pub mod attachment_chips;
+pub mod banner_notice;
 pub mod chat_hero;
 pub mod code_block;
 pub mod composer_edit_notice;
@@ -370,6 +371,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         history_heading::HistoryHeadingState::from_host,
         history_heading::apply_props,
         history_heading::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-banner-notice",
+        banner_notice::parse_props,
+        banner_notice::BannerNoticeState::from_host,
+        banner_notice::apply_props,
+        banner_notice::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }

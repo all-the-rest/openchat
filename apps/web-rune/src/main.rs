@@ -45,6 +45,8 @@ fn main() {
         openchat_rune::composer_edit_notice::run_composer_edit_notice();
     } else if std::env::args().any(|arg| arg == "--history-section-toggle") {
         openchat_rune::history_heading::run_history_heading();
+    } else if std::env::args().any(|arg| arg == "--banner-notice") {
+        openchat_rune::banner_notice::run_banner_notice();
     } else {
         openchat_rune::run_app();
     }

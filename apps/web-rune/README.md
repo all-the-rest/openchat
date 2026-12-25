@@ -198,6 +198,17 @@ accessible name; `text_secondary` is used instead of `text-muted` for AA
 contrast on `bg_app` and its composited hover tint in both themes. `--history-section-toggle`
 previews it natively.
 
+`openchat-banner-notice` paints the icon and the two localized lines shared by
+`OfflineBanner` and `HostStatusBanner` (`tone` `"danger"`/`"warning"`, explicit
+56 pt fine or 64 pt coarse `seat`). Both React hosts keep the `role="status"`
+region, safe-area padding, i18n strings, an accessible/visible React fallback
+under the opaque canvas, and (for the host outage) the Retry button; the island
+root is `.a11y_hidden()` with no tab stops. The tinted background is
+precomposited over `bg_app` so the canvas clear colour stays opaque, and the text
+ink is opaque and reaches AA in both themes (light `warning` is darkened with
+`text_primary` because the pinned `#d29922` token is only 2.26:1 on its own
+tint). `--banner-notice` previews it natively.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).
