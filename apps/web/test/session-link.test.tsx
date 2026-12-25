@@ -81,7 +81,9 @@ describe("SessionLink island host", () => {
 
     const overlay = link.querySelector('[aria-hidden="true"]')
     expect(overlay).not.toBeNull()
-    expect(overlay).toHaveClass("pointer-events-none", "absolute", "inset-0")
+    expect(overlay?.tagName).toBe("SPAN")
+    expect(overlay).toHaveClass("pointer-events-none", "absolute", "inset-0", "block", "group-hover:hidden")
+    expect(link).toHaveClass("group")
     expect(overlay?.querySelector('[data-rune-island="openchat-session-link"]')).not.toBeNull()
     expect(seen).toEqual([{ island: "openchat-session-link", props: { text: "Draft chat", seat: 17 } }])
     expect(Object.keys(seen[0]?.props ?? {}).sort()).toEqual(["seat", "text"])

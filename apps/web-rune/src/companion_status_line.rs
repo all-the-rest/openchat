@@ -3,10 +3,13 @@
 //! (`t(COMPANION_STATUS_KEY[status])`), the visible dot span (`aria-hidden`) and
 //! the localized status text as the accessible fallback under the opaque canvas,
 //! plus the absolute `aria-hidden="true"` / `pointer-events-none` overlay
-//! (`inset-0`). Strict props `{text, status, seat}`: `status` is exactly
-//! `"active"` / `"paused"` / `"waiting"`, and `seat` is the exact 17 pt host
-//! `text-xs` line-height seat (`--companion-status-seat`, mirrored by
-//! `COMPANION_STATUS_SEAT` in `apps/web/src/companion/companion-status.ts`).
+//! (`inset-0`, a `<span>` with `group-hover:hidden`). Strict props
+//! `{text, status, seat, selected}`: `status` is exactly `"active"` /
+//! `"paused"` / `"waiting"`, `seat` is the exact 17 pt host `text-xs`
+//! line-height seat (`--companion-status-seat`, mirrored by
+//! `COMPANION_STATUS_SEAT` in `apps/web/src/companion/companion-status.ts`),
+//! and `selected` mirrors the active NavLink row so the island precomposites
+//! the `bg-selected` row tint instead of cutting a `bg_app` strip across it.
 //!
 //! The island row paints the 8 pt decorative dot (`radius-full`), a 4 pt gap
 //! and single-line truncated text at `text-xs` (13 px / 17 px line height from
@@ -15,13 +18,13 @@
 //! the row background. Dot colors are the exact Rune `success` / `warning` /
 //! `accent` tokens (decorative; the text label carries the status meaning).
 //!
-//! Accepted caveats: the host's `motion-safe:animate-pulse` on the waiting dot
-//! has no Rune equivalent, so the waiting dot is static (the wave-4 running-dot
-//! pattern). The opaque root matches the sidebar / resting companion row
-//! `bg_app`; on active or hovered rows the host `bg-selected` / `bg-hover` tint
-//! is covered by this 17 pt strip because no `selected`/`hover` state crosses
-//! the strict prop contract. The pinned Rune light-theme `success`/`warning`
-//! values differ from CSS `--color-success`/`--color-warning` (#268).
+//! Accepted caveat: the host's `motion-safe:animate-pulse` on the waiting dot
+//! has no Rune equivalent, so the waiting dot is static (the wave-4
+//! running-dot pattern). Row hover is handled host-side: the overlay hides on
+//! `group-hover` and the fallback ink switches to AA-safe `text-secondary`,
+//! so the host `bg-hover` tint shows through. The pinned Rune light-theme
+//! `success`/`warning` values differ from CSS `--color-success`/`--color-warning`
+//! (#268).
 //!
 //! The island root is `.a11y_hidden()` with no tab stops: the host span owns
 //! the accessible status text and existing `companion-status` queries.
@@ -87,6 +90,9 @@ pub struct CompanionStatusLineProps {
     pub status: Status,
     /// Exact host span height in points (`17`).
     pub seat: i32,
+    /// Active companion row: the island fill is the composited `bg-selected`
+    /// tint instead of resting `bg_app`.
+    pub selected: bool,
 }
 
 fn required_non_empty(value: &Value, name: &str) -> Result<String, String> {
@@ -115,7 +121,8 @@ fn seat(value: &Value) -> Result<i32, String> {
     }
 }
 
-/// Strict contract: exactly `{text, status, seat}`, no ids, events or credentials.
+/// Strict contract: exactly `{text, status, seat, selected}`, no ids, events
+/// or credentials.
 pub fn parse_props(raw: &str) -> Result<CompanionStatusLineProps, String> {
     let value: Value =
         rune_json::parse_owned(raw).map_err(|err| format!("invalid props JSON: {err}"))?;
@@ -132,9 +139,13 @@ pub fn parse_props(raw: &str) -> Result<CompanionStatusLineProps, String> {
                 .ok_or_else(|| "companion status line needs a string `status`".to_owned())?,
         )?,
         seat: seat(&value)?,
+        selected: value
+            .get("selected")
+            .and_then(Value::as_bool)
+            .ok_or_else(|| "companion status line needs a boolean `selected`".to_owned())?,
     };
-    if fields.len() != 3 {
-        return Err("companion status line needs exactly text, status and seat".into());
+    if fields.len() != 4 {
+        return Err("companion status line needs exactly text, status, seat and selected".into());
     }
     Ok(props)
 }
@@ -169,10 +180,15 @@ pub(crate) fn apply_props(
     tx.request_urgent_frame();
 }
 
-/// Opaque sidebar / resting companion-row background (`bg_app` in both themes),
-/// so Rune's derived canvas `clear_color()` is opaque.
-pub fn fill(t: &Tokens) -> Color {
-    t.bg_app()
+/// Opaque companion-row background: resting `bg_app`, or the active row's
+/// `bg_selected` precomposited over `bg_app` when `selected`, so Rune's
+/// derived canvas `clear_color()` is opaque and matches the row tint.
+pub fn fill(t: &Tokens, selected: bool) -> Color {
+    if selected {
+        opaque_over(t.bg_selected(), t.bg_app())
+    } else {
+        t.bg_app()
+    }
 }
 
 /// Opaque AA-safe ink derived from the host's `text_muted`, mixed toward
@@ -183,8 +199,8 @@ pub fn fill(t: &Tokens) -> Color {
 pub fn text_ink(t: &Tokens) -> Color {
     let muted = t.text_muted();
     let backgrounds = [
-        fill(t),
-        opaque_over(t.bg_selected(), t.bg_app()),
+        fill(t, false),
+        fill(t, true),
         opaque_over(t.bg_hover(), t.bg_app()),
     ];
     if backgrounds.iter().all(|bg| t.contrast(muted, *bg) >= MIN_TEXT_CONTRAST) {
@@ -208,7 +224,7 @@ pub fn view(
         .min_w(0.0)
         .center_y()
         .gap(GAP)
-        .fill(fill(&t))
+        .fill(fill(&t, p.selected))
         // The host span is the sole accessible representation; hiding the
         // mirror avoids duplicate text and adds no tab stops.
         .a11y_hidden()
@@ -237,7 +253,7 @@ pub fn view(
 #[cfg(not(target_arch = "wasm32"))]
 fn demo_state() -> CompanionStatusLineState {
     CompanionStatusLineState::from_props(
-        parse_props(r#"{"text":"Waiting for you","status":"waiting","seat":17}"#)
+        parse_props(r#"{"text":"Waiting for you","status":"waiting","seat":17,"selected":false}"#)
             .expect("valid demo props"),
     )
 }

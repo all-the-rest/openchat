@@ -320,11 +320,11 @@ describe("not-found copy island (#165, #261)", () => {
     const enWorst = `The page ${bounded} does not exist or has moved.`
     const deWorst = `Die Seite ${bounded} existiert nicht oder wurde verschoben.`
     expect(notFoundCopySeat("Page not found", enShort)).toBe(89)
-    expect(notFoundCopySeat("Seite nicht gefunden", deShort)).toBe(109)
+    expect(notFoundCopySeat("Seite nicht gefunden", deShort)).toBe(142)
     expect(notFoundCopySeat("Page not found", enWorst)).toBe(129)
-    expect(notFoundCopySeat("Seite nicht gefunden", deWorst)).toBe(149)
-    // de title fits one line at 20 conservative columns (>= 69, <= 320).
-    expect(notFoundCopySeat("Seite nicht gefunden", "x")).toBe(69)
+    expect(notFoundCopySeat("Seite nicht gefunden", deWorst)).toBe(182)
+    // de title wraps to 2 lines at 15 conservative columns (66+16+20=102).
+    expect(notFoundCopySeat("Seite nicht gefunden", "x")).toBe(102)
     expect(notFoundCopySeat("Page not found", "x".repeat(4_000))).toBe(320)
   })
 
@@ -373,7 +373,7 @@ describe("not-found copy island (#165, #261)", () => {
     expect(screen.getByText(bodyText)).toBeInTheDocument()
     expect(seen).toEqual([{
       island: "openchat-not-found-copy",
-      props: { titleText: "Seite nicht gefunden", bodyText, seat: 109 },
+      props: { titleText: "Seite nicht gefunden", bodyText, seat: 142 },
     }])
   })
 })

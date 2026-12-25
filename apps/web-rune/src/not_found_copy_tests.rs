@@ -14,7 +14,7 @@ const BODY_EN: &str = "The page /no-such-page does not exist or has moved.";
 const BODY_DE: &str = "Die Seite /no-such-page existiert nicht oder wurde verschoben.";
 
 /// Mirrors `host_seat` constants in `NotFoundPage.tsx`.
-const TITLE_COLUMNS: usize = 20;
+const TITLE_COLUMNS: usize = 15;
 const BODY_COLUMNS: usize = 30;
 const TITLE_LINE: i32 = 33;
 const BODY_LINE: i32 = 20;
@@ -285,17 +285,18 @@ fn host_seat_formula_matches_worst_case_en_and_de_copy() {
     let en_worst = worst_body("en");
     let de_worst = worst_body("de");
     let short = (TITLE_EN, BODY_EN, 89);
-    let short_de = (TITLE_DE, BODY_DE, 109);
+    let short_de = (TITLE_DE, BODY_DE, 142);
     let worst_en = (TITLE_EN, en_worst.as_str(), 129);
-    let worst_de = (TITLE_DE, de_worst.as_str(), 149);
+    let worst_de = (TITLE_DE, de_worst.as_str(), 182);
     for (title, body, expected) in [short, short_de, worst_en, worst_de] {
         assert_eq!(host_seat(title, body), expected, "seat for {title:?} / {} chars", body.chars().count());
         assert!((MIN_SEAT..=MAX_SEAT).contains(&expected));
     }
-    // "Seite nicht gefunden" is 20 code points, so it stays on one 33 pt line
-    // at 20 conservative columns in the 288 pt column.
-    assert_eq!(TITLE_DE.chars().count(), TITLE_COLUMNS);
-    assert_eq!((TITLE_DE.chars().count() + TITLE_COLUMNS - 1) / TITLE_COLUMNS, 1);
+    // "Seite nicht gefunden" is 20 code points; at 15 conservative columns it
+    // wraps to 2 title lines (resolved system-ui measures it at 294.7 pt,
+    // wider than the 288 pt column at 320 px).
+    assert_eq!(TITLE_DE.chars().count(), 20);
+    assert_eq!((TITLE_DE.chars().count() + TITLE_COLUMNS - 1) / TITLE_COLUMNS, 2);
 }
 
 #[test]

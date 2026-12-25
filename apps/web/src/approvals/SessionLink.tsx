@@ -21,21 +21,23 @@ export function SessionLink({
   const t = useT()
   const title = request.sessionTitle || t("session.untitled")
   const seatStyle = { "--session-link-seat": `${sessionLinkSeat}px` } as CSSProperties
+  // The overlay is a span (phrasing content, valid inside the queue <p>);
+  // group-hover:hidden restores the host hover underline on hover.
   return (
     <Link
       to={`/c/${request.sessionID}`}
       aria-label={t("approvals.openChatFor", { title })}
       style={seatStyle}
-      className="relative block h-[var(--session-link-seat)] min-w-0 truncate font-medium text-secondary underline-offset-2 hover:underline"
+      className="group relative block h-[var(--session-link-seat)] min-w-0 truncate font-medium text-secondary underline-offset-2 hover:underline"
     >
       {title}
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+      <span aria-hidden="true" className="pointer-events-none absolute inset-0 block group-hover:hidden">
         <RuneSurface
           island="openchat-session-link"
           props={{ text: title, seat: sessionLinkSeat }}
           className="h-[var(--session-link-seat)] w-full"
         />
-      </div>
+      </span>
     </Link>
   )
 }

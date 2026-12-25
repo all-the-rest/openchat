@@ -11,7 +11,7 @@ const LONG_EN: &str = "Waiting for you";
 const LONG_DE: &str = "Wartet auf dich";
 
 fn props_json() -> String {
-    r#"{"text":"Waiting for you","status":"waiting","seat":17}"#.to_owned()
+    r#"{"text":"Waiting for you","status":"waiting","seat":17,"selected":false}"#.to_owned()
 }
 
 fn elem(rt: &Runtime<CompanionStatusLineState>, key: &str) -> rune::ElementInfo {
@@ -64,6 +64,10 @@ fn parse_props_requires_exact_text_status_and_seat() {
     assert_eq!(parsed.text, LONG_EN);
     assert_eq!(parsed.status, Status::Waiting);
     assert_eq!(parsed.seat, SEAT);
+    assert!(!parsed.selected);
+    assert!(parse_props(&base.replace("\"selected\":false", "\"selected\":true"))
+        .unwrap()
+        .selected);
     assert_eq!(SEAT, 17, "mirrors --text-xs--line-height: 1.0625rem = 17pt");
 
     let replace = |from: &str, to: &str| base.replace(from, to);
@@ -98,15 +102,18 @@ fn parse_props_requires_exact_text_status_and_seat() {
         (replace("\"seat\":17", "\"seat\":\"17\""), "`seat` must be the integer 17"),
         (replace("\"seat\":17", "\"seat\":null"), "`seat` must be the integer 17"),
         (replace("\"seat\":17", "\"seat\":true"), "`seat` must be the integer 17"),
-        (replace("\"seat\":17", "\"seat\":17,\"statusText\":\"Active\""), "exactly text, status and seat"),
+        (replace("\"seat\":17", "\"seat\":17,\"statusText\":\"Active\""), "exactly text, status, seat and selected"),
         (
             replace("\"seat\":17", "\"seat\":17,\"credential\":\"secret\""),
-            "exactly text, status and seat",
+            "exactly text, status, seat and selected",
         ),
         (
             replace("\"status\":\"waiting\",\"seat\":17", "\"status\":\"waiting\""),
             "`seat` must be the integer 17",
         ),
+        (replace(",\"selected\":false", ""), "boolean `selected`"),
+        (replace("\"selected\":false", "\"selected\":1"), "boolean `selected`"),
+        (replace("\"selected\":false", "\"selected\":\"false\""), "boolean `selected`"),
     ] {
         let err = parse_props(&json).expect_err(&format!("should reject: {json}"));
         assert!(
@@ -193,15 +200,17 @@ fn dot_colors_match_tokens_exactly_in_both_themes() {
 fn clear_color_is_opaque_and_text_reaches_aa_both_themes() {
     for dark in [false, true] {
         let t = Tokens::resolve(dark);
-        let fill = fill(&t);
+        let resting_fill = fill(&t, false);
+        assert_eq!(fill(&t, true), opaque_over(t.bg_selected(), t.bg_app()),
+            "selected fill precomposites bg_selected in dark={dark}");
         let ink = text_ink(&t);
-        assert_eq!(fill.a, 1.0, "bg_app is opaque in dark={dark}");
+        assert_eq!(resting_fill.a, 1.0, "bg_app is opaque in dark={dark}");
         assert_eq!(ink.a, 1.0, "AA ink is opaque in dark={dark}");
         // Host companion row background tokens: `bg_app` (resting sidebar) and
         // the composited `bg_selected` / `bg_hover` tints on active/hover rows.
         let selected = opaque_over(t.bg_selected(), t.bg_app());
         let hover = opaque_over(t.bg_hover(), t.bg_app());
-        for background in [fill, selected, hover] {
+        for background in [resting_fill, selected, hover] {
             assert!(
                 t.contrast(ink, background) >= MIN_TEXT_CONTRAST,
                 "AA ink on companion row background {background:?} in dark={dark}: {:.2}",
@@ -222,16 +231,32 @@ fn clear_color_is_opaque_and_text_reaches_aa_both_themes() {
             props.status = status;
             let rt = runtime(props, dark, WIDTH);
             let root = elem(&rt, "companion-status-line");
-            assert_eq!(root.fill, fill, "root fill in dark={dark}, status={status:?}");
+            assert_eq!(root.fill, resting_fill, "root fill in dark={dark}, status={status:?}");
             assert_eq!(
                 elem(&rt, "companion-status-text").text_color,
                 Some(ink),
                 "status ink in dark={dark}, status={status:?}"
             );
-            assert_opaque_clear(&rt, fill, &format!("status={status:?}, dark={dark}"));
+            assert_opaque_clear(&rt, resting_fill, &format!("status={status:?}, dark={dark}"));
             assert!(
                 t.contrast(ink, background_from_clear(&rt)) >= MIN_TEXT_CONTRAST,
                 "text on the real clear colour in dark={dark}, status={status:?}"
+            );
+        }
+
+        // The selected row tone crosses as a strict prop: the canvas fill and
+        // clear colour follow it instead of cutting a `bg_app` strip.
+        for selected in [false, true] {
+            let mut props = parse_props(&props_json()).unwrap();
+            props.selected = selected;
+            let rt = runtime(props, dark, WIDTH);
+            let expected = fill(&t, selected);
+            assert_eq!(elem(&rt, "companion-status-line").fill, expected,
+                "root fill for selected={selected} in dark={dark}");
+            assert_opaque_clear(&rt, expected, &format!("selected={selected}, dark={dark}"));
+            assert!(
+                t.contrast(ink, background_from_clear(&rt)) >= MIN_TEXT_CONTRAST,
+                "AA ink on selected={selected} clear colour in dark={dark}"
             );
         }
     }

@@ -15,9 +15,21 @@ import {
  * The host keeps `data-testid`, `data-status`, i18n, the visible dot span and
  * the localized text as the accessible fallback under the opaque canvas;
  * `openchat-companion-status-line` paints only the dot + text visual in the
- * 17 pt `text-xs` line-height seat (`--companion-status-seat`).
+ * 17 pt `text-xs` line-height seat (`--companion-status-seat`). `selected`
+ * (the active NavLink row) crosses as a strict boolean prop so the island
+ * precomposites the `bg-selected` row tint instead of cutting a `bg_app`
+ * strip across it; on row hover the `group-hover:hidden` overlay (and
+ * `group-hover:text-secondary` fallback ink, AA on the hover tint) restores
+ * the host hover presentation.
  */
-export function CompanionStatusLine({ status }: { status?: CompanionStatus }) {
+export function CompanionStatusLine({
+  status,
+  selected = false,
+}: {
+  status?: CompanionStatus
+  /** Active companion row (`bg-selected`); mirrors the NavLink state. */
+  selected?: boolean
+}) {
   const t = useT()
   if (!status) return null
   const key = COMPANION_STATUS_KEY[status]
@@ -28,7 +40,7 @@ export function CompanionStatusLine({ status }: { status?: CompanionStatus }) {
     <span
       data-testid="companion-status"
       data-status={status}
-      className="relative flex h-[var(--companion-status-seat)] min-w-0 items-center gap-1 text-xs text-muted"
+      className="relative flex h-[var(--companion-status-seat)] min-w-0 items-center gap-1 text-xs text-muted group-hover:text-secondary"
       style={seatStyle}
     >
       <span
@@ -36,13 +48,13 @@ export function CompanionStatusLine({ status }: { status?: CompanionStatus }) {
         className={`size-2 shrink-0 rounded-full ${COMPANION_STATUS_DOT[status]}`}
       />
       <span className="truncate">{text}</span>
-      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+      <span aria-hidden="true" className="pointer-events-none absolute inset-0 block group-hover:hidden">
         <RuneSurface
           island="openchat-companion-status-line"
-          props={{ text, status, seat: COMPANION_STATUS_SEAT }}
+          props={{ text, status, seat: COMPANION_STATUS_SEAT, selected }}
           className="h-[var(--companion-status-seat)] w-full"
         />
-      </div>
+      </span>
     </span>
   )
 }

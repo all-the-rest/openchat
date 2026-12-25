@@ -20,7 +20,10 @@ export function boundedNotFoundPath(pathname: string): string {
   return `${points.slice(0, NOT_FOUND_PATH_LIMIT).join("")}…`
 }
 
-const TITLE_COLUMNS = 20 // ~12.5 pt per glyph at 25 pt semibold in the 288 pt narrow column
+// ≤15 columns ≈ ≥14.8 pt per glyph at 25 pt semibold: the resolved
+// `system-ui` (DejaVu Sans Bold on Linux) measures the de title at
+// 294.7 pt > 288 pt column, i.e. 2 lines — 20 columns would under-size it.
+const TITLE_COLUMNS = 15
 const BODY_COLUMNS = 30 // ~7 pt per glyph at 14 pt in the same 288 pt column
 const TITLE_LINE = 33 // --text-2xl--line-height: 2.0625rem
 const BODY_LINE = 20 // --text-sm--line-height: 1.25rem
@@ -29,9 +32,9 @@ const COPY_GAP = 16 // gap-4
 /**
  * Exact island canvas height in points for the title + description copy,
  * mirrored by `MIN_SEAT`/`MAX_SEAT` in `apps/web-rune/src/not_found_copy.rs`
- * (69..=320). 33 pt per `text-2xl` title line (de "Seite nicht gefunden" is
- * 20 code points, so it fits one line within the 20 conservative columns at
- * 320 px), plus `gap-4` (16 pt) plus 20 pt per `text-sm` body line over 30
+ * (69..=320). 33 pt per `text-2xl` title line at 15 conservative columns
+ * (de "Seite nicht gefunden" wraps to 2 lines at 320 px under the resolved
+ * system-ui metrics), plus `gap-4` (16 pt) plus 20 pt per `text-sm` body line over 30
  * conservative columns in the ~288 pt narrow text column; the body is the
  * localized template plus the bounded 80-code-point path + ellipsis (~130
  * chars worst case en/de). No scroll viewport: the seat covers every wrapped

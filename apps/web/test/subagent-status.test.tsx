@@ -370,7 +370,7 @@ describe("SubagentStatus trigger island", () => {
     expect(subagentStatusTriggerSeat(true)).toBe(44)
     render(wrap(<SubagentStatus state={makeState({ jobs: [] })} sessions={[parent, child]} />))
     const trigger = screen.getByTestId("subagent-status-trigger")
-    expect(trigger).toHaveClass("btn btn-ghost btn-xs relative", "pointer-coarse:min-h-11")
+    expect(trigger).toHaveClass("btn btn-ghost btn-xs relative group", "pointer-coarse:min-h-11")
     expect(trigger).toHaveTextContent("Status")
     expect(trigger).toHaveAttribute("aria-haspopup", "dialog")
     expect(trigger).toHaveAttribute("aria-expanded", "false")
@@ -378,7 +378,7 @@ describe("SubagentStatus trigger island", () => {
     const surface = within(trigger).getByTestId("rune-surface")
     expect(surface.parentElement?.tagName).toBe("SPAN")
     expect(surface.parentElement).toHaveAttribute("aria-hidden", "true")
-    expect(surface.parentElement?.className).toContain("pointer-events-none absolute inset-0")
+    expect(surface.parentElement?.className).toContain("pointer-events-none absolute inset-0 block group-hover:hidden")
     expect(surface).toHaveAttribute("data-rune-island", "openchat-subagent-status-trigger")
     expect(surface.className).toBe("h-full w-full")
     expect(seen.at(-1)).toEqual({

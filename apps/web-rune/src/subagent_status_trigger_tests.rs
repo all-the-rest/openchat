@@ -214,9 +214,7 @@ fn clear_color_is_opaque_and_label_reaches_aa_in_both_themes_and_seats() {
     for dark in [false, true] {
         let t = Tokens::resolve(dark);
         let fill = t.bg_app();
-        let hover = opaque_over(t.bg_hover(), fill);
         assert_eq!(fill.a, 1.0);
-        assert_eq!(hover.a, 1.0, "composited hover fill is opaque in dark={dark}");
 
         for seat in [24, 44] {
             let mut props = parse_props(&props_json()).unwrap();
@@ -254,22 +252,7 @@ fn clear_color_is_opaque_and_label_reaches_aa_in_both_themes_and_seats() {
                 "label ink on clear colour in dark={dark}, seat={seat}: {:.2}",
                 t.contrast(ink, background)
             );
-            assert!(
-                t.contrast(ink, hover) >= MIN_TEXT_CONTRAST,
-                "label ink on composited hover tint in dark={dark}, seat={seat}: {:.2}",
-                t.contrast(ink, hover)
-            );
         }
-
-        let mut rt = runtime(parse_props(&props_json()).unwrap(), dark);
-        rt.pointer_move(WIDTH / 2.0, 12.0);
-        for _ in 0..45 {
-            rt.frame(DT);
-        }
-        let root = elem(&rt, "subagent-status-trigger");
-        assert!(root.hover > 0.9, "hover activates in dark={dark}");
-        assert_eq!(root.effective_fill, Some(hover), "composited hover fill in dark={dark}");
-        assert_opaque_clear(&rt, fill, &format!("hover, dark={dark}"));
     }
 }
 

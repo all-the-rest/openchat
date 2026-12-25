@@ -12,12 +12,10 @@
 //! boundary. The opaque `bg_surface` canvas matches the queue card's
 //! `bg-surface`, and `text_secondary` reaches AA in both themes.
 //!
-//! Caveat: the host's `hover:underline` is covered by the opaque canvas. Rune
-//! supports paint-only `Span::underline` / `TextDecoration`, but has no
-//! hover-conditional text decoration API in `view`, and the host overlay is
-//! `pointer-events-none`, so Rune cannot receive hover to trigger `hover_fill`
-//! or a hover decoration. The class stays on the host for the non-wasm fallback;
-//! the hover underline is lost visually while the canvas is mounted.
+//! The host overlay is a `<span>` (phrasing content, valid inside the queue
+//! `<p>`) with `group-hover:hidden`: the island never receives pointer hover
+//! (`pointer-events-none`), so on hover the canvas hides and the host's own
+//! `hover:underline` text shows — exact parity without Rune hover state.
 
 use rune::rune_json::{self, Value};
 use rune::tok::TextStyle;

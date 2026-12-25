@@ -67,10 +67,10 @@ export function SubagentStatus({ state, sessions }: SubagentStatusProps) {
         aria-expanded={open}
         aria-controls={panelID}
         onClick={() => setOpen((value) => !value)}
-        className="btn btn-ghost btn-xs relative px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
+        className="btn btn-ghost btn-xs group relative px-2 pointer-coarse:min-h-11 pointer-coarse:min-w-11"
       >
         {labelText}
-        <span aria-hidden="true" className="pointer-events-none absolute inset-0">
+        <span aria-hidden="true" className="pointer-events-none absolute inset-0 block group-hover:hidden">
           <RuneSurface
             island="openchat-subagent-status-trigger"
             props={{ labelText, seat }}

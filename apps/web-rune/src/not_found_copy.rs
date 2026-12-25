@@ -129,7 +129,8 @@ pub fn fill(t: &Tokens) -> Color {
 }
 
 /// Opaque AA-safe ink for the muted explanation. React's `text-muted` is
-/// 3.15:1 (light) / 4.48:1 (dark) on `bg_app`, just below AA for 14 px, so it
+/// 3.15:1 (light) / 4.85:1 (dark) on `bg_app`; the light value is below AA
+/// for 14 px, so it
 /// is darkened toward `text_primary` with `opaque_over` (standing-rule pattern).
 pub fn body_ink(t: &Tokens) -> Color {
     let muted = t.text_muted();

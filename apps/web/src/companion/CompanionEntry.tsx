@@ -86,20 +86,24 @@ export function CompanionEntry({
                   data-companion-id={companion.id}
                   onClick={() => onNavigate?.()}
                   className={({ isActive }) =>
-                    `flex min-w-0 flex-1 items-center gap-2 rounded-row px-2 py-1.5 text-sm pointer-coarse:min-h-11 ${
+                    `group flex min-w-0 flex-1 items-center gap-2 rounded-row px-2 py-1.5 text-sm pointer-coarse:min-h-11 ${
                       isActive ? "bg-selected text-base-content" : "text-secondary hover:bg-hover"
                     }`
                   }
                 >
-                  <CompanionPetSprite
-                    petID={companion.petID}
-                    state={companionPetState({ paused, waitingForInput })}
-                    size={26}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate">{companion.displayName}</span>
-                    <CompanionStatusLine status={status} />
-                  </span>
+                  {({ isActive }) => (
+                    <>
+                      <CompanionPetSprite
+                        petID={companion.petID}
+                        state={companionPetState({ paused, waitingForInput })}
+                        size={26}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">{companion.displayName}</span>
+                        <CompanionStatusLine status={status} selected={isActive} />
+                      </span>
+                    </>
+                  )}
                 </NavLink>
                 <button
                   type="button"

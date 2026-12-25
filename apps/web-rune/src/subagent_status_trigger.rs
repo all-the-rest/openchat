@@ -18,7 +18,7 @@ use rune::rune_json::{self, Value};
 use rune::tok::TextStyle;
 use rune::{Cx, El, row, text};
 
-use crate::theme::{Tokens, opaque_over};
+use crate::theme::Tokens;
 
 /// daisyUI 5 `.btn-xs`: `--fontsize: 0.6875rem` (11 pt), `font-weight: 600`,
 /// inheriting Tailwind's `line-height: 1.5` (16.5 pt) from `html`.
@@ -115,8 +115,7 @@ pub(crate) fn apply_props(
 
 /// Ghost-button ink mirroring daisyUI's `.btn-ghost` `--btn-fg`:
 /// `var(--color-base-content)` → Rune `text_primary`. It reaches AA on `bg_app`
-/// and on the composited hover tint in both themes (asserted in the tests), so
-/// no darkening is needed.
+/// in both themes (asserted in the tests), so no darkening is needed.
 pub fn text_ink(t: &Tokens) -> rune::Color {
     t.text_primary()
 }
@@ -127,12 +126,12 @@ pub fn view(
 ) -> El {
     let t = Tokens::resolve(cx.system_dark());
     let p = &state.props;
-    // Rune derives the canvas clear colour from the root fill and clears
-    // unpainted seats to opaque black, so translucent light `bg-hover` is
-    // precomposited over the opaque `bg_app` base (the ghost button sits over
-    // the page background). Mirror the subtle hover feedback on the seat.
+    // Opaque `bg_app` (the ghost button sits over the page background) so
+    // Rune's derived canvas clear is opaque. No island hover fill: the host
+    // overlay is `pointer-events-none`, so the island never receives hover —
+    // the host hides the overlay on `group-hover` instead, restoring the
+    // button's own ghost hover background.
     let fill = t.bg_app();
-    let hover_fill = opaque_over(t.bg_hover(), fill);
 
     row()
         .key("subagent-status-trigger")
@@ -142,7 +141,6 @@ pub fn view(
         .h_full()
         .center()
         .fill(fill)
-        .hover_fill(hover_fill)
         // daisyUI `.btn` corners (`--radius-field` 0.5rem = radius-sm).
         .radius(t.radius_sm())
         // The host button's text is the sole accessible representation; hiding

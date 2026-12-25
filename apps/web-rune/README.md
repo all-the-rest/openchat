@@ -429,17 +429,16 @@ or user title, exact integer `seat` 17..=17). The React host keeps `<Link to="/c
 underline-offset-2 hover:underline`, routing, i18n and the visible title text as
 the fallback and sole accessible name; it adds `relative` and
 `h-[var(--session-link-seat)]`, wraps `RuneSurface` in an `aria-hidden="true"
-pointer-events-none absolute inset-0` div, and exports `sessionLinkSeat = 17`
+pointer-events-none absolute inset-0` span, and exports `sessionLinkSeat = 17`
 from `--text-xs--line-height` (`1.0625rem` = 17 pt, inherited from the enclosing
 `text-xs` `<p>` in `ApprovalsPage.tsx`; 13 pt / 500 weight). The `.a11y_hidden()`
 root has no tab stops, paints opaque `bg_surface` matching the queue card, and
 renders `.truncate()` `text_secondary` ink (AA in both themes: 6.58:1 light,
 7.96:1 dark) so long en/de titles ellipsize on one line without horizontal
-overflow at 120 pt width. Caveat: the host's `hover:underline` class remains
-for the non-wasm fallback but is covered by the opaque canvas while the island
-is mounted; Rune has paint-only `Span::underline` / `TextDecoration` but no
-hover-conditional text-decoration API in `view`, and the host overlay is
-`pointer-events-none`, so hover cannot reach the island to paint an underline.
+overflow at 120 pt width. The overlay is a `<span>` (phrasing content inside
+the queue `<p>`) with `group-hover:hidden` (the link carries `group`): the
+`pointer-events-none` island never receives hover, so on hover the canvas
+hides and the host's `hover:underline` text shows with exact parity.
 `--session-link` previews it natively.
 
 `openchat-subagent-status-trigger` paints the visual label of the top-bar
@@ -455,11 +454,13 @@ the visible label text as the sole accessible name and fallback under the opaque
 canvas; it adds `relative` and wraps `RuneSurface` in an `aria-hidden="true"`
 `pointer-events-none absolute inset-0` `<span>` (phrasing content inside a
 button) so the canvas is `w-full h-full` of the shrink-to-content button box and
-adds no tab stops. The `.a11y_hidden()` root paints opaque `bg_app` (with
-`bg_hover` precomposited over it for hover feedback), `radius_sm` (daisyUI
-`--radius-field` 0.5rem corners) and centers the 11/16.5 pt 600-weight
-`btn-xs` label in `text_primary` (daisyUI's `.btn-ghost` `--color-base-content`
-ink: AA in both themes on the base and composited hover tint). Its mirror test
+adds no tab stops. The overlay span carries `block group-hover:hidden` (the
+button carries `group`): the island never receives pointer hover through the
+`pointer-events-none` overlay, so on hover the canvas hides and the host
+button's own ghost hover background shows. The `.a11y_hidden()` root paints
+opaque `bg_app`, `radius_sm` (daisyUI `--radius-field` 0.5rem corners) and
+centers the 11/16.5 pt 600-weight `btn-xs` label in `text_primary` (daisyUI's
+`.btn-ghost` `--color-base-content` ink: AA in both themes). Its mirror test
 ids are distinct from the host's `subagent-status-trigger`
 (`subagent-status-trigger-island`, `subagent-status-trigger-label`).
 `--subagent-status-trigger` previews it natively.
@@ -565,24 +566,29 @@ opaque `bg_elevated` in both themes. `--usage-panel` previews it natively.
 `openchat-companion-status-line` paints the 8 pt decorative dot and single-line
 truncated localized status text of `CompanionStatusLine`
 (`apps/web/src/companion/CompanionStatusLine.tsx`) from strict `{text, status,
-seat}` props: `text` is host-localized via `t(COMPANION_STATUS_KEY[status])`,
-`status` is exactly `"active"` / `"paused"` / `"waiting"` and `seat` is the
-exact 17 pt `text-xs` line-height (`styles.css --text-xs--line-height:
-1.0625rem`, mirrored by `COMPANION_STATUS_SEAT` in `companion-status.ts` and
-`SEAT`/`MIN_SEAT`/`MAX_SEAT` in `companion_status_line.rs`). The React host keeps
+seat, selected}` props: `text` is host-localized via
+`t(COMPANION_STATUS_KEY[status])`, `status` is exactly `"active"` /
+`"paused"` / `"waiting"`, `seat` is the exact 17 pt `text-xs` line-height
+(`styles.css --text-xs--line-height: 1.0625rem`, mirrored by
+`COMPANION_STATUS_SEAT` in `companion-status.ts` and
+`SEAT`/`MIN_SEAT`/`MAX_SEAT` in `companion_status_line.rs`), and `selected`
+mirrors the active NavLink row. The React host keeps
 `data-testid="companion-status"`, `data-status`, `relative`, the visible
 `aria-hidden` dot span and the localized text as the accessible fallback under
 the opaque canvas, and wraps `RuneSurface` in an `aria-hidden="true"`
-`pointer-events-none absolute inset-0` layer with `--companion-status-seat`;
-the island root is `.a11y_hidden()` with no tab stops. The dot uses the exact
-Rune `success` / `warning` / `accent` tokens (the latter matching CSS
-`--color-primary` `#4f8cff`); the status text starts from `text_muted` and
-mixes toward `text_primary` via `opaque_over` where muted falls below 4.5:1 on
-the companion row backgrounds (`bg_app`, composited `bg_selected`/`bg_hover`)
-in both themes. The opaque root is `bg_app` (the sidebar / resting row), so
-`clear_color()` is opaque; on active or hovered rows its 17 pt strip covers the
-host's `bg-selected` / `bg-hover` tint because no selected/hover flag crosses
-the strict prop contract. Accepted caveat: the host's
+`pointer-events-none absolute inset-0` `<span>` overlay (phrasing content
+inside the host span) with `--companion-status-seat`; the island root is
+`.a11y_hidden()` with no tab stops. The dot uses the exact Rune `success` /
+`warning` / `accent` tokens (the latter matching CSS `--color-primary`
+`#4f8cff`); the status text starts from `text_muted` and mixes toward
+`text_primary` via `opaque_over` where muted falls below 4.5:1 on the
+companion row backgrounds (`bg_app`, composited `bg_selected`/`bg_hover`)
+in both themes. The opaque root is `bg_app` (resting row), or the composited
+`bg_selected` tint over `bg_app` when `selected` is true, so `clear_color()`
+is opaque and matches the row; on row hover the overlay carries
+`group-hover:hidden` (the NavLink carries `group`) and the fallback ink
+switches to AA-safe `group-hover:text-secondary`, restoring the host
+`bg-hover` presentation. Accepted caveat: the host's
 `motion-safe:animate-pulse` on the waiting dot has no Rune equivalent, so the
 waiting dot is static (the wave-4 running-dot pattern). The pinned Rune
 light-theme `success`/`warning` values differ from CSS
@@ -593,7 +599,8 @@ it natively.
 `NotFoundPage` from strict `{titleText, bodyText, seat}` props (both strings
 host-resolved including the 80-code-point `boundedNotFoundPath`, `seat` an
 integer 69..=320 from `notFoundCopySeat(titleText, bodyText)`: 33 pt per
-`text-2xl` title line over 20 conservative columns, 16 pt `gap-4`, 20 pt per
+`text-2xl` title line over 15 conservative columns (the de title wraps to
+2 lines at 320 px under resolved system-ui metrics), 16 pt `gap-4`, 20 pt per
 `text-sm` body line over 30 conservative columns for the 288 pt 320 px text
 column). The React host keeps the sole `<h1 ref tabIndex={-1}>` with
 `useHeadingFocus`, the `document.title` effect, i18n, the visible `<p>` fallback
