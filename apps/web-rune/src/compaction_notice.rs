@@ -2,8 +2,9 @@
 //! host keeps `<details>` / `<summary>` disclosure, `data-testid="compaction-…"`,
 //! `compaction-summary`, `role="alert"` `compaction-reason`, the Retry button,
 //! all i18n, `onRetry` and an `sr-only` copy of the localized summary line. The
-//! island paints the visible dot and line in an explicit host seat (24 pt fine,
-//! 44 pt coarse via `--compaction-notice-seat`).
+//! island paints the visible dot and line in an explicit host seat computed
+//! from the wrapped line count (24 pt fine / 44 pt coarse floors via
+//! `--compaction-notice-seat`, 96 pt cap).
 //!
 //! Rune derives the canvas clear colour from the root fill and clears unpainted
 //! seats to opaque black, so translucent light tokens never reach the canvas:
@@ -21,7 +22,8 @@ use crate::theme::{Tokens, opaque_over};
 /// React's `text-xs` / `text-xs-line` (12 px / 16 px).
 pub const SUMMARY_FONT: TextStyle = TextStyle::new(12.0, 400.0).lh(16.0);
 
-/// Host seat bounds; mirrored by `CompactionSections.tsx` (24 fine / 44 coarse).
+/// Host seat bounds; mirrored by `compactionNoticeSeat` in
+/// `CompactionSections.tsx` (24 pt fine / 44 pt coarse floors).
 pub const MIN_SEAT: i32 = 24;
 pub const MAX_SEAT: i32 = 96;
 

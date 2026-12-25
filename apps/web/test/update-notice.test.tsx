@@ -33,7 +33,7 @@ afterEach(() => {
 
 describe("updateNoticeSeat", () => {
   it("sizes the seat from the wrapped line counts of the localized strings", () => {
-    // en: title 28 chars = 1 line, hint 51 chars = 2 lines at 48 columns.
+    // en: title 26 chars = 1 line, hint 56 chars = 2 lines at 48 columns.
     expect(
       updateNoticeSeat(
         "A new version is available",

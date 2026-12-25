@@ -169,7 +169,7 @@ fn a11y_mirror_prunes_the_island_and_adds_no_tab_stops() {
             assert_eq!(summary.text.as_deref(), Some(SUMMARY));
             assert_eq!(root.label, None);
             assert!(summary.wrap, "summary breaks anywhere when needed");
-            assert!(summary.truncate, "summary is line-clamped to one line");
+            assert!(summary.truncate, "summary is line-clamped to two lines");
             assert!(!summary.text_cut, "short summary is not cut");
             assert_eq!(elem(&rt, "compaction-notice-dot").test_id.as_deref(), Some("compaction-notice-dot"));
 
