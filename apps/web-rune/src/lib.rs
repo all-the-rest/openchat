@@ -11,6 +11,7 @@ pub mod accounts;
 pub mod attachment_chips;
 pub mod chat_hero;
 pub mod code_block;
+pub mod composer_edit_notice;
 pub mod context_meter;
 pub mod error_card;
 pub mod agents;
@@ -352,6 +353,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         session_row_label::SessionRowState::from_host,
         session_row_label::apply_props,
         session_row_label::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-composer-edit-notice",
+        composer_edit_notice::parse_props,
+        composer_edit_notice::ComposerEditNoticeState::from_host,
+        composer_edit_notice::apply_props,
+        composer_edit_notice::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }

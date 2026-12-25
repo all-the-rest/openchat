@@ -41,6 +41,8 @@ fn main() {
         openchat_rune::code_block::run_code_block();
     } else if std::env::args().any(|arg| arg == "--session-row-label") {
         openchat_rune::session_row_label::run_session_row_label();
+    } else if std::env::args().any(|arg| arg == "--composer-edit-notice") {
+        openchat_rune::composer_edit_notice::run_composer_edit_notice();
     } else {
         openchat_rune::run_app();
     }

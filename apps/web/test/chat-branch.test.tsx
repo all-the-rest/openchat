@@ -20,7 +20,8 @@ const rune = vi.hoisted(() => ({
 }))
 
 // jsdom has no wasm: stand in for the island host and record what it is given.
-// The Rune side reads these props in `apps/web-rune/src/message_actions.rs`;
+// The Rune side reads these props in `apps/web-rune/src/message_actions.rs` and
+// `apps/web-rune/src/composer_edit_notice.rs`;
 // its rendering is covered by the Rust tests, the browser mirror by the e2e specs.
 vi.mock("../src/rune/RuneSurface", () => ({
   RuneSurface: ({
@@ -35,6 +36,20 @@ vi.mock("../src/rune/RuneSurface", () => ({
     className?: string
   }) => {
     rune.seen.push({ island, props, onChange, className })
+    if (island === "openchat-composer-edit-notice") {
+      return (
+        <div data-testid="rune-surface" data-rune-island={island}>
+          <span>{String(props.label)}</span>
+          <button
+            type="button"
+            data-testid="composer-edit-cancel"
+            onClick={() => onChange?.({ action: "cancel" })}
+          >
+            {String(props.cancelLabel)}
+          </button>
+        </div>
+      )
+    }
     return <div data-testid="rune-surface" data-rune-island={island} />
   },
 }))
