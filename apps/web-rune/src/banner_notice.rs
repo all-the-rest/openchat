@@ -94,7 +94,11 @@ pub fn parse_props(raw: &str) -> Result<BannerNoticeProps, String> {
     if !matches!(value, Value::Object(_)) {
         return Err("banner notice props must be an object".into());
     }
-    Ok(BannerNoticeProps {
+    let fields = match &value {
+        Value::Object(fields) => fields,
+        _ => return Err("banner notice props must be an object".into()),
+    };
+    let props = BannerNoticeProps {
         title_text: required_non_empty(&value, "titleText")?,
         hint_text: required_non_empty(&value, "hintText")?,
         tone: Tone::parse(
@@ -104,7 +108,11 @@ pub fn parse_props(raw: &str) -> Result<BannerNoticeProps, String> {
                 .ok_or_else(|| "banner notice needs a string `tone`".to_owned())?,
         )?,
         seat: seat(&value)?,
-    })
+    };
+    if fields.len() != 4 {
+        return Err("banner notice needs exactly titleText, hintText, tone and seat".into());
+    }
+    Ok(props)
 }
 
 pub struct BannerNoticeState {

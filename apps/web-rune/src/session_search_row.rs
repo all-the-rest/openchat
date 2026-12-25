@@ -94,13 +94,24 @@ pub fn parse_props(raw: &str) -> Result<SessionSearchRowProps, String> {
     if !matches!(value, Value::Object(_)) {
         return Err("session search row props must be an object".into());
     }
-    Ok(SessionSearchRowProps {
+    let fields = match &value {
+        Value::Object(fields) => fields,
+        _ => return Err("session search row props must be an object".into()),
+    };
+    let props = SessionSearchRowProps {
         title: required_non_empty(&value, "title")?,
         time_text: required_non_empty(&value, "timeText")?,
         archived_badge_text: optional_non_empty(&value, "archivedBadgeText")?,
         selected: bool_prop(&value, "selected")?,
         seat: seat(&value)?,
-    })
+    };
+    if fields.len() != 5 {
+        return Err(
+            "session search row needs exactly title, timeText, archivedBadgeText, selected and seat"
+                .into(),
+        );
+    }
+    Ok(props)
 }
 
 pub struct SessionSearchRowState {

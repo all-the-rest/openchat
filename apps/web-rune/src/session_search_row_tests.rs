@@ -80,6 +80,8 @@ fn parse_props_rejects_missing_blank_and_wrong_types() {
         (replace("\"seat\": 35", "\"seat\": null"), "20..=80"),
         (replace("\"seat\": 35", "\"seat\": true"), "20..=80"),
         (replace("\"selected\": false,\n        \"seat\": 35", "\"selected\": false"), "20..=80"),
+        (base.trim_end_matches('}').to_owned() + ", \"sessionId\": \"ses_1\"}", "exactly"),
+        (base.trim_end_matches('}').to_owned() + ", \"token\": \"secret\"}", "exactly"),
     ] {
         let err = parse_props(&json).expect_err(&format!("should reject: {json}"));
         assert!(err.contains(expected), "error `{err}` should mention `{expected}`");

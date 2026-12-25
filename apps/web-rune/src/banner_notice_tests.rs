@@ -80,6 +80,8 @@ fn parse_props_accepts_plain_contract_and_rejects_bad_values() {
         (replace("\"seat\": 56", "\"seat\": null"), "40..=96"),
         (replace("\"seat\": 56", "\"seat\": true"), "40..=96"),
         (replace("\"tone\": \"danger\",\n        \"seat\": 56", "\"tone\": \"danger\""), "40..=96"),
+        (props_json().trim_end_matches('}').to_owned() + ", \"sessionId\": \"ses_1\"}", "exactly"),
+        (props_json().trim_end_matches('}').to_owned() + ", \"token\": \"secret\"}", "exactly"),
     ] {
         let err = parse_props(&json).expect_err(&format!("should reject: {json}"));
         assert!(

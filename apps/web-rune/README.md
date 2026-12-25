@@ -143,10 +143,11 @@ badge and trailing relative time; the React host keeps `NavLink` with
 `data-testid="session-search-row"`, `data-session-id`, `aria-current`, the exact
 `aria-label` from `[title, archivedBadgeText, timeText]`, `onClick`, focus ring,
 `focus-visible:bg-hover`, the `--search-row-seat` (35/44 pt) and the
-`data-testid="session-unarchive"` button with its BFF call. The island root is
-`.a11y_hidden()` with no tab stops so the host `aria-label` is the sole AT name,
-while its mirror keeps `session-row-title`, `session-row-time` and
-`session-archived-badge` as test hooks; it paints `bg_app` (unselected) or
+`data-testid="session-unarchive"` button with its BFF call. The host wraps the
+island in `aria-hidden="true"` and owns the sole `aria-label`, while the island
+has no tab stops and its a11y mirror keeps `session-row-title`,
+`session-row-time` and `session-archived-badge` as test hooks; it paints `bg_app`
+(unselected) or
 `opaque_over(bg_selected, bg_app)` (selected) plus `hover_fill` only when
 unselected, using `text_secondary` for time and badge for AA contrast on every
 background in both themes. `--session-search-row` previews it natively. Their
