@@ -8,18 +8,39 @@ import { RuneSurface } from "../rune/RuneSurface"
 
 const STREAM_HINT_ID = "update-streaming-hint"
 
+const TITLE_COLUMNS = 34 // ~10 pt per glyph at 14 pt title in the narrowest text column
+const HINT_COLUMNS = 48 // ~7 pt per glyph at 12 pt hint in the narrowest text column
+
 /**
- * Exact island canvas height in points for the visual text block, mirrored by
- * `update_notice.rs`:
- * - 48 pt fine pointer, two lines (20 pt title + 16 pt hint + 2 pt gap +
- *   4 pt canvas py + 2 pt border + 4 pt slack);
- * - 56 pt coarse pointer, two lines (48 pt + 8 pt slack to align the 44 pt buttons);
- * - 76 pt while streaming, three lines (20 + 16 + 16 pt lines + 4 pt gaps +
- *   4 pt canvas py + 2 pt border + 14 pt slack for wrapped German copy).
+ * Explicit island canvas height in points for the visual text block, computed
+ * from the wrapped line counts of the real localized strings (mirrored by
+ * `update_notice.rs`, cap 160 pt) so en/de copy fits at narrow widths:
+ * 20 pt per title line + 16 pt per hint/streaming line + 2 pt gaps + 4 pt
+ * canvas py + 2 pt border + 4 pt slack, floored at 48 pt fine pointer /
+ * 56 pt coarse pointer (aligns the 44 pt buttons) / 76 pt while streaming.
+ * The text block owns its row below `sm` (`basis-full`), so the columns above
+ * assume the full-width row rather than the ~110 pt squeezed beside buttons.
+ * The island has no focusable nodes, so no 3 pt Rune focus-ring slack is needed.
  */
-export function updateNoticeSeat(coarse: boolean, streaming: boolean): number {
-  if (streaming) return 76
-  return coarse ? 56 : 48
+export function updateNoticeSeat(
+  titleText: string,
+  hintText: string,
+  streamingHintText: string | null,
+  coarse: boolean,
+): number {
+  const titleLines = Math.max(1, Math.ceil([...titleText].length / TITLE_COLUMNS))
+  const hintLines = Math.max(1, Math.ceil([...hintText].length / HINT_COLUMNS))
+  let computed = 20 * titleLines + 16 * hintLines + 2 + 4 + 2 + 4
+  if (streamingHintText !== null) {
+    const streamingLines = Math.max(
+      1,
+      Math.ceil([...streamingHintText].length / HINT_COLUMNS),
+    )
+    computed += 16 * streamingLines + 2
+  }
+  const floor =
+    streamingHintText !== null ? 76 : coarse ? 56 : 48
+  return Math.min(160, Math.max(floor, computed))
 }
 
 export interface UpdateNoticeProps {
@@ -59,7 +80,7 @@ export function UpdateNotice({
   const titleText = t("update.title")
   const hintText = t("update.hint")
   const streamingHintText = streaming ? t("update.streamingHint") : null
-  const seat = updateNoticeSeat(coarse, streaming)
+  const seat = updateNoticeSeat(titleText, hintText, streamingHintText, coarse)
   const seatStyle = { "--update-notice-seat": `${seat}px` } as CSSProperties
 
   return (
@@ -68,7 +89,7 @@ export function UpdateNotice({
       data-testid="update-notice"
       className="flex shrink-0 flex-wrap items-center gap-2 border-b border-accent/40 bg-accent/10 ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] py-2 text-sm"
     >
-      <div className="relative min-w-0 flex-1">
+      <div className="relative min-w-0 basis-full sm:basis-auto sm:flex-1">
         <span className="sr-only">
           <span className="font-medium">{titleText}</span>{" "}
           <span className="text-xs opacity-90">{hintText}</span>

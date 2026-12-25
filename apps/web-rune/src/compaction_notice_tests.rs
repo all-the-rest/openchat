@@ -223,7 +223,12 @@ fn clear_color_is_opaque_and_summary_reaches_aa_in_both_themes() {
                 assert_eq!(root.border_color, Some(border));
                 assert_eq!(root.radius, t.radius_sm());
                 assert_eq!(elem(&rt, "compaction-notice-dot").fill, halo);
-                assert_eq!(elem(&rt, "compaction-notice-dot-core").fill, status.dot_color(&t));
+                let core = dot_core_color(&t, status, fill);
+                assert_eq!(elem(&rt, "compaction-notice-dot-core").fill, core);
+                assert!(
+                    t.contrast(core, halo) >= 3.0,
+                    "dot core reaches 3:1 on its halo in dark={dark}, status={status:?}"
+                );
                 assert_eq!(
                     elem(&rt, "compaction-notice-summary").text_color,
                     Some(t.text_secondary()),
@@ -292,14 +297,15 @@ fn extreme_accepted_seats_keep_the_opaque_row_inside_390pt() {
 }
 
 #[test]
-fn long_summary_line_truncates_without_horizontal_overflow() {
+fn long_summary_line_wraps_to_two_lines_without_horizontal_overflow() {
     let long_lines = [
         format!("Compaction finished · {}", "W".repeat(180)),
         "Komprimierung abgeschlossen · ".to_owned() + &"ÄÖÜäöü ".repeat(40),
     ];
     for dark in [false, true] {
         for summary in &long_lines {
-            for seat in [24, 44] {
+            // Host seats for two wrapped lines: max(floor, 16*2+6).
+            for seat in [38, 44] {
                 let mut props = parse_props(&props_json()).unwrap();
                 props.summary_line = summary.clone();
                 props.seat = seat;
@@ -309,13 +315,13 @@ fn long_summary_line_truncates_without_horizontal_overflow() {
                 assert_eq!(label.text.as_deref(), Some(summary.as_str()));
                 assert!(
                     label.truncate && label.text_cut,
-                    "long summary ellipsizes (dark={dark}, seat={seat})"
+                    "very long summary ellipsizes after two lines (dark={dark}, seat={seat})"
                 );
                 assert!(label.wrap, "long unbroken type uses wrap_anywhere");
                 let text_size = label.text_size.expect("laid-out text size");
                 assert!(
-                    text_size[1] <= 16.5,
-                    "clamped to one line (dark={dark}, seat={seat}): text_size={text_size:?}"
+                    text_size[1] <= 32.5,
+                    "clamped to two lines (dark={dark}, seat={seat}): text_size={text_size:?}"
                 );
                 for element in rt.elements() {
                     assert!(

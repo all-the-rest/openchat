@@ -26,17 +26,17 @@ use crate::theme::{Tokens, opaque_over};
 pub const TITLE_FONT: TextStyle = TextStyle::new(14.0, 500.0);
 pub const HINT_FONT: TextStyle = TextStyle::new(12.0, 400.0);
 
-/// Exact host seats, mirrored by `updateNoticeSeat` in `UpdateNotice.tsx`:
-/// 48 pt fine pointer (20 pt title + 16 pt hint + 2 pt gap + 4 pt canvas py +
-/// 2 pt border + 4 pt slack), 56 pt coarse pointer (48 pt + 8 pt slack to
-/// align the 44 pt buttons) and 76 pt while streaming (20 + 16 + 16 pt lines +
-/// 4 pt gaps + 4 pt canvas py + 2 pt border + 14 pt slack for wrapped German
-/// copy). `MIN_SEAT`/`MAX_SEAT` bound the prop.
+/// Host seat floors, mirrored by `updateNoticeSeat` in `UpdateNotice.tsx`:
+/// the host computes the seat from the wrapped line counts of the real
+/// localized strings (20 pt per title line + 16 pt per hint/streaming line +
+/// 2 pt gaps + 4 pt canvas py + 2 pt border + 4 pt slack), floored at 48 pt
+/// fine pointer, 56 pt coarse pointer (aligns the 44 pt buttons) and 76 pt
+/// while streaming. `MIN_SEAT`/`MAX_SEAT` bound the prop (cap 160 pt).
 pub const FINE_SEAT: i32 = 48;
 pub const COARSE_SEAT: i32 = 56;
 pub const STREAMING_SEAT: i32 = 76;
 pub const MIN_SEAT: i32 = 40;
-pub const MAX_SEAT: i32 = 120;
+pub const MAX_SEAT: i32 = 160;
 
 /// Minimum WCAG AA contrast for both text lines on the composited tint.
 pub const MIN_TEXT_CONTRAST: f32 = 4.5;
@@ -49,7 +49,7 @@ pub struct UpdateNoticeProps {
     pub hint_text: String,
     /// `t("update.streamingHint")` while an answer is streaming, else `null`.
     pub streaming_hint_text: Option<String>,
-    /// Exact host seat height in points (48 fine, 56 coarse, 76 streaming).
+    /// Host-computed seat height in points (48/56/76 pt floors, see above).
     pub seat: i32,
 }
 

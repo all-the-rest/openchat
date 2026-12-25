@@ -157,6 +157,20 @@ pub fn dot_halo(t: &Tokens, status: Status, fill: Color) -> Color {
     opaque_over(status.dot_color(t).alpha(0.14), fill)
 }
 
+/// Opaque dot-core ink: the raw status token where it reaches 3:1 on the
+/// halo, otherwise darkened toward `text_primary` (light `accent`/`success`
+/// on their halos are 2.78:1 / 2.24:1; the dot is decorative — status is
+/// also textual — but AA-large/graphical 3:1 is kept instead of relying on
+/// that exception).
+pub fn dot_core_color(t: &Tokens, status: Status, fill: Color) -> Color {
+    let base = status.dot_color(t);
+    if t.contrast(base, dot_halo(t, status, fill)) >= 3.0 {
+        base
+    } else {
+        opaque_over(base.alpha(0.62), t.text_primary())
+    }
+}
+
 pub fn view(state: &CompactionNoticeState, cx: &mut Cx<CompactionNoticeState>) -> El {
     let t = Tokens::resolve(cx.system_dark());
     let p = &state.props;
@@ -164,8 +178,8 @@ pub fn view(state: &CompactionNoticeState, cx: &mut Cx<CompactionNoticeState>) -
     // stays opaque. Every translucent token is precomposited over it.
     let fill = t.bg_surface();
     let border = border_color(&t, fill);
-    let dot = p.status.dot_color(&t);
     let halo = dot_halo(&t, p.status, fill);
+    let dot = dot_core_color(&t, p.status, fill);
 
     row()
         .key("compaction-notice")
@@ -204,11 +218,12 @@ pub fn view(state: &CompactionNoticeState, cx: &mut Cx<CompactionNoticeState>) -
             text(p.summary_line.clone())
                 .key("compaction-notice-summary")
                 .test_id("compaction-notice-summary")
-                // One clamped line with anywhere word-breaking: long unbroken
-                // strings ellipsize without horizontal overflow.
+                // At most two clamped lines with anywhere word-breaking: the
+                // host sizes the seat for a wrapped second line (long de
+                // copy) instead of ellipsizing without horizontal overflow.
                 .grow(1.0)
                 .min_w(0.0)
-                .max_lines(1)
+                .max_lines(2)
                 .wrap_anywhere()
                 .font(SUMMARY_FONT)
                 .color(t.text_secondary())

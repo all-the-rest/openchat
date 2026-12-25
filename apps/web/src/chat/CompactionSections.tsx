@@ -16,15 +16,27 @@ const REASON_KEY: Record<CompactionNotice["reason"], MessageKey> = {
   manual: "chat.compactionManual",
 }
 
+const SUMMARY_COLUMNS = 36 // ~7 pt per glyph at 12 pt in the narrowest transcript column
+
 /**
- * One collapsed section per compaction attempt; a failure offers a retry.
+ * Explicit island canvas height in points for one summary line, from its
+ * wrapped line count (cap 96 pt, mirrored by `compaction_notice.rs`):
+ * 16 pt per line + 6 pt padding/border, floored at 24 pt fine / 44 pt coarse
+ * pointer. Long localized lines (de) wrap to a second line instead of
+ * ellipsizing.
  *
  * The `<summary>` line is painted by the Rune island `openchat-compaction-notice`
- * (#165, #261) in an explicit 24 pt fine / 44 pt coarse seat
- * (`--compaction-notice-seat`). React keeps the localized summary text in an
- * `sr-only` span for screen readers and existing text selectors, plus all
- * disclosure semantics, the summary/error paragraphs and the Retry button.
+ * (#165, #261) (`--compaction-notice-seat`). React keeps the localized summary
+ * text in an `sr-only` span for screen readers and existing text selectors,
+ * plus all disclosure semantics, the summary/error paragraphs and the Retry button.
  */
+export function compactionNoticeSeat(summaryLine: string, coarse: boolean): number {
+  const lines = Math.max(
+    1,
+    Math.min(2, Math.ceil([...summaryLine].length / SUMMARY_COLUMNS)),
+  )
+  return Math.min(96, Math.max(coarse ? 44 : 24, 16 * lines + 6))
+}
 export function CompactionSections({
   notices,
   onRetry,
@@ -36,14 +48,15 @@ export function CompactionSections({
   disabled?: boolean
 }) {
   const t = useT()
-  const seat = useMediaQuery("(pointer: coarse)") ? 44 : 24
-  const seatStyle = { "--compaction-notice-seat": `${seat}px` } as CSSProperties
+  const coarse = useMediaQuery("(pointer: coarse)")
   if (notices.length === 0) return null
 
   return (
     <div data-testid="compaction-notices" className="flex flex-col gap-2">
       {notices.map((notice) => {
         const summaryLine = `${t(STATUS_KEY[notice.status])} · ${t(REASON_KEY[notice.reason])}`
+        const seat = compactionNoticeSeat(summaryLine, coarse)
+        const seatStyle = { "--compaction-notice-seat": `${seat}px` } as CSSProperties
         return (
           <details
             key={notice.id}
@@ -53,13 +66,13 @@ export function CompactionSections({
           >
             <summary className="cursor-pointer select-none">
               <span className="sr-only">{summaryLine}</span>
-              <span aria-hidden="true" className="block w-full" style={seatStyle}>
+              <div aria-hidden="true" className="block w-full" style={seatStyle}>
                 <RuneSurface
                   island="openchat-compaction-notice"
                   props={{ summaryLine, status: notice.status, seat }}
                   className="h-[var(--compaction-notice-seat)] w-full"
                 />
-              </span>
+              </div>
             </summary>
             {notice.summary ? (
               <div className="pt-2">

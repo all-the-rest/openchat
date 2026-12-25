@@ -4,15 +4,20 @@ import { useMediaQuery } from "../lib/useMediaQuery"
 import { RuneSurface } from "../rune/RuneSurface"
 import { AlertIcon } from "./icons"
 
+const MESSAGE_COLUMNS = 28 // ~9 pt per glyph at 14 pt in the narrowest (~250 pt) text column
+
 /**
- * Exact island canvas height in points (mirrored by `MIN_SEAT`/`MAX_SEAT` in
- * `apps/web-rune/src/error_banner.rs`, 32..=300):
- * - fine pointer: 2 * 8 (py-2) + 20 (text-sm line) + 2 (border) + 2 (slack) = 40
- * - coarse pointer: 44 (touch-target dismiss button) + 2 (border) + 2 (slack) = 48
+ * Explicit island canvas height in points, computed from the wrapped line
+ * count of `message` (mirrored by `MIN_SEAT`/`MAX_SEAT` in
+ * `apps/web-rune/src/error_banner.rs`, 32..=300) so the opaque canvas covers
+ * the whole visible `<p>` mirror and every line fits without scrolling:
+ * 20 pt per `text-sm` line + 16 pt `py-2` + 2 pt border, floored at 40 pt
+ * fine (single line) / 48 pt coarse (44 pt touch-target dismiss button).
  * The island has no focusable nodes, so no 3 pt Rune focus-ring slack is needed.
  */
-export function errorBannerSeat(coarse: boolean): number {
-  return coarse ? 48 : 40
+export function errorBannerSeat(message: string, coarse: boolean): number {
+  const lines = Math.max(1, Math.ceil([...message].length / MESSAGE_COLUMNS))
+  return Math.min(300, Math.max(coarse ? 48 : 40, 20 * lines + 18))
 }
 
 /**
@@ -30,13 +35,13 @@ export function ErrorBanner({
   onDismiss?: () => void
 }) {
   const t = useT()
-  const seat = errorBannerSeat(useMediaQuery("(pointer: coarse)"))
+  const seat = errorBannerSeat(message, useMediaQuery("(pointer: coarse)"))
   const seatStyle = { "--error-banner-seat": `${seat}px` } as CSSProperties
 
   return (
     <div
       role="alert"
-      className="mb-2 flex w-full items-center gap-3 rounded-card border border-error/40 bg-error/10 px-3 py-2 text-sm text-error"
+      className="mb-2 flex h-[var(--error-banner-seat)] w-full items-center gap-3 rounded-card border border-error/40 bg-error/10 px-3 py-2 text-sm text-error"
       style={seatStyle}
     >
       <div className="relative flex min-w-0 flex-1 items-center gap-3">

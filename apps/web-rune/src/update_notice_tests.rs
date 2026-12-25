@@ -140,14 +140,14 @@ fn parse_props_requires_exact_localized_strings_and_seat() {
             "string or null",
         ),
         (replace("\"streamingHintText\": null,", ""), "string or null"),
-        (replace("\"seat\": 48", "\"seat\": 39"), "40..=120"),
-        (replace("\"seat\": 48", "\"seat\": 121"), "40..=120"),
-        (replace("\"seat\": 48", "\"seat\": 0"), "40..=120"),
-        (replace("\"seat\": 48", "\"seat\": -48"), "40..=120"),
-        (replace("\"seat\": 48", "\"seat\": 48.5"), "40..=120"),
-        (replace("\"seat\": 48", "\"seat\": \"48\""), "40..=120"),
-        (replace("\"seat\": 48", "\"seat\": null"), "40..=120"),
-        (replace("\"seat\": 48", "\"seat\": true"), "40..=120"),
+        (replace("\"seat\": 48", "\"seat\": 39"), "40..=160"),
+        (replace("\"seat\": 48", "\"seat\": 161"), "40..=160"),
+        (replace("\"seat\": 48", "\"seat\": 0"), "40..=160"),
+        (replace("\"seat\": 48", "\"seat\": -48"), "40..=160"),
+        (replace("\"seat\": 48", "\"seat\": 48.5"), "40..=160"),
+        (replace("\"seat\": 48", "\"seat\": \"48\""), "40..=160"),
+        (replace("\"seat\": 48", "\"seat\": null"), "40..=160"),
+        (replace("\"seat\": 48", "\"seat\": true"), "40..=160"),
         (
             replace("\"seat\": 48", "\"seat\": 48, \"sessionID\": \"ses_1\""),
             "exactly titleText, hintText, streamingHintText and seat",
@@ -165,7 +165,7 @@ fn parse_props_requires_exact_localized_strings_and_seat() {
                 "\"streamingHintText\": null,\n        \"seat\": 48",
                 "\"streamingHintText\": null",
             ),
-            "40..=120",
+            "40..=160",
         ),
     ] {
         let err = parse_props(&json).expect_err(&format!("should reject: {json}"));
@@ -362,6 +362,35 @@ fn typography_matches_the_react_notice_lines() {
     assert_eq!((hint.size, hint.weight), (12.0, 400.0));
     let stream = style("update-notice-streaming-hint");
     assert_eq!((stream.size, stream.weight), (12.0, 400.0));
+}
+
+#[test]
+fn real_german_copy_fits_its_host_computed_seat_at_390pt() {
+    // The host gives the text block its own full-width row below `sm` and
+    // computes the seat from the wrapped line counts (34 title / 48 hint
+    // columns; 20/16 pt lines + 2 pt gaps + 4 pt py + 2 pt border + 4 pt
+    // slack). Real de strings: title 31 chars = 1 line, hint 57 = 2 lines,
+    // streaming hint 70 = 2 lines -> 64 pt, or 98 pt while streaming.
+    let de_title = "Eine neue Version ist verfügbar";
+    let de_hint = "Lade neu, wenn du bereit bist. Vorher ändert sich nichts.";
+    let de_streaming = "Warte, bis die aktuelle Antwort abgeschlossen ist, bevor du neu lädst.";
+    for dark in [false, true] {
+        for (seat, streaming) in [(64, false), (98, true)] {
+            let mut props = parse_props(&props_json()).unwrap();
+            props.title_text = de_title.to_owned();
+            props.hint_text = de_hint.to_owned();
+            props.streaming_hint_text = streaming.then(|| de_streaming.to_owned());
+            props.seat = seat;
+            let rt = runtime(props, dark);
+            for element in rt.elements() {
+                assert!(
+                    element.rect[1] + element.rect[3] <= seat as f32,
+                    "{} fits the {seat}pt seat (dark={dark}, streaming={streaming})",
+                    element.key.unwrap_or_default()
+                );
+            }
+        }
+    }
 }
 
 #[test]

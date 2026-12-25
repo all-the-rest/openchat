@@ -257,30 +257,33 @@ fn exact_host_seats_fit_icon_and_message_without_overflow() {
             let style = message.text_style.clone().expect("text style");
             assert_eq!((style.size, style.weight, style.line_height), (14.0, 400.0, 20.0));
             assert_inside_seat(&rt, seat, &format!("short message, seat={seat}, dark={dark}"));
-            if let Some((max_x, max_y)) = rt.scroll_max_f64("error-banner-viewport") {
-                assert_eq!((max_x, max_y), (0.0, 0.0), "short message needs no scrolling");
-            }
+            assert_eq!(rt.scroll_max_f64("error-banner-message"), None, "no scroll viewport");
+            assert_eq!(rt.scroll_max_f64("error-banner"), None, "the root does not scroll");
         }
     }
 }
 
 #[test]
-fn long_unbroken_message_wraps_inside_390pt_and_scrolls_vertically() {
+fn long_message_wraps_inside_its_host_sized_seat_without_scrolling() {
+    // Mirrors `errorBannerSeat` in `ErrorBanner.tsx`: 20 pt per line at
+    // 28 columns + 18 pt padding/border. 260 chars -> 10 estimated lines.
+    let message = format!("Error: {} ", "X".repeat(252));
+    let lines = (message.chars().count() as i32 + 27) / 28;
+    let seat = 20 * lines + 18;
     let mut props = parse_props(&props_json()).unwrap();
-    props.message = format!("Error: {}", "X".repeat(8_000));
-    props.seat = 48;
-    let rt = runtime(props, true);
-
-    let viewport = elem(&rt, "error-banner-viewport");
-    assert!(viewport.rect[3] <= 48.0, "viewport caps at the coarse seat");
-    let (max_x, max_y) = rt
-        .scroll_max_f64("error-banner-viewport")
-        .expect("long message scrolls");
-    assert_eq!(max_x, 0.0, "wrap_anywhere removes horizontal overflow");
-    assert!(max_y > 0.0, "many wrapped lines overflow vertically");
-    assert_no_horizontal_overflow(&rt, "long unbroken message");
-    assert_eq!(elem(&rt, "error-banner").rect, [0.0, 0.0, WIDTH, 48.0]);
-    assert_eq!(rt.scroll_max_f64("error-banner"), None, "the root itself does not scroll");
+    props.message = message;
+    props.seat = seat;
+    for dark in [false, true] {
+        let rt = runtime(props.clone(), dark);
+        assert_eq!(elem(&rt, "error-banner").rect, [0.0, 0.0, WIDTH, seat as f32]);
+        assert_inside_seat(&rt, seat, &format!("long message, dark={dark}"));
+        assert_eq!(
+            rt.scroll_max_f64("error-banner-message"),
+            None,
+            "wrapped lines fit the seat; no unreachable scroll viewport (dark={dark})"
+        );
+        assert_eq!(rt.scroll_max_f64("error-banner"), None, "the root does not scroll");
+    }
 }
 
 #[test]
@@ -291,7 +294,7 @@ fn seat_bounds_hold_every_seat_in_both_themes() {
             props.seat = seat;
             let rt = runtime(props, dark);
             assert_eq!(elem(&rt, "error-banner").rect, [0.0, 0.0, WIDTH, seat as f32]);
-            assert!(elem(&rt, "error-banner-viewport").rect[3] <= seat as f32);
+            assert!(elem(&rt, "error-banner-message").rect[3] <= seat as f32);
             assert_opaque_clear(
                 &rt,
                 tint(&Tokens::resolve(dark)),

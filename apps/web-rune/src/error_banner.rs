@@ -11,16 +11,17 @@
 //! `bg-error/10` and `border-error/40` are precomposited over `bg_app` with
 //! `crate::theme::opaque_over`. Props are strictly `{message, seat}`: no ids,
 //! events, labels or credentials cross the boundary. The host computes the
-//! exact integer `seat` (40 pt fine / 48 pt coarse pointer; see
-//! `ErrorBanner.tsx`), 32..=300.
+//! exact integer `seat` from the wrapped line count of `message`
+//! (`errorBannerSeat(message, coarse)` in `ErrorBanner.tsx`; 40 pt fine /
+//! 48 pt coarse single-line floors), 32..=300.
 
 use rune::rune_json::{self, Value};
 use rune::tok::TextStyle;
-use rune::{Cx, Color, El, LineCap, ScrollSpec, Shape, canvas, col, row, text};
+use rune::{Cx, Color, El, LineCap, Shape, canvas, row, text};
 
 use crate::theme::{Tokens, opaque_over};
 
-/// Host seat bounds; mirrored by `ERROR_BANNER_SEAT` in `ErrorBanner.tsx`.
+/// Host seat bounds; mirrored by `errorBannerSeat` in `ErrorBanner.tsx`.
 pub const MIN_SEAT: i32 = 32;
 pub const MAX_SEAT: i32 = 300;
 
@@ -159,8 +160,9 @@ pub fn view(state: &ErrorBannerState, cx: &mut Cx<ErrorBannerState>) -> El {
     let fill = tint(&t);
     let edge = border(&t);
     let ink = text_ink(&t);
-    // Keep a short message on one line and cap a long one inside the seat.
-    let viewport_cap = (p.seat as f32 - 2.0 * PAD_Y - 2.0 * BORDER).max(14.0);
+    // No scroll viewport: the host sizes the seat from the wrapped line
+    // count, so every line fits inside the canvas (a pointer-only scroll
+    // region inside `aria-hidden` would make wrapped lines unreachable).
 
     row()
         .key("error-banner")
@@ -184,25 +186,15 @@ pub fn view(state: &ErrorBannerState, cx: &mut Cx<ErrorBannerState>) -> El {
                 .a11y_hidden(),
         )
         .child(
-            col()
-                .key("error-banner-viewport")
+            text(p.message.clone())
+                .key("error-banner-message")
+                .test_id("error-banner-message")
                 .grow(1.0)
                 .min_w(0.0)
-                .h_fit()
-                .max_h(viewport_cap)
-                .scroll(ScrollSpec::default())
-                .a11y_hidden()
-                .child(
-                    text(p.message.clone())
-                        .key("error-banner-message")
-                        .test_id("error-banner-message")
-                        .w_full()
-                        .min_w(0.0)
-                        .wrap_anywhere()
-                        .font(MESSAGE_FONT)
-                        .color(ink)
-                        .a11y_hidden(),
-                ),
+                .wrap_anywhere()
+                .font(MESSAGE_FONT)
+                .color(ink)
+                .a11y_hidden(),
         )
 }
 

@@ -48,7 +48,7 @@ export function ApprovalsNavLink({ onNavigate }: { onNavigate?: () => void }) {
         }`
       }
     >
-      <span
+      <div
         aria-hidden="true"
         className="inline-flex shrink-0 items-center justify-center"
         style={seatStyle}
@@ -58,7 +58,7 @@ export function ApprovalsNavLink({ onNavigate }: { onNavigate?: () => void }) {
           props={{ count: pendingCount, seat }}
           className="h-[var(--approvals-badge-seat)] w-[var(--approvals-badge-seat)]"
         />
-      </span>
+      </div>
       {t("nav.approvals")}
       {pendingCount > 0 ? (
         <span

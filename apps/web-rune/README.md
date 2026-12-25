@@ -230,15 +230,18 @@ natively.
 32..=300; no ids, labels or credentials). The React host keeps `role="alert"`,
 `mb-2`, its visible `<p>{message}</p>` fallback/mirror under the opaque canvas,
 `onDismiss`, `t("chat.dismiss")` and the coarse 44 pt dismiss target; it wraps
-`RuneSurface` in `aria-hidden="true"` and computes an explicit
-`--error-banner-seat` of 40 pt fine (`2 * 8` `py-2` + 20 `text-sm` line +
-2 border + 2 slack) or 48 pt coarse (44 touch target + 2 border + 2 slack).
-The `.a11y_hidden()` root has no interactive nodes or tab stops, paints the
-AlertIcon triangle with Rune `Shape` strokes (16 pt, 1.2 pt stroke), precomposites
-`bg-error/10` (`opaque_over(danger.alpha(0.1), bg_app)`) and `border-error/40`
-(`opaque_over(danger.alpha(0.4), bg_app)`) so `clear_color()` is opaque, and wraps
-the 14/20 pt `danger` message anywhere in a seat-capped scroll viewport (long
-unbroken messages stay inside 390 pt with no horizontal overflow). Full `danger`
+`RuneSurface` in `aria-hidden="true"` and computes `--error-banner-seat` from
+the wrapped line count of `message` (28 conservative columns; 20 pt per
+`text-sm` line + 16 pt `py-2` + 2 pt border, floored at 40 pt fine / 48 pt
+coarse, capped at 300 pt) and fixes the host banner height to it, so the
+opaque canvas covers the whole visible `<p>` mirror. The `.a11y_hidden()` root
+has no interactive nodes or tab stops, paints the AlertIcon triangle with Rune
+`Shape` strokes (16 pt, 1.2 pt stroke), precomposites `bg-error/10`
+(`opaque_over(danger.alpha(0.1), bg_app)`) and `border-error/40`
+(`opaque_over(danger.alpha(0.4), bg_app)`) so `clear_color()` is opaque, and
+wraps the 14/20 pt `danger` message anywhere with no scroll viewport (the
+host-sized seat fits every line; long unbroken messages stay inside 390 pt
+with no horizontal overflow). Full `danger`
 reaches 4.78:1 (light) and 5.14:1 (dark) on its tint; `text_ink` falls back to
 `opaque_over(danger.alpha(0.60), text_primary)` if a future token change drops
 below 4.5:1. `--error-banner` previews it natively.
@@ -298,9 +301,11 @@ count `0..=9999`, seat `20..=80`; `--approvals-badge-seat` is 24 pt fine,
 the always-mounted polite live span and an `aria-hidden` `sr-only` count mirror;
 it wraps the island in `aria-hidden="true"` and no tab stops are added. The
 shield is a Rune `Shape` stroke mirroring `ShieldIcon`; the pill uses `accent`
-with `text_inverse` and precomposited `bg_hover` over opaque `bg_app` so the
-canvas clear colour stays opaque and both inks reach AA in both themes.
-Multi-digit counts shrink to fit the seat; `--approvals-badge` previews it
+with `#0b0d11` ink (daisyUI `--color-primary-content` in both themes; the light
+`text_inverse` token `#ffffff` is only 3.22:1 on `accent`) over precomposited
+`bg_hover`/`bg_app` so the canvas clear colour stays opaque and both inks reach
+AA in both themes. Multi-digit counts shrink to fit the seat;
+`--approvals-badge` previews it natively.
 
 `openchat-update-notice` paints the visual text block (title, hint, optional
 streaming hint) of `UpdateNotice` in `apps/web/src/components/UpdateNotice.tsx`.
@@ -311,11 +316,13 @@ and an `sr-only` mirror carrying the localized lines inside the host `<div>` so
 existing Vitest text queries and `pwa.spec.ts` stay green. It wraps
 `RuneSurface` in `aria-hidden="true"` and passes strictly parsed `{titleText,
 hintText, streamingHintText: string|null, seat}` — no ids, events or
-credentials. The host computes `--update-notice-seat` explicitly: 48 pt fine
-pointer (20 pt title + 16 pt hint + 2 pt gap + 4 pt canvas py + 2 pt border +
-4 pt slack), 56 pt coarse pointer (48 pt + 8 pt slack to align the 44 pt
-buttons), and 76 pt while streaming (20 + 16 + 16 pt lines + 4 pt gaps +
-4 pt canvas py + 2 pt border + 14 pt slack for wrapped German copy). The island root paints the opaque accent tint
+credentials. The host computes `--update-notice-seat` from the wrapped line
+counts of the real localized strings (34 title / 48 hint conservative columns;
+20 pt per title line + 16 pt per hint/streaming line + 2 pt gaps + 4 pt canvas
+py + 2 pt border + 4 pt slack), floored at 48 pt fine pointer, 56 pt coarse
+pointer (aligns the 44 pt buttons) and 76 pt while streaming, capped at
+160 pt; the text block owns its full-width row below `sm` (`basis-full`) so
+en/de copy is never squeezed beside the buttons at narrow widths. The island root paints the opaque accent tint
 `opaque_over(accent@0.1, bg_app)` (matching React's `bg-accent/10` over
 `bg_app`), with a precomposited `accent@0.4` border, `text_primary` title and
 `text_secondary` hint/streaming lines (both >= 4.5:1 in light and dark),
@@ -348,17 +355,20 @@ entry text in `text_secondary` (AA against the real opaque canvas clear colour
 in both themes); `--queued-turns` previews it natively.
 
 `openchat-compaction-notice` paints the `<summary>` line of each
-`CompactionSections` `<details>` (`--compaction-notice-seat`: 24 pt fine pointer,
-44 pt coarse pointer) from the host-localized `summaryLine`, `status`
-(`"started"`/`"ended"`/`"failed"`) and exact `seat`. The React host keeps
-`<details>` / `<summary>`, `data-testid="compaction-${status}"`, the
+`CompactionSections` `<details>` (`--compaction-notice-seat` computed per line
+from the wrapped line count: 16 pt per line + 6 pt, floored at 24 pt fine /
+44 pt coarse pointer, capped at 96 pt) from the host-localized `summaryLine`,
+`status` (`"started"`/`"ended"`/`"failed"`) and exact `seat`. The React host
+keeps `<details>` / `<summary>`, `data-testid="compaction-${status}"`, the
 `compaction-summary` and `role="alert"` `compaction-reason` paragraphs, the
 Retry button, all i18n and `onRetry`, with an `sr-only` span inside `<summary>`
 and an `aria-hidden="true"` wrapper around `RuneSurface`. The island root is
 `.a11y_hidden()` with no tab stops; it paints opaque `bg_surface` with a
 precomposited `border_subtle` border, a status dot on an opaque precomposited
-tint, and single-line clamped `text_secondary` summary text with
-`.wrap_anywhere()` (AA in both themes, no horizontal overflow on long lines).
+tint (core darkened toward `text_primary` in light mode where the raw token
+would fall below 3:1 on its halo), and two-line clamped `text_secondary`
+summary text with `.wrap_anywhere()` (AA in both themes, no horizontal
+overflow on long lines; long de copy wraps instead of ellipsizing).
 `--compaction-notice` previews it natively.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the

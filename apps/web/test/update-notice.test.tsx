@@ -1,7 +1,7 @@
 import { act, render, screen } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
-import { UpdateNotice } from "../src/components/UpdateNotice"
+import { UpdateNotice, updateNoticeSeat } from "../src/components/UpdateNotice"
 import { I18nProvider } from "../src/i18n/provider"
 import { setStreamActive } from "../src/pwa/stream-guard"
 
@@ -29,6 +29,33 @@ function renderNotice() {
 
 afterEach(() => {
   act(() => setStreamActive(false))
+})
+
+describe("updateNoticeSeat", () => {
+  it("sizes the seat from the wrapped line counts of the localized strings", () => {
+    // en: title 28 chars = 1 line, hint 51 chars = 2 lines at 48 columns.
+    expect(
+      updateNoticeSeat(
+        "A new version is available",
+        "Reload when you are ready. Nothing changes until you do.",
+        null,
+        false,
+      ),
+    ).toBe(64)
+    // de while streaming: title 31 = 1 line, hint 57 = 2 lines,
+    // streaming hint 70 = 2 lines -> 20 + 32 + 34 + 2 + 4 + 2 + 4 = 98.
+    expect(
+      updateNoticeSeat(
+        "Eine neue Version ist verfügbar",
+        "Lade neu, wenn du bereit bist. Vorher ändert sich nichts.",
+        "Warte, bis die aktuelle Antwort abgeschlossen ist, bevor du neu lädst.",
+        false,
+      ),
+    ).toBe(98)
+    // Short copy keeps the fine/coarse floors.
+    expect(updateNoticeSeat("Update", "Short.", null, false)).toBe(48)
+    expect(updateNoticeSeat("Update", "Short.", null, true)).toBe(56)
+  })
 })
 
 describe("update notice", () => {
