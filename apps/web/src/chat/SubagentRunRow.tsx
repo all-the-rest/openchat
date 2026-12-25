@@ -57,16 +57,16 @@ export function SubagentRunRow({ run, now }: { run: SubagentRun; now?: number })
             {title}
           </span>
         </button>
-        <span data-testid="subagent-run-status" className="badge badge-sm relative">
+        <div data-testid="subagent-run-status" className="badge badge-sm relative">
           {status}
-          <span aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
             <RuneSurface
               island="openchat-subagent-status-badge"
               props={{ statusText: status, seat: 20 }}
               className="h-full w-full"
             />
-          </span>
-        </span>
+          </div>
+        </div>
         {duration ? (
           <span data-testid="subagent-run-duration" className="text-xs text-muted">
             {t("chat.subagents.duration", { duration })}

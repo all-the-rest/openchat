@@ -126,6 +126,8 @@ pub fn view(state: &DiagnosticsLinkState, cx: &mut Cx<DiagnosticsLinkState>) -> 
         .center()
         .fill(fill)
         .hover_fill(hover_fill)
+        // daisyUI `.btn-sm` corners (`--radius-field` 0.5rem = radius-sm).
+        .radius(t.radius_sm())
         // The host link's text is the sole accessible representation; hiding
         // the whole mirror also removes every potential focusable node.
         .a11y_hidden()

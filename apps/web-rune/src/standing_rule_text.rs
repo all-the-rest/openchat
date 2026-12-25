@@ -1,6 +1,6 @@
 //! The visual text of `StandingRuleText` as one Rune island (#165, #261). The
 //! React host keeps `standingRuleMessage(request)`, `t(...)` resolution, the
-//! `<span id data-testid className="block break-words text-xs text-muted">`
+//! `<div id data-testid className="block break-words text-xs text-muted">`
 //! semantics and its visible text content as a fallback / accessible mirror
 //! under the opaque canvas. The island paints only the resolved localized text
 //! so existing text queries and `aria-describedby` stay on the host element,

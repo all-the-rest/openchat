@@ -377,7 +377,7 @@ overflow on long lines; long de copy wraps instead of ellipsizing).
 `StandingRuleText` (`--standing-rule-seat` computed by `standingRuleSeat(text)`,
 16 pt per `text-xs-line` + 4 pt slack over a conservative 32-column wrapped-line
 estimate, 20..=320 pt, mirrored by `MIN_SEAT`/`MAX_SEAT`). The React host keeps
-`standingRuleMessage(request)`, `t(...)` resolution, the outer `<span id
+`standingRuleMessage(request)`, `t(...)` resolution, the outer `<div id
 data-testid className="block break-words text-xs text-muted">` semantics and its
 visible text content as an accessible fallback under the opaque canvas, wraps
 `RuneSurface` in `aria-hidden="true"`, and passes strictly parsed `{text, seat}`

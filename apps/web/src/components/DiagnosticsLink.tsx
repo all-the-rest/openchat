@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react"
 import { Link } from "react-router-dom"
 import { useT } from "../i18n/provider"
 import { useMediaQuery } from "../lib/useMediaQuery"
@@ -26,7 +25,6 @@ export function DiagnosticsLink({ className = "" }: { className?: string }) {
   const t = useT()
   const labelText = t("diagnostics.open")
   const seat = diagnosticsLinkSeat(useMediaQuery("(pointer: coarse)"))
-  const seatStyle = { "--diagnostics-link-seat": `${seat}px` } as CSSProperties
   return (
     <Link
       to="/settings"
@@ -34,13 +32,13 @@ export function DiagnosticsLink({ className = "" }: { className?: string }) {
       className={`btn btn-ghost btn-sm relative pointer-coarse:min-h-11 ${className}`.trim()}
     >
       {labelText}
-      <span aria-hidden="true" className="pointer-events-none absolute inset-0" style={seatStyle}>
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0">
         <RuneSurface
           island="openchat-diagnostics-link"
           props={{ labelText, seat }}
           className="h-full w-full"
         />
-      </span>
+      </div>
     </Link>
   )
 }

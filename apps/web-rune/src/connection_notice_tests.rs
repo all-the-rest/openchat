@@ -27,7 +27,15 @@ fn elem(rt: &Runtime<ConnectionNoticeState>, key: &str) -> rune::ElementInfo {
 }
 
 fn runtime(props: ConnectionNoticeProps, dark: bool) -> Runtime<ConnectionNoticeState> {
-    let size = (WIDTH, props.seat as f32);
+    runtime_at(props, dark, WIDTH)
+}
+
+fn runtime_at(
+    props: ConnectionNoticeProps,
+    dark: bool,
+    width: f32,
+) -> Runtime<ConnectionNoticeState> {
+    let size = (width, props.seat as f32);
     let mut rt = rune::AppSpec::without_init("OpenChat", size, view)
         .with_state(ConnectionNoticeState::from_props(props))
         .headless_runtime(size, Env::new(dark, 1.0));
@@ -297,6 +305,44 @@ fn seat_bounds_hold_every_seat_in_both_themes_and_tones() {
                     &format!("seat={seat}, tone={tone:?}, dark={dark}"));
                 assert_inside_seat(&rt, seat, &format!("seat={seat}, tone={tone:?}, dark={dark}"));
             }
+        }
+    }
+}
+
+#[test]
+fn longest_real_strings_fit_at_the_narrowest_text_column() {
+    // 320 pt viewport: the notice is 288 pt wide; the island spans only the
+    // icon+text area, leaving a ~151 pt text column beside the dismiss
+    // action (~126 pt beside the wider sign-in action). Island widths below
+    // add back the icon/gap/padding the text column sits inside.
+    let cases: &[(&str, Tone, bool, i32, f32)] = &[
+        ("Connection lost — reconnecting…", Tone::Warning, false, 58, 216.0),
+        ("Verbindung unterbrochen – neuer Versuch läuft…", Tone::Warning, false, 78, 216.0),
+        ("Your sign-in expired. Sign in again to resume live updates.", Tone::Warning, true, 98, 190.0),
+        ("Deine Anmeldung ist abgelaufen. Melde dich erneut an, um Live-Updates fortzusetzen.",
+            Tone::Warning, true, 138, 190.0),
+        ("Reconnected", Tone::Success, false, 40, 216.0),
+        ("Wieder verbunden", Tone::Success, false, 40, 216.0),
+    ];
+    for (text, tone, sign_in, seat, width) in cases {
+        assert_eq!(host_seat(text, false, *sign_in), *seat, "fine seat for {text:?}");
+        for dark in [false, true] {
+            let props = ConnectionNoticeProps { text: (*text).to_owned(), tone: *tone, seat: *seat };
+            let rt = runtime_at(props, dark, *width);
+            let line = elem(&rt, "connection-notice-text");
+            assert!(!line.truncate && !line.text_cut,
+                "no clipped lines at {width}pt (dark={dark}): {text:?}");
+            for element in rt.elements() {
+                let key = element.key.unwrap_or_default();
+                assert!(element.rect[0] >= 0.0 && element.rect[0] + element.rect[2] <= *width,
+                    "{key} has no horizontal overflow inside {width}pt ({text:?}, dark={dark})");
+                assert!(element.rect[1] >= 0.0 && element.rect[1] + element.rect[3] <= *seat as f32,
+                    "{key} fits the {seat}pt seat at {width}pt (dark={dark}): {text:?}");
+            }
+            assert_eq!(rt.scroll_max_f64("connection-notice-text"), None,
+                "no scroll viewport (dark={dark}): {text:?}");
+            assert_eq!(rt.scroll_max_f64("connection-notice"), None,
+                "the root does not scroll (dark={dark}): {text:?}");
         }
     }
 }
