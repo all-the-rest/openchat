@@ -17,6 +17,7 @@ pub mod code_block;
 pub mod compaction_notice;
 pub mod composer_edit_notice;
 pub mod context_meter;
+pub mod diagnostics_link;
 pub mod error_banner;
 pub mod error_card;
 pub mod history_heading;
@@ -487,6 +488,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         standing_rule_text::StandingRuleTextState::from_host,
         standing_rule_text::apply_props,
         standing_rule_text::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-diagnostics-link",
+        diagnostics_link::parse_props,
+        diagnostics_link::DiagnosticsLinkState::from_host,
+        diagnostics_link::apply_props,
+        diagnostics_link::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }

@@ -388,6 +388,23 @@ both themes) and wraps the 12/16 pt text anywhere; its ink starts from
 background (3.23:1 light, 4.48:1 dark). `--standing-rule-text` previews it
 natively.
 
+`openchat-diagnostics-link` paints the visual label of `DiagnosticsLink` in a
+failed transcript from strict `{labelText, seat}` props (non-empty localized
+label, integer `seat` 20..=80; `--diagnostics-link-seat` is 32 pt fine pointer,
+matching daisyUI `btn-sm`'s 2rem height, and 44 pt coarse pointer, matching
+`pointer-coarse:min-h-11`). The React host keeps `<Link to="/settings">`,
+`data-testid="diagnostics-link"`, all `btn btn-ghost btn-sm
+pointer-coarse:min-h-11` classes, routing, i18n and the visible label text as the
+fallback under the opaque canvas; it adds `relative` to the link and wraps
+`RuneSurface` in an `aria-hidden="true"` `absolute inset-0` span so the canvas
+is `w-full h-full` of the shrink-to-content link box and adds no tab stops. The
+`.a11y_hidden()` root paints opaque `bg_app` (with `bg_hover` precomposited over
+it for hover feedback) and centers the label in `text_primary`, mirroring
+daisyUI `btn-sm` typography (12 pt, 600 weight, 18 pt line height) with AA
+contrast in both themes and both seats. Its mirror test ids are distinct from
+the host's `diagnostics-link` (`diagnostics-link-island`,
+`diagnostics-link-label`). `--diagnostics-link` previews it natively.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).
