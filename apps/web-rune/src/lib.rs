@@ -416,30 +416,12 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         history_heading::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-banner-notice",
-        banner_notice::parse_props,
-        banner_notice::BannerNoticeState::from_host,
-        banner_notice::apply_props,
-        banner_notice::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-chrome-icon",
-        chrome_icon::parse_props,
-        chrome_icon::ChromeIconState::from_host,
-        chrome_icon::apply_props,
-        chrome_icon::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-system-message",
-        system_message::parse_props,
-        system_message::SystemMessageState::from_host,
-        system_message::apply_props,
-        system_message::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-banner-notice", banner_notice::parse_props, banner_notice::BannerNoticeState::from_host, banner_notice::apply_props, banner_notice::view,
+    ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-chrome-icon", chrome_icon::parse_props, chrome_icon::ChromeIconState::from_host, chrome_icon::apply_props, chrome_icon::view,
+    ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-system-message", system_message::parse_props, system_message::SystemMessageState::from_host, system_message::apply_props, system_message::view,
+    ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island(
         "openchat-transcript-skeleton",
         transcript_skeleton::parse_props,

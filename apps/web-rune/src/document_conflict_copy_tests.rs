@@ -290,15 +290,15 @@ fn clear_color_is_opaque_and_both_inks_reach_aa_in_both_themes() {
         let sheet_fill = opaque_over(t.warning().alpha(0.05), t.bg_elevated());
         assert!(t.contrast(title_ink, sheet_fill) >= MIN_TEXT_CONTRAST);
         assert!(t.contrast(body, sheet_fill) >= MIN_TEXT_CONTRAST);
-        // Why the light theme darkens `text_muted`: below AA on the card tint.
-        if !dark {
-            assert!(t.contrast(t.text_muted(), background) < MIN_TEXT_CONTRAST);
-            assert_eq!(
-                body,
-                opaque_over(t.text_muted().alpha(0.60), t.text_primary())
-            );
+        // The ink mixes toward `text_primary` whenever raw muted fails AA on
+        // either the rail (`bg_app`) or sheet (`bg_elevated`) backdrop.
+        let muted = t.text_muted();
+        if t.contrast(muted, background) >= MIN_TEXT_CONTRAST
+            && t.contrast(muted, sheet_fill) >= MIN_TEXT_CONTRAST
+        {
+            assert_eq!(body, muted);
         } else {
-            assert_eq!(body, t.text_muted());
+            assert_eq!(body, opaque_over(muted.alpha(0.60), t.text_primary()));
         }
 
         for seat in [MIN_SEAT, 62, 82, 99, MAX_SEAT] {

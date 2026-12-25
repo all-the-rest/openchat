@@ -691,8 +691,9 @@ the rail/fullscreen backdrop and keep `clear_color()` opaque; there is no island
 border (the host `border-warning/40` stays sole, connection-notice lesson) and
 no scroll viewport. `text_primary` titles in both themes; the 13 px body starts
 from `text_muted` and is darkened toward `text_primary` via `opaque_over` where
-it falls below AA on the composite (light 3.02:1 → 6.35:1; dark muted passes at
-4.55:1). Accepted caveats: the wider sheet presentation (640–1023 px) uses
+it falls below AA on either backdrop composite (light 3.02:1 → 6.35:1 on the
+rail tint; dark muted passes the rail at 4.55:1 but fails the sheet tint, so
+it mixes there too). Accepted caveats: the wider sheet presentation (640–1023 px) uses
 `bg-elevated` behind the card, so its tint differs by ≤14/255 (dark) / ≤5/255
 (light) from the single `bg_app`-derived canvas, and the pinned Rune light
 `warning` (`#d29922`) differs from CSS `#9a6b00` (#268). `--document-conflict-copy`

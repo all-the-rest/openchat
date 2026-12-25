@@ -172,7 +172,7 @@ fn all_nine_icons_render_distinct_vector_glyphs_in_secondary_ink() {
 #[test]
 fn glyph_paths_mirror_the_svg_icon_geometry_at_16pt() {
     assert_eq!(STROKE_WIDTH, 1.8 * GLYPH_SIZE / 24.0);
-    assert_eq!(STROKE_WIDTH, 1.2);
+    assert!((STROKE_WIDTH - 1.2).abs() < 1e-6, "stroke width is 1.2pt: {STROKE_WIDTH}");
     assert!(PaletteIconKind::Plus.path().contains("M12 5V19 M5 12H19"));
     assert!(PaletteIconKind::Search.path().contains("M18 11A7 7 0 1 1 4 11A7 7 0 1 1 18 11Z"));
     assert!(PaletteIconKind::Search.path().contains("M20 20L16.4 16.4"));

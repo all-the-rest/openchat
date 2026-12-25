@@ -145,11 +145,16 @@ pub fn fill(t: &Tokens) -> Color {
 }
 
 /// Opaque AA-safe ink for the 13 px muted body line. Raw `text_muted` reaches
-/// 4.55:1 (dark) but only 3.02:1 (light) on the composited tint, so light
-/// mixes it toward `text_primary` via `opaque_over` (6.35:1).
+/// 4.55:1 (dark) / 3.02:1 (light) on the rail tint, but the wider sheet's
+/// `bg_elevated` backdrop drops it below AA in dark too, so the ink is mixed
+/// toward `text_primary` via `opaque_over` whenever it fails on either
+/// backdrop the single canvas can sit on.
 pub fn body_ink(t: &Tokens) -> Color {
     let muted = t.text_muted();
-    if t.contrast(muted, fill(t)) >= MIN_TEXT_CONTRAST {
+    let sheet_fill = opaque_over(t.warning().alpha(0.05), t.bg_elevated());
+    if t.contrast(muted, fill(t)) >= MIN_TEXT_CONTRAST
+        && t.contrast(muted, sheet_fill) >= MIN_TEXT_CONTRAST
+    {
         muted
     } else {
         opaque_over(muted.alpha(0.60), t.text_primary())
