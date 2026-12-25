@@ -245,6 +245,15 @@ the island is `.a11y_hidden()` with no tab stops. The pinned Rune revision has
 no public shimmer API for arbitrary boxes, so the bars are static — a
 documented tradeoff. `--transcript-skeleton` previews it natively.
 
+`openchat-unknown-part` paints the transcript's unknown-part fallback card
+(`--unknown-part-seat`: 36 pt fine pointer, 44 pt coarse pointer) from the
+host-localized `text` and the exact `seat`. The React host keeps i18n and an
+`sr-only` span carrying the localized text, wraps `RuneSurface` in
+`aria-hidden="true"`, and no tab stops are added. The island paints opaque
+`bg_surface` with a precomposited `border_subtle` border, `radius_md` and
+`.wrap_anywhere()` text in `text_secondary` (AA on light `bg_surface`);
+`--unknown-part` previews it natively.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

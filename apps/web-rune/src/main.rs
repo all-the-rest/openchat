@@ -53,6 +53,8 @@ fn main() {
         openchat_rune::system_message::run_system_message();
     } else if std::env::args().any(|arg| arg == "--transcript-skeleton") {
         openchat_rune::transcript_skeleton::run_transcript_skeleton();
+    } else if std::env::args().any(|arg| arg == "--unknown-part") {
+        openchat_rune::unknown_part::run_unknown_part();
     } else {
         openchat_rune::run_app();
     }

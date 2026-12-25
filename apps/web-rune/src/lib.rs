@@ -39,6 +39,7 @@ pub mod theme;
 pub mod time_separator;
 pub mod transcript_skeleton;
 pub mod tool_card;
+pub mod unknown_part;
 
 use rune::rune_json::{self, Value};
 use rune::tok::type_;
@@ -406,6 +407,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         transcript_skeleton::TranscriptSkeletonState::from_host,
         transcript_skeleton::apply_props,
         transcript_skeleton::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-unknown-part",
+        unknown_part::parse_props,
+        unknown_part::UnknownPartState::from_host,
+        unknown_part::apply_props,
+        unknown_part::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
