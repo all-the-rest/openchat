@@ -56,6 +56,7 @@ pub mod server_status_rows;
 pub mod settings;
 pub mod skill_auto_badge;
 pub mod standing_rule_text;
+pub mod subagent_run_detail;
 pub mod subagent_status_badge;
 pub mod subagent_status_trigger;
 pub mod system_message;
@@ -516,6 +517,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-pending-share-chip", pending_share_chip::parse_props, pending_share_chip::PendingShareChipState::from_host, pending_share_chip::apply_props, pending_share_chip::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-archive-dialog-copy", archive_dialog_copy::parse_props, archive_dialog_copy::ArchiveDialogCopyState::from_host, archive_dialog_copy::apply_props, archive_dialog_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-subagent-run-detail", subagent_run_detail::parse_props, subagent_run_detail::SubagentRunDetailState::from_host, subagent_run_detail::apply_props, subagent_run_detail::view,
+    ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.

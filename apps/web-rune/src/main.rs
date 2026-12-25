@@ -107,6 +107,8 @@ fn main() {
         openchat_rune::pending_share_chip::run_pending_share_chip();
     } else if std::env::args().any(|arg| arg == "--archive-dialog-copy") {
         openchat_rune::archive_dialog_copy::run_archive_dialog_copy();
+    } else if std::env::args().any(|arg| arg == "--subagent-run-detail") {
+        openchat_rune::subagent_run_detail::run_subagent_run_detail();
     } else {
         openchat_rune::run_app();
     }

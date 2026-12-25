@@ -843,6 +843,29 @@ alpha reaches AA (7.34:1 light, 7.74:1 dark), while the same alpha on the full
 toward full `text_inverse` at 0.90 alpha (4.91:1 / 5.29:1) while remaining
 dimmer than the name. `--pending-share-chip` previews it natively.
 
+`openchat-subagent-run-detail` paints the expanded times line(s) and result
+paragraph of `SubagentRunRow` (`apps/web/src/chat/SubagentRunRow.tsx`) from
+strict `{startedText, finishedText, bodyText, seat}` props, all host-resolved via
+`t()` with `formatWhen` values; `finishedText` is explicitly `""` while the run
+is running. The React host keeps the `li` card, toggle button and its
+`aria-expanded`/`aria-controls`, the `openchat-subagent-status-badge` island,
+the duration span, the `div#detailID[data-testid="subagent-run-detail"]` with
+its visible fallback spans and `p`, and the open-thread `Link`; it wraps only
+the times and paragraph blocks in a `relative` container sized to
+`--subagent-run-detail-seat` and overlays the island in an
+`aria-hidden="true" pointer-events-none absolute inset-0` layer. The host's
+`flex flex-wrap gap-x-4` times row is approximated by one joined `text-xs` line
+(`startedText` + two spaces + `finishedText`, with no added UI text) that wraps
+natively with `.wrap_anywhere()`; `seat` is the conservative wrapped-line height
+`subagentRunDetailSeat(startedText, finishedText, bodyText)` = 17 pt per times
+line over 30 columns + 8 pt `gap-2` + 20 pt per `text-sm` body line over 28
+columns, clamped 45..=320 pt, mirrored by `MIN_SEAT`/`MAX_SEAT`/`host_seat`.
+Columns derive from the narrowest 264 pt detail column (320 px viewport − 32 pt
+transcript `px-4` − 24 pt `li p-3`). The root is `.a11y_hidden()` with no tab
+stops, no scroll viewport and opaque `bg_surface` fill; times ink is `text_muted`
+darkened to AA (standing-rule-text pattern) and body ink is `text_secondary`.
+`--subagent-run-detail` previews a finished en row natively.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).
