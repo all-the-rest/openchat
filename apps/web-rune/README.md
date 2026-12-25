@@ -225,6 +225,16 @@ with `bg-hover` precomposited over `bg_app`), so the island is opaque and
 `text_secondary` reaches AA contrast in both themes. `--chrome-icon` previews
 it natively.
 
+`openchat-system-message` paints the centered system notice in the transcript
+while the React host keeps `<p id="message-…">`, `data-highlighted`, `tabIndex`,
+the focus ring and an `sr-only` mirror of `messageText(message)` for existing
+text and deep-link selectors. The host computes an explicit `--system-message-seat`
+(`text-xs-line` 16 pt × estimated wrapped lines for the 768 pt transcript measure
++ 4 pt slack, 20..=600), passes `{text, highlighted, seat}` strictly, and the
+a11y-hidden island paints `text_secondary` (or `text_primary` when highlighted)
+on opaque `bg_app`, wrapping anywhere and scrolling inside that capped seat.
+`--system-message` previews it natively.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

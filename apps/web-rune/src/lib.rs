@@ -34,6 +34,7 @@ pub mod pets;
 pub mod reasoning_block;
 pub mod session_row_label;
 pub mod settings;
+pub mod system_message;
 pub mod theme;
 pub mod time_separator;
 pub mod tool_card;
@@ -388,6 +389,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         chrome_icon::ChromeIconState::from_host,
         chrome_icon::apply_props,
         chrome_icon::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-system-message",
+        system_message::parse_props,
+        system_message::SystemMessageState::from_host,
+        system_message::apply_props,
+        system_message::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }

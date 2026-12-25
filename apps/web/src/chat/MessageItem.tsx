@@ -1,5 +1,5 @@
 import { messageText, type Message } from "@openchat/contracts"
-import { memo, useEffect, useId, useRef, useState } from "react"
+import { memo, useEffect, useId, useRef, useState, type CSSProperties } from "react"
 import { api } from "../api/client"
 import { useT } from "../i18n/provider"
 import { copyText } from "../lib/clipboard"
@@ -191,6 +191,22 @@ function UserText({ text, sessionID }: { text: string; sessionID: string }) {
   )
 }
 
+/** Seat constants mirrored by `apps/web-rune/src/system_message.rs`. */
+const TRANSCRIPT_MEASURE = 736 // 768 px transcript minus px-4 on each side
+const WRAP_COLUMNS = 112 // ~6.5 px per glyph at text-xs (12 px), conservative for Latin text
+const LINE_HEIGHT = 16 // text-xs-line
+const SEAT_SLACK = 4
+const MIN_SEAT = 20
+const MAX_SEAT = 600
+
+/** Explicit canvas seat for the system notice: wrapped lines × 16 px + 4 px. */
+export function systemMessageSeat(text: string): number {
+  const lines = text
+    .split("\n")
+    .reduce((total, line) => total + Math.max(1, Math.ceil([...line].length / WRAP_COLUMNS)), 0)
+  return Math.min(MAX_SEAT, Math.max(MIN_SEAT, lines * LINE_HEIGHT + SEAT_SLACK))
+}
+
 export const MessageItem = memo(function MessageItem({
   message,
   onContinue,
@@ -223,16 +239,24 @@ export const MessageItem = memo(function MessageItem({
   const isUser = message.role === "user"
 
   if (message.role === "system") {
+    const text = messageText(message)
+    const seat = systemMessageSeat(text)
+    const seatStyle = { "--system-message-seat": `${seat}px` } as CSSProperties
     return (
       <p
         id={`message-${message.id}`}
         data-highlighted={highlighted ? "true" : undefined}
         tabIndex={highlighted ? -1 : undefined}
-        className={`my-3 rounded-row text-center text-xs text-muted ${
-          highlighted ? "ring-2 ring-primary" : ""
-        }`}
+        className={`my-3 rounded-row ${highlighted ? "ring-2 ring-primary" : ""}`}
       >
-        {messageText(message)}
+        <span className="sr-only">{text}</span>
+        <span aria-hidden="true" className="block w-full" style={seatStyle}>
+          <RuneSurface
+            island="openchat-system-message"
+            props={{ text, highlighted, seat }}
+            className="h-[var(--system-message-seat)] w-full"
+          />
+        </span>
       </p>
     )
   }
