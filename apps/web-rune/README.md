@@ -137,7 +137,19 @@ at 5.73:1. Accepted focus tradeoff: the host's `focus-visible:bg-hover` tint
 was dropped (the island's opaque canvas covers the host background, and Rune's
 `hover_fill` is pointer-only), so keyboard focus on an unselected row shows only
 the host `focus-visible` outline ring (WCAG focus-visible is met; #270 tracks
-the separate ring contrast). Their
+the separate ring contrast). Sidebar-search hits use
+`openchat-session-search-row` for their truncated title, optional archived
+badge and trailing relative time; the React host keeps `NavLink` with
+`data-testid="session-search-row"`, `data-session-id`, `aria-current`, the exact
+`aria-label` from `[title, archivedBadgeText, timeText]`, `onClick`, focus ring,
+`focus-visible:bg-hover`, the `--search-row-seat` (35/44 pt) and the
+`data-testid="session-unarchive"` button with its BFF call. The island root is
+`.a11y_hidden()` with no tab stops so the host `aria-label` is the sole AT name,
+while its mirror keeps `session-row-title`, `session-row-time` and
+`session-archived-badge` as test hooks; it paints `bg_app` (unselected) or
+`opaque_over(bg_selected, bg_app)` (selected) plus `hover_fill` only when
+unselected, using `text_secondary` for time and badge for AA contrast on every
+background in both themes. `--session-search-row` previews it natively. Their
 browser contracts live in the matching specs under `apps/web/e2e/` (for the
 error card, the reasoning block and the tool card, `part-cards.spec.ts`); the
 Markdown, Mermaid, code and artifact renderers stay React-owned. A canvas seat

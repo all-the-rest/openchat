@@ -33,6 +33,7 @@ pub mod pet_creation;
 pub mod pets;
 pub mod reasoning_block;
 pub mod session_row_label;
+pub mod session_search_row;
 pub mod settings;
 pub mod system_message;
 pub mod theme;
@@ -359,6 +360,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         session_row_label::SessionRowState::from_host,
         session_row_label::apply_props,
         session_row_label::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-session-search-row",
+        session_search_row::parse_props,
+        session_search_row::SessionSearchRowState::from_host,
+        session_search_row::apply_props,
+        session_search_row::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island(

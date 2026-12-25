@@ -4,7 +4,9 @@ import { MemoryRouter } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { SessionSidebar } from "../src/chat/SessionSidebar"
 import { I18nProvider } from "../src/i18n/provider"
+import { relativeTime } from "../src/lib/format"
 import { ThemeProvider } from "../src/theme/provider"
+import { runeRows } from "./rune-session-row-mock"
 
 const mocks = vi.hoisted(() => ({
   sessions: [] as Array<{
@@ -51,6 +53,7 @@ beforeEach(() => {
   mocks.sessions = []
   mocks.setFlags.mockReset()
   mocks.setFlags.mockResolvedValue(undefined)
+  runeRows.seen.length = 0
   window.localStorage.clear()
 })
 
@@ -98,7 +101,18 @@ describe("sidebar title filter", () => {
     const filter = screen.getByLabelText("Filter chats by title")
 
     await user.type(filter, "alpha")
-    expect(screen.getByText("Alpha notes")).toBeVisible()
+    // A title filter renders search-hit islands; the host aria-label and the
+    // island props carry the title.
+    expect(screen.getByTestId("session-search-row")).toHaveAttribute("data-session-id", "ses_a")
+    expect(
+      runeRows.seen.find((item) => item.island === "openchat-session-search-row")?.props,
+    ).toEqual({
+      title: "Alpha notes",
+      timeText: relativeTime(2, "en"),
+      archivedBadgeText: null,
+      selected: false,
+      seat: 35,
+    })
     expect(screen.queryByText("Beta plan")).toBeNull()
 
     await user.clear(filter)
@@ -198,8 +212,25 @@ describe("sidebar archived chats", () => {
     expect(screen.getByText("Alpha notes")).toBeVisible()
 
     await user.type(screen.getByLabelText("Filter chats by title"), "old")
-    expect(screen.getByText("Old plan")).toBeVisible()
-    expect(screen.getByTestId("session-archived-badge")).toHaveTextContent("Archived")
+    const searchRow = screen.getByTestId("session-search-row")
+    expect(searchRow).toHaveAttribute(
+      "aria-label",
+      `Old plan Archived ${relativeTime(3, "en")}`,
+    )
+    // The archived badge is painted by the island; the host passes its i18n
+    // text as a prop rather than rendering a DOM span.
+    expect(
+      runeRows.seen.find(
+        (item) =>
+          item.island === "openchat-session-search-row" && item.props.title === "Old plan",
+      )?.props,
+    ).toEqual({
+      title: "Old plan",
+      timeText: relativeTime(3, "en"),
+      archivedBadgeText: "Archived",
+      selected: false,
+      seat: 35,
+    })
 
     await user.click(screen.getByTestId("session-unarchive"))
     expect(mocks.setFlags).toHaveBeenCalledWith("ses_old", { archived: false })

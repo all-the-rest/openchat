@@ -17,12 +17,11 @@ import { SessionRowMenu } from "./SessionRowMenu"
 const linkClass =
   "flex min-h-[35px] min-w-0 flex-1 items-center rounded-row focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring pointer-coarse:min-h-11"
 
-// Search hits stay React-owned (their archived marker carries a DOM testid
-// that the island does not expose), so they keep their own tint classes.
-const searchLinkClass = ({ isActive }: { isActive: boolean }) =>
-  `flex min-h-[35px] min-w-0 flex-1 items-center gap-2 rounded-row px-2 py-1.5 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring pointer-coarse:min-h-11 ${
-    isActive ? "bg-selected text-base-content" : "text-secondary hover:bg-hover focus-visible:bg-hover"
-  }`
+// Search hits are one line too (#209): the island paints the background,
+// title, archived badge and trailing time. The host keeps the focus ring,
+// `focus-visible:bg-hover` tint (visible before wasm mounts) and coarse floor.
+const searchLinkClass =
+  "flex min-h-[35px] min-w-0 flex-1 items-center rounded-row focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring pointer-coarse:min-h-11 focus-visible:bg-hover"
 
 /**
  * Read-only row content as a Rune island (#165, #261). The seat CSS variable
@@ -206,28 +205,34 @@ export function SessionSearchRow({
 }) {
   const t = useT()
   const { locale } = useI18n()
+  const seat = useMediaQuery("(pointer: coarse)") ? 44 : 35
+  const seatStyle = { "--search-row-seat": `${seat}px` } as CSSProperties
   const title = session.title || t("session.untitled")
+  const archivedBadgeText = session.archived ? t("session.archivedBadge") : null
+  const timeText = relativeTime(session.updated, locale)
+  // The island mirror carries the same words; the host aria-label keeps the
+  // link named before wasm mounts and when the runtime is unavailable.
+  const rowLabel = [title, archivedBadgeText, timeText].filter(Boolean).join(" ")
 
   return (
-    <li data-testid="session-search-row" className="flex items-stretch gap-0.5">
+    <li className="flex items-stretch gap-0.5">
       <NavLink
         to={`/c/${session.id}`}
-        data-testid="session-item"
+        data-testid="session-search-row"
         data-session-id={session.id}
+        aria-label={rowLabel}
         onClick={() => onNavigate?.()}
         className={searchLinkClass}
       >
-        <span className="flex min-w-0 flex-1 items-center gap-1.5">
-          <span className="truncate">{title}</span>
-          {session.archived ? (
-            <span data-testid="session-archived-badge" className="badge badge-ghost badge-xs shrink-0">
-              {t("session.archivedBadge")}
-            </span>
-          ) : null}
-        </span>
-        <span className="shrink-0 text-xs text-muted tabular-nums">
-          {relativeTime(session.updated, locale)}
-        </span>
+        {({ isActive }) => (
+          <div className="min-w-0 flex-1" aria-hidden="true" style={seatStyle}>
+            <RuneSurface
+              island="openchat-session-search-row"
+              props={{ title, timeText, archivedBadgeText, selected: isActive, seat }}
+              className="h-[var(--search-row-seat)] w-full"
+            />
+          </div>
+        )}
       </NavLink>
       {session.archived && onUnarchive ? (
         <button

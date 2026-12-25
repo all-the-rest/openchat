@@ -14,9 +14,9 @@ import { runeRows } from "./rune-session-row-mock"
  * truncated title plus a non-shrinking trailing slot - never a column stack.
  * Tailwind is not evaluated in jsdom, so the declarations are pinned here;
  * the real heights are measured by the mobile E2E suite. Since #261 the
- * read-only content of top-level and child rows is the
- * `openchat-session-row-label` Rune island; the host keeps the NavLink, ids,
- * toggle and menu.
+ * read-only content of top-level, child and search-hit rows is a Rune island
+ * (`openchat-session-row-label` / `openchat-session-search-row`); the host
+ * keeps the NavLink, ids, toggle, unarchive action and menu.
  */
 
 vi.mock("../src/rune/RuneSurface", async () => {
@@ -139,12 +139,33 @@ function expectIsland(
   expect(entry?.className).toBe("h-[var(--session-row-seat)] w-full")
 }
 
-/** React's one-line search row keeps its DOM title, archived badge and time. */
-function expectTitleAndTrailingSlot(row: HTMLElement, title: string) {
-  expect(within(row).getByText(title).className).toMatch(/\btruncate\b/)
-  const trailing = row.lastElementChild as HTMLElement
-  expect(trailing.className).toMatch(/\bshrink-0\b/)
-  expect(trailing.className).toMatch(/\btext-muted\b/)
+/** The search-hit island, seat class and exact props for one row. */
+function expectSearchIsland(
+  row: HTMLElement,
+  expected: {
+    title: string
+    timeText: string
+    archivedBadgeText: string | null
+    selected: boolean
+  },
+) {
+  // The island paints the row background and text colours; the host keeps the
+  // accessible name and the focus-visible:bg-hover tint before wasm mounts.
+  expect(row.className).not.toMatch(/\bbg-selected\b|\bhover:bg-hover\b|\btext-secondary\b|\btext-muted\b/)
+  expect(row.className).toContain("focus-visible:bg-hover")
+  expect(row).toHaveAttribute(
+    "aria-label",
+    [expected.title, expected.archivedBadgeText, expected.timeText].filter(Boolean).join(" "),
+  )
+  const surface = within(row).getByTestId("rune-surface")
+  expect(surface.parentElement).toHaveAttribute("aria-hidden", "true")
+  expect(surface).toHaveAttribute("data-rune-island", "openchat-session-search-row")
+  expect(surface.className).toBe("h-[var(--search-row-seat)] w-full")
+  const entry = runeRows.seen.findLast(
+    (item) => item.island === "openchat-session-search-row" && item.props.title === expected.title,
+  )
+  expect(entry).toBeDefined()
+  expect(entry?.props).toEqual({ ...expected, seat: 35 })
 }
 
 describe("compact sidebar rows", () => {
@@ -187,10 +208,15 @@ describe("compact sidebar rows", () => {
     await user.type(screen.getByLabelText("Filter chats by title"), "old")
 
     const row = screen.getByTestId("session-search-row")
-    expectOneLine(within(row).getByTestId("session-item"))
-    expectTitleAndTrailingSlot(within(row).getByTestId("session-item"), "Old plan")
-    expect(within(row).getByTestId("session-archived-badge")).toBeVisible()
-    expect(runeRows.seen).toHaveLength(0)
+    expectOneLine(row)
+    expect(row).toHaveAttribute("data-session-id", "ses_old")
+    expectSearchIsland(row, {
+      title: "Old plan",
+      timeText: relativeTime(2, "en"),
+      archivedBadgeText: "Archived",
+      selected: false,
+    })
+    expect(within(row.parentElement!).getByTestId("session-unarchive")).toBeVisible()
   })
 
   it("renders expanded child rows on one line with the agent marker", async () => {

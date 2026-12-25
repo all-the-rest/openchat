@@ -55,6 +55,8 @@ fn main() {
         openchat_rune::transcript_skeleton::run_transcript_skeleton();
     } else if std::env::args().any(|arg| arg == "--unknown-part") {
         openchat_rune::unknown_part::run_unknown_part();
+    } else if std::env::args().any(|arg| arg == "--session-search-row") {
+        openchat_rune::session_search_row::run_session_search_row();
     } else {
         openchat_rune::run_app();
     }
