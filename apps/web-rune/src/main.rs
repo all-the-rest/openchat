@@ -71,6 +71,8 @@ fn main() {
         openchat_rune::compaction_notice::run_compaction_notice();
     } else if std::env::args().any(|arg| arg == "--standing-rule-text") {
         openchat_rune::standing_rule_text::run_standing_rule_text();
+    } else if std::env::args().any(|arg| arg == "--request-age") {
+        openchat_rune::request_age::run_request_age();
     } else if std::env::args().any(|arg| arg == "--diagnostics-link") {
         openchat_rune::diagnostics_link::run_diagnostics_link();
     } else if std::env::args().any(|arg| arg == "--connection-notice") {

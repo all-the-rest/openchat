@@ -39,6 +39,7 @@ pub mod pet_creation;
 pub mod pets;
 pub mod queued_turns;
 pub mod reasoning_block;
+pub mod request_age;
 pub mod session_row_label;
 pub mod session_search_row;
 pub mod settings;
@@ -488,6 +489,10 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island(
         "openchat-standing-rule-text", standing_rule_text::parse_props, standing_rule_text::StandingRuleTextState::from_host,
         standing_rule_text::apply_props, standing_rule_text::view,
+    ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-request-age", request_age::parse_props, request_age::RequestAgeState::from_host,
+        request_age::apply_props, request_age::view,
     ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island(
         "openchat-diagnostics-link", diagnostics_link::parse_props, diagnostics_link::DiagnosticsLinkState::from_host,

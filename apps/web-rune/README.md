@@ -388,6 +388,23 @@ both themes) and wraps the 12/16 pt text anywhere; its ink starts from
 background (3.23:1 light, 4.48:1 dark). `--standing-rule-text` previews it
 natively.
 
+`openchat-request-age` paints the visual joined age/expiry line of `RequestAge`
+(`--request-age-seat` computed by `requestAgeSeat(text)`, 16 pt per `text-xs-line`
++ 4 pt slack over a conservative 30-column wrapped-line estimate for the 262 pt
+queue-card column at a 320 px viewport, 20..=320 pt, mirrored by
+`MIN_SEAT`/`MAX_SEAT`). The React host keeps `relativeTime` / `Intl`
+formatting, `t("approvals.requestAge")`, `t("approvals.requestExpires")` and
+`t("approvals.requestExpired")`, the `<p data-testid="approval-request-age">`
+semantics and its visible text as the accessible fallback under the opaque
+canvas, and wraps `RuneSurface` in an `aria-hidden="true"`
+`pointer-events-none absolute inset-0` overlay inside a `relative` wrapper
+whose height is fixed to the seat; it passes strictly parsed `{text, seat}`
+with no ids, events or credentials. The `.a11y_hidden()` root has no tab stops
+or scroll viewport, paints opaque `bg_surface` (so `clear_color()` is opaque in
+both themes) and wraps the 12/16 pt text anywhere; its ink starts from
+`text_muted` and darkens toward `text_primary` when below 4.5:1 on the card
+background (3.23:1 light, 4.48:1 dark). `--request-age` previews it natively.
+
 `openchat-diagnostics-link` paints the visual label of `DiagnosticsLink` in a
 failed transcript from strict `{labelText, seat}` props (non-empty localized
 label, integer `seat` 20..=80; `seat` is 32 pt fine pointer, matching daisyUI
