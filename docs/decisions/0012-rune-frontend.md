@@ -74,6 +74,32 @@ Constraints found while planning ([#165](https://github.com/all-the-rest/opencha
 - ADR-0007's artifact rule survives: artifacts never see the app's UI
   framework.
 
+## Execution workflow (wave pipeline)
+
+Owner decision 2026-12-25 to shorten the migration without lowering quality:
+
+1. **Parallel, RAM-neutral work.** Analysis, per-slice code preparation and
+   independent reviews (general + accessibility, two rounds per slice with
+   `nach-verify`) run concurrently. Each builder works in its own git worktree
+   on its own branch from `origin/rune` with a fixed file list and does not
+   commit or push.
+2. **Targeted tests by builders.** A builder may run its own focused tests
+   (one `cargo test` module filter, one Vitest file, one focused Playwright
+   spec) for immediate feedback. Full suites, the wasm build and CI stay with
+   the orchestrator.
+3. **One sequential RAM slot for full gates.** `cargo test`, the wasm build,
+   `pnpm run lint`, typecheck, the full Vitest suite, targeted Playwright
+   batches and CI never run concurrently.
+4. **Wave merges.** Several reviewed slices are merged into `rune` as a wave;
+   full CI runs **once per wave** on the integrated state rather than after
+   every single slice. A red CI blocks the wave until fixed — never merge the
+   next wave on top of a broken one, and never merge into `main` before the
+   migration is complete.
+5. **Quality invariants.** Flip each surface only after its own green gates
+   and two independent review rounds; 600-line first-party Rust ceiling and
+   no-growth ratchet stay in force; no Playwright retries, fix flakes at cause;
+   all user-visible strings through i18n (`en`, `de`).
+
 ## Alternatives rejected
 
 - **Big-bang rewrite of `apps/web`** — no usable app for the duration of the
