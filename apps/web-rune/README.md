@@ -316,6 +316,19 @@ paints opaque `opaque_over(bg_elevated, bg_app)` with `text_secondary`
 (AA in both themes, unlike `text_muted` on light `bg_elevated`) and
 `.wrap_anywhere()`; `--install-hint` previews it natively.
 
+`openchat-queued-turns` paints the visual badge pill and truncated entry text
+of each queued inbox row (`--queued-turn-seat`: 28 pt fine pointer, 44 pt
+coarse pointer) from the host-localized `{badgeText, text, seat}`. The React
+host keeps `<section aria-label>`, `data-testid="queued-turns"`, `<ul>`, `<li>`,
+the cancel button (`onCancel(entry.id)`, coarse target), `title`, all i18n and
+an `sr-only` span carrying the status badge and entry text so existing text
+queries stay green; it wraps `RuneSurface` in `aria-hidden="true"` and adds no
+tab stops. The island root is `.a11y_hidden()` and paints opaque `bg_surface`
+with a precomposited `border_subtle` border, a `badge-soft` pill in composited
+`bg_hover` with `text_secondary` badge text, and `.wrap_anywhere().truncate()`
+entry text in `text_secondary` (AA against the real opaque canvas clear colour
+in both themes); `--queued-turns` previews it natively.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

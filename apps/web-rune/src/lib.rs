@@ -33,6 +33,7 @@ pub mod models;
 pub mod notifications;
 pub mod pet_creation;
 pub mod pets;
+pub mod queued_turns;
 pub mod reasoning_block;
 pub mod session_row_label;
 pub mod session_search_row;
@@ -451,6 +452,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         install_hint::InstallHintState::from_host,
         install_hint::apply_props,
         install_hint::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-queued-turns",
+        queued_turns::parse_props,
+        queued_turns::QueuedTurnsState::from_host,
+        queued_turns::apply_props,
+        queued_turns::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
