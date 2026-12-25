@@ -184,7 +184,7 @@ describe("connection notice island", () => {
     expect(lostSurface.className).toContain("h-[var(--connection-notice-seat)]")
     expect(lostSurface.parentElement).toHaveAttribute("aria-hidden", "true")
     expect(lostSurface.parentElement?.className).toContain("pointer-events-none")
-    expect(seen.at(-1)).toEqual({
+    expect(seen.filter((entry) => entry.island === "openchat-connection-notice").at(-1)).toEqual({
       island: "openchat-connection-notice",
       props: {
         text: "Connection lost — reconnecting…",
@@ -201,7 +201,7 @@ describe("connection notice island", () => {
     expect(backSurface).toHaveAttribute("data-rune-island", "openchat-connection-notice")
     expect(backSurface.parentElement).toHaveAttribute("aria-hidden", "true")
     expect(backSurface.parentElement?.className).toContain("pointer-events-none")
-    expect(seen.at(-1)).toEqual({
+    expect(seen.filter((entry) => entry.island === "openchat-connection-notice").at(-1)).toEqual({
       island: "openchat-connection-notice",
       props: { text: "Reconnected", tone: "success", seat: 40 },
     })
@@ -219,7 +219,7 @@ describe("connection notice island", () => {
     await waitFor(() => expect(lost).toHaveTextContent(text))
     expect(lost.style.getPropertyValue("--connection-notice-seat")).toBe("138px")
     expect(within(lost).getByTestId("connection-sign-in")).toHaveTextContent("Sign in again")
-    expect(seen.at(-1)).toEqual({
+    expect(seen.filter((entry) => entry.island === "openchat-connection-notice").at(-1)).toEqual({
       island: "openchat-connection-notice",
       props: {
         text,

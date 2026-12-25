@@ -56,7 +56,7 @@ describe("offline state", () => {
     expect(surface.parentElement).toHaveAttribute("aria-hidden", "true")
     expect(surface).toHaveAttribute("data-rune-island", "openchat-banner-notice")
     expect(surface.className).toContain("h-[var(--banner-notice-seat)]")
-    expect(seen.at(-1)).toEqual({
+    expect(seen.filter((entry) => entry.island === "openchat-banner-notice").at(-1)).toEqual({
       island: "openchat-banner-notice",
       props: {
         titleText: "You are offline",
