@@ -31,7 +31,9 @@ test("Rune island mounts in the shell and round-trips state", async ({ page, req
 
   const surface = page.locator('[data-testid="rune-surface"][data-rune-island="openchat-surface"]')
   await expect(surface).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
-  await expect(page.locator("canvas[data-rune-canvas]")).toBeVisible()
+  // Scope to this surface: the shell mounts many Rune islands, so an
+  // unscoped canvas locator is a strict-mode violation.
+  await expect(surface.locator("canvas[data-rune-canvas]")).toBeVisible()
 
   // El::test_id("rune-enqueue") reaches the DOM accessibility mirror.
   const button = page.getByTestId("rune-enqueue")
