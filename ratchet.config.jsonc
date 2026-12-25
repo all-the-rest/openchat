@@ -56,9 +56,9 @@
           "command": ["node", "scripts/count-long-files.ts"]
         }
       },
-      // Baselines from the #165 Rune migration (8 files, 650 excess lines).
-      // Follow-up slices split the 8 oversized Rust modules to lower both
-      // baselines toward 0; neither ceiling may grow in the meantime.
+      // Baselined from the #165 Rune migration (8 files, 650 excess lines)
+      // and paid down to 0 in #274 by splitting those modules' test blocks
+      // into sibling *_tests.rs files; both baselines stay 0.
       "rust-file-length": {
         "class": "first-party Rust source files over 600 lines",
         "incident": "drift: the #165 Rune migration leaves eight first-party Rust modules over 600 lines; splitting them in follow-up slices is the paydown toward 0",
