@@ -99,6 +99,8 @@ fn main() {
         openchat_rune::document_conflict_copy::run_document_conflict_copy();
     } else if std::env::args().any(|arg| arg == "--first-run-header") {
         openchat_rune::first_run_header::run_first_run_header();
+    } else if std::env::args().any(|arg| arg == "--server-status-rows") {
+        openchat_rune::server_status_rows::run_server_status_rows();
     } else {
         openchat_rune::run_app();
     }

@@ -49,6 +49,7 @@ pub mod request_age;
 pub mod session_link;
 pub mod session_row_label;
 pub mod session_search_row;
+pub mod server_status_rows;
 pub mod settings;
 pub mod skill_auto_badge;
 pub mod standing_rule_text;
@@ -523,6 +524,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-library-empty-copy", library_empty_copy::parse_props, library_empty_copy::LibraryEmptyCopyState::from_host, library_empty_copy::apply_props, library_empty_copy::view,
     ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-document-conflict-copy", document_conflict_copy::parse_props, document_conflict_copy::DocumentConflictCopyState::from_host, document_conflict_copy::apply_props, document_conflict_copy::view,
+    ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-server-status-rows", server_status_rows::parse_props, server_status_rows::ServerStatusRowsState::from_host, server_status_rows::apply_props, server_status_rows::view,
     ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 

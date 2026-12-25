@@ -723,6 +723,31 @@ body `text_secondary`, both AA on `bg_surface` in light and dark themes with no
 ink darkening; `clear_color()` is opaque `bg_surface`. `--first-run-header`
 previews it natively with the real en locale strings.
 
+`openchat-server-status-rows` paints the four `<dl>` status rows of
+`ServerStatus` (`apps/web/src/settings/SettingsIndex.tsx`) from strict
+`{versionText, hostText, dictationText, documentsText, seat}` props, all strings
+host-resolved from `InfoResponse` and localized (`version` falls back to
+`settings.unavailable`, `host` to reachable/unreachable, dictation/documents to
+available/unavailable). The React host keeps the `<section aria-label>` and
+`data-testid="server-status"`, the `<h2 ref={headingRef} tabIndex={-1}>`
+focus-on-mount, the error branch, the `<dl>` with all `<dt>`/`<dd>` and the four
+`status-*` testids, the `mt-2` gap above the `<dl>`, and `FallbackSettings`; it
+adds `relative` to the `<dl>` and overlays `RuneSurface` in an
+`aria-hidden="true" pointer-events-none absolute inset-0` layer sized to
+`--server-status-rows-seat`. `seat` is the exact `<dl>` height
+`SERVER_STATUS_ROWS_SEAT = 148`, mirrored by `SEAT`/`MIN_SEAT`/`MAX_SEAT`: each
+of the 4 rows contributes `py-2` (8 + 8) + `text-sm` line-height (20) +
+`border-b` (1) = 37 pt, and the host's `mt-2` (8 pt) is a margin outside the
+`<dl>` box so it stays host-owned above the canvas. Because the opaque canvas
+covers the full 148 pt including all four host `border-b` lines (at
+y = 36/73/110/147), the island repaints those four 1 pt separators itself with
+opaque `opaque_over(border_subtle, bg_app)`. The root is `.a11y_hidden()` with
+no tab stops; it paints opaque `bg_app`, `text_primary` for both the left label
+and right value (the host `ROW` class has no text colour and inherits
+`body`'s `--color-base-content`; AA 18.94:1 light / 15.93:1 dark), and
+`clear_color()` is opaque in both themes. `--server-status-rows` previews it
+natively with fake host info values.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).
