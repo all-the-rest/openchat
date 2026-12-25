@@ -11,6 +11,7 @@ pub mod accounts;
 pub mod attachment_chips;
 pub mod banner_notice;
 pub mod chat_hero;
+pub mod chrome_icon;
 pub mod code_block;
 pub mod composer_edit_notice;
 pub mod context_meter;
@@ -379,6 +380,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         banner_notice::BannerNoticeState::from_host,
         banner_notice::apply_props,
         banner_notice::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-chrome-icon",
+        chrome_icon::parse_props,
+        chrome_icon::ChromeIconState::from_host,
+        chrome_icon::apply_props,
+        chrome_icon::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }

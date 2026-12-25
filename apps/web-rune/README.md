@@ -209,6 +209,22 @@ ink is opaque and reaches AA in both themes (light `warning` is darkened with
 `text_primary` because the pinned `#d29922` token is only 2.26:1 on its own
 tint). `--banner-notice` previews it natively.
 
+`openchat-chrome-icon` paints the icon only of `ThemeToggle` and `SidebarToggle`
+(`sun`, `moon` or `menu`, plus the integer `seat`: 32 pt fine pointer, 44 pt
+coarse). The React host keeps the `<button>` with its `btn btn-ghost btn-sm
+btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11` classes, refs,
+`data-testid`, `aria-label`, `title`, `aria-expanded`, `aria-controls`,
+`onClick`, `useT()` and `useTheme()`; it wraps the island in
+`aria-hidden="true"` and sets `--chrome-icon-seat` for the explicit seat. The
+island root is `.a11y_hidden()` with no tab stops. The glyph is stroked with
+Rune `Shape` paths mirroring `icons.tsx` at 20 pt (`strokeWidth` 1.5 pt from
+the 24×24 viewBox) rather than a Unicode glyph, so it does not depend on a font
+in the wasm bundle and stays crisp at both seats; the tradeoff is that the
+opaque `bg_app` canvas covers the host button's background (restored on hover
+with `bg-hover` precomposited over `bg_app`), so the island is opaque and
+`text_secondary` reaches AA contrast in both themes. `--chrome-icon` previews
+it natively.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

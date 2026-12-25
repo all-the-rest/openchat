@@ -47,6 +47,8 @@ fn main() {
         openchat_rune::history_heading::run_history_heading();
     } else if std::env::args().any(|arg| arg == "--banner-notice") {
         openchat_rune::banner_notice::run_banner_notice();
+    } else if std::env::args().any(|arg| arg == "--chrome-icon") {
+        openchat_rune::chrome_icon::run_chrome_icon();
     } else {
         openchat_rune::run_app();
     }
