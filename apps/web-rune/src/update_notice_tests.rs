@@ -133,7 +133,7 @@ fn parse_props_requires_exact_localized_strings_and_seat() {
         ),
         (
             replace("\"streamingHintText\": null", "\"streamingHintText\": \"\""),
-            "non-empty `streamingHintText`",
+            "`streamingHintText` must be a non-empty string or null",
         ),
         (
             replace("\"streamingHintText\": null", "\"streamingHintText\": 1"),

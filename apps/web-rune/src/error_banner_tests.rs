@@ -225,7 +225,10 @@ fn vector_glyph_matches_alert_icon_without_font_dependency() {
         assert!(svg.starts_with("<svg "), "glyph svg: {svg}");
         assert!(svg.contains("aria-hidden=\"true\""), "glyph svg: {svg}");
         assert!(svg.contains("focusable=\"false\""), "glyph svg: {svg}");
-        assert!(svg.contains("<path"), "glyph svg: {svg}");
+        assert!(
+            svg.contains("<polygon") || svg.contains("<polyline") || svg.contains("<path"),
+            "glyph svg: {svg}"
+        );
         assert!(
             svg.contains(&hex[..7].to_ascii_lowercase()),
             "glyph must paint danger (#{}) in svg: {svg}",

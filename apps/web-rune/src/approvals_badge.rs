@@ -10,10 +10,12 @@
 //! intact. There are no interactive nodes or tab stops. The shield is stroked
 //! with Rune `Shape` path data mirroring `ShieldIcon` (`icons.tsx`) and the
 //! count pill uses the same primary/primary-content pair as Tailwind's
-//! `bg-primary` / `text-primary-content` (Rune `accent` / `text_inverse`),
-//! painted on opaque `bg_app` so `clear_color()` never turns black.
+//! `bg-primary` / `text-primary-content` (Rune `accent` + `#0b0d11`, matching
+//! `--color-primary-content` in both themes), painted on opaque `bg_app` so
+//! `clear_color()` never turns black.
 
 use rune::rune_json::{self, Value};
+use rune::Color;
 use rune::{Cx, El, LineCap, Shape, TextStyle, canvas, row, text};
 
 use crate::theme::{Tokens, opaque_over};
@@ -122,6 +124,9 @@ pub fn view(state: &ApprovalsBadgeState, cx: &mut Cx<ApprovalsBadgeState>) -> El
     // precomposite it over opaque `bg_app` before handing it to `hover_fill`.
     let fill = t.bg_app();
     let hover_fill = opaque_over(t.bg_hover(), fill);
+    // daisyUI's `--color-primary-content` is `#0b0d11` in both themes; the
+    // light `text-inverse` token (`#ffffff`) is only 3.22:1 on `accent`.
+    let count_ink = Color::srgb_u8(0x0b, 0x0d, 0x11);
     let seat = state.props.seat as f32;
     let glyph = (seat * 0.65).clamp(12.0, 32.0);
     // `text_primary` reaches AA on `bg_app` and on the composited hover tint
@@ -159,7 +164,7 @@ pub fn view(state: &ApprovalsBadgeState, cx: &mut Cx<ApprovalsBadgeState>) -> El
                     text(state.props.count.to_string())
                         .key("approvals-badge-count")
                         .font(TextStyle::new(font, 600.0).lh(pill_h))
-                        .color(t.text_inverse())
+                        .color(count_ink)
                         .a11y_hidden(),
                 ),
         );
