@@ -866,6 +866,44 @@ transcript `px-4` − 24 pt `li p-3`). The root is `.a11y_hidden()` with no tab
 stops, no scroll viewport and opaque `bg_surface` fill; times ink is `text_muted`
 darkened to AA (standing-rule-text pattern) and body ink is `text_secondary`.
 `--subagent-run-detail` previews a finished en row natively.
+`openchat-schedule-row-copy` paints one row at a time the non-interactive text
+block of `ScheduleList` (`apps/web/src/tasks/ScheduleList.tsx`), from strictly
+eight host-resolved props: `{titleText, statusText, promptText, metaLines,
+errorText, errorKeptText, noSessionText, seat}`. Islanded texts are the title
+(`schedule.title`, arbitrary-length user data, empty allowed), the localized
+status badge (`tasks.status.*`), the `tasks.schedules.prompt` line, the wrapped
+timing/meta spans in host DOM order (`tasks.schedules.every` / `cron` / `event`,
+`timezone`, `nextRun` with host `formatWhen`, `endsAt`, `runs`, `lastRun`), the
+`text-error` `tasks.schedules.error` line, and the optional `errorKept` and
+`noSession` lines. Every text inside a focusable control or belonging to the
+delete-confirm flow stays host DOM: the `tasks.schedules.session` `<Link>`
+label, the `ScheduleRunHistory` toggle and expanded run rows/links, the
+Pause/Resume/Delete/Confirm/Cancel button labels (`tasks.action.*`), and the
+`tasks-delete-note` (`tasks.action.deleteNote`), alongside `actionRefs` /
+`deleteRefs` / `deleteConfirmRefs` / `deleteCancelRefs` / `PendingFocus` settle
+and notice/banner/empty-state copy. The React host keeps all fallback spans,
+`data-testid`s, `aria`, i18n and `Intl` formatting, wraps only the islandable
+block in a `relative min-h-[var(--schedule-row-copy-seat)]` div, and overlays
+`RuneSurface` in an `aria-hidden="true" pointer-events-none absolute inset-x-0
+top-0 h-[var(--schedule-row-copy-seat)]` layer, so no button or link is covered
+and no tab stop is added (`a11y_hidden()` root). `seat` comes from
+`scheduleRowCopySeat(...)` (mirrored by `host_seat` in `schedule_row_copy.rs`):
+20 pt per `text-sm` header line (23 full-width / 15 beside the badge + 84 pt
+status reservation over the 262 pt narrowest card text column at 320 px =
+`320 − 32 px-4 − 2 border − 24 p-3`), 4 pt `mt-1`, 20 pt per 26-column prompt
+line, 4 pt, 17 pt per flex-packed 32-column `text-xs` meta line (16 pt column
+gap), plus `mt-1` + 17 pt per `errorKept` / `noSession` line, clamped to
+60..=480 pt. The root paints opaque `bg_surface` matching the `bg-surface`
+card (the host `rounded-card border border-subtle` frame stays sole), the badge
+mirrors daisyUI `badge-sm` (`bg_app` fill, `bg_surface` border, 16 pt radius,
+12/400/18 pt `text_primary` ink), prompt uses `text_secondary`, error uses
+`danger`, and meta/notes start from `text_muted` darkened toward `text_primary`
+via `opaque_over` below 4.5:1 (3.23:1 light, 4.48:1 dark); all inks reach AA
+on both themes with an opaque `clear_color()`. `.wrap_anywhere()` mirrors host
+`break-words` for long user schedule names; if user data ever exceeds the
+480 pt cap, the host fallback below the overlay remains visible as a
+degradation rather than clipping text. `--schedule-row-copy` previews it
+natively.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's

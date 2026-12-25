@@ -38,6 +38,7 @@ pub mod memory;
 pub mod message_actions;
 pub mod rule_form;
 pub mod rules;
+pub mod schedule_row_copy;
 pub mod i18n;
 pub mod models;
 pub mod notifications;
@@ -516,8 +517,11 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-fallback-settings-rows", fallback_settings_rows::parse_props, fallback_settings_rows::FallbackSettingsRowsState::from_host, fallback_settings_rows::apply_props, fallback_settings_rows::view,
     ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-pending-share-chip", pending_share_chip::parse_props, pending_share_chip::PendingShareChipState::from_host, pending_share_chip::apply_props, pending_share_chip::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-archive-dialog-copy", archive_dialog_copy::parse_props, archive_dialog_copy::ArchiveDialogCopyState::from_host, archive_dialog_copy::apply_props, archive_dialog_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-archive-dialog-copy", archive_dialog_copy::parse_props, archive_dialog_copy::ArchiveDialogCopyState::from_host, archive_dialog_copy::apply_props, archive_dialog_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-subagent-run-detail", subagent_run_detail::parse_props, subagent_run_detail::SubagentRunDetailState::from_host, subagent_run_detail::apply_props, subagent_run_detail::view,
+    ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-schedule-row-copy", schedule_row_copy::parse_props, schedule_row_copy::ScheduleRowCopyState::from_host, schedule_row_copy::apply_props, schedule_row_copy::view,
+    ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
     ).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
