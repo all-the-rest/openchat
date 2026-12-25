@@ -749,6 +749,37 @@ and right value (the host `ROW` class has no text colour and inherits
 `clear_color()` is opaque in both themes. `--server-status-rows` previews it
 natively with fake host info values.
 
+`openchat-fallback-settings-rows` paints the three `<dl>` rows of
+`FallbackSettings` (`apps/web/src/components/FallbackSettings.tsx`) from strict
+`{capText, paidTodayText, turnsTodayText, seat}` props, all host-resolved and
+localized (`capText` from `settings.fallbackCapOff` or
+`settings.fallbackCapValue`, the two ledger counters as display strings). The
+React host keeps the `<section aria-label>` and `data-testid="fallback-settings"`,
+the `<h2 ref={headingRef} tabIndex={-1}>` focus target used by retry's
+`useSettleFocus`, the `role="status"` live paragraph, the loading/error/invalid/
+unconfigured branches, the retry button, the `<ol data-testid="fallback-chain">`
+entries, the `<dl>` with all `<dt>`/`<dd>` and three `fallback-*` testids, the
+`mt-2` gap above the `<dl>` and the read-only hint; it adds `relative` to the
+`<dl>`, `min-w-0 truncate` on each `<dt>`/`<dd>` (plus `text-end` on `<dd>`) so
+long German labels never wrap beyond the 37 pt single-line row height, and
+overlays `RuneSurface` in an `aria-hidden="true"
+pointer-events-none absolute inset-0` layer sized to
+`--fallback-settings-rows-seat`. Screen readers still read the full host
+`<dt>`/`<dd>` text; visually the island's `.truncate()` label matches the host
+ellipsis at 320 px, where the German cap label plus its longest localized value
+needs ~444 pt > 288 pt and therefore truncates. `seat` is the exact `<dl>` height
+`FALLBACK_SETTINGS_ROWS_SEAT = 111`, mirrored by `SEAT`/`MIN_SEAT`/`MAX_SEAT`:
+the `<dl>` exists only in the configured-and-valid branch with a constant three
+`ROW` divs, each `py-2` (8 + 8) + `text-sm` line-height (20) + `border-b` (1) =
+37 pt, and the host's `mt-2` (8 pt) is a margin outside the `<dl>` box so it
+stays host-owned above the canvas. Because the opaque canvas covers the full
+111 pt including all three host `border-b` lines (at y = 36/73/110), the island
+repaints them with opaque `opaque_over(border_subtle, bg_app)`. The root is
+`.a11y_hidden()` with no tab stops; it paints opaque `bg_app` (same `AppShell`
+background as `ServerStatus`), `text_primary` for both label and value (AA
+18.94:1 light / 15.93:1 dark), and `clear_color()` is opaque in both themes.
+`--fallback-settings-rows` previews it natively with host-resolved en values.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

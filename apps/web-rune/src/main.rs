@@ -101,6 +101,8 @@ fn main() {
         openchat_rune::first_run_header::run_first_run_header();
     } else if std::env::args().any(|arg| arg == "--server-status-rows") {
         openchat_rune::server_status_rows::run_server_status_rows();
+    } else if std::env::args().any(|arg| arg == "--fallback-settings-rows") {
+        openchat_rune::fallback_settings_rows::run_fallback_settings_rows();
     } else {
         openchat_rune::run_app();
     }
