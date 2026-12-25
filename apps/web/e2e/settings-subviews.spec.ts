@@ -64,7 +64,7 @@ test("the reduced-motion toggle collapses computed transition durations", async 
   await login(page)
   await page.goto("/settings/appearance")
   await expect(page.getByTestId("rune-appearance")).toBeVisible()
-  await expect(page.getByTestId("rune-surface")).toHaveAttribute("data-rune-status", "ready", {
+  await expect(page.locator('[data-testid="rune-surface"][data-rune-island="openchat-appearance"]')).toHaveAttribute("data-rune-status", "ready", {
     timeout: 60_000,
   })
 
@@ -158,7 +158,7 @@ test.describe("with OS reduced motion preferred", () => {
     await login(page)
     await page.goto("/settings/appearance")
     await expect(page.getByTestId("rune-appearance")).toBeVisible()
-    await expect(page.getByTestId("rune-surface")).toHaveAttribute("data-rune-status", "ready", {
+    await expect(page.locator('[data-testid="rune-surface"][data-rune-island="openchat-appearance"]')).toHaveAttribute("data-rune-status", "ready", {
       timeout: 60_000,
     })
 

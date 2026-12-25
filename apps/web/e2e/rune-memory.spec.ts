@@ -29,7 +29,7 @@ test.describe("Rune memory settings", () => {
       await login(page)
       await page.goto("/rune/settings/memory")
 
-      const surface = page.getByTestId("rune-surface")
+      const surface = page.locator('[data-testid="rune-surface"][data-rune-island="openchat-memory"]')
       await expect(surface).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
       await expect(surface).toHaveAttribute("data-rune-island", "openchat-memory")
 
@@ -51,7 +51,7 @@ test.describe("Rune memory settings", () => {
     await page.goto("/")
     await login(page)
     await page.goto("/rune/settings/memory")
-    await expect(page.getByTestId("rune-surface")).toHaveAttribute(
+    await expect(page.locator('[data-testid="rune-surface"][data-rune-island="openchat-memory"]')).toHaveAttribute(
       "data-rune-status",
       "ready",
       { timeout: 60_000 },

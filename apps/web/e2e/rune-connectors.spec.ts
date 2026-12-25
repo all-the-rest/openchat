@@ -29,7 +29,7 @@ test.describe("Rune connectors settings", () => {
       await login(page)
       await page.goto("/settings/connectors")
 
-      const surface = page.getByTestId("rune-surface")
+      const surface = page.locator('[data-testid="rune-surface"][data-rune-island="openchat-connectors"]')
       await expect(surface).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
       await expect(surface).toHaveAttribute("data-rune-island", "openchat-connectors")
 
@@ -71,7 +71,7 @@ test.describe("Rune connectors settings", () => {
     await page.goto("/")
     await login(page)
     await page.goto("/settings/connectors")
-    await expect(page.getByTestId("rune-surface")).toHaveAttribute(
+    await expect(page.locator('[data-testid="rune-surface"][data-rune-island="openchat-connectors"]')).toHaveAttribute(
       "data-rune-status",
       "ready",
       { timeout: 60_000 },
@@ -91,7 +91,7 @@ test.describe("Rune connectors settings", () => {
     await page.goto("/")
     await login(page)
     await page.goto("/settings/connectors")
-    await expect(page.getByTestId("rune-surface")).toHaveAttribute(
+    await expect(page.locator('[data-testid="rune-surface"][data-rune-island="openchat-connectors"]')).toHaveAttribute(
       "data-rune-status",
       "ready",
       { timeout: 60_000 },

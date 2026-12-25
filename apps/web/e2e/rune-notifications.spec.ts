@@ -128,7 +128,7 @@ test.describe("Rune notifications settings", () => {
       // Flipped to Rune (#165): the real settings route serves the island.
       await page.goto("/settings/notifications")
 
-      const surface = page.getByTestId("rune-surface")
+      const surface = page.locator('[data-testid="rune-surface"][data-rune-island="openchat-notifications"]')
       await expect(surface).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
       await expect(surface).toHaveAttribute("data-rune-island", "openchat-notifications")
 
@@ -160,7 +160,7 @@ test.describe("Rune notifications settings", () => {
     // sub-view content.
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible()
     await expect(page.getByTestId("rune-notifications")).toBeVisible()
-    await expect(page.getByTestId("rune-surface")).toHaveAttribute("data-rune-status", "ready", {
+    await expect(page.locator('[data-testid="rune-surface"][data-rune-island="openchat-notifications"]')).toHaveAttribute("data-rune-status", "ready", {
       timeout: 60_000,
     })
     expect(external).toEqual([])
@@ -177,7 +177,7 @@ test.describe("Rune notifications settings", () => {
     await page.getByTestId("palette-input").fill("language")
     await page.getByRole("option", { name: /language/i }).first().click()
     await page.goto("/settings/notifications")
-    await expect(page.getByTestId("rune-surface")).toHaveAttribute("data-rune-status", "ready", {
+    await expect(page.locator('[data-testid="rune-surface"][data-rune-island="openchat-notifications"]')).toHaveAttribute("data-rune-status", "ready", {
       timeout: 60_000,
     })
     // The German accessible name proves `set_locale` reached the island.

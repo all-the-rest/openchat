@@ -30,7 +30,7 @@ test.describe("Rune pet creation", () => {
       await login(page)
       await page.goto("/rune/settings/pet-creation")
 
-      const surface = page.getByTestId("rune-surface")
+      const surface = page.locator('[data-testid="rune-surface"][data-rune-island="openchat-pet-creation"]')
       await expect(surface).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
       await expect(surface).toHaveAttribute("data-rune-island", "openchat-pet-creation")
 
@@ -50,7 +50,7 @@ test.describe("Rune pet creation", () => {
     await page.goto("/")
     await login(page)
     await page.goto("/rune/settings/pet-creation")
-    await expect(page.getByTestId("rune-surface")).toHaveAttribute(
+    await expect(page.locator('[data-testid="rune-surface"][data-rune-island="openchat-pet-creation"]')).toHaveAttribute(
       "data-rune-status",
       "ready",
       { timeout: 60_000 },

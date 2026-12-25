@@ -30,7 +30,7 @@ test.describe("Rune appearance settings", () => {
       await login(page)
       await page.goto("/settings/appearance")
 
-      const surface = page.getByTestId("rune-surface")
+      const surface = page.locator('[data-testid="rune-surface"][data-rune-island="openchat-appearance"]')
       await expect(surface).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
       await expect(surface).toHaveAttribute("data-rune-island", "openchat-appearance")
 
@@ -72,7 +72,7 @@ test.describe("Rune appearance settings", () => {
     await page.goto("/")
     await login(page)
     await page.goto("/settings/appearance")
-    await expect(page.getByTestId("rune-surface")).toHaveAttribute(
+    await expect(page.locator('[data-testid="rune-surface"][data-rune-island="openchat-appearance"]')).toHaveAttribute(
       "data-rune-status",
       "ready",
       { timeout: 60_000 },

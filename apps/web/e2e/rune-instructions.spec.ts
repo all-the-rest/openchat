@@ -29,7 +29,7 @@ test.describe("Rune instructions editor", () => {
       await login(page)
       await page.goto("/rune/settings/instructions")
 
-      const surface = page.getByTestId("rune-surface")
+      const surface = page.locator('[data-testid="rune-surface"][data-rune-island="openchat-instructions"]')
       await expect(surface).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
       await expect(surface).toHaveAttribute("data-rune-island", "openchat-instructions")
 
@@ -58,7 +58,7 @@ test.describe("Rune instructions editor", () => {
     await page.goto("/")
     await login(page)
     await page.goto("/rune/settings/instructions")
-    await expect(page.getByTestId("rune-surface")).toHaveAttribute(
+    await expect(page.locator('[data-testid="rune-surface"][data-rune-island="openchat-instructions"]')).toHaveAttribute(
       "data-rune-status",
       "ready",
       { timeout: 60_000 },
