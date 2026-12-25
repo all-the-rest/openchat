@@ -74,7 +74,10 @@ export function SubagentRunRow({ run, now }: { run: SubagentRun; now?: number })
   const finishedText = finished ? t("chat.subagents.finished", { when: finished }) : ""
   const bodyText = t("chat.subagents.resultInThread")
   const seat = subagentRunDetailSeat(startedText, finishedText, bodyText)
-  const seatStyle = { "--subagent-run-detail-seat": `${seat}px` } as CSSProperties
+  const seatStyle = {
+    "--subagent-run-detail-seat": `${seat}px`,
+    height: `${seat}px`,
+  } as CSSProperties
 
   return (
     <li

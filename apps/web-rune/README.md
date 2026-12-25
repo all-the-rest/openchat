@@ -851,8 +851,9 @@ is running. The React host keeps the `li` card, toggle button and its
 `aria-expanded`/`aria-controls`, the `openchat-subagent-status-badge` island,
 the duration span, the `div#detailID[data-testid="subagent-run-detail"]` with
 its visible fallback spans and `p`, and the open-thread `Link`; it wraps only
-the times and paragraph blocks in a `relative` container sized to
-`--subagent-run-detail-seat` and overlays the island in an
+  the times and paragraph blocks in a `relative` container whose explicit
+  height reserves exactly `--subagent-run-detail-seat` (the island canvas must
+  not extend over the following link) and overlays the island in an
 `aria-hidden="true" pointer-events-none absolute inset-0` layer. The host's
 `flex flex-wrap gap-x-4` times row is approximated by one joined `text-xs` line
 (`startedText` + two spaces + `finishedText`, with no added UI text) that wraps

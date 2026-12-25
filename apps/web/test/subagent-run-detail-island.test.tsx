@@ -142,6 +142,7 @@ describe("subagent run detail island (#165, #261)", () => {
     const wrapper = within(detail).getByText(startedText).parentElement!.parentElement!
     expect(wrapper).toHaveClass("relative", "flex", "flex-col", "gap-2")
     expect(wrapper.getAttribute("style")).toContain("--subagent-run-detail-seat: 105px")
+    expect(wrapper).toHaveStyle({ height: "105px" })
     const layer = wrapper.querySelector('[aria-hidden="true"]')
     expect(layer).toHaveClass("pointer-events-none", "absolute", "inset-0")
     expect(layer?.querySelector('[data-rune-island="openchat-subagent-run-detail"]'))
