@@ -225,6 +225,24 @@ themes (light `warning` is darkened with `text_primary` because the pinned
 `#d29922` token is only 2.26:1 on its own tint). `--banner-notice` previews it
 natively.
 
+`openchat-error-banner` paints the visual alert icon and message of
+`ErrorBanner` from `{message, seat}` (`message` non-empty, `seat` an integer
+32..=300; no ids, labels or credentials). The React host keeps `role="alert"`,
+`mb-2`, its visible `<p>{message}</p>` fallback/mirror under the opaque canvas,
+`onDismiss`, `t("chat.dismiss")` and the coarse 44 pt dismiss target; it wraps
+`RuneSurface` in `aria-hidden="true"` and computes an explicit
+`--error-banner-seat` of 40 pt fine (`2 * 8` `py-2` + 20 `text-sm` line +
+2 border + 2 slack) or 48 pt coarse (44 touch target + 2 border + 2 slack).
+The `.a11y_hidden()` root has no interactive nodes or tab stops, paints the
+AlertIcon triangle with Rune `Shape` strokes (16 pt, 1.2 pt stroke), precomposites
+`bg-error/10` (`opaque_over(danger.alpha(0.1), bg_app)`) and `border-error/40`
+(`opaque_over(danger.alpha(0.4), bg_app)`) so `clear_color()` is opaque, and wraps
+the 14/20 pt `danger` message anywhere in a seat-capped scroll viewport (long
+unbroken messages stay inside 390 pt with no horizontal overflow). Full `danger`
+reaches 4.78:1 (light) and 5.14:1 (dark) on its tint; `text_ink` falls back to
+`opaque_over(danger.alpha(0.60), text_primary)` if a future token change drops
+below 4.5:1. `--error-banner` previews it natively.
+
 `openchat-chrome-icon` paints the icon only of `ThemeToggle` and `SidebarToggle`
 (`sun`, `moon` or `menu`, plus the integer `seat`: 32 pt fine pointer, 44 pt
 coarse). The React host keeps the `<button>` with its `btn btn-ghost btn-sm

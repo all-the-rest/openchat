@@ -17,6 +17,7 @@ pub mod code_block;
 pub mod compaction_notice;
 pub mod composer_edit_notice;
 pub mod context_meter;
+pub mod error_banner;
 pub mod error_card;
 pub mod history_heading;
 pub mod agents;
@@ -317,6 +318,14 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
         error_card::ErrorCardState::from_host,
         error_card::apply_props,
         error_card::view,
+    )
+    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island(
+        "openchat-error-banner",
+        error_banner::parse_props,
+        error_banner::ErrorBannerState::from_host,
+        error_banner::apply_props,
+        error_banner::view,
     )
     .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island(

@@ -33,6 +33,8 @@ fn main() {
         openchat_rune::message_actions::run_message_actions();
     } else if std::env::args().any(|arg| arg == "--error-card") {
         openchat_rune::error_card::run_error_card();
+    } else if std::env::args().any(|arg| arg == "--error-banner") {
+        openchat_rune::error_banner::run_error_banner();
     } else if std::env::args().any(|arg| arg == "--reasoning-block") {
         openchat_rune::reasoning_block::run_reasoning_block();
     } else if std::env::args().any(|arg| arg == "--tool-card") {
