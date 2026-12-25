@@ -278,7 +278,16 @@ test("two reasoning blocks keep distinct aria-controls panel anchors", async ({ 
   expect(first).not.toBe(second)
   // Expand both to check the anchors still resolve in the expanded state.
   for (let i = 0; i < 2; i += 1) {
-    await toggles.nth(i).focus()
+    // Expanding one block remounts the other's mirrored button under load,
+    // so re-focus until the live node holds focus before pressing Enter.
+    await expect
+      .poll(async () => {
+        await toggles.nth(i).focus()
+        return toggles
+          .nth(i)
+          .evaluate((el) => document.activeElement === el)
+      })
+      .toBe(true)
     await page.keyboard.press("Enter")
     await expect(toggles.nth(i)).toHaveAttribute("aria-expanded", "true")
   }
