@@ -2114,6 +2114,35 @@ in both themes) and AA-darkened `text_muted` hint
 is opaque. `--models-host-default-copy` previews it natively with the real en
 strings.
 
+`openchat-image-gallery-heading-copy` paints only the `mb-2 text-sm font-semibold`
+`h2` heading of `ImageGallery` (`apps/web/src/artifacts/ImageGallery.tsx`) from
+strict `{headingText, seat}` props: `headingText` is host-resolved via
+`t("artifacts.galleryTitle")`, and no artifact ids, titles or signed URLs cross
+the boundary. The React host keeps the `<section data-testid="artifact-gallery">`
+frame, the `images.length === 0` early return, `focusKey` / `saveFocusArtifact`
+opener tracking, the thumbnail `<ul>` grid with BFF-signed `src`,
+`referrerPolicy`, `aspect-[4/3]` tiles, `aria-label={t("artifacts.open", { title })}`,
+`artifact-gallery-item` / `artifact-gallery-image` testids and all i18n. The
+`/images` seat passes `showHeading={false}`, so the island never mounts there.
+Only the `h2` sits in a `relative mb-2` heading wrapper with
+`min-h-[var(--image-gallery-heading-copy-seat)]` when mounted, carrying an
+`aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[var(--image-gallery-heading-copy-seat)]` overlay that stops before `mb-2` and
+the first thumbnail link (whose `aria-label` and focus ring stay sole), and
+never reaches the `library-view-all-images` link outside the section. `seat`
+comes from `imageGalleryHeadingCopySeat(headingText)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `image_gallery_heading_copy.rs`): 20 pt per
+`text-sm font-semibold` line over 20 conservative code-point columns (14.40
+pt/col ≥ one full-width 14 px glyph advance) on the narrowest 288 pt library
+column (`LibraryPage`'s `max-w-[768px] px-4` at a 320 px viewport), floored at
+20 pt and capped at 120 pt. Real en ("Image gallery") and de ("Bildergalerie")
+both resolve to 13 chars → 1 line = 20 pt and mount; above the cap the host
+returns `null`, omits the canvas and keeps the visible `break-words` DOM copy.
+The `.a11y_hidden()` root has no tab stops or scroll viewport, paints opaque
+`bg_app` with `text_primary` heading (WCAG AA in both themes), and `clear_color()`
+is opaque. `--image-gallery-heading-copy` previews it natively with the real en
+string.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

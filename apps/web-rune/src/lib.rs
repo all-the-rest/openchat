@@ -48,6 +48,7 @@ pub mod diagnostics_link;
 pub mod dictation_consent_copy;
 pub mod document_conflict_copy;
 pub mod email_card_copy;
+pub mod image_gallery_heading_copy;
 pub mod instructions;
 pub mod install_hint;
 pub mod library_empty_copy;
@@ -318,7 +319,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-library-page-header-copy", library_page_header_copy::parse_props, library_page_header_copy::LibraryPageHeaderCopyState::from_host, library_page_header_copy::apply_props, library_page_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-agents-settings-header-copy", agents_settings_header_copy::parse_props, agents_settings_header_copy::AgentsSettingsHeaderCopyState::from_host, agents_settings_header_copy::apply_props, agents_settings_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-appearance-settings-header-copy", appearance_settings_header_copy::parse_props, appearance_settings_header_copy::AppearanceSettingsHeaderCopyState::from_host, appearance_settings_header_copy::apply_props, appearance_settings_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-models-host-default-copy", models_host_default_copy::parse_props, models_host_default_copy::ModelsHostDefaultCopyState::from_host, models_host_default_copy::apply_props, models_host_default_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-models-host-default-copy", models_host_default_copy::parse_props, models_host_default_copy::ModelsHostDefaultCopyState::from_host, models_host_default_copy::apply_props, models_host_default_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-image-gallery-heading-copy", image_gallery_heading_copy::parse_props, image_gallery_heading_copy::ImageGalleryHeadingCopyState::from_host, image_gallery_heading_copy::apply_props, image_gallery_heading_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.
