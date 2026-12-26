@@ -6,6 +6,7 @@
 
 use rune::{rune_json::{self, Value}, tok::type_, Cx, El, col, el, row, text};
 
+use crate::t;
 use crate::theme::Tokens;
 
 /// Typed props decoded from the JSON object the React host passes in.
