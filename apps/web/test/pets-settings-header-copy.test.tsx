@@ -35,7 +35,7 @@ vi.mock("../src/rune/RuneSurface", () => ({
     const instance = useRef<number | null>(null)
     if (instance.current === null) instance.current = ++harness.nextInstance
     const entry = { instance: instance.current, island, props }
-    const last = harness.seen[harness.seen.length - 1]
+    const last = harness.seen.findLast((seen) => seen.island === island)
     if (!last || JSON.stringify(last) !== JSON.stringify(entry)) harness.seen.push(entry)
     return (
       <div
@@ -189,7 +189,8 @@ describe("pets settings header copy island (#165, #261)", () => {
     expect(uploadInput).toHaveAttribute("type", "file")
     await user.click(within(row).getByTestId("pet-radio"))
     expect(within(row).getByTestId("pet-radio")).toBeChecked()
-    expect(screen.getByTestId("rune-surface")).toHaveAttribute("data-rune-instance", "1")
+    expect(document.querySelector('[data-rune-island="openchat-pets-settings-header-copy"]'))
+      .toHaveAttribute("data-rune-instance", "1")
   })
 
   it("passes German props with the exact 154 pt seat and updates on a locale switch", async () => {
@@ -199,7 +200,8 @@ describe("pets settings header copy island (#165, #261)", () => {
       headingText: EN.heading, descriptionText: EN.description, seat: EN.seat,
     })
     await user.click(screen.getByTestId("switch-locale"))
-    expect(screen.getByTestId("rune-surface")).toHaveAttribute("data-rune-instance", "1")
+    expect(document.querySelector('[data-rune-island="openchat-pets-settings-header-copy"]'))
+      .toHaveAttribute("data-rune-instance", "1")
     expect(screen.getByRole("heading", { name: DE.heading, level: 2 })).toBeVisible()
     expect(screen.getByText(DE.description)).toBeVisible()
     expect(screen.getByRole("heading", { name: DE.heading, level: 2 }).parentElement!.style
@@ -241,7 +243,8 @@ describe("pets settings header copy island (#165, #261)", () => {
       expect(screen.getByRole("heading", { name: EN.heading, level: 2 })).toBeVisible()
       expect(screen.getByText(oversized)).toHaveClass("break-words")
       expect(await screen.findByTestId("pets-loading")).toBeInTheDocument()
-      expect(screen.queryByTestId("rune-surface")).toBeNull()
+      expect(document.querySelector('[data-rune-island="openchat-pets-settings-header-copy"]'))
+        .toBeNull()
       expect(copyIsland()).toEqual([])
     } finally {
       i18n.load({ en: { "pets.description": EN.description } })

@@ -1887,6 +1887,37 @@ tab stops or scroll viewport, paints opaque `bg_app` with `text_secondary` on
 both lines (AA in both themes: 6.42:1 light, 8.63:1 dark), and `clear_color()`
 is opaque. `--accounts-settings-header-copy` previews it natively with the real
 en strings.
+`openchat-pet-creation-header-copy` paints the `h3` + `p` copy block inside
+`PetCreation` (`apps/web/src/settings/PetCreation.tsx`) from strict
+`{headingText, descriptionText, seat}` props, where both strings are
+host-resolved `t("pets.creation.title")` / `t("pets.creation.description")` (no
+session ids, creation ids, file names, sprite URLs or callbacks cross the
+boundary). The React host keeps the `<section
+aria-label={t("pets.creation.title")} data-testid="pet-creation">` frame, the
+`mt-2` button row with `pet-creation-start`, `pet-creation-error` `role="alert"`,
+the conditional `pet-creation-pending` card (`pets.creation.sessionHint`,
+`pet-creation-open` `<Link>`, `pet-creation-name` `<input>`,
+`pet-creation-import` / `pet-creation-dismiss` buttons and their alerts),
+`pet-creation-imported` `role="status"`, `usePetCreation()` BFF round trips and
+all i18n. Only the copy block sits in a `relative` wrapper with CSS var
+`--pet-creation-header-copy-seat` and an `aria-hidden="true"
+pointer-events-none absolute inset-x-0 top-0
+h-[var(--pet-creation-header-copy-seat)]` overlay that stops strictly before the
+`mt-2` `pet-creation-start` button and its `min-h-11` touch target. `seat` comes
+from `petCreationHeaderCopySeat(headingText, descriptionText)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `pet_creation_header_copy.rs`): 20 pt per
+`text-sm font-semibold` heading line (`--text-sm--line-height` 1.25rem) over 20
+conservative code-point columns (14.40 pt/col ≥ one full-width 14 px glyph
+advance), 4 pt `mt-1`, and 20 pt per `text-sm` description line over 20 columns
+for the narrowest 288 pt settings column, floored at 44 pt and capped at 260 pt.
+Real en (25/118 chars → 2/6 lines = 164 pt) and de (29/121 chars → 2/7 lines =
+184 pt) both mount; above 260 pt the host returns `null`, mounts no island and
+keeps the visible `break-words` DOM copy. The `.a11y_hidden()` root has no tab
+stops or scroll viewport, paints opaque `bg_app` with `text_secondary` heading
+(WCAG AA in both themes) and AA-darkened `text_muted` description
+(`opaque_over(muted.alpha(0.60), text_primary)` in light; raw muted already
+clears 4.5:1 in dark), and `clear_color()` is opaque. `--pet-creation-header-copy`
+previews it natively with the real en strings.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's

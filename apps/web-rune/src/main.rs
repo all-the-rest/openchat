@@ -171,6 +171,8 @@ fn main() {
         openchat_rune::agents_browser_default_hint_copy::run_agents_browser_default_hint_copy();
     } else if std::env::args().any(|arg| arg == "--accounts-settings-header-copy") {
         openchat_rune::accounts_settings_header_copy::run_accounts_settings_header_copy();
+    } else if std::env::args().any(|arg| arg == "--pet-creation-header-copy") {
+        openchat_rune::pet_creation_header_copy::run_pet_creation_header_copy();
     } else {
         openchat_rune::run_app();
     }
