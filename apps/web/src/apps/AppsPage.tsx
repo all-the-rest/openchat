@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react"
 import {
   lazy,
   Suspense,
@@ -12,6 +13,7 @@ import { api } from "../api/client"
 import { ErrorBanner } from "../components/ErrorBanner"
 import { DiagnosticsLink } from "../components/DiagnosticsLink"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { RemoveServerDialog } from "./RemoveServerDialog"
 import { ServerList } from "./ServerList"
 import { SkillList } from "./SkillList"
@@ -47,6 +49,20 @@ const AddServerDialog = lazy(() =>
 
 type LoadStatus = "loading" | "ready" | "error"
 
+// Narrowest 288 pt full-width column (`max-w-3xl px-4` at 320 px), mirrored in
+// `apps_unavailable_copy.rs`: 20 conservative code-point columns = 14.40 pt/col
+// ≥ one full-width 14 px glyph advance for `text-sm`.
+const NOTE_COLUMNS = 20
+const NOTE_LINE = 20 // --text-sm--line-height: 1.25rem
+export const APPS_UNAVAILABLE_COPY_MIN_SEAT = 20
+export const APPS_UNAVAILABLE_COPY_MAX_SEAT = 160
+
+/** Exact canvas height mirrored by `host_seat` in `apps_unavailable_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function appsUnavailableCopySeat(noteText: string): number | null {
+  const required = NOTE_LINE * Math.max(1, Math.ceil([...noteText].length / NOTE_COLUMNS))
+  return required > APPS_UNAVAILABLE_COPY_MAX_SEAT ? null : Math.max(APPS_UNAVAILABLE_COPY_MIN_SEAT, required)
+}
+
 function label(server: AppServer): string {
   return server.title ?? server.name
 }
@@ -62,6 +78,10 @@ function label(server: AppServer): string {
  */
 export function AppsPage() {
   const t = useT()
+  const noteText = t("apps.unavailable")
+  const noteSeat = appsUnavailableCopySeat(noteText)
+  const noteSeatStyle = { "--apps-unavailable-copy-seat": `${noteSeat ?? 0}px` } as CSSProperties
+
   const [status, setStatus] = useState<LoadStatus>("loading")
   const [data, setData] = useState<AppsResponse | null>(null)
   const [busy, setBusy] = useState<{ name: string; action: AppAction } | null>(null)
@@ -313,7 +333,24 @@ export function AppsPage() {
             </div>
           </div>
         ) : data && !data.available ? (
-          <p className="text-sm text-muted">{t("apps.unavailable")}</p>
+          <div
+            className={noteSeat === null ? "" : "relative min-h-[var(--apps-unavailable-copy-seat)]"}
+            style={noteSeatStyle}
+          >
+            <p className="text-sm text-muted break-words">{noteText}</p>
+            {noteSeat === null ? null : (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-[var(--apps-unavailable-copy-seat)]"
+              >
+                <RuneSurface
+                  island="openchat-apps-unavailable-copy"
+                  props={{ noteText, seat: noteSeat }}
+                  className="h-[var(--apps-unavailable-copy-seat)] w-full"
+                />
+              </div>
+            )}
+          </div>
         ) : data ? (
           <div ref={serversRef} className="flex flex-col gap-5">
             <GoogleConnectCard onChanged={refreshList} fallbackFocusRef={headingRef} />

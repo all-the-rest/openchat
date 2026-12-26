@@ -11,6 +11,7 @@ pub mod accounts_settings_header_copy;
 pub mod add_server_created_copy;
 pub mod archive_dialog_copy;
 pub mod approvals_badge;
+pub mod apps_unavailable_copy;
 pub mod artifact_card_copy;
 pub mod attachment_chips;
 pub mod banner_notice;
@@ -348,7 +349,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-subagent-status-heading-copy", subagent_status_heading_copy::parse_props, subagent_status_heading_copy::SubagentStatusHeadingCopyState::from_host, subagent_status_heading_copy::apply_props, subagent_status_heading_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-tasks-activity-description-copy", tasks_activity_description_copy::parse_props, tasks_activity_description_copy::TasksActivityDescriptionCopyState::from_host, tasks_activity_description_copy::apply_props, tasks_activity_description_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-apps-no-skills-copy", apps_no_skills_copy::parse_props, apps_no_skills_copy::AppsNoSkillsCopyState::from_host, apps_no_skills_copy::apply_props, apps_no_skills_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-shared-chat-unknown-body-copy", shared_chat_unknown_body_copy::parse_props, shared_chat_unknown_body_copy::SharedChatUnknownBodyCopyState::from_host, shared_chat_unknown_body_copy::apply_props, shared_chat_unknown_body_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-shared-chat-unknown-body-copy", shared_chat_unknown_body_copy::parse_props, shared_chat_unknown_body_copy::SharedChatUnknownBodyCopyState::from_host, shared_chat_unknown_body_copy::apply_props, shared_chat_unknown_body_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-apps-unavailable-copy", apps_unavailable_copy::parse_props, apps_unavailable_copy::AppsUnavailableCopyState::from_host, apps_unavailable_copy::apply_props, apps_unavailable_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.
