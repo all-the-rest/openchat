@@ -2365,6 +2365,36 @@ drift, paints opaque `bg_surface` with AA-darkened `text_muted` ink
 `clear_color()` is opaque. `--tool-policy-write-default-note-copy` previews it
 natively with the real en string.
 
+### `openchat-search-no-sources-copy`
+
+`openchat-search-no-sources-copy` paints only the conditional `text-sm
+text-muted` `search.noSources` `<p>` of `SearchPage`
+(`apps/web/src/search/SearchPage.tsx`), rendered when
+`query.trim().length > 0 && requestable.length === 0`. Props are strictly
+`{noteText, seat}`: `noteText` is host-resolved via `t("search.noSources")`
+(static, no query interpolation) and `seat` is the exact integer from
+`searchNoSourcesCopySeat(noteText)` (mirrored by `MIN_SEAT`/`MAX_SEAT` and
+`host_seat` in `search_no_sources_copy.rs`): 20 pt per `text-sm` line over 20
+conservative code-point columns (14.40 pt/col ≥ one full-width 14 px glyph
+advance) on the narrowest 288 pt search column (`max-w-3xl px-4` at a 320 px
+viewport), floored at 20 pt and capped at 160 pt. Real en (38 chars → 2 lines =
+40 pt) and de (43 chars → 3 lines = 60 pt) both mount; above the cap the host
+returns `null`, mounts no island and keeps the visible `break-words` DOM copy.
+The React host keeps the page frame, `role="search"` `<form>` with `autoFocus`
+input and `onSearchKeyDown`, the `sr-only` label, `<fieldset>` / `<legend>` and
+source checkboxes (`data-testid="search-source-*"`, conditional
+`search.webHint`), the `session.unarchiveFailed` `role="alert"`, `resultsRef`
+and unarchive wiring, `<SearchResults>` and all i18n (the header and
+autoFocus-form deferral stays). The `relative` wrapper reserves
+`min-h-[var(--search-no-sources-copy-seat)]` while the
+`aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[var(--search-no-sources-copy-seat)]` overlay stays strictly below the 20 pt
+`gap-5` and clear of the source checkbox `<fieldset>`. The `.a11y_hidden()`
+root has no tab stops or scroll viewport, paints opaque `bg_app` with
+AA-darkened `text_muted` ink (`opaque_over(muted.alpha(0.60), text_primary)` in
+light) and `clear_color()` is opaque. `--search-no-sources-copy` previews it
+natively with the real en string.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).
