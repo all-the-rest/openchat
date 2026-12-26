@@ -2455,6 +2455,38 @@ viewport, paints opaque `bg_app` with AA-darkened `text_muted` ink
 clears 4.5:1 in dark), uses `.wrap_anywhere()` and `Align::Start` with no
 `center_y()`, and `clear_color()` is opaque.
 `--shared-chat-readonly-note-copy` previews it natively with the real en string.
+`openchat-subagent-status-heading-copy` paints only the `<h2
+class="text-sm font-semibold">` of `SubagentStatusPanel`
+(`apps/web/src/chat/SubagentStatusPanel.tsx`) from strict `{headingText, seat}`
+props: `headingText` is host-resolved `t("chat.subagents.heading")` (en
+"Running subagents" 17 chars, de "Laufende Subagenten" 19 chars), with no job
+ids, child session ids, titles, statuses or events crossing the boundary. The
+React host keeps `<div data-testid="subagent-status-content" class="flex
+flex-col gap-2">`, that `<h2>` with its visible `break-words` fallback, all
+state and focus maps (`stopRefs` / `confirmRefs` / `cancelRefs` / `noticeRef` /
+`pendingFocus`), `stopRun`, spinner, `ErrorBanner` + retry, stale notice,
+`role="status"` notice, empty state, dynamic rows/buttons and all i18n. The
+separate `SubagentStatus.tsx` keeps the `role="dialog"` shell (`aria-label`,
+focus-on-open, Escape, outside-click close and the `overflow-y-auto` scroll
+viewport) untouched; the `aria-hidden` overlay sits on a `relative` wrapper
+inside that scrolling content, so it scrolls with the heading and creates no
+second viewport. `seat` comes from `subagentStatusHeadingCopySeat(headingText)`
+(mirrored by `MIN_SEAT`/`MAX_SEAT`/`host_seat` in
+`subagent_status_heading_copy.rs`): 20 pt per `text-sm font-semibold` line
+(`--text-sm--line-height` 1.25rem) over 18 conservative code-point columns
+(14.56 pt/col ≥ one full-width 14 px glyph advance) on the narrowest 262 pt
+popover column (`SubagentStatus.tsx:89` `w-80
+max-w-[calc(100vw_-_2rem)] ... border border-subtle bg-elevated p-3` at a
+320 px viewport: 288 − 2 border − 24 `p-3`), floored at 20 pt and capped at
+120 pt. Real en copy needs 1 line = 20 pt and de 2 conservative lines = 40 pt
+(real German glyph advance fits one line; the `min-h` reserve is deliberate);
+both mount, and above the cap the host returns `null`, mounts no island and
+keeps the visible `break-words` DOM heading. The `.a11y_hidden()` root has no
+tab stops or scroll viewport, paints opaque `bg_elevated` (matching the
+popover, not `bg_app`) with `text_primary` heading (WCAG AA in both themes:
+17.83:1 light, 13.45:1 dark), uses `.wrap_anywhere()` and `Align::Start` with
+no `center_y()`, and `clear_color()` is opaque.
+`--subagent-status-heading-copy` previews it natively with the real en strings.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's

@@ -100,6 +100,7 @@ pub mod standing_rule_text;
 pub mod subagent_run_detail;
 pub mod subagent_run_list_heading_copy;
 pub mod subagent_status_badge;
+pub mod subagent_status_heading_copy;
 pub mod subagent_status_trigger;
 pub mod system_message;
 pub mod tasks_server_note_copy;
@@ -340,7 +341,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-tool-policy-write-default-note-copy", tool_policy_write_default_note_copy::parse_props, tool_policy_write_default_note_copy::ToolPolicyWriteDefaultNoteCopyState::from_host, tool_policy_write_default_note_copy::apply_props, tool_policy_write_default_note_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-search-no-sources-copy", search_no_sources_copy::parse_props, search_no_sources_copy::SearchNoSourcesCopyState::from_host, search_no_sources_copy::apply_props, search_no_sources_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-tool-inventory-empty-copy", tool_inventory_empty_copy::parse_props, tool_inventory_empty_copy::ToolInventoryEmptyCopyState::from_host, tool_inventory_empty_copy::apply_props, tool_inventory_empty_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-shared-chat-readonly-note-copy", shared_chat_readonly_note_copy::parse_props, shared_chat_readonly_note_copy::SharedChatReadonlyNoteCopyState::from_host, shared_chat_readonly_note_copy::apply_props, shared_chat_readonly_note_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-shared-chat-readonly-note-copy", shared_chat_readonly_note_copy::parse_props, shared_chat_readonly_note_copy::SharedChatReadonlyNoteCopyState::from_host, shared_chat_readonly_note_copy::apply_props, shared_chat_readonly_note_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-subagent-status-heading-copy", subagent_status_heading_copy::parse_props, subagent_status_heading_copy::SubagentStatusHeadingCopyState::from_host, subagent_status_heading_copy::apply_props, subagent_status_heading_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.
