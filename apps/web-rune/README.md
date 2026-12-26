@@ -1697,6 +1697,40 @@ opaque `bg_surface` with `radius_sm() - 1.0` = 7 pt, `text_primary` title and
 AA-darkened `text_muted` body (`opaque_over(muted.alpha(0.60), text_primary)`
 in both themes), and `clear_color()` is opaque. `--pet-delete-confirm-copy`
 previews it natively with the real en strings.
+`openchat-companion-entry-onboarding-card-copy` paints only the `text-sm
+font-medium` title and `mt-0.5 text-xs text-muted` body of the
+`data-testid="companion-onboarding-card"` inside `CompanionEntry`
+(`apps/web/src/companion/CompanionEntry.tsx`), in the
+`!loading && !failed && companions.length === 0` branch. Props are strictly
+`{titleText, bodyText, seat}` — both strings host-resolved via
+`t("companion.onboarding.cardTitle")` and `t("companion.onboarding.cardBody")`,
+with no companion ids, display names, statuses or approvals crossing the
+boundary. The React host keeps the `<nav aria-label={t("companion.entry.navLabel")}
+data-testid="companion-nav" className="px-3 pt-2">` frame, loading/retry
+branches, `companion-list` rows, the `mt-2` `companion-onboarding-start` button,
+`companion-new`, `companion.entry.capHint`, `CompanionCreateDialog`,
+`CompanionOnboarding`, `useCompanions` / `useSessions` /
+`usePendingApprovals` and all i18n. The card is `relative` with CSS var
+`--companion-entry-onboarding-card-copy-seat`; a copy wrapper reserves
+`min-h-[var(--companion-entry-onboarding-card-copy-seat)]` so the `mt-2` start
+button stays below the `aria-hidden="true" pointer-events-none absolute
+inset-x-[1px] top-[1px] h-[var(--companion-entry-onboarding-card-copy-seat)]`
+overlay, and the island mounts/unmounts cleanly with the empty branch. `seat`
+comes from `companionEntryOnboardingCardCopySeat(titleText, bodyText)` (mirrored
+by `MIN_SEAT`/`MAX_SEAT`/`host_seat` in
+`companion_entry_onboarding_card_copy.rs`): 20 pt per `text-sm` title line over
+16 conservative code-point columns, `mt-0.5` 2 pt, and 17 pt per `text-xs` body
+line over 22 columns, on the narrowest 230 pt column (`SessionSidebar.tsx`'s
+`w-[340px] max-w-[85vw]` → `min(340, 0.85·320) = 272 pt` at 320 px viewport −
+24 pt nav `px-3` − 2 pt `border-subtle` − 16 pt `p-2`), floored at 39 pt and
+capped at 240 pt. Real en (19 / 89 chars → 2 / 5 lines = 127 pt) and de (29 /
+109 chars → 2 / 5 lines = 127 pt) both mount; above 240 pt the host returns
+`null`, omits the canvas and keeps the visible `break-words` DOM copy. The
+`.a11y_hidden()` root has no tab stops or scroll viewport, paints opaque
+`bg_surface` with `radius_sm() - 1.0` = 7 pt (8 pt `rounded-row` inset 1 px),
+`text_primary` title and AA-darkened `text_muted` body, and `clear_color()` is
+opaque. `--companion-entry-onboarding-card-copy` previews it natively with the
+real en strings.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's

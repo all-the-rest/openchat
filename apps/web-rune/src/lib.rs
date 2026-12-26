@@ -18,6 +18,7 @@ pub mod chat_hero;
 pub mod chrome_icon;
 pub mod code_block;
 pub mod companion_activity_header_copy;
+pub mod companion_entry_onboarding_card_copy;
 pub mod companion_onboarding_copy;
 pub mod companion_status_line;
 pub mod compaction_notice;
@@ -292,7 +293,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-pets-settings-header-copy", pets_settings_header_copy::parse_props, pets_settings_header_copy::PetsSettingsHeaderCopyState::from_host, pets_settings_header_copy::apply_props, pets_settings_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-rules-editor-header-copy", rules_editor_header_copy::parse_props, rules_editor_header_copy::RulesEditorHeaderCopyState::from_host, rules_editor_header_copy::apply_props, rules_editor_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-memory-shared-card-copy", memory_shared_card_copy::parse_props, memory_shared_card_copy::MemorySharedCardCopyState::from_host, memory_shared_card_copy::apply_props, memory_shared_card_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-pet-delete-confirm-copy", pet_delete_confirm_copy::parse_props, pet_delete_confirm_copy::PetDeleteConfirmCopyState::from_host, pet_delete_confirm_copy::apply_props, pet_delete_confirm_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-pet-delete-confirm-copy", pet_delete_confirm_copy::parse_props, pet_delete_confirm_copy::PetDeleteConfirmCopyState::from_host, pet_delete_confirm_copy::apply_props, pet_delete_confirm_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-companion-entry-onboarding-card-copy", companion_entry_onboarding_card_copy::parse_props, companion_entry_onboarding_card_copy::CompanionEntryOnboardingCardCopyState::from_host, companion_entry_onboarding_card_copy::apply_props, companion_entry_onboarding_card_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.
