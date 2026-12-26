@@ -17,6 +17,7 @@ pub mod chat_files_delete_dialog_copy;
 pub mod chat_hero;
 pub mod chrome_icon;
 pub mod code_block;
+pub mod companion_activity_header_copy;
 pub mod companion_onboarding_copy;
 pub mod companion_status_line;
 pub mod compaction_notice;
@@ -276,7 +277,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-tools-review-copy", tools_review_copy::parse_props, tools_review_copy::ToolsReviewCopyState::from_host, tools_review_copy::apply_props, tools_review_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-google-disconnect-dialog-copy", google_disconnect_dialog_copy::parse_props, google_disconnect_dialog_copy::GoogleDisconnectDialogCopyState::from_host, google_disconnect_dialog_copy::apply_props, google_disconnect_dialog_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-chat-files-delete-dialog-copy", chat_files_delete_dialog_copy::parse_props, chat_files_delete_dialog_copy::ChatFilesDeleteDialogCopyState::from_host, chat_files_delete_dialog_copy::apply_props, chat_files_delete_dialog_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-add-server-created-copy", add_server_created_copy::parse_props, add_server_created_copy::AddServerCreatedCopyState::from_host, add_server_created_copy::apply_props, add_server_created_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-add-server-created-copy", add_server_created_copy::parse_props, add_server_created_copy::AddServerCreatedCopyState::from_host, add_server_created_copy::apply_props, add_server_created_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-companion-activity-header-copy", companion_activity_header_copy::parse_props, companion_activity_header_copy::CompanionActivityHeaderCopyState::from_host, companion_activity_header_copy::apply_props, companion_activity_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.

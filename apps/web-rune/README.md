@@ -1442,6 +1442,45 @@ border (the host card's `border-subtle` stays sole), uses `text_secondary` ink
 (AA in both themes), is left- and top-aligned with no `center_y()`, and
 `clear_color()` is opaque. `--add-server-created-copy` previews it natively
 with the real en disabled-status copy.
+`openchat-companion-activity-header-copy` paints the `h3` + optional scope `p`
+copy of `CompanionActivityControl`'s open popover
+(`apps/web/src/companion/CompanionActivityControl.tsx`) from strict
+`{headingText, scopeText, seat}` props: `headingText` is
+`t("companion.activity.title")`, `scopeText` is ALWAYS present as a string or
+`null` — host-resolved from `t("companion.activity.scoped", {name})` or
+`t("companion.activity.workspace", {name})` with `companion.displayName`
+interpolated host-side, or `null` when there is no scope note — and `seat` is an
+integer 20..=220 from `companionActivityHeaderCopySeat(headingText, scopeText)`
+(mirrored by `MIN_SEAT`/`MAX_SEAT`/`host_seat` in
+`src/companion_activity_header_copy.rs`): 20 pt per `text-sm font-semibold`
+heading line over 18 conservative code-point columns, no vertical margin, plus
+17 pt per `text-xs text-muted` scope line over 22 columns when present. Columns
+derive from the narrowest 232 pt left-column width (popover
+`max-w-[calc(100vw_-_2rem)]` = 288 px at 320 px viewport − 24 pt `p-3` − 8 pt
+`gap-2` − 24 pt close button; `pointer-coarse:min-h-11` raises height only).
+Real bounds with an 80-code-point name: en workspace 139 pt, de workspace
+156 pt, scoped 105 pt, no-scope 20 pt (all mount); above 220 pt the host
+returns `null`, mounts no island and keeps the visible `break-words` DOM copy.
+The React host keeps the trigger button (`companion-header-activity`,
+`aria-describedby={hintID}` when unavailable), the `role="dialog"
+aria-modal="false" aria-labelledby={headingID}` popover with `panelRef` focus on
+open, outside-pointerdown and `Escape` close with `triggerRef` focus restore,
+the right-hand close button (`companion-activity-close`), the `mt-2
+min-h-0 overflow-y-auto` `ActivityList` scroll region, the `sr-only`
+unavailable hint, `useCompanionActivity`, `scopeCompanionJobs` and all i18n. No
+companion id, job rows, session ids or separate display-name field crosses the
+boundary (`parse_props` rejects missing `scopeText` or any extra field), and one
+`RuneSurface` instance receives updated props via `apply_props` on scope,
+display-name or locale changes. Only the left `div.min-w-0` gets `relative
+min-h-[var(--companion-activity-header-copy-seat)]` and an `aria-hidden="true"
+pointer-events-none absolute start-0 top-0 h-[var(...)] w-full` overlay, so
+neither `gap-2`, the close button's focus ring nor the `ActivityList` region is
+covered. The `.a11y_hidden()` root has no tab stops or scroll viewport, paints
+opaque `bg_surface` (no island border; the host `border-subtle` stays sole),
+uses `text_primary` heading and `text_muted` darkened toward `text_primary` via
+`opaque_over` for AA >= 4.5:1 on the scope line in both themes, and
+`clear_color()` is opaque. `--companion-activity-header-copy` previews it
+natively with the real en strings.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
