@@ -11,15 +11,24 @@ use rune::{El, col, row};
 /// The wrapper has no key, so a key on the inner child remains findable in
 /// Rune's keyed and accessibility trees.
 pub fn centered_x(el: El) -> El {
-    col().w_full().center_y().child(el)
+    let mut wrap = col().w_full().items_center();
+    wrap.child(el);
+    wrap
 }
 
 /// Vertically centers `el` in a full-size row.
 ///
+/// Vertical centering requires a bounded-height parent because `.h_full()`
+/// requests 100% of the parent's height. In unbounded scroll content, that
+/// height can follow the content, so no centering box is guaranteed. This is
+/// why ADR-0014 §3.2 keeps vertical centering host-side for islands.
+///
 /// The wrapper has no key, so a key on the inner child remains findable in
 /// Rune's keyed and accessibility trees.
 pub fn centered_y(el: El) -> El {
-    row().w_full().h_full().center_y().child(el)
+    let mut wrap = row().w_full().h_full().center_y();
+    wrap.child(el);
+    wrap
 }
 
 /// Centers `el` on both axes by composing the single-axis wrappers.
@@ -27,6 +36,11 @@ pub fn centered_y(el: El) -> El {
 /// Each wrapper aligns on only one axis; no container combines cross-axis and
 /// main-axis alignment. The wrappers have no keys, so a key on the inner child
 /// remains findable in Rune's keyed and accessibility trees.
+///
+/// Vertical centering requires a bounded-height parent because `.h_full()`
+/// requests 100% of the parent's height. In unbounded scroll content, that
+/// height can follow the content, so no centering box is guaranteed. This is
+/// why ADR-0014 §3.2 keeps vertical centering host-side for islands.
 pub fn centered(el: El) -> El {
     centered_y(centered_x(el))
 }
@@ -49,17 +63,19 @@ pub fn seat_min_width(cols: usize, font_px: f32) -> f32 {
 
 /// Reports whether a seat has enough columns for the requested content.
 ///
-/// `font_px` is retained for call-site clarity and future tracking support;
-/// the current seat-count rule is simply `needed_cols <= seat_cols`.
-pub fn fits_seat(seat_cols: usize, _font_px: f32, needed_cols: usize) -> bool {
-    needed_cols <= seat_cols
+/// A positive, finite `font_px` is required; invalid font sizes fail closed.
+/// For valid font sizes, the current seat-count rule is
+/// `needed_cols <= seat_cols`; the font size is retained for call-site clarity
+/// and future tracking support.
+pub fn fits_seat(seat_cols: usize, font_px: f32, needed_cols: usize) -> bool {
+    font_px.is_finite() && font_px > 0.0 && needed_cols <= seat_cols
 }
 
 /// Reports whether a finite seat width covers the requested text columns.
 ///
 /// A non-finite or negative seat width is rejected. For non-empty content, a
-/// non-positive or non-finite font size is also rejected because it cannot
-/// provide a meaningful width budget.
+/// non-positive or non-finite font size is rejected (fails closed) because it
+/// cannot provide a meaningful width budget.
 pub fn fits_width(seat_width: f32, font_px: f32, needed_cols: usize) -> bool {
     if !seat_width.is_finite() || seat_width < 0.0 {
         return false;
@@ -115,8 +131,12 @@ mod tests {
         assert!(fits_seat(14, 14.0, 14));
         assert!(fits_seat(14, 14.0, 13));
         assert!(!fits_seat(14, 14.0, 15));
-        assert!(fits_seat(14, 0.0, 14));
+        assert!(!fits_seat(14, 0.0, 14));
+        assert!(!fits_seat(14, -1.0, 14));
+        assert!(!fits_seat(14, f32::NAN, 14));
+        assert!(!fits_seat(14, f32::INFINITY, 14));
         assert!(fits_seat(0, 14.0, 0));
+        assert!(!fits_seat(0, 0.0, 0));
     }
 
     #[test]
@@ -125,6 +145,9 @@ mod tests {
         assert!(!fits_width(195.0, 14.0, 14));
         assert!(fits_width(0.0, 14.0, 0));
         assert!(!fits_width(0.0, 0.0, 1));
+        assert!(!fits_width(196.0, -1.0, 14));
+        assert!(!fits_width(196.0, f32::NAN, 14));
+        assert!(!fits_width(-1.0, 14.0, 1));
         assert!(!fits_width(f32::NAN, 14.0, 1));
         assert!(!fits_width(f32::INFINITY, 14.0, 1));
         assert!(!fits_width(196.0, f32::INFINITY, 14));
