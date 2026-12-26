@@ -2296,6 +2296,39 @@ island and keeps the visible `break-words` DOM copy. The `.a11y_hidden()` root
 has no tab stops or scroll viewport, paints opaque `bg_app` with `text_primary`
 heading (WCAG AA in both themes), and `clear_color()` is opaque.
 `--server-list-heading-copy` previews it natively with the real en strings.
+### `openchat-search-idle-prompt-copy`
+
+`openchat-search-idle-prompt-copy` paints only the idle `py-6 text-sm text-muted`
+`search.prompt` `<p>` of `SearchResults`
+(`apps/web/src/search/SearchResults.tsx`), mounted exclusively in the
+`status === "idle" || query.trim().length === 0` branch. Props are strictly
+`{promptText, seat}`: `promptText` is host-resolved `t("search.prompt")` (static,
+no query interpolation) and `seat` is the exact integer from
+`searchIdlePromptCopySeat(promptText)` (mirrored by `MIN_SEAT`/`MAX_SEAT` and
+`host_seat` in `search_idle_prompt_copy.rs`): 24 pt `py-6` top, 20 pt per
+`text-sm` line over 20 conservative code-point columns (14.40 pt/col ≥ one
+full-width 14 px glyph advance) on the narrowest 288 pt search column
+(`SearchPage` `max-w-3xl px-4` at 320 px), plus 24 pt `py-6` bottom; floored at
+68 pt (the formula minimum) and capped at 200 pt. The seat includes the 48 pt
+vertical padding, and the Rune root mirrors `py-6` with `.pt(24.0)` / `.pb(24.0)`
+so the text y-aligns with the host paragraph; in headless tests the root rect
+height equals `seat` exactly. Real en (19 chars → 1 line = 68 pt) and de
+(26 chars → 2 lines = 88 pt) both mount; above the cap the host returns `null`,
+mounts no island and keeps the visible `break-words` DOM copy. The React host
+keeps `resultsRef`, `onKeyDown` ArrowDown/ArrowUp navigation over
+`[data-search-result]`, `aria-busy`, the `role="status" aria-live="polite"`
+count line, error/loading/ready branches, `GroupSection`, `HitRow` links and
+unarchive controls, the W15 `search-disabled-hint-copy` island and all i18n.
+Only the idle `<p>` sits in a `relative` wrapper with
+`min-h-[var(--search-idle-prompt-copy-seat)]` when mounted, and an
+`aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[var(--search-idle-prompt-copy-seat)]` overlay that stays clear of the 20 pt
+`gap-5` and search `<form>` above. The `.a11y_hidden()` root has no tab stops or
+scroll viewport, paints opaque `bg_app` with AA-darkened `text_muted` ink
+(`opaque_over(muted.alpha(0.60), text_primary)` in light), uses
+`TextStyle::new(14.0, 400.0).lh(20.0)`, `.wrap_anywhere()` and `Align::Start`
+with no `center_y()`, and `clear_color()` is opaque.
+`--search-idle-prompt-copy` previews it natively with the real en string.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
