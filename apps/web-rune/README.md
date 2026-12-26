@@ -1048,6 +1048,39 @@ viewport and paints opaque `bg_surface` (no island border; the host card's
 `text_secondary` body, both AA on `bg_surface` in light and dark themes;
 `clear_color()` is opaque. `--companion-onboarding-copy` previews the real en
 intro copy natively.
+`openchat-permission-request-copy` paints one per-request non-interactive text
+block of `PermissionCard` (`apps/web/src/chat/PermissionCard.tsx`), with one
+island instance per `permission-request` card. Props are strictly
+`{titleText, toolText, actionText, resourcesText, seat}`: `titleText`
+(`chat.permissionTitle`), `toolText` (`chat.permissionTool` with `request.tool`)
+and `resourcesText` (`chat.permissionResources` with joined resources, or
+`null` when none) are host-resolved via `t()`, while `actionText` is the raw
+`request.action` (arbitrary length or empty). No request ids, schemas, events
+or credentials cross the boundary. The React host keeps the `role="alertdialog"`
+outer div with `aria-labelledby` / `aria-describedby` targets and readable DOM
+fallback paragraphs, the continuous `focusin` tracking, focus-on-open and
+`restoreOnSettle` effects, card framing and `data-testid`s, the choice wrappers
+and Allow once / Allow always / Deny buttons, the already-migrated
+`StandingRuleText` island, the failure alert, the hint, `decide()` / `reply()`
+and all i18n. It wraps only the four paragraphs in a
+`relative min-h-[var(--permission-request-copy-seat)]` box and overlays
+`RuneSurface` in an `aria-hidden="true" pointer-events-none absolute inset-x-0
+top-0 h-[var(--permission-request-copy-seat)]` layer that ends above the `mt-2`
+controls row, so no button, standing-rule island, failure alert or hint is
+covered and no tab stop is added (`.a11y_hidden()` root). `seat` comes from
+`permissionRequestCopySeat(...)` (mirrored by `MIN_SEAT`/`MAX_SEAT` and
+`host_seat` in `permission_request_copy.rs`): 20 pt per `text-sm` line over 20
+conservative columns for title, tool and action, 4 pt `mt-1` before tool, then
+4 pt `mt-1` plus 17 pt per `text-xs` line over 30 columns for resources;
+clamped to 68..=400 pt. When the uncapped height exceeds the 400 pt cap, the
+host returns `null`, mounts no island and keeps the visible `break-words` DOM
+copy (archive-dialog pattern), so arbitrary action text never clips. The root
+paints opaque `bg_surface` matching the host card (the host
+`rounded-card border border-subtle` frame stays sole), title/tool/action use
+`text_primary`, and the 13 px resources ink starts from `text_muted` and
+darkens toward `text_primary` via `opaque_over` below 4.5:1 (3.23:1 light,
+4.48:1 dark); `clear_color()` is opaque in both themes. `--permission-request-copy`
+previews it natively with real en strings.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's

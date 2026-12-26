@@ -1,9 +1,71 @@
 import type { PermissionDecision } from "@openchat/contracts"
+import type { CSSProperties } from "react"
 import { useEffect, useId, useRef } from "react"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import type { PermissionValue } from "./permissions"
 import { standingRuleCaveat } from "./standingRule"
 import { StandingRuleText } from "./StandingRuleText"
+
+// Conservative code-point columns for the narrowest 262 pt permission card
+// text column (320 px viewport − 32 pt ChatComposerDock `px-4` − 2 pt card
+// border − 24 pt `p-3`, with 3 pt canvas slack). Mirrored by
+// `TEXT_COLUMNS`/`RESOURCES_COLUMNS` in
+// `apps/web-rune/src/permission_request_copy.rs`.
+const COPY_COLUMNS = 20
+const RESOURCES_COLUMNS = 30
+const BODY_LINE = 20 // --text-sm--line-height: 1.25rem
+const RESOURCES_LINE = 17 // --text-xs--line-height: 1.0625rem
+const COPY_GAP = 4 // mt-1 before tool and before resources
+export const PERMISSION_REQUEST_COPY_MIN_SEAT = 68
+export const PERMISSION_REQUEST_COPY_MAX_SEAT = 400
+
+/** Localized strings of one request's non-interactive copy block. */
+export interface PermissionRequestCopyText {
+  titleText: string
+  toolText: string
+  actionText: string
+  resourcesText: string | null
+}
+
+/**
+ * Exact island canvas height in points for the title + tool + action +
+ * optional resources paragraphs (mirrored by `MIN_SEAT`/`MAX_SEAT` and
+ * `host_seat` in `apps/web-rune/src/permission_request_copy.rs`, 68..=400).
+ * Returns `null` above the cap: the host then keeps the visible `break-words`
+ * DOM copy and mounts no island (archive-dialog pattern).
+ */
+export function permissionRequestCopySeat(copy: PermissionRequestCopyText): number | null {
+  const lines = (text: string, columns: number) =>
+    Math.max(1, Math.ceil([...text].length / columns))
+  const required =
+    BODY_LINE *
+      (lines(copy.titleText, COPY_COLUMNS) +
+        lines(copy.toolText, COPY_COLUMNS) +
+        lines(copy.actionText, COPY_COLUMNS)) +
+    COPY_GAP +
+    (copy.resourcesText === null
+      ? 0
+      : COPY_GAP + RESOURCES_LINE * lines(copy.resourcesText, RESOURCES_COLUMNS))
+  if (required > PERMISSION_REQUEST_COPY_MAX_SEAT) return null
+  return Math.max(PERMISSION_REQUEST_COPY_MIN_SEAT, required)
+}
+
+/** Visual mirror of one request's four non-interactive paragraphs (#165, #261). */
+function PermissionRequestCopy({ copy, seat }: { copy: PermissionRequestCopyText; seat: number }) {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 top-0 h-[var(--permission-request-copy-seat)]"
+    >
+      <RuneSurface
+        island="openchat-permission-request-copy"
+        props={{ ...copy, seat }}
+        className="h-[var(--permission-request-copy-seat)] w-full"
+      />
+    </div>
+  )
+}
 
 /**
  * Approval above the composer. Real buttons keep every action in the tab
@@ -89,20 +151,37 @@ export function PermissionCard({ value }: { value: PermissionValue }) {
     >
       {value.requests.map((request) => {
         const noteID = `${baseID}-standing-${request.id}`
+        const copy: PermissionRequestCopyText = {
+          titleText: t("chat.permissionTitle"),
+          toolText: t("chat.permissionTool", { tool: request.tool }),
+          actionText: request.action,
+          resourcesText:
+            request.resources.length > 0
+              ? t("chat.permissionResources", { resources: request.resources.join(", ") })
+              : null,
+        }
+        const seat = permissionRequestCopySeat(copy)
+        const seatStyle = { "--permission-request-copy-seat": `${seat}px` } as CSSProperties
         return (
         <div
           key={request.id}
           data-testid="permission-request"
           className="rounded-card border border-subtle bg-surface p-3 text-sm"
         >
-          <p id={`${baseID}-title-${request.id}`} className="font-semibold">{t("chat.permissionTitle")}</p>
-          <p className="mt-1 break-words">{t("chat.permissionTool", { tool: request.tool })}</p>
-          <p id={`${baseID}-action-${request.id}`} className="break-words">{request.action}</p>
-          {request.resources.length > 0 ? (
-            <p className="mt-1 break-words text-xs text-muted">
-              {t("chat.permissionResources", { resources: request.resources.join(", ") })}
+          <div
+            className={seat === null ? "" : "relative min-h-[var(--permission-request-copy-seat)]"}
+            style={seat === null ? undefined : seatStyle}
+          >
+            <p id={`${baseID}-title-${request.id}`} className="break-words font-semibold">
+              {copy.titleText}
             </p>
-          ) : null}
+            <p className="mt-1 break-words">{copy.toolText}</p>
+            <p id={`${baseID}-action-${request.id}`} className="break-words">{copy.actionText}</p>
+            {copy.resourcesText !== null ? (
+              <p className="mt-1 break-words text-xs text-muted">{copy.resourcesText}</p>
+            ) : null}
+            {seat === null ? null : <PermissionRequestCopy copy={copy} seat={seat} />}
+          </div>
           <div className="mt-2 flex flex-wrap items-start gap-2">
             <div data-testid="permission-once-choice">
               <button

@@ -119,6 +119,8 @@ fn main() {
         openchat_rune::accounts_invite_copy::run_accounts_invite_copy();
     } else if std::env::args().any(|arg| arg == "--companion-onboarding-copy") {
         openchat_rune::companion_onboarding_copy::run_companion_onboarding_copy();
+    } else if std::env::args().any(|arg| arg == "--permission-request-copy") {
+        openchat_rune::permission_request_copy::run_permission_request_copy();
     } else {
         openchat_rune::run_app();
     }
