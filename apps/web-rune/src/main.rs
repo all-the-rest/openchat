@@ -147,6 +147,8 @@ fn main() {
         openchat_rune::companion_activity_header_copy::run_companion_activity_header_copy();
     } else if std::env::args().any(|arg| arg == "--memory-settings-copy") {
         openchat_rune::memory_settings_copy::run_memory_settings_copy();
+    } else if std::env::args().any(|arg| arg == "--worktrees-note-copy") {
+        openchat_rune::worktrees_note_copy::run_worktrees_note_copy();
     } else {
         openchat_rune::run_app();
     }

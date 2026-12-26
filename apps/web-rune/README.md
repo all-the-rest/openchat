@@ -1512,6 +1512,34 @@ mounts no island and keeps the visible `break-words` DOM copy. The
 (`opaque_over(muted.alpha(0.60), text_primary)` in light; raw muted already
 clears 4.5:1 in dark), and `clear_color()` is opaque. `--memory-settings-copy`
 previews it natively with the real en strings.
+`openchat-worktrees-note-copy` paints the standalone `p role="note"
+data-testid="worktrees-note"` callout of `WorktreesPage`
+(`apps/web/src/worktrees/WorktreesPage.tsx`) from strict `{noteText, seat}`
+props, where `noteText` is host-resolved `t("worktrees.note")` (no directory,
+branch, project id or remove event crosses the boundary). The React host keeps
+the scroll column and `max-w-3xl px-4 py-6` wrapper, the `<header>` (`h1
+ref={headingRef} tabIndex={-1}` + `worktrees.description`), `worktrees.project`,
+the `role="status"` loading strip, `ErrorBanner` + Retry, `worktrees-empty`, the
+`<section aria-labelledby="worktrees-list-heading">` rows with `<code>`
+directory/branch and Remove buttons, `worktrees-notice`, `RemoveWorktreeDialog`,
+the create `<form>`, `finishRemoveFocus`, BFF handling and all i18n. Only the
+callout sits in a `relative` wrapper with CSS var `--worktrees-note-copy-seat`
+and a host `min-h-[calc(var(--worktrees-note-copy-seat)+2px)]`; the
+`aria-hidden="true" pointer-events-none absolute inset-x-[1px] top-[1px]
+h-[var(--worktrees-note-copy-seat)]` overlay leaves the 1 px host
+`rounded-row border-subtle` sole and covers `py-2` plus the wrapped lines
+without painting over the bottom border. `seat` comes from
+`worktreesNoteCopySeat(noteText)` (mirrored by `MIN_SEAT`/`MAX_SEAT`/
+`host_seat` in `worktrees_note_copy.rs`): 20 pt per `text-sm` line over 18
+conservative code-point columns for the narrowest 262 pt text column (320 px
+viewport − 32 pt parent `px-4` − 2 pt `border-subtle` − 24 pt `px-3`), plus
+16 pt `py-2`, floored at 36 pt and capped at 320 pt. Real en (131 chars → 8
+lines = 176 pt) and de (166 chars → 10 lines = 216 pt) both mount; above 320 pt
+the host returns `null`, omits the canvas and keeps the visible `break-words`
+DOM note. The `.a11y_hidden()` root has no tab stops or scroll viewport, paints
+opaque `bg_surface` with `radius_sm() - 1.0` = 7 pt (8 pt `rounded-row` inset
+1 px) and `text_secondary` ink (WCAG AA in both themes), and `clear_color()` is
+opaque. `--worktrees-note-copy` previews it natively with the real en strings.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
