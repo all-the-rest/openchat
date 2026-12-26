@@ -15,8 +15,9 @@
 //! `companionEntryOnboardingCardCopySeat` in `CompanionEntry.tsx`, which also
 //! reserves `min-h-[var(--companion-entry-onboarding-card-copy-seat)]` on the
 //! copy wrapper so the `mt-2` start button stays below the opaque overlay. The
-//! overlay is inset 1 px inside the host `rounded-row border-subtle` with
-//! `radius_sm() - 1.0` = 7 pt so the host border stays sole; above 240 pt the
+//! overlay sits at `inset-x-0 top-0` of the padded card (1 px inside the host
+//! border) with height `seat + 8` (host `p-2` top padding plus the copy seat)
+//! and `radius_sm() - 1.0` = 7 pt so the host border stays sole; above 240 pt the
 //! host keeps the visible `break-words` DOM copy and omits the canvas. The
 //! `.a11y_hidden()` root has no tab stops, so the host paragraphs remain the
 //! sole accessible representation.
@@ -36,12 +37,13 @@ pub const MAX_SEAT: i32 = 240;
 /// `SessionSidebar.tsx`'s `w-[340px] max-w-[85vw]` resolves to
 /// `min(340, 0.85 · 320) = 272 pt` at a 320 px viewport, minus 24 pt nav
 /// `px-3` = 248 pt card, minus 2 pt `border-subtle` and 16 pt `p-2` = 230 pt.
-/// At 16 title columns each gets 14.375 pt ≥ one em of the 14 px `text-sm`
-/// size (10.5 pt); at 22 body columns each gets 10.45 pt ≥ one em of the 13 px
-/// `text-xs` size (9.75 pt). Wide CJK and emoji glyphs count component code
-/// points, erring toward a taller seat. Mirrored by `CompanionEntry.tsx`.
+/// At 16 title columns each gets 14.375 pt ≥ one full-width 14 px glyph
+/// advance at the 14 px `text-sm` size; at 17 body columns each gets 13.5 pt
+/// ≥ one full-width 13 px glyph advance at the 13 px `text-xs` size, so CJK
+/// and emoji body copy cannot be under-seated. Wide glyphs count component
+/// code points, erring toward a taller seat. Mirrored by `CompanionEntry.tsx`.
 pub const TITLE_COLUMNS: usize = 16;
-pub const BODY_COLUMNS: usize = 22;
+pub const BODY_COLUMNS: usize = 17;
 
 /// React's `text-sm font-medium` / `--text-sm--line-height` (14 px, 500, 20 px)
 /// and `text-xs text-muted` / `--text-xs--line-height` (13 px, 400, 17 px).
@@ -54,11 +56,13 @@ pub const BODY_MARGIN: f32 = 2.0;
 pub const TITLE_LINE: i32 = 20;
 pub const BODY_LINE: i32 = 17;
 
-/// Host card `p-2` horizontal inset (8 pt) inside the 1 px inset overlay. The
-/// seat is the two-paragraph copy height alone (no vertical root padding), so
-/// the `h_full()` root covers the host `p-2` top padding as well and the sweep
-/// from `MIN_SEAT` fits without clipping.
+/// Host card `p-2` insets (8 pt): horizontal padding aligns the text edge and
+/// `COPY_PAD_TOP` aligns the painted copy with the host text below the `p-2`
+/// top padding. The seat is the two-paragraph copy height alone; the host
+/// overlay adds the 8 pt top padding (`seat + 8`), so the canvas covers the
+/// host copy exactly and the sweep from `MIN_SEAT` fits without clipping.
 pub const CARD_PAD_X: f32 = 8.0;
+pub const COPY_PAD_TOP: f32 = 8.0;
 
 /// Minimum WCAG AA contrast for the title and body inks on `bg_surface`.
 pub const MIN_TEXT_CONTRAST: f32 = 4.5;
@@ -76,7 +80,7 @@ pub struct CompanionEntryOnboardingCardCopyProps {
 
 /// Exact mirror of `companionEntryOnboardingCardCopySeat(titleText, bodyText)`
 /// in `CompanionEntry.tsx`: 20 pt per title line over 16 conservative columns,
-/// `mt-0.5` 2 pt, and 17 pt per body line over 22 columns. Return `None` above
+/// `mt-0.5` 2 pt, and 17 pt per body line over 17 columns. Return `None` above
 /// 240 pt so the host can keep the `break-words` DOM copy and omit the canvas;
 /// otherwise return the required height, floored at 39 pt.
 pub fn host_seat(title: &str, body: &str) -> Option<i32> {
@@ -208,8 +212,10 @@ pub fn view(
     // copy block. No scroll viewport inside `aria-hidden`: the host reserves
     // the conservative seat before the `mt-2` start button, and
     // `.wrap_anywhere()` handles long localized copy. Horizontal `p-2` aligns
-    // with the host text edge; the seat is copy height alone so no vertical
-    // padding is taken from it. Root radius 7 pt keeps the host border sole.
+    // with the host text edge and `pt(COPY_PAD_TOP)` puts the painted copy
+    // exactly below the host `p-2` top padding; the seat is copy height alone
+    // and the host overlay adds the 8 pt top padding. Root radius 7 pt keeps
+    // the host border sole.
     col()
         .key("companion-entry-onboarding-card-copy")
         .test_id("companion-entry-onboarding-card-copy")
@@ -217,6 +223,7 @@ pub fn view(
         .h_full()
         .gap(0.0)
         .px(CARD_PAD_X)
+        .pt(COPY_PAD_TOP)
         .radius(inner_radius(&t))
         .fill(fill(&t))
         .a11y_hidden()
@@ -248,12 +255,12 @@ pub fn view(
 }
 
 /// Native preview uses the real en strings and their exact
-/// `companionEntryOnboardingCardCopySeat` result (127 pt).
+/// `companionEntryOnboardingCardCopySeat` result (144 pt).
 #[cfg(not(target_arch = "wasm32"))]
 const DEMO_PROPS: &str = r#"{
     "titleText": "Meet your Companion",
     "bodyText": "An always-on helper with one long-lived conversation. Set it up in a few skippable steps.",
-    "seat": 127
+    "seat": 144
 }"#;
 
 #[cfg(not(target_arch = "wasm32"))]

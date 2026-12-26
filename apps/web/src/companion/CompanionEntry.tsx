@@ -21,7 +21,7 @@ import { COMPANION_CAP, useCompanions } from "./useCompanions"
 // 14 px / 20 pt `text-sm` title and 13 px / 17 pt `text-xs` body lines.
 // Mirrored in `companion_entry_onboarding_card_copy.rs`.
 const TITLE_COLUMNS = 16
-const BODY_COLUMNS = 22
+const BODY_COLUMNS = 17
 const TITLE_LINE = 20
 const BODY_LINE = 17
 const BODY_MARGIN = 2 // mt-0.5
@@ -181,7 +181,7 @@ export function CompanionEntry({
           {cardSeat === null ? null : (
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute inset-x-[1px] top-[1px] h-[var(--companion-entry-onboarding-card-copy-seat)]"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--companion-entry-onboarding-card-copy-seat)+8px)]"
             >
               <RuneSurface
                 island="openchat-companion-entry-onboarding-card-copy"

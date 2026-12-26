@@ -111,12 +111,12 @@ vi.mock("../src/i18n/provider", async (importOriginal) => {
 const EN = {
   title: "Meet your Companion",
   body: "An always-on helper with one long-lived conversation. Set it up in a few skippable steps.",
-  seat: 127,
+  seat: 144,
 }
 const DE = {
   title: "Lerne deinen Begleiter kennen",
   body: "Ein immer aktiver Helfer mit einem langlebigen Gespräch. Richte ihn in wenigen überspringbaren Schritten ein.",
-  seat: 127,
+  seat: 161,
 }
 
 function companion(id: string, name: string): Companion {
@@ -195,7 +195,7 @@ afterEach(() => {
 
 describe("companion entry onboarding card copy island (#165, #261)", () => {
   it("computes exact host seats for en/de, the floor and the cap", () => {
-    // 20*t + 2 (mt-0.5) + 17*b over 16 title / 22 body conservative columns.
+    // 20*t + 2 (mt-0.5) + 17*b over 16 title / 17 body conservative columns.
     expect([...EN.title].length).toBe(19)
     expect([...EN.body].length).toBe(89)
     expect([...DE.title].length).toBe(29)
@@ -208,15 +208,15 @@ describe("companion entry onboarding card copy island (#165, #261)", () => {
     expect(companionEntryOnboardingCardCopySeat("x", "x")).toBe(39)
     expect(companionEntryOnboardingCardCopySeat("", "")).toBe(39)
     // Exact cap boundary and the first line above it.
-    expect(companionEntryOnboardingCardCopySeat("x", "z".repeat(22 * 12))).toBe(226)
-    expect(companionEntryOnboardingCardCopySeat("x", "z".repeat(22 * 13))).toBeNull()
+    expect(companionEntryOnboardingCardCopySeat("x", "z".repeat(17 * 12))).toBe(226)
+    expect(companionEntryOnboardingCardCopySeat("x", "z".repeat(17 * 13))).toBeNull()
     expect(companionEntryOnboardingCardCopySeat("z".repeat(16 * 11), "x")).toBe(239)
     expect(companionEntryOnboardingCardCopySeat("z".repeat(16 * 12), "x")).toBeNull()
     expect(companionEntryOnboardingCardCopySeat("x".repeat(1_000), "x")).toBeNull()
     expect(companionEntryOnboardingCardCopySeat("x", "x".repeat(1_000))).toBeNull()
   })
 
-  it("passes strict en props and confines the overlay to the card's 1 px inset", async () => {
+  it("passes strict en props and confines the overlay to the card's padding-box inset", async () => {
     renderEntry("en")
 
     const nav = await screen.findByTestId("companion-nav")
@@ -231,15 +231,16 @@ describe("companion entry onboarding card copy island (#165, #261)", () => {
     expect(body).toHaveClass("mt-0.5", "text-xs", "text-muted")
 
     // The host reserves the conservative copy seat before the mt-2 start
-    // button; the overlay is inset 1 px inside the host border and stops well
-    // above the button so its focus ring and pointer hit stay untouched.
-    expect(card.style.getPropertyValue("--companion-entry-onboarding-card-copy-seat")).toBe("127px")
+    // button; the overlay sits at the padding box (1 px inside the host
+    // border) with height seat + 8 (p-2 top padding) and stops well above
+    // the button so its focus ring and pointer hit stay untouched.
+    expect(card.style.getPropertyValue("--companion-entry-onboarding-card-copy-seat")).toBe("144px")
     const copyWrapper = title.parentElement!
     expect(copyWrapper).toHaveClass("min-h-[var(--companion-entry-onboarding-card-copy-seat)]")
     const overlay = card.querySelector('[aria-hidden="true"]')
     expect(overlay).toHaveClass(
-      "pointer-events-none", "absolute", "inset-x-[1px]", "top-[1px]",
-      "h-[var(--companion-entry-onboarding-card-copy-seat)]",
+      "pointer-events-none", "absolute", "inset-x-0", "top-0",
+      "h-[calc(var(--companion-entry-onboarding-card-copy-seat)+8px)]",
     )
     expect(overlay).not.toHaveClass("border", "border-subtle", "rounded-row")
     expect(overlay?.querySelector('[data-rune-island="openchat-companion-entry-onboarding-card-copy"]'))
@@ -250,27 +251,27 @@ describe("companion entry onboarding card copy island (#165, #261)", () => {
     expect(cardIsland()).toEqual([{
       instance: 1,
       island: "openchat-companion-entry-onboarding-card-copy",
-      props: { titleText: EN.title, bodyText: EN.body, seat: 127 },
+      props: { titleText: EN.title, bodyText: EN.body, seat: 144 },
     }])
   })
 
-  it("passes German props with the exact 127 pt seat and updates on locale switch", async () => {
+  it("passes German props with the exact 161 pt seat and updates on locale switch", async () => {
     renderEntry("de", true)
     await screen.findByTestId("companion-onboarding-card")
 
     expect(screen.getByText(DE.title)).toBeVisible()
     expect(screen.getByText(DE.body)).toBeVisible()
     expect(screen.getByTestId("companion-onboarding-card")
-      .style.getPropertyValue("--companion-entry-onboarding-card-copy-seat")).toBe("127px")
+      .style.getPropertyValue("--companion-entry-onboarding-card-copy-seat")).toBe("161px")
     expect(cardIsland()).toEqual([{
       instance: 1,
       island: "openchat-companion-entry-onboarding-card-copy",
-      props: { titleText: DE.title, bodyText: DE.body, seat: 127 },
+      props: { titleText: DE.title, bodyText: DE.body, seat: 161 },
     }])
 
     await userEvent.click(screen.getByTestId("switch-locale"))
     await waitFor(() =>
-      expect(cardIsland().at(-1)?.props).toEqual({ titleText: EN.title, bodyText: EN.body, seat: 127 }),
+      expect(cardIsland().at(-1)?.props).toEqual({ titleText: EN.title, bodyText: EN.body, seat: 144 }),
     )
   })
 

@@ -25,7 +25,7 @@ fn props_json() -> String {
     r#"{
     "titleText": "Meet your Companion",
     "bodyText": "An always-on helper with one long-lived conversation. Set it up in a few skippable steps.",
-    "seat": 127
+    "seat": 144
 }"#
     .to_owned()
 }
@@ -42,7 +42,7 @@ fn runtime_at(
     dark: bool,
     width: f32,
 ) -> Runtime<CompanionEntryOnboardingCardCopyState> {
-    let size = (width, props.seat as f32);
+    let size = (width, props.seat as f32 + COPY_PAD_TOP);
     let mut rt = rune::AppSpec::without_init("OpenChat", size, view)
         .with_state(CompanionEntryOnboardingCardCopyState::from_props(props))
         .headless_runtime(size, Env::new(dark, 1.0));
@@ -91,7 +91,7 @@ fn assert_inside_seat(
             r[0] >= -0.01
                 && r[0] + r[2] <= width + 0.01
                 && r[1] >= -0.01
-                && r[1] + r[3] <= seat as f32 + 0.01,
+                && r[1] + r[3] <= seat as f32 + COPY_PAD_TOP + 0.01,
             "{} overflows {width}x{seat}pt ({context}): {r:?}",
             element.key.unwrap_or_default()
         );
@@ -105,10 +105,10 @@ fn parse_props_enforces_strict_three_field_contract() {
     assert_eq!(parsed, CompanionEntryOnboardingCardCopyProps {
         title_text: TITLE_EN.to_owned(),
         body_text: BODY_EN.to_owned(),
-        seat: 127,
+        seat: 144,
     });
     assert_eq!((MIN_SEAT, MAX_SEAT), (39, 240));
-    assert_eq!((TITLE_COLUMNS, BODY_COLUMNS), (16, 22));
+    assert_eq!((TITLE_COLUMNS, BODY_COLUMNS), (16, 17));
     assert_eq!((TITLE_LINE, BODY_LINE, BODY_MARGIN as i32), (20, 17, 2));
 
     let replace = |from: &str, to: &str| base.replace(from, to);
@@ -120,14 +120,14 @@ fn parse_props_enforces_strict_three_field_contract() {
     // Host-resolved German strings (and a different seat) cross unchanged.
     let de = replace(&title_quoted, &format!("\"{TITLE_DE}\""))
         .replace(&body_quoted, &format!("\"{BODY_DE}\""))
-        .replace("\"seat\": 127", "\"seat\": 39");
+        .replace("\"seat\": 144", "\"seat\": 39");
     let de = parse_props(&de).unwrap();
     assert_eq!((de.title_text.as_str(), de.body_text.as_str(), de.seat),
         (TITLE_DE, BODY_DE, 39));
 
-    for seat in [MIN_SEAT, 127, 226, 239, MAX_SEAT] {
+    for seat in [MIN_SEAT, 144, 226, 239, MAX_SEAT] {
         assert_eq!(
-            parse_props(&replace("\"seat\": 127", &format!("\"seat\": {seat}")))
+            parse_props(&replace("\"seat\": 144", &format!("\"seat\": {seat}")))
                 .unwrap()
                 .seat,
             seat
@@ -150,25 +150,25 @@ fn parse_props_enforces_strict_three_field_contract() {
         (replace(&body_quoted, "\"\""), "non-empty `bodyText`"),
         (replace(&body_quoted, "7"), "string `bodyText`"),
         (replace(&body_field, ""), "string `bodyText`"),
-        (replace("\"seat\": 127", "\"seat\": 38"), "39..=240"),
-        (replace("\"seat\": 127", "\"seat\": 241"), "39..=240"),
-        (replace("\"seat\": 127", "\"seat\": 0"), "39..=240"),
-        (replace("\"seat\": 127", "\"seat\": -127"), "39..=240"),
-        (replace("\"seat\": 127", "\"seat\": 127.5"), "39..=240"),
-        (replace("\"seat\": 127", "\"seat\": \"127\""), "39..=240"),
-        (replace("\"seat\": 127", "\"seat\": null"), "39..=240"),
-        (replace("\"seat\": 127", "\"seat\": true"), "39..=240"),
-        (replace(",\n    \"seat\": 127", ""), "39..=240"),
+        (replace("\"seat\": 144", "\"seat\": 38"), "39..=240"),
+        (replace("\"seat\": 144", "\"seat\": 241"), "39..=240"),
+        (replace("\"seat\": 144", "\"seat\": 0"), "39..=240"),
+        (replace("\"seat\": 144", "\"seat\": -127"), "39..=240"),
+        (replace("\"seat\": 144", "\"seat\": 144.5"), "39..=240"),
+        (replace("\"seat\": 144", "\"seat\": \"127\""), "39..=240"),
+        (replace("\"seat\": 144", "\"seat\": null"), "39..=240"),
+        (replace("\"seat\": 144", "\"seat\": true"), "39..=240"),
+        (replace(",\n    \"seat\": 144", ""), "39..=240"),
         (
-            replace("\"seat\": 127", "\"seat\": 127, \"companionID\": \"c1\""),
+            replace("\"seat\": 144", "\"seat\": 144, \"companionID\": \"c1\""),
             "exactly titleText, bodyText and seat",
         ),
         (
-            replace("\"seat\": 127", "\"seat\": 127, \"displayName\": \"Mia\""),
+            replace("\"seat\": 144", "\"seat\": 144, \"displayName\": \"Mia\""),
             "exactly titleText, bodyText and seat",
         ),
         (
-            replace("\"seat\": 127", "\"seat\": 127, \"status\": \"active\""),
+            replace("\"seat\": 144", "\"seat\": 144, \"status\": \"active\""),
             "exactly titleText, bodyText and seat",
         ),
     ] {
@@ -274,15 +274,15 @@ fn demo_props_match_the_host_seat_formula() {
         assert_eq!(demo.title_text, TITLE_EN);
         assert_eq!(demo.body_text, BODY_EN);
         assert_eq!(host_seat(&demo.title_text, &demo.body_text), Some(demo.seat));
-        assert_eq!(demo.seat, 127);
+        assert_eq!(demo.seat, 144);
     }
 }
 
 #[test]
 fn host_seat_formula_matches_hand_computed_real_en_and_de_copy() {
     let cases = [
-        (TITLE_EN, BODY_EN, Some(127)),
-        (TITLE_DE, BODY_DE, Some(127)),
+        (TITLE_EN, BODY_EN, Some(144)),
+        (TITLE_DE, BODY_DE, Some(161)),
         ("x", "x", Some(MIN_SEAT)),
         ("", "", Some(MIN_SEAT)),
     ];
@@ -298,15 +298,15 @@ fn host_seat_formula_matches_hand_computed_real_en_and_de_copy() {
             assert!((MIN_SEAT..=MAX_SEAT).contains(&seat));
         }
     }
-    // Hand-checked conservative line counts: 20*t + 2 + 17*b over 16 / 22 cols.
+    // Hand-checked conservative line counts: 20*t + 2 + 17*b over 16 / 17 cols.
     assert_eq!(TITLE_EN.chars().count(), 19);
     assert_eq!(BODY_EN.chars().count(), 89);
     assert_eq!(TITLE_DE.chars().count(), 29);
     assert_eq!(BODY_DE.chars().count(), 109);
     assert_eq!(TITLE_EN.chars().count().div_ceil(TITLE_COLUMNS), 2);
-    assert_eq!(BODY_EN.chars().count().div_ceil(BODY_COLUMNS), 5);
+    assert_eq!(BODY_EN.chars().count().div_ceil(BODY_COLUMNS), 6);
     assert_eq!(TITLE_DE.chars().count().div_ceil(TITLE_COLUMNS), 2);
-    assert_eq!(BODY_DE.chars().count().div_ceil(BODY_COLUMNS), 5);
+    assert_eq!(BODY_DE.chars().count().div_ceil(BODY_COLUMNS), 7);
     // Exact cap boundary and the first line above it.
     assert_eq!(host_seat("x", &"z".repeat(BODY_COLUMNS * 12)), Some(226));
     assert_eq!(host_seat("x", &"z".repeat(BODY_COLUMNS * 13)), None);
@@ -322,7 +322,7 @@ fn host_seat_formula_matches_hand_computed_real_en_and_de_copy() {
 
 #[test]
 fn narrow_seat_fits_real_en_and_de_copy_left_and_top_aligned() {
-    let cases = [(TITLE_EN, BODY_EN, 127), (TITLE_DE, BODY_DE, 127)];
+    let cases = [(TITLE_EN, BODY_EN, 144), (TITLE_DE, BODY_DE, 161)];
     for (title, body, seat) in cases {
         let props = CompanionEntryOnboardingCardCopyProps {
             title_text: title.to_owned(),
@@ -336,7 +336,7 @@ fn narrow_seat_fits_real_en_and_de_copy_left_and_top_aligned() {
             let title_node = elem(&rt, "companion-entry-onboarding-card-copy-title");
             let body_node = elem(&rt, "companion-entry-onboarding-card-copy-body");
 
-            assert_eq!(root.rect, [0.0, 0.0, NARROW_WIDTH, seat as f32]);
+            assert_eq!(root.rect, [0.0, 0.0, NARROW_WIDTH, seat as f32 + COPY_PAD_TOP]);
             assert_eq!(root.radius, inner_radius(&t));
             assert_eq!(root.fill, fill(&t));
             assert_eq!(title_node.text.as_deref(), Some(title));
@@ -353,13 +353,13 @@ fn narrow_seat_fits_real_en_and_de_copy_left_and_top_aligned() {
             assert_eq!(body_node.text_color, Some(body_ink(&t)));
 
             // Horizontal `p-2` tracks the host text edge inside the 1 px inset;
-            // vertical alignment starts at the overlay top (no vertical padding
-            // is taken from the copy-only seat).
+            // `pt(COPY_PAD_TOP)` puts the painted copy below the host `p-2` top
+            // padding, exactly where the host text starts.
             assert_eq!(title_node.rect[0], CARD_PAD_X);
-            assert_eq!(title_node.rect[1], 0.0);
+            assert_eq!(title_node.rect[1], COPY_PAD_TOP);
             assert_eq!(body_node.rect[0], CARD_PAD_X);
-            assert!((body_node.rect[1] - (title_node.rect[3] + BODY_MARGIN)).abs() < 0.5,
-                "body follows by mt-0.5: {} vs {}", body_node.rect[1], title_node.rect[3] + BODY_MARGIN);
+            assert!((body_node.rect[1] - (title_node.rect[1] + title_node.rect[3] + BODY_MARGIN)).abs() < 0.5,
+                "body follows by mt-0.5: {} vs {}", body_node.rect[1], title_node.rect[1] + title_node.rect[3] + BODY_MARGIN);
             assert!(
                 title_node.rect[2] > 0.0 && title_node.rect[2] <= NARROW_TEXT_WIDTH + 0.01,
                 "title stays inside the 230 pt conservative column: {:?}", title_node.rect
@@ -418,13 +418,13 @@ fn seat_sweep_from_formula_min_stays_within_canvas() {
             let root = elem(&rt, "companion-entry-onboarding-card-copy");
             let title_node = elem(&rt, "companion-entry-onboarding-card-copy-title");
             let body_node = elem(&rt, "companion-entry-onboarding-card-copy-body");
-            assert_eq!(root.rect, [0.0, 0.0, NARROW_WIDTH, seat as f32],
+            assert_eq!(root.rect, [0.0, 0.0, NARROW_WIDTH, seat as f32 + COPY_PAD_TOP],
                 "seat sweep {seat}, dark={dark}");
             assert_eq!(root.radius, inner_radius(&t), "radius on every seat sweep {seat}");
             assert_eq!(title_node.rect[0], CARD_PAD_X);
-            assert_eq!(title_node.rect[1], 0.0);
+            assert_eq!(title_node.rect[1], COPY_PAD_TOP);
             assert_eq!(body_node.rect[0], CARD_PAD_X);
-            assert!((body_node.rect[1] - (title_node.rect[3] + BODY_MARGIN)).abs() < 0.5,
+            assert!((body_node.rect[1] - (title_node.rect[1] + title_node.rect[3] + BODY_MARGIN)).abs() < 0.5,
                 "mt-0.5 gap on seat sweep {seat}");
             assert!(!title_node.truncate && !title_node.text_cut, "short title fits {seat}pt");
             assert!(!body_node.truncate && !body_node.text_cut, "short body fits {seat}pt");
@@ -437,7 +437,7 @@ fn seat_sweep_from_formula_min_stays_within_canvas() {
 
 #[test]
 fn web_mirror_marks_every_island_node_a11y_hidden_and_escapes_text() {
-    for (title, body, seat) in [(TITLE_EN, BODY_EN, 127), (TITLE_DE, BODY_DE, 127)] {
+    for (title, body, seat) in [(TITLE_EN, BODY_EN, 144), (TITLE_DE, BODY_DE, 161)] {
         let props = CompanionEntryOnboardingCardCopyProps {
             title_text: title.to_owned(),
             body_text: body.to_owned(),

@@ -1714,17 +1714,20 @@ branches, `companion-list` rows, the `mt-2` `companion-onboarding-start` button,
 `--companion-entry-onboarding-card-copy-seat`; a copy wrapper reserves
 `min-h-[var(--companion-entry-onboarding-card-copy-seat)]` so the `mt-2` start
 button stays below the `aria-hidden="true" pointer-events-none absolute
-inset-x-[1px] top-[1px] h-[var(--companion-entry-onboarding-card-copy-seat)]`
-overlay, and the island mounts/unmounts cleanly with the empty branch. `seat`
+inset-x-0 top-0 h-[calc(var(--companion-entry-onboarding-card-copy-seat)+8px)]`
+overlay (padding-box origin, 1 px inside the host border; height adds the
+`p-2` top padding so the painted copy aligns exactly with the host text), and
+the island mounts/unmounts cleanly with the empty branch. `seat`
 comes from `companionEntryOnboardingCardCopySeat(titleText, bodyText)` (mirrored
 by `MIN_SEAT`/`MAX_SEAT`/`host_seat` in
 `companion_entry_onboarding_card_copy.rs`): 20 pt per `text-sm` title line over
 16 conservative code-point columns, `mt-0.5` 2 pt, and 17 pt per `text-xs` body
-line over 22 columns, on the narrowest 230 pt column (`SessionSidebar.tsx`'s
+line over 17 columns (13.5 pt each ≥ one full-width 13 px glyph advance, so
+CJK/emoji body copy cannot be under-seated), on the narrowest 230 pt column (`SessionSidebar.tsx`'s
 `w-[340px] max-w-[85vw]` → `min(340, 0.85·320) = 272 pt` at 320 px viewport −
 24 pt nav `px-3` − 2 pt `border-subtle` − 16 pt `p-2`), floored at 39 pt and
-capped at 240 pt. Real en (19 / 89 chars → 2 / 5 lines = 127 pt) and de (29 /
-109 chars → 2 / 5 lines = 127 pt) both mount; above 240 pt the host returns
+capped at 240 pt. Real en (19 / 89 chars → 2 / 6 lines = 144 pt) and de (29 /
+109 chars → 2 / 7 lines = 161 pt) both mount; above 240 pt the host returns
 `null`, omits the canvas and keeps the visible `break-words` DOM copy. The
 `.a11y_hidden()` root has no tab stops or scroll viewport, paints opaque
 `bg_surface` with `radius_sm() - 1.0` = 7 pt (8 pt `rounded-row` inset 1 px),
