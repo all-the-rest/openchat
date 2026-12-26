@@ -2043,6 +2043,37 @@ mounts no island and keeps the visible `break-words` DOM copy. The
 `bg_app` with `text_primary` heading and AA-darkened `text_muted` description
 (`opaque_over(muted.alpha(0.60), text_primary)`), and `clear_color()` is opaque.
 `--agents-settings-header-copy` previews it natively with the real en strings.
+`openchat-appearance-settings-header-copy` paints the `h2` + `p` copy block
+inside `AppearanceSettings` (`apps/web/src/settings/AppearanceSettings.tsx`)
+from strict `{headingText, descriptionText, seat}` props, where both strings are
+host-resolved `t("settings.navAppearance")` / `t("settings.appearanceDescription")`
+(no theme, locale, motion preference or callbacks cross the boundary). The React
+host keeps the `<div className="flex flex-col gap-6"
+data-testid="settings-appearance">` frame, the `useHeadingFocus()` lifecycle,
+the three `<section aria-labelledby={...}>` blocks with `useId()` ids and
+`ChoiceGroup` radio chips (`labelledBy` / `describedBy`), the `HINT`
+descriptions, `theme-current` / `language-current` / `motion-hint` /
+`motion-current` live values, `AppearancePreview`, `useTheme` / `useMotion` /
+`useI18n` and all i18n. Only the copy block sits in a `relative` wrapper with
+CSS var `--appearance-settings-header-copy-seat` and an `aria-hidden="true"
+pointer-events-none absolute inset-x-0 top-0
+h-[var(--appearance-settings-header-copy-seat)]` overlay that stops strictly
+before the `gap-6` and the `aria-labelledby` sections. `seat` comes from
+`appearanceSettingsHeaderCopySeat(headingText, descriptionText)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `appearance_settings_header_copy.rs`):
+30 pt per `text-xl font-semibold` line (`--text-xl--line-height` 1.875rem) over
+14 conservative code-point columns (20.57 pt/col ≥ one full-width 20 px glyph
+advance), 4 pt `mt-1`, and 20 pt per `text-sm` line over 20 columns (14.40
+pt/col ≥ one full-width 14 px glyph advance) on the narrowest 288 pt settings
+column, floored at 54 pt and capped at 240 pt. Real en (10 / 44 chars → 1 / 3
+lines = 94 pt) and de (8 / 48 chars → 1 / 3 lines = 94 pt) both mount; above
+240 pt the host returns `null`, mounts no island and keeps the visible
+`break-words` DOM copy. The `.a11y_hidden()` root has no tab stops or scroll
+viewport, paints opaque `bg_app` with `text_primary` heading and AA-darkened
+`text_muted` description (`opaque_over(muted.alpha(0.60), text_primary)` in
+light; raw muted already clears 4.5:1 in dark), and `clear_color()` is opaque.
+`--appearance-settings-header-copy` previews it natively with the real en
+strings.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's

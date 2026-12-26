@@ -1,11 +1,35 @@
-import { useId } from "react"
+import { useId, type CSSProperties } from "react"
 import { ChoiceGroup } from "../components/controls"
 import { useI18n, useT } from "../i18n/provider"
 import type { Locale } from "../i18n"
+import { RuneSurface } from "../rune/RuneSurface"
 import { useMotion, type MotionSetting } from "../theme/motion"
 import { useTheme, type ThemeSetting } from "../theme/provider"
 import { useHeadingFocus } from "./useSettleFocus"
 
+// Narrowest 288 pt settings column: 320 px viewport − 32 pt `SettingsLayout`
+// `px-4`. Mirrored in `appearance_settings_header_copy.rs`: 14 heading columns =
+// 20.57 pt/col (≥ one full-width 20 px glyph), 20 description columns =
+// 14.40 pt/col (≥ one full-width 14 px glyph).
+const HEADING_COLUMNS = 14
+const DESCRIPTION_COLUMNS = 20
+const HEADING_LINE = 30 // --text-xl--line-height: 1.875rem
+const DESCRIPTION_LINE = 20 // --text-sm--line-height: 1.25rem
+const DESCRIPTION_MARGIN = 4 // mt-1
+export const APPEARANCE_SETTINGS_HEADER_COPY_MIN_SEAT = 54
+export const APPEARANCE_SETTINGS_HEADER_COPY_MAX_SEAT = 240
+
+/** Exact canvas height mirrored by `host_seat` in `appearance_settings_header_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function appearanceSettingsHeaderCopySeat(
+  headingText: string,
+  descriptionText: string,
+): number | null {
+  const lines = (text: string, cols: number) => Math.max(1, Math.ceil([...text].length / cols))
+  const required = HEADING_LINE * lines(headingText, HEADING_COLUMNS) + DESCRIPTION_MARGIN + DESCRIPTION_LINE * lines(descriptionText, DESCRIPTION_COLUMNS)
+  return required > APPEARANCE_SETTINGS_HEADER_COPY_MAX_SEAT ? null : Math.max(APPEARANCE_SETTINGS_HEADER_COPY_MIN_SEAT, required)
+}
+
+const HEADER_HEADING = "text-xl font-semibold"
 const HEADING = "text-sm font-semibold text-secondary"
 const HINT = "mt-1 text-xs text-muted"
 
@@ -46,13 +70,33 @@ export function AppearanceSettings() {
     de: t("language.de"),
   }
 
+  const headingText = t("settings.navAppearance")
+  const descriptionText = t("settings.appearanceDescription")
+  const seat = appearanceSettingsHeaderCopySeat(headingText, descriptionText)
+  const seatStyle = { "--appearance-settings-header-copy-seat": `${seat ?? 0}px` } as CSSProperties
+
   return (
     <div className="flex flex-col gap-6" data-testid="settings-appearance">
-      <div>
-        <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold outline-none">
-          {t("settings.navAppearance")}
+      <div
+        className={seat === null ? "" : "relative min-h-[var(--appearance-settings-header-copy-seat)]"}
+        style={seatStyle}
+      >
+        <h2 ref={headingRef} tabIndex={-1} className={`${HEADER_HEADING} outline-none break-words`}>
+          {headingText}
         </h2>
-        <p className="mt-1 text-sm text-muted">{t("settings.appearanceDescription")}</p>
+        <p className="mt-1 text-sm text-muted break-words">{descriptionText}</p>
+        {seat === null ? null : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--appearance-settings-header-copy-seat)]"
+          >
+            <RuneSurface
+              island="openchat-appearance-settings-header-copy"
+              props={{ headingText, descriptionText, seat }}
+              className="h-[var(--appearance-settings-header-copy-seat)] w-full"
+            />
+          </div>
+        )}
       </div>
 
       <section aria-labelledby={themeHeadingID}>
