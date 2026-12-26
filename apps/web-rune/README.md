@@ -2487,6 +2487,32 @@ popover, not `bg_app`) with `text_primary` heading (WCAG AA in both themes:
 17.83:1 light, 13.45:1 dark), uses `.wrap_anywhere()` and `Align::Start` with
 no `center_y()`, and `clear_color()` is opaque.
 `--subagent-status-heading-copy` previews it natively with the real en strings.
+`openchat-apps-no-skills-copy` paints only the static empty-skills note `<p
+class="text-sm text-muted">` of `SkillList`
+(`apps/web/src/apps/SkillList.tsx`) when `skills.length === 0`. The React host
+keeps `<section aria-labelledby="apps-skills-heading" class="flex flex-col
+gap-2">`, its `<h2 id="apps-skills-heading">`, the skills `<ul>` with
+`data-testid="apps-skill"` and dynamic `skill.description`, the existing
+`openchat-skill-auto-badge` island (non-empty branch only),
+`title={t("apps.autoHint")}`, and all i18n. No skill ids, names, descriptions
+or autoinvoke flags cross the boundary. Only the `<p>` sits in a `relative`
+wrapper with `min-h-[var(--apps-no-skills-copy-seat)]` when mounted, and an
+`aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[var(--apps-no-skills-copy-seat)]` overlay that starts 8 pt below the host
+`<h2>` via `gap-2` and stops before that gap and heading. Props are strictly
+`{emptyText, seat}` — `emptyText` is host-resolved `t("apps.noSkills")` and
+`seat` comes from `appsNoSkillsCopySeat(emptyText)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT` and `host_seat` in `apps_no_skills_copy.rs`): 20 pt per
+`text-sm` line over 20 conservative code-point columns (14.40 pt/col ≥ one
+full-width 14 px glyph advance) on the narrowest 288 pt skills-section column
+(`AppsPage`'s `px-4` at 320 px, full width through `AppsPage`'s `serversRef`
+column and `SkillList`), floored at 20 pt and capped at 160 pt. Real en (24 chars) and de
+(31 chars) both need 2 lines = 40 pt and mount; above the cap the host returns
+`null`, mounts no island and keeps the visible `break-words` DOM copy. The
+`.a11y_hidden()` root has no tab stops or scroll viewport, paints opaque
+`bg_app` with AA-darkened `text_muted` ink
+(`opaque_over(muted.alpha(0.60), text_primary)` in light) and `clear_color()` is
+opaque. `--apps-no-skills-copy` previews it natively with the real en string.
 
 `openchat-tasks-activity-description-copy` paints only the `mt-1 text-sm
 text-muted` description `<p>` of the activity section in `TasksPage`

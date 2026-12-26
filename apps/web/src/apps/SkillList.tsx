@@ -1,6 +1,23 @@
+import { type CSSProperties } from "react"
 import type { AppSkill } from "@openchat/contracts"
 import { useT } from "../i18n/provider"
 import { RuneSurface } from "../rune/RuneSurface"
+
+// Narrowest 288 pt skills-section column: 320 px viewport − 32 pt `AppsPage`
+// `px-4`, full width through `AppsPage`'s `serversRef` column and this section.
+// Mirrored in `apps_no_skills_copy.rs`: 20 columns = 14.40 pt/col ≥ one
+// full-width 14 px glyph advance of `text-sm`.
+const EMPTY_COLUMNS = 20
+const EMPTY_LINE = 20 // --text-sm--line-height: 1.25rem
+export const APPS_NO_SKILLS_COPY_MIN_SEAT = 20
+export const APPS_NO_SKILLS_COPY_MAX_SEAT = 160
+
+/** Exact canvas height mirrored by `host_seat` in `apps_no_skills_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function appsNoSkillsCopySeat(emptyText: string): number | null {
+  const lines = Math.max(1, Math.ceil([...emptyText].length / EMPTY_COLUMNS))
+  const required = EMPTY_LINE * lines
+  return required > APPS_NO_SKILLS_COPY_MAX_SEAT ? null : Math.max(APPS_NO_SKILLS_COPY_MIN_SEAT, required)
+}
 
 /**
  * Skills the workspace offers. They have no connect/disconnect action: the
@@ -13,6 +30,9 @@ import { RuneSurface } from "../rune/RuneSurface"
  */
 export function SkillList({ skills }: { skills: AppSkill[] }) {
   const t = useT()
+  const emptyText = t("apps.noSkills")
+  const emptySeat = appsNoSkillsCopySeat(emptyText)
+  const emptySeatStyle = { "--apps-no-skills-copy-seat": `${emptySeat ?? 0}px` } as CSSProperties
 
   return (
     <section aria-labelledby="apps-skills-heading" className="flex flex-col gap-2">
@@ -20,7 +40,24 @@ export function SkillList({ skills }: { skills: AppSkill[] }) {
         {t("apps.skills")}
       </h2>
       {skills.length === 0 ? (
-        <p className="text-sm text-muted">{t("apps.noSkills")}</p>
+        <div
+          className={emptySeat === null ? "" : "relative min-h-[var(--apps-no-skills-copy-seat)]"}
+          style={emptySeatStyle}
+        >
+          <p className="text-sm text-muted break-words">{emptyText}</p>
+          {emptySeat === null ? null : (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[var(--apps-no-skills-copy-seat)]"
+            >
+              <RuneSurface
+                island="openchat-apps-no-skills-copy"
+                props={{ emptyText, seat: emptySeat }}
+                className="h-[var(--apps-no-skills-copy-seat)] w-full"
+              />
+            </div>
+          )}
+        </div>
       ) : (
         <ul className="flex flex-col gap-1.5">
           {skills.map((skill) => (

@@ -211,6 +211,8 @@ fn main() {
         openchat_rune::subagent_status_heading_copy::run_subagent_status_heading_copy();
     } else if std::env::args().any(|arg| arg == "--tasks-activity-description-copy") {
         openchat_rune::tasks_activity_description_copy::run_tasks_activity_description_copy();
+    } else if std::env::args().any(|arg| arg == "--apps-no-skills-copy") {
+        openchat_rune::apps_no_skills_copy::run_apps_no_skills_copy();
     } else {
         openchat_rune::run_app();
     }
