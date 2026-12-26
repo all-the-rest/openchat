@@ -209,6 +209,8 @@ fn main() {
         openchat_rune::shared_chat_readonly_note_copy::run_shared_chat_readonly_note_copy();
     } else if std::env::args().any(|arg| arg == "--subagent-status-heading-copy") {
         openchat_rune::subagent_status_heading_copy::run_subagent_status_heading_copy();
+    } else if std::env::args().any(|arg| arg == "--tasks-activity-description-copy") {
+        openchat_rune::tasks_activity_description_copy::run_tasks_activity_description_copy();
     } else {
         openchat_rune::run_app();
     }

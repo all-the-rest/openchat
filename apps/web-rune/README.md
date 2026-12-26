@@ -2488,6 +2488,35 @@ popover, not `bg_app`) with `text_primary` heading (WCAG AA in both themes:
 no `center_y()`, and `clear_color()` is opaque.
 `--subagent-status-heading-copy` previews it natively with the real en strings.
 
+`openchat-tasks-activity-description-copy` paints only the `mt-1 text-sm
+text-muted` description `<p>` of the activity section in `TasksPage`
+(`apps/web/src/tasks/TasksPage.tsx`) inside a `relative mt-1
+min-h-[var(--tasks-activity-description-copy-seat)]` wrapper with an
+`aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[var(--tasks-activity-description-copy-seat)]` overlay. Props are strictly
+`{descriptionText, seat}` — `descriptionText` host-resolved via
+`t("tasks.activity.description")`, with no job ids, sessions, schedules or
+callbacks crossing the boundary. The React host keeps the poll interval /
+`load` / `readyRef` / `stale`, `ErrorBanner`, `DiagnosticsLink`, retry button,
+the Wave-14 `tasks-server-note-copy` island, `ScheduleList`, the `<section
+aria-labelledby="tasks-activity-heading" data-testid="tasks-activity-section">`
+frame with its `<h2 id="tasks-activity-heading">`, dynamic `ActivityList` and
+all i18n. The `mt-1` (4 pt) above and `mt-2` (8 pt) below keep the overlay
+strictly clear of the host heading and the `ActivityList` rows and controls.
+`seat` comes from `tasksActivityDescriptionCopySeat(descriptionText)` (mirrored
+by `MIN_SEAT`/`MAX_SEAT`/`host_seat` in
+`tasks_activity_description_copy.rs`): 20 pt per `text-sm` line over 20
+conservative code-point columns (14.40 pt/col ≥ one full-width 14 px glyph
+advance on the narrowest 288 pt tasks column), floored at 20 pt and capped at
+160 pt. Real en (53 / 20 = 3 lines = 60 pt) and de (67 / 20 = 4 lines = 80 pt)
+both mount; above 160 pt the host returns `null`, omits the canvas and keeps
+the visible `break-words` DOM description. The `.a11y_hidden()` root has no tab
+stops or scroll viewport, paints opaque `bg_app` with AA-darkened `text_muted`
+ink (`opaque_over(muted.alpha(0.60), text_primary)` in light; raw muted already
+clears 4.5:1 in dark), uses `.wrap_anywhere()` and `Align::Start` with no
+`center_y()`, and `clear_color()` is opaque.
+`--tasks-activity-description-copy` previews it natively with the real en string.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

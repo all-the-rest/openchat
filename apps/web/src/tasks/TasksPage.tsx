@@ -29,6 +29,23 @@ export function tasksServerNoteCopySeat(noteText: string): number | null {
   return required > TASKS_SERVER_NOTE_COPY_MAX_SEAT ? null : Math.max(TASKS_SERVER_NOTE_COPY_MIN_SEAT, required)
 }
 
+// Conservative 20 code-point columns for the full-width 288 pt activity
+// description column (320 px − 32 pt px-4); 14.40 pt/col ≥ one full-width
+// 14 px glyph advance. Mirrored in `tasks_activity_description_copy.rs`.
+const DESCRIPTION_COLUMNS = 20
+const DESCRIPTION_LINE = 20 // --text-sm--line-height: 1.25rem
+export const TASKS_ACTIVITY_DESCRIPTION_COPY_MIN_SEAT = 20
+export const TASKS_ACTIVITY_DESCRIPTION_COPY_MAX_SEAT = 160
+
+/** Exact canvas height mirrored by `host_seat` in `tasks_activity_description_copy.rs`; null above the cap keeps visible DOM copy. */
+export function tasksActivityDescriptionCopySeat(descriptionText: string): number | null {
+  const lines = (text: string) => Math.max(1, Math.ceil([...text].length / DESCRIPTION_COLUMNS))
+  const required = DESCRIPTION_LINE * lines(descriptionText)
+  return required > TASKS_ACTIVITY_DESCRIPTION_COPY_MAX_SEAT
+    ? null
+    : Math.max(TASKS_ACTIVITY_DESCRIPTION_COPY_MIN_SEAT, required)
+}
+
 /**
  * `/tasks` — the task board from spec 06. Schedules are listed per session
  * because the host API requires a session id; jobs are already flat. The page
@@ -106,6 +123,13 @@ export function TasksPage() {
   const seat = tasksServerNoteCopySeat(noteText)
   const seatStyle = seat === null ? undefined : { "--tasks-server-note-copy-seat": `${seat}px` } as CSSProperties
 
+  const descriptionText = t("tasks.activity.description")
+  const descriptionSeat = tasksActivityDescriptionCopySeat(descriptionText)
+  const descriptionSeatStyle =
+    descriptionSeat === null
+      ? undefined
+      : { "--tasks-activity-description-copy-seat": `${descriptionSeat}px` } as CSSProperties
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6">
@@ -168,7 +192,24 @@ export function TasksPage() {
               <h2 id="tasks-activity-heading" className="text-base font-semibold">
                 {t("tasks.activity.title")}
               </h2>
-              <p className="mt-1 text-sm text-muted">{t("tasks.activity.description")}</p>
+              <div
+                className={`mt-1${descriptionSeat === null ? "" : " relative min-h-[var(--tasks-activity-description-copy-seat)]"}`}
+                style={descriptionSeatStyle}
+              >
+                <p className="text-sm text-muted break-words">{descriptionText}</p>
+                {descriptionSeat === null ? null : (
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 top-0 h-[var(--tasks-activity-description-copy-seat)]"
+                  >
+                    <RuneSurface
+                      island="openchat-tasks-activity-description-copy"
+                      props={{ descriptionText, seat: descriptionSeat }}
+                      className="h-full w-full"
+                    />
+                  </div>
+                )}
+              </div>
               <div className="mt-2">
                 <ActivityList
                   jobs={jobs}

@@ -186,7 +186,7 @@ describe("tasks server note copy island (#165, #261)", () => {
     expect(note).not.toHaveClass("relative", "min-h-[calc(var(--tasks-server-note-copy-seat)+2px)]")
     expect(note.parentElement!.style.getPropertyValue("--tasks-server-note-copy-seat")).toBe("")
     expect(note.parentElement!.querySelector('[aria-hidden="true"]')).toBeNull()
-    expect(screen.queryByTestId("rune-surface")).toBeNull()
+    expect(document.querySelector('[data-rune-island="openchat-tasks-server-note-copy"]')).toBeNull()
     expect(noteIsland()).toEqual([])
   })
 
