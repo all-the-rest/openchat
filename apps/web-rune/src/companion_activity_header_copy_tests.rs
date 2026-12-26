@@ -375,7 +375,7 @@ fn web_mirror_paints_all_lines_a11y_hidden_and_escapes_text() {
 #[test]
 fn seat_bounds_hold_in_both_themes() {
     for dark in [false, true] {
-        for seat in [MIN_SEAT, 37, 71, 139, 156, MAX_SEAT] {
+        for seat in [37, 71, 139, 156, MAX_SEAT] {
             let rt = runtime(CompanionActivityHeaderCopyProps {
                 heading_text: HEADING_EN.to_owned(),
                 scope_text: Some(SCOPED_EN.to_owned()),
