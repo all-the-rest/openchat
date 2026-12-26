@@ -1145,8 +1145,9 @@ case for the full 297-code-point German `apps.email.inactive` status (373 pt),
 which wraps on its own and is never clipped. The root is `.a11y_hidden()` with
 no tab stops and no scroll viewport, paints opaque `bg_app`, and `clear_color()`
 is opaque in both themes. Title uses `text_primary`; the description ("Email"
-page background `bg_app`) and note status (`bg_surface` note sub-rect,
-`radius_md` = `--radius-box` = 1rem) start from `text_muted` and are darkened
+page background `bg_app`) and note status (note sub-rect: `bg_surface` light,
+host-exact `--color-base-200` `#1b1b1b` dark, `radius_md` = `--radius-box` =
+1rem) start from `text_muted` and are darkened
 toward `text_primary` in 5% steps until they clear WCAG AA (4.5:1) on their own
 background. `--email-card-copy` previews it natively with the real en strings.
 

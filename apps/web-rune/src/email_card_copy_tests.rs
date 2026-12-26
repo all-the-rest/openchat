@@ -244,7 +244,11 @@ fn clear_color_is_opaque_and_every_ink_reaches_aa_in_both_themes() {
         let description = description_ink(&t);
         let status = status_ink(&t);
         assert_eq!(bg, t.bg_app());
-        assert_eq!(note, t.bg_surface());
+        if dark {
+            assert_eq!(note, Color::srgb_u8(0x1b, 0x1b, 0x1b), "dark note fill is the host's exact --color-base-200");
+        } else {
+            assert_eq!(note, t.bg_surface());
+        }
         assert_eq!(title, t.text_primary());
         assert_eq!([bg.a, note.a, title.a, description.a, status.a], [1.0; 5]);
 

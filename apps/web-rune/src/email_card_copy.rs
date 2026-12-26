@@ -183,10 +183,16 @@ pub fn fill(t: &Tokens) -> Color {
     t.bg_app()
 }
 
-/// Opaque `--color-base-200` note background, mapped to Rune `bg_surface`,
-/// with `rounded-box` (`--radius-box: 1rem` = `radius_md` = 16 pt).
+/// Opaque `--color-base-200` note background, with `rounded-box`
+/// (`--radius-box: 1rem` = `radius_md` = 16 pt). Dark preserves the host's
+/// exact `#1b1b1b` (Rune `bg_surface` dark is `#161a21`; pending-share-chip
+/// precedent), light is `bg_surface` (`#ffffff`, matching `--color-base-200`).
 pub fn note_fill(t: &Tokens) -> Color {
-    t.bg_surface()
+    if t.is_dark() {
+        Color::srgb_u8(0x1b, 0x1b, 0x1b)
+    } else {
+        t.bg_surface()
+    }
 }
 
 /// Title inherits `--color-base-content` → Rune `text_primary` (AA on `bg_app`
