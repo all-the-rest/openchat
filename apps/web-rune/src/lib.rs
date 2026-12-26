@@ -94,6 +94,7 @@ pub mod shortcuts_help_group;
 pub mod skill_auto_badge;
 pub mod standing_rule_text;
 pub mod subagent_run_detail;
+pub mod subagent_run_list_heading_copy;
 pub mod subagent_status_badge;
 pub mod subagent_status_trigger;
 pub mod system_message;
@@ -326,7 +327,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-image-gallery-heading-copy", image_gallery_heading_copy::parse_props, image_gallery_heading_copy::ImageGalleryHeadingCopyState::from_host, image_gallery_heading_copy::apply_props, image_gallery_heading_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-search-disabled-hint-copy", search_disabled_hint_copy::parse_props, search_disabled_hint_copy::SearchDisabledHintCopyState::from_host, search_disabled_hint_copy::apply_props, search_disabled_hint_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-models-browser-default-hint-copy", models_browser_default_hint_copy::parse_props, models_browser_default_hint_copy::ModelsBrowserDefaultHintCopyState::from_host, models_browser_default_hint_copy::apply_props, models_browser_default_hint_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-memory-page-header-copy", memory_page_header_copy::parse_props, memory_page_header_copy::MemoryPageHeaderCopyState::from_host, memory_page_header_copy::apply_props, memory_page_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-memory-page-header-copy", memory_page_header_copy::parse_props, memory_page_header_copy::MemoryPageHeaderCopyState::from_host, memory_page_header_copy::apply_props, memory_page_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-subagent-run-list-heading-copy", subagent_run_list_heading_copy::parse_props, subagent_run_list_heading_copy::SubagentRunListHeadingCopyState::from_host, subagent_run_list_heading_copy::apply_props, subagent_run_list_heading_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.
