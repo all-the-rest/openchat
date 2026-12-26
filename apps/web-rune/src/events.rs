@@ -3,6 +3,10 @@
 //! Events use `{ action, payload }`. Unknown top-level fields are rejected so
 //! contract drift is visible at the boundary. Credential-bearing fetch request
 //! bodies belong only to the F1 bridge and must bypass `ActionEvent`.
+//! `ActionEvent::new` only stores its inputs; `to_value` is the outbound
+//! validation boundary. A `null` payload from `new` is invalid outbound,
+//! although [`ActionEvent::from_value`] normalizes an incoming `null` payload
+//! to an empty object.
 //!
 //! Call [`reject_secret_keys`] on values headed to events, props, test IDs, or
 //! accessibility labels. It is a key-name gate, not a way to inspect secret
@@ -28,6 +32,8 @@ const SECRET_KEY_PARTS: &[&str] = &[
     "cookie",
     "credential",
     "private_key",
+    "privatekey",
+    "private-key",
     "access_key",
 ];
 
@@ -39,8 +45,8 @@ pub struct ActionEvent {
 }
 
 impl ActionEvent {
-    /// Builds an event. Boundary validation occurs when decoding; callers
-    /// creating outbound values must still use an action of valid length.
+    /// Builds an event without validating it. Outbound validation happens in
+    /// [`Self::to_value`]; in particular, `payload` must be an object.
     pub fn new(action: impl Into<String>, payload: Value) -> Self {
         Self {
             action: action.into(),
@@ -48,18 +54,19 @@ impl ActionEvent {
         }
     }
 
-    /// Converts the event to an object, failing closed for secret-like keys.
+    /// Converts the event to an object after validating its complete contract.
     ///
-    /// This method cannot return a validation error due to its contract. Use
-    /// [`reject_secret_keys`] directly when a recoverable error is needed.
+    /// This method cannot return a validation error due to its contract, so it
+    /// panics with a generic message on invalid input. The message never
+    /// includes action or payload contents.
     pub fn to_value(&self) -> Value {
         let value = Value::Object(vec![
             ("action".into(), Value::String(self.action.clone())),
             ("payload".into(), self.payload.clone()),
         ]);
         assert!(
-            reject_secret_keys(&value).is_ok(),
-            "ActionEvent contains a secret-like key"
+            validate_event(&value, false).is_ok(),
+            "ActionEvent failed validation"
         );
         value
     }
@@ -69,63 +76,77 @@ impl ActionEvent {
     /// `payload` may be omitted or `null`, both of which become an empty
     /// object. Only `action` and `payload` are allowed at the top level.
     pub fn from_value(value: &Value) -> Result<ActionEvent, String> {
-        let fields = value
-            .as_object()
-            .ok_or_else(|| "event must be an object".to_owned())?;
-
-        let mut has_action = false;
-        let mut has_payload = false;
-        for (key, _) in fields {
-            match key.as_str() {
-                "action" if !has_action => has_action = true,
-                "payload" if !has_payload => has_payload = true,
-                "action" | "payload" => {
-                    return Err("event has a duplicate top-level field".into());
-                }
-                _ => return Err("event has an unknown top-level field".into()),
-            }
-        }
-
-        let action = value
-            .get("action")
-            .and_then(Value::as_str)
-            .ok_or_else(|| "event `action` must be a string".to_owned())?;
-        if action.is_empty() {
-            return Err("event `action` must not be empty".into());
-        }
-        if action.chars().count() > MAX_ACTION_LEN {
-            return Err("event `action` is too long".into());
-        }
-
-        let payload = match value.get("payload") {
-            None | Some(Value::Null) => Value::Object(Vec::new()),
-            Some(Value::Object(fields)) => Value::Object(fields.clone()),
-            Some(_) => return Err("event `payload` must be an object or null".into()),
-        };
-
-        reject_secret_keys(value)?;
-
-        let json =
-            rune_json::to_string(value).map_err(|_| "event is not valid finite JSON".to_owned())?;
-        if json.len() > MAX_EVENT_JSON {
-            return Err("event JSON exceeds the maximum size".into());
-        }
-
-        Ok(ActionEvent {
-            action: action.to_owned(),
-            payload,
-        })
+        validate_event(value, true)
     }
 
     /// Serializes the event as compact JSON.
     ///
     /// Rune's JSON writer rejects non-finite floats. Such a value is not a
-    /// valid JSON event, so this method treats it as a caller programming
-    /// error rather than emitting a partial or misleading event.
+    /// valid JSON event, and all contract violations panic before serialization
+    /// rather than emitting a partial or misleading event.
     pub fn to_json(&self) -> String {
-        rune_json::to_string(&self.to_value())
-            .expect("ActionEvent payload must contain finite JSON values")
+        rune_json::to_string(&self.to_value()).expect("ActionEvent serialization failed")
     }
+}
+
+/// Validates an event and returns its normalized representation.
+///
+/// The decoder permits a missing or null payload and normalizes it to an empty
+/// object. Outbound validation disables that compatibility behavior. Size is
+/// checked against this original value before any normalization.
+fn validate_event(
+    value: &Value,
+    allow_missing_or_null_payload: bool,
+) -> Result<ActionEvent, String> {
+    let fields = value
+        .as_object()
+        .ok_or_else(|| "event must be an object".to_owned())?;
+
+    let mut has_action = false;
+    let mut has_payload = false;
+    for (key, _) in fields {
+        match key.as_str() {
+            "action" if !has_action => has_action = true,
+            "payload" if !has_payload => has_payload = true,
+            "action" | "payload" => {
+                return Err("event has a duplicate top-level field".into());
+            }
+            _ => return Err("event has an unknown top-level field".into()),
+        }
+    }
+
+    let action = value
+        .get("action")
+        .and_then(Value::as_str)
+        .ok_or_else(|| "event `action` must be a string".to_owned())?;
+    if action.is_empty() {
+        return Err("event `action` must not be empty".into());
+    }
+    if action.chars().count() > MAX_ACTION_LEN {
+        return Err("event `action` is too long".into());
+    }
+
+    let payload = match value.get("payload") {
+        Some(Value::Object(fields)) => Value::Object(fields.clone()),
+        None | Some(Value::Null) if allow_missing_or_null_payload => Value::Object(Vec::new()),
+        None => return Err("event `payload` is required".into()),
+        Some(_) if allow_missing_or_null_payload => {
+            return Err("event `payload` must be an object or null".into());
+        }
+        Some(_) => return Err("event `payload` must be an object".into()),
+    };
+
+    reject_secret_keys(value)?;
+
+    let json =
+        rune_json::to_string(value).map_err(|_| "event is not valid finite JSON".to_owned())?;
+    if json.len() > MAX_EVENT_JSON {
+        return Err("event JSON exceeds the maximum size".into());
+    }
+    Ok(ActionEvent {
+        action: action.to_owned(),
+        payload,
+    })
 }
 
 /// Rejects recursively nested keys associated with credentials or secrets.
@@ -272,6 +293,16 @@ mod tests {
     }
 
     #[test]
+    fn private_key_variants_are_rejected() {
+        for key in ["privateKey", "private-key"] {
+            assert!(
+                reject_secret_keys(&object(vec![(key, Value::String("x".into()))])).is_err(),
+                "{key} must be recognized as secret-like"
+            );
+        }
+    }
+
+    #[test]
     fn serialized_event_size_is_bounded() {
         let value = event_value(object(vec![(
             "body",
@@ -282,5 +313,51 @@ mod tests {
                 .unwrap_err()
                 .contains("maximum size")
         );
+    }
+
+    #[test]
+    #[should_panic(expected = "ActionEvent failed validation")]
+    fn outbound_empty_action_is_rejected() {
+        ActionEvent::new("", Value::Object(Vec::new())).to_value();
+    }
+
+    #[test]
+    #[should_panic(expected = "ActionEvent failed validation")]
+    fn outbound_overlong_action_is_rejected() {
+        ActionEvent::new("x".repeat(MAX_ACTION_LEN + 1), Value::Object(Vec::new())).to_value();
+    }
+
+    #[test]
+    #[should_panic(expected = "ActionEvent failed validation")]
+    fn outbound_array_payload_is_rejected() {
+        ActionEvent::new("save", Value::Array(Vec::new())).to_value();
+    }
+
+    #[test]
+    #[should_panic(expected = "ActionEvent failed validation")]
+    fn outbound_string_payload_is_rejected() {
+        ActionEvent::new("save", Value::String("not an object".into())).to_value();
+    }
+
+    #[test]
+    #[should_panic(expected = "ActionEvent failed validation")]
+    fn outbound_integer_payload_is_rejected() {
+        ActionEvent::new("save", Value::Int(1)).to_value();
+    }
+
+    #[test]
+    #[should_panic(expected = "ActionEvent failed validation")]
+    fn outbound_oversize_payload_is_rejected() {
+        ActionEvent::new(
+            "save",
+            object(vec![("body", Value::String("x".repeat(MAX_EVENT_JSON)))]),
+        )
+        .to_value();
+    }
+
+    #[test]
+    #[should_panic(expected = "ActionEvent failed validation")]
+    fn outbound_to_json_rejects_invalid_events() {
+        ActionEvent::new("save", Value::Null).to_json();
     }
 }
