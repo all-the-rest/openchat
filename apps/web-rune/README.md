@@ -2329,6 +2329,41 @@ scroll viewport, paints opaque `bg_app` with AA-darkened `text_muted` ink
 `TextStyle::new(14.0, 400.0).lh(20.0)`, `.wrap_anywhere()` and `Align::Start`
 with no `center_y()`, and `clear_color()` is opaque.
 `--search-idle-prompt-copy` previews it natively with the real en string.
+`openchat-tool-policy-write-default-note-copy` paints only the conditional
+`text-xs text-muted` write-default note of `ToolPolicyRow`
+(`apps/web/src/apps/ToolPolicyRow.tsx`), shown when
+`!tool.pending && tool.classification === "write" && tool.mode === "ask"`. The
+React host keeps the `data-testid="apps-tool"` `<li>` with `useId()` mode/rule/
+runPanel ids, `classificationKey`/`MODE_LABELS`/`RULE_KEYS`, `closeRunForm`
+focus restore, the enable toggle, the permission `<select aria-describedby={ruleID}>`,
+`tool.description`, dynamic `apps-tool-rule` copy, conditional
+`apps.toolReadAskNote` (reserve for W17), `data-testid="apps-tool-run-open"`,
+`ToolRunForm` and all i18n. Only the note `<p>` sits in a `relative` wrapper
+with `min-h-[var(--tool-policy-write-default-note-copy-seat)]` when mounted, and
+an `aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[var(--tool-policy-write-default-note-copy-seat)]` overlay inside the `<li>`
+content box (12 pt `px-3` inset from the host border, whose `rounded-row border
+border-subtle bg-surface` stays sole). The exact 4 pt `gap-1` above and below
+keeps the overlay strictly clear of `apps-tool-rule` and the Run button /
+`ToolRunForm`. Props are strictly `{noteText, seat}` — `noteText` is
+host-resolved `t("apps.toolWriteDefault")` and `seat` comes from
+`toolPolicyWriteDefaultNoteCopySeat(noteText)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `tool_policy_write_default_note_copy.rs`):
+17 pt per `text-xs` line (`--text-xs--line-height` 1.0625rem) over 18
+conservative code-point columns (13.11 pt/col ≥ one full-width 13 px glyph
+advance) on the narrowest 236 pt policy-row column (`AppsPage` `px-4` 288 pt −
+`ServerRow` 2 pt border − 24 pt `px-3` − `ToolPolicyRow` 2 pt border − 24 pt
+`px-3` at a 320 px viewport), floored at 17 pt and capped at 160 pt. Real en
+"Write tools ask before acting by default." (41 chars → 3 lines = 51 pt) and
+de "Schreibende Werkzeuge fragen standardmäßig vor jeder Ausführung." (64
+chars → 4 lines = 68 pt) both mount; above the cap the host returns `null`,
+mounts no island and keeps the visible `break-words` DOM copy. The
+`.a11y_hidden()` root has no tab stops or scroll viewport, has no `pt`/`pb`
+drift, paints opaque `bg_surface` with AA-darkened `text_muted` ink
+(`opaque_over(muted.alpha(0.60), text_primary)` in both themes), uses
+`.wrap_anywhere()` and `Align::Start` with no `center_y()`, and
+`clear_color()` is opaque. `--tool-policy-write-default-note-copy` previews it
+natively with the real en string.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's

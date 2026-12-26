@@ -199,6 +199,8 @@ fn main() {
         openchat_rune::server_list_heading_copy::run_server_list_heading_copy();
     } else if std::env::args().any(|arg| arg == "--search-idle-prompt-copy") {
         openchat_rune::search_idle_prompt_copy::run_search_idle_prompt_copy();
+    } else if std::env::args().any(|arg| arg == "--tool-policy-write-default-note-copy") {
+        openchat_rune::tool_policy_write_default_note_copy::run_tool_policy_write_default_note_copy();
     } else {
         openchat_rune::run_app();
     }

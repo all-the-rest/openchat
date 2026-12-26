@@ -1,7 +1,8 @@
-import { useId, useRef, useState } from "react"
+import { useId, useRef, useState, type CSSProperties } from "react"
 import type { McpToolMode, McpToolPolicy } from "@openchat/contracts"
 import { useT } from "../i18n/provider"
 import type { MessageKey } from "../i18n"
+import { RuneSurface } from "../rune/RuneSurface"
 import { toolStandingRuleMessage } from "../chat/standingRule"
 import type { AppNotice } from "./errors"
 import { ToolRunForm, type ToolRunOutcome } from "./ToolRunForm"
@@ -25,6 +26,24 @@ function classificationKey(classification: string): MessageKey {
   if (classification === "read") return "apps.toolClass.read"
   if (classification === "write") return "apps.toolClass.write"
   return "apps.toolClass.unknown"
+}
+
+// Narrowest 236 pt policy-row content column: 320 px viewport − 32 pt
+// `AppsPage` `px-4` − 2 pt `ServerRow` `border` − 24 pt `px-3` − 2 pt
+// `ToolPolicyRow` `border` − 24 pt `px-3`. Mirrored in
+// `tool_policy_write_default_note_copy.rs`: 18 conservative code-point columns
+// = 13.11 pt/col ≥ one full-width 13 px glyph advance for `text-xs`.
+const NOTE_COLUMNS = 18
+const NOTE_LINE = 17 // --text-xs--line-height: 1.0625rem
+export const TOOL_POLICY_WRITE_DEFAULT_NOTE_COPY_MIN_SEAT = 17
+export const TOOL_POLICY_WRITE_DEFAULT_NOTE_COPY_MAX_SEAT = 160
+
+/** Exact canvas height mirrored by `host_seat` in `tool_policy_write_default_note_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function toolPolicyWriteDefaultNoteCopySeat(noteText: string): number | null {
+  const required = NOTE_LINE * Math.max(1, Math.ceil([...noteText].length / NOTE_COLUMNS))
+  return required > TOOL_POLICY_WRITE_DEFAULT_NOTE_COPY_MAX_SEAT
+    ? null
+    : Math.max(TOOL_POLICY_WRITE_DEFAULT_NOTE_COPY_MIN_SEAT, required)
 }
 
 /**
@@ -74,6 +93,11 @@ export function ToolPolicyRow({
           key: RULE_KEYS[tool.mode],
           values: { tool: tool.name, classification: classificationLabel },
         }
+  const noteText = t("apps.toolWriteDefault")
+  const noteSeat = toolPolicyWriteDefaultNoteCopySeat(noteText)
+  const noteSeatStyle = {
+    "--tool-policy-write-default-note-copy-seat": `${noteSeat ?? 0}px`,
+  } as CSSProperties
 
   return (
     <li
@@ -135,7 +159,24 @@ export function ToolPolicyRow({
           : t(ruleMessage.key, ruleMessage.values)}
       </p>
       {!tool.pending && tool.classification === "write" && tool.mode === "ask" ? (
-        <p className="text-xs text-muted">{t("apps.toolWriteDefault")}</p>
+        <div
+          className={noteSeat === null ? "" : "relative min-h-[var(--tool-policy-write-default-note-copy-seat)]"}
+          style={noteSeatStyle}
+        >
+          <p className="text-xs text-muted break-words">{noteText}</p>
+          {noteSeat === null ? null : (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[var(--tool-policy-write-default-note-copy-seat)]"
+            >
+              <RuneSurface
+                island="openchat-tool-policy-write-default-note-copy"
+                props={{ noteText, seat: noteSeat }}
+                className="h-[var(--tool-policy-write-default-note-copy-seat)] w-full"
+              />
+            </div>
+          )}
+        </div>
       ) : null}
       {!tool.pending && tool.classification === "read" && tool.mode === "ask" ? (
         <p className="text-xs text-muted">{t("apps.toolReadAskNote")}</p>
