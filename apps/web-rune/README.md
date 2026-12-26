@@ -988,6 +988,36 @@ but the exact truncation threshold depends on the resolved system font metrics.
 `--shortcuts-help-group` previews it natively
 with fake group rows.
 
+`openchat-accounts-invite-copy` paints only the `h3` + `p` copy of
+`AccountsInviteCard` (`apps/web/src/settings/AccountsInviteCard.tsx`) from strict
+`{titleText, descriptionText, seat}` props, both strings host-resolved via
+`t("invites.createTitle")` / `t("invites.createDescription")` (`seat` an integer
+41..=160 from `accountsInviteCopySeat(title, description)`):
+20 pt per `text-sm font-semibold` title line over 18 conservative columns, 4 pt
+`mt-1`, and 17 pt per `text-xs` description line over 24 conservative columns,
+floored at 41 pt. The narrowest 254 pt copy column is 320 px viewport − 32 pt
+`RuneAccountsPage` `px-4` − 32 pt card `p-4` − 2 pt card `border`; at 18/24
+columns each code point gets 14.11/10.58 pt, exceeding one em at 14 px semibold
+/ 13 px regular to leave margin for wide glyphs. Above the 160 pt cap the host
+omits the island and keeps the DOM copy. The React host keeps everything else:
+the `data-testid="accounts-invite"` card and its border/background, the
+always-mounted `sr-only` `role="status"` `invite-live` region (never covered),
+the `mt-3` `invite-create` button (`disabled`, `aria-busy`, `min-h-11`), the
+`invite-reveal` block (`alert-warning`, read-only `invite-url` input and
+`invite-copy` button), the `invite-error` alert, all state/clipboard logic and
+i18n. Only h3 + p sit inside a `relative min-h-[var(--accounts-invite-copy-seat)]`
+wrapper, with `RuneSurface` in an `aria-hidden="true" pointer-events-none
+absolute inset-x-0 top-0 h-[var(--accounts-invite-copy-seat)]` overlay that
+stops strictly before the `mt-3` button and reveal input; `RuneAccountsPage`
+renders this host below the `openchat-accounts` island without changing its seat
+contract. No invite URL, token, clipboard value, error code, id or event ever
+crosses the boundary (`parse_props` rejects any extra field). The `.a11y_hidden()`
+root has no tab stops or scroll viewport, paints opaque `bg_surface` with no
+island border (the host `border-subtle` stays sole), uses `text_primary` title
+and `text_muted` darkened toward `text_primary` via `opaque_over` for AA >= 4.5:1
+on the description in both themes, and `clear_color()` is opaque.
+`--accounts-invite-copy` previews it natively with the real en strings.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

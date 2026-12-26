@@ -115,6 +115,8 @@ fn main() {
         openchat_rune::schedule_row_copy::run_schedule_row_copy();
     } else if std::env::args().any(|arg| arg == "--remove-worktree-copy") {
         openchat_rune::remove_worktree_copy::run_remove_worktree_copy();
+    } else if std::env::args().any(|arg| arg == "--accounts-invite-copy") {
+        openchat_rune::accounts_invite_copy::run_accounts_invite_copy();
     } else {
         openchat_rune::run_app();
     }
