@@ -546,8 +546,10 @@ fn web_mirror_paints_both_lines_a11y_hidden() {
                 "mirror times: {}",
                 times_node.inner
             );
+            // The web mirror HTML-escapes text (`'` → `&#39;`, `&` → `&amp;`).
+            let expected_body = body.replace('&', "&amp;").replace('\'', "&#39;");
             assert!(
-                body_node.inner.contains(body),
+                body_node.inner.contains(expected_body.as_str()),
                 "mirror body: {}",
                 body_node.inner
             );

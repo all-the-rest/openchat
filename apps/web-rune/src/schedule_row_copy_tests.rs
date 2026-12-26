@@ -186,7 +186,7 @@ fn parse_props_requires_exact_eight_host_fields() {
     ))
     .unwrap();
     assert!(empty_meta.meta_lines.is_empty());
-    assert_eq!(host_seat(&empty_meta), MIN_SEAT);
+    assert_eq!(host_seat(&empty_meta), 64, "20 header + 4 gap + 2x20 prompt lines (27 chars / 26 columns)");
 }
 
 #[test]

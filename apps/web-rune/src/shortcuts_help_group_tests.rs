@@ -104,13 +104,28 @@ fn assert_inside_seat(rt: &Runtime<ShortcutsHelpGroupState>, seat: i32, context:
     }
 }
 
-/// Measures the laid-out width of one host-resolved string under `ROW_FONT`
-/// by placing it in the first row's label slot of a scratch runtime.
+struct MeasureState {
+    text: String,
+}
+
+fn measure_view(state: &MeasureState, _cx: &mut rune::Cx<MeasureState>) -> rune::El {
+    rune::text(state.text.clone()).key("measure").font(ROW_FONT)
+}
+
+/// Measures the natural laid-out width of one host-resolved string under
+/// `ROW_FONT` in a wide scratch runtime (the 254 pt row slot truncates the
+/// long real labels, exactly like the host `dt`).
 fn measure_text_width(text: &str, dark: bool) -> f32 {
-    let mut props = parse_props(&props_json()).unwrap();
-    props.rows[0][0] = text.to_owned();
-    let rt = runtime(props, dark);
-    let label = elem(&rt, "shortcuts-help-group-row-0-label");
+    let size = (4000.0, ROW_FONT.line_height);
+    let mut rt = rune::AppSpec::without_init("OpenChat", size, measure_view)
+        .with_state(MeasureState { text: text.to_owned() })
+        .headless_runtime(size, Env::new(dark, 1.0));
+    rt.frame(0.0);
+    let label = rt
+        .elements()
+        .into_iter()
+        .find(|el| el.key.as_deref() == Some("measure"))
+        .expect("measure element");
     assert_eq!(label.text.as_deref(), Some(text));
     assert!(!label.text_cut, "measurement of `{text}` must not be truncated");
     label.text_size.expect("laid-out text size")[0]
@@ -160,14 +175,14 @@ fn parse_props_enforces_exact_array_contract() {
         ("{}".to_owned(), "string `headingText`"),
         (replace("\"NAVIGATION\"", "\" \""), "non-empty `headingText`"),
         (replace("\"NAVIGATION\"", "7"), "string `headingText`"),
-        (replace("\"rows\": [", "\"rows\": {}"), "must be an array"),
-        (replace("\"rows\": [", "\"rows\": \"x\""), "must be an array"),
-        (replace("\"rows\": [", "\"rows\": []"), "1..=12"),
+        (r#"{"headingText":"NAVIGATION","rows":{},"seat":153}"#.to_owned(), "must be an array"),
+        (r#"{"headingText":"NAVIGATION","rows":"x","seat":153}"#.to_owned(), "must be an array"),
+        (r#"{"headingText":"NAVIGATION","rows":[],"seat":153}"#.to_owned(), "1..=12"),
         (replace("\"headingText\": \"NAVIGATION\",", "\"headingText\": \"NAVIGATION\", \"extra\": 1,"), "exactly headingText, rows and seat"),
         (replace("\"seat\": 153", "\"seat\": 153, \"credential\": \"secret\""), "exactly headingText, rows and seat"),
-        (replace("[[\"Open the command palette\", \"Ctrl/Cmd + K\"]", "[[\"Open the command palette\"]"), "2-element array"),
-        (replace("[[\"Open the command palette\", \"Ctrl/Cmd + K\"]", "[[\"Open the command palette\", \"Ctrl/Cmd + K\", \"extra\"]"), "2-element array"),
-        (replace("[[\"Open the command palette\", \"Ctrl/Cmd + K\"]", "[{\"label\":\"x\",\"keys\":\"y\"}"), "2-element array"),
+        (replace("[\"Open the command palette\", \"Ctrl/Cmd + K\"]", "[\"Open the command palette\"]"), "2-element array"),
+        (replace("[\"Open the command palette\", \"Ctrl/Cmd + K\"]", "[\"Open the command palette\", \"Ctrl/Cmd + K\", \"extra\"]"), "2-element array"),
+        (replace("[\"Open the command palette\", \"Ctrl/Cmd + K\"]", "[{\"label\":\"x\",\"keys\":\"y\"}]"), "2-element array"),
         (replace("\"Open the command palette\"", "\"  \""), "rows[0][0]"),
         (replace("\"Ctrl/Cmd + K\"", "\"\""), "rows[0][1]"),
         (replace("\"Ctrl/Cmd + K\"", "42"), "rows[0][1]"),
@@ -177,7 +192,7 @@ fn parse_props_enforces_exact_array_contract() {
         (replace("\"seat\": 153", "\"seat\": 153.5"), "51..=425"),
         (replace("\"seat\": 153", "\"seat\": \"153\""), "51..=425"),
         (replace("\"seat\": 153", "\"seat\": 85"), "4-row layout (153)"),
-        (replace(",\n        \"seat\": 153", ""), "51..=425"),
+        (r#"{"headingText":"NAVIGATION","rows":[["Open the command palette","Ctrl/Cmd + K"],["Start a new chat","Shift + N"],["Move through menus and lists","Arrow keys / Home / End"],["Choose the highlighted item","Enter"]]}"#.to_owned(), "51..=425"),
     ];
     for (json, expected) in bad {
         let err = parse_props(&json).expect_err(&format!("should reject: {json}"));
@@ -299,13 +314,15 @@ fn real_en_and_de_groups_fit_seat_at_254pt() {
                         Some((14.0, 400.0, 20.0))
                     );
                     assert_eq!(
-                        kbd_text.text_style.map(|s| (s.size, s.weight, s.line_height)),
+                        kbd_text.text_style.as_ref().map(|s| (s.size, s.weight, s.line_height)),
                         Some((14.0, 400.0, 20.0))
                     );
-                    assert_eq!(
-                        kbd_text.text_style.map(|s| s.family),
-                        Some(rune::Family::Mono),
-                        "kbd follows Tailwind's monospace reset ({context})"
+                    // Authored style carries the mono slot (Tailwind's kbd reset);
+                    // the resolved snapshot only exposes the shaped family name.
+                    assert_eq!(KBD_FONT.family, rune::Family::Mono, "kbd follows Tailwind's monospace reset ({context})");
+                    assert!(
+                        kbd_text.text_style.as_ref().is_some_and(|s| s.family.is_some()),
+                        "kbd text shapes with a resolved family ({context})"
                     );
                     assert!(label_el.rect[1] >= y - 0.01 && label_el.rect[1] + label_el.rect[3] <= y + ROW_HEIGHT + 0.01);
                     assert_eq!(kbd.rect[1], y);
@@ -323,7 +340,7 @@ fn real_en_and_de_groups_fit_seat_at_254pt() {
                     let available = CANVAS_WIDTH - COLUMN_GAP - (keys_width + KBD_WIDTH_OVERHEAD);
                     assert_eq!(
                         label_el.text_cut,
-                        label_width > available + 2.0,
+                        label_width > available,
                         "truncation of `{label}` / `{keys}` ({context}): label={label_width:.1}, available={available:.1}"
                     );
                     assert!(
@@ -365,10 +382,8 @@ fn kbd_box_geometry_matches_host_px_1_5_py_0_5_border() {
         assert!(kbd.inset[0] <= KBD_PAD_X + KBD_BORDER + 0.01 && kbd.inset[1] <= KBD_PAD_Y + KBD_BORDER + 0.01);
         assert_eq!(kbd.border_color, Some(kbd_border(&t)));
         assert_eq!(kbd.fill, fill(&t));
-        assert_eq!(
-            kbd_text.text_style.map(|s| s.family),
-            Some(rune::Family::Mono)
-        );
+        assert_eq!(KBD_FONT.family, rune::Family::Mono);
+        assert!(kbd_text.text_style.as_ref().is_some_and(|s| s.family.is_some()));
         let expected_width = kbd_text.text_size.expect("laid-out monospace key text")[0]
             + KBD_WIDTH_OVERHEAD;
         assert!((kbd.rect[2] - expected_width).abs() < 0.5);

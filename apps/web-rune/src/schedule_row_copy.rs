@@ -91,7 +91,7 @@ pub fn host_seat(p: &ScheduleRowCopyProps) -> i32 {
     // With `flex-wrap`, a long title's hypothetical main size pushes the badge
     // onto its own line; a short title shares the first line with the badge.
     let header_lines = if first_lines <= 1 { 1 } else { wide_lines + 1 };
-    let mut height = HEADER_LINE * header_lines;
+    let mut height = HEADER_LINE * header_lines as i32;
     height += GAP as i32
         + PROMPT_LINE * p.prompt_text.chars().count().div_ceil(PROMPT_COLUMNS).max(1) as i32;
 
@@ -290,7 +290,8 @@ pub fn view(state: &ScheduleRowCopyState, cx: &mut Cx<ScheduleRowCopyState>) -> 
         .w_full()
         .gap(HEADER_GAP)
         .center_y()
-        .flex_wrap();
+        .flex_wrap()
+        .a11y_hidden();
     header = header.child(
         text(p.title_text.clone())
             .key("schedule-row-copy-title")
@@ -342,7 +343,8 @@ pub fn view(state: &ScheduleRowCopyState, cx: &mut Cx<ScheduleRowCopyState>) -> 
         .w_full()
         .gaps(0.0, META_GAP)
         .flex_wrap()
-        .items_start();
+        .items_start()
+        .a11y_hidden();
     for (index, line) in p.meta_lines.iter().enumerate() {
         meta = meta.child(
             text(line.clone())
