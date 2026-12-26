@@ -1151,6 +1151,41 @@ host-exact `--color-base-200` `#1b1b1b` dark, `radius_md` = `--radius-box` =
 toward `text_primary` in 5% steps until they clear WCAG AA (4.5:1) on their own
 background. `--email-card-copy` previews it natively with the real en strings.
 
+`openchat-google-connect-header-copy` paints only the `gap-2` `h2` + description
+block of `GoogleConnectCard` (`apps/web/src/apps/GoogleConnectCard.tsx`) from
+strict `{titleText, descriptionText, seat}` props, both strings host-resolved via
+`t("apps.google.title")` / `t("apps.google.description")` and `seat` an integer
+48..=220 from `googleConnectHeaderCopySeat(title, description)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `src/google_connect_header_copy.rs`): 20 pt
+per `text-sm` line over 18 conservative code-point columns, plus 8 pt `gap-2`.
+Columns derive from the narrowest 262 pt copy column (320 px viewport − 32 pt
+`AppsPage` `px-4` − 2 pt section border − 24 pt section `px-3`): 18 columns
+allocate 14.6 pt per code point, wider than the 10.5 pt em at 14 px, leaving
+margin for wide CJK and emoji glyphs. Both real locales resolve to 128 pt
+(6-char title = 1 line, 74/81-char description = 5 lines). Above the 220 pt cap
+the host returns `null`, mounts no island and keeps the visible `break-words`
+DOM copy. The React host keeps the `<section aria-labelledby="apps-google-heading"
+aria-busy data-testid="apps-google-card" class="flex flex-col gap-2 rounded-row
+border border-subtle bg-surface px-3 py-3">` framing, the `<h2
+id="apps-google-heading" ref={headingRef} tabIndex={-1}>` focus target and
+gone-settle fallback, the `retryButtonRef`/`retryRestoreRef` and
+`disconnectOpenerRef` focus lifecycle, settled/load/status/busy state, the
+`connectingStatus` spinner + `role="status"` lines, `ErrorBanner` and Retry, all
+three status branches and scopes list, the connect/reconnect/disconnect buttons,
+`GoogleDisconnectDialog`, `api.googleLoginUrl()` / OAuth redirect and all i18n.
+It wraps only h2 + p in a `relative flex flex-col gap-2` box with explicit
+`height: ${seat}px` and overlays `RuneSurface` in an `aria-hidden="true"
+pointer-events-none absolute inset-0` layer; the overlay ends strictly before
+the card's `gap-2` status, loading, error and button siblings in every state,
+including while `connectingStatus` is visible. No login URL, account email,
+scopes or tokens cross the boundary (`parse_props` rejects any extra field).
+The `.a11y_hidden()` root has no tab stops and no scroll viewport, paints opaque
+`bg_surface` (the host `rounded-row border-subtle` frame stays sole) with no
+`center_y()`, uses `text_primary` title and `text_muted` darkened toward
+`text_primary` via `opaque_over` for AA >= 4.5:1 on the 14 px description in
+both themes, and `clear_color()` is opaque. `--google-connect-header-copy`
+previews it natively with the real en strings.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

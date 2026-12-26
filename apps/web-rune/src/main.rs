@@ -125,6 +125,8 @@ fn main() {
         openchat_rune::artifact_card_copy::run_artifact_card_copy();
     } else if std::env::args().any(|arg| arg == "--email-card-copy") {
         openchat_rune::email_card_copy::run_email_card_copy();
+    } else if std::env::args().any(|arg| arg == "--google-connect-header-copy") {
+        openchat_rune::google_connect_header_copy::run_google_connect_header_copy();
     } else {
         openchat_rune::run_app();
     }

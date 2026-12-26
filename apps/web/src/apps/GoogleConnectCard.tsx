@@ -3,6 +3,7 @@ import type { GoogleStatus } from "@openchat/contracts"
 import { api } from "../api/client"
 import { ErrorBanner } from "../components/ErrorBanner"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import type { MessageKey } from "../i18n"
 import { GoogleDisconnectDialog } from "./GoogleDisconnectDialog"
 import {
@@ -27,6 +28,22 @@ const SCOPE_KEYS: Record<string, MessageKey> = {
 }
 
 type LoadState = "loading" | "ready" | "error" | "gone"
+
+// Conservative code-point columns for the narrowest 262 pt copy column (320 px
+// − AppsPage `px-4` 32 − section border 2 − `px-3` 24): 18 cols = 14.6 pt each
+// (wider than one 10.5 pt em at 14 px). Mirrored in `google_connect_header_copy.rs`.
+const COLUMN = 18
+const LINE = 20 // --text-sm--line-height: 1.25rem
+const GAP = 8 // flex-col gap-2
+export const GOOGLE_CONNECT_HEADER_COPY_MIN_SEAT = 48
+export const GOOGLE_CONNECT_HEADER_COPY_MAX_SEAT = 220
+
+/** Exact canvas height mirrored by `host_seat` in `google_connect_header_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function googleConnectHeaderCopySeat(titleText: string, descriptionText: string): number | null {
+  const lines = (text: string) => Math.max(1, Math.ceil([...text].length / COLUMN))
+  const required = LINE * lines(titleText) + GAP + LINE * lines(descriptionText)
+  return required > GOOGLE_CONNECT_HEADER_COPY_MAX_SEAT ? null : Math.max(GOOGLE_CONNECT_HEADER_COPY_MIN_SEAT, required)
+}
 
 /**
  * The Google connect card of `/apps` (#87). Five rendered states:
@@ -206,6 +223,10 @@ export function GoogleConnectCard({
   // an unsupported host must not flash the shell, then unmount it.
   if (!settled || load === "gone") return null
 
+  const titleText = t("apps.google.title")
+  const descriptionText = t("apps.google.description")
+  const seat = googleConnectHeaderCopySeat(titleText, descriptionText)
+
   return (
     <section
       aria-labelledby="apps-google-heading"
@@ -213,10 +234,24 @@ export function GoogleConnectCard({
       data-testid="apps-google-card"
       className="flex flex-col gap-2 rounded-row border border-subtle bg-surface px-3 py-3"
     >
-      <h2 id="apps-google-heading" ref={headingRef} tabIndex={-1} className="text-sm font-semibold">
-        {t("apps.google.title")}
-      </h2>
-      <p className="text-sm text-muted">{t("apps.google.description")}</p>
+      <div
+        className={seat === null ? "flex flex-col gap-2" : "relative flex flex-col gap-2"}
+        style={seat === null ? undefined : { height: `${seat}px` }}
+      >
+        <h2 id="apps-google-heading" ref={headingRef} tabIndex={-1} className="text-sm font-semibold">
+          {titleText}
+        </h2>
+        <p className="text-sm text-muted">{descriptionText}</p>
+        {seat === null ? null : (
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+            <RuneSurface
+              island="openchat-google-connect-header-copy"
+              props={{ titleText, descriptionText, seat }}
+              className="h-full w-full"
+            />
+          </div>
+        )}
+      </div>
 
       {load === "loading" ? (
         <p role="status" aria-live="polite" className="flex items-center gap-2 text-sm text-muted">
