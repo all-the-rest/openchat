@@ -71,7 +71,7 @@
 #
 # Hans image: `openchat-hans` is a derived deployment image (issue #97).
 # deploy/hans/Dockerfile builds FROM the pinned Hans release
-# `ghcr.io/all-the-rest/hans:0.17.1@sha256:57fa4a2c1b743c3b5fb84a19dab91c85f7bef79843fdd8c124e027dfb736e0b4` and adds python3 plus a curated
+# `ghcr.io/all-the-rest/hans:0.17.2@sha256:80868473672e980015df7176fa296637370eb3827032884b6bed60f12bb39d83` and adds python3 plus a curated
 # document toolset for the *sandboxed* agent shell; python is never an MCP
 # server. HANS_IMAGE is the base-image override, defaulting to that pin.
 # Hans changes fast: always raise this pin to the latest release when
@@ -169,7 +169,7 @@ services:
       context: .
       dockerfile: deploy/hans/Dockerfile
       args:
-        HANS_BASE_IMAGE: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.17.1@sha256:57fa4a2c1b743c3b5fb84a19dab91c85f7bef79843fdd8c124e027dfb736e0b4}
+        HANS_BASE_IMAGE: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.17.2@sha256:80868473672e980015df7176fa296637370eb3827032884b6bed60f12bb39d83}
     image: openchat-hans:${OPENCHAT_TAG:-local}
     # Never pull the local tag: a fresh host would otherwise try the registry
     # first (the name is squattable on Docker Hub) before building. `build`

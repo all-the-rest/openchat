@@ -19,14 +19,15 @@ and every UI view is a later wave. The browser surface (#66) is consumed by
 the browser pane (#221) through the Hans v0.17 client contract: Hans keeps
 the sandboxed Chromium, OpenChat renders its frames and sends whitelisted
 input.
-The deployment pin is Hans **v0.17.1** (the base image of the derived
+The deployment pin is Hans **v0.17.2** (the base image of the derived
 `openchat-hans` build, `compose.hans.yaml` default `HANS_IMAGE`), and it is
 always raised to the latest release (owner
 decision 2026-12-17) with a config-migration review. v0.17.0 was the minor
 release on top of v0.16.0 that first shipped the browser client contract
 (`docs/browser-client-protocol.md`, hans#154) that the pane consumes; v0.17.1
-is its bugfix release for the browser launch under the sandbox (hans#157).
-Neither needs a configuration change for this adapter. The v0.16.0 changes (provider
+is its bugfix release for the browser launch under the sandbox (hans#157);
+v0.17.2 is the patch that withdraws MCP tools on runtime auth failures
+(hans#161). None of them needs a configuration change for this adapter. The v0.16.0 changes (provider
 identity, structured upstream errors and review follow-ups) were adopted the
 same way, without a config change. The v0.15.0 plugin API for
 session mechanisms (the goal mechanism is its first shipped plugin) stays:
