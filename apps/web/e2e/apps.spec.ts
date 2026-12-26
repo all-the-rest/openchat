@@ -8,6 +8,8 @@ import {
   submitLogin,
   serverRow,
   statusOf,
+  expectUnsignedGoogleSidecars,
+  seedFakeGoogle,
 } from "./helpers"
 
 /**
@@ -24,8 +26,8 @@ import {
  * last and restore the disconnected status. The #71 tool-detail tests live
  * in `apps-tools.spec.ts` (file-length budget): they never change the row
  * inventory or skills, so their parallel file cannot disturb the pristine
- * walk here. Tests after the serial block never change the host and stay
- * parallel.
+ * walk here. The non-mutating checks after the serial block live in
+ * `apps-readonly.spec.ts` (file-length budget) and stay parallel.
  *
  * Every test presents its own forwarded client address: the BFF throttles
  * connect/disconnect at 10 per address per minute, and without it the parallel
@@ -248,12 +250,8 @@ test.describe.serial("the fake inventory and its actions", () => {
     await page.goto("/")
     await login(page)
 
-    const seed = async (body: Record<string, unknown>) => {
-      const response = await page.request.post("/api/__fake/google", { data: body })
-      expect(response.ok()).toBe(true)
-    }
     try {
-      await seed({ state: "needs_auth", sidecars: true })
+      await seedFakeGoogle(page, { state: "needs_auth", sidecars: true })
       await page.goto("/apps")
 
       const card = page.getByTestId("apps-google-card")
@@ -270,7 +268,7 @@ test.describe.serial("the fake inventory and its actions", () => {
       }
     } finally {
       // Leave the shared fake pristine for the parallel tests after us.
-      await seed({ state: "disconnected", sidecars: false })
+      await seedFakeGoogle(page, { state: "disconnected", sidecars: false })
     }
 
     expect(external).toEqual([])
@@ -286,12 +284,8 @@ test.describe.serial("the fake inventory and its actions", () => {
     await page.goto("/")
     await login(page)
 
-    const seed = async (body: Record<string, unknown>) => {
-      const response = await page.request.post("/api/__fake/google", { data: body })
-      expect(response.ok()).toBe(true)
-    }
     try {
-      await seed({ state: "not_configured", sidecars: true })
+      await seedFakeGoogle(page, { state: "not_configured", sidecars: true })
       await page.goto("/apps")
 
       const card = page.getByTestId("apps-google-card")
@@ -316,27 +310,10 @@ test.describe.serial("the fake inventory and its actions", () => {
         card.getByRole("heading", { name: "Set up Google (admin, on the host)" }),
       ).toBeVisible()
 
-      // The host's sidecar transport reads `connected`; the UI must not treat
-      // that as a Google setup or sign-in.
-      const apps = (await (await page.request.get("/api/apps")).json()) as {
-        servers: Array<{ name: string; status: string }>
-      }
-      for (const name of ["gmail-mcp", "calendar-mcp"]) {
-        expect(apps.servers.find((server) => server.name === name)?.status).toBe("connected")
-      }
-      for (const title of ["Gmail (Google)", "Calendar (Google)"]) {
-        const row = serverRow(page, title)
-        await expect(row).toBeVisible()
-        await expect(row.getByTestId("apps-server-status")).toHaveText("Needs auth")
-        await expect(row.getByTestId("apps-server-google-note")).toContainText(
-          "Google is not set up on this instance yet",
-        )
-        await expect(row.getByTestId("apps-tools-toggle")).toHaveCount(0)
-        await expect(row.getByRole("button", { name: /Remove/ })).toHaveCount(0)
-      }
+      await expectUnsignedGoogleSidecars(page, "Google is not set up on this instance yet")
     } finally {
       // Leave the shared fake pristine for the parallel tests after us.
-      await seed({ state: "disconnected", sidecars: false })
+      await seedFakeGoogle(page, { state: "disconnected", sidecars: false })
     }
 
     expect(external).toEqual([])
@@ -352,36 +329,17 @@ test.describe.serial("the fake inventory and its actions", () => {
     await page.goto("/")
     await login(page)
 
-    const seed = async (body: Record<string, unknown>) => {
-      const response = await page.request.post("/api/__fake/google", { data: body })
-      expect(response.ok()).toBe(true)
-    }
     try {
-      await seed({ state: "disconnected", sidecars: true })
+      await seedFakeGoogle(page, { state: "disconnected", sidecars: true })
       await page.goto("/apps")
 
       const card = page.getByTestId("apps-google-card")
       await expect(card.getByTestId("apps-google-connect")).toBeVisible()
       await expect(card).toContainText("Not connected.")
 
-      const apps = (await (await page.request.get("/api/apps")).json()) as {
-        servers: Array<{ name: string; status: string }>
-      }
-      for (const name of ["gmail-mcp", "calendar-mcp"]) {
-        expect(apps.servers.find((server) => server.name === name)?.status).toBe("connected")
-      }
-      for (const title of ["Gmail (Google)", "Calendar (Google)"]) {
-        const row = serverRow(page, title)
-        await expect(row).toBeVisible()
-        await expect(row.getByTestId("apps-server-status")).toHaveText("Needs auth")
-        await expect(row.getByTestId("apps-server-google-note")).toContainText(
-          "No Google sign-in yet",
-        )
-        await expect(row.getByTestId("apps-tools-toggle")).toHaveCount(0)
-        await expect(row.getByRole("button", { name: /Remove/ })).toHaveCount(0)
-      }
+      await expectUnsignedGoogleSidecars(page, "No Google sign-in yet")
     } finally {
-      await seed({ state: "disconnected", sidecars: false })
+      await seedFakeGoogle(page, { state: "disconnected", sidecars: false })
     }
 
     expect(external).toEqual([])
@@ -419,89 +377,3 @@ test.describe.serial("the fake inventory and its actions", () => {
   })
 })
 
-test("the add dialog fits a 390px viewport", async ({ page }) => {
-  const external = guardExternalRequests(page)
-  await asSeparateClient(page, "203.0.113.37")
-  await page.setViewportSize({ width: 390, height: 844 })
-
-  await page.goto("/")
-  await login(page)
-  await page.goto("/apps")
-
-  await page.getByRole("button", { name: "Add server" }).click()
-  const panel = page.getByTestId("apps-add-dialog").locator("div").first()
-  const box = await panel.boundingBox()
-  expect(box).not.toBeNull()
-  expect(box?.x).toBeGreaterThanOrEqual(0)
-  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390)
-
-  await page.keyboard.press("Escape")
-  await expect(page.getByTestId("apps-add-dialog")).toHaveCount(0)
-
-  expect(external).toEqual([])
-})
-
-test("a failing action keeps the row and never prints the upstream text", async ({ page }) => {
-  const external = guardExternalRequests(page)
-  await asSeparateClient(page, "203.0.113.33")
-
-  // A string that could only come from the host: a private address and a token.
-  const upstreamText = "connect failed for 10.42.7.9 with token=not-for-the-browser"
-  await page.route("**/api/apps/postgres/connect", (route) =>
-    route.fulfill({
-      status: 502,
-      contentType: "application/json",
-      body: JSON.stringify({
-        error: { code: "apps_unavailable", message: upstreamText },
-      }),
-    }),
-  )
-
-  await page.goto("/")
-  await login(page)
-  await page.goto("/apps")
-
-  const postgres = serverRow(page, "Postgres")
-  await expect(postgres.getByTestId("apps-server-status")).toHaveText("Failed")
-  await postgres.getByRole("button", { name: "Connect Postgres", exact: true }).click()
-
-  // The banner is the localised "host did not answer", keyed by the 502 code.
-  const banner = page.getByRole("alert")
-  await expect(banner).toBeVisible()
-  await expect(banner).toHaveText(/The host did not answer\./)
-  await expect(banner).not.toContainText("apps_unavailable")
-
-  // The row survives the failure with its status and a usable action.
-  await expect(postgres.getByTestId("apps-server-status")).toHaveText("Failed")
-  await expect(postgres.getByRole("button", { name: "Connect Postgres", exact: true })).toBeEnabled()
-  // No global row count here: this test runs parallel to the serial block,
-  // which temporarily holds a sixth (user-added) row.
-
-  // The upstream message is in the intercepted response body and nowhere else.
-  await expect(page.getByText(upstreamText)).toHaveCount(0)
-  await expect(page.locator("body")).not.toContainText("token=not-for-the-browser")
-  await expect(page.locator("body")).not.toContainText("10.42.7.9")
-
-  expect(external).toEqual([])
-})
-
-test("a deep link lands on the page inside the app shell", async ({ page }) => {
-  const external = guardExternalRequests(page)
-  await asSeparateClient(page, "203.0.113.34")
-
-  await page.goto("/")
-  await login(page)
-
-  // No sidebar click: the URL alone must reach the surface.
-  await page.goto("/apps")
-  await expect(page).toHaveURL(/\/apps$/)
-  await expect(page.getByRole("heading", { level: 1, name: "Apps" })).toBeVisible()
-  await expect(page.getByRole("region", { name: "Servers" })).toBeVisible()
-
-  // It renders inside the shell: sidebar, app bar, and the entry marked current.
-  await expect(page.getByRole("complementary")).toBeVisible()
-  await expect(page.getByTestId("app-bar")).toBeVisible()
-  await expect(page.getByTestId("nav-apps")).toHaveAttribute("aria-current", "page")
-
-  expect(external).toEqual([])
-})

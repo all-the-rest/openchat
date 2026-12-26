@@ -52,8 +52,13 @@ export function ConnectorsSettings() {
   // no Google account is signed in (#288) — same truth as `/apps`. A
   // failure (non-admin, unsupported host) simply leaves the host badge.
   const loadGoogle = useCallback(() => {
-    return api
-      .googleStatus()
+    let request: ReturnType<typeof api.googleStatus>
+    try {
+      request = api.googleStatus()
+    } catch {
+      return Promise.resolve()
+    }
+    return request
       .then((value) => {
         if (aliveRef.current) setGoogleState(value.state)
       })
