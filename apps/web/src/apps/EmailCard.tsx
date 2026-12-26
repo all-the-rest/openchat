@@ -18,13 +18,10 @@ import { EmailPolicyForm } from "./EmailPolicyForm"
 
 type LoadState = "loading" | "ready" | "error" | "gone"
 
-// Conservative code-point columns for the narrowest 254 pt copy column
-// (320 px viewport − 32 pt AppsPage `px-4` − 2 pt section border − 32 pt
-// section `p-4`). At 18 columns each gets 14.1 pt, wider than one em of the
-// 14 px `text-sm` size (10.5 pt); the note's `p-2` leaves 238 pt, so 24 columns
-// allocate 9.92 pt at the 13 px `text-xs` size (9.75 pt em). Mirrored by
-// `TITLE_COLUMNS`/`DESCRIPTION_COLUMNS`/`STATUS_COLUMNS` in
-// `apps/web-rune/src/email_card_copy.rs`.
+// Conservative code-point columns for the narrowest 254 pt copy column (320 px
+// − AppsPage `px-4` 32 − border 2 − `p-4` 32): 18 cols = 14.1 pt each (wider
+// than one 10.5 pt em at 14 px); the note's `p-2` leaves 238 pt, so 24 cols =
+// 9.92 pt at 13 px. Mirrored in `email_card_copy.rs`.
 const TITLE_COLUMNS = 18
 const DESCRIPTION_COLUMNS = 18
 const STATUS_COLUMNS = 24
@@ -37,32 +34,11 @@ const NOTE_PAD_Y = 16 // p-2 (8 + 8)
 export const EMAIL_CARD_COPY_MIN_SEAT = 89
 export const EMAIL_CARD_COPY_MAX_SEAT = 360
 
-/**
- * Exact island canvas height in points for the title + description + status
- * note block, mirrored by `MIN_SEAT`/`MAX_SEAT`/`host_seat` in
- * `apps/web-rune/src/email_card_copy.rs`. Return null instead of clipping when
- * the uncapped height exceeds the canvas limit; the host then keeps the
- * visible `break-words` DOM copy (e.g. the long German inactive status) and
- * does not mount the island.
- */
-export function emailCardCopySeat(
-  titleText: string,
-  descriptionText: string,
-  statusText: string,
-): number | null {
-  const titleLines = Math.max(1, Math.ceil([...titleText].length / TITLE_COLUMNS))
-  const descriptionLines = Math.max(1, Math.ceil([...descriptionText].length / DESCRIPTION_COLUMNS))
-  const statusLines = Math.max(1, Math.ceil([...statusText].length / STATUS_COLUMNS))
-  const required =
-    TITLE_LINE * titleLines +
-    HEADER_GAP +
-    DESCRIPTION_LINE * descriptionLines +
-    NOTE_GAP +
-    NOTE_PAD_Y +
-    STATUS_LINE * statusLines
-  return required > EMAIL_CARD_COPY_MAX_SEAT
-    ? null
-    : Math.max(EMAIL_CARD_COPY_MIN_SEAT, required)
+/** Exact canvas height mirrored by `host_seat` in `email_card_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function emailCardCopySeat(titleText: string, descriptionText: string, statusText: string): number | null {
+  const lines = (text: string, cols: number) => Math.max(1, Math.ceil([...text].length / cols))
+  const required = TITLE_LINE * lines(titleText, TITLE_COLUMNS) + HEADER_GAP + DESCRIPTION_LINE * lines(descriptionText, DESCRIPTION_COLUMNS) + NOTE_GAP + NOTE_PAD_Y + STATUS_LINE * lines(statusText, STATUS_COLUMNS)
+  return required > EMAIL_CARD_COPY_MAX_SEAT ? null : Math.max(EMAIL_CARD_COPY_MIN_SEAT, required)
 }
 
 /**
