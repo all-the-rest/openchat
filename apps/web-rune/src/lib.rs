@@ -31,6 +31,7 @@ pub mod agents;
 pub mod appearance;
 pub mod connectors;
 pub mod data;
+pub mod data_deletion_copy;
 pub mod diagnostics_link;
 pub mod document_conflict_copy;
 pub mod email_card_copy;
@@ -260,7 +261,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-permission-request-copy", permission_request_copy::parse_props, permission_request_copy::PermissionRequestCopyState::from_host, permission_request_copy::apply_props, permission_request_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-artifact-card-copy", artifact_card_copy::parse_props, artifact_card_copy::ArtifactCardCopyState::from_host, artifact_card_copy::apply_props, artifact_card_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-email-card-copy", email_card_copy::parse_props, email_card_copy::EmailCardCopyState::from_host, email_card_copy::apply_props, email_card_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-google-connect-header-copy", google_connect_header_copy::parse_props, google_connect_header_copy::GoogleConnectHeaderCopyState::from_host, google_connect_header_copy::apply_props, google_connect_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+<    rune::web::register_json_island("openchat-google-connect-header-copy", google_connect_header_copy::parse_props, google_connect_header_copy::GoogleConnectHeaderCopyState::from_host, google_connect_header_copy::apply_props, google_connect_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-data-deletion-copy", data_deletion_copy::parse_props, data_deletion_copy::DataDeletionCopyState::from_host, data_deletion_copy::apply_props, data_deletion_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.

@@ -1150,6 +1150,43 @@ host-exact `--color-base-200` `#1b1b1b` dark, `radius_md` = `--radius-box` =
 1rem) start from `text_muted` and are darkened
 toward `text_primary` in 5% steps until they clear WCAG AA (4.5:1) on their own
 background. `--email-card-copy` previews it natively with the real en strings.
+`openchat-data-deletion-copy` paints the three static copy lines above the
+backup links and confirm form of `DataDeletionSection`
+(`apps/web/src/settings/DataDeletionSection.tsx`) from strict
+`{titleText, warningText, reminderText, seat}` props, all host-resolved via
+`t()` (`settings.dataDeleteTitle`, `settings.dataDeleteWarning`,
+`settings.dataDeleteReminder`). The React host keeps the
+`<section data-testid="data-delete-section" class="rounded-card border
+border-error/40 bg-surface p-4">` frame, both export `<a>` links, the
+`<label>` + confirm `<input>`, `data-delete-button` (exact token comparison,
+`aria-busy`), `data-delete-status` live region, `data-delete-reload` button,
+`useDataDeletion()` state and all i18n. The delete token, input value and
+deletion phase never cross the boundary. When the conservative seat fits the
+canvas the host wraps only the h3 + two `<p>` lines in a `relative` box with
+explicit `height: ${seat}px` and overlays `RuneSurface` in an
+`aria-hidden="true" pointer-events-none absolute inset-0` layer, so the
+opaque canvas stops strictly before the `mt-2` links row and the `mt-4`
+confirm input. `seat` comes from
+`dataDeletionCopySeat(title, warning, reminder)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT` and `host_seat` in `data_deletion_copy.rs`): 28 pt per
+`text-lg font-semibold` title line over 16 conservative code-point columns,
+4 pt `mt-1`, 20 pt per `text-sm` warning line over 18 columns, 8 pt `mt-2`,
+and 20 pt per `text-sm` reminder line over 18 columns; clamped with a 60 pt
+floor and a 600 pt cap. Columns derive from the narrowest 254 pt copy column
+(320 px viewport − 32 pt `SettingsLayout` `px-4` − 2 pt `border-error/40` −
+32 pt section `p-4`): 16 title columns allocate 15.9 pt per code point at
+18 px (13.5 pt em), and 18 body columns allocate 14.1 pt at 14 px (10.5 pt em),
+leaving margin for wide CJK and emoji glyphs. Both real locales fit (en 480 pt,
+de 548 pt with the 303-character warning); above the 600 pt cap the host
+returns `null`, mounts no island and keeps the visible `break-words` DOM copy
+(archive-dialog pattern). The root is `.a11y_hidden()` with no tab stops and
+no scroll viewport, paints opaque `bg_surface` matching the host section (the
+`border-error/40` tint stays outside the seat, so there is no red seam),
+title uses `text_primary`, warning uses `danger()` (5.73:1 light, 5.20:1 dark
+on `bg_surface`), and the reminder starts from `text_muted` and is darkened
+toward `text_primary` via `opaque_over` below WCAG AA (4.5:1); `clear_color()`
+is opaque in both themes. `--data-deletion-copy` previews it natively with the
+real en strings.
 
 `openchat-google-connect-header-copy` paints only the `gap-2` `h2` + description
 block of `GoogleConnectCard` (`apps/web/src/apps/GoogleConnectCard.tsx`) from
