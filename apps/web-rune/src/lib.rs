@@ -9,6 +9,7 @@ pub mod accounts;
 pub mod accounts_invite_copy;
 pub mod archive_dialog_copy;
 pub mod approvals_badge;
+pub mod artifact_card_copy;
 pub mod attachment_chips;
 pub mod banner_notice;
 pub mod chat_hero;
@@ -506,7 +507,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-remove-worktree-copy", remove_worktree_copy::parse_props, remove_worktree_copy::RemoveWorktreeCopyState::from_host, remove_worktree_copy::apply_props, remove_worktree_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-accounts-invite-copy", accounts_invite_copy::parse_props, accounts_invite_copy::AccountsInviteCopyState::from_host, accounts_invite_copy::apply_props, accounts_invite_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-companion-onboarding-copy", companion_onboarding_copy::parse_props, companion_onboarding_copy::CompanionOnboardingCopyState::from_host, companion_onboarding_copy::apply_props, companion_onboarding_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-permission-request-copy", permission_request_copy::parse_props, permission_request_copy::PermissionRequestCopyState::from_host, permission_request_copy::apply_props, permission_request_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-permission-request-copy", permission_request_copy::parse_props, permission_request_copy::PermissionRequestCopyState::from_host, permission_request_copy::apply_props, permission_request_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-artifact-card-copy", artifact_card_copy::parse_props, artifact_card_copy::ArtifactCardCopyState::from_host, artifact_card_copy::apply_props, artifact_card_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.

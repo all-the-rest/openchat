@@ -942,6 +942,39 @@ on both themes with an opaque `clear_color()`. `.wrap_anywhere()` mirrors host
 480 pt cap, the host fallback below the overlay remains visible as a
 degradation rather than clipping text. `--schedule-row-copy` previews it
 natively.
+
+`openchat-artifact-card-copy` paints only the copy block inside `card-body
+gap-2 p-3` of `ArtifactCard` (`apps/web/src/artifacts/ArtifactCard.tsx`), from
+strictly four host-resolved props: `{titleText, kindText, metaText, seat}`.
+`titleText` is `artifact.title` (arbitrary-length user data, empty allowed),
+`kindText` is `t("artifacts.kind.*")`, and `metaText` is
+`t("artifacts.meta", {size: formatBytes(...), date: formatArtifactDate(...)})`.
+The React host keeps the `<section>` framing, `figure` + signed `<img>`,
+`PdfPreview` iframe, `card-actions` Open/Download buttons, `useDownload` /
+`saveBlob`, `ErrorBanner`, all `data-testid`s (`artifact-image-card`,
+`artifact-pdf-card`, `artifact-file-card`, `artifact-image`,
+`artifact-card-kind`, `artifact-card-download`), i18n, formatting functions and
+`onOpen`. It wraps only the title row + meta paragraph in a `relative
+min-h-[var(--artifact-card-copy-seat)]` box and overlays `RuneSurface` in an
+`aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[var(--artifact-card-copy-seat)]` layer, so the figure/PDF frame, banner and
+actions are never covered and no tab stop is added (`.a11y_hidden()` root).
+`seat` comes from `artifactCardCopySeat(title, kind, meta)` (mirrored by
+`host_seat` in `artifact_card_copy.rs`): a fixed 20 pt first row (14/600/20 pt
+`.card-title text-sm` with `.truncate()` + `min_w(0)` beside the 20 pt
+`badge-sm`, whose `shrink_by(0)` reserves its width in the same flex row),
+`gap-2` (8 pt), then 17 pt per `text-xs` meta line at 24 conservative columns
+for the narrowest 262 pt `card-body` column (320 px viewport − 32 pt page
+`px-4` − 2 pt card border − 24 pt `p-3`). Floor 45 pt, cap 200 pt; above the
+cap the host does not mount the island and keeps the `break-words` DOM copy so
+it grows without covering the actions. Both mount contexts — the compact
+session rail and the wide 736 px viewer — share the 262 pt seat bound. The root
+paints opaque `bg_surface` (host `rounded-card border border-subtle` frame
+stays sole), the badge mirrors daisyUI 5.8.1 `badge badge-outline badge-sm`
+(20 pt height, 16 pt radius, 1 pt `text_primary` outline and 12/400/18 pt ink
+over `bg_surface`), and meta starts from `text_muted` darkened toward
+`text_primary` via `opaque_over` for AA in both themes (3.23:1 light, 4.48:1
+dark); `clear_color()` is opaque. `--artifact-card-copy` previews it natively.
 `openchat-shortcuts-help-group` paints one per-group `h3` + `dl` content
 wrapper of `ShortcutsHelp` (`apps/web/src/components/ShortcutsHelp.tsx`), with
 one island instance per non-empty group (`navigation`, `composer`, `overlays`).

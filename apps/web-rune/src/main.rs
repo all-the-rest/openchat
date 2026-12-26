@@ -121,6 +121,8 @@ fn main() {
         openchat_rune::companion_onboarding_copy::run_companion_onboarding_copy();
     } else if std::env::args().any(|arg| arg == "--permission-request-copy") {
         openchat_rune::permission_request_copy::run_permission_request_copy();
+    } else if std::env::args().any(|arg| arg == "--artifact-card-copy") {
+        openchat_rune::artifact_card_copy::run_artifact_card_copy();
     } else {
         openchat_rune::run_app();
     }
