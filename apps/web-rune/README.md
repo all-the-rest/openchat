@@ -1284,6 +1284,32 @@ The `.a11y_hidden()` root has no tab stops and no scroll viewport, paints opaque
 `text_primary` title and `text_secondary` body (both AA on `bg_elevated` in both
 themes), and `clear_color()` is opaque. `--remove-server-dialog-copy` previews
 it natively with the real en strings.
+`openchat-dictation-consent-copy` paints the `text-lg font-bold` heading and the
+`py-4` base-16 body of the on-device speech-model consent dialog
+(`apps/web/src/dictation/DictationFeedback.tsx`) from strict
+`{titleText, bodyText, seat}` props: both strings are host-resolved via `t()`
+(`dictation.download.body` interpolates `formatBytes(STT_MODEL_TOTAL_BYTES)`
+host-side, so no bytes, progress, audio or credentials cross the boundary), and
+`seat` is an integer 86..=320 from `dictationConsentCopySeat(titleText, bodyText)`
+(mirrored by `MIN_SEAT`/`MAX_SEAT`/`host_seat` in
+`src/dictation_consent_copy.rs`): 28 pt per `text-lg` title line (`--text-lg--line-height`
+1.75rem) over 16 conservative code-point columns, 32 pt `py-4` vertical padding,
+and 26 pt per base-16 body line (`--text-base--line-height` 1.625rem) over 15
+columns for the narrowest 245 pt `.modal-box` content column (320 px viewport ×
+daisyUI `width: 91.6667%` = 293.3 px − 48 pt `padding: 1.5rem`; `.modal` has
+`padding: 0`). Above 320 pt the host returns `null`, omits `RuneSurface` and
+keeps the visible `break-words` DOM copy. The React host keeps the native
+`<dialog open>` / `.modal` / `.modal-box` shell (`aria-label`, top-layer
+semantics, rounded corners, box-shadow), `modal-action` (with its own
+`margin-top: 1.5rem`) and its Download / Use server STT / Cancel buttons, the
+path row, progress, busy/notice/error lines and all i18n. Its `relative`
+seat wrapper holds an `aria-hidden="true" pointer-events-none absolute inset-0`
+overlay that stops strictly before `modal-action`, so no choice button loses
+focus or pointer hits. The root is `.a11y_hidden()` with no tab stops or scroll
+viewport, paints opaque `bg_app` matching `.modal-box` (`--color-base-100`) with
+`text_primary` title and body (both AA in both themes), and repaints no border
+or shadow; `clear_color()` is opaque. `--dictation-consent-copy` previews it
+natively with the real en strings (218 pt seat).
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's

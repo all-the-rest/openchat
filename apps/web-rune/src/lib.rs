@@ -33,6 +33,7 @@ pub mod connectors;
 pub mod data;
 pub mod data_deletion_copy;
 pub mod diagnostics_link;
+pub mod dictation_consent_copy;
 pub mod document_conflict_copy;
 pub mod email_card_copy;
 pub mod instructions;
@@ -266,7 +267,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-google-connect-header-copy", google_connect_header_copy::parse_props, google_connect_header_copy::GoogleConnectHeaderCopyState::from_host, google_connect_header_copy::apply_props, google_connect_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-data-deletion-copy", data_deletion_copy::parse_props, data_deletion_copy::DataDeletionCopyState::from_host, data_deletion_copy::apply_props, data_deletion_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-memory-prune-copy", memory_prune_copy::parse_props, memory_prune_copy::MemoryPruneCopyState::from_host, memory_prune_copy::apply_props, memory_prune_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-remove-server-dialog-copy", remove_server_dialog_copy::parse_props, remove_server_dialog_copy::RemoveServerDialogCopyState::from_host, remove_server_dialog_copy::apply_props, remove_server_dialog_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-remove-server-dialog-copy", remove_server_dialog_copy::parse_props, remove_server_dialog_copy::RemoveServerDialogCopyState::from_host, remove_server_dialog_copy::apply_props, remove_server_dialog_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-dictation-consent-copy", dictation_consent_copy::parse_props, dictation_consent_copy::DictationConsentCopyState::from_host, dictation_consent_copy::apply_props, dictation_consent_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.
