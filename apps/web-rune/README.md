@@ -1541,6 +1541,35 @@ opaque `bg_surface` with `radius_sm() - 1.0` = 7 pt (8 pt `rounded-row` inset
 1 px) and `text_secondary` ink (WCAG AA in both themes), and `clear_color()` is
 opaque. `--worktrees-note-copy` previews it natively with the real en strings.
 
+`openchat-tasks-server-note-copy` paints the standalone `p role="note"
+data-testid="tasks-server-note"` callout of `TasksPage`
+(`apps/web/src/tasks/TasksPage.tsx`) from strict `{noteText, seat}` props, where
+`noteText` is host-resolved `t("tasks.serverNote")` (no job/schedule id, cron
+string, prompt or callback crosses the boundary). The React host keeps the
+scroll column and `max-w-3xl px-4 py-6` wrapper, the `<header>` (`tasks.title`
++ `tasks.description`), `tasks-loading`, `ErrorBanner` + Retry +
+`DiagnosticsLink`, `ScheduleList`, `tasks-activity-section` with `ActivityList`,
+the 30 s silent poll, `stale` handling, waiting-approval cross-reference and all
+i18n. Only the callout sits in a `relative` wrapper with CSS var
+`--tasks-server-note-copy-seat` and a host
+`min-h-[calc(var(--tasks-server-note-copy-seat)+2px)]`; the
+`aria-hidden="true" pointer-events-none absolute inset-x-[1px] top-[1px]
+h-[var(--tasks-server-note-copy-seat)]` overlay leaves the 1 px host
+`rounded-row border-subtle` sole and covers `py-2` plus the wrapped lines
+without painting over the bottom border, stopping above the `gap-5` status
+sections. `seat` comes from `tasksServerNoteCopySeat(noteText)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `tasks_server_note_copy.rs`): 20 pt per
+`text-sm` line over 18 conservative code-point columns for the narrowest 262 pt
+text column (320 px viewport − 32 pt parent `px-4` − 2 pt `border-subtle` −
+24 pt `px-3`), plus 16 pt `py-2`, floored at 36 pt and capped at 240 pt. Real en
+(66 chars → 4 lines = 96 pt) and de (79 chars → 5 lines = 116 pt) both mount;
+above 240 pt the host returns `null`, omits the canvas and keeps the visible
+`break-words` DOM note. The `.a11y_hidden()` root has no tab stops or scroll
+viewport, paints opaque `bg_surface` with `radius_sm() - 1.0` = 7 pt (8 pt
+`rounded-row` inset 1 px) and `text_secondary` ink (WCAG AA in both themes),
+and `clear_color()` is opaque. `--tasks-server-note-copy` previews it natively
+with the real en strings.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

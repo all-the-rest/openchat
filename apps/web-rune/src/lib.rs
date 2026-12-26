@@ -76,6 +76,7 @@ pub mod subagent_run_detail;
 pub mod subagent_status_badge;
 pub mod subagent_status_trigger;
 pub mod system_message;
+pub mod tasks_server_note_copy;
 pub mod theme;
 pub mod time_separator;
 pub mod tools_review_copy;
@@ -282,7 +283,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-add-server-created-copy", add_server_created_copy::parse_props, add_server_created_copy::AddServerCreatedCopyState::from_host, add_server_created_copy::apply_props, add_server_created_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-companion-activity-header-copy", companion_activity_header_copy::parse_props, companion_activity_header_copy::CompanionActivityHeaderCopyState::from_host, companion_activity_header_copy::apply_props, companion_activity_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-memory-settings-copy", memory_settings_copy::parse_props, memory_settings_copy::MemorySettingsCopyState::from_host, memory_settings_copy::apply_props, memory_settings_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-worktrees-note-copy", worktrees_note_copy::parse_props, worktrees_note_copy::WorktreesNoteCopyState::from_host, worktrees_note_copy::apply_props, worktrees_note_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-worktrees-note-copy", worktrees_note_copy::parse_props, worktrees_note_copy::WorktreesNoteCopyState::from_host, worktrees_note_copy::apply_props, worktrees_note_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-tasks-server-note-copy", tasks_server_note_copy::parse_props, tasks_server_note_copy::TasksServerNoteCopyState::from_host, tasks_server_note_copy::apply_props, tasks_server_note_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.

@@ -149,6 +149,8 @@ fn main() {
         openchat_rune::memory_settings_copy::run_memory_settings_copy();
     } else if std::env::args().any(|arg| arg == "--worktrees-note-copy") {
         openchat_rune::worktrees_note_copy::run_worktrees_note_copy();
+    } else if std::env::args().any(|arg| arg == "--tasks-server-note-copy") {
+        openchat_rune::tasks_server_note_copy::run_tasks_server_note_copy();
     } else {
         openchat_rune::run_app();
     }
