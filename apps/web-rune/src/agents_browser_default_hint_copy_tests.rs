@@ -374,7 +374,7 @@ fn seat_sweep_from_formula_min_stays_within_canvas() {
     seats.extend([MIN_SEAT, 153, MAX_SEAT]);
     for dark in [false, true] {
         let t = Tokens::resolve(dark);
-        for seat in seats {
+        for &seat in &seats {
             let props = AgentsBrowserDefaultHintCopyProps {
                 hint_text: "x".to_owned(),
                 seat,
