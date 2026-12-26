@@ -59,6 +59,7 @@ pub mod pending_share_chip;
 pub mod permission_request_copy;
 pub mod pet_creation;
 pub mod pets;
+pub mod pets_settings_header_copy;
 pub mod queued_turns;
 pub mod reasoning_block;
 pub mod request_age;
@@ -284,7 +285,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-companion-activity-header-copy", companion_activity_header_copy::parse_props, companion_activity_header_copy::CompanionActivityHeaderCopyState::from_host, companion_activity_header_copy::apply_props, companion_activity_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-memory-settings-copy", memory_settings_copy::parse_props, memory_settings_copy::MemorySettingsCopyState::from_host, memory_settings_copy::apply_props, memory_settings_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-worktrees-note-copy", worktrees_note_copy::parse_props, worktrees_note_copy::WorktreesNoteCopyState::from_host, worktrees_note_copy::apply_props, worktrees_note_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-tasks-server-note-copy", tasks_server_note_copy::parse_props, tasks_server_note_copy::TasksServerNoteCopyState::from_host, tasks_server_note_copy::apply_props, tasks_server_note_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-tasks-server-note-copy", tasks_server_note_copy::parse_props, tasks_server_note_copy::TasksServerNoteCopyState::from_host, tasks_server_note_copy::apply_props, tasks_server_note_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-pets-settings-header-copy", pets_settings_header_copy::parse_props, pets_settings_header_copy::PetsSettingsHeaderCopyState::from_host, pets_settings_header_copy::apply_props, pets_settings_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.
