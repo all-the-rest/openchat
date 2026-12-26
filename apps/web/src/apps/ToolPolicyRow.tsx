@@ -45,6 +45,16 @@ export function toolPolicyWriteDefaultNoteCopySeat(noteText: string): number | n
     ? null
     : Math.max(TOOL_POLICY_WRITE_DEFAULT_NOTE_COPY_MIN_SEAT, required)
 }
+export const TOOL_POLICY_READ_ASK_NOTE_COPY_MIN_SEAT = 17
+export const TOOL_POLICY_READ_ASK_NOTE_COPY_MAX_SEAT = 160
+
+/** Exact canvas height mirrored by `host_seat` in `tool_policy_read_ask_note_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function toolPolicyReadAskNoteCopySeat(noteText: string): number | null {
+  const required = NOTE_LINE * Math.max(1, Math.ceil([...noteText].length / NOTE_COLUMNS))
+  return required > TOOL_POLICY_READ_ASK_NOTE_COPY_MAX_SEAT
+    ? null
+    : Math.max(TOOL_POLICY_READ_ASK_NOTE_COPY_MIN_SEAT, required)
+}
 
 /**
  * One tool row of the server detail (#71): name, host description as plain
@@ -97,6 +107,11 @@ export function ToolPolicyRow({
   const noteSeat = toolPolicyWriteDefaultNoteCopySeat(noteText)
   const noteSeatStyle = {
     "--tool-policy-write-default-note-copy-seat": `${noteSeat ?? 0}px`,
+  } as CSSProperties
+  const readAskNoteText = t("apps.toolReadAskNote")
+  const readAskNoteSeat = toolPolicyReadAskNoteCopySeat(readAskNoteText)
+  const readAskNoteSeatStyle = {
+    "--tool-policy-read-ask-note-copy-seat": `${readAskNoteSeat ?? 0}px`,
   } as CSSProperties
 
   return (
@@ -179,7 +194,24 @@ export function ToolPolicyRow({
         </div>
       ) : null}
       {!tool.pending && tool.classification === "read" && tool.mode === "ask" ? (
-        <p className="text-xs text-muted">{t("apps.toolReadAskNote")}</p>
+        <div
+          className={readAskNoteSeat === null ? "" : "relative min-h-[var(--tool-policy-read-ask-note-copy-seat)]"}
+          style={readAskNoteSeatStyle}
+        >
+          <p className="text-xs text-muted break-words">{readAskNoteText}</p>
+          {readAskNoteSeat === null ? null : (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[var(--tool-policy-read-ask-note-copy-seat)]"
+            >
+              <RuneSurface
+                island="openchat-tool-policy-read-ask-note-copy"
+                props={{ noteText: readAskNoteText, seat: readAskNoteSeat }}
+                className="h-[var(--tool-policy-read-ask-note-copy-seat)] w-full"
+              />
+            </div>
+          )}
+        </div>
       ) : null}
       {runnable ? (
         <div className="flex flex-col gap-2">

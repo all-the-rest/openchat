@@ -2607,6 +2607,43 @@ text_primary)` in light; raw muted already clears 4.5:1 in dark), uses
 `.wrap_anywhere()` and `Align::Start` with no `center_y()`, and `clear_color()`
 is opaque. `--apps-unavailable-copy` previews it natively with the real en
 string.
+`openchat-tool-policy-read-ask-note-copy` paints only the conditional
+`text-xs text-muted` read-ask note of `ToolPolicyRow`
+(`apps/web/src/apps/ToolPolicyRow.tsx`), shown when
+`!tool.pending && tool.classification === "read" && tool.mode === "ask"`. This
+condition is mutually exclusive with the W16 `openchat-tool-policy-write-default-note-copy`
+(`classification === "write"`), so at most one of the two note overlays mounts
+per row. The React host keeps the `data-testid="apps-tool"` `<li>` with
+`useId()` mode/rule/runPanel ids, `classificationKey`/`MODE_LABELS`/`RULE_KEYS`,
+`closeRunForm` focus restore, the enable toggle, the permission `<select
+aria-describedby={ruleID}>`, `tool.description`, dynamic `apps-tool-rule` copy,
+the W16 `apps.toolWriteDefault` island, `data-testid="apps-tool-run-open"`,
+`ToolRunForm` and all i18n. Only the note `<p>` sits in a `relative` wrapper
+with `min-h-[var(--tool-policy-read-ask-note-copy-seat)]` when mounted, and an
+`aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[var(--tool-policy-read-ask-note-copy-seat)]` overlay inside the `<li>`
+content box (12 pt `px-3` inset from the host border, whose `rounded-row border
+border-subtle bg-surface` stays sole). The exact 4 pt `gap-1` above and below
+keeps the overlay strictly clear of `apps-tool-rule` and the Run button /
+`ToolRunForm`. Props are strictly `{noteText, seat}` — `noteText` is
+host-resolved `t("apps.toolReadAskNote")` and `seat` comes from
+`toolPolicyReadAskNoteCopySeat(noteText)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `tool_policy_read_ask_note_copy.rs`):
+17 pt per `text-xs` line (`--text-xs--line-height` 1.0625rem) over 18
+conservative code-point columns (13.11 pt/col ≥ one full-width 13 px glyph
+advance) on the narrowest 236 pt policy-row column (`AppsPage` `px-4` 288 pt −
+`ServerRow` 2 pt border − 24 pt `px-3` − `ToolPolicyRow` 2 pt border − 24 pt
+`px-3` at a 320 px viewport), floored at 17 pt and capped at 160 pt. Real en
+"A read tool set to ask still needs approval before it runs." (59 chars →
+4 lines = 68 pt) and de "Ein lesendes Werkzeug mit „Erst fragen“ braucht vor
+jeder Ausführung eine Freigabe." (83 chars → 5 lines = 85 pt) both mount;
+above the cap the host returns `null`, mounts no island and keeps the visible
+`break-words` DOM copy. The `.a11y_hidden()` root has no tab stops or scroll
+viewport, has no `pt`/`pb` drift, paints opaque `bg_surface` with AA-darkened
+`text_muted` ink (`opaque_over(muted.alpha(0.60), text_primary)` in both
+themes), uses `.wrap_anywhere()` and `Align::Start` with no `center_y()`, and
+`clear_color()` is opaque. `--tool-policy-read-ask-note-copy` previews it
+natively with the real en string.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's

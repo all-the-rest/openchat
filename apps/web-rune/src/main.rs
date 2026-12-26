@@ -217,6 +217,8 @@ fn main() {
         openchat_rune::shared_chat_unknown_body_copy::run_shared_chat_unknown_body_copy();
     } else if std::env::args().any(|arg| arg == "--apps-unavailable-copy") {
         openchat_rune::apps_unavailable_copy::run_apps_unavailable_copy();
+    } else if std::env::args().any(|arg| arg == "--tool-policy-read-ask-note-copy") {
+        openchat_rune::tool_policy_read_ask_note_copy::run_tool_policy_read_ask_note_copy();
     } else {
         openchat_rune::run_app();
     }

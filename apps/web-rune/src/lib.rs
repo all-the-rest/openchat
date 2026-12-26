@@ -113,6 +113,7 @@ pub mod time_separator;
 pub mod tools_review_copy;
 pub mod transcript_skeleton;
 pub mod tool_card;
+pub mod tool_policy_read_ask_note_copy;
 pub mod tool_policy_write_default_note_copy;
 pub mod tool_inventory_empty_copy;
 pub mod update_notice;
@@ -350,7 +351,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-tasks-activity-description-copy", tasks_activity_description_copy::parse_props, tasks_activity_description_copy::TasksActivityDescriptionCopyState::from_host, tasks_activity_description_copy::apply_props, tasks_activity_description_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-apps-no-skills-copy", apps_no_skills_copy::parse_props, apps_no_skills_copy::AppsNoSkillsCopyState::from_host, apps_no_skills_copy::apply_props, apps_no_skills_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-shared-chat-unknown-body-copy", shared_chat_unknown_body_copy::parse_props, shared_chat_unknown_body_copy::SharedChatUnknownBodyCopyState::from_host, shared_chat_unknown_body_copy::apply_props, shared_chat_unknown_body_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-apps-unavailable-copy", apps_unavailable_copy::parse_props, apps_unavailable_copy::AppsUnavailableCopyState::from_host, apps_unavailable_copy::apply_props, apps_unavailable_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-apps-unavailable-copy", apps_unavailable_copy::parse_props, apps_unavailable_copy::AppsUnavailableCopyState::from_host, apps_unavailable_copy::apply_props, apps_unavailable_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-tool-policy-read-ask-note-copy", tool_policy_read_ask_note_copy::parse_props, tool_policy_read_ask_note_copy::ToolPolicyReadAskNoteCopyState::from_host, tool_policy_read_ask_note_copy::apply_props, tool_policy_read_ask_note_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.
