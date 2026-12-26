@@ -14,6 +14,7 @@ pub mod banner_notice;
 pub mod chat_hero;
 pub mod chrome_icon;
 pub mod code_block;
+pub mod companion_onboarding_copy;
 pub mod companion_status_line;
 pub mod compaction_notice;
 pub mod composer_edit_notice;
@@ -502,7 +503,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-shortcuts-help-group", shortcuts_help_group::parse_props, shortcuts_help_group::ShortcutsHelpGroupState::from_host, shortcuts_help_group::apply_props, shortcuts_help_group::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-schedule-row-copy", schedule_row_copy::parse_props, schedule_row_copy::ScheduleRowCopyState::from_host, schedule_row_copy::apply_props, schedule_row_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-remove-worktree-copy", remove_worktree_copy::parse_props, remove_worktree_copy::RemoveWorktreeCopyState::from_host, remove_worktree_copy::apply_props, remove_worktree_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-accounts-invite-copy", accounts_invite_copy::parse_props, accounts_invite_copy::AccountsInviteCopyState::from_host, accounts_invite_copy::apply_props, accounts_invite_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-accounts-invite-copy", accounts_invite_copy::parse_props, accounts_invite_copy::AccountsInviteCopyState::from_host, accounts_invite_copy::apply_props, accounts_invite_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-companion-onboarding-copy", companion_onboarding_copy::parse_props, companion_onboarding_copy::CompanionOnboardingCopyState::from_host, companion_onboarding_copy::apply_props, companion_onboarding_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.

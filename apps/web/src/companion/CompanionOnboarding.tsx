@@ -10,13 +10,66 @@ import { createPortal } from "react-dom"
 import { Link, useNavigate } from "react-router-dom"
 import { CloseIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { CompanionPetSprite } from "./CompanionPetSprite"
 import { useCompanions } from "./useCompanions"
 
 /** Mirrors `companionCreateSchema`; the default name is short anyway. */
 const NAME_MAX = 80
 
+// Narrowest copy column: 320 px viewport − 32 pt fixed inset `p-4` sides −
+// 40 pt card `p-5` − 2 pt card `border-subtle`. Conservative code-point columns
+// leave margin for wide CJK and emoji at 14 px / 20 pt `text-sm` lines.
+const HEADING_COLUMNS = 18
+const BODY_COLUMNS = 22
+const SUMMARY_COLUMNS = 20
+const HEADING_LINE = 20
+const BODY_LINE = 20
+const SUMMARY_LINE = 20
+const BODY_MARGIN = 4 // mt-1
+const SUMMARY_MARGIN = 8 // mt-2
+const MIN_SEAT = 44
+const MAX_SEAT = 320
+
+/**
+ * Exact island canvas height in points for the active-step copy block, mirrored
+ * by `MIN_SEAT`/`MAX_SEAT`/`host_seat` in
+ * `apps/web-rune/src/companion_onboarding_copy.rs`. Return null instead of
+ * clipping when the conservative height exceeds 320 pt; the host then keeps
+ * the visible DOM copy with no island.
+ */
+export function companionOnboardingCopySeat(
+  heading: string,
+  body: string,
+  summary: string | null,
+): number | null {
+  const headingLines = Math.max(1, Math.ceil([...heading].length / HEADING_COLUMNS))
+  const bodyLines = Math.max(1, Math.ceil([...body].length / BODY_COLUMNS))
+  let required = HEADING_LINE * headingLines + BODY_MARGIN + BODY_LINE * bodyLines
+  if (summary !== null) {
+    const summaryLines = Math.max(1, Math.ceil([...summary].length / SUMMARY_COLUMNS))
+    required += SUMMARY_MARGIN + SUMMARY_LINE * summaryLines
+  }
+  return required > MAX_SEAT ? null : Math.max(MIN_SEAT, required)
+}
+
+const COPY_KEYS = {
+  intro: {
+    heading: "companion.onboarding.intro.title",
+    body: "companion.onboarding.intro.body",
+  },
+  apps: {
+    heading: "companion.onboarding.apps.title",
+    body: "companion.onboarding.apps.body",
+  },
+  finish: {
+    heading: "companion.onboarding.finish.title",
+    body: "companion.onboarding.finish.body",
+  },
+} as const
+
 type Step = "intro" | "name" | "apps" | "finish"
+type CopyStep = Exclude<Step, "name">
 
 /**
  * First-run Companion setup (issue #69), opened from the empty sidebar entry:
@@ -27,7 +80,11 @@ type Step = "intro" | "name" | "apps" | "finish"
  * from context the owner has enabled (spec 02 landing rule), and this build
  * exposes no such enabled context to the flow. The reference's "connect your
  * computer" step is omitted for the same honesty reason - no workspace or
- * computer slice exists here yet (see docs/implementation/55).
+ * computer slice exists here yet (see docs/implementation/55). The active-step
+ * copy block (intro/apps/finish) is painted by the
+ * `openchat-companion-onboarding-copy` Rune island when it fits the 320 pt
+ * capped canvas; the dialog shell, name step, link, error and actions stay 100%
+ * host DOM.
  */
 export function CompanionOnboarding({
   onClose,
@@ -55,6 +112,25 @@ export function CompanionOnboarding({
   const index = steps.indexOf(step)
   const defaultName = t("companion.name")
   const chosenName = name.trim() || defaultName
+
+  // One island instance serves intro, apps and finish; step and locale changes
+  // update its props through RuneSurface's apply_props path.
+  const copyStep: CopyStep | null = step === "name" ? null : step
+  const copyText =
+    copyStep === null
+      ? null
+      : {
+          headingText: t(COPY_KEYS[copyStep].heading),
+          bodyText: t(COPY_KEYS[copyStep].body),
+          summaryText:
+            copyStep === "finish"
+              ? t("companion.onboarding.finish.named", { name: chosenName })
+              : null,
+        }
+  const copySeat =
+    copyText === null
+      ? null
+      : companionOnboardingCopySeat(copyText.headingText, copyText.bodyText, copyText.summaryText)
 
   useEffect(() => {
     returnFocus.current =
@@ -161,14 +237,7 @@ export function CompanionOnboarding({
           </button>
         </div>
 
-        {step === "intro" ? (
-          <div data-testid="companion-onboarding-intro" className="mt-4">
-            <h3 className="text-sm font-semibold">{t("companion.onboarding.intro.title")}</h3>
-            <p className="mt-1 text-sm text-secondary">{t("companion.onboarding.intro.body")}</p>
-          </div>
-        ) : null}
-
-        {step === "name" ? (
+        {copyStep === null ? (
           <div data-testid="companion-onboarding-name" className="mt-4">
             <label htmlFor={nameID} className="block text-sm font-medium">
               {t("companion.onboarding.name.title")}
@@ -189,13 +258,33 @@ export function CompanionOnboarding({
               <p className="text-xs text-muted">{t("companion.onboarding.appearance.note")}</p>
             </div>
           </div>
-        ) : null}
-
-        {step === "apps" ? (
-          <div data-testid="companion-onboarding-apps" className="mt-4">
-            <h3 className="text-sm font-semibold">{t("companion.onboarding.apps.title")}</h3>
-            <p className="mt-1 text-sm text-secondary">{t("companion.onboarding.apps.body")}</p>
-            {appsAvailable ? (
+        ) : copyText !== null ? (
+          <div data-testid={`companion-onboarding-${copyStep}`} className="mt-4">
+            <div
+              className="relative"
+              style={copySeat === null ? undefined : { height: `${copySeat}px` }}
+            >
+              <h3 className="break-words text-sm font-semibold">{copyText.headingText}</h3>
+              <p className="mt-1 break-words text-sm text-secondary">{copyText.bodyText}</p>
+              {copyText.summaryText === null ? null : (
+                <p
+                  data-testid="companion-onboarding-summary"
+                  className="mt-2 break-words text-sm font-medium"
+                >
+                  {copyText.summaryText}
+                </p>
+              )}
+              {copySeat === null ? null : (
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+                  <RuneSurface
+                    island="openchat-companion-onboarding-copy"
+                    props={{ ...copyText, seat: copySeat }}
+                    className="h-full w-full"
+                  />
+                </div>
+              )}
+            </div>
+            {copyStep === "apps" && appsAvailable ? (
               <Link
                 to="/apps"
                 onClick={() => {
@@ -210,16 +299,6 @@ export function CompanionOnboarding({
                 {t("companion.onboarding.apps.open")}
               </Link>
             ) : null}
-          </div>
-        ) : null}
-
-        {step === "finish" ? (
-          <div data-testid="companion-onboarding-finish" className="mt-4">
-            <h3 className="text-sm font-semibold">{t("companion.onboarding.finish.title")}</h3>
-            <p className="mt-1 text-sm text-secondary">{t("companion.onboarding.finish.body")}</p>
-            <p data-testid="companion-onboarding-summary" className="mt-2 text-sm font-medium">
-              {t("companion.onboarding.finish.named", { name: chosenName })}
-            </p>
           </div>
         ) : null}
 

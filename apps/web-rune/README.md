@@ -1017,6 +1017,37 @@ island border (the host `border-subtle` stays sole), uses `text_primary` title
 and `text_muted` darkened toward `text_primary` via `opaque_over` for AA >= 4.5:1
 on the description in both themes, and `clear_color()` is opaque.
 `--accounts-invite-copy` previews it natively with the real en strings.
+`openchat-companion-onboarding-copy` paints the active-step `h3` + `p` (+ finish
+summary `p`) copy block of `CompanionOnboarding`
+(`apps/web/src/companion/CompanionOnboarding.tsx`) from strict
+`{headingText, bodyText, summaryText, seat}` props: all three strings are
+host-resolved and localized (`summaryText` is
+`companion.onboarding.finish.named` with `{name}` interpolated host-side on
+`finish`, else `null`; `chosenName` is at most 80 code points) and `seat` is an
+integer 44..=320 from `companionOnboardingCopySeat(heading, body, summary)`
+(mirrored by `MIN_SEAT`/`MAX_SEAT`/`host_seat` in
+`src/companion_onboarding_copy.rs`): 20 pt per `text-sm` line, 4 pt `mt-1`
+before the body, and 8 pt `mt-2` + 20 pt per line before the optional summary,
+over 18 heading / 22 body / 20 summary conservative code-point columns for the
+narrowest 246 pt column (320 px viewport − 32 pt `p-4` overlay − 40 pt card
+`p-5` − 2 pt border). Above 320 pt the host returns no seat, omits the island
+and keeps the visible `break-words` DOM copy; all real en/de steps including an
+80-code-point name fit under the cap (highest 252 pt). The React host keeps the
+fixed overlay, `role="dialog"` / `aria-modal="true"` / `aria-labelledby` panel,
+focus-on-open/returnFocus, Escape handler, Tab trap, step header (`h2` +
+`aria-live` counter) + close button, step state, the whole `name` step
+(label, input, `CompanionPetSprite`), the `/apps` `<Link>`, error alert,
+Skip/Back/Next/Create buttons, `create()` call, all `data-testid`s and i18n.
+One `RuneSurface` instance is mounted only for steps `intro`, `apps` and
+`finish`, so step and locale changes update props on the same island via
+`apply_props` (no step enum, name field, ids or events cross the boundary).
+The overlay covers only that copy block — never the header, input, sprite,
+link, error or actions. The `.a11y_hidden()` root has no tab stops, no scroll
+viewport and paints opaque `bg_surface` (no island border; the host card's
+`border-subtle` stays sole) with `text_primary` heading/summary and
+`text_secondary` body, both AA on `bg_surface` in light and dark themes;
+`clear_color()` is opaque. `--companion-onboarding-copy` previews the real en
+intro copy natively.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
