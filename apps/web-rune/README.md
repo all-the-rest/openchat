@@ -1482,6 +1482,37 @@ uses `text_primary` heading and `text_muted` darkened toward `text_primary` via
 `clear_color()` is opaque. `--companion-activity-header-copy` previews it
 natively with the real en strings.
 
+`openchat-memory-settings-copy` paints the `h4` + `p` honesty-rule copy of
+`MemorySettings` (`apps/web/src/settings/MemorySettings.tsx`) from strict
+`{headingText, descriptionText, seat}` props: both strings are host-resolved via
+`t()` (`settings.memoryHeading` and `settings.memoryDescription`), and no
+preference value, BFF status, announcement or error crosses the boundary. The
+React host keeps the `<div data-testid="memory-settings" class="mt-6">` frame,
+the always-mounted `role="status" aria-live="polite"
+data-testid="memory-settings-status"` (`min-h-5`) region, the loading /
+`memory-settings-unsupported` / `role="alert"` error + retry branches, the
+`memory-settings-shared` toggle `<input>` + `<label>`, `memorySaveFailed` alert,
+`settings.memorySharedHint`, the `/memory` archive `<Link
+data-testid="memory-settings-archive">`, `useMemorySettings()` and all i18n. It
+mounts in both `AgentsSettings` and `RuneAgentsPage`, which share one narrowest
+288 pt column, and wraps only the copy in a `relative
+min-h-[var(--memory-settings-copy-seat)]` box with an `aria-hidden="true"
+pointer-events-none absolute inset-x-0 top-0
+h-[var(--memory-settings-copy-seat)]` overlay that stops strictly before the
+live status region and the toggle/label/hint/link. `seat` comes from
+`memorySettingsCopySeat(headingText, descriptionText)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `memory_settings_copy.rs`): 20 pt per
+`text-sm font-medium` heading line over 22 conservative code-point columns, 4 pt
+`mt-1`, and 17 pt per `text-xs text-muted` description line over 28 columns,
+floored at 41 pt and capped at 220 pt. Both real en and de strings yield 92 pt
+(4 description lines in each locale); above 220 pt the host returns `null`,
+mounts no island and keeps the visible `break-words` DOM copy. The
+`.a11y_hidden()` root has no tab stops or scroll viewport, paints opaque
+`bg_app` with `text_primary` heading and AA-darkened `text_muted` description
+(`opaque_over(muted.alpha(0.60), text_primary)` in light; raw muted already
+clears 4.5:1 in dark), and `clear_color()` is opaque. `--memory-settings-copy`
+previews it natively with the real en strings.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

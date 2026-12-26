@@ -145,6 +145,8 @@ fn main() {
         openchat_rune::add_server_created_copy::run_add_server_created_copy();
     } else if std::env::args().any(|arg| arg == "--companion-activity-header-copy") {
         openchat_rune::companion_activity_header_copy::run_companion_activity_header_copy();
+    } else if std::env::args().any(|arg| arg == "--memory-settings-copy") {
+        openchat_rune::memory_settings_copy::run_memory_settings_copy();
     } else {
         openchat_rune::run_app();
     }
