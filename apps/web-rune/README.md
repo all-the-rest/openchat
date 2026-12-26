@@ -1410,6 +1410,38 @@ island border or shadow, uses `text_primary` title and `text_muted` darkened
 toward `text_primary` in 5% steps for AA (>= 4.5:1) on the 14 px body in both
 themes, and `clear_color()` is opaque. `--chat-files-delete-dialog-copy`
 previews it natively with the real en strings and a 20-char file name.
+`openchat-add-server-created-copy` paints only the single post-create status
+paragraph of `AddServerCreatedPhase` (`apps/web/src/apps/AddServerCreatedPhase.tsx`)
+from strict `{bodyText, seat}` props: `bodyText` is host-resolved via `t()`
+(`apps.add.created` or `apps.add.createdActive`, with `created.status` resolved
+host-side), and `seat` is an integer 20..=160 from
+`addServerCreatedCopySeat(bodyText)` (mirrored by `MIN_SEAT`/`MAX_SEAT` and
+`host_seat` in `src/add_server_created_copy.rs`): 20 pt per `text-sm` line over
+18 conservative code-point columns for the narrowest 254 pt card column (320 px
+viewport − 32 pt fixed inset `p-4` sides − 32 pt card `p-4` − 2 pt card
+`border-subtle`; 14.1 pt per column > 10.5 pt em at 14 px). Real bounds: en
+active 20 pt, en disabled 60 pt, de active 40 pt, de disabled 80 pt. Above the
+160 pt cap the host returns `null`, mounts no island and keeps the visible
+`break-words` DOM copy (the card scrolls via
+`max-h-[calc(100dvh-2rem)] overflow-y-auto`). The React host keeps the
+`<h3 ref={headingRef} tabIndex={-1}>` with arbitrary `created.name` and its
+mount focus effect completely uncovered, the `role="status" aria-live="polite"
+data-testid="apps-add-test-ready"` live region, the tools `<div>` with its
+`<ul>`/badges and unavailable/loading/failed/empty branches, the test `<h4>` +
+`testBody` + `apps-add-test` button + `ErrorBanner`s, `apps-add-done`,
+`onTest`/`onClose` and all i18n. Only the status `<p>` sits in a `relative`
+wrapper below the heading with `--add-server-created-copy-seat` updated every
+render; `RuneSurface` mounts in an `aria-hidden="true" pointer-events-none
+absolute inset-x-0 top-0 h-[var(--add-server-created-copy-seat)]` overlay that
+stops strictly before `apps-add-test-ready` and all tools/test/Done controls.
+No server name, id, status enum, tool list or callback crosses the boundary
+(`parse_props` rejects extra fields), and one island instance receives updated
+props via `apply_props` on status/locale changes. The `.a11y_hidden()` root has
+no tab stops or scroll viewport, paints opaque `bg_elevated` with no island
+border (the host card's `border-subtle` stays sole), uses `text_secondary` ink
+(AA in both themes), is left- and top-aligned with no `center_y()`, and
+`clear_color()` is opaque. `--add-server-created-copy` previews it natively
+with the real en disabled-status copy.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
