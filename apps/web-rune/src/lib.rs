@@ -22,19 +22,22 @@ pub mod surface_tokens;
 pub mod theme;
 pub mod ui_prefs;
 
+#[cfg(not(target_arch = "wasm32"))]
 pub use surface::run_app;
 
 /// Sets the island locale from the app locale before an island mounts.
 /// The React host calls it on every mount with the app's locale.
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen]
-pub fn set_locale(locale: &str) {
-    i18n::I18N.set_locale(i18n::locale_index(locale));
+pub fn set_locale(locale: &str) -> Result<(), wasm_bindgen::JsValue> {
+    i18n::set_locale(locale)
+        .map(|_| ())
+        .map_err(|error| wasm_bindgen::JsValue::from_str(&error))
 }
 
 /// Registers the islands when the WebAssembly module loads.
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen(start)]
 pub fn start() -> Result<(), wasm_bindgen::JsValue> {
-    islands::register_all().map_err(wasm_bindgen::JsValue::from_str)
+    islands::register_all().map_err(|error| wasm_bindgen::JsValue::from_str(&error))
 }

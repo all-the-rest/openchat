@@ -2,9 +2,8 @@
 //!
 //! Shared-chat tokens are retained only in [`Route::SharedChat`] route state.
 //! Never put them in labels, test IDs, accessibility text, logs, or events.
-//! [`Route::DevPreview`] mirrors the seven `import.meta.env.DEV`-only paths
-//! in `apps/web/src/rune/devRoutes.tsx`; these are proof routes, not production
-//! destinations.
+//! In debug builds, [`Route::DevPreview`] mirrors the seven
+//! `import.meta.env.DEV`-only proof paths; release builds do not route them.
 
 /// A route in the App.tsx table. Dynamic IDs are opaque single path segments.
 #[derive(Clone, PartialEq, Eq)]
@@ -16,6 +15,7 @@ pub enum Route {
     Share,
     Search,
     /// Development-only proof route; the subpath is a known static route tail.
+    #[cfg(debug_assertions)]
     DevPreview(String),
     Chat {
         session_id: String,
@@ -92,17 +92,26 @@ pub fn route_for_path(path: &str) -> Route {
         ["shared", token] => Route::SharedChat((*token).to_owned()),
         ["share"] => Route::Share,
         ["search"] => Route::Search,
+        #[cfg(debug_assertions)]
         ["rune"] => Route::DevPreview(String::new()),
+        #[cfg(debug_assertions)]
         ["rune", "settings"] => Route::DevPreview("settings".to_owned()),
+        #[cfg(debug_assertions)]
         ["rune", "settings", "pet-creation"] => {
             Route::DevPreview("settings/pet-creation".to_owned())
         }
+        #[cfg(debug_assertions)]
         ["rune", "settings", "instructions"] => {
             Route::DevPreview("settings/instructions".to_owned())
         }
+        #[cfg(debug_assertions)]
         ["rune", "settings", "memory"] => Route::DevPreview("settings/memory".to_owned()),
+        #[cfg(debug_assertions)]
         ["rune", "settings", "rules"] => Route::DevPreview("settings/rules".to_owned()),
-        ["rune", "settings", "rule-form"] => Route::DevPreview("settings/rule-form".to_owned()),
+        #[cfg(debug_assertions)]
+        ["rune", "settings", "rule-form"] => {
+            Route::DevPreview("settings/rule-form".to_owned())
+        }
         ["c", session_id] => Route::Chat {
             session_id: (*session_id).to_owned(),
             message_id: None,
@@ -171,7 +180,9 @@ pub fn path_for_route(route: &Route) -> String {
         Route::SharedChat(token) => format!("/shared/{token}"),
         Route::Share => "/share".to_owned(),
         Route::Search => "/search".to_owned(),
+        #[cfg(debug_assertions)]
         Route::DevPreview(subpath) if subpath.is_empty() => "/rune".to_owned(),
+        #[cfg(debug_assertions)]
         Route::DevPreview(subpath) => format!("/rune/{subpath}"),
         Route::Chat {
             session_id,
@@ -268,6 +279,11 @@ mod tests {
             "/artifacts/document-1",
             Route::Artifact("document-1".into()),
         );
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn development_preview_routes_are_debug_only() {
         assert_route("/rune", Route::DevPreview(String::new()));
         assert_route("/rune/settings", Route::DevPreview("settings".into()));
         assert_route(
@@ -302,13 +318,6 @@ mod tests {
             Route::SharedChat("opaque-token".into()),
             Route::Share,
             Route::Search,
-            Route::DevPreview(String::new()),
-            Route::DevPreview("settings".into()),
-            Route::DevPreview("settings/pet-creation".into()),
-            Route::DevPreview("settings/instructions".into()),
-            Route::DevPreview("settings/memory".into()),
-            Route::DevPreview("settings/rules".into()),
-            Route::DevPreview("settings/rule-form".into()),
             Route::Chat {
                 session_id: "session".into(),
                 message_id: None,
@@ -339,6 +348,23 @@ mod tests {
         ];
 
         for route in routes {
+            let path = path_for_route(&route);
+            assert!(route_for_path(&path) == route, "round trip failed");
+        }
+    }
+
+    #[cfg(debug_assertions)]
+    #[test]
+    fn development_preview_paths_round_trip() {
+        for route in [
+            Route::DevPreview(String::new()),
+            Route::DevPreview("settings".into()),
+            Route::DevPreview("settings/pet-creation".into()),
+            Route::DevPreview("settings/instructions".into()),
+            Route::DevPreview("settings/memory".into()),
+            Route::DevPreview("settings/rules".into()),
+            Route::DevPreview("settings/rule-form".into()),
+        ] {
             let path = path_for_route(&route);
             assert!(route_for_path(&path) == route, "round trip failed");
         }

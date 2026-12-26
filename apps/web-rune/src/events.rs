@@ -13,12 +13,21 @@
 //! values. The bridge's fetch request bodies are the one permitted secret
 //! channel; they do not pass through `ActionEvent`.
 
+use std::fmt;
+
 use rune::rune_json::{self, Value};
 
 /// Maximum number of Unicode scalar values in an action name.
 pub const MAX_ACTION_LEN: usize = 128;
 /// Maximum compact serialized event size, in UTF-8 bytes.
 pub const MAX_EVENT_JSON: usize = 65_536;
+/// Maximum nesting depth allowed at the event boundary.
+pub const MAX_EVENT_DEPTH: usize = 64;
+
+const MAX_EVENT_NODES: usize = 16_384;
+const EVENT_PREFIX: &str = "{\"action\":";
+const EVENT_MIDDLE: &str = ",\"payload\":";
+const EVENT_SUFFIX: &str = "}";
 
 const SECRET_KEY_PARTS: &[&str] = &[
     "secret",
@@ -35,13 +44,25 @@ const SECRET_KEY_PARTS: &[&str] = &[
     "privatekey",
     "private-key",
     "access_key",
+    "accesskey",
+    "access-key",
 ];
 
 /// An action and its object payload, suitable for the Rust→JS event contract.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, PartialEq)]
 pub struct ActionEvent {
     pub action: String,
     pub payload: Value,
+}
+
+impl fmt::Debug for ActionEvent {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .debug_struct("ActionEvent")
+            .field("action", &self.action)
+            .field("payload", &"[REDACTED]")
+            .finish()
+    }
 }
 
 impl ActionEvent {
@@ -60,15 +81,14 @@ impl ActionEvent {
     /// panics with a generic message on invalid input. The message never
     /// includes action or payload contents.
     pub fn to_value(&self) -> Value {
-        let value = Value::Object(vec![
-            ("action".into(), Value::String(self.action.clone())),
-            ("payload".into(), self.payload.clone()),
-        ]);
         assert!(
-            validate_event(&value, false).is_ok(),
+            validate_outbound_parts(&self.action, &self.payload).is_ok(),
             "ActionEvent failed validation"
         );
-        value
+        Value::Object(vec![
+            ("action".into(), Value::String(self.action.clone())),
+            ("payload".into(), self.payload.clone()),
+        ])
     }
 
     /// Decodes and validates the strict `{ action, payload }` contract.
@@ -98,6 +118,8 @@ fn validate_event(
     value: &Value,
     allow_missing_or_null_payload: bool,
 ) -> Result<ActionEvent, String> {
+    preflight_json(value)?;
+
     let fields = value
         .as_object()
         .ok_or_else(|| "event must be an object".to_owned())?;
@@ -119,16 +141,16 @@ fn validate_event(
         .get("action")
         .and_then(Value::as_str)
         .ok_or_else(|| "event `action` must be a string".to_owned())?;
-    if action.is_empty() {
-        return Err("event `action` must not be empty".into());
-    }
-    if action.chars().count() > MAX_ACTION_LEN {
-        return Err("event `action` is too long".into());
-    }
+    validate_action(action)?;
 
     let payload = match value.get("payload") {
-        Some(Value::Object(fields)) => Value::Object(fields.clone()),
-        None | Some(Value::Null) if allow_missing_or_null_payload => Value::Object(Vec::new()),
+        Some(Value::Object(fields)) => fields,
+        None | Some(Value::Null) if allow_missing_or_null_payload => {
+            return Ok(ActionEvent {
+                action: action.to_owned(),
+                payload: Value::Object(Vec::new()),
+            });
+        }
         None => return Err("event `payload` is required".into()),
         Some(_) if allow_missing_or_null_payload => {
             return Err("event `payload` must be an object or null".into());
@@ -136,228 +158,184 @@ fn validate_event(
         Some(_) => return Err("event `payload` must be an object".into()),
     };
 
-    reject_secret_keys(value)?;
-
-    let json =
-        rune_json::to_string(value).map_err(|_| "event is not valid finite JSON".to_owned())?;
-    if json.len() > MAX_EVENT_JSON {
-        return Err("event JSON exceeds the maximum size".into());
-    }
     Ok(ActionEvent {
         action: action.to_owned(),
-        payload,
+        payload: Value::Object(payload.clone()),
     })
 }
 
 /// Rejects recursively nested keys associated with credentials or secrets.
 ///
-/// The returned path contains object key names and array indices only; values
-/// are never included in the error. Matching is case-insensitive substring
-/// matching against the explicit list above.
+/// Traversal is iterative and bounded by [`MAX_EVENT_DEPTH`],
+/// [`MAX_EVENT_NODES`], and [`MAX_EVENT_JSON`]. The bounded error names only the
+/// offending key; values are never included. Matching is case-insensitive
+/// substring matching against the explicit list above.
 pub fn reject_secret_keys(value: &Value) -> Result<(), String> {
-    fn visit(value: &Value, path: &str) -> Result<(), String> {
-        match value {
-            Value::Object(fields) => {
-                for (key, child) in fields {
-                    let child_path = format!("{path}[{key:?}]");
-                    let lowercase_key = key.to_lowercase();
-                    if SECRET_KEY_PARTS
-                        .iter()
-                        .any(|part| lowercase_key.contains(part))
-                    {
-                        return Err(format!("secret-like key at {child_path}"));
-                    }
-                    visit(child, &child_path)?;
-                }
-            }
-            Value::Array(items) => {
-                for (index, child) in items.iter().enumerate() {
-                    visit(child, &format!("{path}[{index}]"))?;
-                }
-            }
-            Value::Null
-            | Value::Bool(_)
-            | Value::Int(_)
-            | Value::Uint(_)
-            | Value::Float(_)
-            | Value::String(_) => {}
-        }
-        Ok(())
+    preflight_json(value)
+}
+
+fn validate_outbound_parts(action: &str, payload: &Value) -> Result<(), String> {
+    validate_action(action)?;
+    if !matches!(payload, Value::Object(_)) {
+        return Err("event `payload` must be an object".into());
     }
 
-    visit(value, "$")
+    let mut estimated_bytes = EVENT_PREFIX.len() + EVENT_MIDDLE.len() + EVENT_SUFFIX.len();
+    add_json_string_size(action, &mut estimated_bytes)?;
+    scan_value(payload, 1, &mut estimated_bytes)?;
+    Ok(())
+}
+
+fn validate_action(action: &str) -> Result<(), String> {
+    if action.is_empty() {
+        return Err("event `action` must not be empty".into());
+    }
+    if action.chars().take(MAX_ACTION_LEN + 1).count() > MAX_ACTION_LEN {
+        return Err("event `action` is too long".into());
+    }
+    Ok(())
+}
+
+/// Performs the bounded iterative preflight, including the secret-key scan.
+fn preflight_json(value: &Value) -> Result<(), String> {
+    let mut estimated_bytes = 0;
+    scan_value(value, 0, &mut estimated_bytes)
+}
+
+enum Children<'a> {
+    Object(std::slice::Iter<'a, (String, Value)>),
+    Array(std::slice::Iter<'a, Value>),
+}
+
+impl<'a> Children<'a> {
+    fn next(&mut self) -> Option<(Option<&'a str>, &'a Value)> {
+        match self {
+            Self::Object(fields) => fields
+                .next()
+                .map(|(key, value)| (Some(key.as_str()), value)),
+            Self::Array(items) => items.next().map(|value| (None, value)),
+        }
+    }
+}
+
+struct Frame<'a> {
+    children: Children<'a>,
+    child_depth: usize,
+    first: bool,
+}
+
+fn scan_value(value: &Value, root_depth: usize, estimated_bytes: &mut usize) -> Result<(), String> {
+    let mut pending = Some((value, root_depth));
+    let mut frames = Vec::<Frame<'_>>::new();
+    let mut nodes = 0;
+
+    while pending.is_some() || !frames.is_empty() {
+        if let Some((current, depth)) = pending.take() {
+            if depth > MAX_EVENT_DEPTH {
+                return Err("event nesting exceeds the maximum depth".into());
+            }
+            nodes += 1;
+            if nodes > MAX_EVENT_NODES {
+                return Err("event traversal exceeds the maximum size".into());
+            }
+
+            match current {
+                Value::Object(fields) => {
+                    add_bytes(estimated_bytes, 1)?;
+                    if fields.is_empty() {
+                        add_bytes(estimated_bytes, 1)?;
+                    } else {
+                        frames.push(Frame {
+                            children: Children::Object(fields.iter()),
+                            child_depth: depth + 1,
+                            first: true,
+                        });
+                    }
+                }
+                Value::Array(items) => {
+                    add_bytes(estimated_bytes, 1)?;
+                    if items.is_empty() {
+                        add_bytes(estimated_bytes, 1)?;
+                    } else {
+                        frames.push(Frame {
+                            children: Children::Array(items.iter()),
+                            child_depth: depth + 1,
+                            first: true,
+                        });
+                    }
+                }
+                Value::Null => add_bytes(estimated_bytes, 4)?,
+                Value::Bool(value) => add_bytes(estimated_bytes, if *value { 4 } else { 5 })?,
+                Value::Int(value) => add_bytes(estimated_bytes, value.to_string().len())?,
+                Value::Uint(value) => add_bytes(estimated_bytes, value.to_string().len())?,
+                Value::Float(value) if !value.is_finite() => {
+                    return Err("event is not valid finite JSON".into());
+                }
+                Value::Float(value) => {
+                    add_bytes(estimated_bytes, value.to_string().len().saturating_add(2))?
+                }
+                Value::String(value) => add_json_string_size(value, estimated_bytes)?,
+            }
+        } else {
+            let frame = frames.last_mut().expect("pending value or traversal frame");
+            if let Some((key, child)) = frame.children.next() {
+                if frame.first {
+                    frame.first = false;
+                } else {
+                    add_bytes(estimated_bytes, 1)?;
+                }
+
+                if let Some(key) = key {
+                    add_json_string_size(key, estimated_bytes)?;
+                    if is_secret_key(key) {
+                        return Err(secret_key_error(key));
+                    }
+                    add_bytes(estimated_bytes, 1)?;
+                }
+                pending = Some((child, frame.child_depth));
+            } else {
+                add_bytes(estimated_bytes, 1)?;
+                frames.pop();
+            }
+        }
+    }
+    Ok(())
+}
+
+fn is_secret_key(key: &str) -> bool {
+    SECRET_KEY_PARTS.iter().any(|part| {
+        key.as_bytes()
+            .windows(part.len())
+            .any(|window| window.eq_ignore_ascii_case(part.as_bytes()))
+    })
+}
+
+fn secret_key_error(key: &str) -> String {
+    let bounded_key: String = key.chars().take(64).collect();
+    format!("secret-like key at {bounded_key:?}")
+}
+
+fn add_json_string_size(value: &str, estimated_bytes: &mut usize) -> Result<(), String> {
+    add_bytes(estimated_bytes, 1)?;
+    for character in value.chars() {
+        let encoded_size = match character {
+            '"' | '\\' | '\u{08}' | '\u{0c}' | '\n' | '\r' | '\t' => 2,
+            character if character <= '\u{1f}' => 6,
+            character => character.len_utf8(),
+        };
+        add_bytes(estimated_bytes, encoded_size)?;
+    }
+    add_bytes(estimated_bytes, 1)
+}
+
+fn add_bytes(estimated_bytes: &mut usize, amount: usize) -> Result<(), String> {
+    if amount > MAX_EVENT_JSON.saturating_sub(*estimated_bytes) {
+        return Err("event JSON exceeds the maximum size".into());
+    }
+    *estimated_bytes += amount;
+    Ok(())
 }
 
 #[cfg(test)]
-mod tests {
-    use super::*;
-
-    fn object(fields: Vec<(&str, Value)>) -> Value {
-        Value::Object(
-            fields
-                .into_iter()
-                .map(|(key, value)| (key.into(), value))
-                .collect(),
-        )
-    }
-
-    fn event_value(payload: Value) -> Value {
-        object(vec![
-            ("action", Value::String("save".into())),
-            ("payload", payload),
-        ])
-    }
-
-    #[test]
-    fn event_round_trips_through_its_value_shape() {
-        let event = ActionEvent::new("save", object(vec![("enabled", Value::Bool(true))]));
-        assert_eq!(ActionEvent::from_value(&event.to_value()).unwrap(), event);
-        assert_eq!(
-            rune_json::parse_owned(&event.to_json()).unwrap(),
-            event.to_value()
-        );
-    }
-
-    #[test]
-    fn action_is_required_non_empty_and_bounded() {
-        assert!(
-            ActionEvent::from_value(&object(vec![("payload", Value::Object(Vec::new()))])).is_err()
-        );
-        assert!(
-            ActionEvent::from_value(&object(vec![("action", Value::String(String::new()))]))
-                .is_err()
-        );
-        assert!(
-            ActionEvent::from_value(&object(vec![(
-                "action",
-                Value::String("x".repeat(MAX_ACTION_LEN + 1))
-            )]))
-            .is_err()
-        );
-    }
-
-    #[test]
-    fn absent_or_null_payload_becomes_an_empty_object() {
-        let absent = object(vec![("action", Value::String("refresh".into()))]);
-        let null = event_value(Value::Null);
-        let empty = Value::Object(Vec::new());
-
-        assert_eq!(ActionEvent::from_value(&absent).unwrap().payload, empty);
-        assert_eq!(ActionEvent::from_value(&null).unwrap().payload, empty);
-    }
-
-    #[test]
-    fn payload_must_be_an_object_or_null() {
-        assert!(ActionEvent::from_value(&event_value(Value::Array(Vec::new()))).is_err());
-        assert!(ActionEvent::from_value(&event_value(Value::Bool(false))).is_err());
-    }
-
-    #[test]
-    fn unknown_top_level_fields_are_rejected() {
-        let value = object(vec![
-            ("action", Value::String("save".into())),
-            ("extra", Value::Bool(true)),
-        ]);
-        assert!(ActionEvent::from_value(&value).is_err());
-    }
-
-    #[test]
-    fn secret_keys_are_rejected_at_object_depth_and_inside_arrays() {
-        let nested = event_value(object(vec![(
-            "a",
-            object(vec![("Password", Value::String("planted-value".into()))]),
-        )]));
-        let error = ActionEvent::from_value(&nested).unwrap_err();
-        assert!(error.contains("Password"));
-        assert!(!error.contains("planted-value"));
-
-        let array = event_value(object(vec![(
-            "items",
-            Value::Array(vec![object(vec![(
-                "api_key",
-                Value::String("another-planted-value".into()),
-            )])]),
-        )]));
-        let error = ActionEvent::from_value(&array).unwrap_err();
-        assert!(error.contains("api_key"));
-        assert!(!error.contains("another-planted-value"));
-    }
-
-    #[test]
-    fn secret_key_matching_is_case_insensitive_and_substring_based() {
-        let variant = object(vec![("TOKEN", Value::Null)]);
-        assert!(reject_secret_keys(&variant).unwrap_err().contains("TOKEN"));
-
-        let clean = object(vec![("monkey", Value::String("safe".into()))]);
-        assert_eq!(reject_secret_keys(&clean), Ok(()));
-    }
-
-    #[test]
-    fn private_key_variants_are_rejected() {
-        for key in ["privateKey", "private-key"] {
-            assert!(
-                reject_secret_keys(&object(vec![(key, Value::String("x".into()))])).is_err(),
-                "{key} must be recognized as secret-like"
-            );
-        }
-    }
-
-    #[test]
-    fn serialized_event_size_is_bounded() {
-        let value = event_value(object(vec![(
-            "body",
-            Value::String("x".repeat(MAX_EVENT_JSON)),
-        )]));
-        assert!(
-            ActionEvent::from_value(&value)
-                .unwrap_err()
-                .contains("maximum size")
-        );
-    }
-
-    #[test]
-    #[should_panic(expected = "ActionEvent failed validation")]
-    fn outbound_empty_action_is_rejected() {
-        ActionEvent::new("", Value::Object(Vec::new())).to_value();
-    }
-
-    #[test]
-    #[should_panic(expected = "ActionEvent failed validation")]
-    fn outbound_overlong_action_is_rejected() {
-        ActionEvent::new("x".repeat(MAX_ACTION_LEN + 1), Value::Object(Vec::new())).to_value();
-    }
-
-    #[test]
-    #[should_panic(expected = "ActionEvent failed validation")]
-    fn outbound_array_payload_is_rejected() {
-        ActionEvent::new("save", Value::Array(Vec::new())).to_value();
-    }
-
-    #[test]
-    #[should_panic(expected = "ActionEvent failed validation")]
-    fn outbound_string_payload_is_rejected() {
-        ActionEvent::new("save", Value::String("not an object".into())).to_value();
-    }
-
-    #[test]
-    #[should_panic(expected = "ActionEvent failed validation")]
-    fn outbound_integer_payload_is_rejected() {
-        ActionEvent::new("save", Value::Int(1)).to_value();
-    }
-
-    #[test]
-    #[should_panic(expected = "ActionEvent failed validation")]
-    fn outbound_oversize_payload_is_rejected() {
-        ActionEvent::new(
-            "save",
-            object(vec![("body", Value::String("x".repeat(MAX_EVENT_JSON)))]),
-        )
-        .to_value();
-    }
-
-    #[test]
-    #[should_panic(expected = "ActionEvent failed validation")]
-    fn outbound_to_json_rejects_invalid_events() {
-        ActionEvent::new("save", Value::Null).to_json();
-    }
-}
+#[path = "events_tests.rs"]
+mod tests;

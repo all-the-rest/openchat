@@ -77,7 +77,10 @@ mod tests {
             "{translated} of {} messages differ from English",
             keys.len()
         );
-        assert_eq!(t!("app.tagline"), "A workspace for your agent.");
+        assert_eq!(
+            I18N.text_in(0, key("app.tagline")),
+            "A workspace for your agent."
+        );
         assert_eq!(
             I18N.text_in(de, key("app.tagline")),
             "Ein Arbeitsplatz für deinen Agenten."
@@ -87,22 +90,55 @@ mod tests {
 
 /// The catalog index for a locale tag, in `catalogs/locales.json` order.
 pub fn locale_index(locale: &str) -> usize {
-    match locale.split(['-', '_']).next().unwrap_or("en") {
-        "de" => 1,
-        _ => 0,
+    canonical_locale(locale)
+        .map(|locale| if locale == "de" { 1 } else { 0 })
+        .unwrap_or(0)
+}
+
+/// Resolves a supported locale tag to the one canonical catalog/document tag.
+pub fn canonical_locale(locale: &str) -> Result<&'static str, String> {
+    let primary = locale.split(['-', '_']).next().unwrap_or("");
+    if primary.eq_ignore_ascii_case("en") {
+        Ok("en")
+    } else if primary.eq_ignore_ascii_case("de") {
+        Ok("de")
+    } else {
+        Err("unsupported locale".to_owned())
+    }
+}
+
+/// Applies the canonical locale to the embedded catalog.
+pub fn set_locale(locale: &str) -> Result<&'static str, String> {
+    let canonical = canonical_locale(locale)?;
+    let index = if canonical == "de" { 1 } else { 0 };
+    I18N.set_locale(index);
+    Ok(canonical)
+}
+
+/// Canonical locale currently applied to the embedded catalog.
+pub fn active_locale() -> &'static str {
+    match I18N.locale_untracked() {
+        1 => "de",
+        _ => "en",
     }
 }
 
 #[cfg(test)]
 mod locale_tests {
-    use super::locale_index;
+    use super::{canonical_locale, locale_index};
 
     #[test]
     fn locale_tags_map_to_their_catalog_index() {
         assert_eq!(locale_index("en"), 0);
         assert_eq!(locale_index("de"), 1);
         assert_eq!(locale_index("de-DE"), 1);
+        assert_eq!(locale_index("DE_de"), 1);
         assert_eq!(locale_index(""), 0);
         assert_eq!(locale_index("fr"), 0);
+        assert_eq!(canonical_locale("de-DE"), Ok("de"));
+        assert_eq!(
+            canonical_locale("fr"),
+            Err("unsupported locale".to_owned())
+        );
     }
 }

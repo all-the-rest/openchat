@@ -7,11 +7,6 @@ use crate::{
     theme::Tokens,
 };
 
-/// C1 fallback until M1 reads the persisted locale preference.
-/// TODO(#261): replace with `ui_prefs::UiPrefs::default().locale` in M1.
-#[cfg(target_arch = "wasm32")]
-const DEFAULT_LOCALE: &str = "en";
-
 /// Minimal state for the full-app migration harness.
 ///
 /// Shared-chat paths are redacted in `path`; the token itself remains only in
@@ -155,9 +150,9 @@ fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen(js_name = "mountOpenchatApp")]
 pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
-    // C1 has no UiPrefs module; this documented fallback is replaced in M1.
-    // Ignore bridge unavailability so the full-window app can still mount.
-    let _ = crate::bridge::set_document("OpenChat", DEFAULT_LOCALE);
+    let locale = crate::i18n::active_locale();
+    crate::bridge::set_document("OpenChat", locale)
+        .map_err(|error| wasm_bindgen::JsValue::from_str(&error))?;
     rune::App::new(spec())
         .on_url_change(apply_url_change)
         .try_run()
@@ -208,6 +203,30 @@ mod tests {
             Route::Settings(SettingsSection::Models)
         ));
         assert_eq!(runtime.state.path, "/settings/models");
+    }
+
+    #[test]
+    fn german_catalog_heading_and_mount_document_language_share_one_locale() {
+        struct RestoreEnglish;
+        impl Drop for RestoreEnglish {
+            fn drop(&mut self) {
+                let _ = crate::i18n::set_locale("en");
+            }
+        }
+
+        let _restore_english = RestoreEnglish;
+        crate::i18n::set_locale("en").unwrap();
+        let locale = crate::i18n::set_locale("de-DE").unwrap();
+        let heading = crate::i18n::text(crate::i18n::key("app.tagline"));
+        let document_lang =
+            crate::bridge::canonical_document_locale(crate::i18n::active_locale()).unwrap();
+
+        assert_eq!(locale, "de");
+        assert_eq!(heading, "Ein Arbeitsplatz für deinen Agenten.");
+        assert_eq!(document_lang, locale);
+        assert_ne!(document_lang, "en");
+        drop(_restore_english);
+        assert_eq!(crate::i18n::active_locale(), "en");
     }
 
     #[test]

@@ -16,7 +16,8 @@ PR [#285](https://github.com/all-the-rest/openchat/pull/285) (`rune -> main`, **
   `git diff --check`), one `ratchet.baseline.json` test-count bump commit,
   push, exactly one full CI run. Locally never the full suites.
 - Inventory at handover: 115 `register_json_island` registrations
-  (`apps/web-rune/src/lib.rs`, 438 lines, `Cargo.toml` pins Rune
+  (`apps/web-rune/src/islands.rs`, 361 lines; `lib.rs` is the wasm start
+  boundary; `Cargo.toml` pins Rune
   `62e6d897…`); 852 Rust `#[test]`s; `apps/web/src` has 196 `.tsx`
   (35,915 lines), 105 import `RuneSurface` (117 mounts), 91 have no island;
   251 Vitest files, 63 Playwright e2e specs.
@@ -34,15 +35,15 @@ advances at the narrowest column @320px (14px ≥14pt/col, 13px ≥13pt/col,
 `text-xl` 21px ≥21pt/col, plus tracking where applied).
 
 Registration mechanics that must be preserved in any continuation:
-`lib.rs` registrations are one per line; the final registration in
-`start()` is the tail expression returning
-`Result<(), JsValue>` via `.map_err(|err| wasm_bindgen::JsValue::from_str(&err))`
-without `?`; every earlier line ends `?;`. Merging parallel slice
-branches requires the dedupe-aware tail resolver (dedupe by island name
-keeping first occurrence, incoming-only registrations move to the end,
-then renormalize the `?;` chain); verify afterwards: no conflict markers,
-exactly one no-`?` line (the tail), no duplicate names, count == unique
-names.
+`islands::register_all` owns the registrations, one per line, and returns
+`Result<(), String>`: the final registration is its tail expression and every
+earlier line ends `?;`. `lib.rs::start()` maps that owned error to
+`JsValue` with a closure borrowing the `String`, and keeps its
+`Result<(), JsValue>` return type. Merging parallel slice branches requires
+the dedupe-aware tail resolver (dedupe by island name keeping first
+occurrence, incoming-only registrations move to the end, then renormalize
+the `?;` chain); verify afterwards: no conflict markers, exactly one
+no-`?` line (the tail), no duplicate names, count == unique names.
 
 ## 3. Analysis results (durable record)
 
@@ -227,3 +228,11 @@ recommended; builders may rely on these without re-asking:
   `353d0ed`; `main` received its own regenerated goldens set (run
   `51921885346`) with a neutral README and stays otherwise rune-free.
   CI run ids for both branch tips are recorded on #261 at sign-off.
+
+## 8. C1 boundary security register
+
+| Risk | Guard | Regression proof |
+| --- | --- | --- |
+| A fetch body could be sent to another origin directly or through a redirect. | `apps/web-rune/src/bridge.js::openchatFetch` resolves against the page origin, rejects other origins, and refuses redirects. | `apps/web-rune/src/bridge.test.mjs`: cross-origin and redirect rejection cases. |
+| Secret-like payload keys could bypass the event key-name gate, and event debug output could expose payload contents. | `apps/web-rune/src/events.rs::reject_secret_keys` checks casing/separator variants; `ActionEvent` redacts its payload in `Debug`. | `apps/web-rune/src/events_tests.rs`: `secret_key_matching_is_case_insensitive_and_substring_based`, `action_event_debug_never_formats_payload_secrets`. |
+| Deep or oversized event values could consume unbounded validation/serialization work. | Iterative event preflight caps depth, node count, and serialized bytes before cloning or serialization. | `apps/web-rune/src/events_tests.rs`: depth/size regressions and `event_preflight_size_matches_rune_serializer_for_generated_strings`. |

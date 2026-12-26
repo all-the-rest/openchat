@@ -10,14 +10,16 @@
 //! | `pressed` | `bg-selected` |
 //! | `text_base`, `text_strong`, `icon_base` | `text-primary` |
 //! | `text_weak`, `icon_muted` | `text-secondary` |
-//! | `text_muted`, `text_faint`, `icon_faint`, `icon_weaker` | `text-muted`, minimally stepped toward `text-primary` for 3:1 on `bg-elevated` |
+//! | `text_muted`, `text_faint` | `text-muted`, minimally stepped toward `text-primary` for 4.5:1 on base and composited interaction fills |
+//! | `icon_faint`, `icon_weaker` | `text-muted`, minimally stepped toward `text-primary` for 3:1 on `bg-elevated` |
 //! | `text_inverse`, `text_invert_strong`, `icon_inverse` | `text-inverse` |
-//! | `text_accent` | `accent`, minimally stepped toward `text-primary`/`text-inverse` for 4.5:1 on `bg-surface` |
+//! | `text_accent` | `accent`, minimally stepped toward `text-primary`/`text-inverse` for 4.5:1 on base and composited interaction fills |
 //! | `icon_accent` | `accent`, minimally stepped toward `text-primary`/`text-inverse` for 3:1 on `bg-elevated` |
-//! | `bg_accent`, `border_active` | Raw `accent`; fills remain paired with inverse ink |
+//! | `bg_accent` | `accent`, minimally stepped toward `text-primary` for 4.5:1 with inverse ink |
+//! | `border_active` | Raw `accent` |
 //! | `border_muted`, `border_base`, `border_weak`, `border_disabled` | `border-subtle` |
 //! | `border_strong`, `border_hover` | `border-strong` |
-//! | `border_focus` | `focus`, minimally stepped toward `text-primary` (light) or white (dark) for 3:1 on app, surface, and elevated fills |
+//! | `border_focus` | `focus`, minimally stepped toward `text-primary` (light) or white (dark) for 3:1 on base and composited interaction fills |
 //! | Status `bg` | Matching status token at 12% alpha, composited over `bg-app` in sRGB |
 //! | Status `fg`, `icon` | Matching status token, minimally stepped toward the nearer passing `text-primary`/`text-inverse` endpoint; 4.5:1 vs status fill |
 //! | Status `border` | Matching status token, minimally stepped toward the nearer passing text endpoint; 3:1 vs `bg-app` |
@@ -34,10 +36,11 @@
 //! Status fills use a modest 12% tint so their labels remain legible. Stepping
 //! uses Rune's linear-light `Color::mix` and the least interpolation that clears
 //! each stated floor; text endpoints are existing semantic tokens, not new colours.
-//! Muted text is a meta/large-text role, so its 3:1 floor intentionally remains
-//! below 4.5:1 as allowed by `docs/spec/08-design-tokens.md`. The UI line height
-//! stays at neutral's 20 points for control rhythm; compact UI uses OpenChat's
-//! 18-point token. `Kit::neutral` supplies uncovered fields and `blend_over: None`.
+//! Muted and faint text retain their token identity but are stepped to 4.5:1;
+//! icon indicators and focus outlines use the 3:1 non-text floor. The UI line
+//! height stays at neutral's 20 points for control rhythm; compact UI uses
+//! OpenChat's 18-point token. `Kit::neutral` supplies uncovered fields and
+//! `blend_over: None`.
 
 use rune::{Color, TextStyle};
 use rune_kit::StateColors;
@@ -69,7 +72,15 @@ pub fn kit_from_tokens(tokens: &crate::theme::Tokens) -> rune_kit::Kit {
     c.surface_raised_hover = tokens.bg_hover();
     c.pressed = tokens.bg_selected();
 
+    let text_backgrounds = text_backgrounds(tokens);
     let muted_ink = stepped_ink(
+        tokens,
+        tokens.text_muted(),
+        &[tokens.text_primary()],
+        &text_backgrounds,
+        AA_TEXT,
+    );
+    let icon_muted_ink = stepped_ink(
         tokens,
         tokens.text_muted(),
         &[tokens.text_primary()],
@@ -83,8 +94,8 @@ pub fn kit_from_tokens(tokens: &crate::theme::Tokens) -> rune_kit::Kit {
     c.icon_muted = tokens.text_secondary();
     c.text_muted = muted_ink;
     c.text_faint = muted_ink;
-    c.icon_faint = muted_ink;
-    c.icon_weaker = muted_ink;
+    c.icon_faint = icon_muted_ink;
+    c.icon_weaker = icon_muted_ink;
     c.text_inverse = tokens.text_inverse();
     c.text_invert_strong = tokens.text_inverse();
     c.icon_inverse = tokens.text_inverse();
@@ -92,7 +103,7 @@ pub fn kit_from_tokens(tokens: &crate::theme::Tokens) -> rune_kit::Kit {
         tokens,
         tokens.accent(),
         &[tokens.text_primary(), tokens.text_inverse()],
-        &[tokens.bg_surface()],
+        &text_backgrounds,
         AA_TEXT,
     );
     c.icon_accent = stepped_ink(
@@ -102,7 +113,13 @@ pub fn kit_from_tokens(tokens: &crate::theme::Tokens) -> rune_kit::Kit {
         &[tokens.bg_elevated()],
         UI_CONTRAST,
     );
-    c.bg_accent = tokens.accent();
+    c.bg_accent = stepped_ink(
+        tokens,
+        tokens.accent(),
+        &[tokens.text_primary()],
+        &[tokens.text_inverse()],
+        AA_TEXT,
+    );
     c.border_active = tokens.accent();
 
     c.border_muted = tokens.border_subtle();
@@ -120,7 +137,7 @@ pub fn kit_from_tokens(tokens: &crate::theme::Tokens) -> rune_kit::Kit {
         tokens,
         tokens.focus(),
         &[focus_endpoint],
-        &[tokens.bg_app(), tokens.bg_surface(), tokens.bg_elevated()],
+        &text_backgrounds,
         UI_CONTRAST,
     );
 
@@ -138,6 +155,28 @@ pub fn kit_from_tokens(tokens: &crate::theme::Tokens) -> rune_kit::Kit {
     apply_openchat_type_scale(&mut kit.ty, tokens);
 
     kit
+}
+
+fn text_backgrounds(tokens: &crate::theme::Tokens) -> [Color; 9] {
+    let bases = [tokens.bg_app(), tokens.bg_surface(), tokens.bg_elevated()];
+    let overlay = |fill: Color, base: Color| {
+        if fill.a < 1.0 {
+            crate::theme::opaque_over(fill, base)
+        } else {
+            fill
+        }
+    };
+    [
+        bases[0],
+        bases[1],
+        bases[2],
+        overlay(tokens.bg_hover(), bases[0]),
+        overlay(tokens.bg_hover(), bases[1]),
+        overlay(tokens.bg_hover(), bases[2]),
+        overlay(tokens.bg_selected(), bases[0]),
+        overlay(tokens.bg_selected(), bases[1]),
+        overlay(tokens.bg_selected(), bases[2]),
+    ]
 }
 
 /// Resolves OpenChat tokens and adapts them for one appearance.
@@ -237,6 +276,7 @@ mod tests {
         for tokens in appearances() {
             let kit = kit_from_tokens(&tokens);
             let c = &kit.c;
+            let text_backgrounds = text_backgrounds(&tokens);
 
             assert_eq!(c.page, tokens.bg_app());
             assert_eq!(c.bg_base, tokens.bg_surface());
@@ -265,13 +305,20 @@ mod tests {
                 &tokens,
                 tokens.text_muted(),
                 &[tokens.text_primary()],
-                &[tokens.bg_elevated()],
-                UI_CONTRAST,
+                &text_backgrounds,
+                AA_TEXT,
             );
             assert_eq!(c.text_muted, expected_muted);
             assert_eq!(c.text_faint, expected_muted);
-            assert_eq!(c.icon_faint, expected_muted);
-            assert_eq!(c.icon_weaker, expected_muted);
+            let expected_icon_muted = stepped_ink(
+                &tokens,
+                tokens.text_muted(),
+                &[tokens.text_primary()],
+                &[tokens.bg_elevated()],
+                UI_CONTRAST,
+            );
+            assert_eq!(c.icon_faint, expected_icon_muted);
+            assert_eq!(c.icon_weaker, expected_icon_muted);
             assert_eq!(c.text_inverse, tokens.text_inverse());
             assert_eq!(c.text_invert_strong, tokens.text_inverse());
             assert_eq!(c.icon_inverse, tokens.text_inverse());
@@ -282,7 +329,7 @@ mod tests {
                     &tokens,
                     tokens.accent(),
                     &[tokens.text_primary(), tokens.text_inverse()],
-                    &[tokens.bg_surface()],
+                    &text_backgrounds,
                     AA_TEXT,
                 )
             );
@@ -296,7 +343,16 @@ mod tests {
                     UI_CONTRAST,
                 )
             );
-            assert_eq!(c.bg_accent, tokens.accent());
+            assert_eq!(
+                c.bg_accent,
+                stepped_ink(
+                    &tokens,
+                    tokens.accent(),
+                    &[tokens.text_primary()],
+                    &[tokens.text_inverse()],
+                    AA_TEXT,
+                )
+            );
             assert_eq!(c.border_active, tokens.accent());
 
             assert_eq!(c.border_muted, tokens.border_subtle());
@@ -316,7 +372,7 @@ mod tests {
                     &tokens,
                     tokens.focus(),
                     &[focus_endpoint],
-                    &[tokens.bg_app(), tokens.bg_surface(), tokens.bg_elevated()],
+                    &text_backgrounds,
                     UI_CONTRAST,
                 )
             );
@@ -371,16 +427,35 @@ mod tests {
             ] {
                 assert!(tokens.contrast(kit.c.border_focus, background) >= UI_CONTRAST);
             }
-            assert!(tokens.contrast(kit.c.text_accent, kit.c.surface_base) >= AA_TEXT);
+            for background in text_backgrounds(&tokens) {
+                assert!(
+                    tokens.contrast(kit.c.border_focus, background) >= UI_CONTRAST,
+                    "focus ink on resolved interaction fill in dark={}",
+                    tokens.is_dark()
+                );
+                assert!(
+                    tokens.contrast(kit.c.text_muted, background) >= AA_TEXT,
+                    "muted text on resolved interaction fill in dark={}",
+                    tokens.is_dark()
+                );
+                assert!(
+                    tokens.contrast(kit.c.text_faint, background) >= AA_TEXT,
+                    "faint text on resolved interaction fill in dark={}",
+                    tokens.is_dark()
+                );
+                assert!(
+                    tokens.contrast(kit.c.text_accent, background) >= AA_TEXT,
+                    "accent text on resolved interaction fill in dark={}",
+                    tokens.is_dark()
+                );
+            }
             assert!(tokens.contrast(kit.c.icon_accent, kit.c.layer_03) >= UI_CONTRAST);
-            assert!(tokens.contrast(kit.c.text_muted, kit.c.layer_03) >= UI_CONTRAST);
-            assert!(tokens.contrast(kit.c.text_faint, kit.c.layer_03) >= UI_CONTRAST);
-            assert!(tokens.contrast(kit.c.text_base, kit.c.page) >= AA_TEXT);
-            assert_eq!(
-                kit.c.bg_accent,
-                tokens.accent(),
-                "accent fills stay unstepped"
+            assert!(
+                tokens.contrast(kit.c.text_inverse, kit.c.bg_accent) >= AA_TEXT,
+                "accent fill / inverse label pair in dark={}",
+                tokens.is_dark()
             );
+            assert!(tokens.contrast(kit.c.text_base, kit.c.page) >= AA_TEXT);
         }
     }
 

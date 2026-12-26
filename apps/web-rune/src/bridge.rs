@@ -176,34 +176,44 @@ pub type BridgeValue = ();
 
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen(inline_js = r#"
-function callBridge(name, args) {
-  const bridge = globalThis[name];
+import {
+  openchatDictationStart,
+  openchatDictationStop,
+  openchatFetch,
+  openchatPushSubscribe,
+  openchatSetDocument,
+  openchatStorageGet,
+  openchatStorageRemove,
+  openchatStorageSet,
+} from "../../bridge.js";
+
+function callBridge(bridge, args) {
   if (typeof bridge !== "function") throw "bridge unavailable";
   return bridge(...args);
 }
 export function call_openchat_fetch(method, url, body) {
-  return callBridge("__openchatFetch", [{ method, url, body }]);
+  return callBridge(openchatFetch, [{ method, url, body }]);
 }
 export function call_openchat_storage_get(key) {
-  return callBridge("__openchatStorageGet", [key]);
+  return callBridge(openchatStorageGet, [key]);
 }
 export function call_openchat_storage_set(key, json) {
-  return callBridge("__openchatStorageSet", [key, JSON.parse(json)]);
+  return callBridge(openchatStorageSet, [key, JSON.parse(json)]);
 }
 export function call_openchat_storage_remove(key) {
-  return callBridge("__openchatStorageRemove", [key]);
+  return callBridge(openchatStorageRemove, [key]);
 }
 export function call_openchat_set_document(title, lang) {
-  return callBridge("__openchatSetDocument", [{ title, lang }]);
+  return callBridge(openchatSetDocument, [{ title, lang }]);
 }
 export function call_openchat_push_subscribe() {
-  return callBridge("__openchatPushSubscribe", []);
+  return callBridge(openchatPushSubscribe, []);
 }
 export function call_openchat_dictation_start() {
-  return callBridge("__openchatDictationStart", []);
+  return callBridge(openchatDictationStart, []);
 }
 export function call_openchat_dictation_stop() {
-  return callBridge("__openchatDictationStop", []);
+  return callBridge(openchatDictationStop, []);
 }
 "#)]
 extern "C" {
@@ -269,22 +279,18 @@ pub fn storage_remove(key: &str) -> Result<BridgeValue, String> {
 
 /// Canonicalizes a supported document locale to the embedded `en` or `de`.
 pub fn canonical_document_locale(locale: &str) -> Result<&'static str, String> {
-    let primary = locale.split(['-', '_']).next().unwrap_or("");
-    if primary.eq_ignore_ascii_case("en") {
-        Ok("en")
-    } else if primary.eq_ignore_ascii_case("de") {
-        Ok("de")
-    } else {
-        Err("unsupported document locale".to_owned())
-    }
+    crate::i18n::canonical_locale(locale).map_err(|_| "unsupported document locale".to_owned())
 }
 
 #[cfg(target_arch = "wasm32")]
 pub fn set_document(title: &str, lang: &str) -> Result<(), String> {
     let locale = canonical_document_locale(lang)?;
-    js_set_document(title, locale)
-        .map(|_| ())
-        .map_err(bridge_error)
+    let updated = js_set_document(title, locale).map_err(bridge_error)?;
+    if updated.as_bool() == Some(true) {
+        Ok(())
+    } else {
+        Err("document setup failed".to_owned())
+    }
 }
 
 /// Push subscribe intentionally takes no secret-bearing arguments.

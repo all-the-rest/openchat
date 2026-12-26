@@ -76,7 +76,8 @@ fn canonical_locale(tag: &str) -> &'static str {
 
 /// Applies a locale using the embedded Rune i18n catalog.
 pub fn apply_locale(tag: &str) {
-    crate::i18n::I18N.set_locale(crate::i18n::locale_index(tag));
+    let locale = crate::i18n::canonical_locale(tag).unwrap_or("en");
+    let _ = crate::i18n::set_locale(locale);
 }
 
 #[cfg(test)]
