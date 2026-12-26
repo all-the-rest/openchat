@@ -131,6 +131,8 @@ fn main() {
         openchat_rune::data_deletion_copy::run_data_deletion_copy();
     } else if std::env::args().any(|arg| arg == "--memory-prune-copy") {
         openchat_rune::memory_prune_copy::run_memory_prune_copy();
+    } else if std::env::args().any(|arg| arg == "--remove-server-dialog-copy") {
+        openchat_rune::remove_server_dialog_copy::run_remove_server_dialog_copy();
     } else {
         openchat_rune::run_app();
     }

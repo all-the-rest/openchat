@@ -1254,6 +1254,36 @@ reminder and `text_muted` darkened toward `text_primary` via `opaque_over` for A
 (4.5:1) on the note in both themes; `clear_color()` is opaque.
 `.wrap_anywhere()` mirrors host `break-words` for long localized copy.
 `--memory-prune-copy` previews it natively with the real en strings.
+`openchat-remove-server-dialog-copy` paints the `gap-3` h2 + p copy block of
+`RemoveServerDialog` (`apps/web/src/apps/RemoveServerDialog.tsx`) from strict
+`{titleText, bodyText, seat}` props: both strings are host-resolved via `t()`
+(`apps.remove.title` has the arbitrary-length `serverLabel` interpolated
+host-side, so no separate server-name field crosses) and `seat` is an exact
+integer 58..=320 from `removeServerDialogCopySeat(titleText, bodyText)`
+(mirrored by `MIN_SEAT`/`MAX_SEAT`/`host_seat` in
+`src/remove_server_dialog_copy.rs`): 26 pt per `text-base font-semibold` title
+line (`--text-base--line-height` 1.625rem) over 16 conservative code-point
+columns, 12 pt `gap-3`, and 20 pt per `text-sm` body line over 18 columns for the
+narrowest 254 pt column (320 px viewport − 32 pt fixed inset `p-4` sides −
+32 pt card `p-4` − 2 pt border). Real bounds: en 138 pt, de 158 pt, de with a
+40-char server name 236 pt. Above the 320 pt cap the host returns `null`, omits
+the island and keeps the visible `break-words` DOM copy (`break-words` + card
+`max-h-[calc(100dvh-2rem)] overflow-y-auto` scroll fallback), so long server
+names never clip. The React host keeps the fixed `alertdialog` overlay with
+`aria-modal="true"`, `aria-labelledby="apps-remove-title"`,
+`aria-describedby="apps-remove-body"`, `tabIndex={-1}`, `dialogRef` and
+`data-testid="apps-remove-dialog"`, Cancel focus on open, Escape handler,
+`removing` focus park, Tab wrap over enabled buttons, scrollable card classes,
+`ErrorBanner`, Cancel + `apps-remove-confirm` buttons, `onCancel`/`onConfirm`
+and all i18n. The host wraps only h2 + p in a `relative flex flex-col gap-3` div
+with explicit `height: ${seat}px` and overlays `RuneSurface` in an
+`aria-hidden="true" pointer-events-none absolute inset-0` layer that stops
+before the error banner and action row, so no control or focus ring is covered.
+The `.a11y_hidden()` root has no tab stops and no scroll viewport, paints opaque
+`bg_elevated` with no island border (the host `border-subtle` stays sole), uses
+`text_primary` title and `text_secondary` body (both AA on `bg_elevated` in both
+themes), and `clear_color()` is opaque. `--remove-server-dialog-copy` previews
+it natively with the real en strings.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
