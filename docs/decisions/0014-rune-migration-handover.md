@@ -182,20 +182,35 @@ lines: `pub mod app/bridge/components/screen/theme/i18n`, single
 `openchat-app` registration or `mount_canvas`); `main.rs` preview arms
 become a small `--screen=<name>` dispatcher.
 
-## 6. Open decisions for the owner (block builders until answered)
+## 6. Owner decisions (recorded 2026-12-26)
 
-1. Approve the minimal non-React JS bridge (fetch, storage/document,
-   push, dictation worker, iframe slots) — recommended — or fund a Rune
-   framework extension / `web-sys`-only implementation?
-2. Approve adding pinned-rev `rune-kit` (+ markdown/syntax/mermaid/math
-   features) and `rune-markdown` to `apps/web-rune/Cargo.toml`?
-3. Approve the `{action, payload}` event contract with the Rust-side
-   no-secret invariant as a security gate?
-4. Delete React hosts per-screen at flip (recommended) or once at M5?
-5. Confirm non-React `iframe-host.ts` with Rust origin pin as the sole
-   DOM slot for HTML/PDF/email-preview artifacts?
-6. Approve replacing 251 Vitest-React files with Rust headless tests +
-   Playwright at M5, with ratchet rebaseline?
+All six continuation questions were put to the owner and approved as
+recommended; builders may rely on these without re-asking:
+
+1. **JS bridge approved:** minimal non-React JS bridge for fetch,
+   storage/document, push, dictation worker and iframe slots; Rust owns
+   types, state and errors. No Rune framework fork.
+2. **Dependencies approved:** add pinned-rev `rune-kit` (markdown/
+   syntax/mermaid/math features) and `rune-markdown` to
+   `apps/web-rune/Cargo.toml` in C1.
+3. **Event/credential contract approved:** `{action, payload}` events;
+   no-secret invariant (secrets only in bridge request bodies — never
+   props, events, logs, testids or a11y labels) as a security gate.
+4. **Host deletion:** per-screen at flip (recommended option chosen).
+5. **iframe-host confirmed:** non-React `iframe-host.ts` as sole DOM
+   slot, Rust `isTrustedArtifactUrl` origin pin, fail-closed.
+6. **Test endgame approved:** replace 251 Vitest-React files with Rust
+   headless tests + Playwright at M5, with ratchet rebaseline at M5.
+7. **React goldens (addendum to 6):** commit the React screenshot set
+   (201 PNGs + 70 JSON state files, ~17 MB at
+   `apps/web/screenshots/goldens/react/`, taken from CI run
+   `51918107643` on the pre-removal React tip `89cb4a9`) on `rune` for
+   before/after comparison, and cherry-pick the identical commit onto
+   `main`. The UI-review screenshot harness (`apps/web/screenshots/`,
+   CI artifact `ui-review-screenshots`) previously wrote only to
+   gitignored `test-results/`; these goldens are the durable baseline.
+   Regenerate with `pnpm --filter @openchat/web run test:screenshots`
+   and refresh the committed set before M1.
 
 ## 7. Verification record for this handover
 
@@ -205,3 +220,6 @@ become a small `--screen=<name>` dispatcher.
   (run id recorded on #261).
 - Analyses summarized in §3 were read-only scouts on `89cb4a9` /
   rune-checkout `62e6d897`; this file is their durable record in-branch.
+- §6 decisions and the §6.7 goldens are committed on `rune` on top of
+  `353d0ed`; the goldens commit is cherry-picked onto `main` unchanged.
+  CI run ids for both tips are recorded on #261 at sign-off.
