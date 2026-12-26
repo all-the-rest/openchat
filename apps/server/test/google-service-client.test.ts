@@ -134,6 +134,16 @@ describe("GoogleServiceClient", () => {
   it("rejects a status answer with an unknown state", () => {
     expect(() => normalizeServiceStatus({ state: "connecting" })).toThrow(BackendError)
   })
+
+  it("passes not_configured through and drops stray account/scopes (#288)", () => {
+    expect(
+      normalizeServiceStatus({
+        state: "not_configured",
+        account: "stale@example.com",
+        scopes: ["gmail.modify"],
+      }),
+    ).toEqual({ state: "not_configured", account: null, scopes: [] })
+  })
 })
 
 describe("Google connect route forwarding", () => {

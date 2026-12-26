@@ -9,7 +9,10 @@ import { DEFAULT_TIME_ZONE, isValidTimeZone } from "./time"
  * host `.env`) or from a 0600 file on the dedicated `google-data` volume.
  * Every refusal names the variable, never the value. The service fails
  * closed: a missing key, a wrong-length key, a half-configured client pair or
- * a group/other-readable client file stops the boot.
+ * a group/other-readable client file stops the boot. The one deliberate
+ * exception is a wholly absent Web client pair (#288): the service then boots
+ * degraded as `not_configured` so the BFF/UI can show the admin setup guide
+ * instead of a crash-looping sidecar behind a generic load error.
  */
 export interface GoogleServiceEnv {
   PORT: number
@@ -24,6 +27,8 @@ export interface GoogleServiceEnv {
   TOKEN_FILE: string
   CLIENT_ID: string
   CLIENT_SECRET: string
+  /** False when no Web client is configured: status reads `not_configured` (#288). */
+  CONFIGURED: boolean
   /** Desktop OAuth client for imported (CLI-consent) refresh tokens; pair or null. */
   DESKTOP_CLIENT_ID: string | null
   DESKTOP_CLIENT_SECRET: string | null
@@ -190,6 +195,8 @@ export function parseAllowedOrigins(raw: string, production: boolean): string[] 
 interface ClientCredentials {
   clientId: string
   clientSecret: string
+  /** False only when neither the env pair nor a client file is set at all (#288). */
+  configured: boolean
 }
 
 /**
@@ -242,12 +249,18 @@ function readClientCredentials(
     if (fileId.length === 0 || fileSecret.length === 0) {
       throw new Error("GOOGLE_CLIENT_FILE must contain web or installed client_id/client_secret")
     }
-    return { clientId: fileId, clientSecret: fileSecret }
+    return { clientId: fileId, clientSecret: fileSecret, configured: true }
+  }
+  if (id.length === 0 && secret.length === 0) {
+    // No Web client at all: boot degraded (`not_configured`, #288) so the
+    // instance can explain its own setup instead of crash-looping. A HALF
+    // pair is still a boot error — that is a typo, not an unconfigured host.
+    return { clientId: "", clientSecret: "", configured: false }
   }
   if (id.length === 0 || secret.length === 0) {
     throw new Error("GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET are required together")
   }
-  return { clientId: id, clientSecret: secret }
+  return { clientId: id, clientSecret: secret, configured: true }
 }
 
 /**
@@ -288,10 +301,14 @@ export function loadGoogleEnv(
   }
   const credentials = readClientCredentials(source, production, options)
   const desktop = readDesktopClient(source)
-  const allowedOrigins = parseAllowedOrigins(
-    source.GOOGLE_ALLOWED_ORIGINS ?? "",
-    production,
-  )
+  // Origins are only meaningful with a Web client to redirect to; an
+  // unconfigured service may leave the list empty (#288). With a client, the
+  // list stays required — a callback origin that cannot match is a typo.
+  const rawOrigins = source.GOOGLE_ALLOWED_ORIGINS ?? ""
+  const allowedOrigins =
+    credentials.configured || rawOrigins.trim().length > 0
+      ? parseAllowedOrigins(rawOrigins, production)
+      : []
   return {
     PORT: readPort(source, "GOOGLE_INTERNAL_PORT", DEFAULT_PORT),
     MCP_PORT: readPort(source, "GOOGLE_MCP_PORT", DEFAULT_MCP_PORT),
@@ -302,6 +319,7 @@ export function loadGoogleEnv(
     IMPORT_TOKEN_FILE: resolveImportTokenFile(source),
     CLIENT_ID: credentials.clientId,
     CLIENT_SECRET: credentials.clientSecret,
+    CONFIGURED: credentials.configured,
     DESKTOP_CLIENT_ID: desktop.clientId,
     DESKTOP_CLIENT_SECRET: desktop.clientSecret,
     ALLOWED_ORIGINS: allowedOrigins,

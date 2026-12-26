@@ -27,6 +27,7 @@ const NEEDS_AUTH: GoogleStatus = {
   account: "owner@gmail.example",
   scopes: ["gmail.modify"],
 }
+const NOT_CONFIGURED: GoogleStatus = { state: "not_configured", account: null, scopes: [] }
 
 function card() {
   return screen.getByTestId("apps-google-card")
@@ -325,6 +326,34 @@ describe("Google connect card (#87)", () => {
     expect(banner).toHaveTextContent("Google connect is unavailable right now.")
     expect(banner).not.toHaveTextContent("evil-reflected-text")
   })
+
+  it("shows the admin setup guide instead of a dead button when not configured (#288)", async () => {
+    const user = userEvent.setup()
+    mock.googleStatus = NOT_CONFIGURED
+    renderAppsPage()
+    expect(await screen.findByTestId("apps-google-card")).toHaveTextContent(
+      "has not been configured by an administrator yet",
+    )
+    expect(card()).toHaveTextContent("Set up Google (admin, on the host)")
+    expect(card()).toHaveTextContent("gmail.modify")
+    expect(card()).toHaveTextContent("/api/auth/google/callback")
+    expect(card()).toHaveTextContent("GOOGLE_CLIENT_ID")
+    expect(screen.queryByTestId("apps-google-connect")).toBeNull()
+
+    // After the host setup lands, Check again picks the connect flow up.
+    mock.googleStatus = DISCONNECTED
+    await user.click(screen.getByTestId("apps-google-recheck"))
+    expect(await screen.findByTestId("apps-google-connect")).toBeInTheDocument()
+  })
+
+  it("hides the card for a non-admin (403) instead of a retryable error (#288)", async () => {
+    mock.fixture.servers = [serverRowData({ name: "mine" })]
+    mock.googleStatusFailure = mockError(403, "forbidden")
+    renderAppsPage()
+    await screen.findByText("mine")
+    await waitFor(() => expect(screen.queryByTestId("apps-google-card")).toBeNull())
+    expect(screen.queryByText("Google status could not be loaded.")).toBeNull()
+  })
 })
 
 describe("Google sidecar rows (#87)", () => {
@@ -351,6 +380,48 @@ describe("Google sidecar rows (#87)", () => {
     }
     // Normal user rows are unchanged: still removable.
     expect(within(rowOf("mine")).getByRole("button", { name: "Remove mine" })).toBeInTheDocument()
+  })
+
+  it("marks Google rows by sign-in state, not transport readiness (#288)", async () => {
+    mock.googleStatus = DISCONNECTED
+    mock.fixture.servers = [
+      serverRowData({ name: "openchat-gmail", title: "Gmail (Google)", status: "connected" }),
+      serverRowData({ name: "mine", status: "connected", managedBy: "api" }),
+    ]
+    renderAppsPage()
+    await screen.findByText("Gmail (Google)")
+
+    const googleRow = rowOf("Gmail (Google)")
+    // The Google status settles after the rows; wait for the note it drives.
+    await within(googleRow).findByTestId("apps-server-google-note")
+    // Hans reports the transport as connected; the row must not claim the
+    // Google sign-in exists, and must not offer transport tools/buttons.
+    expect(within(googleRow).getByTestId("apps-server-status")).toHaveTextContent("Needs auth")
+    expect(within(googleRow).getByTestId("apps-server-google-note")).toHaveTextContent(
+      "No Google sign-in yet",
+    )
+    expect(within(googleRow).queryByTestId("apps-tools-toggle")).toBeNull()
+    expect(within(googleRow).queryByRole("button", { name: /Disconnect/ })).toBeNull()
+    // Non-Google rows are untouched by the Google state.
+    expect(within(rowOf("mine")).getByTestId("apps-server-status")).toHaveTextContent("Connected")
+  })
+
+  it("keeps the host badge and actions on Google rows once signed in (#288)", async () => {
+    mock.googleStatus = CONNECTED
+    mock.fixture.servers = [
+      serverRowData({ name: "openchat-gmail", title: "Gmail (Google)", status: "connected" }),
+    ]
+    renderAppsPage()
+    await screen.findByText("Gmail (Google)")
+
+    const googleRow = rowOf("Gmail (Google)")
+    // Actions stay suppressed until the card settles `connected` (#288
+    // review): wait for the Disconnect button it re-enables.
+    expect(
+      await within(googleRow).findByRole("button", { name: /Disconnect/ }),
+    ).toBeInTheDocument()
+    expect(within(googleRow).getByTestId("apps-server-status")).toHaveTextContent("Connected")
+    expect(within(googleRow).queryByTestId("apps-server-google-note")).toBeNull()
   })
 
   it("shows both notes stacked on a disabled host-owned row", async () => {

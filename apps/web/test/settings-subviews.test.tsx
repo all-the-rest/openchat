@@ -45,6 +45,7 @@ const mocks = vi.hoisted(() => ({
   agents: vi.fn(),
   hostDefaultModel: vi.fn(),
   apps: vi.fn(),
+  googleStatus: vi.fn(),
   listSessions: vi.fn(),
   listMessages: vi.fn(),
   agentInstructions: vi.fn(),
@@ -116,6 +117,7 @@ function defaults() {
     ],
     skills: [],
   })
+  mocks.googleStatus.mockResolvedValue({ state: "disconnected", account: null, scopes: [] })
   mocks.listSessions.mockResolvedValue([SESSION])
   mocks.listMessages.mockResolvedValue([MESSAGE])
   mocks.agentInstructions.mockResolvedValue({ agent: "build", instructions: "" })
@@ -295,6 +297,27 @@ describe("settings sub-navigation (#78)", () => {
       expect(screen.getByRole("heading", { name: "Custom rules", level: 4 })).toHaveFocus(),
     )
     expect(screen.getByRole("heading", { name: "Agents", level: 2 })).not.toHaveFocus()
+  })
+})
+
+describe("connectors sub-view Google rows (#288)", () => {
+  it("marks unsigned Google sidecars as needing auth, not Connected", async () => {
+    mocks.apps.mockResolvedValue({
+      available: true,
+      servers: [
+        { name: "openchat-gmail", title: "Gmail (Google)", status: "connected" },
+        { name: "docs", title: "Docs", status: "connected" },
+      ],
+      skills: [],
+    })
+    mocks.googleStatus.mockResolvedValue({ state: "disconnected", account: null, scopes: [] })
+    wrap(<ConnectorsSettings />)
+    const note = await screen.findByTestId("connector-google-note")
+    expect(note).toHaveTextContent("No Google sign-in yet")
+    const rows = screen.getAllByTestId("connector-row")
+    expect(rows[0]).toHaveTextContent("Needs auth")
+    expect(rows[0]).not.toHaveTextContent("Connected")
+    expect(rows[1]).toHaveTextContent("Connected")
   })
 })
 

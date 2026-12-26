@@ -64,6 +64,7 @@ const toolConfig = {
 const app = createGoogleApi({
   internalToken: env.INTERNAL_TOKEN,
   clientId: env.CLIENT_ID,
+  configured: env.CONFIGURED,
   allowedOrigins: env.ALLOWED_ORIGINS,
   store,
   state,

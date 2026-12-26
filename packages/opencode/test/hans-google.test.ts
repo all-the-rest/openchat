@@ -56,6 +56,16 @@ describe("Hans Google connect (#87, hans#85)", () => {
       account: null,
       scopes: [],
     })
+
+    // `not_configured` (#288) is a setup state, not a grant: no account/scopes.
+    const unconfigured = hansBackend(() =>
+      jsonResponse({ state: "not_configured", account: "stale@example", scopes: ["gmail.modify"] }),
+    )
+    expect(await unconfigured.backend.googleStatus()).toEqual({
+      state: "not_configured",
+      account: null,
+      scopes: [],
+    })
   })
 
   it("answers unsupported while Hans has no Google routes yet (404/403/501)", async () => {

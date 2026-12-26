@@ -40,6 +40,13 @@ export interface GoogleImportDeps {
 export interface InternalGoogleDeps {
   internalToken: string
   clientId: string
+  /**
+   * False when no Web OAuth client is configured (#288): status then reads
+   * `not_configured` (unless a CLI-imported grant exists) and login-url
+   * answers the fixed `not_configured` refusal instead of building a URL
+   * with an empty client.
+   */
+  configured?: boolean
   allowedOrigins: readonly string[]
   store: TokenStore
   state: StateStore
@@ -122,7 +129,12 @@ export function registerInternalGoogleRoutes(app: Hono, deps: InternalGoogleDeps
   app.get("/internal/google/status", async (c) => {
     c.header("Cache-Control", "no-store")
     const tokens = await deps.store.load()
-    if (tokens === null) return c.json({ state: "disconnected", account: null, scopes: [] })
+    if (tokens === null) {
+      // A stored (e.g. CLI-imported) grant outranks the missing Web client;
+      // without either, the honest answer is the instance setup state (#288).
+      const state = deps.configured === false ? "not_configured" : "disconnected"
+      return c.json({ state, account: null, scopes: [] })
+    }
     const scopes = tokens.scopes.map(shortScope)
     if (tokens.needsAuth) {
       return c.json({ state: "needs_auth", account: tokens.account, scopes })
@@ -133,6 +145,10 @@ export function registerInternalGoogleRoutes(app: Hono, deps: InternalGoogleDeps
   app.post("/internal/google/login-url", async (c) => {
     const limited = throttled(c, deps.loginThrottle)
     if (limited) return limited
+    if (deps.configured === false) {
+      deps.audit("oauth", "not_configured")
+      return fail(c, new GoogleError("not_configured", GOOGLE_MESSAGES.notConfigured))
+    }
     const body = await readBody(c)
     if (body === null) return fail(c, invalid())
     let redirectUri: string

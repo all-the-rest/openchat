@@ -1453,6 +1453,11 @@ msgid "session.loadFailed"
 msgstr "Chats konnten nicht geladen werden."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.recheck"
+msgstr "Erneut prüfen"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.verify"
 msgstr "Nach Modellen suchen"
@@ -2033,6 +2038,11 @@ msgid "tasks.create.noSessions"
 msgstr "Erstelle zuerst einen Chat, dann kannst du eine Aufgabe planen."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.setupStepProject"
+msgstr "Erstellen Sie ein Google-Cloud-Projekt und aktivieren Sie die Gmail-API und die Google Kalender-API."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
 msgid "companion.pets.create"
 msgstr "Neues Haustier erstellen"
@@ -2051,6 +2061,11 @@ msgstr "Erstelle einen einmaligen Link, mit dem jemand als Benutzer dieser Insta
 #: src/i18n/messages/share.ts
 msgid "share.create"
 msgstr "Freigabe-Link erstellen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.setupStepClient"
+msgstr "Erstellen Sie einen Web-OAuth-Client mit der Weiterleitungs-URI {origin}/api/auth/google/callback."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/invites.ts
@@ -2081,6 +2096,11 @@ msgstr "Einladung erstellen"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.submit"
 msgstr "Zeitplan anlegen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.setupStepConsent"
+msgstr "Erstellen Sie den OAuth-Zustimmungsbildschirm (Extern), fügen Sie genau die Bereiche gmail.modify, calendar.events und calendar.calendarlist.readonly hinzu, tragen Sie Ihre eigene Google-Adresse als Testperson ein und veröffentlichen Sie die App."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
@@ -3304,6 +3324,11 @@ msgstr "Loslegen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
+msgid "apps.google.notConfiguredBody"
+msgstr "Gmail und Kalender gehören zu dieser Instanz, aber die Google-Verbindung wurde von einem Administrator noch nicht eingerichtet. Ihre Tools bleiben unverfügbar, bis die Einrichtung unten auf dem Host abgeschlossen ist."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
 msgid "apps.google.scope.gmailModify"
 msgstr "Gmail: E-Mails lesen und ändern (nie endgültig löschen)"
 
@@ -3346,6 +3371,11 @@ msgstr "Google verbunden."
 #: src/i18n/messages/apps.ts
 msgid "apps.google.noticeDisconnected"
 msgstr "Google getrennt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.sidecarNotConfiguredNote"
+msgstr "Google ist auf dieser Instanz noch nicht eingerichtet: Schließen Sie die Einrichtung in der Google-Karte auf der Apps-Seite ab, damit die Tools dieser App funktionieren."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -3456,6 +3486,11 @@ msgstr "ID"
 #: src/i18n/messages/settingsIndex.ts
 msgid "settings.group.identity"
 msgstr "Identität"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.loadFailedHint"
+msgstr "Wenn Google auf dieser Instanz noch nie eingerichtet wurde, muss ein Administrator den Google-Service zuerst auf dem Host konfigurieren."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -4226,6 +4261,11 @@ msgstr "Keine Fakten im gesamten Archiv passen zu diesen Filtern."
 #: src/i18n/messages/settings.ts
 msgid "settings.fallbackUnconfigured"
 msgstr "Es ist keine Fallback-Kette konfiguriert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.sidecarSignInNote"
+msgstr "Noch keine Google-Anmeldung: Verbinden Sie Google in der Google-Karte auf der Apps-Seite, damit die Tools dieser App funktionieren."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -6081,6 +6121,16 @@ msgstr "Chat"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.schedules.session"
 msgstr "Chat: {title}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.setupStepEnv"
+msgstr "Setzen Sie GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_ALLOWED_ORIGINS (dieser Origin: {origin}), GOOGLE_TOKEN_KEY, GOOGLE_INTERNAL_TOKEN, GMAIL_MCP_TOKEN und CALENDAR_MCP_TOKEN in der Host-.env, setzen Sie GOOGLE_SERVICE_URL=http://google-service:8805 für den BFF, starten Sie das google-Profil und starten Sie den Stack neu. Prüfen Sie danach hier erneut."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.setupHeading"
+msgstr "Google einrichten (Admin, auf dem Host)"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts

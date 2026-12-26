@@ -7,7 +7,12 @@ import {
   useRef,
   useState,
 } from "react"
-import type { AppServer, AppsResponse, CreatedMcpServer } from "@openchat/contracts"
+import type {
+  AppServer,
+  AppsResponse,
+  CreatedMcpServer,
+  GoogleConnectState,
+} from "@openchat/contracts"
 import { api } from "../api/client"
 import { ErrorBanner } from "../components/ErrorBanner"
 import { DiagnosticsLink } from "../components/DiagnosticsLink"
@@ -74,6 +79,15 @@ export function AppsPage() {
   const [learnedUnsupported, setLearnedUnsupported] = useState<
     ReadonlySet<McpAdminCapability>
   >(new Set())
+  /**
+   * Google state from the card (#288): `undefined` while the card has not
+   * settled yet (rows then suppress actions, no flash of dead buttons),
+   * `null` once settled-unknown (card hidden on unsupported/403), else the
+   * settled state.
+   */
+  const [googleState, setGoogleState] = useState<
+    GoogleConnectState | null | undefined
+  >(undefined)
   const alive = useRef(true)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const serversRef = useRef<HTMLDivElement>(null)
@@ -316,11 +330,16 @@ export function AppsPage() {
           <p className="text-sm text-muted">{t("apps.unavailable")}</p>
         ) : data ? (
           <div ref={serversRef} className="flex flex-col gap-5">
-            <GoogleConnectCard onChanged={refreshList} fallbackFocusRef={headingRef} />
+            <GoogleConnectCard
+              onChanged={refreshList}
+              onStatus={setGoogleState}
+              fallbackFocusRef={headingRef}
+            />
             <EmailCard onChanged={refreshList} fallbackFocusRef={headingRef} />
             <ServerList
               servers={data.servers}
               busyName={busy?.name ?? null}
+              googleState={googleState}
               capabilities={capabilities}
               onAction={(server, action) => void runAction(server, action)}
               onRemove={openRemove}

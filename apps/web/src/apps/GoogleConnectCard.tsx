@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
-import type { GoogleStatus } from "@openchat/contracts"
+import type { GoogleConnectState, GoogleStatus } from "@openchat/contracts"
 import { api } from "../api/client"
 import { ErrorBanner } from "../components/ErrorBanner"
 import { useT } from "../i18n/provider"
@@ -7,6 +7,7 @@ import type { MessageKey } from "../i18n"
 import { GoogleDisconnectDialog } from "./GoogleDisconnectDialog"
 import {
   googleActionError,
+  isForbidden,
   isUnsupported,
   type AppNotice,
 } from "./errors"
@@ -29,25 +30,36 @@ const SCOPE_KEYS: Record<string, MessageKey> = {
 type LoadState = "loading" | "ready" | "error" | "gone"
 
 /**
- * The Google connect card of `/apps` (#87). Five rendered states:
+ * The Google connect card of `/apps` (#87). Rendered states:
  * disconnected → connecting (login URL in flight, then the browser leaves
  * for Google) → connected (account + scope labels) → needs_auth (reconnect)
- * → disconnected after revoke. `connecting`, `connected` and `needs_auth`
- * all come from the host status or the in-flight request — never guessed.
+ * → disconnected after revoke — plus `not_configured` (#288), where the
+ * instance itself has no Google OAuth client yet and the card shows the
+ * admin setup guide instead of a dead Connect button. `connecting`,
+ * `connected` and `needs_auth` all come from the host status or the
+ * in-flight request — never guessed.
  *
  * Capability-honest like the rest of `/apps`: a backend answering
- * `unsupported` (live OpenCode, or Hans before hans#85 lands) hides the card
- * entirely instead of rendering a dead button. A transient load failure
- * keeps an honest error with Retry. Until the first status fetch settles
- * the card renders nothing at all — no shell, no spinner — so an
- * unsupported host never flashes card chrome it then removes; a supported
- * host's card simply appears once, when the status arrives.
+ * `unsupported` (live OpenCode) hides the card entirely instead of rendering
+ * a dead button, and so does `forbidden` — these routes are admin-only, so a
+ * non-admin must not be stranded on a retryable error panel either. A
+ * transient load failure keeps an honest error with Retry. Until the first
+ * status fetch settles the card renders nothing at all — no shell, no
+ * spinner — so an unsupported host never flashes card chrome it then
+ * removes; a supported host's card simply appears once, when the status
+ * arrives.
  */
 export function GoogleConnectCard({
   onChanged,
+  onStatus,
   fallbackFocusRef,
 }: {
   onChanged: () => void
+  /**
+   * Reports every settled Google state (or `null` when the card hides) so
+   * the page can mark the Gmail/Calendar rows by their sign-in truth (#288).
+   */
+  onStatus?: (state: GoogleConnectState | null) => void
   /** Page heading to settle on when this card unmounts beneath parked focus. */
   fallbackFocusRef?: RefObject<HTMLHeadingElement | null>
 }) {
@@ -56,7 +68,7 @@ export function GoogleConnectCard({
   /** False until the first status fetch settles; gates the initial shell. */
   const [settled, setSettled] = useState(false)
   const [status, setStatus] = useState<GoogleStatus | null>(null)
-  const [busy, setBusy] = useState<"connect" | "disconnect" | null>(null)
+  const [busy, setBusy] = useState<"connect" | "disconnect" | "recheck" | null>(null)
   const [problem, setProblem] = useState<AppNotice | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [justDisconnected, setJustDisconnected] = useState(false)
@@ -87,16 +99,20 @@ export function GoogleConnectCard({
       setSettled(true)
       setStatus(next)
       setLoad("ready")
+      onStatus?.(next.state)
     } catch (error) {
       if (!alive.current) return
       setSettled(true)
-      if (isUnsupported(error)) {
+      if (isUnsupported(error) || isForbidden(error)) {
         setLoad("gone")
+        onStatus?.(null)
       } else {
+        // Transient failure: keep the last settled state on the page — a
+        // `null` here would un-mark the Google rows (#288 verification).
         setLoad("error")
       }
     }
-  }, [])
+  }, [onStatus])
 
   // Retry settle (error only): the click unmounted the button, so focus sits
   // on <body>; return it to the remounted Retry displaced-only — focus the
@@ -141,8 +157,9 @@ export function GoogleConnectCard({
     } catch (error) {
       if (!alive.current) return
       setBusy(null)
-      if (isUnsupported(error)) {
+      if (isUnsupported(error) || isForbidden(error)) {
         setLoad("gone")
+        onStatus?.(null)
       } else {
         goneFallbackRef.current = false
         setProblem(googleActionError(error))
@@ -182,9 +199,10 @@ export function GoogleConnectCard({
     } catch (error) {
       if (!alive.current) return
       setBusy(null)
-      if (isUnsupported(error)) {
+      if (isUnsupported(error) || isForbidden(error)) {
         setConfirmOpen(false)
         setLoad("gone")
+        onStatus?.(null)
       } else {
         goneFallbackRef.current = false
         setProblem(googleActionError(error))
@@ -226,6 +244,7 @@ export function GoogleConnectCard({
       ) : load === "error" ? (
         <div className="flex flex-col items-start gap-2">
           <ErrorBanner message={t("apps.google.loadFailed")} />
+          <p className="text-sm text-muted">{t("apps.google.loadFailedHint")}</p>
           <button
             type="button"
             ref={retryButtonRef}
@@ -252,7 +271,45 @@ export function GoogleConnectCard({
             </p>
           ) : null}
 
-          {status.state === "disconnected" ? (
+          {status.state === "not_configured" ? (
+            <>
+              <p className="text-sm text-muted">{t("apps.google.notConfiguredBody")}</p>
+              <div className="flex flex-col gap-1">
+                <h3 className="text-xs font-semibold">{t("apps.google.setupHeading")}</h3>
+                <ol className="flex list-decimal flex-col gap-0.5 pl-5 text-sm text-muted">
+                  <li>{t("apps.google.setupStepProject")}</li>
+                  <li>{t("apps.google.setupStepConsent")}</li>
+                  <li>
+                    {t("apps.google.setupStepClient", {
+                      origin: typeof window === "undefined" ? "" : window.location.origin,
+                    })}
+                  </li>
+                  <li>
+                    {t("apps.google.setupStepEnv", {
+                      origin: typeof window === "undefined" ? "" : window.location.origin,
+                    })}
+                  </li>
+                </ol>
+              </div>
+              <div>
+                <button
+                  type="button"
+                  data-testid="apps-google-recheck"
+                  onClick={() => {
+                    if (busy !== null) return
+                    setBusy("recheck")
+                    void loadStatus().finally(() => {
+                      if (alive.current) setBusy(null)
+                    })
+                  }}
+                  aria-disabled={busy !== null || undefined}
+                  className="btn btn-sm pointer-coarse:min-h-11 aria-disabled:opacity-60"
+                >
+                  {t("apps.google.recheck")}
+                </button>
+              </div>
+            </>
+          ) : status.state === "disconnected" ? (
             <>
               <p className="text-sm text-muted">{t("apps.google.disconnectedBody")}</p>
               <p className="text-xs text-muted">{t("apps.google.leavePageNote")}</p>

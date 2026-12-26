@@ -276,6 +276,117 @@ test.describe.serial("the fake inventory and its actions", () => {
     expect(external).toEqual([])
   })
 
+  // #288: no Google OAuth client on the instance shows the admin setup guide
+  // instead of a dead Connect button, and the sidecar rows stay marked even
+  // though the host reports their MCP transport as connected.
+  test("google not_configured shows the setup guide and marks sidecar rows (#288)", async ({ page }) => {
+    const external = guardExternalRequests(page)
+    await asSeparateClient(page, "203.0.113.45")
+
+    await page.goto("/")
+    await login(page)
+
+    const seed = async (body: Record<string, unknown>) => {
+      const response = await page.request.post("/api/__fake/google", { data: body })
+      expect(response.ok()).toBe(true)
+    }
+    try {
+      await seed({ state: "not_configured", sidecars: true })
+      await page.goto("/apps")
+
+      const card = page.getByTestId("apps-google-card")
+      await expect(card).toBeVisible()
+      await expect(
+        card.getByRole("heading", { name: "Set up Google (admin, on the host)" }),
+      ).toBeVisible()
+      await expect(card).toContainText("Gmail and Calendar belong to this instance")
+      await expect(card.getByTestId("apps-google-recheck")).toHaveText("Check again")
+      await expect(card.getByTestId("apps-google-connect")).toHaveCount(0)
+      await expect(card.getByTestId("apps-google-reconnect")).toHaveCount(0)
+      await expect(card.getByTestId("apps-google-disconnect")).toHaveCount(0)
+
+      // Check again re-reads the status without offering a connect action.
+      const status = page.waitForResponse((response) =>
+        response.url().endsWith("/api/auth/google/status") &&
+        response.request().method() === "GET",
+      )
+      await card.getByTestId("apps-google-recheck").click()
+      expect((await status).ok()).toBe(true)
+      await expect(
+        card.getByRole("heading", { name: "Set up Google (admin, on the host)" }),
+      ).toBeVisible()
+
+      // The host's sidecar transport reads `connected`; the UI must not treat
+      // that as a Google setup or sign-in.
+      const apps = (await (await page.request.get("/api/apps")).json()) as {
+        servers: Array<{ name: string; status: string }>
+      }
+      for (const name of ["gmail-mcp", "calendar-mcp"]) {
+        expect(apps.servers.find((server) => server.name === name)?.status).toBe("connected")
+      }
+      for (const title of ["Gmail (Google)", "Calendar (Google)"]) {
+        const row = serverRow(page, title)
+        await expect(row).toBeVisible()
+        await expect(row.getByTestId("apps-server-status")).toHaveText("Needs auth")
+        await expect(row.getByTestId("apps-server-google-note")).toContainText(
+          "Google is not set up on this instance yet",
+        )
+        await expect(row.getByTestId("apps-tools-toggle")).toHaveCount(0)
+        await expect(row.getByRole("button", { name: /Remove/ })).toHaveCount(0)
+      }
+    } finally {
+      // Leave the shared fake pristine for the parallel tests after us.
+      await seed({ state: "disconnected", sidecars: false })
+    }
+
+    expect(external).toEqual([])
+  })
+
+  // #288: an unsigned-in Google state is not a transport state — with the
+  // sidecars seeded on a `disconnected` Google status, their rows read
+  // Needs auth even though the host's MCP handshake is connected.
+  test("google disconnected sidecars read Needs auth despite connected transport (#288)", async ({ page }) => {
+    const external = guardExternalRequests(page)
+    await asSeparateClient(page, "203.0.113.46")
+
+    await page.goto("/")
+    await login(page)
+
+    const seed = async (body: Record<string, unknown>) => {
+      const response = await page.request.post("/api/__fake/google", { data: body })
+      expect(response.ok()).toBe(true)
+    }
+    try {
+      await seed({ state: "disconnected", sidecars: true })
+      await page.goto("/apps")
+
+      const card = page.getByTestId("apps-google-card")
+      await expect(card.getByTestId("apps-google-connect")).toBeVisible()
+      await expect(card).toContainText("Not connected.")
+
+      const apps = (await (await page.request.get("/api/apps")).json()) as {
+        servers: Array<{ name: string; status: string }>
+      }
+      for (const name of ["gmail-mcp", "calendar-mcp"]) {
+        expect(apps.servers.find((server) => server.name === name)?.status).toBe("connected")
+      }
+      for (const title of ["Gmail (Google)", "Calendar (Google)"]) {
+        const row = serverRow(page, title)
+        await expect(row).toBeVisible()
+        await expect(row.getByTestId("apps-server-status")).toHaveText("Needs auth")
+        await expect(row.getByTestId("apps-server-google-note")).toContainText(
+          "No Google sign-in yet",
+        )
+        await expect(row.getByTestId("apps-tools-toggle")).toHaveCount(0)
+        await expect(row.getByRole("button", { name: /Remove/ })).toHaveCount(0)
+      }
+    } finally {
+      await seed({ state: "disconnected", sidecars: false })
+    }
+
+    expect(external).toEqual([])
+  })
+
   // F1 re-review: expired-session bounce → sign-in full-navigates to the
   // callback (no SPA route exists for it) → exchange → connected, pair
   // scrubbed from the final URL. Serial block only (one fake pending
