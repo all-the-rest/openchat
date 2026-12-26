@@ -2075,6 +2075,45 @@ light; raw muted already clears 4.5:1 in dark), and `clear_color()` is opaque.
 `--appearance-settings-header-copy` previews it natively with the real en
 strings.
 
+`openchat-models-host-default-copy` paints the `h3` + host-resolved status /
+display-label `p` + honesty-rule hint `p` of the `data-testid="host-default"`
+section in `ModelsSettings` (`apps/web/src/settings/ModelsSettings.tsx`). Props
+are strictly `{headingText, modelText, hintText, seat}` — all three strings are
+host-resolved (`t("settings.hostDefault")`, the already-rendered localized
+loading / unavailable / unset string or `hostDefault.name` display label, and
+`t("settings.hostDefaultHint")`), with no model ids, provider names, context
+limits, default flags, credentials or callbacks crossing the boundary. The
+React host keeps the `flex flex-col gap-6` `data-testid="settings-models"`
+frame, `useHeadingFocus()`, the Wave-13 `models-settings-header-copy` island,
+`models-status` `role="status" aria-live="polite"`, the loading /
+`role="alert"` + `models-retry` branch, browser-default hint, provider groups
+and model rows, the section `aria-label` with both `data-testid="host-default"`
+and `data-testid="host-default-model"` as the sole accessible/DOM fallback,
+`useModelsSettings()` BFF round trips and all i18n. The `relative` section
+reserves `min-h-[var(--models-host-default-copy-seat)]` so the
+`aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[var(--models-host-default-copy-seat)]` overlay stays strictly inside the
+section (the last `gap-6` child) and never covers the model rows or the W13
+header island. `seat` comes from
+`modelsHostDefaultCopySeat(headingText, modelText, hintText)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `models_host_default_copy.rs`): 20 pt per
+`text-sm` heading line over 16 conservative code-point columns (18.00 pt/col ≥
+one full-width 14 px glyph advance, extra conservative for arbitrary display
+labels), 8 pt `mt-2`, 20 pt per `text-sm` model line over 16 columns, 4 pt
+`mt-1`, and 17 pt per `text-xs` hint line over 22 columns (13.09 pt/col ≥ one
+full-width 13 px glyph advance), on the narrowest 288 pt settings column,
+floored at 69 pt and capped at 240 pt. Real en (18 / 7 / 99 chars → 2 / 1 / 5
+lines = 157 pt) and de (24 / 13 / 100 chars → 2 / 1 / 5 lines = 157 pt) both
+mount, as do the en/de unavailable labels (197 / 217 pt); above 240 pt the host
+returns `null`, mounts no island and keeps the visible `break-words` DOM copy.
+Dynamic `modelText` / `seat` changes update through `apply_props` on the same
+`RuneSurface` without remount. The `.a11y_hidden()` root has no tab stops or
+scroll viewport, paints opaque `bg_app` with `text_secondary` h3/model (WCAG AA
+in both themes) and AA-darkened `text_muted` hint
+(`opaque_over(muted.alpha(0.60), text_primary)` in light), and `clear_color()`
+is opaque. `--models-host-default-copy` previews it natively with the real en
+strings.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

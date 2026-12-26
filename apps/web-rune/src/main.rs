@@ -183,6 +183,8 @@ fn main() {
         openchat_rune::agents_settings_header_copy::run_agents_settings_header_copy();
     } else if std::env::args().any(|arg| arg == "--appearance-settings-header-copy") {
         openchat_rune::appearance_settings_header_copy::run_appearance_settings_header_copy();
+    } else if std::env::args().any(|arg| arg == "--models-host-default-copy") {
+        openchat_rune::models_host_default_copy::run_models_host_default_copy();
     } else {
         openchat_rune::run_app();
     }

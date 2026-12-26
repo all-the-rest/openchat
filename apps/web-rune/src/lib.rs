@@ -63,6 +63,7 @@ pub mod rules_editor_header_copy;
 pub mod schedule_row_copy;
 pub mod i18n;
 pub mod models;
+pub mod models_host_default_copy;
 pub mod models_settings_header_copy;
 pub mod notifications;
 pub mod notifications_settings_header_copy;
@@ -316,7 +317,9 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-connectors-settings-header-copy", connectors_settings_header_copy::parse_props, connectors_settings_header_copy::ConnectorsSettingsHeaderCopyState::from_host, connectors_settings_header_copy::apply_props, connectors_settings_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-library-page-header-copy", library_page_header_copy::parse_props, library_page_header_copy::LibraryPageHeaderCopyState::from_host, library_page_header_copy::apply_props, library_page_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-agents-settings-header-copy", agents_settings_header_copy::parse_props, agents_settings_header_copy::AgentsSettingsHeaderCopyState::from_host, agents_settings_header_copy::apply_props, agents_settings_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-appearance-settings-header-copy", appearance_settings_header_copy::parse_props, appearance_settings_header_copy::AppearanceSettingsHeaderCopyState::from_host, appearance_settings_header_copy::apply_props, appearance_settings_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-appearance-settings-header-copy", appearance_settings_header_copy::parse_props, appearance_settings_header_copy::AppearanceSettingsHeaderCopyState::from_host, appearance_settings_header_copy::apply_props, appearance_settings_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-models-host-default-copy", models_host_default_copy::parse_props, models_host_default_copy::ModelsHostDefaultCopyState::from_host, models_host_default_copy::apply_props, models_host_default_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-pet-creation-header-copy", pet_creation_header_copy::parse_props, pet_creation_header_copy::PetCreationHeaderCopyState::from_host, pet_creation_header_copy::apply_props, pet_creation_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.

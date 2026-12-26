@@ -37,7 +37,9 @@ vi.mock("../src/rune/RuneSurface", () => ({
     const instance = useRef<number | null>(null)
     if (instance.current === null) instance.current = ++harness.nextInstance
     const entry = { instance: instance.current, island, props }
-    const last = harness.seen[harness.seen.length - 1]
+    // Deduplicate per island: the host now mounts two Rune surfaces whose
+    // props update independently through apply_props.
+    const last = harness.seen.filter((seen) => seen.island === island).at(-1)
     if (!last || JSON.stringify(last) !== JSON.stringify(entry)) harness.seen.push(entry)
     return (
       <div
@@ -103,6 +105,10 @@ function copyIsland() {
 function copyOverlay() {
   const heading = screen.getByRole("heading", { name: EN.heading, level: 2 })
   return heading.parentElement!.querySelector('[aria-hidden="true"]')!
+}
+
+function copySurface() {
+  return document.querySelector('[data-rune-island="openchat-models-settings-header-copy"]')
 }
 
 beforeEach(() => {
@@ -196,7 +202,7 @@ describe("models settings header copy island (#165, #261)", () => {
     expect(await screen.findByTestId("models-status")).toHaveTextContent(
       "GPT X is now the default for new chats on this browser.",
     )
-    expect(screen.getByTestId("rune-surface")).toHaveAttribute("data-rune-instance", "1")
+    expect(copySurface()).toHaveAttribute("data-rune-instance", "1")
   })
 
   it("passes German props with the exact 154 pt seat and updates on a locale switch", async () => {
@@ -206,7 +212,7 @@ describe("models settings header copy island (#165, #261)", () => {
       headingText: EN.heading, descriptionText: EN.description, seat: EN.seat,
     })
     await user.click(screen.getByTestId("switch-locale"))
-    expect(screen.getByTestId("rune-surface")).toHaveAttribute("data-rune-instance", "1")
+    expect(copySurface()).toHaveAttribute("data-rune-instance", "1")
     expect(screen.getByRole("heading", { name: DE.heading, level: 2 })).toBeVisible()
     expect(screen.getByText(DE.description)).toBeVisible()
     expect(screen.getByRole("heading", { name: DE.heading, level: 2 }).parentElement!.style
@@ -285,7 +291,7 @@ describe("models settings header copy island (#165, #261)", () => {
       expect(screen.getByRole("heading", { name: EN.heading, level: 2 })).toBeVisible()
       expect(screen.getByText(oversized)).toHaveClass("break-words")
       expect(await screen.findAllByTestId("model-row")).toHaveLength(3)
-      expect(screen.queryByTestId("rune-surface")).toBeNull()
+      expect(copySurface()).toBeNull()
       expect(copyIsland()).toEqual([])
     } finally {
       i18n.load({ en: { "settings.modelsDescription": EN.description } })

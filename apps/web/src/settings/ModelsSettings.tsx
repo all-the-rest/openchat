@@ -23,6 +23,30 @@ export function modelsSettingsHeaderCopySeat(headingText: string, descriptionTex
   return required > MODELS_SETTINGS_HEADER_COPY_MAX_SEAT ? null : Math.max(MODELS_SETTINGS_HEADER_COPY_MIN_SEAT, required)
 }
 
+// Narrowest 288 pt settings column mirrored in `models_host_default_copy.rs`:
+// 16 heading/model columns = 18.00 pt/col (≥ one full-width 14 px glyph, extra
+// conservative for arbitrary display labels), 22 hint columns = 13.09 pt/col
+// (≥ one full-width 13 px glyph).
+const HOST_DEFAULT_COLUMNS = 16
+const HOST_DEFAULT_HINT_COLUMNS = 22
+const HOST_DEFAULT_LINE = 20 // --text-sm--line-height: 1.25rem
+const HOST_DEFAULT_HINT_LINE = 17 // --text-xs--line-height: 1.0625rem
+const HOST_DEFAULT_MODEL_MARGIN = 8 // mt-2
+const HOST_DEFAULT_HINT_MARGIN = 4 // mt-1
+export const MODELS_HOST_DEFAULT_COPY_MIN_SEAT = 69
+export const MODELS_HOST_DEFAULT_COPY_MAX_SEAT = 240
+
+/** Exact canvas height mirrored by `host_seat` in `models_host_default_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function modelsHostDefaultCopySeat(headingText: string, modelText: string, hintText: string): number | null {
+  const lines = (text: string, cols: number) => Math.max(1, Math.ceil([...text].length / cols))
+  const required = HOST_DEFAULT_LINE * lines(headingText, HOST_DEFAULT_COLUMNS)
+    + HOST_DEFAULT_MODEL_MARGIN
+    + HOST_DEFAULT_LINE * lines(modelText, HOST_DEFAULT_COLUMNS)
+    + HOST_DEFAULT_HINT_MARGIN
+    + HOST_DEFAULT_HINT_LINE * lines(hintText, HOST_DEFAULT_HINT_COLUMNS)
+  return required > MODELS_HOST_DEFAULT_COPY_MAX_SEAT ? null : Math.max(MODELS_HOST_DEFAULT_COPY_MIN_SEAT, required)
+}
+
 const HEADING = "text-xl font-semibold"
 
 /** The picker shows only `deprecated`; alpha/beta get their own label here. */
@@ -68,6 +92,23 @@ export function ModelsSettings() {
   const descriptionText = t("settings.modelsDescription")
   const seat = modelsSettingsHeaderCopySeat(headingText, descriptionText)
   const seatStyle = { "--models-settings-header-copy-seat": `${seat ?? 0}px` } as CSSProperties
+  const hostDefaultHeadingText = t("settings.hostDefault")
+  const hostDefaultModelText = hostDefault === undefined
+    ? t("settings.loading")
+    : hostDefault === "error"
+      ? t("settings.hostDefaultUnavailable")
+      : hostDefault === null
+        ? t("settings.hostDefaultUnset")
+        : hostDefault.name
+  const hostDefaultHintText = t("settings.hostDefaultHint")
+  const hostDefaultSeat = modelsHostDefaultCopySeat(
+    hostDefaultHeadingText,
+    hostDefaultModelText,
+    hostDefaultHintText,
+  )
+  const hostDefaultSeatStyle = {
+    "--models-host-default-copy-seat": `${hostDefaultSeat ?? 0}px`,
+  } as CSSProperties
 
   return (
     <div className="flex flex-col gap-6" data-testid="settings-models">
@@ -211,18 +252,34 @@ export function ModelsSettings() {
         </>
       )}
 
-      <section aria-label={t("settings.hostDefault")} data-testid="host-default">
-        <h3 className="text-sm font-semibold text-secondary">{t("settings.hostDefault")}</h3>
-        <p data-testid="host-default-model" className="mt-2 text-sm">
-          {hostDefault === undefined
-            ? t("settings.loading")
-            : hostDefault === "error"
-              ? t("settings.hostDefaultUnavailable")
-              : hostDefault === null
-                ? t("settings.hostDefaultUnset")
-                : hostDefault.name}
+      <section
+        aria-label={hostDefaultHeadingText}
+        data-testid="host-default"
+        className={hostDefaultSeat === null ? "" : "relative min-h-[var(--models-host-default-copy-seat)]"}
+        style={hostDefaultSeatStyle}
+      >
+        <h3 className="text-sm font-semibold text-secondary break-words">{hostDefaultHeadingText}</h3>
+        <p data-testid="host-default-model" className="mt-2 text-sm break-words">
+          {hostDefaultModelText}
         </p>
-        <p className="mt-1 text-xs text-muted">{t("settings.hostDefaultHint")}</p>
+        <p className="mt-1 text-xs text-muted break-words">{hostDefaultHintText}</p>
+        {hostDefaultSeat === null ? null : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--models-host-default-copy-seat)]"
+          >
+            <RuneSurface
+              island="openchat-models-host-default-copy"
+              props={{
+                headingText: hostDefaultHeadingText,
+                modelText: hostDefaultModelText,
+                hintText: hostDefaultHintText,
+                seat: hostDefaultSeat,
+              }}
+              className="h-[var(--models-host-default-copy-seat)] w-full"
+            />
+          </div>
+        )}
       </section>
     </div>
   )
