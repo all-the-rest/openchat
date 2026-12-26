@@ -1919,6 +1919,32 @@ stops or scroll viewport, paints opaque `bg_app` with `text_secondary` heading
 clears 4.5:1 in dark), and `clear_color()` is opaque. `--pet-creation-header-copy`
 previews it natively with the real en strings.
 
+`openchat-data-settings-note-copy` paints only the standalone `text-xs text-muted`
+export note `<p>` of `DataSettings` (`apps/web/src/settings/DataSettings.tsx`)
+inside a `relative` wrapper with CSS var `--data-settings-note-copy-seat` and an
+`aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[var(--data-settings-note-copy-seat)]` overlay. Props are strictly
+`{noteText, seat}` — `noteText` host-resolved via `t("settings.dataNote")`, with
+no chat titles, export payloads or callbacks crossing the boundary. The React
+host keeps the `<div data-testid="settings-data" class="flex flex-col gap-6">`
+frame, `useHeadingFocus()`, the Wave-13 `data-settings-header-copy` island,
+`data-status` live region, loading / `data-retry` branch, `data-export-all` and
+`data-session-row` / `data-export-session` controls, `DataDeletionSection`
+(Wave-10 island), `useDataSettings()` and all i18n. The 24 pt `gap-6` on both
+sides keeps the overlay clear of the export controls above and the red deletion
+section below. `seat` comes from `dataSettingsNoteCopySeat(noteText)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `data_settings_note_copy.rs`): 17 pt per
+`text-xs` line over 22 conservative code-point columns (13.09 pt/col ≥ one
+full-width 13 px glyph advance on the narrowest 288 pt settings column; not the
+earlier 28-column W12 number), floored at 17 pt and capped at 160 pt. Real en
+(93 / 22 = 5 lines = 85 pt) and de (111 / 22 = 6 lines = 102 pt) both mount;
+above 160 pt the host returns `null`, omits the canvas and keeps the visible
+`break-words` DOM note. The `.a11y_hidden()` root has no tab stops or scroll
+viewport, paints opaque `bg_app` with AA-darkened `text_muted` ink
+(`opaque_over(muted.alpha(0.60), text_primary)` in light; raw muted already
+clears 4.5:1 in dark), and `clear_color()` is opaque.
+`--data-settings-note-copy` previews it natively with the real en string.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

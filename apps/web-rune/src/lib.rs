@@ -40,6 +40,7 @@ pub mod connectors;
 pub mod data;
 pub mod data_deletion_copy;
 pub mod data_settings_header_copy;
+pub mod data_settings_note_copy;
 pub mod diagnostics_link;
 pub mod dictation_consent_copy;
 pub mod document_conflict_copy;
@@ -306,7 +307,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-notifications-settings-header-copy", notifications_settings_header_copy::parse_props, notifications_settings_header_copy::NotificationsSettingsHeaderCopyState::from_host, notifications_settings_header_copy::apply_props, notifications_settings_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-agents-browser-default-hint-copy", agents_browser_default_hint_copy::parse_props, agents_browser_default_hint_copy::AgentsBrowserDefaultHintCopyState::from_host, agents_browser_default_hint_copy::apply_props, agents_browser_default_hint_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-accounts-settings-header-copy", accounts_settings_header_copy::parse_props, accounts_settings_header_copy::AccountsSettingsHeaderCopyState::from_host, accounts_settings_header_copy::apply_props, accounts_settings_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-pet-creation-header-copy", pet_creation_header_copy::parse_props, pet_creation_header_copy::PetCreationHeaderCopyState::from_host, pet_creation_header_copy::apply_props, pet_creation_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-pet-creation-header-copy", pet_creation_header_copy::parse_props, pet_creation_header_copy::PetCreationHeaderCopyState::from_host, pet_creation_header_copy::apply_props, pet_creation_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-data-settings-note-copy", data_settings_note_copy::parse_props, data_settings_note_copy::DataSettingsNoteCopyState::from_host, data_settings_note_copy::apply_props, data_settings_note_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.

@@ -24,6 +24,20 @@ export function dataSettingsHeaderCopySeat(headingText: string, descriptionText:
   return required > DATA_SETTINGS_HEADER_COPY_MAX_SEAT ? null : Math.max(DATA_SETTINGS_HEADER_COPY_MIN_SEAT, required)
 }
 
+// Narrowest 288 pt settings column, mirrored in `data_settings_note_copy.rs`:
+// 22 conservative code-point columns = 13.09 pt/col ≥ one full-width 13 px
+// glyph advance for `text-xs` (not the earlier 28-column W12 number).
+const NOTE_COLUMNS = 22
+const NOTE_LINE = 17 // --text-xs--line-height: 1.0625rem
+export const DATA_SETTINGS_NOTE_COPY_MIN_SEAT = 17
+export const DATA_SETTINGS_NOTE_COPY_MAX_SEAT = 160
+
+/** Exact canvas height mirrored by `host_seat` in `data_settings_note_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function dataSettingsNoteCopySeat(noteText: string): number | null {
+  const required = NOTE_LINE * Math.max(1, Math.ceil([...noteText].length / NOTE_COLUMNS))
+  return required > DATA_SETTINGS_NOTE_COPY_MAX_SEAT ? null : Math.max(DATA_SETTINGS_NOTE_COPY_MIN_SEAT, required)
+}
+
 /**
  * Data sub-view (#78): Markdown export over the surfaces that already exist.
  * The export state and actions live in `useDataSettings`; this view renders
@@ -56,6 +70,9 @@ export function DataSettings() {
   const descriptionText = t("settings.dataDescription")
   const seat = dataSettingsHeaderCopySeat(headingText, descriptionText)
   const seatStyle = { "--data-settings-header-copy-seat": `${seat ?? 0}px` } as CSSProperties
+  const noteText = t("settings.dataNote")
+  const noteSeat = dataSettingsNoteCopySeat(noteText)
+  const noteSeatStyle = { "--data-settings-note-copy-seat": `${noteSeat ?? 0}px` } as CSSProperties
 
   return (
     <div className="flex flex-col gap-6" data-testid="settings-data">
@@ -154,7 +171,24 @@ export function DataSettings() {
         </>
       )}
 
-      <p className="text-xs text-muted">{t("settings.dataNote")}</p>
+      <div
+        className={noteSeat === null ? "" : "relative min-h-[var(--data-settings-note-copy-seat)]"}
+        style={noteSeatStyle}
+      >
+        <p className="text-xs text-muted break-words">{noteText}</p>
+        {noteSeat === null ? null : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--data-settings-note-copy-seat)]"
+          >
+            <RuneSurface
+              island="openchat-data-settings-note-copy"
+              props={{ noteText, seat: noteSeat }}
+              className="h-[var(--data-settings-note-copy-seat)] w-full"
+            />
+          </div>
+        )}
+      </div>
       <DataDeletionSection />
     </div>
   )
