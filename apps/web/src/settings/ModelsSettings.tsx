@@ -47,6 +47,20 @@ export function modelsHostDefaultCopySeat(headingText: string, modelText: string
   return required > MODELS_HOST_DEFAULT_COPY_MAX_SEAT ? null : Math.max(MODELS_HOST_DEFAULT_COPY_MIN_SEAT, required)
 }
 
+// Narrowest 288 pt settings column mirrored in `models_browser_default_hint_copy.rs`:
+// 22 conservative code-point columns = 13.09 pt/col ≥ one full-width 13 px
+// glyph advance for `text-xs` (do not use the earlier 28-column W12 number).
+const BROWSER_DEFAULT_HINT_COLUMNS = 22
+const BROWSER_DEFAULT_HINT_LINE = 17 // --text-xs--line-height: 1.0625rem
+export const MODELS_BROWSER_DEFAULT_HINT_COPY_MIN_SEAT = 17
+export const MODELS_BROWSER_DEFAULT_HINT_COPY_MAX_SEAT = 160
+
+/** Exact canvas height mirrored by `host_seat` in `models_browser_default_hint_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function modelsBrowserDefaultHintCopySeat(hintText: string): number | null {
+  const required = BROWSER_DEFAULT_HINT_LINE * Math.max(1, Math.ceil([...hintText].length / BROWSER_DEFAULT_HINT_COLUMNS))
+  return required > MODELS_BROWSER_DEFAULT_HINT_COPY_MAX_SEAT ? null : Math.max(MODELS_BROWSER_DEFAULT_HINT_COPY_MIN_SEAT, required)
+}
+
 const HEADING = "text-xl font-semibold"
 
 /** The picker shows only `deprecated`; alpha/beta get their own label here. */
@@ -108,6 +122,11 @@ export function ModelsSettings() {
   )
   const hostDefaultSeatStyle = {
     "--models-host-default-copy-seat": `${hostDefaultSeat ?? 0}px`,
+  } as CSSProperties
+  const browserDefaultHintText = t("settings.modelsBrowserDefaultHint")
+  const browserDefaultHintSeat = modelsBrowserDefaultHintCopySeat(browserDefaultHintText)
+  const browserDefaultHintSeatStyle = {
+    "--models-browser-default-hint-copy-seat": `${browserDefaultHintSeat ?? 0}px`,
   } as CSSProperties
 
   return (
@@ -248,7 +267,24 @@ export function ModelsSettings() {
             </p>
           ) : null}
 
-          <p className="text-xs text-muted">{t("settings.modelsBrowserDefaultHint")}</p>
+          <div
+            className={browserDefaultHintSeat === null ? "" : "relative min-h-[var(--models-browser-default-hint-copy-seat)]"}
+            style={browserDefaultHintSeatStyle}
+          >
+            <p className="text-xs text-muted break-words">{browserDefaultHintText}</p>
+            {browserDefaultHintSeat === null ? null : (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-[var(--models-browser-default-hint-copy-seat)]"
+              >
+                <RuneSurface
+                  island="openchat-models-browser-default-hint-copy"
+                  props={{ hintText: browserDefaultHintText, seat: browserDefaultHintSeat }}
+                  className="h-[var(--models-browser-default-hint-copy-seat)] w-full"
+                />
+              </div>
+            )}
+          </div>
         </>
       )}
 

@@ -64,6 +64,7 @@ pub mod rules_editor_header_copy;
 pub mod schedule_row_copy;
 pub mod i18n;
 pub mod models;
+pub mod models_browser_default_hint_copy;
 pub mod models_host_default_copy;
 pub mod models_settings_header_copy;
 pub mod notifications;
@@ -322,7 +323,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-appearance-settings-header-copy", appearance_settings_header_copy::parse_props, appearance_settings_header_copy::AppearanceSettingsHeaderCopyState::from_host, appearance_settings_header_copy::apply_props, appearance_settings_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-models-host-default-copy", models_host_default_copy::parse_props, models_host_default_copy::ModelsHostDefaultCopyState::from_host, models_host_default_copy::apply_props, models_host_default_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-image-gallery-heading-copy", image_gallery_heading_copy::parse_props, image_gallery_heading_copy::ImageGalleryHeadingCopyState::from_host, image_gallery_heading_copy::apply_props, image_gallery_heading_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-search-disabled-hint-copy", search_disabled_hint_copy::parse_props, search_disabled_hint_copy::SearchDisabledHintCopyState::from_host, search_disabled_hint_copy::apply_props, search_disabled_hint_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-search-disabled-hint-copy", search_disabled_hint_copy::parse_props, search_disabled_hint_copy::SearchDisabledHintCopyState::from_host, search_disabled_hint_copy::apply_props, search_disabled_hint_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-models-browser-default-hint-copy", models_browser_default_hint_copy::parse_props, models_browser_default_hint_copy::ModelsBrowserDefaultHintCopyState::from_host, models_browser_default_hint_copy::apply_props, models_browser_default_hint_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.

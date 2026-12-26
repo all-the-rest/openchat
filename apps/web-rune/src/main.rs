@@ -189,6 +189,8 @@ fn main() {
         openchat_rune::image_gallery_heading_copy::run_image_gallery_heading_copy();
     } else if std::env::args().any(|arg| arg == "--search-disabled-hint-copy") {
         openchat_rune::search_disabled_hint_copy::run_search_disabled_hint_copy();
+    } else if std::env::args().any(|arg| arg == "--models-browser-default-hint-copy") {
+        openchat_rune::models_browser_default_hint_copy::run_models_browser_default_hint_copy();
     } else {
         openchat_rune::run_app();
     }

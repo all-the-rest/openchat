@@ -2170,6 +2170,39 @@ and hit links. The `.a11y_hidden()` root has no tab stops or scroll viewport,
 paints opaque `bg_app` with AA-darkened `text_muted` ink
 (`opaque_over(muted.alpha(0.60), text_primary)` in light) and `clear_color()` is
 opaque. `--search-disabled-hint-copy` previews it natively with the real en
+`openchat-models-browser-default-hint-copy` paints the standalone
+`text-xs text-muted` hint `<p>` (`settings.modelsBrowserDefaultHint`, 78/85
+chars in en/de: browser-local choice vs. unchanged host default), the last
+child of the models-list branch inside `data-testid="settings-models"` in
+`ModelsSettings` (`apps/web/src/settings/ModelsSettings.tsx`). Props are
+strictly `{hintText, seat}` — host-resolved `t("settings.modelsBrowserDefaultHint")`
+plus the exact integer `seat`, with no model ids, provider names, default flags
+or callbacks crossing the boundary. The React host keeps the
+`flex flex-col gap-6` frame, `useHeadingFocus()`, the Wave-13
+`models-settings-header-copy` island, `models-status` `role="status"
+aria-live="polite"`, the loading / `models-retry` branch, provider groups and
+model rows, `model-set-default` / `model-clear-default` buttons, the Wave-14
+`models-host-default-copy` island,
+`useModelsSettings()` BFF round trips and all i18n. The `relative` wrapper
+reserves `min-h-[var(--models-browser-default-hint-copy-seat)]` only when the
+ready-with-models branch renders and the seat is within the cap; the
+`aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[var(--models-browser-default-hint-copy-seat)]` overlay stays strictly clear
+of the 24 pt `gap-6` on both sides and never covers the clear-default button or
+the Wave-14 host-default island. `seat` comes from
+`modelsBrowserDefaultHintCopySeat(hintText)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `models_browser_default_hint_copy.rs`):
+17 pt per `text-xs` line (`--text-xs--line-height` 1.0625rem) over 22
+conservative code-point columns (13.09 pt/col ≥ one full-width 13 px glyph
+advance) on the narrowest 288 pt settings column, floored at 17 pt and capped
+at 160 pt. Real en (78 chars → 4 lines = 68 pt) and de (85 chars → 4 lines =
+68 pt) both mount; above 160 pt (or in loading/error/empty states) the host
+returns `null`, mounts no island and keeps the visible `break-words` DOM copy.
+The `.a11y_hidden()` root has no tab stops or scroll viewport, paints opaque
+`bg_app` with AA-darkened `text_muted` hint
+(`opaque_over(muted.alpha(0.60), text_primary)` in light; raw muted already
+clears 4.5:1 in dark), and `clear_color()` is opaque.
+`--models-browser-default-hint-copy` previews it natively with the real en
 string.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
