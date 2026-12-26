@@ -201,16 +201,19 @@ recommended; builders may rely on these without re-asking:
    slot, Rust `isTrustedArtifactUrl` origin pin, fail-closed.
 6. **Test endgame approved:** replace 251 Vitest-React files with Rust
    headless tests + Playwright at M5, with ratchet rebaseline at M5.
-7. **React goldens (addendum to 6):** commit the React screenshot set
-   (201 PNGs + 70 JSON state files, ~17 MB at
-   `apps/web/screenshots/goldens/react/`, taken from CI run
-   `51918107643` on the pre-removal React tip `89cb4a9`) on `rune` for
-   before/after comparison, and cherry-pick the identical commit onto
-   `main`. The UI-review screenshot harness (`apps/web/screenshots/`,
-   CI artifact `ui-review-screenshots`) previously wrote only to
-   gitignored `test-results/`; these goldens are the durable baseline.
-   Regenerate with `pnpm --filter @openchat/web run test:screenshots`
-   and refresh the committed set before M1.
+7. **React goldens (addendum to 6):** commit per-branch regenerated
+   React screenshot sets at `apps/web/screenshots/goldens/react/` as
+   the before/after baseline. `rune`: 201 PNGs + 70 JSONs from CI run
+   `51921861260` (tip `d3060e3`). `main`: its own set regenerated from
+   its CI run `51921885346` (131 PNGs + 70 JSONs; the `main` harness
+   captures full pages where `rune` captures sections — same 70
+   states). `main` carries goldens only, with a neutral README and no
+   migration content. The UI-review screenshot harness
+   (`apps/web/screenshots/`, CI artifact `ui-review-screenshots`)
+   previously wrote only to gitignored `test-results/`; these goldens
+   are the durable baseline. Regenerate with
+   `pnpm --filter @openchat/web run test:screenshots` and refresh the
+   committed set before M1.
 
 ## 7. Verification record for this handover
 
@@ -221,5 +224,6 @@ recommended; builders may rely on these without re-asking:
 - Analyses summarized in §3 were read-only scouts on `89cb4a9` /
   rune-checkout `62e6d897`; this file is their durable record in-branch.
 - §6 decisions and the §6.7 goldens are committed on `rune` on top of
-  `353d0ed`; the goldens commit is cherry-picked onto `main` unchanged.
-  CI run ids for both tips are recorded on #261 at sign-off.
+  `353d0ed`; `main` received its own regenerated goldens set (run
+  `51921885346`) with a neutral README and stays otherwise rune-free.
+  CI run ids for both branch tips are recorded on #261 at sign-off.
