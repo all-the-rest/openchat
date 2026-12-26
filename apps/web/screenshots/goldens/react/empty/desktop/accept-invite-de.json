@@ -1,0 +1,31 @@
+{
+  "route": "accept-invite",
+  "variant": "de",
+  "theme": "light",
+  "locale": "de",
+  "state": "empty",
+  "viewport": "desktop",
+  "viewportSize": {
+    "width": 1440,
+    "height": 900
+  },
+  "scrollContainer": {
+    "kind": "window",
+    "selector": null,
+    "maxScrollY": 0,
+    "viewportHeight": 900
+  },
+  "sections": 1,
+  "capturedSectionIndexes": [
+    0
+  ],
+  "capturedSections": [
+    {
+      "index": 0,
+      "scrollY": 0
+    }
+  ],
+  "footerReady": false,
+  "footerSectionIndex": null,
+  "fullPageOverview": true
+}

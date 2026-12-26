@@ -1,0 +1,36 @@
+{
+  "route": "chat-rich",
+  "variant": null,
+  "theme": "light",
+  "locale": "en",
+  "state": "filled",
+  "viewport": "wide",
+  "viewportSize": {
+    "width": 1920,
+    "height": 1080
+  },
+  "scrollContainer": {
+    "kind": "inner",
+    "selector": "[data-testid=\"transcript\"]",
+    "maxScrollY": 205,
+    "viewportHeight": 798
+  },
+  "sections": 2,
+  "capturedSectionIndexes": [
+    0,
+    1
+  ],
+  "capturedSections": [
+    {
+      "index": 0,
+      "scrollY": 0
+    },
+    {
+      "index": 1,
+      "scrollY": 205
+    }
+  ],
+  "footerReady": true,
+  "footerSectionIndex": 1,
+  "fullPageOverview": false
+}
