@@ -1828,6 +1828,37 @@ viewport, paints opaque `bg_app` with `text_secondary` inks (AA in both themes:
 `--notifications-settings-header-copy` previews it natively with the real en
 strings.
 
+`openchat-agents-browser-default-hint-copy` paints only the standalone `text-xs
+text-muted` browser-default hint `<p>` of `AgentsSettings`
+(`apps/web/src/settings/AgentsSettings.tsx`) from strict `{hintText, seat}`
+props: `hintText` is host-resolved via `t("settings.agentsBrowserDefaultHint")`,
+and no agent id, agent name, browser-default state or callback crosses the
+boundary. The React host keeps the `<div data-testid="settings-agents"
+class="flex flex-col gap-6">` frame, `useHeadingFocus(location.hash === "")`,
+the `#custom-rules` deep-link effect, the `agents-status` live region, the
+loading / `agents-retry` error branch, the agent rows with `agent-set-default`,
+`agent-clear-default`, the `/approvals` `<Link>`, the Personalization section
+(`MemorySettings` W11 island, `AgentInstructionsEditor`, `RulesEditor` W12
+island), `useAgentsSettings()` and all i18n. Only the hint `<p>` sits in a
+`relative min-h-[var(--agents-browser-default-hint-copy-seat)]` wrapper with an
+`aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[var(--agents-browser-default-hint-copy-seat)]` overlay, so the 24 pt `gap-6`
+on both sides keeps it clear of the clear-default button and the approvals link,
+and the sibling islands are never covered. `seat` comes from
+`agentsBrowserDefaultHintCopySeat(hintText)` (mirrored by `MIN_SEAT`/`MAX_SEAT`/
+`host_seat` in `agents_browser_default_hint_copy.rs`): 17 pt per `text-xs` line
+over 22 conservative code-point columns (13.09 pt/col ≥ one full-width 13 px
+glyph advance on the narrowest 288 pt settings column; not the earlier 28-column
+W12 number), floored at 17 pt and capped at 160 pt. Real en (79 / 22 = 4 lines =
+68 pt) and de (90 / 22 = 5 lines = 85 pt) both mount; above 160 pt the host
+returns `null`, omits the canvas and keeps the visible `break-words` DOM hint.
+The `.a11y_hidden()` root has no tab stops or scroll viewport, paints opaque
+`bg_app` with AA-darkened `text_muted` ink
+(`opaque_over(muted.alpha(0.60), text_primary)` in light; raw muted already
+clears 4.5:1 in dark), and `clear_color()` is opaque.
+`--agents-browser-default-hint-copy` previews it natively with the real en
+strings.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

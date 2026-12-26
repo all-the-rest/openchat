@@ -1,11 +1,27 @@
-import { useEffect } from "react"
+import { useEffect, type CSSProperties } from "react"
 import { Link, useLocation } from "react-router-dom"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { AgentInstructionsEditor } from "./AgentInstructionsEditor"
 import { MemorySettings } from "./MemorySettings"
 import { RulesEditor } from "./RulesEditor"
 import { useHeadingFocus } from "./useSettleFocus"
 import { useAgentsSettings } from "./useAgentsSettings"
+
+// Narrowest 288 pt settings column: 320 px viewport − 32 pt `SettingsLayout`
+// `px-4`. Mirrored in `agents_browser_default_hint_copy.rs`: 22 conservative
+// code-point columns = 13.09 pt/col ≥ one full-width 13 px glyph advance for
+// `text-xs` (do not use the earlier 28-column W12 number).
+const HINT_COLUMNS = 22
+const HINT_LINE = 17 // --text-xs--line-height: 1.0625rem
+export const AGENTS_BROWSER_DEFAULT_HINT_COPY_MIN_SEAT = 17
+export const AGENTS_BROWSER_DEFAULT_HINT_COPY_MAX_SEAT = 160
+
+/** Exact canvas height mirrored by `host_seat` in `agents_browser_default_hint_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function agentsBrowserDefaultHintCopySeat(hintText: string): number | null {
+  const required = HINT_LINE * Math.max(1, Math.ceil([...hintText].length / HINT_COLUMNS))
+  return required > AGENTS_BROWSER_DEFAULT_HINT_COPY_MAX_SEAT ? null : Math.max(AGENTS_BROWSER_DEFAULT_HINT_COPY_MIN_SEAT, required)
+}
 
 /**
  * Agents sub-view (#78): the host-reported agent catalogue (id, name and
@@ -25,6 +41,9 @@ import { useAgentsSettings } from "./useAgentsSettings"
 export function AgentsSettings() {
   const t = useT()
   const location = useLocation()
+  const hintText = t("settings.agentsBrowserDefaultHint")
+  const seat = agentsBrowserDefaultHintCopySeat(hintText)
+  const seatStyle = { "--agents-browser-default-hint-copy-seat": `${seat ?? 0}px` } as CSSProperties
   // Hash arrival owns focus (rules heading below), so the view h2 must not
   // also grab it while the viewport scrolls to the rules section.
   const headingRef = useHeadingFocus(location.hash === "")
@@ -149,7 +168,24 @@ export function AgentsSettings() {
         </p>
       ) : null}
 
-      <p className="text-xs text-muted">{t("settings.agentsBrowserDefaultHint")}</p>
+      <div
+        className={seat === null ? "" : "relative min-h-[var(--agents-browser-default-hint-copy-seat)]"}
+        style={seatStyle}
+      >
+        <p className="text-xs text-muted break-words">{hintText}</p>
+        {seat === null ? null : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--agents-browser-default-hint-copy-seat)]"
+          >
+            <RuneSurface
+              island="openchat-agents-browser-default-hint-copy"
+              props={{ hintText, seat }}
+              className="h-[var(--agents-browser-default-hint-copy-seat)] w-full"
+            />
+          </div>
+        )}
+      </div>
 
       <p className="text-sm text-muted">
         <Link
