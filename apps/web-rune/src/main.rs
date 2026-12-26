@@ -213,6 +213,8 @@ fn main() {
         openchat_rune::tasks_activity_description_copy::run_tasks_activity_description_copy();
     } else if std::env::args().any(|arg| arg == "--apps-no-skills-copy") {
         openchat_rune::apps_no_skills_copy::run_apps_no_skills_copy();
+    } else if std::env::args().any(|arg| arg == "--shared-chat-unknown-body-copy") {
+        openchat_rune::shared_chat_unknown_body_copy::run_shared_chat_unknown_body_copy();
     } else {
         openchat_rune::run_app();
     }

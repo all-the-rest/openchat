@@ -252,8 +252,10 @@ describe("shared chat readonly note copy island (#165, #261)", () => {
 
     expect(await screen.findByTestId("shared-chat")).toBeInTheDocument()
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument()
+    // Instance 2: the unknown branch above mounted the separate
+    // `openchat-shared-chat-unknown-body-copy` island as instance 1.
     expect(noteIslands()).toEqual([{
-      instance: 1,
+      instance: 2,
       island: ISLAND,
       props: { noteText: EN_NOTE, seat: 68 },
     }])

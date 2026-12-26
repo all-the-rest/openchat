@@ -2542,6 +2542,39 @@ ink (`opaque_over(muted.alpha(0.60), text_primary)` in light; raw muted already
 clears 4.5:1 in dark), uses `.wrap_anywhere()` and `Align::Start` with no
 `center_y()`, and `clear_color()` is opaque.
 `--tasks-activity-description-copy` previews it natively with the real en string.
+`openchat-shared-chat-unknown-body-copy` paints only the `text-sm
+text-secondary` unknown-link body `<p>` of `SharedChatPage`
+(`apps/web/src/pages/SharedChatPage.tsx`), in the `state.kind === "unknown"`
+branch (404 `ApiError` or missing `token` param) — a bounded static paragraph
+exception to the page-shell deferral (cf. `shared-chat-readonly-note-copy`).
+The React host keeps the `useParams` token and `client.sharedChat(token)`
+effect, the `State` union, `attempt` retry, `title` / `document.title`,
+`Intl.DateTimeFormat` expiry date, the loading / `shared-chat-loading`,
+unknown/failed / `shared-chat-unavailable` frame with `share.unknownTitle` and
+the `share.retry` button, the ready `shared-chat` frame with its `<h1>`,
+`shared-chat-expiry`, W16 read-only note island, `<ol>` of `shared-message-*`
+`<Markdown>` messages, and all i18n. The body sits in a `relative` wrapper
+carrying `mt-2` and `min-h-[var(--shared-chat-unknown-body-copy-seat)]` when
+mounted, with an `aria-hidden="true" pointer-events-none absolute inset-x-0
+top-0 h-[var(--shared-chat-unknown-body-copy-seat)]` overlay that starts 8 pt
+below the `<h1>` and stops 40 pt above the frame edge. It is mutually
+exclusive with the W16 ready-branch note island and with the failed-branch
+retry button. Props are strictly `{bodyText, seat}` — `bodyText` is
+host-resolved `t("share.unknownBody")` (no share token, signed URL, title,
+expiry date or message text crosses the boundary), and `seat` comes from
+`sharedChatUnknownBodyCopySeat(bodyText)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `shared_chat_unknown_body_copy.rs`): 20 pt
+per `text-sm` line (`--text-sm--line-height` 1.25rem) over 20 conservative
+code-point columns (14.40 pt/col ≥ one full-width 14 px glyph advance) on the
+narrowest 288 pt column (`max-w-[768px] px-4` at 320 px, `py-10` vertical only),
+floored at 20 pt and capped at 160 pt. Real en (61 chars → 4 lines = 80 pt) and
+de (88 chars → 5 lines = 100 pt) both mount; above the cap the host returns
+`null`, mounts no island and keeps the visible `break-words` DOM body. The
+`.a11y_hidden()` root has no tab stops or scroll viewport, paints opaque
+`bg_app` with `text_secondary` ink (WCAG AA directly in both themes: 6.42:1
+light, 8.63:1 dark), uses `.wrap_anywhere()` and `Align::Start` with no
+`center_y()`, and `clear_color()` is opaque.
+`--shared-chat-unknown-body-copy` previews it natively with the real en string.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's

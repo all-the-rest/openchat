@@ -95,6 +95,7 @@ pub mod server_list_heading_copy;
 pub mod server_status_rows;
 pub mod settings;
 pub mod shared_chat_readonly_note_copy;
+pub mod shared_chat_unknown_body_copy;
 pub mod shortcuts_help_group;
 pub mod skill_auto_badge;
 pub mod standing_rule_text;
@@ -346,7 +347,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-shared-chat-readonly-note-copy", shared_chat_readonly_note_copy::parse_props, shared_chat_readonly_note_copy::SharedChatReadonlyNoteCopyState::from_host, shared_chat_readonly_note_copy::apply_props, shared_chat_readonly_note_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-subagent-status-heading-copy", subagent_status_heading_copy::parse_props, subagent_status_heading_copy::SubagentStatusHeadingCopyState::from_host, subagent_status_heading_copy::apply_props, subagent_status_heading_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-tasks-activity-description-copy", tasks_activity_description_copy::parse_props, tasks_activity_description_copy::TasksActivityDescriptionCopyState::from_host, tasks_activity_description_copy::apply_props, tasks_activity_description_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-apps-no-skills-copy", apps_no_skills_copy::parse_props, apps_no_skills_copy::AppsNoSkillsCopyState::from_host, apps_no_skills_copy::apply_props, apps_no_skills_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-apps-no-skills-copy", apps_no_skills_copy::parse_props, apps_no_skills_copy::AppsNoSkillsCopyState::from_host, apps_no_skills_copy::apply_props, apps_no_skills_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-shared-chat-unknown-body-copy", shared_chat_unknown_body_copy::parse_props, shared_chat_unknown_body_copy::SharedChatUnknownBodyCopyState::from_host, shared_chat_unknown_body_copy::apply_props, shared_chat_unknown_body_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.
