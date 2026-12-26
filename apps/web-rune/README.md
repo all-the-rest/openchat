@@ -1630,6 +1630,40 @@ viewport, paints opaque `bg_surface` with `radius_sm() - 1.0` = 7 pt (8 pt
 `rounded-row` inset 1 px) and `text_secondary` ink (WCAG AA in both themes),
 and `clear_color()` is opaque. `--tasks-server-note-copy` previews it natively
 with the real en strings.
+`openchat-memory-shared-card-copy` paints the `h2` + two `p` honesty-rule copy
+lines of the `data-testid="memory-shared-card"` section in
+`MemoryDistinctionCards` (`apps/web/src/pages/memory/MemorySections.tsx`) from
+strict `{headingText, bodyText, windowText, seat}` props, where the three
+strings are host-resolved via `t("memory.shared.heading" | "memory.shared.body"
+| "memory.shared.window")` (no memory facts, audit rows or ids cross the
+boundary). The React host keeps the `mt-4 grid gap-3 md:grid-cols-3` grid, all
+three `rounded-row border border-subtle p-3` section frames with their
+`aria-label`s, the sibling `memory-own-notes-card` and `memory-context-card`
+(including `<Link data-testid="memory-context-search">`), `AuditView`,
+`OwnNotesSection`, `Th`, `boundRawText`, `statusLabel` and all i18n. Only the
+shared card's three copy lines sit in a `relative` section with CSS var
+`--memory-shared-card-copy-seat`, `min-h-[calc(var(--memory-shared-card-copy-seat)+26px)]`
+(2 px host border + 24 px `p-3`) and an `aria-hidden="true"
+pointer-events-none absolute inset-x-[12px] top-[12px]
+h-[var(--memory-shared-card-copy-seat)]` overlay aligned with the host `p-3`
+text edge; the host `rounded-row border-subtle` border and its 8 pt radius stay
+sole and the overlay never reaches the `gap-3` gutter or sibling cards. `seat`
+comes from `memorySharedCardCopySeat(headingText, bodyText, windowText)`
+(mirrored by `MIN_SEAT`/`MAX_SEAT`/`host_seat` in
+`memory_shared_card_copy.rs`): 20 pt per `text-sm` line over 15 heading / 20
+body / 20 window conservative code-point columns for the narrowest 211 pt
+column at `md` 768 px (736 − 2·12 gaps = 712 / 3 = 237.33 per card − 2 border
+− 24 `p-3` = 211.33, narrower than the 332 pt single-column phone seat), plus
+`mt-1` 4 pt and `mt-2` 8 pt, floored at 72 pt and capped at 400 pt. Real en
+(13 / 148 / 76 chars → 1 / 8 / 4 lines = 272 pt) and de (22 / 179 / 89 chars
+→ 2 / 9 / 5 lines = 332 pt) both mount; above 400 pt the host returns `null`,
+omits the canvas and keeps the visible `break-words` DOM copy. The
+`.a11y_hidden()` root has no tab stops or scroll viewport, paints opaque
+`bg_app` with `radius_sm() - 1.0` = 7 pt, `text_secondary` heading and
+AA-darkened `text_muted` body/window inks
+(`opaque_over(muted.alpha(0.60), text_primary)` in light; raw muted already
+clears 4.5:1 in dark), and `clear_color()` is opaque.
+`--memory-shared-card-copy` previews it natively with the real en strings.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
