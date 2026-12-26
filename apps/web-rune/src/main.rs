@@ -179,6 +179,8 @@ fn main() {
         openchat_rune::connectors_settings_header_copy::run_connectors_settings_header_copy();
     } else if std::env::args().any(|arg| arg == "--library-page-header-copy") {
         openchat_rune::library_page_header_copy::run_library_page_header_copy();
+    } else if std::env::args().any(|arg| arg == "--agents-settings-header-copy") {
+        openchat_rune::agents_settings_header_copy::run_agents_settings_header_copy();
     } else {
         openchat_rune::run_app();
     }

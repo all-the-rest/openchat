@@ -2011,6 +2011,39 @@ clears 4.5:1 in dark), and `clear_color()` is opaque.
 `--connectors-settings-header-copy` previews it natively with the real en
 strings.
 
+`openchat-agents-settings-header-copy` paints only the `text-xl font-semibold`
+h2 (`tabIndex={-1} outline-none` programmatic focus target, also the retry
+fallback) and `mt-1 text-sm text-muted` description of `AgentsSettings`
+(`apps/web/src/settings/AgentsSettings.tsx`). Props are strictly
+`{headingText, descriptionText, seat}` — both strings host-resolved via
+`t("settings.navAgents")` and `t("settings.agentsDescription")`, with no agent
+ids, names, browser-default state or callbacks crossing the boundary. The React
+host keeps the `flex flex-col gap-6` `data-testid="settings-agents"` frame,
+`useHeadingFocus(location.hash === "")`, the `#custom-rules` deep-link effect,
+the `agents-status` `role="status" aria-live="polite"` region, the loading /
+`role="alert"` + `agents-retry` branch, the `agent-row` list and
+`agent-set-default` / `agent-clear-default` buttons, the separate Wave-13
+`agents-browser-default-hint-copy` island, the `/approvals` `<Link>`, the
+Personalization section (`MemorySettings`, `AgentInstructionsEditor`,
+`RulesEditor`), `useAgentsSettings()` and all i18n. Only the header copy sits in
+a `relative` wrapper with CSS var `--agents-settings-header-copy-seat` and an
+`aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[var(--agents-settings-header-copy-seat)]` overlay that stops strictly before
+the `gap-6` and `agents-status` live region. `seat` comes from
+`agentsSettingsHeaderCopySeat(headingText, descriptionText)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `agents_settings_header_copy.rs`): 30 pt
+per `text-xl` heading line over 14 conservative code-point columns (20.57
+pt/col ≥ one full-width 20 px glyph advance), 4 pt `mt-1`, and 20 pt per
+`text-sm` description line over 20 columns (14.40 pt/col ≥ one full-width 14 px
+glyph advance), on the narrowest 288 pt settings column, floored at 54 pt and
+capped at 240 pt. Real en (6 / 64 chars → 1 / 4 lines = 114 pt) and de (7 / 61
+chars → 1 / 4 lines = 114 pt) both mount; above 240 pt the host returns `null`,
+mounts no island and keeps the visible `break-words` DOM copy. The
+`.a11y_hidden()` root has no tab stops or scroll viewport, paints opaque
+`bg_app` with `text_primary` heading and AA-darkened `text_muted` description
+(`opaque_over(muted.alpha(0.60), text_primary)`), and `clear_color()` is opaque.
+`--agents-settings-header-copy` previews it natively with the real en strings.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

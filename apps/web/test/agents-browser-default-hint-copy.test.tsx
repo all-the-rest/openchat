@@ -16,7 +16,7 @@ import { CATALOGUE } from "./model-fixtures"
 
 const harness = vi.hoisted(() => ({
   seen: [] as Array<{ instance: number; island: string; props: Record<string, unknown> }>,
-  nextInstance: 0,
+  nextInstance: {} as Record<string, number>,
   throwOnSet: false,
 }))
 
@@ -34,9 +34,14 @@ vi.mock("../src/rune/RuneSurface", () => ({
     className?: string
   }) => {
     const instance = useRef<number | null>(null)
-    if (instance.current === null) instance.current = ++harness.nextInstance
+    if (instance.current === null) {
+      harness.nextInstance[island] = (harness.nextInstance[island] ?? 0) + 1
+      instance.current = harness.nextInstance[island]
+    }
     const entry = { instance: instance.current, island, props }
-    const previous = harness.seen.find((seen) => seen.instance === instance.current)
+    const previous = harness.seen.find(
+      (seen) => seen.instance === instance.current && seen.island === island,
+    )
     if (!previous || JSON.stringify(previous.props) !== JSON.stringify(props)) {
       harness.seen.push(entry)
     }
@@ -123,7 +128,7 @@ function hintSeatBox() {
 beforeEach(() => {
   window.localStorage.clear()
   harness.seen.length = 0
-  harness.nextInstance = 0
+  harness.nextInstance = {}
   harness.throwOnSet = false
   Element.prototype.scrollIntoView = vi.fn()
   for (const fn of Object.values(mocks)) fn.mockReset()
