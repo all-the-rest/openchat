@@ -1512,6 +1512,39 @@ mounts no island and keeps the visible `break-words` DOM copy. The
 (`opaque_over(muted.alpha(0.60), text_primary)` in light; raw muted already
 clears 4.5:1 in dark), and `clear_color()` is opaque. `--memory-settings-copy`
 previews it natively with the real en strings.
+
+`openchat-rules-editor-header-copy` paints the `h4` + honesty-rule `p` copy of
+`RulesEditor` (`apps/web/src/settings/RulesEditor.tsx`) from strict
+`{headingText, hintText, seat}` props: both strings are host-resolved via `t()`
+(`settings.rules` and `settings.rulesHint`), and no rule rows, modes, delete
+state, callbacks, ids or events cross the boundary. The React host keeps the
+`<div ref={rootRef} data-testid="rules-editor" class="mt-4">` frame, the
+`<h4 ref={headingRef} tabIndex={-1} class="text-sm font-medium outline-none">`
+fallback focus target, the `mt-1` `/apps` `<Link>` with its `min-h-11` touch
+target, the `rules-status` live region, the unsupported / loading / empty
+branches, the rule list with `settings.ruleDeleteBody`, `RuleForm`, the
+`headingRef` focus-settle / displaced-focus lifecycle and all i18n. Only the
+copy block sits in a `relative
+min-h-[var(--rules-editor-header-copy-seat)]` wrapper with an
+`aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[var(--rules-editor-header-copy-seat)]` overlay that stops strictly before the
+`mt-1` `/apps` link and its focus ring. `seat` comes from
+`rulesEditorHeaderCopySeat(headingText, hintText)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `rules_editor_header_copy.rs`): 20 pt per
+`text-sm font-medium` heading line over 18 conservative code-point columns, 4 pt
+`mt-1`, and 17 pt per `text-xs` hint line over 28 columns for the narrowest
+288 pt settings column, floored at 41 pt and capped at 260 pt. Real en (12 / 182
+chars → 1 / 7 lines = 143 pt) and de (13 / 235 chars → 1 / 9 lines = 177 pt)
+both mount; above 260 pt the host returns `null`, mounts no island and keeps the
+visible `break-words` DOM copy. The `.a11y_hidden()` root has no tab stops or
+scroll viewport, paints opaque `bg_app` with `text_primary` heading and
+AA-darkened `text_muted` hint (`opaque_over(muted.alpha(0.60), text_primary)` in
+light; raw muted already clears 4.5:1 in dark), and `clear_color()` is opaque.
+The host h4 is `outline-none`, so `headingRef` focus-settle after a rule delete
+still lands on the host heading under the canvas without removing a visible
+focus indicator (same precedent as `email-card-copy`). `--rules-editor-header-copy`
+previews it natively with the real en strings.
+
 `openchat-worktrees-note-copy` paints the standalone `p role="note"
 data-testid="worktrees-note"` callout of `WorktreesPage`
 (`apps/web/src/worktrees/WorktreesPage.tsx`) from strict `{noteText, seat}`

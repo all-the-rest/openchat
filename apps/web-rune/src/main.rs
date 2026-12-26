@@ -153,6 +153,8 @@ fn main() {
         openchat_rune::tasks_server_note_copy::run_tasks_server_note_copy();
     } else if std::env::args().any(|arg| arg == "--pets-settings-header-copy") {
         openchat_rune::pets_settings_header_copy::run_pets_settings_header_copy();
+    } else if std::env::args().any(|arg| arg == "--rules-editor-header-copy") {
+        openchat_rune::rules_editor_header_copy::run_rules_editor_header_copy();
     } else {
         openchat_rune::run_app();
     }

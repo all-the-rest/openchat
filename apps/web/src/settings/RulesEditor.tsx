@@ -1,11 +1,32 @@
 import type { CustomRule } from "@openchat/contracts"
-import { useId, useRef, useState, type MouseEvent } from "react"
+import { useId, useRef, useState, type CSSProperties, type MouseEvent } from "react"
 import { Link } from "react-router-dom"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { RuleForm } from "./RuleForm"
 import { useSettleFocus } from "./useSettleFocus"
 import { MODE_LABEL, patternSummary } from "./ruleDraft"
 import { useRules } from "./useRules"
+
+// Narrowest 288 pt settings column: 320 px viewport − 32 pt `SettingsLayout`
+// `px-4` (the `lg:max-w-[768px]` seat is wider). Mirrored in
+// `rules_editor_header_copy.rs`: 18 heading columns = 16.0 pt/col (> 10.5 pt em
+// at 14 px `text-sm font-medium`), 28 hint columns = 10.29 pt/col (> 9.75 pt em
+// at 13 px `text-xs`).
+const HEADING_COLUMNS = 18
+const HINT_COLUMNS = 28
+const HEADING_LINE = 20 // --text-sm--line-height: 1.25rem
+const HINT_LINE = 17 // --text-xs--line-height: 1.0625rem
+const HINT_MARGIN = 4 // mt-1
+export const RULES_EDITOR_HEADER_COPY_MIN_SEAT = 41
+export const RULES_EDITOR_HEADER_COPY_MAX_SEAT = 260
+
+/** Exact canvas height mirrored by `host_seat` in `rules_editor_header_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function rulesEditorHeaderCopySeat(headingText: string, hintText: string): number | null {
+  const lines = (text: string, cols: number) => Math.max(1, Math.ceil([...text].length / cols))
+  const required = HEADING_LINE * lines(headingText, HEADING_COLUMNS) + HINT_MARGIN + HINT_LINE * lines(hintText, HINT_COLUMNS)
+  return required > RULES_EDITOR_HEADER_COPY_MAX_SEAT ? null : Math.max(RULES_EDITOR_HEADER_COPY_MIN_SEAT, required)
+}
 
 /**
  * Custom-rules editor (#73): add/edit/delete over the rules CRUD with the
@@ -14,10 +35,17 @@ import { useRules } from "./useRules"
  * write re-reads the list and reports a re-read failure as saved-but-stale;
  * a host without the surface learns `unsupported` and withdraws the form.
  * The state and the API round-trips live in `useRules`; this view owns the
- * focus lifecycle.
+ * focus lifecycle. Only the static h4 + hint copy is painted by the
+ * `openchat-rules-editor-header-copy` Rune island when it fits the capped
+ * canvas; the frame, `/apps` link, live status region, BFF branches, rule
+ * list, form and all i18n stay host DOM.
  */
 export function RulesEditor() {
   const t = useT()
+  const headingText = t("settings.rules")
+  const hintText = t("settings.rulesHint")
+  const seat = rulesEditorHeaderCopySeat(headingText, hintText)
+  const seatStyle = { "--rules-editor-header-copy-seat": `${seat ?? 0}px` } as CSSProperties
   const baseID = useId()
   const rootRef = useRef<HTMLDivElement>(null)
   const headingRef = useRef<HTMLHeadingElement>(null)
@@ -130,10 +158,27 @@ export function RulesEditor() {
 
   return (
     <div ref={rootRef} data-testid="rules-editor" className="mt-4">
-      <h4 ref={headingRef} tabIndex={-1} className="text-sm font-medium outline-none">
-        {t("settings.rules")}
-      </h4>
-      <p className="mt-1 text-xs text-muted">{t("settings.rulesHint")}</p>
+      <div
+        className={seat === null ? "" : "relative min-h-[var(--rules-editor-header-copy-seat)]"}
+        style={seatStyle}
+      >
+        <h4 ref={headingRef} tabIndex={-1} className="text-sm font-medium outline-none break-words">
+          {headingText}
+        </h4>
+        <p className="mt-1 text-xs text-muted break-words">{hintText}</p>
+        {seat === null ? null : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--rules-editor-header-copy-seat)]"
+          >
+            <RuneSurface
+              island="openchat-rules-editor-header-copy"
+              props={{ headingText, hintText, seat }}
+              className="h-[var(--rules-editor-header-copy-seat)] w-full"
+            />
+          </div>
+        )}
+      </div>
       <p className="mt-1 text-xs">
         <Link
           to="/apps"
