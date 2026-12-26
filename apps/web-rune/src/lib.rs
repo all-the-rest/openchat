@@ -193,297 +193,45 @@ pub fn set_locale(locale: &str) {
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen(start)]
 pub fn start() -> Result<(), wasm_bindgen::JsValue> {
-    rune::web::register_json_island(
-        "openchat-surface",
-        parse_props,
-        State::from_host,
-        apply_props,
-        view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-settings",
-        settings::parse_props,
-        settings::SettingsState::from_host,
-        settings::apply_props,
-        settings::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-appearance",
-        appearance::parse_props,
-        appearance::AppearanceState::from_host,
-        appearance::apply_props,
-        appearance::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-connectors",
-        connectors::parse_props,
-        connectors::ConnectorsState::from_host,
-        connectors::apply_props,
-        connectors::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-notifications",
-        notifications::parse_props,
-        notifications::NotificationsState::from_host,
-        notifications::apply_props,
-        notifications::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-models",
-        models::parse_props,
-        models::ModelsState::from_host,
-        models::apply_props,
-        models::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-data",
-        data::parse_props,
-        data::DataState::from_host,
-        data::apply_props,
-        data::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-pet-creation",
-        pet_creation::parse_props,
-        pet_creation::PetCreationState::from_host,
-        pet_creation::apply_props,
-        pet_creation::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-pets",
-        pets::parse_props,
-        pets::PetsState::from_host,
-        pets::apply_props,
-        pets::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-instructions",
-        instructions::parse_props,
-        instructions::InstructionsState::from_host,
-        instructions::apply_props,
-        instructions::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-memory",
-        memory::parse_props,
-        memory::MemoryState::from_host,
-        memory::apply_props,
-        memory::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-rule-form",
-        rule_form::parse_props,
-        rule_form::RuleFormState::from_host,
-        rule_form::apply_props,
-        rule_form::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-rules",
-        rules::parse_props,
-        rules::RulesState::from_host,
-        rules::apply_props,
-        rules::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-agents",
-        agents::parse_props,
-        agents::AgentsState::from_host,
-        agents::apply_props,
-        agents::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-accounts",
-        accounts::parse_props,
-        accounts::AccountsState::from_host,
-        accounts::apply_props,
-        accounts::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-chat-hero",
-        chat_hero::parse_props,
-        chat_hero::ChatHeroState::from_host,
-        chat_hero::apply_props,
-        chat_hero::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-attachment-chips",
-        attachment_chips::parse_props,
-        attachment_chips::AttachmentChipsState::from_host,
-        attachment_chips::apply_props,
-        attachment_chips::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-message-actions",
-        message_actions::parse_props,
-        message_actions::MessageActionsState::from_host,
-        message_actions::apply_props,
-        message_actions::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-error-card",
-        error_card::parse_props,
-        error_card::ErrorCardState::from_host,
-        error_card::apply_props,
-        error_card::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-error-banner",
-        error_banner::parse_props,
-        error_banner::ErrorBannerState::from_host,
-        error_banner::apply_props,
-        error_banner::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-reasoning-block",
-        reasoning_block::parse_props,
-        reasoning_block::ReasoningBlockState::from_host,
-        reasoning_block::apply_props,
-        reasoning_block::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-tool-card",
-        tool_card::parse_props,
-        tool_card::ToolCardState::from_host,
-        tool_card::apply_props,
-        tool_card::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-code-block",
-        code_block::parse_props,
-        code_block::CodeBlockState::from_host,
-        code_block::apply_props,
-        code_block::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-context-meter",
-        context_meter::parse_props,
-        context_meter::ContextMeterState::from_host,
-        context_meter::apply_props,
-        context_meter::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-time-separator",
-        time_separator::parse_props,
-        time_separator::TimeSeparatorState::from_host,
-        time_separator::apply_props,
-        time_separator::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-session-row-label",
-        session_row_label::parse_props,
-        session_row_label::SessionRowState::from_host,
-        session_row_label::apply_props,
-        session_row_label::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-session-search-row",
-        session_search_row::parse_props,
-        session_search_row::SessionSearchRowState::from_host,
-        session_search_row::apply_props,
-        session_search_row::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-composer-edit-notice",
-        composer_edit_notice::parse_props,
-        composer_edit_notice::ComposerEditNoticeState::from_host,
-        composer_edit_notice::apply_props,
-        composer_edit_notice::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-history-section-toggle",
-        history_heading::parse_props,
-        history_heading::HistoryHeadingState::from_host,
-        history_heading::apply_props,
-        history_heading::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-surface", parse_props, State::from_host, apply_props, view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-settings", settings::parse_props, settings::SettingsState::from_host, settings::apply_props, settings::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-appearance", appearance::parse_props, appearance::AppearanceState::from_host, appearance::apply_props, appearance::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-connectors", connectors::parse_props, connectors::ConnectorsState::from_host, connectors::apply_props, connectors::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-notifications", notifications::parse_props, notifications::NotificationsState::from_host, notifications::apply_props, notifications::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-models", models::parse_props, models::ModelsState::from_host, models::apply_props, models::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-data", data::parse_props, data::DataState::from_host, data::apply_props, data::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-pet-creation", pet_creation::parse_props, pet_creation::PetCreationState::from_host, pet_creation::apply_props, pet_creation::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-pets", pets::parse_props, pets::PetsState::from_host, pets::apply_props, pets::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-instructions", instructions::parse_props, instructions::InstructionsState::from_host, instructions::apply_props, instructions::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-memory", memory::parse_props, memory::MemoryState::from_host, memory::apply_props, memory::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-rule-form", rule_form::parse_props, rule_form::RuleFormState::from_host, rule_form::apply_props, rule_form::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-rules", rules::parse_props, rules::RulesState::from_host, rules::apply_props, rules::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-agents", agents::parse_props, agents::AgentsState::from_host, agents::apply_props, agents::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-accounts", accounts::parse_props, accounts::AccountsState::from_host, accounts::apply_props, accounts::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-chat-hero", chat_hero::parse_props, chat_hero::ChatHeroState::from_host, chat_hero::apply_props, chat_hero::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-attachment-chips", attachment_chips::parse_props, attachment_chips::AttachmentChipsState::from_host, attachment_chips::apply_props, attachment_chips::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-message-actions", message_actions::parse_props, message_actions::MessageActionsState::from_host, message_actions::apply_props, message_actions::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-error-card", error_card::parse_props, error_card::ErrorCardState::from_host, error_card::apply_props, error_card::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-error-banner", error_banner::parse_props, error_banner::ErrorBannerState::from_host, error_banner::apply_props, error_banner::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-reasoning-block", reasoning_block::parse_props, reasoning_block::ReasoningBlockState::from_host, reasoning_block::apply_props, reasoning_block::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-tool-card", tool_card::parse_props, tool_card::ToolCardState::from_host, tool_card::apply_props, tool_card::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-code-block", code_block::parse_props, code_block::CodeBlockState::from_host, code_block::apply_props, code_block::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-context-meter", context_meter::parse_props, context_meter::ContextMeterState::from_host, context_meter::apply_props, context_meter::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-time-separator", time_separator::parse_props, time_separator::TimeSeparatorState::from_host, time_separator::apply_props, time_separator::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-session-row-label", session_row_label::parse_props, session_row_label::SessionRowState::from_host, session_row_label::apply_props, session_row_label::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-session-search-row", session_search_row::parse_props, session_search_row::SessionSearchRowState::from_host, session_search_row::apply_props, session_search_row::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-composer-edit-notice", composer_edit_notice::parse_props, composer_edit_notice::ComposerEditNoticeState::from_host, composer_edit_notice::apply_props, composer_edit_notice::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-history-section-toggle", history_heading::parse_props, history_heading::HistoryHeadingState::from_host, history_heading::apply_props, history_heading::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-banner-notice", banner_notice::parse_props, banner_notice::BannerNoticeState::from_host, banner_notice::apply_props, banner_notice::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-chrome-icon", chrome_icon::parse_props, chrome_icon::ChromeIconState::from_host, chrome_icon::apply_props, chrome_icon::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-system-message", system_message::parse_props, system_message::SystemMessageState::from_host, system_message::apply_props, system_message::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-transcript-skeleton",
-        transcript_skeleton::parse_props,
-        transcript_skeleton::TranscriptSkeletonState::from_host,
-        transcript_skeleton::apply_props,
-        transcript_skeleton::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-unknown-part",
-        unknown_part::parse_props,
-        unknown_part::UnknownPartState::from_host,
-        unknown_part::apply_props,
-        unknown_part::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-approvals-badge",
-        approvals_badge::parse_props,
-        approvals_badge::ApprovalsBadgeState::from_host,
-        approvals_badge::apply_props,
-        approvals_badge::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-update-notice",
-        update_notice::parse_props,
-        update_notice::UpdateNoticeState::from_host,
-        update_notice::apply_props,
-        update_notice::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-install-hint",
-        install_hint::parse_props,
-        install_hint::InstallHintState::from_host,
-        install_hint::apply_props,
-        install_hint::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-queued-turns",
-        queued_turns::parse_props,
-        queued_turns::QueuedTurnsState::from_host,
-        queued_turns::apply_props,
-        queued_turns::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island(
-        "openchat-compaction-notice",
-        compaction_notice::parse_props,
-        compaction_notice::CompactionNoticeState::from_host,
-        compaction_notice::apply_props,
-        compaction_notice::view,
-    )
-    .map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-transcript-skeleton", transcript_skeleton::parse_props, transcript_skeleton::TranscriptSkeletonState::from_host, transcript_skeleton::apply_props, transcript_skeleton::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-unknown-part", unknown_part::parse_props, unknown_part::UnknownPartState::from_host, unknown_part::apply_props, unknown_part::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-approvals-badge", approvals_badge::parse_props, approvals_badge::ApprovalsBadgeState::from_host, approvals_badge::apply_props, approvals_badge::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-update-notice", update_notice::parse_props, update_notice::UpdateNoticeState::from_host, update_notice::apply_props, update_notice::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-install-hint", install_hint::parse_props, install_hint::InstallHintState::from_host, install_hint::apply_props, install_hint::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-queued-turns", queued_turns::parse_props, queued_turns::QueuedTurnsState::from_host, queued_turns::apply_props, queued_turns::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-compaction-notice", compaction_notice::parse_props, compaction_notice::CompactionNoticeState::from_host, compaction_notice::apply_props, compaction_notice::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-standing-rule-text", standing_rule_text::parse_props, standing_rule_text::StandingRuleTextState::from_host, standing_rule_text::apply_props, standing_rule_text::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-request-age", request_age::parse_props, request_age::RequestAgeState::from_host, request_age::apply_props, request_age::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-diagnostics-link", diagnostics_link::parse_props, diagnostics_link::DiagnosticsLinkState::from_host, diagnostics_link::apply_props, diagnostics_link::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
