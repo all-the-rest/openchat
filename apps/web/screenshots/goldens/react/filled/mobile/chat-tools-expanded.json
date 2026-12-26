@@ -12,25 +12,20 @@
   "scrollContainer": {
     "kind": "inner",
     "selector": "[data-testid=\"transcript\"]",
-    "maxScrollY": 241,
+    "maxScrollY": 0,
     "viewportHeight": 517
   },
-  "sections": 2,
+  "sections": 1,
   "capturedSectionIndexes": [
-    0,
-    1
+    0
   ],
   "capturedSections": [
     {
       "index": 0,
       "scrollY": 0
-    },
-    {
-      "index": 1,
-      "scrollY": 241
     }
   ],
   "footerReady": true,
-  "footerSectionIndex": 1,
+  "footerSectionIndex": 0,
   "fullPageOverview": false
 }

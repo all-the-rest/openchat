@@ -12,7 +12,7 @@
   "scrollContainer": {
     "kind": "inner",
     "selector": "body > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(2) > main:nth-of-type(1) > div:nth-of-type(1)",
-    "maxScrollY": 364,
+    "maxScrollY": 284,
     "viewportHeight": 852
   },
   "sections": 2,
@@ -27,7 +27,7 @@
     },
     {
       "index": 1,
-      "scrollY": 364
+      "scrollY": 284
     }
   ],
   "footerReady": true,
