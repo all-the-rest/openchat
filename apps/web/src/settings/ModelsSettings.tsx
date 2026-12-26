@@ -1,6 +1,27 @@
+import type { CSSProperties } from "react"
 import { useI18n, useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { useHeadingFocus } from "./useSettleFocus"
 import { useModelsSettings } from "./useModelsSettings"
+
+// Narrowest 288 pt settings column: 320 px viewport − 32 pt `SettingsLayout`
+// `px-4`. Mirrored in `models_settings_header_copy.rs`: 14 heading columns =
+// 20.57 pt/col (≥ one full-width 20 px glyph), 20 description columns =
+// 14.40 pt/col (≥ one full-width 14 px glyph).
+const HEADING_COLUMNS = 14
+const DESCRIPTION_COLUMNS = 20
+const HEADING_LINE = 30 // --text-xl--line-height: 1.875rem
+const DESCRIPTION_LINE = 20 // --text-sm--line-height: 1.25rem
+const DESCRIPTION_MARGIN = 4 // mt-1
+export const MODELS_SETTINGS_HEADER_COPY_MIN_SEAT = 54
+export const MODELS_SETTINGS_HEADER_COPY_MAX_SEAT = 240
+
+/** Exact canvas height mirrored by `host_seat` in `models_settings_header_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function modelsSettingsHeaderCopySeat(headingText: string, descriptionText: string): number | null {
+  const lines = (text: string, cols: number) => Math.max(1, Math.ceil([...text].length / cols))
+  const required = HEADING_LINE * lines(headingText, HEADING_COLUMNS) + DESCRIPTION_MARGIN + DESCRIPTION_LINE * lines(descriptionText, DESCRIPTION_COLUMNS)
+  return required > MODELS_SETTINGS_HEADER_COPY_MAX_SEAT ? null : Math.max(MODELS_SETTINGS_HEADER_COPY_MIN_SEAT, required)
+}
 
 const HEADING = "text-xl font-semibold"
 
@@ -43,14 +64,33 @@ export function ModelsSettings() {
   } = useModelsSettings()
 
   const number = (value: number) => value.toLocaleString(locale)
+  const headingText = t("settings.navModels")
+  const descriptionText = t("settings.modelsDescription")
+  const seat = modelsSettingsHeaderCopySeat(headingText, descriptionText)
+  const seatStyle = { "--models-settings-header-copy-seat": `${seat ?? 0}px` } as CSSProperties
 
   return (
     <div className="flex flex-col gap-6" data-testid="settings-models">
-      <div>
-        <h2 ref={headingRef} tabIndex={-1} className={`${HEADING} outline-none`}>
-          {t("settings.navModels")}
+      <div
+        className={seat === null ? "" : "relative min-h-[var(--models-settings-header-copy-seat)]"}
+        style={seatStyle}
+      >
+        <h2 ref={headingRef} tabIndex={-1} className={`${HEADING} outline-none break-words`}>
+          {headingText}
         </h2>
-        <p className="mt-1 text-sm text-muted">{t("settings.modelsDescription")}</p>
+        <p className="mt-1 text-sm text-muted break-words">{descriptionText}</p>
+        {seat === null ? null : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--models-settings-header-copy-seat)]"
+          >
+            <RuneSurface
+              island="openchat-models-settings-header-copy"
+              props={{ headingText, descriptionText, seat }}
+              className="h-[var(--models-settings-header-copy-seat)] w-full"
+            />
+          </div>
+        )}
       </div>
 
       <p

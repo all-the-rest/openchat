@@ -1734,6 +1734,36 @@ capped at 240 pt. Real en (19 / 89 chars → 2 / 6 lines = 144 pt) and de (29 /
 `text_primary` title and AA-darkened `text_muted` body, and `clear_color()` is
 opaque. `--companion-entry-onboarding-card-copy` previews it natively with the
 real en strings.
+`openchat-models-settings-header-copy` paints only the `text-xl font-semibold`
+h2 and `mt-1 text-sm text-muted` description of the
+`data-testid="settings-models"` sub-view (`apps/web/src/settings/ModelsSettings.tsx`).
+Props are strictly `{headingText, descriptionText, seat}` — both strings
+host-resolved via `t("settings.navModels")` and
+`t("settings.modelsDescription")`, with no model ids, provider names, context
+limits, defaults or callbacks crossing the boundary. The React host keeps the
+`flex flex-col gap-6` frame, the `useHeadingFocus()` lifecycle (the h2
+`tabIndex={-1} outline-none` focus target is also the retry fallback),
+`models-status` `role="status" aria-live="polite"`, the loading /
+`role="alert"` + `models-retry` branch, the browser default `<select>` + hint,
+`settings.hostDefault` h3 / hint / unavailable, provider groups and model rows,
+`useModelsSettings()` BFF round trips and all i18n. The `relative` header
+wrapper reserves `min-h-[var(--models-settings-header-copy-seat)]` so the
+`aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[var(--models-settings-header-copy-seat)]` overlay stops strictly before the
+`gap-6` / `models-status` live region. `seat` comes from
+`modelsSettingsHeaderCopySeat(headingText, descriptionText)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `models_settings_header_copy.rs`): 30 pt
+per `text-xl` heading line over 14 conservative code-point columns (20.57
+pt/col ≥ one full-width 20 px glyph advance), 4 pt `mt-1`, and 20 pt per
+`text-sm` description line over 20 columns (14.40 pt/col ≥ one full-width 14 px
+glyph advance), on the narrowest 288 pt settings column, floored at 54 pt and
+capped at 240 pt. Real en (6 / 98 chars → 1 / 5 lines = 134 pt) and de (7 /
+106 chars → 1 / 6 lines = 154 pt) both mount; above 240 pt the host returns
+`null`, mounts no island and keeps the visible `break-words` DOM copy. The
+`.a11y_hidden()` root has no tab stops or scroll viewport, paints opaque
+`bg_app` with `text_primary` heading and AA-darkened `text_muted` description
+(`opaque_over(muted.alpha(0.60), text_primary)`), and `clear_color()` is opaque.
+`--models-settings-header-copy` previews it natively with the real en strings.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's

@@ -55,6 +55,7 @@ pub mod rules_editor_header_copy;
 pub mod schedule_row_copy;
 pub mod i18n;
 pub mod models;
+pub mod models_settings_header_copy;
 pub mod notifications;
 pub mod not_found_copy;
 pub mod palette_icon;
@@ -294,7 +295,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-rules-editor-header-copy", rules_editor_header_copy::parse_props, rules_editor_header_copy::RulesEditorHeaderCopyState::from_host, rules_editor_header_copy::apply_props, rules_editor_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-memory-shared-card-copy", memory_shared_card_copy::parse_props, memory_shared_card_copy::MemorySharedCardCopyState::from_host, memory_shared_card_copy::apply_props, memory_shared_card_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-pet-delete-confirm-copy", pet_delete_confirm_copy::parse_props, pet_delete_confirm_copy::PetDeleteConfirmCopyState::from_host, pet_delete_confirm_copy::apply_props, pet_delete_confirm_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-companion-entry-onboarding-card-copy", companion_entry_onboarding_card_copy::parse_props, companion_entry_onboarding_card_copy::CompanionEntryOnboardingCardCopyState::from_host, companion_entry_onboarding_card_copy::apply_props, companion_entry_onboarding_card_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-companion-entry-onboarding-card-copy", companion_entry_onboarding_card_copy::parse_props, companion_entry_onboarding_card_copy::CompanionEntryOnboardingCardCopyState::from_host, companion_entry_onboarding_card_copy::apply_props, companion_entry_onboarding_card_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-models-settings-header-copy", models_settings_header_copy::parse_props, models_settings_header_copy::ModelsSettingsHeaderCopyState::from_host, models_settings_header_copy::apply_props, models_settings_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.
