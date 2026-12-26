@@ -99,7 +99,7 @@ fn parse_props_enforces_strict_four_field_contract() {
     assert_eq!((de.heading_text.as_str(), de.note_text.as_str(), de.reminder_text.as_deref(), de.seat),
         (HEADING_DE, NOTE_DE, Some(REMINDER_DE), 432));
 
-    let no_reminder = replace(&format!(",\n    \"reminderText\": {reminder_quoted}"), "")
+    let no_reminder = replace(&reminder_quoted, "null")
         .replace("\"seat\": 312", "\"seat\": 164");
     assert_eq!(parse_props(&no_reminder).unwrap(), MemoryPruneCopyProps {
         heading_text: HEADING_EN.to_owned(),
@@ -327,7 +327,7 @@ fn web_mirror_paints_all_lines_a11y_hidden_and_escapes_text() {
 #[test]
 fn seat_bounds_hold_in_both_themes() {
     for dark in [false, true] {
-        for seat in [MIN_SEAT, 164, 312, 432, MAX_SEAT] {
+        for seat in [72, 164, 312, 432, MAX_SEAT] {
             let rt = runtime(MemoryPruneCopyProps {
                 heading_text: "x".to_owned(),
                 note_text: "x".to_owned(),

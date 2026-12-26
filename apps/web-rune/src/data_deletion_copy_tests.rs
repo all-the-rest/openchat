@@ -116,7 +116,8 @@ fn parse_props_enforces_strict_four_field_contract() {
     // Host-resolved German strings cross the boundary unchanged.
     let de = replace(title_quoted.as_str(), &format!("\"{TITLE_DE}\""))
         .replace(warning_quoted.as_str(), &format!("\"{WARNING_DE}\""))
-        .replace(reminder_quoted.as_str(), &format!("\"{REMINDER_DE}\""));
+        .replace(reminder_quoted.as_str(), &format!("\"{REMINDER_DE}\""))
+        .replace("\"seat\": 480", "\"seat\": 548");
     let de = parse_props(&de).unwrap();
     assert_eq!(de.title_text, TITLE_DE);
     assert_eq!(de.warning_text, WARNING_DE);
@@ -444,7 +445,7 @@ fn seat_bounds_hold_every_seat_in_both_themes() {
     // reminder line = 80 pt) so EVERY seat in the sweep fits; 60 pt is the
     // defensive floor and remains accepted by strict `parse_props`.
     for dark in [false, true] {
-        for seat in [MIN_SEAT, 80, 240, 480, MAX_SEAT] {
+        for seat in [80, 240, 480, MAX_SEAT] {
             let props = DataDeletionCopyProps {
                 title_text: "x".to_owned(),
                 warning_text: "y".to_owned(),

@@ -281,17 +281,17 @@ fn host_seat_formula_matches_real_en_and_de_copy_and_formatted_size() {
         let title_lines = TITLE_EN.chars().count().div_ceil(TITLE_COLUMNS);
         let body_lines = body_en(size).chars().count().div_ceil(BODY_COLUMNS);
         assert_eq!(host_seat(TITLE_EN, &body_en(size)),
-            Some(28 * title_lines + 32 + 26 * body_lines.max(1)));
+            Some((28 * title_lines + 32 + 26 * body_lines.max(1)) as i32));
         let de_lines = body_de(size).chars().count().div_ceil(BODY_COLUMNS);
         assert_eq!(host_seat(TITLE_DE, &body_de(size)),
-            Some(28 * 2 + 32 + 26 * de_lines.max(1)));
+            Some((28 * 2 + 32 + 26 * de_lines.max(1)) as i32));
     }
     // One title line + py-4 + one body line = the 86 pt minimum seat.
     assert_eq!(host_seat("x", "x"), Some(MIN_SEAT));
     assert_eq!(host_seat("", ""), Some(MIN_SEAT));
     // Exact 320 pt cap boundary (one title line + 10 body lines) and the next line.
-    assert_eq!(host_seat("x".repeat(TITLE_COLUMNS), "x".repeat(BODY_COLUMNS * 10)), Some(MAX_SEAT));
-    assert_eq!(host_seat("x".repeat(TITLE_COLUMNS), "x".repeat(BODY_COLUMNS * 11)), None);
+    assert_eq!(host_seat(&"x".repeat(TITLE_COLUMNS), &"x".repeat(BODY_COLUMNS * 10)), Some(MAX_SEAT));
+    assert_eq!(host_seat(&"x".repeat(TITLE_COLUMNS), &"x".repeat(BODY_COLUMNS * 11)), None);
     assert_eq!(host_seat(TITLE_EN, &"x".repeat(BODY_COLUMNS * 8)), Some(296));
     assert_eq!(host_seat(TITLE_EN, &"x".repeat(BODY_COLUMNS * 9)), None);
     assert_eq!(host_seat(TITLE_EN, &"x".repeat(1_000)), None);
