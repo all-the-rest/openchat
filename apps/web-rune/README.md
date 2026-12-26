@@ -1665,6 +1665,39 @@ AA-darkened `text_muted` body/window inks
 clears 4.5:1 in dark), and `clear_color()` is opaque.
 `--memory-shared-card-copy` previews it natively with the real en strings.
 
+`openchat-pet-delete-confirm-copy` paints the two-line confirmation copy of
+`PetRow` (`apps/web/src/settings/PetRow.tsx`) inside the conditional
+`data-testid="pet-delete-confirm"` box from strict `{titleText, bodyText, seat}`
+props: both strings are host-resolved via `t()` (`pets.delete.confirmTitle` and
+`pets.delete.confirmBody`), and no pet id, pet name, sprite URL or delete
+callback crosses the boundary. The React host keeps the `<li
+data-testid="pet-row">` frame, active radio + `PetSprite` + `pet.description`,
+the `actionsRef` menu with edit/download/`pet-menu-delete`, the `deleteFailed`
+`role="alert"` (`pet-delete-error`), `cancelRef` `autoFocus` Cancel button
+(`pet-delete-cancel`, focus restored to `actionsRef.current` on cancel), the
+`pet-delete-confirm-button` BFF call and all i18n. The island mounts only in
+the confirming state, inside the bordered `relative` confirm box with an
+`aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[calc(var(--pet-delete-confirm-copy-seat)+8px)]` overlay; because absolute
+insets track the padding box, it starts 1 px inside the host
+`rounded-row border border-error/40` (which stays sole, no red fill in Rune),
+covers the host `p-2` top padding and the copy seat, and stops strictly before
+the alert and `mt-2 flex gap-2` action row so focus rings stay untouched.
+`seat` comes from `petDeleteConfirmCopySeat(titleText, bodyText)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `pet_delete_confirm_copy.rs`): 17 pt per
+`text-xs font-medium` title line over 18 conservative code-point columns, 4 pt
+`mt-1`, and 17 pt per `text-xs text-muted` body line over 24 columns for the
+narrowest 252 pt text column (320 px viewport − 32 pt `SettingsLayout` `px-4` −
+2 pt `PetRow` `border` − 16 pt `p-2` − 2 pt `border-error/40` − 16 pt confirm
+`p-2`), floored at 38 pt and capped at 220 pt. Real en (16/68 chars → 1/3 lines
+= 72 pt) and de (24/91 chars → 2/4 lines = 106 pt) both mount; above 220 pt the
+host returns `null`, mounts no island and keeps the visible `break-words` DOM
+copy. The `.a11y_hidden()` root has no tab stops or scroll viewport, paints
+opaque `bg_surface` with `radius_sm() - 1.0` = 7 pt, `text_primary` title and
+AA-darkened `text_muted` body (`opaque_over(muted.alpha(0.60), text_primary)`
+in both themes), and `clear_color()` is opaque. `--pet-delete-confirm-copy`
+previews it natively with the real en strings.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

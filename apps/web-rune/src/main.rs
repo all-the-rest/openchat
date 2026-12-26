@@ -157,6 +157,8 @@ fn main() {
         openchat_rune::rules_editor_header_copy::run_rules_editor_header_copy();
     } else if std::env::args().any(|arg| arg == "--memory-shared-card-copy") {
         openchat_rune::memory_shared_card_copy::run_memory_shared_card_copy();
+    } else if std::env::args().any(|arg| arg == "--pet-delete-confirm-copy") {
+        openchat_rune::pet_delete_confirm_copy::run_pet_delete_confirm_copy();
     } else {
         openchat_rune::run_app();
     }
