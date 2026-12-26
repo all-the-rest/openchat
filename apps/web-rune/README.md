@@ -2204,6 +2204,38 @@ The `.a11y_hidden()` root has no tab stops or scroll viewport, paints opaque
 clears 4.5:1 in dark), and `clear_color()` is opaque.
 `--models-browser-default-hint-copy` previews it natively with the real en
 string.
+`openchat-memory-page-header-copy` paints only the `text-xl font-semibold` `h1`
+and `text-sm text-muted` description `p` of `MemoryPage`
+(`apps/web/src/pages/MemoryPage.tsx`) from strict
+`{headingText, descriptionText, seat}` props, where both strings are host-resolved
+`t("memory.title")` / `t("memory.description")` (no fact ids, topics, counts,
+dates or URLs cross the boundary). The React host keeps the
+`mx-auto w-full max-w-[1100px] px-4 py-6` page frame, `MemoryDistinctionCards`
+(its own `mt-4` and Wave-10 `memory-shared-card-copy` island), the
+`memory-export` link, the deferred `memory-data-notice` + `/settings/data`
+`<Link>` seam, `memory-showing` / `memory-jump-announcement` live regions,
+loading / error / empty branches, archive search with facts/audit sections,
+`useMemoryPage()` and all i18n. The `h1` and `p` sit in a `relative` header
+wrapper with `min-h-[var(--memory-page-header-copy-seat)]` when mounted,
+carrying an `aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[var(--memory-page-header-copy-seat)]` overlay that stops strictly before the
+16 pt `mt-4` gap and `MemoryDistinctionCards`. `seat` comes from
+`memoryPageHeaderCopySeat(headingText, descriptionText)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `memory_page_header_copy.rs`): 30 pt per
+`text-xl` heading line (`--text-xl--line-height` 1.875rem) over 13 conservative
+code-point columns (22.15 pt/col ≥ one full-width 21 px glyph advance of
+`--text-xl` 1.3125rem — stricter than the 14-column / 20 px settings convention),
+4 pt `mt-1`, and 20 pt per `text-sm` description line over 20 columns (14.40
+pt/col ≥ one full-width 14 px glyph advance) on the narrowest 288 pt column,
+floored at 54 pt and capped at 240 pt. Real en (6 / 60 chars → 1 / 3 lines =
+94 pt) and de (10 / 68 chars → 1 / 4 lines = 114 pt) both mount; above 240 pt
+the host returns `null`, mounts no island and keeps the visible `break-words`
+DOM copy. The `.a11y_hidden()` root has no tab stops or scroll viewport, paints
+opaque `bg_app` with `text_primary` heading (WCAG AA in both themes) and
+AA-darkened `text_muted` description
+(`opaque_over(muted.alpha(0.60), text_primary)` in light; raw muted already
+clears 4.5:1 in dark), and `clear_color()` is opaque.
+`--memory-page-header-copy` previews it natively with the real en strings.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
