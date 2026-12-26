@@ -2268,6 +2268,34 @@ viewport, paints opaque `bg_app` with AA-darkened `text_muted` ink
 clears 4.5:1 in dark), uses `.wrap_anywhere()` and `Align::Start` with no
 `center_y()`, and `clear_color()` is opaque. `--subagent-run-list-heading-copy`
 previews it natively with the real en strings.
+`openchat-server-list-heading-copy` paints only the `h2#apps-servers-heading`
+of the `<section aria-labelledby="apps-servers-heading"
+class="flex flex-col gap-2">` in `ServerList`
+(`apps/web/src/apps/ServerList.tsx`). The `id` stays on the host `<h2>` (the
+sole `aria-labelledby` target), never on the `aria-hidden` wrapper, exactly as
+in the proven `first_run_header.rs`, `email_card_copy.rs` and
+`shortcuts_help_group.rs` precedents, so the section keeps its accessible name
+("Servers"). The React host keeps that section and `id`, `ServerList` props,
+the `apps.noServers` empty note, `actionFor` / `isUserManaged` helpers,
+`ServerRow` buttons and status badges, `server.error` /
+`apps.disabledNote` / `apps.hostOwnedNote`, `ServerTools`, `AppsPage`,
+`RemoveServerDialog` and all i18n. The `relative` h2 wrapper reserves
+`min-h-[var(--server-list-heading-copy-seat)]` while the
+`aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[var(--server-list-heading-copy-seat)]` overlay stays strictly above the 8 pt
+`gap-2` and the empty note / server `<ul>`. Props are strictly
+`{headingText, seat}` — `headingText` is host-resolved `t("apps.servers")` and
+`seat` comes from `serverListHeadingCopySeat(headingText)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `server_list_heading_copy.rs`): 20 pt per
+`text-sm font-semibold` heading line over 20 conservative code-point columns
+(14.40 pt/col ≥ one full-width 14 px glyph advance) on the narrowest 288 pt
+`/apps` column (`AppsPage`'s `max-w-3xl px-4` at 320 px), floored at 20 pt and
+capped at 120 pt. Real en "Servers" (7 chars) and de "Server" (6 chars) both
+need 1 line = 20 pt and mount; above 120 pt the host returns `null`, mounts no
+island and keeps the visible `break-words` DOM copy. The `.a11y_hidden()` root
+has no tab stops or scroll viewport, paints opaque `bg_app` with `text_primary`
+heading (WCAG AA in both themes), and `clear_color()` is opaque.
+`--server-list-heading-copy` previews it natively with the real en strings.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's

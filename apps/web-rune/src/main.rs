@@ -195,6 +195,8 @@ fn main() {
         openchat_rune::memory_page_header_copy::run_memory_page_header_copy();
     } else if std::env::args().any(|arg| arg == "--subagent-run-list-heading-copy") {
         openchat_rune::subagent_run_list_heading_copy::run_subagent_run_list_heading_copy();
+    } else if std::env::args().any(|arg| arg == "--server-list-heading-copy") {
+        openchat_rune::server_list_heading_copy::run_server_list_heading_copy();
     } else {
         openchat_rune::run_app();
     }
