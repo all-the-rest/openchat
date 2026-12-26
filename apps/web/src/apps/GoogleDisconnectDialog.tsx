@@ -1,7 +1,37 @@
 import { useEffect, useRef, type KeyboardEvent as ReactKeyboardEvent } from "react"
+import { RuneSurface } from "../rune/RuneSurface"
 import { ErrorBanner } from "../components/ErrorBanner"
 import { useT } from "../i18n/provider"
 import type { AppNotice } from "./errors"
+
+// Narrowest dialog copy column: 320 px viewport − 32 pt overlay
+// `ps/pe-[max(1rem,env(safe-area-inset-*))]` − 32 pt card `p-4` − 2 pt card
+// `border-subtle` = 254 pt. The title uses 16 conservative Unicode code points
+// per line (254 / 16 = 15.9 pt per column, wider than a full-em glyph at the
+// 16 px title size / 12 pt); the body uses 18 columns (14.1 pt per column,
+// wider than the 14 px body em / 10.5 pt). This leaves margin for wide CJK and
+// emoji glyphs; ZWJ sequences are conservatively counted by their members.
+const TITLE_COLUMNS = 16
+const BODY_COLUMNS = 18
+const TITLE_LINE = 26 // --text-base--line-height: 1.625rem
+const BODY_LINE = 20 // --text-sm--line-height: 1.25rem
+const COPY_GAP = 12 // flex-col gap-3
+const MIN_SEAT = 58 // one title line + gap-3 + one body line
+const MAX_SEAT = 320
+
+/**
+ * Exact island canvas height in points for the h2 + p copy, mirrored by
+ * `MIN_SEAT`/`MAX_SEAT`/`host_seat` in
+ * `apps/web-rune/src/google_disconnect_dialog_copy.rs` (58..=320). Return null
+ * instead of clipping when the uncapped height exceeds the canvas limit; the
+ * host then shows the DOM copy and the card scrolls.
+ */
+export function googleDisconnectDialogCopySeat(titleText: string, bodyText: string): number | null {
+  const titleLines = Math.max(1, Math.ceil([...titleText].length / TITLE_COLUMNS))
+  const bodyLines = Math.max(1, Math.ceil([...bodyText].length / BODY_COLUMNS))
+  const required = TITLE_LINE * titleLines + COPY_GAP + BODY_LINE * bodyLines
+  return required > MAX_SEAT ? null : Math.max(MIN_SEAT, required)
+}
 
 /**
  * The Google disconnect confirmation of `/apps` (#87, spec 09). Mirrors the
@@ -9,6 +39,10 @@ import type { AppNotice } from "./errors"
  * action on open, Tab wraps inside, Escape cancels except while the
  * disconnect runs. Disconnecting revokes the grant at Google and deletes
  * the stored tokens host-side, so it confirms like a destructive action.
+ * The h2 + p copy is painted by the `openchat-google-disconnect-dialog-copy`
+ * Rune island when it fits the capped canvas; oversized copy stays visible in
+ * host DOM inside a scrollable card. The dialog role, labels, focus cycle,
+ * error banner and buttons stay 100% host DOM.
  */
 export function GoogleDisconnectDialog({
   removing,
@@ -69,6 +103,11 @@ export function GoogleDisconnectDialog({
     }
   }
 
+  const titleText = t("apps.google.disconnectTitle")
+  const bodyText = t("apps.google.disconnectBody")
+  const seat = googleDisconnectDialogCopySeat(titleText, bodyText)
+  const copyClassName = seat === null ? "flex flex-col gap-3" : "relative flex flex-col gap-3"
+
   return (
     <div
       ref={dialogRef}
@@ -82,12 +121,26 @@ export function GoogleDisconnectDialog({
       className="fixed inset-0 z-50 flex items-center justify-center bg-app/70 ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
     >
       <div className="flex max-h-[calc(100dvh-2rem)] w-full max-w-md flex-col gap-3 overflow-y-auto rounded-card border border-subtle bg-elevated p-4">
-        <h2 id="apps-google-disconnect-title" className="text-base font-semibold">
-          {t("apps.google.disconnectTitle")}
-        </h2>
-        <p id="apps-google-disconnect-body" className="text-sm text-secondary">
-          {t("apps.google.disconnectBody")}
-        </p>
+        <div
+          className={copyClassName}
+          style={seat === null ? undefined : { height: `${seat}px` }}
+        >
+          <h2 id="apps-google-disconnect-title" className="break-words text-base font-semibold">
+            {titleText}
+          </h2>
+          <p id="apps-google-disconnect-body" className="break-words text-sm text-secondary">
+            {bodyText}
+          </p>
+          {seat === null ? null : (
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+              <RuneSurface
+                island="openchat-google-disconnect-dialog-copy"
+                props={{ titleText, bodyText, seat }}
+                className="h-full w-full"
+              />
+            </div>
+          )}
+        </div>
         {problem === null ? null : (
           <ErrorBanner message={t(problem.key, problem.vars)} />
         )}

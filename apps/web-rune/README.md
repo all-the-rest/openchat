@@ -1344,6 +1344,37 @@ opaque `bg_app` matching the host section with no island border (the host
 `text_secondary` body (both WCAG AA on `bg_app` in light and dark themes), and
 `clear_color()` is opaque. `--tools-review-copy` previews it natively with the
 real en strings.
+`openchat-google-disconnect-dialog-copy` paints the `text-base font-semibold`
+h2 and `text-sm text-secondary` body of the Google disconnect confirmation
+(`apps/web/src/apps/GoogleDisconnectDialog.tsx`) from strict
+`{titleText, bodyText, seat}` props: both strings are host-resolved via `t()`
+(`apps.google.disconnectTitle` and `apps.google.disconnectBody`), and `seat` is
+an integer 58..=320 from `googleDisconnectDialogCopySeat(titleText, bodyText)`
+(mirrored by `MIN_SEAT`/`MAX_SEAT`/`host_seat` in
+`src/google_disconnect_dialog_copy.rs`): 26 pt per `text-base` title line
+(`--text-base--line-height` 1.625rem) over 16 conservative code-point columns,
+12 pt `gap-3`, and 20 pt per `text-sm` body line over 18 columns for the
+narrowest 254 pt dialog copy column (320 px viewport − 32 pt overlay
+`max(1rem, env(safe-area-inset-*))` sides − 2 pt card `border-subtle` − 32 pt
+card `p-4`). Both real locales fit under the cap (en 224 pt, de 238 pt); above
+320 pt the host returns `null`, omits `RuneSurface` and keeps the visible
+`break-words` DOM copy in the scrollable card. The React host keeps the sole
+`role="alertdialog" aria-modal="true" aria-labelledby="apps-google-disconnect-title"
+aria-describedby="apps-google-disconnect-body" tabIndex={-1}` overlay, the
+`rounded-card border border-subtle bg-elevated p-4` scrollable card, `cancelRef`
+focus on open, Escape handler (ignored while removing), `dialogRef` focus park,
+Tab wrap, `ErrorBanner`, Cancel / `apps-google-disconnect-confirm` buttons,
+token revocation and all i18n. Only the h2 + p sit in a `relative` seat
+wrapper with explicit `height: ${seat}px`; `RuneSurface` mounts only when
+`seat !== null` inside an `aria-hidden="true" pointer-events-none absolute
+inset-0` overlay that stops strictly before the error banner and action row.
+No Google account email, OAuth URL, token or dialog event crosses the boundary.
+The `.a11y_hidden()` root and both text nodes have no tab stops or scroll
+viewport, paint opaque `bg_elevated` matching the card with no island border
+(the host `border-subtle` stays sole), use `text_primary` title and
+`text_secondary` body (both WCAG AA on `bg_elevated` in light and dark themes),
+and `clear_color()` is opaque. `--google-disconnect-dialog-copy` previews it
+natively with the real en strings (224 pt seat).
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's

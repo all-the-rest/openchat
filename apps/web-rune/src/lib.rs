@@ -26,6 +26,7 @@ pub mod error_card;
 pub mod fallback_settings_rows;
 pub mod first_run_header;
 pub mod google_connect_header_copy;
+pub mod google_disconnect_dialog_copy;
 pub mod history_heading;
 pub mod agents;
 pub mod appearance;
@@ -270,7 +271,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-memory-prune-copy", memory_prune_copy::parse_props, memory_prune_copy::MemoryPruneCopyState::from_host, memory_prune_copy::apply_props, memory_prune_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-remove-server-dialog-copy", remove_server_dialog_copy::parse_props, remove_server_dialog_copy::RemoveServerDialogCopyState::from_host, remove_server_dialog_copy::apply_props, remove_server_dialog_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-dictation-consent-copy", dictation_consent_copy::parse_props, dictation_consent_copy::DictationConsentCopyState::from_host, dictation_consent_copy::apply_props, dictation_consent_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-tools-review-copy", tools_review_copy::parse_props, tools_review_copy::ToolsReviewCopyState::from_host, tools_review_copy::apply_props, tools_review_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-tools-review-copy", tools_review_copy::parse_props, tools_review_copy::ToolsReviewCopyState::from_host, tools_review_copy::apply_props, tools_review_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-google-disconnect-dialog-copy", google_disconnect_dialog_copy::parse_props, google_disconnect_dialog_copy::GoogleDisconnectDialogCopyState::from_host, google_disconnect_dialog_copy::apply_props, google_disconnect_dialog_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.
