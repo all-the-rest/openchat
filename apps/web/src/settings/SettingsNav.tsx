@@ -1,12 +1,28 @@
-import { useId, useState, type RefObject } from "react"
+import { useId, useState, type CSSProperties, type RefObject } from "react"
 import { NavLink } from "react-router-dom"
 import { SearchIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { SETTINGS_GROUPS, type SettingsSection } from "./sections"
 
 const LINK =
   "flex min-h-11 items-center rounded-row px-3 py-2 text-sm text-secondary hover:bg-hover lg:min-h-0 lg:pointer-coarse:min-h-11"
 const LINK_ACTIVE = " bg-selected font-medium text-base-content"
+
+const LABEL_LINE = 17 // --text-xs--line-height: 1.0625rem
+const LABEL_COLUMNS = 16 // 223pt / 16 = 13.94pt/col >= 13px + 0.325pt tracking-wide
+const LABEL_PAD_BOTTOM = 4 // pb-1
+export const SETTINGS_NAV_GROUP_LABEL_COPY_MIN_SEAT = 21
+export const SETTINGS_NAV_GROUP_LABEL_COPY_MAX_SEAT = 120
+
+/** Exact canvas height mirrored by `host_seat` in `settings_nav_group_label_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function settingsNavGroupLabelCopySeat(labelText: string): number | null {
+  const lines = Math.max(1, Math.ceil([...labelText].length / LABEL_COLUMNS))
+  const required = LABEL_LINE * lines + LABEL_PAD_BOTTOM
+  return required > SETTINGS_NAV_GROUP_LABEL_COPY_MAX_SEAT
+    ? null
+    : Math.max(SETTINGS_NAV_GROUP_LABEL_COPY_MIN_SEAT, required)
+}
 
 /**
  * Searchable, grouped settings index (#214). One component serves the desktop
@@ -70,35 +86,65 @@ export function SettingsNav({
           data-testid="settings-nav-list"
           className="mt-4 flex flex-col gap-4"
         >
-          {groups.map(({ group, entries }) => (
-            <section
-              key={group.id}
-              data-testid={`settings-group-${group.id}`}
-              aria-labelledby={`${id}-${group.id}`}
-            >
-              <h2
-                id={`${id}-${group.id}`}
-                className="px-3 pb-1 text-xs font-medium uppercase tracking-wide text-muted"
+          {groups.map(({ group, entries }) => {
+            // Host-side uppercase mirrors the CSS `uppercase` transform on h2
+            // so the island receives the exact displayed label string.
+            const labelText = t(group.label).toUpperCase()
+            const seat = settingsNavGroupLabelCopySeat(labelText)
+            const wrapperStyle = {
+              "--settings-nav-group-label-copy-seat": `${seat ?? 0}px`,
+            } as CSSProperties
+            return (
+              <section
+                key={group.id}
+                data-testid={`settings-group-${group.id}`}
+                aria-labelledby={`${id}-${group.id}`}
               >
-                {t(group.label)}
-              </h2>
-              <ul className="flex flex-col gap-0.5">
-                {entries.map((section) => (
-                  <li key={section.to}>
-                    <NavLink
-                      to={section.to}
-                      end={section.end}
-                      onClick={onNavigate}
-                      data-testid="settings-nav-link"
-                      className={({ isActive }) => `${LINK}${isActive ? LINK_ACTIVE : ""}`}
+                <div
+                  className={
+                    seat === null
+                      ? ""
+                      : "relative min-h-[var(--settings-nav-group-label-copy-seat)]"
+                  }
+                  style={wrapperStyle}
+                >
+                  <h2
+                    id={`${id}-${group.id}`}
+                    className="px-3 pb-1 text-xs font-medium uppercase tracking-wide break-words text-muted"
+                  >
+                    {t(group.label)}
+                  </h2>
+                  {seat === null ? null : (
+                    <div
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-0 h-[var(--settings-nav-group-label-copy-seat)]"
                     >
-                      {t(section.label)}
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ))}
+                      <RuneSurface
+                        island="openchat-settings-nav-group-label-copy"
+                        props={{ labelText, seat }}
+                        className="h-[var(--settings-nav-group-label-copy-seat)] w-full"
+                      />
+                    </div>
+                  )}
+                </div>
+                <ul className="flex flex-col gap-0.5">
+                  {entries.map((section) => (
+                    <li key={section.to}>
+                      <NavLink
+                        to={section.to}
+                        end={section.end}
+                        onClick={onNavigate}
+                        data-testid="settings-nav-link"
+                        className={({ isActive }) => `${LINK}${isActive ? LINK_ACTIVE : ""}`}
+                      >
+                        {t(section.label)}
+                      </NavLink>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )
+          })}
         </nav>
       )}
     </div>

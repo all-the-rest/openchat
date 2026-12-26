@@ -2645,6 +2645,51 @@ themes), uses `.wrap_anywhere()` and `Align::Start` with no `center_y()`, and
 `clear_color()` is opaque. `--tool-policy-read-ask-note-copy` previews it
 natively with the real en string.
 
+### `openchat-settings-nav-group-label-copy`
+
+`openchat-settings-nav-group-label-copy` paints only the host-uppercased static
+`<h2>` text of each non-empty group from the 6 `SETTINGS_GROUPS` in
+`apps/web/src/settings/sections.ts` in `SettingsNav`
+(`apps/web/src/settings/SettingsNav.tsx`), in both the desktop sidebar mount
+(`SettingsLayout.tsx`, `bg-app`) and the mobile drawer mount
+(`SettingsIndexDrawer.tsx`, `bg-sidebar`). Strict props are `{labelText, seat}`:
+`labelText` is host-resolved `t(group.label).toUpperCase()` (the host `uppercase`
+class remains idempotently on the `<h2>`), and `seat` comes from
+`settingsNavGroupLabelCopySeat(labelText)` (mirrored by `MIN_SEAT`/`MAX_SEAT` and
+`host_seat` in `settings_nav_group_label_copy.rs`): 17 pt per `text-xs
+font-medium uppercase tracking-wide` line (`--text-xs--line-height` 1.0625rem,
+`TextStyle::new(13.0, 500.0).lh(17.0).tracking(0.325)`) over 16 conservative
+code-point columns (223/16 = 13.9375 pt/col ≥ 13 + 0.325 = 13.325 pt/col for a
+full-width glyph plus `tracking-wide`; 17 cols is unsafe) plus 4 pt `pb-1`,
+floored at 21 pt and capped at 120 pt. The narrowest 223 pt text column comes
+from the 320 px mobile drawer (`w-[340px] max-w-[85vw]` → 272 px − 1 `border-e`
+− 24 `p-3` = 247 pt overlay − 24 `<h2>` `px-3` = 223 pt; desktop `lg:w-64`
+gives 232 pt). Real en (max 14 chars, e.g. "ADMINISTRATION", "DATA & PRIVACY")
+→ 1 line = 21 pt and de (max 19 chars, "DATEN & DATENSCHUTZ") → 2 lines = 38 pt
+both mount; above 120 pt the host returns `null`, mounts no island and keeps the
+visible `break-words` DOM copy. The React host keeps `useId`, query state and
+case-insensitive filtering, the `sr-only` label +
+`input[data-testid="settings-search"]` + `searchRef`, the dynamic
+`settings-search-empty`, `<nav aria-label data-testid>`, the `<section>` frames
+and `aria-labelledby` ids (the `<h2>` `id` is the sole accessible label target
+and stays host-side), the `<ul>`/`NavLink` rows with `LINK`/`LINK_ACTIVE`,
+`onNavigate` and all i18n. Each group wrapper is
+`relative min-h-[var(--settings-nav-group-label-copy-seat)]` with an
+`aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[var(--settings-nav-group-label-copy-seat)]` overlay that stops strictly
+before the 2 pt `gap-0.5` `<ul>` and the 16 pt `gap-4` between `<section>`s.
+`px-3 pb-1` stays on the host `<h2>`; the Rune root mirrors `px-3` with
+`.px(12.0)` and no `pt`, leaving the 4 pt `pb-1` as blank fill at the root
+bottom. Host CSS defines `--oc-bg-app == --oc-bg-sidebar` in both themes, so
+one opaque `bg_app` fill matches both mounts (Rune's `assets/theme.json` dark
+`bg-app` `#0f1115` vs `bg-sidebar` `#0b0d11` retains a 4/255 token delta; no
+surface prop crosses). The `.a11y_hidden()` root has no tab stops or scroll
+viewport, paints AA-darkened `text_muted` ink
+(`opaque_over(muted.alpha(step/20), text_primary)` in light) with opaque
+`clear_color()`, uses `.wrap_anywhere()` and `Align::Start` with no `center_y()`,
+and `apply_props` updates each group surface in place without remount.
+`--settings-nav-group-label-copy` previews it natively with the real en string.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

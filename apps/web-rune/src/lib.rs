@@ -95,6 +95,7 @@ pub mod session_search_row;
 pub mod server_list_heading_copy;
 pub mod server_status_rows;
 pub mod settings;
+pub mod settings_nav_group_label_copy;
 pub mod shared_chat_readonly_note_copy;
 pub mod shared_chat_unknown_body_copy;
 pub mod shortcuts_help_group;
@@ -352,7 +353,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-apps-no-skills-copy", apps_no_skills_copy::parse_props, apps_no_skills_copy::AppsNoSkillsCopyState::from_host, apps_no_skills_copy::apply_props, apps_no_skills_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-shared-chat-unknown-body-copy", shared_chat_unknown_body_copy::parse_props, shared_chat_unknown_body_copy::SharedChatUnknownBodyCopyState::from_host, shared_chat_unknown_body_copy::apply_props, shared_chat_unknown_body_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-apps-unavailable-copy", apps_unavailable_copy::parse_props, apps_unavailable_copy::AppsUnavailableCopyState::from_host, apps_unavailable_copy::apply_props, apps_unavailable_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-tool-policy-read-ask-note-copy", tool_policy_read_ask_note_copy::parse_props, tool_policy_read_ask_note_copy::ToolPolicyReadAskNoteCopyState::from_host, tool_policy_read_ask_note_copy::apply_props, tool_policy_read_ask_note_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-tool-policy-read-ask-note-copy", tool_policy_read_ask_note_copy::parse_props, tool_policy_read_ask_note_copy::ToolPolicyReadAskNoteCopyState::from_host, tool_policy_read_ask_note_copy::apply_props, tool_policy_read_ask_note_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-settings-nav-group-label-copy", settings_nav_group_label_copy::parse_props, settings_nav_group_label_copy::SettingsNavGroupLabelCopyState::from_host, settings_nav_group_label_copy::apply_props, settings_nav_group_label_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.
