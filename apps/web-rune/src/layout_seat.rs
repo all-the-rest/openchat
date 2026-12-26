@@ -3,6 +3,9 @@
 //! Centering aligns an element's box. Text inside a text element can separately
 //! use `.align(rune::Align::Center)`; that text-only alignment is not forced on
 //! arbitrary child elements here.
+//! `El::child` consumes `self` (`rune-el/src/el.rs:707`); the `&mut self`
+//! child in `el/layout.rs:671` belongs to a different builder type—do not
+//! pattern-match on it.
 
 use rune::{El, col, row};
 
@@ -11,9 +14,7 @@ use rune::{El, col, row};
 /// The wrapper has no key, so a key on the inner child remains findable in
 /// Rune's keyed and accessibility trees.
 pub fn centered_x(el: El) -> El {
-    let mut wrap = col().w_full().items_center();
-    wrap.child(el);
-    wrap
+    col().w_full().items_center().child(el)
 }
 
 /// Vertically centers `el` in a full-size row.
@@ -26,9 +27,7 @@ pub fn centered_x(el: El) -> El {
 /// The wrapper has no key, so a key on the inner child remains findable in
 /// Rune's keyed and accessibility trees.
 pub fn centered_y(el: El) -> El {
-    let mut wrap = row().w_full().h_full().center_y();
-    wrap.child(el);
-    wrap
+    row().w_full().h_full().center_y().child(el)
 }
 
 /// Centers `el` on both axes by composing the single-axis wrappers.
