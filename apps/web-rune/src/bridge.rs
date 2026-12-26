@@ -38,9 +38,10 @@ impl FetchRequest {
 /// scheme/host and default-port equivalence. `allowed_origin` must contain only
 /// `scheme://host[:port]` (no path, query, or fragment). IPv6 literals are
 /// accepted in brackets. Userinfo, backslashes, whitespace, controls, and
-/// non-ASCII host spellings fail closed. Numeric IPv4 hosts must be four
-/// canonical decimal octets (0–255, no leading zeroes except `0`); single
-/// numeric host labels and abbreviated/legacy numeric host forms are rejected.
+/// non-ASCII host spellings fail closed. IPv4 hosts must be four canonical
+/// decimal octets (0–255, no leading zeroes except `0`). Any other hostname
+/// ending in a decimal, `0x` hexadecimal, or legacy leading-zero numeric label
+/// is rejected because WHATWG URL parsing can reinterpret it as an IPv4 alias.
 pub fn is_trusted_artifact_url(url: &str, allowed_origin: &str) -> bool {
     let Some(url_origin) = parse_origin(url, false) else {
         return false;
@@ -121,31 +122,41 @@ fn parse_host_port(authority: &str) -> Option<(String, Option<u16>)> {
         || host
             .split('.')
             .any(|label| label.is_empty() || label.starts_with('-') || label.ends_with('-'))
-        || !valid_numeric_host(host)
+        || !valid_non_legacy_numeric_host(host)
     {
         return None;
     }
     Some((host.to_ascii_lowercase(), port))
 }
 
-fn valid_numeric_host(host: &str) -> bool {
-    if !host
-        .bytes()
-        .all(|byte| byte.is_ascii_digit() || byte == b'.')
-    {
+fn valid_non_legacy_numeric_host(host: &str) -> bool {
+    if is_canonical_ipv4(host) {
         return true;
     }
-    if !host.contains('.') {
-        return false;
-    }
+    let final_label = host.rsplit('.').next().unwrap_or("");
+    !is_numeric_ipv4_component(final_label)
+}
 
+fn is_canonical_ipv4(host: &str) -> bool {
     let octets: Vec<&str> = host.split('.').collect();
     octets.len() == 4
         && octets.iter().all(|octet| {
             !octet.is_empty()
                 && !(octet.len() > 1 && octet.starts_with('0'))
+                && octet.bytes().all(|byte| byte.is_ascii_digit())
                 && octet.parse::<u8>().is_ok()
         })
+}
+
+fn is_numeric_ipv4_component(label: &str) -> bool {
+    if label.bytes().all(|byte| byte.is_ascii_digit()) {
+        return true;
+    }
+
+    label
+        .get(..2)
+        .is_some_and(|prefix| prefix.eq_ignore_ascii_case("0x"))
+        && label[2..].bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 fn parse_port(value: &str) -> Option<u16> {
@@ -415,6 +426,25 @@ mod tests {
             "http://artifacts.example.test/item",
             "https://artifacts.example.test"
         ));
+    }
+
+    #[test]
+    fn trusted_artifact_urls_reject_whatwg_ipv4_aliases_even_when_pinned_verbatim() {
+        // The TS mirror asserts these spellings normalize through `new URL`
+        // before checking that the Rust origin pin rejects them.
+        for origin in [
+            "https://0x7f000001",
+            "https://127.1",
+            "https://0177.0.0.1",
+            "https://192.168.001.001",
+            "https://evil.0x7f000001",
+        ] {
+            let url = format!("{origin}/item");
+            assert!(
+                !is_trusted_artifact_url(&url, origin),
+                "legacy numeric hostname was accepted"
+            );
+        }
     }
 
     #[test]

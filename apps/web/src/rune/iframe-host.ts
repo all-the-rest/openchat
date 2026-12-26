@@ -9,6 +9,23 @@ function hasUnsafeCharacters(value: string): boolean {
   return /[\s\x00-\x1f\x7f\\]/u.test(value)
 }
 
+function isCanonicalIpv4(host: string): boolean {
+  const octets = host.split(".")
+  return (
+    octets.length === 4 &&
+    octets.every(
+      (octet) =>
+        /^(0|[1-9]\d*)$/u.test(octet) &&
+        Number.isInteger(Number(octet)) &&
+        Number(octet) <= 255,
+    )
+  )
+}
+
+function isNumericIpv4Component(label: string): boolean {
+  return /^\d+$/u.test(label) || /^0x[0-9a-f]*$/iu.test(label)
+}
+
 function parseOrigin(value: string, originOnly: boolean): string | null {
   if (!value || hasUnsafeCharacters(value)) return null
 
@@ -57,21 +74,9 @@ function parseOrigin(value: string, originOnly: boolean): string | null {
     ) {
       return null
     }
-    if (/^[0-9.]+$/u.test(rawHost)) {
-      if (!rawHost.includes(".")) return null
-      const octets = rawHost.split(".")
-      if (
-        octets.length !== 4 ||
-        octets.some(
-          (octet) =>
-            !octet ||
-            (octet.length > 1 && octet.startsWith("0")) ||
-            !/^\d+$/u.test(octet) ||
-            Number(octet) > 255,
-        )
-      ) {
-        return null
-      }
+    const labels = rawHost.split(".")
+    if (isNumericIpv4Component(labels[labels.length - 1] ?? "") && !isCanonicalIpv4(rawHost)) {
+      return null
     }
     host = rawHost.toLowerCase()
   }
@@ -90,8 +95,8 @@ function parseOrigin(value: string, originOnly: boolean): string | null {
 
 /**
  * Fail-closed exact HTTP(S) origin pin. Numeric hosts follow the Rust mirror:
- * only a canonical four-octet IPv4 address is accepted, never a numeric label
- * or abbreviated/leading-zero IPv4 spelling.
+ * only a canonical four-octet IPv4 address is accepted, never a numeric or
+ * `0x`-hex final label, abbreviated address, or leading-zero IPv4 spelling.
  */
 export function isTrustedArtifactUrl(url: string, allowedOrigin: string): boolean {
   const candidate = parseOrigin(url, false)

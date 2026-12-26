@@ -31,6 +31,7 @@ describe("artifact iframe origin pin", () => {
       "https://artifacts.example.test /item",
       "https://artifacts.example.test\t/item",
       "https://999.999.999.999/item",
+      "https://192.168.001.001/item",
       "https://12345/item",
       "javascript://artifacts.example.test/item",
       "https:///item",
@@ -41,6 +42,32 @@ describe("artifact iframe origin pin", () => {
     }
     expect(isTrustedArtifactUrl("https://artifacts.example.test/item", `${allowed}/path`)).toBe(false)
     expect(isTrustedArtifactUrl("http://artifacts.example.test/item", allowed)).toBe(false)
+  })
+
+  it("rejects WHATWG legacy IPv4 aliases even when the pin repeats the alias", () => {
+    const canonicalOrigin = new URL("https://127.0.0.1/item").origin
+    for (const alias of [
+      "https://0x7f000001",
+      "https://127.1",
+      "https://0177.0.0.1",
+    ]) {
+      expect(new URL(`${alias}/item`).origin).toBe(canonicalOrigin)
+      expect(isTrustedArtifactUrl(`${alias}/item`, alias)).toBe(false)
+    }
+
+    expect(new URL("https://192.168.001.001/item").origin).toBe("https://192.168.1.1")
+    expect(
+      isTrustedArtifactUrl(
+        "https://192.168.001.001/item",
+        "https://192.168.001.001",
+      ),
+    ).toBe(false)
+    expect(
+      isTrustedArtifactUrl(
+        "https://evil.0x7f000001/item",
+        "https://evil.0x7f000001",
+      ),
+    ).toBe(false)
   })
 
   it("mounts a sandboxed, no-referrer frame after clearing the slot", () => {
