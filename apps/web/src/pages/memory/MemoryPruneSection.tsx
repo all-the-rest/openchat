@@ -1,7 +1,8 @@
 import type { MemoryFindRow } from "@openchat/contracts"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type CSSProperties } from "react"
 import { request } from "../../api/transport"
 import { useT } from "../../i18n/provider"
+import { RuneSurface } from "../../rune/RuneSurface"
 import { pruneReasonLabel } from "./memory-labels"
 import { Th } from "./MemorySections"
 import { scopedStorage } from "../../storage/scope"
@@ -45,6 +46,29 @@ export function rememberPrunePreview(now = Date.now()): void {
   try {
     scopedStorage.setItem(PRUNE_REMINDER_KEY, String(now))
   } catch { /* local browser state only */ }
+}
+
+// Conservative code-point columns for the narrowest 262 pt copy column
+// (320 px viewport − 32 pt `MemoryPage` `px-4` − 2 pt section border − 24 pt
+// `p-3`). Mirrored in `memory_prune_copy.rs`: 18 cols = 14.56 pt, wider than
+// one 10.5 pt em at 14 px `text-sm`, leaving margin for wide CJK and emoji.
+const COPY_COLUMNS = 18
+const COPY_LINE = 20 // --text-sm--line-height: 1.25rem
+const NOTE_MARGIN = 4 // mt-1
+const REMINDER_MARGIN = 8 // mt-2
+export const MEMORY_PRUNE_COPY_MIN_SEAT = 24
+export const MEMORY_PRUNE_COPY_MAX_SEAT = 460
+
+/** Exact canvas height mirrored by `host_seat` in `memory_prune_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function memoryPruneCopySeat(
+  headingText: string,
+  noteText: string,
+  reminderText: string | null,
+): number | null {
+  const lines = (text: string) => Math.max(1, Math.ceil([...text].length / COPY_COLUMNS))
+  let required = COPY_LINE * lines(headingText) + NOTE_MARGIN + COPY_LINE * lines(noteText)
+  if (reminderText !== null) required += REMINDER_MARGIN + COPY_LINE * lines(reminderText)
+  return required > MEMORY_PRUNE_COPY_MAX_SEAT ? null : Math.max(MEMORY_PRUNE_COPY_MIN_SEAT, required)
 }
 
 export function MemoryPruneSection({ onApplied }: { onApplied: () => void }) {
@@ -164,15 +188,37 @@ export function MemoryPruneSection({ onApplied }: { onApplied: () => void }) {
   }
 
   const showApplyButton = pruneStatus === "ready" && candidates.length > 0 && !confirming
+  const headingText = t("memory.prune.heading")
+  const noteText = t("memory.prune.note")
+  const reminderText = reminderDue ? t("memory.prune.reminder") : null
+  const seat = memoryPruneCopySeat(headingText, noteText, reminderText)
+  const seatStyle = { "--memory-prune-copy-seat": `${seat ?? 0}px` } as CSSProperties
   return (
     <section data-testid="memory-prune" className="mt-8 rounded-row border border-subtle p-3">
-      <h2 className="text-sm font-semibold text-secondary">{t("memory.prune.heading")}</h2>
-      <p className="mt-1 text-sm text-muted">{t("memory.prune.note")}</p>
-      {reminderDue ? (
-        <p data-testid="memory-prune-reminder" className="mt-2 text-sm text-secondary">
-          {t("memory.prune.reminder")}
-        </p>
-      ) : null}
+      <div
+        className={seat === null ? "" : "relative min-h-[var(--memory-prune-copy-seat)]"}
+        style={seatStyle}
+      >
+        <h2 className="break-words text-sm font-semibold text-secondary">{headingText}</h2>
+        <p className="mt-1 break-words text-sm text-muted">{noteText}</p>
+        {reminderText === null ? null : (
+          <p data-testid="memory-prune-reminder" className="mt-2 break-words text-sm text-secondary">
+            {reminderText}
+          </p>
+        )}
+        {seat === null ? null : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--memory-prune-copy-seat)]"
+          >
+            <RuneSurface
+              island="openchat-memory-prune-copy"
+              props={{ headingText, noteText, reminderText, seat }}
+              className="h-[var(--memory-prune-copy-seat)] w-full"
+            />
+          </div>
+        )}
+      </div>
       <p
         ref={pruneStatusRef}
         role="status"

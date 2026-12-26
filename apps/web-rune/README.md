@@ -1222,6 +1222,38 @@ The `.a11y_hidden()` root has no tab stops and no scroll viewport, paints opaque
 `text_primary` via `opaque_over` for AA >= 4.5:1 on the 14 px description in
 both themes, and `clear_color()` is opaque. `--google-connect-header-copy`
 previews it natively with the real en strings.
+`openchat-memory-prune-copy` paints the `h2` + note `p` + optional weekly
+reminder `p` copy block of `MemoryPruneSection`
+(`apps/web/src/pages/memory/MemoryPruneSection.tsx`) from strict
+`{headingText, noteText, reminderText, seat}` props, all host-resolved via `t()`
+(`reminderText` is `reminderDue ? t("memory.prune.reminder") : null`; toggling the
+reminder updates props on the SAME `RuneSurface` via `apply_props`). No candidate
+rows, prune counts, ids, storage keys or `confirm: true` flags cross the boundary.
+The React host keeps the `<section data-testid="memory-prune">` frame, the
+always-mounted `sr-only` `role="status" aria-live="polite" tabIndex={-1}
+data-testid="memory-prune-status"` parked focus region (never covered), the
+Preview/Apply buttons and apply panel with warning and confirm/cancel, the
+result/empty/showing lines, the scrollable candidate `<table>` region, the
+focus-settle effects, all `scopedStorage` reminder logic and all i18n. The host
+wraps only the copy block in a `relative
+min-h-[var(--memory-prune-copy-seat)]` box whose CSS var is updated every render,
+and overlays `RuneSurface` in an `aria-hidden="true" pointer-events-none
+absolute inset-x-0 top-0 h-[var(--memory-prune-copy-seat)]` layer, stopping
+strictly before the `mt-2` buttons and the status focus park. `seat` comes from
+`memoryPruneCopySeat(heading, note, reminder)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `src/memory_prune_copy.rs`): 20 pt per
+`text-sm` line at 18 conservative code-point columns for the narrowest 262 pt
+column (320 px viewport − 32 pt `MemoryPage` `px-4` − 2 pt section border − 24 pt
+`p-3`), `mt-1` (4 pt) before the note and `mt-2` (8 pt) before the optional
+reminder; floored at 24 pt, capped at 460 pt (`null` above cap → no island,
+visible `break-words` DOM copy). Real en/de bounds with reminder are 312 / 432 pt
+and both mount. The `.a11y_hidden()` root has no tab stops, no scroll viewport
+and paints opaque `bg_app` (the section inherits the page background; the host
+`rounded-row border-subtle` frame stays sole) with `text_secondary` heading and
+reminder and `text_muted` darkened toward `text_primary` via `opaque_over` for AA
+(4.5:1) on the note in both themes; `clear_color()` is opaque.
+`.wrap_anywhere()` mirrors host `break-words` for long localized copy.
+`--memory-prune-copy` previews it natively with the real en strings.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
