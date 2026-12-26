@@ -111,7 +111,7 @@ fn parse_props_enforces_exact_three_field_contract() {
             "\"Create a one-time link that lets someone join this deployment as a user.\"",
             "\"Erstelle einen einmaligen Link, mit dem jemand als Benutzer dieser Installation beitreten kann.\"",
         )
-        .replace("\"seat\": 75", "\"seat\": 92");
+        .replace("\"seat\":75", "\"seat\": 92");
     assert_eq!(
         parse_props(&de).unwrap(),
         AccountsInviteCopyProps {
@@ -125,7 +125,7 @@ fn parse_props_enforces_exact_three_field_contract() {
     let desc_quoted = "\"Create a one-time link that lets someone join this deployment as a user.\"";
     for seat in [MIN_SEAT, 75, 92, 120, MAX_SEAT] {
         assert_eq!(
-            parse_props(&replace("\"seat\": 75", &format!("\"seat\": {seat}"))).unwrap().seat,
+            parse_props(&replace("\"seat\":75", &format!("\"seat\": {seat}"))).unwrap().seat,
             seat
         );
     }
@@ -135,24 +135,24 @@ fn parse_props_enforces_exact_three_field_contract() {
         ("{}".to_owned(), "string `titleText`"),
         (replace("\"Invite a user\"", "\"\""), "non-empty `titleText`"),
         (replace("\"Invite a user\"", "7"), "string `titleText`"),
-        (replace("\"titleText\": \"Invite a user\",", ""), "string `titleText`"),
+        (replace("\"titleText\":\"Invite a user\",", ""), "string `titleText`"),
         (replace(desc_quoted, "\"\""), "non-empty `descriptionText`"),
         (replace(desc_quoted, "3"), "string `descriptionText`"),
-        (replace("\"seat\": 75", "\"seat\": 40"), "41..=160"),
-        (replace("\"seat\": 75", "\"seat\": 161"), "41..=160"),
-        (replace("\"seat\": 75", "\"seat\": 75.5"), "41..=160"),
-        (replace("\"seat\": 75", "\"seat\": \"75\""), "41..=160"),
+        (replace("\"seat\":75", "\"seat\": 40"), "41..=160"),
+        (replace("\"seat\":75", "\"seat\": 161"), "41..=160"),
+        (replace("\"seat\":75", "\"seat\":75.5"), "41..=160"),
+        (replace("\"seat\":75", "\"seat\": \"75\""), "41..=160"),
         (base.replace(",\"seat\":75", ""), "41..=160"),
         (
-            replace("\"seat\": 75", "\"seat\": 75, \"inviteUrl\": \"https://x/#token=secret\""),
+            replace("\"seat\":75", "\"seat\":75, \"inviteUrl\": \"https://x/#token=secret\""),
             "exactly titleText, descriptionText and seat",
         ),
         (
-            replace("\"seat\": 75", "\"seat\": 75, \"inviteCopied\": true"),
+            replace("\"seat\":75", "\"seat\":75, \"inviteCopied\": true"),
             "exactly titleText, descriptionText and seat",
         ),
         (
-            replace("\"seat\": 75", "\"seat\": 75, \"inviteError\": \"copyFailed\""),
+            replace("\"seat\":75", "\"seat\":75, \"inviteError\": \"copyFailed\""),
             "exactly titleText, descriptionText and seat",
         ),
     ] {

@@ -334,7 +334,7 @@ fn host_seat_formula_matches_real_en_and_de_copy() {
     assert_eq!(host_seat("x", "y", &"z".repeat(STATUS_COLUMNS * 17)), None);
     assert_eq!(host_seat(TITLE_EN, DESCRIPTION_EN, &"x".repeat(1_000)), None);
     for glyph in ["A", "界", "🙂"] {
-        assert_eq!(host_seat(glyph.repeat(400), "y", "z"), None);
+        assert_eq!(host_seat(&glyph.repeat(400), "y", "z"), None);
         assert_eq!(host_seat("x", &glyph.repeat(400), "z"), None);
         assert_eq!(host_seat("x", "y", &glyph.repeat(400)), None);
     }

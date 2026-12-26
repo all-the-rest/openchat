@@ -111,9 +111,10 @@ fn parse_props_enforces_strict_five_field_contract() {
     assert_eq!(parse_props(&null_resources).unwrap().resources_text, None);
     let omitted_resources =
         base.replace(",\n        \"resourcesText\": \"Resources: pnpm test\"", "");
-    assert_eq!(
-        parse_props(&omitted_resources).unwrap().resources_text,
-        None
+    let omitted_err = parse_props(&omitted_resources).expect_err("omitted resourcesText must be rejected");
+    assert!(
+        omitted_err.contains("exactly titleText, toolText, actionText, resourcesText and seat"),
+        "omitted resourcesText error: {omitted_err}"
     );
 
     let replace = |from: &str, to: &str| base.replace(from, to);
@@ -142,11 +143,11 @@ fn parse_props_enforces_strict_five_field_contract() {
         (replace("\"Run pnpm test\"", "null"), "string `actionText`"),
         (
             replace("\"Resources: pnpm test\"", "\"\""),
-            "non-empty `resourcesText`",
+            "non-empty string or null",
         ),
         (
             replace("\"Resources: pnpm test\"", "\"  \""),
-            "non-empty `resourcesText`",
+            "non-empty string or null",
         ),
         (replace("\"Resources: pnpm test\"", "7"), "string or null"),
         (
@@ -384,13 +385,13 @@ fn four_paragraphs_match_hand_computed_seat_and_mt1_gaps() {
             tool.rect
         );
         assert!(
-            (action.rect[1] - tool.rect[3]).abs() < 0.1,
+            (action.rect[1] - (tool.rect[1] + tool.rect[3])).abs() < 0.1,
             "no gap between tool and action: tool={:?} action={:?}",
             tool.rect,
             action.rect
         );
         assert!(
-            (resources.rect[1] - (action.rect[3] + GAP)).abs() < 0.1,
+            (resources.rect[1] - (action.rect[1] + action.rect[3] + GAP)).abs() < 0.1,
             "mt-1 before resources: action={:?} resources={:?}",
             action.rect,
             resources.rect
@@ -452,7 +453,7 @@ fn seat_formula_matches_hand_computed_values_for_de_and_missing_resources() {
         Some(bare_seat)
     );
     let bare_json = props_json()
-        .replace(",\n        \"resourcesText\": \"Resources: pnpm test\"", "")
+        .replace("\"resourcesText\": \"Resources: pnpm test\"", "\"resourcesText\": null")
         .replace("\"seat\": 85", "\"seat\": 68");
     let bare = parse_props(&bare_json).unwrap();
     assert_eq!(bare.seat, bare_seat);

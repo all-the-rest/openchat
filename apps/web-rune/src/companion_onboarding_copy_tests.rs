@@ -139,8 +139,8 @@ fn parse_props_enforces_strict_four_field_contract() {
         (replace(&body_quoted, "\" \""), "non-empty `bodyText`"),
         (replace(&body_quoted, "false"), "string `bodyText`"),
         (replace("\"bodyText\": \"Your Companion keeps one conversation across visits and works between chats. Nothing is sent until you write to it.\",", ""), "string `bodyText`"),
-        (replace("\"summaryText\": null", "\"summaryText\": \"\""), "non-empty `summaryText`"),
-        (replace("\"summaryText\": null", "\"summaryText\": \"  \""), "non-empty `summaryText`"),
+        (replace("\"summaryText\": null", "\"summaryText\": \"\""), "non-empty string or null"),
+        (replace("\"summaryText\": null", "\"summaryText\": \"  \""), "non-empty string or null"),
         (replace("\"summaryText\": null", "\"summaryText\": 3"), "string or null"),
         (replace("\"summaryText\": null", "\"summaryText\": true"), "string or null"),
         (replace(",\n    \"summaryText\": null", ""), "exactly headingText, bodyText, summaryText and seat"),
@@ -259,7 +259,7 @@ fn host_seat_formula_matches_hand_computed_real_en_and_de_copy() {
 
 #[test]
 fn narrow_seat_fits_real_en_and_de_copy_with_all_steps() {
-    for (heading, body, summary, seat) in CASES {
+    for (heading, body, summary, _, _, _, seat) in CASES {
         let props = CompanionOnboardingCopyProps {
             heading_text: heading.to_owned(),
             body_text: body.to_owned(),
@@ -288,8 +288,8 @@ fn narrow_seat_fits_real_en_and_de_copy_with_all_steps() {
                     assert_eq!(s.text_style.as_ref().map(|x| (x.size, x.weight, x.line_height)),
                         Some((SUMMARY_FONT.size, SUMMARY_FONT.weight, SUMMARY_FONT.line_height)));
                     assert_eq!(s.text_color, Some(Tokens::resolve(dark).text_primary()));
-                    assert!((s.rect[1] - (b.rect[3] + SUMMARY_MARGIN)).abs() < 0.5,
-                        "summary follows by mt-2: {} vs {}", s.rect[1], b.rect[3] + SUMMARY_MARGIN);
+                    assert!((s.rect[1] - (b.rect[1] + b.rect[3] + SUMMARY_MARGIN)).abs() < 0.5,
+                        "summary follows by mt-2: {} vs {}", s.rect[1], b.rect[1] + b.rect[3] + SUMMARY_MARGIN);
                 }
             }
             for element in [&h, &b] {

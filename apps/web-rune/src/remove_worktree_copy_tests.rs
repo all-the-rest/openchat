@@ -363,7 +363,7 @@ fn narrow_seat_fits_real_en_and_de_copy_with_short_directory() {
                 heading.rect, desc.rect
             );
             assert!(
-                (dirty_el.rect[1] - (desc.rect[3] + GAP)).abs() < 0.5,
+                (dirty_el.rect[1] - (desc.rect[1] + desc.rect[3] + GAP)).abs() < 0.5,
                 "dirty body follows the body by gap-3 (dark={dark}, {title}): {:?} vs {:?}",
                 desc.rect, dirty_el.rect
             );
