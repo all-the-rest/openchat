@@ -8,6 +8,8 @@ import {
   submitLogin,
   serverRow,
   statusOf,
+  expectUnsignedGoogleSidecars,
+  seedFakeGoogle,
 } from "./helpers"
 
 /**
@@ -24,8 +26,8 @@ import {
  * last and restore the disconnected status. The #71 tool-detail tests live
  * in `apps-tools.spec.ts` (file-length budget): they never change the row
  * inventory or skills, so their parallel file cannot disturb the pristine
- * walk here. Tests after the serial block never change the host and stay
- * parallel.
+ * walk here. The non-mutating checks after the serial block live in
+ * `apps-readonly.spec.ts` (file-length budget) and stay parallel.
  *
  * Every test presents its own forwarded client address: the BFF throttles
  * connect/disconnect at 10 per address per minute, and without it the parallel
@@ -248,12 +250,8 @@ test.describe.serial("the fake inventory and its actions", () => {
     await page.goto("/")
     await login(page)
 
-    const seed = async (body: Record<string, unknown>) => {
-      const response = await page.request.post("/api/__fake/google", { data: body })
-      expect(response.ok()).toBe(true)
-    }
     try {
-      await seed({ state: "needs_auth", sidecars: true })
+      await seedFakeGoogle(page, { state: "needs_auth", sidecars: true })
       await page.goto("/apps")
 
       const card = page.getByTestId("apps-google-card")
@@ -270,7 +268,78 @@ test.describe.serial("the fake inventory and its actions", () => {
       }
     } finally {
       // Leave the shared fake pristine for the parallel tests after us.
-      await seed({ state: "disconnected", sidecars: false })
+      await seedFakeGoogle(page, { state: "disconnected", sidecars: false })
+    }
+
+    expect(external).toEqual([])
+  })
+
+  // #288: no Google OAuth client on the instance shows the admin setup guide
+  // instead of a dead Connect button, and the sidecar rows stay marked even
+  // though the host reports their MCP transport as connected.
+  test("google not_configured shows the setup guide and marks sidecar rows (#288)", async ({ page }) => {
+    const external = guardExternalRequests(page)
+    await asSeparateClient(page, "203.0.113.45")
+
+    await page.goto("/")
+    await login(page)
+
+    try {
+      await seedFakeGoogle(page, { state: "not_configured", sidecars: true })
+      await page.goto("/apps")
+
+      const card = page.getByTestId("apps-google-card")
+      await expect(card).toBeVisible()
+      await expect(
+        card.getByRole("heading", { name: "Set up Google (admin, on the host)" }),
+      ).toBeVisible()
+      await expect(card).toContainText("Gmail and Calendar belong to this instance")
+      await expect(card.getByTestId("apps-google-recheck")).toHaveText("Check again")
+      await expect(card.getByTestId("apps-google-connect")).toHaveCount(0)
+      await expect(card.getByTestId("apps-google-reconnect")).toHaveCount(0)
+      await expect(card.getByTestId("apps-google-disconnect")).toHaveCount(0)
+
+      // Check again re-reads the status without offering a connect action.
+      const status = page.waitForResponse((response) =>
+        response.url().endsWith("/api/auth/google/status") &&
+        response.request().method() === "GET",
+      )
+      await card.getByTestId("apps-google-recheck").click()
+      expect((await status).ok()).toBe(true)
+      await expect(
+        card.getByRole("heading", { name: "Set up Google (admin, on the host)" }),
+      ).toBeVisible()
+
+      await expectUnsignedGoogleSidecars(page, "Google is not set up on this instance yet")
+    } finally {
+      // Leave the shared fake pristine for the parallel tests after us.
+      await seedFakeGoogle(page, { state: "disconnected", sidecars: false })
+    }
+
+    expect(external).toEqual([])
+  })
+
+  // #288: an unsigned-in Google state is not a transport state — with the
+  // sidecars seeded on a `disconnected` Google status, their rows read
+  // Needs auth even though the host's MCP handshake is connected.
+  test("google disconnected sidecars read Needs auth despite connected transport (#288)", async ({ page }) => {
+    const external = guardExternalRequests(page)
+    await asSeparateClient(page, "203.0.113.46")
+
+    await page.goto("/")
+    await login(page)
+
+    try {
+      await seedFakeGoogle(page, { state: "disconnected", sidecars: true })
+      await page.goto("/apps")
+
+      const card = page.getByTestId("apps-google-card")
+      await expect(card.getByTestId("apps-google-connect")).toBeVisible()
+      await expect(card).toContainText("Not connected.")
+
+      await expectUnsignedGoogleSidecars(page, "No Google sign-in yet")
+    } finally {
+      await seedFakeGoogle(page, { state: "disconnected", sidecars: false })
     }
 
     expect(external).toEqual([])
@@ -308,89 +377,3 @@ test.describe.serial("the fake inventory and its actions", () => {
   })
 })
 
-test("the add dialog fits a 390px viewport", async ({ page }) => {
-  const external = guardExternalRequests(page)
-  await asSeparateClient(page, "203.0.113.37")
-  await page.setViewportSize({ width: 390, height: 844 })
-
-  await page.goto("/")
-  await login(page)
-  await page.goto("/apps")
-
-  await page.getByRole("button", { name: "Add server" }).click()
-  const panel = page.getByTestId("apps-add-dialog").locator("div").first()
-  const box = await panel.boundingBox()
-  expect(box).not.toBeNull()
-  expect(box?.x).toBeGreaterThanOrEqual(0)
-  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390)
-
-  await page.keyboard.press("Escape")
-  await expect(page.getByTestId("apps-add-dialog")).toHaveCount(0)
-
-  expect(external).toEqual([])
-})
-
-test("a failing action keeps the row and never prints the upstream text", async ({ page }) => {
-  const external = guardExternalRequests(page)
-  await asSeparateClient(page, "203.0.113.33")
-
-  // A string that could only come from the host: a private address and a token.
-  const upstreamText = "connect failed for 10.42.7.9 with token=not-for-the-browser"
-  await page.route("**/api/apps/postgres/connect", (route) =>
-    route.fulfill({
-      status: 502,
-      contentType: "application/json",
-      body: JSON.stringify({
-        error: { code: "apps_unavailable", message: upstreamText },
-      }),
-    }),
-  )
-
-  await page.goto("/")
-  await login(page)
-  await page.goto("/apps")
-
-  const postgres = serverRow(page, "Postgres")
-  await expect(postgres.getByTestId("apps-server-status")).toHaveText("Failed")
-  await postgres.getByRole("button", { name: "Connect Postgres", exact: true }).click()
-
-  // The banner is the localised "host did not answer", keyed by the 502 code.
-  const banner = page.getByRole("alert")
-  await expect(banner).toBeVisible()
-  await expect(banner).toHaveText(/The host did not answer\./)
-  await expect(banner).not.toContainText("apps_unavailable")
-
-  // The row survives the failure with its status and a usable action.
-  await expect(postgres.getByTestId("apps-server-status")).toHaveText("Failed")
-  await expect(postgres.getByRole("button", { name: "Connect Postgres", exact: true })).toBeEnabled()
-  // No global row count here: this test runs parallel to the serial block,
-  // which temporarily holds a sixth (user-added) row.
-
-  // The upstream message is in the intercepted response body and nowhere else.
-  await expect(page.getByText(upstreamText)).toHaveCount(0)
-  await expect(page.locator("body")).not.toContainText("token=not-for-the-browser")
-  await expect(page.locator("body")).not.toContainText("10.42.7.9")
-
-  expect(external).toEqual([])
-})
-
-test("a deep link lands on the page inside the app shell", async ({ page }) => {
-  const external = guardExternalRequests(page)
-  await asSeparateClient(page, "203.0.113.34")
-
-  await page.goto("/")
-  await login(page)
-
-  // No sidebar click: the URL alone must reach the surface.
-  await page.goto("/apps")
-  await expect(page).toHaveURL(/\/apps$/)
-  await expect(page.getByRole("heading", { level: 1, name: "Apps" })).toBeVisible()
-  await expect(page.getByRole("region", { name: "Servers" })).toBeVisible()
-
-  // It renders inside the shell: sidebar, app bar, and the entry marked current.
-  await expect(page.getByRole("complementary")).toBeVisible()
-  await expect(page.getByTestId("app-bar")).toBeVisible()
-  await expect(page.getByTestId("nav-apps")).toHaveAttribute("aria-current", "page")
-
-  expect(external).toEqual([])
-})

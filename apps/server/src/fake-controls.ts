@@ -1,6 +1,11 @@
 import type { Hono } from "hono"
-import { EVENT } from "@openchat/contracts"
-import type { ArtifactDocumentSummary, BackgroundJob, PushKind } from "@openchat/contracts"
+import { EVENT, GOOGLE_CONNECT_STATES } from "@openchat/contracts"
+import type {
+  ArtifactDocumentSummary,
+  BackgroundJob,
+  GoogleConnectState,
+  PushKind,
+} from "@openchat/contracts"
 import { isDocumentKind, isPushKind } from "@openchat/contracts"
 import { FakeBackend, FakeHostSwitch } from "@openchat/opencode"
 import type { ChatBackend } from "@openchat/opencode"
@@ -153,9 +158,9 @@ export function registerFakeControlsRoutes(
     const record = body !== null && typeof body === "object"
       ? (body as Record<string, unknown>)
       : {}
-    const states = ["disconnected", "connected", "needs_auth"]
-    const state = typeof record.state === "string" && states.includes(record.state)
-      ? (record.state as "disconnected" | "connected" | "needs_auth")
+    const state = typeof record.state === "string" &&
+      (GOOGLE_CONNECT_STATES as readonly string[]).includes(record.state)
+      ? (record.state as GoogleConnectState)
       : undefined
     const sidecars = typeof record.sidecars === "boolean" ? record.sidecars : undefined
     if (state === undefined && sidecars === undefined) {

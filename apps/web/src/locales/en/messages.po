@@ -1453,6 +1453,11 @@ msgid "session.loadFailed"
 msgstr "Chats could not be loaded."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.recheck"
+msgstr "Check again"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.verify"
 msgstr "Check for models"
@@ -2033,6 +2038,11 @@ msgid "tasks.create.noSessions"
 msgstr "Create a chat before scheduling a task."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.setupStepProject"
+msgstr "Create a Google Cloud project and enable the Gmail API and the Google Calendar API."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
 msgid "companion.pets.create"
 msgstr "Create a new pet"
@@ -2051,6 +2061,11 @@ msgstr "Create a one-time link that lets someone join this deployment as a user.
 #: src/i18n/messages/share.ts
 msgid "share.create"
 msgstr "Create a share link"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.setupStepClient"
+msgstr "Create a Web OAuth client with the redirect URI {origin}/api/auth/google/callback."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/invites.ts
@@ -2081,6 +2096,11 @@ msgstr "Create invite"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.submit"
 msgstr "Create schedule"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.setupStepConsent"
+msgstr "Create the OAuth consent screen (External), add exactly the scopes gmail.modify, calendar.events and calendar.calendarlist.readonly, add your own Google address as test user, and publish the app."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
@@ -3304,6 +3324,11 @@ msgstr "Get started"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
+msgid "apps.google.notConfiguredBody"
+msgstr "Gmail and Calendar belong to this instance, but the Google connection has not been configured by an administrator yet. Their tools stay unavailable until the setup below is finished on the host."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
 msgid "apps.google.scope.gmailModify"
 msgstr "Gmail: read and modify mail (never permanent delete)"
 
@@ -3346,6 +3371,11 @@ msgstr "Google connected."
 #: src/i18n/messages/apps.ts
 msgid "apps.google.noticeDisconnected"
 msgstr "Google disconnected."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.sidecarNotConfiguredNote"
+msgstr "Google is not set up on this instance yet: finish the setup in the Google card on the Apps page so this app's tools work."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -3456,6 +3486,11 @@ msgstr "ID"
 #: src/i18n/messages/settingsIndex.ts
 msgid "settings.group.identity"
 msgstr "Identity"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.loadFailedHint"
+msgstr "If Google was never set up on this instance, an administrator must configure the Google service on the host first."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -4226,6 +4261,11 @@ msgstr "No facts in the full archive match these filters."
 #: src/i18n/messages/settings.ts
 msgid "settings.fallbackUnconfigured"
 msgstr "No fallback chain is configured."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.sidecarSignInNote"
+msgstr "No Google sign-in yet: connect Google in the Google card on the Apps page so this app's tools work."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -6081,6 +6121,16 @@ msgstr "Session"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.schedules.session"
 msgstr "Session: {title}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.setupStepEnv"
+msgstr "Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_ALLOWED_ORIGINS (this origin: {origin}), GOOGLE_TOKEN_KEY, GOOGLE_INTERNAL_TOKEN, GMAIL_MCP_TOKEN and CALENDAR_MCP_TOKEN in the host .env, set GOOGLE_SERVICE_URL=http://google-service:8805 for the BFF, start the google profile, and restart the stack. Then check again here."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.setupHeading"
+msgstr "Set up Google (admin, on the host)"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts

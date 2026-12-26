@@ -31,8 +31,11 @@ export class FakeGoogleConnect {
 
   constructor(initial: GoogleConnectState = "disconnected") {
     this.state = initial
-    this.account = initial === "disconnected" ? null : FAKE_GOOGLE_ACCOUNT
-    this.scopes = initial === "disconnected" ? [] : [...FAKE_GOOGLE_SCOPES]
+    // Only the grant-bearing states carry an account/scopes fixture (#288):
+    // `not_configured` is an instance setup state, not a signed-in account.
+    const granted = initial === "connected" || initial === "needs_auth"
+    this.account = granted ? FAKE_GOOGLE_ACCOUNT : null
+    this.scopes = granted ? [...FAKE_GOOGLE_SCOPES] : []
   }
 
   status(): GoogleStatus {
@@ -44,6 +47,9 @@ export class FakeGoogleConnect {
   }
 
   loginUrl(): GoogleLoginUrl {
+    if (this.state === "not_configured") {
+      throw new BackendError("unsupported", "Google is not configured on this instance")
+    }
     this.counter += 1
     const pair: GoogleCallbackExchange = {
       code: `fake-code-${this.counter}`,
@@ -77,8 +83,11 @@ export class FakeGoogleConnect {
 
   /** Fake-mode control: drive the status for tests/E2E (needs_auth entry). */
   setStateForTest(state: GoogleConnectState): GoogleStatus {
-    if (state === "disconnected") {
-      this.disconnect()
+    if (state === "disconnected" || state === "not_configured") {
+      this.pending = null
+      this.state = state
+      this.account = null
+      this.scopes = []
     } else {
       this.pending = null
       this.state = state

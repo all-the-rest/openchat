@@ -107,6 +107,7 @@ describe("GET /internal/google/status", () => {
     const response = await h.app.request(internalRequest("/internal/google/status"))
     expect(await response.json()).toMatchObject({ state: "needs_auth", account: "owner@example.com" })
   })
+
 })
 
 describe("POST /internal/google/login-url", () => {

@@ -32,6 +32,41 @@ describe("GET /api/auth/google/status", () => {
     })
   })
 
+  it("answers not_configured on the Hans backend when the host has no Google surface (#288)", async () => {
+    const server = makeServer({ env: { BACKEND_MODE: "hans" } })
+    const cookie = await login(server)
+    vi.spyOn(server.backend, "googleStatus").mockRejectedValue(
+      new BackendError("unsupported", "Hans Google connect is not available yet (hans#85)"),
+    )
+    expect(await getStatus(server, cookie)).toEqual({
+      state: "not_configured",
+      account: null,
+      scopes: [],
+    })
+  })
+
+  it("keeps the honest 501 when a wired Google service answers unsupported (#288 review)", async () => {
+    const wired = {
+      googleStatus: async () => {
+        throw new BackendError("unsupported", "internal status route missing")
+      },
+      googleLoginUrl: async () => {
+        throw new BackendError("unsupported", "internal status route missing")
+      },
+      exchangeGoogleCallback: async () => {},
+      disconnectGoogle: async () => {},
+    }
+    const server = makeServer({ env: { BACKEND_MODE: "hans" }, google: wired })
+    const cookie = await login(server)
+    const response = await server.app.request("/api/auth/google/status", {
+      headers: { cookie },
+    })
+    expect(response.status).toBe(501)
+    expect(await json<{ error: { code: string } }>(response)).toMatchObject({
+      error: { code: "unsupported" },
+    })
+  })
+
   it("maps an unsupported host to the fixed 501 vocabulary", async () => {
     const server = makeServer()
     const cookie = await login(server)

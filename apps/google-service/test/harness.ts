@@ -45,6 +45,8 @@ export interface HarnessOptions {
   tokenResponder?: (call: FetchCall) => Response | Promise<Response>
   apiResponder?: (call: FetchCall) => Response | Promise<Response>
   storeSeed?: Parameters<TokenStore["save"]>[0]
+  /** Defaults true (the documented setup); false drives `not_configured`. */
+  configured?: boolean
 }
 
 export function jsonResponse(body: unknown, status = 200): Response {
@@ -118,6 +120,7 @@ export async function makeHarness(options: HarnessOptions = {}): Promise<Harness
   const deps: InternalGoogleDeps = {
     internalToken: INTERNAL_TOKEN,
     clientId: CLIENT_ID,
+    configured: options.configured ?? true,
     allowedOrigins: [ALLOWED_ORIGIN],
     store,
     state,

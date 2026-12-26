@@ -26,8 +26,8 @@ documentation. Tokens never touch the BFF or the browser at any point.
 | `googleStatus` / `googleLoginUrl({redirectUri?})` / `exchangeGoogleCallback` / `disconnectGoogle` port methods | OpenChat `packages/opencode` | yes — Hans adapter wired, fake drives all states; the BFF prefers the Google service client when configured |
 | BFF `GET /api/auth/google/status`, `POST .../login-url`, `POST .../disconnect` | OpenChat `apps/server/src/google.ts` | yes |
 | BFF callback `GET /api/auth/google/callback` (code+state forward, state-cookie binding) | OpenChat | yes |
-| Connect card in `/apps` (five states, confirm dialog, scope labels en/de) | OpenChat `apps/web/src/apps/GoogleConnectCard.tsx` | yes |
-| Host-owned `gmail-mcp` / `calendar-mcp` rows when inventory reports them | OpenChat | yes (rows appear only when Hans reports them) |
+| Connect card in `/apps` (six states incl. the `not_configured` admin setup guide (#288), confirm dialog, scope labels en/de) | OpenChat `apps/web/src/apps/GoogleConnectCard.tsx` | yes |
+| Host-owned `gmail-mcp` / `calendar-mcp` (seeded as `openchat-gmail` / `openchat-calendar`) rows when inventory reports them | OpenChat | yes (rows appear only when Hans reports them) |
 | Gmail MCP tools (`gmail.modify`) | OpenChat #106 (migrated from `hans#82`) | yes (slice B) |
 | Calendar MCP tools (`calendar.events`, `calendar.calendarlist.readonly`) | OpenChat #106 (migrated from `hans#83`) | yes (slice B) |
 | Encrypted token store (AES-256-GCM, `0600`) | OpenChat `apps/google-service` | **yes (slice A)**; no access-token HTTP route in v1 (the `TokenSource` module is the boundary) |
@@ -37,10 +37,21 @@ documentation. Tokens never touch the BFF or the browser at any point.
 
 A host without any Google port answers `501 unsupported` and the card simply
 does not render — the same posture as the `/apps` tools toggle on the live
-backend. Nothing here is a dead button. With the Google service configured
-the card renders and the connect/disconnect flow works; the Gmail and
-Calendar tools are served by the same process on its MCP listener (8806)
-once Hans is seeded with their URLs.
+backend; non-admins never see the card either (the routes are admin-only).
+Nothing here is a dead button. With the Google service configured the card
+renders and the connect/disconnect flow works; the Gmail and Calendar tools
+are served by the same process on its MCP listener (8806) once Hans is
+seeded with their URLs.
+
+**Not configured yet (#288).** When the instance has no Web OAuth client —
+the service boots degraded with status `not_configured` (a half client pair
+still refuses to boot), or the Hans backend has no Google surface and no
+service is wired (`GOOGLE_SERVICE_URL` unset) — the BFF answers
+`not_configured` and `/apps` shows the admin setup guide (the Console steps
+below, condensed, plus a Check-again action) instead of no card at all.
+The Gmail/Calendar rows then read as needing auth, because Hans reports
+their MCP *transport*, not the Google grant; their tools are withheld in
+the UI until Google is signed in.
 
 ## Flow
 
@@ -143,7 +154,7 @@ bounce below is the one pre-handler response):
 
 | Route | Behaviour |
 | --- | --- |
-| `GET /api/auth/google/status` | `GoogleStatus` JSON, `no-store`; `501` when unsupported (card hides) |
+| `GET /api/auth/google/status` | `GoogleStatus` JSON, `no-store`; `501` when unsupported (card hides); on the Hans backend an `unsupported` port answer synthesizes `not_configured` (#288) |
 | `POST /api/auth/google/login-url` | `{url}` + state-binding cookie; foreign/state-less URL, bad/absent `redirect_uri`, or a relative URL outside fake mode → fixed `502 google_unavailable` |
 | `GET /api/auth/google/callback` | `302` to `/apps?google=connected` or `?google=error&code=<fixed>`; `Referrer-Policy: no-referrer`; unauthenticated session-mode `GET` instead bounces `302` to `/login?from=<callback path+query>` with the binding cookie kept; basic mode keeps the `401` challenge |
 | `POST /api/auth/google/disconnect` | `{ok:true}`; invalidates the apps snapshot |
@@ -151,7 +162,8 @@ bounce below is the one pre-handler response):
 
 Card states (`GoogleConnectCard`): before the first status fetch settles the
 card renders nothing (no shell/spinner, so unsupported hosts never flash it);
-then `disconnected` (Connect) → `connecting`
+then `not_configured` (admin setup guide, no connect button, #288) →
+`disconnected` (Connect) → `connecting`
 (URL fetch in flight; the browser then leaves for Google) → `connected`
 (account label + localized scope labels; unknown scopes render as their
 bounded identifier) → `needs_auth` (Reconnect — the service maps a dead refresh
@@ -217,7 +229,7 @@ The Google service reads these; the BFF reads only `GOOGLE_SERVICE_URL` and
 
 | Variable | Meaning |
 | --- | --- |
-| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Web OAuth client (step 4 above) |
+| `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Web OAuth client (step 4 above); both empty = service boots `not_configured` and `/apps` shows the setup guide (#288), a half pair still refuses to boot |
 | `GOOGLE_CLIENT_FILE` | Optional 0600 JSON client file on `google-data` instead of the pair above (never both) |
 | `GOOGLE_DESKTOP_CLIENT_ID` / `GOOGLE_DESKTOP_CLIENT_SECRET` | Desktop client (step 5). Used twice: by `google-consent` on the owner machine to mint the grant, and by the service to refresh it (a refresh token only works with the client that minted it). Without the pair an import answers `not_configured` |
 | `GOOGLE_IMPORT_TOKEN_FILE` | Pending single-use import token (0600 on `google-data`; empty = `import-token.json` next to the token file). Written by `google-cli mint-import-token`, consumed by the import route |
@@ -386,7 +398,8 @@ the public origin) for the tool steps:
 
 | Symptom | Likely cause → check |
 | --- | --- |
-| No Google card in `/apps` | Honest absence: live backend (always), or a Hans deployment without the Google service and without a Hans Google surface (501). With `GOOGLE_SERVICE_URL` + `GOOGLE_INTERNAL_TOKEN` set the card renders. Check `GET /api/auth/google/status` as the owner. |
+| No Google card in `/apps` | Honest absence: live backend (always), or you are not an administrator (the card is admin-only). On Hans, a missing Google setup renders the `not_configured` guide instead (#288). With `GOOGLE_SERVICE_URL` + `GOOGLE_INTERNAL_TOKEN` set the card renders. Check `GET /api/auth/google/status` as the owner. |
+| Card says Google is not set up on this instance | The Google OAuth client is not configured yet (#288): finish "Google Cloud Console — exact clicks" + the env table below, restart with the `google` profile, then Check again in the card. |
 | Card says status could not be loaded + Retry | Transient host failure (502): the Google service is down, the token file cannot be decrypted, or the pair is misconfigured. Check the service log (fixed audit words only) and `GOOGLE_TOKEN_KEY`. |
 | Redirect lands with `code=denied` | Consent declined/cancelled at Google, or the `error` param was tampered — reconnect. |
 | Redirect lands with `code=state_mismatch` | The binding cookie was cleared/expired (10 min), or a different browser finished the flow. Reconnect from `/apps` in the same browser. |
@@ -434,7 +447,7 @@ the public origin) for the tool steps:
 
 ## Tests (OpenChat half)
 
-- `apps/google-service`: env fail-closed boot (key length, half client
+- `apps/google-service`: env fail-closed boot (key length, half client pair; a wholly absent client pair boots `not_configured` (#288): status + login-url refusal pinned),
   pair, origins, 0600 client file), token store (round trip, wrong key,
   0600, atomic concurrent writes, no plaintext, malformed/tampered file,
   serialized update), state/PKCE (256-bit state, single use, expiry,

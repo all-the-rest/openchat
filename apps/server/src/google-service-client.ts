@@ -61,7 +61,10 @@ export function normalizeServiceStatus(raw: unknown): GoogleStatus {
   const state = record ? connectState(record.state) : null
   if (!state) throw new BackendError("unavailable", "The Google service returned an invalid status")
   const scopes: string[] = []
-  if (Array.isArray(record?.scopes) && state !== "disconnected") {
+  // Only grant-bearing states carry scopes/account (#288); `disconnected`
+  // and `not_configured` answer empty even if a host sent stray fields.
+  const granted = state === "connected" || state === "needs_auth"
+  if (Array.isArray(record?.scopes) && granted) {
     for (const item of record.scopes) {
       const scope = bounded(item, MAX_SCOPE_LENGTH)
       if (!scope || scopes.length >= MAX_SCOPES) continue
@@ -71,7 +74,7 @@ export function normalizeServiceStatus(raw: unknown): GoogleStatus {
   }
   return {
     state,
-    account: state === "disconnected" ? null : bounded(record?.account, MAX_ACCOUNT_LENGTH),
+    account: granted ? bounded(record?.account, MAX_ACCOUNT_LENGTH) : null,
     scopes,
   }
 }

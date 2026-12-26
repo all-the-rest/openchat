@@ -284,8 +284,13 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     actionThrottle: deps.appsActionThrottle,
     ownerPrincipal: deps.ownerPrincipal,
   })
+  const googlePort = deps.google ?? createGoogleServiceFromEnv() ?? deps.backend
   registerGoogleRoutes(app, {
-    google: deps.google ?? createGoogleServiceFromEnv() ?? deps.backend,
+    google: googlePort,
+    // Synthesis (#288) only when the port is the Hans backend itself — a
+    // wired Google service answering `unsupported` stays an honest 501.
+    synthesizeNotConfigured:
+      googlePort === deps.backend && deps.config.BACKEND_MODE === "hans",
     config: deps.config,
     cache: appsCache,
     warn: deps.warn,

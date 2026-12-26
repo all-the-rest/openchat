@@ -26,6 +26,32 @@ describe("loadGoogleEnv", () => {
     expect(env.STATE_TTL_MS).toBe(10 * 60_000)
     expect(env.GMAIL_ALLOW_DIRECT_SEND).toBe(false)
     expect(env.DEFAULT_TIMEZONE).toBe("Europe/Vienna")
+    expect(env.CONFIGURED).toBe(true)
+  })
+
+  it("boots unconfigured with neither a web client pair nor origins (#288)", () => {
+    const env = loadGoogleEnv(
+      base({
+        GOOGLE_CLIENT_ID: undefined,
+        GOOGLE_CLIENT_SECRET: undefined,
+        GOOGLE_ALLOWED_ORIGINS: undefined,
+      }),
+    )
+    expect(env.CONFIGURED).toBe(false)
+    expect(env.CLIENT_ID).toBe("")
+    expect(env.ALLOWED_ORIGINS).toEqual([])
+  })
+
+  it("still validates origins when they are set without a web client (#288)", () => {
+    expect(() =>
+      loadGoogleEnv(
+        base({
+          GOOGLE_CLIENT_ID: undefined,
+          GOOGLE_CLIENT_SECRET: undefined,
+          GOOGLE_ALLOWED_ORIGINS: "https://chat.example.com/apps",
+        }),
+      ),
+    ).toThrow(/GOOGLE_ALLOWED_ORIGINS/)
   })
 
   it("reads the MCP listener port, the send gate and the time zone", () => {

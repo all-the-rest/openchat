@@ -59,7 +59,7 @@ All routes require `Authorization: Bearer <GOOGLE_INTERNAL_TOKEN>` and answer
 
 | Route | Body | Answer |
 | --- | --- | --- |
-| `GET /internal/google/status` | — | `{state, account, scopes}` (`disconnected` / `connected` / `needs_auth`), short scope names, no token fields |
+| `GET /internal/google/status` | — | `{state, account, scopes}` (`disconnected` / `connected` / `needs_auth` / `not_configured` when no Web client is configured and no grant is stored (#288)), short scope names, no token fields |
 | `POST /internal/google/login-url` | `{redirectUri}` | `{url}`; mints 256-bit `state` + PKCE S256 verifier (10 min, single use) |
 | `POST /internal/google/callback` | `{code, state}` | `{ok:true}`; consumes the state **before** the exchange, stores the grant |
 | `POST /internal/google/disconnect` | `{}` | `{ok:true}`; revokes at Google (body, not URL) and deletes locally even if revoking fails |

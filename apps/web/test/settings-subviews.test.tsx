@@ -45,6 +45,7 @@ const mocks = vi.hoisted(() => ({
   agents: vi.fn(),
   hostDefaultModel: vi.fn(),
   apps: vi.fn(),
+  googleStatus: vi.fn(),
   listSessions: vi.fn(),
   listMessages: vi.fn(),
   agentInstructions: vi.fn(),
@@ -116,6 +117,7 @@ function defaults() {
     ],
     skills: [],
   })
+  mocks.googleStatus.mockResolvedValue({ state: "disconnected", account: null, scopes: [] })
   mocks.listSessions.mockResolvedValue([SESSION])
   mocks.listMessages.mockResolvedValue([MESSAGE])
   mocks.agentInstructions.mockResolvedValue({ agent: "build", instructions: "" })

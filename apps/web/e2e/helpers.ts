@@ -146,3 +146,37 @@ export async function resetFakeGoogle(page: Page): Promise<void> {
     .post("/api/__fake/google", { data: { state: "disconnected", sidecars: false } })
     .catch(() => undefined)
 }
+
+/** Seeds the shared fake's Google state/sidecars through its control route. */
+export async function seedFakeGoogle(
+  page: Page,
+  body: Record<string, unknown>,
+): Promise<void> {
+  const response = await page.request.post("/api/__fake/google", { data: body })
+  expect(response.ok()).toBe(true)
+}
+
+/**
+ * The seeded Google sidecars against a not-signed-in Google state (#288):
+ * the host transport reads `connected`, but the rows must read Needs auth
+ * with the given note and offer neither tools nor Remove.
+ */
+export async function expectUnsignedGoogleSidecars(
+  page: Page,
+  note: string,
+): Promise<void> {
+  const apps = (await (await page.request.get("/api/apps")).json()) as {
+    servers: Array<{ name: string; status: string }>
+  }
+  for (const name of ["gmail-mcp", "calendar-mcp"]) {
+    expect(apps.servers.find((server) => server.name === name)?.status).toBe("connected")
+  }
+  for (const title of ["Gmail (Google)", "Calendar (Google)"]) {
+    const row = serverRow(page, title)
+    await expect(row).toBeVisible()
+    await expect(row.getByTestId("apps-server-status")).toHaveText("Needs auth")
+    await expect(row.getByTestId("apps-server-google-note")).toContainText(note)
+    await expect(row.getByTestId("apps-tools-toggle")).toHaveCount(0)
+    await expect(row.getByRole("button", { name: /Remove/ })).toHaveCount(0)
+  }
+}

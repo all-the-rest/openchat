@@ -60,6 +60,13 @@ export interface GoogleRouteDeps {
   google: GoogleConnectPort
   config: EnvConfig
   cache: AppsCache
+  /**
+   * True only when `google` IS the Hans backend port (no Google service
+   * wired): its `unsupported` status answer then means "not set up yet"
+   * and synthesizes `not_configured` (#288). A wired service answering
+   * `unsupported` is a broken deployment and keeps the honest 501.
+   */
+  synthesizeNotConfigured?: boolean
   /** Fixed-line audit sink (`google oauth … result=<code>` only). */
   warn?: (message: string) => void
 }
@@ -289,7 +296,23 @@ export function registerGoogleRoutes(app: Hono<AppEnv>, deps: GoogleRouteDeps): 
     const denied = requireAdmin(c)
     if (denied) return denied
     c.header("Cache-Control", "no-store")
-    return c.json(await google.googleStatus())
+    try {
+      return c.json(await google.googleStatus())
+    } catch (error) {
+      // Hans has no Google surface of its own (#106 moved it to the Google
+      // service): when the port IS the Hans backend (no service wired), an
+      // `unsupported` answer means "not set up on this instance yet", not
+      // "feature absent" — the admin setup guide (#288) needs that state.
+      // A wired service or another backend keeps the honest 501.
+      if (
+        deps.synthesizeNotConfigured === true &&
+        error instanceof BackendError &&
+        error.code === "unsupported"
+      ) {
+        return c.json({ state: "not_configured", account: null, scopes: [] })
+      }
+      throw error
+    }
   })
 
   app.post("/api/auth/google/login-url", async (c) => {

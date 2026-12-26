@@ -1,4 +1,8 @@
-import type { AppsResponse } from "@openchat/contracts"
+import {
+  GOOGLE_SIDECAR_NAMES,
+  type AppsResponse,
+  type GoogleConnectState,
+} from "@openchat/contracts"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { api } from "../api/client"
@@ -19,6 +23,8 @@ export function ConnectorsSettings() {
   const headingRef = useHeadingFocus()
   const [status, setStatus] = useState<LoadStatus>("loading")
   const [data, setData] = useState<AppsResponse | null>(null)
+  /** Best-effort Google sign-in state (#288); `null` = unknown. */
+  const [googleState, setGoogleState] = useState<GoogleConnectState | null>(null)
   const statusMirror = useRef(status)
   statusMirror.current = status
   const { statusProps, park, settle } = useSettleFocus([status])
@@ -34,9 +40,35 @@ export function ConnectorsSettings() {
     )
   }, [])
 
+  const aliveRef = useRef(true)
+  useEffect(() => {
+    aliveRef.current = true
+    return () => {
+      aliveRef.current = false
+    }
+  }, [])
+
+  // The Google rows must not borrow the transport's Connected badge while
+  // no Google account is signed in (#288) — same truth as `/apps`. A
+  // failure (non-admin, unsupported host) simply leaves the host badge.
+  const loadGoogle = useCallback(() => {
+    let request: ReturnType<typeof api.googleStatus>
+    try {
+      request = api.googleStatus()
+    } catch {
+      return Promise.resolve()
+    }
+    return request
+      .then((value) => {
+        if (aliveRef.current) setGoogleState(value.state)
+      })
+      .catch(() => {})
+  }, [])
+
   useEffect(() => {
     void load()
-  }, [load])
+    void loadGoogle()
+  }, [load, loadGoogle])
 
   // Retry parks focus on the status region while loading unmounts it, then
   // settles back to the restored Retry (or the heading) displaced-only.
@@ -49,6 +81,7 @@ export function ConnectorsSettings() {
       () => statusMirror.current !== "loading",
     )
     void load()
+    void loadGoogle()
   }
 
   return (
@@ -96,19 +129,36 @@ export function ConnectorsSettings() {
           ) : (
             <ul className="flex flex-col gap-2">
               {data.servers.map((server) => {
-                const statusKey = STATUS_LABEL[server.status]
+                const googleUnsigned =
+                  GOOGLE_SIDECAR_NAMES.has(server.name) &&
+                  googleState !== null &&
+                  googleState !== "connected"
+                const statusKey = googleUnsigned
+                  ? "search.status.needsAuth"
+                  : STATUS_LABEL[server.status]
                 return (
                   <li
                     key={server.name}
                     data-testid="connector-row"
-                    className="flex items-center justify-between gap-3 rounded-card border border-subtle bg-surface px-3 py-2"
+                    className="flex flex-col gap-1 rounded-card border border-subtle bg-surface px-3 py-2"
                   >
-                    <span className="min-w-0 truncate text-sm font-medium">
-                      {server.title ?? server.name}
-                    </span>
-                    <span className="badge badge-sm badge-outline">
-                      {statusKey ? t(statusKey) : t("settings.connectorsUnknownStatus")}
-                    </span>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="min-w-0 truncate text-sm font-medium">
+                        {server.title ?? server.name}
+                      </span>
+                      <span className="badge badge-sm badge-outline">
+                        {statusKey ? t(statusKey) : t("settings.connectorsUnknownStatus")}
+                      </span>
+                    </div>
+                    {googleUnsigned ? (
+                      <p data-testid="connector-google-note" className="text-xs text-muted">
+                        {t(
+                          googleState === "not_configured"
+                            ? "apps.google.sidecarNotConfiguredNote"
+                            : "apps.google.sidecarSignInNote",
+                        )}
+                      </p>
+                    ) : null}
                   </li>
                 )
               })}
