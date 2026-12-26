@@ -49,6 +49,7 @@ pub mod email_card_copy;
 pub mod instructions;
 pub mod install_hint;
 pub mod library_empty_copy;
+pub mod library_page_header_copy;
 pub mod memory;
 pub mod memory_prune_copy;
 pub mod memory_shared_card_copy;
@@ -310,7 +311,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-accounts-settings-header-copy", accounts_settings_header_copy::parse_props, accounts_settings_header_copy::AccountsSettingsHeaderCopyState::from_host, accounts_settings_header_copy::apply_props, accounts_settings_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-pet-creation-header-copy", pet_creation_header_copy::parse_props, pet_creation_header_copy::PetCreationHeaderCopyState::from_host, pet_creation_header_copy::apply_props, pet_creation_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-data-settings-note-copy", data_settings_note_copy::parse_props, data_settings_note_copy::DataSettingsNoteCopyState::from_host, data_settings_note_copy::apply_props, data_settings_note_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-connectors-settings-header-copy", connectors_settings_header_copy::parse_props, connectors_settings_header_copy::ConnectorsSettingsHeaderCopyState::from_host, connectors_settings_header_copy::apply_props, connectors_settings_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-connectors-settings-header-copy", connectors_settings_header_copy::parse_props, connectors_settings_header_copy::ConnectorsSettingsHeaderCopyState::from_host, connectors_settings_header_copy::apply_props, connectors_settings_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-library-page-header-copy", library_page_header_copy::parse_props, library_page_header_copy::LibraryPageHeaderCopyState::from_host, library_page_header_copy::apply_props, library_page_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.

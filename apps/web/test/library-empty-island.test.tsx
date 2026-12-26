@@ -176,6 +176,11 @@ afterEach(() => {
   window.sessionStorage.clear()
 })
 
+/** `LibraryPage` also mounts its own header island; only assert this slice's props. */
+function emptyCopy() {
+  return seen.filter((entry) => entry.island === "openchat-library-empty-copy")
+}
+
 describe("library empty copy island (#165, #261)", () => {
   it("computes exact host seats for the real en/de strings of both call sites", () => {
     for (const [name, { title, body, seat }] of Object.entries(COPY)) {
@@ -223,7 +228,7 @@ describe("library empty copy island (#165, #261)", () => {
     fireEvent.click(button)
     expect(onClick).toHaveBeenCalledTimes(1)
 
-    expect(seen).toEqual([{
+    expect(emptyCopy()).toEqual([{
       island: "openchat-library-empty-copy",
       props: {
         titleText: COPY.libraryEn.title,
@@ -241,7 +246,7 @@ describe("library empty copy island (#165, #261)", () => {
     expect(within(libraryEmpty).getByText(COPY.libraryDe.body)).toBeInTheDocument()
     expect(screen.getByTestId("library-empty-action")).toHaveAttribute("href", "/")
     expect(screen.getByTestId("library-empty-action")).toHaveTextContent("Neuen Chat starten")
-    expect(seen).toEqual([{
+    expect(emptyCopy()).toEqual([{
       island: "openchat-library-empty-copy",
       props: { titleText: COPY.libraryDe.title, bodyText: COPY.libraryDe.body, seat: 104 },
     }])
@@ -255,7 +260,7 @@ describe("library empty copy island (#165, #261)", () => {
     expect(within(imagesEmpty).getByText(COPY.imagesUntrustedEn.body)).toBeInTheDocument()
     expect(screen.getByTestId("images-empty-action")).toHaveAttribute("href", "/library")
     expect(screen.getByTestId("images-empty-action")).toHaveTextContent("Back to library")
-    expect(seen).toEqual([{
+    expect(emptyCopy()).toEqual([{
       island: "openchat-library-empty-copy",
       props: {
         titleText: COPY.imagesUntrustedEn.title,
@@ -274,7 +279,7 @@ describe("library empty copy island (#165, #261)", () => {
     // The host action link stays host DOM outside the overlay.
     const link = screen.getByTestId("images-empty-action")
     expect(plainEmpty.querySelector('[aria-hidden="true"]')?.contains(link)).toBe(false)
-    await waitFor(() => expect(seen).toEqual([{
+    await waitFor(() => expect(emptyCopy()).toEqual([{
       island: "openchat-library-empty-copy",
       props: { titleText: COPY.imagesDe.title, bodyText: COPY.imagesDe.body, seat: 84 },
     }]))

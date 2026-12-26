@@ -1918,6 +1918,39 @@ stops or scroll viewport, paints opaque `bg_app` with `text_secondary` heading
 (`opaque_over(muted.alpha(0.60), text_primary)` in light; raw muted already
 clears 4.5:1 in dark), and `clear_color()` is opaque. `--pet-creation-header-copy`
 previews it natively with the real en strings.
+`openchat-library-page-header-copy` paints only the `text-lg font-semibold` `h1`
+and `text-sm text-muted` description `p` of the `<header>` in `LibraryPage`
+(`apps/web/src/artifacts/LibraryPage.tsx`) from strict
+`{headingText, descriptionText, seat}` props, where both strings are host-resolved
+`t("library.title")` / `t("library.description")` (no artifact ids, titles, URLs,
+sizes or dates cross the boundary). Unlike `ImagesPage`, this `<header>` has no
+sibling button or link, and the `h1` has no `id` / `aria-labelledby` pointing at
+it: its dual ref callback is a `tabIndex={-1} outline-none` programmatic focus
+target for arrival, pin-settle and retry focus, so the bounded header promotion
+is justified. The React host keeps the `library-scroll` container with
+`useScrollRestoration`, the `useRestoreFocus` / `useHeadingFocus` /
+`usePinSettleFocus` lifecycle landing on the host `h1`, the `library-status`
+live region, loading / `library-retry`, `LibrarySkeleton` / `LibraryError` /
+`LibraryEmpty` and their `<Link>`s, `ArtifactSection` rows, `ImageGallery`,
+`useArtifacts()` and all i18n. The `<header>` becomes `relative` with
+`min-h-[var(--library-page-header-copy-seat)]` when mounted, carrying an
+`aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[var(--library-page-header-copy-seat)]` overlay that stops strictly before the
+`gap-5` and `library-status`. `seat` comes from
+`libraryPageHeaderCopySeat(headingText, descriptionText)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `library_page_header_copy.rs`): 28 pt per
+`text-lg` heading line (`--text-lg--line-height` 1.75rem) over 16 conservative
+code-point columns (18.00 pt/col ≥ one full-width 18 px glyph advance), 4 pt
+`gap-1`, and 20 pt per `text-sm` description line over 20 columns (14.40 pt/col
+≥ one full-width 14 px glyph advance) on the narrowest 288 pt column, floored at
+52 pt and capped at 240 pt. Real en (7 / 63 chars → 1 / 4 lines = 112 pt) and de
+(10 / 69 chars → 1 / 4 lines = 112 pt) both mount; above 240 pt the host returns
+`null`, mounts no island and keeps the visible `break-words` DOM copy. The
+`.a11y_hidden()` root has no tab stops or scroll viewport, paints opaque `bg_app`
+with `text_primary` heading (WCAG AA in both themes) and AA-darkened `text_muted`
+description (`opaque_over(muted.alpha(0.60), text_primary)` in light; raw muted
+already clears 4.5:1 in dark), and `clear_color()` is opaque.
+`--library-page-header-copy` previews it natively with the real en strings.
 
 `openchat-data-settings-note-copy` paints only the standalone `text-xs text-muted`
 export note `<p>` of `DataSettings` (`apps/web/src/settings/DataSettings.tsx`)
