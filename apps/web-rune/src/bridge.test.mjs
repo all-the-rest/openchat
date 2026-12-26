@@ -51,6 +51,23 @@ test("fetch forwards method, URL, body, and same-origin credentials", async () =
   assert.deepEqual(JSON.parse(JSON.stringify(result)), { status: 201, body: '{"ok":true}' })
 })
 
+test("fetch rejection is replaced with a generic non-sensitive error", async () => {
+  const { context } = loadBridge(async () => {
+    throw new Error("failed for /private/path with private-body")
+  })
+  const url = "/private/path"
+  const body = "private-body"
+  await assert.rejects(
+    context.__openchatFetch({ method: "POST", url, body }),
+    (error) => {
+      assert.equal(error.message, "bridge fetch failed")
+      assert.equal(error.message.includes(url), false)
+      assert.equal(error.message.includes(body), false)
+      return true
+    },
+  )
+})
+
 test("storage round-trips JSON and returns null for a missing or malformed value", () => {
   const { context, storage } = loadBridge()
   assert.equal(context.__openchatStorageSet("prefs", { theme: "dark", count: 2 }), true)
@@ -77,9 +94,33 @@ test("dictation reports unsupported when no host is installed", () => {
   )
 })
 
+test("push subscribe reports unsupported or delegates to the host", () => {
+  const { context } = loadBridge()
+  assert.equal("PushManager" in context, false)
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(context.__openchatPushSubscribe())),
+    { supported: false },
+  )
+
+  let called = false
+  context.__openchatPushSubscribeHost = () => {
+    called = true
+    return { supported: true, subscribed: true }
+  }
+  assert.deepEqual(
+    JSON.parse(JSON.stringify(context.__openchatPushSubscribe())),
+    { supported: true, subscribed: true },
+  )
+  assert.equal(called, true)
+})
+
 test("setDocument updates title and document language", () => {
   const { context, document } = loadBridge()
   context.__openchatSetDocument({ title: "OpenChat", lang: "de" })
   assert.equal(document.title, "OpenChat")
   assert.equal(document.documentElement.lang, "de")
+  context.__openchatSetDocument({ title: "OpenChat", lang: "de-DE" })
+  assert.equal(document.documentElement.lang, "de")
+  assert.equal(context.__openchatSetDocument({ title: "Ignored", lang: "fr" }), false)
+  assert.equal(document.title, "OpenChat")
 })

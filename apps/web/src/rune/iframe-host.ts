@@ -57,6 +57,22 @@ function parseOrigin(value: string, originOnly: boolean): string | null {
     ) {
       return null
     }
+    if (/^[0-9.]+$/u.test(rawHost)) {
+      if (!rawHost.includes(".")) return null
+      const octets = rawHost.split(".")
+      if (
+        octets.length !== 4 ||
+        octets.some(
+          (octet) =>
+            !octet ||
+            (octet.length > 1 && octet.startsWith("0")) ||
+            !/^\d+$/u.test(octet) ||
+            Number(octet) > 255,
+        )
+      ) {
+        return null
+      }
+    }
     host = rawHost.toLowerCase()
   }
 
@@ -72,34 +88,53 @@ function parseOrigin(value: string, originOnly: boolean): string | null {
   return `${scheme}://${host}${port === null ? "" : `:${port}`}`
 }
 
-/** Fail-closed exact HTTP(S) origin pin with browser URL canonicalization. */
+/**
+ * Fail-closed exact HTTP(S) origin pin. Numeric hosts follow the Rust mirror:
+ * only a canonical four-octet IPv4 address is accepted, never a numeric label
+ * or abbreviated/leading-zero IPv4 spelling.
+ */
 export function isTrustedArtifactUrl(url: string, allowedOrigin: string): boolean {
   const candidate = parseOrigin(url, false)
   const allowed = parseOrigin(allowedOrigin, true)
   return candidate !== null && allowed !== null && candidate === allowed
 }
 
+export interface IframeSlotOptions {
+  /** Localized visible title supplied by the caller; never a secret or opaque ID. */
+  title: string
+  /** Stable non-secret selector, when a test needs one. */
+  testId?: string
+}
+
 /**
- * Replaces the slot contents with a sandboxed iframe for a trusted artifact.
+ * Clears the slot, then replaces it with a sandboxed iframe for a trusted artifact.
  *
  * @throws TypeError when the URL is not pinned to `allowedOrigin`.
+ * Callers must supply a localized, non-empty title in `options`.
  */
 export function mountIframeSlot(
   slot: HTMLElement,
   url: string,
   allowedOrigin: string,
+  options: IframeSlotOptions,
 ): HTMLIFrameElement {
+  slot.replaceChildren()
   if (!isTrustedArtifactUrl(url, allowedOrigin)) {
     throw new TypeError("Untrusted artifact URL")
   }
+  if (typeof options.title !== "string" || !options.title.trim()) {
+    throw new TypeError("Iframe title is required")
+  }
 
-  slot.replaceChildren()
   const frame = slot.ownerDocument.createElement("iframe")
   frame.src = url
+  frame.title = options.title
   // Match ArtifactFrame's sandbox="allow-scripts" at
   // apps/web/src/artifacts/parts.tsx:176-182; never add allow-same-origin.
   frame.setAttribute("sandbox", "allow-scripts")
   frame.referrerPolicy = "no-referrer"
+  frame.loading = "lazy"
+  if (options.testId) frame.setAttribute("data-testid", options.testId)
   slot.append(frame)
   return frame
 }

@@ -14,10 +14,15 @@
       credentials: "same-origin",
     }
     if (request.body !== null && request.body !== undefined) options.body = request.body
-    return root.fetch(request.url, options).then(async (response) => ({
-      status: response.status,
-      body: await response.text(),
-    }))
+    return Promise.resolve()
+      .then(() => root.fetch(request.url, options))
+      .then(async (response) => ({
+        status: response.status,
+        body: await response.text(),
+      }))
+      .catch(() => {
+        throw new Error("bridge fetch failed")
+      })
   }
 
   root.__openchatStorageGet = function openchatStorageGet(key) {
@@ -49,9 +54,14 @@
     }
   }
 
+  // Mirror Rust's embedded en/de catalog allowlist; unsupported values do not
+  // change <html lang> or the title, even if a future JS caller bypasses Rust.
   root.__openchatSetDocument = function openchatSetDocument({ title, lang }) {
+    const locale = typeof lang === "string" ? lang.split(/[-_]/u, 1)[0].toLowerCase() : ""
+    if (locale !== "en" && locale !== "de") return false
     root.document.title = title
-    root.document.documentElement.lang = lang
+    root.document.documentElement.lang = locale
+    return true
   }
 
   root.__openchatPushSubscribe = function openchatPushSubscribe() {

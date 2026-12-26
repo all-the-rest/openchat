@@ -38,7 +38,9 @@ impl FetchRequest {
 /// scheme/host and default-port equivalence. `allowed_origin` must contain only
 /// `scheme://host[:port]` (no path, query, or fragment). IPv6 literals are
 /// accepted in brackets. Userinfo, backslashes, whitespace, controls, and
-/// non-ASCII host spellings fail closed.
+/// non-ASCII host spellings fail closed. Numeric IPv4 hosts must be four
+/// canonical decimal octets (0–255, no leading zeroes except `0`); single
+/// numeric host labels and abbreviated/legacy numeric host forms are rejected.
 pub fn is_trusted_artifact_url(url: &str, allowed_origin: &str) -> bool {
     let Some(url_origin) = parse_origin(url, false) else {
         return false;
@@ -119,10 +121,31 @@ fn parse_host_port(authority: &str) -> Option<(String, Option<u16>)> {
         || host
             .split('.')
             .any(|label| label.is_empty() || label.starts_with('-') || label.ends_with('-'))
+        || !valid_numeric_host(host)
     {
         return None;
     }
     Some((host.to_ascii_lowercase(), port))
+}
+
+fn valid_numeric_host(host: &str) -> bool {
+    if !host
+        .bytes()
+        .all(|byte| byte.is_ascii_digit() || byte == b'.')
+    {
+        return true;
+    }
+    if !host.contains('.') {
+        return false;
+    }
+
+    let octets: Vec<&str> = host.split('.').collect();
+    octets.len() == 4
+        && octets.iter().all(|octet| {
+            !octet.is_empty()
+                && !(octet.len() > 1 && octet.starts_with('0'))
+                && octet.parse::<u8>().is_ok()
+        })
 }
 
 fn parse_port(value: &str) -> Option<u16> {
@@ -233,9 +256,22 @@ pub fn storage_remove(key: &str) -> Result<BridgeValue, String> {
     js_storage_remove(key).map_err(bridge_error)
 }
 
+/// Canonicalizes a supported document locale to the embedded `en` or `de`.
+pub fn canonical_document_locale(locale: &str) -> Result<&'static str, String> {
+    let primary = locale.split(['-', '_']).next().unwrap_or("");
+    if primary.eq_ignore_ascii_case("en") {
+        Ok("en")
+    } else if primary.eq_ignore_ascii_case("de") {
+        Ok("de")
+    } else {
+        Err("unsupported document locale".to_owned())
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 pub fn set_document(title: &str, lang: &str) -> Result<(), String> {
-    js_set_document(title, lang)
+    let locale = canonical_document_locale(lang)?;
+    js_set_document(title, locale)
         .map(|_| ())
         .map_err(bridge_error)
 }
@@ -283,7 +319,8 @@ pub fn storage_remove(_key: &str) -> Result<BridgeValue, String> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub fn set_document(_title: &str, _lang: &str) -> Result<(), String> {
+pub fn set_document(_title: &str, lang: &str) -> Result<(), String> {
+    let _locale = canonical_document_locale(lang)?;
     unavailable()
 }
 
@@ -304,7 +341,7 @@ pub fn dictation_stop() -> Result<BridgeValue, String> {
 
 #[cfg(test)]
 mod tests {
-    use super::{FetchRequest, fetch, is_trusted_artifact_url};
+    use super::{FetchRequest, canonical_document_locale, fetch, is_trusted_artifact_url};
     use rune::rune_json::Value;
 
     #[test]
@@ -341,6 +378,10 @@ mod tests {
             "https://[::1]:443/item",
             "https://[0:0:0:0:0:0:0:1]"
         ));
+        assert!(is_trusted_artifact_url(
+            "https://192.168.0.1/item",
+            "https://192.168.0.1"
+        ));
     }
 
     #[test]
@@ -356,6 +397,9 @@ mod tests {
             "javascript://artifacts.example.test/item",
             "https:///item",
             "https://artifacts.example.test:99999/item",
+            "https://999.999.999.999/item",
+            "https://12345/item",
+            "https://192.168.00.1/item",
             "/relative/item",
         ] {
             assert!(
@@ -371,5 +415,16 @@ mod tests {
             "http://artifacts.example.test/item",
             "https://artifacts.example.test"
         ));
+    }
+
+    #[test]
+    fn document_locale_is_restricted_and_canonicalized() {
+        assert_eq!(canonical_document_locale("en"), Ok("en"));
+        assert_eq!(canonical_document_locale("de-DE"), Ok("de"));
+        assert_eq!(canonical_document_locale("DE_de"), Ok("de"));
+        assert_eq!(
+            canonical_document_locale("fr"),
+            Err("unsupported document locale".to_owned())
+        );
     }
 }

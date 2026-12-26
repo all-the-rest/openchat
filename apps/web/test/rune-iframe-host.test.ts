@@ -16,6 +16,7 @@ describe("artifact iframe origin pin", () => {
       ),
     ).toBe(true)
     expect(isTrustedArtifactUrl("http://localhost:80/item", "HTTP://LOCALHOST")).toBe(true)
+    expect(isTrustedArtifactUrl("https://192.168.0.1/item", "https://192.168.0.1")).toBe(true)
     expect(isTrustedArtifactUrl("https://[::1]:443/item", "https://[0:0:0:0:0:0:0:1]")).toBe(true)
   })
 
@@ -29,6 +30,8 @@ describe("artifact iframe origin pin", () => {
       "https://artifacts.example.test\\@evil.test/item",
       "https://artifacts.example.test /item",
       "https://artifacts.example.test\t/item",
+      "https://999.999.999.999/item",
+      "https://12345/item",
       "javascript://artifacts.example.test/item",
       "https:///item",
       "https://artifacts.example.test:99999/item",
@@ -44,23 +47,35 @@ describe("artifact iframe origin pin", () => {
     const slot = document.createElement("div")
     slot.append(document.createElement("span"))
 
-    const frame = mountIframeSlot(slot, "https://artifacts.example.test/view", "https://artifacts.example.test")
+    const frame = mountIframeSlot(
+      slot,
+      "https://artifacts.example.test/view",
+      "https://artifacts.example.test",
+      { title: "Artifact preview", testId: "artifact-frame" },
+    )
     expect(slot.children).toHaveLength(1)
     expect(slot.firstElementChild).toBe(frame)
     expect(frame.src).toBe("https://artifacts.example.test/view")
+    expect(frame.title).toBe("Artifact preview")
     expect(frame.getAttribute("sandbox")).toBe("allow-scripts")
     expect(frame.referrerPolicy).toBe("no-referrer")
+    expect(frame.loading).toBe("lazy")
+    expect(frame.getAttribute("data-testid")).toBe("artifact-frame")
     expect(frame.hasAttribute("allow")).toBe(false)
   })
 
-  it("throws before clearing a slot for an untrusted URL", () => {
+  it("clears the slot before throwing for an untrusted URL", () => {
     const slot = document.createElement("div")
-    const existing = document.createElement("span")
-    slot.append(existing)
+    slot.append(document.createElement("span"))
 
     expect(() =>
-      mountIframeSlot(slot, "https://evil.example.test/view", "https://artifacts.example.test"),
+      mountIframeSlot(
+        slot,
+        "https://evil.example.test/view",
+        "https://artifacts.example.test",
+        { title: "Artifact preview" },
+      ),
     ).toThrow(TypeError)
-    expect(slot.firstElementChild).toBe(existing)
+    expect(slot.children).toHaveLength(0)
   })
 })

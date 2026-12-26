@@ -2,6 +2,9 @@
 //!
 //! Shared-chat tokens are retained only in [`Route::SharedChat`] route state.
 //! Never put them in labels, test IDs, accessibility text, logs, or events.
+//! [`Route::DevPreview`] mirrors the seven `import.meta.env.DEV`-only paths
+//! in `apps/web/src/rune/devRoutes.tsx`; these are proof routes, not production
+//! destinations.
 
 /// A route in the App.tsx table. Dynamic IDs are opaque single path segments.
 #[derive(Clone, PartialEq, Eq)]
@@ -12,6 +15,8 @@ pub enum Route {
     SharedChat(String),
     Share,
     Search,
+    /// Development-only proof route; the subpath is a known static route tail.
+    DevPreview(String),
     Chat {
         session_id: String,
         message_id: Option<String>,
@@ -25,7 +30,6 @@ pub enum Route {
     Apps,
     Library,
     Images,
-    Artifacts,
     Artifact(String),
     NotFound,
 }
@@ -58,47 +62,6 @@ impl SettingsSection {
             Self::Accounts => Some("accounts"),
         }
     }
-
-    fn route_label(self) -> &'static str {
-        match self {
-            Self::Index => "settings",
-            Self::Models => "settings/models",
-            Self::Agents => "settings/agents",
-            Self::Appearance => "settings/appearance",
-            Self::Data => "settings/data",
-            Self::Connectors => "settings/connectors",
-            Self::Pets => "settings/pets",
-            Self::Notifications => "settings/notifications",
-            Self::Accounts => "settings/accounts",
-        }
-    }
-}
-
-impl Route {
-    /// A structural route label. Dynamic IDs and shared-chat tokens are omitted.
-    pub fn kind_label(&self) -> &'static str {
-        match self {
-            Self::Home => "home",
-            Self::Login => "login",
-            Self::AcceptInvite => "accept-invite",
-            Self::SharedChat(_) => "shared-chat",
-            Self::Share => "share",
-            Self::Search => "search",
-            Self::Chat { .. } => "chat",
-            Self::Companion(_) => "companion",
-            Self::Settings(section) => section.route_label(),
-            Self::Approvals => "approvals",
-            Self::Memory => "memory",
-            Self::Tasks => "tasks",
-            Self::Worktrees => "worktrees",
-            Self::Apps => "apps",
-            Self::Library => "library",
-            Self::Images => "images",
-            Self::Artifacts => "artifacts",
-            Self::Artifact(_) => "artifact",
-            Self::NotFound => "not-found",
-        }
-    }
 }
 
 /// Returns the route matching the pathname from the React route table.
@@ -129,6 +92,17 @@ pub fn route_for_path(path: &str) -> Route {
         ["shared", token] => Route::SharedChat((*token).to_owned()),
         ["share"] => Route::Share,
         ["search"] => Route::Search,
+        ["rune"] => Route::DevPreview(String::new()),
+        ["rune", "settings"] => Route::DevPreview("settings".to_owned()),
+        ["rune", "settings", "pet-creation"] => {
+            Route::DevPreview("settings/pet-creation".to_owned())
+        }
+        ["rune", "settings", "instructions"] => {
+            Route::DevPreview("settings/instructions".to_owned())
+        }
+        ["rune", "settings", "memory"] => Route::DevPreview("settings/memory".to_owned()),
+        ["rune", "settings", "rules"] => Route::DevPreview("settings/rules".to_owned()),
+        ["rune", "settings", "rule-form"] => Route::DevPreview("settings/rule-form".to_owned()),
         ["c", session_id] => Route::Chat {
             session_id: (*session_id).to_owned(),
             message_id: None,
@@ -161,10 +135,28 @@ pub fn route_for_path(path: &str) -> Route {
         ["apps"] => Route::Apps,
         ["library"] => Route::Library,
         ["images"] => Route::Images,
-        ["artifacts"] => Route::Artifacts,
+        // The legacy artifact index is a replace redirect to the library page.
+        ["artifacts"] => Route::Library,
         ["artifacts", id] => Route::Artifact((*id).to_owned()),
         _ => Route::NotFound,
     }
+}
+
+/// Returns a canonical replacement path for known aliases or noncanonical paths.
+///
+/// Query and fragment suffixes are preserved. Unknown routes stay at their
+/// original URL because the React catch-all renders NotFound in place.
+pub fn redirect_target(path: &str) -> Option<String> {
+    let path_end = path.find(['?', '#']).unwrap_or(path.len());
+    let pathname = &path[..path_end];
+    let suffix = &path[path_end..];
+    let route = route_for_path(pathname);
+    if matches!(&route, Route::NotFound) {
+        return None;
+    }
+
+    let canonical = path_for_route(&route);
+    (canonical != pathname).then(|| format!("{canonical}{suffix}"))
 }
 
 /// Formats a canonical path for a route.
@@ -179,6 +171,8 @@ pub fn path_for_route(route: &Route) -> String {
         Route::SharedChat(token) => format!("/shared/{token}"),
         Route::Share => "/share".to_owned(),
         Route::Search => "/search".to_owned(),
+        Route::DevPreview(subpath) if subpath.is_empty() => "/rune".to_owned(),
+        Route::DevPreview(subpath) => format!("/rune/{subpath}"),
         Route::Chat {
             session_id,
             message_id: None,
@@ -199,7 +193,6 @@ pub fn path_for_route(route: &Route) -> String {
         Route::Apps => "/apps".to_owned(),
         Route::Library => "/library".to_owned(),
         Route::Images => "/images".to_owned(),
-        Route::Artifacts => "/artifacts".to_owned(),
         Route::Artifact(id) => format!("/artifacts/{id}"),
         Route::NotFound => "/not-found".to_owned(),
     }
@@ -207,7 +200,7 @@ pub fn path_for_route(route: &Route) -> String {
 
 #[cfg(test)]
 mod tests {
-    use super::{Route, SettingsSection, path_for_route, route_for_path};
+    use super::{Route, SettingsSection, path_for_route, redirect_target, route_for_path};
 
     fn assert_route(path: &str, expected: Route) {
         assert!(
@@ -270,11 +263,34 @@ mod tests {
         assert_route("/apps", Route::Apps);
         assert_route("/library", Route::Library);
         assert_route("/images", Route::Images);
-        assert_route("/artifacts", Route::Artifacts);
+        assert_route("/artifacts", Route::Library);
         assert_route(
             "/artifacts/document-1",
             Route::Artifact("document-1".into()),
         );
+        assert_route("/rune", Route::DevPreview(String::new()));
+        assert_route("/rune/settings", Route::DevPreview("settings".into()));
+        assert_route(
+            "/rune/settings/pet-creation",
+            Route::DevPreview("settings/pet-creation".into()),
+        );
+        assert_route(
+            "/rune/settings/instructions",
+            Route::DevPreview("settings/instructions".into()),
+        );
+        assert_route(
+            "/rune/settings/memory",
+            Route::DevPreview("settings/memory".into()),
+        );
+        assert_route(
+            "/rune/settings/rules",
+            Route::DevPreview("settings/rules".into()),
+        );
+        assert_route(
+            "/rune/settings/rule-form",
+            Route::DevPreview("settings/rule-form".into()),
+        );
+        assert_route("/rune/unknown", Route::NotFound);
     }
 
     #[test]
@@ -286,6 +302,13 @@ mod tests {
             Route::SharedChat("opaque-token".into()),
             Route::Share,
             Route::Search,
+            Route::DevPreview(String::new()),
+            Route::DevPreview("settings".into()),
+            Route::DevPreview("settings/pet-creation".into()),
+            Route::DevPreview("settings/instructions".into()),
+            Route::DevPreview("settings/memory".into()),
+            Route::DevPreview("settings/rules".into()),
+            Route::DevPreview("settings/rule-form".into()),
             Route::Chat {
                 session_id: "session".into(),
                 message_id: None,
@@ -311,7 +334,6 @@ mod tests {
             Route::Apps,
             Route::Library,
             Route::Images,
-            Route::Artifacts,
             Route::Artifact("artifact".into()),
             Route::NotFound,
         ];
@@ -352,24 +374,30 @@ mod tests {
             },
         );
         assert_route("/share?text=hello", Route::Share);
-        assert_route("/artifacts/", Route::Artifacts);
+        assert_route("/artifacts/", Route::Library);
         assert_route("///", Route::NotFound);
     }
 
     #[test]
-    fn dynamic_routes_have_id_free_labels() {
+    fn canonical_redirect_targets_match_react_replace_routes() {
+        assert_eq!(redirect_target("/artifacts"), Some("/library".to_owned()));
         assert_eq!(
-            Route::SharedChat("secret".into()).kind_label(),
-            "shared-chat"
+            redirect_target("/artifacts?kind=html#results"),
+            Some("/library?kind=html#results".to_owned())
         );
-        assert_eq!(Route::Artifact("secret".into()).kind_label(), "artifact");
         assert_eq!(
-            Route::Chat {
-                session_id: "secret".into(),
-                message_id: None,
-            }
-            .kind_label(),
-            "chat"
+            redirect_target("/settings/not-a-section"),
+            Some("/settings".to_owned())
         );
+        assert_eq!(
+            redirect_target("/settings/unknown/child?tab=all"),
+            Some("/settings?tab=all".to_owned())
+        );
+        assert_eq!(
+            redirect_target("/settings/models/"),
+            Some("/settings/models".to_owned())
+        );
+        assert_eq!(redirect_target("/library"), None);
+        assert_eq!(redirect_target("/unknown/route/"), None);
     }
 }
