@@ -1794,6 +1794,39 @@ opaque `bg_app` with `text_primary` heading and AA-darkened `text_muted`
 description (`opaque_over(muted.alpha(0.60), text_primary)` in light; raw muted
 already clears 4.5:1 in dark), and `clear_color()` is opaque.
 `--data-settings-header-copy` previews it natively with the real en strings.
+`openchat-notifications-settings-header-copy` paints only the `text-sm
+font-semibold text-secondary outline-none` `h2` (a `tabIndex={-1}` programmatic
+focus target) and `mt-1 text-sm text-secondary` description of
+`data-testid="notifications-settings"` inside `NotificationsSettings`
+(`apps/web/src/settings/NotificationsSettings.tsx`). Props are strictly
+`{headingText, descriptionText, seat}` — both strings host-resolved via
+`t("notifications.title")` and `t("notifications.description")`, with no push
+endpoints, permission state or VAPID details crossing the boundary. The React
+host keeps the `<section aria-label={t("notifications.title")}
+data-testid="notifications-settings">` frame, `useHeadingFocus()`, the
+`notifications-unsupported` branch, the master `notifications-master` `<Switch>`
+and category switches (`turns`, `automations`, `permissions`) with `aria-*`,
+busy/disabled state, `notifications-denied`, `notifications-error` /
+`notifications-retry`, `notifications.backgroundHint`, `usePushSettings()` and
+all i18n. The header wrapper is `relative` with
+`min-h-[var(--notifications-settings-header-copy-seat)]`; the
+`aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[var(--notifications-settings-header-copy-seat)]` overlay stops strictly
+before the `mt-4` unsupported/controls branches, so every `role="switch"` stays
+interactive. `seat` comes from `notificationsSettingsHeaderCopySeat(headingText,
+descriptionText)` (mirrored by `MIN_SEAT`/`MAX_SEAT`/`host_seat` in
+`notifications_settings_header_copy.rs`): 20 pt per `text-sm` heading line over
+20 conservative code-point columns (14.40 pt/col ≥ one full-width 14 px glyph
+advance), `mt-1` 4 pt, and 20 pt per `text-sm` description line over 20 columns,
+on the narrowest 288 pt settings column (`SettingsLayout` `px-4` at 320 px
+viewport), floored at 44 pt and capped at 240 pt. Real en (13 / 47 chars → 1 / 3
+lines = 84 pt) and de (18 / 64 chars → 1 / 4 lines = 104 pt) both mount; above
+240 pt the host returns `null`, omits the canvas and keeps the visible
+`break-words` DOM copy. The `.a11y_hidden()` root has no tab stops or scroll
+viewport, paints opaque `bg_app` with `text_secondary` inks (AA in both themes:
+6.58:1 light, 7.96:1 dark; no darkening needed), and `clear_color()` is opaque.
+`--notifications-settings-header-copy` previews it natively with the real en
+strings.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
