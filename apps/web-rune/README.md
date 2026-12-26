@@ -2423,6 +2423,38 @@ has no tab stops or scroll viewport, paints opaque `bg_surface` matching the
 `.wrap_anywhere()` and `Align::Start` with no `center_y()`, and `clear_color()`
 is opaque. `--tool-inventory-empty-copy` previews it natively with the real en
 strings.
+`openchat-shared-chat-readonly-note-copy` paints only the standalone
+`text-xs text-muted` read-only note `<p>` of `SharedChatPage`
+(`apps/web/src/pages/SharedChatPage.tsx`) — a bounded static paragraph exception
+to the page-shell deferral (cf. `library-page-header-copy`). The React host
+keeps the `useParams` share token and `client.sharedChat(token)` effect, the
+`State` union, `attempt` retry, `title` / `document.title`,
+`Intl.DateTimeFormat` expiry date, the loading / `shared-chat-loading`,
+unknown/failed / `shared-chat-unavailable` branches with the `share.retry`
+button, the ready `shared-chat` frame, the `header` with its dynamic `<h1>`,
+the dynamic `shared-chat-expiry` note, `border-b` and the `shared-message-*`
+`<ol>` with `<Markdown>`, plus all i18n. The note sits in a `relative` wrapper
+carrying `mt-1` and `min-h-[var(--shared-chat-readonly-note-copy-seat)]` when
+mounted, with an `aria-hidden="true" pointer-events-none absolute inset-x-0
+top-0 h-[var(--shared-chat-readonly-note-copy-seat)]` overlay that starts 4 pt
+below the expiry line and stops 16 pt above the header border. Props are
+strictly `{noteText, seat}` — `noteText` is host-resolved `t("share.readOnly")`
+(no share token, signed URL, title, expiry date or message text crosses the
+boundary), and `seat` comes from `sharedChatReadonlyNoteCopySeat(noteText)`
+(mirrored by `MIN_SEAT`/`MAX_SEAT`/`host_seat` in
+`shared_chat_readonly_note_copy.rs`): 17 pt per `text-xs` line
+(`--text-xs--line-height` 1.0625rem) over 22 conservative code-point columns
+(13.09 pt/col ≥ one full-width 13 px glyph advance) on the narrowest 288 pt
+column (`max-w-[768px] px-4` at 320 px, `py-10` vertical only), floored at 17 pt
+and capped at 160 pt. Real en (72 chars → 4 lines = 68 pt) and de (91 chars →
+5 lines = 85 pt) both mount; above 160 pt (or in loading/unknown/failed
+branches) the host returns `null`, mounts no island and keeps the visible
+`break-words` DOM copy. The `.a11y_hidden()` root has no tab stops or scroll
+viewport, paints opaque `bg_app` with AA-darkened `text_muted` ink
+(`opaque_over(muted.alpha(0.60), text_primary)` in light; raw muted already
+clears 4.5:1 in dark), uses `.wrap_anywhere()` and `Align::Start` with no
+`center_y()`, and `clear_color()` is opaque.
+`--shared-chat-readonly-note-copy` previews it natively with the real en string.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
