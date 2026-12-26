@@ -2141,6 +2141,35 @@ returns `null`, omits the canvas and keeps the visible `break-words` DOM copy.
 The `.a11y_hidden()` root has no tab stops or scroll viewport, paints opaque
 `bg_app` with `text_primary` heading (WCAG AA in both themes), and `clear_color()`
 is opaque. `--image-gallery-heading-copy` previews it natively with the real en
+### `openchat-search-disabled-hint-copy`
+
+`openchat-search-disabled-hint-copy` paints only the conditional `text-xs
+text-muted` `search.disabledHint` `<p>` of a disabled `GroupSection` in
+`SearchResults` (`apps/web/src/search/SearchResults.tsx`). Props are strictly
+`{hintText, seat}`: `hintText` is host-resolved via `t("search.disabledHint")`
+(static, no query interpolation) and `seat` is the exact integer from
+`searchDisabledHintCopySeat(hintText)` (mirrored by `MIN_SEAT`/`MAX_SEAT` and
+`host_seat` in `search_disabled_hint_copy.rs`): 17 pt per `text-xs` line over 22
+conservative code-point columns (13.09 pt/col ≥ one full-width 13 px glyph
+advance) on the narrowest 288 pt search column (`SearchPage` `max-w-3xl px-4` at
+a 320 px viewport → full-width `SearchResults` / `GroupSection`), floored at 17
+pt and capped at 160 pt. Real en (62 chars → 3 lines = 51 pt) and de (75 chars
+→ 4 lines = 68 pt) both mount; above the cap the host returns `null`, mounts no
+island and keeps the visible `break-words` DOM copy. The React host keeps the
+`SearchResults` container with `resultsRef`, `onKeyDown` ArrowDown/ArrowUp
+navigation over `[data-search-result]`, `aria-busy`, the `role="status"` count
+line, idle/error/loading branches and retry button, `GroupSection`
+`aria-label`/`h2`/status spans, `HitRow` links and unarchive controls, and all
+i18n. Zero, one or several island instances may mount (one per disabled group),
+each with its own `relative
+min-h-[var(--search-disabled-hint-copy-seat)]` wrapper and
+`aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[var(--search-disabled-hint-copy-seat)]` overlay; the 8 pt `gap-2` above and
+below keeps the overlay strictly inside the group gaps and clear of the heading
+and hit links. The `.a11y_hidden()` root has no tab stops or scroll viewport,
+paints opaque `bg_app` with AA-darkened `text_muted` ink
+(`opaque_over(muted.alpha(0.60), text_primary)` in light) and `clear_color()` is
+opaque. `--search-disabled-hint-copy` previews it natively with the real en
 string.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the

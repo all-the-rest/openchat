@@ -1,9 +1,25 @@
-import { type KeyboardEvent, type RefObject } from "react"
+import { type CSSProperties, type KeyboardEvent, type RefObject } from "react"
 import { Link } from "react-router-dom"
 import type { SearchGroup, SearchHit, SearchResponse } from "@openchat/contracts"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { SOURCE_LABEL, STATUS_LABEL } from "./sources"
 import type { SearchStatus } from "./useSearch"
+
+// Narrowest 288 pt search column: `SearchPage` `max-w-3xl px-4` at 320 px →
+// 288 pt (full width through SearchResults and GroupSection). Mirrored in
+// `search_disabled_hint_copy.rs`: 22 conservative code-point columns =
+// 13.09 pt/col ≥ one full-width 13 px glyph advance for `text-xs`.
+const HINT_COLUMNS = 22
+const HINT_LINE = 17 // --text-xs--line-height: 1.0625rem
+export const SEARCH_DISABLED_HINT_COPY_MIN_SEAT = 17
+export const SEARCH_DISABLED_HINT_COPY_MAX_SEAT = 160
+
+/** Exact canvas height mirrored by `host_seat` in `search_disabled_hint_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function searchDisabledHintCopySeat(hintText: string): number | null {
+  const required = HINT_LINE * Math.max(1, Math.ceil([...hintText].length / HINT_COLUMNS))
+  return required > SEARCH_DISABLED_HINT_COPY_MAX_SEAT ? null : Math.max(SEARCH_DISABLED_HINT_COPY_MIN_SEAT, required)
+}
 
 function hostOf(url: string): string {
   try {
@@ -152,6 +168,11 @@ function GroupSection({
   unarchivedIDs?: ReadonlySet<string>
 }) {
   const t = useT()
+  const hintText = t("search.disabledHint")
+  const hintSeat = searchDisabledHintCopySeat(hintText)
+  const hintSeatStyle = {
+    "--search-disabled-hint-copy-seat": `${hintSeat ?? 0}px`,
+  } as CSSProperties
   return (
     <section aria-label={t(SOURCE_LABEL[group.source])} className="flex flex-col gap-2">
       <div className="flex items-baseline gap-2">
@@ -167,7 +188,24 @@ function GroupSection({
         )}
       </div>
       {group.state === "disabled" ? (
-        <p className="text-xs text-muted">{t("search.disabledHint")}</p>
+        <div
+          className={hintSeat === null ? "" : "relative min-h-[var(--search-disabled-hint-copy-seat)]"}
+          style={hintSeatStyle}
+        >
+          <p className="text-xs text-muted break-words">{hintText}</p>
+          {hintSeat === null ? null : (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[var(--search-disabled-hint-copy-seat)]"
+            >
+              <RuneSurface
+                island="openchat-search-disabled-hint-copy"
+                props={{ hintText, seat: hintSeat }}
+                className="h-[var(--search-disabled-hint-copy-seat)] w-full"
+              />
+            </div>
+          )}
+        </div>
       ) : null}
       {group.hits.length > 0 ? (
         <ul className="flex flex-col gap-1.5">
