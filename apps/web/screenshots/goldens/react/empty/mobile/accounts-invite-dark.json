@@ -1,0 +1,56 @@
+{
+  "route": "accounts-invite",
+  "variant": "dark",
+  "theme": "dark",
+  "locale": "en",
+  "state": "empty",
+  "viewport": "mobile",
+  "viewportSize": {
+    "width": 390,
+    "height": 844
+  },
+  "scrollContainer": {
+    "kind": "inner",
+    "selector": "body > textarea:nth-of-type(1)",
+    "maxScrollY": 23,
+    "viewportHeight": 1
+  },
+  "sections": 24,
+  "capturedSectionIndexes": [
+    0,
+    1,
+    2,
+    3,
+    22,
+    23
+  ],
+  "capturedSections": [
+    {
+      "index": 0,
+      "scrollY": 0
+    },
+    {
+      "index": 1,
+      "scrollY": 1
+    },
+    {
+      "index": 2,
+      "scrollY": 2
+    },
+    {
+      "index": 3,
+      "scrollY": 3
+    },
+    {
+      "index": 22,
+      "scrollY": 22
+    },
+    {
+      "index": 23,
+      "scrollY": 23
+    }
+  ],
+  "footerReady": true,
+  "footerSectionIndex": 23,
+  "fullPageOverview": false
+}

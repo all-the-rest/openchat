@@ -1,0 +1,36 @@
+{
+  "route": "apps",
+  "variant": null,
+  "theme": "light",
+  "locale": "en",
+  "state": "filled",
+  "viewport": "mobile",
+  "viewportSize": {
+    "width": 390,
+    "height": 844
+  },
+  "scrollContainer": {
+    "kind": "inner",
+    "selector": "body > div:nth-of-type(1) > div:nth-of-type(1) > div:nth-of-type(2) > main:nth-of-type(1) > div:nth-of-type(1)",
+    "maxScrollY": 609,
+    "viewportHeight": 796
+  },
+  "sections": 2,
+  "capturedSectionIndexes": [
+    0,
+    1
+  ],
+  "capturedSections": [
+    {
+      "index": 0,
+      "scrollY": 0
+    },
+    {
+      "index": 1,
+      "scrollY": 609
+    }
+  ],
+  "footerReady": true,
+  "footerSectionIndex": 1,
+  "fullPageOverview": false
+}
