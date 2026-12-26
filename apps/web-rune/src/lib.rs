@@ -108,6 +108,7 @@ pub mod tools_review_copy;
 pub mod transcript_skeleton;
 pub mod tool_card;
 pub mod tool_policy_write_default_note_copy;
+pub mod tool_inventory_empty_copy;
 pub mod update_notice;
 pub mod usage_panel;
 pub mod unknown_part;
@@ -336,7 +337,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-server-list-heading-copy", server_list_heading_copy::parse_props, server_list_heading_copy::ServerListHeadingCopyState::from_host, server_list_heading_copy::apply_props, server_list_heading_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-search-idle-prompt-copy", search_idle_prompt_copy::parse_props, search_idle_prompt_copy::SearchIdlePromptCopyState::from_host, search_idle_prompt_copy::apply_props, search_idle_prompt_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-tool-policy-write-default-note-copy", tool_policy_write_default_note_copy::parse_props, tool_policy_write_default_note_copy::ToolPolicyWriteDefaultNoteCopyState::from_host, tool_policy_write_default_note_copy::apply_props, tool_policy_write_default_note_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-search-no-sources-copy", search_no_sources_copy::parse_props, search_no_sources_copy::SearchNoSourcesCopyState::from_host, search_no_sources_copy::apply_props, search_no_sources_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-search-no-sources-copy", search_no_sources_copy::parse_props, search_no_sources_copy::SearchNoSourcesCopyState::from_host, search_no_sources_copy::apply_props, search_no_sources_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-tool-inventory-empty-copy", tool_inventory_empty_copy::parse_props, tool_inventory_empty_copy::ToolInventoryEmptyCopyState::from_host, tool_inventory_empty_copy::apply_props, tool_inventory_empty_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.

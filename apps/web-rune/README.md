@@ -2394,6 +2394,35 @@ root has no tab stops or scroll viewport, paints opaque `bg_app` with
 AA-darkened `text_muted` ink (`opaque_over(muted.alpha(0.60), text_primary)` in
 light) and `clear_color()` is opaque. `--search-no-sources-copy` previews it
 natively with the real en string.
+`openchat-tool-inventory-empty-copy` paints only the static empty-inventory
+`<p className="text-sm text-muted">` of `ToolInventory`
+(`apps/web/src/apps/ToolInventory.tsx`) when `detail.tools.length === 0`. The
+React host keeps `ToolInventory`'s props and `runViewFor` fingerprint check,
+the `sr-only` `<h3>` and `data-tool-control="refresh:"` button, `ToolReview`
+diff and pending approvals, `apps-tools-list` with every `ToolPolicyRow`,
+`ServerTools.tsx` (399 lines, untouched), `ServerList.tsx` and all i18n. No
+server name, tool name, fingerprint, diff or callback crosses the boundary.
+Only the `<p>` sits in a `relative` wrapper with
+`min-h-[var(--tool-inventory-empty-copy-seat)]` when mounted, and an
+`aria-hidden="true" pointer-events-none absolute inset-x-0 top-0
+h-[var(--tool-inventory-empty-copy-seat)]` overlay that stays clear of the
+refresh button / `ToolReview` above and the tools `<ul>` below via the 8 pt
+`gap-2` on both sides. Props are strictly `{emptyText, seat}` — `emptyText` is
+host-resolved `t("apps.tools.empty")` and `seat` comes from
+`toolInventoryEmptyCopySeat(emptyText)` (mirrored by `MIN_SEAT`/`MAX_SEAT` and
+`host_seat` in `tool_inventory_empty_copy.rs`): 20 pt per `text-sm` line over
+18 conservative code-point columns (14.56 pt/col ≥ one full-width 14 px glyph
+advance) on the narrowest 262 pt tools-panel column (`AppsPage`'s `px-4` at
+320 px − 2 pt `ServerRow` `border` − 24 pt `ServerRow` `px-3`), floored at
+20 pt and capped at 160 pt. Real en (39 chars) and de (49 chars) both need
+3 lines = 60 pt and mount; above the cap the host returns `null`, mounts no
+island and keeps the visible `break-words` DOM copy. The `.a11y_hidden()` root
+has no tab stops or scroll viewport, paints opaque `bg_surface` matching the
+`ServerRow` `<li>` (not `bg_app`) with AA-darkened `text_muted` ink
+(`opaque_over(muted.alpha(0.60), text_primary)` in both themes), uses
+`.wrap_anywhere()` and `Align::Start` with no `center_y()`, and `clear_color()`
+is opaque. `--tool-inventory-empty-copy` previews it natively with the real en
+strings.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's

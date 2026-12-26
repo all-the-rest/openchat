@@ -203,6 +203,8 @@ fn main() {
         openchat_rune::tool_policy_write_default_note_copy::run_tool_policy_write_default_note_copy();
     } else if std::env::args().any(|arg| arg == "--search-no-sources-copy") {
         openchat_rune::search_no_sources_copy::run_search_no_sources_copy();
+    } else if std::env::args().any(|arg| arg == "--tool-inventory-empty-copy") {
+        openchat_rune::tool_inventory_empty_copy::run_tool_inventory_empty_copy();
     } else {
         openchat_rune::run_app();
     }

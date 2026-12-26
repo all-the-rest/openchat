@@ -1,3 +1,4 @@
+import { type CSSProperties } from "react"
 import type {
   ApproveMcpToolsRequest,
   McpServerTools,
@@ -5,11 +6,29 @@ import type {
   McpToolPolicy,
 } from "@openchat/contracts"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import type { AppNotice } from "./errors"
 import { ToolPolicyRow } from "./ToolPolicyRow"
 import type { ToolRunOutcome } from "./ToolRunForm"
 import { ToolReview } from "./ToolReview"
 import type { ToolDiff } from "./toolDiff"
+
+// Narrowest 262 pt tools-panel column: 320 px viewport − 32 pt `AppsPage`
+// `px-4` − 2 pt `ServerRow` `border` − 24 pt `ServerRow` `px-3`, full width
+// through `ServerTools` and `ToolInventory`.
+// Mirrored in `tool_inventory_empty_copy.rs`: 18 columns = 14.56 pt/col ≥ one
+// full-width 14 px glyph advance of `text-sm`.
+const EMPTY_COLUMNS = 18
+const EMPTY_LINE = 20 // --text-sm--line-height: 1.25rem
+export const TOOL_INVENTORY_EMPTY_COPY_MIN_SEAT = 20
+export const TOOL_INVENTORY_EMPTY_COPY_MAX_SEAT = 160
+
+/** Exact canvas height mirrored by `host_seat` in `tool_inventory_empty_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function toolInventoryEmptyCopySeat(emptyText: string): number | null {
+  const lines = Math.max(1, Math.ceil([...emptyText].length / EMPTY_COLUMNS))
+  const required = EMPTY_LINE * lines
+  return required > TOOL_INVENTORY_EMPTY_COPY_MAX_SEAT ? null : Math.max(TOOL_INVENTORY_EMPTY_COPY_MIN_SEAT, required)
+}
 
 /** The outcome a row may show: only the one its own fingerprint earned. */
 export interface ToolRunView {
@@ -62,6 +81,9 @@ export function ToolInventory({
   onRun(tool: McpToolPolicy, args: Record<string, unknown>): void
 }) {
   const t = useT()
+  const emptyText = t("apps.tools.empty")
+  const emptySeat = toolInventoryEmptyCopySeat(emptyText)
+  const emptySeatStyle = { "--tool-inventory-empty-copy-seat": `${emptySeat ?? 0}px` } as CSSProperties
   return (
     <>
       <div className="flex items-center justify-end">
@@ -80,7 +102,24 @@ export function ToolInventory({
         <ToolReview diff={diff} pendingTools={pendingTools} busyAny={busyAny} onApprove={onApprove} />
       ) : null}
       {detail.tools.length === 0 ? (
-        <p className="text-sm text-muted">{t("apps.tools.empty")}</p>
+        <div
+          className={emptySeat === null ? "" : "relative min-h-[var(--tool-inventory-empty-copy-seat)]"}
+          style={emptySeatStyle}
+        >
+          <p className="text-sm text-muted break-words">{emptyText}</p>
+          {emptySeat === null ? null : (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[var(--tool-inventory-empty-copy-seat)]"
+            >
+              <RuneSurface
+                island="openchat-tool-inventory-empty-copy"
+                props={{ emptyText, seat: emptySeat }}
+                className="h-[var(--tool-inventory-empty-copy-seat)] w-full"
+              />
+            </div>
+          )}
+        </div>
       ) : (
         <ul className="flex flex-col gap-2" data-testid="apps-tools-list">
           {detail.tools.map((tool) => {
