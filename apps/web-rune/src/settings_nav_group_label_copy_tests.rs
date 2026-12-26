@@ -135,7 +135,7 @@ fn fixtures_match_the_shipped_en_de_group_catalogs() {
         "full-width glyph plus tracking must fit one column"
     );
     assert!(
-        TEXT_WIDTH / (GROUP_COLUMNS + 1) as f32 < LABEL_FONT.size + LABEL_FONT.tracking,
+        TEXT_WIDTH / ((GROUP_COLUMNS + 1) as f32) < LABEL_FONT.size + LABEL_FONT.tracking,
         "17 columns would be unsafe"
     );
     assert_eq!((LABEL_FONT.size, LABEL_FONT.weight, LABEL_FONT.line_height, LABEL_FONT.tracking), (13.0, 500.0, 17.0, 0.325));
@@ -337,7 +337,7 @@ fn host_seat_formula_matches_hand_computed_real_en_and_de_copy() {
     }
     for label in LABELS_DE {
         let lines = label.chars().count().div_ceil(GROUP_COLUMNS).max(1);
-        assert_eq!(host_seat(label), Some(17 * lines + 4));
+        assert_eq!(host_seat(label), Some((17 * lines + 4) as i32));
     }
     assert_eq!(host_seat("DATA & PRIVACY"), Some(21));
     assert_eq!(host_seat("DATEN & DATENSCHUTZ"), Some(38));
