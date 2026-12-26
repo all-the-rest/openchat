@@ -139,6 +139,8 @@ fn main() {
         openchat_rune::tools_review_copy::run_tools_review_copy();
     } else if std::env::args().any(|arg| arg == "--google-disconnect-dialog-copy") {
         openchat_rune::google_disconnect_dialog_copy::run_google_disconnect_dialog_copy();
+    } else if std::env::args().any(|arg| arg == "--chat-files-delete-dialog-copy") {
+        openchat_rune::chat_files_delete_dialog_copy::run_chat_files_delete_dialog_copy();
     } else {
         openchat_rune::run_app();
     }

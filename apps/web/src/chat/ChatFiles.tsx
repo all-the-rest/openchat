@@ -16,8 +16,42 @@ import { api } from "../api/client"
 import { ErrorBanner } from "../components/ErrorBanner"
 import type { Locale } from "../i18n"
 import { useI18n, useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { formatChatFileSize } from "./files"
 import type { ChatFilesState } from "./useChatFiles"
+
+// Narrowest `.modal-box` copy column: 320 px viewport × daisyUI
+// `width: 91.6667%` = 293.3 px − 48 pt daisyUI `padding: 1.5rem` = 245 pt
+// (`.modal` itself has `padding: 0`; `max-w-sm` = 384 px does not clamp at
+// 320 px). 16 title columns allocate 15.3 pt/col (≥ 12 pt em at 16 px
+// `text-base`), 18 body columns 13.6 pt/col (≥ 10.5 pt em at 14 px `text-sm`)
+// — margin for wide CJK and emoji; ZWJ sequences are counted by their members.
+const TITLE_COLUMNS = 16
+const BODY_COLUMNS = 18
+const TITLE_LINE = 26 // --text-base--line-height: 1.625rem
+const BODY_LINE = 20 // --text-sm--line-height: 1.25rem
+const BODY_MARGIN = 8 // mt-2
+const MIN_SEAT = 58 // one title line + mt-2 + one body line
+const MAX_SEAT = 320
+
+/**
+ * Exact island canvas height in points for the h3 + mt-2 p copy, mirrored by
+ * `MIN_SEAT`/`MAX_SEAT`/`host_seat` in
+ * `apps/web-rune/src/chat_files_delete_dialog_copy.rs` (58..=320). `bodyText`
+ * already contains the full arbitrary `pendingDelete.displayName` interpolated
+ * by `t()`, so its code-point count drives line wrapping. Return null instead
+ * of clipping when the uncapped height exceeds the canvas limit; the host then
+ * keeps the visible `break-words` DOM copy in the scrollable `.modal-box`.
+ */
+export function chatFilesDeleteDialogCopySeat(
+  titleText: string,
+  bodyText: string,
+): number | null {
+  const titleLines = Math.max(1, Math.ceil([...titleText].length / TITLE_COLUMNS))
+  const bodyLines = Math.max(1, Math.ceil([...bodyText].length / BODY_COLUMNS))
+  const required = TITLE_LINE * titleLines + BODY_MARGIN + BODY_LINE * bodyLines
+  return required > MAX_SEAT ? null : Math.max(MIN_SEAT, required)
+}
 
 function quotaText(
   quota: ChatFilesResponse["quota"],
@@ -74,6 +108,11 @@ export function ChatFilesContent({
   if (!data) return null
 
   const { used, total, percent } = quotaText(data.quota, locale)
+  const titleText = t("files.deleteTitle")
+  const bodyText = pendingDelete
+    ? t("files.deleteBody", { name: pendingDelete.displayName })
+    : ""
+  const seat = pendingDelete ? chatFilesDeleteDialogCopySeat(titleText, bodyText) : null
 
   const cancelDelete = () => {
     files.setPendingDelete(null)
@@ -243,12 +282,26 @@ export function ChatFilesContent({
           onKeyDown={onDialogKeyDown}
         >
           <div className="modal-box max-w-sm">
-            <h3 id="chat-file-delete-title" className="text-base font-semibold">
-              {t("files.deleteTitle")}
-            </h3>
-            <p id="chat-file-delete-body" className="mt-2 text-sm text-muted">
-              {t("files.deleteBody", { name: pendingDelete.displayName })}
-            </p>
+            <div
+              className={seat === null ? "" : "relative"}
+              style={seat === null ? undefined : { height: `${seat}px` }}
+            >
+              <h3 id="chat-file-delete-title" className="break-words text-base font-semibold">
+                {titleText}
+              </h3>
+              <p id="chat-file-delete-body" className="mt-2 break-words text-sm text-muted">
+                {bodyText}
+              </p>
+              {seat === null ? null : (
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+                  <RuneSurface
+                    island="openchat-chat-files-delete-dialog-copy"
+                    props={{ titleText, bodyText, seat }}
+                    className="h-full w-full"
+                  />
+                </div>
+              )}
+            </div>
             <div className="modal-action">
               <button
                 type="button"

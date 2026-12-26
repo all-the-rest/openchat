@@ -1375,6 +1375,41 @@ viewport, paint opaque `bg_elevated` matching the card with no island border
 `text_secondary` body (both WCAG AA on `bg_elevated` in light and dark themes),
 and `clear_color()` is opaque. `--google-disconnect-dialog-copy` previews it
 natively with the real en strings (224 pt seat).
+`openchat-chat-files-delete-dialog-copy` paints the `text-base font-semibold`
+`h3` + `mt-2 text-sm text-muted` `p` confirmation copy of `ChatFiles`
+(`apps/web/src/chat/ChatFiles.tsx`) from strict `{titleText, bodyText, seat}`
+props: both strings are host-resolved via `t()` (`files.deleteTitle` and
+`files.deleteBody` with the arbitrary `pendingDelete.displayName` interpolated
+host-side, so no session id, file name, file path, download URL, ids, events or
+callbacks cross the boundary), and `seat` is an integer 58..=320 from
+`chatFilesDeleteDialogCopySeat(titleText, bodyText)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `src/chat_files_delete_dialog_copy.rs`):
+26 pt per `text-base font-semibold` title line (`--text-base--line-height`
+1.625rem) over 16 conservative code-point columns, 8 pt `mt-2`, and 20 pt per
+`text-sm` body line over 18 columns for the narrowest 245 pt `.modal-box` copy
+column (320 px viewport × daisyUI `width: 91.6667%` = 293.3 px − 48 pt daisyUI
+`padding: 1.5rem`; `.modal` has `padding: 0` and `max-w-sm` = 384 px does not
+clamp at 320 px). Real bounds with a 20-char file name: en 160 pt, de 180 pt
+(both mount). Above the 320 pt cap the host returns `null`, mounts no island
+and keeps the visible `break-words` host DOM copy (daisyUI `.modal-box` scrolls).
+The React host keeps the `.modal modal-open outline-none` `alertdialog`
+(`aria-modal="true"`, `aria-labelledby="chat-file-delete-title"`,
+`aria-describedby="chat-file-delete-body"`), the `.modal-box.max-w-sm` shell
+(rounded corners, box-shadow, top-layer containment), `onDialogKeyDown` Escape
++ Tab trap including the disabled-button focus park, `cancelDelete` /
+`confirmDelete` with `invokerRef` / `invokerFileRef` focus restoration,
+`autoFocus` Cancel and Confirm in `modal-action`, `deleting` / `deleteFailed`
+state, `ErrorBanner`, quota bar, the file `<ul>` with download `<a>` / Delete
+buttons and all i18n. It wraps only h3 + p in a `relative` box sized to the
+exact seat and overlays `RuneSurface` in an `aria-hidden="true"
+pointer-events-none absolute inset-0` layer that stops strictly before
+`modal-action` (its own `margin-top: 1.5rem`), so no button loses focus or
+pointer hits. The `.a11y_hidden()` root has no tab stops or scroll viewport,
+paints opaque `bg_app` matching `.modal-box` (`--color-base-100`) with no
+island border or shadow, uses `text_primary` title and `text_muted` darkened
+toward `text_primary` in 5% steps for AA (>= 4.5:1) on the 14 px body in both
+themes, and `clear_color()` is opaque. `--chat-files-delete-dialog-copy`
+previews it natively with the real en strings and a 20-char file name.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
