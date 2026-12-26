@@ -1,6 +1,7 @@
-import type { ReactNode } from "react"
+import type { CSSProperties, ReactNode } from "react"
 import { ErrorBanner } from "../components/ErrorBanner"
 import { DiagnosticsLink } from "../components/DiagnosticsLink"
+import { RuneSurface } from "../rune/RuneSurface"
 
 /**
  * Shared loading / error / empty seats for `/library` and `/images`
@@ -73,6 +74,34 @@ export function LibraryError({
   )
 }
 
+// Narrowest text column at a 320 px viewport: 320 - 2*16 (`px-4` on the page
+// container) - 2*1 (card `border`) - 2*20 (card `p-5`) = 246 pt. Resolved
+// `system-ui` (DejaVu Sans) measures the long en/de strings conservatively at
+// ~8.5 pt/char semibold and ~7.4 pt/char regular, so ~10.25 pt/char (24 title
+// columns) and ~8.8 pt/char (28 body columns) cover the wrapped line counts.
+const TITLE_COLUMNS = 24
+const BODY_COLUMNS = 28
+const LINE_HEIGHT = 20 // --text-sm--line-height: 1.25rem
+const COPY_GAP = 4 // mt-1
+
+/**
+ * Exact island canvas height in points for the title + body copy of
+ * `LibraryEmpty`, mirrored by `MIN_SEAT`/`MAX_SEAT` in
+ * `apps/web-rune/src/library_empty_copy.rs` (44..=200). The overlay starts at
+ * the card's content top (after `p-5`) and covers only the `h2` + `p` block,
+ * never the `mt-3` children area or the card's bottom padding: 20 pt per
+ * `text-sm` line, 4 pt `mt-1` between title and body. No scroll viewport: the
+ * seat fits every wrapped line at 320 px and the island has no tab stops.
+ */
+export function libraryEmptySeat(titleText: string, bodyText: string): number {
+  const titleLines = Math.max(1, Math.ceil([...titleText].length / TITLE_COLUMNS))
+  const bodyLines = Math.max(1, Math.ceil([...bodyText].length / BODY_COLUMNS))
+  return Math.min(
+    200,
+    Math.max(44, LINE_HEIGHT * titleLines + COPY_GAP + LINE_HEIGHT * bodyLines),
+  )
+}
+
 /** The page-level empty state: one title, one line, one primary action (`children`). */
 export function LibraryEmpty({
   testId,
@@ -85,10 +114,21 @@ export function LibraryEmpty({
   body: string
   children?: ReactNode
 }) {
+  const seat = libraryEmptySeat(title, body)
+  const seatStyle = { "--library-empty-seat": `${seat}px` } as CSSProperties
   return (
     <section data-testid={testId} className="rounded-card border border-subtle bg-surface p-5">
-      <h2 className="text-sm font-semibold">{title}</h2>
-      <p className="mt-1 text-sm text-muted">{body}</p>
+      <div className="relative h-[var(--library-empty-seat)]" style={seatStyle}>
+        <h2 className="text-sm font-semibold">{title}</h2>
+        <p className="mt-1 text-sm text-muted">{body}</p>
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+          <RuneSurface
+            island="openchat-library-empty-copy"
+            props={{ titleText: title, bodyText: body, seat }}
+            className="h-[var(--library-empty-seat)] w-full"
+          />
+        </div>
+      </div>
       {children ? <div className="mt-3">{children}</div> : null}
     </section>
   )

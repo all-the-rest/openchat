@@ -1,9 +1,27 @@
+import { type CSSProperties } from "react"
 import { GOOGLE_SIDECAR_NAMES, type AppServer, type AppStatus } from "@openchat/contracts"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { STATUS_LABEL } from "../search/sources"
 import type { McpAdminCapability, McpAdminCapabilities } from "./capabilities"
 import { ServerTools } from "./ServerTools"
 import type { AppAction } from "./types"
+
+// Narrowest 288 pt `/apps` column: 320 px viewport − 32 pt `AppsPage` `px-4`,
+// full width through `AppsPage`'s `gap-5` container and this `gap-2` section.
+// Mirrored in `server_list_heading_copy.rs`: 20 columns = 14.40 pt/col ≥ one
+// full-width 14 px glyph advance of `text-sm font-semibold`.
+const HEADING_COLUMNS = 20
+const HEADING_LINE = 20 // --text-sm--line-height: 1.25rem
+export const SERVER_LIST_HEADING_COPY_MIN_SEAT = 20
+export const SERVER_LIST_HEADING_COPY_MAX_SEAT = 120
+
+/** Exact canvas height mirrored by `host_seat` in `server_list_heading_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function serverListHeadingCopySeat(headingText: string): number | null {
+  const lines = Math.max(1, Math.ceil([...headingText].length / HEADING_COLUMNS))
+  const required = HEADING_LINE * lines
+  return required > SERVER_LIST_HEADING_COPY_MAX_SEAT ? null : Math.max(SERVER_LIST_HEADING_COPY_MIN_SEAT, required)
+}
 
 /**
  * Which connect/disconnect action the host API offers for a status.
@@ -172,12 +190,32 @@ export function ServerList({
   onUnsupported(capability: McpAdminCapability): void
 }) {
   const t = useT()
+  const headingText = t("apps.servers")
+  const seat = serverListHeadingCopySeat(headingText)
+  const seatStyle = { "--server-list-heading-copy-seat": `${seat ?? 0}px` } as CSSProperties
 
   return (
     <section aria-labelledby="apps-servers-heading" className="flex flex-col gap-2">
-      <h2 id="apps-servers-heading" className="text-sm font-semibold">
-        {t("apps.servers")}
-      </h2>
+      <div
+        className={seat === null ? "" : "relative min-h-[var(--server-list-heading-copy-seat)]"}
+        style={seatStyle}
+      >
+        <h2 id="apps-servers-heading" className="text-sm font-semibold break-words">
+          {headingText}
+        </h2>
+        {seat === null ? null : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--server-list-heading-copy-seat)]"
+          >
+            <RuneSurface
+              island="openchat-server-list-heading-copy"
+              props={{ headingText, seat }}
+              className="h-[var(--server-list-heading-copy-seat)] w-full"
+            />
+          </div>
+        )}
+      </div>
       {servers.length === 0 ? (
         <p className="text-sm text-muted">{t("apps.noServers")}</p>
       ) : (

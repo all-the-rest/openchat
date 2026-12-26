@@ -13,6 +13,63 @@ vi.mock("../src/api/client", async (importOriginal) => {
   return { ...actual, api: { ...actual.api, uploadChatFile: mocks.uploadChatFile } }
 })
 
+/** What the attachment strip island was last given, and its change handler. */
+interface ChipItem {
+  id: number
+  name: string
+  sizeText: string
+  status: string
+  uploadingText?: string
+  errorText?: string
+  removeLabel: string
+}
+
+interface ChipProps {
+  label: string
+  items: ChipItem[]
+  touch: boolean
+}
+
+const rune = vi.hoisted(() => ({
+  seen: [] as Array<{ island: string; props: Record<string, unknown>; className?: string }>,
+  onChange: undefined as ((detail: unknown) => void) | undefined,
+}))
+
+// jsdom never reports a coarse pointer: the test flips it to reach the branch.
+const media = vi.hoisted(() => ({ coarse: false }))
+vi.mock("../src/lib/useMediaQuery", () => ({ useMediaQuery: () => media.coarse }))
+
+// jsdom has no wasm: stand in for the island host and record what it is given.
+// The Rune side reads these props in `apps/web-rune/src/attachment_chips.rs`;
+// its rendering is covered by the Rust tests, the browser mirror by the e2e specs.
+vi.mock("../src/rune/RuneSurface", () => ({
+  RuneSurface: ({
+    island,
+    props,
+    onChange,
+    className,
+  }: {
+    island: string
+    props: Record<string, unknown>
+    onChange?: (detail: unknown) => void
+    className?: string
+  }) => {
+    rune.seen.push({ island, props, className })
+    rune.onChange = onChange
+    return <div data-testid="rune-surface" data-rune-island={island} />
+  },
+}))
+
+function chips(): ChipProps {
+  const entry = rune.seen.at(-1)
+  expect(entry?.island).toBe("openchat-attachment-chips")
+  return entry?.props as unknown as ChipProps
+}
+
+function chip(id: number): ChipItem | undefined {
+  return chips().items.find((item) => item.id === id)
+}
+
 const SESSION = "ses_upload"
 const stored: ChatFileInfo = {
   name: "report.pdf",
@@ -28,9 +85,13 @@ function pdfFile(name = "report.pdf"): File {
   return new File(["%PDF-1.7\n"], name, { type: "application/pdf" })
 }
 
-function renderComposer(onSend = vi.fn(async (_text: string) => undefined), onUploaded = vi.fn()) {
+function renderComposer(
+  onSend = vi.fn(async (_text: string) => undefined),
+  onUploaded = vi.fn(),
+  locale: "en" | "de" = "en",
+) {
   render(
-    <I18nProvider initialLocale="en">
+    <I18nProvider initialLocale={locale}>
       <Composer
         onSend={onSend}
         onStop={vi.fn()}
@@ -51,22 +112,39 @@ function pick(file: File) {
 beforeEach(() => {
   mocks.uploadChatFile.mockReset()
   mocks.uploadChatFile.mockResolvedValue(stored)
+  rune.seen.length = 0
+  rune.onChange = undefined
+  media.coarse = false
 })
 
 describe("composer attachments", () => {
-  it("uploads a picked file immediately and shows a ready chip", async () => {
+  it("uploads a picked file immediately and hands the island a ready chip", async () => {
     renderComposer()
     pick(pdfFile())
 
-    await waitFor(() => expect(screen.getByTestId("attachment-chip")).toHaveAttribute("data-status", "ready"))
+    await waitFor(() => expect(chips().items).toHaveLength(1))
+    await waitFor(() => expect(chip(1)?.status).toBe("ready"))
+    expect(chips().label).toBe("Attachments")
+    // jsdom has no coarse pointer: the remove target stays compact, and the
+    // seat is exactly one 32px chip row.
+    expect(chips().touch).toBe(false)
+    expect(rune.seen.at(-1)?.className).toContain("h-8")
+    expect(chip(1)).toMatchObject({
+      id: 1,
+      name: "report.pdf",
+      sizeText: "9B",
+      status: "ready",
+      removeLabel: "Remove report.pdf",
+    })
+    expect(chip(1)?.uploadingText).toBeUndefined()
+    expect(chip(1)?.errorText).toBeUndefined()
     expect(mocks.uploadChatFile).toHaveBeenCalledWith(SESSION, "report.pdf", expect.any(File))
-    expect(screen.getByTestId("attachment-name")).toHaveTextContent("report.pdf")
   })
 
   it("appends the reference block to the prompt text on send", async () => {
     const { onSend } = renderComposer()
     pick(pdfFile())
-    await waitFor(() => expect(screen.getByTestId("attachment-chip")).toHaveAttribute("data-status", "ready"))
+    await waitFor(() => expect(chip(1)?.status).toBe("ready"))
     const user = userEvent.setup()
     await user.type(screen.getByTestId("composer"), "Summarize this")
 
@@ -77,7 +155,7 @@ describe("composer attachments", () => {
         "Summarize this\n\nAttached files:\n- report.pdf (/workspace/chats/ses_upload/files/report.pdf)",
       ),
     )
-    expect(screen.queryByTestId("attachment-chip")).toBeNull()
+    expect(document.querySelector('[data-rune-island="openchat-attachment-chips"]')).toBeNull()
   })
 
   it("C2: keeps a chip added during the send flight and clears only the sent chip", async () => {
@@ -96,7 +174,7 @@ describe("composer attachments", () => {
     }))
     renderComposer(onSend)
     pick(pdfFile())
-    await waitFor(() => expect(screen.getByTestId("attachment-chip")).toHaveAttribute("data-status", "ready"))
+    await waitFor(() => expect(chip(1)?.status).toBe("ready"))
 
     const user = userEvent.setup()
     await user.type(screen.getByTestId("composer"), "first")
@@ -105,17 +183,15 @@ describe("composer attachments", () => {
 
     // Added after the submit snapshot: must survive the settle sweep.
     pick(pdfFile("second.pdf"))
-    await waitFor(() => expect(screen.getAllByTestId("attachment-chip")).toHaveLength(2))
-    await waitFor(() =>
-      expect(screen.getAllByTestId("attachment-chip")[1]).toHaveAttribute("data-status", "ready"),
-    )
+    await waitFor(() => expect(chips().items).toHaveLength(2))
+    await waitFor(() => expect(chip(2)?.status).toBe("ready"))
 
     await act(async () => {
       release()
     })
 
-    await waitFor(() => expect(screen.getAllByTestId("attachment-chip")).toHaveLength(1))
-    expect(screen.getByTestId("attachment-name")).toHaveTextContent("second.pdf")
+    await waitFor(() => expect(chips().items).toHaveLength(1))
+    expect(chips().items[0]?.name).toBe("second.pdf")
     expect((screen.getByTestId("composer") as HTMLTextAreaElement).value).toBe("")
   })
 
@@ -128,11 +204,12 @@ describe("composer attachments", () => {
     expect(screen.getByTestId("send")).toBeEnabled()
 
     pick(pdfFile())
-    expect(screen.getByTestId("attachment-chip")).toHaveAttribute("data-status", "uploading")
+    expect(chip(1)).toMatchObject({ status: "uploading", uploadingText: "Uploading…" })
     expect(screen.getByTestId("send")).toBeDisabled()
 
     release(stored)
     await waitFor(() => expect(screen.getByTestId("send")).toBeEnabled())
+    expect(chip(1)?.status).toBe("ready")
   })
 
   it("keeps a rejected chip with an i18n error and lets the owner remove it", async () => {
@@ -142,13 +219,37 @@ describe("composer attachments", () => {
     renderComposer()
     pick(pdfFile())
 
-    expect(await screen.findByTestId("attachment-error")).toHaveTextContent(
-      "This file type is not allowed.",
+    await waitFor(() =>
+      expect(chip(1)).toMatchObject({
+        status: "error",
+        errorText: "This file type is not allowed.",
+      }),
     )
-    expect(screen.getByTestId("attachment-chip")).toHaveAttribute("data-status", "error")
+    expect(chip(1)?.uploadingText).toBeUndefined()
 
-    await userEvent.setup().click(screen.getByTestId("attachment-remove"))
-    expect(screen.queryByTestId("attachment-chip")).toBeNull()
+    act(() => rune.onChange?.({ action: "remove", id: 1 }))
+    expect(document.querySelector('[data-rune-island="openchat-attachment-chips"]')).toBeNull()
+  })
+
+  it("grows the seat and the remove target on a coarse pointer", async () => {
+    media.coarse = true
+    renderComposer()
+    pick(pdfFile())
+
+    await waitFor(() => expect(chip(1)?.status).toBe("ready"))
+    expect(chips().touch).toBe(true)
+    expect(rune.seen.at(-1)?.className).toContain("h-[52px]")
+  })
+
+  it("ignores a change detail that is not a remove intent", async () => {
+    renderComposer()
+    pick(pdfFile())
+    await waitFor(() => expect(chip(1)?.status).toBe("ready"))
+
+    act(() => rune.onChange?.({ action: "open", id: 1 }))
+    act(() => rune.onChange?.({ action: "remove", id: "1" }))
+    act(() => rune.onChange?.(null))
+    expect(chip(1)).toBeDefined()
   })
 
   it("accepts a file dropped on the composer", async () => {
@@ -183,17 +284,19 @@ describe("composer attachments", () => {
     await waitFor(() => expect(onUploaded).toHaveBeenCalledTimes(1))
   })
 
-  it("uses the German catalogue for chip errors", async () => {
+  it("uses the German catalogue for chip text", async () => {
     mocks.uploadChatFile.mockRejectedValue(new ApiError(415, "refused", "payload_too_large"))
-    render(
-      <I18nProvider initialLocale="de">
-        <Composer onSend={vi.fn()} onStop={vi.fn()} running={false} sessionID={SESSION} dictation={null} />
-      </I18nProvider>,
-    )
+    renderComposer(undefined, undefined, "de")
     pick(pdfFile())
 
-    expect(await screen.findByTestId("attachment-error")).toHaveTextContent(
-      "Diese Datei ist zu groß.",
+    await waitFor(() =>
+      expect(chip(1)).toMatchObject({
+        status: "error",
+        errorText: "Diese Datei ist zu groß.",
+        sizeText: "9 B",
+        removeLabel: "report.pdf entfernen",
+      }),
     )
+    expect(chips().label).toBe("Anhänge")
   })
 })

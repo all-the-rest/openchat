@@ -1,9 +1,10 @@
 import type { ToolPart, ToolStatus } from "@openchat/contracts"
 import { useId, useState } from "react"
-import { AlertIcon, ChevronDownIcon, ToolIcon } from "../components/icons"
+import type { CSSProperties } from "react"
 import type { MessageKey } from "../i18n"
 import { useI18n, useT } from "../i18n/provider"
 import { formatDuration } from "../lib/format"
+import { RuneSurface } from "../rune/RuneSurface"
 
 const TRUNCATE_AT = 2000
 
@@ -14,109 +15,144 @@ const STATUS_KEYS: Record<ToolStatus, MessageKey> = {
   error: "tool.status.error",
 }
 
-const STATUS_DOT: Record<ToolStatus, string> = {
-  queued: "bg-muted",
-  running: "bg-primary motion-safe:animate-pulse",
-  success: "bg-success",
-  error: "bg-error",
+// Seat constants mirrored by `apps/web-rune/src/tool_card.rs`; the host sizes
+// the canvas from its state because a Rune island cannot size itself.
+const CARD_BORDER = 2
+const HEADER_H = 32
+const TOGGLE_H = 28
+const SECTION_BORDER = 1
+const PANEL_CAP = 288
+const PANEL_BOTTOM = 8
+const SHOW_FULL_H = 24
+const FOCUS_SLACK = 4
+const ERROR_CHROME = 41
+const ERROR_LINE = 18
+const ERROR_TEXT_CAP = 96
+
+type Section = "input" | "output"
+
+interface ChangeIntent {
+  section: Section
+  expanded?: boolean
+  full?: boolean
 }
 
-function DetailSection({
-  label,
-  text,
-  tone = "default",
-}: {
-  label: string
-  text: string
-  tone?: "default" | "error"
-}) {
-  const t = useT()
-  const panelID = useId()
-  const [expanded, setExpanded] = useState(false)
-  const [full, setFull] = useState(false)
-  const truncated = text.length > TRUNCATE_AT
-  const shown = full || !truncated ? text : text.slice(0, TRUNCATE_AT)
+/** Strictly validates the JSON detail of `openchat-tool-card-change`. */
+function changeIntent(detail: unknown): ChangeIntent | null {
+  if (typeof detail !== "object" || detail === null) return null
+  const { section, expanded, full } = detail as {
+    section?: unknown
+    expanded?: unknown
+    full?: unknown
+  }
+  if (section !== "input" && section !== "output") return null
+  if (typeof expanded === "boolean" && full === undefined) return { section, expanded }
+  if (typeof full === "boolean" && expanded === undefined) return { section, full }
+  return null
+}
 
+function truncated(text: string): boolean {
+  return Array.from(text).length > TRUNCATE_AT
+}
+
+function sectionHeight(text: string | undefined, expanded: boolean): number {
+  if (text === undefined) return 0
+  if (!expanded) return SECTION_BORDER + TOGGLE_H + FOCUS_SLACK
   return (
-    <div className="border-t border-subtle">
-      <button
-        type="button"
-        onClick={() => setExpanded((current) => !current)}
-        aria-expanded={expanded}
-        aria-controls={panelID}
-        className="flex w-full items-center gap-2 px-3 py-1.5 text-xs font-medium text-secondary"
-      >
-        <span>{label}</span>
-        <ChevronDownIcon
-          className={`ms-auto size-3.5 transition-transform ${expanded ? "rotate-180" : ""}`}
-        />
-      </button>
-      <div id={panelID} hidden={!expanded} className="px-3 pb-2">
-        <pre
-          className={`max-h-72 overflow-auto whitespace-pre-wrap break-words rounded-row bg-code-bg p-2 font-mono text-xs ${
-            tone === "error" ? "text-error" : "text-base-content"
-          }`}
-        >
-          {shown}
-          {truncated && !full ? "…" : ""}
-        </pre>
-        {truncated ? (
-          <button
-            type="button"
-            onClick={() => setFull((current) => !current)}
-            className="btn btn-ghost btn-xs mt-1 px-0 text-primary"
-          >
-            {full ? t("render.showLess") : t("render.showFull")}
-          </button>
-        ) : null}
-      </div>
-    </div>
+    SECTION_BORDER +
+    TOGGLE_H +
+    PANEL_CAP +
+    (truncated(text) ? SHOW_FULL_H : 0) +
+    PANEL_BOTTOM +
+    FOCUS_SLACK
   )
 }
 
+function errorHeight(error: string | null | undefined): number {
+  if (!error) return 0
+  const lines = error.split("\n").reduce(
+    (total, line) => total + Math.max(1, Math.ceil(Array.from(line).length / 48)),
+    0,
+  )
+  return ERROR_CHROME + Math.min(ERROR_TEXT_CAP, Math.max(ERROR_LINE, lines * ERROR_LINE))
+}
+
+/**
+ * The transcript's tool card as the Rune island `openchat-tool-card` (#165,
+ * #261): a header with name, duration and status, optional input/output
+ * disclosures and an optional error section. Every visible string is formatted
+ * here through i18n / `Intl`; the island receives strings only.
+ *
+ * All four disclosure/full-text states are host-owned so a locale switch
+ * (which remounts the island) cannot diverge from the explicit canvas seat.
+ * Panel ids come from `useId()` (sanitized to Rune anchor-id characters) so two
+ * tool cards on one transcript keep distinct `aria-controls` anchors.
+ */
 export function ToolCard({ part }: { part: ToolPart }) {
   const t = useT()
   const { locale } = useI18n()
+  const [inputExpanded, setInputExpanded] = useState(false)
+  const [outputExpanded, setOutputExpanded] = useState(false)
+  const [inputFull, setInputFull] = useState(false)
+  const [outputFull, setOutputFull] = useState(false)
+  const rawId = useId().replace(/[^A-Za-z0-9_-]/g, "_")
+  const inputPanelId = `tool-input-panel-${rawId}`
+  const outputPanelId = `tool-output-panel-${rawId}`
 
   const duration =
     part.startedAt !== undefined && part.endedAt !== undefined
       ? formatDuration(part.startedAt, part.endedAt, locale)
       : null
+  const errorText = part.error || null
+  const errorSectionHeight = errorHeight(errorText)
+
+  const seat =
+    CARD_BORDER +
+    HEADER_H +
+    errorSectionHeight +
+    sectionHeight(part.input, inputExpanded) +
+    sectionHeight(part.output, outputExpanded)
+
+  const seatStyle = { "--tool-card-seat": `${seat}px` } as CSSProperties
 
   return (
-    <section
-      data-testid="tool-card"
-      className="overflow-hidden rounded-card border border-subtle bg-surface"
-    >
-      <header className="flex items-center gap-2 px-3 py-2">
-        <ToolIcon className="size-4 shrink-0 text-muted" />
-        <span className="min-w-0 flex-1 truncate font-mono text-sm text-base-content">
-          {part.name}
-        </span>
-        {duration ? <span className="text-xs text-muted">{duration}</span> : null}
-        <span className="flex items-center gap-1.5 text-xs text-secondary">
-          <span className={`size-2 rounded-full ${STATUS_DOT[part.status]}`} aria-hidden="true" />
-          {t(STATUS_KEYS[part.status])}
-        </span>
-      </header>
-
-      {part.input !== undefined ? (
-        <DetailSection label={t("render.toolInput")} text={part.input} />
-      ) : null}
-
-      {part.output !== undefined ? (
-        <DetailSection label={t("render.toolOutput")} text={part.output} />
-      ) : null}
-
-      {part.error ? (
-        <div className="flex items-start gap-2 border-t border-subtle px-3 py-2 text-sm text-error">
-          <AlertIcon className="mt-0.5 size-4 shrink-0" />
-          <div className="min-w-0">
-            <p className="text-xs font-medium">{t("render.error")}</p>
-            <p className="whitespace-pre-wrap break-words">{part.error}</p>
-          </div>
-        </div>
-      ) : null}
-    </section>
+    <div className="w-full" style={seatStyle} data-tool-card-seat={seat}>
+      <RuneSurface
+        island="openchat-tool-card"
+        props={{
+          name: part.name,
+          durationText: duration,
+          status: part.status,
+          statusText: t(STATUS_KEYS[part.status]),
+          errorTitle: errorText ? t("render.error") : null,
+          errorText,
+          errorHeight: errorText ? errorSectionHeight : null,
+          inputText: part.input ?? null,
+          inputLabel: t("render.toolInput"),
+          inputPanelId,
+          inputExpanded,
+          inputFull,
+          outputText: part.output ?? null,
+          outputLabel: t("render.toolOutput"),
+          outputPanelId,
+          outputExpanded,
+          outputFull,
+          showFullText: t("render.showFull"),
+          showLessText: t("render.showLess"),
+        }}
+        onChange={(detail) => {
+          const intent = changeIntent(detail)
+          if (!intent) return
+          if (intent.expanded !== undefined) {
+            if (intent.section === "input") setInputExpanded(intent.expanded)
+            else setOutputExpanded(intent.expanded)
+          } else if (intent.full !== undefined) {
+            if (intent.section === "input") setInputFull(intent.full)
+            else setOutputFull(intent.full)
+          }
+        }}
+        className="w-full h-[var(--tool-card-seat)]"
+      />
+    </div>
   )
 }

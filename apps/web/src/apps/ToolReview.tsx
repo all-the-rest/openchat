@@ -1,7 +1,28 @@
 import { useId } from "react"
 import type { ApproveMcpToolsRequest, McpToolPolicy } from "@openchat/contracts"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import type { ToolDiff } from "./toolDiff"
+
+// Narrowest copy column: 320 px viewport − 32 pt AppsPage `px-4` − 2 pt
+// ServerList `<li>` border − 24 pt `li px-3` − 2 pt review section border −
+// 24 pt review `px-3` = 236 pt. 18 conservative code-point columns leave
+// 13.1 pt per glyph at 14 px `text-sm` (10.5 pt em). Mirrored in
+// `tools_review_copy.rs`.
+const HEADING_COLUMNS = 18
+const BODY_COLUMNS = 18
+const HEADING_LINE = 20 // --text-sm--line-height: 1.25rem
+const BODY_LINE = 20 // --text-sm--line-height: 1.25rem
+const COPY_GAP = 8 // flex-col gap-2
+const MIN_SEAT = 48
+const MAX_SEAT = 280
+
+/** Exact canvas height mirrored by `host_seat` in `tools_review_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function toolsReviewCopySeat(headingText: string, bodyText: string): number | null {
+  const lines = (text: string, cols: number) => Math.max(1, Math.ceil([...text].length / cols))
+  const required = HEADING_LINE * lines(headingText, HEADING_COLUMNS) + COPY_GAP + BODY_LINE * lines(bodyText, BODY_COLUMNS)
+  return required > MAX_SEAT ? null : Math.max(MIN_SEAT, required)
+}
 
 function DiffGroup({
   title,
@@ -61,18 +82,33 @@ export function ToolReview({
     diff.changed.length === 0 &&
     diff.removed.length > 0 &&
     pendingTools.length === 0
+  const headingText = t("apps.tools.reviewTitle")
+  const bodyText = t(onlyRemoved ? "apps.tools.removedBody" : "apps.tools.reviewBody")
+  const seat = toolsReviewCopySeat(headingText, bodyText)
   return (
     <section
       aria-labelledby={headingID}
       data-testid="apps-tools-review"
       className="flex flex-col gap-2 rounded-row border border-subtle bg-app px-3 py-2"
     >
-      <h3 id={headingID} className="text-sm font-semibold">
-        {t("apps.tools.reviewTitle")}
-      </h3>
-      <p className="text-sm text-secondary">
-        {t(onlyRemoved ? "apps.tools.removedBody" : "apps.tools.reviewBody")}
-      </p>
+      <div
+        className={seat === null ? "flex flex-col gap-2" : "relative flex flex-col gap-2"}
+        style={seat === null ? undefined : { height: `${seat}px` }}
+      >
+        <h3 id={headingID} className="break-words text-sm font-semibold">
+          {headingText}
+        </h3>
+        <p className="break-words text-sm text-secondary">{bodyText}</p>
+        {seat === null ? null : (
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+            <RuneSurface
+              island="openchat-tools-review-copy"
+              props={{ headingText, bodyText, seat }}
+              className="h-full w-full"
+            />
+          </div>
+        )}
+      </div>
       {diff ? (
         <div className="flex flex-col gap-2">
           <DiffGroup title={t("apps.tools.added")} items={diff.added} withDescription={false} />

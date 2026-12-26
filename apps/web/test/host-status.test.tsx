@@ -1,17 +1,35 @@
-import { act, render, screen, waitFor } from "@testing-library/react"
+import { act, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { EventStreamProvider } from "../src/api/events"
 import { SurfaceProvider } from "../src/surface/SurfaceProvider"
 import { AppShell } from "../src/components/AppShell"
+import { bannerNoticeSeat } from "../src/components/OfflineBanner"
 import { I18nProvider } from "../src/i18n/provider"
 import { LandingPage } from "../src/pages/LandingPage"
 import { ThemeProvider } from "../src/theme/provider"
 
 const mocks = vi.hoisted(() => ({ info: vi.fn(), create: vi.fn() }))
+const seen = vi.hoisted(() => [] as Array<{ island: string; props: Record<string, unknown> }>)
 
 vi.mock("../src/api/client", () => ({ api: mocks }))
+
+// jsdom has no wasm: record the banner island contract while the React host
+// keeps the accessible/visible notice text and the Retry button.
+vi.mock("../src/rune/RuneSurface", () => ({
+  RuneSurface: ({ island, props }: { island: string; props: Record<string, unknown> }) => {
+    seen.push({ island, props })
+    return (
+      <div
+        data-testid="rune-surface"
+        data-rune-island={island}
+        data-rune-status="ready"
+        className={island === "openchat-banner-notice" ? "h-[var(--banner-notice-seat)] w-full" : ""}
+      />
+    )
+  },
+}))
 
 vi.mock("../src/auth/provider", () => ({
   useAuthOrNull: () => null,
@@ -169,6 +187,29 @@ describe("host unreachable banner", () => {
     expect(screen.getByTestId("app-bar").nextElementSibling).toBe(screen.getByTestId("app-banners"))
     expect(screen.getByTestId("app-banners")).toContainElement(banner)
     expect(banner).toContainElement(screen.getByRole("button", { name: "Retry" }))
+
+    const surface = within(banner).getByTestId("rune-surface")
+    expect(surface.parentElement).toHaveAttribute("aria-hidden", "true")
+    expect(surface).toHaveAttribute("data-rune-island", "openchat-banner-notice")
+    expect(surface.className).toContain("h-[var(--banner-notice-seat)]")
+    expect(seen.filter((entry) => entry.island === "openchat-banner-notice").at(-1)?.props).toEqual({
+      titleText: "OpenCode host not reachable",
+      hintText: "The app is running, but the OpenCode host did not answer. Retry once the tunnel is back.",
+      tone: "warning",
+      seat: bannerNoticeSeat(
+        "OpenCode host not reachable",
+        "The app is running, but the OpenCode host did not answer. Retry once the tunnel is back.",
+      ),
+    })
+    expect(bannerNoticeSeat(
+      "OpenCode host not reachable",
+      "The app is running, but the OpenCode host did not answer. Retry once the tunnel is back.",
+    )).toBe(60)
+    expect(bannerNoticeSeat(
+      "OpenCode host not reachable",
+      "The app is running, but the OpenCode host did not answer. Retry once the tunnel is back.",
+      true,
+    )).toBe(64)
   })
 
   it("treats a failed info request as unreachable", async () => {

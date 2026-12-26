@@ -1,9 +1,41 @@
-import { type KeyboardEvent, type RefObject } from "react"
+import { type CSSProperties, type KeyboardEvent, type RefObject } from "react"
 import { Link } from "react-router-dom"
 import type { SearchGroup, SearchHit, SearchResponse } from "@openchat/contracts"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { SOURCE_LABEL, STATUS_LABEL } from "./sources"
 import type { SearchStatus } from "./useSearch"
+
+// Narrowest 288 pt search column: `SearchPage` `max-w-3xl px-4` at 320 px →
+// 288 pt (full width through SearchResults and GroupSection). Mirrored in
+// `search_disabled_hint_copy.rs`: 22 conservative code-point columns =
+// 13.09 pt/col ≥ one full-width 13 px glyph advance for `text-xs`.
+const HINT_COLUMNS = 22
+const HINT_LINE = 17 // --text-xs--line-height: 1.0625rem
+export const SEARCH_DISABLED_HINT_COPY_MIN_SEAT = 17
+export const SEARCH_DISABLED_HINT_COPY_MAX_SEAT = 160
+
+/** Exact canvas height mirrored by `host_seat` in `search_disabled_hint_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function searchDisabledHintCopySeat(hintText: string): number | null {
+  const required = HINT_LINE * Math.max(1, Math.ceil([...hintText].length / HINT_COLUMNS))
+  return required > SEARCH_DISABLED_HINT_COPY_MAX_SEAT ? null : Math.max(SEARCH_DISABLED_HINT_COPY_MIN_SEAT, required)
+}
+
+// Idle prompt `py-6 text-sm text-muted` on the same 288 pt search column:
+// 20 conservative code-point columns = 14.40 pt/col ≥ one full-width 14 px
+// glyph advance for `text-sm`. The 24 pt top and bottom padding are included in
+// the seat and mirrored by the Rune root (`.pt(24.0)` / `.pb(24.0)`).
+const IDLE_PROMPT_COLUMNS = 20
+const IDLE_PROMPT_LINE = 20 // --text-sm--line-height: 1.25rem
+const IDLE_PROMPT_PAD_Y = 24 // py-6
+export const SEARCH_IDLE_PROMPT_COPY_MIN_SEAT = 68
+export const SEARCH_IDLE_PROMPT_COPY_MAX_SEAT = 200
+
+/** Exact canvas height (including py-6) mirrored by `host_seat` in `search_idle_prompt_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function searchIdlePromptCopySeat(promptText: string): number | null {
+  const required = 2 * IDLE_PROMPT_PAD_Y + IDLE_PROMPT_LINE * Math.max(1, Math.ceil([...promptText].length / IDLE_PROMPT_COLUMNS))
+  return required > SEARCH_IDLE_PROMPT_COPY_MAX_SEAT ? null : Math.max(SEARCH_IDLE_PROMPT_COPY_MIN_SEAT, required)
+}
 
 function hostOf(url: string): string {
   try {
@@ -152,6 +184,11 @@ function GroupSection({
   unarchivedIDs?: ReadonlySet<string>
 }) {
   const t = useT()
+  const hintText = t("search.disabledHint")
+  const hintSeat = searchDisabledHintCopySeat(hintText)
+  const hintSeatStyle = {
+    "--search-disabled-hint-copy-seat": `${hintSeat ?? 0}px`,
+  } as CSSProperties
   return (
     <section aria-label={t(SOURCE_LABEL[group.source])} className="flex flex-col gap-2">
       <div className="flex items-baseline gap-2">
@@ -167,7 +204,24 @@ function GroupSection({
         )}
       </div>
       {group.state === "disabled" ? (
-        <p className="text-xs text-muted">{t("search.disabledHint")}</p>
+        <div
+          className={hintSeat === null ? "" : "relative min-h-[var(--search-disabled-hint-copy-seat)]"}
+          style={hintSeatStyle}
+        >
+          <p className="text-xs text-muted break-words">{hintText}</p>
+          {hintSeat === null ? null : (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[var(--search-disabled-hint-copy-seat)]"
+            >
+              <RuneSurface
+                island="openchat-search-disabled-hint-copy"
+                props={{ hintText, seat: hintSeat }}
+                className="h-[var(--search-disabled-hint-copy-seat)] w-full"
+              />
+            </div>
+          )}
+        </div>
       ) : null}
       {group.hits.length > 0 ? (
         <ul className="flex flex-col gap-1.5">
@@ -228,7 +282,31 @@ export function SearchResults({
   }
 
   if (status === "idle" || query.trim().length === 0) {
-    return <p className="py-6 text-sm text-muted">{t("search.prompt")}</p>
+    const promptText = t("search.prompt")
+    const promptSeat = searchIdlePromptCopySeat(promptText)
+    const promptSeatStyle = {
+      "--search-idle-prompt-copy-seat": `${promptSeat ?? 0}px`,
+    } as CSSProperties
+    return (
+      <div
+        className={promptSeat === null ? "" : "relative min-h-[var(--search-idle-prompt-copy-seat)]"}
+        style={promptSeatStyle}
+      >
+        <p className="py-6 text-sm text-muted break-words">{promptText}</p>
+        {promptSeat === null ? null : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--search-idle-prompt-copy-seat)]"
+          >
+            <RuneSurface
+              island="openchat-search-idle-prompt-copy"
+              props={{ promptText, seat: promptSeat }}
+              className="h-[var(--search-idle-prompt-copy-seat)] w-full"
+            />
+          </div>
+        )}
+      </div>
+    )
   }
 
   if (status === "error") {

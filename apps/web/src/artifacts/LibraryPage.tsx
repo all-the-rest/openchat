@@ -1,8 +1,10 @@
 import { useMemo, useRef } from "react"
+import type { CSSProperties } from "react"
 import type { ArtifactResponse } from "@openchat/contracts"
 import { Link } from "react-router-dom"
 import { useArtifactOriginPin } from "../surface/SurfaceProvider"
 import { useI18n, useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { useHeadingFocus, useSettleFocus } from "../settings/useSettleFocus"
 import { formatArtifactDate, formatBytes } from "./files"
 import { ImageGallery } from "./ImageGallery"
@@ -17,6 +19,25 @@ import {
   useScrollRestoration,
 } from "./scrollRestore"
 import { useArtifacts } from "./useArtifacts"
+
+// Narrowest 288 pt library column (`max-w-[768px] px-4` at a 320 px viewport).
+// Mirrored in `library_page_header_copy.rs`: 16 heading columns = 18.00 pt/col
+// (≥ one full-width 18 px glyph), 20 description columns = 14.40 pt/col
+// (≥ one full-width 14 px glyph).
+const HEADING_COLUMNS = 16
+const DESCRIPTION_COLUMNS = 20
+const HEADING_LINE = 28 // --text-lg--line-height: 1.75rem
+const DESCRIPTION_LINE = 20 // --text-sm--line-height: 1.25rem
+const DESCRIPTION_MARGIN = 4 // gap-1
+export const LIBRARY_PAGE_HEADER_COPY_MIN_SEAT = 52
+export const LIBRARY_PAGE_HEADER_COPY_MAX_SEAT = 240
+
+/** Exact canvas height mirrored by `host_seat` in `library_page_header_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function libraryPageHeaderCopySeat(headingText: string, descriptionText: string): number | null {
+  const lines = (text: string, cols: number) => Math.max(1, Math.ceil([...text].length / cols))
+  const required = HEADING_LINE * lines(headingText, HEADING_COLUMNS) + DESCRIPTION_MARGIN + DESCRIPTION_LINE * lines(descriptionText, DESCRIPTION_COLUMNS)
+  return required > LIBRARY_PAGE_HEADER_COPY_MAX_SEAT ? null : Math.max(LIBRARY_PAGE_HEADER_COPY_MIN_SEAT, required)
+}
 
 /**
  * `/library` (MV-07, #83) — the unified list in the 768 px column: documents,
@@ -68,6 +89,11 @@ export function LibraryPage() {
     void load()
   }
 
+  const headingText = t("library.title")
+  const descriptionText = t("library.description")
+  const seat = libraryPageHeaderCopySeat(headingText, descriptionText)
+  const seatStyle = { "--library-page-header-copy-seat": `${seat ?? 0}px` } as CSSProperties
+
   return (
     <div
       ref={scroll.scrollRef}
@@ -77,18 +103,33 @@ export function LibraryPage() {
       className="flex min-h-0 flex-1 flex-col overflow-y-auto"
     >
       <div className="mx-auto flex w-full max-w-[768px] flex-col gap-5 px-4 py-6">
-        <header className="flex flex-col gap-1">
+        <header
+          className={seat === null ? "flex flex-col gap-1" : "relative flex flex-col gap-1 min-h-[var(--library-page-header-copy-seat)]"}
+          style={seatStyle}
+        >
           <h1
             ref={(element) => {
               headingRef.current = element
               headingFocusRef.current = element
             }}
             tabIndex={-1}
-            className="text-lg font-semibold outline-none"
+            className="text-lg font-semibold outline-none break-words"
           >
-            {t("library.title")}
+            {headingText}
           </h1>
-          <p className="text-sm text-muted">{t("library.description")}</p>
+          <p className="text-sm text-muted break-words">{descriptionText}</p>
+          {seat === null ? null : (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[var(--library-page-header-copy-seat)]"
+            >
+              <RuneSurface
+                island="openchat-library-page-header-copy"
+                props={{ headingText, descriptionText, seat }}
+                className="h-[var(--library-page-header-copy-seat)] w-full"
+              />
+            </div>
+          )}
         </header>
 
         <p

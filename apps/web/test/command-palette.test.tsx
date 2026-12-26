@@ -5,8 +5,35 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { SurfaceProvider } from "../src/surface/SurfaceProvider"
 import { AppShell } from "../src/components/AppShell"
 import { I18nProvider } from "../src/i18n/provider"
+import { PaletteOption, paletteIconSeat } from "../src/palette/PaletteOption"
 import { useReportPaletteChat } from "../src/palette/current-chat"
 import { ThemeProvider } from "../src/theme/provider"
+
+const seenIcons = vi.hoisted(() => [] as Array<{
+  island: string
+  props: Record<string, unknown>
+  className?: string
+}>)
+
+// jsdom has no wasm: record the strict palette-icon contract while the host
+// keeps the option semantics, labels and mouse/keyboard behaviour.
+vi.mock("../src/rune/RuneSurface", () => ({
+  RuneSurface: ({ island, props, className }: {
+    island: string
+    props: Record<string, unknown>
+    className?: string
+  }) => {
+    if (island === "openchat-palette-icon") seenIcons.push({ island, props, className })
+    return (
+      <div
+        data-testid="rune-surface"
+        data-rune-island={island}
+        data-rune-status="unavailable"
+        className={className}
+      />
+    )
+  },
+}))
 
 const mocks = vi.hoisted(() => ({
   info: vi.fn(),
@@ -84,6 +111,7 @@ function searchResponse(hits: Array<Record<string, unknown>>) {
 const writeText = vi.fn(async () => undefined)
 
 beforeEach(() => {
+  seenIcons.length = 0
   mocks.sessions = []
   mocks.info.mockResolvedValue({
     apps: { available: true },
@@ -272,5 +300,101 @@ describe("command palette", () => {
       "Chats durchsuchen oder einen Befehl ausführen",
     )
     expect(screen.getByRole("option", { name: "Neuer Chat" })).toBeVisible()
+  })
+
+  it("paints every action glyph through the strict palette-icon island", async () => {
+    expect(paletteIconSeat).toBe(16)
+    const { container } = renderShell()
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true })
+    await screen.findByRole("dialog", { name: "Command palette" })
+
+    const expected: Array<[string, string]> = [
+      ["palette-option-new-chat", "plus"],
+      ["palette-option-go-chat", "search"],
+      ["palette-option-go-settings", "settings"],
+      ["palette-option-settings-models", "settings"],
+      ["palette-option-settings-agents", "settings"],
+      ["palette-option-settings-appearance", "settings"],
+      ["palette-option-settings-data", "settings"],
+      ["palette-option-settings-connectors", "settings"],
+      ["palette-option-settings-pets", "settings"],
+      ["palette-option-settings-notifications", "settings"],
+      ["palette-option-go-apps", "apps"],
+      ["palette-option-go-library", "artifacts"],
+      ["palette-option-toggle-theme", "sun"],
+      ["palette-option-switch-language", "chevron-down"],
+      ["palette-option-copy-answer", "copy"],
+    ]
+    for (const [id, icon] of expected) {
+      const option = container.querySelector(`#${id}`)
+      expect(option, id).not.toBeNull()
+      expect(option).toHaveAttribute("role", "option")
+      expect(option).toHaveClass("text-secondary")
+      const wrapper = option?.firstElementChild
+      expect(wrapper?.tagName, id).toBe("SPAN")
+      expect(wrapper).toHaveAttribute("aria-hidden", "true")
+      expect(wrapper).toHaveClass("h-[var(--palette-icon-seat)]", "w-[var(--palette-icon-seat)]")
+      expect(wrapper?.getAttribute("style")).toContain(`--palette-icon-seat: ${paletteIconSeat}px`)
+      const surface = wrapper?.querySelector('[data-rune-island="openchat-palette-icon"]')
+      expect(surface, id).not.toBeNull()
+      expect(surface).toHaveClass("h-[var(--palette-icon-seat)]", "w-[var(--palette-icon-seat)]")
+      expect(option?.querySelector("svg")).toBeNull()
+      expect(seenIcons).toContainEqual({
+        island: "openchat-palette-icon",
+        props: { icon, seat: paletteIconSeat },
+        className: "h-[var(--palette-icon-seat)] w-[var(--palette-icon-seat)]",
+      })
+    }
+    // The shell can re-render after i18n hydration; every pass emits the same
+    // option order, so check the final pass and the strict keys on all passes.
+    expect(seenIcons.length % expected.length).toBe(0)
+    expect(seenIcons.slice(-expected.length).map((seen) => seen.props)).toEqual(
+      expected.map(([, icon]) => ({ icon, seat: paletteIconSeat })),
+    )
+    for (const seen of seenIcons) {
+      expect(Object.keys(seen.props).sort()).toEqual(["icon", "seat"])
+    }
+    const copy = container.querySelector("#palette-option-copy-answer")
+    expect(copy).toHaveAttribute("aria-disabled", "true")
+    expect(copy).toHaveClass("opacity-60")
+  })
+
+  it("keeps chat options and the code action on the same island contract", async () => {
+    mocks.sessions = [
+      {
+        id: "ses_a", title: "Alpha", directory: "/w", created: 1, updated: 2,
+        pinned: false, archived: false, paused: false,
+      },
+    ]
+    const { container } = renderShell()
+    fireEvent.keyDown(window, { key: "k", ctrlKey: true })
+    await screen.findByRole("dialog", { name: "Command palette" })
+
+    const chat = await screen.findByTestId("palette-chat-option")
+    expect(chat).toHaveTextContent("Alpha")
+    expect(chat).toHaveAttribute("id", "palette-option-recent-ses_a")
+    const wrapper = chat.firstElementChild
+    expect(wrapper?.tagName).toBe("SPAN")
+    expect(wrapper).toHaveAttribute("aria-hidden", "true")
+    expect(wrapper?.querySelector('[data-rune-island="openchat-palette-icon"]')).not.toBeNull()
+    expect(seenIcons.at(-1)).toEqual({
+      island: "openchat-palette-icon",
+      props: { icon: "search", seat: paletteIconSeat },
+      className: "h-[var(--palette-icon-seat)] w-[var(--palette-icon-seat)]",
+    })
+
+    const { container: code } = render(
+      <PaletteOption
+        item={{ id: "code", kind: "action", action: "code", label: "Code" }}
+        active={false}
+        onActivate={() => undefined}
+        onRun={() => undefined}
+      />,
+    )
+    expect(code.querySelector('[aria-hidden="true"] > [data-rune-island="openchat-palette-icon"]')).not.toBeNull()
+    expect(seenIcons.at(-1)?.props).toEqual({ icon: "tool", seat: paletteIconSeat })
+    // The host renders the label, not the icon, as the accessible name.
+    expect(code.querySelector('[role="option"]')).toHaveTextContent("Code")
+    expect(container.querySelector("#palette-option-recent-ses_a")).toBe(chat)
   })
 })

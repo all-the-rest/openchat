@@ -1,8 +1,26 @@
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, type CSSProperties } from "react"
 import type { CreatedMcpServer } from "@openchat/contracts"
 import { ErrorBanner } from "../components/ErrorBanner"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import type { AppNotice } from "./errors"
+
+// Narrowest card copy column: 320 px viewport − 32 pt fixed inset `p-4` sides
+// − 32 pt card `p-4` − 2 pt card `border-subtle` = 254 pt. 18 conservative
+// code-point columns leave 14.1 pt per glyph at 14 px `text-sm` (10.5 pt em),
+// leaving margin for wide CJK and emoji glyphs; ZWJ sequences are counted by
+// their members. Mirrored in `add_server_created_copy.rs`.
+const BODY_COLUMNS = 18
+const BODY_LINE = 20 // --text-sm--line-height: 1.25rem
+const MIN_SEAT = 20
+const MAX_SEAT = 160
+
+/** Exact canvas height mirrored by `host_seat` in `add_server_created_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function addServerCreatedCopySeat(bodyText: string): number | null {
+  const lines = Math.max(1, Math.ceil([...bodyText].length / BODY_COLUMNS))
+  const required = BODY_LINE * lines
+  return required > MAX_SEAT ? null : Math.max(MIN_SEAT, required)
+}
 
 /** Tool-inventory read state of the created phase. */
 export type ToolsState = "loading" | "ready" | "unavailable" | "failed"
@@ -51,6 +69,10 @@ export function AddServerCreatedPhase({
     headingRef.current?.focus()
   }, [])
 
+  const bodyText = t(created.status === "disabled" ? "apps.add.created" : "apps.add.createdActive")
+  const seat = addServerCreatedCopySeat(bodyText)
+  const seatStyle = { "--add-server-created-copy-seat": `${seat ?? 0}px` } as CSSProperties
+
   // Known classification vocabulary only; anything else reads as unknown,
   // never as a raw host string.
   const classificationLabel = (classification: string): string => {
@@ -64,9 +86,24 @@ export function AddServerCreatedPhase({
       <h3 ref={headingRef} tabIndex={-1} className="text-sm font-semibold">
         {created.name}
       </h3>
-      <p className="text-sm text-secondary">
-        {t(created.status === "disabled" ? "apps.add.created" : "apps.add.createdActive")}
-      </p>
+      <div
+        className={seat === null ? "" : "relative min-h-[var(--add-server-created-copy-seat)]"}
+        style={seat === null ? undefined : seatStyle}
+      >
+        <p className="break-words text-sm text-secondary">{bodyText}</p>
+        {seat === null ? null : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--add-server-created-copy-seat)]"
+          >
+            <RuneSurface
+              island="openchat-add-server-created-copy"
+              props={{ bodyText, seat }}
+              className="h-full w-full"
+            />
+          </div>
+        )}
+      </div>
       <p
         role="status"
         aria-live="polite"

@@ -1,6 +1,7 @@
-import { useState } from "react"
-import { ChevronDownIcon } from "../components/icons"
+import { useState, type CSSProperties } from "react"
 import { useT } from "../i18n/provider"
+import { useMediaQuery } from "../lib/useMediaQuery"
+import { RuneSurface } from "../rune/RuneSurface"
 import {
   readPinnedCollapsed,
   readRecentCollapsed,
@@ -22,6 +23,33 @@ const HEADING_BUTTON =
   "flex w-full items-center gap-1 px-2 pb-1 text-start text-sm font-medium text-muted hover:text-base-content pointer-coarse:min-h-11"
 
 /**
+ * Visual heading label and chevron as a Rune island (#165, #261). The host
+ * keeps the button, `aria-label`, `aria-expanded`, `aria-controls`, section
+ * ids and coarse seat; the island is a11y-hidden so the host's `aria-label`
+ * remains the sole accessible name before wasm loads and in the a11y mirror.
+ */
+function HistoryHeadingLabel({
+  label,
+  collapsed,
+  seat,
+}: {
+  label: string
+  collapsed: boolean
+  seat: number
+}) {
+  const seatStyle = { "--history-heading-seat": `${seat}px` } as CSSProperties
+  return (
+    <span className="flex min-w-0 flex-1 items-center" aria-hidden="true" style={seatStyle}>
+      <RuneSurface
+        island="openchat-history-section-toggle"
+        props={{ label, collapsed, seat }}
+        className="h-[var(--history-heading-seat)] w-full"
+      />
+    </span>
+  )
+}
+
+/**
  * Sidebar history sections (#208): Pinned and Recent are both collapsible and
  * both remember their state per browser. Rows carry their own action menu;
  * the headings keep the section-level toggle only.
@@ -39,6 +67,7 @@ export function SessionHistory({
   onAnnounce,
 }: SessionHistoryProps) {
   const t = useT()
+  const seat = useMediaQuery("(pointer: coarse)") ? 44 : 35
   const [pinnedCollapsed, setPinnedCollapsed] = useState(() => readPinnedCollapsed())
   const [recentCollapsed, setRecentCollapsed] = useState(() => readRecentCollapsed())
 
@@ -71,6 +100,9 @@ export function SessionHistory({
     />
   )
 
+  const pinnedLabel = t("session.pinned")
+  const recentLabel = t("session.recent")
+
   return (
     <>
       {pinnedGroups.length > 0 ? (
@@ -79,21 +111,19 @@ export function SessionHistory({
             <button
               type="button"
               data-testid="sidebar-pinned-toggle"
+              aria-label={pinnedLabel}
               aria-expanded={!pinnedCollapsed}
               aria-controls="sidebar-pinned-list"
               onClick={togglePinned}
               className={HEADING_BUTTON}
             >
-              <ChevronDownIcon
-                className={`size-3.5 transition-transform ${pinnedCollapsed ? "-rotate-90" : ""}`}
-              />
-              {t("session.pinned")}
+              <HistoryHeadingLabel label={pinnedLabel} collapsed={pinnedCollapsed} seat={seat} />
             </button>
           </h2>
           <ul
             id="sidebar-pinned-list"
             data-testid="sidebar-pinned-list"
-            aria-label={t("session.pinned")}
+            aria-label={pinnedLabel}
             hidden={pinnedCollapsed}
             className="flex flex-col gap-0.5"
           >
@@ -107,15 +137,13 @@ export function SessionHistory({
             <button
               type="button"
               data-testid="sidebar-recent-toggle"
+              aria-label={recentLabel}
               aria-expanded={!recentCollapsed}
               aria-controls="sidebar-recent-list"
               onClick={toggleRecent}
               className={HEADING_BUTTON}
             >
-              <ChevronDownIcon
-                className={`size-3.5 transition-transform ${recentCollapsed ? "-rotate-90" : ""}`}
-              />
-              {t("session.recent")}
+              <HistoryHeadingLabel label={recentLabel} collapsed={recentCollapsed} seat={seat} />
             </button>
           </h2>
           <ul

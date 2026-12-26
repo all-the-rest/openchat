@@ -79,7 +79,10 @@ test.describe.serial("the fake inventory and its actions", () => {
     await expect(skills.getByText("Review", { exact: true })).toBeVisible()
     await expect(skills.getByText("Release", { exact: true })).toBeVisible()
     await expect(skills.getByTestId("apps-skill-auto")).toHaveCount(1)
-    await expect(skills.getByTestId("apps-skill-auto")).toHaveText("Auto")
+    // Contain, not exact: when WebGPU is unavailable the RuneSurface glue
+    // writes its adapter-error text into the aria-hidden overlay inside the
+    // badge host, so the host's exact textContent is longer than "Auto".
+    await expect(skills.getByTestId("apps-skill-auto")).toContainText("Auto")
     await expect(skills.getByRole("button")).toHaveCount(0)
 
     // The fake host lists tools, so the collapsed detail's toggle exists;

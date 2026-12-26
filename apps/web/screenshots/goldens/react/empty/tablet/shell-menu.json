@@ -10,22 +10,47 @@
     "height": 1180
   },
   "scrollContainer": {
-    "kind": "window",
-    "selector": null,
-    "maxScrollY": 0,
-    "viewportHeight": 1180
+    "kind": "inner",
+    "selector": "body > textarea:nth-of-type(1)",
+    "maxScrollY": 23,
+    "viewportHeight": 1
   },
-  "sections": 1,
+  "sections": 24,
   "capturedSectionIndexes": [
-    0
+    0,
+    1,
+    2,
+    3,
+    22,
+    23
   ],
   "capturedSections": [
     {
       "index": 0,
       "scrollY": 0
+    },
+    {
+      "index": 1,
+      "scrollY": 1
+    },
+    {
+      "index": 2,
+      "scrollY": 2
+    },
+    {
+      "index": 3,
+      "scrollY": 3
+    },
+    {
+      "index": 22,
+      "scrollY": 22
+    },
+    {
+      "index": 23,
+      "scrollY": 23
     }
   ],
   "footerReady": true,
-  "footerSectionIndex": 0,
-  "fullPageOverview": true
+  "footerSectionIndex": 23,
+  "fullPageOverview": false
 }

@@ -10,6 +10,15 @@ function isChatCode(pathname: string): boolean {
   )
 }
 
+test.beforeEach(async ({ page }) => {
+  // The logged-in landing hero is a Rune island (#165): the headless browser
+  // needs the CPU rasterizer to expose its accessibility mirror.
+  await page.addInitScript(() => {
+    const host = globalThis as { RUNE_CPU_FIRST?: string }
+    host.RUNE_CPU_FIRST = "only"
+  })
+})
+
 test("anonymous access requires login and lands on the empty landing page", async ({ page }) => {
   const external = guardExternalRequests(page)
 

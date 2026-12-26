@@ -1,10 +1,11 @@
-import { act, render, screen, waitFor } from "@testing-library/react"
+import { act, render, renderHook, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import type { DeleteAllDataResponse } from "@openchat/contracts"
 import type { Locale } from "../src/i18n"
 import { I18nProvider } from "../src/i18n/provider"
 import { DataDeletionSection } from "../src/settings/DataDeletionSection"
+import { useDataDeletion } from "../src/settings/useDataDeletion"
 
 const mocks = vi.hoisted(() => ({ deleteAllData: vi.fn() }))
 vi.mock("../src/api/client", () => ({ api: mocks }))
@@ -34,6 +35,20 @@ beforeEach(() => {
 })
 
 describe("settings data deletion", () => {
+  it("never calls the BFF for a token that came from the island", async () => {
+    const { result } = renderHook(() => useDataDeletion(), {
+      wrapper: ({ children }) => <I18nProvider initialLocale="en">{children}</I18nProvider>,
+    })
+    await act(async () => {
+      await result.current.run("wrong")
+    })
+    expect(mocks.deleteAllData).not.toHaveBeenCalled()
+    await act(async () => {
+      await result.current.run(result.current.token)
+    })
+    expect(mocks.deleteAllData).toHaveBeenCalledTimes(1)
+  })
+
   it("gates the destructive button on the exact confirmation and links backups", async () => {
     const user = userEvent.setup()
     wrap()

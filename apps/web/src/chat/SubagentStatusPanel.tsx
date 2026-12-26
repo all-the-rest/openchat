@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, type CSSProperties } from "react"
 import type { SessionInfo } from "@openchat/contracts"
 import { Link } from "react-router-dom"
 import { api } from "../api/client"
 import { ErrorBanner } from "../components/ErrorBanner"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import {
   runningSubagentRuns,
   subagentRunTitle,
@@ -14,6 +15,18 @@ import {
 import type { SubagentRunsValue } from "./useSubagentRuns"
 
 type PendingFocus = { jobID: string; control: "stop" | "confirm" }
+
+const HEADING_LINE = 20 // --text-sm--line-height: 1.25rem
+const HEADING_COLUMNS = 18 // 262pt / 18 = 14.56pt/col ≥ one full-width 14px em
+export const SUBAGENT_STATUS_HEADING_COPY_MIN_SEAT = 20
+export const SUBAGENT_STATUS_HEADING_COPY_MAX_SEAT = 120
+
+/** Exact canvas height mirrored by `host_seat` in `subagent_status_heading_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function subagentStatusHeadingCopySeat(headingText: string): number | null {
+  const lines = Math.max(1, Math.ceil([...headingText].length / HEADING_COLUMNS))
+  const required = HEADING_LINE * lines
+  return required > SUBAGENT_STATUS_HEADING_COPY_MAX_SEAT ? null : Math.max(SUBAGENT_STATUS_HEADING_COPY_MIN_SEAT, required)
+}
 
 interface SubagentStatusPanelProps {
   state: SubagentRunsValue
@@ -38,6 +51,11 @@ export function SubagentStatusPanel({ state, sessions }: SubagentStatusPanelProp
   const cancelRefs = useRef(new Map<string, HTMLButtonElement | null>())
   const noticeRef = useRef<HTMLParagraphElement | null>(null)
   const runs = runningSubagentRuns(state.jobs, sessions)
+  const headingText = t("chat.subagents.heading")
+  const seat = subagentStatusHeadingCopySeat(headingText)
+  const headingStyle = {
+    "--subagent-status-heading-copy-seat": `${seat ?? 0}px`,
+  } as CSSProperties
 
   // Entering stop-confirm parks focus on its safe choice: Cancel.
   useEffect(() => {
@@ -101,7 +119,24 @@ export function SubagentStatusPanel({ state, sessions }: SubagentStatusPanelProp
 
   return (
     <div data-testid="subagent-status-content" className="flex flex-col gap-2">
-      <h2 className="text-sm font-semibold">{t("chat.subagents.heading")}</h2>
+      <div
+        className={seat === null ? "" : "relative min-h-[var(--subagent-status-heading-copy-seat)]"}
+        style={headingStyle}
+      >
+        <h2 className="text-sm font-semibold break-words">{headingText}</h2>
+        {seat === null ? null : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--subagent-status-heading-copy-seat)]"
+          >
+            <RuneSurface
+              island="openchat-subagent-status-heading-copy"
+              props={{ headingText, seat }}
+              className="h-[var(--subagent-status-heading-copy-seat)] w-full"
+            />
+          </div>
+        )}
+      </div>
       {state.status === "loading" ? (
         <p
           role="status"

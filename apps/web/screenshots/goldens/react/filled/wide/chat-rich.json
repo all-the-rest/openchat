@@ -12,7 +12,7 @@
   "scrollContainer": {
     "kind": "inner",
     "selector": "[data-testid=\"transcript\"]",
-    "maxScrollY": 200,
+    "maxScrollY": 205,
     "viewportHeight": 798
   },
   "sections": 2,
@@ -27,7 +27,7 @@
     },
     {
       "index": 1,
-      "scrollY": 200
+      "scrollY": 205
     }
   ],
   "footerReady": true,

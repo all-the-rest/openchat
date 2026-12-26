@@ -1,24 +1,13 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react"
-import type { AccountRole, AccountSummary, InviteCreateResponse } from "@openchat/contracts"
-import { api } from "../api/client"
-import { useAuthOrNull } from "../auth/provider"
+import type { AccountRole, AccountSummary } from "@openchat/contracts"
+import type { CSSProperties, ReactNode } from "react"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
+import { AccountsInviteCard } from "./AccountsInviteCard"
 import type { MessageKey } from "../i18n"
 import { useHeadingFocus } from "./useSettleFocus"
+import { useAccountsSettings, type AccountsSettingsProps } from "./useAccountsSettings"
 
-/** The BFF calls this page needs; injectable so tests stub them without fetch. */
-export interface AccountsApi {
-  accounts(): Promise<{ accounts: AccountSummary[] }>
-  setAccountRole(id: string, role: AccountRole): Promise<unknown>
-  setAccountDisabled(id: string, disabled: boolean): Promise<unknown>
-  createInvite(): Promise<InviteCreateResponse>
-}
-
-export interface AccountsSettingsProps {
-  client?: AccountsApi
-  /** Embedding/test override; defaults to the signed-in account. */
-  viewer?: { email: string | null; role: AccountRole | null }
-}
+export type { AccountsApi, AccountsSettingsProps } from "./useAccountsSettings"
 
 const ROLES: readonly AccountRole[] = ["user", "admin", "super-admin"]
 
@@ -32,6 +21,24 @@ const ROW = "flex flex-wrap items-center justify-between gap-3 border-b border-s
 const SELECT = "select select-bordered select-sm min-h-11 lg:min-h-0"
 const ACTION = "btn btn-ghost btn-sm min-h-11 lg:min-h-0 pointer-coarse:min-h-11"
 
+// Narrowest 288 pt settings column: 320 px viewport − 32 pt `SettingsLayout` `px-4`.
+// Mirrored in `accounts_settings_header_copy.rs`: 20 heading and 20 description
+// columns = 14.40 pt/col, wider than one full-width 14 px `text-sm` glyph.
+const HEADING_COLUMNS = 20
+const DESCRIPTION_COLUMNS = 20
+const HEADING_LINE = 20 // --text-sm--line-height: 1.25rem
+const DESCRIPTION_LINE = 20 // --text-sm--line-height: 1.25rem
+const DESCRIPTION_MARGIN = 4 // mt-1
+export const ACCOUNTS_SETTINGS_HEADER_COPY_MIN_SEAT = 44
+export const ACCOUNTS_SETTINGS_HEADER_COPY_MAX_SEAT = 240
+
+/** Exact canvas height mirrored by `host_seat` in `accounts_settings_header_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function accountsSettingsHeaderCopySeat(headingText: string, descriptionText: string): number | null {
+  const lines = (text: string, cols: number) => Math.max(1, Math.ceil([...text].length / cols))
+  const required = HEADING_LINE * lines(headingText, HEADING_COLUMNS) + DESCRIPTION_MARGIN + DESCRIPTION_LINE * lines(descriptionText, DESCRIPTION_COLUMNS)
+  return required > ACCOUNTS_SETTINGS_HEADER_COPY_MAX_SEAT ? null : Math.max(ACCOUNTS_SETTINGS_HEADER_COPY_MIN_SEAT, required)
+}
+
 /**
  * Account administration (#94, slice C): list accounts, assign roles and
  * disable or re-enable them. The BFF enforces every rule; this page mirrors
@@ -39,102 +46,35 @@ const ACTION = "btn btn-ghost btn-sm min-h-11 lg:min-h-0 pointer-coarse:min-h-11
  * administers regular users, a super-admin everyone else, nobody their own
  * account, and the last super-admin protections live on the server.
  */
-export function AccountsSettings({ client = api, viewer }: AccountsSettingsProps = {}) {
+export function AccountsSettings({ client, viewer }: AccountsSettingsProps = {}) {
   const t = useT()
   const headingRef = useHeadingFocus()
-  const auth = useAuthOrNull()
-  const email = viewer ? viewer.email : (auth?.user ?? null)
-  const role = viewer ? viewer.role : (auth?.role ?? null)
-  const isSuperAdmin = role === "super-admin"
-  const isAdmin = role === "admin" || isSuperAdmin
-
-  const [rows, setRows] = useState<AccountSummary[] | null>(null)
-  const [loadFailed, setLoadFailed] = useState(false)
-  const [busyId, setBusyId] = useState<string | null>(null)
-  const [failedId, setFailedId] = useState<string | null>(null)
-  const [confirmId, setConfirmId] = useState<string | null>(null)
-  // The raw invite URL lives in component state only: never storage or logs,
-  // and it disappears on reload. The BFF keeps just the token digest.
-  const [inviteUrl, setInviteUrl] = useState<string | null>(null)
-  const [inviteCopied, setInviteCopied] = useState(false)
-  const [inviteBusy, setInviteBusy] = useState(false)
-  const [inviteError, setInviteError] = useState<"failed" | "copyFailed" | null>(null)
-  const inviteUrlRef = useRef<HTMLInputElement>(null)
-
-  // The link appears after an async create: move focus to it so the keyboard
-  // user does not have to hunt for the new field.
-  useEffect(() => {
-    if (inviteUrl) inviteUrlRef.current?.focus()
-  }, [inviteUrl])
-
-  const reload = useCallback(async (): Promise<void> => {
-    setLoadFailed(false)
-    try {
-      const response = await client.accounts()
-      setRows(response.accounts)
-    } catch {
-      setRows(null)
-      setLoadFailed(true)
-    }
-  }, [client])
-
-  useEffect(() => {
-    if (!isAdmin) return
-    void reload()
-  }, [isAdmin, reload])
-
-  /** Runs one mutation, then reloads so the page shows the server's truth. */
-  async function run(id: string, action: () => Promise<unknown>): Promise<void> {
-    setBusyId(id)
-    setFailedId(null)
-    try {
-      await action()
-      setConfirmId(null)
-      await reload()
-    } catch {
-      setFailedId(id)
-    } finally {
-      setBusyId(null)
-    }
-  }
-
-  /** Reveals the one-time link in memory; a later click replaces it. */
-  async function create(): Promise<void> {
-    setInviteBusy(true)
-    setInviteError(null)
-    setInviteCopied(false)
-    try {
-      const { token } = await client.createInvite()
-      // Fragments are not sent in HTTP requests or Referer headers, keeping
-      // the one-time credential out of proxy access logs.
-      const url = `${window.location.origin}/accept-invite#token=${encodeURIComponent(token)}`
-      setInviteUrl(url)
-    } catch {
-      setInviteUrl(null)
-      setInviteError("failed")
-    } finally {
-      setInviteBusy(false)
-    }
-  }
-
-  async function copy(): Promise<void> {
-    if (!inviteUrl) return
-    try {
-      await navigator.clipboard.writeText(inviteUrl)
-      setInviteCopied(true)
-      setInviteError(null)
-    } catch {
-      // Keep the link visible so it can still be selected by hand.
-      setInviteCopied(false)
-      setInviteError("copyFailed")
-    }
-  }
-
-  function mayAdminister(row: AccountSummary): boolean {
-    if (row.email === email) return false
-    if (isSuperAdmin) return true
-    return role === "admin" && row.role === "user"
-  }
+  const {
+    client: accountsClient,
+    rows,
+    loadFailed,
+    busyId,
+    failedId,
+    confirmId,
+    inviteUrl,
+    inviteCopied,
+    inviteBusy,
+    inviteError,
+    inviteUrlRef,
+    email,
+    isAdmin,
+    setConfirmId,
+    reload,
+    run,
+    create,
+    copy,
+    mayAdminister,
+    mayAssignRole,
+  } = useAccountsSettings({ client, viewer })
+  const headingText = t("accounts.title")
+  const descriptionText = t("accounts.description")
+  const seat = accountsSettingsHeaderCopySeat(headingText, descriptionText)
+  const seatStyle = { "--accounts-settings-header-copy-seat": `${seat ?? 0}px` } as CSSProperties
 
   function rowActions(row: AccountSummary): ReactNode {
     const busy = busyId === row.id
@@ -147,7 +87,7 @@ export function AccountsSettings({ client = api, viewer }: AccountsSettingsProps
           disabled={busy}
           aria-busy={busy}
           data-testid={`account-toggle-${row.email}`}
-          onClick={() => void run(row.id, () => client.setAccountDisabled(row.id, false))}
+          onClick={() => void run(row.id, () => accountsClient.setAccountDisabled(row.id, false))}
         >
           {t("accounts.enable")}
         </button>
@@ -165,7 +105,7 @@ export function AccountsSettings({ client = api, viewer }: AccountsSettingsProps
             disabled={busy}
             aria-busy={busy}
             data-testid={`account-confirm-disable-${row.email}`}
-            onClick={() => void run(row.id, () => client.setAccountDisabled(row.id, true))}
+            onClick={() => void run(row.id, () => accountsClient.setAccountDisabled(row.id, true))}
           >
             {t("accounts.disable")}
           </button>
@@ -195,71 +135,39 @@ export function AccountsSettings({ client = api, viewer }: AccountsSettingsProps
   }
 
   return (
-    <section aria-label={t("accounts.title")} data-testid="accounts-settings">
-      <h2 ref={headingRef} tabIndex={-1} className="text-sm font-semibold text-secondary outline-none">
-        {t("accounts.title")}
-      </h2>
-      <p className="mt-1 text-sm text-secondary">{t("accounts.description")}</p>
+    <section aria-label={headingText} data-testid="accounts-settings">
+      <div
+        className={seat === null ? "" : "relative min-h-[var(--accounts-settings-header-copy-seat)]"}
+        style={seatStyle}
+      >
+        <h2 ref={headingRef} tabIndex={-1} className="text-sm font-semibold text-secondary outline-none break-words">
+          {headingText}
+        </h2>
+        <p className="mt-1 text-sm text-secondary break-words">{descriptionText}</p>
+        {seat === null ? null : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--accounts-settings-header-copy-seat)]"
+          >
+            <RuneSurface
+              island="openchat-accounts-settings-header-copy"
+              props={{ headingText, descriptionText, seat }}
+              className="h-[var(--accounts-settings-header-copy-seat)] w-full"
+            />
+          </div>
+        )}
+      </div>
 
       {isAdmin ? (
-        <div className="mt-4 rounded-card border border-subtle bg-surface p-4" data-testid="accounts-invite">
-          {/* Mounted before any announcement: a live region created together
-              with its text is not reliably announced. */}
-          <span role="status" aria-live="polite" className="sr-only" data-testid="invite-live">
-            {inviteUrl
-              ? inviteCopied
-                ? t("invites.copied")
-                : t("invites.revealNotice")
-              : ""}
-          </span>
-          <h3 className="text-sm font-semibold">{t("invites.createTitle")}</h3>
-          <p className="mt-1 text-xs text-muted">{t("invites.createDescription")}</p>
-          <button
-            type="button"
-            data-testid="invite-create"
-            disabled={inviteBusy}
-            aria-busy={inviteBusy}
-            onClick={() => void create()}
-            className="btn btn-sm mt-3 min-h-11 pointer-coarse:min-h-11 lg:min-h-0"
-          >
-            {inviteBusy
-              ? t("invites.creating")
-              : t(inviteUrl ? "invites.createAnother" : "invites.create")}
-          </button>
-
-          {inviteUrl ? (
-            <div className="mt-3" data-testid="invite-reveal">
-              <div className="alert alert-warning text-xs">
-                {t("invites.revealNotice")}
-              </div>
-              <div className="join mt-2 w-full">
-                <input
-                  readOnly
-                  ref={inviteUrlRef}
-                  aria-label={t("invites.revealTitle")}
-                  data-testid="invite-url"
-                  value={inviteUrl}
-                  onFocus={(event) => event.currentTarget.select()}
-                  className="input join-item min-w-0 flex-1 overflow-x-auto font-mono"
-                />
-                <button
-                  type="button"
-                  data-testid="invite-copy"
-                  onClick={() => void copy()}
-                  className="btn join-item"
-                >
-                  {t(inviteCopied ? "invites.copied" : "invites.copy")}
-                </button>
-              </div>
-            </div>
-          ) : null}
-
-          {inviteError ? (
-            <p role="alert" className="mt-2 text-sm text-error" data-testid="invite-error">
-              {t(inviteError === "copyFailed" ? "invites.copyFailed" : "invites.createFailed")}
-            </p>
-          ) : null}
-        </div>
+        <AccountsInviteCard
+          inviteUrl={inviteUrl}
+          inviteCopied={inviteCopied}
+          inviteBusy={inviteBusy}
+          inviteError={inviteError}
+          inviteUrlRef={inviteUrlRef}
+          create={() => void create()}
+          copy={() => void copy()}
+        />
       ) : null}
 
       {!isAdmin ? (
@@ -302,7 +210,7 @@ export function AccountsSettings({ client = api, viewer }: AccountsSettingsProps
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  {isSuperAdmin && !self ? (
+                  {mayAssignRole(row) ? (
                     <select
                       aria-label={t("accounts.role")}
                       className={SELECT}
@@ -312,7 +220,7 @@ export function AccountsSettings({ client = api, viewer }: AccountsSettingsProps
                       onChange={(event) => {
                         const next = event.target.value as AccountRole
                         if (next !== row.role) {
-                          void run(row.id, () => client.setAccountRole(row.id, next))
+                          void run(row.id, () => accountsClient.setAccountRole(row.id, next))
                         }
                       }}
                     >

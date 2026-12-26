@@ -1,5 +1,6 @@
 import type { Message } from "@openchat/contracts"
-import { useI18n, useT } from "../i18n/provider"
+import { useI18n } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 
 /** A gap longer than this between message groups starts a new time section. */
 export const TIME_SEPARATOR_THRESHOLD_MS = 10 * 60_000
@@ -69,21 +70,21 @@ export function formatTimeSeparator(created: number, locale: string, now = Date.
   ).format(created)
 }
 
-/** One time gap between message groups, read as a separator by assistive tech. */
+/**
+ * One time gap between message groups, named for assistive tech (#165, #261).
+ * The grouping and the locale formatting stay here; the Rune island renders
+ * the labelled separator. The `<time>` element has no canvas equivalent - the
+ * formatted string is the content, and the machine-readable timestamp is
+ * lost with it.
+ */
 export function TimeSeparator({ created }: { created: number }) {
-  const t = useT()
   const { locale } = useI18n()
   const when = formatTimeSeparator(created, locale)
   return (
-    <div
-      role="separator"
-      data-testid="transcript-time-separator"
-      aria-label={t("chat.timeSeparatorLabel")}
-      className="flex items-center gap-3 text-xs text-muted"
-    >
-      <span aria-hidden="true" className="h-px flex-1 bg-subtle" />
-      <time dateTime={new Date(created).toISOString()}>{when}</time>
-      <span aria-hidden="true" className="h-px flex-1 bg-subtle" />
-    </div>
+    <RuneSurface
+      island="openchat-time-separator"
+      props={{ when }}
+      className="h-6 w-full"
+    />
   )
 }

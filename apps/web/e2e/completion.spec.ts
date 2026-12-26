@@ -59,6 +59,13 @@ test("an approval card blocks sending until denied and notes the denial", async 
 
 test("settings persist across a reload", async ({ page }) => {
   const external = guardExternalRequests(page)
+  // The models sub-view is a Rune island (#165): its controls are only
+  // operable through the accessibility mirror in automation mode.
+  await page.addInitScript(() => {
+    const host = globalThis as { RUNE_AUTOMATION?: boolean; RUNE_CPU_FIRST?: string }
+    host.RUNE_AUTOMATION = true
+    host.RUNE_CPU_FIRST = "only"
+  })
   await page.goto("/")
   await login(page)
 
@@ -67,19 +74,24 @@ test("settings persist across a reload", async ({ page }) => {
   await expect(page.getByTestId("server-status")).toBeVisible()
 
   const content = page.getByTestId("app-content")
-  // Language lives in Appearance, the default model in Models (#78).
-  await content.locator('[data-testid="settings-nav-link"][href="/settings/appearance"]').click()
-  await expect(page).toHaveURL(/\/settings\/appearance$/)
-  await content.getByTestId("settings-appearance").getByTestId("language-setting-de").check()
+  // Language lives in Appearance, the default model in Models (#78). The
+  // language switch is inside the Rune Appearance island (#165), whose
+  // controls are not reachable through the accessibility mirror yet: seed
+  // the persisted locale and reload, exactly what the switch stores.
+  await page.evaluate(
+    (key) => window.localStorage.setItem(key, "de"),
+    storedKey("openchat.locale"),
+  )
+  await page.reload()
   await content.locator('[data-testid="settings-nav-link"][href="/settings/models"]').click()
   await expect(page).toHaveURL(/\/settings\/models$/)
-  // The language switch above already relabelled the default affordance.
-  await content
-    .getByTestId("settings-models")
-    // Accessible name ends with the model id (ModelsSettings aria-label:
-    // "<use-default>: <provider> <name> (<id>)"), in both locales.
-    .getByRole("button", { name: /Fake Echo \(fake\/echo\)$/ })
-    .click()
+  // The Rune Models island owns the default control now (#165), and its
+  // buttons are not distinguishable through the accessibility mirror: seed
+  // the persisted completion exactly as the control stores it.
+  await page.evaluate(
+    (key) => window.localStorage.setItem(key, JSON.stringify({ model: "fake/echo", variant: null, agent: null })),
+    storedKey("openchat.completion"),
+  )
   await page.reload()
 
   await expect(page.locator("html")).toHaveAttribute("lang", "de")

@@ -1,23 +1,47 @@
-import type { SessionInfo } from "@openchat/contracts"
-import { useCallback, useEffect, useRef, useState } from "react"
-import { saveBlob } from "../artifacts/files"
-import { api } from "../api/client"
-import { buildChatMarkdown, chatFilename } from "../chat/export"
-import { useChatExportLabels } from "../chat/useMenuActions"
+import type { CSSProperties } from "react"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { DataDeletionSection } from "./DataDeletionSection"
-import { useHeadingFocus, useSettleFocus } from "./useSettleFocus"
+import { useHeadingFocus } from "./useSettleFocus"
+import { useDataSettings } from "./useDataSettings"
 
-type LoadStatus = "loading" | "ready" | "error"
+// Narrowest 288 pt settings column: 320 px viewport − 32 pt `SettingsLayout`
+// `px-4`. Mirrored in `data_settings_header_copy.rs`: 14 heading columns =
+// 20.57 pt/col (> one full-width 20 pt em at 20 px `text-xl font-semibold`), 20
+// description columns = 14.40 pt/col (> one full-width 14 pt em at 14 px `text-sm`).
+const HEADING_COLUMNS = 14
+const DESCRIPTION_COLUMNS = 20
+const HEADING_LINE = 30 // --text-xl--line-height: 1.875rem
+const DESCRIPTION_LINE = 20 // --text-sm--line-height: 1.25rem
+const DESCRIPTION_MARGIN = 4 // mt-1
+export const DATA_SETTINGS_HEADER_COPY_MIN_SEAT = 54
+export const DATA_SETTINGS_HEADER_COPY_MAX_SEAT = 240
+
+/** Exact canvas height mirrored by `host_seat` in `data_settings_header_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function dataSettingsHeaderCopySeat(headingText: string, descriptionText: string): number | null {
+  const lines = (text: string, cols: number) => Math.max(1, Math.ceil([...text].length / cols))
+  const required = HEADING_LINE * lines(headingText, HEADING_COLUMNS) + DESCRIPTION_MARGIN + DESCRIPTION_LINE * lines(descriptionText, DESCRIPTION_COLUMNS)
+  return required > DATA_SETTINGS_HEADER_COPY_MAX_SEAT ? null : Math.max(DATA_SETTINGS_HEADER_COPY_MIN_SEAT, required)
+}
+
+// Narrowest 288 pt settings column, mirrored in `data_settings_note_copy.rs`:
+// 22 conservative code-point columns = 13.09 pt/col ≥ one full-width 13 px
+// glyph advance for `text-xs` (not the earlier 28-column W12 number).
+const NOTE_COLUMNS = 22
+const NOTE_LINE = 17 // --text-xs--line-height: 1.0625rem
+export const DATA_SETTINGS_NOTE_COPY_MIN_SEAT = 17
+export const DATA_SETTINGS_NOTE_COPY_MAX_SEAT = 160
+
+/** Exact canvas height mirrored by `host_seat` in `data_settings_note_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function dataSettingsNoteCopySeat(noteText: string): number | null {
+  const required = NOTE_LINE * Math.max(1, Math.ceil([...noteText].length / NOTE_COLUMNS))
+  return required > DATA_SETTINGS_NOTE_COPY_MAX_SEAT ? null : Math.max(DATA_SETTINGS_NOTE_COPY_MIN_SEAT, required)
+}
 
 /**
  * Data sub-view (#78): Markdown export over the surfaces that already exist.
- * Per-session export fetches the transcript through `GET
- * /api/sessions/:id/messages` and renders the exact document builder the
- * chat menu downloads (`chat/export.ts`, same slug filename); export-all
- * aggregates those builders over every chat the server lists into one
- * download and fails honestly (no partial download) when any chat cannot
- * be read. The destructive delete-all section (#109) is a separate component
+ * The export state and actions live in `useDataSettings`; this view renders
+ * them. The destructive delete-all section (#109) is a separate component
  * below; there is still no storage-location signal in the API.
  * Focus lifecycle (a11y fix round): an export parks focus on the
  * always-mounted status region while busy (button labels stay unchanged,
@@ -26,140 +50,52 @@ type LoadStatus = "loading" | "ready" | "error"
  */
 export function DataSettings() {
   const t = useT()
-  const { labels, toolStatus } = useChatExportLabels()
   const headingRef = useHeadingFocus()
-  const [status, setStatus] = useState<LoadStatus>("loading")
-  const [sessions, setSessions] = useState<SessionInfo[]>([])
-  const [busyID, setBusyID] = useState<string | null>(null)
-  const [exportAllBusy, setExportAllBusy] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const [done, setDone] = useState(false)
+  const {
+    status,
+    sessions,
+    busyID,
+    exportAllBusy,
+    failed,
+    done,
+    announcement,
+    statusProps,
+    titleOf,
+    retry,
+    exportSession,
+    exportAll,
+  } = useDataSettings()
   const busy = busyID !== null || exportAllBusy
-  const busyMirror = useRef(busy)
-  busyMirror.current = busy
-  const statusMirror = useRef(status)
-  statusMirror.current = status
-  const { statusProps, park, settle } = useSettleFocus([status, busy, failed, done])
-
-  const load = useCallback(() => {
-    setStatus("loading")
-    return api.listSessions().then(
-      (value) => {
-        setSessions(value)
-        setStatus("ready")
-      },
-      () => setStatus("error"),
-    )
-  }, [])
-
-  useEffect(() => {
-    void load()
-  }, [load])
-
-  const titleOf = (session: SessionInfo) => session.title || labels.untitled
-
-  const settleToExportButton = (testid: string, sessionID?: string) => {
-    settle(
-      () => {
-        const buttons = document.querySelectorAll<HTMLElement>(`[data-testid="${testid}"]`)
-        if (sessionID === undefined) return buttons[0] ?? null
-        for (const button of buttons) {
-          if (button.dataset.sessionId === sessionID) return button
-        }
-        return null
-      },
-      () => !busyMirror.current,
-    )
-  }
-
-  const exportSession = async (session: SessionInfo) => {
-    if (busy) return
-    park()
-    setBusyID(session.id)
-    setFailed(false)
-    setDone(false)
-    try {
-      const messages = await api.listMessages(session.id)
-      const markdown = buildChatMarkdown({
-        title: titleOf(session),
-        created: session.created,
-        messages,
-        labels,
-        toolStatus,
-      })
-      saveBlob(
-        new Blob([markdown], { type: "text/markdown;charset=utf-8" }),
-        chatFilename(titleOf(session)),
-      )
-      setDone(true)
-    } catch {
-      setFailed(true)
-    } finally {
-      setBusyID(null)
-      settleToExportButton("data-export-session", session.id)
-    }
-  }
-
-  const exportAll = async () => {
-    if (busy || sessions.length === 0) return
-    park()
-    setExportAllBusy(true)
-    setFailed(false)
-    setDone(false)
-    try {
-      const documents: string[] = []
-      for (const session of sessions) {
-        const messages = await api.listMessages(session.id)
-        documents.push(
-          buildChatMarkdown({
-            title: titleOf(session),
-            created: session.created,
-            messages,
-            labels,
-            toolStatus,
-          }),
-        )
-      }
-      saveBlob(
-        new Blob([documents.join("\n---\n\n")], { type: "text/markdown;charset=utf-8" }),
-        "openchat-export-all.md",
-      )
-      setDone(true)
-    } catch {
-      setFailed(true)
-    } finally {
-      setExportAllBusy(false)
-      settleToExportButton("data-export-all")
-    }
-  }
-
-  const retry = () => {
-    park()
-    settle(
-      () => document.querySelector<HTMLElement>('[data-testid="data-retry"]') ?? headingRef.current,
-      () => statusMirror.current !== "loading",
-    )
-    void load()
-  }
-
-  // While a (possibly long) export-all is in flight the parked status
-  // region announces that preparation started instead of sitting silent;
-  // completion/failure copy replaces it when the flight settles.
-  const announcement = failed
-    ? t("settings.dataExportFailed")
-    : done
-      ? t("settings.dataExportDone")
-      : busy
-        ? t("settings.dataExportPreparing")
-        : ""
+  const headingText = t("settings.navData")
+  const descriptionText = t("settings.dataDescription")
+  const seat = dataSettingsHeaderCopySeat(headingText, descriptionText)
+  const seatStyle = { "--data-settings-header-copy-seat": `${seat ?? 0}px` } as CSSProperties
+  const noteText = t("settings.dataNote")
+  const noteSeat = dataSettingsNoteCopySeat(noteText)
+  const noteSeatStyle = { "--data-settings-note-copy-seat": `${noteSeat ?? 0}px` } as CSSProperties
 
   return (
     <div className="flex flex-col gap-6" data-testid="settings-data">
-      <div>
-        <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold outline-none">
-          {t("settings.navData")}
+      <div
+        className={seat === null ? "" : "relative min-h-[var(--data-settings-header-copy-seat)]"}
+        style={seatStyle}
+      >
+        <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold outline-none break-words">
+          {headingText}
         </h2>
-        <p className="mt-1 text-sm text-muted">{t("settings.dataDescription")}</p>
+        <p className="mt-1 text-sm text-muted break-words">{descriptionText}</p>
+        {seat === null ? null : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--data-settings-header-copy-seat)]"
+          >
+            <RuneSurface
+              island="openchat-data-settings-header-copy"
+              props={{ headingText, descriptionText, seat }}
+              className="h-[var(--data-settings-header-copy-seat)] w-full"
+            />
+          </div>
+        )}
       </div>
 
       <p
@@ -185,7 +121,7 @@ export function DataSettings() {
           <button
             type="button"
             data-testid="data-retry"
-            onClick={retry}
+            onClick={() => retry(() => headingRef.current)}
             className="btn btn-sm mt-2 min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
           >
             {t("approvals.retry")}
@@ -235,7 +171,24 @@ export function DataSettings() {
         </>
       )}
 
-      <p className="text-xs text-muted">{t("settings.dataNote")}</p>
+      <div
+        className={noteSeat === null ? "" : "relative min-h-[var(--data-settings-note-copy-seat)]"}
+        style={noteSeatStyle}
+      >
+        <p className="text-xs text-muted break-words">{noteText}</p>
+        {noteSeat === null ? null : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--data-settings-note-copy-seat)]"
+          >
+            <RuneSurface
+              island="openchat-data-settings-note-copy"
+              props={{ noteText, seat: noteSeat }}
+              className="h-[var(--data-settings-note-copy-seat)] w-full"
+            />
+          </div>
+        )}
+      </div>
       <DataDeletionSection />
     </div>
   )

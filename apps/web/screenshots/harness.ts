@@ -9,7 +9,7 @@
 
 import { expect } from "@playwright/test"
 import type { Page } from "@playwright/test"
-import { submitLogin } from "../e2e/helpers"
+import { runeInit, submitLogin } from "../e2e/helpers"
 import { LOCALE_STORAGE_KEY } from "../src/i18n"
 import { THEME_STORAGE_KEY } from "../src/theme/provider"
 import { captureSections } from "./capture"
@@ -145,7 +145,11 @@ async function applyVariantAction(page: Page, variant?: UiReviewVariant): Promis
   }
 
   if (variant?.action === "expand-tool") {
-    const toggle = page.locator('[data-testid="tool-card"] button[aria-expanded]').first()
+    // ToolCard is a Rune island (#165, #261): drive its a11y mirror button
+    // instead of the removed React `data-testid="tool-card"` DOM node.
+    const toggle = page
+      .locator('[data-rune-island="openchat-tool-card"][data-rune-status="ready"] button[aria-expanded]')
+      .first()
     await toggle.waitFor({ state: "visible", timeout: 30_000 })
     await toggle.click()
     await expect(toggle).toHaveAttribute("aria-expanded", "true")
@@ -182,6 +186,9 @@ export async function captureRoute(
   const origin = uiReviewConfig.primaryOrigin
   const seed = route.seeds?.[state] ? await route.seeds[state]() : {}
 
+  // Rune islands need the CPU-first rasterizer in headless CI (no WebGPU) and
+  // the automation a11y mirror for `expand-tool` to drive disclosure buttons.
+  await runeInit(page, { automation: true })
   await applyVariantSettings(page, variant)
   await page.goto(`${origin}/`)
   await waitForAppSettled(page)

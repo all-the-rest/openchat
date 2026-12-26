@@ -1,8 +1,39 @@
-import { useId, useRef, type KeyboardEvent, type Ref } from "react"
-import { MenuIcon, MoonIcon, SunIcon } from "../components/icons"
+import { useId, useRef, type CSSProperties, type KeyboardEvent, type Ref } from "react"
 import { useI18n, useT } from "../i18n/provider"
 import { isLocale, type Locale } from "../i18n"
+import { useMediaQuery } from "../lib/useMediaQuery"
+import { RuneSurface } from "../rune/RuneSurface"
 import { useTheme } from "../theme/provider"
+
+export type ChromeIconName = "sun" | "moon" | "menu" | "sliders" | "send" | "stop"
+
+/**
+ * Icon only of the theme/sidebar toggle, header overflow and primary composer
+ * send/stop buttons as a Rune island (#165, #261). The host button owns
+ * semantics, i18n, classes and coarse target sizing; the island is a11y-hidden
+ * so the host's `aria-label` stays the sole accessible name before wasm loads
+ * and in the a11y mirror.
+ */
+export function ChromeIcon({ icon }: { icon: ChromeIconName }) {
+  const seat = useMediaQuery("(pointer: coarse)") ? 44 : 32
+  const seatStyle = { "--chrome-icon-seat": `${seat}px` } as CSSProperties
+  // The island canvas is opaque: primary send/stop paint `accent` to match the
+  // `btn-primary btn-circle` ground, so clip its square corners to the circle.
+  const primary = icon === "send" || icon === "stop"
+  return (
+    <span
+      aria-hidden="true"
+      className={`inline-flex shrink-0 items-center justify-center ${primary ? "overflow-hidden rounded-full" : ""}`.trim()}
+      style={seatStyle}
+    >
+      <RuneSurface
+        island="openchat-chrome-icon"
+        props={{ icon, seat }}
+        className="h-[var(--chrome-icon-seat)] w-[var(--chrome-icon-seat)]"
+      />
+    </span>
+  )
+}
 
 export function ThemeToggle({ className = "" }: { className?: string }) {
   const t = useT()
@@ -18,7 +49,7 @@ export function ThemeToggle({ className = "" }: { className?: string }) {
       title={label}
       className={`btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${className}`.trim()}
     >
-      {theme === "dark" ? <SunIcon className="size-5" /> : <MoonIcon className="size-5" />}
+      <ChromeIcon icon={theme === "dark" ? "sun" : "moon"} />
     </button>
   )
 }
@@ -192,7 +223,7 @@ export function SidebarToggle({
       aria-controls={controls ?? undefined}
       className={`btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11 ${className}`.trim()}
     >
-      <MenuIcon className="size-5" />
+      <ChromeIcon icon="menu" />
     </button>
   )
 }

@@ -1,11 +1,33 @@
 import type { PetRecord } from "@openchat/contracts"
-import { useId, useRef, useState } from "react"
+import { useId, useRef, useState, type CSSProperties } from "react"
 import { petsApi } from "../api/pets"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { PetSprite } from "../companion/PetSprite"
 
 const ACTION =
   "rounded-row px-2 py-1 text-xs hover:bg-hover min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
+
+// Narrowest 252 pt copy column: 320 px viewport − 32 pt `SettingsLayout` `px-4`
+// − 2 pt `PetRow` `border` − 16 pt `p-2` = 270 pt confirm box − 2 pt
+// `border-error/40` − 16 pt confirm `p-2` = 252 pt. Mirrored in
+// `pet_delete_confirm_copy.rs`: 18 title columns = 14.0 pt/col (> 9.75 pt em
+// at 13 px `text-xs font-medium`), 24 body columns = 10.5 pt/col (> 9.75 pt
+// em at 13 px `text-xs`).
+const TITLE_COLUMNS = 18
+const BODY_COLUMNS = 24
+const TITLE_LINE = 17 // --text-xs--line-height: 1.0625rem
+const BODY_LINE = 17
+const BODY_MARGIN = 4 // mt-1
+export const PET_DELETE_CONFIRM_COPY_MIN_SEAT = 38
+export const PET_DELETE_CONFIRM_COPY_MAX_SEAT = 220
+
+/** Exact canvas height mirrored by `host_seat` in `pet_delete_confirm_copy.rs`; null above the cap keeps visible DOM copy. */
+export function petDeleteConfirmCopySeat(titleText: string, bodyText: string): number | null {
+  const lines = (text: string, cols: number) => Math.max(1, Math.ceil([...text].length / cols))
+  const required = TITLE_LINE * lines(titleText, TITLE_COLUMNS) + BODY_MARGIN + BODY_LINE * lines(bodyText, BODY_COLUMNS)
+  return required > PET_DELETE_CONFIRM_COPY_MAX_SEAT ? null : Math.max(PET_DELETE_CONFIRM_COPY_MIN_SEAT, required)
+}
 
 /**
  * One owner pet as a radio row (#89 slice B): selecting marks the active pet
@@ -56,6 +78,13 @@ export function PetRow({
       setDeleting(false)
     }
   }
+
+  const confirmTitle = t("pets.delete.confirmTitle")
+  const confirmBody = t("pets.delete.confirmBody")
+  const confirmSeat = confirming ? petDeleteConfirmCopySeat(confirmTitle, confirmBody) : null
+  const confirmSeatStyle = confirmSeat === null
+    ? undefined
+    : { "--pet-delete-confirm-copy-seat": `${confirmSeat}px` } as CSSProperties
 
   return (
     <li
@@ -163,10 +192,26 @@ export function PetRow({
       {confirming ? (
         <div
           data-testid="pet-delete-confirm"
-          className="mt-2 rounded-row border border-error/40 p-2"
+          className={`mt-2 rounded-row border border-error/40 p-2${confirmSeat === null ? "" : " relative"}`}
+          style={confirmSeatStyle}
         >
-          <p className="text-xs font-medium">{t("pets.delete.confirmTitle")}</p>
-          <p className="mt-1 text-xs text-muted">{t("pets.delete.confirmBody")}</p>
+          <p className="break-words text-xs font-medium">{confirmTitle}</p>
+          <p className="mt-1 break-words text-xs text-muted">{confirmBody}</p>
+          {/* Absolute insets are relative to the padding box, so inset-x-0
+              top-0 starts 1 px inside the host border-error/40; +8 px covers
+              p-2 top and stops before the alert and the mt-2 action row. */}
+          {confirmSeat === null ? null : (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--pet-delete-confirm-copy-seat)+8px)]"
+            >
+              <RuneSurface
+                island="openchat-pet-delete-confirm-copy"
+                props={{ titleText: confirmTitle, bodyText: confirmBody, seat: confirmSeat }}
+                className="h-full w-full"
+              />
+            </div>
+          )}
           {deleteFailed ? (
             <p role="alert" data-testid="pet-delete-error" className="mt-1 text-xs text-error">
               {t("pets.delete.failed")}

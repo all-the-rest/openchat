@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from "react"
+import type { CSSProperties } from "react"
 import type { Schedule, ScheduleStatus, SessionInfo } from "@openchat/contracts"
 import { Link } from "react-router-dom"
 import { api } from "../api/client"
 import { ErrorBanner } from "../components/ErrorBanner"
 import type { MessageKey } from "../i18n"
 import { useI18n, useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { formatWhen } from "./format"
 import { ScheduleRunHistory } from "./ScheduleRuns"
 import { ScheduleCreateForm } from "./ScheduleCreateForm"
@@ -13,6 +15,81 @@ const STATUS_KEYS: Record<ScheduleStatus, MessageKey> = {
   active: "tasks.status.active",
   paused: "tasks.status.paused",
   done: "tasks.status.done",
+}
+
+/** Text of one row's non-interactive block, mirrored into the island props. */
+interface ScheduleRowCopyText {
+  titleText: string
+  promptText: string
+  metaLines: readonly string[]
+  errorText: string | null
+  errorKeptText: string | null
+  noSessionText: string | null
+}
+
+// Conservative DejaVu-cautious columns for the narrowest 262 pt row text column
+// (320 px viewport − 32 pt TasksPage px-4 − 2 pt li border − 24 pt p-3).
+const TITLE_COLUMNS = 23
+const TITLE_FIRST_COLUMNS = 15
+const PROMPT_COLUMNS = 26
+// One meta span can use at most 262 - 16 = 246 pt after budgeting one
+// gap-x-4; at 13 px, using a full em per character gives floor(246 / 13) = 18
+// conservative columns. Count each independently wrapping span vertically.
+const META_COLUMNS = 18
+const HEADER_LINE = 20
+const PROMPT_LINE = 20
+const META_LINE = 17
+const COPY_GAP = 4
+export const SCHEDULE_ROW_COPY_MIN_SEAT = 60
+export const SCHEDULE_ROW_COPY_MAX_SEAT = 480
+
+/** Wrapped line count of the non-interactive row text block; mirrored in Rust. */
+export function scheduleRowCopySeat(copy: ScheduleRowCopyText): number {
+  const titleChars = [...copy.titleText].length
+  const wideLines = Math.max(1, Math.ceil(titleChars / TITLE_COLUMNS))
+  const firstLines = Math.max(1, Math.ceil(titleChars / TITLE_FIRST_COLUMNS))
+  const headerLines = firstLines <= 1 ? 1 : wideLines + 1
+  let height = HEADER_LINE * headerLines
+  height += COPY_GAP + PROMPT_LINE * Math.max(1, Math.ceil([...copy.promptText].length / PROMPT_COLUMNS))
+  const items = [...copy.metaLines, ...(copy.errorText ? [copy.errorText] : [])]
+  if (items.length > 0) {
+    // The host is a flex-wrap row of separately wrapping spans, not text chips:
+    // their max-content widths cannot safely be packed from character counts.
+    const lines = items.reduce(
+      (total, item) => total + Math.max(1, Math.ceil([...item].length / META_COLUMNS)),
+      0,
+    )
+    height += COPY_GAP + META_LINE * lines
+  }
+  if (copy.errorKeptText)
+    height += COPY_GAP + META_LINE * Math.max(1, Math.ceil([...copy.errorKeptText].length / META_COLUMNS))
+  if (copy.noSessionText)
+    height += COPY_GAP + META_LINE * Math.max(1, Math.ceil([...copy.noSessionText].length / META_COLUMNS))
+  return Math.min(SCHEDULE_ROW_COPY_MAX_SEAT, Math.max(SCHEDULE_ROW_COPY_MIN_SEAT, height))
+}
+
+/**
+ * Visual mirror of one schedule row's non-interactive text block (#165, #261).
+ * The host keeps the fallback spans, testids, aria, link, buttons and focus
+ * lifecycle; the `aria-hidden` overlay covers only this text block.
+ */
+function ScheduleRowCopy({ copy, statusText, seat }: {
+  copy: ScheduleRowCopyText
+  statusText: string
+  seat: number
+}) {
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 top-0 h-[var(--schedule-row-copy-seat)]"
+    >
+      <RuneSurface
+        island="openchat-schedule-row-copy"
+        props={{ ...copy, statusText, seat }}
+        className="h-[var(--schedule-row-copy-seat)] w-full"
+      />
+    </div>
+  )
 }
 
 /** Post-commit focus intention recorded at settle; afterDelete carries
@@ -134,57 +211,82 @@ export function ScheduleList({ sessions, schedules, stale, onChanged }: Schedule
             const endsAt = formatWhen(schedule.endsAt, locale)
             const lastRun = formatWhen(schedule.lastRunAt, locale)
             const confirming = confirmID === schedule.id
+            const statusText = statusLabel(schedule)
+            const triggerText =
+              schedule.triggerKind === "every" && schedule.triggerDetail
+                ? t("tasks.schedules.every", { text: schedule.triggerDetail })
+                : schedule.triggerKind === "cron" && schedule.triggerDetail
+                  ? t("tasks.schedules.cron", { text: schedule.triggerDetail })
+                  : schedule.triggerKind === "event" && schedule.triggerDetail
+                    ? t("tasks.schedules.event", { text: schedule.triggerDetail })
+                    : null
+            const timezoneText = schedule.timezone
+              ? t("tasks.schedules.timezone", { text: schedule.timezone })
+              : null
+            const nextRunText =
+              schedule.status === "active" && nextRun
+                ? t("tasks.schedules.nextRun", { when: nextRun })
+                : null
+            const endsAtText = endsAt ? t("tasks.schedules.endsAt", { when: endsAt }) : null
+            const runsText = t("tasks.schedules.runs", { count: schedule.runCount })
+            const lastRunText = lastRun ? t("tasks.schedules.lastRun", { when: lastRun }) : null
+            const rowCopy: ScheduleRowCopyText = {
+              titleText: schedule.title,
+              promptText: t("tasks.schedules.prompt", { text: schedule.prompt }),
+              metaLines: [triggerText, timezoneText, nextRunText, endsAtText, runsText, lastRunText]
+                .filter((line): line is string => line !== null),
+              errorText: schedule.lastError
+                ? t("tasks.schedules.error", { text: schedule.lastError })
+                : null,
+              errorKeptText: schedule.lastError ? t("tasks.schedules.errorKept") : null,
+              noSessionText: schedule.sessionID ? null : t("tasks.schedules.noSession"),
+            }
+            const seat = scheduleRowCopySeat(rowCopy)
+            const seatStyle = { "--schedule-row-copy-seat": `${seat}px` } as CSSProperties
             return (
               <li
                 key={schedule.id}
                 data-testid="tasks-schedule"
                 className="rounded-card border border-subtle bg-surface p-3"
               >
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="min-w-0 break-words text-sm font-medium">{schedule.title}</span>
-                  <span data-testid="tasks-schedule-status" className="badge badge-sm">
-                    {statusLabel(schedule)}
-                  </span>
+                {/* Keep host text in normal flow: if its conservative seat is
+                    capped, the row can still grow and leave sibling actions below. */}
+                <div
+                  className="relative min-h-[var(--schedule-row-copy-seat)]"
+                  style={seatStyle}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="min-w-0 break-words text-sm font-medium">{rowCopy.titleText}</span>
+                    <span data-testid="tasks-schedule-status" className="badge badge-sm">
+                      {statusText}
+                    </span>
+                  </div>
+                  <p data-testid="tasks-schedule-prompt" className="mt-1 min-w-0 break-words text-sm text-secondary">
+                    {rowCopy.promptText}
+                  </p>
+                  <div className="mt-1 flex flex-wrap gap-x-4 text-xs text-muted">
+                    {triggerText ? (
+                      <span data-testid="tasks-schedule-trigger" className="min-w-0 break-words">{triggerText}</span>
+                    ) : null}
+                    {timezoneText ? (
+                      <span data-testid="tasks-schedule-timezone" className="min-w-0 break-words">{timezoneText}</span>
+                    ) : null}
+                    {nextRunText ? <span className="min-w-0 break-words">{nextRunText}</span> : null}
+                    {endsAtText ? <span className="min-w-0 break-words">{endsAtText}</span> : null}
+                    <span className="min-w-0 break-words">{runsText}</span>
+                    {lastRunText ? <span className="min-w-0 break-words">{lastRunText}</span> : null}
+                    {rowCopy.errorText ? (
+                      <span className="min-w-0 break-words text-error">{rowCopy.errorText}</span>
+                    ) : null}
+                  </div>
+                  {rowCopy.errorKeptText ? (
+                    <p className="mt-1 min-w-0 break-words text-xs text-muted">{rowCopy.errorKeptText}</p>
+                  ) : null}
+                  {rowCopy.noSessionText ? (
+                    <span className="mt-1 block min-w-0 break-words text-xs text-muted">{rowCopy.noSessionText}</span>
+                  ) : null}
+                  <ScheduleRowCopy copy={rowCopy} statusText={statusText} seat={seat} />
                 </div>
-                <p data-testid="tasks-schedule-prompt" className="mt-1 min-w-0 break-words text-sm text-secondary">
-                  {t("tasks.schedules.prompt", { text: schedule.prompt })}
-                </p>
-                <div className="mt-1 flex flex-wrap gap-x-4 text-xs text-muted">
-                  {schedule.triggerKind === "every" && schedule.triggerDetail ? (
-                    <span data-testid="tasks-schedule-trigger">
-                      {t("tasks.schedules.every", { text: schedule.triggerDetail })}
-                    </span>
-                  ) : null}
-                  {schedule.triggerKind === "cron" && schedule.triggerDetail ? (
-                    <span data-testid="tasks-schedule-trigger">
-                      {t("tasks.schedules.cron", { text: schedule.triggerDetail })}
-                    </span>
-                  ) : null}
-                  {schedule.triggerKind === "event" && schedule.triggerDetail ? (
-                    <span data-testid="tasks-schedule-trigger">
-                      {t("tasks.schedules.event", { text: schedule.triggerDetail })}
-                    </span>
-                  ) : null}
-                  {schedule.timezone ? (
-                    <span data-testid="tasks-schedule-timezone">
-                      {t("tasks.schedules.timezone", { text: schedule.timezone })}
-                    </span>
-                  ) : null}
-                  {schedule.status === "active" && nextRun ? (
-                    <span>{t("tasks.schedules.nextRun", { when: nextRun })}</span>
-                  ) : null}
-                  {endsAt ? <span>{t("tasks.schedules.endsAt", { when: endsAt })}</span> : null}
-                  <span>{t("tasks.schedules.runs", { count: schedule.runCount })}</span>
-                  {lastRun ? <span>{t("tasks.schedules.lastRun", { when: lastRun })}</span> : null}
-                  {schedule.lastError ? (
-                    <span className="text-error">
-                      {t("tasks.schedules.error", { text: schedule.lastError })}
-                    </span>
-                  ) : null}
-                </div>
-                {schedule.lastError ? (
-                  <p className="mt-1 text-xs text-muted">{t("tasks.schedules.errorKept")}</p>
-                ) : null}
                 {schedule.sessionID ? (
                   <Link
                     to={`/c/${schedule.sessionID}`}
@@ -197,11 +299,7 @@ export function ScheduleList({ sessions, schedules, stale, onChanged }: Schedule
                         schedule.sessionID,
                     })}
                   </Link>
-                ) : (
-                  <span className="mt-1 block text-xs text-muted">
-                    {t("tasks.schedules.noSession")}
-                  </span>
-                )}
+                ) : null}
                 <ScheduleRunHistory schedule={schedule} />
                 <div className="mt-2 flex flex-wrap gap-2">
                   {schedule.status === "paused" ? (

@@ -98,7 +98,7 @@ export function frameOrigins(...urls: string[]): string[] {
 export function contentSecurityPolicy(frameOrigins: readonly string[] = []): string {
   return [
     "default-src 'self'",
-    "script-src 'self'",
+    "script-src 'self' 'wasm-unsafe-eval'",
     "style-src 'self' 'unsafe-inline'",
     "img-src 'self' data:",
     // KaTeX ships one small font inlined as a data: URI by the bundler.

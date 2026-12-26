@@ -1,23 +1,45 @@
-import type { AgentInfo } from "@openchat/contracts"
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useEffect, type CSSProperties } from "react"
 import { Link, useLocation } from "react-router-dom"
-import { api } from "../api/client"
-import { useCompletionOrNull } from "../chat/completion"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { AgentInstructionsEditor } from "./AgentInstructionsEditor"
 import { MemorySettings } from "./MemorySettings"
 import { RulesEditor } from "./RulesEditor"
-import { useHeadingFocus, useSettleFocus } from "./useSettleFocus"
+import { useHeadingFocus } from "./useSettleFocus"
+import { useAgentsSettings } from "./useAgentsSettings"
 
-type LoadStatus = "loading" | "ready" | "error"
+// Narrowest 288 pt settings column: 320 px viewport − 32 pt `SettingsLayout`
+// `px-4`. Mirrored in `agents_browser_default_hint_copy.rs`: 22 conservative
+// code-point columns = 13.09 pt/col ≥ one full-width 13 px glyph advance for
+// `text-xs` (do not use the earlier 28-column W12 number).
+const HINT_COLUMNS = 22
+const HINT_LINE = 17 // --text-xs--line-height: 1.0625rem
+export const AGENTS_BROWSER_DEFAULT_HINT_COPY_MIN_SEAT = 17
+export const AGENTS_BROWSER_DEFAULT_HINT_COPY_MAX_SEAT = 160
 
-function findButton(testid: string, agentID?: string): HTMLElement | null {
-  const buttons = document.querySelectorAll<HTMLElement>(`[data-testid="${testid}"]`)
-  if (agentID === undefined) return buttons[0] ?? null
-  for (const button of buttons) {
-    if (button.dataset.agentId === agentID) return button
-  }
-  return null
+/** Exact canvas height mirrored by `host_seat` in `agents_browser_default_hint_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function agentsBrowserDefaultHintCopySeat(hintText: string): number | null {
+  const required = HINT_LINE * Math.max(1, Math.ceil([...hintText].length / HINT_COLUMNS))
+  return required > AGENTS_BROWSER_DEFAULT_HINT_COPY_MAX_SEAT ? null : Math.max(AGENTS_BROWSER_DEFAULT_HINT_COPY_MIN_SEAT, required)
+}
+
+// Narrowest 288 pt settings column: 320 px viewport − 32 pt `SettingsLayout`
+// `px-4`. Mirrored in `agents_settings_header_copy.rs`: 14 heading columns =
+// 20.57 pt/col (≥ one full-width 20 px glyph), 20 description columns =
+// 14.40 pt/col (≥ one full-width 14 px glyph).
+const HEADER_HEADING_COLUMNS = 14
+const HEADER_DESCRIPTION_COLUMNS = 20
+const HEADER_HEADING_LINE = 30 // --text-xl--line-height: 1.875rem
+const HEADER_DESCRIPTION_LINE = 20 // --text-sm--line-height: 1.25rem
+const HEADER_DESCRIPTION_MARGIN = 4 // mt-1
+export const AGENTS_SETTINGS_HEADER_COPY_MIN_SEAT = 54
+export const AGENTS_SETTINGS_HEADER_COPY_MAX_SEAT = 240
+
+/** Exact canvas height mirrored by `host_seat` in `agents_settings_header_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function agentsSettingsHeaderCopySeat(headingText: string, descriptionText: string): number | null {
+  const lines = (text: string, cols: number) => Math.max(1, Math.ceil([...text].length / cols))
+  const required = HEADER_HEADING_LINE * lines(headingText, HEADER_HEADING_COLUMNS) + HEADER_DESCRIPTION_MARGIN + HEADER_DESCRIPTION_LINE * lines(descriptionText, HEADER_DESCRIPTION_COLUMNS)
+  return required > AGENTS_SETTINGS_HEADER_COPY_MAX_SEAT ? null : Math.max(AGENTS_SETTINGS_HEADER_COPY_MIN_SEAT, required)
 }
 
 /**
@@ -38,33 +60,30 @@ function findButton(testid: string, agentID?: string): HTMLElement | null {
 export function AgentsSettings() {
   const t = useT()
   const location = useLocation()
-  const completion = useCompletionOrNull()
+  const hintText = t("settings.agentsBrowserDefaultHint")
+  const seat = agentsBrowserDefaultHintCopySeat(hintText)
+  const seatStyle = { "--agents-browser-default-hint-copy-seat": `${seat ?? 0}px` } as CSSProperties
   // Hash arrival owns focus (rules heading below), so the view h2 must not
   // also grab it while the viewport scrolls to the rules section.
   const headingRef = useHeadingFocus(location.hash === "")
-  const [status, setStatus] = useState<LoadStatus>("loading")
-  const [agents, setAgents] = useState<AgentInfo[]>([])
-  const [announcement, setAnnouncement] = useState("")
-  const statusMirror = useRef(status)
-  statusMirror.current = status
-  const agentMirror = useRef<string | null>(completion?.agent ?? null)
-  agentMirror.current = completion?.agent ?? null
-  const { statusProps, park, settle } = useSettleFocus([status, completion?.agent])
-
-  const load = useCallback(() => {
-    setStatus("loading")
-    return api.agents().then(
-      (value) => {
-        setAgents(value)
-        setStatus("ready")
-      },
-      () => setStatus("error"),
-    )
-  }, [])
-
-  useEffect(() => {
-    void load()
-  }, [load])
+  const headingText = t("settings.navAgents")
+  const descriptionText = t("settings.agentsDescription")
+  const headerSeat = agentsSettingsHeaderCopySeat(headingText, descriptionText)
+  const headerSeatStyle = {
+    "--agents-settings-header-copy-seat": `${headerSeat ?? 0}px`,
+  } as CSSProperties
+  const {
+    status,
+    agents,
+    announcement,
+    statusProps,
+    browserDefault,
+    hasCompletion,
+    currentAgentName,
+    retry,
+    setDefault,
+    clearDefault,
+  } = useAgentsSettings()
 
   // Deep link (#73, relocated by #78): `/settings/agents#custom-rules` — and
   // `/settings#custom-rules`, which the layout redirects here — lands on the
@@ -78,56 +97,28 @@ export function AgentsSettings() {
     target?.querySelector<HTMLElement>("h4")?.focus({ preventScroll: true })
   }, [location.hash])
 
-  const retry = () => {
-    park()
-    settle(
-      () => findButton("agents-retry") ?? headingRef.current,
-      () => statusMirror.current !== "loading",
-    )
-    void load()
-  }
-
-  const setDefault = (agent: AgentInfo) => {
-    if (!completion) return
-    park()
-    try {
-      completion.setAgent(agent.id)
-      setAnnouncement(t("settings.agentsDefaultSet", { agent: agent.name }))
-      settle(
-        () => null,
-        () => agentMirror.current === agent.id,
-      )
-    } catch {
-      settle(() => findButton("agent-set-default", agent.id))
-    }
-  }
-
-  const clearDefault = () => {
-    if (!completion?.agent) return
-    park()
-    try {
-      completion.setAgent(null)
-      setAnnouncement(t("settings.agentsDefaultCleared"))
-      settle(
-        () => null,
-        () => agentMirror.current === null,
-      )
-    } catch {
-      settle(() => findButton("agent-clear-default"))
-    }
-  }
-
-  const currentAgentName = completion?.agent
-    ? (agents.find((agent) => agent.id === completion.agent)?.name ?? completion.agent)
-    : null
-
   return (
     <div className="flex flex-col gap-6" data-testid="settings-agents">
-      <div>
-        <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold outline-none">
-          {t("settings.navAgents")}
+      <div
+        className={headerSeat === null ? "" : "relative min-h-[var(--agents-settings-header-copy-seat)]"}
+        style={headerSeatStyle}
+      >
+        <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold outline-none break-words">
+          {headingText}
         </h2>
-        <p className="mt-1 text-sm text-muted">{t("settings.agentsDescription")}</p>
+        <p className="mt-1 text-sm text-muted break-words">{descriptionText}</p>
+        {headerSeat === null ? null : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--agents-settings-header-copy-seat)]"
+          >
+            <RuneSurface
+              island="openchat-agents-settings-header-copy"
+              props={{ headingText, descriptionText, seat: headerSeat }}
+              className="h-[var(--agents-settings-header-copy-seat)] w-full"
+            />
+          </div>
+        )}
       </div>
 
       <p
@@ -153,7 +144,7 @@ export function AgentsSettings() {
           <button
             type="button"
             data-testid="agents-retry"
-            onClick={retry}
+            onClick={() => retry(() => headingRef.current)}
             className="btn btn-sm mt-2 min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
           >
             {t("approvals.retry")}
@@ -164,7 +155,7 @@ export function AgentsSettings() {
       ) : (
         <ul className="flex flex-col gap-2">
           {agents.map((agent) => {
-            const isBrowserDefault = completion?.agent === agent.id
+            const isBrowserDefault = browserDefault === agent.id
             return (
               <li
                 key={agent.id}
@@ -189,7 +180,7 @@ export function AgentsSettings() {
                       data-testid="agent-set-default"
                       data-agent-id={agent.id}
                       aria-label={`${t("settings.agentsUseDefault")} ${agent.name}`}
-                      disabled={!completion}
+                      disabled={!hasCompletion}
                       onClick={() => setDefault(agent)}
                       className="btn btn-ghost btn-sm min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
                     >
@@ -203,7 +194,7 @@ export function AgentsSettings() {
         </ul>
       )}
 
-      {completion?.agent ? (
+      {browserDefault ? (
         <p className="text-sm">
           <button
             type="button"
@@ -217,7 +208,24 @@ export function AgentsSettings() {
         </p>
       ) : null}
 
-      <p className="text-xs text-muted">{t("settings.agentsBrowserDefaultHint")}</p>
+      <div
+        className={seat === null ? "" : "relative min-h-[var(--agents-browser-default-hint-copy-seat)]"}
+        style={seatStyle}
+      >
+        <p className="text-xs text-muted break-words">{hintText}</p>
+        {seat === null ? null : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--agents-browser-default-hint-copy-seat)]"
+          >
+            <RuneSurface
+              island="openchat-agents-browser-default-hint-copy"
+              props={{ hintText, seat }}
+              className="h-[var(--agents-browser-default-hint-copy-seat)] w-full"
+            />
+          </div>
+        )}
+      </div>
 
       <p className="text-sm text-muted">
         <Link

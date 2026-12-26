@@ -1,13 +1,29 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from "react"
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react"
 import { useSearchParams } from "react-router-dom"
 import { SEARCH_SOURCES } from "@openchat/contracts"
 import type { SearchSource } from "@openchat/contracts"
 import { useSessions } from "../chat/sessions"
 import { SearchIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { SearchResults } from "./SearchResults"
 import { SOURCE_LABEL } from "./sources"
 import { useSearch } from "./useSearch"
+
+// Narrowest 288 pt search column: `max-w-3xl px-4` at 320 px → 288 pt (the
+// conditional no-sources note is full width). Mirrored in
+// `search_no_sources_copy.rs`: 20 conservative code-point columns =
+// 14.40 pt/col ≥ one full-width 14 px glyph advance for `text-sm`.
+const NOTE_COLUMNS = 20
+const NOTE_LINE = 20 // --text-sm--line-height: 1.25rem
+export const SEARCH_NO_SOURCES_COPY_MIN_SEAT = 20
+export const SEARCH_NO_SOURCES_COPY_MAX_SEAT = 160
+
+/** Exact canvas height mirrored by `host_seat` in `search_no_sources_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function searchNoSourcesCopySeat(noteText: string): number | null {
+  const required = NOTE_LINE * Math.max(1, Math.ceil([...noteText].length / NOTE_COLUMNS))
+  return required > SEARCH_NO_SOURCES_COPY_MAX_SEAT ? null : Math.max(SEARCH_NO_SOURCES_COPY_MIN_SEAT, required)
+}
 
 /** `scope=all` is the multi-source surface; bare `/search` stays chat-only. */
 function initialSelection(scope: string | null): SearchSource[] {
@@ -24,6 +40,11 @@ function initialSelection(scope: string | null): SearchSource[] {
  */
 export function SearchPage() {
   const t = useT()
+  const noSourcesText = t("search.noSources")
+  const noSourcesSeat = searchNoSourcesCopySeat(noSourcesText)
+  const noSourcesSeatStyle = {
+    "--search-no-sources-copy-seat": `${noSourcesSeat ?? 0}px`,
+  } as CSSProperties
   const [params, setParams] = useSearchParams()
   const query = params.get("q") ?? ""
   const [selected, setSelected] = useState<SearchSource[]>(() =>
@@ -179,7 +200,24 @@ export function SearchPage() {
           </p>
         ) : null}
         {query.trim().length > 0 && requestable.length === 0 ? (
-          <p className="text-sm text-muted">{t("search.noSources")}</p>
+          <div
+            className={noSourcesSeat === null ? "" : "relative min-h-[var(--search-no-sources-copy-seat)]"}
+            style={noSourcesSeatStyle}
+          >
+            <p className="text-sm text-muted break-words">{noSourcesText}</p>
+            {noSourcesSeat === null ? null : (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-[var(--search-no-sources-copy-seat)]"
+              >
+                <RuneSurface
+                  island="openchat-search-no-sources-copy"
+                  props={{ noteText: noSourcesText, seat: noSourcesSeat }}
+                  className="h-[var(--search-no-sources-copy-seat)] w-full"
+                />
+              </div>
+            )}
+          </div>
         ) : (
           <SearchResults
             resultsRef={resultsRef}

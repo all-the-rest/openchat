@@ -1,12 +1,29 @@
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react"
 import type { WorktreeInfo } from "@openchat/contracts"
 import { api, ApiError } from "../api/client"
 import { ErrorBanner } from "../components/ErrorBanner"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { RemoveWorktreeDialog } from "./RemoveWorktreeDialog"
 import type { RemoveProblem } from "./RemoveWorktreeDialog"
 
 type LoadStatus = "loading" | "ready" | "error"
+
+// Conservative 18 code-point columns for the 262 pt note text column (320 px
+// − 32 pt px-4 − 2 pt border-subtle − 24 pt px-3); 14.56 pt/col ≥ 10.5 pt em
+// at 14 px. `py-2` adds 16 pt. Mirrored in `worktrees_note_copy.rs`.
+const NOTE_COLUMNS = 18
+const NOTE_LINE = 20 // --text-sm--line-height: 1.25rem
+const NOTE_PAD_Y = 16 // py-2 (8 + 8)
+export const WORKTREES_NOTE_COPY_MIN_SEAT = 36
+export const WORKTREES_NOTE_COPY_MAX_SEAT = 320
+
+/** Exact canvas height mirrored by `host_seat` in `worktrees_note_copy.rs`; null above the cap keeps visible DOM copy. */
+export function worktreesNoteCopySeat(noteText: string): number | null {
+  const lines = (text: string) => Math.max(1, Math.ceil([...text].length / NOTE_COLUMNS))
+  const required = NOTE_LINE * lines(noteText) + NOTE_PAD_Y
+  return required > WORKTREES_NOTE_COPY_MAX_SEAT ? null : Math.max(WORKTREES_NOTE_COPY_MIN_SEAT, required)
+}
 
 /** Only a structured BFF code is meaningful; transport errors stay generic. */
 function errorCode(error: unknown): string | undefined {
@@ -140,6 +157,10 @@ export function WorktreesPage() {
     }
   }
 
+  const noteText = t("worktrees.note")
+  const seat = worktreesNoteCopySeat(noteText)
+  const seatStyle = seat === null ? undefined : { "--worktrees-note-copy-seat": `${seat}px` } as CSSProperties
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-5 px-4 py-6">
@@ -150,13 +171,27 @@ export function WorktreesPage() {
           <p className="text-sm text-muted">{t("worktrees.description")}</p>
         </header>
 
-        <p
-          role="note"
-          data-testid="worktrees-note"
-          className="rounded-row border border-subtle bg-surface px-3 py-2 text-sm text-secondary"
-        >
-          {t("worktrees.note")}
-        </p>
+        <div className={seat === null ? "" : "relative"} style={seatStyle}>
+          <p
+            role="note"
+            data-testid="worktrees-note"
+            className={`break-words rounded-row border border-subtle bg-surface px-3 py-2 text-sm text-secondary${seat === null ? "" : " relative min-h-[calc(var(--worktrees-note-copy-seat)+2px)]"}`}
+          >
+            {noteText}
+          </p>
+          {seat === null ? null : (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-[1px] top-[1px] h-[var(--worktrees-note-copy-seat)]"
+            >
+              <RuneSurface
+                island="openchat-worktrees-note-copy"
+                props={{ noteText, seat }}
+                className="h-full w-full"
+              />
+            </div>
+          )}
+        </div>
 
         {projectID === null ? null : (
           <p data-testid="worktrees-project" className="text-xs text-muted">

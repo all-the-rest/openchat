@@ -7,6 +7,7 @@ import type { PendingApprovalsResponse } from "@openchat/contracts"
 import { MemoryRouter } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { ApprovalsPage } from "../src/approvals/ApprovalsPage"
+import { requestAgeSeat } from "../src/approvals/RequestAge"
 import { normalizePendingApprovals } from "../src/approvals/usePendingApprovals"
 import { I18nProvider } from "../src/i18n/provider"
 import { ThemeProvider } from "../src/theme/provider"
@@ -15,6 +16,21 @@ const mocks = vi.hoisted(() => ({
   pendingApprovals: vi.fn(),
   replyPermission: vi.fn(),
   markHandoffHandled: vi.fn(),
+}))
+
+const seen = vi.hoisted(() => [] as Array<{ island: string; props: Record<string, unknown> }>)
+
+// jsdom has no wasm: record the island contract while the host <p> keeps the
+// visible / accessible fallback text. Visuals are covered by Rust headless tests.
+vi.mock("../src/rune/RuneSurface", () => ({
+  RuneSurface: ({ island, props, className }: {
+    island: string
+    props: Record<string, unknown>
+    className?: string
+  }) => {
+    seen.push({ island, props })
+    return <div data-testid="rune-surface" data-rune-island={island} className={className} />
+  },
 }))
 
 vi.mock("../src/api/client", () => ({ api: mocks }))
@@ -72,6 +88,7 @@ const NOW = Date.UTC(2026, 11, 17, 12, 0, 0)
 
 describe("approval request age and expiry", () => {
   beforeEach(() => {
+    seen.length = 0
     // Only Date.now is pinned; the approvals store keeps its real 30 s timer.
     vi.spyOn(Date, "now").mockReturnValue(NOW)
   })
@@ -157,5 +174,47 @@ describe("approval request age and expiry", () => {
       { ...base, id: "partial", expiresAt: 1 },
       { ...base, id: "none" },
     ])
+  })
+
+  it("passes the joined text and host-computed seat to openchat-request-age", async () => {
+    const text = "Requested 5 minutes ago · Expires in 30 minutes"
+    renderPage({
+      ...WITH_REQUEST,
+      requests: [{
+        ...WITH_REQUEST.requests[0]!,
+        createdAt: NOW - 5 * 60_000,
+        expiresAt: NOW + 30 * 60_000,
+      }],
+    })
+    const age = await screen.findByTestId("approval-request-age")
+    expect(age.tagName).toBe("P")
+    expect(age).toHaveTextContent(text)
+    expect(age).toHaveClass("h-[var(--request-age-seat)]")
+    const wrapper = age.parentElement
+    expect(wrapper).toHaveClass("relative", "mt-1")
+    expect(wrapper?.style.getPropertyValue("--request-age-seat")).toBe("36px")
+    const overlay = wrapper?.querySelector('[aria-hidden="true"]')
+    expect(overlay).toHaveClass("pointer-events-none", "absolute", "inset-0")
+    expect(overlay?.querySelector('[data-rune-island="openchat-request-age"]')).not.toBeNull()
+    expect(seen.find((entry) => entry.island === "openchat-request-age")?.props).toStrictEqual({
+      text,
+      seat: 36,
+    })
+  })
+})
+
+describe("requestAgeSeat", () => {
+  it("sizes the seat from the wrapped line count of the joined localized text", () => {
+    // 30 chars = 1 line at 30 columns -> 16 + 4 = 20 pt floor.
+    expect(requestAgeSeat("Expired")).toBe(20)
+    expect(requestAgeSeat("x".repeat(30))).toBe(20)
+    expect(requestAgeSeat("x".repeat(31))).toBe(36)
+    expect(requestAgeSeat("Requested 5 minutes ago · Expires in 30 minutes")).toBe(36)
+    // Longest real de string from the PO catalogs with worst-case relative times.
+    expect(requestAgeSeat("Angefragt vor 59 Sekunden · Läuft ab in 59 Sekunden")).toBe(36)
+    expect(requestAgeSeat("x".repeat(60))).toBe(36)
+    expect(requestAgeSeat("x".repeat(61))).toBe(52)
+    // Cap matches MAX_SEAT in apps/web-rune/src/request_age.rs.
+    expect(requestAgeSeat("x".repeat(10_000))).toBe(320)
   })
 })

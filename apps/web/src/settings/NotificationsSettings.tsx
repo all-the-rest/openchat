@@ -1,17 +1,29 @@
-import { useEffect, useMemo, useState } from "react"
-import type { PushCategory, PushPreferences } from "@openchat/contracts"
+import type { PushCategory } from "@openchat/contracts"
+import type { CSSProperties } from "react"
 import { useT } from "../i18n/provider"
 import type { MessageKey } from "../i18n"
-import {
-  browserPushEnv,
-  loadPushState,
-  pushApi,
-} from "../push/client"
 import type { PushApi, PushBrowser } from "../push/client"
+import { RuneSurface } from "../rune/RuneSurface"
 import { useHeadingFocus } from "./useSettleFocus"
+import { usePushSettings } from "./usePushSettings"
 
-type Mode = "loading" | "off" | "on" | "denied" | "error" | "unsupported"
-type ErrorKind = "load" | "update" | null
+// Narrowest 288 pt settings column: 320 px viewport − 32 pt `SettingsLayout`
+// `px-4`. Mirrored in `notifications_settings_header_copy.rs`: 20 heading /
+// description columns = 14.40 pt/col (> 10.5 pt em at 14 px `text-sm`).
+const HEADING_COLUMNS = 20
+const DESCRIPTION_COLUMNS = 20
+const HEADING_LINE = 20 // --text-sm--line-height: 1.25rem
+const DESCRIPTION_LINE = 20 // --text-sm--line-height: 1.25rem
+const DESCRIPTION_MARGIN = 4 // mt-1
+export const NOTIFICATIONS_SETTINGS_HEADER_COPY_MIN_SEAT = 44
+export const NOTIFICATIONS_SETTINGS_HEADER_COPY_MAX_SEAT = 240
+
+/** Exact canvas height mirrored by `host_seat` in `notifications_settings_header_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function notificationsSettingsHeaderCopySeat(headingText: string, descriptionText: string): number | null {
+  const lines = (text: string, cols: number) => Math.max(1, Math.ceil([...text].length / cols))
+  const required = HEADING_LINE * lines(headingText, HEADING_COLUMNS) + DESCRIPTION_MARGIN + DESCRIPTION_LINE * lines(descriptionText, DESCRIPTION_COLUMNS)
+  return required > NOTIFICATIONS_SETTINGS_HEADER_COPY_MAX_SEAT ? null : Math.max(NOTIFICATIONS_SETTINGS_HEADER_COPY_MIN_SEAT, required)
+}
 
 export interface NotificationsSettingsProps {
   /** Injectable so tests can stub the BFF and the browser permission APIs. */
@@ -57,144 +69,28 @@ function Switch({
 }
 
 /**
- * Notification settings (#76). Load is read-only: no permission prompt happens
- * until the master switch is clicked. Categories are server-side preferences
- * and stay disabled while the master is off or a request is in flight.
+ * Notification settings (#76). The push state and actions live in
+ * `usePushSettings`; this view only renders them.
  */
 export function NotificationsSettings({
-  client = pushApi,
+  client,
   browser,
 }: NotificationsSettingsProps = {}) {
   const t = useT()
   const headingRef = useHeadingFocus()
-  const environment = useMemo(() => browser ?? browserPushEnv(), [browser])
-  const [mode, setMode] = useState<Mode>("loading")
-  const [errorKind, setErrorKind] = useState<ErrorKind>(null)
-  const [failedAction, setFailedAction] = useState<"master" | PushCategory | null>(null)
-  const [publicKey, setPublicKey] = useState("")
-  const [unsupportedReason, setUnsupportedReason] = useState<"unsupported" | "notConfigured">(
-    "unsupported",
-  )
-  const [preferences, setPreferences] = useState<PushPreferences>({
-    enabled: false, turns: true, automations: true, permissions: true,
-  })
-
-  useEffect(() => {
-    let active = true
-    void loadPushState(client, environment).then((state) => {
-      if (!active) return
-      setPublicKey(state.publicKey)
-      setPreferences(state.preferences ?? {
-        enabled: false, turns: true, automations: true, permissions: true,
-      })
-      if (!state.supported || !state.publicKey) {
-        setMode("unsupported")
-        setUnsupportedReason(state.supported ? "notConfigured" : "unsupported")
-      } else if (state.preferences === null) {
-        setMode("error")
-        setErrorKind("load")
-      } else if (state.permission === "denied") {
-        setMode("denied")
-      } else {
-        setMode(state.preferences.enabled ? "on" : "off")
-      }
-    })
-    return () => {
-      active = false
-    }
-  }, [client, environment])
-
-  function rememberFailure(previous: "on" | "off", action: "master" | PushCategory): void {
-    setMode(previous)
-    setErrorKind("update")
-    setFailedAction(action)
-  }
-
-  async function toggleMaster(): Promise<void> {
-    if (mode !== "on" && mode !== "off") return
-    const from = mode
-    setErrorKind(null)
-    setMode("loading")
-    try {
-      if (from === "on") {
-        const endpoint = await environment.currentEndpoint()
-        if (endpoint) {
-          await environment.unsubscribe(endpoint)
-          await client.unsubscribePush(endpoint)
-        }
-        const next = { ...preferences, enabled: false }
-        setPreferences(await client.setPushPreferences(next))
-        setMode("off")
-        return
-      }
-      const permission = await environment.requestPermission()
-      if (permission === "denied") {
-        setMode("denied")
-        return
-      }
-      if (permission !== "granted") {
-        setMode("off")
-        return
-      }
-      const key = publicKey || (await client.vapidPublicKey()).publicKey
-      if (!key) {
-        setPublicKey("")
-        setUnsupportedReason("notConfigured")
-        setMode("unsupported")
-        return
-      }
-      const subscription = await environment.subscribe(key)
-      await client.subscribePush(subscription)
-      const next = { ...preferences, enabled: true }
-      setPreferences(await client.setPushPreferences(next))
-      setMode("on")
-    } catch {
-      rememberFailure(from, "master")
-    }
-  }
-
-  async function toggleCategory(category: PushCategory): Promise<void> {
-    if (mode !== "on") return
-    const before = mode
-    setErrorKind(null)
-    setMode("loading")
-    try {
-      const next = { ...preferences, [category]: !preferences[category] }
-      setPreferences(await client.setPushPreferences(next))
-      setMode(before)
-    } catch {
-      rememberFailure(before, category)
-    }
-  }
-
-  const busy = mode === "loading"
-  const on = mode === "on"
-  const controlsDisabled = busy || mode === "denied" || mode === "unsupported"
-  const denied = mode === "denied"
-  const unsupported = mode === "unsupported"
-  async function retry(): Promise<void> {
-    setErrorKind(null)
-    if (errorKind === "update" && failedAction !== null) {
-      if (failedAction === "master") await toggleMaster()
-      else await toggleCategory(failedAction)
-      return
-    }
-    setMode("loading")
-    const state = await loadPushState(client, environment)
-    setPublicKey(state.publicKey)
-    setPreferences(state.preferences ?? preferences)
-    if (!state.supported || !state.publicKey) {
-      setMode("unsupported")
-      setUnsupportedReason(state.supported ? "notConfigured" : "unsupported")
-    } else if (state.preferences === null) {
-      setMode("error")
-      setErrorKind("load")
-    } else if (state.permission === "denied") {
-      setMode("denied")
-    } else {
-      setMode(state.preferences.enabled ? "on" : "off")
-    }
-  }
+  const {
+    errorKind,
+    unsupportedReason,
+    preferences,
+    busy,
+    on,
+    denied,
+    unsupported,
+    controlsDisabled,
+    toggleMaster,
+    toggleCategory,
+    retry,
+  } = usePushSettings(client, browser)
 
   const categories: Array<{ key: PushCategory; label: MessageKey; description: MessageKey }> = [
     { key: "turns", label: "notifications.turns", description: "notifications.turnsDescription" },
@@ -210,12 +106,34 @@ export function NotificationsSettings({
     },
   ]
 
+  const headingText = t("notifications.title")
+  const descriptionText = t("notifications.description")
+  const seat = notificationsSettingsHeaderCopySeat(headingText, descriptionText)
+  const seatStyle = { "--notifications-settings-header-copy-seat": `${seat ?? 0}px` } as CSSProperties
+
   return (
-    <section aria-label={t("notifications.title")} data-testid="notifications-settings">
-      <h2 ref={headingRef} tabIndex={-1} className="text-sm font-semibold text-secondary outline-none">
-        {t("notifications.title")}
-      </h2>
-      <p className={DESCRIPTION}>{t("notifications.description")}</p>
+    <section aria-label={headingText} data-testid="notifications-settings">
+      <div
+        className={seat === null ? "" : "relative min-h-[var(--notifications-settings-header-copy-seat)]"}
+        style={seatStyle}
+      >
+        <h2 ref={headingRef} tabIndex={-1} className="text-sm font-semibold text-secondary outline-none break-words">
+          {headingText}
+        </h2>
+        <p className={`${DESCRIPTION} break-words`}>{descriptionText}</p>
+        {seat === null ? null : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--notifications-settings-header-copy-seat)]"
+          >
+            <RuneSurface
+              island="openchat-notifications-settings-header-copy"
+              props={{ headingText, descriptionText, seat }}
+              className="h-[var(--notifications-settings-header-copy-seat)] w-full"
+            />
+          </div>
+        )}
+      </div>
 
       {unsupported ? (
         <p className="mt-4 text-sm text-secondary" data-testid="notifications-unsupported">

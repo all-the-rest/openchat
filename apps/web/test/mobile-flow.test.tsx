@@ -266,8 +266,12 @@ describe("narrow chat header", () => {
       expect(container).toBeInTheDocument()
       const trigger = screen.getByTestId("chat-header-more")
       expect(trigger).toHaveAttribute("aria-expanded", "false")
-      // UI-9: a sliders glyph (with paths), not a second identical ellipsis.
-      expect(trigger.querySelector("svg path")).not.toBeNull()
+      // UI-9: the sliders glyph comes from the `openchat-chrome-icon` island,
+      // not a second identical ellipsis.
+      const surface = trigger.querySelector('[data-rune-island="openchat-chrome-icon"]')
+      expect(surface).not.toBeNull()
+      expect(surface?.parentElement).toHaveAttribute("aria-hidden", "true")
+      expect(surface?.parentElement?.getAttribute("style")).toContain("--chrome-icon-seat: 44px")
 
       await user.click(trigger)
       expect(screen.getByTestId("chat-header-actions-panel")).toBeInTheDocument()

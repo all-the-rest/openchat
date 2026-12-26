@@ -1,11 +1,65 @@
-import type { ModelInfo } from "@openchat/contracts"
-import { useCallback, useEffect, useRef, useState } from "react"
-import { api } from "../api/client"
-import { useCompletionOrNull } from "../chat/completion"
+import type { CSSProperties } from "react"
 import { useI18n, useT } from "../i18n/provider"
-import { useHeadingFocus, useSettleFocus } from "./useSettleFocus"
+import { RuneSurface } from "../rune/RuneSurface"
+import { useHeadingFocus } from "./useSettleFocus"
+import { useModelsSettings } from "./useModelsSettings"
 
-type LoadStatus = "loading" | "ready" | "error"
+// Narrowest 288 pt settings column: 320 px viewport − 32 pt `SettingsLayout`
+// `px-4`. Mirrored in `models_settings_header_copy.rs`: 14 heading columns =
+// 20.57 pt/col (≥ one full-width 20 px glyph), 20 description columns =
+// 14.40 pt/col (≥ one full-width 14 px glyph).
+const HEADING_COLUMNS = 14
+const DESCRIPTION_COLUMNS = 20
+const HEADING_LINE = 30 // --text-xl--line-height: 1.875rem
+const DESCRIPTION_LINE = 20 // --text-sm--line-height: 1.25rem
+const DESCRIPTION_MARGIN = 4 // mt-1
+export const MODELS_SETTINGS_HEADER_COPY_MIN_SEAT = 54
+export const MODELS_SETTINGS_HEADER_COPY_MAX_SEAT = 240
+
+/** Exact canvas height mirrored by `host_seat` in `models_settings_header_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function modelsSettingsHeaderCopySeat(headingText: string, descriptionText: string): number | null {
+  const lines = (text: string, cols: number) => Math.max(1, Math.ceil([...text].length / cols))
+  const required = HEADING_LINE * lines(headingText, HEADING_COLUMNS) + DESCRIPTION_MARGIN + DESCRIPTION_LINE * lines(descriptionText, DESCRIPTION_COLUMNS)
+  return required > MODELS_SETTINGS_HEADER_COPY_MAX_SEAT ? null : Math.max(MODELS_SETTINGS_HEADER_COPY_MIN_SEAT, required)
+}
+
+// Narrowest 288 pt settings column mirrored in `models_host_default_copy.rs`:
+// 16 heading/model columns = 18.00 pt/col (≥ one full-width 14 px glyph, extra
+// conservative for arbitrary display labels), 22 hint columns = 13.09 pt/col
+// (≥ one full-width 13 px glyph).
+const HOST_DEFAULT_COLUMNS = 16
+const HOST_DEFAULT_HINT_COLUMNS = 22
+const HOST_DEFAULT_LINE = 20 // --text-sm--line-height: 1.25rem
+const HOST_DEFAULT_HINT_LINE = 17 // --text-xs--line-height: 1.0625rem
+const HOST_DEFAULT_MODEL_MARGIN = 8 // mt-2
+const HOST_DEFAULT_HINT_MARGIN = 4 // mt-1
+export const MODELS_HOST_DEFAULT_COPY_MIN_SEAT = 69
+export const MODELS_HOST_DEFAULT_COPY_MAX_SEAT = 240
+
+/** Exact canvas height mirrored by `host_seat` in `models_host_default_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function modelsHostDefaultCopySeat(headingText: string, modelText: string, hintText: string): number | null {
+  const lines = (text: string, cols: number) => Math.max(1, Math.ceil([...text].length / cols))
+  const required = HOST_DEFAULT_LINE * lines(headingText, HOST_DEFAULT_COLUMNS)
+    + HOST_DEFAULT_MODEL_MARGIN
+    + HOST_DEFAULT_LINE * lines(modelText, HOST_DEFAULT_COLUMNS)
+    + HOST_DEFAULT_HINT_MARGIN
+    + HOST_DEFAULT_HINT_LINE * lines(hintText, HOST_DEFAULT_HINT_COLUMNS)
+  return required > MODELS_HOST_DEFAULT_COPY_MAX_SEAT ? null : Math.max(MODELS_HOST_DEFAULT_COPY_MIN_SEAT, required)
+}
+
+// Narrowest 288 pt settings column mirrored in `models_browser_default_hint_copy.rs`:
+// 22 conservative code-point columns = 13.09 pt/col ≥ one full-width 13 px
+// glyph advance for `text-xs` (do not use the earlier 28-column W12 number).
+const BROWSER_DEFAULT_HINT_COLUMNS = 22
+const BROWSER_DEFAULT_HINT_LINE = 17 // --text-xs--line-height: 1.0625rem
+export const MODELS_BROWSER_DEFAULT_HINT_COPY_MIN_SEAT = 17
+export const MODELS_BROWSER_DEFAULT_HINT_COPY_MAX_SEAT = 160
+
+/** Exact canvas height mirrored by `host_seat` in `models_browser_default_hint_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function modelsBrowserDefaultHintCopySeat(hintText: string): number | null {
+  const required = BROWSER_DEFAULT_HINT_LINE * Math.max(1, Math.ceil([...hintText].length / BROWSER_DEFAULT_HINT_COLUMNS))
+  return required > MODELS_BROWSER_DEFAULT_HINT_COPY_MAX_SEAT ? null : Math.max(MODELS_BROWSER_DEFAULT_HINT_COPY_MIN_SEAT, required)
+}
 
 const HEADING = "text-xl font-semibold"
 
@@ -14,14 +68,6 @@ const STATUS_KEY = {
   alpha: "settings.modelStatusAlpha",
   beta: "settings.modelStatusBeta",
 } as const
-
-function findByTestIdAndModel(testid: string, modelID: string): HTMLElement | null {
-  const buttons = document.querySelectorAll<HTMLElement>(`[data-testid="${testid}"]`)
-  for (const button of buttons) {
-    if (button.dataset.modelId === modelID) return button
-  }
-  return null
-}
 
 /**
  * Models sub-view (#78): the host-reported catalogue grouped by provider.
@@ -39,110 +85,72 @@ function findByTestIdAndModel(testid: string, modelID: string): HTMLElement | nu
 export function ModelsSettings() {
   const t = useT()
   const { locale } = useI18n()
-  const completion = useCompletionOrNull()
   const headingRef = useHeadingFocus()
-  const [status, setStatus] = useState<LoadStatus>("loading")
-  const [models, setModels] = useState<ModelInfo[]>([])
-  const [hostDefault, setHostDefault] = useState<ModelInfo | null | "error" | undefined>(undefined)
-  const [announcement, setAnnouncement] = useState("")
-  const statusMirror = useRef(status)
-  statusMirror.current = status
-  const modelMirror = useRef<string | null>(completion?.model ?? null)
-  modelMirror.current = completion?.model ?? null
-  const { statusProps, park, settle } = useSettleFocus([status, completion?.model])
-
-  const load = useCallback(() => {
-    setStatus("loading")
-    return api.models().then(
-      (value) => {
-        setModels(value)
-        setStatus("ready")
-      },
-      () => setStatus("error"),
-    )
-  }, [])
-
-  useEffect(() => {
-    void load()
-  }, [load])
-
-  useEffect(() => {
-    let active = true
-    void api.hostDefaultModel().then(
-      (value) => {
-        if (active) setHostDefault(value.model)
-      },
-      () => {
-        if (active) setHostDefault("error")
-      },
-    )
-    return () => {
-      active = false
-    }
-  }, [])
-
-  const retry = () => {
-    park()
-    settle(
-      () => document.querySelector<HTMLElement>('[data-testid="models-retry"]') ?? headingRef.current,
-      () => statusMirror.current !== "loading",
-    )
-    void load()
-  }
-
-  const setDefault = (model: ModelInfo) => {
-    if (!completion) return
-    park()
-    try {
-      completion.setModel(model.id)
-      setAnnouncement(t("settings.modelsDefaultSet", { model: model.name }))
-      settle(
-        () => null,
-        () => modelMirror.current === model.id,
-      )
-    } catch {
-      settle(() => findByTestIdAndModel("model-set-default", model.id))
-    }
-  }
-
-  const clearDefault = () => {
-    if (!completion) return
-    park()
-    try {
-      completion.setModel(null)
-      setAnnouncement(t("settings.modelsDefaultCleared"))
-      settle(
-        () => null,
-        () => modelMirror.current === null,
-      )
-    } catch {
-      settle(() => document.querySelector<HTMLElement>('[data-testid="model-clear-default"]'))
-    }
-  }
-
-  const providers: { providerID: string; providerName: string; entries: ModelInfo[] }[] = []
-  for (const model of models) {
-    const group = providers.find((entry) => entry.providerID === model.providerID)
-    if (group) group.entries.push(model)
-    else providers.push({ providerID: model.providerID, providerName: model.providerName, entries: [model] })
-  }
-
-  const currentModel = completion?.model
-    ? models.find((entry) => entry.id === completion.model)
-    : undefined
-  const currentModelContext = currentModel
-    ? `${currentModel.providerName} ${currentModel.name} (${currentModel.id})`
-    : (completion?.model ?? "")
+  const {
+    status,
+    models,
+    hostDefault,
+    announcement,
+    providers,
+    currentModelContext,
+    browserDefault,
+    statusProps,
+    hasCompletion,
+    retry,
+    setDefault,
+    clearDefault,
+  } = useModelsSettings()
 
   const number = (value: number) => value.toLocaleString(locale)
+  const headingText = t("settings.navModels")
+  const descriptionText = t("settings.modelsDescription")
+  const seat = modelsSettingsHeaderCopySeat(headingText, descriptionText)
+  const seatStyle = { "--models-settings-header-copy-seat": `${seat ?? 0}px` } as CSSProperties
+  const hostDefaultHeadingText = t("settings.hostDefault")
+  const hostDefaultModelText = hostDefault === undefined
+    ? t("settings.loading")
+    : hostDefault === "error"
+      ? t("settings.hostDefaultUnavailable")
+      : hostDefault === null
+        ? t("settings.hostDefaultUnset")
+        : hostDefault.name
+  const hostDefaultHintText = t("settings.hostDefaultHint")
+  const hostDefaultSeat = modelsHostDefaultCopySeat(
+    hostDefaultHeadingText,
+    hostDefaultModelText,
+    hostDefaultHintText,
+  )
+  const hostDefaultSeatStyle = {
+    "--models-host-default-copy-seat": `${hostDefaultSeat ?? 0}px`,
+  } as CSSProperties
+  const browserDefaultHintText = t("settings.modelsBrowserDefaultHint")
+  const browserDefaultHintSeat = modelsBrowserDefaultHintCopySeat(browserDefaultHintText)
+  const browserDefaultHintSeatStyle = {
+    "--models-browser-default-hint-copy-seat": `${browserDefaultHintSeat ?? 0}px`,
+  } as CSSProperties
 
   return (
     <div className="flex flex-col gap-6" data-testid="settings-models">
-      <div>
-        <h2 ref={headingRef} tabIndex={-1} className={`${HEADING} outline-none`}>
-          {t("settings.navModels")}
+      <div
+        className={seat === null ? "" : "relative min-h-[var(--models-settings-header-copy-seat)]"}
+        style={seatStyle}
+      >
+        <h2 ref={headingRef} tabIndex={-1} className={`${HEADING} outline-none break-words`}>
+          {headingText}
         </h2>
-        <p className="mt-1 text-sm text-muted">{t("settings.modelsDescription")}</p>
+        <p className="mt-1 text-sm text-muted break-words">{descriptionText}</p>
+        {seat === null ? null : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--models-settings-header-copy-seat)]"
+          >
+            <RuneSurface
+              island="openchat-models-settings-header-copy"
+              props={{ headingText, descriptionText, seat }}
+              className="h-[var(--models-settings-header-copy-seat)] w-full"
+            />
+          </div>
+        )}
       </div>
 
       <p
@@ -168,7 +176,7 @@ export function ModelsSettings() {
           <button
             type="button"
             data-testid="models-retry"
-            onClick={retry}
+            onClick={() => retry(() => headingRef.current)}
             className="btn btn-sm mt-2 min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
           >
             {t("approvals.retry")}
@@ -183,7 +191,7 @@ export function ModelsSettings() {
               <h3 className="text-sm font-semibold text-secondary">{group.providerName}</h3>
               <ul className="mt-2 flex flex-col gap-2">
                 {group.entries.map((model) => {
-                  const isBrowserDefault = completion?.model === model.id
+                  const isBrowserDefault = browserDefault === model.id
                   const statusKey = STATUS_KEY[model.status as keyof typeof STATUS_KEY]
                   return (
                     <li
@@ -230,7 +238,7 @@ export function ModelsSettings() {
                             data-testid="model-set-default"
                             data-model-id={model.id}
                             aria-label={`${t("settings.modelsUseDefault")}: ${model.providerName} ${model.name} (${model.id})`}
-                            disabled={!completion}
+                            disabled={!hasCompletion}
                             onClick={() => setDefault(model)}
                             className="btn btn-ghost btn-sm min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
                           >
@@ -245,7 +253,7 @@ export function ModelsSettings() {
             </section>
           ))}
 
-          {completion?.model ? (
+          {browserDefault ? (
             <p className="text-sm">
               <button
                 type="button"
@@ -259,22 +267,55 @@ export function ModelsSettings() {
             </p>
           ) : null}
 
-          <p className="text-xs text-muted">{t("settings.modelsBrowserDefaultHint")}</p>
+          <div
+            className={browserDefaultHintSeat === null ? "" : "relative min-h-[var(--models-browser-default-hint-copy-seat)]"}
+            style={browserDefaultHintSeatStyle}
+          >
+            <p className="text-xs text-muted break-words">{browserDefaultHintText}</p>
+            {browserDefaultHintSeat === null ? null : (
+              <div
+                aria-hidden="true"
+                className="pointer-events-none absolute inset-x-0 top-0 h-[var(--models-browser-default-hint-copy-seat)]"
+              >
+                <RuneSurface
+                  island="openchat-models-browser-default-hint-copy"
+                  props={{ hintText: browserDefaultHintText, seat: browserDefaultHintSeat }}
+                  className="h-[var(--models-browser-default-hint-copy-seat)] w-full"
+                />
+              </div>
+            )}
+          </div>
         </>
       )}
 
-      <section aria-label={t("settings.hostDefault")} data-testid="host-default">
-        <h3 className="text-sm font-semibold text-secondary">{t("settings.hostDefault")}</h3>
-        <p data-testid="host-default-model" className="mt-2 text-sm">
-          {hostDefault === undefined
-            ? t("settings.loading")
-            : hostDefault === "error"
-              ? t("settings.hostDefaultUnavailable")
-              : hostDefault === null
-                ? t("settings.hostDefaultUnset")
-                : hostDefault.name}
+      <section
+        aria-label={hostDefaultHeadingText}
+        data-testid="host-default"
+        className={hostDefaultSeat === null ? "" : "relative min-h-[var(--models-host-default-copy-seat)]"}
+        style={hostDefaultSeatStyle}
+      >
+        <h3 className="text-sm font-semibold text-secondary break-words">{hostDefaultHeadingText}</h3>
+        <p data-testid="host-default-model" className="mt-2 text-sm break-words">
+          {hostDefaultModelText}
         </p>
-        <p className="mt-1 text-xs text-muted">{t("settings.hostDefaultHint")}</p>
+        <p className="mt-1 text-xs text-muted break-words">{hostDefaultHintText}</p>
+        {hostDefaultSeat === null ? null : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--models-host-default-copy-seat)]"
+          >
+            <RuneSurface
+              island="openchat-models-host-default-copy"
+              props={{
+                headingText: hostDefaultHeadingText,
+                modelText: hostDefaultModelText,
+                hintText: hostDefaultHintText,
+                seat: hostDefaultSeat,
+              }}
+              className="h-[var(--models-host-default-copy-seat)] w-full"
+            />
+          </div>
+        )}
       </section>
     </div>
   )

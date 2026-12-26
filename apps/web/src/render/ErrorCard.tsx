@@ -1,29 +1,29 @@
 import type { ErrorPart } from "@openchat/contracts"
-import { AlertIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 
+/**
+ * A failed part as the Rune island `openchat-error-card` (#165, #261). The
+ * host keeps the i18n catalogue: the title, the message (with its unknown
+ * fallback), the formatted code line and the retry hint go in as strings.
+ *
+ * The canvas cannot size itself to its content, so the seat is explicit: 160px
+ * holds a few message lines plus the code and retry lines; a longer error
+ * scrolls inside the card.
+ */
 export function ErrorCard({ part }: { part: ErrorPart }) {
   const t = useT()
 
   return (
-    <section
-      role="alert"
-      data-testid="error-card"
-      className="rounded-card border border-error/40 bg-error/10 px-3 py-2 text-error"
-    >
-      <div className="flex items-center gap-2">
-        <AlertIcon className="size-4 shrink-0" />
-        <p className="text-sm font-medium">{t("render.error")}</p>
-      </div>
-      <p className="mt-1 whitespace-pre-wrap break-words text-sm">
-        {part.message || t("render.errorUnknown")}
-      </p>
-      {part.code ? (
-        <p className="mt-1 font-mono text-xs opacity-80">
-          {t("render.errorCode", { code: part.code })}
-        </p>
-      ) : null}
-      {part.retryable ? <p className="mt-1 text-xs">{t("render.retryable")}</p> : null}
-    </section>
+    <RuneSurface
+      island="openchat-error-card"
+      props={{
+        title: t("render.error"),
+        message: part.message || t("render.errorUnknown"),
+        codeText: part.code ? t("render.errorCode", { code: part.code }) : null,
+        retryableText: part.retryable ? t("render.retryable") : null,
+      }}
+      className="h-40 w-full"
+    />
   )
 }

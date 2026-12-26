@@ -2,15 +2,8 @@ import { Navigate, Route, Routes, useLocation } from "react-router-dom"
 import { lazy } from "react"
 import { ArtifactsAlias, ImagesPage, LibraryPage } from "./artifacts/LibraryRoutes"
 import { LazyRoute } from "./components/LazyRoute"
+import { runeDevRoutes } from "./rune/devRoutes"
 import {
-  AgentsSettings,
-  AppearanceSettings,
-  AccountsSettings,
-  ConnectorsSettings,
-  DataSettings,
-  ModelsSettings,
-  NotificationsSettings,
-  PetsSettings,
   SettingsIndex,
   SettingsLayout,
 } from "./settings/SettingsRoutes"
@@ -52,6 +45,32 @@ const ApprovalsPage = lazy(() =>
   import("./approvals/ApprovalsPage").then((m) => ({ default: m.ApprovalsPage })),
 )
 const MemoryPage = lazy(() => import("./pages/MemoryPage").then((m) => ({ default: m.MemoryPage })))
+// The /settings flip (#165): the notifications sub-view is the first real
+// route served by a Rune island inside the production layout.
+const RuneNotificationsPage = lazy(() =>
+  import("./pages/RuneNotificationsPage").then((m) => ({ default: m.RuneNotificationsPage })),
+)
+const RuneAppearancePage = lazy(() =>
+  import("./pages/RuneAppearancePage").then((m) => ({ default: m.RuneAppearancePage })),
+)
+const RuneConnectorsPage = lazy(() =>
+  import("./pages/RuneConnectorsPage").then((m) => ({ default: m.RuneConnectorsPage })),
+)
+const RuneModelsPage = lazy(() =>
+  import("./pages/RuneModelsPage").then((m) => ({ default: m.RuneModelsPage })),
+)
+const RuneDataPage = lazy(() =>
+  import("./pages/RuneDataPage").then((m) => ({ default: m.RuneDataPage })),
+)
+const RuneAgentsPage = lazy(() =>
+  import("./pages/RuneAgentsPage").then((m) => ({ default: m.RuneAgentsPage })),
+)
+const RunePetsPage = lazy(() =>
+  import("./pages/RunePetsPage").then((m) => ({ default: m.RunePetsPage })),
+)
+const RuneAccountsPage = lazy(() =>
+  import("./pages/RuneAccountsPage").then((m) => ({ default: m.RuneAccountsPage })),
+)
 const TasksPage = lazy(() => import("./tasks/TasksPage").then((m) => ({ default: m.TasksPage })))
 const WorktreesPage = lazy(() =>
   import("./worktrees/WorktreesPage").then((m) => ({ default: m.WorktreesPage })),
@@ -183,6 +202,8 @@ function AppRoutes() {
             </LazyRoute>
           }
         />
+        {/* Development-only Rune proof routes (#165); see rune/devRoutes. */}
+        {import.meta.env.DEV && runeDevRoutes}
         <Route
           path="/c/:sessionId"
           element={
@@ -210,14 +231,14 @@ function AppRoutes() {
           }
         >
           <Route index element={<LazyRoute><SettingsIndex /></LazyRoute>} />
-          <Route path="models" element={<LazyRoute><ModelsSettings /></LazyRoute>} />
-          <Route path="agents" element={<LazyRoute><AgentsSettings /></LazyRoute>} />
-          <Route path="appearance" element={<LazyRoute><AppearanceSettings /></LazyRoute>} />
-          <Route path="data" element={<LazyRoute><DataSettings /></LazyRoute>} />
-          <Route path="connectors" element={<LazyRoute><ConnectorsSettings /></LazyRoute>} />
-          <Route path="pets" element={<LazyRoute><PetsSettings /></LazyRoute>} />
-          <Route path="notifications" element={<LazyRoute><NotificationsSettings /></LazyRoute>} />
-          <Route path="accounts" element={<LazyRoute><AccountsSettings /></LazyRoute>} />
+          <Route path="models" element={<LazyRoute><RuneModelsPage /></LazyRoute>} />
+          <Route path="agents" element={<LazyRoute><RuneAgentsPage /></LazyRoute>} />
+          <Route path="appearance" element={<LazyRoute><RuneAppearancePage /></LazyRoute>} />
+          <Route path="data" element={<LazyRoute><RuneDataPage /></LazyRoute>} />
+          <Route path="connectors" element={<LazyRoute><RuneConnectorsPage /></LazyRoute>} />
+          <Route path="pets" element={<LazyRoute><RunePetsPage /></LazyRoute>} />
+          <Route path="notifications" element={<LazyRoute><RuneNotificationsPage /></LazyRoute>} />
+          <Route path="accounts" element={<LazyRoute><RuneAccountsPage /></LazyRoute>} />
           <Route path="*" element={<Navigate to="/settings" replace />} />
         </Route>
         <Route

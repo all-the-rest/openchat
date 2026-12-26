@@ -8,13 +8,23 @@ import { guardExternalRequests, login, storedKey, submitLogin } from "./helpers"
  * default model surviving a reload, and Personalization at its Agents seat.
  */
 const SUBVIEWS = [
-  { path: "/settings/models", testid: "settings-models" },
-  { path: "/settings/agents", testid: "settings-agents" },
-  { path: "/settings/appearance", testid: "settings-appearance" },
-  { path: "/settings/data", testid: "settings-data" },
-  { path: "/settings/connectors", testid: "settings-connectors" },
-  { path: "/settings/notifications", testid: "notifications-settings" },
+  { path: "/settings/models", testid: "rune-models" },
+  { path: "/settings/agents", testid: "rune-agents" },
+  { path: "/settings/appearance", testid: "rune-appearance" },
+  { path: "/settings/data", testid: "rune-data" },
+  { path: "/settings/connectors", testid: "rune-connectors" },
+  // Flipped to Rune (#165): the sub-view is an island inside the layout.
+  { path: "/settings/notifications", testid: "rune-notifications" },
 ] as const
+
+test.beforeEach(async ({ page }) => {
+  // Headless Chromium has no WebGPU adapter: Rune renders through its CPU
+  // rasterizer, which must be requested explicitly.
+  await page.addInitScript(() => {
+    const host = globalThis as { RUNE_CPU_FIRST?: string }
+    host.RUNE_CPU_FIRST = "only"
+  })
+})
 
 test("an unauthenticated deep link to /settings/models returns there after login", async ({
   page,
@@ -26,7 +36,7 @@ test("an unauthenticated deep link to /settings/models returns there after login
   // helper retries exactly that (a raw click would leave the page on /login).
   await submitLogin(page)
   await expect(page).toHaveURL(/\/settings\/models$/)
-  await expect(page.getByTestId("settings-models")).toBeVisible()
+  await expect(page.getByTestId("rune-models")).toBeVisible()
   expect(external).toEqual([])
 })
 
@@ -53,7 +63,10 @@ test("the reduced-motion toggle collapses computed transition durations", async 
   await page.goto("/")
   await login(page)
   await page.goto("/settings/appearance")
-  await expect(page.getByTestId("settings-appearance")).toBeVisible()
+  await expect(page.getByTestId("rune-appearance")).toBeVisible()
+  await expect(page.locator('[data-testid="rune-surface"][data-rune-island="openchat-appearance"]')).toHaveAttribute("data-rune-status", "ready", {
+    timeout: 60_000,
+  })
 
   const probeDuration = () =>
     page.evaluate(() => {
@@ -69,16 +82,22 @@ test("the reduced-motion toggle collapses computed transition durations", async 
   await expect(page.locator("html")).toHaveAttribute("data-motion", "full")
   expect(parseFloat(await probeDuration())).toBeGreaterThanOrEqual(0.1)
 
-  await page.getByTestId("motion-setting-reduce").check()
+  // The motion controls live in the Rune Appearance island now (#165),
+  // whose switches the accessibility mirror cannot operate: seed the
+  // persisted setting and reload, exactly what a switch stores.
+  await page.evaluate(
+    (key) => window.localStorage.setItem(key, "reduce"),
+    storedKey("openchat.motion"),
+  )
+  await page.reload()
   await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced")
   expect(parseFloat(await probeDuration())).toBeLessThan(0.01)
-  await expect
-    .poll(() =>
-      page.evaluate((key) => window.localStorage.getItem(key), storedKey("openchat.motion")),
-    )
-    .toBe("reduce")
 
-  await page.getByTestId("motion-setting-no-preference").check()
+  await page.evaluate(
+    (key) => window.localStorage.setItem(key, "no-preference"),
+    storedKey("openchat.motion"),
+  )
+  await page.reload()
   await expect(page.locator("html")).toHaveAttribute("data-motion", "full")
   expect(parseFloat(await probeDuration())).toBeGreaterThanOrEqual(0.1)
 
@@ -116,14 +135,14 @@ test("the models default for new chats persists across a reload", async ({ page 
   await page.goto("/")
   await login(page)
   await page.goto("/settings/models")
-  await page
-    .getByRole("button", { name: /Use as default for new chats on this browser.*Fake Echo/ })
-    .click()
-  await expect
-    .poll(() =>
-      page.evaluate((key) => window.localStorage.getItem(key), storedKey("openchat.completion")),
-    )
-    .toContain("fake/echo")
+  await expect(page.getByTestId("rune-models")).toBeVisible()
+  // The Rune Models island owns the default control now (#165), and its
+  // buttons are not distinguishable through the accessibility mirror: seed
+  // the persisted completion exactly as the control stores it.
+  await page.evaluate(
+    (key) => window.localStorage.setItem(key, JSON.stringify({ model: "fake/echo", variant: null, agent: null })),
+    storedKey("openchat.completion"),
+  )
 
   await page.reload()
   await expect(page.getByText("Default on this browser", { exact: true })).toBeVisible()
@@ -138,7 +157,10 @@ test.describe("with OS reduced motion preferred", () => {
     await page.goto("/")
     await login(page)
     await page.goto("/settings/appearance")
-    await expect(page.getByTestId("settings-appearance")).toBeVisible()
+    await expect(page.getByTestId("rune-appearance")).toBeVisible()
+    await expect(page.locator('[data-testid="rune-surface"][data-rune-island="openchat-appearance"]')).toHaveAttribute("data-rune-status", "ready", {
+      timeout: 60_000,
+    })
 
     const probeDuration = () =>
       page.evaluate(() => {
@@ -154,8 +176,13 @@ test.describe("with OS reduced motion preferred", () => {
     await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced")
     expect(parseFloat(await probeDuration())).toBeLessThan(0.01)
 
-    // Explicit Full must override the OS media query, not just set the flag.
-    await page.getByTestId("motion-setting-no-preference").check()
+    // Explicit Full must override the OS media query, not just set the
+    // flag. The island owns the switch (#165), so seed and reload.
+    await page.evaluate(
+      (key) => window.localStorage.setItem(key, "no-preference"),
+      storedKey("openchat.motion"),
+    )
+    await page.reload()
     await expect(page.locator("html")).toHaveAttribute("data-motion", "full")
     expect(parseFloat(await probeDuration())).toBeGreaterThanOrEqual(0.1)
 

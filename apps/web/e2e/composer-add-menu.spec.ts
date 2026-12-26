@@ -1,6 +1,12 @@
 import { expect, test } from "@playwright/test"
-import { guardExternalRequests, login, startChat } from "./helpers"
+import { guardExternalRequests, login, readyAttachmentChip, runeInit, startChat } from "./helpers"
 import { E2E_PDF_BYTES, E2E_PDF_NAME } from "./upload-fixture"
+
+// The composer's attachment strip is a Rune island (#165): CPU rasterizer on
+// a headless CI.
+test.beforeEach(async ({ page }) => {
+  await runeInit(page)
+})
 
 /** Menuitem texts with whitespace collapsed, for the same-rows proof. */
 async function rowTexts(page: import("@playwright/test").Page): Promise<string[]> {
@@ -82,8 +88,7 @@ test("the Add files row opens the real picker and the picked file becomes a chip
     buffer: E2E_PDF_BYTES,
   })
 
-  await expect(page.getByTestId("attachment-chip")).toHaveAttribute("data-status", "ready")
-  await expect(page.getByTestId("attachment-name")).toHaveText(E2E_PDF_NAME)
+  await readyAttachmentChip(page, E2E_PDF_NAME)
   await expect(page.getByTestId("attach-button")).toBeFocused()
   expect(external).toEqual([])
 })

@@ -1,19 +1,38 @@
-import type { ReactNode } from "react"
-import {
-  AppsIcon,
-  ArtifactsIcon,
-  ChevronDownIcon,
-  CopyIcon,
-  PlusIcon,
-  SearchIcon,
-  SettingsIcon,
-  SunIcon,
-  ToolIcon,
-} from "../components/icons"
+import type { CSSProperties, ReactNode } from "react"
+import { RuneSurface } from "../rune/RuneSurface"
 import type { PaletteAction, PaletteItem } from "./items"
 
 const OPTION_CLASS =
   "flex cursor-pointer items-start gap-2 rounded-row px-3 py-2 text-sm text-secondary pointer-coarse:min-h-11"
+
+/**
+ * Exact `size-4` glyph seat in points, mirrored by `SEAT`/`MIN_SEAT`/`MAX_SEAT`
+ * in `palette_icon.rs`.
+ */
+export const paletteIconSeat = 16
+
+export type PaletteIconName =
+  | "plus"
+  | "search"
+  | "settings"
+  | "apps"
+  | "artifacts"
+  | "tool"
+  | "sun"
+  | "chevron-down"
+  | "copy"
+
+const ACTION_ICON: Record<PaletteAction, PaletteIconName> = {
+  newChat: "plus",
+  chat: "search",
+  settings: "settings",
+  apps: "apps",
+  library: "artifacts",
+  code: "tool",
+  theme: "sun",
+  language: "chevron-down",
+  copyAnswer: "copy",
+}
 
 /** DOM id of one option; `aria-activedescendant` and the list use the same. */
 export function optionID(id: string): string {
@@ -21,29 +40,21 @@ export function optionID(id: string): string {
 }
 
 function ItemIcon({ action }: { action: PaletteAction | undefined }) {
-  const className = "mt-0.5 size-4 shrink-0"
-  switch (action) {
-    case "newChat":
-      return <PlusIcon className={className} />
-    case "chat":
-      return <SearchIcon className={className} />
-    case "settings":
-      return <SettingsIcon className={className} />
-    case "apps":
-      return <AppsIcon className={className} />
-    case "library":
-      return <ArtifactsIcon className={className} />
-    case "code":
-      return <ToolIcon className={className} />
-    case "theme":
-      return <SunIcon className={className} />
-    case "language":
-      return <ChevronDownIcon className={className} />
-    case "copyAnswer":
-      return <CopyIcon className={className} />
-    default:
-      return <SearchIcon className={className} />
-  }
+  const icon = action ? ACTION_ICON[action] : "search"
+  const seatStyle = { "--palette-icon-seat": `${paletteIconSeat}px` } as CSSProperties
+  return (
+    <span
+      aria-hidden="true"
+      className="mt-0.5 inline-flex h-[var(--palette-icon-seat)] w-[var(--palette-icon-seat)] shrink-0 items-center justify-center"
+      style={seatStyle}
+    >
+      <RuneSurface
+        island="openchat-palette-icon"
+        props={{ icon, seat: paletteIconSeat }}
+        className="h-[var(--palette-icon-seat)] w-[var(--palette-icon-seat)]"
+      />
+    </span>
+  )
 }
 
 export function PaletteSection({ children }: { children: ReactNode }) {
@@ -87,11 +98,7 @@ export function PaletteOption({
         item.disabled ? "cursor-not-allowed opacity-60" : ""
       }`}
     >
-      {item.kind === "action" ? (
-        <ItemIcon action={item.action} />
-      ) : (
-        <SearchIcon className="mt-0.5 size-4 shrink-0" />
-      )}
+      <ItemIcon action={item.action} />
       <span className="flex min-w-0 flex-col">
         <span className="truncate">{item.label}</span>
         {item.hint ? <span className="line-clamp-2 text-xs text-muted">{item.hint}</span> : null}

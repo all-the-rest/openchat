@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test"
-import { guardExternalRequests, login, startChat } from "./helpers"
+import { guardExternalRequests, login, runeInit, startChat } from "./helpers"
 import { HOST_STATUS_BFF_ORIGIN, HOST_STATUS_WEB_ORIGIN } from "./host-status-fixture"
 
 /**
@@ -20,8 +20,16 @@ async function setHostDown(page: Page, down: boolean): Promise<void> {
   expect(response.ok()).toBe(true)
 }
 
+/** Waits for the shared banner island's wasm canvas to be ready. */
+async function readyBannerNotice(page: Page): Promise<void> {
+  await expect(
+    page.locator('[data-testid="rune-surface"][data-rune-island="openchat-banner-notice"]'),
+  ).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
+}
+
 test("a dropped host shows the banner and recovers without losing the chat", async ({ page }) => {
   const external = guardExternalRequests(page)
+  await runeInit(page)
 
   await page.goto("/")
   await login(page)
@@ -36,6 +44,7 @@ test("a dropped host shows the banner and recovers without losing the chat", asy
   // already-rendered transcript stays exactly where it is.
   await setHostDown(page, true)
   await expect(page.getByTestId("host-unreachable")).toBeVisible()
+  await readyBannerNotice(page)
   await expect(transcript).toContainText("Hello from the deterministic fake backend.")
   await expect(transcript).toContainText("hello before the outage")
 
@@ -61,6 +70,7 @@ test("a dropped host shows the banner and recovers without losing the chat", asy
 
 test("a dead backend at first paint clears itself when the host is back", async ({ page }) => {
   const external = guardExternalRequests(page)
+  await runeInit(page)
 
   await page.goto("/")
   await login(page)
@@ -73,6 +83,7 @@ test("a dead backend at first paint clears itself when the host is back", async 
   // The app is up; only the host is not. No reload needed now, no page-level
   // failure.
   await expect(page.getByTestId("host-unreachable")).toBeVisible()
+  await readyBannerNotice(page)
   await expect(page.getByTestId("composer")).toBeVisible()
 
   await setHostDown(page, false)

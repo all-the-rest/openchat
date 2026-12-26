@@ -1,7 +1,10 @@
-import { useEffect, useState } from "react"
+import { useEffect, useState, type CSSProperties } from "react"
 import { useEventStreamOrNull } from "../api/events"
+import { useMediaQuery } from "../lib/useMediaQuery"
 import { useSurface } from "../surface/SurfaceProvider"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
+import { bannerNoticeSeat } from "./OfflineBanner"
 import { AlertIcon } from "./icons"
 
 /** Id the composer's send control points at while the host is down. */
@@ -14,12 +17,17 @@ export const HOST_BANNER_ID = "host-unreachable-banner"
  * reopened stream asks again, so the banner clears on reconnect without a
  * reload. It never polls, takes focus, or dismisses itself: the condition, not
  * the notice, decides when it is gone.
+ *
+ * The React lines are the accessible `role="status"` content and the visible
+ * fallback; `openchat-banner-notice` paints an opaque, a11y-hidden mirror over
+ * the icon and text only, leaving the Retry button in React.
  */
 export function HostStatusBanner() {
   const t = useT()
   const { hostReachable, refresh } = useSurface()
   const connection = useEventStreamOrNull()?.connection
   const [retrying, setRetrying] = useState(false)
+  const coarse = useMediaQuery("(pointer: coarse)")
 
   // The stream is the cheapest proof that the host path changed: it closes
   // when the upstream goes away and reopens when it is back. Ask then, not on a
@@ -40,6 +48,11 @@ export function HostStatusBanner() {
     }
   }
 
+  const titleText = t("host.unreachable")
+  const hintText = t("host.unreachableHint")
+  const seat = bannerNoticeSeat(titleText, hintText, coarse)
+  const seatStyle = { "--banner-notice-seat": `${seat}px` } as CSSProperties
+
   return (
     <div
       id={HOST_BANNER_ID}
@@ -48,10 +61,23 @@ export function HostStatusBanner() {
       data-testid="host-unreachable"
       className="flex shrink-0 items-center gap-3 border-b border-warning/40 bg-warning/10 ps-[max(1rem,env(safe-area-inset-left))] pe-[max(1rem,env(safe-area-inset-right))] py-2 text-sm text-warning"
     >
-      <AlertIcon className="size-4 shrink-0" />
-      <div className="min-w-0 flex-1">
-        <p className="font-medium">{t("host.unreachable")}</p>
-        <p className="text-xs text-warning/90">{t("host.unreachableHint")}</p>
+      <div className="relative flex min-w-0 flex-1 items-center gap-3">
+        <AlertIcon className="size-4 shrink-0" />
+        <div className="min-w-0 flex-1">
+          <p className="font-medium">{titleText}</p>
+          <p className="text-xs text-warning/90">{hintText}</p>
+        </div>
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute -inset-y-2 inset-x-0 flex items-center"
+          style={seatStyle}
+        >
+          <RuneSurface
+            island="openchat-banner-notice"
+            props={{ titleText, hintText, tone: "warning", seat }}
+            className="h-[var(--banner-notice-seat)] w-full"
+          />
+        </div>
       </div>
       <button
         type="button"

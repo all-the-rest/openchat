@@ -1,5 +1,5 @@
-import type { Message, SessionInfo } from "@openchat/contracts"
-import { render, screen, waitFor } from "@testing-library/react"
+import type { Message, MessageStatus, SessionInfo } from "@openchat/contracts"
+import { act, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -8,6 +8,76 @@ import { SessionsProvider } from "../src/chat/sessions"
 import { I18nProvider } from "../src/i18n/provider"
 import { ChatPage } from "../src/pages/ChatPage"
 import { ThemeProvider } from "../src/theme/provider"
+
+/** What each Rune island seat was last given, and its change handler. */
+const rune = vi.hoisted(() => ({
+  seen: [] as Array<{
+    island: string
+    props: Record<string, unknown>
+    onChange?: (detail: unknown) => void
+    className?: string
+  }>,
+}))
+
+// jsdom has no wasm: stand in for the island host and record what it is given.
+// The Rune side reads these props in `apps/web-rune/src/message_actions.rs` and
+// `apps/web-rune/src/composer_edit_notice.rs`;
+// its rendering is covered by the Rust tests, the browser mirror by the e2e specs.
+vi.mock("../src/rune/RuneSurface", () => ({
+  RuneSurface: ({
+    island,
+    props,
+    onChange,
+    className,
+  }: {
+    island: string
+    props: Record<string, unknown>
+    onChange?: (detail: unknown) => void
+    className?: string
+  }) => {
+    rune.seen.push({ island, props, onChange, className })
+    if (island === "openchat-composer-edit-notice") {
+      return (
+        <div data-testid="rune-surface" data-rune-island={island}>
+          <span>{String(props.label)}</span>
+          <button
+            type="button"
+            data-testid="composer-edit-cancel"
+            onClick={() => onChange?.({ action: "cancel" })}
+          >
+            {String(props.cancelLabel)}
+          </button>
+        </div>
+      )
+    }
+    return <div data-testid="rune-surface" data-rune-island={island} />
+  },
+}))
+
+interface ActionsProps {
+  align: string
+  actions: Array<{ id: string; label: string }>
+  branchCountText: string | null
+  copiedText: string
+}
+
+function actionRows() {
+  return rune.seen
+    .filter((entry) => entry.island === "openchat-message-actions")
+    .map((entry) => ({
+      props: entry.props as unknown as ActionsProps,
+      onChange: entry.onChange,
+    }))
+}
+
+/** The latest row that offers `id` (the transcript rerenders many times). */
+function actionRowWith(id: string) {
+  const row = actionRows()
+    .filter((entry) => entry.props.actions.some((action) => action.id === id))
+    .at(-1)
+  expect(row).toBeDefined()
+  return row!
+}
 
 const mocks = vi.hoisted(() => ({
   listMessages: vi.fn(),
@@ -79,14 +149,14 @@ function user(text: string, id = "msg_u"): Message {
   }
 }
 
-function assistant(text: string): Message {
+function assistant(text: string, status: MessageStatus = "complete"): Message {
   return {
     id: "msg_a",
     sessionID: "ses_1",
     role: "assistant",
     parts: [{ type: "text", id: "part_a", text }],
     created: 2,
-    status: "complete",
+    status,
   }
 }
 
@@ -120,6 +190,7 @@ function renderChat(sessionID = "ses_1") {
 }
 
 beforeEach(() => {
+  rune.seen.length = 0
   FakeEventSource.instances = []
   vi.stubGlobal("EventSource", FakeEventSource)
   window.sessionStorage.clear()
@@ -149,7 +220,7 @@ describe("editing a user message", () => {
     const composer = screen.getByTestId("composer") as HTMLTextAreaElement
     await userEventSetup.type(composer, "unfinished draft")
 
-    await userEventSetup.click(screen.getByTestId("message-edit"))
+    act(() => actionRowWith("edit").onChange?.({ action: "edit" }))
     await waitFor(() => expect(composer).toHaveValue("original question"))
     expect(screen.getByTestId("composer-editing")).toHaveTextContent(
       "Editing a message. Sending creates a new branch.",
@@ -176,7 +247,7 @@ describe("editing a user message", () => {
     renderChat()
 
     await screen.findByText("original question")
-    await userEventSetup.click(screen.getByTestId("message-edit"))
+    act(() => actionRowWith("edit").onChange?.({ action: "edit" }))
     const composer = screen.getByTestId("composer")
     await userEventSetup.clear(composer)
     await userEventSetup.type(composer, "edited question")
@@ -198,7 +269,6 @@ describe("editing a user message", () => {
 
 describe("branching from a message", () => {
   it("forks before the message and navigates to the new branch", async () => {
-    const userEventSetup = userEvent.setup()
     const fork = sessionInfo("ses_fork", "Parent chat", {
       branchOf: "ses_1",
       branchBefore: "msg_u",
@@ -215,7 +285,7 @@ describe("branching from a message", () => {
     renderChat()
 
     await screen.findByText("answer")
-    await userEventSetup.click(screen.getByTestId("message-branch"))
+    act(() => actionRowWith("branch").onChange?.({ action: "branch" }))
 
     await waitFor(() =>
       expect(mocks.forkSession).toHaveBeenCalledWith("ses_1", "msg_u"),
@@ -240,8 +310,46 @@ describe("branching from a message", () => {
     mocks.listMessages.mockResolvedValue([user("original question"), assistant("answer")])
     renderChat()
 
-    const count = await screen.findByTestId("message-branch-count")
-    expect(count).toHaveTextContent("1 branch")
-    expect(screen.getAllByTestId("message-branch-count")).toHaveLength(1)
+    await waitFor(() => {
+      const counts = actionRows().filter((entry) => entry.props.branchCountText !== null)
+      expect(counts.at(-1)?.props.branchCountText).toBe("1 branch")
+    })
+    // Only the user message carries the count; the assistant row does not.
+    const userRows = actionRows().filter((entry) => entry.props.align === "end")
+    const assistantRows = actionRows().filter((entry) => entry.props.align === "start")
+    expect(userRows.at(-1)?.props.branchCountText).toBe("1 branch")
+    expect(assistantRows.at(-1)?.props.branchCountText).toBeNull()
+  })
+})
+
+describe("continue and retry", () => {
+  it("sends the continue prompt from the last assistant message", async () => {
+    mocks.listMessages.mockResolvedValue([
+      user("original question"),
+      assistant("half an answer", "stopped"),
+    ])
+    renderChat()
+
+    await screen.findByText("half an answer")
+    act(() => actionRowWith("continue").onChange?.({ action: "continue" }))
+
+    await waitFor(() =>
+      expect(mocks.prompt).toHaveBeenCalledWith("ses_1", { text: "continue" }),
+    )
+  })
+
+  it("re-sends the last user message on retry of a failed turn", async () => {
+    mocks.listMessages.mockResolvedValue([
+      user("original question"),
+      assistant("half an answer", "error"),
+    ])
+    renderChat()
+
+    await screen.findByText("half an answer")
+    act(() => actionRowWith("retry").onChange?.({ action: "retry" }))
+
+    await waitFor(() =>
+      expect(mocks.prompt).toHaveBeenCalledWith("ses_1", { text: "original question" }),
+    )
   })
 })

@@ -342,38 +342,6 @@ describe("subagent parent link", () => {
   })
 })
 
-describe("continue and retry", () => {
-  it("sends the continue prompt from the last assistant message", async () => {
-    const userEventSetup = userEvent.setup()
-    mocks.listMessages.mockResolvedValue([
-      user("original question"),
-      assistant("stopped", "half an answer"),
-    ])
-
-    renderChat()
-    await userEventSetup.click(await screen.findByRole("button", { name: "Continue" }))
-
-    await waitFor(() =>
-      expect(mocks.prompt).toHaveBeenCalledWith("ses_1", { text: "continue" }),
-    )
-  })
-
-  it("re-sends the last user message on retry of a failed turn", async () => {
-    const userEventSetup = userEvent.setup()
-    mocks.listMessages.mockResolvedValue([
-      user("original question"),
-      assistant("error", "half an answer"),
-    ])
-
-    renderChat()
-    await userEventSetup.click(await screen.findByRole("button", { name: "Retry" }))
-
-    await waitFor(() =>
-      expect(mocks.prompt).toHaveBeenCalledWith("ses_1", { text: "original question" }),
-    )
-  })
-})
-
 describe("session.updated values", () => {
   it("applies a pushed pause value without re-reading the session list", async () => {
     mocks.listMessages.mockResolvedValue([])

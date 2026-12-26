@@ -1,87 +1,66 @@
-import { DELETE_ALL_DATA_CONFIRM, type DeleteAllDataArea } from "@openchat/contracts"
-import { useState } from "react"
-import { api } from "../api/client"
-import type { MessageKey } from "../i18n"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
+import { useDataDeletion } from "./useDataDeletion"
 
-type Phase = "idle" | "pending" | "success" | "partial" | "error"
+// Narrowest 254 pt copy column: 320 px viewport − 32 pt `SettingsLayout` `px-4`
+// − 2 pt `border-error/40` − 32 pt section `p-4`. Mirrored in
+// `data_deletion_copy.rs`: 16 title columns = 15.9 pt/col (> 13.5 pt em at
+// 18 px `text-lg`), 18 body columns = 14.1 pt/col (> 10.5 pt em at 14 px).
+const TITLE_COLUMNS = 16
+const BODY_COLUMNS = 18
+const TITLE_LINE = 28 // --text-lg--line-height: 1.75rem
+const BODY_LINE = 20 // --text-sm--line-height: 1.25rem
+const WARNING_MARGIN = 4 // mt-1
+const REMINDER_MARGIN = 8 // mt-2
+export const DATA_DELETION_COPY_MIN_SEAT = 60
+export const DATA_DELETION_COPY_MAX_SEAT = 600
 
-/**
- * Stable area codes from the response, rendered through i18n only. Slice A of
- * #89 adds the BFF `pets` area; its localized label lands with the pets UI in
- * slice B, so an unlabelled area uses the existing fallback message.
- */
-const AREA_LABELS: Partial<Record<DeleteAllDataArea, MessageKey>> = {
-  sessions: "settings.dataDeleteArea.sessions",
-  schedules: "settings.dataDeleteArea.schedules",
-  companions: "settings.dataDeleteArea.companions",
-  chatFiles: "settings.dataDeleteArea.chatFiles",
-  artifacts: "settings.dataDeleteArea.artifacts",
-  memory: "settings.dataDeleteArea.memory",
-  push: "settings.dataDeleteArea.push",
+/** Exact canvas height mirrored by `host_seat` in `data_deletion_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function dataDeletionCopySeat(titleText: string, warningText: string, reminderText: string): number | null {
+  const lines = (text: string, cols: number) => Math.max(1, Math.ceil([...text].length / cols))
+  const required = TITLE_LINE * lines(titleText, TITLE_COLUMNS) + WARNING_MARGIN + BODY_LINE * lines(warningText, BODY_COLUMNS) + REMINDER_MARGIN + BODY_LINE * lines(reminderText, BODY_COLUMNS)
+  return required > DATA_DELETION_COPY_MAX_SEAT ? null : Math.max(DATA_DELETION_COPY_MIN_SEAT, required)
 }
 
 /**
- * Destructive section of `/settings/data` (#109). The exact confirmation token
- * is a contract constant rendered through a message variable, never a literal
- * UI string. A refused, failed or partial deletion never claims success: the
- * status region reports it and the instance stays usable for a retry.
+ * Destructive section of `/settings/data` (#109). The state and the BFF call
+ * live in `useDataDeletion`; this view only renders them. The exact
+ * confirmation token is a contract constant rendered through a message
+ * variable, never a literal UI string. Only the static h3 + warning +
+ * reminder copy is painted by the `openchat-data-deletion-copy` Rune island
+ * when it fits the capped canvas; the section frame, export links, confirm
+ * form, status live region, reload button and all i18n stay host DOM.
  */
 export function DataDeletionSection() {
   const t = useT()
-  const [value, setValue] = useState("")
-  const [phase, setPhase] = useState<Phase>("idle")
-  const [failed, setFailed] = useState<DeleteAllDataArea[]>([])
-  const [skipped, setSkipped] = useState<DeleteAllDataArea[]>([])
-  const pending = phase === "pending"
-
-  const run = async () => {
-    if (pending || value !== DELETE_ALL_DATA_CONFIRM) return
-    setPhase("pending")
-    setFailed([])
-    setSkipped([])
-    try {
-      const response = await api.deleteAllData()
-      setSkipped(response.skipped ?? [])
-      if (response.ok && !response.partial) {
-        setPhase("success")
-      } else {
-        setFailed(response.failed)
-        setPhase("partial")
-      }
-    } catch {
-      setPhase("error")
-    }
-  }
-
-  const areaNames = failed
-    .map((area) => t(AREA_LABELS[area] ?? "settings.dataDeleteUnknownArea"))
-    .join(", ")
-  const skippedNames = skipped
-    .map((area) => t(AREA_LABELS[area] ?? "settings.dataDeleteUnknownArea"))
-    .join(", ")
-
-  const message =
-    phase === "pending"
-      ? t("settings.dataDeletePending")
-      : phase === "success"
-        ? t("settings.dataDeleteSuccess")
-        : phase === "partial"
-          ? failed.length > 0
-            ? t("settings.dataDeletePartial", { areas: areaNames })
-            : t("settings.dataDeleteSkipped", { areas: skippedNames })
-          : phase === "error"
-            ? t("settings.dataDeleteFailed")
-            : ""
+  const { token, value, setValue, phase, pending, message, run } = useDataDeletion()
+  const titleText = t("settings.dataDeleteTitle")
+  const warningText = t("settings.dataDeleteWarning")
+  const reminderText = t("settings.dataDeleteReminder")
+  const seat = dataDeletionCopySeat(titleText, warningText, reminderText)
 
   return (
     <section
       data-testid="data-delete-section"
       className="rounded-card border border-error/40 bg-surface p-4"
     >
-      <h3 className="text-lg font-semibold outline-none">{t("settings.dataDeleteTitle")}</h3>
-      <p className="mt-1 text-sm text-error">{t("settings.dataDeleteWarning")}</p>
-      <p className="mt-2 text-sm text-muted">{t("settings.dataDeleteReminder")}</p>
+      <div
+        className={seat === null ? undefined : "relative"}
+        style={seat === null ? undefined : { height: `${seat}px` }}
+      >
+        <h3 className="text-lg font-semibold outline-none">{titleText}</h3>
+        <p className="mt-1 text-sm text-error">{warningText}</p>
+        <p className="mt-2 text-sm text-muted">{reminderText}</p>
+        {seat === null ? null : (
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+            <RuneSurface
+              island="openchat-data-deletion-copy"
+              props={{ titleText, warningText, reminderText, seat }}
+              className="h-full w-full"
+            />
+          </div>
+        )}
+      </div>
       <div className="mt-2 flex flex-wrap gap-3">
         <a
           href="/api/memory/export"
@@ -102,7 +81,7 @@ export function DataDeletionSection() {
 
       <div className="mt-4 flex flex-col gap-2">
         <label htmlFor="data-delete-confirm" className="text-sm">
-          {t("settings.dataDeleteLabel", { token: DELETE_ALL_DATA_CONFIRM })}
+          {t("settings.dataDeleteLabel", { token })}
         </label>
         <input
           id="data-delete-confirm"
@@ -117,7 +96,7 @@ export function DataDeletionSection() {
         <button
           type="button"
           data-testid="data-delete-button"
-          disabled={value !== DELETE_ALL_DATA_CONFIRM || pending}
+          disabled={value !== token || pending}
           aria-busy={pending}
           onClick={() => void run()}
           className="btn btn-error btn-sm w-fit min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"

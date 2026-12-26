@@ -1,0 +1,56 @@
+import { lazy, type ReactElement } from "react"
+import { Route } from "react-router-dom"
+import { LazyRoute } from "../components/LazyRoute"
+
+/**
+ * Development-only `/rune` proof routes (#165). The wasm bundle is a local
+ * build artifact until the deploy pipeline builds it, so these routes only
+ * exist under `import.meta.env.DEV`; each page is a Rune island hosted by the
+ * React shell. Removed once real surfaces are flipped.
+ */
+const RunePreviewPage = lazy(() =>
+  import("../pages/RunePreviewPage").then((m) => ({ default: m.RunePreviewPage })),
+)
+const RuneSettingsPage = lazy(() =>
+  import("../pages/RuneSettingsPage").then((m) => ({ default: m.RuneSettingsPage })),
+)
+const RunePetCreationPage = lazy(() =>
+  import("../pages/RunePetCreationPage").then((m) => ({ default: m.RunePetCreationPage })),
+)
+const RuneInstructionsPage = lazy(() =>
+  import("../pages/RuneInstructionsPage").then((m) => ({ default: m.RuneInstructionsPage })),
+)
+const RuneMemoryPage = lazy(() =>
+  import("../pages/RuneMemoryPage").then((m) => ({ default: m.RuneMemoryPage })),
+)
+const RuneRulesPage = lazy(() =>
+  import("../pages/RuneRulesPage").then((m) => ({ default: m.RuneRulesPage })),
+)
+const RuneRuleFormPage = lazy(() =>
+  import("../pages/RuneRuleFormPage").then((m) => ({ default: m.RuneRuleFormPage })),
+)
+
+const pages: Record<string, React.LazyExoticComponent<() => ReactElement>> = {
+  "/rune": RunePreviewPage,
+  "/rune/settings": RuneSettingsPage,
+  "/rune/settings/pet-creation": RunePetCreationPage,
+  "/rune/settings/instructions": RuneInstructionsPage,
+  "/rune/settings/memory": RuneMemoryPage,
+  "/rune/settings/rules": RuneRulesPage,
+  "/rune/settings/rule-form": RuneRuleFormPage,
+}
+
+/** Route elements for the `/rune` proof surface; spread into `<Routes>`. */
+export const runeDevRoutes: ReactElement[] = Object.entries(pages).map(
+  ([path, Page]) => (
+    <Route
+      key={path}
+      path={path}
+      element={
+        <LazyRoute>
+          <Page />
+        </LazyRoute>
+      }
+    />
+  ),
+)

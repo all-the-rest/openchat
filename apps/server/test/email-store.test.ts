@@ -122,7 +122,15 @@ describe("EmailStore", () => {
     })
 
     const file = store(root).fileFor("u_owner")
-    writeFileSync(file, readFileSync(file, "utf8").replace(/"data":"./, '"data":"A'))
+    // Always change the first ciphertext character: overwriting it with a
+    // literal "A" is a no-op when the random base64 already starts with "A"
+    // (1/64 flake), leaving a valid envelope behind.
+    const original = readFileSync(file, "utf8")
+    const first = /"data":"(.)/.exec(original)?.[1]
+    expect(first).toBeDefined()
+    const tampered = original.replace(/"data":"(.)/, `"data":"${first === "A" ? "B" : "A"}`)
+    expect(tampered).not.toBe(original)
+    writeFileSync(file, tampered)
     await expect(store(root).load("u_owner")).rejects.toBeInstanceOf(EmailError)
   })
 

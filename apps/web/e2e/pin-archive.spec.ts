@@ -1,5 +1,11 @@
 import { expect, test, type Page } from "@playwright/test"
-import { guardExternalRequests, login } from "./helpers"
+import { guardExternalRequests, login, runeInit } from "./helpers"
+
+// Sidebar search hits are Rune islands (#165, #261): CPU rasterizer on a
+// headless CI without WebGPU.
+test.beforeEach(async ({ page }) => {
+  await runeInit(page)
+})
 
 /**
  * Pin/archive flows at a phone viewport (issue #80, spec 15 MV-03/MV-04,
@@ -94,15 +100,19 @@ test("archive needs acknowledgement, then unarchives from sidebar search", async
 
   // ...but the sidebar filter finds it with its archived marker.
   await page.getByTestId("session-filter").fill(title)
-  const row = page.locator('[data-testid="session-search-row"]', {
-    has: page.locator(`[data-session-id="${sessionID}"]`),
-  })
-  await expect(row).toBeVisible()
-  await expect(row.getByTestId("session-archived-badge")).toHaveText("Archived")
+  // The search hit is a Rune island (#165, #261): the host NavLink carries the
+  // row testid, id and sole accessible name; the island mirror paints the badge.
+  const link = page.locator(
+    `[data-testid="session-search-row"][data-session-id="${sessionID}"]`,
+  )
+  await expect(link).toBeVisible()
+  await expect(link.getByTestId("session-archived-badge")).toHaveText("Archived")
+  await expect(link).toHaveAttribute("aria-label", /Archived/)
 
-  await row.getByTestId("session-unarchive").click()
-  await expect(row.getByTestId("session-archived-badge")).toHaveCount(0)
-  await expect(row.getByTestId("session-unarchive")).toHaveCount(0)
+  const unarchive = page.getByTestId("session-unarchive")
+  await unarchive.click()
+  await expect(link.getByTestId("session-archived-badge")).toHaveCount(0)
+  await expect(unarchive).toHaveCount(0)
 
   // Unarchived, the chat is a normal sidebar entry again.
   await page.getByTestId("session-filter").fill("")

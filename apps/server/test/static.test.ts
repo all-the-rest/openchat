@@ -62,7 +62,7 @@ describe("serveStatic", () => {
       new Request("http://127.0.0.1:8787/workspace/ses_1"),
     )
     const csp = response?.headers.get("content-security-policy") ?? ""
-    expect(csp).toContain("script-src 'self'")
+    expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval'")
     expect(csp).toContain("object-src 'none'")
     expect(csp).toContain("base-uri 'self'")
     expect(csp).toContain(`frame-src 'self' ${frames.join(" ")}`)

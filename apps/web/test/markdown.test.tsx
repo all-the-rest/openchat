@@ -13,6 +13,39 @@ vi.mock("mermaid", () => ({
   },
 }))
 
+const rune = vi.hoisted(() => ({
+  seen: [] as Array<{ island: string; props: Record<string, unknown> }>,
+  onChange: undefined as ((detail: unknown) => void) | undefined,
+}))
+
+// The fenced code block is the `openchat-code-block` Rune island; the Rune
+// side owns its rendering (apps/web-rune/src/code_block.rs).
+vi.mock("../src/rune/RuneSurface", () => ({
+  RuneSurface: ({
+    island,
+    props,
+    onChange,
+  }: {
+    island: string
+    props: Record<string, unknown>
+    onChange?: (detail: unknown) => void
+  }) => {
+    rune.seen.push({ island, props })
+    rune.onChange = onChange
+    // Minimal stand-in so the mermaid fallback's text stays queryable in jsdom;
+    // the island contract itself is asserted from `rune.seen`.
+    return (
+      <div data-testid="rune-surface" data-rune-island={island}>
+        <span>{String(props.languageText ?? "")}</span>
+        <button type="button" aria-label={String(props.copyLabel ?? "")} />
+        <pre>
+          <code>{String(props.code ?? "")}</code>
+        </pre>
+      </div>
+    )
+  },
+}))
+
 function renderMarkdown(text: string) {
   return render(
     <ThemeProvider initialTheme="dark">
@@ -58,13 +91,23 @@ describe("Markdown renderer", () => {
   })
 
   it("renders fenced code with a language label and copy action", () => {
-    const { container } = renderMarkdown(RICH)
+    rune.seen.length = 0
+    renderMarkdown(RICH)
 
-    expect(screen.getByText("ts", { exact: true })).toBeInTheDocument()
-    expect(screen.getByRole("button", { name: "Copy code" })).toBeInTheDocument()
-    expect(container.querySelector("pre code")?.textContent).toContain(
-      "const answer: number = 42",
-    )
+    const block = rune.seen.find((entry) => entry.island === "openchat-code-block")
+    expect(block).toBeDefined()
+    expect(block?.props.languageText).toBe("ts")
+    expect(block?.props.copyLabel).toBe("Copy code")
+    expect(block?.props.wrapLabel).toBe("Toggle line wrapping")
+    expect(block?.props.code).toBe("const answer: number = 42\n")
+    const tokens = JSON.parse(String(block?.props.tokens)) as Array<{
+      text: string
+      tone: string
+      start: number
+      end: number
+    }>
+    expect(tokens.map((token) => token.text).join("")).toBe(block?.props.code)
+    expect(tokens.some((token) => token.tone === "keyword")).toBe(true)
   })
 
   it("does not execute or inject raw HTML from the model output", () => {

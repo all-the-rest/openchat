@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
 } from "react"
 import { DocumentPanelProvider } from "../artifacts/documentPanel"
@@ -15,6 +16,7 @@ import { ChatHero } from "../components/ChatHero"
 import { DiagnosticsLink } from "../components/DiagnosticsLink"
 import { ArrowDownIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { CompactionSections } from "./CompactionSections"
 import { MessageItem } from "./MessageItem"
 import { TimeSeparator, timeSeparatorIndexes } from "./TimeSeparator"
@@ -231,10 +233,17 @@ export function Transcript({
           }`.trim()}
         >
           {loading ? (
-            <div className="flex flex-col gap-3" aria-hidden="true">
-              <div className="skeleton h-4 w-2/3" />
-              <div className="skeleton h-4 w-1/2" />
-              <div className="skeleton h-4 w-3/5" />
+            // Fixed 72 px seat = 3 * 16 (h-4 bars) + 2 * 12 (gap-3), mirrored by SEAT in the island.
+            <div
+              className="h-[var(--transcript-skeleton-seat)] w-full"
+              aria-hidden="true"
+              style={{ "--transcript-skeleton-seat": "72px" } as CSSProperties}
+            >
+              <RuneSurface
+                island="openchat-transcript-skeleton"
+                props={{ seat: 72, widths: ["2/3", "1/2", "3/5"] }}
+                className="h-[var(--transcript-skeleton-seat)] w-full"
+              />
             </div>
           ) : failed ? (
             <div className="flex flex-col items-start gap-2 text-sm text-secondary">

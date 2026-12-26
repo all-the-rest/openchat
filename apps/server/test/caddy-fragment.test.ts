@@ -77,7 +77,7 @@ describe("Caddy fragment", () => {
     // so the intersection never narrows the app. Only the artifact origin is
     // framed - Hans has no code. site.
     expect(csp).toBe(contentSecurityPolicy(["https://artifacts.__OPENCHAT_DOMAIN__"]))
-    expect(csp).toContain("script-src 'self'")
+    expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval'")
     expect(csp).toContain("object-src 'none'")
     expect(csp).toContain("base-uri 'self'")
     expect(csp).toContain("frame-src 'self' https://artifacts.__OPENCHAT_DOMAIN__")

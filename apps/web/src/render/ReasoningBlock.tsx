@@ -1,8 +1,27 @@
 import type { ReasoningPart } from "@openchat/contracts"
 import { useEffect, useId, useState } from "react"
-import { BrainIcon, ChevronDownIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 
+/** The island's disclosure state, or null for anything else it may bubble. */
+function expandedDetail(detail: unknown): boolean | null {
+  if (typeof detail !== "object" || detail === null) return null
+  const { expanded } = detail as { expanded?: unknown }
+  return typeof expanded === "boolean" ? expanded : null
+}
+
+/**
+ * The model's reasoning as the Rune island `openchat-reasoning-block` (#165,
+ * #261): a disclosure header plus a labelled scrollable panel. The host keeps
+ * the i18n catalogue and passes every visible string in.
+ *
+ * The host owns the expanded state: the island renders the `expanded` prop and
+ * reports a toggle through the change event; the host updates its state, sizes
+ * the seat and passes the new state back. Streaming opens the disclosure and
+ * settles it closed, as before. The panel id comes from `useId()` (sanitized to
+ * Rune anchor-id characters) so `aria-controls` names a distinct DOM node for
+ * each block on the page.
+ */
 export function ReasoningBlock({
   part,
   streaming,
@@ -12,7 +31,8 @@ export function ReasoningBlock({
 }) {
   const t = useT()
   const [expanded, setExpanded] = useState(streaming)
-  const panelID = useId()
+  const rawId = useId()
+  const panelId = `reasoning-panel-${rawId.replace(/[^A-Za-z0-9_-]/g, "_")}`
 
   // Expanded while the model reasons; collapsed once the message settles.
   useEffect(() => {
@@ -20,29 +40,23 @@ export function ReasoningBlock({
   }, [streaming])
 
   return (
-    <section className="rounded-card border border-subtle bg-surface">
-      <button
-        type="button"
-        onClick={() => setExpanded((current) => !current)}
-        aria-expanded={expanded}
-        aria-controls={panelID}
-        className="flex w-full items-center gap-2 rounded-card px-3 py-2 text-start text-xs text-muted"
-      >
-        <BrainIcon className="size-4 shrink-0" />
-        <span className="font-medium">{t("render.reasoning")}</span>
-        {streaming ? (
-          <span className="loading loading-dots loading-xs" aria-hidden="true" />
-        ) : null}
-        {streaming ? <span className="sr-only">{t("render.reasoningStreaming")}</span> : null}
-        <ChevronDownIcon
-          className={`ms-auto size-4 shrink-0 transition-transform ${expanded ? "rotate-180" : ""}`}
-        />
-      </button>
-      <div id={panelID} hidden={!expanded}>
-        <div className="max-h-96 overflow-y-auto whitespace-pre-wrap break-words border-t border-subtle px-3 py-2 text-sm text-secondary">
-          {part.text}
-        </div>
-      </div>
-    </section>
+    <RuneSurface
+      island="openchat-reasoning-block"
+      props={{
+        title: t("render.reasoning"),
+        streamingText: t("render.reasoningStreaming"),
+        text: part.text,
+        streaming,
+        expanded,
+        panelId,
+      }}
+      onChange={(detail) => {
+        const next = expandedDetail(detail)
+        if (next !== null) setExpanded(next)
+      }}
+      // Collapsed: the 32px header row. Expanded: the header plus the panel's
+      // `max-h-96` cap (384px), the same content limit the React panel had.
+      className={`w-full ${expanded ? "h-[416px]" : "h-8"}`}
+    />
   )
 }

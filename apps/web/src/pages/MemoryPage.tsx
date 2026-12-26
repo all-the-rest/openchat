@@ -1,8 +1,10 @@
 import type { MemoryAuditEntry, MemoryFact } from "@openchat/contracts"
+import type { CSSProperties } from "react"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Link } from "react-router-dom"
 import { request } from "../api/transport"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { MemoryFactRow } from "./memory/MemoryFactRow"
 import { MemoryFilterControls } from "./memory/MemoryFilters"
 import { MemoryPruneSection } from "./memory/MemoryPruneSection"
@@ -30,6 +32,20 @@ interface MemoryResponse {
 
 type LoadStatus = "loading" | "ready" | "error"
 
+// Narrowest 288 pt column (`max-w-[1100px] px-4` at 320 px). Mirrored in
+// `memory_page_header_copy.rs`: 13 heading cols (22.15 pt/col ≥ full-width 21 px
+// em of --text-xl 1.3125rem), 20 desc cols (14.40 pt/col ≥ full-width 14 px em).
+const HEADING_COLUMNS = 13
+const DESCRIPTION_COLUMNS = 20
+export const MEMORY_PAGE_HEADER_COPY_MIN_SEAT = 54
+export const MEMORY_PAGE_HEADER_COPY_MAX_SEAT = 240
+
+/** Exact canvas height mirrored by `host_seat` in `memory_page_header_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function memoryPageHeaderCopySeat(headingText: string, descriptionText: string): number | null {
+  const lines = (text: string, cols: number) => Math.max(1, Math.ceil([...text].length / cols))
+  const required = 30 * lines(headingText, HEADING_COLUMNS) + 4 + 20 * lines(descriptionText, DESCRIPTION_COLUMNS)
+  return required > MEMORY_PAGE_HEADER_COPY_MAX_SEAT ? null : Math.max(MEMORY_PAGE_HEADER_COPY_MIN_SEAT, required)
+}
 
 /** `/memory` inside the app shell: browse, override, audit and export. */
 export function MemoryPage() {
@@ -171,10 +187,34 @@ export function MemoryPage() {
         : ""
     : ""
 
+  const headingText = t("memory.title")
+  const descriptionText = t("memory.description")
+  const headerSeat = memoryPageHeaderCopySeat(headingText, descriptionText)
+  const headerSeatStyle = {
+    "--memory-page-header-copy-seat": `${headerSeat ?? 0}px`,
+  } as CSSProperties
+
   return (
     <div className="mx-auto w-full max-w-[1100px] px-4 py-6">
-      <h1 className="text-xl font-semibold">{t("memory.title")}</h1>
-      <p className="mt-1 text-sm text-muted">{t("memory.description")}</p>
+      <div
+        className={headerSeat === null ? "" : "relative min-h-[var(--memory-page-header-copy-seat)]"}
+        style={headerSeatStyle}
+      >
+        <h1 className="text-xl font-semibold break-words">{headingText}</h1>
+        <p className="mt-1 text-sm text-muted break-words">{descriptionText}</p>
+        {headerSeat === null ? null : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--memory-page-header-copy-seat)]"
+          >
+            <RuneSurface
+              island="openchat-memory-page-header-copy"
+              props={{ headingText, descriptionText, seat: headerSeat }}
+              className="h-[var(--memory-page-header-copy-seat)] w-full"
+            />
+          </div>
+        )}
+      </div>
 
       <MemoryDistinctionCards />
 

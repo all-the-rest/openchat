@@ -1,9 +1,10 @@
-import { useId, useMemo, useState } from "react"
+import { useId, useMemo, useState, type CSSProperties } from "react"
 import { NavLink } from "react-router-dom"
 import { usePendingApprovals } from "../approvals/usePendingApprovals"
 import { useSessions } from "../chat/sessions"
 import { MoreIcon, PlusIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { CompanionCreateDialog } from "./CompanionCreateDialog"
 import { CompanionOnboarding } from "./CompanionOnboarding"
 import { CompanionPetSprite } from "./CompanionPetSprite"
@@ -12,6 +13,33 @@ import { CompanionStatusLine } from "./CompanionStatusLine"
 import { companionStatus } from "./companion-status"
 import { companionPetState } from "./pet-state"
 import { COMPANION_CAP, useCompanions } from "./useCompanions"
+
+// Narrowest 230 pt card copy column: SessionSidebar's `w-[340px] max-w-[85vw]`
+// resolves to min(340, 0.85 * 320) = 272 pt at a 320 px viewport, minus 24 pt
+// nav `px-3` = 248 pt card, minus 2 pt `border-subtle` and 16 pt `p-2` = 230 pt.
+// Conservative code-point columns leave margin for wide CJK and emoji at
+// 14 px / 20 pt `text-sm` title and 13 px / 17 pt `text-xs` body lines.
+// Mirrored in `companion_entry_onboarding_card_copy.rs`.
+const TITLE_COLUMNS = 16
+const BODY_COLUMNS = 17
+const TITLE_LINE = 20
+const BODY_LINE = 17
+const BODY_MARGIN = 2 // mt-0.5
+export const COMPANION_ENTRY_ONBOARDING_CARD_COPY_MIN_SEAT = 39
+export const COMPANION_ENTRY_ONBOARDING_CARD_COPY_MAX_SEAT = 240
+
+/** Exact canvas height mirrored by `host_seat` in `companion_entry_onboarding_card_copy.rs`; null above the cap keeps visible DOM copy. */
+export function companionEntryOnboardingCardCopySeat(
+  titleText: string,
+  bodyText: string,
+): number | null {
+  const titleLines = Math.max(1, Math.ceil([...titleText].length / TITLE_COLUMNS))
+  const bodyLines = Math.max(1, Math.ceil([...bodyText].length / BODY_COLUMNS))
+  const required = TITLE_LINE * titleLines + BODY_MARGIN + BODY_LINE * bodyLines
+  return required > COMPANION_ENTRY_ONBOARDING_CARD_COPY_MAX_SEAT
+    ? null
+    : Math.max(COMPANION_ENTRY_ONBOARDING_CARD_COPY_MIN_SEAT, required)
+}
 
 /**
  * Persistent rows directly below New chat. One row per Companion, one shared
@@ -50,6 +78,14 @@ export function CompanionEntry({
     [approvals.data],
   )
 
+  const cardTitle = t("companion.onboarding.cardTitle")
+  const cardBody = t("companion.onboarding.cardBody")
+  const cardSeat = companionEntryOnboardingCardCopySeat(cardTitle, cardBody)
+  const cardSeatStyle =
+    cardSeat === null
+      ? undefined
+      : ({ "--companion-entry-onboarding-card-copy-seat": `${cardSeat}px` } as CSSProperties)
+
   return (
     <nav aria-label={t("companion.entry.navLabel")} data-testid="companion-nav" className="px-3 pt-2">
       {loading ? (
@@ -86,20 +122,24 @@ export function CompanionEntry({
                   data-companion-id={companion.id}
                   onClick={() => onNavigate?.()}
                   className={({ isActive }) =>
-                    `flex min-w-0 flex-1 items-center gap-2 rounded-row px-2 py-1.5 text-sm pointer-coarse:min-h-11 ${
+                    `group flex min-w-0 flex-1 items-center gap-2 rounded-row px-2 py-1.5 text-sm pointer-coarse:min-h-11 ${
                       isActive ? "bg-selected text-base-content" : "text-secondary hover:bg-hover"
                     }`
                   }
                 >
-                  <CompanionPetSprite
-                    petID={companion.petID}
-                    state={companionPetState({ paused, waitingForInput })}
-                    size={26}
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate">{companion.displayName}</span>
-                    <CompanionStatusLine status={status} />
-                  </span>
+                  {({ isActive }) => (
+                    <>
+                      <CompanionPetSprite
+                        petID={companion.petID}
+                        state={companionPetState({ paused, waitingForInput })}
+                        size={26}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">{companion.displayName}</span>
+                        <CompanionStatusLine status={status} selected={isActive} />
+                      </span>
+                    </>
+                  )}
                 </NavLink>
                 <button
                   type="button"
@@ -129,10 +169,27 @@ export function CompanionEntry({
       {!loading && !failed && companions.length === 0 ? (
         <div
           data-testid="companion-onboarding-card"
-          className="mb-1 rounded-row border border-subtle bg-surface p-2"
+          className={`mb-1 rounded-row border border-subtle bg-surface p-2${cardSeat === null ? "" : " relative"}`}
+          style={cardSeatStyle}
         >
-          <p className="text-sm font-medium">{t("companion.onboarding.cardTitle")}</p>
-          <p className="mt-0.5 text-xs text-muted">{t("companion.onboarding.cardBody")}</p>
+          <div
+            className={cardSeat === null ? "" : "min-h-[var(--companion-entry-onboarding-card-copy-seat)]"}
+          >
+            <p className="break-words text-sm font-medium">{cardTitle}</p>
+            <p className="mt-0.5 break-words text-xs text-muted">{cardBody}</p>
+          </div>
+          {cardSeat === null ? null : (
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-x-0 top-0 h-[calc(var(--companion-entry-onboarding-card-copy-seat)+8px)]"
+            >
+              <RuneSurface
+                island="openchat-companion-entry-onboarding-card-copy"
+                props={{ titleText: cardTitle, bodyText: cardBody, seat: cardSeat }}
+                className="h-full w-full"
+              />
+            </div>
+          )}
           <button
             type="button"
             data-testid="companion-onboarding-start"

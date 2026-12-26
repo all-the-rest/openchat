@@ -10,6 +10,17 @@ import { SurfaceProvider } from "../src/surface/SurfaceProvider"
 import { I18nProvider } from "../src/i18n/provider"
 import { ThemeProvider } from "../src/theme/provider"
 
+const seen = vi.hoisted(() => [] as Array<{ island: string; props: Record<string, unknown> }>)
+
+// jsdom has no wasm: record the island contract while the React host keeps the
+// accessible/visible "Auto" badge text and its shrink-to-content box.
+vi.mock("../src/rune/RuneSurface", () => ({
+  RuneSurface: ({ island, props }: { island: string; props: Record<string, unknown> }) => {
+    seen.push({ island, props })
+    return <div data-testid="rune-surface" data-rune-island={island} data-rune-status="ready" className="h-full w-full" />
+  },
+}))
+
 const fetchMock = vi.fn()
 
 interface InfoFixture {
@@ -46,6 +57,7 @@ function server(overrides: Partial<AppServer> & { name: string }): AppServer {
 }
 
 beforeEach(() => {
+  seen.length = 0
   reads = 0
   actionFailure = null
   actionGate = null
@@ -306,8 +318,23 @@ describe("apps page", () => {
     expect(within(skills).getByText("Review")).toBeInTheDocument()
     expect(within(skills).getByText("Reviews a diff")).toBeInTheDocument()
     expect(within(skills).getByText("Summarize")).toBeInTheDocument()
+    const badge = within(skills).getByTestId("apps-skill-auto")
     expect(within(skills).getAllByTestId("apps-skill-auto")).toHaveLength(1)
-    expect(within(skills).getByTestId("apps-skill-auto")).toHaveTextContent("Auto")
+    expect(badge).toHaveTextContent("Auto")
+    expect(badge).toHaveAttribute("title", "Runs automatically when relevant")
+    expect(badge.tagName).toBe("DIV")
+    expect(badge.className).toContain("badge-sm badge-outline")
+    expect(badge.className).toContain("relative")
+    const surface = within(badge).getByTestId("rune-surface")
+    expect(surface).toHaveAttribute("data-rune-island", "openchat-skill-auto-badge")
+    const layer = surface.parentElement
+    expect(layer).toHaveAttribute("aria-hidden", "true")
+    expect(layer?.className).toContain("pointer-events-none")
+    expect(layer?.className).toContain("absolute inset-0")
+    expect(seen).toContainEqual({
+      island: "openchat-skill-auto-badge",
+      props: { text: "Auto", seat: 20 },
+    })
     expect(within(skills).queryByRole("button")).toBeNull()
   })
 

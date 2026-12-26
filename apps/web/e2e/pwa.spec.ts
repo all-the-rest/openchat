@@ -2,7 +2,7 @@ import { readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { expect, test, type Page } from "@playwright/test"
-import { guardExternalRequests, login, startChat, submitLogin } from "./helpers"
+import { guardExternalRequests, login, runeInit, startChat, submitLogin } from "./helpers"
 import { PWA_ORIGIN } from "./pwa-fixture"
 import { E2E_PNG_BYTES, E2E_PNG_NAME } from "./upload-fixture"
 
@@ -257,10 +257,31 @@ test("home-screen shortcut urls resolve to their routes (#86)", async ({ page })
 
 test("offline reload keeps the shell and explains the disabled composer", async ({ page, context }) => {
   const external = guardExternalRequests(page)
+  await runeInit(page)
   await page.goto("/")
   await login(page)
   await startChat(page)
   await waitForControlledShell(page)
+
+  // Online check: the shared banner island mounts and paints the localized
+  // lines before the offline reload. The SW precache allowlist does not include
+  // the `no-store` `/rune/app.js` bundle, so the offline reload below keeps the
+  // React accessible/visible fallback while the island cannot load.
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: false })
+    window.dispatchEvent(new Event("offline"))
+  })
+  const onlineBanner = page.getByTestId("offline-banner")
+  await expect(onlineBanner).toBeVisible()
+  await expect(
+    onlineBanner.locator('[data-testid="rune-surface"][data-rune-island="openchat-banner-notice"]'),
+  ).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
+  await expect(onlineBanner).toContainText("You are offline")
+  await page.evaluate(() => {
+    Object.defineProperty(navigator, "onLine", { configurable: true, value: true })
+    window.dispatchEvent(new Event("online"))
+  })
+  await expect(onlineBanner).toHaveCount(0)
 
   await context.setOffline(true)
   try {
@@ -268,6 +289,9 @@ test("offline reload keeps the shell and explains the disabled composer", async 
     await expect(page.getByTestId("app-bar")).toBeVisible()
     const banner = page.getByTestId("offline-banner")
     await expect(banner).toBeVisible()
+    await expect(
+      banner.locator('[data-testid="rune-surface"][data-rune-island="openchat-banner-notice"]'),
+    ).toHaveAttribute("data-rune-status", /ready|unavailable/, { timeout: 15_000 })
     await expect(banner).toContainText("You are offline")
     await expect(page.getByTestId("composer")).toBeDisabled()
     await expect(page.getByText("Sending is unavailable while offline. Reconnect to start a new prompt."))

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react"
-import { SlidersIcon } from "../components/icons"
+import { ChromeIcon } from "../components/controls"
 import { useT } from "../i18n/provider"
 
 /**
@@ -55,7 +55,7 @@ export function ChatHeaderActions({ children }: { children: ReactNode }) {
         onClick={() => setOpen((value) => !value)}
         className="btn btn-ghost btn-sm btn-square pointer-coarse:min-h-11 pointer-coarse:min-w-11"
       >
-        <SlidersIcon className="size-4" />
+        <ChromeIcon icon="sliders" />
       </button>
       {open ? (
         <div

@@ -4,7 +4,7 @@ import userEvent from "@testing-library/user-event"
 import { useState, type ReactNode } from "react"
 import { MemoryRouter } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
-import { SubagentStatus } from "../src/chat/SubagentStatus"
+import { SubagentStatus, subagentStatusTriggerSeat } from "../src/chat/SubagentStatus"
 import { SubagentStatusPanel } from "../src/chat/SubagentStatusPanel"
 import type { SubagentRunsValue } from "../src/chat/useSubagentRuns"
 import { I18nProvider } from "../src/i18n/provider"
@@ -16,6 +16,21 @@ const mocks = vi.hoisted(() => ({
 }))
 
 vi.mock("../src/api/client", () => ({ api: mocks }))
+
+const seen = vi.hoisted(() => [] as Array<{ island: string; props: Record<string, unknown> }>)
+
+// jsdom has no wasm: record the island contract while the host button keeps
+// its semantics, classes and visible localized label.
+vi.mock("../src/rune/RuneSurface", () => ({
+  RuneSurface: ({ island, props, className }: {
+    island: string
+    props: Record<string, unknown>
+    className?: string
+  }) => {
+    seen.push({ island, props })
+    return <div data-testid="rune-surface" data-rune-island={island} className={className} />
+  },
+}))
 
 const parent: SessionInfo = {
   id: "ses_parent",
@@ -346,5 +361,29 @@ describe("SubagentStatus stop flow", () => {
     expect(
       within(row).getByRole("button", { name: "Stop Check the figures" }),
     ).toHaveFocus()
+  })
+})
+
+describe("SubagentStatus trigger island", () => {
+  it("passes the localized label and 24/44 pt seats while keeping host semantics", () => {
+    expect(subagentStatusTriggerSeat(false)).toBe(24)
+    expect(subagentStatusTriggerSeat(true)).toBe(44)
+    render(wrap(<SubagentStatus state={makeState({ jobs: [] })} sessions={[parent, child]} />))
+    const trigger = screen.getByTestId("subagent-status-trigger")
+    expect(trigger).toHaveClass("btn btn-ghost btn-xs relative group", "pointer-coarse:min-h-11")
+    expect(trigger).toHaveTextContent("Status")
+    expect(trigger).toHaveAttribute("aria-haspopup", "dialog")
+    expect(trigger).toHaveAttribute("aria-expanded", "false")
+    expect(trigger.getAttribute("aria-controls")).toBeTruthy()
+    const surface = within(trigger).getByTestId("rune-surface")
+    expect(surface.parentElement?.tagName).toBe("SPAN")
+    expect(surface.parentElement).toHaveAttribute("aria-hidden", "true")
+    expect(surface.parentElement?.className).toContain("pointer-events-none absolute inset-0 block group-hover:hidden")
+    expect(surface).toHaveAttribute("data-rune-island", "openchat-subagent-status-trigger")
+    expect(surface.className).toBe("h-full w-full")
+    expect(seen.at(-1)).toEqual({
+      island: "openchat-subagent-status-trigger",
+      props: { labelText: "Status", seat: subagentStatusTriggerSeat(false) },
+    })
   })
 })

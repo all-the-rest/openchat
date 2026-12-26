@@ -1,7 +1,9 @@
+import { type CSSProperties } from "react"
 import { NavLink, useLocation } from "react-router-dom"
 import { usePendingApprovals } from "../approvals/usePendingApprovals"
-import { ShieldIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
+import { useMediaQuery } from "../lib/useMediaQuery"
+import { RuneSurface } from "../rune/RuneSurface"
 
 /**
  * Router-normalized queue check: React Router matches `/approvals/`,
@@ -16,9 +18,13 @@ function isQueuePathname(pathname: string): boolean {
 
 /**
  * Sidebar entry of the approval queue (#73) with its pending-request badge:
- * the interim seat until the #69 agent entry exists. The visible number is
- * `aria-hidden`; the screen-reader text carries the full localised count
- * sentence, so the badge never relies on colour or a bare digit.
+ * the interim seat until the #69 agent entry exists. The shield glyph and
+ * `bg-primary` count pill are drawn by the `openchat-approvals-badge` Rune
+ * island (#165, #261) in an explicit square seat (`--approvals-badge-seat`:
+ * 24 pt fine pointer, 44 pt coarse pointer). The host keeps `NavLink`, routing,
+ * i18n, the always-mounted polite live span and the `data-testid` mirror with
+ * an `sr-only` count; the visible number is `aria-hidden`, so the badge never
+ * relies on colour or a bare digit.
  */
 export function ApprovalsNavLink({ onNavigate }: { onNavigate?: () => void }) {
   const t = useT()
@@ -26,6 +32,8 @@ export function ApprovalsNavLink({ onNavigate }: { onNavigate?: () => void }) {
   const { data } = usePendingApprovals()
   const pendingCount = data?.requests?.length ?? 0
   const partial = (data?.sessionsFailed ?? 0) > 0
+  const seat = useMediaQuery("(pointer: coarse)") ? 44 : 24
+  const seatStyle = { "--approvals-badge-seat": `${seat}px` } as CSSProperties
   // On the queue page its own status region announces count changes;
   // the badge span stays visual there so nothing is announced twice.
   const onQueuePage = isQueuePathname(pathname)
@@ -40,14 +48,25 @@ export function ApprovalsNavLink({ onNavigate }: { onNavigate?: () => void }) {
         }`
       }
     >
-      <ShieldIcon className="size-4" />
+      <div
+        aria-hidden="true"
+        className="inline-flex shrink-0 items-center justify-center"
+        style={seatStyle}
+      >
+        <RuneSurface
+          island="openchat-approvals-badge"
+          props={{ count: pendingCount, seat }}
+          className="h-[var(--approvals-badge-seat)] w-[var(--approvals-badge-seat)]"
+        />
+      </div>
       {t("nav.approvals")}
       {pendingCount > 0 ? (
         <span
           data-testid="nav-approvals-badge"
-          className="ms-auto inline-flex min-w-5 items-center justify-center rounded-full bg-primary px-1 text-xs font-semibold text-primary-content"
+          aria-hidden="true"
+          className="sr-only"
         >
-          <span aria-hidden="true">{pendingCount}</span>
+          {pendingCount}
         </span>
       ) : null}
       {/* Always-mounted polite live span (suppressed on /approvals, where

@@ -1,7 +1,8 @@
 import type { RefObject } from "react"
 import { HOST_BANNER_ID } from "../components/HostStatusBanner"
 import { OFFLINE_BANNER_ID } from "../components/OfflineBanner"
-import { SendIcon, StopIcon } from "../components/icons"
+import { ChromeIcon } from "../components/controls"
+import { SendIcon } from "../components/icons"
 import type { DictationController } from "../dictation/useDictation"
 import { DictationButton } from "../dictation/DictationButton"
 import { useT } from "../i18n/provider"
@@ -85,8 +86,13 @@ export function ComposerActions({
         >
           {sending ? (
             <span className="loading loading-spinner loading-sm" aria-hidden="true" />
-          ) : (
+          ) : running ? (
+            // A ghost send keeps its SVG: the island's opaque `accent` ground
+            // cannot express the secondary ghost state under the strict
+            // `{icon, seat}` contract, and Stop is the run's only primary action.
             <SendIcon className="size-5" />
+          ) : (
+            <ChromeIcon icon="send" />
           )}
         </button>
       )}
@@ -99,7 +105,7 @@ export function ComposerActions({
           title={t("composer.stop")}
           className={`btn btn-primary btn-circle ${coarsePointer ? "min-h-11 min-w-11" : ""}`}
         >
-          <StopIcon className="size-5" />
+          <ChromeIcon icon="stop" />
         </button>
       ) : null}
     </div>
