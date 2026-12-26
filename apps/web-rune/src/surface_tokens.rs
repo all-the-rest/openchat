@@ -4,6 +4,10 @@
 //! the canvas clear colour; translucent clears can expose opaque black in
 //! unpainted canvas seats (handover §2). Translucent surface tokens are
 //! therefore composited over `bg-app` before they are returned.
+//!
+//! `Muted`'s 3.0:1 floor applies only to large-scale text and non-text
+//! UI/metadata glyphs. Body-size text must use `Primary` or `Secondary` and
+//! meet 4.5:1, even when that text is metadata.
 
 use rune::Color;
 
@@ -31,6 +35,7 @@ impl Surface {
 pub enum InkRole {
     Primary,
     Secondary,
+    /// 3.0:1 minimum only for large-scale text and non-text UI/metadata glyphs.
     Muted,
 }
 
@@ -55,8 +60,11 @@ pub fn fill(tokens: &crate::theme::Tokens, surface: Surface) -> Color {
     }
 }
 
-/// The WCAG contrast target for a text role. Muted is reserved for metadata
-/// and UI-only content; primary and secondary text use the body-text AA target.
+/// The WCAG contrast target for a text role.
+///
+/// Muted's 3.0:1 floor applies only to large-scale text and non-text
+/// UI/metadata glyphs. Body-size text must use Primary or Secondary and meet
+/// 4.5:1, even when that text is metadata.
 pub fn target_for(role: InkRole) -> f32 {
     match role {
         InkRole::Primary | InkRole::Secondary => 4.5,
@@ -200,18 +208,30 @@ mod tests {
     }
 
     #[test]
-    fn every_ink_role_meets_its_target_on_every_surface() {
+    fn target_for_uses_pinned_wcag_targets() {
+        assert_eq!(target_for(InkRole::Primary), 4.5);
+        assert_eq!(target_for(InkRole::Secondary), 4.5);
+        assert_eq!(target_for(InkRole::Muted), 3.0);
+    }
+
+    #[test]
+    fn every_ink_role_meets_literal_target_on_every_surface() {
         for tokens in appearances() {
             for surface in Surface::ALL {
                 let background = fill(&tokens, surface);
                 for role in InkRole::ALL {
                     let foreground = ink(&tokens, surface, role);
+                    let minimum = match role {
+                        InkRole::Primary => 4.5,
+                        InkRole::Secondary => 4.5,
+                        InkRole::Muted => 3.0,
+                    };
                     assert!(
-                        contrast(foreground, background) >= target_for(role),
+                        contrast(foreground, background) >= minimum,
                         "{role:?} on {surface:?}, dark={}: {} < {}",
                         tokens.is_dark(),
                         contrast(foreground, background),
-                        target_for(role)
+                        minimum
                     );
                 }
             }
@@ -235,6 +255,17 @@ mod tests {
         let adjusted = ink_on(background, preferred, 4.5);
 
         assert_ne!(adjusted, preferred);
+        assert!(contrast(adjusted, background) >= 4.5);
+        assert_eq!(adjusted, ink_on(background, preferred, 4.5));
+    }
+
+    #[test]
+    fn ink_on_dark_fill_lightens_mid_grey_until_aa() {
+        let background = Color::srgb_u8(16, 16, 16);
+        let preferred = Color::srgb_u8(89, 89, 89);
+        let adjusted = ink_on(background, preferred, 4.5);
+
+        assert!(adjusted.luminance() > preferred.luminance());
         assert!(contrast(adjusted, background) >= 4.5);
         assert_eq!(adjusted, ink_on(background, preferred, 4.5));
     }
