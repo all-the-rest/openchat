@@ -163,6 +163,8 @@ fn main() {
         openchat_rune::companion_entry_onboarding_card_copy::run_companion_entry_onboarding_card_copy();
     } else if std::env::args().any(|arg| arg == "--models-settings-header-copy") {
         openchat_rune::models_settings_header_copy::run_models_settings_header_copy();
+    } else if std::env::args().any(|arg| arg == "--data-settings-header-copy") {
+        openchat_rune::data_settings_header_copy::run_data_settings_header_copy();
     } else {
         openchat_rune::run_app();
     }

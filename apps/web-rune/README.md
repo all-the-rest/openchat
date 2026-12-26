@@ -1765,6 +1765,36 @@ capped at 240 pt. Real en (6 / 98 chars → 1 / 5 lines = 134 pt) and de (7 /
 (`opaque_over(muted.alpha(0.60), text_primary)`), and `clear_color()` is opaque.
 `--models-settings-header-copy` previews it natively with the real en strings.
 
+`openchat-data-settings-header-copy` paints the `h2` (a `tabIndex={-1}`
+`outline-none` programmatic focus target) + `p` description header of
+`DataSettings` (`apps/web/src/settings/DataSettings.tsx`) from strict
+`{headingText, descriptionText, seat}` props, where both strings are host-resolved
+`t("settings.navData")` / `t("settings.dataDescription")` (no chat titles, export
+payloads, deletion state or callbacks cross the boundary). The React host keeps
+the `flex flex-col gap-6` `data-testid="settings-data"` frame,
+`useHeadingFocus()`, the `data-status` `role="status" aria-live="polite"` /
+`role="alert"` region, the loading / `data-retry` error branch,
+`settings.dataEmpty`, the export buttons and `settings.dataNote`,
+`<DataDeletionSection />` (Wave-10 island), `useDataSettings()` BFF round trips
+and all i18n. Only the header copy sits in a `relative` wrapper with CSS var
+`--data-settings-header-copy-seat` and an `aria-hidden="true"
+pointer-events-none absolute inset-x-0 top-0
+h-[var(--data-settings-header-copy-seat)]` overlay that stops strictly before
+the `gap-6` and `data-status` live region. `seat` comes from
+`dataSettingsHeaderCopySeat(headingText, descriptionText)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `data_settings_header_copy.rs`): 30 pt per
+`text-xl font-semibold` heading line (`--text-xl--line-height` 1.875rem) over
+14 conservative code-point columns, 4 pt `mt-1`, and 20 pt per `text-sm`
+description line over 20 columns for the narrowest 288 pt settings column,
+floored at 54 pt and capped at 240 pt. Real en (4 / 36 chars → 1 / 2 lines =
+74 pt) and de (5 / 48 chars → 1 / 3 lines = 94 pt) both mount; above 240 pt the
+host returns `null`, mounts no island and keeps the visible `break-words` DOM
+copy. The `.a11y_hidden()` root has no tab stops or scroll viewport, paints
+opaque `bg_app` with `text_primary` heading and AA-darkened `text_muted`
+description (`opaque_over(muted.alpha(0.60), text_primary)` in light; raw muted
+already clears 4.5:1 in dark), and `clear_color()` is opaque.
+`--data-settings-header-copy` previews it natively with the real en strings.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

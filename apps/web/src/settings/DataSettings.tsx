@@ -1,7 +1,28 @@
+import type { CSSProperties } from "react"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { DataDeletionSection } from "./DataDeletionSection"
 import { useHeadingFocus } from "./useSettleFocus"
 import { useDataSettings } from "./useDataSettings"
+
+// Narrowest 288 pt settings column: 320 px viewport − 32 pt `SettingsLayout`
+// `px-4`. Mirrored in `data_settings_header_copy.rs`: 14 heading columns =
+// 20.57 pt/col (> one full-width 20 pt em at 20 px `text-xl font-semibold`), 20
+// description columns = 14.40 pt/col (> one full-width 14 pt em at 14 px `text-sm`).
+const HEADING_COLUMNS = 14
+const DESCRIPTION_COLUMNS = 20
+const HEADING_LINE = 30 // --text-xl--line-height: 1.875rem
+const DESCRIPTION_LINE = 20 // --text-sm--line-height: 1.25rem
+const DESCRIPTION_MARGIN = 4 // mt-1
+export const DATA_SETTINGS_HEADER_COPY_MIN_SEAT = 54
+export const DATA_SETTINGS_HEADER_COPY_MAX_SEAT = 240
+
+/** Exact canvas height mirrored by `host_seat` in `data_settings_header_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function dataSettingsHeaderCopySeat(headingText: string, descriptionText: string): number | null {
+  const lines = (text: string, cols: number) => Math.max(1, Math.ceil([...text].length / cols))
+  const required = HEADING_LINE * lines(headingText, HEADING_COLUMNS) + DESCRIPTION_MARGIN + DESCRIPTION_LINE * lines(descriptionText, DESCRIPTION_COLUMNS)
+  return required > DATA_SETTINGS_HEADER_COPY_MAX_SEAT ? null : Math.max(DATA_SETTINGS_HEADER_COPY_MIN_SEAT, required)
+}
 
 /**
  * Data sub-view (#78): Markdown export over the surfaces that already exist.
@@ -31,14 +52,33 @@ export function DataSettings() {
     exportAll,
   } = useDataSettings()
   const busy = busyID !== null || exportAllBusy
+  const headingText = t("settings.navData")
+  const descriptionText = t("settings.dataDescription")
+  const seat = dataSettingsHeaderCopySeat(headingText, descriptionText)
+  const seatStyle = { "--data-settings-header-copy-seat": `${seat ?? 0}px` } as CSSProperties
 
   return (
     <div className="flex flex-col gap-6" data-testid="settings-data">
-      <div>
-        <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold outline-none">
-          {t("settings.navData")}
+      <div
+        className={seat === null ? "" : "relative min-h-[var(--data-settings-header-copy-seat)]"}
+        style={seatStyle}
+      >
+        <h2 ref={headingRef} tabIndex={-1} className="text-xl font-semibold outline-none break-words">
+          {headingText}
         </h2>
-        <p className="mt-1 text-sm text-muted">{t("settings.dataDescription")}</p>
+        <p className="mt-1 text-sm text-muted break-words">{descriptionText}</p>
+        {seat === null ? null : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--data-settings-header-copy-seat)]"
+          >
+            <RuneSurface
+              island="openchat-data-settings-header-copy"
+              props={{ headingText, descriptionText, seat }}
+              className="h-[var(--data-settings-header-copy-seat)] w-full"
+            />
+          </div>
+        )}
       </div>
 
       <p
