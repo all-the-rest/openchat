@@ -7,6 +7,7 @@
 
 pub mod accounts;
 pub mod accounts_invite_copy;
+pub mod accounts_settings_header_copy;
 pub mod add_server_created_copy;
 pub mod archive_dialog_copy;
 pub mod approvals_badge;
@@ -302,7 +303,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-models-settings-header-copy", models_settings_header_copy::parse_props, models_settings_header_copy::ModelsSettingsHeaderCopyState::from_host, models_settings_header_copy::apply_props, models_settings_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-data-settings-header-copy", data_settings_header_copy::parse_props, data_settings_header_copy::DataSettingsHeaderCopyState::from_host, data_settings_header_copy::apply_props, data_settings_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-notifications-settings-header-copy", notifications_settings_header_copy::parse_props, notifications_settings_header_copy::NotificationsSettingsHeaderCopyState::from_host, notifications_settings_header_copy::apply_props, notifications_settings_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-agents-browser-default-hint-copy", agents_browser_default_hint_copy::parse_props, agents_browser_default_hint_copy::AgentsBrowserDefaultHintCopyState::from_host, agents_browser_default_hint_copy::apply_props, agents_browser_default_hint_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-agents-browser-default-hint-copy", agents_browser_default_hint_copy::parse_props, agents_browser_default_hint_copy::AgentsBrowserDefaultHintCopyState::from_host, agents_browser_default_hint_copy::apply_props, agents_browser_default_hint_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-accounts-settings-header-copy", accounts_settings_header_copy::parse_props, accounts_settings_header_copy::AccountsSettingsHeaderCopyState::from_host, accounts_settings_header_copy::apply_props, accounts_settings_header_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
 }
 
 /// Native runner for local iteration and headless trees.

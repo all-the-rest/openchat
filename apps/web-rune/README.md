@@ -1859,6 +1859,35 @@ clears 4.5:1 in dark), and `clear_color()` is opaque.
 `--agents-browser-default-hint-copy` previews it natively with the real en
 strings.
 
+`openchat-accounts-settings-header-copy` paints only the `text-sm
+font-semibold text-secondary outline-none` h2 (`tabIndex={-1}` programmatic
+focus target) and the `mt-1 text-sm text-secondary` description p of
+`AccountsSettings` (`apps/web/src/settings/AccountsSettings.tsx`) inside an
+`aria-hidden="true" pointer-events-none absolute inset-x-0 top-0` overlay on a
+`relative` header wrapper with matching `min-h`. Props are strictly
+`{headingText, descriptionText, seat}` — both strings host-resolved via `t()`
+(`accounts.title` and `accounts.description`), with no emails, roles, invite
+URLs, credentials or callbacks crossing the boundary. The React host keeps the
+`<section aria-label={t("accounts.title")} data-testid="accounts-settings">`
+frame, `useHeadingFocus()`, the immediate `AccountsInviteCard` sibling island
+(bearer one-time invite URL, never covered or intercepted),
+`accounts-forbidden` / `accounts-loading` / `accounts-loadFailed` +
+`accounts-retry`, account rows with `account-toggle-${email}` role select /
+disable buttons and the confirm-disable flow, `useAccountsSettings()` BFF round
+trips and all i18n. `seat` comes from
+`accountsSettingsHeaderCopySeat(headingText, descriptionText)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `accounts_settings_header_copy.rs`): 20 pt
+per `text-sm` line at 20 conservative code-point columns for both heading and
+description (14.40 pt/col ≥ one full-width 14 px glyph advance) on the narrowest
+288 pt settings column, plus `mt-1` 4 pt, floored at 44 pt and capped at 240 pt.
+Real en (8 / 56 chars → 1 / 3 lines = 84 pt) and de (6 / 67 chars → 1 / 4 lines
+= 104 pt) both mount; above 240 pt the host returns `null`, omits the canvas
+and keeps the visible `break-words` DOM copy. The `.a11y_hidden()` root has no
+tab stops or scroll viewport, paints opaque `bg_app` with `text_secondary` on
+both lines (AA in both themes: 6.42:1 light, 8.63:1 dark), and `clear_color()`
+is opaque. `--accounts-settings-header-copy` previews it natively with the real
+en strings.
+
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's
 `Cargo.lock` (0.2.129 at the pinned revision).

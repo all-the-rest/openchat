@@ -69,6 +69,11 @@ function renderSettings(props: AccountsSettingsProps, locale: "en" | "de" = "en"
   )
 }
 
+// `AccountsSettings` also mounts the header-copy island; keep these assertions
+// scoped to the invite island itself.
+const inviteSeen = () =>
+  seen.filter((entry) => entry.island === "openchat-accounts-invite-copy")
+
 beforeEach(() => {
   seen.length = 0
 })
@@ -215,7 +220,7 @@ describe("accounts invite copy island (#165, #261)", () => {
       island: "openchat-accounts-invite-copy",
       props: { titleText: EN_TITLE, descriptionText: EN_DESC, seat: 75 },
     }
-    expect(seen).toEqual([expectedProps])
+    expect(inviteSeen()).toEqual([expectedProps])
 
     await user.click(screen.getByTestId("invite-create"))
     const field = await screen.findByTestId("invite-url") as HTMLInputElement
@@ -224,7 +229,7 @@ describe("accounts invite copy island (#165, #261)", () => {
     await user.click(screen.getByTestId("invite-copy"))
     expect(writeText).toHaveBeenCalledWith(INVITE_URL)
     expect(screen.getByTestId("invite-live")).toHaveTextContent("Copied")
-    expect(seen).toEqual([expectedProps])
+    expect(inviteSeen()).toEqual([expectedProps])
     // The security boundary holds across every state transition.
     expect(JSON.stringify(seen)).not.toContain(TOKEN)
     expect(JSON.stringify(seen)).not.toContain("accept-invite")
@@ -241,7 +246,7 @@ describe("accounts invite copy island (#165, #261)", () => {
     expect(await screen.findByTestId("invite-url")).toHaveValue(INVITE_URL)
     expect(JSON.stringify(window.localStorage)).not.toContain(TOKEN)
     expect(JSON.stringify(window.sessionStorage)).not.toContain(TOKEN)
-    expect(seen).toEqual([{
+    expect(inviteSeen()).toEqual([{
       island: "openchat-accounts-invite-copy",
       props: { titleText: DE_TITLE, descriptionText: DE_DESC, seat: 92 },
     }])

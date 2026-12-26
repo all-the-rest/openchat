@@ -1,6 +1,7 @@
 import type { AccountRole, AccountSummary } from "@openchat/contracts"
-import type { ReactNode } from "react"
+import type { CSSProperties, ReactNode } from "react"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import { AccountsInviteCard } from "./AccountsInviteCard"
 import type { MessageKey } from "../i18n"
 import { useHeadingFocus } from "./useSettleFocus"
@@ -19,6 +20,24 @@ const ROLE_LABEL: Record<AccountRole, MessageKey> = {
 const ROW = "flex flex-wrap items-center justify-between gap-3 border-b border-subtle py-3"
 const SELECT = "select select-bordered select-sm min-h-11 lg:min-h-0"
 const ACTION = "btn btn-ghost btn-sm min-h-11 lg:min-h-0 pointer-coarse:min-h-11"
+
+// Narrowest 288 pt settings column: 320 px viewport − 32 pt `SettingsLayout` `px-4`.
+// Mirrored in `accounts_settings_header_copy.rs`: 20 heading and 20 description
+// columns = 14.40 pt/col, wider than one full-width 14 px `text-sm` glyph.
+const HEADING_COLUMNS = 20
+const DESCRIPTION_COLUMNS = 20
+const HEADING_LINE = 20 // --text-sm--line-height: 1.25rem
+const DESCRIPTION_LINE = 20 // --text-sm--line-height: 1.25rem
+const DESCRIPTION_MARGIN = 4 // mt-1
+export const ACCOUNTS_SETTINGS_HEADER_COPY_MIN_SEAT = 44
+export const ACCOUNTS_SETTINGS_HEADER_COPY_MAX_SEAT = 240
+
+/** Exact canvas height mirrored by `host_seat` in `accounts_settings_header_copy.rs`; null above the cap keeps visible DOM copy (no island). */
+export function accountsSettingsHeaderCopySeat(headingText: string, descriptionText: string): number | null {
+  const lines = (text: string, cols: number) => Math.max(1, Math.ceil([...text].length / cols))
+  const required = HEADING_LINE * lines(headingText, HEADING_COLUMNS) + DESCRIPTION_MARGIN + DESCRIPTION_LINE * lines(descriptionText, DESCRIPTION_COLUMNS)
+  return required > ACCOUNTS_SETTINGS_HEADER_COPY_MAX_SEAT ? null : Math.max(ACCOUNTS_SETTINGS_HEADER_COPY_MIN_SEAT, required)
+}
 
 /**
  * Account administration (#94, slice C): list accounts, assign roles and
@@ -52,6 +71,10 @@ export function AccountsSettings({ client, viewer }: AccountsSettingsProps = {})
     mayAdminister,
     mayAssignRole,
   } = useAccountsSettings({ client, viewer })
+  const headingText = t("accounts.title")
+  const descriptionText = t("accounts.description")
+  const seat = accountsSettingsHeaderCopySeat(headingText, descriptionText)
+  const seatStyle = { "--accounts-settings-header-copy-seat": `${seat ?? 0}px` } as CSSProperties
 
   function rowActions(row: AccountSummary): ReactNode {
     const busy = busyId === row.id
@@ -112,11 +135,28 @@ export function AccountsSettings({ client, viewer }: AccountsSettingsProps = {})
   }
 
   return (
-    <section aria-label={t("accounts.title")} data-testid="accounts-settings">
-      <h2 ref={headingRef} tabIndex={-1} className="text-sm font-semibold text-secondary outline-none">
-        {t("accounts.title")}
-      </h2>
-      <p className="mt-1 text-sm text-secondary">{t("accounts.description")}</p>
+    <section aria-label={headingText} data-testid="accounts-settings">
+      <div
+        className={seat === null ? "" : "relative min-h-[var(--accounts-settings-header-copy-seat)]"}
+        style={seatStyle}
+      >
+        <h2 ref={headingRef} tabIndex={-1} className="text-sm font-semibold text-secondary outline-none break-words">
+          {headingText}
+        </h2>
+        <p className="mt-1 text-sm text-secondary break-words">{descriptionText}</p>
+        {seat === null ? null : (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-[var(--accounts-settings-header-copy-seat)]"
+          >
+            <RuneSurface
+              island="openchat-accounts-settings-header-copy"
+              props={{ headingText, descriptionText, seat }}
+              className="h-[var(--accounts-settings-header-copy-seat)] w-full"
+            />
+          </div>
+        )}
+      </div>
 
       {isAdmin ? (
         <AccountsInviteCard
