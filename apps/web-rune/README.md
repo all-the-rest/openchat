@@ -755,6 +755,40 @@ light and dark themes with no ink darkening; `clear_color()` is opaque
 `bg_elevated`. `--archive-dialog-copy` previews it natively with the real en
 strings and a short chat title.
 
+`openchat-remove-worktree-copy` paints the `h2` + two `p` copy of
+`RemoveWorktreeDialog` (`apps/web/src/worktrees/RemoveWorktreeDialog.tsx`) from
+strict `{titleText, bodyText, dirtyBodyText, seat}` props (all three strings
+host-resolved via `t()`, the body interpolating the worktree's arbitrary-length
+directory host-side; `seat` an integer 88..=320 from
+`removeWorktreeCopySeat(titleText, bodyText, dirtyBodyText)`: 24 pt per
+`text-base` title line and 20 pt per `text-sm` line of both the body and the
+fixed dirty-body paragraph, all estimated at 18 Unicode code points per line,
+plus two 12 pt `gap-3` gaps). The narrowest 254 pt copy column follows the
+archive dialog derivation (320 px viewport − 32 pt fixed inset `p-4` sides −
+32 pt card `p-4` − 2 pt card border). If the uncapped height exceeds the 320 pt
+cap — which happens for the real en/de copy with a long directory such as
+`/workspace/.worktrees/notes` (332 pt) — the host returns no seat, does not
+mount this island, keeps the visible `break-words` h2/p DOM copy, and makes the
+card scrollable with `max-h-[calc(100dvh-2rem)] overflow-y-auto`. Otherwise it
+reserves exactly the computed height (e.g. 292 pt en / 312 pt de with a short
+directory). The React host keeps `role="alertdialog"`, `aria-modal="true"`,
+`aria-labelledby="worktree-remove-title"`, `data-testid="worktree-remove-dialog"`,
+the fixed overlay and card framing (`rounded-card border border-subtle
+bg-elevated p-4 max-w-md`), the `cancelRef.focus()` mount effect, the Escape
+handler, the focus-wrapping `keydown`, `ErrorBanner`, Cancel / Remove / Force
+buttons, busy/disabled logic, i18n and `onCancel`/`onRemove` 100% host-side. It
+wraps only h2 + both p in a `relative` flex column with `gap-3` and the exact
+seat height, and overlays `RuneSurface` in an `aria-hidden="true"
+pointer-events-none absolute inset-0` layer, never covering the banner or
+buttons. The `.a11y_hidden()` root has no tab stops and no scroll viewport; it
+is left- and top-aligned with no `center_y()` and paints opaque `bg_elevated`
+(the host card keeps `bg-elevated` as fallback; the island adds no border).
+Title uses `text_primary` and both paragraphs `text_secondary`, all AA on
+`bg_elevated` in light and dark themes with no ink darkening; `clear_color()` is
+opaque `bg_elevated`. `.wrap_anywhere()` mirrors host `break-words` so
+arbitrary directory lengths never clip or collide. `--remove-worktree-copy`
+previews it natively with the real en strings and a short directory.
+
 `openchat-server-status-rows` paints the four `<dl>` status rows of
 `ServerStatus` (`apps/web/src/settings/SettingsIndex.tsx`) from strict
 `{versionText, hostText, dictationText, documentsText, seat}` props, all strings

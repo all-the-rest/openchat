@@ -48,6 +48,7 @@ pub mod pets;
 pub mod queued_turns;
 pub mod reasoning_block;
 pub mod request_age;
+pub mod remove_worktree_copy;
 pub mod session_link;
 pub mod session_row_label;
 pub mod session_search_row;
@@ -516,7 +517,8 @@ pub fn start() -> Result<(), wasm_bindgen::JsValue> {
     rune::web::register_json_island("openchat-archive-dialog-copy", archive_dialog_copy::parse_props, archive_dialog_copy::ArchiveDialogCopyState::from_host, archive_dialog_copy::apply_props, archive_dialog_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-subagent-run-detail", subagent_run_detail::parse_props, subagent_run_detail::SubagentRunDetailState::from_host, subagent_run_detail::apply_props, subagent_run_detail::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
     rune::web::register_json_island("openchat-shortcuts-help-group", shortcuts_help_group::parse_props, shortcuts_help_group::ShortcutsHelpGroupState::from_host, shortcuts_help_group::apply_props, shortcuts_help_group::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
-    rune::web::register_json_island("openchat-schedule-row-copy", schedule_row_copy::parse_props, schedule_row_copy::ScheduleRowCopyState::from_host, schedule_row_copy::apply_props, schedule_row_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))
+    rune::web::register_json_island("openchat-schedule-row-copy", schedule_row_copy::parse_props, schedule_row_copy::ScheduleRowCopyState::from_host, schedule_row_copy::apply_props, schedule_row_copy::view).map_err(|err| wasm_bindgen::JsValue::from_str(&err))?;
+    rune::web::register_json_island("openchat-remove-worktree-copy", remove_worktree_copy::parse_props, remove_worktree_copy::RemoveWorktreeCopyState::from_host, remove_worktree_copy::apply_props, remove_worktree_copy::view)
 }
 
 /// Native runner for local iteration and headless trees.

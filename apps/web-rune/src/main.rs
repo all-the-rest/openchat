@@ -113,6 +113,8 @@ fn main() {
         openchat_rune::shortcuts_help_group::run_shortcuts_help_group();
     } else if std::env::args().any(|arg| arg == "--schedule-row-copy") {
         openchat_rune::schedule_row_copy::run_schedule_row_copy();
+    } else if std::env::args().any(|arg| arg == "--remove-worktree-copy") {
+        openchat_rune::remove_worktree_copy::run_remove_worktree_copy();
     } else {
         openchat_rune::run_app();
     }
