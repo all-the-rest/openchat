@@ -140,6 +140,7 @@ pub fn spec() -> rune::AppSpec<AppState> {
     AppSpec::new("OpenChat", (1280.0, 900.0), initial_state, view)
 }
 
+#[cfg(target_arch = "wasm32")]
 fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
     // The pure decision and canonical state update are exercised through
     // AppState::apply_url; this small runtime hook only performs the Tx effect.

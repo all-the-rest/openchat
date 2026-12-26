@@ -8,6 +8,7 @@
 //! occurrence, incoming-only registrations move to the end, then
 //! renormalize the `?;` chain).
 
+#[cfg(target_arch = "wasm32")]
 use crate::surface;
 
 #[path = "accounts.rs"]
