@@ -1310,6 +1310,40 @@ viewport, paints opaque `bg_app` matching `.modal-box` (`--color-base-100`) with
 `text_primary` title and body (both AA in both themes), and repaints no border
 or shadow; `clear_color()` is opaque. `--dictation-consent-copy` previews it
 natively with the real en strings (218 pt seat).
+`openchat-tools-review-copy` paints the flex-col `gap-2` `h3` + `p` review copy
+of `ToolReview` (`apps/web/src/apps/ToolReview.tsx`) from strict
+`{headingText, bodyText, seat}` props: both strings are host-resolved via `t()`
+(`apps.tools.reviewTitle` and `apps.tools.removedBody` or
+`apps.tools.reviewBody`, with the `onlyRemoved` variant selected host-side). The
+React host keeps the `<section aria-labelledby={headingID}
+data-testid="apps-tools-review">` framing, the `useId()` target (host h3 stays
+the sole accessible heading), the `break-words` DOM copy, conditional
+`DiffGroup` lists, the pending `<ul>` (`apps-tools-pending`) with per-tool
+`data-tool-control="approve:<name>"` buttons and bulk `approve-all:` button,
+`busyAny` disabling, `onApprove`, `ToolDiff` / `McpToolPolicy` data and i18n.
+Only the copy block sits in a `relative flex flex-col gap-2` wrapper with
+explicit `height: ${seat}px`; `RuneSurface` mounts in an `aria-hidden="true"
+pointer-events-none absolute inset-0` overlay that stops strictly before the
+`gap-2` diff groups and approval buttons. No tool name, diff set or approval
+event crosses the boundary (`parse_props` rejects extra fields), and one
+`RuneSurface` instance receives updated props via `apply_props` on locale or
+variant changes. `seat` comes from `toolsReviewCopySeat(headingText, bodyText)`
+(mirrored by `MIN_SEAT`/`MAX_SEAT`/`host_seat` in
+`tools_review_copy.rs`): 20 pt per `text-sm` line over 18 conservative
+code-point columns for heading and body plus 8 pt section `gap-2`, floored at
+48 pt and capped at 280 pt. Columns derive from the narrowest 236 pt copy
+column (320 px viewport − 32 pt `AppsPage` `px-4` − 2 pt `ServerList` `<li>`
+border − 24 pt `li px-3` − 2 pt review section border − 24 pt review `px-3`):
+18 columns allocate 13.1 pt per code point at 14 px `text-sm` (10.5 pt em).
+All real en/de review and removed-only variants fit under the cap (en review
+188 pt, de review 208 pt, de removed 148 pt, en removed 128 pt); above 280 pt
+the host returns `null`, mounts no island and keeps the visible `break-words`
+DOM copy. The `.a11y_hidden()` root has no tab stops or scroll viewport, paints
+opaque `bg_app` matching the host section with no island border (the host
+`rounded-row border-subtle` stays sole), uses `text_primary` heading and
+`text_secondary` body (both WCAG AA on `bg_app` in light and dark themes), and
+`clear_color()` is opaque. `--tools-review-copy` previews it natively with the
+real en strings.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's

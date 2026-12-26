@@ -135,6 +135,8 @@ fn main() {
         openchat_rune::remove_server_dialog_copy::run_remove_server_dialog_copy();
     } else if std::env::args().any(|arg| arg == "--dictation-consent-copy") {
         openchat_rune::dictation_consent_copy::run_dictation_consent_copy();
+    } else if std::env::args().any(|arg| arg == "--tools-review-copy") {
+        openchat_rune::tools_review_copy::run_tools_review_copy();
     } else {
         openchat_rune::run_app();
     }
