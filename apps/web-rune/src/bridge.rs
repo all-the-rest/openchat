@@ -354,6 +354,7 @@ pub fn dictation_stop() -> Result<BridgeValue, String> {
 mod tests {
     use super::{FetchRequest, canonical_document_locale, fetch, is_trusted_artifact_url};
     use rune::rune_json::Value;
+    use tear_pbt::prelude::*;
 
     #[test]
     fn fetch_request_json_contains_only_the_typed_fields() {
@@ -445,6 +446,24 @@ mod tests {
                 "legacy numeric hostname was accepted"
             );
         }
+    }
+
+    #[tear_pbt::test]
+    fn trusted_artifact_urls_reject_generated_whatwg_hex_numeric_aliases() {
+        property(gens::u8_range(0..=255), |_cx, value| {
+            let origin = format!("https://0x{value:x}");
+            let url = format!("{origin}/item");
+            prop_assert!(
+                !is_trusted_artifact_url(&url, &origin),
+                "legacy hexadecimal numeric host alias was accepted"
+            );
+        })
+        .example(0)
+        .example(1)
+        .example(127)
+        .example(255)
+        .id("trusted_artifact_urls_reject_generated_whatwg_hex_numeric_aliases")
+        .check();
     }
 
     #[test]
