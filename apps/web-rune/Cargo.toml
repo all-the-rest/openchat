@@ -23,6 +23,8 @@ rune-i18n = { git = "https://github.com/anomalyco/rune", rev = "62e6d897a5fbf4fc
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 # Must match the wasm-bindgen-cli version the web build uses (Rune's lock).
 wasm-bindgen = "=0.2.129"
+js-sys = "=0.3.106"
+wasm-bindgen-futures = "=0.4.79"
 
 [dev-dependencies]
 tear-pbt = { git = "https://github.com/anomalyco/tear", tag = "v0.4.0" }

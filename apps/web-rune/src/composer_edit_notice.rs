@@ -83,9 +83,10 @@ pub fn parse_props(raw: &str) -> Result<ComposerEditNoticeProps, String> {
     Ok(props)
 }
 
-/// The intent exactly as the React host receives it.
+/// The validated intent exactly as the React host receives it.
 pub fn action_detail() -> Value {
-    Value::Object(vec![("action".into(), Value::String("cancel".into()))])
+    crate::events::action_event_value("cancel", Value::Object(Vec::new()))
+        .expect("static composer-edit event is valid")
 }
 
 pub struct ComposerEditNoticeState {
@@ -114,7 +115,13 @@ impl ComposerEditNoticeState {
         let detail = action_detail();
         self.last = Some(detail.clone());
         #[cfg(target_arch = "wasm32")]
-        self.host.emit_value(CHANGE_EVENT, &detail).ok();
+        crate::events::emit_action_event(
+            &self.host,
+            CHANGE_EVENT,
+            "cancel",
+            Value::Object(Vec::new()),
+        )
+        .ok();
     }
 
     pub fn apply(&mut self, props: ComposerEditNoticeProps) {

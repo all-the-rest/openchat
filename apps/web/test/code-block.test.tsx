@@ -138,11 +138,11 @@ describe("CodeBlock", () => {
     renderIn(<CodeBlock code={CODE} language="ts" />)
     expect(last().props.wrapped).toBe(false)
 
-    act(() => rune.onChange?.({ action: "wrap" }))
+    act(() => rune.onChange?.({ action: "wrap", payload: {} }))
     expect(last().props.wrapped).toBe(true)
 
     await act(async () => {
-      rune.onChange?.({ action: "copy" })
+      rune.onChange?.({ action: "copy", payload: {} })
       await Promise.resolve()
     })
     expect(clipboard.copyText).toHaveBeenCalledOnce()
@@ -154,7 +154,7 @@ describe("CodeBlock", () => {
     act(() => vi.advanceTimersByTime(1))
     expect(last().props.copied).toBe(false)
 
-    act(() => rune.onChange?.({ action: "wrap" }))
+    act(() => rune.onChange?.({ action: "wrap", payload: {} }))
     expect(last().props.wrapped).toBe(false)
   })
 
@@ -163,7 +163,7 @@ describe("CodeBlock", () => {
     renderIn(<CodeBlock code={CODE} />)
 
     await act(async () => {
-      rune.onChange?.({ action: "copy" })
+      rune.onChange?.({ action: "copy", payload: {} })
       await Promise.resolve()
     })
     expect(last().props.copied).toBe(false)
@@ -172,14 +172,9 @@ describe("CodeBlock", () => {
   it("ignores malformed or unknown change details", () => {
     renderIn(<CodeBlock code={CODE} />)
     for (const junk of [
-      null,
-      "wrap",
-      {},
-      { action: "toggle" },
-      { action: "wrap", extra: 1 },
-      { action: "copy", wrapped: true },
-      { action: ["wrap"] },
-      [],
+      { action: "toggle", payload: {} },
+      { action: "wrap", payload: { extra: 1 } },
+      { action: "copy", payload: { wrapped: true } },
     ]) {
       act(() => rune.onChange?.(junk))
     }
@@ -205,9 +200,9 @@ describe("CodeBlock", () => {
         <LocaleSwitch />
       </>,
     )
-    act(() => rune.onChange?.({ action: "wrap" }))
+    act(() => rune.onChange?.({ action: "wrap", payload: {} }))
     await act(async () => {
-      rune.onChange?.({ action: "copy" })
+      rune.onChange?.({ action: "copy", payload: {} })
       await Promise.resolve()
     })
     expect(last().props).toMatchObject({ wrapped: true, copied: true })

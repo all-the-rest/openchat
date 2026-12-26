@@ -96,10 +96,8 @@ impl ConnectorsState {
 
     fn emit(&self, kind: &str, payload: Value) {
         #[cfg(target_arch = "wasm32")]
-        {
-            let detail = Value::Object(vec![(kind.into(), payload)]);
-            self.host.emit_value("openchat-connectors-change", &detail).ok();
-        }
+        crate::events::emit_action_event(&self.host, "openchat-connectors-change", kind, payload)
+            .ok();
         #[cfg(not(target_arch = "wasm32"))]
         {
             let _ = (kind, payload);
@@ -109,12 +107,15 @@ impl ConnectorsState {
     /// Asks the host to reload `/apps`.
     pub fn retry(&mut self) {
         self.retries += 1;
-        self.emit("retry", Value::Bool(true));
+        self.emit("retry", Value::Object(Vec::new()));
     }
 
     /// Asks the shell to open the full `/apps` surface.
     pub fn open_apps(&mut self) {
-        self.emit("navigate", Value::String("/apps".into()));
+        self.emit(
+            "navigate",
+            Value::Object(vec![("path".into(), Value::String("/apps".into()))]),
+        );
     }
 }
 
@@ -205,16 +206,19 @@ fn body(state: &ConnectorsState, t: &Tokens) -> El {
                     .color(t.danger()),
             )
             .child(
-                action(t, "connectors-retry", "connectors-retry", i18n::key("apps.retry"))
-                    .on_press(|s: &mut ConnectorsState, _tx: &mut rune::Tx| s.retry()),
+                action(
+                    t,
+                    "connectors-retry",
+                    "connectors-retry",
+                    i18n::key("apps.retry"),
+                )
+                .on_press(|s: &mut ConnectorsState, _tx: &mut rune::Tx| s.retry()),
             ),
-        _ if !p.available => col()
-            .key("connectors-unavailable")
-            .child(
-                text(i18n::text(i18n::key("apps.unavailable")))
-                    .font(type_::BODY)
-                    .color(t.text_muted()),
-            ),
+        _ if !p.available => col().key("connectors-unavailable").child(
+            text(i18n::text(i18n::key("apps.unavailable")))
+                .font(type_::BODY)
+                .color(t.text_muted()),
+        ),
         _ => {
             let mut list = col().key("connectors-list").w_full().gap(8.0);
             if p.servers.is_empty() {

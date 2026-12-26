@@ -4,10 +4,15 @@
 //! on the `/rune` proof route mounts it; the full-app harness lives in
 //! `crate::app`.
 
-use rune::{rune_json::{self, Value}, tok::type_, Cx, El, col, el, row, text};
+use rune::{
+    Cx, El, col, el, row,
+    rune_json::{self, Value},
+    text,
+    tok::type_,
+};
 
-use crate::t;
 use crate::theme::Tokens;
+use crate::{i18n, t};
 
 /// Typed props decoded from the JSON object the React host passes in.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -49,8 +54,17 @@ impl State {
         self.props.queued = self.props.queued.saturating_add(1);
         #[cfg(target_arch = "wasm32")]
         {
-            let detail = Value::Object(vec![("queued".into(), Value::Int(self.props.queued.into()))]);
-            self.host.emit_value("openchat-surface-change", &detail).ok();
+            let payload = Value::Object(vec![(
+                "queued".into(),
+                Value::Int(self.props.queued.into()),
+            )]);
+            crate::events::emit_action_event(
+                &self.host,
+                "openchat-surface-change",
+                "enqueue",
+                payload,
+            )
+            .ok();
         }
     }
 }
@@ -79,7 +93,12 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .label("OpenChat")
                 .w_full()
                 .center_y()
-                .child(text("OpenChat").key("title").font(type_::TITLE).color(t.text_primary())),
+                .child(
+                    text("OpenChat")
+                        .key("title")
+                        .font(type_::TITLE)
+                        .color(t.text_primary()),
+                ),
         )
         .child(
             text(t!("app.tagline"))
@@ -88,16 +107,18 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .color(t.text_secondary()),
         )
         .child(
-            text(format!("{} queued", s.props.queued))
-                .key("queued")
-                .font(type_::BODY)
-                .color(t.text_secondary()),
+            text(i18n::format(
+                i18n::key("surface.queued"),
+                &[("count", i18n::Arg::Int(s.props.queued.into()))],
+            ))
+            .key("queued")
+            .font(type_::BODY)
+            .color(t.text_secondary()),
         )
         .child(
-            el()
-                .key("enqueue")
+            el().key("enqueue")
                 .role("button")
-                .label("Queue a message")
+                .label(t!("surface.enqueue"))
                 .test_id("rune-enqueue")
                 .focusable(true)
                 .press_on_return()
@@ -107,8 +128,15 @@ pub fn view(s: &State, cx: &mut Cx<State>) -> El {
                 .fill(t.bg_surface())
                 .hover_fill(t.bg_hover())
                 .press_fill(t.bg_selected())
+                // The ring is opaque and contrasts with the page, button
+                // surface, and both interaction fills in each appearance.
+                .focus_ring(2.0, 2.0, t.text_primary())
                 .on_press(|s: &mut State, _tx: &mut rune::Tx| s.enqueue())
-                .child(text("Queue a message").font(type_::LABEL).color(t.text_primary())),
+                .child(
+                    text(t!("surface.enqueue"))
+                        .font(type_::LABEL)
+                        .color(t.text_primary()),
+                ),
         )
 }
 
@@ -128,7 +156,7 @@ pub fn run_app() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rune::{rune_json::Value, Env, Runtime};
+    use rune::{Env, Runtime, rune_json::Value};
 
     const DT: f64 = 1.0 / 60.0;
     const SIZE: (f32, f32) = (390.0, 760.0);
@@ -176,7 +204,7 @@ mod tests {
         let button = by_key(&tree, "enqueue").expect("enqueue button");
         assert_eq!(
             button.get("name").and_then(Value::as_str),
-            Some("Queue a message")
+            Some(crate::t!("surface.enqueue"))
         );
 
         rt.click("enqueue");
@@ -186,8 +214,24 @@ mod tests {
         let after = rt.accessibility_json();
         let queued = by_key(&after, "queued").expect("queued label");
         assert!(
-            queued.to_string().contains("1 queued"),
+            queued.to_string().contains("Queued messages: 1"),
             "label shows the new count: {queued}"
         );
+    }
+
+    #[test]
+    fn focus_ring_ink_clears_three_to_one_on_adjacent_and_interaction_surfaces() {
+        for dark in [false, true] {
+            let tokens = Tokens::resolve(dark);
+            let hover = crate::theme::opaque_over(tokens.bg_hover(), tokens.bg_surface());
+            let pressed = crate::theme::opaque_over(tokens.bg_selected(), tokens.bg_surface());
+            let focus_ink = tokens.text_primary();
+            for surrounding in [tokens.bg_app(), tokens.bg_surface(), hover, pressed] {
+                assert!(
+                    tokens.contrast(focus_ink, surrounding) >= 3.0,
+                    "focus ring contrast failed in dark={dark} against {surrounding:?}"
+                );
+            }
+        }
     }
 }

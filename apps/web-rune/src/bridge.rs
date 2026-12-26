@@ -6,6 +6,39 @@
 
 use rune::rune_json::Value;
 
+/// Mirrors `ARTIFACT_BODY_MAX_BYTES` in `apps/server/src/limits.ts` for
+/// `POST /api/artifacts` and `/api/artifacts/documents`: 2 * the 1 MiB
+/// `ARTIFACT_MAX_BYTES` plus 4 KiB for the JSON envelope.
+pub const MAX_FETCH_REQUEST_BYTES: usize = 2 * 1024 * 1024 + 4 * 1024;
+/// Independent streaming response ceiling; this is separate from the request
+/// envelope cap.
+pub const MAX_FETCH_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
+
+/// Bounded same-origin fetch response. HTTP status remains data (including
+/// non-2xx statuses); bridge failures are generic `Err` values.
+#[derive(Clone, PartialEq, Eq)]
+pub struct FetchResponse {
+    pub status: u16,
+    pub body: String,
+}
+
+impl std::fmt::Debug for FetchResponse {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter
+            .debug_struct("FetchResponse")
+            .field("status", &self.status)
+            .field("body", &"[REDACTED]")
+            .finish()
+    }
+}
+
+/// Secret-free result for an optional browser capability action.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BridgeActionResult {
+    pub supported: bool,
+    pub accepted: bool,
+}
+
 /// A request forwarded to the same-origin JS fetch bridge.
 ///
 /// `Debug` is intentionally not implemented because `body` can contain secrets.
@@ -13,13 +46,16 @@ use rune::rune_json::Value;
 pub struct FetchRequest {
     pub method: String,
     pub url: String,
+    /// Optional serialized JSON; `None` sends neither a body nor Content-Type.
+    /// Use `"{}"` when an endpoint needs an empty JSON object body.
     pub body: Option<String>,
 }
 
 impl FetchRequest {
     /// A JSON object suitable for inspection or transport through Rune APIs.
-    pub fn to_json_value(&self) -> Value {
-        Value::Object(vec![
+    pub fn to_json_value(&self) -> Result<Value, String> {
+        validate_fetch_request(self)?;
+        Ok(Value::Object(vec![
             ("method".into(), Value::String(self.method.clone())),
             ("url".into(), Value::String(self.url.clone())),
             (
@@ -28,8 +64,19 @@ impl FetchRequest {
                     .as_ref()
                     .map_or(Value::Null, |body| Value::String(body.clone())),
             ),
-        ])
+        ]))
     }
+}
+
+fn validate_fetch_request(request: &FetchRequest) -> Result<(), String> {
+    if request
+        .body
+        .as_ref()
+        .is_some_and(|body| body.len() > MAX_FETCH_REQUEST_BYTES)
+    {
+        return Err("bridge request too large".to_owned());
+    }
+    Ok(())
 }
 
 /// Returns true only when `url` has exactly the trusted HTTP(S) origin.
@@ -166,20 +213,13 @@ fn parse_port(value: &str) -> Option<u16> {
     value.parse().ok()
 }
 
-/// Opaque JS return value. Fetch returns a Promise as this value on wasm32.
-#[cfg(target_arch = "wasm32")]
-pub type BridgeValue = wasm_bindgen::JsValue;
-
-/// Native builds have no browser value; every native bridge call fails closed.
-#[cfg(not(target_arch = "wasm32"))]
-pub type BridgeValue = ();
-
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen(inline_js = r#"
 import {
   openchatDictationStart,
   openchatDictationStop,
   openchatFetch,
+  openchatMountIframe,
   openchatPushSubscribe,
   openchatSetDocument,
   openchatStorageGet,
@@ -197,8 +237,8 @@ export function call_openchat_fetch(method, url, body) {
 export function call_openchat_storage_get(key) {
   return callBridge(openchatStorageGet, [key]);
 }
-export function call_openchat_storage_set(key, json) {
-  return callBridge(openchatStorageSet, [key, JSON.parse(json)]);
+export function call_openchat_storage_set(key, value) {
+  return callBridge(openchatStorageSet, [key, value]);
 }
 export function call_openchat_storage_remove(key) {
   return callBridge(openchatStorageRemove, [key]);
@@ -207,13 +247,16 @@ export function call_openchat_set_document(title, lang) {
   return callBridge(openchatSetDocument, [{ title, lang }]);
 }
 export function call_openchat_push_subscribe() {
-  return callBridge(openchatPushSubscribe, []);
+  return Promise.resolve(callBridge(openchatPushSubscribe, []));
 }
 export function call_openchat_dictation_start() {
-  return callBridge(openchatDictationStart, []);
+  return Promise.resolve(callBridge(openchatDictationStart, []));
 }
 export function call_openchat_dictation_stop() {
-  return callBridge(openchatDictationStop, []);
+  return Promise.resolve(callBridge(openchatDictationStop, []));
+}
+export function call_openchat_mount_iframe(url, allowedOrigin, slotId, title) {
+  return callBridge(openchatMountIframe, [{ url, allowedOrigin, slotId, title }]);
 }
 "#)]
 extern "C" {
@@ -222,13 +265,13 @@ extern "C" {
         method: &str,
         url: &str,
         body: Option<&str>,
-    ) -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>;
+    ) -> Result<js_sys::Promise, wasm_bindgen::JsValue>;
     #[wasm_bindgen::prelude::wasm_bindgen(catch, js_name = call_openchat_storage_get)]
     fn js_storage_get(key: &str) -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>;
     #[wasm_bindgen::prelude::wasm_bindgen(catch, js_name = call_openchat_storage_set)]
     fn js_storage_set(
         key: &str,
-        json: &str,
+        value: &str,
     ) -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>;
     #[wasm_bindgen::prelude::wasm_bindgen(catch, js_name = call_openchat_storage_remove)]
     fn js_storage_remove(key: &str) -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>;
@@ -238,11 +281,18 @@ extern "C" {
         lang: &str,
     ) -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>;
     #[wasm_bindgen::prelude::wasm_bindgen(catch, js_name = call_openchat_push_subscribe)]
-    fn js_push_subscribe() -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>;
+    fn js_push_subscribe() -> Result<js_sys::Promise, wasm_bindgen::JsValue>;
     #[wasm_bindgen::prelude::wasm_bindgen(catch, js_name = call_openchat_dictation_start)]
-    fn js_dictation_start() -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>;
+    fn js_dictation_start() -> Result<js_sys::Promise, wasm_bindgen::JsValue>;
     #[wasm_bindgen::prelude::wasm_bindgen(catch, js_name = call_openchat_dictation_stop)]
-    fn js_dictation_stop() -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>;
+    fn js_dictation_stop() -> Result<js_sys::Promise, wasm_bindgen::JsValue>;
+    #[wasm_bindgen::prelude::wasm_bindgen(catch, js_name = call_openchat_mount_iframe)]
+    fn js_mount_iframe(
+        url: &str,
+        allowed_origin: &str,
+        slot_id: &str,
+        title: &str,
+    ) -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>;
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -254,27 +304,65 @@ fn bridge_error(error: wasm_bindgen::JsValue) -> String {
     }
 }
 
-/// Calls the JS fetch bridge. The returned wasm value is its Promise.
+/// Awaits the JS fetch bridge and returns its bounded status/body response.
 #[cfg(target_arch = "wasm32")]
-pub fn fetch(request: &FetchRequest) -> Result<BridgeValue, String> {
-    js_fetch(&request.method, &request.url, request.body.as_deref()).map_err(bridge_error)
+pub async fn fetch(request: &FetchRequest) -> Result<FetchResponse, String> {
+    validate_fetch_request(request)?;
+    let promise =
+        js_fetch(&request.method, &request.url, request.body.as_deref()).map_err(bridge_error)?;
+    let value = wasm_bindgen_futures::JsFuture::from(promise)
+        .await
+        .map_err(bridge_error)?;
+    let status = js_sys::Reflect::get(&value, &"status".into())
+        .map_err(|_| "bridge response invalid".to_owned())?
+        .as_f64()
+        .filter(|status| {
+            status.is_finite() && status.fract() == 0.0 && (0.0..=u16::MAX as f64).contains(status)
+        })
+        .ok_or_else(|| "bridge response invalid".to_owned())? as u16;
+    let body = js_sys::Reflect::get(&value, &"body".into())
+        .map_err(|_| "bridge response invalid".to_owned())?
+        .as_string()
+        .ok_or_else(|| "bridge response invalid".to_owned())?;
+    if body.len() > MAX_FETCH_RESPONSE_BYTES {
+        return Err("bridge response too large".to_owned());
+    }
+    Ok(FetchResponse { status, body })
 }
 
-/// Reads JSON storage, returning JS `null` for an absent key.
+/// Reads the raw scoped browser value, returning `None` for an absent key.
 #[cfg(target_arch = "wasm32")]
-pub fn storage_get(key: &str) -> Result<BridgeValue, String> {
-    js_storage_get(key).map_err(bridge_error)
+pub fn storage_get(key: &str) -> Result<Option<String>, String> {
+    let value = js_storage_get(key).map_err(bridge_error)?;
+    if value.is_null() || value.is_undefined() {
+        Ok(None)
+    } else {
+        value
+            .as_string()
+            .map(Some)
+            .ok_or_else(|| "storage value invalid".to_owned())
+    }
 }
 
-/// Writes a JSON-encoded, non-secret preference value to browser storage.
+/// Writes a raw non-secret preference string through the account-scoped host.
 #[cfg(target_arch = "wasm32")]
-pub fn storage_set(key: &str, json_value: &str) -> Result<BridgeValue, String> {
-    js_storage_set(key, json_value).map_err(bridge_error)
+pub fn storage_set(key: &str, value: &str) -> Result<(), String> {
+    let result = js_storage_set(key, value).map_err(bridge_error)?;
+    if result.as_bool() == Some(true) {
+        Ok(())
+    } else {
+        Err("storage write failed".to_owned())
+    }
 }
 
 #[cfg(target_arch = "wasm32")]
-pub fn storage_remove(key: &str) -> Result<BridgeValue, String> {
-    js_storage_remove(key).map_err(bridge_error)
+pub fn storage_remove(key: &str) -> Result<(), String> {
+    let result = js_storage_remove(key).map_err(bridge_error)?;
+    if result.as_bool() == Some(true) {
+        Ok(())
+    } else {
+        Err("storage remove failed".to_owned())
+    }
 }
 
 /// Canonicalizes a supported document locale to the embedded `en` or `de`.
@@ -293,21 +381,72 @@ pub fn set_document(title: &str, lang: &str) -> Result<(), String> {
     }
 }
 
-/// Push subscribe intentionally takes no secret-bearing arguments.
+/// Rust gate before assigning the URL to the DOM host; the TS sink repeats the
+/// origin check immediately before setting `iframe.src`.
 #[cfg(target_arch = "wasm32")]
-pub fn push_subscribe() -> Result<BridgeValue, String> {
-    js_push_subscribe().map_err(bridge_error)
+pub fn mount_iframe(
+    url: &str,
+    allowed_origin: &str,
+    slot_id: &str,
+    title: &str,
+) -> Result<(), String> {
+    if !is_trusted_artifact_url(url, allowed_origin)
+        || slot_id.is_empty()
+        || title.trim().is_empty()
+    {
+        return Err("iframe request rejected".to_owned());
+    }
+    let result = js_mount_iframe(url, allowed_origin, slot_id, title).map_err(bridge_error)?;
+    if result.as_bool() == Some(true) {
+        Ok(())
+    } else {
+        Err("iframe mount failed".to_owned())
+    }
 }
 
-/// Dictation wrappers intentionally take no secret-bearing arguments.
+/// Awaits push and returns only a secret-free capability/action result.
 #[cfg(target_arch = "wasm32")]
-pub fn dictation_start() -> Result<BridgeValue, String> {
-    js_dictation_start().map_err(bridge_error)
+pub async fn push_subscribe() -> Result<BridgeActionResult, String> {
+    read_action_result(
+        wasm_bindgen_futures::JsFuture::from(js_push_subscribe().map_err(bridge_error)?)
+            .await
+            .map_err(bridge_error)?,
+    )
+}
+
+/// Awaits dictation start and returns only a secret-free capability/action result.
+#[cfg(target_arch = "wasm32")]
+pub async fn dictation_start() -> Result<BridgeActionResult, String> {
+    read_action_result(
+        wasm_bindgen_futures::JsFuture::from(js_dictation_start().map_err(bridge_error)?)
+            .await
+            .map_err(bridge_error)?,
+    )
 }
 
 #[cfg(target_arch = "wasm32")]
-pub fn dictation_stop() -> Result<BridgeValue, String> {
-    js_dictation_stop().map_err(bridge_error)
+pub async fn dictation_stop() -> Result<BridgeActionResult, String> {
+    read_action_result(
+        wasm_bindgen_futures::JsFuture::from(js_dictation_stop().map_err(bridge_error)?)
+            .await
+            .map_err(bridge_error)?,
+    )
+}
+
+#[cfg(target_arch = "wasm32")]
+fn read_action_result(value: wasm_bindgen::JsValue) -> Result<BridgeActionResult, String> {
+    let supported = js_sys::Reflect::get(&value, &"supported".into())
+        .map_err(|_| "bridge response invalid".to_owned())?
+        .as_bool()
+        .ok_or_else(|| "bridge response invalid".to_owned())?;
+    let accepted = js_sys::Reflect::get(&value, &"accepted".into())
+        .map_err(|_| "bridge response invalid".to_owned())?
+        .as_bool()
+        .ok_or_else(|| "bridge response invalid".to_owned())?;
+    Ok(BridgeActionResult {
+        supported,
+        accepted,
+    })
 }
 
 #[cfg(not(target_arch = "wasm32"))]
@@ -316,22 +455,22 @@ fn unavailable<T>() -> Result<T, String> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub fn fetch(_request: &FetchRequest) -> Result<BridgeValue, String> {
+pub async fn fetch(_request: &FetchRequest) -> Result<FetchResponse, String> {
     unavailable()
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub fn storage_get(_key: &str) -> Result<BridgeValue, String> {
+pub fn storage_get(_key: &str) -> Result<Option<String>, String> {
     unavailable()
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub fn storage_set(_key: &str, _json_value: &str) -> Result<BridgeValue, String> {
+pub fn storage_set(_key: &str, _value: &str) -> Result<(), String> {
     unavailable()
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub fn storage_remove(_key: &str) -> Result<BridgeValue, String> {
+pub fn storage_remove(_key: &str) -> Result<(), String> {
     unavailable()
 }
 
@@ -342,144 +481,30 @@ pub fn set_document(_title: &str, lang: &str) -> Result<(), String> {
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub fn push_subscribe() -> Result<BridgeValue, String> {
+pub async fn push_subscribe() -> Result<BridgeActionResult, String> {
     unavailable()
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub fn dictation_start() -> Result<BridgeValue, String> {
+pub async fn dictation_start() -> Result<BridgeActionResult, String> {
     unavailable()
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub fn dictation_stop() -> Result<BridgeValue, String> {
+pub async fn dictation_stop() -> Result<BridgeActionResult, String> {
+    unavailable()
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn mount_iframe(
+    _url: &str,
+    _allowed_origin: &str,
+    _slot_id: &str,
+    _title: &str,
+) -> Result<(), String> {
     unavailable()
 }
 
 #[cfg(test)]
-mod tests {
-    use super::{FetchRequest, canonical_document_locale, fetch, is_trusted_artifact_url};
-    use rune::rune_json::Value;
-    use tear_pbt::prelude::*;
-
-    #[test]
-    fn fetch_request_json_contains_only_the_typed_fields() {
-        let request = FetchRequest {
-            method: "POST".into(),
-            url: "/api/example".into(),
-            body: Some(r#"{"credential":"in-body"}"#.into()),
-        };
-        let value = request.to_json_value();
-        assert!(matches!(value.get("method"), Some(Value::String(method)) if method == "POST"));
-        assert!(matches!(value.get("url"), Some(Value::String(url)) if url == "/api/example"));
-        assert!(
-            matches!(value.get("body"), Some(Value::String(body)) if body.contains("credential"))
-        );
-        assert!(fetch(&request).is_err(), "native bridge calls fail closed");
-    }
-
-    #[test]
-    fn trusted_artifact_urls_require_exact_http_origin() {
-        assert!(is_trusted_artifact_url(
-            "https://artifacts.example.test/item/1?download=1",
-            "https://artifacts.example.test"
-        ));
-        assert!(is_trusted_artifact_url(
-            "HTTPS://ARTIFACTS.EXAMPLE.TEST:443/item",
-            "https://artifacts.example.test"
-        ));
-        assert!(is_trusted_artifact_url(
-            "http://localhost:80/item",
-            "HTTP://LOCALHOST"
-        ));
-        assert!(is_trusted_artifact_url(
-            "https://[::1]:443/item",
-            "https://[0:0:0:0:0:0:0:1]"
-        ));
-        assert!(is_trusted_artifact_url(
-            "https://192.168.0.1/item",
-            "https://192.168.0.1"
-        ));
-    }
-
-    #[test]
-    fn trusted_artifact_urls_fail_closed_for_ambiguous_origins() {
-        for url in [
-            "https://other.example.test/item",
-            "https://evil-artifacts.example.test/item",
-            "https://artifacts.example.test.evil/item",
-            "https://artifacts.example.test@evil.test/item",
-            "https://artifacts.example.test\\@evil.test/item",
-            "https://artifacts.example.test /item",
-            "https://artifacts.example.test\t/item",
-            "javascript://artifacts.example.test/item",
-            "https:///item",
-            "https://artifacts.example.test:99999/item",
-            "https://999.999.999.999/item",
-            "https://12345/item",
-            "https://192.168.00.1/item",
-            "/relative/item",
-        ] {
-            assert!(
-                !is_trusted_artifact_url(url, "https://artifacts.example.test"),
-                "untrusted URL was accepted"
-            );
-        }
-        assert!(!is_trusted_artifact_url(
-            "https://artifacts.example.test/item",
-            "https://artifacts.example.test/path"
-        ));
-        assert!(!is_trusted_artifact_url(
-            "http://artifacts.example.test/item",
-            "https://artifacts.example.test"
-        ));
-    }
-
-    #[test]
-    fn trusted_artifact_urls_reject_whatwg_ipv4_aliases_even_when_pinned_verbatim() {
-        // The TS mirror asserts these spellings normalize through `new URL`
-        // before checking that the Rust origin pin rejects them.
-        for origin in [
-            "https://0x7f000001",
-            "https://127.1",
-            "https://0177.0.0.1",
-            "https://192.168.001.001",
-            "https://evil.0x7f000001",
-        ] {
-            let url = format!("{origin}/item");
-            assert!(
-                !is_trusted_artifact_url(&url, origin),
-                "legacy numeric hostname was accepted"
-            );
-        }
-    }
-
-    #[tear_pbt::test]
-    fn trusted_artifact_urls_reject_generated_whatwg_hex_numeric_aliases() {
-        property(gens::u8_range(0..=255), |_cx, value| {
-            let origin = format!("https://0x{value:x}");
-            let url = format!("{origin}/item");
-            prop_assert!(
-                !is_trusted_artifact_url(&url, &origin),
-                "legacy hexadecimal numeric host alias was accepted"
-            );
-        })
-        .example(0)
-        .example(1)
-        .example(127)
-        .example(255)
-        .id("trusted_artifact_urls_reject_generated_whatwg_hex_numeric_aliases")
-        .check();
-    }
-
-    #[test]
-    fn document_locale_is_restricted_and_canonicalized() {
-        assert_eq!(canonical_document_locale("en"), Ok("en"));
-        assert_eq!(canonical_document_locale("de-DE"), Ok("de"));
-        assert_eq!(canonical_document_locale("DE_de"), Ok("de"));
-        assert_eq!(
-            canonical_document_locale("fr"),
-            Err("unsupported document locale".to_owned())
-        );
-    }
-}
+#[path = "bridge_tests.rs"]
+mod tests;

@@ -1,8 +1,10 @@
+import { useEffect } from "react"
 import type { PushCategory } from "@openchat/contracts"
 import { useT } from "../i18n/provider"
 import { usePushSettings } from "../settings/usePushSettings"
 import { useHeadingFocus } from "../settings/useSettleFocus"
 import { RuneSurface } from "../rune/RuneSurface"
+import { registerRunePushAdapter } from "../rune/bridge-host"
 
 const CATEGORIES: readonly PushCategory[] = ["turns", "automations", "permissions"]
 
@@ -33,6 +35,15 @@ export function RuneNotificationsPage() {
     retry,
   } = usePushSettings()
 
+  useEffect(
+    () =>
+      registerRunePushAdapter(globalThis, () => {
+        if (mode !== "on" && mode !== "off") throw new Error("Push action unavailable")
+        return toggleMaster()
+      }),
+    [mode, toggleMaster],
+  )
+
   return (
     <div
       data-testid="rune-notifications"
@@ -53,12 +64,12 @@ export function RuneNotificationsPage() {
             error: errorKind ?? "",
             unsupported: mode === "unsupported" ? unsupportedReason : "",
           }}
-          onChange={(detail) => {
-            const change = (detail ?? {}) as { action?: unknown; category?: unknown }
-            if (change.action === "master") void toggleMaster()
-            else if (change.action === "category" && isCategory(change.category)) {
-              void toggleCategory(change.category)
-            } else if (change.action === "retry") void retry()
+          onChange={(event) => {
+            const category = event.payload.category
+            if (event.action === "master") void toggleMaster()
+            else if (event.action === "category" && isCategory(category)) {
+              void toggleCategory(category)
+            } else if (event.action === "retry") void retry()
           }}
         />
       </div>

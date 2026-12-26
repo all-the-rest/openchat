@@ -3,10 +3,10 @@
 //! Events use `{ action, payload }`. Unknown top-level fields are rejected so
 //! contract drift is visible at the boundary. Credential-bearing fetch request
 //! bodies belong only to the F1 bridge and must bypass `ActionEvent`.
-//! `ActionEvent::new` only stores its inputs; `to_value` is the outbound
-//! validation boundary. A `null` payload from `new` is invalid outbound,
-//! although [`ActionEvent::from_value`] normalizes an incoming `null` payload
-//! to an empty object.
+//! `ActionEvent::new` validates before storing inputs, and its fields stay
+//! private so callers cannot mutate a checked event into an invalid state.
+//! Serialization remains fallible. [`ActionEvent::from_value`] normalizes an
+//! incoming `null` payload to an empty object.
 //!
 //! Call [`reject_secret_keys`] on values headed to events, props, test IDs, or
 //! accessibility labels. It is a key-name gate, not a way to inspect secret
@@ -29,66 +29,65 @@ const EVENT_PREFIX: &str = "{\"action\":";
 const EVENT_MIDDLE: &str = ",\"payload\":";
 const EVENT_SUFFIX: &str = "}";
 
+// Key names are normalized to ASCII lowercase alphanumerics before matching,
+// so punctuation, whitespace, underscores, and hyphens cannot split a token.
 const SECRET_KEY_PARTS: &[&str] = &[
     "secret",
     "token",
     "password",
     "passwd",
+    "passphrase",
+    "jwt",
+    "bearer",
     "authorization",
-    "api_key",
     "apikey",
-    "api-key",
     "cookie",
     "credential",
-    "private_key",
     "privatekey",
-    "private-key",
-    "access_key",
     "accesskey",
-    "access-key",
 ];
 
 /// An action and its object payload, suitable for the Rust→JS event contract.
 #[derive(Clone, PartialEq)]
 pub struct ActionEvent {
-    pub action: String,
-    pub payload: Value,
+    action: String,
+    payload: Value,
 }
 
 impl fmt::Debug for ActionEvent {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter
             .debug_struct("ActionEvent")
-            .field("action", &self.action)
+            .field("action", &"[REDACTED]")
             .field("payload", &"[REDACTED]")
             .finish()
     }
 }
 
 impl ActionEvent {
-    /// Builds an event without validating it. Outbound validation happens in
-    /// [`Self::to_value`]; in particular, `payload` must be an object.
-    pub fn new(action: impl Into<String>, payload: Value) -> Self {
-        Self {
-            action: action.into(),
-            payload,
-        }
+    /// Validates and builds an outbound event. The resulting fields are
+    /// immutable outside this module.
+    pub fn new(action: impl Into<String>, payload: Value) -> Result<Self, String> {
+        let action = action.into();
+        validate_outbound_parts(&action, &payload)?;
+        Ok(Self { action, payload })
+    }
+
+    pub fn action(&self) -> &str {
+        &self.action
+    }
+
+    pub fn payload(&self) -> &Value {
+        &self.payload
     }
 
     /// Converts the event to an object after validating its complete contract.
-    ///
-    /// This method cannot return a validation error due to its contract, so it
-    /// panics with a generic message on invalid input. The message never
-    /// includes action or payload contents.
-    pub fn to_value(&self) -> Value {
-        assert!(
-            validate_outbound_parts(&self.action, &self.payload).is_ok(),
-            "ActionEvent failed validation"
-        );
-        Value::Object(vec![
+    pub fn to_value(&self) -> Result<Value, String> {
+        validate_outbound_parts(&self.action, &self.payload)?;
+        Ok(Value::Object(vec![
             ("action".into(), Value::String(self.action.clone())),
             ("payload".into(), self.payload.clone()),
-        ])
+        ]))
     }
 
     /// Decodes and validates the strict `{ action, payload }` contract.
@@ -101,12 +100,35 @@ impl ActionEvent {
 
     /// Serializes the event as compact JSON.
     ///
-    /// Rune's JSON writer rejects non-finite floats. Such a value is not a
-    /// valid JSON event, and all contract violations panic before serialization
-    /// rather than emitting a partial or misleading event.
-    pub fn to_json(&self) -> String {
-        rune_json::to_string(&self.to_value()).expect("ActionEvent serialization failed")
+    /// Rune's JSON writer rejects non-finite floats. Contract and serialization
+    /// failures return generic errors instead of trapping the WASM caller.
+    pub fn to_json(&self) -> Result<String, String> {
+        let value = self.to_value()?;
+        rune_json::to_string(&value).map_err(|_| "event serialization failed".to_owned())
     }
+}
+
+/// Builds the one validated envelope every island sends to its JavaScript
+/// host. Callers provide only the intent and object payload; validation stays
+/// centralized in `ActionEvent`.
+pub fn action_event_value(action: &str, payload: Value) -> Result<Value, String> {
+    ActionEvent::new(action, payload)?.to_value()
+}
+
+/// Validates and emits one `{ action, payload }` island event.
+///
+/// The generic error deliberately does not include event data. Callers may
+/// ignore an emission failure, but cannot bypass schema or secret-key checks.
+#[cfg(target_arch = "wasm32")]
+pub fn emit_action_event(
+    host: &rune::web::IslandHost,
+    event_name: &str,
+    action: &str,
+    payload: Value,
+) -> Result<(), String> {
+    let detail = action_event_value(action, payload)?;
+    host.emit_value(event_name, &detail)
+        .map_err(|_| "event emission failed".to_owned())
 }
 
 /// Validates an event and returns its normalized representation.
@@ -167,9 +189,11 @@ fn validate_event(
 /// Rejects recursively nested keys associated with credentials or secrets.
 ///
 /// Traversal is iterative and bounded by [`MAX_EVENT_DEPTH`],
-/// [`MAX_EVENT_NODES`], and [`MAX_EVENT_JSON`]. The bounded error names only the
-/// offending key; values are never included. Matching is case-insensitive
-/// substring matching against the explicit list above.
+/// [`MAX_EVENT_NODES`], and [`MAX_EVENT_JSON`]. Errors are generic and never
+/// include keys or values. Key names are reduced to ASCII letters and digits,
+/// lowercased, then checked for a substring from [`SECRET_KEY_PARTS`].
+/// Separators (including spaces, underscores, and hyphens) cannot evade a
+/// match; values are not inspected.
 pub fn reject_secret_keys(value: &Value) -> Result<(), String> {
     preflight_json(value)
 }
@@ -192,6 +216,9 @@ fn validate_action(action: &str) -> Result<(), String> {
     }
     if action.chars().take(MAX_ACTION_LEN + 1).count() > MAX_ACTION_LEN {
         return Err("event `action` is too long".into());
+    }
+    if is_secret_key(action) {
+        return Err("event action is secret-like".into());
     }
     Ok(())
 }
@@ -303,16 +330,21 @@ fn scan_value(value: &Value, root_depth: usize, estimated_bytes: &mut usize) -> 
 }
 
 fn is_secret_key(key: &str) -> bool {
+    let normalized = key
+        .bytes()
+        .filter(|byte| byte.is_ascii_alphanumeric())
+        .map(|byte| byte.to_ascii_lowercase())
+        .collect::<Vec<_>>();
     SECRET_KEY_PARTS.iter().any(|part| {
-        key.as_bytes()
+        normalized
+            .as_slice()
             .windows(part.len())
-            .any(|window| window.eq_ignore_ascii_case(part.as_bytes()))
+            .any(|window| window == part.as_bytes())
     })
 }
 
-fn secret_key_error(key: &str) -> String {
-    let bounded_key: String = key.chars().take(64).collect();
-    format!("secret-like key at {bounded_key:?}")
+fn secret_key_error(_key: &str) -> String {
+    "event contains a secret-like field".to_owned()
 }
 
 fn add_json_string_size(value: &str, estimated_bytes: &mut usize) -> Result<(), String> {

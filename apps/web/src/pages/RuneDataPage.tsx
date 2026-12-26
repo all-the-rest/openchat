@@ -34,7 +34,7 @@ export function RuneDataPage() {
     exportSession,
     exportAll,
   } = useDataSettings()
-  const { token, phase, pending, message, run } = useDataDeletion()
+  const { token: confirmation, phase, pending, message, run } = useDataDeletion()
 
   return (
     <div data-testid="rune-data" className="flex min-h-0 flex-1 flex-col overflow-y-auto">
@@ -56,29 +56,26 @@ export function RuneDataPage() {
             failed,
             done,
             announcement,
-            deleteToken: token,
+            deleteConfirmation: confirmation,
             deletePending: pending,
             deletePhase: phase,
             deleteMessage: message,
           }}
-          onChange={(detail) => {
-            const change = (detail ?? {}) as {
-              action?: unknown
-              session?: unknown
-              token?: unknown
-            }
-            if (change.action === "delete" && typeof change.token === "string") {
-              void run(change.token)
-            } else if (change.action === "open-memory-export") {
+          onChange={(event) => {
+            const sessionID = event.payload.session
+            const confirmation = event.payload.confirmation
+            if (event.action === "delete" && typeof confirmation === "string") {
+              void run(confirmation)
+            } else if (event.action === "open-memory-export") {
               window.location.assign("/api/memory/export")
-            } else if (change.action === "open-library") {
+            } else if (event.action === "open-library") {
               void navigate("/library")
-            } else if (change.action === "reload") {
+            } else if (event.action === "reload") {
               window.location.reload()
-            } else if (change.action === "retry") retry()
-            else if (change.action === "export-all") void exportAll()
-            else if (change.action === "export-session" && typeof change.session === "string") {
-              const session = sessions.find((entry) => entry.id === change.session)
+            } else if (event.action === "retry") retry()
+            else if (event.action === "export-all") void exportAll()
+            else if (event.action === "export-session" && typeof sessionID === "string") {
+              const session = sessions.find((entry) => entry.id === sessionID)
               if (session) void exportSession(session)
             }
           }}

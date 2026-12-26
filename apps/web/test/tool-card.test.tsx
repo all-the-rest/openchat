@@ -116,21 +116,24 @@ describe("ToolCard", () => {
     const { container } = renderTool(basePart)
     expect(seat(container)).toBe(100)
 
-    act(() => rune.onChange?.({ section: "input", expanded: true }))
+    act(() =>
+      rune.onChange?.({ action: "set-expanded", payload: { section: "input", expanded: true } }),
+    )
     expect(last("openchat-tool-card").props.inputExpanded).toBe(true)
     expect(seat(container)).toBe(396)
 
-    act(() => rune.onChange?.({ section: "output", expanded: true }))
+    act(() =>
+      rune.onChange?.({ action: "set-expanded", payload: { section: "output", expanded: true } }),
+    )
     expect(last("openchat-tool-card").props.outputExpanded).toBe(true)
     expect(seat(container)).toBe(692)
 
     for (const junk of [
-      { section: "input", expanded: "yes" },
-      { section: "other", expanded: true },
-      { section: "output", expanded: true, full: true },
-      { section: "output", full: "yes" },
-      { expanded: true },
-      null,
+      { action: "set-expanded", payload: { section: "input", expanded: "yes" } },
+      { action: "set-expanded", payload: { section: "other", expanded: true } },
+      { action: "set-expanded", payload: { section: "output", expanded: true, full: true } },
+      { action: "set-full", payload: { section: "output", full: "yes" } },
+      { action: "unknown", payload: { section: "output", expanded: true } },
     ]) {
       act(() => rune.onChange?.(junk))
       expect(seat(container)).toBe(692)
@@ -138,7 +141,9 @@ describe("ToolCard", () => {
       expect(last("openchat-tool-card").props.outputFull).toBe(false)
     }
 
-    act(() => rune.onChange?.({ section: "input", expanded: false }))
+    act(() =>
+      rune.onChange?.({ action: "set-expanded", payload: { section: "input", expanded: false } }),
+    )
     expect(last("openchat-tool-card").props.inputExpanded).toBe(false)
     expect(seat(container)).toBe(396)
   })
@@ -164,9 +169,13 @@ describe("ToolCard", () => {
     expect(seat(container)).toBe(159)
     expect(last("openchat-tool-card").props.errorHeight).toBe(seat(container) - 34 - 66)
 
-    act(() => rune.onChange?.({ section: "output", expanded: true }))
+    act(() =>
+      rune.onChange?.({ action: "set-expanded", payload: { section: "output", expanded: true } }),
+    )
     expect(seat(container)).toBe(479)
-    act(() => rune.onChange?.({ section: "output", full: true }))
+    act(() =>
+      rune.onChange?.({ action: "set-full", payload: { section: "output", full: true } }),
+    )
     expect(last("openchat-tool-card").props.outputFull).toBe(true)
     expect(seat(container)).toBe(479)
   })
@@ -240,7 +249,9 @@ describe("ToolCard", () => {
       </I18nProvider>,
     )
     const panelId = last("openchat-tool-card").props.inputPanelId
-    act(() => rune.onChange?.({ section: "input", expanded: true }))
+    act(() =>
+      rune.onChange?.({ action: "set-expanded", payload: { section: "input", expanded: true } }),
+    )
     expect(seat(container)).toBe(396)
 
     fireEvent.click(screen.getByRole("button", { name: "German" }))

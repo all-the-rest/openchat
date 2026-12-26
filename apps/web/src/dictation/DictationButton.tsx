@@ -1,6 +1,7 @@
-import { useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react"
+import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEvent } from "react"
 import { useT } from "../i18n/provider"
 import { MicIcon } from "../components/icons"
+import { registerRuneDictationAdapter } from "../rune/bridge-host"
 import { HOLD_THRESHOLD_MS, type DictationController } from "./useDictation"
 
 export interface DictationButtonProps {
@@ -15,6 +16,8 @@ export interface DictationButtonProps {
 export function DictationButton({ dictation }: DictationButtonProps) {
   const t = useT()
   const pressStartedAt = useRef(0)
+  const dictationRef = useRef(dictation)
+  dictationRef.current = dictation
   const { status } = dictation
   const busy = status === "requesting" || status === "transcribing"
   const label =
@@ -23,6 +26,15 @@ export function DictationButton({ dictation }: DictationButtonProps) {
       : status === "recording"
         ? t("dictation.stop")
         : t("dictation.start")
+
+  useEffect(
+    () =>
+      registerRuneDictationAdapter(globalThis, {
+        start: () => dictationRef.current.press(),
+        stop: () => dictationRef.current.stop(),
+      }),
+    [],
+  )
 
   const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return

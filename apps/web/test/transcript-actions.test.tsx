@@ -109,7 +109,7 @@ describe("message action row", () => {
     expect(row.props.copiedText).toBe("")
     expect(row.className).toBe("h-6 w-full")
 
-    await act(async () => row.onChange?.({ action: "copy" }))
+    await act(async () => row.onChange?.({ action: "copy", payload: {} }))
 
     expect(clipboard.copyText).toHaveBeenCalledWith("copy me")
     await waitFor(() =>
@@ -121,7 +121,7 @@ describe("message action row", () => {
     clipboard.copyText.mockResolvedValue(false)
     renderTranscript([message("m1", "complete", "copy me")])
 
-    await act(async () => lastActionRow().onChange?.({ action: "copy" }))
+    await act(async () => lastActionRow().onChange?.({ action: "copy", payload: {} }))
 
     expect(clipboard.copyText).toHaveBeenCalledWith("copy me")
     expect(lastActionRow().props.copiedText).toBe("")
@@ -133,7 +133,7 @@ describe("message action row", () => {
       clipboard.copyText.mockResolvedValue(true)
       renderTranscript([message("m1", "complete", "copy me")])
 
-      await act(async () => lastActionRow().onChange?.({ action: "copy" }))
+      await act(async () => lastActionRow().onChange?.({ action: "copy", payload: {} }))
       expect(lastActionRow().props.copiedText).toBe("Copied to clipboard")
 
       act(() => vi.advanceTimersByTime(2000))
@@ -155,8 +155,8 @@ describe("message action row", () => {
       { id: "retry", label: "Retry" },
     ])
 
-    act(() => row.onChange?.({ action: "continue" }))
-    act(() => row.onChange?.({ action: "retry" }))
+    act(() => row.onChange?.({ action: "continue", payload: {} }))
+    act(() => row.onChange?.({ action: "retry", payload: {} }))
 
     expect(onContinue).toHaveBeenCalledTimes(1)
     expect(onRetryLast).toHaveBeenCalledTimes(1)
@@ -190,9 +190,8 @@ describe("message action row", () => {
     renderTranscript([message("m1", "stopped")], { onContinue })
 
     const row = lastActionRow()
-    act(() => row.onChange?.({ action: "delete" }))
-    act(() => row.onChange?.({ action: 7 }))
-    act(() => row.onChange?.(null))
+    act(() => row.onChange?.({ action: "delete", payload: {} }))
+    act(() => row.onChange?.({ action: "copy", payload: { unexpected: true } }))
 
     expect(onContinue).not.toHaveBeenCalled()
   })

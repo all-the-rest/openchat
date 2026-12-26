@@ -66,12 +66,12 @@ export function RuneModelsPage() {
             hasCompletion,
             announcement,
           }}
-          onChange={(detail) => {
-            const change = (detail ?? {}) as { action?: unknown; model?: unknown }
-            if (change.action === "retry") retry()
-            else if (change.action === "clear-default") clearDefault()
-            else if (change.action === "set-default" && typeof change.model === "string") {
-              const model = models.find((entry) => entry.id === change.model)
+          onChange={(event) => {
+            const modelID = event.payload.model
+            if (event.action === "retry") retry()
+            else if (event.action === "clear-default") clearDefault()
+            else if (event.action === "set-default" && typeof modelID === "string") {
+              const model = models.find((entry) => entry.id === modelID)
               if (model) setDefault(model)
             }
           }}

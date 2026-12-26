@@ -154,7 +154,7 @@ fn mix_byte(source: u8, endpoint: u8, factor: f32) -> u8 {
 mod tests {
     use super::*;
 
-    fn appearances() -> [crate::theme::Tokens; 2] {
+    fn appearances() -> [&'static crate::theme::Tokens; 2] {
         [
             crate::theme::Tokens::resolve(false),
             crate::theme::Tokens::resolve(true),

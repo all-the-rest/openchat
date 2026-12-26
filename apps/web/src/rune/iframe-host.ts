@@ -6,7 +6,7 @@
  */
 
 function hasUnsafeCharacters(value: string): boolean {
-  return /[\s\x00-\x1f\x7f\\]/u.test(value)
+  return /[\s\x00-\x1f\x7f-\x9f\\]/u.test(value)
 }
 
 function isCanonicalIpv4(host: string): boolean {

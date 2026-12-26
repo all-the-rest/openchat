@@ -60,10 +60,10 @@ export function RuneConnectorsPage() {
           island="openchat-connectors"
           className="h-[1600px] w-full"
           props={{ status, available: data?.available ?? false, servers }}
-          onChange={(detail) => {
-            const change = (detail ?? {}) as { retry?: unknown; navigate?: unknown }
-            if (change.retry === true) void load()
-            if (typeof change.navigate === "string") navigate(change.navigate)
+          onChange={(event) => {
+            const path = event.payload.path
+            if (event.action === "retry") void load()
+            if (event.action === "navigate" && typeof path === "string") navigate(path)
           }}
         />
       </div>

@@ -166,20 +166,13 @@ impl RuleFormState {
         .join(" · ")
     }
 
-    fn emit(&mut self, action: &str, payload: Value) {
-        let summary = payload.as_str().unwrap_or_default().to_owned();
-        self.last = Some((action.to_owned(), summary));
+    fn emit(&mut self, action: &str, payload: Value, summary: &str) {
+        self.last = Some((action.to_owned(), summary.to_owned()));
         #[cfg(target_arch = "wasm32")]
-        {
-            let mut detail = vec![
-                ("action".into(), Value::String(action.to_owned())),
-                ("payload".into(), payload),
-            ];
-            detail.retain(|(_, value)| !matches!(value, Value::Null));
-            self.host
-                .emit_value("openchat-rule-form-change", &Value::Object(detail))
-                .ok();
-        }
+        crate::events::emit_action_event(&self.host, "openchat-rule-form-change", action, payload)
+            .ok();
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = payload;
     }
 
     pub fn select_mode(&mut self, mode: &str) {
@@ -187,7 +180,11 @@ impl RuleFormState {
             return;
         }
         self.mode = mode.to_owned();
-        self.emit("mode", Value::String(mode.to_owned()));
+        self.emit(
+            "mode",
+            Value::Object(vec![("mode".into(), Value::String(mode.to_owned()))]),
+            mode,
+        );
     }
 
     pub fn save(&mut self) {
@@ -204,7 +201,8 @@ impl RuleFormState {
             ("mode".into(), Value::String(self.mode.clone())),
             ("note".into(), Value::String(self.note.text.to_owned())),
         ]);
-        self.last = Some(("save".into(), self.preview()));
+        let preview = self.preview();
+        self.last = Some(("save".into(), preview));
         self.last_draft = Some((
             self.tool.text.to_owned(),
             self.server.text.to_owned(),
@@ -212,23 +210,19 @@ impl RuleFormState {
             self.mode.clone(),
             self.note.text.to_owned(),
         ));
-        let _ = &draft;
+        let payload = Value::Object(vec![("draft".into(), draft)]);
         #[cfg(target_arch = "wasm32")]
-        {
-            self.host
-                .emit_value("openchat-rule-form-change", &Value::Object(vec![
-                    ("action".into(), Value::String("save".into())),
-                    ("draft".into(), draft),
-                ]))
-                .ok();
-        }
+        crate::events::emit_action_event(&self.host, "openchat-rule-form-change", "save", payload)
+            .ok();
+        #[cfg(not(target_arch = "wasm32"))]
+        let _ = payload;
     }
 
     pub fn cancel(&mut self) {
         if self.props.busy {
             return;
         }
-        self.emit("cancel", Value::Null);
+        self.emit("cancel", Value::Object(Vec::new()), "");
     }
 }
 

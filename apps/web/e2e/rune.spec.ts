@@ -46,6 +46,6 @@ test("Rune island mounts in the shell and round-trips state", async ({ page, req
   // value and feeds it back in as props: both the React-side attribute and the
   // Rune-rendered label must change.
   await expect(preview).toHaveAttribute("data-queued", "1")
-  await expect(page.getByText("1 queued")).toBeVisible()
+  await expect(page.getByText("Queued messages: 1")).toBeVisible()
   expect(external).toEqual([])
 })

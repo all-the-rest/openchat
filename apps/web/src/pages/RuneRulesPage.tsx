@@ -37,15 +37,15 @@ export function RuneRulesPage() {
             savedStale: r.savedStale,
             retryAfter: r.retryAfter ?? 0,
           }}
-          onChange={(detail) => {
-            const change = (detail ?? {}) as { action?: unknown; id?: unknown }
-            if (change.action === "retry") {
+          onChange={(event) => {
+            const id = event.payload.id
+            if (event.action === "retry") {
               void r.reload()
-            } else if (change.action === "request-delete" && typeof change.id === "string") {
-              r.requestDelete(change.id)
-            } else if (change.action === "confirm-delete" && typeof change.id === "string") {
-              void r.remove(change.id)
-            } else if (change.action === "cancel-delete") {
+            } else if (event.action === "request-delete" && typeof id === "string") {
+              r.requestDelete(id)
+            } else if (event.action === "confirm-delete" && typeof id === "string") {
+              void r.remove(id)
+            } else if (event.action === "cancel-delete") {
               r.cancelDelete()
             }
           }}

@@ -3,6 +3,7 @@ import type { CSSProperties } from "react"
 import { useT } from "../i18n/provider"
 import { copyText } from "../lib/clipboard"
 import { RuneSurface } from "../rune/RuneSurface"
+import type { RuneActionEvent } from "../rune/events"
 
 export interface CodeBlockProps {
   code: string
@@ -152,12 +153,9 @@ export function encodeTokens(children: ReactNode, code: string): string {
   return JSON.stringify(tokens)
 }
 
-function parseIntent(detail: unknown): "wrap" | "copy" | null {
-  if (typeof detail !== "object" || detail === null || Array.isArray(detail)) return null
-  const keys = Object.keys(detail)
-  if (keys.length !== 1 || keys[0] !== "action") return null
-  const action = (detail as { action?: unknown }).action
-  return action === "wrap" || action === "copy" ? action : null
+function parseIntent(event: RuneActionEvent): "wrap" | "copy" | null {
+  if (Object.keys(event.payload).length !== 0) return null
+  return event.action === "wrap" || event.action === "copy" ? event.action : null
 }
 
 /**
@@ -200,12 +198,12 @@ export function CodeBlock({ code, language, children }: CodeBlockProps) {
           wrapLabel: t("render.wrap"),
           copyLabel: t("render.copyCode"),
           copiedText: t("render.copied"),
-          tokens: encodeTokens(children, code),
+          spans: encodeTokens(children, code),
           wrapped,
           copied,
         }}
-        onChange={(detail) => {
-          const intent = parseIntent(detail)
+        onChange={(event) => {
+          const intent = parseIntent(event)
           if (intent === "wrap") setWrapped((current) => !current)
           else if (intent === "copy") void copy()
         }}

@@ -22,7 +22,7 @@
 //! | `border_focus` | `focus`, minimally stepped toward `text-primary` (light) or white (dark) for 3:1 on base and composited interaction fills |
 //! | Status `bg` | Matching status token at 12% alpha, composited over `bg-app` in sRGB |
 //! | Status `fg`, `icon` | Matching status token, minimally stepped toward the nearer passing `text-primary`/`text-inverse` endpoint; 4.5:1 vs status fill |
-//! | Status `border` | Matching status token, minimally stepped toward the nearer passing text endpoint; 3:1 vs `bg-app` |
+//! | Status `border` | Matching status token, minimally stepped toward the nearer passing text endpoint; 3:1 vs `bg-app` and its 12% status tint |
 //! | `radius.xs`, `radius.sm` | `radius-sm` |
 //! | `radius.md`, `radius.lg`, `radius.xl` | `radius-md`, `radius-lg`, `radius-xl` |
 //! | `ty.small`, `ty.small_medium` | `text-xs`, `text-xs-line`; retain neutral weights |
@@ -189,7 +189,7 @@ fn state_colors(tokens: &crate::theme::Tokens, status: Color) -> StateColors {
     let bg = crate::theme::opaque_over(status.alpha(STATUS_BG_ALPHA), page);
     let endpoints = [tokens.text_primary(), tokens.text_inverse()];
     let fg = stepped_ink(tokens, status, &endpoints, &[bg], AA_TEXT);
-    let border = stepped_ink(tokens, status, &endpoints, &[page], UI_CONTRAST);
+    let border = stepped_ink(tokens, status, &endpoints, &[page, bg], UI_CONTRAST);
     StateColors {
         bg,
         fg,
@@ -264,7 +264,7 @@ fn apply_openchat_type_scale(ty: &mut rune_kit::Type, tokens: &crate::theme::Tok
 mod tests {
     use super::*;
 
-    fn appearances() -> [crate::theme::Tokens; 2] {
+    fn appearances() -> [&'static crate::theme::Tokens; 2] {
         [
             crate::theme::Tokens::resolve(false),
             crate::theme::Tokens::resolve(true),
@@ -399,8 +399,13 @@ mod tests {
                     crate::theme::opaque_over(source.alpha(STATUS_BG_ALPHA), tokens.bg_app());
                 let endpoints = [tokens.text_primary(), tokens.text_inverse()];
                 let expected_fg = stepped_ink(&tokens, source, &endpoints, &[expected_bg], AA_TEXT);
-                let expected_border =
-                    stepped_ink(&tokens, source, &endpoints, &[tokens.bg_app()], UI_CONTRAST);
+                let expected_border = stepped_ink(
+                    &tokens,
+                    source,
+                    &endpoints,
+                    &[tokens.bg_app(), expected_bg],
+                    UI_CONTRAST,
+                );
                 assert_eq!(actual.bg, expected_bg);
                 assert_eq!(actual.fg, expected_fg);
                 assert_eq!(actual.border, expected_border);
@@ -417,6 +422,7 @@ mod tests {
                 assert!(tokens.contrast(status.fg, status.bg) >= AA_TEXT);
                 assert!(tokens.contrast(status.icon, status.bg) >= UI_CONTRAST);
                 assert!(tokens.contrast(status.border, kit.c.page) >= UI_CONTRAST);
+                assert!(tokens.contrast(status.border, status.bg) >= UI_CONTRAST);
             }
 
             for background in [

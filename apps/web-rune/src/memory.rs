@@ -75,13 +75,17 @@ impl MemoryState {
         self.last = Some((action.to_owned(), payload.to_owned()));
         #[cfg(target_arch = "wasm32")]
         {
-            let mut detail = vec![("action".into(), Value::String(action.to_owned()))];
+            let mut fields = Vec::new();
             if !payload.is_empty() {
-                detail.push(("value".into(), Value::String(payload.to_owned())));
+                fields.push(("value".into(), Value::String(payload.to_owned())));
             }
-            self.host
-                .emit_value("openchat-memory-change", &Value::Object(detail))
-                .ok();
+            crate::events::emit_action_event(
+                &self.host,
+                "openchat-memory-change",
+                action,
+                Value::Object(fields),
+            )
+            .ok();
         }
     }
 

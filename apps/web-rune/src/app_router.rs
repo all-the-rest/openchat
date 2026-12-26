@@ -66,10 +66,11 @@ impl SettingsSection {
 
 /// Returns the route matching the pathname from the React route table.
 ///
-/// Query and fragment suffixes are ignored, and trailing slashes are tolerated.
-/// Unknown descendants of `/settings` map to the index because React redirects
-/// those paths to `/settings` with replace semantics. Dynamic IDs are split on
-/// `/` and are not percent-decoded; callers treat each ID as one opaque segment.
+/// Query and fragment suffixes are ignored, and trailing slashes are tolerated
+/// by route matching. Static segments match case-insensitively like React
+/// Router, while dynamic IDs retain their original casing and are not
+/// percent-decoded. Unknown descendants of `/settings` map to the index
+/// because React redirects those paths to `/settings` with replace semantics.
 pub fn route_for_path(path: &str) -> Route {
     let path_end = path.find(['?', '#']).unwrap_or(path.len());
     let path = &path[..path_end];
@@ -87,43 +88,48 @@ pub fn route_for_path(path: &str) -> Route {
     }
 
     match parts.as_slice() {
-        ["login"] => Route::Login,
-        ["accept-invite"] => Route::AcceptInvite,
-        ["shared", token] => Route::SharedChat((*token).to_owned()),
-        ["share"] => Route::Share,
-        ["search"] => Route::Search,
+        [segment] if segment.eq_ignore_ascii_case("login") => Route::Login,
+        [segment] if segment.eq_ignore_ascii_case("accept-invite") => Route::AcceptInvite,
+        [prefix, token] if prefix.eq_ignore_ascii_case("shared") => {
+            Route::SharedChat((*token).to_owned())
+        }
+        [segment] if segment.eq_ignore_ascii_case("share") => Route::Share,
+        [segment] if segment.eq_ignore_ascii_case("search") => Route::Search,
         #[cfg(debug_assertions)]
-        ["rune"] => Route::DevPreview(String::new()),
+        [segment] if segment.eq_ignore_ascii_case("rune") => Route::DevPreview(String::new()),
         #[cfg(debug_assertions)]
-        ["rune", "settings"] => Route::DevPreview("settings".to_owned()),
-        #[cfg(debug_assertions)]
-        ["rune", "settings", "pet-creation"] => {
-            Route::DevPreview("settings/pet-creation".to_owned())
+        [prefix, section]
+            if prefix.eq_ignore_ascii_case("rune") && section.eq_ignore_ascii_case("settings") =>
+        {
+            Route::DevPreview("settings".to_owned())
         }
         #[cfg(debug_assertions)]
-        ["rune", "settings", "instructions"] => {
-            Route::DevPreview("settings/instructions".to_owned())
+        [prefix, section, screen]
+            if prefix.eq_ignore_ascii_case("rune") && section.eq_ignore_ascii_case("settings") =>
+        {
+            match screen.to_ascii_lowercase().as_str() {
+                "pet-creation" | "instructions" | "memory" | "rules" | "rule-form" => {
+                    Route::DevPreview(format!("settings/{}", screen.to_ascii_lowercase()))
+                }
+                _ => Route::NotFound,
+            }
         }
-        #[cfg(debug_assertions)]
-        ["rune", "settings", "memory"] => Route::DevPreview("settings/memory".to_owned()),
-        #[cfg(debug_assertions)]
-        ["rune", "settings", "rules"] => Route::DevPreview("settings/rules".to_owned()),
-        #[cfg(debug_assertions)]
-        ["rune", "settings", "rule-form"] => {
-            Route::DevPreview("settings/rule-form".to_owned())
-        }
-        ["c", session_id] => Route::Chat {
+        [prefix, session_id] if prefix.eq_ignore_ascii_case("c") => Route::Chat {
             session_id: (*session_id).to_owned(),
             message_id: None,
         },
-        ["c", session_id, message_id] => Route::Chat {
+        [prefix, session_id, message_id] if prefix.eq_ignore_ascii_case("c") => Route::Chat {
             session_id: (*session_id).to_owned(),
             message_id: Some((*message_id).to_owned()),
         },
-        ["agent", companion_id] => Route::Companion((*companion_id).to_owned()),
-        ["settings"] => Route::Settings(SettingsSection::Index),
-        ["settings", section] => {
-            let section = match *section {
+        [prefix, companion_id] if prefix.eq_ignore_ascii_case("agent") => {
+            Route::Companion((*companion_id).to_owned())
+        }
+        [prefix] if prefix.eq_ignore_ascii_case("settings") => {
+            Route::Settings(SettingsSection::Index)
+        }
+        [prefix, section] if prefix.eq_ignore_ascii_case("settings") => {
+            let section = match section.to_ascii_lowercase().as_str() {
                 "models" => Some(SettingsSection::Models),
                 "agents" => Some(SettingsSection::Agents),
                 "appearance" => Some(SettingsSection::Appearance),
@@ -136,36 +142,71 @@ pub fn route_for_path(path: &str) -> Route {
             };
             Route::Settings(section.unwrap_or(SettingsSection::Index))
         }
-        ["settings", ..] => Route::Settings(SettingsSection::Index),
-        ["approvals"] => Route::Approvals,
-        ["memory"] => Route::Memory,
-        ["tasks"] => Route::Tasks,
-        ["worktrees"] => Route::Worktrees,
-        ["apps"] => Route::Apps,
-        ["library"] => Route::Library,
-        ["images"] => Route::Images,
+        [prefix, ..] if prefix.eq_ignore_ascii_case("settings") => {
+            Route::Settings(SettingsSection::Index)
+        }
+        [segment] if segment.eq_ignore_ascii_case("approvals") => Route::Approvals,
+        [segment] if segment.eq_ignore_ascii_case("memory") => Route::Memory,
+        [segment] if segment.eq_ignore_ascii_case("tasks") => Route::Tasks,
+        [segment] if segment.eq_ignore_ascii_case("worktrees") => Route::Worktrees,
+        [segment] if segment.eq_ignore_ascii_case("apps") => Route::Apps,
+        [segment] if segment.eq_ignore_ascii_case("library") => Route::Library,
+        [segment] if segment.eq_ignore_ascii_case("images") => Route::Images,
         // The legacy artifact index is a replace redirect to the library page.
-        ["artifacts"] => Route::Library,
-        ["artifacts", id] => Route::Artifact((*id).to_owned()),
+        [segment] if segment.eq_ignore_ascii_case("artifacts") => Route::Library,
+        [prefix, id] if prefix.eq_ignore_ascii_case("artifacts") => {
+            Route::Artifact((*id).to_owned())
+        }
         _ => Route::NotFound,
     }
 }
 
-/// Returns a canonical replacement path for known aliases or noncanonical paths.
-///
-/// Query and fragment suffixes are preserved. Unknown routes stay at their
-/// original URL because the React catch-all renders NotFound in place.
+/// Mirrors the three React replace redirects: `/artifacts` keeps its search and
+/// drops its hash, unknown `/settings/*` paths drop both, and
+/// `/settings#custom-rules` preserves its search while moving the hash to
+/// `/settings/agents`. Valid routes with trailing slashes are matched as-is and
+/// are not rewritten.
 pub fn redirect_target(path: &str) -> Option<String> {
     let path_end = path.find(['?', '#']).unwrap_or(path.len());
     let pathname = &path[..path_end];
     let suffix = &path[path_end..];
-    let route = route_for_path(pathname);
-    if matches!(&route, Route::NotFound) {
+    let normalized_pathname = pathname.trim_end_matches('/');
+    if normalized_pathname.eq_ignore_ascii_case("/artifacts") {
+        let search = suffix.split('#').next().unwrap_or("");
+        return Some(format!("/library{search}"));
+    }
+
+    if normalized_pathname.eq_ignore_ascii_case("/settings") {
+        if normalized_pathname == "/settings" {
+            if let Some((search, "custom-rules")) = suffix.split_once('#') {
+                let search = if search.starts_with('?') { search } else { "" };
+                return Some(format!("/settings/agents{search}#custom-rules"));
+            }
+        }
         return None;
     }
 
-    let canonical = path_for_route(&route);
-    (canonical != pathname).then(|| format!("{canonical}{suffix}"))
+    let settings_descendant = normalized_pathname
+        .strip_prefix('/')
+        .and_then(|path| path.split_once('/'))
+        .is_some_and(|(root, _)| root.eq_ignore_ascii_case("settings"));
+    let known_settings_route = [
+        "/settings/models",
+        "/settings/agents",
+        "/settings/appearance",
+        "/settings/data",
+        "/settings/connectors",
+        "/settings/pets",
+        "/settings/notifications",
+        "/settings/accounts",
+    ]
+    .iter()
+    .any(|route| normalized_pathname.eq_ignore_ascii_case(route));
+    if settings_descendant && !known_settings_route {
+        return Some("/settings".to_owned());
+    }
+
+    None
 }
 
 /// Formats a canonical path for a route.
@@ -393,6 +434,10 @@ mod tests {
             Route::Settings(SettingsSection::Models),
         );
         assert_route(
+            "/settings/models//",
+            Route::Settings(SettingsSection::Models),
+        );
+        assert_route(
             "/c/session/message/#part",
             Route::Chat {
                 session_id: "session".into(),
@@ -401,29 +446,88 @@ mod tests {
         );
         assert_route("/share?text=hello", Route::Share);
         assert_route("/artifacts/", Route::Library);
+        assert_route("/artifacts//", Route::Library);
         assert_route("///", Route::NotFound);
     }
 
     #[test]
-    fn canonical_redirect_targets_match_react_replace_routes() {
+    fn static_route_segments_match_without_folding_dynamic_ids() {
+        assert_route("/LoGiN", Route::Login);
+        assert_route("/SeTtInGs/MoDeLs", Route::Settings(SettingsSection::Models));
+        assert_route(
+            "/ARTIFACTS/Artifact-ID",
+            Route::Artifact("Artifact-ID".into()),
+        );
+        assert_route(
+            "/SHARED/CaseSensitiveToken",
+            Route::SharedChat("CaseSensitiveToken".into()),
+        );
+        assert_route(
+            "/C/SessionID/MessageID",
+            Route::Chat {
+                session_id: "SessionID".into(),
+                message_id: Some("MessageID".into()),
+            },
+        );
+    }
+
+    #[test]
+    fn redirect_targets_match_react_search_fragment_and_trailing_slash_semantics() {
         assert_eq!(redirect_target("/artifacts"), Some("/library".to_owned()));
         assert_eq!(
             redirect_target("/artifacts?kind=html#results"),
-            Some("/library?kind=html#results".to_owned())
+            Some("/library?kind=html".to_owned())
         );
         assert_eq!(
-            redirect_target("/settings/not-a-section"),
+            redirect_target("/artifacts/#results?ignored=1"),
+            Some("/library".to_owned())
+        );
+        assert_eq!(
+            redirect_target("/artifacts//?kind=html#results"),
+            Some("/library?kind=html".to_owned())
+        );
+        assert_eq!(
+            redirect_target("/settings/not-a-section?tab=all#top"),
             Some("/settings".to_owned())
         );
         assert_eq!(
-            redirect_target("/settings/unknown/child?tab=all"),
-            Some("/settings?tab=all".to_owned())
+            redirect_target("/settings/unknown/child?tab=all#top"),
+            Some("/settings".to_owned())
+        );
+        assert_eq!(redirect_target("/settings/models/"), None);
+        assert_eq!(redirect_target("/settings/models/?tab=all#top"), None);
+        assert_eq!(redirect_target("/settings/"), None);
+        assert_eq!(redirect_target("/settings/models//?tab=all#top"), None);
+        assert_eq!(
+            redirect_target("/settings#custom-rules"),
+            Some("/settings/agents#custom-rules".to_owned())
         );
         assert_eq!(
-            redirect_target("/settings/models/"),
-            Some("/settings/models".to_owned())
+            redirect_target("/settings/#custom-rules"),
+            Some("/settings/agents#custom-rules".to_owned())
         );
+        assert_eq!(
+            redirect_target("/settings?tab=all#custom-rules"),
+            Some("/settings/agents?tab=all#custom-rules".to_owned())
+        );
+        assert_eq!(
+            redirect_target("/settings/?tab=all#custom-rules"),
+            Some("/settings/agents?tab=all#custom-rules".to_owned())
+        );
+        assert_eq!(redirect_target("/settings#other"), None);
+        assert_eq!(redirect_target("/settings#custom-rules?extra=1"), None);
         assert_eq!(redirect_target("/library"), None);
         assert_eq!(redirect_target("/unknown/route/"), None);
+        assert_eq!(
+            redirect_target("/ARTIFACTS?kind=html#results"),
+            Some("/library?kind=html".to_owned())
+        );
+        assert_eq!(
+            redirect_target("/SETTINGS/unknown"),
+            Some("/settings".to_owned())
+        );
+        assert_eq!(redirect_target("/SETTINGS/MODELS"), None);
+        // The React legacy fragment lookup is deliberately literal and case-sensitive.
+        assert_eq!(redirect_target("/settings#Custom-Rules"), None);
     }
 }

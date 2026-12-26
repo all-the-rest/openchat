@@ -5,6 +5,7 @@ import App from "./App"
 import { readLastUser } from "./auth/last-user"
 import { registerServiceWorker } from "./pwa/register"
 import { setStorageScope } from "./storage/scope"
+import { installRuneBridgeHost } from "./rune/bridge-host"
 import { applyInitialMotion } from "./theme/motion"
 import { applyInitialTheme } from "./theme/provider"
 import "./styles.css"
@@ -19,6 +20,7 @@ import "katex/dist/katex.min.css"
 // before `/api/auth/me` answers; the cookie still decides access. Without it a
 // reload would paint the default theme and locale instead of the account's.
 setStorageScope(readLastUser())
+installRuneBridgeHost()
 applyInitialTheme()
 applyInitialMotion()
 registerServiceWorker()

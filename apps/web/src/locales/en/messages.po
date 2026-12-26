@@ -8456,3 +8456,53 @@ msgstr "Your sign-in expired. Sign in again to resume live updates."
 #: src/i18n/messages/chat.ts
 msgid "auth.headerDescription"
 msgstr "Your sign-in has expired. Continue to sign in again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "surface.enqueue"
+msgstr "Queue a message"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "surface.queued"
+msgstr "Queued messages: {count}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.home"
+msgstr "Home"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.acceptInvite"
+msgstr "Accept invitation"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.sharedChat"
+msgstr "Shared chat"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.share"
+msgstr "Share"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.chat"
+msgstr "Chat"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.artifact"
+msgstr "Artifact"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.notFound"
+msgstr "Page not found"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.preview"
+msgstr "Development preview"

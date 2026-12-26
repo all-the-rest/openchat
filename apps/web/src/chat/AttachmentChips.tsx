@@ -12,6 +12,7 @@ import type { MessageKey } from "../i18n"
 import { useI18n, useT } from "../i18n/provider"
 import { useMediaQuery } from "../lib/useMediaQuery"
 import { RuneSurface } from "../rune/RuneSurface"
+import type { RuneActionEvent } from "../rune/events"
 import { formatChatFileSize } from "./files"
 import type { Attachment } from "./useAttachments"
 
@@ -34,10 +35,9 @@ interface ChipListProps {
 }
 
 /** The island's remove intent, or null for anything else it may bubble. */
-function removeID(detail: unknown): number | null {
-  if (typeof detail !== "object" || detail === null) return null
-  const { action, id } = detail as { action?: unknown; id?: unknown }
-  return action === "remove" && typeof id === "number" ? id : null
+function removeID(event: RuneActionEvent): number | null {
+  const id = event.payload.id
+  return event.action === "remove" && typeof id === "number" ? id : null
 }
 
 export function AttachmentChipList({ attachments, onRemove }: ChipListProps) {
@@ -62,8 +62,8 @@ export function AttachmentChipList({ attachments, onRemove }: ChipListProps) {
     <RuneSurface
       island="openchat-attachment-chips"
       props={{ label: t("composer.attachmentsLabel"), items, touch: coarsePointer }}
-      onChange={(detail) => {
-        const id = removeID(detail)
+      onChange={(event) => {
+        const id = removeID(event)
         if (id !== null) onRemove(id)
       }}
       // The canvas fills this seat: one chip row high (the island scrolls

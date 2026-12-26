@@ -8456,3 +8456,53 @@ msgstr "Deine Anmeldung ist abgelaufen. Melde dich erneut an, um Live-Updates fo
 #: src/i18n/messages/chat.ts
 msgid "auth.headerDescription"
 msgstr "Deine Anmeldung ist abgelaufen. Fahre fort, um dich erneut anzumelden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "surface.enqueue"
+msgstr "Nachricht in die Warteschlange stellen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "surface.queued"
+msgstr "Nachrichten in der Warteschlange: {count}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.home"
+msgstr "Startseite"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.acceptInvite"
+msgstr "Einladung annehmen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.sharedChat"
+msgstr "Geteilter Chat"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.share"
+msgstr "Teilen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.chat"
+msgstr "Chat"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.artifact"
+msgstr "Artefakt"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.notFound"
+msgstr "Seite nicht gefunden"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.preview"
+msgstr "Entwicklungsvorschau"

@@ -1,0 +1,129 @@
+/**
+ * Plain TypeScript adapters for the minimal Rune bridge.
+ *
+ * This module intentionally has no React dependency. React-owned services
+ * register their action callbacks at their existing lifecycle boundaries;
+ * scoped browser storage and the iframe DOM sink are installed here.
+ */
+import { scopedStorage } from "../storage/scope"
+import { mountIframeSlot } from "./iframe-host"
+
+const HOST_KEY = Symbol.for("openchat.rune.bridge.host")
+
+export interface BridgeActionResult {
+  supported: boolean
+  accepted: boolean
+}
+
+export interface IframeMountRequest {
+  url: string
+  allowedOrigin: string
+  slotId: string
+  title: string
+}
+
+export interface RuneBridgeHost {
+  storage: Pick<Storage, "getItem" | "setItem" | "removeItem">
+  pushSubscribe?: () => Promise<BridgeActionResult> | BridgeActionResult
+  dictationStart?: () => Promise<BridgeActionResult> | BridgeActionResult
+  dictationStop?: () => Promise<BridgeActionResult> | BridgeActionResult
+  mountIframe?: (request: IframeMountRequest) => void
+  /** Registered by the existing React-owned service controllers. */
+  pushAction?: () => Promise<void> | void
+  dictationStartAction?: () => Promise<void> | void
+  dictationStopAction?: () => Promise<void> | void
+}
+
+type BridgeRoot = Record<symbol, unknown>
+const iframeSlots = new WeakMap<RuneBridgeHost, Map<string, HTMLElement>>()
+
+function hostAt(root: object): RuneBridgeHost | null {
+  const host = (root as unknown as BridgeRoot)[HOST_KEY]
+  return host && typeof host === "object" ? (host as RuneBridgeHost) : null
+}
+
+async function action(
+  callback: (() => Promise<void> | void) | undefined,
+): Promise<BridgeActionResult> {
+  if (!callback) return { supported: false, accepted: false }
+  try {
+    await callback()
+    return { supported: true, accepted: true }
+  } catch {
+    return { supported: true, accepted: false }
+  }
+}
+
+/** Installs a host on the page global; pass a test root when exercising it. */
+export function installRuneBridgeHost(
+  root: object = globalThis,
+  storage: Pick<Storage, "getItem" | "setItem" | "removeItem"> = scopedStorage,
+): RuneBridgeHost {
+  const slots = new Map<string, HTMLElement>()
+  const host: RuneBridgeHost = {
+    storage,
+    pushSubscribe: () => action(host.pushAction),
+    dictationStart: () => action(host.dictationStartAction),
+    dictationStop: () => action(host.dictationStopAction),
+    mountIframe: (request) => {
+      const slot = slots.get(request.slotId)
+      if (!slot) throw new TypeError("Iframe slot unavailable")
+      mountIframeSlot(slot, request.url, request.allowedOrigin, { title: request.title })
+    },
+  }
+  iframeSlots.set(host, slots)
+  ;(root as unknown as BridgeRoot)[HOST_KEY] = host
+  return host
+}
+
+/** Registers the existing React-owned push action without moving its BFF calls. */
+export function registerRunePushAdapter(
+  root: object,
+  callback: () => Promise<void> | void,
+): () => void {
+  const host = hostAt(root)
+  // React-only test and preview mounts can exist without the optional Rune
+  // bridge. Their push control remains owned by React; no bridge action is
+  // available until the composition root installs a host.
+  if (!host) return () => undefined
+  host.pushAction = callback
+  return () => {
+    if (host.pushAction === callback) host.pushAction = undefined
+  }
+}
+
+/** Registers current dictation controller actions from the React shell. */
+export function registerRuneDictationAdapter(
+  root: object,
+  adapter: { start: () => Promise<void> | void; stop: () => Promise<void> | void },
+): () => void {
+  const host = hostAt(root)
+  // See registerRunePushAdapter: absence of a Rune host must not break the
+  // existing React dictation control or non-Rune test mounts.
+  if (!host) return () => undefined
+  host.dictationStartAction = adapter.start
+  host.dictationStopAction = adapter.stop
+  return () => {
+    if (host.dictationStartAction === adapter.start) host.dictationStartAction = undefined
+    if (host.dictationStopAction === adapter.stop) host.dictationStopAction = undefined
+  }
+}
+
+/** Registers the DOM slot; mountIframeSlot repeats the Rust origin gate at src assignment. */
+export function registerRuneIframeSlot(
+  root: object,
+  id: string,
+  slot: HTMLElement,
+): () => void {
+  if (!id) throw new TypeError("Iframe slot id is required")
+  const host = hostAt(root)
+  const slots = host ? iframeSlots.get(host) : undefined
+  if (!host || !slots) throw new Error("Rune bridge host is not installed")
+  if (slots.has(id) && slots.get(id) !== slot) {
+    throw new Error("Iframe slot id is already registered")
+  }
+  slots.set(id, slot)
+  return () => {
+    if (slots.get(id) === slot) slots.delete(id)
+  }
+}

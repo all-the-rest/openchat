@@ -101,7 +101,9 @@ fn chip_item(item: &Value) -> Result<ChipItem, String> {
     // The state-dependent line is required exactly when it is shown: a host
     // that forgets it would otherwise ship a silent chip.
     match status {
-        Status::Uploading => chip.uploading_text = non_empty(item, "uploadingText", "uploading chip")?,
+        Status::Uploading => {
+            chip.uploading_text = non_empty(item, "uploadingText", "uploading chip")?
+        }
         Status::Error => chip.error_text = non_empty(item, "errorText", "error chip")?,
         Status::Ready => {}
     }
@@ -127,12 +129,10 @@ pub fn parse_props(raw: &str) -> Result<AttachmentChipsProps, String> {
     Ok(AttachmentChipsProps { label, items, touch })
 }
 
-/// The remove intent exactly as the React host receives it.
+/// The validated remove intent exactly as the React host receives it.
 pub fn remove_detail(id: i64) -> Value {
-    Value::Object(vec![
-        ("action".into(), Value::String("remove".into())),
-        ("id".into(), Value::Int(id)),
-    ])
+    crate::events::action_event_value("remove", Value::Object(vec![("id".into(), Value::Int(id))]))
+        .expect("static attachment removal event is valid")
 }
 
 pub struct AttachmentChipsState {
@@ -159,7 +159,13 @@ impl AttachmentChipsState {
         let detail = remove_detail(id);
         self.last = Some(detail.clone());
         #[cfg(target_arch = "wasm32")]
-        self.host.emit_value(CHANGE_EVENT, &detail).ok();
+        crate::events::emit_action_event(
+            &self.host,
+            CHANGE_EVENT,
+            "remove",
+            Value::Object(vec![("id".into(), Value::Int(id))]),
+        )
+        .ok();
     }
 }
 
@@ -417,11 +423,14 @@ mod tests {
 
         // The strip is a named list, not a bare row of text. The list root has
         // no key, so it is found by role.
-        let named = tree.get("children").and_then(Value::as_array).and_then(|children| {
-            children.iter().find(|child| {
-                child.get("role").and_then(Value::as_str) == Some("list")
-            })
-        });
+        let named = tree
+            .get("children")
+            .and_then(Value::as_array)
+            .and_then(|children| {
+                children
+                    .iter()
+                    .find(|child| child.get("role").and_then(Value::as_str) == Some("list"))
+            });
         let named = named.expect("the list is in the tree");
         assert_eq!(name(named), "Attachments");
 
@@ -470,9 +479,7 @@ mod tests {
             by_key(&tree, &format!("attachment-chip-{id}"))
                 .and_then(|item| item.get("states"))
                 .and_then(Value::as_array)
-                .is_some_and(|states| {
-                    states.iter().any(|state| state.as_str() == Some(wanted))
-                })
+                .is_some_and(|states| states.iter().any(|state| state.as_str() == Some(wanted)))
         };
         assert!(has(1, "busy"), "the uploading chip is busy");
         assert!(!has(2, "busy"));
@@ -522,14 +529,14 @@ mod tests {
         rt.frame(DT);
         assert_eq!(
             rt.state.last,
-            Some(rune_json::parse_owned(r#"{"action":"remove","id":2}"#).unwrap()),
+            Some(rune_json::parse_owned(r#"{"action":"remove","payload":{"id":2}}"#,).unwrap()),
             "the second chip's remove reports its own id"
         );
         rt.click("attachment-remove-1");
         rt.frame(DT);
         assert_eq!(
             rt.state.last,
-            Some(rune_json::parse_owned(r#"{"action":"remove","id":1}"#).unwrap())
+            Some(rune_json::parse_owned(r#"{"action":"remove","payload":{"id":1}}"#,).unwrap())
         );
     }
 }

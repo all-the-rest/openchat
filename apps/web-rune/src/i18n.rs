@@ -88,57 +88,67 @@ mod tests {
     }
 }
 
-/// The catalog index for a locale tag, in `catalogs/locales.json` order.
+/// The catalog index for a locale tag, in generated manifest order.
 pub fn locale_index(locale: &str) -> usize {
-    canonical_locale(locale)
-        .map(|locale| if locale == "de" { 1 } else { 0 })
-        .unwrap_or(0)
+    locale_entry(locale).map(|(index, _)| index).unwrap_or(0)
 }
 
 /// Resolves a supported locale tag to the one canonical catalog/document tag.
 pub fn canonical_locale(locale: &str) -> Result<&'static str, String> {
+    locale_entry(locale)
+        .map(|(_, tag)| tag)
+        .ok_or_else(|| "unsupported locale".to_owned())
+}
+
+fn locale_entry(locale: &str) -> Option<(usize, &'static str)> {
     let primary = locale.split(['-', '_']).next().unwrap_or("");
-    if primary.eq_ignore_ascii_case("en") {
-        Ok("en")
-    } else if primary.eq_ignore_ascii_case("de") {
-        Ok("de")
-    } else {
-        Err("unsupported locale".to_owned())
-    }
+    I18N.locales()
+        .iter()
+        .enumerate()
+        .find(|(_, info)| {
+            info.id()
+                .split(['-', '_'])
+                .next()
+                .is_some_and(|id| id.eq_ignore_ascii_case(primary))
+                || info
+                    .tag()
+                    .split(['-', '_'])
+                    .next()
+                    .is_some_and(|tag| tag.eq_ignore_ascii_case(primary))
+        })
+        .map(|(index, info)| (index, info.tag()))
 }
 
 /// Applies the canonical locale to the embedded catalog.
 pub fn set_locale(locale: &str) -> Result<&'static str, String> {
-    let canonical = canonical_locale(locale)?;
-    let index = if canonical == "de" { 1 } else { 0 };
+    let (index, canonical) = locale_entry(locale).ok_or_else(|| "unsupported locale".to_owned())?;
     I18N.set_locale(index);
     Ok(canonical)
 }
 
 /// Canonical locale currently applied to the embedded catalog.
 pub fn active_locale() -> &'static str {
-    match I18N.locale_untracked() {
-        1 => "de",
-        _ => "en",
-    }
+    I18N.locales()
+        .get(I18N.locale_untracked())
+        .map(|info| info.tag())
+        .unwrap_or_else(|| I18N.locales()[0].tag())
 }
 
 #[cfg(test)]
 mod locale_tests {
-    use super::{canonical_locale, locale_index};
+    use super::{I18N, canonical_locale, locale_index};
 
     #[test]
-    fn locale_tags_map_to_their_catalog_index() {
-        assert_eq!(locale_index("en"), 0);
-        assert_eq!(locale_index("de"), 1);
-        assert_eq!(locale_index("de-DE"), 1);
-        assert_eq!(locale_index("DE_de"), 1);
+    fn locale_tags_map_from_the_generated_catalog_manifest() {
+        for (index, info) in I18N.locales().iter().enumerate() {
+            assert_eq!(locale_index(info.tag()), index);
+            assert_eq!(canonical_locale(info.tag()), Ok(info.tag()));
+        }
+        assert_eq!(canonical_locale("en"), Ok("en"));
+        assert_eq!(canonical_locale("de-DE"), Ok("de"));
+        assert_eq!(canonical_locale("DE_de"), Ok("de"));
         assert_eq!(locale_index(""), 0);
         assert_eq!(locale_index("fr"), 0);
-        assert_eq!(canonical_locale("de-DE"), Ok("de"));
-        assert_eq!(
-            canonical_locale("fr"),
-            Err("unsupported locale".to_owned())
-        );
+        assert_eq!(canonical_locale("fr"), Err("unsupported locale".to_owned()));
     }
 }

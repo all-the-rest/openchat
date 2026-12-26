@@ -47,15 +47,15 @@ export function RuneInstructionsPage() {
             revision: s.revision,
             maxChars: MAX_INSTRUCTIONS_CHARS,
           }}
-          onChange={(detail) => {
-            const change = (detail ?? {}) as { action?: unknown; value?: unknown }
-            if (change.action === "select-agent" && typeof change.value === "string") {
-              s.selectAgent(change.value)
-            } else if (change.action === "save" && typeof change.value === "string") {
-              void s.save(change.value)
-            } else if (change.action === "cancel") {
+          onChange={(event) => {
+            const value = event.payload.value
+            if (event.action === "select-agent" && typeof value === "string") {
+              s.selectAgent(value)
+            } else if (event.action === "save" && typeof value === "string") {
+              void s.save(value)
+            } else if (event.action === "cancel") {
               s.cancel()
-            } else if (change.action === "retry") {
+            } else if (event.action === "retry") {
               s.retry()
             }
           }}

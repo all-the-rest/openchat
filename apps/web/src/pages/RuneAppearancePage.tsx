@@ -41,22 +41,23 @@ export function RuneAppearancePage() {
           island="openchat-appearance"
           className="h-[1600px] w-full"
           props={{ theme, resolved, motion, locale, reduced }}
-          onChange={(detail) => {
-            const change = (detail ?? {}) as {
-              theme?: unknown
-              motion?: unknown
-              locale?: unknown
-            }
-            if (typeof change.theme === "string" && THEME_SETTINGS.includes(change.theme as ThemeSetting)) {
-              setTheme(change.theme as ThemeSetting)
-            }
+          onChange={(event) => {
+            const value = event.payload.value
             if (
-              typeof change.motion === "string" &&
-              MOTION_SETTINGS.includes(change.motion as MotionSetting)
+              event.action === "theme" &&
+              typeof value === "string" &&
+              THEME_SETTINGS.includes(value as ThemeSetting)
             ) {
-              setMotion(change.motion as MotionSetting)
+              setTheme(value as ThemeSetting)
+            } else if (
+              event.action === "motion" &&
+              typeof value === "string" &&
+              MOTION_SETTINGS.includes(value as MotionSetting)
+            ) {
+              setMotion(value as MotionSetting)
+            } else if (event.action === "locale" && (value === "en" || value === "de")) {
+              setLocale(value)
             }
-            if (change.locale === "en" || change.locale === "de") setLocale(change.locale)
           }}
         />
       </div>

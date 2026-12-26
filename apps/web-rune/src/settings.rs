@@ -106,11 +106,17 @@ impl SettingsState {
         self.props.section = section.id.to_owned();
         #[cfg(target_arch = "wasm32")]
         {
-            let detail = Value::Object(vec![(
-                "navigate".into(),
+            let payload = Value::Object(vec![(
+                "path".into(),
                 Value::String(format!("/settings/{}", section.id)),
             )]);
-            self.host.emit_value("openchat-settings-change", &detail).ok();
+            crate::events::emit_action_event(
+                &self.host,
+                "openchat-settings-change",
+                "navigate",
+                payload,
+            )
+            .ok();
         }
     }
 }

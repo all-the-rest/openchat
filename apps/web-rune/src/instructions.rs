@@ -150,13 +150,14 @@ impl InstructionsState {
         #[cfg(target_arch = "wasm32")]
         {
             // The value is always carried: a cleared draft saves as "".
-            let detail = vec![
-                ("action".into(), Value::String(action.to_owned())),
-                ("value".into(), Value::String(payload.to_owned())),
-            ];
-            self.host
-                .emit_value("openchat-instructions-change", &Value::Object(detail))
-                .ok();
+            let payload = Value::Object(vec![("value".into(), Value::String(payload.to_owned()))]);
+            crate::events::emit_action_event(
+                &self.host,
+                "openchat-instructions-change",
+                action,
+                payload,
+            )
+            .ok();
         }
     }
 

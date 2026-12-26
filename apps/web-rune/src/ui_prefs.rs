@@ -1,8 +1,6 @@
 //! Locale and appearance preferences shared by the Rune UI and JS storage
 //! bridge. Locale values are canonicalized to the embedded `en`/`de` catalogs.
 
-use rune::rune_json::{self, Value};
-
 pub const STORAGE_KEY_LOCALE: &str = "openchat.locale";
 pub const STORAGE_KEY_THEME: &str = "openchat.theme";
 
@@ -22,55 +20,39 @@ impl Default for UiPrefs {
 }
 
 impl UiPrefs {
-    /// Encodes preferences using `null` for an unspecified dark-mode choice.
-    pub fn to_value(&self) -> Value {
-        Value::Object(vec![
-            ("locale".into(), Value::String(self.locale.clone())),
-            ("dark".into(), self.dark.map_or(Value::Null, Value::Bool)),
-        ])
-    }
-
-    /// Decodes preferences tolerantly; malformed fields fall back separately.
+    /// Reads the two independent raw scalar values used by the React app.
     ///
-    /// Locale tags are reduced to the supported canonical catalog tag, using
-    /// the same base-tag mapping as [`crate::i18n::locale_index`].
-    pub fn from_value(value: &Value) -> UiPrefs {
-        let Some(_) = value.as_object() else {
-            return Self::default();
-        };
-
-        let locale = value
-            .get("locale")
-            .and_then(Value::as_str)
-            .map(canonical_locale)
+    /// Missing or unsupported values fall back independently to English and
+    /// the system theme. Locale aliases are canonicalized through the embedded
+    /// catalog rather than depending on its manifest index order.
+    pub fn from_storage_values(locale: Option<&str>, theme: Option<&str>) -> UiPrefs {
+        let locale = locale
+            .and_then(|tag| crate::i18n::canonical_locale(tag).ok())
             .unwrap_or("en")
             .to_owned();
-        let dark = value.get("dark").and_then(Value::as_bool);
+        let dark = match theme {
+            Some("dark") => Some(true),
+            Some("light") => Some(false),
+            Some("system") | None => None,
+            Some(_) => None,
+        };
         UiPrefs { locale, dark }
     }
 
-    /// Serializes preferences as compact JSON.
-    pub fn to_json(&self) -> String {
-        rune_json::to_string(&self.to_value()).expect("UiPrefs values are always valid finite JSON")
-    }
-
-    /// Parses stored JSON, returning defaults for invalid or incompatible data.
-    pub fn from_json_str(s: &str) -> UiPrefs {
-        rune_json::parse_owned(s)
-            .map(|value| Self::from_value(&value))
-            .unwrap_or_default()
+    /// Returns the React-compatible raw locale and theme storage values.
+    pub fn to_storage_values(&self) -> (&'static str, &'static str) {
+        let locale = crate::i18n::canonical_locale(&self.locale).unwrap_or("en");
+        let theme = match self.dark {
+            Some(true) => "dark",
+            Some(false) => "light",
+            None => "system",
+        };
+        (locale, theme)
     }
 
     /// Uses an explicit stored preference in preference to the system setting.
     pub fn initial_dark(&self, system_dark: bool) -> bool {
         self.dark.unwrap_or(system_dark)
-    }
-}
-
-fn canonical_locale(tag: &str) -> &'static str {
-    match crate::i18n::locale_index(tag) {
-        1 => "de",
-        _ => "en",
     }
 }
 
@@ -84,10 +66,6 @@ pub fn apply_locale(tag: &str) {
 mod tests {
     use super::*;
 
-    fn prefs_value(locale: Value, dark: Value) -> Value {
-        Value::Object(vec![("locale".into(), locale), ("dark".into(), dark)])
-    }
-
     #[test]
     fn default_preferences_use_english_and_follow_system_theme() {
         assert_eq!(
@@ -100,53 +78,45 @@ mod tests {
     }
 
     #[test]
-    fn preferences_round_trip_for_supported_locales_and_theme_choices() {
-        for prefs in [
-            UiPrefs {
-                locale: "en".into(),
-                dark: Some(true),
-            },
-            UiPrefs {
-                locale: "de".into(),
-                dark: Some(false),
-            },
-            UiPrefs {
-                locale: "de".into(),
-                dark: None,
-            },
+    fn preferences_round_trip_through_react_scalar_storage_values() {
+        assert_eq!(STORAGE_KEY_LOCALE, "openchat.locale");
+        assert_eq!(STORAGE_KEY_THEME, "openchat.theme");
+        assert_eq!(UiPrefs::default().to_storage_values(), ("en", "system"));
+
+        for (locale, theme, dark) in [
+            ("en", "dark", Some(true)),
+            ("en", "light", Some(false)),
+            ("en", "system", None),
+            ("de", "dark", Some(true)),
+            ("de", "light", Some(false)),
+            ("de", "system", None),
         ] {
-            assert_eq!(UiPrefs::from_value(&prefs.to_value()), prefs);
-            assert_eq!(UiPrefs::from_json_str(&prefs.to_json()), prefs);
+            let prefs = UiPrefs {
+                locale: locale.into(),
+                dark,
+            };
+            assert_eq!(prefs.to_storage_values(), (locale, theme));
+            assert_eq!(
+                UiPrefs::from_storage_values(Some(locale), Some(theme)),
+                prefs
+            );
         }
     }
 
     #[test]
-    fn value_decoder_tolerates_non_objects_and_bad_field_types() {
+    fn storage_decoder_canonicalizes_locale_and_defaults_invalid_scalars() {
         assert_eq!(
-            UiPrefs::from_value(&Value::Array(Vec::new())),
+            UiPrefs::from_storage_values(Some("de-DE"), Some("light")),
+            UiPrefs {
+                locale: "de".into(),
+                dark: Some(false),
+            }
+        );
+        assert_eq!(
+            UiPrefs::from_storage_values(Some("fr-FR"), Some("unsupported")),
             UiPrefs::default()
         );
-        assert_eq!(
-            UiPrefs::from_value(&prefs_value(Value::Int(42), Value::String("yes".into()))),
-            UiPrefs::default()
-        );
-    }
-
-    #[test]
-    fn locale_is_canonicalized_to_an_embedded_catalog_tag() {
-        assert_eq!(
-            UiPrefs::from_value(&prefs_value(Value::String("de-DE".into()), Value::Null)).locale,
-            "de"
-        );
-        assert_eq!(
-            UiPrefs::from_value(&prefs_value(Value::String("fr-FR".into()), Value::Null)).locale,
-            "en"
-        );
-    }
-
-    #[test]
-    fn malformed_json_returns_default_preferences() {
-        assert_eq!(UiPrefs::from_json_str("{bad"), UiPrefs::default());
+        assert_eq!(UiPrefs::from_storage_values(None, None), UiPrefs::default());
     }
 
     #[test]

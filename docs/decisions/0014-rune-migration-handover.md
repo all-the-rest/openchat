@@ -118,8 +118,11 @@ dialogs, virtual lists, markdown/mermaid/math via pinned `rune-kit`/
 `rune-markdown` need packaging as OpenChat components (b); browser
 `fetch`/storage/document APIs and iframe DOM are framework gaps (c) —
 recommend a minimal non-React JS bridge over forking Rune. Event
-contract Rust→JS already ships (`IslandHost::emit_value` → `CustomEvent`,
-used by 15 Wave-1 islands). **Long pole is not drawing**: it is replacing
+contract Rust→JS uses the validated `{action, payload}` boundary
+(`events::emit_action_event` → `IslandHost::emit_value`, then strict
+`RuneSurface` decoding to the React host). Producers share the secret-key
+preflight and emission helper; flat or extended event details are rejected.
+**Long pole is not drawing**: it is replacing
 ~140 hook modules with Rust `State` + pure `view`, the bridge, and
 testid/ARIA parity across 63 e2e specs.
 
@@ -234,5 +237,17 @@ recommended; builders may rely on these without re-asking:
 | Risk | Guard | Regression proof |
 | --- | --- | --- |
 | A fetch body could be sent to another origin directly or through a redirect. | `apps/web-rune/src/bridge.js::openchatFetch` resolves against the page origin, rejects other origins, and refuses redirects. | `apps/web-rune/src/bridge.test.mjs`: cross-origin and redirect rejection cases. |
-| Secret-like payload keys could bypass the event key-name gate, and event debug output could expose payload contents. | `apps/web-rune/src/events.rs::reject_secret_keys` checks casing/separator variants; `ActionEvent` redacts its payload in `Debug`. | `apps/web-rune/src/events_tests.rs`: `secret_key_matching_is_case_insensitive_and_substring_based`, `action_event_debug_never_formats_payload_secrets`. |
+| A response body could expose a signed artifact URL or another secret through Rust `Debug` formatting. | `FetchResponse` keeps status visible but formats its body as `[REDACTED]`. | `apps/web-rune/src/bridge_tests.rs`: `fetch_response_debug_redacts_signed_body_values`. |
+| Secret-like payload keys could bypass the event key-name gate using spaces or mixed separators, secret-like action names could cross the boundary, a producer could skip validation, or event debug output could expose action/payload contents. Nested React props could otherwise serialize secret-like names to Rune. | Every island event uses `events::emit_action_event`, which validates the `{action, payload}` envelope through `ActionEvent`; action names use the same normalized name gate and `ActionEvent` redacts both action and payload in `Debug`. `RuneSurface` recursively validates serializable property names before mount/update, fails closed on cycles, accessors, and proxy errors, and does not inspect scalar values for secret content. Its duplicated ASCII-alphanumeric normalization and secret-name list match Rust. The code-block's visual syntax `tokens` prop is named `spans` at the boundary so it remains valid without weakening the gate. | `apps/web-rune/src/events_tests.rs`: `secret_key_matching_rejects_space_and_mixed_separator_variants`, Tear PBT `shared_event_helper_rejects_secret_keys_across_ascii_separators`, `action_is_required_non_empty_and_bounded` (including secret-like action rejection), and `action_event_debug_never_formats_payload_secrets`; `apps/web/test/rune-events.test.ts` pins nested separators, normal props, cycles, proxy traps, and that rejected props never reach mount/update. |
 | Deep or oversized event values could consume unbounded validation/serialization work. | Iterative event preflight caps depth, node count, and serialized bytes before cloning or serialization. | `apps/web-rune/src/events_tests.rs`: depth/size regressions and `event_preflight_size_matches_rune_serializer_for_generated_strings`. |
+
+## 9. C1 iframe-host implementation status
+
+The non-React iframe host registry/API and regression coverage are in place.
+C1 has not migrated Artifact, PDF, or Email screens, so it registers no
+production slots: each screen registers its dedicated DOM slot and lifecycle
+when that screen flips, while its React iframe renderer remains until then.
+The current URL-origin bridge covers Artifact/PDF URLs; Email's sandboxed
+`srcDoc` preview needs a separate screen-specific host operation when Email
+migrates. This records implementation sequencing under the approved boundary;
+it does not change the owner decision.

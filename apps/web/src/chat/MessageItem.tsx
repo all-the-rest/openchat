@@ -5,22 +5,22 @@ import { useT } from "../i18n/provider"
 import { copyText } from "../lib/clipboard"
 import { MessagePart } from "../render/MessagePart"
 import { RuneSurface } from "../rune/RuneSurface"
+import type { RuneActionEvent } from "../rune/events"
 import { isImageFileName, parseAttachmentReferences } from "./attachment-ref"
 
 /** One intent the `openchat-message-actions` island can emit. */
 type ActionID = "copy" | "continue" | "retry" | "edit" | "branch"
 
 /** The island's intent, or null for anything else it may bubble. */
-function actionID(detail: unknown): ActionID | null {
-  if (typeof detail !== "object" || detail === null) return null
-  const { action } = detail as { action?: unknown }
-  switch (action) {
+function actionID(event: RuneActionEvent): ActionID | null {
+  if (Object.keys(event.payload).length !== 0) return null
+  switch (event.action) {
     case "copy":
     case "continue":
     case "retry":
     case "edit":
     case "branch":
-      return action
+      return event.action
     default:
       return null
   }
@@ -74,8 +74,8 @@ function MessageActions({
   if (onEdit) actions.push({ id: "edit", label: t("chat.editMessage") })
   if (onBranch) actions.push({ id: "branch", label: t("chat.branchMessage") })
 
-  const onAction = (detail: unknown) => {
-    switch (actionID(detail)) {
+  const onAction = (event: RuneActionEvent) => {
+    switch (actionID(event)) {
       case "copy":
         void copy()
         break

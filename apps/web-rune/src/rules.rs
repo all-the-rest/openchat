@@ -115,13 +115,17 @@ impl RulesState {
         self.last = Some((action.to_owned(), payload.to_owned()));
         #[cfg(target_arch = "wasm32")]
         {
-            let mut detail = vec![("action".into(), Value::String(action.to_owned()))];
+            let mut fields = Vec::new();
             if !payload.is_empty() {
-                detail.push(("id".into(), Value::String(payload.to_owned())));
+                fields.push(("id".into(), Value::String(payload.to_owned())));
             }
-            self.host
-                .emit_value("openchat-rules-change", &Value::Object(detail))
-                .ok();
+            crate::events::emit_action_event(
+                &self.host,
+                "openchat-rules-change",
+                action,
+                Value::Object(fields),
+            )
+            .ok();
         }
     }
 
@@ -258,15 +262,16 @@ fn rule_row(t: &Tokens, rule: &Rule, confirming: bool, busy: bool) -> El {
     } else {
         let row_id = id.clone();
         card = card.child(
-            row()
-                .key("rule-actions")
-                .gap(8.0)
-                .child(
-                    action(t, "rule-request-delete", i18n::key("settings.ruleDelete"), !busy, false)
-                        .on_press(move |s: &mut RulesState, _tx: &mut rune::Tx| {
-                            s.request_delete(&row_id)
-                        }),
-                ),
+            row().key("rule-actions").gap(8.0).child(
+                action(
+                    t,
+                    "rule-request-delete",
+                    i18n::key("settings.ruleDelete"),
+                    !busy,
+                    false,
+                )
+                .on_press(move |s: &mut RulesState, _tx: &mut rune::Tx| s.request_delete(&row_id)),
+            ),
         );
     }
     card

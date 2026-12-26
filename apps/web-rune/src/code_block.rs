@@ -222,12 +222,12 @@ pub fn parse_props(raw: &str) -> Result<CodeBlockProps, String> {
         return Err("code block props must be an object".into());
     }
     let code = string(&value, "code")?;
-    let tokens_json = string(&value, "tokens")?;
-    let items = rune_json::parse_owned(&tokens_json)
-        .map_err(|err| format!("code block tokens JSON: {err}"))?;
+    let spans_json = string(&value, "spans")?;
+    let items = rune_json::parse_owned(&spans_json)
+        .map_err(|err| format!("code block spans JSON: {err}"))?;
     let items = items
         .as_array()
-        .ok_or("code block `tokens` must encode an array")?;
+        .ok_or("code block `spans` must encode an array")?;
     let mut tokens = Vec::with_capacity(items.len());
     let mut cursor = 0usize;
     for item in items {
@@ -253,9 +253,10 @@ pub fn parse_props(raw: &str) -> Result<CodeBlockProps, String> {
     })
 }
 
-/// The intent exactly as the React host receives it.
+/// The validated intent exactly as the React host receives it.
 pub fn action_detail(action: &str) -> Value {
-    Value::Object(vec![("action".into(), Value::String(action.into()))])
+    crate::events::action_event_value(action, Value::Object(Vec::new()))
+        .expect("static code-block event is valid")
 }
 
 /// Wrapped display lines estimated from the code and wrapping flag; shared
@@ -312,7 +313,13 @@ impl CodeBlockState {
         let detail = action_detail(action);
         self.last = Some(detail.clone());
         #[cfg(target_arch = "wasm32")]
-        self.host.emit_value(CHANGE_EVENT, &detail).ok();
+        crate::events::emit_action_event(
+            &self.host,
+            CHANGE_EVENT,
+            action,
+            Value::Object(Vec::new()),
+        )
+        .ok();
     }
 
     /// Optimistically flips wrapping until the host's updated props land.

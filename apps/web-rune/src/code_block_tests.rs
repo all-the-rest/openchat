@@ -43,7 +43,7 @@ fn props_json() -> String {
         ("wrapLabel", Some(json_str("Toggle line wrapping"))),
         ("copyLabel", Some(json_str("Copy code"))),
         ("copiedText", Some(json_str("Copied"))),
-        ("tokens", Some(json_str(&format!("[{}]", encoded.join(","))))),
+        ("spans", Some(json_str(&format!("[{}]", encoded.join(","))))),
         ("wrapped", Some("false".into())),
         ("copied", Some("false".into())),
     ])
@@ -69,7 +69,7 @@ fn default_fields() -> Vec<(&'static str, Option<String>)> {
         ("wrapLabel", Some(json_str("Toggle line wrapping"))),
         ("copyLabel", Some(json_str("Copy code"))),
         ("copiedText", Some(json_str("Copied"))),
-        ("tokens", Some(json_str(&tokens))),
+        ("spans", Some(json_str(&tokens))),
         ("wrapped", Some("false".into())),
         ("copied", Some("false".into())),
     ]
@@ -96,7 +96,7 @@ fn without(field: &str) -> String {
 }
 
 fn with_tokens(tokens: &str) -> String {
-    with("tokens", &json_str(tokens))
+    with("spans", &json_str(tokens))
 }
 
 fn props() -> CodeBlockProps {
@@ -180,10 +180,10 @@ fn props_parse_strictly() {
         ("copyLabel", "\"\""),
         ("copiedText", "7"),
         ("copiedText", "\"\""),
-        ("tokens", "7"),
-        ("tokens", "\"{bad json\""),
-        ("tokens", "\"[1]\""),
-        ("tokens", "\"[]\""),
+        ("spans", "7"),
+        ("spans", "\"{bad json\""),
+        ("spans", "\"[1]\""),
+        ("spans", "\"[]\""),
         ("wrapped", "\"true\""),
         ("wrapped", "1"),
         ("copied", "\"false\""),
@@ -191,7 +191,7 @@ fn props_parse_strictly() {
         assert!(parse_props(&with(field, bad)).is_err(), "{field} = {bad} must be rejected");
     }
     for field in [
-        "code", "languageText", "wrapLabel", "copyLabel", "copiedText", "tokens", "wrapped",
+        "code", "languageText", "wrapLabel", "copyLabel", "copiedText", "spans", "wrapped",
         "copied",
     ] {
         assert!(parse_props(&without(field)).is_err(), "missing {field}");

@@ -45,9 +45,11 @@ export function RuneSettingsPage() {
             documents: info?.artifacts.available ?? false,
             section: "overview",
           }}
-          onChange={(detail) => {
-            const target = (detail as { navigate?: unknown } | null)?.navigate
-            if (typeof target === "string" && target.startsWith("/settings/")) navigate(target)
+          onChange={(event) => {
+            const path = event.payload.path
+            if (event.action === "navigate" && typeof path === "string" && path.startsWith("/settings/")) {
+              navigate(path)
+            }
           }}
         />
       </div>

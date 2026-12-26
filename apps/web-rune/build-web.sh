@@ -2,6 +2,27 @@
 # Builds the Rune web bundle for apps/web-rune.
 # Requires a Rune checkout at the pinned revision on RUNE_DIR.
 set -euo pipefail
+for arg in "$@"; do
+  case "$arg" in
+    -h|--help)
+      cat <<'USAGE'
+Usage: build-web.sh [RUNE web-build options]
+
+Build the Rune web bundle for apps/web-rune. Requires RUNE_DIR to point to the
+pinned Rune checkout. A one-shot build stages the local bridge.js afterward.
+USAGE
+      exit 0
+      ;;
+  esac
+done
+for arg in "$@"; do
+  case "$arg" in
+    --watch|--watch=*)
+      echo "build-web.sh does not support --watch; bridge.js is staged after a one-shot build" >&2
+      exit 2
+      ;;
+  esac
+done
 RUNE_DIR=${RUNE_DIR:?set RUNE_DIR to the Rune checkout}
 cd -- "$(dirname -- "$0")"
 
