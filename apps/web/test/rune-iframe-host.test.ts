@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { isTrustedArtifactUrl, mountIframeSlot } from "./iframe-host"
+import { isTrustedArtifactUrl, mountIframeSlot } from "../src/rune/iframe-host"
 
 describe("artifact iframe origin pin", () => {
   it("accepts only exact HTTP(S) origins and normalizes case/default ports", () => {
