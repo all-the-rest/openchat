@@ -1114,6 +1114,41 @@ paints opaque `bg_surface` matching the host card (the host
 darkens toward `text_primary` via `opaque_over` below 4.5:1 (3.23:1 light,
 4.48:1 dark); `clear_color()` is opaque in both themes. `--permission-request-copy`
 previews it natively with real en strings.
+`openchat-email-card-copy` paints the `gap-1` title + description block and the
+following `rounded-box bg-base-200 p-2 text-xs` status note of `EmailCard`
+(`apps/web/src/apps/EmailCard.tsx`) from strict
+`{titleText, descriptionText, statusText, seat}` props, all host-resolved via
+`t()` (`apps.email.title`, `apps.email.description`, and `apps.email.shared` or
+`apps.email.inactive` according to `settings.active`). The React host keeps the
+`<section data-testid="apps-email-card" aria-labelledby="apps-email-heading">`
+framing, the `<h2 id="apps-email-heading" ref={headingRef} tabIndex={-1}>`
+fallback focus target, `role="note"` semantics as visible fallback, `break-words`
+DOM copy, the `load`/`gone`/`error` and null-settings branches, the accounts
+list and all buttons, both forms, the remaining status lines and i18n. When the
+conservative seat fits the canvas the host wraps only that block in a `relative
+flex flex-col gap-3` div with explicit `height: ${seat}px` and overlays
+`RuneSurface` in an `aria-hidden="true" pointer-events-none absolute inset-0`
+layer, so the canvas cannot overlap the accounts list or any control. `seat`
+comes from `emailCardCopySeat(title, description, status)` (mirrored by
+`MIN_SEAT`/`MAX_SEAT`/`host_seat` in `email_card_copy.rs`): 20 pt per `text-sm`
+title line over 18 conservative code-point columns, 4 pt `gap-1`, 20 pt per
+`text-sm` description line over 18 columns, 12 pt `gap-3`, `p-2` (16 pt vertical
+padding), and 17 pt per `text-xs` status line over 24 columns; clamped with a
+89 pt floor and a 360 pt cap. Columns derive from the narrowest 254 pt copy
+column (320 px viewport − 32 pt `AppsPage` `px-4` − 2 pt section border − 32 pt
+section `p-4`): 18 columns allocate 14.1 pt per code point at 14 px `text-sm`
+(10.5 pt em), and 24 columns over the 238 pt note text box allocate 9.92 pt at
+13 px `text-xs` (9.75 pt em), leaving margin for wide CJK and emoji glyphs.
+Above the 360 pt cap the host returns `null`, does not mount `RuneSurface` and
+keeps the `break-words` DOM copy visible (archive-dialog pattern) — this is the
+case for the full 297-code-point German `apps.email.inactive` status (373 pt),
+which wraps on its own and is never clipped. The root is `.a11y_hidden()` with
+no tab stops and no scroll viewport, paints opaque `bg_app`, and `clear_color()`
+is opaque in both themes. Title uses `text_primary`; the description ("Email"
+page background `bg_app`) and note status (`bg_surface` note sub-rect,
+`radius_md` = `--radius-box` = 1rem) start from `text_muted` and are darkened
+toward `text_primary` in 5% steps until they clear WCAG AA (4.5:1) on their own
+background. `--email-card-copy` previews it natively with the real en strings.
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's

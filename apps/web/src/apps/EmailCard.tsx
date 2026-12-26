@@ -10,12 +10,60 @@ import type {
 import { api } from "../api/client"
 import { ErrorBanner } from "../components/ErrorBanner"
 import { useT } from "../i18n/provider"
+import { RuneSurface } from "../rune/RuneSurface"
 import type { MessageKey } from "../i18n"
 import type { AppNotice } from "./errors"
 import { EmailAccountForm } from "./EmailAccountForm"
 import { EmailPolicyForm } from "./EmailPolicyForm"
 
 type LoadState = "loading" | "ready" | "error" | "gone"
+
+// Conservative code-point columns for the narrowest 254 pt copy column
+// (320 px viewport − 32 pt AppsPage `px-4` − 2 pt section border − 32 pt
+// section `p-4`). At 18 columns each gets 14.1 pt, wider than one em of the
+// 14 px `text-sm` size (10.5 pt); the note's `p-2` leaves 238 pt, so 24 columns
+// allocate 9.92 pt at the 13 px `text-xs` size (9.75 pt em). Mirrored by
+// `TITLE_COLUMNS`/`DESCRIPTION_COLUMNS`/`STATUS_COLUMNS` in
+// `apps/web-rune/src/email_card_copy.rs`.
+const TITLE_COLUMNS = 18
+const DESCRIPTION_COLUMNS = 18
+const STATUS_COLUMNS = 24
+const TITLE_LINE = 20 // --text-sm--line-height: 1.25rem
+const DESCRIPTION_LINE = 20 // --text-sm--line-height: 1.25rem
+const STATUS_LINE = 17 // --text-xs--line-height: 1.0625rem
+const HEADER_GAP = 4 // flex-col gap-1
+const NOTE_GAP = 12 // flex-col gap-3
+const NOTE_PAD_Y = 16 // p-2 (8 + 8)
+export const EMAIL_CARD_COPY_MIN_SEAT = 89
+export const EMAIL_CARD_COPY_MAX_SEAT = 360
+
+/**
+ * Exact island canvas height in points for the title + description + status
+ * note block, mirrored by `MIN_SEAT`/`MAX_SEAT`/`host_seat` in
+ * `apps/web-rune/src/email_card_copy.rs`. Return null instead of clipping when
+ * the uncapped height exceeds the canvas limit; the host then keeps the
+ * visible `break-words` DOM copy (e.g. the long German inactive status) and
+ * does not mount the island.
+ */
+export function emailCardCopySeat(
+  titleText: string,
+  descriptionText: string,
+  statusText: string,
+): number | null {
+  const titleLines = Math.max(1, Math.ceil([...titleText].length / TITLE_COLUMNS))
+  const descriptionLines = Math.max(1, Math.ceil([...descriptionText].length / DESCRIPTION_COLUMNS))
+  const statusLines = Math.max(1, Math.ceil([...statusText].length / STATUS_COLUMNS))
+  const required =
+    TITLE_LINE * titleLines +
+    HEADER_GAP +
+    DESCRIPTION_LINE * descriptionLines +
+    NOTE_GAP +
+    NOTE_PAD_Y +
+    STATUS_LINE * statusLines
+  return required > EMAIL_CARD_COPY_MAX_SEAT
+    ? null
+    : Math.max(EMAIL_CARD_COPY_MIN_SEAT, required)
+}
 
 /**
  * The Email card of `/apps` (#161): this user's mailboxes and sender policy.
@@ -176,27 +224,46 @@ export function EmailCard({
     )
   }
 
+  const titleText = t("apps.email.title")
+  const descriptionText = t("apps.email.description")
+  const statusText = t(settings.active ? "apps.email.shared" : "apps.email.inactive")
+  const seat = emailCardCopySeat(titleText, descriptionText, statusText)
+
   return (
     <section
       data-testid="apps-email-card"
       aria-labelledby="apps-email-heading"
       className="flex flex-col gap-3 rounded-box border border-base-300 p-4"
     >
-      <div className="flex flex-col gap-1">
-        <h2
-          id="apps-email-heading"
-          ref={headingRef}
-          tabIndex={-1}
-          className="text-sm font-semibold"
-        >
-          {t("apps.email.title")}
-        </h2>
-        <p className="text-sm text-muted">{t("apps.email.description")}</p>
-      </div>
+      <div
+        className={seat === null ? "flex flex-col gap-3" : "relative flex flex-col gap-3"}
+        style={seat === null ? undefined : { height: `${seat}px` }}
+      >
+        <div className="flex flex-col gap-1">
+          <h2
+            id="apps-email-heading"
+            ref={headingRef}
+            tabIndex={-1}
+            className="break-words text-sm font-semibold"
+          >
+            {titleText}
+          </h2>
+          <p className="break-words text-sm text-muted">{descriptionText}</p>
+        </div>
 
-      <p role="note" className="rounded-box bg-base-200 p-2 text-xs text-muted">
-        {settings.active ? t("apps.email.shared") : t("apps.email.inactive")}
-      </p>
+        <p role="note" className="break-words rounded-box bg-base-200 p-2 text-xs text-muted">
+          {statusText}
+        </p>
+        {seat === null ? null : (
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0">
+            <RuneSurface
+              island="openchat-email-card-copy"
+              props={{ titleText, descriptionText, statusText, seat }}
+              className="h-full w-full"
+            />
+          </div>
+        )}
+      </div>
 
       {settings.accounts.length === 0 ? (
         <p className="text-sm text-muted">{t("apps.email.noAccounts")}</p>
