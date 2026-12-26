@@ -217,7 +217,7 @@ describe("email card copy island (#165, #261)", () => {
     await waitFor(() => expect(mocks.emailSettings).toHaveBeenCalledTimes(2))
     expect(screen.queryByTestId("apps-email-card")).toBeNull()
     expect(copyIsland()).toEqual([])
-    expect(document.activeElement).toBe(fallback)
+    await waitFor(() => expect(document.activeElement).toBe(fallback))
     fallback.remove()
 
     seen.length = 0
