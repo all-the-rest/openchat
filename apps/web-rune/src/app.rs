@@ -316,7 +316,12 @@ pub fn spec() -> rune::AppSpec<AppState> {
 /// Route-arrival focus for screens whose React predecessor focused an element
 /// on mount. Not-found and settings use their negative-tab-index headings;
 /// invite focuses email when a token is present. Arrival has no focus ring.
-pub(crate) fn arrival_focus(state: &AppState, tx: &mut rune::Tx) {
+pub(crate) fn arrival_focus(state: &AppState, tx: &mut rune::Tx, previous_route: &Route) {
+    // Same-route URL reapplies (e.g. a drawer link to the current section)
+    // must not steal focus from the control the user just activated.
+    if &state.route == previous_route {
+        return;
+    }
     if matches!(&state.route, Route::NotFound) {
         tx.focus("not-found-title", false);
     } else if matches!(&state.route, Route::AcceptInvite) && !state.invite.token.is_empty() {
@@ -328,6 +333,7 @@ pub(crate) fn arrival_focus(state: &AppState, tx: &mut rune::Tx) {
 
 #[cfg(target_arch = "wasm32")]
 fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
+    let previous_route = state.route.clone();
     let was_invite = matches!(&state.route, Route::AcceptInvite);
     let was_settings = matches!(&state.route, Route::Settings(_));
     // The pure decision and canonical state update are exercised through
@@ -344,7 +350,7 @@ fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
             crate::login_screen::spawn_mode_probe(handle);
         }
     }
-    arrival_focus(state, tx);
+    arrival_focus(state, tx, &previous_route);
     if !was_invite
         && matches!(&state.route, Route::AcceptInvite)
         && let Some(handle) = state.handle.clone()

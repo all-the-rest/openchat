@@ -299,7 +299,7 @@ fn arrival_focus_targets_the_current_section_heading() {
     let mut runtime = runtime(AppState::default(), WIDE);
     runtime.update(|state, tx| {
         state.apply_url("/settings/appearance");
-        app::arrival_focus(state, tx);
+        app::arrival_focus(state, tx, &crate::app_router::Route::Home);
     });
     runtime.frame(1.0 / 60.0);
     let heading = runtime
@@ -311,4 +311,63 @@ fn arrival_focus_targets_the_current_section_heading() {
         heading.focused,
         "arrival focus lands on the section heading"
     );
+}
+
+#[test]
+fn arrival_focus_is_a_no_op_for_the_same_route() {
+    let mut runtime = runtime(AppState::from_url("/settings/appearance"), WIDE);
+    runtime.update(|state, tx| {
+        app::arrival_focus(
+            state,
+            tx,
+            &crate::app_router::Route::Settings(crate::app_router::SettingsSection::Appearance),
+        );
+    });
+    runtime.frame(1.0 / 60.0);
+    let heading = runtime
+        .elements()
+        .into_iter()
+        .find(|element| element.key.as_deref() == Some("settings-section-appearance"))
+        .expect("appearance heading");
+    assert!(!heading.focused, "same-route reapply must not steal focus");
+}
+
+#[test]
+fn wide_mount_dismisses_the_drawer_so_shrinking_cannot_resurrect_it() {
+    let mut state = AppState::from_url("/settings/models");
+    state.settings.drawer_open = true;
+    let mut runtime = runtime(state, WIDE);
+    runtime.settle_all();
+    runtime.frame(1.0 / 60.0);
+    assert!(
+        !runtime.state.settings.drawer_open,
+        "wide sidebar mount dismisses the drawer (React resize effect)"
+    );
+}
+
+#[test]
+fn drawer_link_activation_dismisses_and_navigates_even_to_current_section() {
+    let mut state = AppState::from_url("/settings/models");
+    state.settings.drawer_open = true;
+    let mut runtime = runtime(state, NARROW);
+    runtime.settle_all();
+    runtime.frame(0.0);
+    assert!(runtime.accessibility_action(
+        "settings-nav-link-models",
+        rune::a11y::Action::Click,
+        None
+    ));
+    runtime.settle_all();
+    runtime.frame(1.0 / 60.0);
+    assert!(
+        !runtime.state.settings.drawer_open,
+        "activating the current section in the drawer dismisses it"
+    );
+    assert!(matches!(
+        &runtime.state.route,
+        crate::app_router::Route::Settings(crate::app_router::SettingsSection::Models)
+    ));
+    let history = runtime.take_history_requests();
+    assert_eq!(history.len(), 1);
+    assert_eq!(history[0].url, "/settings/models");
 }

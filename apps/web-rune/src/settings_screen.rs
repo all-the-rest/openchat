@@ -6,6 +6,11 @@
 //! index, Appearance, Notifications, Models, Agents, Data, Connectors incl.
 //! the API-owned `/settings/connectors` island question, Pets, Accounts).
 //!
+//! Drawer links dismiss-then-navigate on activation (React `onNavigate`),
+//! including same-section activation; passive same-route URL reapplies do
+//! not dismiss (pathname parity). Mounting the wide sidebar dismisses the
+//! drawer, mirroring React's grow-past-`lg` unmount.
+//!
 //! Facade-forced deviations: the search label is visible (React: `sr-only`);
 //! the narrow trigger is a labelled text button, not icon-only; the drawer
 //! carries an explicit close button (`close_drawer`) beside the dialog
@@ -28,8 +33,11 @@ use crate::{
     },
     i18n,
     kit_adapter::kit_from_tokens,
+    settings_sections::GROUPS,
     theme::Tokens,
 };
+
+pub(crate) use crate::settings_sections::{SECTIONS, SectionEntry};
 
 /// React `text-xl font-semibold` (20pt/600, 28pt line height).
 const HEADING_FONT: TextStyle = TextStyle::new(20.0, 600.0).lh(28.0);
@@ -37,103 +45,6 @@ const HEADING_FONT: TextStyle = TextStyle::new(20.0, 600.0).lh(28.0);
 const GROUP_LABEL_FONT: TextStyle = TextStyle::new(12.0, 500.0).lh(17.0);
 
 const ROLE_ENDPOINT: &str = "/api/auth/me";
-
-/// One settings destination, mirroring `sections.ts`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct SectionEntry {
-    pub(crate) section: SettingsSection,
-    pub(crate) path: &'static str,
-    pub(crate) label_key: &'static str,
-    pub(crate) group_id: &'static str,
-    pub(crate) segment: &'static str,
-    pub(crate) admin_only: bool,
-}
-
-/// Group ids and label keys in display order (`SETTINGS_GROUPS`).
-pub(crate) const GROUPS: [(&str, &str); 6] = [
-    ("identity", "settings.group.identity"),
-    ("appBehaviour", "settings.group.appBehaviour"),
-    ("dataPrivacy", "settings.group.dataPrivacy"),
-    ("integrations", "settings.group.integrations"),
-    ("companion", "settings.group.companion"),
-    ("administration", "settings.group.administration"),
-];
-
-/// All settings destinations in table order (`SETTINGS_SECTIONS`).
-pub(crate) const SECTIONS: [SectionEntry; 9] = [
-    SectionEntry {
-        section: SettingsSection::Index,
-        path: "/settings",
-        label_key: "settings.navOverview",
-        group_id: "identity",
-        segment: "index",
-        admin_only: false,
-    },
-    SectionEntry {
-        section: SettingsSection::Models,
-        path: "/settings/models",
-        label_key: "settings.navModels",
-        group_id: "appBehaviour",
-        segment: "models",
-        admin_only: false,
-    },
-    SectionEntry {
-        section: SettingsSection::Agents,
-        path: "/settings/agents",
-        label_key: "settings.navAgents",
-        group_id: "appBehaviour",
-        segment: "agents",
-        admin_only: false,
-    },
-    SectionEntry {
-        section: SettingsSection::Appearance,
-        path: "/settings/appearance",
-        label_key: "settings.navAppearance",
-        group_id: "appBehaviour",
-        segment: "appearance",
-        admin_only: false,
-    },
-    SectionEntry {
-        section: SettingsSection::Data,
-        path: "/settings/data",
-        label_key: "settings.navData",
-        group_id: "dataPrivacy",
-        segment: "data",
-        admin_only: false,
-    },
-    SectionEntry {
-        section: SettingsSection::Connectors,
-        path: "/settings/connectors",
-        label_key: "settings.navConnectors",
-        group_id: "integrations",
-        segment: "connectors",
-        admin_only: false,
-    },
-    SectionEntry {
-        section: SettingsSection::Pets,
-        path: "/settings/pets",
-        label_key: "pets.title",
-        group_id: "companion",
-        segment: "pets",
-        admin_only: false,
-    },
-    SectionEntry {
-        section: SettingsSection::Notifications,
-        path: "/settings/notifications",
-        label_key: "notifications.title",
-        group_id: "appBehaviour",
-        segment: "notifications",
-        admin_only: false,
-    },
-    SectionEntry {
-        section: SettingsSection::Accounts,
-        path: "/settings/accounts",
-        label_key: "accounts.title",
-        group_id: "administration",
-        segment: "accounts",
-        admin_only: true,
-    },
-];
 
 /// Frame-local state. `role` mirrors the auth provider (retained across
 /// entries); query and drawer reset per visit like React's remount.
@@ -271,13 +182,6 @@ pub(crate) fn close_drawer(state: &mut AppState, tx: &mut Tx) {
     tx.focus("settings-index-trigger", true);
 }
 
-/// Route-change dismissal seam (no focus restore). `apply_url` drives the
-/// same transition via `frame_on_route_change`; kept for link presses.
-#[allow(dead_code)]
-pub(crate) fn navigate_dismiss(state: &mut AppState, _tx: &mut Tx) {
-    state.settings.drawer_open = false;
-}
-
 /// Dialog `on_close` dismissal (Escape / facade close button).
 fn dismiss_drawer(state: &mut AppState) {
     state.settings.drawer_open = false;
@@ -314,7 +218,13 @@ pub(crate) fn spawn_settings_probe(handle: AppHandle<AppState>) {
 }
 
 /// Searchable grouped index for sidebar and drawer (`test_prefix` = React `testId`).
-fn nav_view(state: &AppState, tokens: &Tokens, kit: &rune_kit::Kit, test_prefix: &str) -> El {
+fn nav_view(
+    state: &AppState,
+    tokens: &Tokens,
+    kit: &rune_kit::Kit,
+    test_prefix: &str,
+    in_drawer: bool,
+) -> El {
     let frame = &state.settings;
     let sections = visible_sections(frame.role.as_deref());
     let filtered = filter_sections(&sections, &frame.nav_query.text);
@@ -375,19 +285,49 @@ fn nav_view(state: &AppState, tokens: &Tokens, kit: &rune_kit::Kit, test_prefix:
             );
         for entry in entries {
             let active = current == entry.section;
-            let mut link = button::link(
-                tokens,
-                kit,
-                ButtonVariant::Ghost,
-                ControlSize::Regular,
-                i18n::text(i18n::key(entry.label_key)),
-                entry.path,
-                format!("settings-nav-link-{}", entry.segment),
-                false,
-                None::<fn(&mut AppState, &mut Tx)>,
-            )
-            .w_full()
-            .test_id("settings-nav-link");
+            let label = i18n::text(i18n::key(entry.label_key));
+            let link_key = format!("settings-nav-link-{}", entry.segment);
+            // Drawer activation dismisses first (React `onNavigate`), then
+            // navigates — including to the current section. Kit `on_press`
+            // overrides href activation, so the handler pushes the URL
+            // itself (login-success precedent).
+            let mut link = if in_drawer {
+                let path = entry.path;
+                button::link(
+                    tokens,
+                    kit,
+                    ButtonVariant::Ghost,
+                    ControlSize::Regular,
+                    label,
+                    path,
+                    link_key,
+                    false,
+                    Some(move |state: &mut AppState, tx: &mut Tx| {
+                        state.settings.drawer_open = false;
+                        if tx.push_url(path).is_ok() {
+                            state.apply_url(path);
+                            let _ =
+                                crate::bridge::set_document(state.route_title(), state.locale());
+                        }
+                    }),
+                )
+                .w_full()
+                .test_id("settings-nav-link")
+            } else {
+                button::link(
+                    tokens,
+                    kit,
+                    ButtonVariant::Ghost,
+                    ControlSize::Regular,
+                    label,
+                    entry.path,
+                    link_key,
+                    false,
+                    None::<fn(&mut AppState, &mut Tx)>,
+                )
+                .w_full()
+                .test_id("settings-nav-link")
+            };
             if active {
                 link = link.current(Current::Page);
             }
@@ -486,8 +426,14 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
             .w(256.0)
             .shrink_by(0.0)
             .gap(24.0)
+            // Growing past the breakpoint unmounts the drawer for good
+            // (React's resize effect): the wide sidebar mounting is the
+            // resize observation point, so a later shrink cannot resurrect it.
+            .on_mount(|state: &mut AppState, _tx: &mut Tx| {
+                state.settings.drawer_open = false;
+            })
             .child(header)
-            .child(nav_view(state, tokens, &kit, "settings-nav"));
+            .child(nav_view(state, tokens, &kit, "settings-nav", false));
         inner = inner.child(
             row()
                 .key("settings-body")
@@ -537,7 +483,7 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
         .key("settings-drawer-content")
         .w_full()
         .gap(12.0)
-        .child(nav_view(state, tokens, &kit, "settings-drawer-nav"))
+        .child(nav_view(state, tokens, &kit, "settings-drawer-nav", true))
         .child(
             row()
                 .key("settings-drawer-close-row")
