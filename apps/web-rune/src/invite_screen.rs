@@ -100,6 +100,9 @@ impl InviteState {
     }
 
     pub(crate) fn set_token(&mut self, token: String) {
+        // Adopting a token invalidates any in-flight attempt for the old
+        // one: its completion must never apply to the new invite.
+        self.pending_attempt = None;
         self.token = token;
         self.phase = if self.token.is_empty() {
             InvitePhase::Failed(InviteErrorKind::Missing)

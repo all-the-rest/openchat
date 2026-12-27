@@ -258,6 +258,27 @@ fn stale_attempt_is_ignored_after_reset_and_generation_is_preserved() {
 }
 
 #[test]
+fn token_change_invalidates_in_flight_attempt() {
+    let mut state = ready_state();
+    let SubmitOutcome::Request { attempt, .. } = state.on_submit() else {
+        panic!("request should start");
+    };
+    // Same-route navigation to a different invite link swaps the token;
+    // the old request completing now must not clear it or navigate.
+    state.set_token("other-token".to_owned());
+    assert_eq!(state.pending_attempt, None);
+    assert!(!state.apply_result(
+        Ok(FetchResponse {
+            status: 201,
+            body: "{}".to_owned(),
+        }),
+        attempt
+    ));
+    assert_eq!(state.token, "other-token");
+    assert_eq!(state.phase, InvitePhase::Idle);
+}
+
+#[test]
 fn invite_fields_render_and_secure_password_never_appears_in_a11y_json() {
     let mut state = ready_state();
     state.password = TextEdit::new("private-password").secure();
