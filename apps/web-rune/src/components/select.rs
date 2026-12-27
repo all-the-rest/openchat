@@ -34,6 +34,7 @@ pub fn single_select<M: 'static>(
     // Kit's built-in trigger is a Select field at Kit's own height; supply a
     // 44 pt custom trigger so the field matches OpenChat's touch floor.
     // Kit still binds open/close, expanded state, and anchoring to it.
+    let invalid = error.is_some();
     let (trigger_text, trigger_ink) = match selected.and_then(|id| {
         options
             .iter()
@@ -41,7 +42,14 @@ pub fn single_select<M: 'static>(
             .map(|(_, option_label)| option_label.clone())
     }) {
         Some(value) => (value, tokens.text_primary()),
-        None => (placeholder.clone(), tokens.text_muted()),
+        // Kit-adapted muted ink is stepped to clear 4.5:1 on the surface
+        // fill; the raw muted token does not.
+        None => (placeholder.clone(), kit.c.text_muted),
+    };
+    let (trigger_ink, trigger_border) = if invalid {
+        (kit.c.danger.fg, kit.c.danger.border)
+    } else {
+        (trigger_ink, tokens.border_subtle())
     };
     let options: Vec<_> = options
         .iter()
@@ -60,7 +68,7 @@ pub fn single_select<M: 'static>(
         .px(12.0)
         .center_y()
         .fill(tokens.bg_surface())
-        .border(1.0, tokens.border_subtle())
+        .border(1.0, trigger_border)
         .radius(8.0)
         .child(
             rune::text(trigger_text)

@@ -191,6 +191,36 @@ fn selection_handler_fires_and_disabled_select_does_not_open_or_choose() {
 }
 
 #[test]
+fn placeholder_and_invalid_inks_clear_aa_on_the_trigger_fill() {
+    for dark in [false, true] {
+        let tokens = Tokens::resolve(dark);
+        let kit = crate::kit_adapter::kit_from_tokens(tokens);
+        assert!(
+            tokens.contrast(kit.c.text_muted, tokens.bg_surface()) >= 4.5,
+            "placeholder ink contrast failed for dark={dark}: {}",
+            tokens.contrast(kit.c.text_muted, tokens.bg_surface())
+        );
+        assert!(
+            tokens.contrast(kit.c.danger.fg, tokens.bg_surface()) >= 4.5,
+            "invalid ink contrast failed for dark={dark}: {}",
+            tokens.contrast(kit.c.danger.fg, tokens.bg_surface())
+        );
+    }
+    // The themed select in the test view carries an error, so its trigger
+    // must expose the invalid state.
+    let runtime = runtime();
+    let tree = runtime.accessibility_json();
+    let trigger = trigger_node(&tree, "theme-trigger");
+    assert!(
+        trigger["states"]
+            .as_array()
+            .is_some_and(|states| states.iter().any(|state| state == "invalid")),
+        "invalid trigger states were: {:?}",
+        trigger["states"]
+    );
+}
+
+#[test]
 fn focus_ink_clears_three_to_one_on_app_surface_and_interaction_surfaces() {
     for dark in [false, true] {
         let tokens = Tokens::resolve(dark);
