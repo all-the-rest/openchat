@@ -22,6 +22,7 @@ fn view(_: &TabState, cx: &mut Cx<TabState>) -> El {
         &kit,
         &OPTIONS,
         "general",
+        |index, _id| format!("settings-panel-{index}"),
         "Settings sections",
         "settings-tabs",
         |state: &mut TabState, id, _| state.changed_to = Some(id.to_owned()),
@@ -61,6 +62,11 @@ fn kit_tabs_expose_tablist_tab_names_and_selected_state() {
         let tab = by_key(&tree, &format!("settings-tabs-tab-{index}")).expect("tab");
         assert_eq!(tab.get("role").and_then(Value::as_str), Some("tab"));
         assert_eq!(tab.get("name").and_then(Value::as_str), Some(*label));
+        assert_eq!(
+            tab.get("controls"),
+            Some(&rune::rune_json::json!([format!("settings-panel-{index}")])),
+            "tab {index} must control its panel"
+        );
         let selected = tab
             .get("states")
             .and_then(Value::as_array)
