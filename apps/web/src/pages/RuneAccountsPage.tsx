@@ -71,23 +71,20 @@ export function RuneAccountsPage() {
             busyID: busyId ?? "",
             actionFailed: failedId !== null,
           }}
-          onChange={(detail) => {
-            const change = (detail ?? {}) as {
-              action?: unknown
-              account?: unknown
-              role?: unknown
-            }
-            if (change.action === "retry") {
+          onChange={(event) => {
+            const account = event.payload.account
+            const role = event.payload.role
+            if (event.action === "retry") {
               void reload()
               return
             }
-            if (typeof change.account !== "string") return
-            const id = change.account
-            if (change.action === "set-role" && isRole(change.role)) {
-              void run(id, () => client.setAccountRole(id, change.role as AccountRole))
-            } else if (change.action === "enable") {
+            if (typeof account !== "string") return
+            const id = account
+            if (event.action === "set-role" && isRole(role)) {
+              void run(id, () => client.setAccountRole(id, role as AccountRole))
+            } else if (event.action === "enable") {
               void run(id, () => client.setAccountDisabled(id, false))
-            } else if (change.action === "disable") {
+            } else if (event.action === "disable") {
               void run(id, () => client.setAccountDisabled(id, true))
             }
           }}

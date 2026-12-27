@@ -108,13 +108,17 @@ impl PetsState {
         self.last = Some((action.to_owned(), pet.to_owned()));
         #[cfg(target_arch = "wasm32")]
         {
-            let mut detail = vec![("action".into(), Value::String(action.to_owned()))];
+            let mut payload = Vec::new();
             if !pet.is_empty() {
-                detail.push(("pet".into(), Value::String(pet.to_owned())));
+                payload.push(("pet".into(), Value::String(pet.to_owned())));
             }
-            self.host
-                .emit_value("openchat-pets-change", &Value::Object(detail))
-                .ok();
+            crate::events::emit_action_event(
+                &self.host,
+                "openchat-pets-change",
+                action,
+                Value::Object(payload),
+            )
+            .ok();
         }
     }
 

@@ -100,14 +100,14 @@ describe("Markdown renderer", () => {
     expect(block?.props.copyLabel).toBe("Copy code")
     expect(block?.props.wrapLabel).toBe("Toggle line wrapping")
     expect(block?.props.code).toBe("const answer: number = 42\n")
-    const tokens = JSON.parse(String(block?.props.tokens)) as Array<{
+    const spans = JSON.parse(String(block?.props.spans)) as Array<{
       text: string
       tone: string
       start: number
       end: number
     }>
-    expect(tokens.map((token) => token.text).join("")).toBe(block?.props.code)
-    expect(tokens.some((token) => token.tone === "keyword")).toBe(true)
+    expect(spans.map((span) => span.text).join("")).toBe(block?.props.code)
+    expect(spans.some((span) => span.tone === "keyword")).toBe(true)
   })
 
   it("does not execute or inject raw HTML from the model output", () => {

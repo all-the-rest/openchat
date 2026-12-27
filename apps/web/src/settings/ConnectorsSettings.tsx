@@ -1,7 +1,11 @@
-import type { AppsResponse } from "@openchat/contracts"
 import type { CSSProperties } from "react"
+import {
+  GOOGLE_SIDECAR_NAMES,
+  type AppsResponse,
+} from "@openchat/contracts"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { Link } from "react-router-dom"
+import { useConnectorGoogleStatus } from "./useConnectorGoogleStatus"
 import { api } from "../api/client"
 import { useT } from "../i18n/provider"
 import { RuneSurface } from "../rune/RuneSurface"
@@ -40,9 +44,11 @@ export function ConnectorsSettings() {
   const headingRef = useHeadingFocus()
   const [status, setStatus] = useState<LoadStatus>("loading")
   const [data, setData] = useState<AppsResponse | null>(null)
+  const { googleState, googleStatus, googleAction, googleAnnouncement, loadGoogle, retryGoogle } =
+    useConnectorGoogleStatus()
   const statusMirror = useRef(status)
   statusMirror.current = status
-  const { statusProps, park, settle } = useSettleFocus([status])
+  const { statusProps, park, settle } = useSettleFocus([status, googleStatus])
 
   const load = useCallback(() => {
     setStatus("loading")
@@ -75,6 +81,7 @@ export function ConnectorsSettings() {
       () => statusMirror.current !== "loading",
     )
     void load()
+    void loadGoogle()
   }
 
   return (
@@ -102,12 +109,21 @@ export function ConnectorsSettings() {
       </div>
 
       <p
-        {...statusProps}
         role="status"
         aria-live="polite"
         data-testid="connectors-status"
         className="min-h-5 text-sm text-muted outline-none"
       />
+      <p
+        {...statusProps}
+        role="status"
+        aria-live="polite"
+        aria-busy={googleStatus === "loading"}
+        data-testid="connectors-google-announcement"
+        className="min-h-5 text-sm text-muted"
+      >
+        {t(googleAnnouncement)}
+      </p>
 
       {status === "loading" ? (
         <p className="flex items-center gap-2 text-sm text-muted" role="status">
@@ -137,24 +153,59 @@ export function ConnectorsSettings() {
           ) : (
             <ul className="flex flex-col gap-2">
               {data.servers.map((server) => {
-                const statusKey = STATUS_LABEL[server.status]
+                const isGoogleSidecar = GOOGLE_SIDECAR_NAMES.has(server.name)
+                const googleUnsigned =
+                  isGoogleSidecar &&
+                  googleState !== null &&
+                  googleState !== "connected"
+                const googleUnknown = isGoogleSidecar && googleState === null
+                const statusKey = googleUnsigned
+                  ? "search.status.needsAuth"
+                  : googleUnknown
+                    ? "settings.connectorsUnknownStatus"
+                    : STATUS_LABEL[server.status]
                 return (
                   <li
                     key={server.name}
                     data-testid="connector-row"
-                    className="flex items-center justify-between gap-3 rounded-card border border-subtle bg-surface px-3 py-2"
+                    className="flex flex-col gap-1 rounded-card border border-subtle bg-surface px-3 py-2"
                   >
-                    <span className="min-w-0 truncate text-sm font-medium">
-                      {server.title ?? server.name}
-                    </span>
-                    <span className="badge badge-sm badge-outline">
-                      {statusKey ? t(statusKey) : t("settings.connectorsUnknownStatus")}
-                    </span>
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="min-w-0 truncate text-sm font-medium">
+                        {server.title ?? server.name}
+                      </span>
+                      <span className="badge badge-sm badge-outline">
+                        {statusKey ? t(statusKey) : t("settings.connectorsUnknownStatus")}
+                      </span>
+                    </div>
+                    {googleUnsigned ? (
+                      <p data-testid="connector-google-note" className="text-xs text-muted">
+                        {t(
+                          googleState === "not_configured"
+                            ? "apps.google.sidecarNotConfiguredNote"
+                            : "apps.google.sidecarSignInNote",
+                        )}
+                      </p>
+                    ) : null}
                   </li>
                 )
               })}
             </ul>
           )}
+          {googleAction !== null &&
+          data.servers.some((server) => GOOGLE_SIDECAR_NAMES.has(server.name)) ? (
+            <button
+              type="button"
+              data-testid="connectors-google-retry"
+              aria-disabled={googleStatus === "loading" || undefined}
+              onClick={retryGoogle}
+              className="btn btn-sm min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
+            >
+              {t(googleAction === "refresh"
+                ? "settings.connectorsGoogleRefresh"
+                : "settings.connectorsGoogleRetry")}
+            </button>
+          ) : null}
           <p className="text-sm">
             <Link
               to="/apps"

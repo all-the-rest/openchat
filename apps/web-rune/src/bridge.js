@@ -1,0 +1,250 @@
+/**
+ * Minimal non-React browser bridge for the Rune app.
+ *
+ * This file owns browser APIs only. It does not render UI or write payloads to
+ * the console. Rust owns request/state/error types; callers keep credentials
+ * inside fetch request bodies and out of every event or user-facing label.
+ */
+
+// Request JSON mirrors the BFF's ARTIFACT_BODY_MAX_BYTES envelope for
+// POST /api/artifacts and /api/artifacts/documents: 2 * ARTIFACT_MAX_BYTES
+// (1 MiB) + 4 KiB. The response cap is a separate streaming limit. Both count
+// UTF-8 bytes, not UTF-16 code units.
+export const MAX_FETCH_REQUEST_BYTES = 2 * 1024 * 1024 + 4 * 1024
+export const MAX_FETCH_RESPONSE_BYTES = 4 * 1024 * 1024
+// Fetch normally emits chunks tens of KiB or larger. This permits 16K tiny
+// fragments while keeping response-reader and string-array metadata bounded.
+export const MAX_FETCH_RESPONSE_READS = 16 * 1024
+
+// Decoding at most 16 KiB of input per call bounds even the temporary output
+// from malformed UTF-8 (up to three UTF-8 bytes per replacement character).
+const RESPONSE_DECODE_INPUT_BYTES = 16 * 1024
+const FETCH_TIMEOUT_MS = 30_000
+
+const HOST_KEY = Symbol.for("openchat.rune.bridge.host")
+
+function cancelReader(reader) {
+  if (!reader) return
+  try {
+    Promise.resolve(reader.cancel()).catch(() => {})
+  } catch {
+    // The public bridge replaces all response failures with one generic error.
+  }
+}
+
+function cancelResponseBody(body) {
+  if (!body) return
+  try {
+    Promise.resolve(body.cancel()).catch(() => {})
+  } catch {
+    // The public bridge replaces all response failures with one generic error.
+  }
+}
+
+function utf8ByteLengthAtMost(value, limit) {
+  let bytes = 0
+  for (let index = 0; index < value.length; index += 1) {
+    const unit = value.charCodeAt(index)
+    if (unit <= 0x7f) bytes += 1
+    else if (unit <= 0x7ff) bytes += 2
+    else if (unit >= 0xd800 && unit <= 0xdbff) {
+      const next = value.charCodeAt(index + 1)
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        index += 1
+        bytes += 4
+      } else bytes += 3
+    } else bytes += 3
+    if (bytes > limit) return null
+  }
+  return bytes
+}
+
+async function readBoundedResponse(response, onReader) {
+  const reader = response.body?.getReader()
+  if (!reader) return ""
+  onReader(reader)
+
+  const decoder = new TextDecoder()
+  const chunks = []
+  let bytes = 0
+  let decodedBytes = 0
+  let reads = 0
+  const cancelAndReject = async () => {
+    try {
+      await reader.cancel()
+    } catch {
+      // The public bridge replaces all response failures with one generic error.
+    }
+    throw new Error("response limit exceeded")
+  }
+  const appendDecoded = async (fragment) => {
+    if (fragment.length === 0) return
+    const fragmentBytes = utf8ByteLengthAtMost(
+      fragment,
+      MAX_FETCH_RESPONSE_BYTES - decodedBytes,
+    )
+    if (fragmentBytes === null || chunks.length >= MAX_FETCH_RESPONSE_READS) {
+      await cancelAndReject()
+    }
+    decodedBytes += fragmentBytes
+    chunks.push(fragment)
+  }
+
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      if (done) break
+      reads += 1
+      if (reads > MAX_FETCH_RESPONSE_READS) await cancelAndReject()
+      bytes += value.byteLength
+      if (bytes > MAX_FETCH_RESPONSE_BYTES) await cancelAndReject()
+
+      for (let offset = 0; offset < value.byteLength; offset += RESPONSE_DECODE_INPUT_BYTES) {
+        const end = Math.min(offset + RESPONSE_DECODE_INPUT_BYTES, value.byteLength)
+        await appendDecoded(decoder.decode(value.subarray(offset, end), { stream: true }))
+      }
+    }
+    await appendDecoded(decoder.decode())
+    return chunks.join("")
+  } finally {
+    onReader(null)
+    try {
+      reader.releaseLock()
+    } catch {
+      // A timed-out read can still be settling after cancellation.
+    }
+  }
+}
+
+export function openchatFetch(request, root = globalThis) {
+  return Promise.resolve()
+    .then(() => {
+      if (
+        request.body !== null &&
+        request.body !== undefined &&
+        (typeof request.body !== "string" ||
+          utf8ByteLengthAtMost(request.body, MAX_FETCH_REQUEST_BYTES) === null)
+      ) {
+        throw new Error("request too large")
+      }
+      const pageUrl = new URL(root.location.href)
+      const resolvedUrl = new URL(request.url, pageUrl)
+      if (resolvedUrl.origin === "null" || resolvedUrl.origin !== pageUrl.origin) {
+        throw new Error("cross-origin request")
+      }
+      const options = {
+        method: request.method,
+        credentials: "same-origin",
+        redirect: "error",
+      }
+      if (request.body !== null && request.body !== undefined) {
+        options.body = request.body
+        options.headers = { "Content-Type": "application/json" }
+      }
+      const controller = new AbortController()
+      let activeReader = null
+      let timedOut = false
+      let timeoutId
+      const timerHost =
+        typeof root.setTimeout === "function" && typeof root.clearTimeout === "function"
+          ? root
+          : globalThis
+      const timeout = new Promise((_, reject) => {
+        timeoutId = timerHost.setTimeout(() => {
+          timedOut = true
+          controller.abort()
+          cancelReader(activeReader)
+          reject(new Error("bridge fetch failed"))
+        }, FETCH_TIMEOUT_MS)
+      })
+      const fetchAndRead = (async () => {
+        const response = await root.fetch(resolvedUrl.href, {
+          ...options,
+          signal: controller.signal,
+        })
+        if (timedOut) {
+          cancelResponseBody(response.body)
+          throw new Error("bridge fetch failed")
+        }
+        return {
+          status: response.status,
+          body: await readBoundedResponse(response, (reader) => {
+            activeReader = reader
+          }),
+        }
+      })()
+      return Promise.race([fetchAndRead, timeout]).finally(() => {
+        timerHost.clearTimeout(timeoutId)
+      })
+    })
+    .catch(() => {
+      throw new Error("bridge fetch failed")
+    })
+}
+
+export function openchatStorageGet(key, root = globalThis) {
+  try {
+    const value = root[HOST_KEY]?.storage?.getItem(key)
+    return typeof value === "string" ? value : null
+  } catch {
+    return null
+  }
+}
+
+export function openchatStorageSet(key, value, root = globalThis) {
+  try {
+    if (typeof value !== "string") return false
+    const storage = root[HOST_KEY]?.storage
+    if (!storage) return false
+    storage.setItem(key, value)
+    return true
+  } catch {
+    return false
+  }
+}
+
+export function openchatStorageRemove(key, root = globalThis) {
+  try {
+    const storage = root[HOST_KEY]?.storage
+    if (!storage) return false
+    storage.removeItem(key)
+    return true
+  } catch {
+    return false
+  }
+}
+
+// Rust supplies the canonical language tag. This bridge deliberately does not
+// keep a second supported-locale allowlist.
+export function openchatSetDocument({ title, lang }, root = globalThis) {
+  if (
+    typeof title !== "string" ||
+    typeof lang !== "string" ||
+    !/^[a-z]{2,8}(?:-[a-z0-9]{1,8})*$/u.test(lang)
+  ) return false
+  root.document.title = title
+  root.document.documentElement.lang = lang
+  return true
+}
+
+export function openchatPushSubscribe(root = globalThis) {
+  const subscribe = root[HOST_KEY]?.pushSubscribe
+  return typeof subscribe === "function" ? subscribe() : { supported: false, accepted: false }
+}
+
+export function openchatDictationStart(root = globalThis) {
+  const start = root[HOST_KEY]?.dictationStart
+  return typeof start === "function" ? start() : { supported: false, accepted: false }
+}
+
+export function openchatDictationStop(root = globalThis) {
+  const stop = root[HOST_KEY]?.dictationStop
+  return typeof stop === "function" ? stop() : { supported: false, accepted: false }
+}
+
+export function openchatMountIframe(request, root = globalThis) {
+  const mount = root[HOST_KEY]?.mountIframe
+  if (typeof mount !== "function") throw new Error("iframe host unavailable")
+  mount(request)
+  return true
+}

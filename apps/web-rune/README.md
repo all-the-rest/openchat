@@ -6,10 +6,11 @@ grows surface by surface (see the slice plan in #165).
 
 ## Stack
 
-- Rune pinned to one `dev` revision in `Cargo.toml` (pre-1.0, no released API
-  stability yet).
-- `rune` core plus `rune-i18n` from the same revision. `rune-kit`
-  (components) joins in a later foundation slice.
+- `rune`, `rune-i18n`, `rune-kit` and `rune-markdown` are pinned to revision
+  `62e6d897a5fbf4fc9029e6dbecbe6ce2d3afc424` in `Cargo.toml` (pre-1.0, no
+  released API stability yet).
+- `rune-kit` enables the `syntax`, `markdown`, `mermaid` and `math` features;
+  its default features stay disabled to exclude Studio widgets.
 
 ## Design tokens
 
@@ -32,9 +33,9 @@ grows surface by surface (see the slice plan in #165).
 - `catalogs/` is generated from the Lingui PO sources by
   `pnpm --filter @openchat/web i18n:rune` (never edit it by hand;
   `i18n:rune:check` catches drift).
-- `build.rs` runs `rune_i18n::codegen::generate_with(.., icu(true))`, which
-  validates ICU MessageFormat at build time. On wasm only the source locale
-  is embedded; the others load at run time (not wired yet).
+- `build.rs` runs `rune_i18n::codegen::generate_with(..)` with ICU validation
+  enabled and `with_later(false)`. Both `en` and `de` catalogs are embedded,
+  so wasm islands can switch locale at run time without fetching a catalog.
 - `src/i18n.rs` exposes `I18N`, a `const key`, `text`, `text_in` and the `t!`
   macro; `t!("some.key")` resolves the key in a `const` block, so a typo fails
   the build, also in release.
@@ -78,7 +79,7 @@ browser-local completion choice, on `/rune/settings/models`
 (`apps/web/e2e/rune-models.spec.ts`). `openchat-data` renders the Markdown
 export state and chat rows, on `/rune/settings/data`
 (`apps/web/e2e/rune-data.spec.ts`); its delete-all section is mirrored too
-(the token field is island-local, the BFF call stays in React).
+(the confirmation field is island-local, the BFF call stays in React).
 `openchat-pet-creation` renders the "create with the assistant" panel
 (start, the pending session with the name field, import and dismiss, and
 their errors) on `/rune/settings/pet-creation`
@@ -117,7 +118,8 @@ card, the reasoning block, the tool card, the context meter and the time
 separator. `openchat-composer-edit-notice` renders the localized editing label
 and cancel button in a host-seated row (`--composer-edit-seat`: 30 pt fine,
 50 pt coarse, each with 6 pt focus slack = 3 pt per side) and emits
-`openchat-composer-edit-notice-change` with `{action:"cancel"}`; the host owns
+`openchat-composer-edit-notice-change` with
+`{action:"cancel",payload:{}}`; the host owns
 i18n, `cancelEdit()` and draft/caret restore. Its small text uses
 `text_secondary` for AA on light `bg_app`, and translucent hover/press tokens
 are precomposited over `bg_app` so the canvas clear colour stays opaque. The
@@ -188,7 +190,8 @@ the header has the name, host-formatted duration, status dot and
 and an optional error section, all rendered from host-formatted strings. The
 host owns the four UI states (`expanded` and `full` for each section) and sizes
 the seat from them; island presses emit `openchat-tool-card-change` with a
-strictly typed `{section, expanded}` or `{section, full}` detail, and
+strictly typed `{action:"set-expanded",payload:{section,expanded}}` or
+`{action:"set-full",payload:{section,full}}` event, and
 `apply_props` adopts host props on a locale remount. Each disclosure button
 names a labelled `group` panel by a per-instance sanitized `panelId` from React
 `useId()`, and that panel stays mounted while collapsed so `aria-controls`
@@ -1187,6 +1190,13 @@ on `bg_surface`), and the reminder starts from `text_muted` and is darkened
 toward `text_primary` via `opaque_over` below WCAG AA (4.5:1); `clear_color()`
 is opaque in both themes. `--data-deletion-copy` previews it natively with the
 real en strings.
+
+`openchat-google-setup-guide` paints only the `/apps` setup instructions. Its
+strict props are six localized, non-empty strings (body, heading and four steps)
+and an integer `seat` (64–760 pt) from `GoogleSetupGuide.tsx`. React owns the
+accessible DOM fallback, state, status requests, controls and recheck. The
+`aria-hidden` overlay adds no tab stops; no account or credential data crosses
+this boundary. If the copy exceeds the seat, the DOM guide remains visible.
 
 `openchat-google-connect-header-copy` paints only the `gap-2` `h2` + description
 block of `GoogleConnectCard` (`apps/web/src/apps/GoogleConnectCard.tsx`) from
@@ -2688,7 +2698,19 @@ viewport, paints AA-darkened `text_muted` ink
 (`opaque_over(muted.alpha(step/20), text_primary)` in light) with opaque
 `clear_color()`, uses `.wrap_anywhere()` and `Align::Start` with no `center_y()`,
 and `apply_props` updates each group surface in place without remount.
-`--settings-nav-group-label-copy` previews it natively with the real en string.
+Preview it natively with the real en string using
+`cargo run --manifest-path apps/web-rune/Cargo.toml -- --screen=settings-nav-group-label-copy`.
+The dispatcher accepts one `--screen=<name>` argument; valid names from
+`main.rs::preview` are:
+
+```text
+settings appearance connectors notifications models data instructions memory rules rule-form pets pet-creation agents accounts
+attachment-chips message-actions error-card error-banner reasoning-block tool-card code-block session-row-label composer-edit-notice history-section-toggle banner-notice chrome-icon system-message transcript-skeleton unknown-part queued-turns session-search-row approvals-badge update-notice install-hint
+compaction-notice standing-rule-text request-age diagnostics-link connection-notice subagent-status-badge subagent-status-trigger not-found-copy usage-panel session-link companion-status-line skill-auto-badge palette-icon library-empty-copy document-conflict-copy first-run-header server-status-rows fallback-settings-rows pending-share-chip archive-dialog-copy subagent-run-detail shortcuts-help-group schedule-row-copy remove-worktree-copy accounts-invite-copy
+companion-onboarding-copy permission-request-copy artifact-card-copy email-card-copy google-connect-header-copy data-deletion-copy memory-prune-copy remove-server-dialog-copy dictation-consent-copy tools-review-copy google-disconnect-dialog-copy chat-files-delete-dialog-copy add-server-created-copy companion-activity-header-copy memory-settings-copy worktrees-note-copy tasks-server-note-copy pets-settings-header-copy rules-editor-header-copy memory-shared-card-copy pet-delete-confirm-copy
+companion-entry-onboarding-card-copy models-settings-header-copy data-settings-header-copy notifications-settings-header-copy agents-browser-default-hint-copy accounts-settings-header-copy pet-creation-header-copy data-settings-note-copy connectors-settings-header-copy library-page-header-copy agents-settings-header-copy appearance-settings-header-copy models-host-default-copy image-gallery-heading-copy search-disabled-hint-copy models-browser-default-hint-copy memory-page-header-copy subagent-run-list-heading-copy server-list-heading-copy search-idle-prompt-copy
+tool-policy-write-default-note-copy search-no-sources-copy tool-inventory-empty-copy shared-chat-readonly-note-copy subagent-status-heading-copy tasks-activity-description-copy apps-no-skills-copy shared-chat-unknown-body-copy apps-unavailable-copy tool-policy-read-ask-note-copy settings-nav-group-label-copy
+```
 
 The web build uses Rune's own `scripts/web-build.sh`, which needs the
 `wasm32-unknown-unknown` target and a `wasm-bindgen-cli` matching Rune's

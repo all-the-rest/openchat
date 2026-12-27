@@ -294,7 +294,10 @@ fn pressing_the_header_reports_the_next_state() {
     assert!(rt.state.props.expanded, "the island toggled optimistically");
     assert_eq!(
         rt.state.last,
-        Some(rune_json::parse_owned(r#"{"expanded":true}"#).unwrap()),
+        Some(
+            rune_json::parse_owned(r#"{"action":"set-expanded","payload":{"expanded":true}}"#,)
+                .unwrap()
+        ),
         "the host hears the next state"
     );
     assert!(states(&toggle(&rt)).contains(&"expanded"));
@@ -308,7 +311,10 @@ fn pressing_the_header_reports_the_next_state() {
     assert!(!rt.state.props.expanded);
     assert_eq!(
         rt.state.last,
-        Some(rune_json::parse_owned(r#"{"expanded":false}"#).unwrap())
+        Some(
+            rune_json::parse_owned(r#"{"action":"set-expanded","payload":{"expanded":false}}"#,)
+                .unwrap()
+        )
     );
     assert!(states(&toggle(&rt)).contains(&"collapsed"));
     assert!(by_key(&rt.accessibility_json(), "reasoning-text").is_none());

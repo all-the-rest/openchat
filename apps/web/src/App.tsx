@@ -4,6 +4,7 @@ import { ArtifactsAlias, ImagesPage, LibraryPage } from "./artifacts/LibraryRout
 import { LazyRoute } from "./components/LazyRoute"
 import { runeDevRoutes } from "./rune/devRoutes"
 import {
+  ConnectorsSettings,
   SettingsIndex,
   SettingsLayout,
 } from "./settings/SettingsRoutes"
@@ -52,9 +53,6 @@ const RuneNotificationsPage = lazy(() =>
 )
 const RuneAppearancePage = lazy(() =>
   import("./pages/RuneAppearancePage").then((m) => ({ default: m.RuneAppearancePage })),
-)
-const RuneConnectorsPage = lazy(() =>
-  import("./pages/RuneConnectorsPage").then((m) => ({ default: m.RuneConnectorsPage })),
 )
 const RuneModelsPage = lazy(() =>
   import("./pages/RuneModelsPage").then((m) => ({ default: m.RuneModelsPage })),
@@ -235,7 +233,7 @@ function AppRoutes() {
           <Route path="agents" element={<LazyRoute><RuneAgentsPage /></LazyRoute>} />
           <Route path="appearance" element={<LazyRoute><RuneAppearancePage /></LazyRoute>} />
           <Route path="data" element={<LazyRoute><RuneDataPage /></LazyRoute>} />
-          <Route path="connectors" element={<LazyRoute><RuneConnectorsPage /></LazyRoute>} />
+          <Route path="connectors" element={<LazyRoute><ConnectorsSettings /></LazyRoute>} />
           <Route path="pets" element={<LazyRoute><RunePetsPage /></LazyRoute>} />
           <Route path="notifications" element={<LazyRoute><RuneNotificationsPage /></LazyRoute>} />
           <Route path="accounts" element={<LazyRoute><RuneAccountsPage /></LazyRoute>} />

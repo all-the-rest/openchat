@@ -7,9 +7,11 @@
 
 use rune::Color;
 use rune::Theme;
+use std::sync::OnceLock;
 
 /// The theme document, embedded so the wasm bundle carries its own tokens.
 const THEME_JSON: &str = include_str!("../assets/theme.json");
+static RESOLVED_THEMES: OnceLock<[Tokens; 2]> = OnceLock::new();
 
 /// Every colour token the UI may use. Both appearances define all of them
 /// (spec rule: dark and light use the same token names).
@@ -38,19 +40,26 @@ pub const COLOR_TOKENS: &[&str] = &[
     "action",
 ];
 
-/// Resolved tokens for one appearance.
+/// Resolved tokens for one appearance. The two embedded appearances are cached
+/// process-wide so rendering frames only selects a resolved theme; it does not
+/// parse the JSON or rebuild Rune's token maps.
 #[derive(Clone, Debug)]
 pub struct Tokens {
     theme: Theme,
 }
 
 impl Tokens {
-    /// Resolves the light or dark appearance. Panics when the embedded
+    /// Returns cached light or dark tokens. Panics only if the embedded
     /// document is malformed: that is a build-time constant, not input.
-    pub fn resolve(dark: bool) -> Tokens {
-        let theme = Theme::from_json(THEME_JSON, dark)
-            .unwrap_or_else(|error| panic!("assets/theme.json: {error}"));
-        Tokens { theme }
+    pub fn resolve(dark: bool) -> &'static Tokens {
+        let themes = RESOLVED_THEMES.get_or_init(|| {
+            [false, true].map(|dark| {
+                let theme = Theme::from_json(THEME_JSON, dark)
+                    .unwrap_or_else(|error| panic!("assets/theme.json: {error}"));
+                Tokens { theme }
+            })
+        });
+        &themes[usize::from(dark)]
     }
 
     /// The appearance these tokens were resolved for.
@@ -190,7 +199,7 @@ pub fn opaque_over(top: Color, bottom: Color) -> Color {
 mod tests {
     use super::*;
 
-    fn appearances() -> [Tokens; 2] {
+    fn appearances() -> [&'static Tokens; 2] {
         [Tokens::resolve(false), Tokens::resolve(true)]
     }
 
@@ -198,7 +207,10 @@ mod tests {
     fn both_appearances_define_every_color_token() {
         for tokens in appearances() {
             for name in COLOR_TOKENS {
-                assert!(tokens.try_color(name).is_some(), "missing colour token {name}");
+                assert!(
+                    tokens.try_color(name).is_some(),
+                    "missing colour token {name}"
+                );
             }
         }
     }
@@ -226,6 +238,18 @@ mod tests {
         assert_ne!(light.text_primary(), dark.text_primary());
         // The accent is brand-independent and shared.
         assert_eq!(light.accent(), dark.accent());
+    }
+
+    #[test]
+    fn resolved_theme_cache_is_stable_and_tracks_system_appearance() {
+        let light_first = Tokens::resolve(false);
+        let dark = Tokens::resolve(true);
+        let light_again = Tokens::resolve(false);
+
+        assert!(std::ptr::eq(light_first, light_again));
+        assert!(!light_first.is_dark());
+        assert!(dark.is_dark());
+        assert_ne!(light_first.bg_app(), dark.bg_app());
     }
 
     #[test]
@@ -265,9 +289,8 @@ mod tests {
             [byte(1), byte(3), byte(5)]
         };
         let (t, b) = (channels(top), channels(bottom));
-        let mix = |i: usize| {
-            (alpha * f32::from(t[i]) + (1.0 - alpha) * f32::from(b[i])).round() as u8
-        };
+        let mix =
+            |i: usize| (alpha * f32::from(t[i]) + (1.0 - alpha) * f32::from(b[i])).round() as u8;
         Color::srgb_u8(mix(0), mix(1), mix(2))
     }
 

@@ -113,7 +113,11 @@ pub fn parse_props(raw: &str) -> Result<MessageActionsProps, String> {
     let align_end = match align {
         "start" => false,
         "end" => true,
-        other => return Err(format!("message actions `align` must be start or end, got `{other}`")),
+        other => {
+            return Err(format!(
+                "message actions `align` must be start or end, got `{other}`"
+            ));
+        }
     };
     let actions = match value.get("actions") {
         Some(Value::Array(items)) => {
@@ -139,9 +143,10 @@ pub fn parse_props(raw: &str) -> Result<MessageActionsProps, String> {
     Ok(MessageActionsProps { align_end, actions, branch_count_text, copied_text })
 }
 
-/// The intent exactly as the React host receives it.
+/// The validated intent exactly as the React host receives it.
 pub fn action_detail(action: Action) -> Value {
-    Value::Object(vec![("action".into(), Value::String(action.id().into()))])
+    crate::events::action_event_value(action.id(), Value::Object(Vec::new()))
+        .expect("static message-action event is valid")
 }
 
 pub struct MessageActionsState {
@@ -168,7 +173,13 @@ impl MessageActionsState {
         let detail = action_detail(action);
         self.last = Some(detail.clone());
         #[cfg(target_arch = "wasm32")]
-        self.host.emit_value(CHANGE_EVENT, &detail).ok();
+        crate::events::emit_action_event(
+            &self.host,
+            CHANGE_EVENT,
+            action.id(),
+            Value::Object(Vec::new()),
+        )
+        .ok();
     }
 }
 
@@ -501,10 +512,13 @@ mod tests {
             rt.frame(DT);
             assert_eq!(
                 rt.state.last,
-                Some(rune_json::parse_owned(&format!(r#"{{"action":"{id}"}}"#)).unwrap()),
+                Some(
+                    rune_json::parse_owned(&format!(r#"{{"action":"{id}","payload":{{}}}}"#))
+                        .unwrap()
+                ),
                 "{id} reports its own intent"
             );
         }
     }
-}
 
+}

@@ -1,4 +1,4 @@
-import { ApiError } from "../api/client"
+import { ApiError } from "../api/transport"
 import type { MessageKey, MessageVars } from "../i18n"
 
 /** One translatable message, resolved with `t()` at render time. */
@@ -12,6 +12,15 @@ export function isUnsupported(error: unknown): boolean {
   return (
     error instanceof ApiError && (error.status === 501 || error.code === "unsupported")
   )
+}
+
+/**
+ * True for the fixed 403 `forbidden` vocabulary. The Google routes are
+ * admin-only (#187), so a non-admin must simply not see the card — showing
+ * the retryable load error instead would strand them on an unfixable panel.
+ */
+export function isForbidden(error: unknown): boolean {
+  return error instanceof ApiError && (error.status === 403 || error.code === "forbidden")
 }
 
 /**

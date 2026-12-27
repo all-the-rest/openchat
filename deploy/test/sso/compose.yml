@@ -79,7 +79,7 @@ services:
         condition: service_healthy
 
   hans:
-    image: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.17.1@sha256:57fa4a2c1b743c3b5fb84a19dab91c85f7bef79843fdd8c124e027dfb736e0b4}
+    image: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.17.2@sha256:80868473672e980015df7176fa296637370eb3827032884b6bed60f12bb39d83}
     # Unprivileged: `local` sandbox refuses root. The uid is the caller's, so
     # the 0600 config Hans writes stays editable by run.sh on the host (it
     # refuses to start with a group/world-readable config).

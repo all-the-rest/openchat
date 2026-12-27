@@ -24,13 +24,13 @@ export function RuneMemoryPage() {
             saveFailed: s.saveFailed,
             announcement: s.announcement,
           }}
-          onChange={(detail) => {
-            const change = (detail ?? {}) as { action?: unknown; value?: unknown }
-            if (change.action === "toggle-shared" && typeof change.value === "string") {
-              void s.toggleShared(change.value === "true")
-            } else if (change.action === "retry") {
+          onChange={(event) => {
+            const value = event.payload.value
+            if (event.action === "toggle-shared" && typeof value === "string") {
+              void s.toggleShared(value === "true")
+            } else if (event.action === "retry") {
               s.retry()
-            } else if (change.action === "open-archive") {
+            } else if (event.action === "open-archive") {
               void navigate("/memory")
             }
           }}

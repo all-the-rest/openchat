@@ -119,16 +119,20 @@ impl AccountsState {
         self.last = Some((action.to_owned(), account.to_owned()));
         #[cfg(target_arch = "wasm32")]
         {
-            let mut detail = vec![("action".into(), Value::String(action.to_owned()))];
+            let mut fields = Vec::new();
             if !account.is_empty() {
-                detail.push(("account".into(), Value::String(account.to_owned())));
+                fields.push(("account".into(), Value::String(account.to_owned())));
             }
             if !role.is_empty() {
-                detail.push(("role".into(), Value::String(role.to_owned())));
+                fields.push(("role".into(), Value::String(role.to_owned())));
             }
-            self.host
-                .emit_value("openchat-accounts-change", &Value::Object(detail))
-                .ok();
+            crate::events::emit_action_event(
+                &self.host,
+                "openchat-accounts-change",
+                action,
+                Value::Object(fields),
+            )
+            .ok();
         }
     }
 

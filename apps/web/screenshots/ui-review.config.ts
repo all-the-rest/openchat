@@ -9,6 +9,7 @@ import {
   waitForAppBarMenu,
   waitForAppsInventory,
   waitForMermaid,
+  waitForRuneIslands,
   waitForSearchResults,
   waitForToolCards,
 } from "./waits"
@@ -283,7 +284,14 @@ export const uiReviewConfig: UiReviewConfig = {
       seeds: { filled: seedRichChat },
       nav: chatTranscript,
       scrollContainerSelector: '[data-testid="transcript"]',
-      waitForContentReady: waitForMermaid,
+      waitForContentReady: async (page) => {
+        await waitForMermaid(page)
+        await waitForRuneIslands(page, [
+          "openchat-code-block",
+          "openchat-tool-card",
+          "openchat-reasoning-block",
+        ])
+      },
       variants: [DARK, GERMAN],
     },
     {
@@ -318,6 +326,7 @@ export const uiReviewConfig: UiReviewConfig = {
       auth: "user",
       viewports: ALL_VIEWPORTS,
       note: "Grouped multi-source search over the fake fixtures: workspace and web hits for 'opencode', web citations with provider and hostname, the source toggles including a disabled one.",
+      scrollContainerSelector: '[data-testid="search-scroll-container"]',
       nav: [
         {
           kind: "goto",
@@ -360,7 +369,13 @@ export const uiReviewConfig: UiReviewConfig = {
           reason: "The app bar has no entry and below 1024 px the sidebar's entry stays unmounted until the drawer opens; the route is the same one `nav-apps` links to, and the click path is covered by e2e/apps.spec.ts.",
         },
       ],
-      waitForContentReady: waitForAppsInventory,
+      waitForContentReady: async (page) => {
+        await waitForAppsInventory(page)
+        await waitForRuneIslands(page, [
+          "openchat-server-list-heading-copy",
+          "openchat-skill-auto-badge",
+        ])
+      },
     },
     {
       name: "chat-empty",

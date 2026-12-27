@@ -2,12 +2,12 @@ import type { ReasoningPart } from "@openchat/contracts"
 import { useEffect, useId, useState } from "react"
 import { useT } from "../i18n/provider"
 import { RuneSurface } from "../rune/RuneSurface"
+import type { RuneActionEvent } from "../rune/events"
 
 /** The island's disclosure state, or null for anything else it may bubble. */
-function expandedDetail(detail: unknown): boolean | null {
-  if (typeof detail !== "object" || detail === null) return null
-  const { expanded } = detail as { expanded?: unknown }
-  return typeof expanded === "boolean" ? expanded : null
+function expandedDetail(event: RuneActionEvent): boolean | null {
+  const expanded = event.payload.expanded
+  return event.action === "set-expanded" && typeof expanded === "boolean" ? expanded : null
 }
 
 /**
@@ -50,8 +50,8 @@ export function ReasoningBlock({
         expanded,
         panelId,
       }}
-      onChange={(detail) => {
-        const next = expandedDetail(detail)
+      onChange={(event) => {
+        const next = expandedDetail(event)
         if (next !== null) setExpanded(next)
       }}
       // Collapsed: the 32px header row. Expanded: the header plus the panel's

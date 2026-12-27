@@ -125,8 +125,14 @@ impl AppearanceState {
         }
         #[cfg(target_arch = "wasm32")]
         {
-            let detail = Value::Object(vec![(kind.into(), Value::String(value.to_owned()))]);
-            self.host.emit_value("openchat-appearance-change", &detail).ok();
+            let payload = Value::Object(vec![("value".into(), Value::String(value.to_owned()))]);
+            crate::events::emit_action_event(
+                &self.host,
+                "openchat-appearance-change",
+                kind,
+                payload,
+            )
+            .ok();
         }
     }
 }

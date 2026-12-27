@@ -92,6 +92,7 @@ function renderList(
       <ServerList
         servers={overrides.servers ?? []}
         busyName={null}
+        googleState={undefined}
         capabilities={overrides.capabilities ?? CAPABILITIES}
         onAction={overrides.onAction ?? (() => {})}
         onRemove={overrides.onRemove ?? (() => {})}

@@ -43,7 +43,7 @@ vi.mock("../src/rune/RuneSurface", () => ({
           <button
             type="button"
             data-testid="composer-edit-cancel"
-            onClick={() => onChange?.({ action: "cancel" })}
+            onClick={() => onChange?.({ action: "cancel", payload: {} })}
           >
             {String(props.cancelLabel)}
           </button>
@@ -220,7 +220,7 @@ describe("editing a user message", () => {
     const composer = screen.getByTestId("composer") as HTMLTextAreaElement
     await userEventSetup.type(composer, "unfinished draft")
 
-    act(() => actionRowWith("edit").onChange?.({ action: "edit" }))
+    act(() => actionRowWith("edit").onChange?.({ action: "edit", payload: {} }))
     await waitFor(() => expect(composer).toHaveValue("original question"))
     expect(screen.getByTestId("composer-editing")).toHaveTextContent(
       "Editing a message. Sending creates a new branch.",
@@ -247,7 +247,7 @@ describe("editing a user message", () => {
     renderChat()
 
     await screen.findByText("original question")
-    act(() => actionRowWith("edit").onChange?.({ action: "edit" }))
+    act(() => actionRowWith("edit").onChange?.({ action: "edit", payload: {} }))
     const composer = screen.getByTestId("composer")
     await userEventSetup.clear(composer)
     await userEventSetup.type(composer, "edited question")
@@ -285,7 +285,7 @@ describe("branching from a message", () => {
     renderChat()
 
     await screen.findByText("answer")
-    act(() => actionRowWith("branch").onChange?.({ action: "branch" }))
+    act(() => actionRowWith("branch").onChange?.({ action: "branch", payload: {} }))
 
     await waitFor(() =>
       expect(mocks.forkSession).toHaveBeenCalledWith("ses_1", "msg_u"),
@@ -331,7 +331,7 @@ describe("continue and retry", () => {
     renderChat()
 
     await screen.findByText("half an answer")
-    act(() => actionRowWith("continue").onChange?.({ action: "continue" }))
+    act(() => actionRowWith("continue").onChange?.({ action: "continue", payload: {} }))
 
     await waitFor(() =>
       expect(mocks.prompt).toHaveBeenCalledWith("ses_1", { text: "continue" }),
@@ -346,7 +346,7 @@ describe("continue and retry", () => {
     renderChat()
 
     await screen.findByText("half an answer")
-    act(() => actionRowWith("retry").onChange?.({ action: "retry" }))
+    act(() => actionRowWith("retry").onChange?.({ action: "retry", payload: {} }))
 
     await waitFor(() =>
       expect(mocks.prompt).toHaveBeenCalledWith("ses_1", { text: "original question" }),

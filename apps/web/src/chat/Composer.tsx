@@ -24,6 +24,7 @@ import { useDictationConfig } from "../dictation/useDictationConfig"
 import { useMediaQuery } from "../lib/useMediaQuery"
 import { useOffline } from "../pwa/offline"
 import { RuneSurface } from "../rune/RuneSurface"
+import type { RuneActionEvent } from "../rune/events"
 import { readDraft, writeDraft } from "./drafts"
 
 export interface ComposerProps {
@@ -62,12 +63,9 @@ export interface ComposerProps {
 
 const MAX_HEIGHT = 8 * 24
 
-/** The island's exact cancel intent, or null for any other detail. */
-function parseIntent(detail: unknown): "cancel" | null {
-  if (typeof detail !== "object" || detail === null || Array.isArray(detail)) return null
-  const keys = Object.keys(detail)
-  if (keys.length !== 1 || keys[0] !== "action") return null
-  return (detail as { action?: unknown }).action === "cancel" ? "cancel" : null
+/** The island's exact cancel intent, or null for any other event. */
+function parseIntent(event: RuneActionEvent): "cancel" | null {
+  return event.action === "cancel" && Object.keys(event.payload).length === 0 ? "cancel" : null
 }
 
 export function Composer({
@@ -314,8 +312,8 @@ export function Composer({
               cancelLabel: t("composer.cancelEdit"),
               seat: editSeat,
             }}
-            onChange={(detail) => {
-              if (parseIntent(detail) === "cancel") cancelEdit()
+            onChange={(event) => {
+              if (parseIntent(event) === "cancel") cancelEdit()
             }}
             className="h-[var(--composer-edit-seat)] w-full"
           />

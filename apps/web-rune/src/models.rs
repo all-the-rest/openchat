@@ -126,13 +126,17 @@ impl ModelsState {
         self.last = Some((action.to_owned(), model.to_owned()));
         #[cfg(target_arch = "wasm32")]
         {
-            let mut detail = vec![("action".into(), Value::String(action.to_owned()))];
+            let mut fields = Vec::new();
             if !model.is_empty() {
-                detail.push(("model".into(), Value::String(model.to_owned())));
+                fields.push(("model".into(), Value::String(model.to_owned())));
             }
-            self.host
-                .emit_value("openchat-models-change", &Value::Object(detail))
-                .ok();
+            crate::events::emit_action_event(
+                &self.host,
+                "openchat-models-change",
+                action,
+                Value::Object(fields),
+            )
+            .ok();
         }
     }
 
@@ -434,8 +438,12 @@ pub fn view(state: &ModelsState, cx: &mut Cx<ModelsState>) -> El {
                     .child(
                         text(match p.host_default.as_str() {
                             "model" => p.host_default_name.clone(),
-                            "error" => i18n::text(i18n::key("settings.hostDefaultUnavailable")).to_owned(),
-                            "unset" => i18n::text(i18n::key("settings.hostDefaultUnset")).to_owned(),
+                            "error" => {
+                                i18n::text(i18n::key("settings.hostDefaultUnavailable")).to_owned()
+                            }
+                            "unset" => {
+                                i18n::text(i18n::key("settings.hostDefaultUnset")).to_owned()
+                            }
                             _ => i18n::text(i18n::key("settings.loading")).to_owned(),
                         })
                         .font(type_::BODY)

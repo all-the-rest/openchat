@@ -6,9 +6,9 @@ import type { GoogleStatus } from "@openchat/contracts"
 import {
   GOOGLE_CONNECT_HEADER_COPY_MAX_SEAT,
   GOOGLE_CONNECT_HEADER_COPY_MIN_SEAT,
-  GoogleConnectCard,
   googleConnectHeaderCopySeat,
-} from "../src/apps/GoogleConnectCard"
+} from "../src/apps/GoogleConnectHeaderCopy"
+import { GoogleConnectCard } from "../src/apps/GoogleConnectCard"
 import { I18nProvider } from "../src/i18n/provider"
 import { fetchMock, installFetchMock, mock, mockError, resetMock } from "./apps-mock"
 

@@ -35,8 +35,8 @@ pub struct DataProps {
     pub done: bool,
     /// Announcement for the status region, already translated by the host.
     pub announcement: String,
-    /// The exact confirmation token, a contract constant.
-    pub delete_token: String,
+    /// The exact confirmation phrase, a contract constant.
+    pub delete_confirmation: String,
     pub delete_pending: bool,
     /// `idle`, `pending`, `success`, `partial` or `error`.
     pub delete_phase: String,
@@ -86,7 +86,7 @@ pub fn parse_props(json: &str) -> Result<DataProps, String> {
         failed: flag(&value, "failed"),
         done: flag(&value, "done"),
         announcement: field(&value, "announcement"),
-        delete_token: field(&value, "deleteToken"),
+        delete_confirmation: field(&value, "deleteConfirmation"),
         delete_pending: flag(&value, "deletePending"),
         delete_phase: field(&value, "deletePhase"),
         delete_message: field(&value, "deleteMessage"),
@@ -102,7 +102,7 @@ impl DataProps {
 /// Island state: the props plus the intent the user triggered.
 pub struct DataState {
     pub props: DataProps,
-    /// The typed confirmation token; the runtime owns it while the field has
+    /// The typed confirmation phrase; the runtime owns it while the field has
     /// focus, so no per-keystroke round-trip to React is needed.
     pub edit: TextEdit,
     /// `(action, session id)` of the last press, for native tests.
@@ -129,13 +129,17 @@ impl DataState {
         ));
         #[cfg(target_arch = "wasm32")]
         {
-            let mut detail = vec![("action".into(), Value::String(action.to_owned()))];
+            let mut payload = Vec::new();
             if let Some((key, value)) = extra.filter(|(_, value)| !value.is_empty()) {
-                detail.push((key.into(), Value::String(value.to_owned())));
+                payload.push((key.into(), Value::String(value.to_owned())));
             }
-            self.host
-                .emit_value("openchat-data-change", &Value::Object(detail))
-                .ok();
+            crate::events::emit_action_event(
+                &self.host,
+                "openchat-data-change",
+                action,
+                Value::Object(payload),
+            )
+            .ok();
         }
     }
 
@@ -161,18 +165,19 @@ impl DataState {
         self.emit("export-session", session);
     }
 
-    /// The token matches and nothing is running.
+    /// The confirmation phrase matches and nothing is running.
     pub fn can_delete(&self) -> bool {
-        !self.props.delete_pending && !self.props.delete_token.is_empty()
-            && self.edit.text == self.props.delete_token
+        !self.props.delete_pending
+            && !self.props.delete_confirmation.is_empty()
+            && self.edit.text == self.props.delete_confirmation
     }
 
     pub fn delete(&mut self) {
         if !self.can_delete() {
             return;
         }
-        let token = self.edit.text.clone();
-        self.emit_with("delete", Some(("token", &token)));
+        let confirmation = self.edit.text.clone();
+        self.emit_with("delete", Some(("confirmation", &confirmation)));
     }
 
     pub fn open_memory_export(&mut self) {
@@ -445,7 +450,7 @@ fn deletion_section(state: &DataState, t: &Tokens) -> El {
         .child(
             text(i18n::format(
                 i18n::key("settings.dataDeleteLabel"),
-                &[("token", Arg::Text(&p.delete_token))],
+                &[("token", Arg::Text(&p.delete_confirmation))],
             ))
             .key("data-delete-label")
             .font(type_::BODY)
@@ -457,7 +462,7 @@ fn deletion_section(state: &DataState, t: &Tokens) -> El {
         .test_id("data-delete-confirm")
         .label(i18n::format(
             i18n::key("settings.dataDeleteLabel"),
-            &[("token", Arg::Text(&p.delete_token))],
+            &[("token", Arg::Text(&p.delete_confirmation))],
         ))
         .single_line()
         .on_edit(|s: &mut DataState| &mut s.edit)

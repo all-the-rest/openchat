@@ -34,19 +34,18 @@ export function RuneRuleFormPage() {
             saveFailed: r.saveFailed,
             retryAfter: r.retryAfter ?? 0,
           }}
-          onChange={(detail) => {
-            const change = (detail ?? {}) as {
-              action?: unknown
-              payload?: unknown
-              draft?: unknown
-            }
-            if (change.action === "mode" && typeof change.payload === "string") {
-              const mode = change.payload
+          onChange={(event) => {
+            const payload = event.payload
+            if (event.action === "mode" && typeof payload.mode === "string") {
+              const mode = payload.mode
               if (["ask", "auto", "explicit-only", "handoff"].includes(mode)) {
                 r.changeDraft({ ...r.draft, mode: mode as typeof r.draft.mode })
               }
-            } else if (change.action === "save") {
-              const raw = (change.draft ?? {}) as Record<string, unknown>
+            } else if (event.action === "save") {
+              const raw =
+                typeof payload.draft === "object" && payload.draft !== null && !Array.isArray(payload.draft)
+                  ? (payload.draft as Record<string, unknown>)
+                  : {}
               const draft = {
                 tool: typeof raw.tool === "string" ? raw.tool : "",
                 server: typeof raw.server === "string" ? raw.server : "",
@@ -60,7 +59,7 @@ export function RuneRuleFormPage() {
               }
               r.changeDraft(draft)
               void r.save(draft)
-            } else if (change.action === "cancel") {
+            } else if (event.action === "cancel") {
               r.cancelEdit()
             }
           }}

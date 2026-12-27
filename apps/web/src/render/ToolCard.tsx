@@ -5,6 +5,7 @@ import type { MessageKey } from "../i18n"
 import { useI18n, useT } from "../i18n/provider"
 import { formatDuration } from "../lib/format"
 import { RuneSurface } from "../rune/RuneSurface"
+import type { RuneActionEvent } from "../rune/events"
 
 const TRUNCATE_AT = 2000
 
@@ -37,17 +38,15 @@ interface ChangeIntent {
   full?: boolean
 }
 
-/** Strictly validates the JSON detail of `openchat-tool-card-change`. */
-function changeIntent(detail: unknown): ChangeIntent | null {
-  if (typeof detail !== "object" || detail === null) return null
-  const { section, expanded, full } = detail as {
-    section?: unknown
-    expanded?: unknown
-    full?: unknown
+/** Strictly decodes the `openchat-tool-card-change` action payload. */
+function changeIntent(event: RuneActionEvent): ChangeIntent | null {
+  const { section, expanded, full } = event.payload
+  if (event.action === "set-expanded" && (section === "input" || section === "output")) {
+    return typeof expanded === "boolean" && full === undefined ? { section, expanded } : null
   }
-  if (section !== "input" && section !== "output") return null
-  if (typeof expanded === "boolean" && full === undefined) return { section, expanded }
-  if (typeof full === "boolean" && expanded === undefined) return { section, full }
+  if (event.action === "set-full" && (section === "input" || section === "output")) {
+    return typeof full === "boolean" && expanded === undefined ? { section, full } : null
+  }
   return null
 }
 
@@ -140,8 +139,8 @@ export function ToolCard({ part }: { part: ToolPart }) {
           showFullText: t("render.showFull"),
           showLessText: t("render.showLess"),
         }}
-        onChange={(detail) => {
-          const intent = changeIntent(detail)
+        onChange={(event) => {
+          const intent = changeIntent(event)
           if (!intent) return
           if (intent.expanded !== undefined) {
             if (intent.section === "input") setInputExpanded(intent.expanded)

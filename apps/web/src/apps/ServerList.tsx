@@ -1,5 +1,10 @@
 import { type CSSProperties } from "react"
-import { GOOGLE_SIDECAR_NAMES, type AppServer, type AppStatus } from "@openchat/contracts"
+import {
+  GOOGLE_SIDECAR_NAMES,
+  type AppServer,
+  type AppStatus,
+  type GoogleConnectState,
+} from "@openchat/contracts"
 import { useT } from "../i18n/provider"
 import { RuneSurface } from "../rune/RuneSurface"
 import { STATUS_LABEL } from "../search/sources"
@@ -62,6 +67,7 @@ function label(server: AppServer): string {
 function ServerRow({
   server,
   busy,
+  googleState,
   capabilities,
   onAction,
   onRemove,
@@ -69,19 +75,50 @@ function ServerRow({
 }: {
   server: AppServer
   busy: boolean
+  /**
+   * Google sign-in state (#288): `undefined` = card not settled yet,
+   * `null` = settled unknown (card hidden), else the settled state.
+   */
+  googleState: GoogleConnectState | null | undefined
   capabilities: McpAdminCapabilities
   onAction(server: AppServer, action: AppAction): void
   onRemove(server: AppServer, opener: HTMLElement): void
   onUnsupported(capability: McpAdminCapability): void
 }) {
   const t = useT()
-  const statusKey = STATUS_LABEL[server.status]
   const userManaged = isUserManaged(server)
   const disabledHostNote = server.status === "disabled" && !userManaged
-  const action = actionFor(server.status, userManaged)
   const failed = server.status === "failed" || server.status === "needs_auth"
   const name = label(server)
-  const canProbe = failed || (server.status === "disabled" && userManaged)
+  // A Google sidecar's transport can read `connected` while no Google
+  // account is signed in (#288): Hans reports the MCP handshake, not the
+  // OAuth grant. When the Google state is known and not `connected`, the
+  // row must say so — and transport Connect/Test/tools must not pretend to
+  // be the Google sign-in, which lives in the card above.
+  const isGoogleSidecar = GOOGLE_SIDECAR_NAMES.has(server.name)
+  const googleUnsigned =
+    isGoogleSidecar &&
+    googleState !== null &&
+    googleState !== undefined &&
+    googleState !== "connected"
+  const googleUnknown = isGoogleSidecar && (googleState === undefined || googleState === null)
+  // While the card has not settled, suppress actions/tools on Google rows
+  // without claiming a sign-in state yet — no flash of dead-end buttons
+  // before the Needs-auth override lands (#288 review).
+  const googlePending = isGoogleSidecar && googleState === undefined
+  const suppressGoogleActions = googleUnsigned || googlePending
+  const statusKey =
+    googleUnsigned
+      ? "search.status.needsAuth"
+      : googleUnknown
+        ? "settings.connectorsUnknownStatus"
+        : STATUS_LABEL[server.status]
+  const action = suppressGoogleActions
+    ? null
+    : actionFor(server.status, userManaged)
+  const canProbe =
+    !suppressGoogleActions &&
+    (failed || (server.status === "disabled" && userManaged))
 
   return (
     <li
@@ -165,7 +202,16 @@ function ServerRow({
           {t("apps.hostOwnedNote")}
         </p>
       )}
-      {capabilities.listTools ? (
+      {googleUnsigned ? (
+        <p data-testid="apps-server-google-note" className="text-xs text-muted">
+          {t(
+            googleState === "not_configured"
+              ? "apps.google.sidecarNotConfiguredNote"
+              : "apps.google.sidecarSignInNote",
+          )}
+        </p>
+      ) : null}
+      {capabilities.listTools && !suppressGoogleActions ? (
         <ServerTools server={server} serverLabel={name} onUnsupported={onUnsupported} />
       ) : null}
     </li>
@@ -175,6 +221,7 @@ function ServerRow({
 export function ServerList({
   servers,
   busyName,
+  googleState,
   capabilities,
   onAction,
   onRemove,
@@ -183,6 +230,8 @@ export function ServerList({
   servers: AppServer[]
   /** The server whose request runs; every row's button waits for it. */
   busyName: string | null
+  /** Google sign-in state (#288); `undefined` until the card settles. */
+  googleState: GoogleConnectState | null | undefined
   /** Admin affordances this deployment can perform (capability honesty). */
   capabilities: McpAdminCapabilities
   onAction(server: AppServer, action: AppAction): void
@@ -225,6 +274,7 @@ export function ServerList({
               key={server.name}
               server={server}
               busy={busyName !== null}
+              googleState={googleState}
               capabilities={capabilities}
               onAction={onAction}
               onRemove={onRemove}

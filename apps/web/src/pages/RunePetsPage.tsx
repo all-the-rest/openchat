@@ -54,27 +54,27 @@ export function RunePetsPage() {
             deletingId,
             deleteFailedId,
           }}
-          onChange={(detail) => {
-            const change = (detail ?? {}) as { action?: unknown; pet?: unknown }
-            if (change.action === "select-preset") setActivePet(PRESET_PET_ID)
-            else if (change.action === "select-pet" && typeof change.pet === "string") {
-              setActivePet(change.pet)
-            } else if (change.action === "retry") void reload()
-            else if (change.action === "download" && typeof change.pet === "string") {
+          onChange={(event) => {
+            const petID = event.payload.pet
+            if (event.action === "select-preset") setActivePet(PRESET_PET_ID)
+            else if (event.action === "select-pet" && typeof petID === "string") {
+              setActivePet(petID)
+            } else if (event.action === "retry") void reload()
+            else if (event.action === "download" && typeof petID === "string") {
               const link = document.createElement("a")
-              link.href = petsApi.petSheetUrl(change.pet)
-              link.download = `${change.pet}.png`
+              link.href = petsApi.petSheetUrl(petID)
+              link.download = `${petID}.png`
               link.click()
-            } else if (change.action === "confirm-delete" && typeof change.pet === "string") {
-              const id = change.pet
+            } else if (event.action === "confirm-delete" && typeof petID === "string") {
+              const id = petID
               setDeletingId(id)
               setDeleteFailedId("")
               void remove(id)
                 .catch(() => setDeleteFailedId(id))
                 .finally(() => setDeletingId(""))
             }
-            else if (change.action === "edit" && typeof change.pet === "string") {
-              const pet = pets.find((entry) => entry.id === change.pet)
+            else if (event.action === "edit" && typeof petID === "string") {
+              const pet = pets.find((entry) => entry.id === petID)
               if (pet) setEditing({ pet, trigger: document.activeElement as HTMLElement | null })
             }
           }}

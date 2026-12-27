@@ -16,6 +16,12 @@ import {
   serverRowData,
 } from "./apps-mock"
 
+vi.mock("../src/rune/RuneSurface", () => ({
+  RuneSurface: ({ island }: { island: string }) => (
+    <div data-testid="rune-surface" data-rune-island={island} />
+  ),
+}))
+
 const DISCONNECTED: GoogleStatus = { state: "disconnected", account: null, scopes: [] }
 const CONNECTED: GoogleStatus = {
   state: "connected",
@@ -26,6 +32,14 @@ const NEEDS_AUTH: GoogleStatus = {
   state: "needs_auth",
   account: "owner@gmail.example",
   scopes: ["gmail.modify"],
+}
+const DESKTOP_NEEDS_AUTH: GoogleStatus = { ...NEEDS_AUTH, recovery: "desktop_import" }
+const NOT_CONFIGURED: GoogleStatus = { state: "not_configured", account: null, scopes: [] }
+const DESKTOP_NOT_CONFIGURED: GoogleStatus = {
+  state: "not_configured",
+  account: null,
+  scopes: [],
+  configuration: { missingClient: "desktop" },
 }
 
 function card() {
@@ -115,6 +129,33 @@ describe("Google connect card (#87)", () => {
     await user.click(screen.getByTestId("apps-google-reconnect"))
     await waitFor(() => expect(assign).toHaveBeenCalledWith(mock.googleLoginUrl))
     restore()
+  })
+
+  it("explains Desktop re-import instead of offering browser reconnect without Web OAuth", async () => {
+    mock.googleStatus = DESKTOP_NEEDS_AUTH
+    renderAppsPage()
+    await screen.findByTestId("apps-google-card")
+
+    expect(card()).toHaveTextContent(
+      "Browser sign-in is unavailable. Rerun the documented Google Desktop consent and import flow on the host.",
+    )
+    expect(screen.queryByTestId("apps-google-reconnect")).toBeNull()
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/login-url"))).toBe(false)
+  })
+
+  it("explains missing Desktop OAuth without showing the unrelated Web setup guide", async () => {
+    mock.googleStatus = DESKTOP_NOT_CONFIGURED
+    renderAppsPage()
+    const card = await screen.findByTestId("apps-google-card")
+
+    expect(card).toHaveTextContent(
+      "The stored Google grant is bound to a Desktop OAuth client that is not configured on this host, so it cannot be used.",
+    )
+    expect(card).toHaveTextContent(
+      "GOOGLE_DESKTOP_CLIENT_ID and GOOGLE_DESKTOP_CLIENT_SECRET",
+    )
+    expect(card).not.toHaveTextContent("Set up Google (admin, on the host)")
+    expect(screen.getByTestId("apps-google-recheck")).toHaveTextContent("Check again")
   })
 
   it("disconnects behind confirmation and lands back on disconnected", async () => {
@@ -325,45 +366,32 @@ describe("Google connect card (#87)", () => {
     expect(banner).toHaveTextContent("Google connect is unavailable right now.")
     expect(banner).not.toHaveTextContent("evil-reflected-text")
   })
-})
 
-describe("Google sidecar rows (#87)", () => {
-  it("shows the owner note and no Remove on reserved rows, even with managedBy api", async () => {
-    mock.fixture.servers = [
-      serverRowData({
-        name: "gmail-mcp",
-        title: "Gmail (Google)",
-        status: "connected",
-        managedBy: "api",
-      }),
-      serverRowData({ name: "calendar-mcp", title: "Calendar (Google)", status: "connected" }),
-      serverRowData({ name: "mine", status: "disabled", managedBy: "api" }),
-    ]
+  it("shows the admin setup guide instead of a dead button when not configured (#288)", async () => {
+    const user = userEvent.setup()
+    mock.googleStatus = NOT_CONFIGURED
     renderAppsPage()
-    await screen.findByText("Gmail (Google)")
+    expect(await screen.findByTestId("apps-google-card")).toHaveTextContent(
+      "has not been configured by an administrator yet",
+    )
+    expect(card()).toHaveTextContent("Set up Google (admin, on the host)")
+    expect(card()).toHaveTextContent("gmail.modify")
+    expect(card()).toHaveTextContent("/api/auth/google/callback")
+    expect(card()).toHaveTextContent("GOOGLE_CLIENT_ID")
+    expect(screen.queryByTestId("apps-google-connect")).toBeNull()
 
-    for (const title of ["Gmail (Google)", "Calendar (Google)"]) {
-      const row = rowOf(title)
-      expect(within(row).getByTestId("apps-server-owner")).toHaveTextContent(
-        "Configured by the host operator.",
-      )
-      expect(within(row).queryByRole("button", { name: /Remove/ })).toBeNull()
-    }
-    // Normal user rows are unchanged: still removable.
-    expect(within(rowOf("mine")).getByRole("button", { name: "Remove mine" })).toBeInTheDocument()
+    // After the host setup lands, Check again picks the connect flow up.
+    mock.googleStatus = DISCONNECTED
+    await user.click(screen.getByTestId("apps-google-recheck"))
+    expect(await screen.findByTestId("apps-google-connect")).toBeInTheDocument()
   })
 
-  it("shows both notes stacked on a disabled host-owned row", async () => {
-    mock.fixture.servers = [
-      serverRowData({ name: "notes-host", title: "Notes host", status: "disabled" }),
-    ]
+  it("hides the card for a non-admin (403) instead of a retryable error (#288)", async () => {
+    mock.fixture.servers = [serverRowData({ name: "mine" })]
+    mock.googleStatusFailure = mockError(403, "forbidden")
     renderAppsPage()
-    await screen.findByText("Notes host")
-
-    const row = rowOf("Notes host")
-    expect(row).toHaveTextContent("Disabled in the host configuration.")
-    expect(within(row).getByTestId("apps-server-owner")).toHaveTextContent(
-      "Configured by the host operator.",
-    )
+    await screen.findByText("mine")
+    await waitFor(() => expect(screen.queryByTestId("apps-google-card")).toBeNull())
+    expect(screen.queryByText("Google status could not be loaded.")).toBeNull()
   })
 })

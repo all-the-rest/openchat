@@ -95,9 +95,13 @@ pub fn parse_props(raw: &str) -> Result<ReasoningBlockProps, String> {
     })
 }
 
-/// The detail exactly as the React host receives it.
+/// The validated disclosure intent exactly as the React host receives it.
 pub fn expanded_detail(expanded: bool) -> Value {
-    Value::Object(vec![("expanded".into(), Value::Bool(expanded))])
+    crate::events::action_event_value(
+        "set-expanded",
+        Value::Object(vec![("expanded".into(), Value::Bool(expanded))]),
+    )
+    .expect("static reasoning expansion event is valid")
 }
 
 pub struct ReasoningBlockState {
@@ -146,7 +150,13 @@ impl ReasoningBlockState {
         let detail = expanded_detail(next);
         self.last = Some(detail.clone());
         #[cfg(target_arch = "wasm32")]
-        self.host.emit_value(CHANGE_EVENT, &detail).ok();
+        crate::events::emit_action_event(
+            &self.host,
+            CHANGE_EVENT,
+            "set-expanded",
+            Value::Object(vec![("expanded".into(), Value::Bool(next))]),
+        )
+        .ok();
     }
 }
 

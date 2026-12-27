@@ -10,6 +10,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:tear": "tear test test/drafts-clear.tear.ts --runs 200",
+    "test:tear:connectors": "tear test test/rune-connectors-google-status.tear.ts --runs 40 --seed 20261227",
     "test:e2e": "playwright test",
     "test:screenshots": "playwright test -c playwright.screenshots.config.ts",
     "i18n:extract": "lingui extract --clean",

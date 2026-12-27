@@ -18,9 +18,9 @@ export function RunePreviewPage() {
         <RuneSurface
           island="openchat-surface"
           props={{ queued }}
-          onChange={(detail) => {
-            const queued = (detail as { queued?: unknown } | null)?.queued
-            if (typeof queued === "number") setQueued(queued)
+          onChange={(event) => {
+            const queued = event.payload.queued
+            if (event.action === "enqueue" && typeof queued === "number") setQueued(queued)
           }}
         />
       </div>

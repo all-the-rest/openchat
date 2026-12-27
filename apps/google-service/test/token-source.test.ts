@@ -7,6 +7,9 @@ import { GOOGLE_SCOPES } from "../src/auth/oauth"
 import { TokenSource, type OAuthRefresher } from "../src/auth/token-source"
 import { TokenStore, type StoredTokens } from "../src/auth/token-store"
 import { GoogleError } from "../src/errors"
+import { GmailApi } from "../src/google/gmail-api"
+import { GoogleApiClient } from "../src/google/client"
+import { gmailCall } from "../src/mcp/gmail"
 
 const dirs: string[] = []
 afterEach(() => {
@@ -31,13 +34,22 @@ function stored(overrides: Partial<StoredTokens> = {}): StoredTokens {
 async function makeSource(
   seed: StoredTokens,
   refresher: OAuthRefresher,
+  webConfigured = true,
+  desktopConfigured = true,
 ): Promise<{ source: TokenSource; store: TokenStore }> {
   const dir = mkdtempSync(join(tmpdir(), "google-token-source-"))
   dirs.push(dir)
   const store = new TokenStore({ file: join(dir, "tokens.json"), key: randomBytes(32) })
   await store.save(seed)
   return {
-    source: new TokenSource({ store, oauth: refresher, now: () => NOW, skewMs: 60_000 }),
+    source: new TokenSource({
+      store,
+      oauth: refresher,
+      webConfigured,
+      desktopConfigured,
+      now: () => NOW,
+      skewMs: 60_000,
+    }),
     store,
   }
 }
@@ -66,6 +78,67 @@ describe("TokenSource", () => {
     const { source } = await makeSource(stored(), oauth)
     expect(await source.accessToken()).toBe("access-cached")
     expect(oauth.calls).toBe(0)
+  })
+
+  it("refuses a cached Web grant without refreshing or calling Google when Web is unconfigured", async () => {
+    const oauth = refresher(async () => {
+      throw new Error("must not refresh")
+    })
+    const { source } = await makeSource(stored(), oauth, false)
+    const apiCalls: string[] = []
+    const gmail = new GmailApi(new GoogleApiClient({
+      fetch: async (url) => {
+        apiCalls.push(String(url))
+        return new Response("{}")
+      },
+    }))
+    const call = gmailCall({
+      tokens: source,
+      gmail,
+      config: { allowDirectSend: false, defaultTimeZone: "UTC" },
+    })
+
+    await expect(call("search_emails", { query: "inbox" })).resolves.toMatchObject({
+      isError: true,
+      text: expect.stringContaining("not_configured"),
+    })
+    expect(oauth.calls).toBe(0)
+    expect(apiCalls).toEqual([])
+  })
+
+  it("keeps a cached Desktop grant usable when Web is unconfigured", async () => {
+    const oauth = refresher(async () => {
+      throw new Error("cached token must not refresh")
+    })
+    const { source } = await makeSource(stored({ client: "desktop" }), oauth, false)
+    expect(await source.accessToken()).toBe("access-cached")
+    expect(oauth.calls).toBe(0)
+  })
+
+  it("refuses a cached Desktop grant when its bound OAuth client is absent", async () => {
+    const oauth = refresher(async () => {
+      throw new Error("must not refresh")
+    })
+    const { source } = await makeSource(stored({ client: "desktop" }), oauth, true, false)
+    await expect(source.accessToken()).rejects.toMatchObject({ code: "not_configured" })
+    const apiCalls: string[] = []
+    const gmail = new GmailApi(new GoogleApiClient({
+      fetch: async (url) => {
+        apiCalls.push(String(url))
+        return new Response("{}")
+      },
+    }))
+    const call = gmailCall({
+      tokens: source,
+      gmail,
+      config: { allowDirectSend: false, defaultTimeZone: "UTC" },
+    })
+    await expect(call("search_emails", { query: "inbox" })).resolves.toMatchObject({
+      isError: true,
+      text: expect.stringContaining("not_configured"),
+    })
+    expect(oauth.calls).toBe(0)
+    expect(apiCalls).toEqual([])
   })
 
   it("refreshes inside the skew window and persists the new expiry", async () => {
@@ -100,7 +173,11 @@ describe("TokenSource", () => {
         }
       },
     }
-    const { source } = await makeSource(stored({ client: "desktop", accessExpiresAt: NOW }), oauth)
+    const { source } = await makeSource(
+      stored({ client: "desktop", accessExpiresAt: NOW }),
+      oauth,
+      false,
+    )
     expect(await source.accessToken()).toBe("access-2")
     expect(seen).toEqual(["desktop"])
   })

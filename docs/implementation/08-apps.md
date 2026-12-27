@@ -125,7 +125,8 @@ backend renders no card at all. The BFF callback
 (`GET /api/auth/google/callback`) forwards only `{code, state}` to Hans
 behind a single-use `sha256(state)` cookie binding and redirects to fixed
 `/apps` outcomes; tokens never touch the BFF or browser. The operator-owned
-`gmail-mcp`/`calendar-mcp` sidecars render as host-owned rows (owner note,
+`gmail-mcp`/`calendar-mcp` sidecars (seeded by Hans as
+`openchat-gmail`/`openchat-calendar`; both name generations are reserved) render as host-owned rows (owner note,
 no Remove) only when the Hans inventory reports them, and the two names are
 reserved host-owned in the UI by name, independent of the owner field (even
 `managedBy: "api"`). Full contract

@@ -87,13 +87,13 @@ export function normalizeGoogleStatus(raw: unknown, sanitize: Sanitize): GoogleS
   if (!state) {
     throw new BackendError("unavailable", "Hans backend returned an invalid Google status")
   }
+  // `disconnected` and `not_configured` (#288) carry no account/scopes:
+  // neither is a grant-bearing state.
+  const granted = state === "connected" || state === "needs_auth"
   return {
     state,
-    account:
-      state === "disconnected"
-        ? null
-        : cleanBounded(record?.account, MAX_ACCOUNT_LENGTH, sanitize),
-    scopes: state === "disconnected" ? [] : normalizeScopes(record?.scopes, sanitize),
+    account: granted ? cleanBounded(record?.account, MAX_ACCOUNT_LENGTH, sanitize) : null,
+    scopes: granted ? normalizeScopes(record?.scopes, sanitize) : [],
   }
 }
 

@@ -146,15 +146,18 @@ describe("ReasoningBlock", () => {
     expect(last("openchat-reasoning-block").className).toContain("h-8")
     expect(last("openchat-reasoning-block").props.expanded).toBe(false)
 
-    act(() => rune.onChange?.({ expanded: true }))
+    act(() => rune.onChange?.({ action: "set-expanded", payload: { expanded: true } }))
     expect(last("openchat-reasoning-block").props.expanded).toBe(true)
     expect(last("openchat-reasoning-block").className).toContain("h-[416px]")
 
-    act(() => rune.onChange?.({ expanded: false }))
+    act(() => rune.onChange?.({ action: "set-expanded", payload: { expanded: false } }))
     expect(last("openchat-reasoning-block").props.expanded).toBe(false)
     expect(last("openchat-reasoning-block").className).toContain("h-8")
 
-    for (const junk of [{ expanded: "yes" }, { action: "toggle" }, null]) {
+    for (const junk of [
+      { action: "set-expanded", payload: { expanded: "yes" } },
+      { action: "toggle", payload: {} },
+    ]) {
       act(() => rune.onChange?.(junk))
       expect(last("openchat-reasoning-block").props.expanded).toBe(false)
       expect(last("openchat-reasoning-block").className).toContain("h-8")
@@ -196,7 +199,7 @@ describe("ReasoningBlock", () => {
       </>,
     )
     const panelId = last("openchat-reasoning-block").props.panelId
-    act(() => rune.onChange?.({ expanded: true }))
+    act(() => rune.onChange?.({ action: "set-expanded", payload: { expanded: true } }))
     expect(last("openchat-reasoning-block").props.expanded).toBe(true)
 
     fireEvent.click(screen.getByRole("button", { name: "German" }))

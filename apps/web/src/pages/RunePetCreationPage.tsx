@@ -33,17 +33,17 @@ export function RunePetCreationPage() {
             dismissError: c.dismissError ?? "",
             name: c.name,
           }}
-          onChange={(detail) => {
-            const change = (detail ?? {}) as { action?: unknown; value?: unknown }
-            if (change.action === "start") {
+          onChange={(event) => {
+            const value = event.payload.value
+            if (event.action === "start") {
               void c.start()
-            } else if (change.action === "open-session" && typeof change.value === "string") {
-              navigate(`/c/${encodeURIComponent(change.value)}`)
-            } else if (change.action === "import") {
-              const name = typeof change.value === "string" ? change.value : c.name
+            } else if (event.action === "open-session" && typeof value === "string") {
+              navigate(`/c/${encodeURIComponent(value)}`)
+            } else if (event.action === "import") {
+              const name = typeof value === "string" ? value : c.name
               c.setName(name)
               void c.runImport(name)
-            } else if (change.action === "dismiss") {
+            } else if (event.action === "dismiss") {
               void c.dismiss()
             }
           }}

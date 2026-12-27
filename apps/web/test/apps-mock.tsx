@@ -19,6 +19,7 @@ export const fetchMock = vi.fn()
 
 export const mock = {
   fixture: { available: true, servers: [], skills: [] } as AppsResponse,
+  appsRead: null as (() => Promise<Response> | Response) | null,
   createFailure: null as Response | null,
   deleteFailure: null as Response | null,
   testResult: null as Record<string, unknown> | null,
@@ -67,6 +68,7 @@ export const mock = {
 export function resetMock(): void {
   window.localStorage.clear()
   mock.fixture = { available: true, servers: [], skills: [] }
+  mock.appsRead = null
   mock.createFailure = null
   mock.deleteFailure = null
   mock.testResult = null
@@ -160,7 +162,9 @@ export function installFetchMock(): void {
         artifacts: { available: false },
       })
     }
-    if (url === "/api/apps" && method === "GET") return mockJson(mock.fixture)
+    if (url === "/api/apps" && method === "GET") {
+      return mock.appsRead ? mock.appsRead() : mockJson(mock.fixture)
+    }
     if (url === "/api/apps" && method === "POST") {
       if (mock.createHold !== null) await mock.createHold
       if (mock.createFailure) return mock.createFailure

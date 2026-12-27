@@ -3,6 +3,8 @@ import type {
   GoogleStatus,
 } from "@openchat/contracts"
 
+export const GOOGLE_STATUS_TIMEOUT_MS = 15_000
+
 /** The shared JSON transport from `client.ts`; injected like the other splits. */
 type Request = <T>(path: string, init?: RequestInit) => Promise<T>
 
@@ -15,8 +17,14 @@ type Request = <T>(path: string, init?: RequestInit) => Promise<T>
 export function googleEndpoints(request: Request) {
   return {
     /** Connected/needs_auth/disconnected plus account label and scopes. */
-    googleStatus(): Promise<GoogleStatus> {
-      return request<GoogleStatus>("/api/auth/google/status")
+    async googleStatus(): Promise<GoogleStatus> {
+      const controller = new AbortController()
+      const timer = setTimeout(() => controller.abort(), GOOGLE_STATUS_TIMEOUT_MS)
+      try {
+        return await request<GoogleStatus>("/api/auth/google/status", { signal: controller.signal })
+      } finally {
+        clearTimeout(timer)
+      }
     },
 
     /** Asks Hans (via the BFF) for the authorization URL to redirect to. */

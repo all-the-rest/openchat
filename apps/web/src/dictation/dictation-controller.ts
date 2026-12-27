@@ -36,6 +36,7 @@ export interface DictationController {
   level: number
   error: DictationErrorCode | null
   notice: DictationNotice | null
+  start?(): void
   press(): void
   release(): void
   toggle(): void

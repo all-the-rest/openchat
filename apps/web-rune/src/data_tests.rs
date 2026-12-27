@@ -42,10 +42,10 @@ fn props_parse_with_defaults() {
     assert!(parsed.export_all_busy);
     assert!(!parsed.failed);
     let deletion = parse_props(
-        r#"{"deleteToken":"DELETE","deletePending":true,"deletePhase":"pending","deleteMessage":"Deleting"}"#,
+        r#"{"deleteConfirmation":"DELETE","deletePending":true,"deletePhase":"pending","deleteMessage":"Deleting"}"#,
     )
     .unwrap();
-    assert_eq!(deletion.delete_token, "DELETE");
+    assert_eq!(deletion.delete_confirmation, "DELETE");
     assert!(deletion.delete_pending);
     assert_eq!(deletion.delete_phase, "pending");
     assert_eq!(deletion.delete_message, "Deleting");
@@ -90,7 +90,7 @@ fn error_state_offers_retry() {
 fn delete_needs_the_exact_token() {
     let state = || DataState {
         props: DataProps {
-            delete_token: "DELETE".into(),
+            delete_confirmation: "DELETE".into(),
             ..DataProps::default()
         },
         edit: TextEdit::new("nope"),
@@ -113,7 +113,7 @@ fn matching_token_reports_the_delete_intent() {
         SIZE,
         || DataState {
             props: DataProps {
-                delete_token: "DELETE".into(),
+                delete_confirmation: "DELETE".into(),
                 ..DataProps::default()
             },
             edit: TextEdit::new("DELETE"),

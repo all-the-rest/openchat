@@ -236,19 +236,22 @@ pub fn parse_props(raw: &str) -> Result<ToolCardProps, String> {
     })
 }
 
-/// The intent exactly as the React host receives it.
-pub fn change_detail(section: Section, expanded: bool) -> Value {
+fn section_detail(section: Section, key: &str, value: bool) -> Value {
     Value::Object(vec![
         ("section".into(), Value::String(section.id().into())),
-        ("expanded".into(), Value::Bool(expanded)),
+        (key.into(), Value::Bool(value)),
     ])
 }
 
+/// The validated expansion intent exactly as the React host receives it.
+pub fn change_detail(section: Section, expanded: bool) -> Value {
+    crate::events::action_event_value("set-expanded", section_detail(section, "expanded", expanded))
+        .expect("static tool-card expansion event is valid")
+}
+
 pub fn full_detail(section: Section, full: bool) -> Value {
-    Value::Object(vec![
-        ("section".into(), Value::String(section.id().into())),
-        ("full".into(), Value::Bool(full)),
-    ])
+    crate::events::action_event_value("set-full", section_detail(section, "full", full))
+        .expect("static tool-card full-text event is valid")
 }
 
 pub struct ToolCardState {
@@ -284,26 +287,29 @@ impl ToolCardState {
         }
     }
 
-    fn emit(&mut self, detail: Value) {
-        self.last = Some(detail.clone());
+    fn emit(&mut self, action: &str, payload: Value) {
+        self.last = Some(
+            crate::events::action_event_value(action, payload.clone())
+                .expect("static tool-card event is valid"),
+        );
         #[cfg(target_arch = "wasm32")]
-        self.host.emit_value(CHANGE_EVENT, &detail).ok();
+        crate::events::emit_action_event(&self.host, CHANGE_EVENT, action, payload).ok();
     }
 
     pub fn toggle_expanded(&mut self, section: Section) {
-        if let Some(part) = self.section_mut(section) {
+        let Some(expanded) = self.section_mut(section).map(|part| {
             part.expanded = !part.expanded;
-            let detail = change_detail(section, part.expanded);
-            self.emit(detail);
-        }
+            part.expanded
+        }) else { return };
+        self.emit("set-expanded", section_detail(section, "expanded", expanded));
     }
 
     pub fn toggle_full(&mut self, section: Section) {
-        if let Some(part) = self.section_mut(section) {
+        let Some(full) = self.section_mut(section).map(|part| {
             part.full = !part.full;
-            let detail = full_detail(section, part.full);
-            self.emit(detail);
-        }
+            part.full
+        }) else { return };
+        self.emit("set-full", section_detail(section, "full", full));
     }
 }
 

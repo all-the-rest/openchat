@@ -210,7 +210,7 @@ describe("sidebar row actions", () => {
     expect(screen.queryByText("Alpha notes")).toBeNull()
     // The removed chat was open: the route leaves it instead of pointing at a
     // session that no longer exists.
-    expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/)
+    await waitFor(() => expect(screen.getByTestId("location")).toHaveTextContent(/^\/$/))
     // Focus moves to the neighbouring row instead of <body>.
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Chat actions for Beta notes" })).toHaveFocus(),

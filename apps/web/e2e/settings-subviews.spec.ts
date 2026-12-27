@@ -12,7 +12,7 @@ const SUBVIEWS = [
   { path: "/settings/agents", testid: "rune-agents" },
   { path: "/settings/appearance", testid: "rune-appearance" },
   { path: "/settings/data", testid: "rune-data" },
-  { path: "/settings/connectors", testid: "rune-connectors" },
+  { path: "/settings/connectors", testid: "settings-connectors" },
   // Flipped to Rune (#165): the sub-view is an island inside the layout.
   { path: "/settings/notifications", testid: "rune-notifications" },
 ] as const
@@ -40,6 +40,27 @@ test("an unauthenticated deep link to /settings/models returns there after login
   expect(external).toEqual([])
 })
 
+test("Connectors shows admin-only Google status without Retry", async ({ page }) => {
+  const external = guardExternalRequests(page)
+  await page.goto("/")
+  await login(page)
+  await page.route("**/api/apps", (route) => route.fulfill({ json: {
+    available: true,
+    servers: [{ name: "openchat-gmail", title: "Gmail", status: "connected" }],
+    skills: [],
+  } }))
+  await page.route("**/api/auth/google/status", (route) => route.fulfill({
+    status: 403, json: { error: { code: "forbidden" } },
+  }))
+  await page.goto("/settings/connectors")
+  await expect(page.getByTestId("connectors-google-announcement")).toHaveText(
+    "Google status is available only to administrators.",
+  )
+  await expect(page.getByTestId("connector-row")).toContainText("Unknown status")
+  await expect(page.getByTestId("connectors-google-retry")).toHaveCount(0)
+  expect(external).toEqual([])
+})
+
 for (const width of [390, 1280]) {
   test(`settings sub-views fit ${width}px with no horizontal overflow`, async ({ page }) => {
     const external = guardExternalRequests(page)
@@ -49,6 +70,12 @@ for (const width of [390, 1280]) {
     for (const subview of SUBVIEWS) {
       await page.goto(subview.path)
       await expect(page.getByTestId(subview.testid)).toBeVisible()
+      if (subview.path === "/settings/connectors") {
+        await expect(page.getByTestId("connector-row").first()).toBeVisible()
+        await expect(
+          page.locator('[data-rune-island="openchat-connectors"]'),
+        ).toHaveCount(0)
+      }
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
       )

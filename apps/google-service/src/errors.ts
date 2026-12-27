@@ -46,7 +46,9 @@ export function googleErrorStatus(code: GoogleErrorCode): number {
 export const GOOGLE_MESSAGES = {
   invalidRequest: "The Google request was rejected",
   invalidGrant: "Google rejected the stored grant; reconnect",
-  needsAuth: "Google authorization is required",
+  // Fixed prefix contract: `needs_auth: ` opens every such tool result, so
+  // Hans can mark the server `needs_auth` and stop offering its tools (#288).
+  needsAuth: "Google authorization is required; connect Google in /apps first",
   unavailable: "The Google service is unavailable",
   notConfigured: "Google OAuth is not configured",
   throttled: "Too many Google requests",

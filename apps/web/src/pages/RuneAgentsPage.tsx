@@ -66,13 +66,13 @@ export function RuneAgentsPage() {
             currentName: currentAgentName ?? "",
             announcement,
           }}
-          onChange={(detail) => {
-            const change = (detail ?? {}) as { action?: unknown; agent?: unknown }
-            if (change.action === "retry") retry()
-            else if (change.action === "clear-default") clearDefault()
-            else if (change.action === "open-approvals") void navigate("/approvals")
-            else if (change.action === "set-default" && typeof change.agent === "string") {
-              const agent = agents.find((entry) => entry.id === change.agent)
+          onChange={(event) => {
+            const agentID = event.payload.agent
+            if (event.action === "retry") retry()
+            else if (event.action === "clear-default") clearDefault()
+            else if (event.action === "open-approvals") void navigate("/approvals")
+            else if (event.action === "set-default" && typeof agentID === "string") {
+              const agent = agents.find((entry) => entry.id === agentID)
               if (agent) setDefault(agent)
             }
           }}

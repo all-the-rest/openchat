@@ -110,17 +110,17 @@ impl NotificationsState {
         Self { props, last: None }
     }
 
-    fn emit(&mut self, action: &str, category: &str) {
-        self.last = Some((action.to_owned(), category.to_owned()));
+    fn emit(&mut self, action: &str, category: Option<&str>) {
+        self.last = Some((action.to_owned(), category.unwrap_or_default().to_owned()));
         #[cfg(target_arch = "wasm32")]
         {
-            let mut detail = vec![("action".into(), Value::String(action.to_owned()))];
-            if !category.is_empty() {
-                detail.push(("category".into(), Value::String(category.to_owned())));
-            }
-            self.host
-                .emit_value("openchat-notifications-change", &Value::Object(detail))
-                .ok();
+            crate::events::emit_action_event(
+                &self.host,
+                "openchat-notifications-change",
+                action,
+                event_payload(category),
+            )
+            .ok();
         }
     }
 
@@ -128,18 +128,29 @@ impl NotificationsState {
         if self.props.controls_disabled() {
             return;
         }
-        self.emit("master", "");
+        self.emit("master", None);
     }
 
     pub fn toggle_category(&mut self, category: &str) {
         if self.props.controls_disabled() || !self.props.on() {
             return;
         }
-        self.emit("category", category);
+        self.emit("category", Some(category));
     }
 
     pub fn retry(&mut self) {
-        self.emit("retry", "");
+        self.emit("retry", None);
+    }
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+fn event_payload(category: Option<&str>) -> Value {
+    match category {
+        Some(category) => Value::Object(vec![(
+            "category".into(),
+            Value::String(category.to_owned()),
+        )]),
+        None => Value::Object(Vec::new()),
     }
 }
 
@@ -545,5 +556,28 @@ mod tests {
             rt.state.last,
             Some(("category".into(), "turns".into()))
         );
+    }
+
+    #[test]
+    fn emitted_values_use_the_action_payload_contract() {
+        assert_eq!(
+            crate::events::action_event_value("category", event_payload(Some("turns"))).unwrap(),
+            Value::Object(vec![
+                ("action".into(), Value::String("category".into())),
+                (
+                    "payload".into(),
+                    Value::Object(vec![("category".into(), Value::String("turns".into()))])
+                ),
+            ])
+        );
+        for action in ["master", "retry"] {
+            assert_eq!(
+                crate::events::action_event_value(action, event_payload(None)).unwrap(),
+                Value::Object(vec![
+                    ("action".into(), Value::String(action.into())),
+                    ("payload".into(), Value::Object(Vec::new())),
+                ])
+            );
+        }
     }
 }

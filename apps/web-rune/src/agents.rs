@@ -105,13 +105,17 @@ impl AgentsState {
         self.last = Some((action.to_owned(), agent.to_owned()));
         #[cfg(target_arch = "wasm32")]
         {
-            let mut detail = vec![("action".into(), Value::String(action.to_owned()))];
+            let mut fields = Vec::new();
             if !agent.is_empty() {
-                detail.push(("agent".into(), Value::String(agent.to_owned())));
+                fields.push(("agent".into(), Value::String(agent.to_owned())));
             }
-            self.host
-                .emit_value("openchat-agents-change", &Value::Object(detail))
-                .ok();
+            crate::events::emit_action_event(
+                &self.host,
+                "openchat-agents-change",
+                action,
+                Value::Object(fields),
+            )
+            .ok();
         }
     }
 

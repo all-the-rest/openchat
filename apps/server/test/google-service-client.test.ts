@@ -134,6 +134,53 @@ describe("GoogleServiceClient", () => {
   it("rejects a status answer with an unknown state", () => {
     expect(() => normalizeServiceStatus({ state: "connecting" })).toThrow(BackendError)
   })
+
+  it("passes not_configured through and drops stray account/scopes (#288)", () => {
+    expect(
+      normalizeServiceStatus({
+        state: "not_configured",
+        account: "stale@example.com",
+        scopes: ["gmail.modify"],
+      }),
+    ).toEqual({ state: "not_configured", account: null, scopes: [] })
+  })
+
+  it("preserves only a typed missing OAuth client detail", () => {
+    expect(
+      normalizeServiceStatus({
+        state: "not_configured",
+        configuration: { missingClient: "desktop", extra: "drop" },
+      }),
+    ).toEqual({
+      state: "not_configured",
+      account: null,
+      scopes: [],
+      configuration: { missingClient: "desktop" },
+    })
+    expect(
+      normalizeServiceStatus({
+        state: "not_configured",
+        configuration: { missingClient: "other" },
+      }),
+    ).toEqual({ state: "not_configured", account: null, scopes: [] })
+  })
+
+  it("preserves only the known Desktop re-import recovery hint", () => {
+    expect(
+      normalizeServiceStatus({
+        state: "needs_auth",
+        account: "owner@example.com",
+        scopes: ["gmail.modify"],
+        recovery: "desktop_import",
+        extra: "drop",
+      }),
+    ).toEqual({
+      state: "needs_auth",
+      account: "owner@example.com",
+      scopes: ["gmail.modify"],
+      recovery: "desktop_import",
+    })
+  })
 })
 
 describe("Google connect route forwarding", () => {

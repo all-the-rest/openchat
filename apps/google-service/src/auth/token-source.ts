@@ -30,6 +30,8 @@ export interface TokenSourceOptions {
   now?: () => number
   skewMs?: number
   requiredScopes?: readonly string[]
+  webConfigured?: boolean
+  desktopConfigured?: boolean
   audit?: Auditor
 }
 
@@ -41,12 +43,18 @@ function unavailable(): GoogleError {
   return new GoogleError("unavailable", GOOGLE_MESSAGES.unavailable)
 }
 
+function notConfigured(): GoogleError {
+  return new GoogleError("not_configured", GOOGLE_MESSAGES.notConfigured)
+}
+
 export class TokenSource {
   private readonly store: TokenStore
   private readonly oauth: OAuthRefresher
   private readonly now: () => number
   private readonly skewMs: number
   private readonly requiredScopes: readonly string[]
+  private readonly webConfigured: boolean
+  private readonly desktopConfigured: boolean
   private readonly audit?: Auditor
   private inflight: Promise<string> | null = null
 
@@ -56,6 +64,8 @@ export class TokenSource {
     this.now = options.now ?? (() => Date.now())
     this.skewMs = options.skewMs ?? 60_000
     this.requiredScopes = options.requiredScopes ?? GOOGLE_SCOPES
+    this.webConfigured = options.webConfigured ?? true
+    this.desktopConfigured = options.desktopConfigured ?? true
     this.audit = options.audit
   }
 
@@ -133,10 +143,17 @@ export class TokenSource {
     return grant.accessToken
   }
 
-  /** One fresh-or-cached access token; throws `needs_auth`/`unavailable`. */
+  /** One fresh-or-cached access token; throws a fixed auth/configuration code. */
   async accessToken(): Promise<string> {
     const tokens = await this.store.load()
-    if (tokens === null || tokens.needsAuth) throw needsAuth()
+    // Missing OAuth credentials make grants bound to that client unusable,
+    // including cached access tokens. Never fall back across client kinds.
+    if (!this.webConfigured && (tokens === null || tokens.client !== "desktop")) {
+      throw notConfigured()
+    }
+    if (tokens === null) throw needsAuth()
+    if (tokens.client === "desktop" && !this.desktopConfigured) throw notConfigured()
+    if (tokens.needsAuth) throw needsAuth()
     await this.requireScopes(tokens)
     if (
       tokens.accessToken !== null &&

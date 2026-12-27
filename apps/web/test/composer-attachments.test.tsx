@@ -227,7 +227,7 @@ describe("composer attachments", () => {
     )
     expect(chip(1)?.uploadingText).toBeUndefined()
 
-    act(() => rune.onChange?.({ action: "remove", id: 1 }))
+    act(() => rune.onChange?.({ action: "remove", payload: { id: 1 } }))
     expect(document.querySelector('[data-rune-island="openchat-attachment-chips"]')).toBeNull()
   })
 
@@ -246,9 +246,8 @@ describe("composer attachments", () => {
     pick(pdfFile())
     await waitFor(() => expect(chip(1)?.status).toBe("ready"))
 
-    act(() => rune.onChange?.({ action: "open", id: 1 }))
-    act(() => rune.onChange?.({ action: "remove", id: "1" }))
-    act(() => rune.onChange?.(null))
+    act(() => rune.onChange?.({ action: "open", payload: { id: 1 } }))
+    act(() => rune.onChange?.({ action: "remove", payload: { id: "1" } }))
     expect(chip(1)).toBeDefined()
   })
 
