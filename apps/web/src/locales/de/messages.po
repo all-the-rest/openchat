@@ -1453,6 +1453,41 @@ msgid "session.loadFailed"
 msgstr "Chats konnten nicht geladen werden."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.recheck"
+msgstr "Erneut prüfen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.recheckConnected"
+msgstr "Google ist verbunden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.recheckDisconnected"
+msgstr "Google ist nicht verbunden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.recheckNeedsAuth"
+msgstr "Eine Google-Anmeldung ist erforderlich."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.recheckNotConfigured"
+msgstr "Die Google-Einrichtung ist noch nicht konfiguriert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.recheckFailed"
+msgstr "Der Google-Status konnte nicht geprüft werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.recheckUnavailable"
+msgstr "Der Google-Status ist nicht mehr verfügbar."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.verify"
 msgstr "Nach Modellen suchen"
@@ -2033,6 +2068,11 @@ msgid "tasks.create.noSessions"
 msgstr "Erstelle zuerst einen Chat, dann kannst du eine Aufgabe planen."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.setupStepProject"
+msgstr "Erstellen Sie ein Google-Cloud-Projekt und aktivieren Sie die Gmail-API und die Google Kalender-API."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
 msgid "companion.pets.create"
 msgstr "Neues Haustier erstellen"
@@ -2051,6 +2091,11 @@ msgstr "Erstelle einen einmaligen Link, mit dem jemand als Benutzer dieser Insta
 #: src/i18n/messages/share.ts
 msgid "share.create"
 msgstr "Freigabe-Link erstellen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.setupStepClient"
+msgstr "Erstellen Sie einen Web-OAuth-Client mit der Weiterleitungs-URI {origin}/api/auth/google/callback."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/invites.ts
@@ -2081,6 +2126,11 @@ msgstr "Einladung erstellen"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.create.submit"
 msgstr "Zeitplan anlegen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.setupStepConsent"
+msgstr "Erstellen Sie den OAuth-Zustimmungsbildschirm (Extern), fügen Sie genau die Bereiche gmail.modify, calendar.events und calendar.calendarlist.readonly hinzu, tragen Sie Ihre eigene Google-Adresse als Testperson ein und veröffentlichen Sie die App."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/pets.ts
@@ -3304,6 +3354,11 @@ msgstr "Loslegen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
+msgid "apps.google.notConfiguredBody"
+msgstr "Gmail und Kalender gehören zu dieser Instanz, aber die Google-Verbindung wurde von einem Administrator noch nicht eingerichtet. Ihre Tools bleiben unverfügbar, bis die Einrichtung unten auf dem Host abgeschlossen ist."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
 msgid "apps.google.scope.gmailModify"
 msgstr "Gmail: E-Mails lesen und ändern (nie endgültig löschen)"
 
@@ -3346,6 +3401,11 @@ msgstr "Google verbunden."
 #: src/i18n/messages/apps.ts
 msgid "apps.google.noticeDisconnected"
 msgstr "Google getrennt."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.sidecarNotConfiguredNote"
+msgstr "Google ist auf dieser Instanz noch nicht eingerichtet: Schließen Sie die Einrichtung in der Google-Karte auf der Apps-Seite ab, damit die Tools dieser App funktionieren."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -3456,6 +3516,11 @@ msgstr "ID"
 #: src/i18n/messages/settingsIndex.ts
 msgid "settings.group.identity"
 msgstr "Identität"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.loadFailedHint"
+msgstr "Wenn Google auf dieser Instanz noch nie eingerichtet wurde, muss ein Administrator den Google-Service zuerst auf dem Host konfigurieren."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -4226,6 +4291,11 @@ msgstr "Keine Fakten im gesamten Archiv passen zu diesen Filtern."
 #: src/i18n/messages/settings.ts
 msgid "settings.fallbackUnconfigured"
 msgstr "Es ist keine Fallback-Kette konfiguriert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.sidecarSignInNote"
+msgstr "Noch keine Google-Anmeldung: Verbinden Sie Google in der Google-Karte auf der Apps-Seite, damit die Tools dieser App funktionieren."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -5253,6 +5323,11 @@ msgid "apps.google.needsAuthBody"
 msgstr "Erneutes Verbinden nötig. Die gespeicherte Google-Freigabe funktioniert nicht mehr."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.desktopImportRecovery"
+msgstr "Die Anmeldung im Browser ist nicht verfügbar. Führen Sie den dokumentierten Google-Desktop-Zustimmungs- und Importablauf auf dem Host erneut aus."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.reconnected"
 msgstr "Wieder verbunden"
@@ -6081,6 +6156,16 @@ msgstr "Chat"
 #: src/i18n/messages/tasks.ts
 msgid "tasks.schedules.session"
 msgstr "Chat: {title}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.setupStepEnv"
+msgstr "Setzen Sie GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_ALLOWED_ORIGINS (dieser Origin: {origin}), GOOGLE_TOKEN_KEY, GOOGLE_INTERNAL_TOKEN, GMAIL_MCP_TOKEN und CALENDAR_MCP_TOKEN in der Host-.env, setzen Sie GOOGLE_SERVICE_URL=http://google-service:8805 für den BFF, starten Sie das google-Profil und starten Sie den Stack neu. Prüfen Sie danach hier erneut."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.setupHeading"
+msgstr "Google einrichten (Admin, auf dem Host)"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
@@ -7498,6 +7583,51 @@ msgid "apps.add.authValueInvalid"
 msgstr "Der Wert darf keine Steuerzeichen enthalten."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.desktopClientMissing"
+msgstr "Die gespeicherte Google-Freigabe ist an einen Desktop-OAuth-Client gebunden, der auf diesem Host nicht konfiguriert ist. Sie kann daher nicht verwendet werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.desktopClientMissingAction"
+msgstr "Bitte einen Administrator, GOOGLE_DESKTOP_CLIENT_ID und GOOGLE_DESKTOP_CLIENT_SECRET auf dem Host zu konfigurieren, und prüfe dann erneut."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/connectors.ts
+msgid "settings.connectorsGoogleChecking"
+msgstr "Google-Status wird geprüft…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/connectors.ts
+msgid "settings.connectorsGoogleStatusFailed"
+msgstr "Google-Status konnte nicht geladen werden. Erneut versuchen ist möglich."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/connectors.ts
+msgid "settings.connectorsGoogleStatusConnected"
+msgstr "Google-Status: Verbunden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/connectors.ts
+msgid "settings.connectorsGoogleStatusDisconnected"
+msgstr "Google-Status: Nicht verbunden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/connectors.ts
+msgid "settings.connectorsGoogleStatusNeedsAuth"
+msgstr "Google-Status: Anmeldung erforderlich."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/connectors.ts
+msgid "settings.connectorsGoogleStatusNotConfigured"
+msgstr "Google-Status: Nicht konfiguriert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/connectors.ts
+msgid "settings.connectorsGoogleRetry"
+msgstr "Google-Status erneut laden"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "document.readOnlyLineage"
 msgstr "Der Versionsverlauf konnte nicht geladen werden. Die Quelle wird schreibgeschützt angezeigt."
@@ -8506,3 +8636,18 @@ msgstr "Seite nicht gefunden"
 #: src/i18n/messages/rune.ts
 msgid "app.route.preview"
 msgstr "Entwicklungsvorschau"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/connectors.ts
+msgid "settings.connectorsGoogleStatusForbidden"
+msgstr "Der Google-Status ist nur für Administratoren verfügbar."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/connectors.ts
+msgid "settings.connectorsGoogleRefresh"
+msgstr "Google-Status aktualisieren"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/connectors.ts
+msgid "settings.connectorsGoogleStatusUnsupported"
+msgstr "Dieser Host unterstützt den Google-Status nicht."

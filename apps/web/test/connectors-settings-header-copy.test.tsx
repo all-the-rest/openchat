@@ -171,7 +171,7 @@ describe("connectors settings header copy island (#165, #261)", () => {
     const status = screen.getByTestId("connectors-status")
     expect(status).toHaveAttribute("role", "status")
     expect(status).toHaveAttribute("aria-live", "polite")
-    expect(screen.getAllByRole("status")).toHaveLength(2)
+    expect(screen.getAllByRole("status")).toHaveLength(3)
     const rows = await screen.findAllByTestId("connector-row")
     expect(rows).toHaveLength(2)
     expect(rows[0]).toHaveTextContent("Docs")

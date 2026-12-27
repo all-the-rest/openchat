@@ -13,6 +13,7 @@ export type AuditResult =
   | "unavailable"
   | "throttled"
   | "denied"
+  | "not_configured"
   | "invalid"
   | "ok"
   | "sent"

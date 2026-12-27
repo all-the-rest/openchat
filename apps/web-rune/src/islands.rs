@@ -1,4 +1,4 @@
-//! The 115-island registry mounted by the React shell (handover §2).
+//! The 116-island registry mounted by the React shell (handover §2).
 //!
 //! Registration mechanics (must be preserved): one registration per line;
 //! the final registration in [`register_all`] is the tail expression
@@ -65,6 +65,8 @@ pub mod fallback_settings_rows;
 pub mod first_run_header;
 #[path = "google_connect_header_copy.rs"]
 pub mod google_connect_header_copy;
+#[path = "google_setup_guide.rs"]
+pub mod google_setup_guide;
 #[path = "google_disconnect_dialog_copy.rs"]
 pub mod google_disconnect_dialog_copy;
 #[path = "history_heading.rs"]
@@ -311,6 +313,7 @@ pub fn register_all() -> Result<(), String> {
     rune::web::register_json_island("openchat-artifact-card-copy", artifact_card_copy::parse_props, artifact_card_copy::ArtifactCardCopyState::from_host, artifact_card_copy::apply_props, artifact_card_copy::view)?;
     rune::web::register_json_island("openchat-email-card-copy", email_card_copy::parse_props, email_card_copy::EmailCardCopyState::from_host, email_card_copy::apply_props, email_card_copy::view)?;
     rune::web::register_json_island("openchat-google-connect-header-copy", google_connect_header_copy::parse_props, google_connect_header_copy::GoogleConnectHeaderCopyState::from_host, google_connect_header_copy::apply_props, google_connect_header_copy::view)?;
+    rune::web::register_json_island("openchat-google-setup-guide", google_setup_guide::parse_props, google_setup_guide::GoogleSetupGuideState::from_host, google_setup_guide::apply_props, google_setup_guide::view)?;
     rune::web::register_json_island("openchat-data-deletion-copy", data_deletion_copy::parse_props, data_deletion_copy::DataDeletionCopyState::from_host, data_deletion_copy::apply_props, data_deletion_copy::view)?;
     rune::web::register_json_island("openchat-memory-prune-copy", memory_prune_copy::parse_props, memory_prune_copy::MemoryPruneCopyState::from_host, memory_prune_copy::apply_props, memory_prune_copy::view)?;
     rune::web::register_json_island("openchat-remove-server-dialog-copy", remove_server_dialog_copy::parse_props, remove_server_dialog_copy::RemoveServerDialogCopyState::from_host, remove_server_dialog_copy::apply_props, remove_server_dialog_copy::view)?;

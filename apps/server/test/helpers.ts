@@ -174,6 +174,8 @@ export interface TestServerOptions {
   principalMerge?: boolean
   /** Boot/audit warning sink; captured by deletion tests. */
   warn?: (message: string) => void
+  /** Google connect port override; defaults to the fake backend surface. */
+  google?: import("@openchat/opencode").GoogleConnectPort
 }
 
 export function makeConfig(overrides: Record<string, string | undefined> = {}): EnvConfig {
@@ -257,6 +259,7 @@ export function makeServer(options: TestServerOptions = {}): TestServer {
       chatFilesStore: options.chatFilesStore,
       dataDeleteThrottle: options.dataDeleteThrottle,
       warn: options.warn,
+      google: options.google,
     }),
     backend,
     config,

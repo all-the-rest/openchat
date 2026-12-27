@@ -2,6 +2,7 @@ import type {
   GoogleCallbackExchange,
   GoogleConnectState,
   GoogleLoginUrl,
+  GoogleOAuthClientKind,
   GoogleStatus,
 } from "@openchat/contracts"
 import { GOOGLE_CONNECT_STATES } from "@openchat/contracts"
@@ -54,14 +55,26 @@ function connectState(value: unknown): GoogleConnectState | null {
     : null
 }
 
-/** Picks exactly `{state, account, scopes}`; anything else never crosses. */
+/** Picks the status fields and one known recovery hint; other fields never cross. */
 export function normalizeServiceStatus(raw: unknown): GoogleStatus {
   const record =
     typeof raw === "object" && raw !== null ? (raw as Record<string, unknown>) : null
   const state = record ? connectState(record.state) : null
   if (!state) throw new BackendError("unavailable", "The Google service returned an invalid status")
+  const rawConfiguration = record?.configuration
+  const configuration =
+    typeof rawConfiguration === "object" && rawConfiguration !== null
+      ? (rawConfiguration as Record<string, unknown>)
+      : null
+  const missingClient =
+    configuration?.missingClient === "web" || configuration?.missingClient === "desktop"
+      ? (configuration.missingClient as GoogleOAuthClientKind)
+      : null
   const scopes: string[] = []
-  if (Array.isArray(record?.scopes) && state !== "disconnected") {
+  // Only grant-bearing states carry scopes/account (#288); `disconnected`
+  // and `not_configured` answer empty even if a host sent stray fields.
+  const granted = state === "connected" || state === "needs_auth"
+  if (Array.isArray(record?.scopes) && granted) {
     for (const item of record.scopes) {
       const scope = bounded(item, MAX_SCOPE_LENGTH)
       if (!scope || scopes.length >= MAX_SCOPES) continue
@@ -71,8 +84,16 @@ export function normalizeServiceStatus(raw: unknown): GoogleStatus {
   }
   return {
     state,
-    account: state === "disconnected" ? null : bounded(record?.account, MAX_ACCOUNT_LENGTH),
+    account: granted ? bounded(record?.account, MAX_ACCOUNT_LENGTH) : null,
     scopes,
+    ...(state === "needs_auth" && record?.recovery === "desktop_import"
+      ? { recovery: "desktop_import" as const }
+      : {}),
+    ...(state === "not_configured" && missingClient !== null
+      ? {
+          configuration: { missingClient },
+        }
+      : {}),
   }
 }
 

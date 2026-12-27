@@ -305,7 +305,7 @@ describe("not-found routing in App (MV-06)", () => {
       screen.getByText("The page /no-such-page does not exist or has moved."),
     ).toBeInTheDocument()
     expect(screen.getByTestId("app-bar")).toBeInTheDocument()
-    expect(document.title).toBe("Page not found")
+    await waitFor(() => expect(document.title).toBe("Page not found"))
     // Mount focus lands on the h1 after the login round trip as well.
     await waitFor(() => expect(heading).toHaveFocus())
   })

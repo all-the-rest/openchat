@@ -7,8 +7,10 @@ import type { AppsResponse } from "@openchat/contracts"
 import {
   APPS_UNAVAILABLE_COPY_MAX_SEAT,
   APPS_UNAVAILABLE_COPY_MIN_SEAT,
-  AppsPage,
   appsUnavailableCopySeat,
+} from "../src/apps/appsUnavailableCopy"
+import {
+  AppsPage,
 } from "../src/apps/AppsPage"
 import { getI18n } from "../src/i18n"
 import { I18nProvider, useI18n } from "../src/i18n/provider"

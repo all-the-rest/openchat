@@ -35,5 +35,29 @@ describe("FakeBackend Google sidecar rows (#87)", () => {
     expect(
       (await backend.listApps()).servers.some((server) => server.name === "calendar-mcp"),
     ).toBe(false)
+    // The production Hans seed names are reserved too (#288).
+    await rejectsWith(
+      backend.createMcpServer({
+        name: "openchat-gmail",
+        transport: "url",
+        url: "https://example.test/mcp",
+      }),
+      "invalid",
+    )
+  })
+
+  it("drives not_configured without an account and refuses a login URL there (#288)", async () => {
+    const backend = fake()
+    expect(backend.setGoogleStateForTest("not_configured")).toEqual({
+      state: "not_configured",
+      account: null,
+      scopes: [],
+    })
+    expect(await backend.googleStatus()).toEqual({
+      state: "not_configured",
+      account: null,
+      scopes: [],
+    })
+    await rejectsWith(backend.googleLoginUrl(), "unsupported")
   })
 })

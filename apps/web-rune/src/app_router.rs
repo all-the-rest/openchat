@@ -2,7 +2,7 @@
 //!
 //! Shared-chat tokens are retained only in [`Route::SharedChat`] route state.
 //! Never put them in labels, test IDs, accessibility text, logs, or events.
-//! In debug builds, [`Route::DevPreview`] mirrors the seven
+//! In debug builds, [`Route::DevPreview`] mirrors the eight
 //! `import.meta.env.DEV`-only proof paths; release builds do not route them.
 
 /// A route in the App.tsx table. Dynamic IDs are opaque single path segments.
@@ -108,7 +108,8 @@ pub fn route_for_path(path: &str) -> Route {
             if prefix.eq_ignore_ascii_case("rune") && section.eq_ignore_ascii_case("settings") =>
         {
             match screen.to_ascii_lowercase().as_str() {
-                "pet-creation" | "instructions" | "memory" | "rules" | "rule-form" => {
+                "pet-creation" | "instructions" | "memory" | "connectors" | "rules"
+                | "rule-form" => {
                     Route::DevPreview(format!("settings/{}", screen.to_ascii_lowercase()))
                 }
                 _ => Route::NotFound,
@@ -340,6 +341,10 @@ mod tests {
             Route::DevPreview("settings/memory".into()),
         );
         assert_route(
+            "/rune/settings/connectors",
+            Route::DevPreview("settings/connectors".into()),
+        );
+        assert_route(
             "/rune/settings/rules",
             Route::DevPreview("settings/rules".into()),
         );
@@ -403,6 +408,7 @@ mod tests {
             Route::DevPreview("settings/pet-creation".into()),
             Route::DevPreview("settings/instructions".into()),
             Route::DevPreview("settings/memory".into()),
+            Route::DevPreview("settings/connectors".into()),
             Route::DevPreview("settings/rules".into()),
             Route::DevPreview("settings/rule-form".into()),
         ] {

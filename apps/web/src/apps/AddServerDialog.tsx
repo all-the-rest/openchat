@@ -45,6 +45,7 @@ export function AddServerDialog({
   capabilities,
   onClose,
   onCreated,
+  onMutationStart,
   onRefresh,
   onUnsupported,
 }: {
@@ -54,6 +55,8 @@ export function AddServerDialog({
    * The server was stored; the parent re-reads the list.
    */
   onCreated(created: CreatedMcpServer): void
+  /** Clears a settled Google recheck when this dialog starts a mutation. */
+  onMutationStart(): void
   /** A probe answered; the parent re-reads the host's new status (true = read ok). */
   onRefresh(): Promise<boolean>
   /** The host answered `unsupported` for one capability; stop offering it. */
@@ -226,6 +229,7 @@ export function AddServerDialog({
       document.getElementById(`apps-add-${firstField}`)?.focus()
       return
     }
+    onMutationStart()
     setCreating(true)
     setServerError(null)
     try {
@@ -247,6 +251,7 @@ export function AddServerDialog({
 
   const runTest = async () => {
     if (created === null || testing) return
+    onMutationStart()
     setTesting(true)
     setTestFailure(null)
     setTestError(null)

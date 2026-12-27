@@ -38,6 +38,7 @@ const MESSAGE = {
 
 const mocks = vi.hoisted(() => ({
   apps: vi.fn(),
+  googleStatus: vi.fn(),
   listSessions: vi.fn(),
   listMessages: vi.fn(),
   saveBlob: vi.fn(),
@@ -55,6 +56,7 @@ function defaults() {
     ],
     skills: [],
   })
+  mocks.googleStatus.mockResolvedValue({ state: "disconnected", account: null, scopes: [] })
   mocks.listSessions.mockResolvedValue([SESSION])
   mocks.listMessages.mockResolvedValue([MESSAGE])
 }
@@ -287,4 +289,5 @@ describe("connectors sub-view", () => {
       expect(screen.getByRole("heading", { name: "Connectors", level: 2 })).toHaveFocus(),
     )
   })
+
 })

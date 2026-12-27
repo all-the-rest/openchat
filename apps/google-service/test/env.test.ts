@@ -26,6 +26,32 @@ describe("loadGoogleEnv", () => {
     expect(env.STATE_TTL_MS).toBe(10 * 60_000)
     expect(env.GMAIL_ALLOW_DIRECT_SEND).toBe(false)
     expect(env.DEFAULT_TIMEZONE).toBe("Europe/Vienna")
+    expect(env.CONFIGURED).toBe(true)
+  })
+
+  it("boots unconfigured with neither a web client pair nor origins (#288)", () => {
+    const env = loadGoogleEnv(
+      base({
+        GOOGLE_CLIENT_ID: undefined,
+        GOOGLE_CLIENT_SECRET: undefined,
+        GOOGLE_ALLOWED_ORIGINS: undefined,
+      }),
+    )
+    expect(env.CONFIGURED).toBe(false)
+    expect(env.CLIENT_ID).toBe("")
+    expect(env.ALLOWED_ORIGINS).toEqual([])
+  })
+
+  it("still validates origins when they are set without a web client (#288)", () => {
+    expect(() =>
+      loadGoogleEnv(
+        base({
+          GOOGLE_CLIENT_ID: undefined,
+          GOOGLE_CLIENT_SECRET: undefined,
+          GOOGLE_ALLOWED_ORIGINS: "https://chat.example.com/apps",
+        }),
+      ),
+    ).toThrow(/GOOGLE_ALLOWED_ORIGINS/)
   })
 
   it("reads the MCP listener port, the send gate and the time zone", () => {
@@ -52,6 +78,16 @@ describe("loadGoogleEnv", () => {
       base({ CALENDAR_MCP_TOKEN: "gmail-mcp-token-0123456789abcdef0123456789" }),
       /must differ/,
     ],
+    [
+      "the Gmail MCP token reused as the internal token",
+      base({ GMAIL_MCP_TOKEN: "internal-token-0123456789abcdef0123456789" }),
+      /GMAIL_MCP_TOKEN must differ from GOOGLE_INTERNAL_TOKEN/,
+    ],
+    [
+      "the Calendar MCP token reused as the internal token",
+      base({ CALENDAR_MCP_TOKEN: "internal-token-0123456789abcdef0123456789" }),
+      /CALENDAR_MCP_TOKEN must differ from GOOGLE_INTERNAL_TOKEN/,
+    ],
     ["a half client pair", base({ GOOGLE_CLIENT_SECRET: undefined }), /GOOGLE_CLIENT_ID/],
     ["a half Desktop client pair", base({ GOOGLE_DESKTOP_CLIENT_ID: "desktop-id" }), /GOOGLE_DESKTOP_CLIENT_SECRET/],
     ["no allowed origins", base({ GOOGLE_ALLOWED_ORIGINS: undefined }), /GOOGLE_ALLOWED_ORIGINS/],
@@ -63,6 +99,20 @@ describe("loadGoogleEnv", () => {
     ["an unknown time zone", base({ GOOGLE_DEFAULT_TIMEZONE: "Mars/Olympus" }), /GOOGLE_DEFAULT_TIMEZONE/],
   ])("refuses %s", (_label, source, pattern) => {
     expect(() => loadGoogleEnv(source)).toThrow(pattern)
+  })
+
+  it.each([
+    ["Gmail", base({ GMAIL_MCP_TOKEN: "internal-token-0123456789abcdef0123456789" }), "internal-token-0123456789abcdef0123456789"],
+    ["Calendar", base({ CALENDAR_MCP_TOKEN: "internal-token-0123456789abcdef0123456789" }), "internal-token-0123456789abcdef0123456789"],
+  ])("does not echo the %s/internal token collision", (_label, source, token) => {
+    let thrown: unknown
+    try {
+      loadGoogleEnv(source)
+    } catch (error) {
+      thrown = error
+    }
+    expect(thrown).toBeInstanceOf(Error)
+    expect((thrown as Error).message).not.toContain(token)
   })
 
   it("reads the optional Desktop client pair and derives the import token file", () => {

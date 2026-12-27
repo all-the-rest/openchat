@@ -13,6 +13,7 @@ import { artifacts } from "./artifacts"
 import { browser } from "./browser"
 import { chat } from "./chat"
 import { companion } from "./companion"
+import { connectors } from "./connectors"
 import { dataDeletion } from "./dataDeletion"
 import { dictation } from "./dictation"
 import { files } from "./files"
@@ -39,6 +40,7 @@ export const messages = {
   ...shell,
   ...shortcuts,
   ...companion,
+  ...connectors,
   ...dataDeletion,
   ...search,
   ...share,

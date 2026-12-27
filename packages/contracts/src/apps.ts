@@ -164,7 +164,18 @@ function isValidCreateUrl(value: string): boolean {
 }
 
 /** Reserved host-owned Google sidecar names (#87): create rejects them at every seam (a user row so named could never be removed). */
-export const GOOGLE_SIDECAR_NAMES: ReadonlySet<string> = new Set(["gmail-mcp", "calendar-mcp"])
+/**
+ * Both name generations of the operator-owned Google sidecars: `gmail-mcp`/
+ * `calendar-mcp` (fake and early Hans rows, #87) and `openchat-gmail`/
+ * `openchat-calendar` (what `deploy/hans/seed-hans-mcp.py` writes into
+ * production Hans configs, #288). Both must stay reserved/host-owned.
+ */
+export const GOOGLE_SIDECAR_NAMES: ReadonlySet<string> = new Set([
+  "gmail-mcp",
+  "calendar-mcp",
+  "openchat-gmail",
+  "openchat-calendar",
+])
 export const createMcpServerRequestSchema = z.object({
   name: z
     .string()

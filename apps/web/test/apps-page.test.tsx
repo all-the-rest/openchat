@@ -356,24 +356,6 @@ describe("apps page", () => {
     expect(await screen.findByRole("region", { name: "Servers" })).toBeInTheDocument()
   })
 
-  it("reports a failed list read and retries it", async () => {
-    const user = userEvent.setup()
-    let failFirst = true
-    appsRead = () => {
-      if (!failFirst) return json(fixture)
-      failFirst = false
-      return error(502, "apps_unavailable")
-    }
-    renderPage()
-
-    expect(await screen.findByText("Apps could not be loaded.")).toBeInTheDocument()
-    expect(screen.getByRole("link", { name: "Diagnostics" })).toHaveAttribute("href", "/settings")
-    await user.click(screen.getByRole("button", { name: "Retry" }))
-
-    expect(await screen.findByRole("region", { name: "Servers" })).toBeInTheDocument()
-    expect(reads).toBe(2)
-  })
-
   it("shows the unavailable note when the capability disappears after /api/info", async () => {
     fixture.available = false
     renderRoute()

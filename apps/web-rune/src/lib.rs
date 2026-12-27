@@ -1,7 +1,7 @@
 //! OpenChat on Rune (issue #165).
 //!
 //! This crate migrates `apps/web` to Rune: a thin registration root
-//! (`lib.rs`), the 115-island registry for the still-live React shell
+//! (`lib.rs`), the island registry for the still-live React shell
 //! (`islands`), and the C1 foundation modules for the component-first
 //! full-app migration (`app`, `app_router`, `bridge`, `events`,
 //! `kit_adapter`, `layout_seat`, `surface_tokens`, `ui_prefs`) alongside

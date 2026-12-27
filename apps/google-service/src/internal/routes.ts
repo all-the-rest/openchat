@@ -40,6 +40,15 @@ export interface GoogleImportDeps {
 export interface InternalGoogleDeps {
   internalToken: string
   clientId: string
+  /**
+   * False when no Web OAuth client is configured (#288): status then reads
+   * `not_configured` for absent/Web-bound grants and login-url answers the
+   * fixed `not_configured` refusal instead of building a URL with an empty
+   * client. Desktop grants are checked against `desktopConfigured` separately.
+   */
+  configured?: boolean
+  /** False when the optional Desktop OAuth pair is absent. */
+  desktopConfigured?: boolean
   allowedOrigins: readonly string[]
   store: TokenStore
   state: StateStore
@@ -122,10 +131,41 @@ export function registerInternalGoogleRoutes(app: Hono, deps: InternalGoogleDeps
   app.get("/internal/google/status", async (c) => {
     c.header("Cache-Control", "no-store")
     const tokens = await deps.store.load()
-    if (tokens === null) return c.json({ state: "disconnected", account: null, scopes: [] })
+    const desktopConfigured = deps.desktopConfigured !== false
+    const webConfigured = deps.configured !== false
+    if (tokens?.client === "desktop" && !desktopConfigured) {
+      return c.json({
+        state: "not_configured",
+        account: null,
+        scopes: [],
+        configuration: { missingClient: "desktop" },
+      })
+    }
+    // A grant without an explicit Desktop client marker was minted by the
+    // Web client (including legacy records). Once that client is removed it
+    // is not a usable connection; Desktop grants passed the separate
+    // availability check above.
+    if (!webConfigured && tokens?.client !== "desktop") {
+      return c.json({
+        state: "not_configured",
+        account: null,
+        scopes: [],
+        configuration: { missingClient: "web" },
+      })
+    }
+    if (tokens === null) {
+      return c.json({ state: "disconnected", account: null, scopes: [] })
+    }
     const scopes = tokens.scopes.map(shortScope)
     if (tokens.needsAuth) {
-      return c.json({ state: "needs_auth", account: tokens.account, scopes })
+      return c.json({
+        state: "needs_auth",
+        account: tokens.account,
+        scopes,
+        ...(deps.configured === false && tokens.client === "desktop"
+          ? { recovery: "desktop_import" }
+          : {}),
+      })
     }
     return c.json({ state: "connected", account: tokens.account, scopes })
   })
@@ -133,6 +173,10 @@ export function registerInternalGoogleRoutes(app: Hono, deps: InternalGoogleDeps
   app.post("/internal/google/login-url", async (c) => {
     const limited = throttled(c, deps.loginThrottle)
     if (limited) return limited
+    if (deps.configured === false) {
+      deps.audit("oauth", "not_configured")
+      return fail(c, new GoogleError("not_configured", GOOGLE_MESSAGES.notConfigured))
+    }
     const body = await readBody(c)
     if (body === null) return fail(c, invalid())
     let redirectUri: string

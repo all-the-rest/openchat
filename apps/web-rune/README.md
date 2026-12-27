@@ -1191,6 +1191,13 @@ toward `text_primary` via `opaque_over` below WCAG AA (4.5:1); `clear_color()`
 is opaque in both themes. `--data-deletion-copy` previews it natively with the
 real en strings.
 
+`openchat-google-setup-guide` paints only the `/apps` setup instructions. Its
+strict props are six localized, non-empty strings (body, heading and four steps)
+and an integer `seat` (64–760 pt) from `GoogleSetupGuide.tsx`. React owns the
+accessible DOM fallback, state, status requests, controls and recheck. The
+`aria-hidden` overlay adds no tab stops; no account or credential data crosses
+this boundary. If the copy exceeds the seat, the DOM guide remains visible.
+
 `openchat-google-connect-header-copy` paints only the `gap-2` `h2` + description
 block of `GoogleConnectCard` (`apps/web/src/apps/GoogleConnectCard.tsx`) from
 strict `{titleText, descriptionText, seat}` props, both strings host-resolved via

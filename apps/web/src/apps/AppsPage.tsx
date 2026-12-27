@@ -1,4 +1,3 @@
-import type { CSSProperties } from "react"
 import {
   lazy,
   Suspense,
@@ -8,12 +7,17 @@ import {
   useRef,
   useState,
 } from "react"
-import type { AppServer, AppsResponse, CreatedMcpServer } from "@openchat/contracts"
+import type {
+  AppServer,
+  AppsResponse,
+  CreatedMcpServer,
+  GoogleConnectState,
+} from "@openchat/contracts"
 import { api } from "../api/client"
 import { ErrorBanner } from "../components/ErrorBanner"
 import { DiagnosticsLink } from "../components/DiagnosticsLink"
 import { useT } from "../i18n/provider"
-import { RuneSurface } from "../rune/RuneSurface"
+import { AppsUnavailableNotice } from "./AppsUnavailableNotice"
 import { RemoveServerDialog } from "./RemoveServerDialog"
 import { ServerList } from "./ServerList"
 import { SkillList } from "./SkillList"
@@ -33,6 +37,7 @@ import {
 import { GoogleConnectCard } from "./GoogleConnectCard"
 import { EmailCard } from "./EmailCard"
 import { useGoogleCallbackNotice } from "./useGoogleCallbackNotice"
+import { useRetryFocusRestore } from "./useRetryFocusRestore"
 import type { AppAction } from "./types"
 import {
   useRowFocusRestore,
@@ -49,20 +54,6 @@ const AddServerDialog = lazy(() =>
 
 type LoadStatus = "loading" | "ready" | "error"
 
-// Narrowest 288 pt full-width column (`max-w-3xl px-4` at 320 px), mirrored in
-// `apps_unavailable_copy.rs`: 20 conservative code-point columns = 14.40 pt/col
-// ≥ one full-width 14 px glyph advance for `text-sm`.
-const NOTE_COLUMNS = 20
-const NOTE_LINE = 20 // --text-sm--line-height: 1.25rem
-export const APPS_UNAVAILABLE_COPY_MIN_SEAT = 20
-export const APPS_UNAVAILABLE_COPY_MAX_SEAT = 160
-
-/** Exact canvas height mirrored by `host_seat` in `apps_unavailable_copy.rs`; null above the cap keeps visible DOM copy (no island). */
-export function appsUnavailableCopySeat(noteText: string): number | null {
-  const required = NOTE_LINE * Math.max(1, Math.ceil([...noteText].length / NOTE_COLUMNS))
-  return required > APPS_UNAVAILABLE_COPY_MAX_SEAT ? null : Math.max(APPS_UNAVAILABLE_COPY_MIN_SEAT, required)
-}
-
 function label(server: AppServer): string {
   return server.title ?? server.name
 }
@@ -78,10 +69,6 @@ function label(server: AppServer): string {
  */
 export function AppsPage() {
   const t = useT()
-  const noteText = t("apps.unavailable")
-  const noteSeat = appsUnavailableCopySeat(noteText)
-  const noteSeatStyle = { "--apps-unavailable-copy-seat": `${noteSeat ?? 0}px` } as CSSProperties
-
   const [status, setStatus] = useState<LoadStatus>("loading")
   const [data, setData] = useState<AppsResponse | null>(null)
   const [busy, setBusy] = useState<{ name: string; action: AppAction } | null>(null)
@@ -94,12 +81,16 @@ export function AppsPage() {
   const [learnedUnsupported, setLearnedUnsupported] = useState<
     ReadonlySet<McpAdminCapability>
   >(new Set())
+  // `undefined` is pending; `null` is settled-unknown; otherwise this is the Google state.
+  const [googleState, setGoogleState] = useState<GoogleConnectState | null | undefined>()
+  const [googleRecheckResetVersion, setGoogleRecheckResetVersion] = useState(0)
   const alive = useRef(true)
   const headingRef = useRef<HTMLHeadingElement>(null)
   const serversRef = useRef<HTMLDivElement>(null)
   const pendingFocusRef = useRef<PendingRowFocus | null>(null)
   const addOpenerRef = useRef<HTMLElement | null>(null)
   const removeOpenerRef = useRef<HTMLElement | null>(null)
+  const retryFocus = useRetryFocusRestore(status, headingRef)
 
   const capabilities: McpAdminCapabilities = useMemo(() => {
     const effective = mcpCapabilities()
@@ -160,6 +151,7 @@ export function AppsPage() {
     setBusy({ name: server.name, action })
     setBanner(null)
     setNotice(null)
+    setGoogleRecheckResetVersion((version) => version + 1)
     try {
       if (action === "connect") await api.connectApp(server.name)
       else if (action === "disconnect") await api.disconnectApp(server.name)
@@ -202,6 +194,10 @@ export function AppsPage() {
     void load(true)
   }, [load])
 
+  const clearGoogleRecheck = useCallback(() => {
+    setGoogleRecheckResetVersion((version) => version + 1)
+  }, [])
+
   const refreshList = useCallback(() => load(true), [load])
 
   /** Focus returns to the button that opened a dialog, or the heading when it is gone. */
@@ -239,6 +235,7 @@ export function AppsPage() {
   const confirmRemove = async () => {
     const target = removeTarget
     if (target === null || removing) return
+    clearGoogleRecheck()
     setRemoving(true)
     setRemoveProblem(null)
     try {
@@ -269,6 +266,7 @@ export function AppsPage() {
 
   const retry = () => {
     setBanner(null)
+    retryFocus.markRetry()
     void load(false)
   }
 
@@ -326,38 +324,32 @@ export function AppsPage() {
           <div className="flex flex-col items-start gap-2">
             <ErrorBanner message={t("apps.loadFailed")} />
             <div className="flex flex-wrap items-center gap-2">
-              <button type="button" onClick={retry} className="btn btn-sm pointer-coarse:min-h-11">
+              <button
+                type="button"
+                ref={retryFocus.retryButtonRef}
+                onClick={retry}
+                className="btn btn-sm pointer-coarse:min-h-11"
+              >
                 {t("apps.retry")}
               </button>
               <DiagnosticsLink />
             </div>
           </div>
         ) : data && !data.available ? (
-          <div
-            className={noteSeat === null ? "" : "relative min-h-[var(--apps-unavailable-copy-seat)]"}
-            style={noteSeatStyle}
-          >
-            <p className="text-sm text-muted break-words">{noteText}</p>
-            {noteSeat === null ? null : (
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-x-0 top-0 h-[var(--apps-unavailable-copy-seat)]"
-              >
-                <RuneSurface
-                  island="openchat-apps-unavailable-copy"
-                  props={{ noteText, seat: noteSeat }}
-                  className="h-[var(--apps-unavailable-copy-seat)] w-full"
-                />
-              </div>
-            )}
-          </div>
+          <AppsUnavailableNotice />
         ) : data ? (
           <div ref={serversRef} className="flex flex-col gap-5">
-            <GoogleConnectCard onChanged={refreshList} fallbackFocusRef={headingRef} />
+            <GoogleConnectCard
+              onChanged={refreshList}
+              onStatus={setGoogleState}
+              recheckResetVersion={googleRecheckResetVersion}
+              fallbackFocusRef={headingRef}
+            />
             <EmailCard onChanged={refreshList} fallbackFocusRef={headingRef} />
             <ServerList
               servers={data.servers}
               busyName={busy?.name ?? null}
+              googleState={googleState}
               capabilities={capabilities}
               onAction={(server, action) => void runAction(server, action)}
               onRemove={openRemove}
@@ -374,6 +366,7 @@ export function AppsPage() {
             capabilities={capabilities}
             onClose={closeAdd}
             onCreated={onCreated}
+            onMutationStart={clearGoogleRecheck}
             onRefresh={refreshList}
             onUnsupported={learnUnsupported}
           />

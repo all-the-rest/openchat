@@ -66,6 +66,48 @@ export async function login(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/$/)
 }
 
+/** Checks the accessible setup fallback and its hidden Rune overlay at wide and sidebar widths. */
+export async function expectGoogleSetupGuide(page: Page, card: Locator): Promise<void> {
+  const guide = card.getByTestId("apps-google-setup-copy")
+  await expect(guide.getByRole("listitem")).toHaveCount(4)
+  await expect(
+    guide.getByText(`${new URL(page.url()).origin}/api/auth/google/callback`),
+  ).toBeVisible()
+  const island = card.locator(
+    '[data-testid="rune-surface"][data-rune-island="openchat-google-setup-guide"]',
+  )
+  await expect(island).toHaveCount(1)
+  await expect(island.locator("xpath=..")).toHaveAttribute("aria-hidden", "true")
+  const expectFits = async () => {
+    await expect(island).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
+    await expect.poll(() =>
+      guide.evaluate((element) => {
+        const bounds = element.getBoundingClientRect()
+        const content = element.querySelectorAll("p, h3, ol, li")
+        return (
+          content.length === 7 &&
+          [...content].every((child) => {
+            const rect = child.getBoundingClientRect()
+            return (
+              rect.top >= bounds.top + 7 &&
+              rect.right <= bounds.right - 7 &&
+              rect.bottom <= bounds.bottom + 1
+            )
+          })
+        )
+      }),
+    ).toBe(true)
+  }
+
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await expectFits()
+  const wideWidth = await guide.evaluate((element) => element.clientWidth)
+  await page.setViewportSize({ width: 1024, height: 900 })
+  await expect(page.locator("#app-sidebar")).toBeVisible()
+  await expect.poll(() => guide.evaluate((element) => element.clientWidth)).toBeLessThan(wideWidth)
+  await expectFits()
+}
+
 /**
  * Creates a chat and waits for it to become the active route. The shared fake
  * backend already holds chats from parallel tests, so the active sidebar entry
@@ -186,4 +228,38 @@ export async function resetFakeGoogle(page: Page): Promise<void> {
   await page.request
     .post("/api/__fake/google", { data: { state: "disconnected", sidecars: false } })
     .catch(() => undefined)
+}
+
+/** Seeds the shared fake's Google state/sidecars through its control route. */
+export async function seedFakeGoogle(
+  page: Page,
+  body: Record<string, unknown>,
+): Promise<void> {
+  const response = await page.request.post("/api/__fake/google", { data: body })
+  expect(response.ok()).toBe(true)
+}
+
+/**
+ * The seeded Google sidecars against a not-signed-in Google state (#288):
+ * the host transport reads `connected`, but the rows must read Needs auth
+ * with the given note and offer neither tools nor Remove.
+ */
+export async function expectUnsignedGoogleSidecars(
+  page: Page,
+  note: string,
+): Promise<void> {
+  const apps = (await (await page.request.get("/api/apps")).json()) as {
+    servers: Array<{ name: string; status: string }>
+  }
+  for (const name of ["gmail-mcp", "calendar-mcp"]) {
+    expect(apps.servers.find((server) => server.name === name)?.status).toBe("connected")
+  }
+  for (const title of ["Gmail (Google)", "Calendar (Google)"]) {
+    const row = serverRow(page, title)
+    await expect(row).toBeVisible()
+    await expect(row.getByTestId("apps-server-status")).toHaveText("Needs auth")
+    await expect(row.getByTestId("apps-server-google-note")).toContainText(note)
+    await expect(row.getByTestId("apps-tools-toggle")).toHaveCount(0)
+    await expect(row.getByRole("button", { name: /Remove/ })).toHaveCount(0)
+  }
 }
