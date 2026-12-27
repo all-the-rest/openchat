@@ -27,6 +27,7 @@ pub struct AppState {
     /// URL the invite route was entered with (token-bearing; cleared when
     /// leaving the route), for the header-gate reload.
     pub invite_entry_url: String,
+    pub settings: crate::settings_screen::SettingsFrameState,
     #[cfg(target_arch = "wasm32")]
     pub(crate) handle: Option<rune::AppHandle<AppState>>,
 }
@@ -42,6 +43,7 @@ impl Default for AppState {
             prefs: UiPrefs::default(),
             invite: crate::invite_screen::InviteState::default(),
             invite_entry_url: "/accept-invite".to_owned(),
+            settings: crate::settings_screen::SettingsFrameState::default(),
             #[cfg(target_arch = "wasm32")]
             handle: None,
         }
@@ -104,6 +106,10 @@ impl AppState {
             path
         };
         let was_accept_invite = matches!(&self.route, Route::AcceptInvite);
+        let previous_settings = match &self.route {
+            Route::Settings(section) => Some(*section),
+            _ => None,
+        };
         self.route = route;
         if matches!(&self.route, Route::AcceptInvite) {
             let token = crate::app_router::token_from_url(url).unwrap_or_default();
@@ -122,6 +128,12 @@ impl AppState {
             // gate reload; drop the duplicate secret copy.
             self.invite_entry_url.clear();
         }
+        let current_settings = match &self.route {
+            Route::Settings(section) => Some(*section),
+            _ => None,
+        };
+        self.settings
+            .frame_on_route_change(previous_settings, current_settings);
         redirect
     }
 }
@@ -204,6 +216,9 @@ fn pathname(location_path: &str) -> String {
 pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
     if matches!(&state.route, Route::Login) {
         return crate::login_screen::view(state, cx);
+    }
+    if matches!(&state.route, Route::Settings(_)) {
+        return crate::settings_screen::view(state, cx);
     }
 
     let tokens = Tokens::resolve(state.dark(cx.system_dark()));
@@ -299,19 +314,22 @@ pub fn spec() -> rune::AppSpec<AppState> {
 }
 
 /// Route-arrival focus for screens whose React predecessor focused an element
-/// on mount. Not-found uses its negative-tab-index heading; invite focuses
-/// email when a token is present. Arrival has no focus ring.
+/// on mount. Not-found and settings use their negative-tab-index headings;
+/// invite focuses email when a token is present. Arrival has no focus ring.
 pub(crate) fn arrival_focus(state: &AppState, tx: &mut rune::Tx) {
     if matches!(&state.route, Route::NotFound) {
         tx.focus("not-found-title", false);
     } else if matches!(&state.route, Route::AcceptInvite) && !state.invite.token.is_empty() {
         tx.focus("accept-invite-email", false);
+    } else if let Route::Settings(section) = &state.route {
+        tx.focus(crate::settings_screen::heading_key(*section), false);
     }
 }
 
 #[cfg(target_arch = "wasm32")]
 fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
     let was_invite = matches!(&state.route, Route::AcceptInvite);
+    let was_settings = matches!(&state.route, Route::Settings(_));
     // The pure decision and canonical state update are exercised through
     // AppState::apply_url; this small runtime hook only performs the Tx effect.
     let was_login = matches!(&state.route, Route::Login);
@@ -333,6 +351,12 @@ fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
     {
         crate::invite_screen::spawn_invite_mode_probe(handle);
     }
+    if !was_settings
+        && matches!(&state.route, Route::Settings(_))
+        && let Some(handle) = state.handle.clone()
+    {
+        crate::settings_screen::spawn_settings_probe(handle);
+    }
 }
 
 /// Mounts the full-window app. URL history changes update the tested pure seam.
@@ -347,6 +371,7 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
     let handle = app.handle();
     let init_handle = handle.clone();
     let invite_handle = handle.clone();
+    let settings_handle = handle.clone();
     app.init(move || {
         state.handle = Some(init_handle.clone());
         if matches!(&state.route, Route::Login) {
@@ -354,6 +379,9 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
         }
         if matches!(&state.route, Route::AcceptInvite) {
             crate::invite_screen::spawn_invite_mode_probe(invite_handle);
+        }
+        if matches!(&state.route, Route::Settings(_)) {
+            crate::settings_screen::spawn_settings_probe(settings_handle);
         }
         state
     })
@@ -397,12 +425,10 @@ mod tests {
         runtime.update(|state, _tx| state.apply_url("/settings/models"));
         runtime.frame(1.0 / 60.0);
         let settings = runtime.accessibility_json();
-        let route = by_key(&settings, "app-route").expect("route placeholder");
-        assert_eq!(
-            route.get("name").and_then(Value::as_str),
-            Some("/settings/models")
-        );
-        let heading = by_key(&settings, "app-title").expect("route heading");
+        // Settings routes render the settings frame, not the skeleton.
+        assert!(by_key(&settings, "settings-title").is_some());
+        assert!(by_key(&settings, "app-route").is_none());
+        let heading = by_key(&settings, "settings-section-models").expect("section heading");
         assert_eq!(heading.get("name").and_then(Value::as_str), Some("Models"));
         assert!(matches!(
             &runtime.state.route,
@@ -555,11 +581,9 @@ mod tests {
         runtime.frame(1.0 / 60.0);
         let tree = runtime.accessibility_json();
 
-        assert!(by_key(&tree, "app-title").is_some());
-        let route = by_key(&tree, "app-route").expect("route placeholder");
-        assert_eq!(
-            route.get("name").and_then(Value::as_str),
-            Some("/settings/notifications")
-        );
+        // Narrow settings render the frame (title + section heading).
+        assert!(by_key(&tree, "settings-title").is_some());
+        assert!(by_key(&tree, "settings-section-notifications").is_some());
+        assert!(by_key(&tree, "app-route").is_none());
     }
 }
