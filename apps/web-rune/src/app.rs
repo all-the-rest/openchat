@@ -159,6 +159,22 @@ fn pathname(location_path: &str) -> String {
 pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
     let tokens = Tokens::resolve(state.dark(cx.system_dark()));
     let [top, right, bottom, left] = cx.safe_area();
+    if matches!(&state.route, Route::NotFound) {
+        let path = crate::not_found_screen::bounded_path(&state.path);
+        let title = crate::i18n::text(crate::i18n::key("notFound.title"));
+        let body = crate::i18n::format(
+            crate::i18n::key("notFound.description"),
+            &[("path", crate::i18n::Arg::Text(&path))],
+        );
+        return crate::not_found_screen::view(
+            tokens,
+            title,
+            &body,
+            crate::i18n::text(crate::i18n::key("notFound.newChat")),
+            crate::i18n::text(crate::i18n::key("notFound.searchChats")),
+            [top, right, bottom, left],
+        );
+    }
 
     col()
         .key("app-root")
