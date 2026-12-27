@@ -63,7 +63,11 @@ pub fn button<M>(
 /// Builds a routed link with the same OpenChat tones and hit-target floor.
 /// A disabled link remains focusable and exposes `aria-disabled`, following
 /// Rune Kit's link behavior; it drops both its href and press handler.
-pub fn link<M>(
+///
+/// Pass `None` for plain `href` navigation: Kit's `on_press` overrides href
+/// activation, so a no-op handler would make the link inert. Pass `Some`
+/// only when the press must do in-app work instead of opening the href.
+pub fn link<M, H>(
     tokens: &Tokens,
     kit: &rune_kit::Kit,
     variant: ButtonVariant,
@@ -72,8 +76,11 @@ pub fn link<M>(
     href: impl Into<String>,
     key: impl Into<String>,
     disabled: bool,
-    on_press: impl IntoPressHandler<M>,
-) -> El {
+    on_press: Option<H>,
+) -> El
+where
+    H: IntoPressHandler<M>,
+{
     let key = key.into();
     let (kit_variant, ink) = match variant {
         ButtonVariant::Primary => (LinkVariant::Accent, kit.c.text_accent),
@@ -82,16 +89,16 @@ pub fn link<M>(
             (LinkVariant::Neutral, tokens.text_primary())
         }
     };
-    KitLink::new(label)
+    let mut link = KitLink::new(label)
         .variant(kit_variant)
         .control_size(size)
         .color(ink)
         .href(href)
-        .aria_disabled(disabled)
-        .on_press(on_press)
-        .build(kit)
-        .key(key)
-        .min_h(44.0)
+        .aria_disabled(disabled);
+    if let Some(handler) = on_press {
+        link = link.on_press(handler);
+    }
+    link.build(kit).key(key).min_h(44.0)
 }
 
 /// Hover/pressed fill for a custom solid skin: shift the base fill away

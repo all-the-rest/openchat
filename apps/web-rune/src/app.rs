@@ -159,6 +159,22 @@ fn pathname(location_path: &str) -> String {
 pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
     let tokens = Tokens::resolve(state.dark(cx.system_dark()));
     let [top, right, bottom, left] = cx.safe_area();
+    if matches!(&state.route, Route::NotFound) {
+        let path = crate::not_found_screen::bounded_path(&state.path);
+        let title = crate::i18n::text(crate::i18n::key("notFound.title"));
+        let body = crate::i18n::format(
+            crate::i18n::key("notFound.description"),
+            &[("path", crate::i18n::Arg::Text(&path))],
+        );
+        return crate::not_found_screen::view(
+            tokens,
+            title,
+            &body,
+            crate::i18n::text(crate::i18n::key("notFound.newChat")),
+            crate::i18n::text(crate::i18n::key("notFound.searchChats")),
+            [top, right, bottom, left],
+        );
+    }
 
     col()
         .key("app-root")
@@ -230,6 +246,15 @@ pub fn spec() -> rune::AppSpec<AppState> {
     AppSpec::new("OpenChat", (1280.0, 900.0), initial_state, view)
 }
 
+/// Route-arrival focus for screens whose React predecessor focused its
+/// heading on mount (not-found). Negative-tab-index heading; no ring,
+/// since arrival is not a keyboard press.
+pub(crate) fn arrival_focus(state: &AppState, tx: &mut rune::Tx) {
+    if matches!(&state.route, Route::NotFound) {
+        tx.focus("not-found-title", false);
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
     // The pure decision and canonical state update are exercised through
@@ -240,6 +265,7 @@ fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
         let _ = tx.replace_url(&target);
     }
     let _ = crate::bridge::set_document(state.route_title(), state.locale());
+    arrival_focus(state, tx);
 }
 
 /// Mounts the full-window app. URL history changes update the tested pure seam.
