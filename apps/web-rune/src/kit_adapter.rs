@@ -19,7 +19,7 @@
 //! | `border_active` | Raw `accent` |
 //! | `border_muted`, `border_base`, `border_weak`, `border_disabled` | `border-subtle` |
 //! | `border_strong`, `border_hover` | `border-strong` |
-//! | `border_focus` | `focus`, minimally stepped toward `text-primary` (light) or white (dark) for 3:1 on base and composited interaction fills |
+//! | `border_focus` | `focus`, minimally stepped toward `text-primary` (light) or white (dark) for 3:1 on base and composited interaction fills and status-tint fills |
 //! | Status `bg` | Matching status token at 12% alpha, composited over `bg-app` in sRGB |
 //! | Status `fg`, `icon` | Matching status token, minimally stepped toward the nearer passing `text-primary`/`text-inverse` endpoint; 4.5:1 vs status fill |
 //! | Status `border` | Matching status token, minimally stepped toward the nearer passing text endpoint; 3:1 vs `bg-app` and its 12% status tint |
@@ -133,17 +133,24 @@ pub fn kit_from_tokens(tokens: &crate::theme::Tokens) -> rune_kit::Kit {
     } else {
         tokens.text_primary()
     };
+    let success = state_colors(tokens, tokens.success());
+    let warning = state_colors(tokens, tokens.warning());
+    let danger = state_colors(tokens, tokens.danger());
+    // Focusable controls also sit on status-tint fills (e.g. a notice
+    // dismiss action), so the focus ink must clear 3:1 there too.
+    let mut focus_backgrounds = text_backgrounds.to_vec();
+    focus_backgrounds.extend([success.bg, warning.bg, danger.bg]);
     c.border_focus = stepped_ink(
         tokens,
         tokens.focus(),
         &[focus_endpoint],
-        &text_backgrounds,
+        &focus_backgrounds,
         UI_CONTRAST,
     );
 
-    c.success = state_colors(tokens, tokens.success());
-    c.warning = state_colors(tokens, tokens.warning());
-    c.danger = state_colors(tokens, tokens.danger());
+    c.success = success;
+    c.warning = warning;
+    c.danger = danger;
 
     kit.radius = rune_kit::Radius {
         xs: tokens.radius_sm(),
@@ -366,13 +373,19 @@ mod tests {
             } else {
                 tokens.text_primary()
             };
+            let mut expected_focus_backgrounds = text_backgrounds.to_vec();
+            expected_focus_backgrounds.extend([
+                state_colors(&tokens, tokens.success()).bg,
+                state_colors(&tokens, tokens.warning()).bg,
+                state_colors(&tokens, tokens.danger()).bg,
+            ]);
             assert_eq!(
                 c.border_focus,
                 stepped_ink(
                     &tokens,
                     tokens.focus(),
                     &[focus_endpoint],
-                    &text_backgrounds,
+                    &expected_focus_backgrounds,
                     UI_CONTRAST,
                 )
             );
@@ -423,6 +436,11 @@ mod tests {
                 assert!(tokens.contrast(status.icon, status.bg) >= UI_CONTRAST);
                 assert!(tokens.contrast(status.border, kit.c.page) >= UI_CONTRAST);
                 assert!(tokens.contrast(status.border, status.bg) >= UI_CONTRAST);
+                assert!(
+                    tokens.contrast(kit.c.border_focus, status.bg) >= UI_CONTRAST,
+                    "focus ink on status fill in dark={}",
+                    tokens.is_dark()
+                );
             }
 
             for background in [
