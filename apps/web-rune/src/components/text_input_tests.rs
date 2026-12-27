@@ -26,6 +26,7 @@ fn view(state: &App, _: &mut Cx<App>) -> El {
             false,
             |state: &mut App| &mut state.name,
             |state: &mut App, _: &mut Tx| state.edits += 1,
+            None::<fn(&mut App, &mut Tx)>,
         ))
         .child(text_input(
             tokens,
@@ -39,6 +40,7 @@ fn view(state: &App, _: &mut Cx<App>) -> El {
             false,
             |state: &mut App| &mut state.placeholder,
             |_: &mut App, _: &mut Tx| {},
+            None::<fn(&mut App, &mut Tx)>,
         ))
         .child(text_input(
             tokens,
@@ -52,6 +54,7 @@ fn view(state: &App, _: &mut Cx<App>) -> El {
             true,
             |state: &mut App| &mut state.disabled,
             |state: &mut App, _: &mut Tx| state.disabled_edits += 1,
+            None::<fn(&mut App, &mut Tx)>,
         ))
 }
 

@@ -1,9 +1,12 @@
 //! Full-window Rune app harness and URL synchronization seam.
 
-use rune::{AppSpec, Cx, El, col, text, tok::type_};
+#[cfg(target_arch = "wasm32")]
+use rune::AppHandle;
+use rune::{AppSpec, Cx, El, Tx, col, text, tok::type_};
 
 use crate::{
     app_router::{Route, SettingsSection, redirect_target, route_for_path},
+    login_screen::LoginState,
     theme::Tokens,
     ui_prefs::UiPrefs,
 };
@@ -15,7 +18,15 @@ use crate::{
 pub struct AppState {
     pub route: Route,
     pub path: String,
+    pub login: LoginState,
+    /// Validated post-login return target from `/login?from=…` (query form
+    /// only; the Rune app has no router-state carrier yet).
+    pub login_return_to: Option<String>,
+    /// URL the login route was entered with, for the header-gate reload.
+    pub login_entry_url: String,
     prefs: UiPrefs,
+    #[cfg(target_arch = "wasm32")]
+    handle: Option<AppHandle<AppState>>,
 }
 
 impl Default for AppState {
@@ -23,7 +34,12 @@ impl Default for AppState {
         Self {
             route: Route::Home,
             path: "/".to_owned(),
+            login: LoginState::default(),
+            login_return_to: None,
+            login_entry_url: "/login".to_owned(),
             prefs: UiPrefs::default(),
+            #[cfg(target_arch = "wasm32")]
+            handle: None,
         }
     }
 }
@@ -57,11 +73,11 @@ impl AppState {
         route_title_in(&self.route, crate::i18n::locale_index(&self.prefs.locale))
     }
 
-    fn locale(&self) -> &str {
+    pub(crate) fn locale(&self) -> &str {
         &self.prefs.locale
     }
 
-    fn dark(&self, system_dark: bool) -> bool {
+    pub(crate) fn dark(&self, system_dark: bool) -> bool {
         self.prefs.initial_dark(system_dark)
     }
 
@@ -71,6 +87,13 @@ impl AppState {
         let canonical_location = redirect.as_deref().unwrap_or(&location_path);
         let path = pathname(canonical_location);
         let route = route_for_path(&path);
+        if matches!(&route, Route::Login) && !matches!(&self.route, Route::Login) {
+            self.login.reset();
+        }
+        if matches!(&route, Route::Login) {
+            self.login_entry_url = canonical_location.to_owned();
+            self.login_return_to = crate::login_screen::return_to_from_url(canonical_location);
+        }
         self.path = if matches!(&route, Route::SharedChat(_)) {
             "/shared/:token".to_owned()
         } else {
@@ -157,6 +180,10 @@ fn pathname(location_path: &str) -> String {
 
 /// Full-window skeleton. Real route screens replace these keyed placeholders.
 pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
+    if matches!(&state.route, Route::Login) {
+        return crate::login_screen::view(state, cx);
+    }
+
     let tokens = Tokens::resolve(state.dark(cx.system_dark()));
     let [top, right, bottom, left] = cx.safe_area();
 
@@ -186,6 +213,82 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
                 .font(type_::BODY)
                 .color(tokens.text_secondary()),
         )
+}
+
+/// Starts the local login request from a Rune button press or field submit.
+pub(crate) fn begin_login(state: &mut AppState, _tx: &mut Tx) {
+    let Some(request) = state.login.on_submit() else {
+        return;
+    };
+    let attempt = request.attempt();
+
+    #[cfg(target_arch = "wasm32")]
+    {
+        let Some(handle) = state.handle.clone() else {
+            state
+                .login
+                .apply_result(Err(crate::login_screen::LoginErrorKind::Failed), attempt);
+            return;
+        };
+        wasm_bindgen_futures::spawn_local(async move {
+            let result = crate::login_screen::submit_request(request).await;
+            handle.update_if(move |state, tx| {
+                if !state.login.apply_result(result, attempt) {
+                    return false;
+                }
+                if matches!(
+                    state.login.phase(),
+                    crate::login_screen::LoginPhase::Succeeded
+                ) {
+                    let target = state
+                        .login_return_to
+                        .clone()
+                        .unwrap_or_else(|| "/".to_owned());
+                    crate::login_screen::navigate_after_login(tx, &target);
+                    if !crate::login_screen::is_google_callback_return(&target) {
+                        state.apply_url(&target);
+                        let _ = crate::bridge::set_document(state.route_title(), state.locale());
+                    }
+                }
+                true
+            });
+        });
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let _ = request;
+        state
+            .login
+            .apply_result(Err(crate::login_screen::LoginErrorKind::Failed), attempt);
+    }
+}
+
+/// Header-gate sign-in press: manual reload of the entry URL (React's
+/// `reloadForGate("manual")` reloads the current URL, never `/`).
+pub(crate) fn reload_for_gate(state: &mut AppState, tx: &mut Tx) {
+    let target = if state.login_entry_url.is_empty() {
+        "/login".to_owned()
+    } else {
+        state.login_entry_url.clone()
+    };
+    let _ = tx.open_url_same_tab(&target);
+}
+
+/// Best-effort `/api/auth/me` probe that flips the login screen into its
+/// header-mode gate. Applies only while still on the login route.
+#[cfg(target_arch = "wasm32")]
+fn spawn_mode_probe(handle: AppHandle<AppState>) {
+    wasm_bindgen_futures::spawn_local(async move {
+        let header_mode = crate::login_screen::fetch_header_mode().await;
+        handle.update_if(move |state, _tx| {
+            if !matches!(&state.route, Route::Login) {
+                return false;
+            }
+            state.login.set_header_mode(header_mode);
+            true
+        });
+    });
 }
 
 fn initial_state() -> AppState {
@@ -234,26 +337,41 @@ pub fn spec() -> rune::AppSpec<AppState> {
 fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
     // The pure decision and canonical state update are exercised through
     // AppState::apply_url; this small runtime hook only performs the Tx effect.
+    let was_login = matches!(&state.route, Route::Login);
     if let Some(target) = state.apply_url_with_redirect(url) {
         // Same-origin canonicalization only; a rejected replacement leaves the
         // browser URL untouched and emits no secret-bearing diagnostics.
         let _ = tx.replace_url(&target);
     }
     let _ = crate::bridge::set_document(state.route_title(), state.locale());
+    if matches!(&state.route, Route::Login) && !was_login {
+        if let Some(handle) = state.handle.clone() {
+            spawn_mode_probe(handle);
+        }
+    }
 }
 
 /// Mounts the full-window app. URL history changes update the tested pure seam.
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen(js_name = "mountOpenchatApp")]
 pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
-    let state = initial_state();
+    let mut state = initial_state();
     crate::ui_prefs::apply_locale(state.locale());
     crate::bridge::set_document(state.route_title(), state.locale())
         .map_err(|error| wasm_bindgen::JsValue::from_str(&error))?;
-    rune::App::new(spec())
-        .on_url_change(apply_url_change)
-        .try_run()
-        .map_err(|error| wasm_bindgen::JsValue::from_str(&error))
+    let app = rune::App::new(spec());
+    let handle = app.handle();
+    let init_handle = handle.clone();
+    app.init(move || {
+        state.handle = Some(init_handle.clone());
+        if matches!(&state.route, Route::Login) {
+            spawn_mode_probe(init_handle);
+        }
+        state
+    })
+    .on_url_change(apply_url_change)
+    .try_run()
+    .map_err(|error| wasm_bindgen::JsValue::from_str(&error))
 }
 
 #[cfg(test)]
