@@ -66,8 +66,11 @@ function loadBridge(fetchImpl = async () => response()) {
 
 test("fetch forwards a resolved same-origin URL, method, body, and credentials", async () => {
   let observed
+  let signal
   const { context } = loadBridge(async (url, options) => {
-    observed = { url, options: JSON.parse(JSON.stringify(options)) }
+    const { signal: requestSignal, ...fetchOptions } = options
+    observed = { url, options: JSON.parse(JSON.stringify(fetchOptions)) }
+    signal = requestSignal
     return response(201, '{"ok":true}')
   })
 
@@ -88,6 +91,7 @@ test("fetch forwards a resolved same-origin URL, method, body, and credentials",
     },
   })
   assert.deepEqual(JSON.parse(JSON.stringify(result)), { status: 201, body: '{"ok":true}' })
+  assert.ok(signal instanceof AbortSignal)
 })
 
 test("fetch sends no Content-Type header for bodyless requests", async () => {
@@ -100,10 +104,11 @@ test("fetch sends no Content-Type header for bodyless requests", async () => {
   await context.__openchatFetch({ method: "GET", url: "/api/status", body: null })
   await context.__openchatFetch({ method: "POST", url: "/api/empty" })
 
-  assert.deepEqual(observed, [
+  assert.deepEqual(observed.map(({ signal: _signal, ...options }) => options), [
     { method: "GET", credentials: "same-origin", redirect: "error" },
     { method: "POST", credentials: "same-origin", redirect: "error" },
   ])
+  assert.ok(observed.every(({ signal }) => signal instanceof AbortSignal))
 })
 
 test("fetch rejects redirects before a request body can leave the page origin", async () => {
@@ -442,8 +447,10 @@ test("push and dictation delegate only through the installed bridge host", async
 
 test("iframe mounts delegate only through the installed bridge host", () => {
   const { context, root } = loadBridge()
+  const artifactId = "a".repeat(64)
   const request = {
-    url: "https://artifacts.example.test/item",
+    url: `https://artifacts.example.test/a/${artifactId}?exp=1763488800&sig=${"s".repeat(43)}`,
+    artifactId,
     allowedOrigin: "https://artifacts.example.test",
     slotId: "artifact-preview",
     title: "Artifact preview",

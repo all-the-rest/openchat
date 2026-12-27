@@ -84,7 +84,7 @@ describe("CodeBlock", () => {
     expect(entry.props.wrapped).toBe(false)
     expect(entry.props.copied).toBe(false)
     expect(entry.className).toContain("h-[var(--code-block-seat)]")
-    expect(entry.props.tokens).toBe(
+    expect(entry.props.spans).toBe(
       JSON.stringify([
         { text: "const", tone: "keyword", start: 0, end: 5 },
         { text: " answer", tone: "plain", start: 5, end: 12 },
@@ -104,7 +104,7 @@ describe("CodeBlock", () => {
 
     const entry = last()
     expect(entry.props.languageText).toBe("Code")
-    expect(entry.props.tokens).toBe(
+    expect(entry.props.spans).toBe(
       JSON.stringify([{ text: CODE, tone: "plain", start: 0, end: CODE.length }]),
     )
     // 32 chrome + 1 border + 24 padding + 20 line + 4 focus ring.

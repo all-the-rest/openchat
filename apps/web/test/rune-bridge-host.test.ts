@@ -9,6 +9,9 @@ import {
 
 const KEY = "openchat.rune.bridge.test.preference"
 const backing = window.localStorage
+const ARTIFACT_ID = "a".repeat(64)
+const SIGNATURE = "s".repeat(43)
+const ARTIFACT_URL = `https://artifacts.example.test/a/${ARTIFACT_ID}?exp=1763488800&sig=${SIGNATURE}`
 
 afterEach(() => {
   setStorageScope(null)
@@ -97,30 +100,44 @@ describe("Rune plain-JS bridge host", () => {
     })
   })
 
-  it("routes iframe mounts to the TS sink for a second exact-origin check", () => {
+  it("routes the artifact id to the TS sink for a second signed-URL check", () => {
     const root = {}
     const host = installRuneBridgeHost(root, createScopedStorage(() => backing))
     const slot = document.createElement("div")
     const unregister = registerRuneIframeSlot(root, "proof", slot)
 
     host.mountIframe?.({
-      url: "https://artifacts.example.test/view",
+      url: ARTIFACT_URL,
+      artifactId: ARTIFACT_ID,
       allowedOrigin: "https://artifacts.example.test",
       slotId: "proof",
       title: "Artifact preview",
     })
     expect((slot.firstElementChild as HTMLIFrameElement).src).toBe(
-      "https://artifacts.example.test/view",
+      ARTIFACT_URL,
     )
-    expect(() =>
-      host.mountIframe?.({
-        url: "https://evil.example.test/view",
-        allowedOrigin: "https://artifacts.example.test",
-        slotId: "proof",
-        title: "Artifact preview",
-      }),
-    ).toThrow(TypeError)
-    expect(slot.children).toHaveLength(0)
+    for (const request of [
+      {
+        url: `https://evil.example.test/a/${ARTIFACT_ID}?exp=1763488800&sig=${SIGNATURE}`,
+        artifactId: ARTIFACT_ID,
+      },
+      {
+        url: `https://artifacts.example.test/item?exp=1763488800&sig=${SIGNATURE}`,
+        artifactId: ARTIFACT_ID,
+      },
+      { url: ARTIFACT_URL, artifactId: "b".repeat(64) },
+      { url: ARTIFACT_URL, artifactId: "" },
+    ]) {
+      expect(() =>
+        host.mountIframe?.({
+          ...request,
+          allowedOrigin: "https://artifacts.example.test",
+          slotId: "proof",
+          title: "Artifact preview",
+        }),
+      ).toThrow(TypeError)
+      expect(slot.children).toHaveLength(0)
+    }
     unregister()
   })
 })

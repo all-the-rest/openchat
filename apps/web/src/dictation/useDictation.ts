@@ -257,6 +257,12 @@ export function useDictation({ config, language, onTranscript }: UseDictationOpt
     void begin()
   }, [begin, enabled])
 
+  const start = useCallback(() => {
+    if (!enabled) return
+    const current = statusRef.current
+    if (current === "idle" || current === "error") void begin()
+  }, [begin, enabled])
+
   const release = useCallback(() => {
     const pressedAt = pressedAtRef.current
     if (pressedAt === 0) return
@@ -269,8 +275,18 @@ export function useDictation({ config, language, onTranscript }: UseDictationOpt
 
   const stop = useCallback(() => {
     const session = sessionRef.current
-    if (session) stopSession(session)
-  }, [stopSession])
+    if (session) {
+      stopRequestedRef.current = false
+      stopSession(session)
+      return
+    }
+    if (statusRef.current === "requesting") {
+      tokenRef.current += 1
+      stopRequestedRef.current = false
+      pressedAtRef.current = 0
+      updateStatus("idle")
+    }
+  }, [stopSession, updateStatus])
 
   const cancel = useCallback(() => {
     tokenRef.current += 1
@@ -362,6 +378,7 @@ export function useDictation({ config, language, onTranscript }: UseDictationOpt
     level,
     error,
     notice,
+    start,
     press,
     release,
     toggle,

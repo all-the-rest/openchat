@@ -2,7 +2,7 @@ import { useEffect, useRef, type KeyboardEvent, type MouseEvent, type PointerEve
 import { useT } from "../i18n/provider"
 import { MicIcon } from "../components/icons"
 import { registerRuneDictationAdapter } from "../rune/bridge-host"
-import { HOLD_THRESHOLD_MS, type DictationController } from "./useDictation"
+import type { DictationController } from "./useDictation"
 
 export interface DictationButtonProps {
   dictation: DictationController
@@ -15,7 +15,7 @@ export interface DictationButtonProps {
  */
 export function DictationButton({ dictation }: DictationButtonProps) {
   const t = useT()
-  const pressStartedAt = useRef(0)
+  const ignoreStartingPressClick = useRef(false)
   const dictationRef = useRef(dictation)
   dictationRef.current = dictation
   const { status } = dictation
@@ -30,16 +30,17 @@ export function DictationButton({ dictation }: DictationButtonProps) {
   useEffect(
     () =>
       registerRuneDictationAdapter(globalThis, {
-        start: () => dictationRef.current.press(),
+        start: () => dictationRef.current.start?.(),
         stop: () => dictationRef.current.stop(),
       }),
     [],
   )
 
   const handlePointerDown = (event: PointerEvent<HTMLButtonElement>) => {
+    ignoreStartingPressClick.current = false
     if (event.button !== 0) return
     // Only a press that starts a capture owns the click that follows it.
-    if (status === "idle" || status === "error") pressStartedAt.current = Date.now()
+    if (status === "idle" || status === "error") ignoreStartingPressClick.current = true
     const target = event.currentTarget
     if (typeof target.setPointerCapture === "function") {
       try {
@@ -58,13 +59,15 @@ export function DictationButton({ dictation }: DictationButtonProps) {
   const handleClick = (event: MouseEvent<HTMLButtonElement>) => {
     // Keyboard activation is handled in keydown so Enter and Space each toggle once.
     if (event.detail === 0) return
-    // The click that belongs to a starting press must not toggle again. A
-    // timestamp ages out, so a lost click cannot swallow a later stop click.
-    if (Date.now() - pressStartedAt.current < HOLD_THRESHOLD_MS) {
-      pressStartedAt.current = 0
-      return
-    }
+    const ignoreClick = ignoreStartingPressClick.current
+    ignoreStartingPressClick.current = false
+    if (ignoreClick) return
     dictation.toggle()
+  }
+
+  const handlePointerCancel = () => {
+    ignoreStartingPressClick.current = false
+    dictation.cancel()
   }
 
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
@@ -85,7 +88,7 @@ export function DictationButton({ dictation }: DictationButtonProps) {
       disabled={status === "transcribing"}
       onPointerDown={handlePointerDown}
       onPointerUp={handlePointerUp}
-      onPointerCancel={() => dictation.cancel()}
+      onPointerCancel={handlePointerCancel}
       onKeyDown={handleKeyDown}
       onClick={handleClick}
       onContextMenu={(event) => event.preventDefault()}

@@ -1,21 +1,23 @@
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { act, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { Composer } from "../src/chat/Composer"
-import { HOLD_THRESHOLD_MS } from "../src/dictation/useDictation"
 import { I18nProvider } from "../src/i18n/provider"
 import {
   DICTATION,
   FakeMediaRecorder,
   apiFailure,
+  createStream,
   fetchMock,
   getUserMedia,
   installMedia,
   renderComposer,
   startRecording,
   transcription,
+  tracks,
   uninstallMedia,
 } from "./dictation-harness"
+import { installRuneBridgeHost } from "../src/rune/bridge-host"
 
 beforeEach(() => {
   fetchMock.mockReset()
@@ -213,54 +215,57 @@ describe("dictation control", () => {
     await waitFor(() => expect(textarea.value).toBe("cut here"))
   })
 
-  it("stops the capture when a held microphone is released", async () => {
-    fetchMock.mockResolvedValue(transcription("held transcript"))
-    const { textarea } = renderComposer()
-    const mic = screen.getByTestId("dictation")
+  it("accepts duplicate Rune starts before React rerenders only once", async () => {
+    const host = installRuneBridgeHost(globalThis)
+    renderComposer()
 
-    fireEvent.pointerDown(mic, { button: 0, pointerId: 1 })
+    type BridgeAction = ReturnType<NonNullable<typeof host.dictationStart>>
+    let first: BridgeAction | undefined
+    let second: BridgeAction | undefined
+    act(() => {
+      first = host.dictationStart?.()
+      second = host.dictationStart?.()
+    })
+
+    expect(getUserMedia).toHaveBeenCalledOnce()
+    await Promise.all([first, second])
     await screen.findByTestId("dictation-pill")
     await waitFor(() => expect(FakeMediaRecorder.instances).toHaveLength(1))
-
-    // Cross the hold threshold deterministically instead of sleeping real time.
-    // The clock starts at the real "now" recorded by the press, so advancing
-    // past HOLD_THRESHOLD_MS makes the release count as a long press.
-    vi.useFakeTimers()
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(HOLD_THRESHOLD_MS + 1)
-    })
-    fireEvent.pointerUp(mic, { pointerId: 1 })
-    // A real long press also emits a click on release. Fire it while the fake
-    // clock is still past the threshold so it exercises the post-release guard
-    // instead of the short-press path; it must not start a second capture.
-    fireEvent.click(mic, { detail: 1 })
-    expect(FakeMediaRecorder.instances).toHaveLength(1)
-    // Restore real timers before waiting on the async transcription result.
-    vi.useRealTimers()
-
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(textarea.value).toBe("held transcript"))
-    expect(screen.queryByTestId("dictation-pill")).toBeNull()
   })
 
-  it("keeps recording after a short press and stops on the next click", async () => {
-    const user = userEvent.setup()
-    fetchMock.mockResolvedValue(transcription("hands free"))
-    const { textarea } = renderComposer()
-    const mic = screen.getByTestId("dictation")
+  it("cancels a pending Rune start and stops a late permission stream", async () => {
+    let resolveStream: ((stream: MediaStream) => void) | undefined
+    getUserMedia.mockImplementation(
+      () =>
+        new Promise<MediaStream>((resolve) => {
+          resolveStream = resolve
+        }),
+    )
+    const host = installRuneBridgeHost(globalThis)
+    renderComposer()
 
-    fireEvent.pointerDown(mic, { button: 0, pointerId: 1 })
-    await screen.findByTestId("dictation-pill")
-    fireEvent.pointerUp(mic, { pointerId: 1 })
-    // The click that belongs to the starting press must not stop it.
-    fireEvent.click(mic, { detail: 1 })
+    type BridgeAction = ReturnType<NonNullable<typeof host.dictationStart>>
+    let started: BridgeAction | undefined
+    act(() => {
+      started = host.dictationStart?.()
+    })
+    expect(getUserMedia).toHaveBeenCalledOnce()
+    await started
 
+    await act(async () => {
+      await host.dictationStop?.()
+    })
+    expect(screen.queryByTestId("dictation-pill")).toBeNull()
+
+    const stream = createStream()
+    await act(async () => {
+      resolveStream?.(stream)
+      await Promise.resolve()
+    })
+
+    expect(FakeMediaRecorder.instances).toHaveLength(0)
+    expect(tracks.at(-1)?.stop).toHaveBeenCalledOnce()
     expect(fetchMock).not.toHaveBeenCalled()
-    expect(screen.getByTestId("dictation-pill")).toBeInTheDocument()
-
-    await user.click(mic)
-    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1))
-    await waitFor(() => expect(textarea.value).toBe("hands free"))
   })
 
   it("records again on retry when the service reports an empty transcript", async () => {

@@ -6,6 +6,8 @@
 
 use rune::rune_json::Value;
 
+mod signed_artifact;
+
 /// Mirrors `ARTIFACT_BODY_MAX_BYTES` in `apps/server/src/limits.ts` for
 /// `POST /api/artifacts` and `/api/artifacts/documents`: 2 * the 1 MiB
 /// `ARTIFACT_MAX_BYTES` plus 4 KiB for the JSON envelope.
@@ -79,7 +81,8 @@ fn validate_fetch_request(request: &FetchRequest) -> Result<(), String> {
     Ok(())
 }
 
-/// Returns true only when `url` has exactly the trusted HTTP(S) origin.
+/// Returns true only when `url` is the signed URL for `artifact_id` on the
+/// trusted HTTP(S) origin.
 ///
 /// Both origins are parsed without URL-library normalization beyond lowercase
 /// scheme/host and default-port equivalence. `allowed_origin` must contain only
@@ -89,14 +92,25 @@ fn validate_fetch_request(request: &FetchRequest) -> Result<(), String> {
 /// decimal octets (0–255, no leading zeroes except `0`). Any other hostname
 /// ending in a decimal, `0x` hexadecimal, or legacy leading-zero numeric label
 /// is rejected because WHATWG URL parsing can reinterpret it as an IPv4 alias.
-pub fn is_trusted_artifact_url(url: &str, allowed_origin: &str) -> bool {
+pub fn is_trusted_artifact_url(url: &str, artifact_id: &str, allowed_origin: &str) -> bool {
+    if !signed_artifact::is_artifact_id(artifact_id) {
+        return false;
+    }
     let Some(url_origin) = parse_origin(url, false) else {
         return false;
     };
     let Some(allowed) = parse_origin(allowed_origin, true) else {
         return false;
     };
-    url_origin == allowed
+    if url_origin != allowed {
+        return false;
+    }
+
+    let Some((path, query)) = signed_artifact::signed_artifact_parts(url) else {
+        return false;
+    };
+    signed_artifact::is_signed_artifact_path(path, artifact_id)
+        && signed_artifact::has_valid_signed_query(query)
 }
 
 #[derive(PartialEq, Eq)]
@@ -255,8 +269,8 @@ export function call_openchat_dictation_start() {
 export function call_openchat_dictation_stop() {
   return Promise.resolve(callBridge(openchatDictationStop, []));
 }
-export function call_openchat_mount_iframe(url, allowedOrigin, slotId, title) {
-  return callBridge(openchatMountIframe, [{ url, allowedOrigin, slotId, title }]);
+export function call_openchat_mount_iframe(url, artifactId, allowedOrigin, slotId, title) {
+  return callBridge(openchatMountIframe, [{ url, artifactId, allowedOrigin, slotId, title }]);
 }
 "#)]
 extern "C" {
@@ -289,6 +303,7 @@ extern "C" {
     #[wasm_bindgen::prelude::wasm_bindgen(catch, js_name = call_openchat_mount_iframe)]
     fn js_mount_iframe(
         url: &str,
+        artifact_id: &str,
         allowed_origin: &str,
         slot_id: &str,
         title: &str,
@@ -382,21 +397,23 @@ pub fn set_document(title: &str, lang: &str) -> Result<(), String> {
 }
 
 /// Rust gate before assigning the URL to the DOM host; the TS sink repeats the
-/// origin check immediately before setting `iframe.src`.
+/// signed artifact and origin checks immediately before setting `iframe.src`.
 #[cfg(target_arch = "wasm32")]
 pub fn mount_iframe(
     url: &str,
+    artifact_id: &str,
     allowed_origin: &str,
     slot_id: &str,
     title: &str,
 ) -> Result<(), String> {
-    if !is_trusted_artifact_url(url, allowed_origin)
+    if !is_trusted_artifact_url(url, artifact_id, allowed_origin)
         || slot_id.is_empty()
         || title.trim().is_empty()
     {
         return Err("iframe request rejected".to_owned());
     }
-    let result = js_mount_iframe(url, allowed_origin, slot_id, title).map_err(bridge_error)?;
+    let result =
+        js_mount_iframe(url, artifact_id, allowed_origin, slot_id, title).map_err(bridge_error)?;
     if result.as_bool() == Some(true) {
         Ok(())
     } else {
@@ -498,6 +515,7 @@ pub async fn dictation_stop() -> Result<BridgeActionResult, String> {
 #[cfg(not(target_arch = "wasm32"))]
 pub fn mount_iframe(
     _url: &str,
+    _artifact_id: &str,
     _allowed_origin: &str,
     _slot_id: &str,
     _title: &str,

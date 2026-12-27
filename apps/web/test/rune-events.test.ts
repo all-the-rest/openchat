@@ -70,6 +70,9 @@ describe("Rune island event boundary", () => {
     const cyclic: Record<string, unknown> = {}
     cyclic.self = cyclic
     expect(safeRunePropsJson(cyclic)).toBeNull()
+    expect(safeRunePropsJson({ sparse: new Array(0xffff_ffff) })).toBeNull()
+    const largeValue = "x".repeat(2 * 1024 * 1024)
+    expect(safeRunePropsJson({ first: largeValue, second: largeValue })).toBeNull()
   })
 
   it("fails closed for throwing proxy traps and never mounts or updates rejected props", async () => {
@@ -105,6 +108,23 @@ describe("Rune island event boundary", () => {
     expect(updateIsland).not.toHaveBeenCalled()
     cleanup()
 
+    const oversizedValue = "x".repeat(4 * 1024 * 1024 + 1)
+    const oversized = render(
+      createElement(RuneSurface, {
+        island: "openchat-test",
+        props: { content: oversizedValue },
+      }),
+    )
+    await waitFor(() => {
+      expect(oversized.getByTestId("rune-surface")).toHaveAttribute(
+        "data-rune-status",
+        "unavailable",
+      )
+    })
+    expect(loadRuneRuntime).not.toHaveBeenCalled()
+    expect(mountRuneIsland).not.toHaveBeenCalled()
+    cleanup()
+
     const surface = render(
       createElement(RuneSurface, {
         island: "openchat-test",
@@ -132,6 +152,28 @@ describe("Rune island event boundary", () => {
       createElement(RuneSurface, {
         island: "openchat-test",
         props: { nested: { "j.w.t": "planted-secret" } },
+      }),
+    )
+    await waitFor(() => expect(unmountIsland).toHaveBeenCalledTimes(1))
+    expect(mountRuneIsland).toHaveBeenCalledTimes(1)
+    expect(updateIsland).not.toHaveBeenCalled()
+    surface.unmount()
+
+    mountRuneIsland.mockClear()
+    updateIsland.mockClear()
+    unmountIsland.mockClear()
+    const sizedSurface = render(
+      createElement(RuneSurface, {
+        island: "openchat-test",
+        props: { content: "small" },
+      }),
+    )
+    await waitFor(() => expect(mountRuneIsland).toHaveBeenCalledTimes(1))
+    updateIsland.mockClear()
+    sizedSurface.rerender(
+      createElement(RuneSurface, {
+        island: "openchat-test",
+        props: { content: oversizedValue },
       }),
     )
     await waitFor(() => expect(unmountIsland).toHaveBeenCalledTimes(1))

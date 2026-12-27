@@ -16,8 +16,8 @@
       "reason": "Paid down from 8 to 0 in #274 by splitting the eight oversized first-party Rust modules from the #165 Rune migration into sibling *_tests.rs files; this baseline stays 0 while the counter limit is 600."
     },
     "test-count": {
-      "value": 4721,
-      "reason": "C1 integration is +9 from the base 4712: five bridge-host tests already present plus four event-boundary and dictation tests from this amendment."
+      "value": 4729,
+      "reason": "C1 integration is +17 from the base 4712: nine tests were already present and this amendment adds eight bridge, event, iframe, and dictation regression tests."
     },
     "ui-review-blockers": {
       "value": 0

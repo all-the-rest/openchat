@@ -236,9 +236,10 @@ recommended; builders may rely on these without re-asking:
 
 | Risk | Guard | Regression proof |
 | --- | --- | --- |
-| A fetch body could be sent to another origin directly or through a redirect. | `apps/web-rune/src/bridge.js::openchatFetch` resolves against the page origin, rejects other origins, and refuses redirects. | `apps/web-rune/src/bridge.test.mjs`: cross-origin and redirect rejection cases. |
+| A fetch body could be sent to another origin directly or through a redirect, or a request/body read could remain pending without bound. | `apps/web-rune/src/bridge.js::openchatFetch` resolves against the page origin, rejects other origins, refuses redirects, and applies a 30-second aborting timeout across fetch and streamed body reads. | `apps/web-rune/src/bridge.test.mjs`: cross-origin and redirect rejection cases; `apps/web-rune/src/bridge-timeout.test.mjs`: pending fetch/read timeout, abort/cancel, generic error, and timer cleanup. |
 | A response body could expose a signed artifact URL or another secret through Rust `Debug` formatting. | `FetchResponse` keeps status visible but formats its body as `[REDACTED]`. | `apps/web-rune/src/bridge_tests.rs`: `fetch_response_debug_redacts_signed_body_values`. |
 | Secret-like payload keys could bypass the event key-name gate using spaces or mixed separators, secret-like action names could cross the boundary, a producer could skip validation, or event debug output could expose action/payload contents. Nested React props could otherwise serialize secret-like names to Rune. | Every island event uses `events::emit_action_event`, which validates the `{action, payload}` envelope through `ActionEvent`; action names use the same normalized name gate and `ActionEvent` redacts both action and payload in `Debug`. `RuneSurface` recursively validates serializable property names before mount/update, fails closed on cycles, accessors, and proxy errors, and does not inspect scalar values for secret content. Its duplicated ASCII-alphanumeric normalization and secret-name list match Rust. The code-block's visual syntax `tokens` prop is named `spans` at the boundary so it remains valid without weakening the gate. | `apps/web-rune/src/events_tests.rs`: `secret_key_matching_rejects_space_and_mixed_separator_variants`, Tear PBT `shared_event_helper_rejects_secret_keys_across_ascii_separators`, `action_is_required_non_empty_and_bounded` (including secret-like action rejection), and `action_event_debug_never_formats_payload_secrets`; `apps/web/test/rune-events.test.ts` pins nested separators, normal props, cycles, proxy traps, and that rejected props never reach mount/update. |
+| Deep, sparse, or oversized Rune props could consume excessive validation/serialization work or memory before reaching the island. | The React-to-Rune props preflight bounds nesting, total nodes (counting sparse-array holes), and serialized JSON to 4 MiB; it rejects oversize props before mount/update and does not log prop contents. | `apps/web/test/rune-events.test.ts`: sparse-array, combined-size, and single-value oversize cases; rejected initial props do not load or mount the runtime, and rejected updates unmount without forwarding props. |
 | Deep or oversized event values could consume unbounded validation/serialization work. | Iterative event preflight caps depth, node count, and serialized bytes before cloning or serialization. | `apps/web-rune/src/events_tests.rs`: depth/size regressions and `event_preflight_size_matches_rune_serializer_for_generated_strings`. |
 
 ## 9. C1 iframe-host implementation status
@@ -251,3 +252,16 @@ The current URL-origin bridge covers Artifact/PDF URLs; Email's sandboxed
 `srcDoc` preview needs a separate screen-specific host operation when Email
 migrates. This records implementation sequencing under the approved boundary;
 it does not change the owner decision.
+
+The C1 fetch bridge is JSON-only (`FetchRequest.body` and `FetchResponse.body`
+are bounded strings). Binary upload/download/export transport is deliberately
+not specified here: React keeps those BFF calls until a consuming screen flips.
+Before any such flip, define a typed same-origin bridge operation with explicit
+byte limits and regression coverage; do not tunnel binary data through JSON or
+move a BFF call into the iframe host.
+
+The dictation start/stop bridge adapters are currently boundary plumbing only:
+no Rune island calls them today. `DictationButton` registers the React-owned
+controller, but its capture, permission, and transcription flow remains React
+owned; do not claim Rune dictation end-to-end coverage until a Rune caller is
+added and verified.

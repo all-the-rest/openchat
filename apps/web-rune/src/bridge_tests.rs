@@ -5,6 +5,16 @@ use super::{
 use rune::rune_json::Value;
 use tear_pbt::prelude::*;
 
+const ARTIFACT_ID: &str =
+    "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+const OTHER_ARTIFACT_ID: &str =
+    "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
+const SIGNATURE: &str = "sssssssssssssssssssssssssssssssssssssssssss";
+
+fn signed_url(origin: &str) -> String {
+    format!("{origin}/a/{ARTIFACT_ID}?exp=1763488800&sig={SIGNATURE}")
+}
+
 #[test]
 fn fetch_request_json_contains_only_the_typed_fields() {
     let request = FetchRequest {
@@ -63,58 +73,124 @@ fn fetch_request_json_enforces_the_artifact_envelope_and_utf8_size() {
 #[test]
 fn trusted_artifact_urls_require_exact_http_origin() {
     assert!(is_trusted_artifact_url(
-        "https://artifacts.example.test/item/1?download=1",
+        &signed_url("https://artifacts.example.test"),
+        ARTIFACT_ID,
         "https://artifacts.example.test"
     ));
     assert!(is_trusted_artifact_url(
-        "HTTPS://ARTIFACTS.EXAMPLE.TEST:443/item",
+        &signed_url("HTTPS://ARTIFACTS.EXAMPLE.TEST:443"),
+        ARTIFACT_ID,
         "https://artifacts.example.test"
     ));
     assert!(is_trusted_artifact_url(
-        "http://localhost:80/item",
+        &signed_url("http://localhost:80"),
+        ARTIFACT_ID,
         "HTTP://LOCALHOST"
     ));
     assert!(is_trusted_artifact_url(
-        "https://[::1]:443/item",
+        &signed_url("https://[::1]:443"),
+        ARTIFACT_ID,
         "https://[0:0:0:0:0:0:0:1]"
     ));
     assert!(is_trusted_artifact_url(
-        "https://192.168.0.1/item",
+        &signed_url("https://192.168.0.1"),
+        ARTIFACT_ID,
         "https://192.168.0.1"
+    ));
+    assert!(is_trusted_artifact_url(
+        &format!(
+            "https://artifacts.example.test/a/o/0123456789abcdef0123456789abcdef/{ARTIFACT_ID}?exp=1&sig={SIGNATURE}"
+        ),
+        ARTIFACT_ID,
+        "https://artifacts.example.test"
     ));
 }
 
 #[test]
 fn trusted_artifact_urls_fail_closed_for_ambiguous_origins() {
     for url in [
-        "https://other.example.test/item",
-        "https://evil-artifacts.example.test/item",
-        "https://artifacts.example.test.evil/item",
-        "https://artifacts.example.test@evil.test/item",
-        "https://artifacts.example.test\\@evil.test/item",
-        "https://artifacts.example.test /item",
-        "https://artifacts.example.test\t/item",
-        "javascript://artifacts.example.test/item",
-        "https:///item",
-        "https://artifacts.example.test:99999/item",
-        "https://999.999.999.999/item",
-        "https://12345/item",
-        "https://192.168.00.1/item",
+        "https://other.example.test",
+        "https://evil-artifacts.example.test",
+        "https://artifacts.example.test.evil",
+        "https://artifacts.example.test@evil.test",
+        "https://artifacts.example.test\\@evil.test",
+        "https://artifacts.example.test ",
+        "https://artifacts.example.test\t",
+        "javascript://artifacts.example.test",
+        "https://",
+        "https://artifacts.example.test:99999",
+        "https://999.999.999.999",
+        "https://12345",
+        "https://192.168.00.1",
         "/relative/item",
     ] {
         assert!(
-            !is_trusted_artifact_url(url, "https://artifacts.example.test"),
+            !is_trusted_artifact_url(
+                &signed_url(url),
+                ARTIFACT_ID,
+                "https://artifacts.example.test"
+            ),
             "untrusted URL was accepted"
         );
     }
     assert!(!is_trusted_artifact_url(
-        "https://artifacts.example.test/item",
+        &signed_url("https://artifacts.example.test"),
+        ARTIFACT_ID,
         "https://artifacts.example.test/path"
     ));
     assert!(!is_trusted_artifact_url(
-        "http://artifacts.example.test/item",
+        &signed_url("http://artifacts.example.test"),
+        ARTIFACT_ID,
         "https://artifacts.example.test"
     ));
+}
+
+#[test]
+fn trusted_artifact_urls_require_the_expected_id_and_signed_path_fields() {
+    let valid = signed_url("https://artifacts.example.test");
+    assert!(!is_trusted_artifact_url(
+        &valid,
+        "",
+        "https://artifacts.example.test"
+    ));
+    assert!(!is_trusted_artifact_url(
+        &valid,
+        "Aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "https://artifacts.example.test"
+    ));
+    assert!(!is_trusted_artifact_url(
+        &valid,
+        OTHER_ARTIFACT_ID,
+        "https://artifacts.example.test"
+    ));
+
+    for url in [
+        format!("https://artifacts.example.test/item?exp=1763488800&sig={SIGNATURE}"),
+        format!(
+            "https://artifacts.example.test/a/{OTHER_ARTIFACT_ID}?exp=1763488800&sig={SIGNATURE}"
+        ),
+        format!("https://artifacts.example.test/a/{ARTIFACT_ID}?sig={SIGNATURE}"),
+        format!("https://artifacts.example.test/a/{ARTIFACT_ID}?exp=1763488800"),
+        format!(
+            "https://artifacts.example.test/a/{ARTIFACT_ID}?exp=1234567890123456&sig={SIGNATURE}"
+        ),
+        format!("https://artifacts.example.test/a/{ARTIFACT_ID}?exp=1&sig=short"),
+        format!(
+            "https://artifacts.example.test/a/{ARTIFACT_ID}?exp=1&exp=2&sig={SIGNATURE}"
+        ),
+        format!(
+            "https://artifacts.example.test/a/o/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA/{ARTIFACT_ID}?exp=1&sig={SIGNATURE}"
+        ),
+    ] {
+        assert!(
+            !is_trusted_artifact_url(
+                &url,
+                ARTIFACT_ID,
+                "https://artifacts.example.test"
+            ),
+            "invalid signed artifact URL was accepted"
+        );
+    }
 }
 
 #[test]
@@ -128,9 +204,9 @@ fn trusted_artifact_urls_reject_whatwg_ipv4_aliases_even_when_pinned_verbatim() 
         "https://192.168.001.001",
         "https://evil.0x7f000001",
     ] {
-        let url = format!("{origin}/item");
+        let url = signed_url(origin);
         assert!(
-            !is_trusted_artifact_url(&url, origin),
+            !is_trusted_artifact_url(&url, ARTIFACT_ID, origin),
             "legacy numeric hostname was accepted"
         );
     }
@@ -140,9 +216,9 @@ fn trusted_artifact_urls_reject_whatwg_ipv4_aliases_even_when_pinned_verbatim() 
 fn trusted_artifact_urls_reject_generated_whatwg_hex_numeric_aliases() {
     property(gens::u8_range(0..=255), |_cx, value| {
         let origin = format!("https://0x{value:x}");
-        let url = format!("{origin}/item");
+        let url = signed_url(&origin);
         prop_assert!(
-            !is_trusted_artifact_url(&url, &origin),
+            !is_trusted_artifact_url(&url, ARTIFACT_ID, &origin),
             "legacy hexadecimal numeric host alias was accepted"
         );
     })

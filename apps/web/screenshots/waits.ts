@@ -24,6 +24,34 @@ export const waitForToolCards = async (page: Page) => {
 }
 
 /**
+ * Wait for each expected, visible Rune island host to finish mounting. Checking
+ * `data-rune-status` proves the Rune runtime mounted the island; the host alone
+ * also exists when the runtime is still loading or unavailable.
+ */
+export const waitForRuneIslands = async (page: Page, islands: readonly string[]) => {
+  for (const island of islands) {
+    const selector = `[data-testid="rune-surface"][data-rune-island="${island}"]:visible`
+    await expect
+      .poll(
+        async () =>
+          page.locator(selector).evaluateAll(
+            (elements) => {
+              const statuses = elements.map((element) => element.getAttribute("data-rune-status"))
+              return statuses.length > 0 && statuses.every((status) => status === "ready")
+                ? "ready"
+                : JSON.stringify(statuses)
+            },
+          ),
+        {
+          timeout: 30_000,
+          message: `Expected visible Rune island selector ${selector} to be ready`,
+        },
+      )
+      .toBe("ready")
+  }
+}
+
+/**
  * The search page debounces 250 ms, asks the BFF and then renders; waiting for
  * the first hit covers both and fails loudly if the fixture stops matching.
  */

@@ -17,6 +17,7 @@ export interface BridgeActionResult {
 
 export interface IframeMountRequest {
   url: string
+  artifactId: string
   allowedOrigin: string
   slotId: string
   title: string
@@ -68,7 +69,9 @@ export function installRuneBridgeHost(
     mountIframe: (request) => {
       const slot = slots.get(request.slotId)
       if (!slot) throw new TypeError("Iframe slot unavailable")
-      mountIframeSlot(slot, request.url, request.allowedOrigin, { title: request.title })
+      mountIframeSlot(slot, request.url, request.artifactId, request.allowedOrigin, {
+        title: request.title,
+      })
     },
   }
   iframeSlots.set(host, slots)
@@ -109,7 +112,7 @@ export function registerRuneDictationAdapter(
   }
 }
 
-/** Registers the DOM slot; mountIframeSlot repeats the Rust origin gate at src assignment. */
+/** Registers the DOM slot; mountIframeSlot repeats the Rust signed-URL gate at src assignment. */
 export function registerRuneIframeSlot(
   root: object,
   id: string,

@@ -19,8 +19,27 @@ export const MAX_FETCH_RESPONSE_READS = 16 * 1024
 // Decoding at most 16 KiB of input per call bounds even the temporary output
 // from malformed UTF-8 (up to three UTF-8 bytes per replacement character).
 const RESPONSE_DECODE_INPUT_BYTES = 16 * 1024
+const FETCH_TIMEOUT_MS = 30_000
 
 const HOST_KEY = Symbol.for("openchat.rune.bridge.host")
+
+function cancelReader(reader) {
+  if (!reader) return
+  try {
+    Promise.resolve(reader.cancel()).catch(() => {})
+  } catch {
+    // The public bridge replaces all response failures with one generic error.
+  }
+}
+
+function cancelResponseBody(body) {
+  if (!body) return
+  try {
+    Promise.resolve(body.cancel()).catch(() => {})
+  } catch {
+    // The public bridge replaces all response failures with one generic error.
+  }
+}
 
 function utf8ByteLengthAtMost(value, limit) {
   let bytes = 0
@@ -40,9 +59,10 @@ function utf8ByteLengthAtMost(value, limit) {
   return bytes
 }
 
-async function readBoundedResponse(response) {
+async function readBoundedResponse(response, onReader) {
   const reader = response.body?.getReader()
   if (!reader) return ""
+  onReader(reader)
 
   const decoder = new TextDecoder()
   const chunks = []
@@ -87,7 +107,12 @@ async function readBoundedResponse(response) {
     await appendDecoded(decoder.decode())
     return chunks.join("")
   } finally {
-    reader.releaseLock()
+    onReader(null)
+    try {
+      reader.releaseLock()
+    } catch {
+      // A timed-out read can still be settling after cancellation.
+    }
   }
 }
 
@@ -116,9 +141,42 @@ export function openchatFetch(request, root = globalThis) {
         options.body = request.body
         options.headers = { "Content-Type": "application/json" }
       }
-      return root.fetch(resolvedUrl.href, options)
+      const controller = new AbortController()
+      let activeReader = null
+      let timedOut = false
+      let timeoutId
+      const timerHost =
+        typeof root.setTimeout === "function" && typeof root.clearTimeout === "function"
+          ? root
+          : globalThis
+      const timeout = new Promise((_, reject) => {
+        timeoutId = timerHost.setTimeout(() => {
+          timedOut = true
+          controller.abort()
+          cancelReader(activeReader)
+          reject(new Error("bridge fetch failed"))
+        }, FETCH_TIMEOUT_MS)
+      })
+      const fetchAndRead = (async () => {
+        const response = await root.fetch(resolvedUrl.href, {
+          ...options,
+          signal: controller.signal,
+        })
+        if (timedOut) {
+          cancelResponseBody(response.body)
+          throw new Error("bridge fetch failed")
+        }
+        return {
+          status: response.status,
+          body: await readBoundedResponse(response, (reader) => {
+            activeReader = reader
+          }),
+        }
+      })()
+      return Promise.race([fetchAndRead, timeout]).finally(() => {
+        timerHost.clearTimeout(timeoutId)
+      })
     })
-    .then(async (response) => ({ status: response.status, body: await readBoundedResponse(response) }))
     .catch(() => {
       throw new Error("bridge fetch failed")
     })
