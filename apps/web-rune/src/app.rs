@@ -286,33 +286,6 @@ pub(crate) fn begin_login(state: &mut AppState, _tx: &mut Tx) {
     }
 }
 
-/// Header-gate sign-in press: manual reload of the entry URL (React's
-/// `reloadForGate("manual")` reloads the current URL, never `/`).
-pub(crate) fn reload_for_gate(state: &mut AppState, tx: &mut Tx) {
-    let target = if state.login_entry_url.is_empty() {
-        "/login".to_owned()
-    } else {
-        state.login_entry_url.clone()
-    };
-    let _ = tx.open_url_same_tab(&target);
-}
-
-/// Best-effort `/api/auth/me` probe that flips the login screen into its
-/// header-mode gate. Applies only while still on the login route.
-#[cfg(target_arch = "wasm32")]
-fn spawn_mode_probe(handle: AppHandle<AppState>) {
-    wasm_bindgen_futures::spawn_local(async move {
-        let header_mode = crate::login_screen::fetch_header_mode().await;
-        handle.update_if(move |state, _tx| {
-            if !matches!(&state.route, Route::Login) {
-                return false;
-            }
-            state.login.set_header_mode(header_mode);
-            true
-        });
-    });
-}
-
 fn initial_state() -> AppState {
     let prefs = initial_prefs();
     #[cfg(target_arch = "wasm32")]
@@ -377,7 +350,7 @@ fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
     let _ = crate::bridge::set_document(state.route_title(), state.locale());
     if matches!(&state.route, Route::Login) && !was_login {
         if let Some(handle) = state.handle.clone() {
-            spawn_mode_probe(handle);
+            crate::login_screen::spawn_mode_probe(handle);
         }
     }
     arrival_focus(state, tx);
@@ -397,7 +370,7 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
     app.init(move || {
         state.handle = Some(init_handle.clone());
         if matches!(&state.route, Route::Login) {
-            spawn_mode_probe(init_handle);
+            crate::login_screen::spawn_mode_probe(init_handle);
         }
         state
     })

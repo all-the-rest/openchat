@@ -353,7 +353,7 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
                             "login-header-sign-in",
                             false,
                             false,
-                            crate::app::reload_for_gate,
+                            reload_for_gate,
                         )
                         .w_full()
                         .test_id("login-header-sign-in"),
@@ -542,6 +542,33 @@ pub(crate) async fn fetch_header_mode() -> bool {
         Ok(response) => header_mode_from_me(response.status, &response.body),
         Err(_) => false,
     }
+}
+
+/// Header-gate sign-in press: manual reload of the entry URL (React's
+/// `reloadForGate("manual")` reloads the current URL, never `/`).
+pub(crate) fn reload_for_gate(state: &mut AppState, tx: &mut Tx) {
+    let target = if state.login_entry_url.is_empty() {
+        "/login".to_owned()
+    } else {
+        state.login_entry_url.clone()
+    };
+    let _ = tx.open_url_same_tab(&target);
+}
+
+/// Best-effort `/api/auth/me` probe that flips the login screen into its
+/// header-mode gate. Applies only while still on the login route.
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn spawn_mode_probe(handle: rune::AppHandle<AppState>) {
+    wasm_bindgen_futures::spawn_local(async move {
+        let header_mode = fetch_header_mode().await;
+        handle.update_if(move |state, _tx| {
+            if !matches!(&state.route, crate::app_router::Route::Login) {
+                return false;
+            }
+            state.login.set_header_mode(header_mode);
+            true
+        });
+    });
 }
 
 #[cfg(test)]
