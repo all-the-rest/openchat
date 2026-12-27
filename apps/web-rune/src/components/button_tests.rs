@@ -245,7 +245,7 @@ fn link_facade_exposes_a_link_role_and_label() {
             "/details",
             "details-link",
             false,
-            |_state: &mut ButtonState| {},
+            Some(|_state: &mut ButtonState| {}),
         )
     }
     let rt = runtime(link_view, ButtonState::default(), false);
