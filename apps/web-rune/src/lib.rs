@@ -12,6 +12,7 @@
 pub mod app;
 pub mod app_router;
 pub mod bridge;
+pub mod components;
 pub mod events;
 pub mod i18n;
 pub mod islands;
