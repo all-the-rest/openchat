@@ -187,7 +187,7 @@ fn arrival_focus_lands_on_the_negative_tab_index_heading() {
     runtime.frame(0.0);
     runtime.update(|state, tx| {
         state.apply_url("/nope");
-        app::arrival_focus(state, tx);
+        app::arrival_focus(state, tx, &crate::app_router::Route::Home);
     });
     runtime.frame(1.0 / 60.0);
     let tree = runtime.accessibility_json();
