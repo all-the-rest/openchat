@@ -371,3 +371,33 @@ fn drawer_link_activation_dismisses_and_navigates_even_to_current_section() {
     assert_eq!(history.len(), 1);
     assert_eq!(history[0].url, "/settings/models");
 }
+
+#[test]
+fn drawer_different_section_activation_focuses_the_arriving_heading() {
+    let mut state = AppState::from_url("/settings/models");
+    state.settings.drawer_open = true;
+    let mut runtime = runtime(state, NARROW);
+    runtime.settle_all();
+    runtime.frame(0.0);
+    assert!(runtime.accessibility_action(
+        "settings-nav-link-agents",
+        rune::a11y::Action::Click,
+        None
+    ));
+    runtime.settle_all();
+    runtime.frame(1.0 / 60.0);
+    assert!(!runtime.state.settings.drawer_open);
+    assert!(matches!(
+        &runtime.state.route,
+        crate::app_router::Route::Settings(crate::app_router::SettingsSection::Agents)
+    ));
+    let heading = runtime
+        .elements()
+        .into_iter()
+        .find(|element| element.key.as_deref() == Some("settings-section-agents"))
+        .expect("agents heading");
+    assert!(
+        heading.focused,
+        "different-section activation focuses the arriving heading (push_url fires no on_url_change)"
+    );
+}

@@ -304,10 +304,16 @@ fn nav_view(
                     false,
                     Some(move |state: &mut AppState, tx: &mut Tx| {
                         state.settings.drawer_open = false;
+                        // Programmatic push_url does not fire on_url_change,
+                        // so arrival focus is driven here (the gate inside
+                        // arrival_focus keeps same-section activation a
+                        // no-op, matching the sidebar href path).
+                        let previous_route = state.route.clone();
                         if tx.push_url(path).is_ok() {
                             state.apply_url(path);
                             let _ =
                                 crate::bridge::set_document(state.route_title(), state.locale());
+                            crate::app::arrival_focus(state, tx, &previous_route);
                         }
                     }),
                 )
