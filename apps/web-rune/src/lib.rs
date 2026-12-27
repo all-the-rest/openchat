@@ -18,6 +18,7 @@ pub mod i18n;
 pub mod islands;
 pub mod kit_adapter;
 pub mod layout_seat;
+pub mod login_screen;
 pub mod not_found_screen;
 pub mod surface;
 pub mod surface_tokens;
