@@ -142,9 +142,9 @@ fn return_path_validation_matches_react_same_origin_rule() {
 #[test]
 fn post_login_navigation_full_navigates_google_callback_and_pushes_other_targets() {
     // The decision is pure; the Tx calls themselves are upstream framework
-    // behavior. (Empirically, AppSpec headless runtimes do not record
-    // same-tab opens in any take_* channel, so this asserts the decision
-    // `navigate_after_login` dispatches on, plus that it runs cleanly.)
+    // behavior, pinned Rune headless routes same-tab opens through its
+    // URL-request channel; this test asserts the decision
+    // `navigate_after_login` dispatches on and that both paths run.)
     assert_eq!(
         login_navigation("/api/auth/google/callback?code=x&state=y"),
         LoginNavigation::FullNavigate("/api/auth/google/callback?code=x&state=y".into())
@@ -168,6 +168,20 @@ fn header_mode_from_me_matches_bff_contract() {
     assert!(!header_mode_from_me(200, r#"{"authMode":"session"}"#));
     assert!(!header_mode_from_me(200, r#"{}"#));
     assert!(!header_mode_from_me(401, r#"{"authMode":"header"}"#));
+    // Logged-out header mode: the gate answers 401 with its own codes
+    // before the /me handler runs (React HEADER_AUTH_RELOAD_CODES).
+    assert!(header_mode_from_me(
+        401,
+        r#"{"error":{"code":"no_account_for_identity","message":"No account for this identity"}}"#
+    ));
+    assert!(header_mode_from_me(
+        401,
+        r#"{"error":{"code":"identity_required","message":"A trusted sign-in is required"}}"#
+    ));
+    assert!(!header_mode_from_me(
+        401,
+        r#"{"error":{"code":"unauthorized","message":"Authentication required"}}"#
+    ));
     assert!(!header_mode_from_me(200, "not json"));
 }
 

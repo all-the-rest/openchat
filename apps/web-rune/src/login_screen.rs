@@ -191,17 +191,28 @@ pub fn navigate_after_login(tx: &mut Tx, target: &str) {
     }
 }
 
-/// Header mode iff `/api/auth/me` reports `authMode: "header"` (the field
-/// is omitted in session/basic modes).
+/// Header mode detection from `/api/auth/me`, mirroring React's provider:
+/// a 2xx body reports `authMode: "header"` (field omitted in session/basic
+/// modes), while a logged-out gated request never reaches the handler and
+/// instead carries one of header mode's 401 codes
+/// (`no_account_for_identity` from the auth guard,
+/// `identity_required` from the invite route) — React's
+/// `HEADER_AUTH_RELOAD_CODES`.
 pub fn header_mode_from_me(status: u16, body: &str) -> bool {
-    if !(200..300).contains(&status) {
+    let Ok(value) = rune::rune_json::parse_owned(body) else {
         return false;
+    };
+    if (200..300).contains(&status) {
+        return value.get("authMode").and_then(|v| v.as_str()) == Some("header");
     }
-    rune::rune_json::parse_owned(body)
-        .ok()
-        .and_then(|value| value.get("authMode")?.as_str().map(str::to_owned))
-        .as_deref()
-        == Some("header")
+    if status == 401 {
+        let code = value
+            .get("error")
+            .and_then(|error| error.get("code"))
+            .and_then(|v| v.as_str());
+        return matches!(code, Some("no_account_for_identity" | "identity_required"));
+    }
+    false
 }
 
 impl LoginState {

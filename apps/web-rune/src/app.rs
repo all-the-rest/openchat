@@ -233,6 +233,12 @@ pub(crate) fn begin_login(state: &mut AppState, _tx: &mut Tx) {
         wasm_bindgen_futures::spawn_local(async move {
             let result = crate::login_screen::submit_request(request).await;
             handle.update_if(move |state, tx| {
+                // A completion landing after the user left Login must not
+                // navigate (or mutate the screen they moved to): ignore it.
+                // Re-entering Login resets the state, clearing the attempt.
+                if !matches!(&state.route, Route::Login) {
+                    return false;
+                }
                 if !state.login.apply_result(result, attempt) {
                     return false;
                 }
