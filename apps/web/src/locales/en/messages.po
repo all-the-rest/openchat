@@ -303,6 +303,11 @@ msgid "invites.acceptTitle"
 msgstr "Accept invitation"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.acceptInvite"
+msgstr "Accept invitation"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
 msgid "apps.email.form.accessToken"
 msgstr "Access token"
@@ -843,6 +848,11 @@ msgid "chat.export.artifact"
 msgstr "Artifact"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.artifact"
+msgstr "Artifact"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
 msgid "artifacts.missingTitle"
 msgstr "Artifact not available"
@@ -856,6 +866,11 @@ msgstr "Artifact result"
 #: src/i18n/messages/dataDeletion.ts
 msgid "settings.dataDeleteArea.artifacts"
 msgstr "artifacts"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.desktopClientMissingAction"
+msgstr "Ask an administrator to configure GOOGLE_DESKTOP_CLIENT_ID and GOOGLE_DESKTOP_CLIENT_SECRET on the host, then check again."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -1108,6 +1123,11 @@ msgid "browser.title"
 msgstr "Browser"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.desktopImportRecovery"
+msgstr "Browser sign-in is unavailable. Rerun the documented Google Desktop consent and import flow on the host."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "usage.cached"
 msgstr "Cached tokens"
@@ -1318,6 +1338,11 @@ msgid "companion.header.channelUnavailable"
 msgstr "Channel contact is not available in this version."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.chat"
+msgstr "Chat"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.menuTrigger"
 msgstr "Chat actions"
@@ -1458,39 +1483,14 @@ msgid "apps.google.recheck"
 msgstr "Check again"
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.google.recheckConnected"
-msgstr "Google is connected."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.google.recheckDisconnected"
-msgstr "Google is not connected."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.google.recheckNeedsAuth"
-msgstr "Google sign-in is needed."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.google.recheckNotConfigured"
-msgstr "Google setup is still not configured."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.google.recheckFailed"
-msgstr "Google status could not be checked."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.google.recheckUnavailable"
-msgstr "Google status is no longer available."
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.verify"
 msgstr "Check for models"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/connectors.ts
+msgid "settings.connectorsGoogleChecking"
+msgstr "Checking Google status…"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
@@ -2568,6 +2568,11 @@ msgid "language.de"
 msgstr "Deutsch"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.preview"
+msgstr "Development preview"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
 msgid "diagnostics.open"
 msgstr "Diagnostics"
@@ -3404,8 +3409,28 @@ msgstr "Google disconnected."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
+msgid "apps.google.recheckConnected"
+msgstr "Google is connected."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.recheckDisconnected"
+msgstr "Google is not connected."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
 msgid "apps.google.sidecarNotConfiguredNote"
 msgstr "Google is not set up on this instance yet: finish the setup in the Google card on the Apps page so this app's tools work."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.recheckNotConfigured"
+msgstr "Google setup is still not configured."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.recheckNeedsAuth"
+msgstr "Google sign-in is needed."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -3414,8 +3439,48 @@ msgstr "Google sign-in was cancelled or denied."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
+msgid "apps.google.recheckFailed"
+msgstr "Google status could not be checked."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
 msgid "apps.google.loadFailed"
 msgstr "Google status could not be loaded."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/connectors.ts
+msgid "settings.connectorsGoogleStatusFailed"
+msgstr "Google status could not be loaded. Retry is available."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/connectors.ts
+msgid "settings.connectorsGoogleStatusForbidden"
+msgstr "Google status is available only to administrators."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.recheckUnavailable"
+msgstr "Google status is no longer available."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/connectors.ts
+msgid "settings.connectorsGoogleStatusConnected"
+msgstr "Google status: Connected."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/connectors.ts
+msgid "settings.connectorsGoogleStatusNotConfigured"
+msgstr "Google status: Not configured."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/connectors.ts
+msgid "settings.connectorsGoogleStatusDisconnected"
+msgstr "Google status: Not connected."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/connectors.ts
+msgid "settings.connectorsGoogleStatusNeedsAuth"
+msgstr "Google status: Sign-in is needed."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
@@ -3446,6 +3511,11 @@ msgstr "Header name"
 #: src/i18n/messages/settings.ts
 msgid "settings.previewBubble"
 msgstr "Hello"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.home"
+msgstr "Home"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
@@ -4853,6 +4923,11 @@ msgid "memory.actor.owner"
 msgstr "Owner"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.notFound"
+msgstr "Page not found"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
 msgid "notFound.title"
 msgstr "Page not found"
@@ -5208,6 +5283,11 @@ msgid "settings.dataDeleteArea.push"
 msgstr "push subscriptions and preferences"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "surface.enqueue"
+msgstr "Queue a message"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.statusQueued"
 msgstr "Queued"
@@ -5221,6 +5301,11 @@ msgstr "Queued"
 #: src/i18n/messages/chat.ts
 msgid "chat.inboxLabel"
 msgstr "Queued messages"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "surface.queued"
+msgstr "Queued messages: {count}"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/tasks.ts
@@ -5323,11 +5408,6 @@ msgid "apps.google.needsAuthBody"
 msgstr "Reconnect needed. The stored Google grant no longer works."
 
 #. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.google.desktopImportRecovery"
-msgstr "Browser sign-in is unavailable. Rerun the documented Google Desktop consent and import flow on the host."
-
-#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.reconnected"
 msgstr "Reconnected"
@@ -5371,6 +5451,11 @@ msgstr "Reduced motion is on: transitions are shortened across the app."
 #: src/i18n/messages/settings.ts
 msgid "settings.previewMotionReduced"
 msgstr "Reduced: the sample stays still."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/connectors.ts
+msgid "settings.connectorsGoogleRefresh"
+msgstr "Refresh Google status"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -5691,6 +5776,11 @@ msgstr "Retry"
 #: src/i18n/messages/chat.ts
 msgid "chat.compactionRetry"
 msgstr "Retry compaction"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/connectors.ts
+msgid "settings.connectorsGoogleRetry"
+msgstr "Retry Google status"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -6183,6 +6273,11 @@ msgid "nav.settings"
 msgstr "Settings"
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.share"
+msgstr "Share"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/share.ts
 msgid "share.trigger"
 msgstr "Share chat"
@@ -6206,6 +6301,11 @@ msgstr "Share this chat"
 #: src/i18n/messages/memory.ts
 msgid "memory.scope.shared"
 msgstr "Shared"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/rune.ts
+msgid "app.route.sharedChat"
+msgstr "Shared chat"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
@@ -7488,6 +7588,11 @@ msgid "apps.email.confirmDeleteBody"
 msgstr "The stored credential is deleted too and the agent loses access immediately."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/apps.ts
+msgid "apps.google.desktopClientMissing"
+msgstr "The stored Google grant is bound to a Desktop OAuth client that is not configured on this host, so it cannot be used."
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
 msgid "chat.subagents.stopFailed"
 msgstr "The subagent could not be stopped: {title}."
@@ -7581,51 +7686,6 @@ msgstr "The value is too long (max 4096 characters)."
 #: src/i18n/messages/apps.ts
 msgid "apps.add.authValueInvalid"
 msgstr "The value must not contain control characters."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.google.desktopClientMissing"
-msgstr "The stored Google grant is bound to a Desktop OAuth client that is not configured on this host, so it cannot be used."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/apps.ts
-msgid "apps.google.desktopClientMissingAction"
-msgstr "Ask an administrator to configure GOOGLE_DESKTOP_CLIENT_ID and GOOGLE_DESKTOP_CLIENT_SECRET on the host, then check again."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/connectors.ts
-msgid "settings.connectorsGoogleChecking"
-msgstr "Checking Google status…"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/connectors.ts
-msgid "settings.connectorsGoogleStatusFailed"
-msgstr "Google status could not be loaded. Retry is available."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/connectors.ts
-msgid "settings.connectorsGoogleStatusConnected"
-msgstr "Google status: Connected."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/connectors.ts
-msgid "settings.connectorsGoogleStatusDisconnected"
-msgstr "Google status: Not connected."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/connectors.ts
-msgid "settings.connectorsGoogleStatusNeedsAuth"
-msgstr "Google status: Sign-in is needed."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/connectors.ts
-msgid "settings.connectorsGoogleStatusNotConfigured"
-msgstr "Google status: Not configured."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/connectors.ts
-msgid "settings.connectorsGoogleRetry"
-msgstr "Retry Google status"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/artifacts.ts
@@ -7771,6 +7831,11 @@ msgstr "This form is no longer open."
 #: src/i18n/messages/tasks.ts
 msgid "tasks.runs.unsupported"
 msgstr "This host does not keep run history."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/connectors.ts
+msgid "settings.connectorsGoogleStatusUnsupported"
+msgstr "This host does not support Google status."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/notifications.ts
@@ -8586,68 +8651,3 @@ msgstr "Your sign-in expired. Sign in again to resume live updates."
 #: src/i18n/messages/chat.ts
 msgid "auth.headerDescription"
 msgstr "Your sign-in has expired. Continue to sign in again."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/rune.ts
-msgid "surface.enqueue"
-msgstr "Queue a message"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/rune.ts
-msgid "surface.queued"
-msgstr "Queued messages: {count}"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/rune.ts
-msgid "app.route.home"
-msgstr "Home"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/rune.ts
-msgid "app.route.acceptInvite"
-msgstr "Accept invitation"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/rune.ts
-msgid "app.route.sharedChat"
-msgstr "Shared chat"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/rune.ts
-msgid "app.route.share"
-msgstr "Share"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/rune.ts
-msgid "app.route.chat"
-msgstr "Chat"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/rune.ts
-msgid "app.route.artifact"
-msgstr "Artifact"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/rune.ts
-msgid "app.route.notFound"
-msgstr "Page not found"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/rune.ts
-msgid "app.route.preview"
-msgstr "Development preview"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/connectors.ts
-msgid "settings.connectorsGoogleStatusForbidden"
-msgstr "Google status is available only to administrators."
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/connectors.ts
-msgid "settings.connectorsGoogleRefresh"
-msgstr "Refresh Google status"
-
-#. js-lingui-explicit-id
-#: src/i18n/messages/connectors.ts
-msgid "settings.connectorsGoogleStatusUnsupported"
-msgstr "This host does not support Google status."

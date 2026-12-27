@@ -36,7 +36,7 @@ describe("GET /internal/google/status when unconfigured (#288)", () => {
   })
 
   it.each([false, true])(
-    "reports neutral not_configured for a stored Web grant when its client is absent (needsAuth=%s)",
+    "a stored grant outranks the missing web client (#288, needsAuth=%s)",
     async (needsAuth) => {
       const h = await harness({
         configured: false,
@@ -51,11 +51,9 @@ describe("GET /internal/google/status when unconfigured (#288)", () => {
         },
       })
       const response = await h.app.request(internalRequest("/internal/google/status"))
-      expect(await response.json()).toEqual({
-        state: "not_configured",
-        account: null,
-        scopes: [],
-        configuration: { missingClient: "web" },
+      expect(await response.json()).toMatchObject({
+        state: needsAuth ? "needs_auth" : "connected",
+        account: "owner@example.com",
       })
       expect(h.tokenCalls).toHaveLength(0)
       expect(h.apiCalls).toHaveLength(0)
