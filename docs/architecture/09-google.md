@@ -59,7 +59,7 @@ All routes require `Authorization: Bearer <GOOGLE_INTERNAL_TOKEN>` and answer
 
 | Route | Body | Answer |
 | --- | --- | --- |
-| `GET /internal/google/status` | — | `{state, account, scopes}`; a missing OAuth client for the stored grant returns `not_configured` with `configuration:{missingClient:"web"|"desktop"}` and no account/scopes; a missing Web client also reports that typed detail for absent/Web grants (#288); a configured Desktop grant needing auth can return `recovery:"desktop_import"` when Web OAuth is absent |
+| `GET /internal/google/status` | — | `{state, account, scopes}`; a missing OAuth client for the stored grant returns `not_configured` with `configuration:{missingClient:"web"|"desktop"}` and no account/scopes; a missing Web client also reports that typed detail for absent grants (#288) while a stored unmarked grant outranks it; a configured Desktop grant needing auth can return `recovery:"desktop_import"` when Web OAuth is absent |
 | `POST /internal/google/login-url` | `{redirectUri}` | `{url}`; mints 256-bit `state` + PKCE S256 verifier (10 min, single use) |
 | `POST /internal/google/callback` | `{code, state}` | `{ok:true}`; consumes the state **before** the exchange, stores the grant |
 | `POST /internal/google/disconnect` | `{}` | `{ok:true}`; revokes at Google (body, not URL) and deletes locally even if revoking fails |
@@ -116,7 +116,12 @@ Gmail `search_emails`, `get_email`, `create_draft`, `send_email`,
   access token or refreshing; a Desktop grant never remains usable just
   because its optional client was later removed.
 - When the Web client is wholly absent, status reports `not_configured` for
-  missing or Web-client grants (including expired/`needsAuth` Web grants).
+  a missing grant record. A stored grant without an explicit Desktop marker
+  (Web-minted records store no marker; legacy CLI imports predate it)
+  outranks the missing Web client (#288): status keeps its
+  `connected`/`needs_auth` state and cached tokens stay usable; a refresh
+  binds to the Web client and fails `not_configured` only when a refresh is
+  actually needed without one.
   An explicitly Desktop-imported grant keeps its `connected`/`needs_auth`
   state only while its Desktop client is configured. If that client is absent,
   even a cached access token is refused and status returns
@@ -163,9 +168,11 @@ Gmail `search_emails`, `get_email`, `create_draft`, `send_email`,
 
 `TokenSource.accessToken()` is what every future Google API call uses:
 
-1. with Web OAuth absent, no record or a Web-bound record → `not_configured`
-   (including a still-cached Web access token); an explicitly Desktop-bound
-   grant remains eligible for the Desktop client;
+1. with Web OAuth absent and no record → `not_configured`; a stored
+   unmarked (legacy/Web-minted) grant stays usable from cache and refreshes
+   through the Web client (#288); an explicitly Desktop-bound grant remains
+   eligible for the Desktop client and is refused when that client is
+   absent;
 2. no record or `needsAuth` → `needs_auth`;
 3. a stored grant missing one of the three scopes is persisted as
    `needsAuth` and refused without a network call;

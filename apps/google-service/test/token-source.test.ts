@@ -80,30 +80,24 @@ describe("TokenSource", () => {
     expect(oauth.calls).toBe(0)
   })
 
-  it("refuses a cached Web grant without refreshing or calling Google when Web is unconfigured", async () => {
+  it("keeps a cached legacy (unmarked) grant usable when Web is unconfigured (#288)", async () => {
+    const oauth = refresher(async () => {
+      throw new Error("cached token must not refresh")
+    })
+    const { source } = await makeSource(stored(), oauth, false)
+    expect(await source.accessToken()).toBe("access-cached")
+    expect(oauth.calls).toBe(0)
+  })
+
+  it("fails not_configured without a token call when a legacy grant must refresh but Web is unconfigured", async () => {
     const oauth = refresher(async () => {
       throw new Error("must not refresh")
     })
-    const { source } = await makeSource(stored(), oauth, false)
-    const apiCalls: string[] = []
-    const gmail = new GmailApi(new GoogleApiClient({
-      fetch: async (url) => {
-        apiCalls.push(String(url))
-        return new Response("{}")
-      },
-    }))
-    const call = gmailCall({
-      tokens: source,
-      gmail,
-      config: { allowDirectSend: false, defaultTimeZone: "UTC" },
-    })
-
-    await expect(call("search_emails", { query: "inbox" })).resolves.toMatchObject({
-      isError: true,
-      text: expect.stringContaining("not_configured"),
-    })
+    const { source, store } = await makeSource(stored({ accessExpiresAt: NOW }), oauth, false)
+    await expect(source.accessToken()).rejects.toMatchObject({ code: "not_configured" })
     expect(oauth.calls).toBe(0)
-    expect(apiCalls).toEqual([])
+    // The stored grant stays untouched so restoring the client revives it.
+    expect((await store.load())?.needsAuth).toBe(false)
   })
 
   it("keeps a cached Desktop grant usable when Web is unconfigured", async () => {

@@ -141,11 +141,13 @@ export function registerInternalGoogleRoutes(app: Hono, deps: InternalGoogleDeps
         configuration: { missingClient: "desktop" },
       })
     }
-    // A grant without an explicit Desktop client marker was minted by the
-    // Web client (including legacy records). Once that client is removed it
-    // is not a usable connection; Desktop grants passed the separate
-    // availability check above.
-    if (!webConfigured && tokens?.client !== "desktop") {
+    // No stored grant at all: the honest answer without a Web client is the
+    // instance setup state (#288). A stored grant without an explicit
+    // Desktop marker (Web-minted records store no marker; legacy CLI imports
+    // predate it) outranks the missing Web client, as on main (#288);
+    // refreshing it binds to the Web client and fails not_configured only
+    // when a refresh is actually needed without one.
+    if (!webConfigured && tokens === null) {
       return c.json({
         state: "not_configured",
         account: null,

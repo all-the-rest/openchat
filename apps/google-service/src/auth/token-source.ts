@@ -91,6 +91,13 @@ export class TokenSource {
   }
 
   private async refresh(tokens: StoredTokens): Promise<string> {
+    // A refresh binds to the grant's client (unmarked grants bind to Web).
+    // Without that client's credentials the attempt must fail
+    // not_configured up front instead of burning a token-endpoint call that
+    // Google would reject as invalid_request.
+    const kind = tokens.client ?? "web"
+    if (kind === "desktop" && !this.desktopConfigured) throw notConfigured()
+    if (kind === "web" && !this.webConfigured) throw notConfigured()
     const refreshToken = tokens.refreshToken
     if (refreshToken === null) {
       await this.persistNeedsAuth()
@@ -148,7 +155,11 @@ export class TokenSource {
     const tokens = await this.store.load()
     // Missing OAuth credentials make grants bound to that client unusable,
     // including cached access tokens. Never fall back across client kinds.
-    if (!this.webConfigured && (tokens === null || tokens.client !== "desktop")) {
+    // An unmarked grant is legacy (Web-minted records store no marker;
+    // pre-marker CLI imports are unmarked too): like main (#288) it stays
+    // usable from cache, and a refresh binds to the Web client, failing
+    // not_configured only when a refresh is needed without one.
+    if (!this.webConfigured && tokens === null) {
       throw notConfigured()
     }
     if (tokens === null) throw needsAuth()
