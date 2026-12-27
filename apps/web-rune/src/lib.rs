@@ -11,6 +11,7 @@
 
 pub mod app;
 pub mod app_router;
+pub mod appearance_screen;
 pub mod auth_gate;
 pub mod bridge;
 pub mod components;

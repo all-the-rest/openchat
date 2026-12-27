@@ -1,13 +1,17 @@
-//! Locale and appearance preferences shared by the Rune UI and JS storage
-//! bridge. Locale values are canonicalized to the embedded `en`/`de` catalogs.
+//! Locale, theme, and motion preferences shared by the Rune UI and the JS
+//! storage bridge. Locale values are canonicalized to the embedded
+//! `en`/`de` catalogs; motion values follow React's `openchat.motion`
+//! scalar (`auto` / `reduce` / `no-preference`, default `auto`).
 
 pub const STORAGE_KEY_LOCALE: &str = "openchat.locale";
 pub const STORAGE_KEY_THEME: &str = "openchat.theme";
+pub const STORAGE_KEY_MOTION: &str = "openchat.motion";
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct UiPrefs {
     pub locale: String,
     pub dark: Option<bool>,
+    pub motion: String,
 }
 
 impl Default for UiPrefs {
@@ -15,7 +19,17 @@ impl Default for UiPrefs {
         Self {
             locale: "en".into(),
             dark: None,
+            motion: "auto".into(),
         }
+    }
+}
+
+/// Canonicalizes a raw stored motion scalar (React `resolveMotionSetting`):
+/// the three valid settings pass through, anything else falls back to `auto`.
+pub fn motion_from_storage_value(value: Option<&str>) -> String {
+    match value {
+        Some("auto" | "reduce" | "no-preference") => value.unwrap().to_owned(),
+        _ => "auto".to_owned(),
     }
 }
 
@@ -25,6 +39,9 @@ impl UiPrefs {
     /// Missing or unsupported values fall back independently to English and
     /// the system theme. Locale aliases are canonicalized through the embedded
     /// catalog rather than depending on its manifest index order.
+    /// Motion-independent: `from_storage_values` always yields `auto`;
+    /// [`motion_from_storage_value`] applied to the `openchat.motion`
+    /// scalar overwrites it during startup reads.
     pub fn from_storage_values(locale: Option<&str>, theme: Option<&str>) -> UiPrefs {
         let locale = locale
             .and_then(|tag| crate::i18n::canonical_locale(tag).ok())
@@ -36,7 +53,11 @@ impl UiPrefs {
             Some("system") | None => None,
             Some(_) => None,
         };
-        UiPrefs { locale, dark }
+        UiPrefs {
+            locale,
+            dark,
+            motion: "auto".into(),
+        }
     }
 
     /// Returns the React-compatible raw locale and theme storage values.
@@ -68,13 +89,31 @@ mod tests {
 
     #[test]
     fn default_preferences_use_english_and_follow_system_theme() {
+        assert_eq!(UiPrefs::default().motion, "auto");
         assert_eq!(
             UiPrefs::default(),
             UiPrefs {
                 locale: "en".into(),
                 dark: None,
+                motion: "auto".into(),
             }
         );
+    }
+
+    #[test]
+    fn motion_storage_values_canonicalize_to_auto_when_invalid() {
+        assert_eq!(STORAGE_KEY_MOTION, "openchat.motion");
+        for valid in ["auto", "reduce", "no-preference"] {
+            assert_eq!(motion_from_storage_value(Some(valid)), valid);
+            let mut prefs = UiPrefs::from_storage_values(None, None);
+            prefs.motion = motion_from_storage_value(Some(valid));
+            assert_eq!(prefs.motion, valid);
+        }
+        for invalid in [None, Some(""), Some("garbage"), Some("REDUCE")] {
+            assert_eq!(motion_from_storage_value(invalid), "auto");
+        }
+        // from_storage_values stays motion-independent.
+        assert_eq!(UiPrefs::from_storage_values(None, None).motion, "auto");
     }
 
     #[test]
@@ -94,7 +133,9 @@ mod tests {
             let prefs = UiPrefs {
                 locale: locale.into(),
                 dark,
+                motion: "auto".into(),
             };
+            assert_eq!(prefs.motion, "auto");
             assert_eq!(prefs.to_storage_values(), (locale, theme));
             assert_eq!(
                 UiPrefs::from_storage_values(Some(locale), Some(theme)),
@@ -110,6 +151,7 @@ mod tests {
             UiPrefs {
                 locale: "de".into(),
                 dark: Some(false),
+                motion: "auto".into(),
             }
         );
         assert_eq!(
@@ -133,6 +175,7 @@ mod tests {
             let prefs = UiPrefs {
                 locale: "en".into(),
                 dark,
+                motion: "auto".into(),
             };
             assert_eq!(prefs.initial_dark(system_dark), expected);
         }
