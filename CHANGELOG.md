@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.1] - 2026-12-26
+
+### Added
+
+- in-app Google setup guide for administrators when no Google OAuth client
+  is configured on the instance yet: a distinct `not_configured` state
+  end-to-end (google-service boots degraded without the Web client pair,
+  BFF synthesizes it only when no Google service is wired), with the
+  Console steps, host env vars and Check again instead of a hidden card
+  (#288)
+
+### Fixed
+
+- Gmail/Calendar sidecar rows no longer borrow the host transport's
+  Connected badge while no Google account is signed in: Needs-auth badge,
+  sign-in note, and no transport buttons or tools panel until connected —
+  on `/apps` and `/settings/connectors` (#288)
+- non-administrators no longer see a permanent retryable Google error
+  card on `/apps`; the card hides like on unsupported hosts (#288)
+
+### Changed
+
+- Hans backend pinned to v0.17.2: runtime MCP auth failures (HTTP
+  401/403 or the fixed `needs_auth:` tool code) now mark the server
+  `needs_auth` and withdraw its tools until sign-in (hans#161)
+
 ## [3.2.0] - 2026-12-22
 
 ### Added
