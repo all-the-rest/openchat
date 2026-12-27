@@ -6,7 +6,9 @@
 use std::rc::Rc;
 
 use rune::{El, row};
-use rune_kit::{Button, ButtonVariant, Dialog as KitDialog};
+use rune_kit::{ControlSize, Dialog as KitDialog};
+
+use super::button::{ButtonVariant, button};
 
 use crate::theme::Tokens;
 
@@ -45,7 +47,7 @@ pub fn dialog<M: 'static>(
 /// runs the same cancel handler as the Cancel button; the alert dialog is not
 /// dismissed by a backdrop press. Both action hit targets are at least 44 pt.
 pub fn confirm_dialog<M: 'static>(
-    _tokens: &Tokens,
+    tokens: &Tokens,
     kit: &rune_kit::Kit,
     key: impl Into<String>,
     title: impl Into<String>,
@@ -66,25 +68,35 @@ pub fn confirm_dialog<M: 'static>(
 
     let cancel_action = {
         let cancel = Rc::clone(&cancel);
-        Button::new(cancel_label)
-            .variant(ButtonVariant::Neutral)
-            .build(kit)
-            .key(format!("{key}-cancel"))
-            .min_h(44.0)
-            .on_press(move |state: &mut M| cancel(state))
+        button(
+            tokens,
+            kit,
+            ButtonVariant::Neutral,
+            ControlSize::Regular,
+            cancel_label,
+            format!("{key}-cancel"),
+            false,
+            false,
+            move |state: &mut M| cancel(state),
+        )
     };
     let confirm_action = {
         let confirm = Rc::clone(&confirm);
-        Button::new(confirm_label)
-            .variant(if destructive {
+        button(
+            tokens,
+            kit,
+            if destructive {
                 ButtonVariant::Danger
             } else {
-                ButtonVariant::Contrast
-            })
-            .build(kit)
-            .key(format!("{key}-confirm"))
-            .min_h(44.0)
-            .on_press(move |state: &mut M| confirm(state))
+                ButtonVariant::Primary
+            },
+            ControlSize::Regular,
+            confirm_label,
+            format!("{key}-confirm"),
+            false,
+            false,
+            move |state: &mut M| confirm(state),
+        )
     };
     let cancel_on_escape = Rc::clone(&cancel);
 
