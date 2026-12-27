@@ -246,6 +246,15 @@ pub fn spec() -> rune::AppSpec<AppState> {
     AppSpec::new("OpenChat", (1280.0, 900.0), initial_state, view)
 }
 
+/// Route-arrival focus for screens whose React predecessor focused its
+/// heading on mount (not-found). Negative-tab-index heading; no ring,
+/// since arrival is not a keyboard press.
+pub(crate) fn arrival_focus(state: &AppState, tx: &mut rune::Tx) {
+    if matches!(&state.route, Route::NotFound) {
+        tx.focus("not-found-title", false);
+    }
+}
+
 #[cfg(target_arch = "wasm32")]
 fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
     // The pure decision and canonical state update are exercised through
@@ -256,6 +265,7 @@ fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
         let _ = tx.replace_url(&target);
     }
     let _ = crate::bridge::set_document(state.route_title(), state.locale());
+    arrival_focus(state, tx);
 }
 
 /// Mounts the full-window app. URL history changes update the tested pure seam.

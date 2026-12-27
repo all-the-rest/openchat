@@ -93,6 +93,18 @@ fn renders_localized_heading_description_and_action_links() {
         heading.get("name").and_then(Value::as_str),
         Some(expected.title.as_str())
     );
+    // React text-2xl title: one line box is the 33pt line height, not the
+    // generic 13pt TITLE token.
+    let elements = screen_runtime.elements();
+    let heading_element = elements
+        .iter()
+        .find(|element| element.key.as_deref() == Some("not-found-title"))
+        .expect("heading element");
+    assert!(
+        heading_element.rect[3] >= 30.0,
+        "title line box should be ~33pt, was {:?}",
+        heading_element.rect
+    );
     assert_eq!(
         by_key(&tree, "not-found-description")
             .and_then(|node| node.get("name"))
@@ -163,6 +175,30 @@ fn muted_body_ink_meets_aa_on_the_app_background_in_both_themes() {
             "body ink must meet WCAG AA for dark={dark}"
         );
     }
+}
+
+#[test]
+fn arrival_focus_lands_on_the_negative_tab_index_heading() {
+    // Exercises the same helper the wasm URL-change hook calls; the hook
+    // itself is target-gated glue around this pure decision.
+    let mut runtime = rune::AppSpec::without_init("OpenChat", SIZE, app::view)
+        .with_state(AppState::default())
+        .headless_runtime(SIZE, Env::new(false, 1.0));
+    runtime.frame(0.0);
+    runtime.update(|state, tx| {
+        state.apply_url("/nope");
+        app::arrival_focus(state, tx);
+    });
+    runtime.frame(1.0 / 60.0);
+    let tree = runtime.accessibility_json();
+    let heading = by_key(&tree, "not-found-title").expect("heading after arrival focus");
+    assert!(
+        heading["states"]
+            .as_array()
+            .is_some_and(|states| states.iter().any(|state| state == "focused")),
+        "heading states were: {:?}",
+        heading["states"]
+    );
 }
 
 #[test]

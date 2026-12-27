@@ -1,14 +1,14 @@
 //! The full-app not-found screen. The app supplies catalog-resolved strings
 //! and the route pathname; this view owns only the Rune layout and controls.
 //!
-//! The heading currently has no focus-on-arrival behavior. The crate uses
-//! `Tx::focus` for already-focusable controls in runtime tests, but has no
-//! production route-entry hook or programmatic-only heading focus pattern.
-//! Marking the heading `focusable(true)` would add a tab stop rather than
-//! preserve React's `tabIndex={-1}`, so this screen does not claim that parity.
+//! Arrival focus mirrors React's `tabIndex={-1}` heading: the heading is
+//! focusable with a negative tab index (programmatic focus only, never a
+//! Tab stop), and the app's URL-change hook focuses it when navigation
+//! lands on this route. Cold load directly at an unknown path has no Tx
+//! yet, so that one entry keeps the documented gap.
 
 use rune::tok::type_;
-use rune::{Align, El, col, row, text};
+use rune::{Align, El, TextStyle, col, row, text};
 use rune_kit::ControlSize;
 
 use crate::{
@@ -20,6 +20,10 @@ use crate::{
 /// Maximum pathname length in Unicode scalar values, matching `[...pathname]`
 /// in the React screen. Query and hash are removed by `AppState::apply_url`.
 pub const PATH_LIMIT: usize = 80;
+
+/// React `text-2xl` semibold (25pt/600, 33pt line height) — the same style
+/// the not-found copy island uses, not the smaller generic TITLE token.
+pub const TITLE_FONT: TextStyle = TextStyle::new(25.0, 600.0).lh(33.0);
 
 /// Keeps the first 80 Unicode scalar values and marks a longer pathname.
 pub fn bounded_path(pathname: &str) -> String {
@@ -74,10 +78,12 @@ pub fn view(
                         .key("not-found-title")
                         .role("heading")
                         .level(1)
+                        .focusable(true)
+                        .tab_index(-1)
                         .w_full()
                         .wrap_anywhere()
                         .align(Align::Center)
-                        .font(type_::TITLE)
+                        .font(TITLE_FONT)
                         .color(tokens.text_primary()),
                 )
                 .child(
@@ -104,7 +110,7 @@ pub fn view(
                             "/",
                             "not-found-new-chat",
                             false,
-                            |_: &mut ()| {},
+                            None::<fn(&mut (), &mut rune::Tx)>,
                         ))
                         .child(button::link(
                             tokens,
@@ -115,7 +121,7 @@ pub fn view(
                             "/search",
                             "not-found-search-chats",
                             false,
-                            |_: &mut ()| {},
+                            None::<fn(&mut (), &mut rune::Tx)>,
                         )),
                 ),
         )
