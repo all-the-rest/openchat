@@ -15,6 +15,8 @@ use crate::theme::Tokens;
 ///
 /// Content closures are invoked once while the view is built. Supplied header
 /// cells should use `columnheader`; row cells should use `cell` or `rowheader`.
+/// The empty closure returns cell *content*: the facade wraps it in a single
+/// `cell` inside the empty row so table navigation always has a cell.
 /// Separators are decorative and hidden from assistive technology.
 pub fn data_list(
     _tokens: &Tokens,
@@ -33,7 +35,13 @@ pub fn data_list(
         .child(row().key("header").role("row").w_full().child(header()));
 
     if rows.is_empty() {
-        return list.child(row().key("empty").role("row").w_full().child(empty()));
+        return list.child(
+            row()
+                .key("empty")
+                .role("row")
+                .w_full()
+                .child(row().key("empty-cell").role("cell").w_full().child(empty())),
+        );
     }
 
     for (index, build_row) in rows.into_iter().enumerate() {

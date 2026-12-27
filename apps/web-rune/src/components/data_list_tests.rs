@@ -56,6 +56,16 @@ fn rows_and_empty_state_keep_table_structure_and_caller_content() {
     let empty_tree = rt.accessibility_json().to_string();
     assert!(empty_tree.contains("No records"), "{empty_tree}");
     assert!(
+        empty_tree.contains("\"role\":\"cell\""),
+        "empty row must contain a cell: {empty_tree}"
+    );
+    assert!(
+        rt.elements()
+            .iter()
+            .any(|element| element.key.as_deref() == Some("empty-cell") && !element.exiting),
+        "empty-cell element missing"
+    );
+    assert!(
         !rt.elements()
             .iter()
             .any(|element| element.key.as_deref() == Some("separator-0") && !element.exiting)
