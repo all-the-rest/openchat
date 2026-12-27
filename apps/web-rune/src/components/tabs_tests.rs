@@ -2,7 +2,7 @@ use super::*;
 use crate::theme::Tokens;
 use rune::{Cx, Env, Runtime, rune_json::Value};
 
-const SIZE: (f32, f32) = (420.0, 120.0);
+const SIZE: (f32, f32) = (420.0, 320.0);
 const OPTIONS: [(&str, &str); 3] = [
     ("general", "General"),
     ("network", "Network"),
@@ -17,7 +17,7 @@ struct TabState {
 fn view(_: &TabState, cx: &mut Cx<TabState>) -> El {
     let tokens = Tokens::resolve(cx.system_dark());
     let kit = crate::kit_adapter::kit_from_tokens(tokens);
-    tabs(
+    let mut root = rune::col().gap(8.0).child(tabs(
         tokens,
         &kit,
         &OPTIONS,
@@ -26,7 +26,20 @@ fn view(_: &TabState, cx: &mut Cx<TabState>) -> El {
         "Settings sections",
         "settings-tabs",
         |state: &mut TabState, id, _| state.changed_to = Some(id.to_owned()),
-    )
+    ));
+    // Panels stay mounted like the React tablists (inactive contents are
+    // conditional there, the tabpanel wrappers are not) so the tabs'
+    // aria-controls relations resolve in the accessibility tree.
+    for (index, (_id, label)) in OPTIONS.iter().enumerate() {
+        root = root.child(
+            rune::col()
+                .key(format!("settings-panel-{index}"))
+                .role("tabpanel")
+                .labelled_by(format!("settings-tabs-tab-{index}"))
+                .child(rune::text(*label)),
+        );
+    }
+    root
 }
 
 fn by_key<'a>(node: &'a Value, key: &str) -> Option<&'a Value> {
@@ -67,6 +80,9 @@ fn kit_tabs_expose_tablist_tab_names_and_selected_state() {
             Some(&rune::rune_json::json!([format!("settings-panel-{index}")])),
             "tab {index} must control its panel"
         );
+        let panel = by_key(&tree, &format!("settings-panel-{index}")).expect("mounted tabpanel");
+        assert_eq!(panel.get("role").and_then(Value::as_str), Some("tab-panel"));
+        assert_eq!(panel.get("name").and_then(Value::as_str), Some(*label));
         let selected = tab
             .get("states")
             .and_then(Value::as_array)
