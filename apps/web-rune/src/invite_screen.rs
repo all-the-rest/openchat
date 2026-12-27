@@ -239,21 +239,7 @@ pub fn error_kind_for(status: u16, body: &str) -> InviteErrorKind {
     InviteErrorKind::Failed
 }
 
-/// Returns true only for header mode; a generic unauthenticated 401 is session
-/// mode and must not hide the password field.
-pub fn header_mode_from_me(status: u16, body: &str) -> bool {
-    if (200..300).contains(&status) {
-        return rune::rune_json::parse(body)
-            .ok()
-            .and_then(|document| document.root().get("authMode")?.as_str().map(str::to_owned))
-            .is_some_and(|mode| mode == "header");
-    }
-    status == 401
-        && matches!(
-            error_code(body).as_deref(),
-            Some("no_account_for_identity" | "identity_required")
-        )
-}
+pub(crate) use crate::auth_gate::header_mode_from_me;
 
 pub(crate) fn begin_invite(state: &mut AppState, tx: &mut Tx) {
     match state.invite.on_submit() {
@@ -333,16 +319,7 @@ pub(crate) fn spawn_invite_mode_probe(handle: AppHandle<AppState>) {
 }
 
 #[cfg(target_arch = "wasm32")]
-async fn fetch_header_mode() -> bool {
-    let request = FetchRequest {
-        method: "GET".to_owned(),
-        url: "/api/auth/me".to_owned(),
-        body: None,
-    };
-    bridge::fetch(&request)
-        .await
-        .is_ok_and(|response| header_mode_from_me(response.status, &response.body))
-}
+use crate::auth_gate::fetch_header_mode;
 
 pub(crate) fn reload_for_invite_gate(state: &mut AppState, tx: &mut Tx) {
     let target = if state.invite_entry_url.is_empty() {

@@ -9,8 +9,10 @@ use crate::theme::Tokens;
 /// caller's Rune state.
 ///
 /// `on_edit` is the Rune binding accessor; `on_change` is the caller's edit
-/// hook (pass a no-op when no additional work is needed).
-pub fn text_input<M: 'static, H: Fn(&mut M, &mut Tx) + 'static>(
+/// hook (pass a no-op when no additional work is needed); `on_submit` runs on
+/// Return while the field is focused (pass `None` for plain fields). A secure
+/// caller edit (`TextEdit::secure`) renders masked.
+pub fn text_input<M: 'static, S>(
     _tokens: &Tokens,
     kit: &rune_kit::Kit,
     value: &TextEdit,
@@ -22,8 +24,11 @@ pub fn text_input<M: 'static, H: Fn(&mut M, &mut Tx) + 'static>(
     disabled: bool,
     on_edit: impl for<'a> Fn(&'a mut M) -> &'a mut TextEdit + 'static,
     on_change: impl Fn(&mut M, &mut Tx) + 'static,
-    on_submit: Option<H>,
-) -> rune::El {
+    on_submit: Option<S>,
+) -> rune::El
+where
+    S: Fn(&mut M, &mut Tx) + 'static,
+{
     let key = key.into();
     let label = label.into();
     let placeholder = placeholder.into();

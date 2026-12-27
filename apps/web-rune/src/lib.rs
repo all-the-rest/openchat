@@ -11,6 +11,7 @@
 
 pub mod app;
 pub mod app_router;
+pub mod auth_gate;
 pub mod bridge;
 pub mod components;
 pub mod events;
@@ -19,6 +20,7 @@ pub mod islands;
 pub mod invite_screen;
 pub mod kit_adapter;
 pub mod layout_seat;
+pub mod login_screen;
 pub mod not_found_screen;
 pub mod surface;
 pub mod surface_tokens;

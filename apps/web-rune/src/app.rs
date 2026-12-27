@@ -1,9 +1,10 @@
 //! Full-window Rune app harness and URL synchronization seam.
 
-use rune::{AppSpec, Cx, El, col, text, tok::type_};
+use rune::{AppSpec, Cx, El, Tx, col, text, tok::type_};
 
 use crate::{
     app_router::{Route, SettingsSection, redirect_target, route_for_path},
+    login_screen::LoginState,
     theme::Tokens,
     ui_prefs::UiPrefs,
 };
@@ -15,8 +16,16 @@ use crate::{
 pub struct AppState {
     pub route: Route,
     pub path: String,
+    pub login: LoginState,
+    /// Validated post-login return target from `/login?from=…` (query form
+    /// only; the Rune app has no router-state carrier yet).
+    pub login_return_to: Option<String>,
+    /// URL the login route was entered with, for the header-gate reload.
+    pub login_entry_url: String,
     prefs: UiPrefs,
     pub invite: crate::invite_screen::InviteState,
+    /// URL the invite route was entered with (token-bearing; cleared when
+    /// leaving the route), for the header-gate reload.
     pub invite_entry_url: String,
     #[cfg(target_arch = "wasm32")]
     pub(crate) handle: Option<rune::AppHandle<AppState>>,
@@ -27,6 +36,9 @@ impl Default for AppState {
         Self {
             route: Route::Home,
             path: "/".to_owned(),
+            login: LoginState::default(),
+            login_return_to: None,
+            login_entry_url: "/login".to_owned(),
             prefs: UiPrefs::default(),
             invite: crate::invite_screen::InviteState::default(),
             invite_entry_url: "/accept-invite".to_owned(),
@@ -79,6 +91,13 @@ impl AppState {
         let canonical_location = redirect.as_deref().unwrap_or(&location_path);
         let path = pathname(canonical_location);
         let route = route_for_path(&path);
+        if matches!(&route, Route::Login) && !matches!(&self.route, Route::Login) {
+            self.login.reset();
+        }
+        if matches!(&route, Route::Login) {
+            self.login_entry_url = canonical_location.to_owned();
+            self.login_return_to = crate::login_screen::return_to_from_url(canonical_location);
+        }
         self.path = if matches!(&route, Route::SharedChat(_)) {
             "/shared/:token".to_owned()
         } else {
@@ -183,6 +202,10 @@ fn pathname(location_path: &str) -> String {
 
 /// Full-window skeleton. Real route screens replace these keyed placeholders.
 pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
+    if matches!(&state.route, Route::Login) {
+        return crate::login_screen::view(state, cx);
+    }
+
     let tokens = Tokens::resolve(state.dark(cx.system_dark()));
     let [top, right, bottom, left] = cx.safe_area();
     if matches!(&state.route, Route::NotFound) {
@@ -291,12 +314,18 @@ fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
     let was_invite = matches!(&state.route, Route::AcceptInvite);
     // The pure decision and canonical state update are exercised through
     // AppState::apply_url; this small runtime hook only performs the Tx effect.
+    let was_login = matches!(&state.route, Route::Login);
     if let Some(target) = state.apply_url_with_redirect(url) {
         // Same-origin canonicalization only; a rejected replacement leaves the
         // browser URL untouched and emits no secret-bearing diagnostics.
         let _ = tx.replace_url(&target);
     }
     let _ = crate::bridge::set_document(state.route_title(), state.locale());
+    if matches!(&state.route, Route::Login) && !was_login {
+        if let Some(handle) = state.handle.clone() {
+            crate::login_screen::spawn_mode_probe(handle);
+        }
+    }
     arrival_focus(state, tx);
     if !was_invite
         && matches!(&state.route, Route::AcceptInvite)
@@ -314,20 +343,23 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
     crate::ui_prefs::apply_locale(state.locale());
     crate::bridge::set_document(state.route_title(), state.locale())
         .map_err(|error| wasm_bindgen::JsValue::from_str(&error))?;
-    let initial_invite = matches!(&state.route, Route::AcceptInvite);
     let app = rune::App::new(spec());
     let handle = app.handle();
-    let state_handle = handle.clone();
-    let app = app.init(move || {
-        state.handle = Some(state_handle);
+    let init_handle = handle.clone();
+    let invite_handle = handle.clone();
+    app.init(move || {
+        state.handle = Some(init_handle.clone());
+        if matches!(&state.route, Route::Login) {
+            crate::login_screen::spawn_mode_probe(init_handle);
+        }
+        if matches!(&state.route, Route::AcceptInvite) {
+            crate::invite_screen::spawn_invite_mode_probe(invite_handle);
+        }
         state
-    });
-    if initial_invite {
-        crate::invite_screen::spawn_invite_mode_probe(handle);
-    }
-    app.on_url_change(apply_url_change)
-        .try_run()
-        .map_err(|error| wasm_bindgen::JsValue::from_str(&error))
+    })
+    .on_url_change(apply_url_change)
+    .try_run()
+    .map_err(|error| wasm_bindgen::JsValue::from_str(&error))
 }
 
 #[cfg(test)]
