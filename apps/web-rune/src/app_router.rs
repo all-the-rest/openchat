@@ -162,6 +162,62 @@ pub fn route_for_path(path: &str) -> Route {
     }
 }
 
+/// Reads only `token` from the fragment, matching `URLSearchParams` decoding.
+/// A query-string token is deliberately ignored.
+pub fn token_from_url(url: &str) -> Option<String> {
+    let fragment = url.split_once('#')?.1;
+    for pair in fragment.split('&') {
+        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
+        if percent_decode(key) == "token" {
+            let token = percent_decode(value);
+            return (!token.is_empty()).then_some(token);
+        }
+    }
+    None
+}
+
+fn percent_decode(value: &str) -> String {
+    let bytes = value.as_bytes();
+    let mut decoded = Vec::with_capacity(bytes.len());
+    let mut index = 0;
+    while index < bytes.len() {
+        match bytes[index] {
+            b'+' => {
+                decoded.push(b' ');
+                index += 1;
+            }
+            b'%' if index + 2 < bytes.len() => {
+                // Byte-wise hex parsing: slicing the &str at index+1..index+3
+                // could split a multi-byte code point and panic on an
+                // untrusted invite URL.
+                let hex_value = |byte: u8| -> Option<u8> {
+                    match byte {
+                        b'0'..=b'9' => Some(byte - b'0'),
+                        b'a'..=b'f' => Some(byte - b'a' + 10),
+                        b'A'..=b'F' => Some(byte - b'A' + 10),
+                        _ => None,
+                    }
+                };
+                match (hex_value(bytes[index + 1]), hex_value(bytes[index + 2])) {
+                    (Some(hi), Some(lo)) => {
+                        decoded.push(hi * 16 + lo);
+                        index += 3;
+                    }
+                    _ => {
+                        decoded.push(b'%');
+                        index += 1;
+                    }
+                }
+            }
+            byte => {
+                decoded.push(byte);
+                index += 1;
+            }
+        }
+    }
+    String::from_utf8_lossy(&decoded).into_owned()
+}
+
 /// Mirrors the three React replace redirects: `/artifacts` keeps its search and
 /// drops its hash, unknown `/settings/*` paths drop both, and
 /// `/settings#custom-rules` preserves its search while moving the hash to

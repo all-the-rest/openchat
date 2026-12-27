@@ -16,6 +16,7 @@ pub mod components;
 pub mod events;
 pub mod i18n;
 pub mod islands;
+pub mod invite_screen;
 pub mod kit_adapter;
 pub mod layout_seat;
 pub mod not_found_screen;
