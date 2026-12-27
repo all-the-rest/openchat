@@ -1,7 +1,5 @@
 //! Full-window Rune app harness and URL synchronization seam.
 
-#[cfg(target_arch = "wasm32")]
-use rune::AppHandle;
 use rune::{AppSpec, Cx, El, Tx, col, text, tok::type_};
 
 use crate::{
@@ -25,8 +23,12 @@ pub struct AppState {
     /// URL the login route was entered with, for the header-gate reload.
     pub login_entry_url: String,
     prefs: UiPrefs,
+    pub invite: crate::invite_screen::InviteState,
+    /// URL the invite route was entered with (token-bearing; cleared when
+    /// leaving the route), for the header-gate reload.
+    pub invite_entry_url: String,
     #[cfg(target_arch = "wasm32")]
-    handle: Option<AppHandle<AppState>>,
+    pub(crate) handle: Option<rune::AppHandle<AppState>>,
 }
 
 impl Default for AppState {
@@ -38,6 +40,8 @@ impl Default for AppState {
             login_return_to: None,
             login_entry_url: "/login".to_owned(),
             prefs: UiPrefs::default(),
+            invite: crate::invite_screen::InviteState::default(),
+            invite_entry_url: "/accept-invite".to_owned(),
             #[cfg(target_arch = "wasm32")]
             handle: None,
         }
@@ -99,7 +103,25 @@ impl AppState {
         } else {
             path
         };
+        let was_accept_invite = matches!(&self.route, Route::AcceptInvite);
         self.route = route;
+        if matches!(&self.route, Route::AcceptInvite) {
+            let token = crate::app_router::token_from_url(url).unwrap_or_default();
+            if !was_accept_invite {
+                self.invite.reset();
+                self.invite.set_token(token);
+            } else if token != self.invite.token {
+                // Same-route navigation to a new invite link: React keeps the
+                // mounted form (typed fields, header mode) and swaps the
+                // token; only entering the route resets.
+                self.invite.set_token(token);
+            }
+            self.invite_entry_url = url.to_owned();
+        } else if was_accept_invite {
+            // Off-route the token-bearing URL is no longer needed for the
+            // gate reload; drop the duplicate secret copy.
+            self.invite_entry_url.clear();
+        }
         redirect
     }
 }
@@ -202,6 +224,9 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
             [top, right, bottom, left],
         );
     }
+    if matches!(&state.route, Route::AcceptInvite) {
+        return crate::invite_screen::view(state, cx);
+    }
 
     col()
         .key("app-root")
@@ -229,61 +254,6 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
                 .font(type_::BODY)
                 .color(tokens.text_secondary()),
         )
-}
-
-/// Starts the local login request from a Rune button press or field submit.
-pub(crate) fn begin_login(state: &mut AppState, _tx: &mut Tx) {
-    let Some(request) = state.login.on_submit() else {
-        return;
-    };
-    let attempt = request.attempt();
-
-    #[cfg(target_arch = "wasm32")]
-    {
-        let Some(handle) = state.handle.clone() else {
-            state
-                .login
-                .apply_result(Err(crate::login_screen::LoginErrorKind::Failed), attempt);
-            return;
-        };
-        wasm_bindgen_futures::spawn_local(async move {
-            let result = crate::login_screen::submit_request(request).await;
-            handle.update_if(move |state, tx| {
-                // A completion landing after the user left Login must not
-                // navigate (or mutate the screen they moved to): ignore it.
-                // Re-entering Login resets the state, clearing the attempt.
-                if !matches!(&state.route, Route::Login) {
-                    return false;
-                }
-                if !state.login.apply_result(result, attempt) {
-                    return false;
-                }
-                if matches!(
-                    state.login.phase(),
-                    crate::login_screen::LoginPhase::Succeeded
-                ) {
-                    let target = state
-                        .login_return_to
-                        .clone()
-                        .unwrap_or_else(|| "/".to_owned());
-                    crate::login_screen::navigate_after_login(tx, &target);
-                    if !crate::login_screen::is_google_callback_return(&target) {
-                        state.apply_url(&target);
-                        let _ = crate::bridge::set_document(state.route_title(), state.locale());
-                    }
-                }
-                true
-            });
-        });
-    }
-
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        let _ = request;
-        state
-            .login
-            .apply_result(Err(crate::login_screen::LoginErrorKind::Failed), attempt);
-    }
 }
 
 fn initial_state() -> AppState {
@@ -328,17 +298,20 @@ pub fn spec() -> rune::AppSpec<AppState> {
     AppSpec::new("OpenChat", (1280.0, 900.0), initial_state, view)
 }
 
-/// Route-arrival focus for screens whose React predecessor focused its
-/// heading on mount (not-found). Negative-tab-index heading; no ring,
-/// since arrival is not a keyboard press.
+/// Route-arrival focus for screens whose React predecessor focused an element
+/// on mount. Not-found uses its negative-tab-index heading; invite focuses
+/// email when a token is present. Arrival has no focus ring.
 pub(crate) fn arrival_focus(state: &AppState, tx: &mut rune::Tx) {
     if matches!(&state.route, Route::NotFound) {
         tx.focus("not-found-title", false);
+    } else if matches!(&state.route, Route::AcceptInvite) && !state.invite.token.is_empty() {
+        tx.focus("accept-invite-email", false);
     }
 }
 
 #[cfg(target_arch = "wasm32")]
 fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
+    let was_invite = matches!(&state.route, Route::AcceptInvite);
     // The pure decision and canonical state update are exercised through
     // AppState::apply_url; this small runtime hook only performs the Tx effect.
     let was_login = matches!(&state.route, Route::Login);
@@ -354,6 +327,12 @@ fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
         }
     }
     arrival_focus(state, tx);
+    if !was_invite
+        && matches!(&state.route, Route::AcceptInvite)
+        && let Some(handle) = state.handle.clone()
+    {
+        crate::invite_screen::spawn_invite_mode_probe(handle);
+    }
 }
 
 /// Mounts the full-window app. URL history changes update the tested pure seam.
@@ -367,10 +346,14 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
     let app = rune::App::new(spec());
     let handle = app.handle();
     let init_handle = handle.clone();
+    let invite_handle = handle.clone();
     app.init(move || {
         state.handle = Some(init_handle.clone());
         if matches!(&state.route, Route::Login) {
             crate::login_screen::spawn_mode_probe(init_handle);
+        }
+        if matches!(&state.route, Route::AcceptInvite) {
+            crate::invite_screen::spawn_invite_mode_probe(invite_handle);
         }
         state
     })

@@ -79,7 +79,8 @@ pub struct LoginRequest {
 }
 
 const LOGIN_ENDPOINT: &str = "/api/auth/login";
-const ME_ENDPOINT: &str = "/api/auth/me";
+
+pub(crate) use crate::auth_gate::header_mode_from_me;
 
 /// The one return target that must not go through the SPA router: the Google
 /// OAuth callback is a BFF endpoint, so it needs a full document navigation
@@ -105,37 +106,7 @@ pub fn safe_return_path(value: &str) -> Option<String> {
     Some(value.to_owned())
 }
 
-fn percent_decode(value: &str) -> String {
-    let bytes = value.as_bytes();
-    let mut out: Vec<u8> = Vec::with_capacity(bytes.len());
-    let mut i = 0;
-    while i < bytes.len() {
-        match bytes[i] {
-            b'+' => {
-                out.push(b' ');
-                i += 1;
-            }
-            b'%' if i + 2 < bytes.len() => {
-                let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("");
-                match u8::from_str_radix(hex, 16) {
-                    Ok(byte) => {
-                        out.push(byte);
-                        i += 3;
-                    }
-                    Err(_) => {
-                        out.push(bytes[i]);
-                        i += 1;
-                    }
-                }
-            }
-            byte => {
-                out.push(byte);
-                i += 1;
-            }
-        }
-    }
-    String::from_utf8_lossy(&out).into_owned()
-}
+use crate::app_router::percent_decode;
 
 /// Extracts and validates the `from` query parameter (the server bounce
 /// form `/login?from=…`), mirroring React's `safeLoginReturnPath` query
@@ -189,30 +160,6 @@ pub fn navigate_after_login(tx: &mut Tx, target: &str) {
             let _ = tx.push_url(&url);
         }
     }
-}
-
-/// Header mode detection from `/api/auth/me`, mirroring React's provider:
-/// a 2xx body reports `authMode: "header"` (field omitted in session/basic
-/// modes), while a logged-out gated request never reaches the handler and
-/// instead carries one of header mode's 401 codes
-/// (`no_account_for_identity` from the auth guard,
-/// `identity_required` from the invite route) — React's
-/// `HEADER_AUTH_RELOAD_CODES`.
-pub fn header_mode_from_me(status: u16, body: &str) -> bool {
-    let Ok(value) = rune::rune_json::parse_owned(body) else {
-        return false;
-    };
-    if (200..300).contains(&status) {
-        return value.get("authMode").and_then(|v| v.as_str()) == Some("header");
-    }
-    if status == 401 {
-        let code = value
-            .get("error")
-            .and_then(|error| error.get("code"))
-            .and_then(|v| v.as_str());
-        return matches!(code, Some("no_account_for_identity" | "identity_required"));
-    }
-    false
 }
 
 impl LoginState {
@@ -438,7 +385,7 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
                             false,
                             |state: &mut AppState| &mut state.login.email,
                             |_: &mut AppState, _: &mut Tx| {},
-                            Some(crate::app::begin_login),
+                            Some(begin_login),
                         ))
                         .child(text_input::text_input(
                             tokens,
@@ -452,7 +399,7 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
                             false,
                             |state: &mut AppState| &mut state.login.password,
                             |_: &mut AppState, _: &mut Tx| {},
-                            Some(crate::app::begin_login),
+                            Some(begin_login),
                         ))
                         .child(error.map_or_else(
                             || text("").key("login-error-empty"),
@@ -476,7 +423,7 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
                                 "login-submit",
                                 disabled,
                                 pending,
-                                crate::app::begin_login,
+                                begin_login,
                             )
                             .w_full(),
                         ),
@@ -529,18 +476,58 @@ pub(crate) async fn submit_request(request: LoginRequest) -> Result<(), LoginErr
     }
 }
 
-/// Best-effort auth-mode probe for the header-mode gate; any transport or
-/// parse failure leaves the local password form in place.
 #[cfg(target_arch = "wasm32")]
-pub(crate) async fn fetch_header_mode() -> bool {
-    let request = crate::bridge::FetchRequest {
-        method: "GET".to_owned(),
-        url: ME_ENDPOINT.to_owned(),
-        body: None,
+use crate::auth_gate::fetch_header_mode;
+
+/// Starts the local login request from a Rune button press or field submit.
+pub(crate) fn begin_login(state: &mut AppState, _tx: &mut Tx) {
+    let Some(request) = state.login.on_submit() else {
+        return;
     };
-    match crate::bridge::fetch(&request).await {
-        Ok(response) => header_mode_from_me(response.status, &response.body),
-        Err(_) => false,
+    let attempt = request.attempt();
+
+    #[cfg(target_arch = "wasm32")]
+    {
+        let Some(handle) = state.handle.clone() else {
+            state
+                .login
+                .apply_result(Err(LoginErrorKind::Failed), attempt);
+            return;
+        };
+        wasm_bindgen_futures::spawn_local(async move {
+            let result = submit_request(request).await;
+            handle.update_if(move |state, tx| {
+                // A completion landing after the user left Login must not
+                // navigate (or mutate the screen they moved to): ignore it.
+                // Re-entering Login resets the state, clearing the attempt.
+                if !matches!(&state.route, crate::app_router::Route::Login) {
+                    return false;
+                }
+                if !state.login.apply_result(result, attempt) {
+                    return false;
+                }
+                if matches!(state.login.phase(), LoginPhase::Succeeded) {
+                    let target = state
+                        .login_return_to
+                        .clone()
+                        .unwrap_or_else(|| "/".to_owned());
+                    navigate_after_login(tx, &target);
+                    if !is_google_callback_return(&target) {
+                        state.apply_url(&target);
+                        let _ = crate::bridge::set_document(state.route_title(), state.locale());
+                    }
+                }
+                true
+            });
+        });
+    }
+
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        let _ = request;
+        state
+            .login
+            .apply_result(Err(LoginErrorKind::Failed), attempt);
     }
 }
 
