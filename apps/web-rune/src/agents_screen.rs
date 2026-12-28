@@ -25,8 +25,8 @@ const SMALL: TextStyle = TextStyle::new(12., 400.).lh(17.);
 
 #[derive(Debug, PartialEq)]
 pub struct AgentEntry {
-    id: String,
-    name: String,
+    pub(crate) id: String,
+    pub(crate) name: String,
     description: Option<String>,
 }
 
@@ -93,9 +93,11 @@ pub enum AgentsStatus {
 }
 #[derive(Default)]
 pub struct AgentsState {
+    pub(crate) rules: crate::rules_screen::RulesState,
     pub(crate) memory: crate::memory_settings_screen::MemoryState,
-    status: AgentsStatus,
-    agents: Vec<AgentEntry>,
+    pub(crate) instructions: crate::agent_instructions_screen::InstructionsState,
+    pub(crate) status: AgentsStatus,
+    pub(crate) agents: Vec<AgentEntry>,
     announcement: String,
     choice_agent: Option<String>,
     unsaved: bool,
@@ -106,7 +108,9 @@ pub struct AgentsState {
 }
 impl AgentsState {
     pub(crate) fn enter(&mut self) {
+        self.rules.enter();
         self.memory.enter();
+        self.instructions.enter();
         self.visit += 1;
         self.request += 1;
         self.agents.clear();
@@ -115,7 +119,7 @@ impl AgentsState {
     }
 
     #[cfg(any(test, target_arch = "wasm32"))]
-    fn finish(&mut self, request: u64, result: Option<Vec<AgentEntry>>) -> bool {
+    pub(crate) fn finish(&mut self, request: u64, result: Option<Vec<AgentEntry>>) -> bool {
         if request != self.request {
             return false;
         }
@@ -126,6 +130,8 @@ impl AgentsState {
             }
             None => AgentsStatus::Error,
         };
+        self.instructions
+            .catalogue_finished(self.agents.first().map(|a| a.id.as_str()));
         self.refresh_choice(|| crate::bridge::storage_get(COMPLETION_KEY));
         true
     }
@@ -167,6 +173,9 @@ impl AgentsState {
 }
 fn retry(state: &mut AppState, tx: &mut Tx) {
     tx.focus(STATUS, false);
+    reload(state);
+}
+pub(crate) fn reload(state: &mut AppState) {
     let s = &mut state.settings.agents;
     s.status = AgentsStatus::Loading;
     s.request += 1;
@@ -192,6 +201,7 @@ pub(crate) fn spawn_load(_: &AppState) {}
 pub(crate) fn spawn_load(state: &AppState) {
     spawn_catalogue(state, false);
     crate::memory_settings_screen::spawn_load(state);
+    crate::rules_screen::spawn_load(state);
 }
 #[cfg(target_arch = "wasm32")]
 fn spawn_catalogue(state: &AppState, retrying: bool) {
@@ -220,12 +230,16 @@ fn spawn_catalogue(state: &AppState, retrying: bool) {
         .and_then(|r| agents_from(r.status, &r.body));
         handle.update_if(move |state, tx| {
             let s = &mut state.settings.agents;
+            let editor_retry = s.instructions.retry_in_flight;
             if state.route != route || !s.finish(request, result) {
                 return false;
             }
-            if retrying {
+            if editor_retry {
+                crate::agent_instructions_screen::settle_retry(tx, s.status == AgentsStatus::Error);
+            } else if retrying {
                 settle(tx, &s.status);
             }
+            crate::agent_instructions_screen::spawn_load(state);
             true
         });
     });
@@ -423,7 +437,18 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
                 .font(TextStyle::new(14., 600.).lh(20.))
                 .color(tokens.text_secondary()),
         )
-        .child(crate::memory_settings_screen::view(state, cx))
+        .child(
+            col()
+                .w_full()
+                .child(crate::memory_settings_screen::view(state, cx))
+                .child(crate::agent_instructions_screen::view(state, cx))
+                .child(crate::rules_screen::view(state, cx)),
+        )
+        // Cold/programmatic Agents entry mounts here (no on_url_change);
+        // warm/hash-only arrivals are consumed by app::arrival_focus first.
+        .on_mount(|state: &mut AppState, tx: &mut Tx| {
+            crate::app::rules_arrival_focus(state, tx);
+        })
 }
 #[cfg(test)]
 #[path = "agents_screen_tests.rs"]

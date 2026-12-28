@@ -1,19 +1,19 @@
 //! Typed Rust seam for the minimal non-React browser bridge.
-//!
-//! Browser fetch, storage, document metadata, push, and dictation stay in JS.
-//! Credentials may be supplied only in fetch request bodies; callers must not
-//! put secrets in storage, events, logs, test IDs, or accessibility labels.
+//! Browser APIs stay in JS; credentials only in fetch bodies, never storage, events, logs, or labels.
 
 use rune::rune_json::Value;
 
+mod data_export;
+mod invite;
+mod reload;
 mod signed_artifact;
+pub use data_export::export_data;
+pub use invite::{InviteCopyOutcome, InviteCreateOutcome, copy_invite, create_invite, dismiss_invite};
+pub use reload::reload;
 
-/// Mirrors `ARTIFACT_BODY_MAX_BYTES` in `apps/server/src/limits.ts` for
-/// `POST /api/artifacts` and `/api/artifacts/documents`: 2 * the 1 MiB
-/// `ARTIFACT_MAX_BYTES` plus 4 KiB for the JSON envelope.
+/// Mirrors `ARTIFACT_BODY_MAX_BYTES` (`apps/server/src/limits.ts`): 2 MiB + 4 KiB envelope.
 pub const MAX_FETCH_REQUEST_BYTES: usize = 2 * 1024 * 1024 + 4 * 1024;
-/// Independent streaming response ceiling; this is separate from the request
-/// envelope cap.
+/// Streaming response ceiling, independent of the request cap.
 pub const MAX_FETCH_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
 
 /// Bounded same-origin fetch response. HTTP status remains data (including
@@ -21,6 +21,7 @@ pub const MAX_FETCH_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
 #[derive(Clone, PartialEq, Eq)]
 pub struct FetchResponse {
     pub status: u16,
+    pub retry_after: Option<u64>,
     pub body: String,
 }
 
@@ -29,6 +30,7 @@ impl std::fmt::Debug for FetchResponse {
         formatter
             .debug_struct("FetchResponse")
             .field("status", &self.status)
+            .field("retry_after", &self.retry_after)
             .field("body", &"[REDACTED]")
             .finish()
     }
@@ -344,21 +346,25 @@ pub async fn fetch(request: &FetchRequest) -> Result<FetchResponse, String> {
     let value = wasm_bindgen_futures::JsFuture::from(promise)
         .await
         .map_err(bridge_error)?;
-    let status = js_sys::Reflect::get(&value, &"status".into())
-        .map_err(|_| "bridge response invalid".to_owned())?
-        .as_f64()
-        .filter(|status| {
-            status.is_finite() && status.fract() == 0.0 && (0.0..=u16::MAX as f64).contains(status)
-        })
-        .ok_or_else(|| "bridge response invalid".to_owned())? as u16;
-    let body = js_sys::Reflect::get(&value, &"body".into())
-        .map_err(|_| "bridge response invalid".to_owned())?
-        .as_string()
-        .ok_or_else(|| "bridge response invalid".to_owned())?;
+    let get = |key: &str| js_sys::Reflect::get(&value, &key.into()).ok();
+    let invalid = || "bridge response invalid".to_owned();
+    let number = |key| get(key).and_then(|v| v.as_f64());
+    let status = number("status")
+        .filter(|n| n.fract() == 0.0 && (0.0..=u16::MAX as f64).contains(n))
+        .ok_or_else(invalid)? as u16;
+    let raw = get("body").ok_or_else(invalid)?;
+    let body = raw.as_string().ok_or_else(invalid)?;
     if body.len() > MAX_FETCH_RESPONSE_BYTES {
         return Err("bridge response too large".to_owned());
     }
-    Ok(FetchResponse { status, body })
+    let retry_after = number("retryAfter")
+        .filter(|n| n.fract() == 0.0 && (0.0..=9_007_199_254_740_991.0).contains(n))
+        .map(|seconds| seconds as u64);
+    Ok(FetchResponse {
+        status,
+        body,
+        retry_after,
+    })
 }
 
 /// Reads the raw scoped browser value, returning `None` for an absent key.
@@ -412,8 +418,7 @@ pub fn set_document(title: &str, lang: &str) -> Result<(), String> {
     }
 }
 
-/// Rust gate before assigning the URL to the DOM host; the TS sink repeats the
-/// signed artifact and origin checks immediately before setting `iframe.src`.
+/// Rust gate before assigning the URL; the TS sink repeats the checks at `iframe.src`.
 #[cfg(target_arch = "wasm32")]
 pub fn mount_iframe(
     url: &str,

@@ -513,7 +513,29 @@ pub(crate) fn begin_login(state: &mut AppState, _tx: &mut Tx) {
                         .unwrap_or_else(|| "/".to_owned());
                     navigate_after_login(tx, &target);
                     if !is_google_callback_return(&target) {
+                        let previous_route = state.route.clone();
                         state.apply_url(&target);
+                        // push_url does not fire on_url_change, so kick the
+                        // loads the URL-change path would have kicked. Each
+                        // spawn is route-guarded internally (Agents/Data/Connectors/
+                        // Accounts/Pets/Chat also dedupe in-flight loads; Notifications
+                        // is entered inside apply_url itself, so it needs no kick).
+                        crate::agents_screen::spawn_load(state);
+                        crate::data_screen::spawn_load(state);
+                        crate::connectors_screen::spawn_load(state);
+                        crate::accounts_screen::spawn_load(state);
+                        crate::pets_screen::spawn_load(state);
+                        crate::chat_screen::spawn_load(state);
+                        crate::settings_index_screen::spawn_index_loads(state);
+                        crate::app::arrival_focus(state, tx, &previous_route);
+                        if matches!(&state.route, crate::app_router::Route::Chat { .. }) {
+                            crate::chat_screen::settle_highlight(state, tx);
+                        }
+                        if matches!(&state.route, crate::app_router::Route::Settings(_))
+                            && let Some(handle) = state.handle.clone()
+                        {
+                            crate::settings_screen::spawn_settings_probe(handle);
+                        }
                         let _ = crate::bridge::set_document(state.route_title(), state.locale());
                     }
                 }

@@ -14,17 +14,17 @@ pub struct AppState {
     pub route: Route,
     pub path: String,
     pub login: LoginState,
-    /// Validated post-login return target from `/login?from=…` (query form only; no router-state carrier yet).
     pub login_return_to: Option<String>,
-    /// URL the login route was entered with, for the header-gate reload.
     pub login_entry_url: String,
     prefs: UiPrefs,
     pub invite: crate::invite_screen::InviteState,
-    /// URL the invite route was entered with (token-bearing; cleared when leaving the route), for the header-gate reload.
     pub invite_entry_url: String,
+    hash_kind: HashKind,
+    rules_pending: bool,
     pub settings: crate::settings_screen::SettingsFrameState,
     pub notifications: crate::notifications_screen::NotificationsState,
     pub settings_index: crate::settings_index_screen::IndexState,
+    pub chat: crate::chat_screen::ChatState,
     #[cfg(target_arch = "wasm32")]
     pub(crate) handle: Option<rune::AppHandle<AppState>>,
 }
@@ -40,9 +40,12 @@ impl Default for AppState {
             prefs: UiPrefs::default(),
             invite: crate::invite_screen::InviteState::default(),
             invite_entry_url: "/accept-invite".to_owned(),
+            hash_kind: HashKind::Empty,
+            rules_pending: false,
             settings: crate::settings_screen::SettingsFrameState::default(),
             notifications: Default::default(),
             settings_index: Default::default(),
+            chat: Default::default(),
             #[cfg(target_arch = "wasm32")]
             handle: None,
         }
@@ -56,20 +59,14 @@ impl AppState {
             ..Self::default()
         }
     }
-
-    /// Parses a path or absolute browser URL into the current route.
     pub fn from_url(url: &str) -> Self {
         let mut state = Self::default();
         state.apply_url(url);
         state
     }
-
-    /// Updates the route, including programmatic drawer navigation.
     pub fn apply_url(&mut self, url: &str) {
         let _ = self.apply_url_with_redirect(url);
     }
-
-    /// Localized, token-free heading shared by the H1 and document title.
     pub fn route_title(&self) -> &'static str {
         route_title_in(&self.route, crate::i18n::locale_index(&self.prefs.locale))
     }
@@ -92,6 +89,7 @@ impl AppState {
         let location_path = location_path_from_url(url);
         let redirect = redirect_target(&location_path);
         let canonical_location = redirect.as_deref().unwrap_or(&location_path);
+        let fragment = canonical_location.split_once('#').map_or("", |(_, hash)| hash);
         let path = pathname(canonical_location);
         let route = route_for_path(&path);
         if matches!(&route, Route::Login) && !matches!(&self.route, Route::Login) {
@@ -112,6 +110,16 @@ impl AppState {
             _ => None,
         };
         let previous_settings = section(&self.route);
+        let hash_kind = match fragment { "" => HashKind::Empty, "custom-rules" => HashKind::Custom, _ => HashKind::Other };
+        let rules = hash_kind == HashKind::Custom && section(&route) == Some(SettingsSection::Agents);
+        if rules && (previous_settings != Some(SettingsSection::Agents) || self.hash_kind != HashKind::Custom) {
+            self.rules_pending = true;
+        } else if !rules {
+            self.rules_pending = false;
+        }
+        self.hash_kind = hash_kind;
+        if let Route::Chat { session_id, message_id } = &route {
+            let (sid, mid) = (session_id.clone(), message_id.clone()); self.chat.enter(&sid, mid.as_deref()); }
         self.route = route;
         if matches!(&self.route, Route::AcceptInvite) {
             let token = crate::app_router::token_from_url(url).unwrap_or_default();
@@ -119,13 +127,10 @@ impl AppState {
                 self.invite.reset();
                 self.invite.set_token(token);
             } else if token != self.invite.token {
-                // Same-route new invite link: React keeps the mounted form and swaps the token; only entering the route resets.
                 self.invite.set_token(token);
             }
             self.invite_entry_url = url.to_owned();
         } else if was_accept_invite {
-            // Off-route the token-bearing URL is no longer needed for the
-            // gate reload; drop the duplicate secret copy.
             self.invite_entry_url.clear();
         }
         self.settings
@@ -182,12 +187,8 @@ fn route_title_key(route: &Route) -> crate::i18n::Key {
 fn location_path_from_url(url: &str) -> String {
     if let Some((scheme, remainder)) = url.split_once("://") {
         let mut chars = scheme.chars();
-        let valid_scheme = chars
-            .next()
-            .is_some_and(|first| first.is_ascii_alphabetic())
-            && chars.all(|character| {
-                character.is_ascii_alphanumeric() || matches!(character, '+' | '.' | '-')
-            });
+        let valid_scheme = chars.next().is_some_and(|f| f.is_ascii_alphabetic())
+            && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '.' | '-'));
         if !valid_scheme {
             return url.to_owned();
         }
@@ -213,7 +214,6 @@ fn pathname(location_path: &str) -> String {
     location_path[..path_end].to_owned()
 }
 
-/// Full-window skeleton. Real route screens replace these keyed placeholders.
 pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
     if matches!(&state.route, Route::Login) {
         return crate::login_screen::view(state, cx);
@@ -243,6 +243,7 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
     if matches!(&state.route, Route::AcceptInvite) {
         return crate::invite_screen::view(state, cx);
     }
+    if matches!(&state.route, Route::Chat { .. }) { return crate::chat_screen::view(state, cx); }
 
     col()
         .key("app-root")
@@ -254,22 +255,10 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
         .pb(16.0 + bottom)
         .pl(16.0 + left)
         .fill(tokens.bg_app())
-        .child(
-            text(state.route_title())
-                .key("app-title")
-                .role("heading")
-                .level(1)
-                .wrap_anywhere()
-                .font(type_::TITLE)
-                .color(tokens.text_primary()),
-        )
-        .child(
-            text(state.path.as_str())
-                .key("app-route")
-                .wrap_anywhere()
-                .font(type_::BODY)
-                .color(tokens.text_secondary()),
-        )
+        .child(text(state.route_title()).key("app-title").role("heading").level(1).wrap_anywhere()
+            .font(type_::TITLE).color(tokens.text_primary()))
+        .child(text(state.path.as_str()).key("app-route").wrap_anywhere()
+            .font(type_::BODY).color(tokens.text_secondary()))
 }
 
 fn initial_state() -> AppState {
@@ -282,7 +271,6 @@ fn initial_state() -> AppState {
     #[cfg(target_arch = "wasm32")]
     if let Some(url) = rune::web::current_url() {
         if let Some(target) = state.apply_url_with_redirect(&url) {
-            // Rune does not fire on_url_change for the initial deep link.
             let _ = rune::web::replace_url(&target);
         }
         return state;
@@ -296,10 +284,7 @@ fn initial_prefs() -> UiPrefs {
     {
         use crate::ui_prefs as up;
         let get = |key: &str| crate::bridge::storage_get(key).ok().flatten();
-        let mut prefs = UiPrefs::from_storage_values(
-            get(up::STORAGE_KEY_LOCALE).as_deref(),
-            get(up::STORAGE_KEY_THEME).as_deref(),
-        );
+        let mut prefs = UiPrefs::from_storage_values(get(up::STORAGE_KEY_LOCALE).as_deref(), get(up::STORAGE_KEY_THEME).as_deref());
         prefs.motion = up::motion_from_storage_value(get(up::STORAGE_KEY_MOTION).as_deref());
         prefs
     }
@@ -309,15 +294,29 @@ fn initial_prefs() -> UiPrefs {
     }
 }
 
-/// AppSpec for the full viewport (not Rune's embedded web-document mode).
 pub fn spec() -> rune::AppSpec<AppState> {
     AppSpec::new("OpenChat", (1280.0, 900.0), initial_state, view)
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)] enum HashKind { Empty, Custom, Other }
+const RULES_HEADING: &str = "rules-heading";
+
+/// Consumes a pending Agents `#custom-rules` arrival once: block-start scroll (heading top 16pt below viewport top via `scroll_key_to(.., 16.0)`, React `scroll-mt-4`; cf. `mt(16.)` in rules_screen) + focus, synchronously (no async refocus). Limitation: the settings frame declares no Rune scroll viewport yet, so the anchored request targets the nearest enclosing viewport if the host/frame provides one; focus still lands.
+pub(crate) fn rules_arrival_focus(state: &mut AppState, tx: &mut Tx) -> bool {
+    if !state.rules_pending || !matches!(&state.route, Route::Settings(SettingsSection::Agents)) {
+        return false;
+    }
+    state.rules_pending = false;
+    tx.scroll_key_to(RULES_HEADING, 16.0);
+    tx.focus(RULES_HEADING, false);
+    true
+}
+
 /// Route-arrival focus (React focuses on mount): not-found/settings use their tab_index(-1) headings; invite focuses email with a token.
-pub(crate) fn arrival_focus(state: &AppState, tx: &mut rune::Tx, previous_route: &Route) {
-    // Same-route URL reapplies (e.g. a drawer link to the current section)
-    // must not steal focus from the control the user just activated.
+pub(crate) fn arrival_focus(state: &mut AppState, tx: &mut rune::Tx, previous_route: &Route) {
+    if rules_arrival_focus(state, tx) {
+        return;
+    }
     if &state.route == previous_route {
         return;
     }
@@ -326,7 +325,10 @@ pub(crate) fn arrival_focus(state: &AppState, tx: &mut rune::Tx, previous_route:
     } else if matches!(&state.route, Route::AcceptInvite) && !state.invite.token.is_empty() {
         tx.focus("accept-invite-email", false);
     } else if let Route::Settings(section) = &state.route {
-        tx.focus(crate::settings_screen::heading_key(*section), false);
+        // React gate (useHeadingFocus(hash === "")): any Agents hash suppresses section-heading arrival.
+        if *section != SettingsSection::Agents || state.hash_kind == HashKind::Empty {
+            tx.focus(crate::settings_screen::heading_key(*section), false);
+        }
     }
 }
 
@@ -337,7 +339,6 @@ fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
     let was_settings = matches!(&state.route, Route::Settings(_));
     let was_login = matches!(&state.route, Route::Login);
     if let Some(target) = state.apply_url_with_redirect(url) {
-        // Same-origin canonicalization only; report no secret-bearing diagnostics.
         let _ = tx.replace_url(&target);
     }
     let _ = crate::bridge::set_document(state.route_title(), state.locale());
@@ -346,8 +347,13 @@ fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
             crate::login_screen::spawn_mode_probe(handle);
         }
     }
-    arrival_focus(state, tx, &previous_route);
+    arrival_focus(state, tx, &previous_route); if matches!(&state.route, Route::Chat { .. }) { crate::chat_screen::settle_highlight(state, tx); }
     crate::agents_screen::spawn_load(state);
+    crate::data_screen::spawn_load(state);
+    crate::connectors_screen::spawn_load(state);
+    crate::accounts_screen::spawn_load(state);
+    crate::pets_screen::spawn_load(state);
+    crate::chat_screen::spawn_load(state);
     if previous_route != state.route {
         crate::settings_index_screen::spawn_index_loads(state);
     }
@@ -365,7 +371,6 @@ fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
     }
 }
 
-/// Mounts the full-window app. URL history changes update the tested pure seam.
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen(js_name = "mountOpenchatApp")]
 pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
@@ -382,6 +387,11 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
         state.handle = Some(init_handle.clone());
         crate::notifications_screen::spawn_load(&state);
         crate::agents_screen::spawn_load(&state);
+        crate::data_screen::spawn_load(&state);
+        crate::connectors_screen::spawn_load(&state);
+        crate::accounts_screen::spawn_load(&state);
+        crate::pets_screen::spawn_load(&state);
+        crate::chat_screen::spawn_load(&state);
         crate::settings_index_screen::spawn_index_loads(&mut state);
         if matches!(&state.route, Route::Login) {
             crate::login_screen::spawn_mode_probe(init_handle);
@@ -403,7 +413,7 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
 mod tests {
     use rune::{Env, Runtime, rune_json::Value};
 
-    use super::{AppState, route_title_in, spec};
+    use super::{AppState, HashKind, arrival_focus, route_title_in, spec, view};
     use crate::app_router::{Route, SettingsSection, redirect_target};
     use crate::ui_prefs::UiPrefs;
 
@@ -419,6 +429,9 @@ mod tests {
             .find_map(|child| by_key(child, key))
     }
 
+    fn focused(rt: &mut Runtime<AppState>, key: &str) -> bool {
+        rt.elements().into_iter().any(|e| e.key.as_deref() == Some(key) && e.focused)
+    }
     #[test]
     fn skeleton_renders_keyed_title_and_route_then_updates_from_url() {
         let mut runtime: Runtime<AppState> =
@@ -434,18 +447,13 @@ mod tests {
         runtime.update(|state, _tx| state.apply_url("/settings/models"));
         runtime.frame(1.0 / 60.0);
         let settings = runtime.accessibility_json();
-        // Settings routes render the settings frame, not the skeleton.
         assert!(by_key(&settings, "settings-title").is_some());
         assert!(by_key(&settings, "app-route").is_none());
         let heading = by_key(&settings, "settings-section-models").expect("section heading");
         assert_eq!(heading.get("name").and_then(Value::as_str), Some("Models"));
-        assert!(matches!(
-            &runtime.state.route,
-            Route::Settings(SettingsSection::Models)
-        ));
+        assert!(matches!(&runtime.state.route, Route::Settings(SettingsSection::Models)));
         assert_eq!(runtime.state.path, "/settings/models");
     }
-
     #[test]
     fn german_catalog_heading_and_document_language_share_one_locale() {
         let locale = crate::i18n::canonical_locale("de-DE").unwrap();
@@ -459,7 +467,6 @@ mod tests {
         assert_eq!(document_lang, locale);
         assert_ne!(document_lang, "en");
     }
-
     #[test]
     fn shared_chat_token_never_renders_in_accessibility_tree() {
         let mut runtime: Runtime<AppState> =
@@ -469,21 +476,14 @@ mod tests {
         runtime.frame(1.0 / 60.0);
 
         let tree = runtime.accessibility_json();
-        assert!(
-            !tree.to_string().contains("SECRETTOKEN"),
-            "shared-chat token must not render in the accessibility tree"
-        );
+        assert!(!tree.to_string().contains("SECRETTOKEN"), "shared-chat token must not render");
         assert!(matches!(&runtime.state.route, Route::SharedChat(_)));
         assert_eq!(runtime.state.path, "/shared/:token");
         let route = by_key(&tree, "app-route").expect("route placeholder");
-        assert_eq!(
-            route.get("name").and_then(Value::as_str),
-            Some("/shared/:token")
-        );
+        assert_eq!(route.get("name").and_then(Value::as_str), Some("/shared/:token"));
         let heading = by_key(&tree, "app-title").expect("shared route heading");
         assert!(!heading.to_string().contains("SECRETTOKEN"));
     }
-
     #[test]
     fn settings_route_heading_and_document_title_use_the_selected_catalog() {
         let state = AppState::from_url("/settings/models");
@@ -502,17 +502,11 @@ mod tests {
             AppState::with_prefs(UiPrefs::from_storage_values(Some("de-DE"), Some("dark")));
         german.apply_url("/settings/models");
         assert_eq!(german.route_title(), "Modelle");
-        assert_eq!(
-            crate::bridge::canonical_document_locale(german.locale()).unwrap(),
-            "de"
-        );
+        assert_eq!(crate::bridge::canonical_document_locale(german.locale()).unwrap(), "de");
         assert!(german.dark(false));
         assert!(german.dark(true));
 
-        let mut light = AppState::with_prefs(UiPrefs::from_storage_values(
-            Some("unsupported"),
-            Some("light"),
-        ));
+        let mut light = AppState::with_prefs(UiPrefs::from_storage_values(Some("unsupported"), Some("light")));
         light.apply_url("/settings/models");
         assert_eq!(light.route_title(), "Models");
         assert!(!light.dark(true));
@@ -521,24 +515,16 @@ mod tests {
         assert!(system.dark(true));
         assert!(!system.dark(false));
     }
-
     #[test]
     fn absolute_url_initialization_extracts_only_the_path() {
         let state = AppState::from_url("https://chat.example.test/settings/data?from=login#top");
         assert_eq!(state.path, "/settings/data");
-        assert!(matches!(
-            &state.route,
-            Route::Settings(SettingsSection::Data)
-        ));
+        assert!(matches!(&state.route, Route::Settings(SettingsSection::Data)));
 
         let query_url = AppState::from_url("https://example.test/settings/models?x=1");
         assert_eq!(query_url.path, "/settings/models");
-        assert!(matches!(
-            &query_url.route,
-            Route::Settings(SettingsSection::Models)
-        ));
+        assert!(matches!(&query_url.route, Route::Settings(SettingsSection::Models)));
     }
-
     #[test]
     fn apply_url_updates_canonical_state_for_redirects() {
         let mut state = AppState::default();
@@ -552,35 +538,53 @@ mod tests {
         assert_eq!(settings_target, Some("/settings".to_owned()));
         state.apply_url("/settings/not-a-section");
         assert_eq!(state.path, "/settings");
-        assert!(matches!(
-            &state.route,
-            Route::Settings(SettingsSection::Index)
-        ));
+        assert!(matches!(&state.route, Route::Settings(SettingsSection::Index)));
 
         state.apply_url("/settings?tab=all#custom-rules");
         assert_eq!(state.path, "/settings/agents");
-        assert!(matches!(
-            &state.route,
-            Route::Settings(SettingsSection::Agents)
-        ));
+        assert!(matches!(&state.route, Route::Settings(SettingsSection::Agents)));
+        assert!(state.rules_pending && AppState::from_url("/settings/agents#custom-rules").rules_pending && AppState::from_url("https://chat.example.test/settings#custom-rules").rules_pending);
+        state.apply_url("/settings/models#custom-rules"); assert!(!state.rules_pending && state.hash_kind == HashKind::Custom, "restricted to Agents");
+        state.apply_url("/settings/agents#Custom-Rules"); assert!(!state.rules_pending && state.hash_kind == HashKind::Other, "exact hash only");
     }
-
     #[test]
     fn path_queries_with_url_text_and_invalid_schemes_are_distinguished() {
         let path_form = AppState::from_url("/share?text=https://example.test/x");
         assert_eq!(path_form.path, "/share");
         assert!(matches!(&path_form.route, Route::Share));
-
-        let absolute =
-            AppState::from_url("https://chat.example.test/share?text=https://example.test/x");
+        let absolute = AppState::from_url("https://chat.example.test/share?text=https://example.test/x");
         assert_eq!(absolute.path, "/share");
         assert!(matches!(&absolute.route, Route::Share));
-
         let invalid = AppState::from_url("javascript://settings/models");
         assert_eq!(invalid.path, "");
         assert!(matches!(&invalid.route, Route::NotFound));
     }
-
+    #[test]
+    fn agents_custom_rules_arrival_focuses_rules_heading_once() {
+        let size = (1280.0, 2400.0);
+        let cold = AppState::from_url("/settings/agents#custom-rules");
+        assert!(cold.rules_pending);
+        let mut rt = rune::AppSpec::without_init("OpenChat", size, view).with_state(cold).headless_runtime(size, Env::new(true, 1.0));
+        rt.frame(0.0); rt.settle_all(); rt.frame(1.0 / 60.0);
+        assert!(focused(&mut rt, "rules-heading") && !focused(&mut rt, "settings-section-agents"), "cold");
+        assert!(!rt.state.rules_pending, "consumed once");
+        let mut small = rune::AppSpec::without_init("OpenChat", (390.0, 760.0), view).with_state(AppState::from_url("/settings/agents#custom-rules")).headless_runtime((390.0, 760.0), Env::new(true, 1.0));
+        small.frame(0.0); small.settle_all(); small.frame(1.0 / 60.0);
+        assert!(focused(&mut small, "rules-heading"), "small viewport cold");
+        let mut rt: Runtime<AppState> = rune::App::new(spec()).headless_runtime(size, Env::new(true, 1.0));
+        rt.frame(0.0); rt.update(|state, _tx| state.apply_url("/settings/models")); rt.frame(1.0 / 60.0);
+        rt.update(|state, tx| { let prev = state.route.clone(); state.apply_url("/settings/agents#custom-rules"); arrival_focus(state, tx, &prev); }); rt.frame(1.0 / 60.0);
+        assert!(focused(&mut rt, "rules-heading") && !focused(&mut rt, "settings-section-agents"), "warm");
+        rt.update(|_, tx| tx.focus("settings-section-agents", false)); rt.frame(1.0 / 60.0);
+        rt.update(|state, tx| { let prev = state.route.clone(); state.apply_url("/settings/agents#custom-rules"); arrival_focus(state, tx, &prev); }); rt.frame(1.0 / 60.0);
+        assert!(focused(&mut rt, "settings-section-agents") && !focused(&mut rt, "rules-heading"), "identical");
+        rt.update(|state, tx| { let prev = state.route.clone(); state.apply_url("/settings/agents"); arrival_focus(state, tx, &prev); }); rt.frame(1.0 / 60.0);
+        rt.update(|state, tx| { let prev = state.route.clone(); state.apply_url("/settings/agents#custom-rules"); arrival_focus(state, tx, &prev); }); rt.frame(1.0 / 60.0);
+        assert!(focused(&mut rt, "rules-heading") && !focused(&mut rt, "settings-section-agents"), "hash-only");
+        rt.update(|state, _tx| state.apply_url("/settings/models")); rt.frame(1.0 / 60.0);
+        rt.update(|state, tx| { let prev = state.route.clone(); state.apply_url("/settings/agents#section2"); arrival_focus(state, tx, &prev); }); rt.frame(1.0 / 60.0);
+        assert!(!focused(&mut rt, "settings-section-agents") && !focused(&mut rt, "rules-heading"), "other-hash suppresses section");
+    }
     #[test]
     fn skeleton_keys_render_at_320_pixels_and_route_text_wraps() {
         let mut runtime: Runtime<AppState> =
@@ -589,8 +593,6 @@ mod tests {
         runtime.update(|state, _tx| state.apply_url("/settings/notifications"));
         runtime.frame(1.0 / 60.0);
         let tree = runtime.accessibility_json();
-
-        // Narrow settings render the frame (title + section heading).
         assert!(by_key(&tree, "settings-title").is_some());
         assert!(by_key(&tree, "settings-section-notifications").is_some());
         assert!(by_key(&tree, "app-route").is_none());
