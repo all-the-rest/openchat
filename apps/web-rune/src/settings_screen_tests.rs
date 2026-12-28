@@ -206,7 +206,7 @@ fn narrow_view_shows_trigger_and_back_link_without_the_sidebar() {
     let overview = by_key(&index_tree, "settings-section-index").expect("overview heading");
     assert_eq!(
         overview.get("name").and_then(Value::as_str),
-        Some(i18n::text(i18n::key("settings.navOverview")))
+        Some(i18n::text(i18n::key("settings.serverStatus")))
     );
 }
 
