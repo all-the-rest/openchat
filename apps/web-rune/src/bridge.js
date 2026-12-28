@@ -166,8 +166,11 @@ export function openchatFetch(request, root = globalThis) {
           cancelResponseBody(response.body)
           throw new Error("bridge fetch failed")
         }
+        const header = response.headers?.get("retry-after")?.trim()
+        const seconds = header && /^\d+$/.test(header) ? Number(header) : undefined
         return {
           status: response.status,
+          ...(Number.isSafeInteger(seconds) ? { retryAfter: seconds } : {}),
           body: await readBoundedResponse(response, (reader) => {
             activeReader = reader
           }),
@@ -225,6 +228,70 @@ export function openchatSetDocument({ title, lang }, root = globalThis) {
   root.document.title = title
   root.document.documentElement.lang = lang
   return true
+}
+
+export async function call_openchat_export_data(sessionID, locale, root = globalThis) {
+  try {
+    if (locale !== "en" && locale !== "de") return "error"
+    if (sessionID !== undefined &&
+        (typeof sessionID !== "string" || !/^[A-Za-z0-9_-]+$/.test(sessionID))) return "error"
+    const intent = sessionID === undefined ? { scope: "all" } : { scope: "session", sessionID }
+    // Do not race a timer: the host may still be preparing a download.
+    const result = await root[HOST_KEY].exportData(intent, locale)
+    return result === "done" ? "done" : "error"
+  } catch {
+    return "error"
+  }
+}
+
+// Invite intents carry only a generation (and the locale on create); the
+// revealed credential stays in the host service and never crosses back.
+// Generation 0 is valid, matching the service's safe-integer >= 0 rule.
+function validInviteGeneration(generation) {
+  return (
+    typeof generation === "number" &&
+    Number.isSafeInteger(generation) &&
+    generation >= 0
+  )
+}
+
+export async function call_openchat_invite_create(generation, locale, root = globalThis) {
+  try {
+    if (!validInviteGeneration(generation)) return "create-failed"
+    if (locale !== "en" && locale !== "de") return "create-failed"
+    const inviteCreate = root[HOST_KEY]?.inviteCreate
+    if (typeof inviteCreate !== "function") return "create-failed"
+    const result = await inviteCreate(generation, locale)
+    return result === "created" || result === "no-invite" ? result : "create-failed"
+  } catch {
+    return "create-failed"
+  }
+}
+
+export async function call_openchat_invite_copy(generation, root = globalThis) {
+  try {
+    if (!validInviteGeneration(generation)) return "copy-failed"
+    const inviteCopy = root[HOST_KEY]?.inviteCopy
+    if (typeof inviteCopy !== "function") return "copy-failed"
+    const result = await inviteCopy(generation)
+    return result === "copied" || result === "no-invite" || result === "copy-failed"
+      ? result
+      : "copy-failed"
+  } catch {
+    return "copy-failed"
+  }
+}
+
+export async function call_openchat_invite_dismiss(generation, root = globalThis) {
+  try {
+    if (!validInviteGeneration(generation)) return "no-invite"
+    const inviteDismiss = root[HOST_KEY]?.inviteDismiss
+    if (typeof inviteDismiss !== "function") return "no-invite"
+    await inviteDismiss(generation)
+    return "no-invite"
+  } catch {
+    return "no-invite"
+  }
 }
 
 export async function call_openchat_push_state(root = globalThis) {

@@ -1,4 +1,5 @@
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
+import { api } from "../src/api/client"
 import { createScopedStorage, setStorageScope } from "../src/storage/scope"
 import {
   installRuneBridgeHost,
@@ -21,6 +22,75 @@ afterEach(() => {
 })
 
 describe("Rune plain-JS bridge host", () => {
+  it("shares the export lock across scopes but not hosts", async () => {
+    const list = vi.spyOn(api, "listSessions").mockResolvedValue([])
+    try {
+      const first = installRuneBridgeHost({})
+      const second = installRuneBridgeHost({})
+      const session = { scope: "session", sessionID: "s1" } as const
+      const pending = first.exportData({ scope: "all" }, "de")
+      const busy = first.exportData(session, "en")
+      expect(list).toHaveBeenCalledTimes(1)
+      const independent = second.exportData(session, "en")
+      expect(list).toHaveBeenCalledTimes(2)
+      expect(await Promise.all([pending, busy, independent])).toEqual(["error", "error", "error"])
+      // @ts-expect-error Reject invalid locales even from untyped callers.
+      expect(await first.exportData(session, "fr")).toBe("error")
+      expect(list).toHaveBeenCalledTimes(2)
+    } finally {
+      list.mockRestore()
+    }
+  })
+
+  it("installs one invite service per host and validates closed intents", async () => {
+    const create = vi
+      .spyOn(api, "createInvite")
+      .mockResolvedValue({ token: "test-token", expiresAt: "2026-12-20T00:00:00.000Z" })
+    const writeText = vi.fn(async (_text: string) => undefined)
+    const clipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard")
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText },
+      configurable: true,
+    })
+    try {
+      const root = {}
+      const host = installRuneBridgeHost(root, createScopedStorage(() => backing))
+      // Generation 0 is valid; the revealed URL stays in the host overlay.
+      await expect(host.inviteCreate(0, "en")).resolves.toBe("created")
+      expect(create).toHaveBeenCalledTimes(1)
+      const inputs = Array.from(
+        document.querySelectorAll<HTMLInputElement>('[data-testid="invite-url"]'),
+      )
+      expect(inputs.some((input) => input.value.includes("#token=test-token"))).toBe(true)
+      await expect(host.inviteCopy(0)).resolves.toBe("copied")
+      expect(writeText).toHaveBeenCalledTimes(1)
+      expect(writeText.mock.calls[0]?.[0]).toContain("#token=test-token")
+      await expect(host.inviteDismiss(0)).resolves.toBe("no-invite")
+      await expect(host.inviteCopy(0)).resolves.toBe("no-invite")
+      // Malformed generation/locale are failure variants without a service call.
+      // @ts-expect-error Reject invalid locales even from untyped callers.
+      await expect(host.inviteCreate(1, "fr")).resolves.toBe("create-failed")
+      await expect(host.inviteCreate(-1, "en")).resolves.toBe("create-failed")
+      await expect(host.inviteCreate(1.5, "de")).resolves.toBe("create-failed")
+      // @ts-expect-error Reject non-number generations even from untyped callers.
+      await expect(host.inviteCreate("1", "en")).resolves.toBe("create-failed")
+      await expect(host.inviteCopy(-1)).resolves.toBe("copy-failed")
+      await expect(host.inviteDismiss(-1)).resolves.toBe("no-invite")
+      expect(create).toHaveBeenCalledTimes(1)
+      // A second host owns an independent service: nothing was ever created there.
+      const other = installRuneBridgeHost({}, createScopedStorage(() => backing))
+      await expect(other.inviteCopy(0)).resolves.toBe("no-invite")
+      expect(create).toHaveBeenCalledTimes(1)
+    } finally {
+      create.mockRestore()
+      if (clipboard) {
+        Object.defineProperty(navigator, "clipboard", clipboard)
+      } else {
+        Reflect.deleteProperty(navigator, "clipboard")
+      }
+    }
+  })
+
   it("keeps React-only mounts usable when no Rune host is installed", () => {
     const root = {}
     expect(() => registerRunePushAdapter(root, () => undefined)()).not.toThrow()

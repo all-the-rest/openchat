@@ -7323,6 +7323,11 @@ msgid "invites.createFailed"
 msgstr "The invitation could not be created."
 
 #. js-lingui-explicit-id
+#: src/i18n/messages/invites.ts
+msgid "invites.hide"
+msgstr "Hide"
+
+#. js-lingui-explicit-id
 #: src/i18n/messages/share.ts
 msgid "share.urlOnce"
 msgstr "The link is shown only once. Rotate it to get a new one."

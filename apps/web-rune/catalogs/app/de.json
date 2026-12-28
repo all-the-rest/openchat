@@ -912,6 +912,7 @@
   "invites.headerAcceptDescription": "Wähle deine E-Mail-Adresse, um dieser Installation mit deiner aktuellen Anmeldung beizutreten.",
   "invites.headerAccepting": "Konto wird erstellt…",
   "invites.headerIdentityHint": "Kein Passwort nötig: Dieses Konto wird mit deiner aktuellen Anmeldung verknüpft.",
+  "invites.hide": "Ausblenden",
   "invites.identityRequired": "Deine Anmeldung konnte nicht überprüft werden. Lade die Seite neu und melde dich erneut an.",
   "invites.invalid": "Diese Einladung ist ungültig, abgelaufen oder wurde bereits verwendet.",
   "invites.missingToken": "Dieser Einladungslink ist unvollständig.",

@@ -7,7 +7,9 @@
  */
 import { browserPushEnv, pushApi } from "../push/client"
 import { scopedStorage } from "../storage/scope"
+import { createDataExport, type DataExportIntent, type DataExportResult } from "./data-export"
 import { mountIframeSlot } from "./iframe-host"
+import { createInviteService, type InviteOutcome } from "./invite"
 
 const HOST_KEY = Symbol.for("openchat.rune.bridge.host")
 
@@ -25,6 +27,11 @@ export interface IframeMountRequest {
 }
 
 export interface RuneBridgeHost {
+  exportData(intent: DataExportIntent, locale: "en" | "de"): Promise<DataExportResult>
+  /** JS-owned invite reveal: closed outcomes only, the credential never crosses. */
+  inviteCreate(generation: number, locale: "en" | "de"): Promise<InviteOutcome>
+  inviteCopy(generation: number): Promise<InviteOutcome>
+  inviteDismiss(generation: number): Promise<InviteOutcome>
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">
   pushSubscribe?: () => Promise<BridgeActionResult> | BridgeActionResult
   pushEnv?: {
@@ -48,6 +55,11 @@ const iframeSlots = new WeakMap<RuneBridgeHost, Map<string, HTMLElement>>()
 function hostAt(root: object): RuneBridgeHost | null {
   const host = (root as unknown as BridgeRoot)[HOST_KEY]
   return host && typeof host === "object" ? (host as RuneBridgeHost) : null
+}
+
+/** Generation 0 is valid; the service assumes a safe integer >= 0. */
+function validInviteGeneration(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0
 }
 
 async function action(
@@ -112,7 +124,40 @@ export function installRuneBridgeHost(
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem"> = scopedStorage,
 ): RuneBridgeHost {
   const slots = new Map<string, HTMLElement>()
+  const runExport = createDataExport()
+  // One invite service per installed host; its closure is the only place the
+  // revealed credential lives, and it outlives any Rune route.
+  const invites = createInviteService()
   const host: RuneBridgeHost = {
+    async exportData(intent, locale) {
+      if (locale !== "en" && locale !== "de") return "error"
+      return runExport(intent, locale)
+    },
+    async inviteCreate(generation, locale) {
+      if (!validInviteGeneration(generation)) return "create-failed"
+      if (locale !== "en" && locale !== "de") return "create-failed"
+      try {
+        return await invites.handle({ action: "create", generation, locale })
+      } catch {
+        return "create-failed"
+      }
+    },
+    async inviteCopy(generation) {
+      if (!validInviteGeneration(generation)) return "copy-failed"
+      try {
+        return await invites.handle({ action: "copy", generation })
+      } catch {
+        return "copy-failed"
+      }
+    },
+    async inviteDismiss(generation) {
+      if (!validInviteGeneration(generation)) return "no-invite"
+      try {
+        return await invites.handle({ action: "dismiss", generation })
+      } catch {
+        return "no-invite"
+      }
+    },
     storage,
     pushEnv: pushEnvironment(),
     pushSubscribe: () => action(host.pushAction),
