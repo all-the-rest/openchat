@@ -68,11 +68,11 @@ pub enum MemoryStatus {
 pub(crate) struct MemoryState {
     status: MemoryStatus,
     shared: bool,
-    busy: bool,
+    pending_save: Option<u64>,
     save_failed: bool,
     announcement: String,
     request: u64,
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(test, target_arch = "wasm32"))]
     started: std::cell::Cell<Option<u64>>,
 }
 
@@ -81,11 +81,11 @@ impl Default for MemoryState {
         Self {
             status: MemoryStatus::Loading,
             shared: true,
-            busy: false,
+            pending_save: None,
             save_failed: false,
             announcement: String::new(),
             request: 0,
-            #[cfg(target_arch = "wasm32")]
+            #[cfg(any(test, target_arch = "wasm32"))]
             started: Default::default(),
         }
     }
@@ -95,6 +95,8 @@ impl MemoryState {
     pub(crate) fn enter(&mut self) {
         *self = Self {
             request: self.request + 1,
+            // A PUT can still commit after any number of route changes.
+            pending_save: self.pending_save,
             ..Self::default()
         };
     }
@@ -116,11 +118,11 @@ impl MemoryState {
     }
 
     fn toggle(&mut self, next: bool) -> Option<bool> {
-        if self.status != MemoryStatus::Ready || self.busy {
+        if self.status != MemoryStatus::Ready || self.pending_save.is_some() {
             return None;
         }
         self.request += 1;
-        self.busy = true;
+        self.pending_save = Some(self.request);
         self.save_failed = false;
         self.announcement.clear();
         Some(next)
@@ -128,10 +130,14 @@ impl MemoryState {
 
     #[cfg(any(test, target_arch = "wasm32"))]
     fn finish_save(&mut self, request: u64, result: Option<bool>) -> bool {
-        if self.request != request || !self.busy {
+        if self.pending_save != Some(request) {
             return false;
         }
-        self.busy = false;
+        self.pending_save = None;
+        if self.request != request {
+            // Release the latest visit's GET without publishing stale feedback.
+            return true;
+        }
         if let Some(shared) = result {
             self.shared = shared;
             self.announcement = t("settings.memorySaved").into();
@@ -140,6 +146,16 @@ impl MemoryState {
         }
         true
     }
+}
+
+#[cfg(any(test, target_arch = "wasm32"))]
+fn claim_load(state: &AppState) -> bool {
+    use crate::app_router::{Route, SettingsSection};
+    let s = &state.settings.agents.memory;
+    state.route == Route::Settings(SettingsSection::Agents)
+        && s.status == MemoryStatus::Loading
+        && s.pending_save.is_none()
+        && s.started.replace(Some(s.request)) != Some(s.request)
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -166,11 +182,7 @@ fn spawn_request(state: &AppState, next: Option<bool>) {
     };
     let s = &state.settings.agents.memory;
     let request = s.request;
-    if state.route != route
-        || (next.is_none()
-            && (s.status != MemoryStatus::Loading
-                || s.started.replace(Some(request)) == Some(request)))
-    {
+    if state.route != route || (next.is_none() && !claim_load(state)) {
         return;
     }
     wasm_bindgen_futures::spawn_local(async move {
@@ -185,20 +197,22 @@ fn spawn_request(state: &AppState, next: Option<bool>) {
             Err(_) => MemoryOutcome::Error,
         };
         handle.update_if(move |state, _| {
-            if state.route != route {
-                return false;
-            }
             let s = &mut state.settings.agents.memory;
             if next.is_none() {
-                s.finish_load(request, outcome)
+                state.route == route && s.finish_load(request, outcome)
             } else {
-                s.finish_save(
+                let completed = s.finish_save(
                     request,
                     match outcome {
                         MemoryOutcome::Ready(value) => Some(value),
                         _ => None,
                     },
-                )
+                );
+                if completed && state.route == route {
+                    spawn_load(state);
+                    return true;
+                }
+                false
             }
         });
     });
@@ -292,7 +306,7 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
                 label,
                 None,
                 s.shared,
-                s.busy,
+                s.pending_save.is_some(),
                 |state: &mut AppState, next, _| {
                     if let Some(value) = state.settings.agents.memory.toggle(next) {
                         spawn_put(state, value);
