@@ -17,15 +17,13 @@ pub struct AppState {
     pub route: Route,
     pub path: String,
     pub login: LoginState,
-    /// Validated post-login return target from `/login?from=…` (query form
-    /// only; the Rune app has no router-state carrier yet).
+    /// Validated post-login return target from `/login?from=…` (query form only; no router-state carrier yet).
     pub login_return_to: Option<String>,
     /// URL the login route was entered with, for the header-gate reload.
     pub login_entry_url: String,
     prefs: UiPrefs,
     pub invite: crate::invite_screen::InviteState,
-    /// URL the invite route was entered with (token-bearing; cleared when
-    /// leaving the route), for the header-gate reload.
+    /// URL the invite route was entered with (token-bearing; cleared when leaving the route), for the header-gate reload.
     pub invite_entry_url: String,
     pub settings: crate::settings_screen::SettingsFrameState,
     #[cfg(target_arch = "wasm32")]
@@ -85,6 +83,12 @@ impl AppState {
 
     pub(crate) fn dark(&self, system_dark: bool) -> bool {
         self.prefs.initial_dark(system_dark)
+    }
+    pub(crate) fn prefs(&self) -> &UiPrefs {
+        &self.prefs
+    }
+    pub(crate) fn prefs_mut(&mut self) -> &mut UiPrefs {
+        &mut self.prefs
     }
 
     fn apply_url_with_redirect(&mut self, url: &str) -> Option<String> {
@@ -293,15 +297,15 @@ fn initial_state() -> AppState {
 fn initial_prefs() -> UiPrefs {
     #[cfg(target_arch = "wasm32")]
     {
-        let locale = crate::bridge::storage_get(crate::ui_prefs::STORAGE_KEY_LOCALE)
-            .ok()
-            .flatten();
-        let theme = crate::bridge::storage_get(crate::ui_prefs::STORAGE_KEY_THEME)
-            .ok()
-            .flatten();
-        UiPrefs::from_storage_values(locale.as_deref(), theme.as_deref())
+        use crate::ui_prefs as up;
+        let get = |key: &str| crate::bridge::storage_get(key).ok().flatten();
+        let mut prefs = UiPrefs::from_storage_values(
+            get(up::STORAGE_KEY_LOCALE).as_deref(),
+            get(up::STORAGE_KEY_THEME).as_deref(),
+        );
+        prefs.motion = up::motion_from_storage_value(get(up::STORAGE_KEY_MOTION).as_deref());
+        prefs
     }
-
     #[cfg(not(target_arch = "wasm32"))]
     {
         UiPrefs::default()

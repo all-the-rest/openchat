@@ -3,7 +3,7 @@
 //! `SettingsLayout` / `SettingsNav` / `SettingsIndexDrawer`. The frame owns
 //! only nav query, drawer visibility and the probed account role; every
 //! section body is a placeholder heading for follow-up slices (ServerStatus
-//! index, Appearance, Notifications, Models, Agents, Data, Connectors incl.
+//! index, Notifications, Models, Agents, Data, Connectors incl.
 //! the API-owned `/settings/connectors` island question, Pets, Accounts).
 //!
 //! Drawer links dismiss-then-navigate on activation (React `onNavigate`),
@@ -355,9 +355,13 @@ fn nav_view(
     root
 }
 
-/// Placeholder section body: the arrival-focus heading (module docs).
-fn section_view(state: &AppState, tokens: &Tokens) -> El {
+/// Section body dispatch: Appearance renders its real screen; every other
+/// section keeps the placeholder arrival-focus heading (module docs).
+fn section_view(state: &AppState, tokens: &Tokens, cx: &mut Cx<AppState>) -> El {
     let section = current_section(state);
+    if section == SettingsSection::Appearance {
+        return crate::appearance_screen::view(state, cx);
+    }
     let key = heading_key(section);
     col().key("settings-section-body").w_full().child(
         text(i18n::text(i18n::key(section_entry(section).label_key)).to_owned())
@@ -417,7 +421,7 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
     let content = col()
         .key("settings-content")
         .w_full()
-        .child(section_view(state, tokens));
+        .child(section_view(state, tokens, cx));
 
     let mut inner = col()
         .key("settings-inner")
