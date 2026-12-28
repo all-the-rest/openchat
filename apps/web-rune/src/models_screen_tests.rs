@@ -211,9 +211,32 @@ fn focused(rt: &mut Runtime<AppState>, key: &str) -> bool {
         .any(|e| e.key.as_deref() == Some(key) && e.focused)
 }
 
+#[tear_pbt::test]
+fn model_writes_merge_the_latest_agent() {
+    use tear_pbt::prelude::*;
+    property(gens::u16_range(0..=999), |_cx, id| {
+        let agent = format!("agent-{id}");
+        let latest = format!(r#"{{"agent":"{agent}","model":"other","variant":"high"}}"#);
+        for model in [Some("selected".to_owned()), None] {
+            for raw in [Some(latest.clone()), None] {
+                let mut choice = completion_from(Some(r#"{"agent":"old","variant":"low"}"#));
+                let expected = raw.as_ref().map(|_| agent.clone());
+                choice.select_model(model.clone(), Ok(raw));
+                let saved = completion_from(Some(&completion_to_json(&choice)));
+                prop_assert_eq!(saved.agent, expected);
+                prop_assert_eq!(saved.model, model.clone());
+                prop_assert_eq!(saved.variant, None);
+            }
+        }
+    })
+    .id("model_writes_merge_the_latest_agent")
+    .check();
+}
+
 #[test]
 fn actions_have_contextual_names_and_park_even_without_storage() {
     let mut rt = ready();
+    rt.update(|s, _| s.models.choice.agent = Some("cached".into()));
     let v = tree(&mut rt);
     let label = format!("{}: Zen First (a)", t("settings.modelsUseDefault"));
     assert_eq!(name(&v, "model-set-default-a"), Some(label.as_str()));
@@ -222,6 +245,8 @@ fn actions_have_contextual_names_and_park_even_without_storage() {
     let selected = tree(&mut rt);
     assert!(focused(&mut rt, STATUS));
     assert_eq!(rt.state.models.choice.model.as_deref(), Some("a"));
+    assert!(rt.state.models.unsaved);
+    assert_eq!(rt.state.models.choice.agent.as_deref(), Some("cached"));
     assert_eq!(
         rt.state.models.announcement,
         interpolate("settings.modelsDefaultSet", "model", "First")
@@ -234,6 +259,8 @@ fn actions_have_contextual_names_and_park_even_without_storage() {
     let cleared = tree(&mut rt);
     assert!(focused(&mut rt, STATUS));
     assert_eq!(rt.state.models.choice.model, None);
+    assert!(rt.state.models.unsaved);
+    assert_eq!(rt.state.models.choice.agent.as_deref(), Some("cached"));
     assert_eq!(
         name(&cleared, STATUS),
         Some(t("settings.modelsDefaultCleared"))

@@ -106,6 +106,15 @@ pub struct CompletionChoice {
 }
 
 impl CompletionChoice {
+    fn select_model(&mut self, model: Option<String>, latest: Result<Option<String>, String>) {
+        // Another tab may have changed or cleared the agent since catalogue load.
+        // Only a refused read leaves the cached agent authoritative.
+        if let Ok(raw) = latest {
+            self.agent = completion_from(raw.as_deref()).agent;
+        }
+        self.set_model(model);
+    }
+
     fn set_model(&mut self, model: Option<String>) {
         self.model = model;
         self.variant = None;
@@ -206,7 +215,10 @@ impl ModelsState {
     fn choose(&mut self, index: Option<usize>, tx: &mut Tx) {
         tx.focus(STATUS, false);
         let model = index.map(|i| &self.models[i]);
-        self.choice.set_model(model.map(|m| m.id.clone()));
+        self.choice.select_model(
+            model.map(|m| m.id.clone()),
+            crate::bridge::storage_get(COMPLETION_KEY),
+        );
         self.announcement = match model {
             Some(m) => interpolate("settings.modelsDefaultSet", "model", &m.name),
             None => t("settings.modelsDefaultCleared").into(),

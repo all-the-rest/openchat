@@ -1,8 +1,8 @@
 //! Full-app settings frame (migration M1, #165/#261): the searchable,
 //! grouped settings index and its responsive shell, mirroring React's
 //! `SettingsLayout` / `SettingsNav` / `SettingsIndexDrawer`. The frame owns
-//! only nav query, drawer visibility and the probed account role. Placeholder
-//! headings remain for follow-up slices (Agents, Data, Connectors incl.
+//! nav query, drawer visibility, the probed account role and Agents state.
+//! Placeholder headings remain for follow-up slices (Data, Connectors incl.
 //! the API-owned `/settings/connectors` island question, Pets, Accounts).
 //!
 //! Drawer links dismiss-then-navigate on activation (React `onNavigate`),
@@ -48,6 +48,7 @@ const ROLE_ENDPOINT: &str = "/api/auth/me";
 /// Frame-local state. `role` mirrors the auth provider (retained across
 /// entries); query and drawer reset per visit like React's remount.
 pub struct SettingsFrameState {
+    pub(crate) agents: crate::agents_screen::AgentsState,
     pub(crate) nav_query: TextEdit,
     pub(crate) drawer_open: bool,
     pub(crate) role: Option<String>,
@@ -56,6 +57,7 @@ pub struct SettingsFrameState {
 impl Default for SettingsFrameState {
     fn default() -> Self {
         Self {
+            agents: Default::default(),
             nav_query: TextEdit::new(""),
             drawer_open: false,
             role: None,
@@ -78,6 +80,9 @@ impl SettingsFrameState {
         previous: Option<SettingsSection>,
         current: Option<SettingsSection>,
     ) {
+        if current == Some(SettingsSection::Agents) && previous != current {
+            self.agents.enter();
+        }
         match (previous, current) {
             (None, Some(_)) => self.reset_for_entry(),
             (Some(prev), Some(next)) if prev != next => self.drawer_open = false,
@@ -310,6 +315,7 @@ fn nav_view(
                         let previous_route = state.route.clone();
                         if tx.push_url(path).is_ok() {
                             state.apply_url(path);
+                            crate::agents_screen::spawn_load(state);
                             #[cfg(target_arch = "wasm32")]
                             if previous_route != state.route {
                                 crate::models_screen::load_models(state);
@@ -366,6 +372,9 @@ fn section_view(state: &AppState, tokens: &Tokens, cx: &mut Cx<AppState>) -> El 
     }
     if section == SettingsSection::Models {
         return crate::models_screen::view(state, cx);
+    }
+    if section == SettingsSection::Agents {
+        return crate::agents_screen::view(state, cx);
     }
     if section == SettingsSection::Appearance {
         return crate::appearance_screen::view(state, cx);

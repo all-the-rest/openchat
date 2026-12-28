@@ -122,8 +122,7 @@ impl AppState {
                 self.invite.reset();
                 self.invite.set_token(token);
             } else if token != self.invite.token {
-                // Same-route new invite link: React keeps the mounted form
-                // and swaps the token; only entering the route resets.
+                // Same-route new invite link: React keeps the mounted form and swaps the token; only entering the route resets.
                 self.invite.set_token(token);
             }
             self.invite_entry_url = url.to_owned();
@@ -324,8 +323,7 @@ pub fn spec() -> rune::AppSpec<AppState> {
 
 /// Route-arrival focus (React focuses on mount): not-found/settings use their tab_index(-1) headings; invite focuses email with a token.
 pub(crate) fn arrival_focus(state: &AppState, tx: &mut rune::Tx, previous_route: &Route) {
-    // Same-route URL reapplies (e.g. a drawer link to the current section)
-    // must not steal focus from the control the user just activated.
+    // Same-route reapplies must not steal focus from the just-activated control.
     if &state.route == previous_route {
         return;
     }
@@ -355,6 +353,7 @@ fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
         }
     }
     arrival_focus(state, tx, &previous_route);
+    crate::agents_screen::spawn_load(state);
     if previous_route != state.route {
         crate::models_screen::load_models(state);
         crate::settings_index_screen::spawn_index_loads(state);
@@ -387,6 +386,7 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
         state.handle = Some(handle.clone());
         crate::models_screen::load_models(&state);
         crate::notifications_screen::spawn_load(&state);
+        crate::agents_screen::spawn_load(&state);
         crate::settings_index_screen::spawn_index_loads(&mut state);
         match state.route {
             Route::Login => crate::login_screen::spawn_mode_probe(handle.clone()),
