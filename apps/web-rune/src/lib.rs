@@ -9,13 +9,18 @@
 
 #![forbid(unsafe_code)]
 
+pub mod accounts_screen;
+pub mod agent_instructions_screen;
 pub mod agents_screen;
 pub mod app;
 pub mod app_router;
 pub mod appearance_screen;
 pub mod auth_gate;
 pub mod bridge;
+pub mod chat_screen;
 pub mod components;
+pub mod connectors_screen;
+pub mod data_screen;
 pub mod events;
 pub mod i18n;
 pub mod islands;
@@ -27,6 +32,8 @@ pub mod memory_settings_screen;
 pub mod models_screen;
 pub mod not_found_screen;
 pub mod notifications_screen;
+pub mod pets_screen;
+pub mod rules_screen;
 pub mod settings_index_screen;
 pub mod settings_screen;
 pub mod settings_sections;

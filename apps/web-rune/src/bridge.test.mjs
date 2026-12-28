@@ -4,6 +4,10 @@ import {
   MAX_FETCH_REQUEST_BYTES,
   MAX_FETCH_RESPONSE_BYTES,
   MAX_FETCH_RESPONSE_READS,
+  call_openchat_export_data,
+  call_openchat_invite_copy,
+  call_openchat_invite_create,
+  call_openchat_invite_dismiss,
   openchatDictationStart,
   openchatDictationStop,
   openchatFetch,
@@ -64,6 +68,105 @@ function loadBridge(fetchImpl = async () => response()) {
   return { context, document, root, storage }
 }
 
+test("export sends only typed intents and reduces host failures to error", async () => {
+  const { root } = loadBridge()
+  const host = root[Symbol.for("openchat.rune.bridge.host")]
+  const run = (id, locale = "en") => call_openchat_export_data(id, locale, root)
+  assert.equal(await run(undefined), "error")
+  const calls = []
+  host.exportData = (...args) => {
+    calls.push(args)
+    return "done"
+  }
+  assert.equal(await run(undefined, "de"), "done")
+  assert.equal(await run("s-1"), "done")
+  for (const id of [null, "", "https://example.test", { scope: "all" }]) {
+    assert.equal(await run(id), "error")
+  }
+  assert.equal(await run(undefined, "fr"), "error")
+  assert.deepEqual(calls, [[{ scope: "all" }, "de"], [{ scope: "session", sessionID: "s-1" }, "en"]])
+  host.exportData = () => Promise.reject(new Error("private"))
+  assert.equal(await run(undefined), "error")
+  host.exportData = () => ({ transcript: "private" })
+  assert.equal(await run(undefined), "error")
+})
+
+test("invite create sends only generation and locale and reduces garbage to create-failed", async () => {
+  const { root } = loadBridge()
+  const host = root[Symbol.for("openchat.rune.bridge.host")]
+  const create = (generation, locale = "en") => call_openchat_invite_create(generation, locale, root)
+  // No host method installed yet.
+  assert.equal(await create(0), "create-failed")
+  const calls = []
+  host.inviteCreate = (...args) => {
+    calls.push(args)
+    return "created"
+  }
+  // Generation 0 is valid.
+  assert.equal(await create(0, "de"), "created")
+  assert.equal(await create(Number.MAX_SAFE_INTEGER), "created")
+  host.inviteCreate = (...args) => {
+    calls.push(args)
+    return "no-invite"
+  }
+  assert.equal(await create(7), "no-invite")
+  assert.deepEqual(calls, [[0, "de"], [Number.MAX_SAFE_INTEGER, "en"], [7, "en"]])
+  // Malformed generations and locales never reach the host.
+  for (const generation of [-1, 1.5, Number.NaN, Number.MAX_SAFE_INTEGER + 1, "1", null, undefined, {}]) {
+    assert.equal(await create(generation), "create-failed", String(generation))
+  }
+  for (const locale of ["fr", "EN", "", null, 1]) {
+    assert.equal(await create(1, locale), "create-failed", String(locale))
+  }
+  // The helper defaults an omitted locale to "en"; pass undefined explicitly.
+  assert.equal(await call_openchat_invite_create(1, undefined, root), "create-failed")
+  assert.equal(calls.length, 3)
+  host.inviteCreate = () => Promise.reject(new Error("private"))
+  assert.equal(await create(1), "create-failed")
+  host.inviteCreate = () => ({ token: "must-not-cross" })
+  const garbage = await create(1)
+  assert.equal(garbage, "create-failed")
+  assert.equal(garbage.includes("must-not-cross"), false)
+})
+
+test("invite copy and dismiss map closed outcomes and reject malformed generations", async () => {
+  const { root } = loadBridge()
+  const host = root[Symbol.for("openchat.rune.bridge.host")]
+  const copy = (generation) => call_openchat_invite_copy(generation, root)
+  const dismiss = (generation) => call_openchat_invite_dismiss(generation, root)
+  assert.equal(await copy(0), "copy-failed")
+  assert.equal(await dismiss(0), "no-invite")
+  const calls = []
+  host.inviteCopy = (...args) => {
+    calls.push(["copy", ...args])
+    return "copied"
+  }
+  host.inviteDismiss = (...args) => {
+    calls.push(["dismiss", ...args])
+    return "no-invite"
+  }
+  assert.equal(await copy(0), "copied")
+  host.inviteCopy = () => "no-invite"
+  assert.equal(await copy(3), "no-invite")
+  host.inviteCopy = () => "copy-failed"
+  assert.equal(await copy(3), "copy-failed")
+  assert.equal(await dismiss(3), "no-invite")
+  assert.deepEqual(calls, [["copy", 0], ["dismiss", 3]])
+  for (const generation of [-1, 0.5, Number.MAX_SAFE_INTEGER + 1, "0", null]) {
+    assert.equal(await copy(generation), "copy-failed", String(generation))
+    assert.equal(await dismiss(generation), "no-invite", String(generation))
+  }
+  assert.equal(calls.length, 2)
+  host.inviteCopy = () => Promise.reject(new Error("private"))
+  host.inviteDismiss = () => Promise.reject(new Error("private"))
+  assert.equal(await copy(1), "copy-failed")
+  assert.equal(await dismiss(1), "no-invite")
+  host.inviteCopy = () => ({ url: "https://example.test/accept-invite#token=secret" })
+  const garbage = await copy(1)
+  assert.equal(garbage, "copy-failed")
+  assert.equal(garbage.includes("secret"), false)
+})
+
 test("fetch forwards a resolved same-origin URL, method, body, and credentials", async () => {
   let observed
   let signal
@@ -92,6 +195,21 @@ test("fetch forwards a resolved same-origin URL, method, body, and credentials",
   })
   assert.deepEqual(JSON.parse(JSON.stringify(result)), { status: 201, body: '{"ok":true}' })
   assert.ok(signal instanceof AbortSignal)
+})
+
+test("fetch exposes only safe Retry-After delta seconds, never raw headers", async () => {
+  for (const [header, seconds] of [
+    ["  17  ", 17], ["0", 0], ["003", 3], [null], [""], ["-1"], ["1.5"], ["3s"],
+    ["Wed, 21 Oct 2015 07:28:00 GMT"], ["9007199254740992"],
+  ]) {
+    const headers = new Headers({ "X-Private": "must-not-forward" })
+    if (header !== null) headers.set("Retry-After", header)
+    const { context } = loadBridge(async () => ({ ...response(429, "limited"), headers }))
+    const result = await context.__openchatFetch({ method: "PUT", url: "/api/agents/a/instructions" })
+    const expected = { status: 429, body: "limited" }
+    if (seconds !== undefined) expected.retryAfter = seconds
+    assert.deepEqual(result, expected)
+  }
 })
 
 test("fetch sends no Content-Type header for bodyless requests", async () => {

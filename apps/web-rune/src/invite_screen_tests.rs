@@ -248,6 +248,7 @@ fn stale_attempt_is_ignored_after_reset_and_generation_is_preserved() {
 
     assert!(!state.apply_result(
         Ok(FetchResponse {
+            retry_after: None,
             status: 201,
             body: "{}".to_owned(),
         }),
@@ -269,6 +270,7 @@ fn token_change_invalidates_in_flight_attempt() {
     assert_eq!(state.pending_attempt, None);
     assert!(!state.apply_result(
         Ok(FetchResponse {
+            retry_after: None,
             status: 201,
             body: "{}".to_owned(),
         }),
@@ -329,6 +331,7 @@ fn success_clears_token_and_password_but_failure_retains_password() {
     };
     assert!(success.apply_result(
         Ok(FetchResponse {
+            retry_after: None,
             status: 201,
             body: "{}".to_owned(),
         }),
@@ -349,6 +352,7 @@ fn success_clears_token_and_password_but_failure_retains_password() {
     };
     assert!(failure.apply_result(
         Ok(FetchResponse {
+            retry_after: None,
             status: 400,
             body: r#"{"error":{"code":"invite_invalid"}}"#.to_owned(),
         }),

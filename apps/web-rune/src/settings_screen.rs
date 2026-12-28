@@ -1,14 +1,8 @@
-//! Full-app settings frame (migration M1, #165/#261): the searchable,
-//! grouped settings index and its responsive shell, mirroring React's
-//! `SettingsLayout` / `SettingsNav` / `SettingsIndexDrawer`. The frame owns
-//! nav query, drawer visibility, the probed account role and Agents state.
-//! Placeholder headings remain for follow-up slices (Data, Connectors incl.
-//! the API-owned `/settings/connectors` island question, Pets, Accounts).
+//! Responsive settings frame (#165/#261). The frame owns
+//! nav query, drawer visibility, account role and section-specific state.
 //!
-//! Drawer links dismiss-then-navigate on activation (React `onNavigate`),
-//! including same-section activation; passive same-route URL reapplies do
-//! not dismiss (pathname parity). Mounting the wide sidebar dismisses the
-//! drawer, mirroring React's grow-past-`lg` unmount.
+//! Drawer links and wide sidebar mounts dismiss the drawer; passive
+//! same-route URL reapplies do not.
 //!
 //! Facade-forced deviations: the search label is visible (React: `sr-only`);
 //! the narrow trigger is a labelled text button, not icon-only; the drawer
@@ -16,13 +10,10 @@
 //! facade's own close button (same `settings.indexClose` label), while the
 //! Kit modal stack owns initial/final focus. Cold-load deep links keep the
 //! documented first-frame arrival-focus gap.
-
 use rune::{Current, Cx, El, TextEdit, TextStyle, Tx, col, row, text, tok::type_};
 use rune_kit::ControlSize;
-
 #[cfg(target_arch = "wasm32")]
 use rune::AppHandle;
-
 use crate::{
     app::AppState,
     app_router::{Route, SettingsSection},
@@ -49,6 +40,10 @@ const ROLE_ENDPOINT: &str = "/api/auth/me";
 /// entries); query and drawer reset per visit like React's remount.
 pub struct SettingsFrameState {
     pub(crate) agents: crate::agents_screen::AgentsState,
+    pub(crate) data: crate::data_screen::DataState,
+    pub(crate) connectors: crate::connectors_screen::ConnectorsState,
+    pub(crate) accounts: crate::accounts_screen::AccountsState,
+    pub(crate) pets: crate::pets_screen::PetsState,
     pub(crate) nav_query: TextEdit,
     pub(crate) drawer_open: bool,
     pub(crate) role: Option<String>,
@@ -58,6 +53,10 @@ impl Default for SettingsFrameState {
     fn default() -> Self {
         Self {
             agents: Default::default(),
+            data: Default::default(),
+            connectors: Default::default(),
+            accounts: Default::default(),
+            pets: Default::default(),
             nav_query: TextEdit::new(""),
             drawer_open: false,
             role: None,
@@ -82,6 +81,27 @@ impl SettingsFrameState {
     ) {
         if current == Some(SettingsSection::Agents) && previous != current {
             self.agents.enter();
+        }
+        if current == Some(SettingsSection::Data) && previous != current {
+            self.data.enter();
+        }
+        if current == Some(SettingsSection::Connectors) && previous != current {
+            self.connectors.enter();
+        }
+        if current == Some(SettingsSection::Accounts) && previous != current {
+            self.accounts.enter();
+        }
+        if current == Some(SettingsSection::Pets) && previous != current {
+            self.pets.enter();
+        }
+        if previous == Some(SettingsSection::Data) && previous != current {
+            self.data.leave();
+        }
+        if previous == Some(SettingsSection::Accounts) && previous != current {
+            self.accounts.leave();
+        }
+        if previous == Some(SettingsSection::Pets) && previous != current {
+            self.pets.leave();
         }
         match (previous, current) {
             (None, Some(_)) => self.reset_for_entry(),
@@ -316,6 +336,12 @@ fn nav_view(
                         if tx.push_url(path).is_ok() {
                             state.apply_url(path);
                             crate::agents_screen::spawn_load(state);
+                            crate::data_screen::spawn_load(state);
+                            crate::connectors_screen::spawn_load(state);
+                            crate::accounts_screen::spawn_load(state);
+                            crate::pets_screen::spawn_load(state);
+                            #[cfg(target_arch = "wasm32")]
+                            crate::settings_index_screen::spawn_index_loads(state);
                             #[cfg(target_arch = "wasm32")]
                             if previous_route != state.route {
                                 crate::models_screen::load_models(state);
@@ -364,7 +390,7 @@ fn nav_view(
     root
 }
 
-/// Unimplemented sections keep the placeholder arrival-focus heading.
+/// Dispatch each settings section to its own screen.
 fn section_view(state: &AppState, tokens: &Tokens, cx: &mut Cx<AppState>) -> El {
     let section = current_section(state);
     if section == SettingsSection::Index {
@@ -381,6 +407,18 @@ fn section_view(state: &AppState, tokens: &Tokens, cx: &mut Cx<AppState>) -> El 
     }
     if section == SettingsSection::Notifications {
         return crate::notifications_screen::view(state, cx);
+    }
+    if section == SettingsSection::Data {
+        return crate::data_screen::view(state, cx);
+    }
+    if section == SettingsSection::Connectors {
+        return crate::connectors_screen::view(state, cx);
+    }
+    if section == SettingsSection::Accounts {
+        return crate::accounts_screen::view(state, cx);
+    }
+    if section == SettingsSection::Pets {
+        return crate::pets_screen::view(state, cx);
     }
     let key = heading_key(section);
     col().key("settings-section-body").w_full().child(

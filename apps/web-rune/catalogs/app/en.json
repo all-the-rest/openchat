@@ -912,6 +912,7 @@
   "invites.headerAcceptDescription": "Choose your email to join this deployment with your current sign-in.",
   "invites.headerAccepting": "Creating account…",
   "invites.headerIdentityHint": "No password needed: this account is linked to your current sign-in.",
+  "invites.hide": "Hide",
   "invites.identityRequired": "Your sign-in could not be verified. Reload the page and sign in again.",
   "invites.invalid": "This invitation is invalid, expired or already used.",
   "invites.missingToken": "This invitation link is incomplete.",

@@ -32,6 +32,7 @@ fn fetch_request_json_contains_only_the_typed_fields() {
 fn fetch_response_debug_redacts_signed_body_values() {
     let secret = "https://artifacts.example.test/item?signature=planted-secret";
     let response = FetchResponse {
+        retry_after: None,
         status: 200,
         body: secret.to_owned(),
     };
