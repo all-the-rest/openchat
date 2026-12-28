@@ -177,7 +177,6 @@ describe("Rune invite create", () => {
     expect(revealEl(root)?.style.display).toBe("none")
     expect(urlInput(root)?.value).toBe("")
     expect(writeText).not.toHaveBeenCalled()
-    // The next create works and clears the error.
     expect(await service.handle({ action: "create", generation: 2, locale: "en" })).toBe("created")
     expect(errorEl(root)?.style.display).toBe("none")
     expect(urlInput(root)?.value).toBe(URL_A)
@@ -235,7 +234,6 @@ describe("Rune invite copy", () => {
     expect(copyButton(root)?.textContent).toBe("en:invites.copy")
     expect(urlInput(root)?.value).toBe(URL_A)
     expect(revealEl(root)?.style.display).toBe("")
-    // A retry copies and clears the error.
     expect(await service.handle({ action: "copy", generation: 1 })).toBe("copied")
     expect(errorEl(root)?.style.display).toBe("none")
     expect(errorEl(root)?.textContent).toBe("")
