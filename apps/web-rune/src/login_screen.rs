@@ -520,6 +520,7 @@ pub(crate) fn begin_login(state: &mut AppState, _tx: &mut Tx) {
                         // spawn is route-guarded internally (Agents/Data/Connectors/
                         // Accounts/Pets/Chat also dedupe in-flight loads; Notifications
                         // is entered inside apply_url itself, so it needs no kick).
+                        crate::models_screen::load_models(state);
                         crate::agents_screen::spawn_load(state);
                         crate::data_screen::spawn_load(state);
                         crate::connectors_screen::spawn_load(state);

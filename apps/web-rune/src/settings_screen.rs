@@ -1,14 +1,8 @@
-//! Full-app settings frame (migration M1, #165/#261): the searchable,
-//! grouped settings index and its responsive shell, mirroring React's
-//! `SettingsLayout` / `SettingsNav` / `SettingsIndexDrawer`. The frame owns
-//! nav query, drawer visibility, the probed account role and
-//! Agents/Data/Connectors/Accounts/Pets state. Unported sections retain
-//! placeholder headings (Models).
+//! Responsive settings frame (#165/#261). The frame owns
+//! nav query, drawer visibility, account role and section-specific state.
 //!
-//! Drawer links dismiss-then-navigate on activation (React `onNavigate`),
-//! including same-section activation; passive same-route URL reapplies do
-//! not dismiss (pathname parity). Mounting the wide sidebar dismisses the
-//! drawer, mirroring React's grow-past-`lg` unmount.
+//! Drawer links and wide sidebar mounts dismiss the drawer; passive
+//! same-route URL reapplies do not.
 //!
 //! Facade-forced deviations: the search label is visible (React: `sr-only`);
 //! the narrow trigger is a labelled text button, not icon-only; the drawer
@@ -16,13 +10,10 @@
 //! facade's own close button (same `settings.indexClose` label), while the
 //! Kit modal stack owns initial/final focus. Cold-load deep links keep the
 //! documented first-frame arrival-focus gap.
-
 use rune::{Current, Cx, El, TextEdit, TextStyle, Tx, col, row, text, tok::type_};
 use rune_kit::ControlSize;
-
 #[cfg(target_arch = "wasm32")]
 use rune::AppHandle;
-
 use crate::{
     app::AppState,
     app_router::{Route, SettingsSection},
@@ -351,6 +342,10 @@ fn nav_view(
                             crate::pets_screen::spawn_load(state);
                             #[cfg(target_arch = "wasm32")]
                             crate::settings_index_screen::spawn_index_loads(state);
+                            #[cfg(target_arch = "wasm32")]
+                            if previous_route != state.route {
+                                crate::models_screen::load_models(state);
+                            }
                             let _ =
                                 crate::bridge::set_document(state.route_title(), state.locale());
                             crate::app::arrival_focus(state, tx, &previous_route);
@@ -395,11 +390,14 @@ fn nav_view(
     root
 }
 
-/// Unimplemented sections keep the placeholder arrival-focus heading.
+/// Dispatch each settings section to its own screen.
 fn section_view(state: &AppState, tokens: &Tokens, cx: &mut Cx<AppState>) -> El {
     let section = current_section(state);
     if section == SettingsSection::Index {
         return crate::settings_index_screen::view(state, cx);
+    }
+    if section == SettingsSection::Models {
+        return crate::models_screen::view(state, cx);
     }
     if section == SettingsSection::Agents {
         return crate::agents_screen::view(state, cx);
@@ -534,7 +532,14 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
         inner = inner.child(content.max_w(768.0).pt(24.0));
     }
 
-    let root = col()
+    // Keep the entire catalogue reachable, including the final clear action.
+    let root = if section == SettingsSection::Models {
+        inner = inner.shrink_by(0.0);
+        col().scroll(rune::ScrollSpec::default())
+    } else {
+        col()
+    };
+    let root = root
         .key("settings-screen")
         .w_full()
         .h_full()

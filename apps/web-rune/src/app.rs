@@ -1,14 +1,11 @@
 //! Full-window Rune app harness and URL synchronization seam.
-
 use rune::{AppSpec, Cx, El, Tx, col, text, tok::type_};
-
 use crate::{
     app_router::{Route, SettingsSection, redirect_target, route_for_path},
     login_screen::LoginState,
     theme::Tokens,
     ui_prefs::UiPrefs,
 };
-
 /// Shared-chat tokens stay in `route`; `path` is redacted.
 pub struct AppState {
     pub route: Route,
@@ -22,13 +19,13 @@ pub struct AppState {
     hash_kind: HashKind,
     rules_pending: bool,
     pub settings: crate::settings_screen::SettingsFrameState,
+    pub models: crate::models_screen::ModelsState,
     pub notifications: crate::notifications_screen::NotificationsState,
     pub settings_index: crate::settings_index_screen::IndexState,
     pub chat: crate::chat_screen::ChatState,
     #[cfg(target_arch = "wasm32")]
     pub(crate) handle: Option<rune::AppHandle<AppState>>,
 }
-
 impl Default for AppState {
     fn default() -> Self {
         Self {
@@ -43,6 +40,7 @@ impl Default for AppState {
             hash_kind: HashKind::Empty,
             rules_pending: false,
             settings: crate::settings_screen::SettingsFrameState::default(),
+            models: crate::models_screen::ModelsState::default(),
             notifications: Default::default(),
             settings_index: Default::default(),
             chat: Default::default(),
@@ -51,7 +49,6 @@ impl Default for AppState {
         }
     }
 }
-
 impl AppState {
     fn with_prefs(prefs: UiPrefs) -> Self {
         Self {
@@ -70,7 +67,6 @@ impl AppState {
     pub fn route_title(&self) -> &'static str {
         route_title_in(&self.route, crate::i18n::locale_index(&self.prefs.locale))
     }
-
     pub(crate) fn locale(&self) -> &str {
         &self.prefs.locale
     }
@@ -105,13 +101,14 @@ impl AppState {
             path
         };
         let was_accept_invite = matches!(&self.route, Route::AcceptInvite);
-        let section = |route: &Route| match route {
+        let settings_section = |route: &Route| match route {
             Route::Settings(section) => Some(*section),
             _ => None,
         };
-        let previous_settings = section(&self.route);
+        let previous_settings = settings_section(&self.route);
+        let current_settings = settings_section(&route);
         let hash_kind = match fragment { "" => HashKind::Empty, "custom-rules" => HashKind::Custom, _ => HashKind::Other };
-        let rules = hash_kind == HashKind::Custom && section(&route) == Some(SettingsSection::Agents);
+        let rules = hash_kind == HashKind::Custom && current_settings == Some(SettingsSection::Agents);
         if rules && (previous_settings != Some(SettingsSection::Agents) || self.hash_kind != HashKind::Custom) {
             self.rules_pending = true;
         } else if !rules {
@@ -119,7 +116,8 @@ impl AppState {
         }
         self.hash_kind = hash_kind;
         if let Route::Chat { session_id, message_id } = &route {
-            let (sid, mid) = (session_id.clone(), message_id.clone()); self.chat.enter(&sid, mid.as_deref()); }
+            self.chat.enter(session_id, message_id.as_deref());
+        }
         self.route = route;
         if matches!(&self.route, Route::AcceptInvite) {
             let token = crate::app_router::token_from_url(url).unwrap_or_default();
@@ -131,12 +129,18 @@ impl AppState {
             }
             self.invite_entry_url = url.to_owned();
         } else if was_accept_invite {
+            // Off-route: drop the secret-bearing URL copy.
             self.invite_entry_url.clear();
         }
         self.settings
-            .frame_on_route_change(previous_settings, section(&self.route));
-        if previous_settings != section(&self.route)
-            && section(&self.route) == Some(SettingsSection::Notifications)
+            .frame_on_route_change(previous_settings, current_settings);
+        if previous_settings != current_settings
+            && current_settings == Some(SettingsSection::Models)
+        {
+            self.models.enter();
+        }
+        if previous_settings != current_settings
+            && current_settings == Some(SettingsSection::Notifications)
         {
             crate::notifications_screen::enter(self);
         }
@@ -336,7 +340,7 @@ pub(crate) fn arrival_focus(state: &mut AppState, tx: &mut rune::Tx, previous_ro
 fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
     let previous_route = state.route.clone();
     let was_invite = matches!(&state.route, Route::AcceptInvite);
-    let was_settings = matches!(&state.route, Route::Settings(_));
+
     let was_login = matches!(&state.route, Route::Login);
     if let Some(target) = state.apply_url_with_redirect(url) {
         let _ = tx.replace_url(&target);
@@ -355,6 +359,7 @@ fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
     crate::pets_screen::spawn_load(state);
     crate::chat_screen::spawn_load(state);
     if previous_route != state.route {
+        crate::models_screen::load_models(state);
         crate::settings_index_screen::spawn_index_loads(state);
     }
     if !was_invite
@@ -363,7 +368,7 @@ fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
     {
         crate::invite_screen::spawn_invite_mode_probe(handle);
     }
-    if !was_settings
+    if !matches!(previous_route, Route::Settings(_))
         && matches!(&state.route, Route::Settings(_))
         && let Some(handle) = state.handle.clone()
     {
@@ -380,11 +385,9 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
         .map_err(|error| wasm_bindgen::JsValue::from_str(&error))?;
     let app = rune::App::new(spec());
     let handle = app.handle();
-    let init_handle = handle.clone();
-    let invite_handle = handle.clone();
-    let settings_handle = handle.clone();
     app.init(move || {
-        state.handle = Some(init_handle.clone());
+        state.handle = Some(handle.clone());
+        crate::models_screen::load_models(&state);
         crate::notifications_screen::spawn_load(&state);
         crate::agents_screen::spawn_load(&state);
         crate::data_screen::spawn_load(&state);
@@ -393,14 +396,11 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
         crate::pets_screen::spawn_load(&state);
         crate::chat_screen::spawn_load(&state);
         crate::settings_index_screen::spawn_index_loads(&mut state);
-        if matches!(&state.route, Route::Login) {
-            crate::login_screen::spawn_mode_probe(init_handle);
-        }
-        if matches!(&state.route, Route::AcceptInvite) {
-            crate::invite_screen::spawn_invite_mode_probe(invite_handle);
-        }
-        if matches!(&state.route, Route::Settings(_)) {
-            crate::settings_screen::spawn_settings_probe(settings_handle);
+        match state.route {
+            Route::Login => crate::login_screen::spawn_mode_probe(handle.clone()),
+            Route::AcceptInvite => crate::invite_screen::spawn_invite_mode_probe(handle.clone()),
+            Route::Settings(_) => crate::settings_screen::spawn_settings_probe(handle),
+            _ => {}
         }
         state
     })
