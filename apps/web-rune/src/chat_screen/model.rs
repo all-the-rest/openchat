@@ -367,8 +367,7 @@ pub fn session_title_from(status: u16, body: &str, session_id: &str) -> Option<S
 }
 
 // Match encodeURIComponent's unescaped set; encode UTF-8 bytes, not scalars.
-#[cfg(any(test, target_arch = "wasm32"))]
-fn encode(value: &str) -> String {
+pub(crate) fn encode(value: &str) -> String {
     use std::fmt::Write;
     let mut out = String::with_capacity(value.len());
     for b in value.bytes() {
@@ -390,9 +389,6 @@ pub(crate) fn messages_url(session_id: &str) -> String {
 pub(crate) fn documents_url(session_id: &str) -> String {
     format!("/api/artifacts/documents?sessionID={}", encode(session_id))
 }
-
-#[cfg(any(test, target_arch = "wasm32"))]
-pub(crate) const SESSIONS_URL: &str = "/api/sessions";
 
 pub(super) fn artifact_with_id(value: &Value, id_key: &str) -> Option<ChatPart> {
     Some(ChatPart::Artifact {

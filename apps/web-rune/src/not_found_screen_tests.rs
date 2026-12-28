@@ -241,6 +241,5 @@ fn long_path_is_bounded_and_only_not_found_replaces_the_app_skeleton() {
     home_runtime.frame(0.0);
     let home_tree = home_runtime.accessibility_json();
     assert!(by_key(&home_tree, "not-found-screen").is_none());
-    let route = by_key(&home_tree, "app-route").expect("home skeleton path");
-    assert_eq!(route.get("name").and_then(Value::as_str), Some("/"));
+    assert!(by_key(&home_tree, "session-history").is_some());
 }
