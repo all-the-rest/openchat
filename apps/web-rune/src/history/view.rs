@@ -1,0 +1,349 @@
+use super::*;
+use crate::{
+    app_router::path_for_route, components::text_input::text_input, i18n,
+    kit_adapter::kit_from_tokens, theme::Tokens,
+};
+use rune::{Cx, El, ScrollSpec, Tx, col, row, text, tok::type_};
+fn t(name: &str) -> &'static str {
+    i18n::text(i18n::key(name))
+}
+fn action(
+    tokens: &Tokens,
+    key: &str,
+    label: &str,
+    press: impl Fn(&mut AppState, &mut Tx) + 'static,
+) -> El {
+    row()
+        .key(key)
+        .test_id(key)
+        .role("button")
+        .label(label.to_owned())
+        .focusable(true)
+        .press_on_return()
+        .on_press(press)
+        .center_y()
+        .min_h(44.)
+        .px(8.)
+        .hover_fill(tokens.bg_hover())
+        .child(
+            text(label.to_owned())
+                .wrap_anywhere()
+                .font(type_::BODY)
+                .color(tokens.text_primary()),
+        )
+}
+fn navigate(state: &mut AppState, tx: &mut Tx, route: Route) {
+    let path = path_for_route(&route);
+    if state.route != route {
+        if tx.push_url(&path).is_err() {
+            return;
+        }
+        state.apply_url(&path);
+        crate::chat_screen::spawn_load(state);
+        let _ = crate::bridge::set_document(state.route_title(), state.locale());
+    }
+    state.history.narrow_open = false;
+    tx.focus(
+        if route == Route::Home {
+            "app-title"
+        } else {
+            "chat-heading"
+        },
+        false,
+    );
+}
+impl Session {
+    fn name(&self) -> &str {
+        if self.title.trim().is_empty() {
+            t("session.untitled")
+        } else {
+            &self.title
+        }
+    }
+    fn link(&self, s: &AppState, tokens: &Tokens, orphan: bool) -> El {
+        let id = self.id.clone();
+        let selected = matches!(&s.route,Route::Chat{session_id,..} if session_id==&id);
+        let badge = if self.archived {
+            Some(t("session.archivedBadge"))
+        } else if orphan {
+            Some(t("session.agentBadge"))
+        } else {
+            None
+        };
+        let mut label = self.name().to_owned();
+        if let Some(marker) = badge {
+            label.push_str(&format!(", {marker}"));
+        }
+        if selected {
+            label.push_str(&format!(", {}", t("document.current")));
+        }
+        let mut link = row()
+            .key(format!("session-link-{id}"))
+            .test_id("session-item")
+            .role("link")
+            .label(label)
+            .focusable(true)
+            .press_on_return()
+            .on_press(move |s: &mut AppState, tx: &mut Tx| {
+                navigate(
+                    s,
+                    tx,
+                    Route::Chat {
+                        session_id: id.clone(),
+                        message_id: None,
+                    },
+                )
+            })
+            .min_w(0.)
+            .grow(1.)
+            .h(44.)
+            .center_y()
+            .px(8.)
+            .gap(6.)
+            .hover_fill(tokens.bg_hover());
+        if selected {
+            link = link.fill(tokens.bg_selected());
+        }
+        if let Some(marker) = badge {
+            link = link.child(
+                text(marker)
+                    .key(format!("session-marker-{}", self.id))
+                    .font(rune::TextStyle::new(12., 600.))
+                    .color(tokens.text_secondary()),
+            );
+        }
+        link.child(
+            text(self.name().to_owned())
+                .min_w(0.)
+                .grow(1.)
+                .truncate()
+                .font(type_::BODY)
+                .color(tokens.text_primary()),
+        )
+    }
+}
+fn section(mut list: El, s: &AppState, tokens: &Tokens, index: usize) -> El {
+    let h = &s.history;
+    let pinned = index == 0;
+    let mut groups = h
+        .groups
+        .iter()
+        .filter(|g| h.rows[g.root].pinned == pinned)
+        .peekable();
+    if groups.peek().is_none() {
+        return list;
+    }
+    let closed = h.collapsed[index];
+    let name = if pinned {
+        "session.pinned"
+    } else {
+        "session.recent"
+    };
+    list = list.child(
+        action(
+            &tokens,
+            name,
+            &format!("{} {}", if closed { "▸" } else { "▾" }, t(name)),
+            move |s, _| {
+                s.history.reveal = false;
+                s.history.collapsed[index] = !s.history.collapsed[index];
+            },
+        )
+        .expanded(!closed)
+        .label(t(name))
+        .w_full(),
+    );
+    if closed {
+        return list;
+    }
+    for group in groups {
+        let root = &h.rows[group.root];
+        let open = h.expanded.contains(&root.id);
+        let mut line = row().w_full().child(root.link(s, tokens, group.orphan));
+        if !group.children.is_empty() {
+            let id = root.id.clone();
+            let key = format!("session-children-{id}");
+            let label = format!(
+                "{}: {} ({})",
+                root.name(),
+                t("session.childrenLabel"),
+                group.children.len()
+            );
+            line = line.child(
+                action(
+                    &tokens,
+                    &key,
+                    if open { "▾" } else { "▸" },
+                    move |s, _| {
+                        s.history.reveal = false;
+                        if !s.history.expanded.remove(&id) {
+                            s.history.expanded.insert(id.clone());
+                        }
+                    },
+                )
+                .label(label)
+                .expanded(open)
+                .w(44.),
+            );
+        }
+        list = list.child(line);
+        if open {
+            for &i in &group.children {
+                list = list.child(
+                    row()
+                        .pl(16.)
+                        .w_full()
+                        .child(h.rows[i].link(s, tokens, false)),
+                );
+            }
+        }
+    }
+    list
+}
+fn panel(s: &AppState, tokens: &Tokens) -> El {
+    let h = &s.history;
+    let mut list = col()
+        .key("session-history")
+        .role("navigation")
+        .label(t("session.listLabel"))
+        .px(12.)
+        .gap(4.)
+        .scroll(ScrollSpec::default())
+        .fill(tokens.bg_surface());
+    if s.route != Route::Home {
+        list = list.child(action(
+            tokens,
+            "session-home",
+            t("app.route.home"),
+            |s, tx| navigate(s, tx, Route::Home),
+        ));
+    }
+    list = list.child(text_input(
+        tokens,
+        &kit_from_tokens(tokens),
+        &h.filter,
+        "session-filter",
+        t("session.filterLabel"),
+        t("session.filterPlaceholder"),
+        None,
+        None,
+        false,
+        |s: &mut AppState| &mut s.history.filter,
+        |_, _| {},
+        None::<fn(&mut AppState, &mut Tx)>,
+    ));
+    let status = |key| {
+        text(t(key))
+            .role("status")
+            .wrap_anywhere()
+            .font(type_::BODY)
+            .color(tokens.text_secondary())
+    };
+    if h.failed {
+        list = list.child(status("session.loadFailed")).child(action(
+            tokens,
+            "session-retry",
+            t("chat.retry"),
+            |s, _| {
+                s.history.generation += 1;
+                s.history.pending = true;
+                s.history.failed = false;
+                #[cfg(target_arch = "wasm32")]
+                super::spawn(s);
+            },
+        ));
+    } else if h.pending {
+        list = list.child(status("session.loading"));
+    }
+    if h.rows.is_empty() {
+        return if h.pending || h.failed {
+            list
+        } else {
+            list.child(status("session.empty"))
+        };
+    }
+    let needle = h.filter.text.trim().to_lowercase();
+    if !needle.is_empty() {
+        let mut hits: Vec<_> = h
+            .rows
+            .iter()
+            .filter(|r| r.name().to_lowercase().contains(&needle))
+            .collect();
+        hits.sort_by(|a, b| b.updated.total_cmp(&a.updated));
+        if hits.is_empty() {
+            return list.child(status("session.noMatch"));
+        }
+        for hit in hits {
+            list = list.child(row().w_full().child(hit.link(s, tokens, false)));
+        }
+        return list;
+    }
+    if h.groups.is_empty() {
+        return list.child(status("session.emptyAllArchived"));
+    }
+    section(section(list, s, tokens, 0), s, tokens, 1)
+}
+pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
+    let tokens = &Tokens::resolve(s.dark(cx.system_dark()));
+    let wide = cx.window_size().0 >= tokens.number("breakpoint-lg");
+    let [top, right, bottom, left] = cx.safe_area();
+    let mut shell = if wide { row() } else { col() }
+        .key("app-root")
+        .w_full()
+        .h_full()
+        .pt(top)
+        .pb(bottom)
+        .pl(left)
+        .pr(right)
+        .fill(tokens.bg_app());
+    let home = s.route == Route::Home;
+    let heading = || {
+        text(s.route_title())
+            .key("app-title")
+            .role("heading")
+            .level(1)
+            .focusable(true)
+            .tab_index(-1)
+            .font(type_::TITLE)
+            .color(tokens.text_primary())
+    };
+    if wide {
+        shell = shell.child(panel(s, tokens).w(288.).h_full());
+    } else if home {
+        return shell
+            .child(heading())
+            .child(panel(s, tokens).w_full().grow(1.).min_h(0.));
+    } else {
+        let open = s.history.narrow_open;
+        shell = shell.child(
+            action(
+                &tokens,
+                "session-toggle",
+                t(if open {
+                    "nav.collapseSidebar"
+                } else {
+                    "nav.expandSidebar"
+                }),
+                |s, _| s.history.narrow_open = !s.history.narrow_open,
+            )
+            .expanded(open),
+        );
+        if open {
+            return shell.child(panel(s, tokens).w_full().grow(1.).min_h(0.));
+        }
+    }
+    let body = if home {
+        col().px(16.).py(16.).child(heading())
+    } else {
+        crate::chat_screen::view(s, cx)
+    };
+    shell.child(
+        col()
+            .key("session-content")
+            .min_w(0.)
+            .min_h(0.)
+            .grow(1.)
+            .scroll(ScrollSpec::default())
+            .child(body),
+    )
+}

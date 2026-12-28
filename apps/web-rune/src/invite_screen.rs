@@ -12,11 +12,12 @@ use rune::{Cx, El, TextEdit, TextStyle, Tx, col, text, tok::type_};
 use rune_kit::ControlSize;
 
 #[cfg(target_arch = "wasm32")]
+use crate::app_router::Route;
+#[cfg(target_arch = "wasm32")]
 use rune::AppHandle;
 
 use crate::{
     app::AppState,
-    app_router::Route,
     bridge::{self, FetchRequest, FetchResponse},
     components::button::{self, ButtonVariant},
     components::text_input,
@@ -258,10 +259,8 @@ pub(crate) fn begin_invite(state: &mut AppState, tx: &mut Tx) {
                         Err(error) => Err(error),
                     };
                     handle.update_if(move |state, tx| {
-                        if !matches!(&state.route, Route::AcceptInvite)
-                            || !state.invite.apply_result(result, attempt)
-                        {
-                            return false;
+                        if !accept_completion(state, result, attempt) {
+                            return true; // redraw cleared account data even on a stale completion
                         }
                         finish_invite_result(state, tx);
                         true
@@ -518,6 +517,17 @@ pub fn view(app: &AppState, cx: &mut Cx<AppState>) -> El {
                 )
                 .child(card),
         )
+}
+
+#[cfg(any(test, target_arch = "wasm32"))]
+pub(crate) fn accept_completion(
+    state: &mut AppState,
+    result: Result<FetchResponse, String>,
+    attempt: u64,
+) -> bool {
+    crate::history::identity_boundary(state);
+    matches!(state.route, crate::app_router::Route::AcceptInvite)
+        && state.invite.apply_result(result, attempt)
 }
 
 #[cfg(test)]

@@ -172,9 +172,10 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
     let tokens = Tokens::resolve(state.dark(cx.system_dark()));
     let kit = kit_from_tokens(tokens);
     let s = &state.chat;
-    let heading: &str = s
-        .title
-        .as_deref()
+    let heading: &str = state
+        .history
+        .title(&s.session_id)
+        .or(s.title.as_deref())
         .filter(|title| !title.trim().is_empty())
         .unwrap_or_else(|| t("app.route.chat"));
     let mut root = col()

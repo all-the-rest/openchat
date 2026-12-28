@@ -20,6 +20,7 @@ pub struct TranscriptData {
 mod model;
 mod view;
 
+pub(crate) use model::encode;
 pub use model::{
     ChatMessage, ChatPart, CompactionNotice, DocumentSummary, DocumentVersion, InboxEntry,
     MessageStatus, Role, TokenUsage, document_versions_from, inbox_from, last_message_usage,
@@ -106,6 +107,22 @@ pub struct ChatState {
 }
 
 impl ChatState {
+    fn stop_stream(&self) {
+        #[cfg(target_arch = "wasm32")]
+        if let Some(generation) = self.stream_generation.take() {
+            let _ = crate::bridge::stream_stop(&format!("g{generation}"));
+        }
+    }
+
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn invalidate(&mut self) {
+        self.stop_stream();
+        *self = Self {
+            generation: self.generation + 1,
+            ..Self::default()
+        };
+    }
+
     /// Adopts a Chat route. Returns `true` when a (new) session now needs
     /// its transcript load. Re-entering the same session only retargets the
     /// deep-link highlight — no refetch, generation unchanged.
@@ -125,6 +142,7 @@ impl ChatState {
             }
             return false;
         }
+        self.stop_stream();
         *self = Self {
             generation: self.generation + 1,
             session_id: session_id.into(),
@@ -369,8 +387,7 @@ fn load(state: &AppState, silent: bool) {
     });
 }
 
-/// Messages are authoritative; document versions and the session title are
-/// best-effort reads whose failure only omits the extra parts / title.
+/// Messages are authoritative; the shared history supplies the title.
 #[cfg(target_arch = "wasm32")]
 async fn fetch_transcript(session_id: &str) -> Option<TranscriptData> {
     use crate::bridge;
@@ -389,10 +406,6 @@ async fn fetch_transcript(session_id: &str) -> Option<TranscriptData> {
         .map_or_else(Vec::new, |r| {
             model::document_versions_from(r.status, &r.body)
         });
-    let title = bridge::fetch(&get(model::SESSIONS_URL.into()))
-        .await
-        .ok()
-        .and_then(|r| model::session_title_from(r.status, &r.body, session_id));
     let inbox_url = format!(
         "{}/inbox",
         model::messages_url(session_id).strip_suffix("/messages")?
@@ -405,7 +418,7 @@ async fn fetch_transcript(session_id: &str) -> Option<TranscriptData> {
         usage: last_message_usage(&messages),
         inbox,
         messages: model::merge_document_parts(messages, &versions),
-        title,
+        title: None,
     })
 }
 

@@ -497,14 +497,8 @@ pub(crate) fn begin_login(state: &mut AppState, _tx: &mut Tx) {
         wasm_bindgen_futures::spawn_local(async move {
             let result = submit_request(request).await;
             handle.update_if(move |state, tx| {
-                // A completion landing after the user left Login must not
-                // navigate (or mutate the screen they moved to): ignore it.
-                // Re-entering Login resets the state, clearing the attempt.
-                if !matches!(&state.route, crate::app_router::Route::Login) {
-                    return false;
-                }
-                if !state.login.apply_result(result, attempt) {
-                    return false;
+                if !accept_completion(state, result, attempt) {
+                    return true; // redraw cleared account data even on a stale completion
                 }
                 if matches!(state.login.phase(), LoginPhase::Succeeded) {
                     let target = state
@@ -579,6 +573,17 @@ pub(crate) fn spawn_mode_probe(handle: rune::AppHandle<AppState>) {
             true
         });
     });
+}
+
+#[cfg(any(test, target_arch = "wasm32"))]
+pub(crate) fn accept_completion(
+    state: &mut AppState,
+    result: Result<(), LoginErrorKind>,
+    attempt: u64,
+) -> bool {
+    crate::history::identity_boundary(state);
+    matches!(state.route, crate::app_router::Route::Login)
+        && state.login.apply_result(result, attempt)
 }
 
 #[cfg(test)]

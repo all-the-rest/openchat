@@ -66,11 +66,9 @@ impl SettingsSection {
 
 /// Returns the route matching the pathname from the React route table.
 ///
-/// Query and fragment suffixes are ignored, and trailing slashes are tolerated
-/// by route matching. Static segments match case-insensitively like React
-/// Router, while dynamic IDs retain their original casing and are not
-/// percent-decoded. Unknown descendants of `/settings` map to the index
-/// because React redirects those paths to `/settings` with replace semantics.
+/// Query and fragment suffixes are ignored and trailing slashes tolerated.
+/// Static segments match case-insensitively; chat IDs are decoded after splitting.
+/// Unknown `/settings` descendants map to the index like React's replace redirect.
 pub fn route_for_path(path: &str) -> Route {
     let path_end = path.find(['?', '#']).unwrap_or(path.len());
     let path = &path[..path_end];
@@ -116,12 +114,12 @@ pub fn route_for_path(path: &str) -> Route {
             }
         }
         [prefix, session_id] if prefix.eq_ignore_ascii_case("c") => Route::Chat {
-            session_id: (*session_id).to_owned(),
+            session_id: percent_decode(&session_id.replace('+', "%2B")),
             message_id: None,
         },
         [prefix, session_id, message_id] if prefix.eq_ignore_ascii_case("c") => Route::Chat {
-            session_id: (*session_id).to_owned(),
-            message_id: Some((*message_id).to_owned()),
+            session_id: percent_decode(&session_id.replace('+', "%2B")),
+            message_id: Some(percent_decode(&message_id.replace('+', "%2B"))),
         },
         [prefix, companion_id] if prefix.eq_ignore_ascii_case("agent") => {
             Route::Companion((*companion_id).to_owned())
@@ -268,8 +266,7 @@ pub fn redirect_target(path: &str) -> Option<String> {
 
 /// Formats a canonical path for a route.
 ///
-/// Dynamic IDs are inserted verbatim as one path segment: percent encoding and
-/// decoding are deliberately outside this router's contract.
+/// Chat IDs are raw identifiers; other routes retain verbatim segments.
 pub fn path_for_route(route: &Route) -> String {
     match route {
         Route::Home => "/".to_owned(),
@@ -285,11 +282,15 @@ pub fn path_for_route(route: &Route) -> String {
         Route::Chat {
             session_id,
             message_id: None,
-        } => format!("/c/{session_id}"),
+        } => format!("/c/{}", crate::chat_screen::encode(session_id)),
         Route::Chat {
             session_id,
             message_id: Some(message_id),
-        } => format!("/c/{session_id}/{message_id}"),
+        } => format!(
+            "/c/{}/{}",
+            crate::chat_screen::encode(session_id),
+            crate::chat_screen::encode(message_id)
+        ),
         Route::Companion(id) => format!("/agent/{id}"),
         Route::Settings(section) => match section.path_segment() {
             Some(segment) => format!("/settings/{segment}"),
