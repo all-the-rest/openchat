@@ -1,3 +1,4 @@
+#[cfg(not(target_arch = "wasm32"))]
 fn preview(screen: &str) -> Option<fn()> {
     match screen {
         "settings" => Some(openchat_rune::islands::settings::run_settings),
@@ -115,6 +116,13 @@ fn preview(screen: &str) -> Option<fn()> {
     }
 }
 
+/// Island runners are native-only (`rune::run` previews); on wasm the
+/// preview dispatch is empty so all-targets checks stay green.
+#[cfg(target_arch = "wasm32")]
+fn preview(_screen: &str) -> Option<fn()> {
+    None
+}
+
 fn requested_screen(args: impl IntoIterator<Item = String>) -> Result<Option<String>, ()> {
     let mut requested = None;
     for argument in args {
@@ -133,7 +141,10 @@ fn requested_screen(args: impl IntoIterator<Item = String>) -> Result<Option<Str
 
 fn main() {
     match requested_screen(std::env::args().skip(1)) {
-        Ok(None) => openchat_rune::run_app(),
+        Ok(None) => {
+            #[cfg(not(target_arch = "wasm32"))]
+            openchat_rune::run_app();
+        }
         Ok(Some(screen)) => match preview(&screen) {
             Some(run) => run(),
             None => {

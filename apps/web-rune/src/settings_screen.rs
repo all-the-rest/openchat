@@ -2,8 +2,7 @@
 //! grouped settings index and its responsive shell, mirroring React's
 //! `SettingsLayout` / `SettingsNav` / `SettingsIndexDrawer`. The frame owns
 //! nav query, drawer visibility, the probed account role and Agents state.
-//! Unported sections retain placeholder headings (ServerStatus
-//! index, Models, Data, Connectors incl.
+//! Unported sections retain placeholder headings (Models, Data, Connectors incl.
 //! the API-owned `/settings/connectors` island question, Pets, Accounts).
 //!
 //! Drawer links dismiss-then-navigate on activation (React `onNavigate`),
@@ -361,9 +360,12 @@ fn nav_view(
     root
 }
 
-/// Unported sections keep their placeholder arrival-focus heading.
+/// Unimplemented sections keep the placeholder arrival-focus heading.
 fn section_view(state: &AppState, tokens: &Tokens, cx: &mut Cx<AppState>) -> El {
     let section = current_section(state);
+    if section == SettingsSection::Index {
+        return crate::settings_index_screen::view(state, cx);
+    }
     if section == SettingsSection::Agents {
         return crate::agents_screen::view(state, cx);
     }

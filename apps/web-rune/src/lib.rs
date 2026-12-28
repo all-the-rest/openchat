@@ -25,6 +25,7 @@ pub mod layout_seat;
 pub mod login_screen;
 pub mod not_found_screen;
 pub mod notifications_screen;
+pub mod settings_index_screen;
 pub mod settings_screen;
 pub mod settings_sections;
 pub mod surface;

@@ -206,7 +206,7 @@ fn narrow_view_shows_trigger_and_back_link_without_the_sidebar() {
     let overview = by_key(&index_tree, "settings-section-index").expect("overview heading");
     assert_eq!(
         overview.get("name").and_then(Value::as_str),
-        Some(i18n::text(i18n::key("settings.navOverview")))
+        Some(i18n::text(i18n::key("settings.serverStatus")))
     );
 }
 
@@ -285,9 +285,16 @@ fn every_section_renders_its_placeholder_heading_key() {
         let tree = runtime(state, WIDE).accessibility_json();
         let heading = by_key(&tree, heading_key(entry.section))
             .unwrap_or_else(|| panic!("missing heading for {}", entry.path));
+        // The Index section renders ServerStatus, whose heading copy is
+        // settings.serverStatus rather than the nav label settings.navOverview.
+        let expected_key = if entry.section == SettingsSection::Index {
+            "settings.serverStatus"
+        } else {
+            entry.label_key
+        };
         assert_eq!(
             heading.get("name").and_then(Value::as_str),
-            Some(i18n::text(i18n::key(entry.label_key))),
+            Some(i18n::text(i18n::key(expected_key))),
             "heading label for {}",
             entry.path
         );
