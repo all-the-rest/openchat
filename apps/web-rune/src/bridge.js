@@ -227,6 +227,24 @@ export function openchatSetDocument({ title, lang }, root = globalThis) {
   return true
 }
 
+export async function call_openchat_push_state(root = globalThis) {
+  return root[HOST_KEY]?.pushEnv?.state() ?? { supported: false, permission: "denied" }
+}
+
+export async function call_openchat_push_request_permission(root = globalThis) {
+  // No fallback: a missing host or a rejected request stays a rejection so
+  // the caller routes it through the update-failure path, not denial.
+  return root[HOST_KEY]?.pushEnv?.requestPermission()
+}
+
+export async function call_openchat_push_subscribe_key(key, root = globalThis) {
+  return root[HOST_KEY]?.pushEnv?.subscribe(key) ?? { supported: false, accepted: false }
+}
+
+export async function call_openchat_push_unsubscribe_current(root = globalThis) {
+  return root[HOST_KEY]?.pushEnv?.unsubscribeCurrent() ?? { supported: false, accepted: false }
+}
+
 export function openchatPushSubscribe(root = globalThis) {
   const subscribe = root[HOST_KEY]?.pushSubscribe
   return typeof subscribe === "function" ? subscribe() : { supported: false, accepted: false }
