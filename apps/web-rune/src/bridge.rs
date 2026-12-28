@@ -552,21 +552,13 @@ pub async fn push_state() -> PushEnvState {
             field("supported").and_then(|v| v.as_bool()),
             field("permission").and_then(|v| v.as_string()),
         ) {
-            return PushEnvState {
-                supported,
-                permission,
-            };
+            return PushEnvState { supported, permission };
         }
     }
-    PushEnvState {
-        supported: false,
-        permission: "denied".into(),
-    }
+    PushEnvState { supported: false, permission: "denied".into() }
 }
 
-/// Requests the browser permission. `Err` separates a failed request (host
-/// missing/rejected) from an actual `"denied"` answer, so callers can route
-/// it through their update-failure path instead of a permanent denial.
+/// Requests the browser permission; `Err` (failed request) is not a denial.
 pub async fn push_request_permission() -> Result<String, String> {
     #[cfg(target_arch = "wasm32")]
     {
