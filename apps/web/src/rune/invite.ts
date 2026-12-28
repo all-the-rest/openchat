@@ -133,7 +133,6 @@ export function createInviteService(deps: InviteDependencies = {}): InviteServic
     const reveal = doc.createElement("div")
     reveal.setAttribute("data-testid", "invite-reveal")
     reveal.style.cssText = "margin-top:12px;"
-    reveal.style.display = "none"
 
     const notice = doc.createElement("div")
     notice.style.cssText = NOTICE_CSS
@@ -169,7 +168,8 @@ export function createInviteService(deps: InviteDependencies = {}): InviteServic
 
     // The live region mounts before every other overlay node, ahead of any
     // announcement text, and is never unmounted for the service lifetime.
-    rootEl.append(live, reveal, error)
+    // The host also runs alongside React. Mount Rune controls only while revealing.
+    rootEl.append(live, error)
     overlay = { live, reveal, notice, input, copyButton, error }
     return overlay
   }
@@ -190,7 +190,7 @@ export function createInviteService(deps: InviteDependencies = {}): InviteServic
   function clearDom(): void {
     const els = ensureOverlay()
     if (!els) return
-    els.reveal.style.display = "none"
+    els.reveal.remove()
     els.input.value = ""
     els.live.textContent = ""
     clearError()
@@ -217,7 +217,7 @@ export function createInviteService(deps: InviteDependencies = {}): InviteServic
     els.input.value = inviteUrl
     els.copyButton.textContent = t(locale, copied ? "invites.copied" : "invites.copy")
     els.live.textContent = t(locale, copied ? "invites.copied" : "invites.revealNotice")
-    els.reveal.style.display = ""
+    els.error.before(els.reveal)
     clearError()
     els.input.focus()
     els.input.select()
