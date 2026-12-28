@@ -25,6 +25,7 @@ pub struct AppState {
     pub settings: crate::settings_screen::SettingsFrameState,
     pub models: crate::models_screen::ModelsState,
     pub notifications: crate::notifications_screen::NotificationsState,
+    pub settings_index: crate::settings_index_screen::IndexState,
     #[cfg(target_arch = "wasm32")]
     pub(crate) handle: Option<rune::AppHandle<AppState>>,
 }
@@ -43,6 +44,7 @@ impl Default for AppState {
             settings: crate::settings_screen::SettingsFrameState::default(),
             models: crate::models_screen::ModelsState::default(),
             notifications: Default::default(),
+            settings_index: Default::default(),
             #[cfg(target_arch = "wasm32")]
             handle: None,
         }
@@ -320,8 +322,7 @@ pub fn spec() -> rune::AppSpec<AppState> {
     AppSpec::new("OpenChat", (1280.0, 900.0), initial_state, view)
 }
 
-/// Route-arrival focus (React focuses on mount): not-found/settings use
-/// their tab_index(-1) headings; invite focuses email with a token.
+/// Route-arrival focus (React focuses on mount): not-found/settings use their tab_index(-1) headings; invite focuses email with a token.
 pub(crate) fn arrival_focus(state: &AppState, tx: &mut rune::Tx, previous_route: &Route) {
     // Same-route URL reapplies (e.g. a drawer link to the current section)
     // must not steal focus from the control the user just activated.
@@ -344,8 +345,7 @@ fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
 
     let was_login = matches!(&state.route, Route::Login);
     if let Some(target) = state.apply_url_with_redirect(url) {
-        // Same-origin canonicalization only; a rejected replacement leaves the
-        // browser URL untouched and emits no secret-bearing diagnostics.
+        // Same-origin canonicalization only; report no secret-bearing diagnostics.
         let _ = tx.replace_url(&target);
     }
     let _ = crate::bridge::set_document(state.route_title(), state.locale());
@@ -357,6 +357,7 @@ fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
     arrival_focus(state, tx, &previous_route);
     if previous_route != state.route {
         crate::models_screen::load_models(state);
+        crate::settings_index_screen::spawn_index_loads(state);
     }
     if !was_invite
         && matches!(&state.route, Route::AcceptInvite)
@@ -386,6 +387,7 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
         state.handle = Some(handle.clone());
         crate::models_screen::load_models(&state);
         crate::notifications_screen::spawn_load(&state);
+        crate::settings_index_screen::spawn_index_loads(&mut state);
         match state.route {
             Route::Login => crate::login_screen::spawn_mode_probe(handle.clone()),
             Route::AcceptInvite => crate::invite_screen::spawn_invite_mode_probe(handle.clone()),

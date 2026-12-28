@@ -361,6 +361,9 @@ fn nav_view(
 /// Unimplemented sections keep the placeholder arrival-focus heading.
 fn section_view(state: &AppState, tokens: &Tokens, cx: &mut Cx<AppState>) -> El {
     let section = current_section(state);
+    if section == SettingsSection::Index {
+        return crate::settings_index_screen::view(state, cx);
+    }
     if section == SettingsSection::Models {
         return crate::models_screen::view(state, cx);
     }
