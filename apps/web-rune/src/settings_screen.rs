@@ -2,7 +2,7 @@
 //! grouped settings index and its responsive shell, mirroring React's
 //! `SettingsLayout` / `SettingsNav` / `SettingsIndexDrawer`. The frame owns
 //! nav query, drawer visibility, the probed account role and Agents state.
-//! Unported sections retain placeholder headings (Models, Data, Connectors incl.
+//! Placeholder headings remain for follow-up slices (Data, Connectors incl.
 //! the API-owned `/settings/connectors` island question, Pets, Accounts).
 //!
 //! Drawer links dismiss-then-navigate on activation (React `onNavigate`),
@@ -316,6 +316,10 @@ fn nav_view(
                         if tx.push_url(path).is_ok() {
                             state.apply_url(path);
                             crate::agents_screen::spawn_load(state);
+                            #[cfg(target_arch = "wasm32")]
+                            if previous_route != state.route {
+                                crate::models_screen::load_models(state);
+                            }
                             let _ =
                                 crate::bridge::set_document(state.route_title(), state.locale());
                             crate::app::arrival_focus(state, tx, &previous_route);
@@ -365,6 +369,9 @@ fn section_view(state: &AppState, tokens: &Tokens, cx: &mut Cx<AppState>) -> El 
     let section = current_section(state);
     if section == SettingsSection::Index {
         return crate::settings_index_screen::view(state, cx);
+    }
+    if section == SettingsSection::Models {
+        return crate::models_screen::view(state, cx);
     }
     if section == SettingsSection::Agents {
         return crate::agents_screen::view(state, cx);
@@ -487,7 +494,14 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
         inner = inner.child(content.max_w(768.0).pt(24.0));
     }
 
-    let root = col()
+    // Keep the entire catalogue reachable, including the final clear action.
+    let root = if section == SettingsSection::Models {
+        inner = inner.shrink_by(0.0);
+        col().scroll(rune::ScrollSpec::default())
+    } else {
+        col()
+    };
+    let root = root
         .key("settings-screen")
         .w_full()
         .h_full()
