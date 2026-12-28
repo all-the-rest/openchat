@@ -68,9 +68,23 @@ say "start Authentik"
 # emulated or loaded machine that is minutes, not seconds.
 wait_for http://127.0.0.1:19000/-/health/ready/ 900
 
-say "create two users, one group and one outsider in Authentik"
 AUTHENTIK=http://127.0.0.1:19000
 auth=(-H "Authorization: Bearer $AUTHENTIK_BOOTSTRAP_TOKEN" -H "content-type: application/json")
+# The readiness endpoint answers before the API accepts the bootstrap token
+# (the token is loaded with the server's migrations), so a first POST can
+# still be refused with 403. Wait until an authenticated read succeeds.
+say "wait for the Authentik API to accept the bootstrap token"
+started=$SECONDS
+until curl -fsS --connect-timeout 5 --max-time 20 "${auth[@]}" -o /dev/null \
+  "$AUTHENTIK/api/v3/core/users/?page_size=1" 2>/dev/null; do
+  if (( SECONDS - started > 300 )); then
+    echo "Authentik never accepted the bootstrap token" >&2
+    exit 1
+  fi
+  sleep 2
+done
+
+say "create two users, one group and one outsider in Authentik"
 group=$(curl -fsS "${auth[@]}" -X POST "$AUTHENTIK/api/v3/core/groups/" \
   -d '{"name":"e2e-users"}' | python3 -c 'import json,sys; print(json.load(sys.stdin)["pk"])')
 user() { # username, in group (yes/no) -> prints "username uid"
