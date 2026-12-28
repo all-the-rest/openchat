@@ -2,7 +2,7 @@
 //! grouped settings index and its responsive shell, mirroring React's
 //! `SettingsLayout` / `SettingsNav` / `SettingsIndexDrawer`. The frame owns
 //! only nav query, drawer visibility and the probed account role. Placeholder
-//! headings remain for follow-up slices (Notifications, Models, Agents, Data, Connectors incl.
+//! headings remain for follow-up slices (Models, Agents, Data, Connectors incl.
 //! the API-owned `/settings/connectors` island question, Pets, Accounts).
 //!
 //! Drawer links dismiss-then-navigate on activation (React `onNavigate`),
@@ -362,6 +362,9 @@ fn section_view(state: &AppState, tokens: &Tokens, cx: &mut Cx<AppState>) -> El 
     }
     if section == SettingsSection::Appearance {
         return crate::appearance_screen::view(state, cx);
+    }
+    if section == SettingsSection::Notifications {
+        return crate::notifications_screen::view(state, cx);
     }
     let key = heading_key(section);
     col().key("settings-section-body").w_full().child(

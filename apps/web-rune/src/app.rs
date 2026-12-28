@@ -9,10 +9,7 @@ use crate::{
     ui_prefs::UiPrefs,
 };
 
-/// Minimal state for the full-app migration harness.
-///
-/// Shared-chat paths are redacted in `path`; the token itself remains only in
-/// `route` so the skeleton cannot duplicate it into incidental string state.
+/// Shared-chat tokens stay in `route`; `path` is redacted.
 pub struct AppState {
     pub route: Route,
     pub path: String,
@@ -26,6 +23,7 @@ pub struct AppState {
     /// URL the invite route was entered with (token-bearing; cleared when leaving the route), for the header-gate reload.
     pub invite_entry_url: String,
     pub settings: crate::settings_screen::SettingsFrameState,
+    pub notifications: crate::notifications_screen::NotificationsState,
     pub settings_index: crate::settings_index_screen::IndexState,
     #[cfg(target_arch = "wasm32")]
     pub(crate) handle: Option<rune::AppHandle<AppState>>,
@@ -43,6 +41,7 @@ impl Default for AppState {
             invite: crate::invite_screen::InviteState::default(),
             invite_entry_url: "/accept-invite".to_owned(),
             settings: crate::settings_screen::SettingsFrameState::default(),
+            notifications: Default::default(),
             settings_index: Default::default(),
             #[cfg(target_arch = "wasm32")]
             handle: None,
@@ -65,11 +64,7 @@ impl AppState {
         state
     }
 
-    /// Extracts the URL pathname, then updates route state without runtime APIs.
-    ///
-    /// The shared-chat path is reduced to `/shared/:token` after parsing: the
-    /// opaque token remains in `Route::SharedChat` and is not copied into path
-    /// labels, accessibility text, events, or logs.
+    /// Updates the route, including programmatic drawer navigation.
     pub fn apply_url(&mut self, url: &str) {
         let _ = self.apply_url_with_redirect(url);
     }
@@ -137,6 +132,11 @@ impl AppState {
         }
         self.settings
             .frame_on_route_change(previous_settings, section(&self.route));
+        if previous_settings != section(&self.route)
+            && section(&self.route) == Some(SettingsSection::Notifications)
+        {
+            crate::notifications_screen::enter(self);
+        }
         redirect
     }
 }
@@ -383,6 +383,7 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
     let settings_handle = handle.clone();
     app.init(move || {
         state.handle = Some(init_handle.clone());
+        crate::notifications_screen::spawn_load(&state);
         crate::settings_index_screen::spawn_index_loads(&mut state);
         if matches!(&state.route, Route::Login) {
             crate::login_screen::spawn_mode_probe(init_handle);

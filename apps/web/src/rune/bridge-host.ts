@@ -5,6 +5,7 @@
  * register their action callbacks at their existing lifecycle boundaries;
  * scoped browser storage and the iframe DOM sink are installed here.
  */
+import { browserPushEnv, pushApi } from "../push/client"
 import { scopedStorage } from "../storage/scope"
 import { mountIframeSlot } from "./iframe-host"
 
@@ -26,6 +27,12 @@ export interface IframeMountRequest {
 export interface RuneBridgeHost {
   storage: Pick<Storage, "getItem" | "setItem" | "removeItem">
   pushSubscribe?: () => Promise<BridgeActionResult> | BridgeActionResult
+  pushEnv?: {
+    state(): Promise<{ supported: boolean; permission: string }>
+    requestPermission(): Promise<string>
+    subscribe(publicKey: string): Promise<BridgeActionResult>
+    unsubscribeCurrent(): Promise<BridgeActionResult>
+  }
   dictationStart?: () => Promise<BridgeActionResult> | BridgeActionResult
   dictationStop?: () => Promise<BridgeActionResult> | BridgeActionResult
   mountIframe?: (request: IframeMountRequest) => void
@@ -55,6 +62,50 @@ async function action(
   }
 }
 
+// Subscription keys and endpoints never cross the Rune boundary.
+function pushEnvironment(): NonNullable<RuneBridgeHost["pushEnv"]> {
+  const env = browserPushEnv()
+  function supported() {
+    try {
+      return env.supported()
+    } catch {
+      return false
+    }
+  }
+  return {
+    async state() {
+      try {
+        if (supported()) return { supported: true, permission: env.permission() }
+      } catch {
+        // A blocked permission API is equivalent to an unavailable browser.
+      }
+      return { supported: false, permission: "denied" }
+    },
+    async requestPermission() {
+      // Exceptions propagate: a failed request (including lost capability)
+      // is an update failure with Retry (React rememberFailure), never a
+      // permission denial.
+      if (!supported()) throw new Error("push unsupported")
+      return env.requestPermission()
+    },
+    subscribe(publicKey) {
+      if (!supported()) return action(undefined)
+      return action(async () => {
+        await pushApi.subscribePush(await env.subscribe(publicKey))
+      })
+    },
+    unsubscribeCurrent() {
+      if (!supported()) return action(undefined)
+      return action(async () => {
+        const endpoint = await env.currentEndpoint()
+        if (!endpoint) return
+        await env.unsubscribe(endpoint)
+        await pushApi.unsubscribePush(endpoint)
+      })
+    },
+  }
+}
+
 /** Installs a host on the page global; pass a test root when exercising it. */
 export function installRuneBridgeHost(
   root: object = globalThis,
@@ -63,6 +114,7 @@ export function installRuneBridgeHost(
   const slots = new Map<string, HTMLElement>()
   const host: RuneBridgeHost = {
     storage,
+    pushEnv: pushEnvironment(),
     pushSubscribe: () => action(host.pushAction),
     dictationStart: () => action(host.dictationStartAction),
     dictationStop: () => action(host.dictationStopAction),
