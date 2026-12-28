@@ -54,6 +54,23 @@ describe("Rune plain-JS bridge host", () => {
     expect(backing.getItem(KEY)).toBe("en")
   })
 
+  it("scopes the default host storage exactly once for plain Rune keys", () => {
+    // The full-app Rune Models screen reads/writes the plain completion key
+    // through this default storage; the account prefix must apply once.
+    const root = {}
+    const host = installRuneBridgeHost(root)
+    const plain = "openchat.completion"
+    const scoped = `openchat.user:alice:${plain}`
+
+    setStorageScope("alice")
+    host.storage.setItem(plain, '{"model":"m1"}')
+    expect(backing.getItem(scoped)).toBe('{"model":"m1"}')
+    expect(backing.getItem(`openchat.user:alice:${scoped}`)).toBeNull()
+    expect(host.storage.getItem(plain)).toBe('{"model":"m1"}')
+
+    backing.removeItem(scoped)
+  })
+
   it("runs an installed React-owned push action and returns no payload", async () => {
     const root = {}
     const host = installRuneBridgeHost(root, createScopedStorage(() => backing))

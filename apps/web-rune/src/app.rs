@@ -23,6 +23,7 @@ pub struct AppState {
     /// URL the invite route was entered with (token-bearing; cleared when leaving the route), for the header-gate reload.
     pub invite_entry_url: String,
     pub settings: crate::settings_screen::SettingsFrameState,
+    pub models: crate::models_screen::ModelsState,
     pub notifications: crate::notifications_screen::NotificationsState,
     pub settings_index: crate::settings_index_screen::IndexState,
     #[cfg(target_arch = "wasm32")]
@@ -41,6 +42,7 @@ impl Default for AppState {
             invite: crate::invite_screen::InviteState::default(),
             invite_entry_url: "/accept-invite".to_owned(),
             settings: crate::settings_screen::SettingsFrameState::default(),
+            models: crate::models_screen::ModelsState::default(),
             notifications: Default::default(),
             settings_index: Default::default(),
             #[cfg(target_arch = "wasm32")]
@@ -107,11 +109,12 @@ impl AppState {
             path
         };
         let was_accept_invite = matches!(&self.route, Route::AcceptInvite);
-        let section = |route: &Route| match route {
+        let settings_section = |route: &Route| match route {
             Route::Settings(section) => Some(*section),
             _ => None,
         };
-        let previous_settings = section(&self.route);
+        let previous_settings = settings_section(&self.route);
+        let current_settings = settings_section(&route);
         self.route = route;
         if matches!(&self.route, Route::AcceptInvite) {
             let token = crate::app_router::token_from_url(url).unwrap_or_default();
@@ -119,21 +122,24 @@ impl AppState {
                 self.invite.reset();
                 self.invite.set_token(token);
             } else if token != self.invite.token {
-                // Same-route navigation to a new invite link: React keeps the
-                // mounted form (typed fields, header mode) and swaps the
-                // token; only entering the route resets.
+                // Same-route new invite link: React keeps the mounted form
+                // and swaps the token; only entering the route resets.
                 self.invite.set_token(token);
             }
             self.invite_entry_url = url.to_owned();
         } else if was_accept_invite {
-            // Off-route the token-bearing URL is no longer needed for the
-            // gate reload; drop the duplicate secret copy.
+            // Off-route: drop the secret-bearing URL copy.
             self.invite_entry_url.clear();
         }
         self.settings
-            .frame_on_route_change(previous_settings, section(&self.route));
-        if previous_settings != section(&self.route)
-            && section(&self.route) == Some(SettingsSection::Notifications)
+            .frame_on_route_change(previous_settings, current_settings);
+        if previous_settings != current_settings
+            && current_settings == Some(SettingsSection::Models)
+        {
+            self.models.enter();
+        }
+        if previous_settings != current_settings
+            && current_settings == Some(SettingsSection::Notifications)
         {
             crate::notifications_screen::enter(self);
         }
@@ -316,9 +322,7 @@ pub fn spec() -> rune::AppSpec<AppState> {
     AppSpec::new("OpenChat", (1280.0, 900.0), initial_state, view)
 }
 
-/// Route-arrival focus for screens whose React predecessor focused an element
-/// on mount. Not-found and settings use their negative-tab-index headings;
-/// invite focuses email when a token is present. Arrival has no focus ring.
+/// Route-arrival focus (React focuses on mount): not-found/settings use their tab_index(-1) headings; invite focuses email with a token.
 pub(crate) fn arrival_focus(state: &AppState, tx: &mut rune::Tx, previous_route: &Route) {
     // Same-route URL reapplies (e.g. a drawer link to the current section)
     // must not steal focus from the control the user just activated.
@@ -338,7 +342,7 @@ pub(crate) fn arrival_focus(state: &AppState, tx: &mut rune::Tx, previous_route:
 fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
     let previous_route = state.route.clone();
     let was_invite = matches!(&state.route, Route::AcceptInvite);
-    let was_settings = matches!(&state.route, Route::Settings(_));
+
     let was_login = matches!(&state.route, Route::Login);
     if let Some(target) = state.apply_url_with_redirect(url) {
         // Same-origin canonicalization only; report no secret-bearing diagnostics.
@@ -352,6 +356,7 @@ fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
     }
     arrival_focus(state, tx, &previous_route);
     if previous_route != state.route {
+        crate::models_screen::load_models(state);
         crate::settings_index_screen::spawn_index_loads(state);
     }
     if !was_invite
@@ -360,7 +365,7 @@ fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
     {
         crate::invite_screen::spawn_invite_mode_probe(handle);
     }
-    if !was_settings
+    if !matches!(previous_route, Route::Settings(_))
         && matches!(&state.route, Route::Settings(_))
         && let Some(handle) = state.handle.clone()
     {
@@ -378,21 +383,16 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
         .map_err(|error| wasm_bindgen::JsValue::from_str(&error))?;
     let app = rune::App::new(spec());
     let handle = app.handle();
-    let init_handle = handle.clone();
-    let invite_handle = handle.clone();
-    let settings_handle = handle.clone();
     app.init(move || {
-        state.handle = Some(init_handle.clone());
+        state.handle = Some(handle.clone());
+        crate::models_screen::load_models(&state);
         crate::notifications_screen::spawn_load(&state);
         crate::settings_index_screen::spawn_index_loads(&mut state);
-        if matches!(&state.route, Route::Login) {
-            crate::login_screen::spawn_mode_probe(init_handle);
-        }
-        if matches!(&state.route, Route::AcceptInvite) {
-            crate::invite_screen::spawn_invite_mode_probe(invite_handle);
-        }
-        if matches!(&state.route, Route::Settings(_)) {
-            crate::settings_screen::spawn_settings_probe(settings_handle);
+        match state.route {
+            Route::Login => crate::login_screen::spawn_mode_probe(handle.clone()),
+            Route::AcceptInvite => crate::invite_screen::spawn_invite_mode_probe(handle.clone()),
+            Route::Settings(_) => crate::settings_screen::spawn_settings_probe(handle),
+            _ => {}
         }
         state
     })
