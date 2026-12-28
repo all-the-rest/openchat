@@ -1,9 +1,9 @@
 //! Full-app settings frame (migration M1, #165/#261): the searchable,
 //! grouped settings index and its responsive shell, mirroring React's
 //! `SettingsLayout` / `SettingsNav` / `SettingsIndexDrawer`. The frame owns
-//! only nav query, drawer visibility and the probed account role; every
-//! section body is a placeholder heading for follow-up slices (ServerStatus
-//! index, Notifications, Models, Agents, Data, Connectors incl.
+//! only nav query, drawer visibility and the probed account role. Placeholder
+//! headings remain for follow-up slices (ServerStatus
+//! index, Notifications, Agents, Data, Connectors incl.
 //! the API-owned `/settings/connectors` island question, Pets, Accounts).
 //!
 //! Drawer links dismiss-then-navigate on activation (React `onNavigate`),
@@ -311,6 +311,10 @@ fn nav_view(
                         let previous_route = state.route.clone();
                         if tx.push_url(path).is_ok() {
                             state.apply_url(path);
+                            #[cfg(target_arch = "wasm32")]
+                            if previous_route != state.route {
+                                crate::models_screen::load_models(state);
+                            }
                             let _ =
                                 crate::bridge::set_document(state.route_title(), state.locale());
                             crate::app::arrival_focus(state, tx, &previous_route);
@@ -355,10 +359,12 @@ fn nav_view(
     root
 }
 
-/// Section body dispatch: Appearance renders its real screen; every other
-/// section keeps the placeholder arrival-focus heading (module docs).
+/// Unmigrated sections keep the placeholder arrival-focus heading.
 fn section_view(state: &AppState, tokens: &Tokens, cx: &mut Cx<AppState>) -> El {
     let section = current_section(state);
+    if section == SettingsSection::Models {
+        return crate::models_screen::view(state, cx);
+    }
     if section == SettingsSection::Appearance {
         return crate::appearance_screen::view(state, cx);
     }
@@ -474,7 +480,14 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
         inner = inner.child(content.max_w(768.0).pt(24.0));
     }
 
-    let root = col()
+    // Keep the entire catalogue reachable, including the final clear action.
+    let root = if section == SettingsSection::Models {
+        inner = inner.shrink_by(0.0);
+        col().scroll(rune::ScrollSpec::default())
+    } else {
+        col()
+    };
+    let root = root
         .key("settings-screen")
         .w_full()
         .h_full()
