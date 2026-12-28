@@ -6,6 +6,8 @@ use rune::rune_json::Value;
 mod data_export;
 mod invite;
 mod reload;
+mod stream;
+pub use stream::*;
 mod signed_artifact;
 pub use data_export::export_data;
 pub use invite::{InviteCopyOutcome, InviteCreateOutcome, copy_invite, create_invite, dismiss_invite};
@@ -13,7 +15,6 @@ pub use reload::reload;
 
 /// Mirrors `ARTIFACT_BODY_MAX_BYTES` (`apps/server/src/limits.ts`): 2 MiB + 4 KiB envelope.
 pub const MAX_FETCH_REQUEST_BYTES: usize = 2 * 1024 * 1024 + 4 * 1024;
-/// Streaming response ceiling, independent of the request cap.
 pub const MAX_FETCH_RESPONSE_BYTES: usize = 4 * 1024 * 1024;
 
 /// Bounded same-origin fetch response. HTTP status remains data (including
