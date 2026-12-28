@@ -353,6 +353,7 @@ fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
         }
     }
     arrival_focus(state, tx, &previous_route);
+    crate::agents_screen::spawn_load(state);
     if !was_invite
         && matches!(&state.route, Route::AcceptInvite)
         && let Some(handle) = state.handle.clone()
@@ -383,6 +384,7 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
     app.init(move || {
         state.handle = Some(init_handle.clone());
         crate::notifications_screen::spawn_load(&state);
+        crate::agents_screen::spawn_load(&state);
         if matches!(&state.route, Route::Login) {
             crate::login_screen::spawn_mode_probe(init_handle);
         }

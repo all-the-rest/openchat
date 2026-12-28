@@ -9,6 +9,7 @@
 
 #![forbid(unsafe_code)]
 
+pub mod agents_screen;
 pub mod app;
 pub mod app_router;
 pub mod appearance_screen;
