@@ -35,7 +35,7 @@ impl std::fmt::Debug for FetchResponse {
 }
 
 /// Secret-free result for an optional browser capability action.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct BridgeActionResult {
     pub supported: bool,
     pub accepted: bool,
@@ -240,6 +240,10 @@ import {
   openchatStorageRemove,
   openchatStorageSet,
 } from "../../bridge.js";
+export {
+  call_openchat_push_state, call_openchat_push_request_permission,
+  call_openchat_push_subscribe_key, call_openchat_push_unsubscribe_current,
+} from "../../bridge.js";
 
 function callBridge(bridge, args) {
   if (typeof bridge !== "function") throw "bridge unavailable";
@@ -274,6 +278,18 @@ export function call_openchat_mount_iframe(url, artifactId, allowedOrigin, slotI
 }
 "#)]
 extern "C" {
+    #[wasm_bindgen::prelude::wasm_bindgen(catch)]
+    async fn call_openchat_push_state() -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>;
+    #[wasm_bindgen::prelude::wasm_bindgen(catch)]
+    async fn call_openchat_push_request_permission()
+    -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>;
+    #[wasm_bindgen::prelude::wasm_bindgen(catch)]
+    async fn call_openchat_push_subscribe_key(
+        key: &str,
+    ) -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>;
+    #[wasm_bindgen::prelude::wasm_bindgen(catch)]
+    async fn call_openchat_push_unsubscribe_current()
+    -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>;
     #[wasm_bindgen::prelude::wasm_bindgen(catch, js_name = call_openchat_fetch)]
     fn js_fetch(
         method: &str,
@@ -521,6 +537,64 @@ pub fn mount_iframe(
     _title: &str,
 ) -> Result<(), String> {
     unavailable()
+}
+
+pub struct PushEnvState {
+    pub supported: bool,
+    pub permission: String,
+}
+
+pub async fn push_state() -> PushEnvState {
+    #[cfg(target_arch = "wasm32")]
+    if let Ok(value) = call_openchat_push_state().await {
+        let field = |key: &str| js_sys::Reflect::get(&value, &key.into()).ok();
+        if let (Some(supported), Some(permission)) = (
+            field("supported").and_then(|v| v.as_bool()),
+            field("permission").and_then(|v| v.as_string()),
+        ) {
+            return PushEnvState {
+                supported,
+                permission,
+            };
+        }
+    }
+    PushEnvState {
+        supported: false,
+        permission: "denied".into(),
+    }
+}
+
+/// Requests the browser permission. `Err` separates a failed request (host
+/// missing/rejected) from an actual `"denied"` answer, so callers can route
+/// it through their update-failure path instead of a permanent denial.
+pub async fn push_request_permission() -> Result<String, String> {
+    #[cfg(target_arch = "wasm32")]
+    {
+        let value = call_openchat_push_request_permission()
+            .await
+            .map_err(bridge_error)?;
+        return value
+            .as_string()
+            .ok_or_else(|| "push permission unavailable".to_owned());
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    Err("push permission unavailable".to_owned())
+}
+
+pub async fn push_subscribe_key(_key: &str) -> BridgeActionResult {
+    #[cfg(target_arch = "wasm32")]
+    if let Ok(value) = call_openchat_push_subscribe_key(_key).await {
+        return read_action_result(value).unwrap_or_default();
+    }
+    BridgeActionResult::default()
+}
+
+pub async fn push_unsubscribe_current() -> BridgeActionResult {
+    #[cfg(target_arch = "wasm32")]
+    if let Ok(value) = call_openchat_push_unsubscribe_current().await {
+        return read_action_result(value).unwrap_or_default();
+    }
+    BridgeActionResult::default()
 }
 
 #[cfg(test)]
