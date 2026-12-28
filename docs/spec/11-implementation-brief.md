@@ -69,3 +69,16 @@ Do not build the design system, artifacts or settings before this works.
 - New UI has keyboard access and visible focus.
 - New backend calls have timeouts, cancellation and user-visible errors.
 - The issue is updated with what changed and what remains.
+
+## Local build verification
+
+Commands run in `apps/web-rune` (the crate manifest lives there; the
+repository root has no `Cargo.toml`).
+
+- Compile-only validation: `cargo check --tests` (or `--lib` when test code
+  need not type-check) — skips code generation and linking.
+- Test execution: focused `cargo test --lib <filter>` only; full suites run
+  in CI.
+- The repo `.cargo/config.toml` selects the mold linker for the
+  `x86_64-unknown-linux-gnu` host target (#311); `mold` and `clang` must be
+  installed locally or linking fails.

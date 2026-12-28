@@ -1,0 +1,7 @@
+# Host-target builds use the mold linker (#311): linking the openchat_rune
+# test binary dominates focused-test latency. The wasm32 target is
+# unaffected. `mold` and `clang` must be installed on the machine (CI
+# installs mold in the rune job); without them, host-target linking fails.
+[target.x86_64-unknown-linux-gnu]
+linker = "clang"
+rustflags = ["-C", "link-arg=-fuse-ld=mold"]
