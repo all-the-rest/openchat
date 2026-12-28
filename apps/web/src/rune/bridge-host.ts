@@ -82,9 +82,11 @@ function pushEnvironment(): NonNullable<RuneBridgeHost["pushEnv"]> {
       return { supported: false, permission: "denied" }
     },
     async requestPermission() {
-      // Exceptions propagate: a failed request is an update failure with
-      // Retry (React rememberFailure), not a permission denial.
-      return supported() ? await env.requestPermission() : "denied"
+      // Exceptions propagate: a failed request (including lost capability)
+      // is an update failure with Retry (React rememberFailure), never a
+      // permission denial.
+      if (!supported()) throw new Error("push unsupported")
+      return env.requestPermission()
     },
     subscribe(publicKey) {
       if (!supported()) return action(undefined)

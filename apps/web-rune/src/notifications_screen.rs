@@ -266,7 +266,7 @@ async fn update(
             next.enabled = false;
         }
         Master => {
-            match bridge::push_request_permission().await {
+            match bridge::push_request_permission().await.as_deref() {
                 // A failed request (not a denial) is an update failure:
                 // the caller restores Off and offers Retry, like React.
                 Err(_) => return None,
