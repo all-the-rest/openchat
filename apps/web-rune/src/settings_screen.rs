@@ -1,9 +1,8 @@
 //! Full-app settings frame (migration M1, #165/#261): the searchable,
 //! grouped settings index and its responsive shell, mirroring React's
 //! `SettingsLayout` / `SettingsNav` / `SettingsIndexDrawer`. The frame owns
-//! only nav query, drawer visibility and the probed account role; every
-//! section body is a placeholder heading for follow-up slices (ServerStatus
-//! index, Models, Agents, Data, Connectors incl.
+//! only nav query, drawer visibility and the probed account role. Placeholder
+//! headings remain for follow-up slices (Models, Agents, Data, Connectors incl.
 //! the API-owned `/settings/connectors` island question, Pets, Accounts).
 //!
 //! Drawer links dismiss-then-navigate on activation (React `onNavigate`),
@@ -355,9 +354,12 @@ fn nav_view(
     root
 }
 
-/// Unported sections keep their placeholder arrival-focus heading.
+/// Unimplemented sections keep the placeholder arrival-focus heading.
 fn section_view(state: &AppState, tokens: &Tokens, cx: &mut Cx<AppState>) -> El {
     let section = current_section(state);
+    if section == SettingsSection::Index {
+        return crate::settings_index_screen::view(state, cx);
+    }
     if section == SettingsSection::Appearance {
         return crate::appearance_screen::view(state, cx);
     }

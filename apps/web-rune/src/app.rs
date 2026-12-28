@@ -24,6 +24,7 @@ pub struct AppState {
     pub invite_entry_url: String,
     pub settings: crate::settings_screen::SettingsFrameState,
     pub notifications: crate::notifications_screen::NotificationsState,
+    pub settings_index: crate::settings_index_screen::IndexState,
     #[cfg(target_arch = "wasm32")]
     pub(crate) handle: Option<rune::AppHandle<AppState>>,
 }
@@ -41,6 +42,7 @@ impl Default for AppState {
             invite_entry_url: "/accept-invite".to_owned(),
             settings: crate::settings_screen::SettingsFrameState::default(),
             notifications: Default::default(),
+            settings_index: Default::default(),
             #[cfg(target_arch = "wasm32")]
             handle: None,
         }
@@ -105,10 +107,11 @@ impl AppState {
             path
         };
         let was_accept_invite = matches!(&self.route, Route::AcceptInvite);
-        let previous_settings = match &self.route {
+        let section = |route: &Route| match route {
             Route::Settings(section) => Some(*section),
             _ => None,
         };
+        let previous_settings = section(&self.route);
         self.route = route;
         if matches!(&self.route, Route::AcceptInvite) {
             let token = crate::app_router::token_from_url(url).unwrap_or_default();
@@ -127,14 +130,10 @@ impl AppState {
             // gate reload; drop the duplicate secret copy.
             self.invite_entry_url.clear();
         }
-        let current_settings = match &self.route {
-            Route::Settings(section) => Some(*section),
-            _ => None,
-        };
         self.settings
-            .frame_on_route_change(previous_settings, current_settings);
-        if previous_settings != current_settings
-            && current_settings == Some(SettingsSection::Notifications)
+            .frame_on_route_change(previous_settings, section(&self.route));
+        if previous_settings != section(&self.route)
+            && section(&self.route) == Some(SettingsSection::Notifications)
         {
             crate::notifications_screen::enter(self);
         }
@@ -342,8 +341,7 @@ fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
     let was_settings = matches!(&state.route, Route::Settings(_));
     let was_login = matches!(&state.route, Route::Login);
     if let Some(target) = state.apply_url_with_redirect(url) {
-        // Same-origin canonicalization only; a rejected replacement leaves the
-        // browser URL untouched and emits no secret-bearing diagnostics.
+        // Same-origin canonicalization only; report no secret-bearing diagnostics.
         let _ = tx.replace_url(&target);
     }
     let _ = crate::bridge::set_document(state.route_title(), state.locale());
@@ -353,6 +351,9 @@ fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
         }
     }
     arrival_focus(state, tx, &previous_route);
+    if previous_route != state.route {
+        crate::settings_index_screen::spawn_index_loads(state);
+    }
     if !was_invite
         && matches!(&state.route, Route::AcceptInvite)
         && let Some(handle) = state.handle.clone()
@@ -383,6 +384,7 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
     app.init(move || {
         state.handle = Some(init_handle.clone());
         crate::notifications_screen::spawn_load(&state);
+        crate::settings_index_screen::spawn_index_loads(&mut state);
         if matches!(&state.route, Route::Login) {
             crate::login_screen::spawn_mode_probe(init_handle);
         }
