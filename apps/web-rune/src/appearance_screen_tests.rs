@@ -1,17 +1,8 @@
 use super::*;
 use crate::app;
+use crate::i18n::locale_lock;
 use crate::ui_prefs::{UiPrefs, motion_from_storage_value};
 use rune::{Env, Runtime, rune_json::Value};
-
-/// The catalog locale is process-global and the locale-switching test
-/// flips it mid-run; render+assert tests in this module must hold the
-/// lock so the flip cannot land between rendering and expectation
-/// (observed CI flake: German motion hint vs English expectation).
-static LOCALE_LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
-
-fn locale_lock() -> std::sync::MutexGuard<'static, ()> {
-    LOCALE_LOCK.lock().unwrap_or_else(|e| e.into_inner())
-}
 
 const WIDE: (f32, f32) = (1280.0, 900.0);
 

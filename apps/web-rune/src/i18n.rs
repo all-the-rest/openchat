@@ -13,6 +13,14 @@ pub use rune_i18n::{Arg, Key};
 /// The app translator. Locale 0 is the source locale (English).
 pub static I18N: I18n = I18n::new(&CATALOG);
 
+/// Serialize the Appearance locale switch with tests that compare rendered
+/// labels against the process-global catalog after a frame.
+#[cfg(test)]
+pub(crate) fn locale_lock() -> std::sync::MutexGuard<'static, ()> {
+    static LOCK: std::sync::Mutex<()> = std::sync::Mutex::new(());
+    LOCK.lock().unwrap_or_else(|e| e.into_inner())
+}
+
 /// A key by name, checked against the generated key list. `const`: an unknown
 /// name panics at compile time when evaluated in a `const` context.
 pub const fn key(name: &str) -> Key {

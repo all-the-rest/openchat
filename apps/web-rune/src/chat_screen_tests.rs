@@ -249,6 +249,7 @@ fn finish(rt: &mut Runtime<AppState>, session: &str, result: Option<TranscriptDa
 
 #[test]
 fn loading_then_ready_highlight_focuses_once() {
+    let _locale = i18n::locale_lock();
     let mut rt = runtime("ses_1", Some("m2"));
     let tree = rt.accessibility_json();
     // Decorative bars render but only the loading text should be announced.
@@ -303,6 +304,7 @@ fn loading_then_ready_highlight_focuses_once() {
 
 #[test]
 fn failed_load_retries_then_empty_settles_to_heading() {
+    let _locale = i18n::locale_lock();
     let mut rt = runtime("ses_1", None);
     assert!(finish(&mut rt, "ses_1", None));
     rt.frame(1. / 60.);
@@ -334,6 +336,7 @@ fn failed_load_retries_then_empty_settles_to_heading() {
 
 #[test]
 fn stale_finish_after_session_switch_never_applies() {
+    let _locale = i18n::locale_lock();
     let mut rt = runtime("ses_a", Some("m1"));
     let mut applied = true;
     rt.update(|state, tx| {
