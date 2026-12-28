@@ -9,10 +9,7 @@ use crate::{
     ui_prefs::UiPrefs,
 };
 
-/// Minimal state for the full-app migration harness.
-///
-/// Shared-chat paths are redacted in `path`; the token itself remains only in
-/// `route` so the skeleton cannot duplicate it into incidental string state.
+/// Shared-chat tokens stay in `route`; `path` is redacted.
 pub struct AppState {
     pub route: Route,
     pub path: String,
@@ -27,6 +24,7 @@ pub struct AppState {
     pub invite_entry_url: String,
     pub settings: crate::settings_screen::SettingsFrameState,
     pub models: crate::models_screen::ModelsState,
+    pub notifications: crate::notifications_screen::NotificationsState,
     #[cfg(target_arch = "wasm32")]
     pub(crate) handle: Option<rune::AppHandle<AppState>>,
 }
@@ -44,6 +42,7 @@ impl Default for AppState {
             invite_entry_url: "/accept-invite".to_owned(),
             settings: crate::settings_screen::SettingsFrameState::default(),
             models: crate::models_screen::ModelsState::default(),
+            notifications: Default::default(),
             #[cfg(target_arch = "wasm32")]
             handle: None,
         }
@@ -65,11 +64,7 @@ impl AppState {
         state
     }
 
-    /// Extracts the URL pathname, then updates route state without runtime APIs.
-    ///
-    /// The shared-chat path is reduced to `/shared/:token` after parsing: the
-    /// opaque token remains in `Route::SharedChat` and is not copied into path
-    /// labels, accessibility text, events, or logs.
+    /// Updates the route, including programmatic drawer navigation.
     pub fn apply_url(&mut self, url: &str) {
         let _ = self.apply_url_with_redirect(url);
     }
@@ -125,23 +120,26 @@ impl AppState {
                 self.invite.reset();
                 self.invite.set_token(token);
             } else if token != self.invite.token {
-                // Same-route navigation to a new invite link: React keeps the
-                // mounted form (typed fields, header mode) and swaps the
-                // token; only entering the route resets.
+                // Same-route new invite link: React keeps the mounted form
+                // and swaps the token; only entering the route resets.
                 self.invite.set_token(token);
             }
             self.invite_entry_url = url.to_owned();
         } else if was_accept_invite {
-            // Off-route the token-bearing URL is no longer needed for the
-            // gate reload; drop the duplicate secret copy.
+            // Off-route: drop the secret-bearing URL copy.
             self.invite_entry_url.clear();
         }
         self.settings
             .frame_on_route_change(previous_settings, current_settings);
-        if current_settings == Some(SettingsSection::Models)
-            && previous_settings != current_settings
+        if previous_settings != current_settings
+            && current_settings == Some(SettingsSection::Models)
         {
             self.models.enter();
+        }
+        if previous_settings != current_settings
+            && current_settings == Some(SettingsSection::Notifications)
+        {
+            crate::notifications_screen::enter(self);
         }
         redirect
     }
@@ -322,9 +320,8 @@ pub fn spec() -> rune::AppSpec<AppState> {
     AppSpec::new("OpenChat", (1280.0, 900.0), initial_state, view)
 }
 
-/// Route-arrival focus for screens whose React predecessor focused an element
-/// on mount. Not-found and settings use their negative-tab-index headings;
-/// invite focuses email when a token is present. Arrival has no focus ring.
+/// Route-arrival focus (React focuses on mount): not-found/settings use
+/// their tab_index(-1) headings; invite focuses email with a token.
 pub(crate) fn arrival_focus(state: &AppState, tx: &mut rune::Tx, previous_route: &Route) {
     // Same-route URL reapplies (e.g. a drawer link to the current section)
     // must not steal focus from the control the user just activated.
@@ -344,6 +341,7 @@ pub(crate) fn arrival_focus(state: &AppState, tx: &mut rune::Tx, previous_route:
 fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
     let previous_route = state.route.clone();
     let was_invite = matches!(&state.route, Route::AcceptInvite);
+
     let was_login = matches!(&state.route, Route::Login);
     if let Some(target) = state.apply_url_with_redirect(url) {
         // Same-origin canonicalization only; a rejected replacement leaves the
@@ -387,9 +385,10 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
     app.init(move || {
         state.handle = Some(handle.clone());
         crate::models_screen::load_models(&state);
+        crate::notifications_screen::spawn_load(&state);
         match state.route {
-            Route::Login => crate::login_screen::spawn_mode_probe(handle),
-            Route::AcceptInvite => crate::invite_screen::spawn_invite_mode_probe(handle),
+            Route::Login => crate::login_screen::spawn_mode_probe(handle.clone()),
+            Route::AcceptInvite => crate::invite_screen::spawn_invite_mode_probe(handle.clone()),
             Route::Settings(_) => crate::settings_screen::spawn_settings_probe(handle),
             _ => {}
         }
