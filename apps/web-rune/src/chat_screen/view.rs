@@ -1,5 +1,5 @@
 //! Slice 1 transcript view: plain-text paragraphs on tokens, no Markdown,
-//! streaming, composer or part-card parity yet. Every string is in the a11y
+//! composer or part-card parity yet. Every string is in the a11y
 //! tree (role labels are visible small headings rather than sr-only text),
 //! and a deep-linked message is focusable at `tab_index(-1)` so the
 //! focus-once settle in `chat_screen` can land on it.
@@ -131,7 +131,7 @@ fn part_paragraphs(part: &ChatPart, tokens: &Tokens, user: bool) -> Vec<El> {
 fn skeleton(tokens: &Tokens) -> El {
     // Mirrors the transcript skeleton island bars (16pt bars, 12pt gaps,
     // 2/3 + 1/2 + 3/5 widths); the bars stay out of the a11y tree and the
-    // loading line below carries the announcement.
+    // persistent focusable status carries the announcement.
     let fill = crate::islands::transcript_skeleton::bar_fill(tokens);
     let mut bars = col().key("chat-skeleton").w_full().gap(12.).a11y_hidden();
     for (index, (num, den)) in [(2, 3), (1, 2), (3, 5)].iter().enumerate() {
@@ -166,14 +166,6 @@ fn skeleton(tokens: &Tokens) -> El {
         .w_full()
         .gap(12.)
         .child(bars)
-        .child(
-            text(t("chat.loading"))
-                .key("chat-loading-text")
-                .role("status")
-                .wrap_anywhere()
-                .font(BODY)
-                .color(tokens.text_muted()),
-        )
 }
 
 pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
@@ -205,7 +197,14 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
                 .color(tokens.text_primary()),
         )
         .child(
-            text("")
+            text(t(s.status_key()))
+                .color(if s.status == ChatLoadStatus::Error {
+                    tokens.danger()
+                } else {
+                    tokens.text_secondary()
+                })
+                .wrap_anywhere()
+                .w_full()
                 .key(STATUS)
                 .test_id(STATUS)
                 .role("status")
@@ -214,6 +213,17 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
                 .min_h(20.)
                 .font(BODY),
         );
+    if let Some(error) = s.action_error {
+        root = root.child(
+            text(t(error.key()))
+                .key("chat-action-error")
+                .role("alert")
+                .wrap_anywhere()
+                .w_full()
+                .font(BODY)
+                .color(tokens.danger()),
+        );
+    }
     root = root.child(match s.status {
         ChatLoadStatus::Loading => skeleton(&tokens),
         ChatLoadStatus::Error => col()
@@ -221,15 +231,6 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
             .test_id("chat-load-error")
             .w_full()
             .gap(8.)
-            .child(
-                text(t("chat.loadFailed"))
-                    .key("chat-load-failed")
-                    .role("alert")
-                    .wrap_anywhere()
-                    .w_full()
-                    .font(BODY)
-                    .color(tokens.danger()),
-            )
             .child(
                 button(
                     &tokens,

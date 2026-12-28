@@ -63,6 +63,8 @@ pub enum ChatPart {
         input: Option<String>,
         output: Option<String>,
         error: Option<String>,
+        started_at: Option<f64>,
+        ended_at: Option<f64>,
     },
     Error {
         id: String,
@@ -105,26 +107,21 @@ pub struct ChatMessage {
     pub parts: Vec<ChatPart>,
     pub created: Option<f64>,
     pub status: MessageStatus,
+    pub usage: Option<TokenUsage>,
 }
 
-/// One settled load: the authoritative messages plus the best-effort title.
-#[derive(Clone, Debug, Default, PartialEq)]
-pub struct TranscriptData {
-    pub messages: Vec<ChatMessage>,
-    pub title: Option<String>,
-}
-
-fn text<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
+pub(super) fn text<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
     value.get(key).and_then(Value::as_str)
 }
 
-fn non_empty<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
+pub(super) fn non_empty<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
     text(value, key).filter(|s| !s.is_empty())
 }
 
 fn positive_int(value: &Value, key: &str) -> Option<u64> {
     let n = value.get(key).and_then(Value::as_f64)?;
-    (n.is_finite() && n.fract() == 0.0 && n > 0.0).then_some(n as u64)
+    (n.is_finite() && n.fract() == 0.0 && n > 0.0 && n <= 9_007_199_254_740_991.0)
+        .then_some(n as u64)
 }
 
 const DOCUMENT_KINDS: [&str; 3] = ["html-email", "markdown", "text"];
@@ -167,6 +164,8 @@ fn part_from(value: &Value) -> Option<ChatPart> {
                 input: opt("input"),
                 output: opt("output"),
                 error: opt("error"),
+                started_at: number(value, "startedAt"),
+                ended_at: number(value, "endedAt"),
             })
         }
         "error" => Some(ChatPart::Error {
@@ -178,13 +177,7 @@ fn part_from(value: &Value) -> Option<ChatPart> {
                 .and_then(Value::as_bool)
                 .unwrap_or(false),
         }),
-        "artifact" => Some(ChatPart::Artifact {
-            id,
-            artifact_id: text(value, "artifactID")?.into(),
-            title: text(value, "title")?.into(),
-            mime: text(value, "mime").map(str::to_owned),
-            document: document_summary(value.get("document")),
-        }),
+        "artifact" => artifact_part_from_live(value),
         other => Some(ChatPart::Unknown {
             id,
             type_name: other.into(),
@@ -212,6 +205,7 @@ fn message_from(value: &Value) -> Option<ChatMessage> {
             .get("created")
             .and_then(Value::as_f64)
             .filter(|n| n.is_finite()),
+        usage: value.get("usage").and_then(token_usage_from),
         status: match text(value, "status") {
             Some("streaming") => MessageStatus::Streaming,
             Some("complete") => MessageStatus::Complete,
@@ -399,3 +393,163 @@ pub(crate) fn documents_url(session_id: &str) -> String {
 
 #[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) const SESSIONS_URL: &str = "/api/sessions";
+
+pub(super) fn artifact_with_id(value: &Value, id_key: &str) -> Option<ChatPart> {
+    Some(ChatPart::Artifact {
+        id: non_empty(value, id_key)?.into(),
+        artifact_id: text(value, "artifactID")?.into(),
+        title: text(value, "title")?.into(),
+        mime: text(value, "mime").map(str::to_owned),
+        document: document_summary(value.get("document")),
+    })
+}
+
+pub fn artifact_part_from_live(value: &Value) -> Option<ChatPart> {
+    artifact_with_id(value, "id")
+}
+
+pub fn tool_part_from(value: &Value) -> Option<ChatPart> {
+    if text(value, "type") != Some("tool")
+        || !matches!(
+            text(value, "status")?,
+            "queued" | "running" | "success" | "error"
+        )
+    {
+        return None;
+    }
+    part_from(value)
+}
+
+pub fn snapshot_part_from(value: &Value) -> Option<ChatPart> {
+    match text(value, "type")? {
+        "tool" => tool_part_from(value),
+        "text" | "reasoning" | "artifact" | "error" => part_from(value),
+        _ => None,
+    }
+}
+
+pub fn message_text(message: &ChatMessage) -> String {
+    message
+        .parts
+        .iter()
+        .filter_map(|p| match p {
+            ChatPart::Text { text, .. } => Some(text.as_str()),
+            _ => None,
+        })
+        .collect::<Vec<_>>()
+        .join("\n\n")
+}
+
+pub(super) fn number(value: &Value, key: &str) -> Option<f64> {
+    value.get(key)?.as_f64().filter(|n| n.is_finite())
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TokenUsage {
+    pub input: f64,
+    pub output: f64,
+    pub reasoning: f64,
+    pub cache_read: f64,
+    pub cache_write: f64,
+}
+
+pub fn token_usage_from(value: &Value) -> Option<TokenUsage> {
+    let cache = value.get("cache")?;
+    Some(TokenUsage {
+        input: number(value, "input")?,
+        output: number(value, "output")?,
+        reasoning: number(value, "reasoning")?,
+        cache_read: number(cache, "read")?,
+        cache_write: number(cache, "write")?,
+    })
+}
+
+pub fn last_message_usage(messages: &[ChatMessage]) -> Option<TokenUsage> {
+    messages.iter().rev().find_map(|m| m.usage)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InboxKind {
+    User,
+    Synthetic,
+    Compaction,
+    Move,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum InboxDelivery {
+    Steer,
+    Queue,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct InboxEntry {
+    pub id: String,
+    pub session_id: String,
+    pub kind: InboxKind,
+    pub delivery: InboxDelivery,
+    pub text: String,
+    pub created: f64,
+}
+pub(super) fn delivery_from(value: &Value) -> Option<InboxDelivery> {
+    match text(value, "delivery")? {
+        "steer" => Some(InboxDelivery::Steer),
+        "queue" => Some(InboxDelivery::Queue),
+        _ => None,
+    }
+}
+pub(super) fn inbox_entry(value: &Value, id: &str, created: f64) -> Option<InboxEntry> {
+    Some(InboxEntry {
+        id: id.into(),
+        session_id: non_empty(value, "sessionID")?.into(),
+        kind: match text(value, "kind")? {
+            "user" => InboxKind::User,
+            "synthetic" => InboxKind::Synthetic,
+            "compaction" => InboxKind::Compaction,
+            "move" => InboxKind::Move,
+            _ => return None,
+        },
+        delivery: delivery_from(value)?,
+        text: text(value, "text").unwrap_or_default().into(),
+        created: number(value, "created").unwrap_or(created),
+    })
+}
+
+pub fn inbox_from(status: u16, body: &str) -> Vec<InboxEntry> {
+    if !(200..300).contains(&status) {
+        return vec![];
+    }
+    let Ok(value) = rune_json::parse_owned(body) else {
+        return vec![];
+    };
+    let Some(items) = value
+        .as_array()
+        .or_else(|| value.get("entries")?.as_array())
+    else {
+        return vec![];
+    };
+    items
+        .iter()
+        .filter_map(|v| inbox_entry(v, non_empty(v, "id")?, 0.0))
+        .collect()
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CompactionReason {
+    Auto,
+    Manual,
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CompactionStatus {
+    Started,
+    Ended,
+    Failed,
+}
+#[derive(Clone, Debug, PartialEq)]
+pub struct CompactionNotice {
+    pub id: String,
+    pub session_id: String,
+    pub reason: CompactionReason,
+    pub status: CompactionStatus,
+    pub summary: Option<String>,
+    pub error: Option<String>,
+    pub created: f64,
+}

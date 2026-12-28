@@ -117,6 +117,10 @@ async function readBoundedResponse(response, onReader) {
 }
 
 export function openchatFetch(request, root = globalThis) {
+  return boundedFetch(request, root)
+}
+
+function boundedFetch(request, root) {
   return Promise.resolve()
     .then(() => {
       if (
@@ -183,6 +187,164 @@ export function openchatFetch(request, root = globalThis) {
     .catch(() => {
       throw new Error("bridge fetch failed")
     })
+}
+
+let stream = null
+
+function closeStream() {
+  const previous = stream
+  if (!previous) return
+  stream = null
+  previous.queue.length = 0
+  for (const resolve of previous.waiters.splice(0)) resolve({ kind: "closed" })
+  try {
+    previous.source.close()
+  } catch {
+    // Stale callbacks are ignored even if the host fails to close.
+  }
+}
+
+function validEnvelope(raw) {
+  if (typeof raw !== "string" || utf8ByteLengthAtMost(raw, 1024 * 1024) === null) return false
+  try {
+    const value = JSON.parse(raw)
+    return typeof value?.type === "string" && typeof value.id === "string" &&
+      Number.isFinite(value.created) && value.data !== null &&
+      typeof value.data === "object" && !Array.isArray(value.data)
+  } catch {
+    return false
+  }
+}
+
+export function openchatStreamStart(request, root = globalThis) {
+  const subscription = request?.subscription
+  if (typeof subscription !== "string" || !subscription) return { accepted: false }
+  if (stream?.subscription === subscription) return { accepted: true }
+  closeStream()
+  try {
+    const source = new root.EventSource("/api/events")
+    const current = { subscription, source, queue: [], waiters: [] }
+    stream = current
+    const push = (frame) => {
+      if (stream !== current) return
+      const resolve = current.waiters.shift()
+      if (resolve) resolve(frame)
+      else if (current.queue.length >= 256) closeStream()
+      else current.queue.push(frame)
+    }
+    let opened = false
+    source.addEventListener("open", () => {
+      push({ kind: opened ? "reconnected" : "open" })
+      opened = true
+    })
+    source.addEventListener("error", () => push({ kind: "error" }))
+    // The BFF sends unnamed messages. Avoid duplicating the TS contract's
+    // named-event registry in this standalone browser module.
+    source.addEventListener("message", ({ data }) => {
+      if (stream === current && validEnvelope(data)) push({ kind: "event", raw: data })
+    })
+    return { accepted: true }
+  } catch {
+    closeStream()
+    return { accepted: false }
+  }
+}
+
+export async function openchatStreamNext(request) {
+  if (!stream || request?.subscription !== stream.subscription) return { kind: "closed" }
+  if (stream.queue.length) return stream.queue.shift()
+  return new Promise((resolve) => stream.waiters.push(resolve))
+}
+
+export function openchatStreamStop(request) {
+  if (!stream || request?.subscription !== stream.subscription) return { accepted: false }
+  closeStream()
+  return { accepted: true }
+}
+
+function segment(id) {
+  if (typeof id !== "string" || !id || id.length > 256 || id === "." || id === "..") {
+    throw new Error("invalid path segment")
+  }
+  return encodeURIComponent(id)
+}
+
+async function chatRequest(root, sessionID, action, body, method = "POST") {
+  const url = `/api/sessions/${segment(sessionID)}/${action}`
+  const response = await boundedFetch({ url, method, body: JSON.stringify(body) }, root)
+  const { status } = response
+  if (!Number.isInteger(status) || status < 200 || status > 599) throw new Error("invalid status")
+  return { ok: status < 300, status, body: response.body }
+}
+
+const notices = new Set(["contextCompacted", "contextCompactionFailed", "fallbackUsed"])
+// Prompt route, request/auth guards and the BFF's BackendError mapping.
+const promptErrorCodes = new Set([
+  "invalid_request", "too_many_requests", "paid_turn_cap_reached", "payload_too_large",
+  "cross_origin", "unsupported_media_type", "unauthorized", "no_account_for_identity",
+  "not_found", "conflict", "invalid", "unsupported", "unavailable", "internal_error",
+])
+
+export async function openchatChatPrompt(request, root = globalThis) {
+  const failed = { ok: false, status: 0, code: null, pausedLike: false }
+  try {
+    const { sessionID, text, delivery, model, variant, agent } = request
+    if (typeof text !== "string" || text.length > 32_000) return failed
+    if (delivery !== undefined && delivery !== "queue") return failed
+    for (const value of [model, variant, agent]) {
+      if (value !== undefined && (typeof value !== "string" || value.length > 200)) return failed
+    }
+    const body = { text, delivery, model, variant, agent }
+    const response = await chatRequest(root, sessionID, "prompt", body)
+    if (!response.ok) failed.status = response.status
+    const result = JSON.parse(response.body)
+    if (!response.ok) {
+      const { code, message } = result?.error ?? {}
+      if (promptErrorCodes.has(code)) failed.code = code
+      failed.pausedLike = typeof message === "string" && /paused/i.test(message)
+      return failed
+    }
+    if (result?.ok !== true) return failed
+    return {
+      ok: true,
+      queued: result.queued === true,
+      notices: Array.isArray(result.notices) ? result.notices.filter((key) => notices.has(key)) : [],
+    }
+  } catch {
+    return failed
+  }
+}
+
+const compactStatuses = new Set(["accepted", "ended", "failed", "timeout"])
+
+async function chatAction(send, compact = false) {
+  try {
+    const { ok, body } = await send()
+    const result = JSON.parse(body)
+    const valid = compact
+      ? Object.keys(result).length === 2 && compactStatuses.has(result.status)
+      : Object.keys(result).length === 1
+    return { ok: ok && result?.ok === true && valid }
+  } catch {
+    return { ok: false }
+  }
+}
+
+export function openchatChatInterrupt(request, root = globalThis) {
+  return chatAction(() => chatRequest(root, request.sessionID, "interrupt", {}))
+}
+
+export function openchatChatCancelQueued(request, root = globalThis) {
+  return chatAction(() =>
+    chatRequest(root, request.sessionID, `inbox/${segment(request.messageID)}`, {}, "DELETE"))
+}
+
+export function openchatChatCompact(request, root = globalThis) {
+  return chatAction(() => {
+    const uuid = (root.crypto ?? globalThis.crypto).randomUUID().replaceAll("-", "")
+    if (!/^[a-f0-9]{32}$/i.test(uuid)) throw new Error("invalid UUID")
+    return chatRequest(root, request.sessionID, "compact", { id: `msg_compact_${uuid}` })
+  }, true)
 }
 
 export function openchatStorageGet(key, root = globalThis) {
