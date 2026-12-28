@@ -38,7 +38,6 @@ fn entering_agents_resets_memory_and_invalidates_old_responses() {
     let old = s.request;
     s.status = MemoryStatus::Ready;
     s.shared = false;
-    s.busy = true;
     s.save_failed = true;
     s.announcement = "old".into();
     app.apply_url("/settings");
@@ -47,11 +46,65 @@ fn entering_agents_resets_memory_and_invalidates_old_responses() {
     assert_eq!(s.request, old + 1);
     assert!(!s.finish_load(old, MemoryOutcome::Ready(false)));
     assert_eq!(s.status, MemoryStatus::Loading);
-    assert!(s.shared && !s.busy && !s.save_failed && s.announcement.is_empty());
+    assert!(s.shared && s.pending_save.is_none() && !s.save_failed && s.announcement.is_empty());
     assert!(s.finish_load(s.request, MemoryOutcome::Ready(false)));
     assert_eq!(s.toggle(true), Some(true));
     assert!(!s.finish_save(old, Some(true)));
-    assert!(s.busy && !s.shared && s.announcement.is_empty());
+    assert!(s.pending_save.is_some() && !s.shared && s.announcement.is_empty());
+}
+
+fn check_reentry(visits: u16, success: bool, leave: bool) {
+    let mut app = AppState::from_url("/settings/agents");
+    let s = &mut app.settings.agents.memory;
+    assert!(s.finish_load(s.request, MemoryOutcome::Ready(true)));
+    assert_eq!(s.toggle(false), Some(false));
+    let put = s.request;
+    for _ in 0..visits {
+        app.apply_url("/settings");
+        app.apply_url("/settings/agents");
+        assert!(!claim_load(&app));
+        let s = &mut app.settings.agents.memory;
+        assert_eq!(s.status, MemoryStatus::Loading);
+        assert_eq!(s.toggle(true), None);
+        assert!(!s.finish_save(put - 1, None));
+    }
+    if leave {
+        app.apply_url("/settings");
+    }
+    let s = &mut app.settings.agents.memory;
+    assert!(s.finish_save(put, success.then_some(false)));
+    assert!(!s.finish_save(put, None));
+    if leave {
+        assert!(!claim_load(&app));
+        app.apply_url("/settings/agents");
+    }
+    assert!(claim_load(&app));
+    assert!(!claim_load(&app));
+    let s = &mut app.settings.agents.memory;
+    assert!(!s.save_failed && s.announcement.is_empty());
+    assert!(s.finish_load(s.request, MemoryOutcome::Ready(!success)));
+    assert_eq!(s.shared, !success);
+    assert_eq!(s.toggle(success), Some(success));
+}
+
+#[test]
+fn reload_waits_for_previous_save_and_only_runs_on_agents() {
+    for success in [true, false] {
+        check_reentry(1, success, false);
+        check_reentry(3, success, false);
+        check_reentry(0, success, true);
+        check_reentry(2, success, true);
+    }
+}
+
+#[tear_pbt::test]
+fn only_latest_visit_can_load_after_save() {
+    use tear_pbt::prelude::*;
+    property(gens::u16_range(0..=63), |_cx, case| {
+        check_reentry(1 + case / 4, case & 1 != 0, case & 2 != 0);
+    })
+    .id("only_latest_visit_can_load_after_save")
+    .check();
 }
 
 #[test]
@@ -64,20 +117,20 @@ fn toggle_is_serial_and_uses_only_the_stored_value() {
     ] {
         s.status = status;
         assert_eq!(s.toggle(false), None);
-        assert!(!s.busy);
+        assert!(s.pending_save.is_none());
     }
     assert!(s.finish_load(s.request, MemoryOutcome::Ready(true)));
     assert_eq!(s.toggle(false), Some(false));
     let request = s.request;
     assert_eq!(s.toggle(true), None);
-    assert!(s.busy && s.shared);
+    assert!(s.pending_save.is_some() && s.shared);
     assert!(s.finish_save(request, Some(true)));
-    assert!(s.shared && !s.busy && !s.save_failed);
+    assert!(s.shared && s.pending_save.is_none() && !s.save_failed);
     assert_eq!(s.announcement, t("settings.memorySaved"));
     assert_eq!(s.toggle(false), Some(false));
     assert!(s.announcement.is_empty());
     assert!(s.finish_save(s.request, None));
-    assert!(s.shared && s.save_failed && !s.busy && s.announcement.is_empty());
+    assert!(s.shared && s.save_failed && s.pending_save.is_none() && s.announcement.is_empty());
     assert_eq!(s.toggle(false), Some(false));
     assert!(!s.save_failed);
     assert!(s.finish_save(s.request, Some(false)));
