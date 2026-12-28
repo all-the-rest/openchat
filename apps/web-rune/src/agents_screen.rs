@@ -1,5 +1,4 @@
-//! Agents catalogue and browser-local completion default. Personalization
-//! editors follow separately; no host settings are modified here.
+//! Agents catalogue, browser-local completion default and personalization.
 use crate::{
     app::AppState,
     components::{
@@ -94,6 +93,7 @@ pub enum AgentsStatus {
 }
 #[derive(Default)]
 pub struct AgentsState {
+    pub(crate) memory: crate::memory_settings_screen::MemoryState,
     status: AgentsStatus,
     agents: Vec<AgentEntry>,
     announcement: String,
@@ -106,6 +106,7 @@ pub struct AgentsState {
 }
 impl AgentsState {
     pub(crate) fn enter(&mut self) {
+        self.memory.enter();
         self.visit += 1;
         self.request += 1;
         self.agents.clear();
@@ -190,6 +191,7 @@ pub(crate) fn spawn_load(_: &AppState) {}
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn spawn_load(state: &AppState) {
     spawn_catalogue(state, false);
+    crate::memory_settings_screen::spawn_load(state);
 }
 #[cfg(target_arch = "wasm32")]
 fn spawn_catalogue(state: &AppState, retrying: bool) {
@@ -421,6 +423,7 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
                 .font(TextStyle::new(14., 600.).lh(20.))
                 .color(tokens.text_secondary()),
         )
+        .child(crate::memory_settings_screen::view(state, cx))
 }
 #[cfg(test)]
 #[path = "agents_screen_tests.rs"]
