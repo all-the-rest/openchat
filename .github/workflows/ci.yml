@@ -63,6 +63,14 @@ jobs:
           git -C "$RUNNER_TEMP/rune" remote add origin https://github.com/anomalyco/rune
           git -C "$RUNNER_TEMP/rune" fetch --depth 1 origin "$rev"
           git -C "$RUNNER_TEMP/rune" checkout FETCH_HEAD
+      # The standalone dictation engine uses the workspace's Vite worker graph.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @openchat/web...
+      - run: node --test apps/web-rune/src/dictation.test.mjs apps/web-rune/build-web.test.mjs
       - name: Build the wasm bundle
         # `--out` is relative to apps/web-rune (build-web.sh cds there first).
         run: RUNE_DIR="$RUNNER_TEMP/rune" apps/web-rune/build-web.sh --dev --no-html --out ../web/public/rune

@@ -1,0 +1,4 @@
+{
+  "dictation.download.fallback": "Das {size} große Modell läuft auf diesem Gerät. Schlägt die lokale Transkription fehl, wird die Aufnahme automatisch an den Server gesendet. Weitere Aufnahmen gehen an den Server, bis du wieder umstellst.",
+  "dictation.path.fallback": "Diktat: auf diesem Gerät. Schlägt die Transkription fehl, wird die Aufnahme automatisch an den Server gesendet."
+}

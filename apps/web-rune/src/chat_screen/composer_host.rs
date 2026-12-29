@@ -114,9 +114,10 @@ mod web {
                 if !current(s, g, epoch) {
                     return false;
                 }
-                if !draft_store::bind_owner(s, user) {
+                if !draft_store::bind_owner(s, user.clone()) {
                     return true;
                 }
+                dictation::browser::start(s, &user);
                 s.chat.focus_fill(tx);
                 s.chat.options.refresh();
                 true

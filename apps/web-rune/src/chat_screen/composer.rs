@@ -13,6 +13,7 @@ pub(super) enum PermissionLoad {
 
 #[derive(Default)]
 pub(super) struct Composer {
+    pub dictation: dictation::Dictation,
     pub edit: TextEdit,
     pub blocked: bool,
     pending: Option<(String, String)>,
@@ -85,6 +86,7 @@ impl Composer {
             self.uploads.consume();
         }
         if clear {
+            self.dictation.reset();
             self.edit = TextEdit::default();
         }
         self.pending = None;

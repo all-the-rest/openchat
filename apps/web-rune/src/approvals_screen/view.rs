@@ -33,7 +33,7 @@ fn control(
 }
 pub(crate) fn nav(s: &AppState, tokens: &Tokens) -> El {
     let data = s.approvals.data.as_ref().filter(|q| !q.requests.is_empty());
-    let badge = data.map(Queue::badge).unwrap_or_default();
+    let badge = s.approvals.badge();
     let mut link = row()
         .key("nav-approvals")
         .test_id("nav-approvals")
@@ -69,7 +69,7 @@ pub(crate) fn nav(s: &AppState, tokens: &Tokens) -> El {
         .size(2., 2.)
         .color(tokens.bg_app());
     // These routes own a persistent announcement region in the shell.
-    link.child(if matches!(s.route, Route::Approvals | Route::Search | Route::Tasks | Route::Memory | Route::Apps | Route::Library | Route::Images | Route::Artifact(_) | Route::Companion(_)) || s.editor.visible(&s.route) {
+    link.child(if matches!(s.route, Route::Approvals | Route::Search | Route::Tasks | Route::Memory | Route::Apps | Route::Library | Route::Images | Route::Artifact(_) | Route::Companion(_) | Route::Chat { .. }) || s.editor.visible(&s.route) {
         live
     } else {
         live.live_region(LiveRegion::Polite)

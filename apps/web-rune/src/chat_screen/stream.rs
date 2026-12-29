@@ -421,6 +421,7 @@ pub fn retry_last(state: &mut AppState, choice: PromptChoice) {
 /// silent snapshot for a warm transcript and a fresh Open for permissions.
 #[cfg(any(test, target_arch = "wasm32"))]
 pub(super) fn suspend(chat: &ChatState) {
+    chat.composer.dictation.leave();
     chat.stream_epoch.set(chat.stream_epoch.get() + 1);
     if chat.stop_generation(chat.generation) {
         #[cfg(target_arch = "wasm32")]

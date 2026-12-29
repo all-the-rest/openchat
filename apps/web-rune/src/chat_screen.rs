@@ -5,6 +5,7 @@ mod composer_host;
 #[cfg(test)]
 mod composer_tests;
 mod composer_view;
+pub(crate) mod dictation;
 #[cfg(test)]
 mod dock_tests;
 mod draft_store;
@@ -31,7 +32,6 @@ pub struct TranscriptData {
 }
 mod model;
 mod view;
-
 pub(crate) use model::encode;
 pub use model::{
     ChatMessage, ChatPart, CompactionNotice, DocumentSummary, DocumentVersion, InboxEntry,

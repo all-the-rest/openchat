@@ -32,9 +32,11 @@ pub(super) fn dock(state: &AppState, tokens: &Tokens, kit: &Kit) -> El {
         .return_inserts_newline(draft.unreachable)
         .on_edit(|s: &mut AppState| &mut s.chat.composer.edit)
         .on_change(|s: &mut AppState, _| {
+            s.chat.flush_dictation();
             s.chat.composer.blocked = false;
             s.chat.park_draft();
         })
+        .on_blur(|s: &mut AppState, _| s.chat.flush_dictation())
         .on_submit(move |s: &mut AppState, _| {
             if s.chat.generation == generation
                 && let Some(f) = s.chat.submit_draft(true)
@@ -78,6 +80,9 @@ pub(super) fn dock(state: &AppState, tokens: &Tokens, kit: &Kit) -> El {
             .test_id("attach-button")
             .expanded(draft.uploads.open),
         );
+    if let Some(mic) = dictation::mic(state, tokens) {
+        actions = actions.child(mic);
+    }
     if !running || draft.has_text() {
         actions = actions.child(
             button(
@@ -135,6 +140,20 @@ pub(super) fn dock(state: &AppState, tokens: &Tokens, kit: &Kit) -> El {
                 s.chat.focus_fill(tx);
             }
         });
+    // Cancelling IME preedit need not produce a text change. Settle once
+    // on the first frame without preedit, even if the draft did not change.
+    if chat.insertion_ready() {
+        root = root.child(row().key("dictation-insert").a11y_hidden().on_mount(
+            move |s: &mut AppState, _: &mut Tx| {
+                if s.chat.generation == generation {
+                    s.chat.flush_dictation();
+                }
+            },
+        ));
+    }
+    if let Some(pill) = dictation::pill(state, tokens) {
+        root = root.child(pill);
+    }
     if let Some(options) = options::render(chat, tokens, kit) {
         root = root.child(options);
     }
@@ -171,6 +190,9 @@ pub(super) fn dock(state: &AppState, tokens: &Tokens, kit: &Kit) -> El {
     root = root.child(actions);
     if let Some(chips) = draft.uploads.render(generation, tokens) {
         root = root.child(chips);
+    }
+    if let Some(feedback) = dictation::feedback(state, tokens) {
+        root = root.child(feedback);
     }
     if draft.offline {
         root = root.child(

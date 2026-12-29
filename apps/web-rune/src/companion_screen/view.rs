@@ -21,16 +21,23 @@ const SMALL: TextStyle = TextStyle::new(12., 400.).lh(17.);
 
 /// Persistent shell announcer (route-exclusive chain in `history/view`).
 pub(crate) fn status(s: &AppState, tokens: &Tokens) -> El {
-    text(s.palette.notice.map(t).unwrap_or(&s.companion.announcement).to_owned())
-        .key("companion-announcer")
-        .test_id("companion-announcer")
-        .role("status")
-        .live_region(LiveRegion::Polite)
-        .focusable(true)
-        .tab_index(-1)
-        .absolute(0., 0.)
-        .size(2., 2.)
-        .color(tokens.bg_app())
+    // One announcer for the route: transient palette copy feedback first
+    // (it clears on the next palette visit), then dictation state, then
+    // the companion's own announcement.
+    text(match s.palette.notice {
+        Some(key) => t(key).to_owned(),
+        None => crate::chat_screen::dictation::announcement(s)
+            .unwrap_or_else(|| s.companion.announcement.clone()),
+    })
+    .key("companion-announcer")
+    .test_id("companion-announcer")
+    .role("status")
+    .live_region(LiveRegion::Polite)
+    .focusable(true)
+    .tab_index(-1)
+    .absolute(0., 0.)
+    .size(2., 2.)
+    .color(tokens.bg_app())
 }
 
 pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
