@@ -243,6 +243,7 @@ impl History {
         self.pending = matches!(
             route,
             Route::Home | Route::Chat { .. } | Route::Approvals | Route::Search | Route::Tasks | Route::Memory | Route::Apps
+                | Route::Library | Route::Images
         );
         self.failed = false;
         self.narrow_open = false;
@@ -377,6 +378,7 @@ pub(crate) fn identity_boundary(state: &mut AppState) {
         ..Default::default()
     };
     state.history.destination(&state.route);
+    crate::library_screen::identity_boundary(state);
     crate::memory_screen::destination(state);
     crate::apps_screen::reset(state);
     crate::approvals_screen::identity_boundary(state);

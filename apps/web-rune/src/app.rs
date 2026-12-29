@@ -24,6 +24,7 @@ pub struct AppState {
     pub settings_index: crate::settings_index_screen::IndexState,
     pub(crate) memory: crate::memory_screen::State,
     pub(crate) apps: crate::apps_screen::State,
+    pub(crate) library: crate::library_screen::State,
     pub(crate) approvals: crate::approvals_screen::Store,
     pub(crate) tasks: crate::tasks_screen::Store,
     pub(crate) history: crate::history::History,
@@ -52,6 +53,7 @@ impl Default for AppState {
             settings_index: Default::default(),
             memory: Default::default(),
             apps: Default::default(),
+            library: Default::default(),
             approvals: Default::default(),
             tasks: Default::default(),
             history: crate::history::History::home(),
@@ -142,6 +144,7 @@ impl AppState {
             crate::worktrees_screen::reset(self);
             crate::search_screen::destination(self);
             self.history.destination(&self.route);
+            crate::library_screen::destination(self);
             #[cfg(target_arch = "wasm32")]
             crate::history::spawn(self);
         }
@@ -280,6 +283,7 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
     if matches!(
         &state.route,
         Route::Chat { .. } | Route::Home | Route::Approvals | Route::Search | Route::Tasks | Route::Memory | Route::Apps
+            | Route::Library | Route::Images
     ) {
         return crate::history::shell(state, cx);
     }
@@ -437,6 +441,7 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
     let handle = app.handle();
     app.init(move || {
         state.handle = Some(handle.clone());
+        crate::library_screen::destination(&mut state);
         crate::memory_screen::destination(&mut state);
         let callback = state.apps.take_callback();
         crate::apps_screen::destination(&mut state);
