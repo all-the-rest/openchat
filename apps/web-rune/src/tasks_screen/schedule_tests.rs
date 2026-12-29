@@ -218,15 +218,15 @@ fn timing_payloads_and_create_lifecycle() {
         ),
         (
             Mode::At,
-            r#"{"prompt":"Ping","ends":{"at":"2099-01-01T10:00"}}"#,
+            r#"{"prompt":"Ping","ends":{"at":"2099-01-01T10:00Z"}}"#,
         ),
         (
             Mode::Every,
-            r#"{"prompt":"Ping","every":"1 hour","timezone":"UTC","endDate":"2099-01-01T10:00"}"#,
+            r#"{"prompt":"Ping","every":"1 hour","timezone":"UTC","endDate":"2099-01-01T10:00Z"}"#,
         ),
         (
             Mode::Cron,
-            r#"{"prompt":"Ping","cron":"0 9 * * 1","timezone":"UTC","endDate":"2099-01-01T10:00"}"#,
+            r#"{"prompt":"Ping","cron":"0 9 * * 1","timezone":"UTC","endDate":"2099-01-01T10:00Z"}"#,
         ),
         (
             Mode::Event,
@@ -354,6 +354,36 @@ fn validation_table() {
         assert!(!future(bad, 0.), "{bad}");
     }
 }
+#[test]
+fn absolute_schedule_payloads_never_omit_zone() {
+    use super::validation::wire_instant;
+    for (input, expected) in [
+        ("2099-01-01T10:00", "2099-01-01T10:00Z"),
+        ("2099-01-01T10:00:12.123", "2099-01-01T10:00:12.123Z"),
+        ("2099-07-01T10:00+02:00", "2099-07-01T10:00+02:00"),
+        ("2099-01-01T10:00Z", "2099-01-01T10:00Z"),
+    ] {
+        assert_eq!(wire_instant(input).as_deref(), Some(expected));
+        for mode in [Mode::At, Mode::Every, Mode::Cron] {
+            let mut store = ready().tasks;
+            let f = &mut store.schedules.form;
+            f.mode = mode;
+            f.fields[0] = TextEdit::new("Ping");
+            f.fields[2] = TextEdit::new(input);
+            f.fields[5] = TextEdit::new("Europe/Vienna");
+            f.fields[6] = TextEdit::new(input);
+            let req = store.create(0.).unwrap().unwrap();
+            let raw = req.body.unwrap();
+            let field = if mode == Mode::At { "at" } else { "endDate" };
+            assert!(raw.contains(&format!(r#""{field}":"{expected}""#)));
+            if mode != Mode::At {
+                assert!(raw.contains(r#""timezone":"Europe/Vienna""#));
+            }
+        }
+    }
+    assert!(wire_instant("bad").is_none());
+}
+
 #[test]
 fn validation_localized_and_in_field_order() {
     let mut s = ready().tasks;

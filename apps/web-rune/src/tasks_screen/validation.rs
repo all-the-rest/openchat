@@ -104,6 +104,33 @@ pub(super) fn timezone(s: &str) -> bool {
 pub(super) fn future(s: &str, now: f64) -> bool {
     instant(s).is_some_and(|epoch| epoch > now)
 }
+
+#[cfg(target_arch = "wasm32")]
+#[wasm_bindgen::prelude::wasm_bindgen(inline_js = r#"
+export { openchatScheduleInstant } from "../../bridge.js";
+"#)]
+extern "C" {
+    #[wasm_bindgen::prelude::wasm_bindgen(js_name = openchatScheduleInstant)]
+    fn js_schedule_instant(value: &str) -> Option<String>;
+}
+
+/// Never send an offset-less wall clock to a server in another timezone.
+/// Native render/tests use the same deterministic UTC clock as instant().
+pub(super) fn wire_instant(s: &str) -> Option<String> {
+    instant(s)?;
+    #[cfg(target_arch = "wasm32")]
+    {
+        js_schedule_instant(s)
+    }
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        if s.ends_with('Z') || s[16..].contains(['+', '-']) {
+            Some(s.into())
+        } else {
+            Some(format!("{s}Z"))
+        }
+    }
+}
 fn instant(s: &str) -> Option<f64> {
     if !s.is_ascii()
         || s.len() < 16
@@ -152,7 +179,9 @@ fn instant(s: &str) -> Option<f64> {
     #[cfg(target_arch = "wasm32")]
     {
         let _ = zone;
-        Some(js_sys::Date::parse(s))
+        let wire = js_schedule_instant(s)?;
+        let epoch = js_sys::Date::parse(&wire);
+        epoch.is_finite().then_some(epoch)
     }
     // Deterministic UTC clock for native rendering/tests; browser local instants
     // above use Date.parse, including the user's UTC offset and DST transitions.

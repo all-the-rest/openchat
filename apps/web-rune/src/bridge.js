@@ -116,6 +116,21 @@ async function readBoundedResponse(response, onReader) {
   }
 }
 
+// Convert a validated schedule wall clock to an unambiguous transport value.
+// An explicit offset is already unambiguous. For local times use the offset
+// at the entered instant, not the current offset. A DST gap has no such
+// instant: Date.parse rolls it forward, so reject a changed wall clock.
+export function openchatScheduleInstant(value) {
+  const epoch = Date.parse(value)
+  if (!Number.isFinite(epoch)) return null
+  if (/(?:Z|[+-]\d{2}:\d{2})$/.test(value)) return value
+  const minutes = -new Date(epoch).getTimezoneOffset()
+  const abs = Math.abs(minutes)
+  const zone = `${minutes < 0 ? "-" : "+"}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`
+  const wire = value + zone
+  return Date.parse(wire) === epoch ? wire : null
+}
+
 export function openchatFetch(request, root = globalThis) {
   return boundedFetch(request, root)
 }

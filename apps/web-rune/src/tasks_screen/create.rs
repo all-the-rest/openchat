@@ -82,7 +82,10 @@ impl Form {
                 "ends".into(),
                 Value::Object(vec![pair("after", after.trim())]),
             ),
-            Mode::At => ("ends".into(), Value::Object(vec![pair("at", at)])),
+            Mode::At => (
+                "ends".into(),
+                Value::Object(vec![pair("at", &validation::wire_instant(at)?)]),
+            ),
             Mode::Every => pair("every", every.trim()),
             Mode::Cron => pair("cron", cron.trim()),
             Mode::Event => {
@@ -98,7 +101,7 @@ impl Form {
                 body.push(pair("timezone", zone.trim()));
             }
             if !end.is_empty() {
-                body.push(pair("endDate", end));
+                body.push(pair("endDate", &validation::wire_instant(end)?));
             }
         }
         rune_json::to_string(&Value::Object(body)).ok()
@@ -237,10 +240,11 @@ pub(super) fn input(f: &Form, tokens: &Tokens, i: usize) -> El {
     let budget = rune::InputBudget::utf16_user(max);
     // An ISO sample in the exact wire format, not a localized display date.
     #[cfg(target_arch = "wasm32")]
-    let example = String::from(
-        js_sys::Date::new(&(js_sys::Date::now() + 86_400_000.).into()).to_iso_string(),
-    )[..16]
-        .to_owned();
+    let example = format!(
+        "{}Z",
+        &String::from(js_sys::Date::new(&(js_sys::Date::now() + 86_400_000.).into()).to_iso_string())
+            [..16]
+    );
     #[cfg(not(target_arch = "wasm32"))]
     let example = String::new();
     let mut control = if i == 0 {
