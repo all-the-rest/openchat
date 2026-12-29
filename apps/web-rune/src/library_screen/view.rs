@@ -41,8 +41,8 @@ fn link(k: &Tokens, key: &str, label: &str, route: Route) -> El {
                     false,
                 );
                 #[cfg(target_arch = "wasm32")]
-                if let Some(handle) = s.handle.clone() {
-                    crate::settings_screen::spawn_settings_probe(handle);
+                {
+                    crate::settings_screen::spawn_settings_probe(s);
                     crate::settings_index_screen::spawn_index_loads(s);
                 }
             }

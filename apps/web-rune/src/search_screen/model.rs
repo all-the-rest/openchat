@@ -313,6 +313,10 @@ pub(crate) fn url_for(scope: Option<&str>, query: &str) -> String {
 /// Mirrors `useSearch.ts` request: trimmed query, canonical selected sources,
 /// `limit: 20`.
 pub(crate) fn search_request(query: &str, sources: &[Source]) -> FetchRequest {
+    limited_request(query, sources, SEARCH_LIMIT)
+}
+
+pub(crate) fn limited_request(query: &str, sources: &[Source], limit: usize) -> FetchRequest {
     let names: Vec<&str> = sources.iter().map(|s| s.as_str()).collect();
     FetchRequest {
         method: "GET".into(),
@@ -320,7 +324,7 @@ pub(crate) fn search_request(query: &str, sources: &[Source]) -> FetchRequest {
             "/api/search?q={}&sources={}&limit={}",
             encode_param(query.trim()),
             names.join(","),
-            SEARCH_LIMIT
+            limit
         ),
         body: None,
     }

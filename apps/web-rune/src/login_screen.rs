@@ -527,9 +527,8 @@ pub(crate) fn begin_login(state: &mut AppState, _tx: &mut Tx) {
                             crate::chat_screen::settle_highlight(state, tx);
                         }
                         if matches!(&state.route, crate::app_router::Route::Settings(_))
-                            && let Some(handle) = state.handle.clone()
                         {
-                            crate::settings_screen::spawn_settings_probe(handle);
+                            crate::settings_screen::spawn_settings_probe(state);
                         }
                         let _ = crate::bridge::set_document(state.route_title(), state.locale());
                     }

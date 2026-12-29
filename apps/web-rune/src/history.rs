@@ -2,7 +2,7 @@
 use crate::{app::AppState, app_router::Route};
 use rune::TextEdit;
 use std::collections::{HashMap, HashSet};
-mod mutation;
+pub(crate) mod mutation;
 mod mutation_view;
 mod view;
 pub(crate) use view::{navigate, shell};
@@ -270,6 +270,8 @@ impl MutationError {
 #[derive(Default)]
 pub(crate) struct History {
     pub(crate) rows: Vec<Session>,
+    pub(crate) defaults: mutation::Defaults,
+    pub(crate) companion_recents: Vec<Session>,
     /// Titles from all parsed sessions, including companion sessions excluded
     /// from `rows`, so excluded transcript sessions still show their title.
     titles: HashMap<String, String>,
@@ -357,11 +359,7 @@ impl History {
     pub(crate) fn destination(&mut self, route: &Route) {
         self.generation += 1;
         self.unarchived_during_load.clear();
-        self.pending = matches!(
-            route,
-            Route::Home | Route::Chat { .. } | Route::Companion(_) | Route::Approvals | Route::Search | Route::Tasks | Route::Memory | Route::Apps
-                | Route::Library | Route::Images | Route::Artifact(_)
-        );
+        self.pending = crate::palette::protected(route);
         self.failed = false;
         self.companions_failed = false;
         self.narrow_open = false;
@@ -448,6 +446,9 @@ impl History {
                 .map(|r| r.id.clone())
                 .collect();
             self.rows = merged;
+            // React's palette sees all sessions, before sidebar exclusions.
+            self.companion_recents = self.rows.iter()
+                .filter(|r| self.companions.contains(&r.id)).cloned().collect();
         }
         self.unarchived_during_load.clear();
         self.rows.retain(|r| !self.companions.contains(&r.id));
@@ -570,10 +571,9 @@ pub(crate) fn reload(state: &mut AppState) {
 // Default clears rows, titles, disclosure/filter, and any open rename/delete UI.
 #[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn identity_boundary(state: &mut AppState) {
-    state.history = History {
-        generation: state.history.generation,
-        ..Default::default()
-    };
+    state.palette.reset();
+    state.settings.reset_identity();
+    state.history = History { generation: state.history.generation, ..Default::default() };
     state.history.destination(&state.route);
     crate::viewer::destination(state);
     state.editor.clear();

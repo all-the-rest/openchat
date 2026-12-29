@@ -78,6 +78,14 @@ fn close(s: &mut AppState, tx: &mut Tx) {
         )
     }
 }
+// The modal masks the shell announcer. Share its mounted status rather
+// than adding a competing live region or hiding save/error information.
+fn with_notice(s: &AppState, status: &str) -> String {
+    match s.palette.notice {
+        Some(key) => format!("{status} · {}", t(key)),
+        None => status.to_owned(),
+    }
+}
 pub(crate) fn dialog(s: &AppState, k: &Tokens, kit: &Kit, layer: &mut Vec<El>) {
     let e = &s.editor;
     let Some(target) = &e.target else { return };
@@ -135,11 +143,11 @@ pub(crate) fn dialog(s: &AppState, k: &Tokens, kit: &Kit, layer: &mut Vec<El>) {
         );
     }
     let inner = match e.phase {
-        Phase::Loading => label(k, t("document.loading"))
+        Phase::Loading => label(k, with_notice(s, t("document.loading")))
             .role("status")
             .live_region(LiveRegion::Polite),
         Phase::ReadOnly | Phase::SourceError => {
-            let mut node = col().gap(8.);
+            let mut node = col().gap(8.).child(crate::palette::status(s, k));
             if e.phase == Phase::ReadOnly {
                 node = node
                     .child(label(k, t("document.readOnlyLineage")).test_id("document-read-only"))
@@ -254,7 +262,7 @@ fn ready(s: &AppState, k: &Tokens, kit: &Kit) -> El {
         };
         node = node.child(tabs(e, k, source));
     }
-    let status = if let Some(error) = e.error {
+    let status: String = if let Some(error) = e.error {
         t(error).into()
     } else if let Some(number) = e.saved {
         fmt(
@@ -298,7 +306,7 @@ fn ready(s: &AppState, k: &Tokens, kit: &Kit) -> El {
                     },
                 ))
                 .child(
-                    label(k, status)
+                    label(k, with_notice(s, &status))
                         .key("document-save-status")
                         .role("status")
                         .live_region(LiveRegion::Polite)

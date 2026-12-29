@@ -14,7 +14,7 @@ use crate::{app::AppState, bridge::FetchRequest};
 use rune::{InputBudget, TextEdit, Tx};
 use std::collections::HashSet;
 
-mod model;
+pub(crate) mod model;
 pub(crate) use model::{GroupState, Hit, Response, SOURCES, Source};
 mod parts;
 mod view;

@@ -164,7 +164,13 @@ pub(super) fn render(chat: &ChatState, tokens: &Tokens, kit: &Kit) -> Option<El>
             move |s: &mut AppState| &mut s.chat.options.controls[index],
             move |s: &mut AppState, id, _| {
                 if s.chat.generation == generation {
-                    s.chat.options.select(index, id)
+                    s.chat.options.select(index, id);
+                    let choice = &s.chat.options.choice;
+                    if index == 1 {
+                        s.history.defaults.agent = Some(choice.agent.clone());
+                    } else {
+                        s.history.defaults.model = Some(choice.model.clone());
+                    }
                 }
             },
         )

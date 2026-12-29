@@ -12,8 +12,6 @@
 //! documented first-frame arrival-focus gap.
 use rune::{Current, Cx, El, TextEdit, TextStyle, Tx, col, row, text, tok::type_};
 use rune_kit::ControlSize;
-#[cfg(target_arch = "wasm32")]
-use rune::AppHandle;
 use crate::{
     app::AppState,
     app_router::{Route, SettingsSection},
@@ -34,7 +32,9 @@ const HEADING_FONT: TextStyle = TextStyle::new(20.0, 600.0).lh(28.0);
 /// React `text-xs font-medium` group label (12pt, 17pt line height).
 const GROUP_LABEL_FONT: TextStyle = TextStyle::new(12.0, 500.0).lh(17.0);
 
-const ROLE_ENDPOINT: &str = "/api/auth/me";
+mod role;
+#[cfg(target_arch = "wasm32")]
+pub(crate) use role::{fetch_role, spawn_settings_probe};
 
 /// Frame-local state. `role` mirrors the auth provider (retained across
 /// entries); query and drawer reset per visit like React's remount.
@@ -47,6 +47,7 @@ pub struct SettingsFrameState {
     pub(crate) nav_query: TextEdit,
     pub(crate) drawer_open: bool,
     pub(crate) role: Option<String>,
+    role_epoch: u64,
 }
 
 impl Default for SettingsFrameState {
@@ -60,6 +61,7 @@ impl Default for SettingsFrameState {
             nav_query: TextEdit::new(""),
             drawer_open: false,
             role: None,
+            role_epoch: 0,
         }
     }
 }
@@ -209,36 +211,6 @@ pub(crate) fn close_drawer(state: &mut AppState, tx: &mut Tx) {
 /// Dialog `on_close` dismissal (Escape / facade close button).
 fn dismiss_drawer(state: &mut AppState) {
     state.settings.drawer_open = false;
-}
-
-/// Best-effort role probe payload for `/api/auth/me`.
-#[cfg(target_arch = "wasm32")]
-async fn fetch_role() -> Option<String> {
-    let request = crate::bridge::FetchRequest {
-        method: "GET".to_owned(),
-        url: ROLE_ENDPOINT.to_owned(),
-        body: None,
-    };
-    match crate::bridge::fetch(&request).await {
-        Ok(response) => role_from_me(response.status, &response.body),
-        Err(_) => None,
-    }
-}
-
-/// Probes the role; applies only while a settings route is active.
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn spawn_settings_probe(handle: AppHandle<AppState>) {
-    wasm_bindgen_futures::spawn_local(async move {
-        let role = fetch_role().await;
-        handle.update_if(move |state, _tx| {
-            if !matches!(state.route, Route::Settings(_)) {
-                return false;
-            }
-            let changed = state.settings.role != role;
-            state.settings.role = role;
-            changed
-        });
-    });
 }
 
 /// Searchable grouped index for sidebar and drawer (`test_prefix` = React `testId`).
