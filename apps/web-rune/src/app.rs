@@ -25,6 +25,8 @@ pub struct AppState {
     pub(crate) memory: crate::memory_screen::State,
     pub(crate) apps: crate::apps_screen::State,
     pub(crate) library: crate::library_screen::State,
+    pub(crate) viewer: crate::viewer::State,
+    pub(crate) editor: crate::document_editor::State,
     pub(crate) approvals: crate::approvals_screen::Store,
     pub(crate) tasks: crate::tasks_screen::Store,
     pub(crate) history: crate::history::History,
@@ -54,6 +56,8 @@ impl Default for AppState {
             memory: Default::default(),
             apps: Default::default(),
             library: Default::default(),
+            viewer: Default::default(),
+            editor: Default::default(),
             approvals: Default::default(),
             tasks: Default::default(),
             history: crate::history::History::home(),
@@ -137,6 +141,8 @@ impl AppState {
         let changed = self.route != route;
         self.route = route;
         if changed {
+            crate::viewer::destination(self);
+            self.editor.destination(&self.route);
             crate::memory_screen::destination(self);
             crate::apps_screen::destination(self);
             crate::approvals_screen::destination(self);
@@ -283,7 +289,7 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
     if matches!(
         &state.route,
         Route::Chat { .. } | Route::Home | Route::Approvals | Route::Search | Route::Tasks | Route::Memory | Route::Apps
-            | Route::Library | Route::Images
+            | Route::Library | Route::Images | Route::Artifact(_)
     ) {
         return crate::history::shell(state, cx);
     }

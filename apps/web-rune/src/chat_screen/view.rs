@@ -308,6 +308,14 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
                         }),
                 );
                 for part in &message.parts {
+                    if let ChatPart::Artifact { artifact_id, title, document, id, .. } = part
+                        && let Some(link) = crate::document_editor::part(
+                            state, &tokens, id, artifact_id, title, document.as_ref(),
+                        )
+                    {
+                        card = card.child(link);
+                        continue;
+                    }
                     for line in part_paragraphs(part, &tokens, message.role == Role::User) {
                         card = card.child(line);
                     }

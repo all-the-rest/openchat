@@ -18,6 +18,8 @@ function signedUrl(
 describe("artifact iframe URL trust", () => {
   it("accepts only signed URLs for the expected id on the exact HTTP(S) origin", () => {
     expect(isTrustedArtifactUrl(signedUrl(), ARTIFACT_ID, ORIGIN)).toBe(true)
+    expect(isTrustedArtifactUrl(signedUrl(ORIGIN, `/base/a/${ARTIFACT_ID}/`), ARTIFACT_ID, ORIGIN)).toBe(true)
+    expect(isTrustedArtifactUrl(signedUrl(ORIGIN, `/base/a/${ARTIFACT_ID}/extra`), ARTIFACT_ID, ORIGIN)).toBe(false)
     expect(
       isTrustedArtifactUrl(
         signedUrl(ORIGIN, `/a/o/${"0".repeat(32)}/${ARTIFACT_ID}`),

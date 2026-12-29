@@ -366,6 +366,7 @@ fn shell_announcers_remain_exclusive_after_apps_merge() {
         ("/apps", "apps-announcer"),
         ("/library", "library-status"),
         ("/images", "images-status"),
+        ("/artifacts/abc", "artifact-announcer"),
     ];
     for (path, expected) in routes {
         let rt = runtime(path);
@@ -377,6 +378,62 @@ fn shell_announcers_remain_exclusive_after_apps_merge() {
             .filter(|key| routes.iter().any(|(_, id)| id == key))
             .collect();
         assert_eq!(mounted, [expected], "{path}");
+    }
+}
+
+#[test]
+fn viewer_uses_library_info_gate_even_with_cached_navigation() {
+    for bad in [
+        None,
+        Some("{}"),
+        Some(r#"{"artifacts":{"available":"true"}}"#),
+        Some(r#"{"artifacts":{"available":false}}"#),
+    ] {
+        let mut rt = runtime("/library");
+        answer(&mut rt, Read::Info, Some(INFO));
+        let path = format!("/artifacts/{}", "a".repeat(64));
+        rt.update(|s, _| s.apply_url(&path));
+        rt.frame(0.016);
+        assert!(has(&rt, "artifact-surface-loading"));
+        answer(&mut rt, Read::Info, bad);
+        assert!(rt.state.route == Route::Home);
+        assert!(!rt.state.library.available());
+        let requests = rt.take_history_requests();
+        assert_eq!(requests.len(), 1);
+        assert_eq!(requests[0].action, rune::HistoryAction::Replace);
+        assert_eq!(requests[0].url, "/");
+    }
+}
+
+#[test]
+fn viewer_back_restores_the_actual_activating_row_once() {
+    for name in ["images", "library"] {
+        let path = format!("/{name}");
+        let mut rt = runtime(&path);
+        answer(&mut rt, Read::Info, Some(INFO));
+        answer(&mut rt, Read::List, Some(&mixed()));
+        let id = "a".repeat(64);
+        let key = format!("artifact-link-{id}");
+        enter(&mut rt, &key);
+        assert_eq!(browser::read("focus", name), Some(id));
+        answer(&mut rt, Read::Info, Some(INFO));
+        assert_eq!(rt.state.library.origin(), PIN);
+        ids(
+            &rt,
+            &[
+                "artifact-announcer",
+                "artifact-back",
+                "artifact-viewer-loading",
+            ],
+        );
+        assert!(!has(&rt, "library-status") && !has(&rt, "images-status"));
+        enter(&mut rt, "artifact-back");
+        assert_eq!(rt.state.path, path);
+        assert!(focused(&rt, &format!("{name}-status")));
+        answer(&mut rt, Read::Info, Some(INFO));
+        answer(&mut rt, Read::List, Some(&mixed()));
+        assert!(focused(&rt, &key));
+        assert_eq!(browser::read("focus", name), None);
     }
 }
 

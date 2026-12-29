@@ -71,6 +71,8 @@ struct LoadChanges {
 
 #[derive(Default)]
 pub struct ChatState {
+    // Per-session preview pointers only; never retain source or a signed URL.
+    pub(crate) document_heads: HashMap<(String, String), (String, u64)>,
     composer: composer::Composer,
     drafts: draft_store::Drafts,
     options: options::Options,
@@ -120,6 +122,22 @@ pub struct ChatState {
 }
 
 impl ChatState {
+    #[cfg(test)]
+    pub(crate) fn revision_text(&self) -> &str { &self.composer.edit.text }
+    pub(crate) fn insert_revision(&mut self, token: &str, block: &str) -> bool {
+        let current = &self.composer.edit.text;
+        if current.match_indices(token).any(|(i, _)| {
+            let rest = &current[i + token.len()..];
+            !rest.starts_with(|c: char| c.is_ascii_digit())
+                && !rest.strip_prefix('.').is_some_and(|s| s.starts_with(|c: char| c.is_ascii_digit()))
+        }) {
+            return false;
+        }
+        let next = if current.is_empty() { block.into() } else { format!("{current}\n\n{block}") };
+        self.composer.edit = rune::TextEdit::new(next);
+        self.park_draft();
+        true
+    }
     fn stop_stream(&self) {
         #[cfg(target_arch = "wasm32")]
         if let Some(generation) = self.stream_generation.take() {

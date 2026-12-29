@@ -36,12 +36,22 @@ extern "C" {
     fn libraryDate(raw: &str, locale: &str) -> String;
     fn libraryNoReferrer();
 }
+// A test thread stands in for one tab, so the real opener and arrival paths
+// can be exercised together without a browser or production fallback store.
+#[cfg(all(test, not(target_arch = "wasm32")))]
+thread_local! {
+    static TAB: std::cell::RefCell<std::collections::HashMap<String,String>> = Default::default();
+}
 pub(super) fn read(field: &str, name: &str) -> Option<String> {
     #[cfg(target_arch = "wasm32")]
     {
         libraryRead(&format!("openchat.{field}.{name}"))
     }
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
+    {
+        TAB.with_borrow(|tab| tab.get(&format!("openchat.{field}.{name}")).cloned())
+    }
+    #[cfg(all(not(test), not(target_arch = "wasm32")))]
     {
         let _ = (field, name);
         None
@@ -50,7 +60,16 @@ pub(super) fn read(field: &str, name: &str) -> Option<String> {
 pub(super) fn store(field: &str, name: &str, value: Option<&str>) {
     #[cfg(target_arch = "wasm32")]
     libraryStore(&format!("openchat.{field}.{name}"), value);
-    #[cfg(not(target_arch = "wasm32"))]
+    #[cfg(all(test, not(target_arch = "wasm32")))]
+    TAB.with_borrow_mut(|tab| {
+        let key = format!("openchat.{field}.{name}");
+        if let Some(value) = value {
+            tab.insert(key, value.into());
+        } else {
+            tab.remove(&key);
+        }
+    });
+    #[cfg(all(not(test), not(target_arch = "wasm32")))]
     let _ = (field, name, value);
 }
 pub(super) fn metadata(item: &Item) -> (String, String) {
