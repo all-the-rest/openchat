@@ -113,7 +113,7 @@ pub struct ChatState {
     merge_base: RefCell<Vec<ChatMessage>>,
     #[cfg(any(test, target_arch = "wasm32"))]
     flight_silent: Cell<bool>,
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(test, target_arch = "wasm32"))]
     stream_generation: Cell<Option<u64>>,
     #[cfg(any(test, target_arch = "wasm32"))]
     stream_connected: Cell<bool>,

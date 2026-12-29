@@ -447,6 +447,21 @@ pub(super) fn ensure_stream(state: &AppState) {
 // an overflow/bridge failure starts with Open. Both must start a fresh read.
 #[cfg(any(test, target_arch = "wasm32"))]
 impl ChatState {
+    /// Stops the read loop owned by `generation` after an inactivity
+    /// verdict: clears the owned stream generation (and the connection
+    /// flag) so a later same-session settlement's `ensure_stream`
+    /// restarts instead of seeing a stale `Some(generation)` for a dead
+    /// loop. Returns true when this generation owned the stream.
+    pub(super) fn stop_generation(&self, generation: u64) -> bool {
+        if self.stream_generation.get() == Some(generation) {
+            self.stream_generation.take();
+            self.stream_connected.set(false);
+            true
+        } else {
+            false
+        }
+    }
+
     pub(super) fn permission_frame(&mut self, frame: &Result<bridge::StreamFrame, String>) -> bool {
         use bridge::StreamFrame::*;
         let opened = match frame {
@@ -476,6 +491,12 @@ fn read_next(state: &AppState, id: String, generation: u64, epoch: u64, sub: Str
         let frame = bridge::stream_next(&sub).await;
         handle.update_if(move |state, _| {
             if !active(state, &id, generation) {
+                // Stop consistently: clear our generation so a later
+                // same-session settlement restarts via `ensure_stream`
+                // instead of skipping over this dead loop's stale
+                // `Some(generation)` (e.g. a frame landing while a
+                // companion history refresh is pending).
+                state.chat.stop_generation(generation);
                 let _ = bridge::stream_stop(&sub);
                 return false;
             }
@@ -513,3 +534,7 @@ fn read_next(state: &AppState, id: String, generation: u64, epoch: u64, sub: Str
         });
     });
 }
+
+#[cfg(test)]
+#[path = "stream_pending_tests.rs"]
+mod pending_tests;
