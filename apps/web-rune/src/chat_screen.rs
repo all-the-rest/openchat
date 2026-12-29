@@ -381,6 +381,12 @@ fn retry(state: &mut AppState, tx: &mut Tx) {
     }
 }
 
+/// Tears down the bound chat session without losing drafts (parks the
+/// draft inside `enter`, stops any stream). For failed companion resolution.
+pub(crate) fn clear_session(state: &mut AppState) {
+    state.chat.enter("", None);
+}
+
 pub(crate) fn spawn_load(state: &AppState) {
     if !route_matches_session(state, &state.chat.session_id) {
         state.chat.away.set(true);

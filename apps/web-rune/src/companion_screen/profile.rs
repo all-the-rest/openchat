@@ -195,7 +195,7 @@ pub(super) fn view(s: &AppState, tokens: &Tokens, record: &CompanionRecord) -> E
     panel = outside_press(
         panel,
         &["companion-header-profile", trigger.as_str()],
-        |s, tx| close_panel(s, tx, true),
+        |s, tx, _| close_panel(s, tx, true),
     );
     if s.companion.profile_view == ProfileView::Confirm {
         return panel.child(confirm_view(s, tokens, &kit, record, working, &name));

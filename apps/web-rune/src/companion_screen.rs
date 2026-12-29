@@ -400,6 +400,11 @@ pub(crate) fn on_history_settled(s: &mut AppState, tx: &mut Tx) {
         }
     }
     let Some(record) = s.history.companion(&id).cloned() else {
+        // Resolution settled without an actionable record (failed or
+        // unknown companion): tear down any chat session/stream bound
+        // during the pending interval so nothing stays active under a
+        // route that never resolved.
+        crate::chat_screen::clear_session(s);
         return;
     };
     s.chat.enter(&record.session_id, None);
@@ -424,7 +429,7 @@ pub(crate) fn on_history_settled(s: &mut AppState, tx: &mut Tx) {
 /// toggles). The press itself still passes through to its target.
 pub(super) fn outside_press<F>(el: El, excluded: &[&str], close: F) -> El
 where
-    F: Fn(&mut AppState, &mut Tx) + 'static,
+    F: Fn(&mut AppState, &mut Tx, Option<String>) + 'static,
 {
     let excluded: std::rc::Rc<[String]> =
         excluded.iter().map(|k| (*k).to_owned()).collect::<Vec<_>>().into();
@@ -434,6 +439,10 @@ where
             tx.live_only();
             return;
         }
+        // Snapshot focus NOW (pre-press): the deferred pick callback runs
+        // after the press moved focus, so dismissal discipline (restore
+        // only from parked-inside) must key off this value.
+        let focused_at_press = tx.focused().map(str::to_owned);
         let excluded = std::rc::Rc::clone(&excluded);
         let close = std::rc::Rc::clone(&close);
         tx.elements_at(p.window_x, p.window_y, move |s, stack, tx| {
@@ -447,7 +456,7 @@ where
                 tx.live_only();
                 return;
             }
-            close(s, tx);
+            close(s, tx, focused_at_press);
         });
     })
 }

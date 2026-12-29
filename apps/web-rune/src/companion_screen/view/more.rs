@@ -140,8 +140,10 @@ pub(super) fn activity_control(s: &AppState, tokens: &Tokens, record: &Companion
                     .child(activity::list(s, tokens)),
             );
         wrap = wrap.child(
-            outside_press(panel, &["companion-header-activity"], activity_escape)
-                .absolute(-276., 52.),
+            outside_press(panel, &["companion-header-activity"], |s, tx, _| {
+                activity_escape(s, tx)
+            })
+            .absolute(-276., 52.),
         );
     }
     wrap
@@ -188,11 +190,7 @@ pub(super) fn more_control(s: &AppState, tokens: &Tokens, record: &CompanionReco
         .fill(tokens.bg_elevated())
         .on_escape(more_escape)
         .on_key(move |_s: &mut AppState, ev: &KeyEvent, tx: &mut Tx| {
-            let keys = [
-                "companion-more-browser",
-                "companion-more-profile",
-                "companion-more-pause",
-            ];
+            let keys = MORE_MENU_KEYS;
             let arrows = matches!(ev.key, rune::Key::Down | rune::Key::Up);
             if !arrows {
                 return false;
@@ -279,7 +277,8 @@ pub(super) fn more_control(s: &AppState, tokens: &Tokens, record: &CompanionReco
         t("companion.header.browserUnavailable"),
     ));
     wrap.child(
-        outside_press(menu, &["companion-header-more"], more_escape).absolute(-212., 52.),
+        outside_press(menu, &["companion-header-more"], more_outside_dismiss)
+            .absolute(-212., 52.),
     )
 }
 
@@ -319,19 +318,43 @@ fn begin_header_pause(s: &mut AppState, id: &str, paused_now: bool) {
     );
 }
 
+const MORE_MENU_KEYS: [&str; 3] = [
+    "companion-more-browser",
+    "companion-more-profile",
+    "companion-more-pause",
+];
+
 /// More-menu Escape (blocked while a pause is in flight). Attached as a
 /// preview handler on the menu items themselves: a focused item's own
 /// press-chord handling consumes Escape before it can bubble to the menu
 /// (the chat-options panel precedent). The menu `on_escape` remains the
-/// fallback for focus outside the menu.
+/// fallback for focus outside the menu. Explicit Escape always restores
+/// focus to the opener.
 fn more_escape(s: &mut AppState, tx: &mut Tx) {
+    close_more(s, tx, true);
+}
+
+/// Outside-press dismissal: closes the menu but restores focus to the
+/// opener ONLY when focus was parked inside the menu at press time
+/// (`focused_at_press`, snapshotted by `outside_press` before the press
+/// displaced it) — a press elsewhere may carry focus to a control the
+/// user chose, which must never be stolen back.
+fn more_outside_dismiss(s: &mut AppState, tx: &mut Tx, focused_at_press: Option<String>) {
+    let parked_in_menu = focused_at_press
+        .is_some_and(|key| MORE_MENU_KEYS.iter().any(|k| *k == key));
+    close_more(s, tx, parked_in_menu);
+}
+
+fn close_more(s: &mut AppState, tx: &mut Tx, restore_focus: bool) {
     if s.companion.header_pause.is_some() {
         return;
     }
     s.companion.menu_seq += 1;
     s.companion.panel = Panel::None;
     s.companion.header_pause_failed = false;
-    tx.focus("companion-header-more", false);
+    if restore_focus {
+        tx.focus("companion-header-more", false);
+    }
 }
 
 fn activity_escape(s: &mut AppState, tx: &mut Tx) {

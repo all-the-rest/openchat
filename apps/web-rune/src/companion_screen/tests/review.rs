@@ -199,10 +199,27 @@ fn companions_failure_clears_actionable_records_fail_closed() {
     let mut rt = ready_companion();
     assert_eq!(crate::chat_screen::route_session(&rt.state).as_deref(), Some("s1"));
     // Away and back while /api/companions fails: no record may resolve.
+    // The pending interval itself is covered first: the cached record is
+    // retained for display but must not activate chat in any way.
     rt.update(|s, tx| {
         s.apply_url("/");
         s.apply_url("/agent/c1");
         crate::history::reload(s);
+        assert!(s.history.pending, "arrival read in flight");
+        assert!(
+            s.history.companion("c1").is_some(),
+            "cached record retained during pending"
+        );
+        assert!(
+            crate::chat_screen::route_session(s).is_none(),
+            "no resolution while pending"
+        );
+        assert!(!crate::chat_screen::route_matches_session(s, "s1"));
+        crate::chat_screen::spawn_load(s);
+        assert!(
+            s.companion.activity_ticket.is_none(),
+            "no activity/stream initiation during pending"
+        );
         settle_raw(s, tx, sessions(), None);
     });
     rt.frame(0.016);
@@ -210,6 +227,10 @@ fn companions_failure_clears_actionable_records_fail_closed() {
     assert!(rt.state.history.companion("c1").is_none(), "records cleared");
     assert!(crate::chat_screen::route_session(&rt.state).is_none());
     assert!(!crate::chat_screen::route_matches_session(&rt.state, "s1"));
+    assert!(
+        rt.state.chat.session_id.is_empty(),
+        "failure settlement tears down the session binding"
+    );
     assert!(has(&rt, "companion-page-failed"));
     gone(&mut rt, "companion-screen");
     assert!(rt.state.companion.activity_ticket.is_none(), "no activity start");
@@ -236,10 +257,18 @@ fn companions_failure_clears_actionable_records_fail_closed() {
     assert!(rt.state.history.companion("c1").is_none());
     assert!(crate::chat_screen::route_session(&rt.state).is_none());
     assert!(has(&rt, "companion-page-failed"));
-    // Success after failure recovers resolution.
+    // Success after failure recovers resolution — only at settlement,
+    // never during the pending interval.
     rt.update(|s, tx| {
         crate::history::reload(s);
+        assert!(s.history.pending);
+        assert!(crate::chat_screen::route_session(s).is_none());
         settle(s, tx, sessions(), Some(COMPANIONS));
+        assert_eq!(
+            crate::chat_screen::route_session(s).as_deref(),
+            Some("s1"),
+            "activation exactly at settlement"
+        );
     });
     rt.frame(0.016);
     assert_eq!(crate::chat_screen::route_session(&rt.state).as_deref(), Some("s1"));
@@ -251,6 +280,10 @@ fn outside_click_dismisses_more_and_profile_restoring_focus() {
     let mut rt = ready_companion();
     press(&mut rt, "companion-header-more");
     assert!(has(&rt, "companion-more-menu"));
+    // Park focus inside the menu first: outside-press restore-to-opener
+    // applies only from parked-inside (see the no-steal test).
+    rt.update(|s, tx| tx.focus("companion-more-profile", false));
+    rt.frame(0.016);
     click_at(&mut rt, 640., 200.);
     assert_eq!(rt.state.companion.panel, Panel::None, "outside click closes menu");
     gone(&mut rt, "companion-more-menu");
@@ -362,4 +395,105 @@ fn arrival_focus_never_steals_user_focus_on_settle() {
     rt.frame(0.016);
     assert!(focused(&rt, &user_key), "settle must not steal user focus");
     assert!(!focused(&rt, "chat-heading"));
+}
+
+#[test]
+fn second_pending_arrival_supersedes_first_arrival() {
+    let sessions = || vec![session("s1", None, false), session("s9", None, false)];
+    let mut rt = ready_companion();
+    // First arrival back on C1: its companions read is delayed (pending).
+    let mut g1 = 0;
+    rt.update(|s, _| {
+        s.apply_url("/");
+        s.apply_url("/agent/c1");
+        g1 = s.history.generation;
+    });
+    rt.frame(0.016);
+    assert!(crate::chat_screen::route_session(&rt.state).is_none());
+    // Away and back again before the first read settles: the second
+    // arrival supersedes (new generation, fresh pending read).
+    let mut g2 = 0;
+    rt.update(|s, _| {
+        s.apply_url("/");
+        s.apply_url("/agent/c1");
+        g2 = s.history.generation;
+    });
+    assert!(g2 > g1, "second arrival supersedes");
+    // The first arrival's late success is dropped wholesale: it neither
+    // replaces records nor activates chat (spawn gates on `applied`).
+    rt.update(|s, _| {
+        let route = s.route.clone();
+        assert!(!s.history.finish_companions(
+            g1,
+            &route,
+            Some(sessions()),
+            crate::history::parse_companions(COMPANIONS),
+        ));
+    });
+    assert!(s_pending(&rt), "second read still in flight");
+    assert!(crate::chat_screen::route_session(&rt.state).is_none());
+    assert!(rt.state.companion.activity_ticket.is_none(), "no activation from first arrival");
+    // The second arrival's delayed success activates exactly once, at
+    // its own settlement.
+    rt.update(|s, tx| {
+        settle_raw(s, tx, sessions(), crate::history::parse_companions(COMPANIONS))
+    });
+    rt.frame(0.016);
+    assert_eq!(crate::chat_screen::route_session(&rt.state).as_deref(), Some("s1"));
+    assert_eq!(rt.state.chat.session_id, "s1");
+    let started = rt.state.companion.activity_ticket.as_ref().unwrap();
+    let started = (started.visit, started.seq);
+    // A duplicate delivery of the same generation cannot re-activate.
+    rt.update(|s, _| {
+        let route = s.route.clone();
+        assert!(!s.history.finish_companions(
+            g2,
+            &route,
+            Some(sessions()),
+            crate::history::parse_companions(COMPANIONS),
+        ));
+    });
+    let live = rt.state.companion.activity_ticket.as_ref().unwrap();
+    assert_eq!((live.visit, live.seq), started, "activity started exactly once");
+}
+
+fn s_pending(rt: &Runtime<AppState>) -> bool {
+    rt.state.history.pending
+}
+
+#[test]
+fn more_outside_press_does_not_steal_focus() {
+    let mut rt = ready_companion();
+    press(&mut rt, "companion-header-more");
+    assert!(has(&rt, "companion-more-menu"));
+    // User parks focus on another mounted control, then presses outside:
+    // the menu dismisses but focus must stay where the user put it.
+    rt.update(|s, tx| tx.focus("companion-header-customise", false));
+    rt.frame(0.016);
+    assert!(focused(&rt, "companion-header-customise"));
+    click_at(&mut rt, 640., 200.);
+    assert_eq!(rt.state.companion.panel, Panel::None, "menu dismissed");
+    assert!(
+        !focused(&rt, "companion-header-more"),
+        "outside press must not steal focus back to the More opener"
+    );
+    // Positive: focus inside the menu at dismissal restores to the opener.
+    press(&mut rt, "companion-header-more");
+    assert!(has(&rt, "companion-more-menu"));
+    rt.update(|s, tx| tx.focus("companion-more-profile", false));
+    rt.frame(0.016);
+    click_at(&mut rt, 640., 200.);
+    assert_eq!(rt.state.companion.panel, Panel::None);
+    assert!(
+        focused(&rt, "companion-header-more"),
+        "parked-in-menu focus restores to opener"
+    );
+    // Explicit Escape still always restores to the opener.
+    press(&mut rt, "companion-header-more");
+    rt.update(|s, tx| tx.focus("companion-more-pause", false));
+    rt.frame(0.016);
+    key(&mut rt, Key::Escape);
+    rt.frame(0.016);
+    assert_eq!(rt.state.companion.panel, Panel::None);
+    assert!(focused(&rt, "companion-header-more"), "Escape restores to opener");
 }
