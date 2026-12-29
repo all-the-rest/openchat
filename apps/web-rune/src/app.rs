@@ -24,6 +24,7 @@ pub struct AppState {
     pub settings_index: crate::settings_index_screen::IndexState,
     pub(crate) approvals: crate::approvals_screen::Store,
     pub(crate) history: crate::history::History,
+    pub(crate) worktrees: crate::worktrees_screen::State,
     pub chat: crate::chat_screen::ChatState,
     #[cfg(target_arch = "wasm32")]
     pub(crate) handle: Option<rune::AppHandle<AppState>>,
@@ -47,6 +48,7 @@ impl Default for AppState {
             settings_index: Default::default(),
             approvals: Default::default(),
             history: crate::history::History::home(),
+            worktrees: Default::default(),
             chat: Default::default(),
             #[cfg(target_arch = "wasm32")]
             handle: None,
@@ -126,6 +128,7 @@ impl AppState {
         self.route = route;
         if changed {
             crate::approvals_screen::destination(self);
+            crate::worktrees_screen::reset(self);
             self.history.destination(&self.route);
             #[cfg(target_arch = "wasm32")]
             crate::history::spawn(self);
@@ -262,6 +265,10 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
         return crate::history::shell(state, cx);
     }
 
+    if matches!(state.route, Route::Worktrees) {
+        return crate::worktrees_screen::view(state, cx);
+    }
+
     col()
         .key("app-root")
         .w_full()
@@ -370,6 +377,7 @@ pub(crate) fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::T
     crate::connectors_screen::spawn_load(state);
     crate::accounts_screen::spawn_load(state);
     crate::pets_screen::spawn_load(state);
+    crate::worktrees_screen::spawn_load(state);
     crate::chat_screen::spawn_load(state);
     if previous_route != state.route {
         crate::models_screen::load_models(state);
@@ -409,6 +417,7 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
         crate::accounts_screen::spawn_load(&state);
         crate::pets_screen::spawn_load(&state);
         crate::history::spawn(&state);
+        crate::worktrees_screen::mount(&mut state);
         crate::chat_screen::spawn_load(&state);
         crate::settings_index_screen::spawn_index_loads(&mut state);
         match state.route {

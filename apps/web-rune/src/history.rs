@@ -366,6 +366,7 @@ pub(crate) fn identity_boundary(state: &mut AppState) {
     };
     state.history.destination(&state.route);
     crate::approvals_screen::identity_boundary(state);
+    crate::worktrees_screen::reset(state);
     state.chat.invalidate();
     if let Route::Chat {
         session_id,
