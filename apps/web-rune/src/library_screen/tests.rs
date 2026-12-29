@@ -426,6 +426,10 @@ fn viewer_back_restores_the_actual_activating_row_once() {
                 "artifact-viewer-loading",
             ],
         );
+        // elements() still lists the previous route's announcer while its
+        // exit transition plays; settle it before asserting absence.
+        rt.settle_all();
+        rt.frame(0.016);
         assert!(!has(&rt, "library-status") && !has(&rt, "images-status"));
         enter(&mut rt, "artifact-back");
         assert_eq!(rt.state.path, path);
