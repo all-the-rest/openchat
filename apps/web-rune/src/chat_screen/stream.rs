@@ -90,6 +90,7 @@ impl ChatState {
             }
             "session.interrupted" => self.stopped = true,
             "permission.asked" => {
+                self.composer.permission_event(data, true);
                 if let (Some(id), Some(tool)) =
                     (model::non_empty(data, "id"), model::non_empty(data, "tool"))
                 {
@@ -97,6 +98,7 @@ impl ChatState {
                 }
             }
             "permission.replied" => {
+                self.composer.permission_event(data, false);
                 if let Some((_, line)) = fold::permission_denial_notice(
                     data,
                     &mut self.asked_tools,
@@ -163,6 +165,9 @@ impl ChatState {
         }
         self.changes.get_mut().queue = true;
         self.pending_queue.remove(&flight.local_id);
+        if self.composer.settle(&flight.local_id, result.is_ok()) {
+            self.park_draft();
+        }
         match result {
             Ok(outcome) => {
                 self.queued_opt |= outcome.queued;
@@ -241,10 +246,10 @@ impl ChatState {
 
 pub struct SendFlight {
     generation: u64,
-    local_id: String,
-    text: String,
+    pub(super) local_id: String,
+    pub(super) text: String,
     queue: bool,
-    choice: PromptChoice,
+    pub(super) choice: PromptChoice,
 }
 pub struct CancelFlight {
     generation: u64,
@@ -324,12 +329,22 @@ fn spawn_action(state: &mut AppState, action: Action) {
         let epoch = state.chat.stream_epoch.get();
         wasm_bindgen_futures::spawn_local(async move {
             let completion = action.execute(&id).await;
-            handle.update_if(move |state, _| {
+            handle.update_if(move |state, tx| {
                 if !active(state, &id, generation) || state.chat.stream_epoch.get() != epoch {
                     return false;
                 }
                 let locale = state.locale().to_owned();
-                completion.apply(&mut state.chat, &locale)
+                if let Completion::Send(f, result) = &completion {
+                    state
+                        .chat
+                        .composer
+                        .focus_after_post(&f.local_id, result.is_ok(), tx);
+                }
+                let changed = completion.apply(&mut state.chat, &locale);
+                if let Some(next) = state.chat.take_queued_enter() {
+                    spawn_send(state, next);
+                }
+                changed
             });
         });
         return;
@@ -426,6 +441,27 @@ pub(super) fn ensure_stream(state: &AppState) {
     }
 }
 
+// EventSource reconnects report Reconnected, but replacing the source after
+// an overflow/bridge failure starts with Open. Both must start a fresh read.
+#[cfg(any(test, target_arch = "wasm32"))]
+impl ChatState {
+    pub(super) fn permission_frame(&mut self, frame: &Result<bridge::StreamFrame, String>) -> bool {
+        use bridge::StreamFrame::*;
+        let opened = match frame {
+            Ok(Event(_)) => return false,
+            Ok(Open | Reconnected) => true,
+            Ok(Error | Closed) | Err(_) => false,
+        };
+        self.stream_connected.set(opened);
+        self.composer.permission_load = composer::PermissionLoad::Unresolved;
+        // Reject reads started before the gap, even if they settle after Open.
+        self.composer
+            .refresh_id
+            .set(self.composer.refresh_id.get() + 1);
+        opened
+    }
+}
+
 // Rune queues update_if closures. Arm the next await only inside the guarded
 // callback, so even a backlogged host cannot pull past a session switch.
 #[cfg(target_arch = "wasm32")]
@@ -444,6 +480,10 @@ fn read_next(state: &AppState, id: String, generation: u64, epoch: u64, sub: Str
             if state.chat.stream_epoch.get() != epoch {
                 return false;
             }
+            if state.chat.permission_frame(&frame) {
+                draft_store::retry_pending(&mut state.chat, &bridge::storage_get);
+                composer_host::refresh(state);
+            }
             let changed = match frame {
                 Ok(Event(raw)) => {
                     let locale = state.locale().to_owned();
@@ -451,25 +491,19 @@ fn read_next(state: &AppState, id: String, generation: u64, epoch: u64, sub: Str
                         .ok()
                         .is_some_and(|env| state.chat.apply_stream_event(&env, &locale))
                 }
-                Ok(Open) => {
-                    state.chat.stream_connected.set(true);
-                    false
-                }
+                Ok(Open | Error) => true,
                 Ok(Reconnected) => {
-                    state.chat.stream_connected.set(true);
                     load(state, true);
-                    false
+                    true
                 }
-                Ok(Error) => false,
                 Ok(Closed) | Err(_) => {
-                    state.chat.stream_connected.set(false);
                     load(state, true);
                     let _ = bridge::stream_stop(&sub);
                     if bridge::stream_start(&sub).is_err() {
                         state.chat.stream_generation.set(None);
-                        return false;
+                        return true;
                     }
-                    false
+                    true
                 }
             };
             read_next(state, id, generation, epoch, sub);

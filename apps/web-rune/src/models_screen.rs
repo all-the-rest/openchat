@@ -25,15 +25,16 @@ const SMALL: TextStyle = TextStyle::new(12., 400.).lh(17.);
 
 #[derive(Debug, PartialEq)]
 pub struct ModelEntry {
-    id: String,
-    name: String,
+    pub(crate) id: String,
+    pub(crate) name: String,
     provider_id: String,
     provider_name: String,
     context_limit: u64,
     status: String,
-    default: bool,
+    pub(crate) default: bool,
     tools: bool,
-    reasoning: bool,
+    pub(crate) reasoning: bool,
+    pub(crate) variants: Vec<String>,
     image: bool,
 }
 
@@ -57,6 +58,8 @@ fn entry(v: &Value) -> Option<ModelEntry> {
         default: v["default"].as_bool().unwrap_or(false),
         tools: cap("tools"),
         reasoning: cap("reasoning"),
+        variants: v["variants"].as_array().unwrap_or_default().iter()
+            .filter_map(|v| v.as_str().map(str::to_owned)).collect(),
         image: cap("image"),
     })
 }
@@ -100,9 +103,9 @@ fn providers_groups(models: &[ModelEntry]) -> Vec<(&str, &str, Vec<usize>)> {
 
 #[derive(Default, Debug, PartialEq)]
 pub struct CompletionChoice {
-    model: Option<String>,
-    variant: Option<String>,
-    agent: Option<String>,
+    pub(crate) model: Option<String>,
+    pub(crate) variant: Option<String>,
+    pub(crate) agent: Option<String>,
 }
 
 impl CompletionChoice {

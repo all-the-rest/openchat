@@ -341,7 +341,11 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
     if wide {
         shell = shell.child(panel(s, tokens).w(288.).h_full());
         let body = if home {
-            col().px(16.).py(16.).child(heading())
+            col()
+                .scroll(ScrollSpec::default())
+                .px(16.)
+                .py(16.)
+                .child(heading())
         } else {
             crate::chat_screen::view(s, cx)
         };
@@ -351,7 +355,6 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 .min_w(0.)
                 .min_h(0.)
                 .grow(1.)
-                .scroll(ScrollSpec::default())
                 .child(body),
         );
     } else if home {
@@ -382,7 +385,6 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
                     .min_w(0.)
                     .min_h(0.)
                     .grow(1.)
-                    .scroll(ScrollSpec::default())
                     .child(crate::chat_screen::view(s, cx)),
             );
         }

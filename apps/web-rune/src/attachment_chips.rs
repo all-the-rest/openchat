@@ -176,7 +176,7 @@ pub(crate) fn apply_props(state: &mut AttachmentChipsState, props: AttachmentChi
     tx.request_urgent_frame();
 }
 
-fn chip(item: &ChipItem, t: &Tokens, touch: bool) -> El {
+pub(crate) fn chip<M: 'static>(item: &ChipItem, t: &Tokens, touch: bool, remove: impl Fn(&mut M, i64) + 'static) -> El {
     let error = item.status == Status::Error;
     let id = item.id;
     let ink = if error { t.text_inverse() } else { t.text_primary() };
@@ -243,7 +243,7 @@ fn chip(item: &ChipItem, t: &Tokens, touch: bool) -> El {
             .min_w(target)
             .min_h(target)
             .radius(t.radius_sm())
-            .on_press(move |s: &mut AttachmentChipsState, _tx: &mut rune::Tx| s.remove(id))
+            .on_press(move |s: &mut M, _tx: &mut rune::Tx| remove(s,id))
             .child(text("×").font(type_::LABEL).color(ink)),
     )
 }
@@ -262,7 +262,7 @@ pub fn view(state: &AttachmentChipsState, cx: &mut Cx<AttachmentChipsState>) -> 
         .role("list")
         .label(state.props.label.clone());
     for item in &state.props.items {
-        list = list.child(chip(item, &t, state.props.touch));
+        list = list.child(chip(item, &t, state.props.touch, AttachmentChipsState::remove));
     }
     list
 }

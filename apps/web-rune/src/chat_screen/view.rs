@@ -1,5 +1,5 @@
 //! Slice 1 transcript view: plain-text paragraphs on tokens, no Markdown,
-//! composer or part-card parity yet. Every string is in the a11y
+//! or part-card parity yet. Every string is in the a11y
 //! tree (role labels are visible small headings rather than sr-only text),
 //! and a deep-linked message is focusable at `tab_index(-1)` so the
 //! focus-once settle in `chat_screen` can land on it.
@@ -179,8 +179,10 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
         .filter(|title| !title.trim().is_empty())
         .unwrap_or_else(|| t("app.route.chat"));
     let mut root = col()
-        .key("chat-screen")
-        .test_id("chat-screen")
+        .key("chat-scroll")
+        .scroll(rune::ScrollSpec::default())
+        .min_h(0.)
+        .grow(1.)
         .w_full()
         .gap(16.)
         .px(16.)
@@ -315,6 +317,21 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
             list
         }
     });
+    let mut root = col()
+        .key("chat-screen")
+        .test_id("chat-screen")
+        .w_full()
+        .h_full()
+        .min_h(0.)
+        .child(root);
+    if s.status == ChatLoadStatus::Ready {
+        root = root.child(
+            composer_view::dock(state, &tokens, &kit)
+                .shrink_by(0.)
+                .px(12.)
+                .py(8.),
+        );
+    }
     // Warm deep-link arrivals (same session, new message id) and cold mounts
     // settle here; after a load, `finish_load` settles the same way. The
     // highlight is consumed at most once per target.

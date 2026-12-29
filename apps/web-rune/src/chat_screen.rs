@@ -1,5 +1,15 @@
 //! Chat transcript, live updates and optimistic actions.
+mod attachments;
+mod composer;
+mod composer_host;
+#[cfg(test)]
+mod composer_tests;
+mod composer_view;
+#[cfg(test)]
+mod dock_tests;
+mod draft_store;
 mod fold;
+mod options;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod review;
 mod stream;
@@ -61,6 +71,9 @@ struct LoadChanges {
 
 #[derive(Default)]
 pub struct ChatState {
+    composer: composer::Composer,
+    drafts: draft_store::Drafts,
+    options: options::Options,
     pub(crate) session_id: String,
     pub(crate) title: Option<String>,
     /// Deep-link target from `Route::Chat.message_id`, when present.
@@ -98,9 +111,9 @@ pub struct ChatState {
     flight_silent: Cell<bool>,
     #[cfg(target_arch = "wasm32")]
     stream_generation: Cell<Option<u64>>,
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(test, target_arch = "wasm32"))]
     stream_connected: Cell<bool>,
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(test, target_arch = "wasm32"))]
     stream_epoch: Cell<u64>,
     #[cfg(any(test, target_arch = "wasm32"))]
     started: std::cell::Cell<Option<u64>>,
@@ -119,6 +132,7 @@ impl ChatState {
         self.stop_stream();
         *self = Self {
             generation: self.generation + 1,
+            stream_epoch: Cell::new(self.stream_epoch.get() + 1),
             ..Self::default()
         };
     }
@@ -132,6 +146,7 @@ impl ChatState {
             // Off-route completions and terminal events are discarded. A remount
             // cannot inherit the prior submission, unlike a warm retarget.
             if self.away.take() {
+                self.composer.detach();
                 self.submitting = false;
                 self.cancelling.clear();
                 self.pending_queue.clear();
@@ -143,12 +158,23 @@ impl ChatState {
             return false;
         }
         self.stop_stream();
+        if !self.composer.edit.text.is_empty() {
+            self.park_draft();
+        }
+        let drafts = std::mem::take(&mut self.drafts);
+        let mut options = std::mem::take(&mut self.options);
+        options.open = false;
         *self = Self {
+            drafts,
+            options,
             generation: self.generation + 1,
+            #[cfg(any(test, target_arch = "wasm32"))]
+            stream_epoch: Cell::new(self.stream_epoch.get()),
             session_id: session_id.into(),
             target_message_id: target,
             ..Self::default()
         };
+        self.restore_draft();
         true
     }
 
@@ -342,6 +368,7 @@ pub(crate) fn spawn_load(state: &AppState) {
     #[cfg(target_arch = "wasm32")]
     {
         stream::ensure_stream(state);
+        composer_host::start(state);
         load(state, false);
     }
 }
