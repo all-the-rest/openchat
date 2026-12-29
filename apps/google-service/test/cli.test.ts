@@ -34,7 +34,7 @@ async function run(options: {
   const importTokenFile = join(dir, "data", "import-token.json")
   let pendingToken: string | null = null
   if (options.pending !== false) {
-    pendingToken = (await new ImportTokenStore({ file: importTokenFile, now: () => NOW }).mint())
+    pendingToken = (await new ImportTokenStore({ file: importTokenFile, now: () => NOW }).mint(0))
       .token
   }
   const out: string[] = []
@@ -53,6 +53,9 @@ async function run(options: {
     fetch: async (url, init) => {
       requests.push({ url: String(url), init })
       const answer = options.answer ?? { status: 200, body: { ok: true } }
+      if (String(url).endsWith("/internal/google/import-token") && answer.status === 200) {
+        await new ImportTokenStore({ file: importTokenFile, now: () => NOW }).mint(0)
+      }
       return new Response(JSON.stringify(answer.body), { status: answer.status })
     },
   })
@@ -125,7 +128,7 @@ describe("google-cli import --stdin", () => {
     const dir = mkdtempSync(join(tmpdir(), "google-cli-"))
     dirs.push(dir)
     const importTokenFile = join(dir, "data", "import-token.json")
-    await new ImportTokenStore({ file: importTokenFile, now: () => NOW }).mint()
+    await new ImportTokenStore({ file: importTokenFile, now: () => NOW }).mint(0)
     const err: string[] = []
     const code = await runCli(["import", "--stdin"], {
       env: {
@@ -155,11 +158,25 @@ describe("google-cli mint-import-token", () => {
   it("writes the pending token file and prints no token value", async () => {
     const result = await run({ argv: ["mint-import-token"], pending: false })
     expect(result.code).toBe(0)
+    expect(result.requests).toHaveLength(1)
+    expect(result.requests[0]?.url).toBe("http://127.0.0.1:9999/internal/google/import-token")
+    expect(new Headers(result.requests[0]?.init?.headers).get("authorization")).toBe(`Bearer ${INTERNAL}`)
+    expect(result.requests[0]?.init?.body).toBe("{}")
     const pending = JSON.parse(readFileSync(result.importTokenFile, "utf8")) as { token: string }
     expect(pending.token).toMatch(/^[A-Za-z0-9_-]{43}$/)
     const printed = [...result.out, ...result.err].join("\n")
     expect(printed).not.toContain(pending.token)
     expect(printed).toContain("10 minutes")
+  })
+
+  it("reports mint failure without creating a local token", async () => {
+    const result = await run({
+      argv: ["mint-import-token"], pending: false,
+      answer: { status: 503, body: { error: { code: "unavailable" } } },
+    })
+    expect(result.code).toBe(1)
+    expect(result.err.join("\n")).toContain("mint failed (503)")
+    expect(await new ImportTokenStore({ file: result.importTokenFile }).read()).toBeNull()
   })
 
   it("prints usage without secrets for help and unknown commands", async () => {

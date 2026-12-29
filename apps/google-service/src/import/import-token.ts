@@ -11,10 +11,12 @@ import { constantTimeTokenEqual } from "../constant-time"
  * refresh token over the internal API instead. The import route is protected
  * by this second, short-lived bearer:
  *
- * - `mint()` creates a 256-bit token and writes `{version, token, expiresAt}`
+ * - Service-only `mint()` creates a 256-bit token bound to the current grant
+ *   generation and random boot epoch and writes the pending token
  *   to a `0600` file on the `google-data` volume (atomic temp + rename). The
  *   value is never printed: the CLI reads the file back itself.
- * - 10-minute TTL, checked against the injected clock.
+ * - 10-minute TTL, checked against the injected clock. A grant replacement,
+ *   disconnect or service restart invalidates its prior import authorization.
  * - `consume()` claims the file by an atomic rename first, so two parallel
  *   requests can never both redeem it; the comparison is constant-time and
  *   the claimed file is always removed, before the caller stores anything.
@@ -26,14 +28,17 @@ export const IMPORT_TOKEN_TTL_MS = 10 * 60_000
 const TOKEN_BYTES = 32
 const FILE_MODE = 0o600
 const DIRECTORY_MODE = 0o700
-const VERSION = 1
+const VERSION = 2
 const TOKEN_PATTERN = /^[A-Za-z0-9_-]{43}$/
+const EPOCH_PATTERN = /^[0-9a-f]{32}$/
 const MAX_FILE_CHARS = 1024
 
 export interface PendingImportToken {
-  version: 1
+  version: 2
   token: string
   expiresAt: number
+  grantGeneration: number
+  serviceEpoch: string
 }
 
 /** `ok` only for a live, matching token; both other words are fixed. */
@@ -56,7 +61,12 @@ export function parsePendingImportToken(text: string): PendingImportToken {
   if (record === null || record.version !== VERSION) throw malformed()
   if (typeof record.token !== "string" || !TOKEN_PATTERN.test(record.token)) throw malformed()
   if (typeof record.expiresAt !== "number" || !Number.isFinite(record.expiresAt)) throw malformed()
-  return { version: VERSION, token: record.token, expiresAt: record.expiresAt }
+  if (typeof record.grantGeneration !== "number" || !Number.isSafeInteger(record.grantGeneration) || record.grantGeneration < 0) throw malformed()
+  if (typeof record.serviceEpoch !== "string" || !EPOCH_PATTERN.test(record.serviceEpoch)) throw malformed()
+  return {
+    version: VERSION, token: record.token, expiresAt: record.expiresAt,
+    grantGeneration: record.grantGeneration, serviceEpoch: record.serviceEpoch,
+  }
 }
 
 export interface ImportTokenStoreOptions {
@@ -67,6 +77,7 @@ export interface ImportTokenStoreOptions {
 export class ImportTokenStore {
   private readonly file: string
   private readonly now: () => number
+  private readonly serviceEpoch = randomBytes(16).toString("hex")
 
   constructor(options: ImportTokenStoreOptions) {
     this.file = options.file
@@ -74,11 +85,13 @@ export class ImportTokenStore {
   }
 
   /** Mints and persists a token; returns it for tests, never for printing. */
-  async mint(): Promise<PendingImportToken> {
+  async mint(grantGeneration: number): Promise<PendingImportToken> {
     const pending: PendingImportToken = {
       version: VERSION,
       token: randomBytes(TOKEN_BYTES).toString("base64url"),
       expiresAt: this.now() + IMPORT_TOKEN_TTL_MS,
+      grantGeneration,
+      serviceEpoch: this.serviceEpoch,
     }
     const directory = dirname(this.file)
     await mkdir(directory, { recursive: true, mode: DIRECTORY_MODE })
@@ -117,7 +130,7 @@ export class ImportTokenStore {
    * Redeems `presented` once. The file is claimed by rename before any
    * comparison, so a replay (even parallel) finds nothing to claim.
    */
-  async consume(presented: string): Promise<ImportTokenOutcome> {
+  async consume(presented: string, grantGeneration: number): Promise<ImportTokenOutcome> {
     const claimed = `${this.file}.${process.pid}.${randomBytes(6).toString("hex")}.claim`
     try {
       await rename(this.file, claimed)
@@ -129,6 +142,11 @@ export class ImportTokenStore {
     try {
       pending = parsePendingImportToken(await readFile(claimed, "utf8"))
     } catch {
+      await unlink(claimed).catch(() => undefined)
+      return "invalid"
+    }
+    if (pending.serviceEpoch !== this.serviceEpoch || pending.grantGeneration !== grantGeneration) {
+      // Old file from another service boot or authorization generation.
       await unlink(claimed).catch(() => undefined)
       return "invalid"
     }

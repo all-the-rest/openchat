@@ -262,6 +262,13 @@ export class TokenStore {
     return this.serialize(async () => ({ tokens: await this.load(), generation: this.generation }))
   }
 
+  /** Mint/claim a pending Desktop authorization in the same writer queue as
+   * grant replacement and disconnect. No OAuth/network work inside this slot.
+   */
+  withCurrentGeneration<T>(task: (generation: number) => Promise<T>): Promise<T> {
+    return this.serialize(() => task(this.generation))
+  }
+
   /** Refresh/reauth writes apply only to the same still-current grant. */
   updateCurrent(
     generation: number,

@@ -299,6 +299,24 @@ export function registerInternalGoogleRoutes(app: Hono, deps: InternalGoogleDeps
     return c.json({ ok: true })
   })
 
+  // Only the running service mints; the internal bearer never receives the
+  // token itself. The service-local CLI still needs the private volume.
+  app.post("/internal/google/import-token", async (c) => {
+    const limited = throttled(c, deps.loginThrottle)
+    if (limited) return limited
+    const body = await readBody(c)
+    if (body === null || Object.keys(body).length !== 0) return fail(c, invalid())
+    const imported = deps.import
+    if (imported === undefined) return fail(c, new GoogleError("not_configured", GOOGLE_MESSAGES.notConfigured))
+    try {
+      await deps.store.withCurrentGeneration((generation) => imported.tokens.mint(generation))
+    } catch {
+      return fail(c, new GoogleError("unavailable", GOOGLE_MESSAGES.unavailable))
+    }
+    c.header("Cache-Control", "no-store")
+    return c.json({ ok: true })
+  })
+
   /**
    * CLI-fallback import: one refresh token, behind the single-use import
    * token. The pending token is consumed before the Google call, so a
@@ -324,12 +342,14 @@ export function registerInternalGoogleRoutes(app: Hono, deps: InternalGoogleDeps
       MAX_IMPORT_TOKEN_LENGTH,
     )
     if (refreshToken === null || presented === null) return fail(c, invalid())
-    if (deps.import === undefined) {
+    const imported = deps.import
+    if (imported === undefined) {
       deps.audit("import", "denied")
       return fail(c, new GoogleError("not_configured", GOOGLE_MESSAGES.notConfigured))
     }
-    const { generation } = await deps.store.snapshot()
-    const outcome = await deps.import.tokens.consume(presented)
+    const { generation, outcome } = await deps.store.withCurrentGeneration(async (generation) => ({
+      generation, outcome: await imported.tokens.consume(presented, generation),
+    }))
     if (outcome !== "ok") {
       deps.audit("import", "denied")
       c.header("WWW-Authenticate", 'Bearer realm="google-service"')
@@ -339,7 +359,7 @@ export function registerInternalGoogleRoutes(app: Hono, deps: InternalGoogleDeps
     let grant
     try {
       if ((await deps.store.snapshot()).generation !== generation) return fail(c, invalid())
-      grant = await deps.import.oauth.refresh(refreshToken, "desktop")
+      grant = await imported.oauth.refresh(refreshToken, "desktop")
     } catch (error) {
       if (error instanceof GoogleError && error.code === "unavailable") {
         deps.audit("import", "unavailable")
