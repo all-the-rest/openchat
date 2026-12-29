@@ -257,7 +257,7 @@ describe("merged three-file Hans render", () => {
     // as the service image: the pin is a build arg of the local build.
     expect(SERVICES.hans?.image).toBe("openchat-hans:${OPENCHAT_TAG:-local}")
     expect(SERVICES.hans?.build?.args?.HANS_BASE_IMAGE).toBe(
-      "${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.17.2@sha256:80868473672e980015df7176fa296637370eb3827032884b6bed60f12bb39d83}",
+      "${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.17.3@sha256:84f43cfaa0950a67b4f2a039d74807ff690d43c7c40826f427a7d004e39431d9}",
     )
   })
 })
