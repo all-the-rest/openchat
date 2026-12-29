@@ -37,7 +37,10 @@ pub(super) fn signed_artifact_parts(value: &str) -> Option<(&str, &str)> {
 }
 
 pub(super) fn is_signed_artifact_path(path: &str, artifact_id: &str) -> bool {
-    let Some(rest) = path.strip_prefix("/a/") else {
+    // buildUrl appends the signed suffix to the entire configured base.
+    // Like media.ts, ignore terminal slashes and allow any deployment prefix,
+    // including earlier /a/ segments. Never skip segments inside the suffix.
+    let Some((_, rest)) = path.trim_end_matches('/').rsplit_once("/a/") else {
         return false;
     };
     if rest == artifact_id {
@@ -50,6 +53,44 @@ pub(super) fn is_signed_artifact_path(path: &str, artifact_id: &str) -> bool {
         return false;
     };
     is_lower_hex(namespace, 32) && id == artifact_id
+}
+
+#[test]
+fn trusted_artifact_urls_match_only_a_complete_path_suffix() {
+    let pin = "https://files.example";
+    let id = "a".repeat(64);
+    let ns = "b".repeat(32);
+    let sig = "S".repeat(43);
+    let trusted = |url: &str| super::is_trusted_artifact_url(url, &id, pin);
+    let query = format!("?exp=123&sig={sig}");
+    for path in [
+        format!("/prefix/a/{id}"),
+        format!("/prefix/a/o/{ns}/{id}"),
+        format!("/a/b/c/a/{id}"),
+        format!("/prefix//nested/a/{id}///"),
+    ] {
+        assert!(trusted(&format!("{pin}{path}{query}")));
+    }
+    for path in [
+        format!("/prefix/a/{id}/extra"),
+        format!("/a/b/c/junk/{id}"),
+        format!("/prefix/a//{id}"),
+        format!("/prefix/a/./{id}"),
+        format!("/prefix/a/o/{ns}//{id}"),
+        format!("/prefix/a/o/{ns}/../{id}"),
+        format!("/prefix/a/o/short/{id}"),
+        format!("/prefix/a/{id}0"),
+    ] {
+        assert!(!trusted(&format!("{pin}{path}{query}")));
+    }
+    for url in [
+        format!("https://other.example/prefix/a/{id}{query}"),
+        format!("{pin}/prefix/a/{id}?exp=123"),
+        format!("{pin}/prefix/a/{id}?sig={sig}"),
+        format!("{pin}/other/a/junk{query}&next=/a/{id}"),
+    ] {
+        assert!(!trusted(&url));
+    }
 }
 
 pub(super) fn has_valid_signed_query(query: &str) -> bool {

@@ -51,7 +51,9 @@ pub(crate) fn navigate(state: &mut AppState, tx: &mut Tx, route: Route) {
         return;
     }
     tx.focus(
-        if route == Route::Memory {
+        if matches!(route, Route::Library | Route::Images) {
+            crate::library_screen::status_key(&route)
+        } else if route == Route::Memory {
             "memory-heading"
         } else if route == Route::Approvals {
             "approvals-heading"
@@ -255,6 +257,22 @@ fn panel(s: &AppState, tokens: &Tokens) -> El {
         .role("link"),
     );
     list = list.child(crate::apps_screen::nav(s, tokens));
+    if s.library.available() {
+        let link = action(tokens, "nav-library", t("nav.library"), |s, tx| {
+            if s.route == Route::Library {
+                s.history.narrow_open = false;
+                tx.focus("library-heading", false);
+            } else {
+                navigate(s, tx, Route::Library)
+            }
+        })
+        .role("link");
+        list = list.child(if s.route == Route::Library {
+            link.fill(tokens.bg_selected())
+        } else {
+            link
+        });
+    }
     if h.mutation_error.is_some() {
         list = list.child(mutation_view::mutation_error(s, tokens));
     }
@@ -343,6 +361,8 @@ fn content(s: &AppState, cx: &mut Cx<AppState>, tokens: &Tokens) -> El {
             .grow(1.)
             .scroll(ScrollSpec::default())
             .child(crate::tasks_screen::view(s, tokens))
+    } else if matches!(s.route, Route::Library | Route::Images) {
+        crate::library_screen::view(s, tokens, cx.window_size().0)
     } else if s.route == Route::Memory {
         col()
             .key("memory-scroll")
@@ -398,6 +418,8 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
         .fill(tokens.bg_app());
     if s.route == Route::Memory {
         shell = shell.child(crate::memory_screen::status(s, tokens));
+    } else if matches!(s.route, Route::Library | Route::Images) {
+        shell = shell.child(crate::library_screen::status(s, tokens));
     } else if s.route == Route::Approvals {
         shell = shell.child(crate::approvals_screen::status(s, tokens));
     } else if s.route == Route::Search {

@@ -17,6 +17,7 @@ mod apps_screen;
 mod approvals_screen;
 mod tasks_screen;
 mod memory_screen;
+mod library_screen;
 pub mod app_router;
 pub mod appearance_screen;
 pub mod auth_gate;
