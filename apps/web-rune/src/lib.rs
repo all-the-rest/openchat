@@ -14,6 +14,8 @@ pub mod agent_instructions_screen;
 pub mod agents_screen;
 pub mod app;
 mod apps_screen;
+mod viewer;
+mod document_editor;
 mod approvals_screen;
 mod tasks_screen;
 mod memory_screen;

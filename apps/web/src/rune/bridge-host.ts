@@ -8,7 +8,7 @@
 import { browserPushEnv, pushApi } from "../push/client"
 import { scopedStorage } from "../storage/scope"
 import { createDataExport, type DataExportIntent, type DataExportResult } from "./data-export"
-import { mountIframeSlot } from "./iframe-host"
+import { isTrustedArtifactUrl, mountIframeSlot } from "./iframe-host"
 import { createInviteService, type InviteOutcome } from "./invite"
 
 const HOST_KEY = Symbol.for("openchat.rune.bridge.host")
@@ -43,6 +43,8 @@ export interface RuneBridgeHost {
   dictationStart?: () => Promise<BridgeActionResult> | BridgeActionResult
   dictationStop?: () => Promise<BridgeActionResult> | BridgeActionResult
   mountIframe?: (request: IframeMountRequest) => void
+  registerViewerSlot?: (slot: HTMLElement) => () => void
+  trustedViewerUrl?: typeof isTrustedArtifactUrl
   /** Registered by the existing React-owned service controllers. */
   pushAction?: () => Promise<void> | void
   dictationStartAction?: () => Promise<void> | void
@@ -163,6 +165,8 @@ export function installRuneBridgeHost(
     pushSubscribe: () => action(host.pushAction),
     dictationStart: () => action(host.dictationStartAction),
     dictationStop: () => action(host.dictationStopAction),
+    registerViewerSlot: (slot) => registerRuneIframeSlot(root, "artifact-viewer", slot),
+    trustedViewerUrl: isTrustedArtifactUrl,
     mountIframe: (request) => {
       const slot = slots.get(request.slotId)
       if (!slot) throw new TypeError("Iframe slot unavailable")

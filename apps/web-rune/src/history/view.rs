@@ -47,7 +47,7 @@ pub(crate) fn navigate(state: &mut AppState, tx: &mut Tx, route: Route) {
     state.history.narrow_open = false;
     // AppsPage has no mount autofocus (its heading is a restore target
     // only), so navigation there moves no focus.
-    if route == Route::Apps {
+    if matches!(route, Route::Apps | Route::Artifact(_)) {
         return;
     }
     tx.focus(
@@ -377,6 +377,8 @@ fn content(s: &AppState, cx: &mut Cx<AppState>, tokens: &Tokens) -> El {
             .grow(1.)
             .scroll(ScrollSpec::default())
             .child(crate::approvals_screen::view(s, tokens))
+    } else if matches!(s.route, Route::Artifact(_)) {
+        crate::viewer::view(s, tokens, cx)
     } else if s.route == Route::Apps {
         col()
             .key("apps-scroll")
@@ -428,6 +430,11 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
         shell = shell.child(crate::tasks_screen::status(s, tokens));
     } else if s.route == Route::Apps {
         shell = shell.child(crate::apps_screen::status(s, tokens));
+    } else if matches!(s.route, Route::Artifact(_)) {
+        shell = shell.child(crate::viewer::status(s, tokens));
+    } else if s.editor.visible(&s.route) {
+        // The editor's live status belongs inside its modal focus scope.
+        crate::document_editor::dialog(s, tokens, &kit, &mut layer);
     }
     let home = s.route == Route::Home;
     let heading = || {

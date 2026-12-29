@@ -98,7 +98,7 @@ function parseOrigin(value: string, originOnly: boolean): string | null {
  * Numeric hosts follow the Rust mirror: only canonical four-octet IPv4 is
  * accepted, never a numeric or `0x`-hex final label or abbreviated address.
  */
-const SIGNED_PATH = /^\/a\/(?:o\/[0-9a-f]{32}\/)?([0-9a-f]{64})$/u
+const SIGNED_PATH = /\/a\/(?:o\/[0-9a-f]{32}\/)?([0-9a-f]{64})\/*$/u
 const EXPIRY = /^[0-9]{1,15}$/u
 const SIGNATURE = /^[A-Za-z0-9_-]{43}$/u
 

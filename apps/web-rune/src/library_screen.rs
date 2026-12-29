@@ -58,6 +58,9 @@ impl Ticket {
     }
 }
 impl State {
+    pub(crate) fn origin(&self) -> &str {
+        self.origin.as_deref().unwrap_or_default()
+    }
     pub(crate) fn available(&self) -> bool {
         self.available == Some(true)
     }
@@ -99,14 +102,15 @@ pub(crate) fn destination(s: &mut AppState) {
     m.visit += 1;
     m.phase = Phase::Pending;
     m.arrival = Default::default();
-    if !matches!(s.route, Route::Artifact(_)) {
-        m.viewer_from = None;
-    }
+    // Only the activating list row can set this, after navigate succeeds.
+    m.viewer_from = None;
     if let Some(name) = page(&s.route) {
         m.arrival = Arrival::read(name);
         // Reconfirm the pin on every direct/list visit, even with cached nav.
         start(s, Read::Info);
-    } else if s.history.pending && m.available.is_none() {
+    } else if matches!(s.route, Route::Artifact(_)) || (s.history.pending && m.available.is_none()) {
+        // A viewer visit must reconfirm the same gate as a list visit, even
+        // when the shell already knows to show the library navigation link.
         start(s, Read::Info)
     }
 }
@@ -136,7 +140,9 @@ fn complete(s: &mut AppState, tx: &mut Tx, ticket: Ticket, body: Option<&str>) -
     match ticket.read {
         Read::Info => {
             (m.available, m.origin) = surface(body);
-            let Some(name) = name else { return true };
+            if name.is_none() && !matches!(s.route, Route::Artifact(_)) {
+                return true;
+            }
             if !m.available() {
                 if tx.replace_url("/").is_ok() {
                     s.apply_url("/");
@@ -148,11 +154,13 @@ fn complete(s: &mut AppState, tx: &mut Tx, ticket: Ticket, body: Option<&str>) -
                         tx.focus("app-title", false)
                     }
                 }
-            } else {
+            } else if let Some(name) = name {
                 if !m.arrival.returning() && displaced(tx, &s.route) {
                     tx.focus(format!("{name}-heading"), false)
                 }
                 start(s, Read::List)
+            } else {
+                crate::viewer::available(s)
             }
         }
         Read::List => {
