@@ -6,7 +6,9 @@
  * scoped browser storage and the iframe DOM sink are installed here.
  */
 import { browserPushEnv, pushApi } from "../push/client"
-import { scopedStorage } from "../storage/scope"
+import { clearLastUser, readLastUser, writeLastUser } from "../auth/last-user"
+import { clearGateReloadMarker, reloadForGate } from "../auth/header-mode"
+import { migrateLegacyStorage, scopedStorage, setStorageScope } from "../storage/scope"
 import { createDataExport, type DataExportIntent, type DataExportResult } from "./data-export"
 import { isTrustedArtifactUrl, mountIframeSlot } from "./iframe-host"
 import { createInviteService, type InviteOutcome } from "./invite"
@@ -27,6 +29,8 @@ export interface IframeMountRequest {
 }
 
 export interface RuneBridgeHost {
+  authHint?(): void
+  authScope?(user: string | undefined, admin: boolean, reload: boolean): void
   exportData(intent: DataExportIntent, locale: "en" | "de"): Promise<DataExportResult>
   /** JS-owned invite reveal: closed outcomes only, the credential never crosses. */
   inviteCreate(generation: number, locale: "en" | "de"): Promise<InviteOutcome>
@@ -161,6 +165,18 @@ export function installRuneBridgeHost(
       }
     },
     storage,
+    authHint: () => setStorageScope(readLastUser()),
+    authScope(user, admin, reload) {
+      setStorageScope(user ?? null)
+      if (user) {
+        clearGateReloadMarker()
+        writeLastUser(user)
+        if (admin) migrateLegacyStorage()
+      } else {
+        clearLastUser()
+        if (reload) reloadForGate()
+      }
+    },
     pushEnv: pushEnvironment(),
     pushSubscribe: () => action(host.pushAction),
     dictationStart: () => action(host.dictationStartAction),

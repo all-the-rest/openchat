@@ -260,9 +260,15 @@ pub(crate) fn begin_invite(state: &mut AppState, tx: &mut Tx) {
                     };
                     handle.update_if(move |state, tx| {
                         if !accept_completion(state, result, attempt) {
-                            return true; // redraw cleared account data even on a stale completion
+                            crate::auth_boot::after_submit(state, tx, false);
+                            return true;
                         }
-                        finish_invite_result(state, tx);
+                        if state.invite.phase == InvitePhase::Succeeded {
+                            crate::auth_boot::after_submit(state, tx, true);
+                        } else {
+                            finish_invite_result(state, tx);
+                            if state.auth.blocked() { crate::auth_boot::after_submit(state, tx, false); }
+                        }
                         true
                     });
                 });

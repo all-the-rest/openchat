@@ -567,12 +567,12 @@ pub(crate) fn reload(state: &mut AppState) {
     spawn(state);
 }
 
-// Even a stale or unreadable auth response may have installed a cookie.
-// Default clears rows, titles, disclosure/filter, and any open rename/delete UI.
+// Even stale or unreadable auth responses may install a cookie. Drop all account data.
 #[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn identity_boundary(state: &mut AppState) {
     state.palette.reset();
     state.settings.reset_identity();
+    crate::auth_boot::identity_boundary(state);
     state.history = History { generation: state.history.generation, ..Default::default() };
     state.history.destination(&state.route);
     crate::viewer::destination(state);

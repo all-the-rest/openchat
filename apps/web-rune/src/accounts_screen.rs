@@ -100,11 +100,12 @@ pub(crate) fn spawn_load(state: &AppState) {
     let Some(request) = state.settings.accounts.start_load() else {
         return;
     };
+    let boot_viewer = state.auth.initial_viewer();
     wasm_bindgen_futures::spawn_local(async move {
         // Independently: the viewer probe and the list fetch do not gate
         // each other; finish_load combines them (a non-admin viewer
         // discards any list, mirroring React's admin-only effect).
-        let viewer = fetch_viewer().await;
+        let viewer = match boot_viewer { Some(v) => Some(v), None => fetch_viewer().await };
         let accounts = fetch_accounts().await;
         handle.update_if(move |state, tx| {
             state.route == ROUTE

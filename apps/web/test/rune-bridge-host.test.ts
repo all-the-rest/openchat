@@ -22,6 +22,27 @@ afterEach(() => {
 })
 
 describe("Rune plain-JS bridge host", () => {
+  it("corrects the last-user hint without moving drafts between accounts", () => {
+    const host = installRuneBridgeHost({})
+    const draft = "openchat.rune.draft.alice:s1"
+    try {
+      backing.setItem("openchat.lastUser", "alice")
+      host.authHint?.()
+      host.storage.setItem(draft, "private")
+      host.authScope?.("bob", false, false)
+      expect(host.storage.getItem(draft)).toBeNull()
+      expect(backing.getItem("openchat.lastUser")).toBe("bob")
+      host.authScope?.(undefined, false, false)
+      expect(backing.getItem("openchat.lastUser")).toBeNull()
+      expect(host.storage.getItem(draft)).toBeNull()
+      host.authScope?.("alice", false, false)
+      expect(host.storage.getItem(draft)).toBe("private")
+    } finally {
+      backing.removeItem("openchat.lastUser")
+      backing.removeItem(`openchat.user:alice:${draft}`)
+    }
+  })
+
   it("shares the export lock across scopes but not hosts", async () => {
     const list = vi.spyOn(api, "listSessions").mockResolvedValue([])
     try {

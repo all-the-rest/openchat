@@ -30,13 +30,18 @@ pub fn header_mode_from_me(status: u16, body: &str) -> bool {
 /// parse failure leaves the local password forms in place.
 #[cfg(target_arch = "wasm32")]
 pub(crate) async fn fetch_header_mode() -> bool {
+    match fetch_me().await {
+        Ok(response) => header_mode_from_me(response.status, &response.body),
+        Err(_) => false,
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) async fn fetch_me() -> Result<crate::bridge::FetchResponse, String> {
     let request = crate::bridge::FetchRequest {
         method: "GET".to_owned(),
         url: ME_ENDPOINT.to_owned(),
         body: None,
     };
-    match crate::bridge::fetch(&request).await {
-        Ok(response) => header_mode_from_me(response.status, &response.body),
-        Err(_) => false,
-    }
+    crate::bridge::fetch(&request).await
 }
