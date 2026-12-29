@@ -30,6 +30,7 @@ pub struct AppState {
     pub(crate) approvals: crate::approvals_screen::Store,
     pub(crate) tasks: crate::tasks_screen::Store,
     pub(crate) history: crate::history::History,
+    pub(crate) palette: crate::palette::State,
     pub(crate) worktrees: crate::worktrees_screen::State,
     pub(crate) search: crate::search_screen::State,
     pub(crate) companion: crate::companion_screen::State,
@@ -62,6 +63,7 @@ impl Default for AppState {
             approvals: Default::default(),
             tasks: Default::default(),
             history: crate::history::History::home(),
+            palette: Default::default(),
             worktrees: Default::default(),
             search: Default::default(),
             companion: Default::default(),
@@ -143,6 +145,7 @@ impl AppState {
         let changed = self.route != route;
         self.route = route;
         if changed {
+            self.palette.reset();
             crate::viewer::destination(self);
             self.editor.destination(&self.route);
             crate::memory_screen::destination(self);
@@ -261,6 +264,11 @@ fn pathname(location_path: &str) -> String {
 }
 
 pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
+    let page = page(state, cx);
+    crate::palette::shell(state, cx, page)
+}
+
+fn page(state: &AppState, cx: &mut Cx<AppState>) -> El {
     if matches!(&state.route, Route::Login) {
         return crate::login_screen::view(state, cx);
     }
@@ -438,9 +446,8 @@ pub(crate) fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::T
     }
     if !matches!(previous_route, Route::Settings(_))
         && matches!(&state.route, Route::Settings(_))
-        && let Some(handle) = state.handle.clone()
     {
-        crate::settings_screen::spawn_settings_probe(handle);
+        crate::settings_screen::spawn_settings_probe(state);
     }
 }
 
@@ -483,12 +490,13 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
         match state.route {
             Route::Login => crate::login_screen::spawn_mode_probe(handle.clone()),
             Route::AcceptInvite => crate::invite_screen::spawn_invite_mode_probe(handle.clone()),
-            Route::Settings(_) => crate::settings_screen::spawn_settings_probe(handle),
+            Route::Settings(_) => crate::settings_screen::spawn_settings_probe(&state),
             _ => {}
         }
         state
     })
     .on_url_change(apply_url_change)
+    .on_key_capture(crate::palette::capture)
     .try_run()
     .map_err(|error| wasm_bindgen::JsValue::from_str(&error))
 }

@@ -27,6 +27,7 @@ pub mod auth_gate;
 pub mod bridge;
 pub mod chat_screen;
 mod history;
+mod palette;
 mod worktrees_screen;
 pub mod components;
 pub mod connectors_screen;

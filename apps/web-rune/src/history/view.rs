@@ -441,6 +441,8 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
         crate::document_editor::dialog(s, tokens, &kit, &mut layer);
     } else if matches!(s.route, Route::Companion(_)) {
         shell = shell.child(crate::companion_screen::status(s, tokens));
+    } else if matches!(s.route, Route::Chat { .. }) {
+        shell = shell.child(crate::palette::status(s, tokens));
     }
     let home = s.route == Route::Home;
     let heading = || {

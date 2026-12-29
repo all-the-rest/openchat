@@ -370,7 +370,10 @@ fn default_button(
         key,
         disabled,
         false,
-        move |state: &mut AppState, tx: &mut Tx| state.models.choose(index, tx),
+        move |state: &mut AppState, tx: &mut Tx| {
+            state.models.choose(index, tx);
+            state.history.defaults.model = Some(state.models.choice.model.clone());
+        },
     )
     .label(format!("{label}: {context}"))
     .test_id(id)

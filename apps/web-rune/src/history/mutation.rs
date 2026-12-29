@@ -1,7 +1,7 @@
 //! Session mutations: non-optimistic writes with generation-guarded apply.
 //!
 //! React parity (`apps/web/src/chat/sessions.tsx`, `useSessionRowActions.ts`,
-//! `SessionRowMenu.tsx`): create POST `/api/sessions` `{}`, rename/pin/archive
+//! `SessionRowMenu.tsx`): create POST `/api/sessions` `{model?,agent?}`, rename/pin/archive
 //! PATCH `/api/sessions/:id` with one field at a time, delete DELETE
 //! `/api/sessions/:id` `{}`. The BFF answers the refreshed `SessionInfo` for
 //! create/patch; delete returns `{ ok: true }`. The store updates only after a
@@ -40,10 +40,35 @@ fn json(method: &str, url: String, body: &str) -> FetchRequest {
     }
 }
 
+/// React's completion provider keeps this tab's explicit selections even
+/// when storage rejects a write. `Some(None)` explicitly clears a default.
+/// Lives in History so an identity boundary drops both overrides.
+#[derive(Default, Debug)]
+pub(crate) struct Defaults {
+    pub(crate) model: Option<Option<String>>,
+    pub(crate) agent: Option<Option<String>>,
+}
+
+impl Defaults {
+    fn body(&self, raw: Option<&str>) -> String {
+        let stored = crate::models_screen::completion_from(raw);
+        let mut fields = Vec::new();
+        for (name, value) in [
+            ("model", self.model.as_ref().unwrap_or(&stored.model)),
+            ("agent", self.agent.as_ref().unwrap_or(&stored.agent)),
+        ] {
+            if let Some(value) = value.as_deref().filter(|v| !v.is_empty()) {
+                fields.push(format!("\"{name}\":{}", quote(value)));
+            }
+        }
+        format!("{{{}}}", fields.join(","))
+    }
+}
+
 impl MutationAction {
-    pub(crate) fn request(&self) -> FetchRequest {
+    fn request(&self, defaults: &Defaults, raw: Option<&str>) -> FetchRequest {
         match self {
-            Self::Create => json("POST", "/api/sessions".into(), "{}"),
+            Self::Create => json("POST", "/api/sessions".into(), &defaults.body(raw)),
             Self::Rename { id, title } => json(
                 "PATCH",
                 session_url(id),
@@ -250,7 +275,14 @@ pub(crate) fn spawn(state: &mut AppState, action: MutationAction) {
     #[cfg(target_arch = "wasm32")]
     if let Some(handle) = state.handle.clone() {
         let generation = state.history.generation;
-        let url = action.request();
+        let raw = if matches!(action, MutationAction::Create) {
+            crate::bridge::storage_get(crate::models_screen::COMPLETION_KEY)
+                .ok()
+                .flatten()
+        } else {
+            None
+        };
+        let url = action.request(&state.history.defaults, raw.as_deref());
         wasm_bindgen_futures::spawn_local(async move {
             let response = crate::bridge::fetch(&url).await;
             handle.update_if(move |state, tx| {
@@ -310,8 +342,41 @@ pub(crate) fn apply_and_navigate(
 mod tests;
 
 #[test]
+fn create_uses_browser_model_and_agent_but_never_variant() {
+    let request = |defaults: &Defaults, raw: &str| {
+        let req = MutationAction::Create.request(defaults, Some(raw));
+        assert_eq!(req.url, "/api/sessions");
+        assert_eq!(req.method, "POST");
+        req.body.unwrap()
+    };
+    let defaults = Defaults::default();
+    for raw in [
+        "invalid",
+        "{}",
+        r#"{"model":"","agent":null,"variant":"fast"}"#,
+    ] {
+        assert_eq!(request(&defaults, raw), "{}");
+    }
+    let both = r#"{"model":"provider/m","variant":"fast","agent":"a\"b"}"#;
+    assert_eq!(
+        request(&defaults, both),
+        r#"{"model":"provider/m","agent":"a\"b"}"#
+    );
+    for raw in [r#"{"model":"m"}"#, r#"{"agent":"a"}"#] {
+        assert_eq!(request(&defaults, raw), raw);
+    }
+    let mut s = AppState::default();
+    s.history.defaults.model = Some(Some("local".into()));
+    s.history.defaults.agent = Some(None);
+    assert_eq!(request(&s.history.defaults, both), r#"{"model":"local"}"#);
+    identity_boundary(&mut s);
+    assert_eq!(request(&s.history.defaults, "{}"), "{}");
+}
+
+#[test]
 fn requests_and_responses_match_react_contract() {
-    let create = MutationAction::Create.request();
+    let defaults = Defaults::default();
+    let create = MutationAction::Create.request(&defaults, None);
     assert_eq!(
         (
             create.method.as_str(),
@@ -324,7 +389,7 @@ fn requests_and_responses_match_react_contract() {
         id: "a/b+c".into(),
         title: "He said \"hi\"".into(),
     }
-    .request();
+    .request(&defaults, None);
     assert_eq!(rename.method, "PATCH");
     assert_eq!(rename.url, "/api/sessions/a%2Fb%2Bc");
     assert_eq!(
@@ -335,15 +400,15 @@ fn requests_and_responses_match_react_contract() {
         id: "p".into(),
         pinned: true,
     }
-    .request();
+    .request(&defaults, None);
     assert_eq!(pin.body.as_deref(), Some(r#"{"pinned":true}"#));
     let archive = MutationAction::SetArchived {
         id: "p".into(),
         archived: true,
     }
-    .request();
+    .request(&defaults, None);
     assert_eq!(archive.body.as_deref(), Some(r#"{"archived":true}"#));
-    let del = MutationAction::Delete { id: "p".into() }.request();
+    let del = MutationAction::Delete { id: "p".into() }.request(&defaults, None);
     assert_eq!(
         (del.method.as_str(), del.body.as_deref()),
         ("DELETE", Some("{}"))

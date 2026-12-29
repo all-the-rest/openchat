@@ -296,7 +296,10 @@ fn agent_row(agent: &AgentEntry, selected: bool, tokens: &Tokens, kit: &Kit) -> 
             format!("agent-set-default-{id}"),
             false,
             false,
-            move |state: &mut AppState, tx: &mut Tx| state.settings.agents.choose(Some(&id), tx),
+            move |state: &mut AppState, tx: &mut Tx| {
+                state.settings.agents.choose(Some(&id), tx);
+                state.history.defaults.agent = Some(state.settings.agents.choice_agent.clone());
+            },
         )
         .label(format!("{label} {}", agent.name))
         .test_id("agent-set-default")
@@ -411,7 +414,10 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
                 CLEAR,
                 false,
                 false,
-                |state: &mut AppState, tx: &mut Tx| state.settings.agents.choose(None, tx),
+                |state: &mut AppState, tx: &mut Tx| {
+                    state.settings.agents.choose(None, tx);
+                    state.history.defaults.agent = Some(None);
+                },
             )
             .label(format!("{label}: {name}"))
             .test_id(CLEAR),

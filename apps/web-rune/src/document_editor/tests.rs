@@ -440,6 +440,30 @@ fn email_surface_exposes_only_native_preview() {
     assert!(!has(&rt, "artifact-media-seat") && !has(&rt, "document-ask-revision"));
 }
 #[test]
+fn palette_copy_feedback_uses_the_mounted_editor_status() {
+    let mut rt = runtime(ready());
+    for (ok, key) in [(true, "palette.copied"), (false, "palette.copyFailed")] {
+        rt.update(|s, tx| {
+            assert!(crate::palette::capture(
+                s,
+                &KeyEvent {
+                    key: Key::Command('k'),
+                    mods: Mods::CMD,
+                },
+                tx
+            ));
+        });
+        rt.frame(0.016);
+        rt.update(move |s, tx| crate::palette::finish_test_copy(s, tx, ok));
+        rt.frame(0.016);
+        let tree = rt.accessibility_json().to_string();
+        assert!(tree.contains("document-save-status"));
+        assert!(tree.contains(t(key)));
+        assert!(!has(&rt, "palette-status"));
+    }
+}
+
+#[test]
 fn save_settle_only_moves_parked_focus_and_invalidates_the_clicked_preview() {
     let mut e = ready();
     edit(&mut e, "third");

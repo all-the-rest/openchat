@@ -21,7 +21,7 @@ const SMALL: TextStyle = TextStyle::new(12., 400.).lh(17.);
 
 /// Persistent shell announcer (route-exclusive chain in `history/view`).
 pub(crate) fn status(s: &AppState, tokens: &Tokens) -> El {
-    text(s.companion.announcement.clone())
+    text(s.palette.notice.map(t).unwrap_or(&s.companion.announcement).to_owned())
         .key("companion-announcer")
         .test_id("companion-announcer")
         .role("status")
