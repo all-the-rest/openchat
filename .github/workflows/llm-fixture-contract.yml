@@ -1,0 +1,53 @@
+name: Rune BFF fixture contract
+on:
+  pull_request:
+    branches: [rune, main]
+    paths:
+      - deploy/test/llm-fixture/**
+      - .github/workflows/llm-fixture-contract.yml
+      - apps/server/src/**
+      - packages/opencode/src/**
+  push:
+    branches: [main]
+    paths:
+      - deploy/test/llm-fixture/**
+      - .github/workflows/llm-fixture-contract.yml
+      - apps/server/src/**
+      - packages/opencode/src/**
+permissions:
+  contents: read
+
+jobs:
+  bff-wire:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # verified v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: all-the-rest/llm-fixture
+          ref: 7fd72dedf1d77dccf078c827e3dccdcb3fcf7417
+          path: .llm-fixture-source
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: all-the-rest/hans
+          ref: 94172dc3348500edff5a8dd6ab3460d1824f7d98
+          path: .hans-fixture-source
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # verified v4.4.0
+        with:
+          node-version: "24"
+      - uses: pnpm/action-setup@41ff72655975bd51cab0327fa583b6e92b6d3061 # verified v4.2.0
+        with:
+          version: 11.23.0
+      - name: Install build dependencies (not in model runtime)
+        run: |
+          pnpm --filter @openchat/server... install --frozen-lockfile
+          rustup toolchain install 1.100.1 --profile minimal
+          sudo apt-get update
+          sudo apt-get install -y mold
+      - name: Build exact BFF and Hans sources, then run isolated HTTP contract
+        run: bash deploy/test/llm-fixture/run.sh

@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "model": "fixture",
+  "instance": "bff-anthropic",
+  "steps": [
+    {
+      "api": "anthropic",
+      "name": "bff-tool",
+      "match": {
+        "/messages/0/content/0/text": "synthetic BFF anthropic",
+        "/stream": true
+      },
+      "reply": {
+        "tools": [
+          {
+            "id": "bff_code",
+            "name": "code",
+            "args": [
+              "{\"source\":",
+              "\"return \\\"bff-anthropic-code-result\\\";\"}"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "api": "anthropic",
+      "name": "bff-result",
+      "match": {
+        "/messages/2/content/0/tool_use_id": "bff_code"
+      },
+      "reply": {
+        "text": [
+          "bff anthropic ",
+          "complete"
+        ],
+        "usage": {
+          "prompt": 8,
+          "completion": 2
+        }
+      }
+    }
+  ]
+}

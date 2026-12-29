@@ -1,0 +1,44 @@
+{
+  "version": 1,
+  "model": "fixture",
+  "instance": "bff-openai",
+  "steps": [
+    {
+      "api": "chat",
+      "name": "bff-tool",
+      "match": {
+        "/messages/1/content": "synthetic BFF openai",
+        "/stream": true
+      },
+      "reply": {
+        "tools": [
+          {
+            "id": "bff_code",
+            "name": "code",
+            "args": [
+              "{\"source\":",
+              "\"return \\\"bff-openai-code-result\\\";\"}"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "api": "chat",
+      "name": "bff-result",
+      "match": {
+        "/messages/3/tool_call_id": "bff_code"
+      },
+      "reply": {
+        "text": [
+          "bff openai ",
+          "complete"
+        ],
+        "usage": {
+          "prompt": 8,
+          "completion": 2
+        }
+      }
+    }
+  ]
+}
