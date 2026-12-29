@@ -72,7 +72,8 @@ mod web {
     fn current(s: &AppState, g: u64, epoch: u64) -> bool {
         s.chat.generation == g
             && s.chat.stream_epoch.get() == epoch
-            && matches!(&s.route,Route::Chat{session_id,..} if session_id==&s.chat.session_id)
+            // M4-3: companion routes match through their resolved session.
+            && crate::chat_screen::route_matches_session(s, &s.chat.session_id)
     }
     pub(crate) fn start(state: &AppState) {
         watch(JsValue::UNDEFINED);

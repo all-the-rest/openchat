@@ -172,11 +172,21 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
     let tokens = Tokens::resolve(state.dark(cx.system_dark()));
     let kit = kit_from_tokens(tokens);
     let s = &state.chat;
-    let heading: &str = state
-        .history
-        .title(&s.session_id)
-        .or(s.title.as_deref())
-        .filter(|title| !title.trim().is_empty())
+    // M4-3 COMPANION PLUMBING: on a companion route the header cluster owns
+    // the visible name (React `ChatPage` replaces its whole header), so the
+    // transcript heading stays as the invisible h1 + focus target only.
+    let companion_name = match &state.route {
+        crate::app_router::Route::Companion(id) => state.history.companion(id).map(|c| c.display_name.as_str()),
+        _ => None,
+    };
+    let heading: &str = companion_name
+        .or_else(|| {
+            state
+                .history
+                .title(&s.session_id)
+                .or(s.title.as_deref())
+                .filter(|title| !title.trim().is_empty())
+        })
         .unwrap_or_else(|| t("app.route.chat"));
     let mut root = col()
         .key("chat-scroll")
@@ -187,7 +197,17 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
         .gap(16.)
         .px(16.)
         .py(16.)
-        .child(
+        .child(if companion_name.is_some() {
+            text(heading.to_owned())
+                .key(HEADING)
+                .test_id(HEADING)
+                .role("heading")
+                .level(1)
+                .focusable(true)
+                .tab_index(-1)
+                .size(2., 2.)
+                .color(tokens.bg_app())
+        } else {
             text(heading.to_owned())
                 .key(HEADING)
                 .test_id(HEADING)
@@ -197,8 +217,8 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
                 .tab_index(-1)
                 .wrap_anywhere()
                 .font(TextStyle::new(20., 600.).lh(30.))
-                .color(tokens.text_primary()),
-        )
+                .color(tokens.text_primary())
+        })
         .child(
             text(t(s.status_key()))
                 .color(if s.status == ChatLoadStatus::Error {

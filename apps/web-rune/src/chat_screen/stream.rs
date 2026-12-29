@@ -313,7 +313,9 @@ impl Completion {
     }
 }
 fn active(state: &AppState, id: &str, generation: u64) -> bool {
-    matches!(&state.route,Route::Chat{session_id,..} if session_id==id)
+    // M4-3: a companion route acts on its resolved session (see
+    // `chat_screen::route_matches_session`).
+    crate::chat_screen::route_matches_session(state, id)
         && state.chat.session_id == id
         && state.chat.generation == generation
 }

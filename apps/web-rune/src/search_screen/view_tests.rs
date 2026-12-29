@@ -70,6 +70,7 @@ fn direct_search_load_enables_shared_history_fetch() {
             updated: 10.0,
             pinned: false,
             archived: false,
+            paused: false,
         };
         assert!(
             app.history

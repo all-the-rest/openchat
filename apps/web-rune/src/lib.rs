@@ -17,6 +17,7 @@ mod apps_screen;
 mod viewer;
 mod document_editor;
 mod approvals_screen;
+mod companion_screen;
 mod tasks_screen;
 mod memory_screen;
 mod library_screen;

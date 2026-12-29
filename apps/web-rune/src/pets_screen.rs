@@ -33,7 +33,6 @@ use crate::{
     settings_screen::heading_key,
     theme::Tokens,
 };
-#[cfg(any(test, target_arch = "wasm32"))]
 use rune::rune_json::{self, Value};
 use rune::{Cx, El, TextStyle, Tx, col, el, row, text};
 use rune_kit::ControlSize;
@@ -71,13 +70,28 @@ fn confirm_key(id: &str) -> String {
     format!("pet-delete-confirm-button:{id}")
 }
 
-/// One `GET /api/pets` row. Atlas/sheet fields are ignored: sprite
-/// rendering is deferred, so no geometry crosses into this screen.
+/// One `GET /api/pets` row. Sheet bytes are never built here (settings
+/// rows stay text-only); the atlas version is retained because the
+/// Companion pet dialog (`companion_screen`) parses through this same
+/// reader and needs it to frame v1 sheets correctly.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct PetEntry {
     id: String,
     name: String,
     description: Option<String>,
+    atlas_version: u8,
+}
+
+impl PetEntry {
+    pub(crate) fn id(&self) -> &str {
+        &self.id
+    }
+    pub(crate) fn name(&self) -> &str {
+        &self.name
+    }
+    pub(crate) fn atlas_version(&self) -> u8 {
+        self.atlas_version
+    }
 }
 
 /// Parses `GET /api/pets` (`{pets:[...]}` envelope or a bare array, like
@@ -85,7 +99,6 @@ pub(crate) struct PetEntry {
 /// list: a malformed identity, description type or duplicate id must never
 /// render a partial list with actions the mirror cannot judge. An empty
 /// name falls back to the id (the `pets.rs` island precedent).
-#[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn pets_from(status: u16, body: &str) -> Option<Vec<PetEntry>> {
     if !(200..300).contains(&status) {
         return None;
@@ -106,7 +119,15 @@ pub(crate) fn pets_from(status: u16, body: &str) -> Option<Vec<PetEntry>> {
                 Some(Value::String(text)) => Some(text.clone()),
                 Some(_) => return None,
             };
-            Some(PetEntry { id: id.into(), name: if name.is_empty() { id.into() } else { name.into() }, description })
+            // Absent atlas reads as v2 (the preset parity); a present
+            // version other than the two measured atlases fails closed.
+            let atlas_version = match item.get("atlas").and_then(|a| a.get("version")) {
+                None => 2,
+                Some(v) if v.as_f64() == Some(1.0) => 1,
+                Some(v) if v.as_f64() == Some(2.0) => 2,
+                Some(_) => return None,
+            };
+            Some(PetEntry { id: id.into(), name: if name.is_empty() { id.into() } else { name.into() }, description, atlas_version })
         })
         .collect()
 }

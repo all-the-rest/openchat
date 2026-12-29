@@ -173,7 +173,8 @@ mod web {
         let current = move |s: &AppState| {
             s.chat.generation == generation
                 && s.chat.stream_epoch.get() == epoch
-                && matches!(&s.route,Route::Chat{session_id,..} if session_id==&s.chat.session_id)
+                // M4-3: companion routes match through their resolved session.
+                && crate::chat_screen::route_matches_session(s, &s.chat.session_id)
         };
         // Invoke synchronously inside the owner gesture, before any await.
         let Ok(promise) = picker() else {

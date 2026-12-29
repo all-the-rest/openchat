@@ -15,8 +15,8 @@ const LIST_EDITED: &str = r#"{"pets":[
 fn ready_state() -> PetsState {
     PetsState {
         list: List::Ready(vec![
-            PetEntry { id: "pet_1".into(), name: "Mia".into(), description: Some("A small cat".into()) },
-            PetEntry { id: "pet_2".into(), name: "Bo".into(), description: None },
+            PetEntry { id: "pet_1".into(), name: "Mia".into(), description: Some("A small cat".into()), atlas_version: 2 },
+            PetEntry { id: "pet_2".into(), name: "Bo".into(), description: None, atlas_version: 2 },
         ]),
         ..Default::default()
     }
@@ -87,7 +87,7 @@ fn patch_request_trims_name_encodes_id_and_writes_nothing_optimistically() {
     assert!(state.edit.pending());
 
     let mut odd =
-        PetsState { list: List::Ready(vec![PetEntry { id: "a/b c+d?".into(), name: "Odd".into(), description: None }]), ..Default::default() };
+        PetsState { list: List::Ready(vec![PetEntry { id: "a/b c+d?".into(), name: "Odd".into(), description: None, atlas_version: 2 }]), ..Default::default() };
     assert!(odd.open_edit("a/b c+d?"));
     let ticket = odd.begin_edit_save().expect("valid draft begins a flight");
     assert_eq!(ticket.request.url, "/api/pets/a%2Fb%20c%2Bd%3F");

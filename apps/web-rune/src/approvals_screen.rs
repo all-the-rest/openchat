@@ -272,6 +272,17 @@ pub(crate) struct Store {
     settling: Vec<Pending>,
 }
 impl Store {
+    /// Whether a pending request targets `session_id` (React's
+    /// `usePendingApprovals` waiting set for the companion entry rows);
+    /// `None` while the queue is unloaded or failed — unknown, never
+    /// "not waiting".
+    pub(crate) fn waiting_for(&self, session_id: &str) -> Option<bool> {
+        let queue = self.data.as_ref()?;
+        if self.failed {
+            return None;
+        }
+        Some(queue.requests.iter().any(|row| row.id.session == session_id))
+    }
     fn reset(&mut self) {
         *self = Self {
             epoch: self.epoch + 1,
