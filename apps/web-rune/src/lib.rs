@@ -20,6 +20,7 @@ pub mod auth_gate;
 pub mod bridge;
 pub mod chat_screen;
 mod history;
+mod worktrees_screen;
 pub mod components;
 pub mod connectors_screen;
 pub mod data_screen;
