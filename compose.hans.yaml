@@ -139,12 +139,14 @@ services:
       EMAIL_SECRET_KEY: ${EMAIL_SECRET_KEY:-}
       EMAIL_DATA_DIR: /data/email
       EMAIL_MCP_DIR: /data/email/mcp
+      EMAIL_MCP_STATUS_DIR: /data/email/mcp-status
     volumes:
       # The encrypted mailbox store (BFF only) and, below it, the rendered
       # sidecar config on its own volume so the sidecar can mount just that
       # directory read-only. Never in Hans.
       - email-data:/data/email
       - email-mcp-data:/data/email/mcp
+      - email-mcp-status:/data/email/mcp-status:ro
     # Unions with the base networks: the BFF also joins the internal
     # `sidecars` network so the sidecars' /internal/* calls reach it
     # without the sidecars sitting on `backend`, the internal `sttnet`
@@ -454,10 +456,12 @@ services:
       EMAIL_MCP_HTTP_TOKEN: ${EMAIL_MCP_TOKEN:-}
       # The supervisor reads mcp/config.json and mcp/secrets.json here.
       EMAIL_MCP_CONFIG_DIR: /data
+      EMAIL_MCP_STATUS_DIR: /data/status
     volumes:
       # Only the rendered config, read-only: the sidecar never sees the
       # encrypted store or its key. The BFF is the sole writer (same uid).
       - email-mcp-data:/data/mcp:ro
+      - email-mcp-status:/data/status
     healthcheck:
       test:
         - CMD
@@ -704,6 +708,7 @@ volumes:
   google-data:
   email-data:
   email-mcp-data:
+  email-mcp-status: {}
 
 networks:
   # Internal, members bff + hans only (issue #99): Hans accepts the

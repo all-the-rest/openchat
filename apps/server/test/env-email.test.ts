@@ -10,6 +10,7 @@ describe("loadEmailEnv", () => {
     expect(env).toEqual({
       EMAIL_DATA_DIR: join("/data/accounts", "email"),
       EMAIL_MCP_DIR: join("/data/accounts", "email", "mcp"),
+      EMAIL_MCP_STATUS_DIR: join("/data/accounts", "email", "mcp-status"),
       EMAIL_SECRET_KEY: "",
     })
   })
@@ -21,6 +22,7 @@ describe("loadEmailEnv", () => {
     )
     expect(env.EMAIL_DATA_DIR).toBe("/mail")
     expect(env.EMAIL_MCP_DIR).toBe("/run/email")
+    expect(env.EMAIL_MCP_STATUS_DIR).toBe("/mail/mcp-status")
     expect(env.EMAIL_SECRET_KEY).toBe(KEY)
   })
 

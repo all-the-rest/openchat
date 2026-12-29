@@ -1,9 +1,9 @@
-import { existsSync, mkdirSync, writeFileSync } from "node:fs"
+import { constants } from "node:fs"
+import { lstat, open, readFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { EmailServerSettings } from "@openchat/contracts"
 import {
   EmailError,
-  emptyEmailSettings,
   writeAtomicFile,
   type StoredEmailSettings,
 } from "./email-store-core"
@@ -14,8 +14,8 @@ import {
  * The upstream package reads `EMAIL_MCP_CONFIG` (a path) and resolves every
  * credential through an environment variable named in the file: `passwordEnv`,
  * `accessTokenEnv`, `refreshTokenEnv`, `clientSecretEnv`. So `config.json`
- * carries names only and `secrets.json` carries the values; the sidecar's
- * supervisor (deploy/email-mcp/entrypoint.mjs) joins them at process start.
+ * carries names only; the secret values and config share one atomic
+ * revision envelope. The supervisor separates them at process start.
  * Nothing here ever receives the encryption key or the raw store.
  */
 
@@ -81,38 +81,54 @@ export function renderEmailMcp(record: StoredEmailSettings): RenderedEmailMcp {
   }
 }
 
-/**
- * Writes the two files the sidecar supervisor reads. Called only for the
- * active principal: another user's store must never replace them.
+/** Atomically publish one complete canonical owner revision. Repeating the
+ * same revision is a no-op, including after process restart. No legacy-pair
+ * fallback: a mixed file pair is not an authoritative publication.
  */
 export async function writeEmailSidecar(
   mcpDir: string,
   record: StoredEmailSettings,
 ): Promise<void> {
+  if (record.revision === undefined || !/^[a-f0-9]{32}$/.test(record.revision)) {
+    throw new EmailError("unavailable", "The email sidecar revision is missing")
+  }
   const rendered = renderEmailMcp(record)
+  const file = join(mcpDir, "revision.json")
+  const text = `${JSON.stringify({ version: 1, revision: record.revision, ...rendered })}\n`
   try {
-    await writeAtomicFile(join(mcpDir, "config.json"), `${JSON.stringify(rendered.config, null, 2)}\n`)
-    await writeAtomicFile(join(mcpDir, "secrets.json"), `${JSON.stringify(rendered.secrets, null, 2)}\n`)
+    const existing = await lstat(file).catch(() => null)
+    if (existing?.isFile() && (existing.mode & 0o777) === 0o600 && (await readFile(file, "utf8").catch(() => null)) === text) return
+    await writeAtomicFile(file, text)
   } catch {
     throw new EmailError("unavailable", "The email sidecar configuration could not be written")
   }
 }
 
-/**
- * Creates the sidecar's inputs at BFF boot so the sidecar can start before the
- * first mailbox exists. The sidecar's mount is read-only and it runs as the
- * same unprivileged user as the BFF, so the BFF alone writes these 0600 files.
- * An existing config (a real mailbox set) is never replaced.
+/** A separate read-only status volume acknowledges the exact live revision.
+ * Missing, stale, future or malformed status never claims runtime readiness.
  */
-export function ensureEmailSidecarFiles(mcpDir: string): void {
-  mkdirSync(mcpDir, { recursive: true, mode: 0o700 })
-  const files: Array<[string, string]> = [
-    ["config.json", `${JSON.stringify(renderEmailMcp(emptyEmailSettings()).config, null, 2)}\n`],
-    ["secrets.json", "{}\n"],
-  ]
-  for (const [name, text] of files) {
-    const path = join(mcpDir, name)
-    if (existsSync(path)) continue
-    writeFileSync(path, text, { mode: 0o600 })
+export async function readEmailSidecarReady(statusDir: string, revision: string, now = Date.now()): Promise<boolean> {
+  try {
+    // The sidecar writes this volume, so bound the read and reject symlinks,
+    // even if its status writer is faulty. Never follow it into BFF data.
+    const handle = await open(join(statusDir, "status.json"), constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK)
+    let raw: string
+    try {
+      const info = await handle.stat()
+      if (!info.isFile() || info.size > 1024) return false
+      const bytes = Buffer.alloc(1025)
+      const { bytesRead } = await handle.read(bytes, 0, bytes.length, 0)
+      if (bytesRead > 1024) return false
+      raw = bytes.subarray(0, bytesRead).toString("utf8")
+    } finally {
+      await handle.close()
+    }
+    const status = JSON.parse(raw) as Record<string, unknown> | null
+    if (!status || status.version !== 1 || status.revision !== revision || status.ready !== true ||
+        typeof status.updatedAt !== "number" || !Number.isFinite(status.updatedAt)) return false
+    const age = now - status.updatedAt
+    return age >= 0 && age <= 20_000
+  } catch {
+    return false
   }
 }

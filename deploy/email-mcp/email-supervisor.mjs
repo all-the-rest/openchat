@@ -2,7 +2,7 @@ import { createHash } from "node:crypto"
 
 // One owner of the child and its retry timer. The entrypoint supplies real
 // timers/processes; the lifecycle tests drive the same transitions in memory.
-export function supervise({ readSnapshot, launch, log, finish, delay = setTimeout, cancel = clearTimeout }) {
+export function supervise({ readSnapshot, launch, log, finish, acceptUnchanged = () => {}, delay = setTimeout, cancel = clearTimeout }) {
   let child = null
   let runningKey = null
   let retry = null
@@ -70,7 +70,11 @@ export function supervise({ readSnapshot, launch, log, finish, delay = setTimeou
       return
     }
     const candidate = readSnapshot()
-    if (!candidate || candidate.key === runningKey) return
+    if (!candidate) return
+    if (candidate.key === runningKey) {
+      acceptUnchanged(candidate)
+      return
+    }
     restarting = true
     log("accepted mail configuration changed; restarting email-mcp")
     child.kill("SIGTERM")
@@ -87,10 +91,9 @@ export function supervise({ readSnapshot, launch, log, finish, delay = setTimeou
   return { start, changed, shutdown }
 }
 
-// The two legacy files are written independently. Reject unreadable/partial
-// pairs and use a copy of the exact accepted bytes for both the environment
-// and child config. A structurally plausible but mixed revision cannot be
-// distinguished here: versioned publication/reconciliation is issue #339.
+// Structural and credential-reference validator. At runtime readMailRevision
+// calls it using two immutable projections of one atomic envelope; legacy
+// pairs are not a runtime source.
 const ENV_NAME = /^EMAIL_MCP_[A-Z0-9_]+$/
 const SECRET_FIELDS = ["passwordEnv", "accessTokenEnv", "refreshTokenEnv", "clientSecretEnv"]
 
@@ -137,6 +140,25 @@ export function readMailSnapshot(readConfig, readSecrets) {
     // The deleted account cannot be restored by a stale extra env value.
     const normalized = JSON.stringify(config)
     return { config: normalized, secrets: selected, key: createHash("sha256").update(JSON.stringify([normalized, selected])).digest("hex") }
+  } catch {
+    return null
+  }
+}
+
+/** Read a single atomic publication; never reconstruct a revision from the legacy pair. */
+export function readMailRevision(readRevision) {
+  try {
+    const raw = readRevision()
+    if (Buffer.byteLength(raw, "utf8") > 2 * 1024 * 1024) return null
+    const envelope = JSON.parse(raw)
+    if (!object(envelope) || envelope.version !== 1 ||
+        typeof envelope.revision !== "string" || !/^[a-f0-9]{32}$/.test(envelope.revision)) return null
+    // Reuse structural/reference checks over immutable in-memory bytes.
+    const normalized = readMailSnapshot(
+      () => JSON.stringify(envelope.config),
+      () => JSON.stringify(envelope.secrets),
+    )
+    return normalized ? { ...normalized, revision: envelope.revision } : null
   } catch {
     return null
   }

@@ -20,8 +20,8 @@ policy.
 browser ──write-only credential──▶ BFF EmailStore (AES-256-GCM, 0600)
                                         │ render
                                         ▼
-        email-mcp-data volume (ro): mcp/config.json   (env var NAMES)
-                                    mcp/secrets.json  (values, 0600)
+        email-mcp-data volume (ro): mcp/revision.json (config + corresponding secret values, 0600)
+        email-mcp-status volume: non-secret readiness acknowledgement
                                         │ supervisor injects env
                                         ▼
                      email-mcp (HTTP /mcp, bearer EMAIL_MCP_TOKEN)
@@ -33,11 +33,7 @@ browser ──write-only credential──▶ BFF EmailStore (AES-256-GCM, 0600)
 - The store is one encrypted file per principal under
   `EMAIL_DATA_DIR/owners/<sha256(principal)>/mailboxes.json`. The id is never a
   path segment, plaintext exists only in memory, writes are atomic renames.
-- `config.json` follows the upstream shape (`accounts.<id>.imap/smtp.auth`,
-  `security.send`, folders, `allowDelete`). It contains environment variable
-  names, never values. `secrets.json` holds the values and is read only by the
-  supervisor (`deploy/email-mcp/entrypoint.mjs`), which also restarts the MCP
-  server when either file changes.
+- Each atomic `revision.json` contains the exact canonical revision, upstream config referencing env-var names, and matching secret values (0600). The supervisor stages only the config into private tmpfs and supplies the selected credentials in its child's env. Never read or log the envelope contents for troubleshooting.
 - `EMAIL_SECRET_KEY` (32 bytes, base64) encrypts the store and stays in the
   BFF. The sidecar never receives it, the token store or the browser session.
 
@@ -141,3 +137,11 @@ before doing so.
   there is no Google-style browser consent flow for mail yet.
 - STARTTLS is not probed: a non-TLS endpoint is accepted only on a private
   host, so public providers must use implicit TLS (993/465).
+
+### Publication and runtime readiness (#339)
+
+The BFF serializes canonical owner mutations and runtime publication on one writer queue. A failed runtime write leaves the latest canonical record encrypted and durable and returns `email_publication_pending`; a subsequent owner read or BFF boot reconciles the latest record. The atomic revision file is the only commit point; publishing the same bytes is a no-op. The sidecar never falls back to `config.json` / `secrets.json` from older versions. A missing/invalid revision waits for BFF reconciliation; a healthy child remains on its previous coherent accepted revision until a valid one is published. This is a shared installation owner connector, not private mail access for every user.
+
+A separate `email-mcp-status` volume (`EMAIL_MCP_STATUS_DIR`) contains non-secret status metadata only: revision, readiness and a bounded freshness timestamp. The sidecar alone can write it; the BFF mounts it read-only and the sidecar still mounts the credential volume read-only. The supervisor checks the local worker's `/healthz`; stale process callbacks are ignored, health status expires after 20 seconds. `GET /api/email` returns `publication: inactive|pending|published|applied` and `active` is true only for the owner when its exact current revision is ready. `published` means durable staging, not readiness or successful mailbox authentication. Existing clients may show the inactive state until readiness; dedicated UI details are outside this backend patch.
+
+Migration: upgrade BFF and email sidecar together; do not keep a mixed-version deployment, because the legacy sidecar watches a different protocol. Encrypted canonical data is the recovery source. The old `config.json`/`secrets.json` files are no longer read or updated; review approved retention/rollback and remove them only as a separate owner-approved operation after migration. No production migration is part of this draft.
