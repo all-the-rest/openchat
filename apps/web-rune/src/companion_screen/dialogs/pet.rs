@@ -79,7 +79,9 @@ fn save_pet(s: &mut AppState, record: &CompanionRecord) {
     };
     let request = update_request(&record.id, &patch);
     let seq = s.companion.next_seq();
+    let visit = s.companion.visit;
     let ticket = PetTicket {
+        visit,
         seq,
         companion: record.id.clone(),
         version: record.session_id.clone(),
@@ -93,6 +95,7 @@ fn save_pet(s: &mut AppState, record: &CompanionRecord) {
         s,
         FetchJob::PetSave {
             ticket: PetTicket {
+                visit: stored.visit,
                 seq: stored.seq,
                 companion: stored.companion.clone(),
                 version: stored.version.clone(),

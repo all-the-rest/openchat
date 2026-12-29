@@ -387,6 +387,8 @@ pub(crate) fn arrival_focus(state: &mut AppState, tx: &mut rune::Tx, previous_ro
     } else if matches!(&state.route, Route::Tasks) {
         tx.focus("tasks-heading", false);
     } else if matches!(&state.route, Route::Companion(_)) {
+        // The heading mounts only after history settles; replay on settle.
+        crate::companion_screen::arm_arrival_focus(state);
         tx.focus("chat-heading", false);
     } else if let Route::Settings(section) = &state.route {
         // React gate (useHeadingFocus(hash === "")): any Agents hash suppresses section-heading arrival.

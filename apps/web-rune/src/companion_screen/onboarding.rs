@@ -79,7 +79,9 @@ fn finish(s: &mut AppState) {
     }
     let name = chosen_name(s);
     let seq = s.companion.next_seq();
+    let visit = s.companion.visit;
     let ticket = OnboardTicket {
+        visit,
         seq,
         name: name.clone(),
     };
@@ -90,6 +92,7 @@ fn finish(s: &mut AppState) {
         s,
         FetchJob::Onboard {
             ticket: OnboardTicket {
+                visit: stored.visit,
                 seq: stored.seq,
                 name: stored.name.clone(),
             },

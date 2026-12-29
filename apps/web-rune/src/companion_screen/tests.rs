@@ -3,6 +3,7 @@ use crate::history::Session;
 use rune::{Env, Key, KeyEvent, Mods, Runtime};
 
 mod more;
+mod review;
 
 const COMPANIONS: &str = r#"[{"id":"c1","agentID":"a1","sessionID":"s1","displayName":"Milo"},{"id":"c2","agentID":"a1","sessionID":"s2","displayName":"Nia","petID":"pet_1","petNickname":"Bo"}]"#;
 const ONE: &str = r#"[{"id":"c1","agentID":"a1","sessionID":"s1","displayName":"Milo"}]"#;
@@ -24,26 +25,20 @@ fn session(id: &str, parent: Option<&str>, paused: bool) -> Session {
     }
 }
 
-/// Mirrors the wasm spawn completion: replace records, finish, then settle
-/// the companion page (chat enter + activity begin).
-fn settle(s: &mut AppState, sessions: Vec<Session>, companions: Option<&str>) {
-    if let Some(body) = companions {
-        s.history.records = crate::history::parse_companions(body).expect("companions");
-    }
-    let ids: Vec<Session> = s
-        .history
-        .records
-        .iter()
-        .map(|r| session(&r.session_id, None, false))
-        .collect();
+/// Mirrors the wasm spawn completion: one full-parse determination
+/// (`finish_companions`), then settle the companion page (chat enter +
+/// activity begin + deferred arrival focus).
+fn settle(s: &mut AppState, tx: &mut Tx, sessions: Vec<Session>, companions: Option<&str>) {
+    let full = companions
+        .map(|body| crate::history::parse_companions(body).expect("companions"));
     let route = s.route.clone();
-    assert!(s.history.finish(
+    assert!(s.history.finish_companions(
         s.history.generation,
         &route,
         Some(sessions),
-        companions.map(|_| ids),
+        full,
     ));
-    on_history_settled(s);
+    on_history_settled(s, tx);
 }
 
 fn runtime(path: &str) -> Runtime<AppState> {
@@ -88,9 +83,10 @@ fn key(rt: &mut Runtime<AppState>, key: Key) {
 }
 fn ready_companion() -> Runtime<AppState> {
     let mut rt = runtime("/agent/c1");
-    rt.update(|s, _| {
+    rt.update(|s, tx| {
         settle(
             s,
+            tx,
             vec![
                 session("s1", None, false),
                 session("kid1", Some("s1"), false),
@@ -226,14 +222,14 @@ fn sprite_atlas_mapping() {
 fn page_resolution_states() {
     let mut rt = runtime("/agent/c1");
     assert!(has(&rt, "companion-page-loading"));
-    rt.update(|s, _| settle(s, vec![session("s1", None, false)], None));
+    rt.update(|s, tx| settle(s, tx, vec![session("s1", None, false)], None));
     // settle() with companions=None keeps records empty but finish marks failed.
     rt.frame(0.016);
     assert!(has(&rt, "companion-page-failed"), "failed state");
     assert!(has(&rt, "companion-page-retry"));
 
     let mut rt = runtime("/agent/ghost");
-    rt.update(|s, _| settle(s, vec![session("s1", None, false)], Some(ONE)));
+    rt.update(|s, tx| settle(s, tx, vec![session("s1", None, false)], Some(ONE)));
     rt.frame(0.016);
     assert!(has(&rt, "companion-page-missing"));
     assert!(has(&rt, "companion-page-home"));
@@ -278,6 +274,7 @@ fn more_menu_pause_completion_and_stale_drop() {
     assert!(rt.state.companion.header_pause.is_some());
     let ticket = match rt.state.companion.header_pause.as_ref().unwrap() {
         t => HeaderPauseTicket {
+            visit: t.visit,
             seq: t.seq,
             menu_seq: t.menu_seq,
             companion: t.companion.clone(),
@@ -286,6 +283,7 @@ fn more_menu_pause_completion_and_stale_drop() {
     };
     let job = FetchJob::HeaderPause {
         ticket: HeaderPauseTicket {
+            visit: ticket.visit,
             seq: ticket.seq,
             menu_seq: ticket.menu_seq,
             companion: ticket.companion.clone(),
@@ -344,9 +342,10 @@ fn profile_delete_confirm_escape_and_delete_home() {
     press(&mut rt, "companion-delete-confirm");
     assert!(rt.state.companion.profile_ticket.is_some());
     rt.update(|s, tx| {
-        let seq = s.companion.profile_ticket.as_ref().unwrap().seq;
+        let stored = s.companion.profile_ticket.as_ref().unwrap();
         let ticket = ProfileTicket {
-            seq,
+            visit: stored.visit,
+            seq: stored.seq,
             companion: "c1".into(),
             version: "s1".into(),
             action: ProfileAction::Delete,
@@ -385,6 +384,7 @@ fn pet_selection_dirty_save_and_create_seed() {
     assert!(rt.state.companion.pet_ticket.is_some());
     let wrong = FetchJob::PetSave {
         ticket: PetTicket {
+            visit: rt.state.companion.pet_ticket.as_ref().unwrap().visit,
             seq: 9999,
             companion: "c1".into(),
             version: "s1".into(),
@@ -395,9 +395,10 @@ fn pet_selection_dirty_save_and_create_seed() {
     };
     rt.update(|s, tx| assert!(!browser::complete(s, tx, wrong, Some((200, "{}".into())))));
     rt.update(|s, tx| {
-        let seq = s.companion.pet_ticket.as_ref().unwrap().seq;
+        let stored = s.companion.pet_ticket.as_ref().unwrap();
         let ticket = PetTicket {
-            seq,
+            visit: stored.visit,
+            seq: stored.seq,
             companion: "c1".into(),
             version: "s1".into(),
             selected: "pet_1".into(),
@@ -427,7 +428,7 @@ fn pet_selection_dirty_save_and_create_seed() {
 #[test]
 fn create_dialog_validation_success_no_navigate() {
     let mut rt = runtime("/");
-    rt.update(|s, _| settle(s, vec![session("s1", None, false)], Some(ONE)));
+    rt.update(|s, tx| settle(s, tx, vec![session("s1", None, false)], Some(ONE)));
     rt.frame(0.016);
     press(&mut rt, "companion-new");
     assert!(has(&rt, "companion-create-dialog"));
@@ -450,9 +451,10 @@ fn create_dialog_validation_success_no_navigate() {
     press(&mut rt, "companion-create-submit");
     assert!(rt.state.companion.create_ticket.is_some());
     rt.update(|s, tx| {
-        let seq = s.companion.create_ticket.as_ref().unwrap().seq;
+        let stored = s.companion.create_ticket.as_ref().unwrap();
         let ticket = CreateTicket {
-            seq,
+            visit: stored.visit,
+            seq: stored.seq,
             name: "Newpal".into(),
             agent: None,
         };
@@ -476,16 +478,17 @@ fn create_dialog_validation_success_no_navigate() {
         "create dialog never navigates"
     );
     assert!(rt.state.history.companion("c9").is_some());
-    rt.update(|s, _| settle(s, vec![session("s1", None, false)], Some(COMPANIONS)));
+    rt.update(|s, tx| settle(s, tx, vec![session("s1", None, false)], Some(COMPANIONS)));
     rt.frame(0.016);
     // companion_limit surfaces the limit copy, ticket cleared for retry.
     press(&mut rt, "companion-new");
     rt.update(|s, _| s.companion.create_name = TextEdit::new("Again"));
     press(&mut rt, "companion-create-submit");
     rt.update(|s, tx| {
-        let seq = s.companion.create_ticket.as_ref().unwrap().seq;
+        let stored = s.companion.create_ticket.as_ref().unwrap();
         let ticket = CreateTicket {
-            seq,
+            visit: stored.visit,
+            seq: stored.seq,
             name: "Again".into(),
             agent: None,
         };

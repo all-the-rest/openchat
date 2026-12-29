@@ -4,8 +4,27 @@ use crate::components::{
     button::{ButtonVariant, button},
     textarea::textarea,
 };
-use rune::{Tx, col, row, text};
+use rune::{KeyEvent, Tx, col, row, text};
 use rune_kit::ControlSize;
+
+/// Escape from a focused steer control dismisses the activity popover
+/// (target-level preview: Kit buttons/textareas consume Escape before
+/// it can bubble to the panel handler) and restores focus to the
+/// popover opener — focus was inside the panel by construction.
+fn steer_escape(s: &mut AppState, tx: &mut Tx) {
+    s.companion.activity_open = false;
+    tx.focus("companion-header-activity", false);
+}
+
+fn escape_preview() -> impl Fn(&mut AppState, &KeyEvent, &mut Tx) -> bool {
+    |s: &mut AppState, ev: &KeyEvent, tx: &mut Tx| {
+        if ev.key != rune::Key::Escape {
+            return false;
+        }
+        steer_escape(s, tx);
+        true
+    }
+}
 
 pub(super) fn steer_controls(
     s: &AppState,
@@ -63,9 +82,11 @@ pub(super) fn steer_controls(
                                     (id.clone(), child.clone(), label.to_owned());
                                 move |s: &mut AppState, _: &mut Tx| {
                                     let seq = s.companion.next_seq();
+                                    let visit = s.companion.visit;
                                     begin_steer(
                                         s,
                                         SteerTicket {
+                                            visit,
                                             seq,
                                             job: id.clone(),
                                             child: child.clone(),
@@ -77,7 +98,8 @@ pub(super) fn steer_controls(
                                 }
                             },
                         )
-                        .test_id("tasks-activity-stop-confirm"),
+                        .test_id("tasks-activity-stop-confirm")
+                        .on_key_preview(escape_preview()),
                     )
                     .child(
                         button(
@@ -97,7 +119,8 @@ pub(super) fn steer_controls(
                                 }
                             },
                         )
-                        .test_id("tasks-activity-stop-cancel"),
+                        .test_id("tasks-activity-stop-cancel")
+                        .on_key_preview(escape_preview()),
                     ),
             );
     } else {
@@ -123,7 +146,8 @@ pub(super) fn steer_controls(
                             }
                         },
                     )
-                    .test_id("tasks-activity-stop"),
+                    .test_id("tasks-activity-stop")
+                    .on_key_preview(escape_preview()),
                 ),
         );
     }
@@ -150,7 +174,8 @@ pub(super) fn steer_controls(
         move |s: &mut AppState| s.companion.steer_drafts.entry(edit_id.clone()).or_default(),
         |_: &mut AppState, _: &mut Tx| {},
     )
-    .test_id("tasks-activity-redirect");
+    .test_id("tasks-activity-redirect")
+    .on_key_preview(escape_preview());
     controls = controls.child(redirect).child(
         button(
             tokens,
@@ -177,9 +202,11 @@ pub(super) fn steer_controls(
                         return;
                     }
                     let seq = s.companion.next_seq();
+                    let visit = s.companion.visit;
                     begin_steer(
                         s,
                         SteerTicket {
+                            visit,
                             seq,
                             job: id.clone(),
                             child: child.clone(),
@@ -191,7 +218,8 @@ pub(super) fn steer_controls(
                 }
             },
         )
-        .test_id("tasks-activity-redirect-send"),
+        .test_id("tasks-activity-redirect-send")
+        .on_key_preview(escape_preview()),
     );
     controls
 }

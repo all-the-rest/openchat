@@ -275,8 +275,10 @@ pub(crate) struct History {
     titles: HashMap<String, String>,
     groups: Vec<Group>,
     companions: HashSet<String>,
-    /// Full records from the last successful companions parse; a failed
-    /// refresh retains them (the `companions` set precedent in `finish`).
+    /// Full records from the latest successful companions parse — the
+    /// ONLY actionable source for route resolution. A failed/malformed
+    /// read clears them (fail-closed); only the exclusion set below is
+    /// retained across failures.
     pub(crate) records: Vec<CompanionRecord>,
     companions_fresh: bool,
     /// The last settled companions read failed (React `useCompanions.failed`).
@@ -405,6 +407,12 @@ impl History {
             return false;
         }
         self.pending = false;
+        // Fail-closed records: a failed companions read leaves NO
+        // actionable record reachable by route resolution (only the
+        // exclusion set further down is retained).
+        if companions.is_none() {
+            self.records.clear();
+        }
         // An initial companion fetch failure fails open (empty set), matching
         // React's useCompanions; a failed refresh retains the last good set.
         self.companions_fresh = companions.is_some();
@@ -460,6 +468,38 @@ impl History {
         self.reveal_active(route);
         true
     }
+    /// Settlement for one companions read with a SINGLE failure
+    /// determination: the lightweight exclusion rows are derived from
+    /// the full-record parse, so a malformed full payload fails both
+    /// together. Success replaces the actionable records; failure
+    /// clears them while `finish` retains the exclusion set.
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn finish_companions(
+        &mut self,
+        generation: u64,
+        route: &Route,
+        sessions: Option<Vec<Session>>,
+        full: Option<Vec<CompanionRecord>>,
+    ) -> bool {
+        if generation != self.generation || !self.pending {
+            return false;
+        }
+        let lightweight = full.as_ref().map(|records| {
+            records
+                .iter()
+                .map(|r| Session {
+                    id: r.session_id.clone(),
+                    title: r.display_name.clone(),
+                    ..Default::default()
+                })
+                .collect::<Vec<_>>()
+        });
+        match full {
+            Some(records) => self.records = records,
+            None => self.records.clear(),
+        }
+        self.finish(generation, route, sessions, lightweight)
+    }
 }
 
 #[cfg(target_arch = "wasm32")]
@@ -496,19 +536,16 @@ pub(crate) fn spawn(state: &AppState) {
         .ok()
         .filter(|r| (200..300).contains(&r.status))
         .map(|r| r.body);
-        let companions = raw.as_deref().and_then(|body| parse(body, true));
-        // Full records ride the same read; a malformed record list retains
-        // the last good set instead of replacing it (the `finish` precedent).
+        // One determination for the whole read: only a successful full
+        // parse yields actionable records AND the lightweight exclusion
+        // set; any failure/malformed payload fails closed together.
         let records = raw.as_deref().and_then(parse_companions);
-        handle.update_if(move |s, _| {
+        handle.update_if(move |s, tx| {
             let applied = s
                 .history
-                .finish(generation, &s.route, sessions, companions);
+                .finish_companions(generation, &s.route, sessions, records);
             if applied {
-                if let Some(records) = records {
-                    s.history.records = records;
-                }
-                crate::companion_screen::on_history_settled(s);
+                crate::companion_screen::on_history_settled(s, tx);
             }
             applied
         });

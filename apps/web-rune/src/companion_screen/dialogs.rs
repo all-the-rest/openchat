@@ -83,13 +83,20 @@ fn submit_create(s: &mut AppState) {
             let agent = s.companion.create_agent.clone();
             let request = create_request(&name, agent.as_deref());
             let seq = s.companion.next_seq();
-            let ticket = CreateTicket { seq, name, agent };
+            let visit = s.companion.visit;
+            let ticket = CreateTicket {
+                visit,
+                seq,
+                name,
+                agent,
+            };
             s.companion.create_ticket = Some(ticket);
             let stored = s.companion.create_ticket.as_ref().unwrap();
             browser::send(
                 s,
                 FetchJob::Create {
                     ticket: CreateTicket {
+                        visit: stored.visit,
                         seq: stored.seq,
                         name: stored.name.clone(),
                         agent: stored.agent.clone(),

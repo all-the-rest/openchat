@@ -87,7 +87,9 @@ fn begin_action(s: &mut AppState, record: &CompanionRecord, action: ProfileActio
         ProfileAction::Delete => delete_request(&record.id),
     };
     let seq = s.companion.next_seq();
+    let visit = s.companion.visit;
     let ticket = ProfileTicket {
+        visit,
         seq,
         companion: record.id.clone(),
         version: record.session_id.clone(),
@@ -100,6 +102,7 @@ fn begin_action(s: &mut AppState, record: &CompanionRecord, action: ProfileActio
         s,
         FetchJob::Profile {
             ticket: ProfileTicket {
+                visit: stored.visit,
                 seq: stored.seq,
                 companion: stored.companion.clone(),
                 version: stored.version.clone(),
@@ -108,10 +111,6 @@ fn begin_action(s: &mut AppState, record: &CompanionRecord, action: ProfileActio
             request,
         },
     );
-}
-
-fn line(_tokens: &Tokens, value: impl Into<String>, color: rune::Color, font: TextStyle) -> El {
-    text(value.into()).wrap_anywhere().font(font).color(color)
 }
 
 /// An always-focusable disabled row (React `aria-disabled` parity): presses
@@ -190,6 +189,14 @@ pub(super) fn view(s: &AppState, tokens: &Tokens, record: &CompanionRecord) -> E
             tx.focus(keys[next].clone(), false);
             true
         });
+    // Outside-pointer dismissal (both opener triggers excluded: the
+    // header profile button and the sidebar row trigger).
+    let trigger = format!("companion-profile-trigger-{}", record.id);
+    panel = outside_press(
+        panel,
+        &["companion-header-profile", trigger.as_str()],
+        |s, tx| close_panel(s, tx, true),
+    );
     if s.companion.profile_view == ProfileView::Confirm {
         return panel.child(confirm_view(s, tokens, &kit, record, working, &name));
     }
@@ -418,25 +425,6 @@ pub(super) fn view(s: &AppState, tokens: &Tokens, record: &CompanionRecord) -> E
     panel
 }
 
-fn badge(tokens: &Tokens, key: &str, label: &str, show: bool) -> El {
-    let mut node = row()
-        .key(key)
-        .px(6.)
-        .py(2.)
-        .radius(8.)
-        .border(1., tokens.border_subtle());
-    if show {
-        node = node.child(
-            text(label.to_owned())
-                .font(SMALL)
-                .color(tokens.text_secondary()),
-        );
-    } else {
-        node = node.size(2., 2.).a11y_hidden();
-    }
-    node
-}
-
 /// Layered Escape: delete-confirm steps back to the menu first, then the
 /// panel closes (blocked while an action is in flight, via `close_panel`).
 /// Attached as a preview handler on every focusable row inside the panel:
@@ -500,16 +488,6 @@ fn action_button(
     press: impl Fn(&mut AppState, &mut Tx) + 'static,
 ) -> El {
     row_button(tokens, key, label, false, disabled, press)
-}
-
-fn error_line(tokens: &Tokens, key: &'static str) -> El {
-    text(t(key))
-        .key("companion-profile-error")
-        .test_id("companion-profile-error")
-        .role("alert")
-        .wrap_anywhere()
-        .font(SMALL)
-        .color(tokens.danger())
 }
 
 fn confirm_view(

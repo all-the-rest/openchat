@@ -29,11 +29,15 @@ pub(super) fn begin(s: &mut AppState, silent: bool) {
         return;
     }
     let seq = s.companion.next_seq();
-    s.companion.activity_ticket = Some(ActivityTicket { seq, silent });
+    let visit = s.companion.visit;
+    s.companion.activity_ticket = Some(ActivityTicket { visit, seq, silent });
     if !silent {
         s.companion.activity.status = ActivityStatus::Loading;
     }
-    browser::send(s, FetchJob::Activity(ActivityTicket { seq, silent }));
+    browser::send(
+        s,
+        FetchJob::Activity(ActivityTicket { visit, seq, silent }),
+    );
 }
 
 pub(super) fn retry(s: &mut AppState) {
@@ -169,6 +173,7 @@ pub(super) fn begin_steer(s: &mut AppState, ticket: SteerTicket) {
     s.companion.steer_ticket = Some(ticket);
     // Rebuild the ticket value for the job (SteerTicket is not Clone).
     let stored = s.companion.steer_ticket.as_ref().unwrap();
+    let visit = stored.visit;
     let seq = stored.seq;
     let job_id = stored.job.clone();
     let child = stored.child.clone();
@@ -179,6 +184,7 @@ pub(super) fn begin_steer(s: &mut AppState, ticket: SteerTicket) {
         s,
         FetchJob::Steer {
             ticket: SteerTicket {
+                visit,
                 seq,
                 job: job_id,
                 child,

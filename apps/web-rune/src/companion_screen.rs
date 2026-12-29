@@ -16,7 +16,7 @@ use crate::{
     pets_screen::PetEntry,
     theme::Tokens,
 };
-use rune::{El, TextEdit, Tx};
+use rune::{El, TextEdit, TextStyle, Tx, row, text};
 use rune_kit::ComboboxState;
 use std::collections::HashMap;
 
@@ -98,27 +98,32 @@ pub(super) enum ProfileAction {
     Delete,
 }
 pub(super) struct ProfileTicket {
+    visit: u64,
     seq: u64,
     companion: String,
     version: String,
     action: ProfileAction,
 }
 pub(super) struct HeaderPauseTicket {
+    visit: u64,
     seq: u64,
     menu_seq: u64,
     companion: String,
     paused_now: bool,
 }
 pub(super) struct CreateTicket {
+    visit: u64,
     seq: u64,
     name: String,
     agent: Option<String>,
 }
 pub(super) struct OnboardTicket {
+    visit: u64,
     seq: u64,
     name: String,
 }
 pub(super) struct PetTicket {
+    visit: u64,
     seq: u64,
     companion: String,
     version: String,
@@ -126,6 +131,7 @@ pub(super) struct PetTicket {
     nickname: String,
 }
 pub(super) struct SteerTicket {
+    visit: u64,
     seq: u64,
     job: String,
     child: String,
@@ -134,6 +140,7 @@ pub(super) struct SteerTicket {
     label: String,
 }
 pub(super) struct ActivityTicket {
+    visit: u64,
     seq: u64,
     silent: bool,
 }
@@ -199,6 +206,9 @@ pub(crate) struct State {
     pet_ticket: Option<PetTicket>,
     pet_save_failed: bool,
     announcement: String,
+    /// Set when arrival focus targeted `chat-heading` before the heading
+    /// mounted (history still pending); delivered on settle, parked only.
+    arrival_pending: bool,
 }
 impl Default for Step {
     fn default() -> Self {
@@ -329,8 +339,12 @@ pub(crate) fn destination(s: &mut AppState) {
 }
 
 pub(crate) fn identity_boundary(s: &mut AppState) {
+    // The sequence NEVER resets: a delayed completion from the previous
+    // account must not collide with a fresh ticket's sequence (the visit
+    // bump alone is not checked by every ticketed completion).
     s.companion = State {
         visit: s.companion.visit + 1,
+        seq: s.companion.seq,
         ..Default::default()
     };
     destination(s);
@@ -356,16 +370,36 @@ pub(crate) fn spawn_load(s: &mut AppState) {
     }
 }
 
+/// Arms the deferred arrival-focus delivery: `navigate`/`arrival_focus`
+/// request `chat-heading` before history settles (only the loading
+/// surface is mounted then), so the request is replayed on settle.
+pub(crate) fn arm_arrival_focus(s: &mut AppState) {
+    s.companion.arrival_pending = true;
+}
+
 /// After a settled history read on `/agent/:id`: enter the resolved
 /// session in the shared chat state (drafts park/restore by session id
 /// inside `ChatState::enter`), mirror its paused flag for the composer
 /// guard, kick the transcript load, and start the activity read the
-/// header control mounts with.
-pub(crate) fn on_history_settled(s: &mut AppState) {
+/// header control mounts with. A pending arrival-focus request is
+/// delivered first — but only from a parked position (focus nowhere or
+/// already on the heading), never over a user-chosen element.
+pub(crate) fn on_history_settled(s: &mut AppState, tx: &mut Tx) {
     let Route::Companion(id) = &s.route else {
         return;
     };
-    let Some(record) = s.history.companion(id).cloned() else {
+    let id = id.clone();
+    if s.companion.arrival_pending {
+        s.companion.arrival_pending = false;
+        if parked(tx, &["chat-heading", "companion-page-missing-heading"]) {
+            if s.history.companion(&id).is_some() {
+                tx.focus("chat-heading", false);
+            } else if !s.history.companions_failed {
+                tx.focus("companion-page-missing-heading", false);
+            }
+        }
+    }
+    let Some(record) = s.history.companion(&id).cloned() else {
         return;
     };
     s.chat.enter(&record.session_id, None);
@@ -380,6 +414,75 @@ pub(crate) fn on_history_settled(s: &mut AppState) {
         activity::begin(s, false);
     }
     crate::chat_screen::spawn_load(s);
+}
+
+/// Outside-pointer dismissal for an inline panel (React's
+/// outside-pointerdown close): a passive press observer on the panel
+/// element (Rune Kit's non-blocking popover pattern) closes via `close`
+/// when the press lands outside the panel bounds, unless the picked
+/// stack contains an excluded key (the panel's trigger, whose own press
+/// toggles). The press itself still passes through to its target.
+pub(super) fn outside_press<F>(el: El, excluded: &[&str], close: F) -> El
+where
+    F: Fn(&mut AppState, &mut Tx) + 'static,
+{
+    let excluded: std::rc::Rc<[String]> =
+        excluded.iter().map(|k| (*k).to_owned()).collect::<Vec<_>>().into();
+    let close = std::rc::Rc::new(close);
+    el.on_any_press(move |_s: &mut AppState, _btn, p, tx| {
+        if p.x >= 0.0 && p.y >= 0.0 && p.x <= p.w && p.y <= p.h {
+            tx.live_only();
+            return;
+        }
+        let excluded = std::rc::Rc::clone(&excluded);
+        let close = std::rc::Rc::clone(&close);
+        tx.elements_at(p.window_x, p.window_y, move |s, stack, tx| {
+            let hits_excluded = stack.iter().any(|picked| {
+                excluded.iter().any(|key| {
+                    picked.key() == Some(key.as_str())
+                        || picked.path().split('/').any(|seg| seg == key.as_str())
+                })
+            });
+            if hits_excluded {
+                tx.live_only();
+                return;
+            }
+            close(s, tx);
+        });
+    })
+}
+
+fn line(_tokens: &Tokens, value: impl Into<String>, color: rune::Color, font: TextStyle) -> El {
+    text(value.into()).wrap_anywhere().font(font).color(color)
+}
+
+fn badge(tokens: &Tokens, key: &str, label: &str, show: bool) -> El {
+    let mut node = row()
+        .key(key)
+        .px(6.)
+        .py(2.)
+        .radius(8.)
+        .border(1., tokens.border_subtle());
+    if show {
+        node = node.child(
+            text(label.to_owned())
+                .font(TextStyle::new(12., 400.).lh(17.))
+                .color(tokens.text_secondary()),
+        );
+    } else {
+        node = node.size(2., 2.).a11y_hidden();
+    }
+    node
+}
+
+fn error_line(tokens: &Tokens, key: &'static str) -> El {
+    text(t(key))
+        .key("companion-profile-error")
+        .test_id("companion-profile-error")
+        .role("alert")
+        .wrap_anywhere()
+        .font(TextStyle::new(12., 400.).lh(17.))
+        .color(tokens.danger())
 }
 
 fn parked(tx: &Tx, keys: &[&str]) -> bool {

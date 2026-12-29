@@ -1,7 +1,8 @@
 //! Fetch dispatch and ticketed completions for the Companion screen.
-//! Every completion checks its sequence ticket (and companion identity
-//! where the action is companion-bound) before touching state, so an
-//! answer that lands after a companion/identity switch is dropped.
+//! Every completion checks its complete visit+sequence ticket (and
+//! companion identity where the action is companion-bound) before
+//! touching state, so an answer that lands after a companion/identity
+//! switch is dropped.
 use super::*;
 #[cfg(target_arch = "wasm32")]
 pub(super) fn send(s: &AppState, job: FetchJob) {
@@ -43,7 +44,7 @@ pub(super) fn complete(
 ) -> bool {
     match job {
         FetchJob::Pets(ticket) => {
-            if s.companion.pets_ticket.map(|t| t.1) != Some(ticket.1) {
+            if s.companion.pets_ticket != Some(ticket) {
                 return false;
             }
             s.companion.pets_ticket = None;
@@ -56,7 +57,7 @@ pub(super) fn complete(
             true
         }
         FetchJob::Info(ticket) => {
-            if s.companion.info_ticket.map(|t| t.1) != Some(ticket.1) {
+            if s.companion.info_ticket != Some(ticket) {
                 return false;
             }
             s.companion.info_ticket = None;
@@ -82,7 +83,7 @@ pub(super) fn complete(
         }
         FetchJob::Activity(ticket) => {
             let current = s.companion.activity_ticket.as_ref();
-            if current.is_none_or(|t| t.seq != ticket.seq) {
+            if current.is_none_or(|t| t.visit != ticket.visit || t.seq != ticket.seq) {
                 return false;
             }
             s.companion.activity_ticket = None;
@@ -112,7 +113,7 @@ pub(super) fn complete(
             if s.companion
                 .create_ticket
                 .as_ref()
-                .is_none_or(|t| t.seq != ticket.seq)
+                .is_none_or(|t| t.visit != ticket.visit || t.seq != ticket.seq)
             {
                 return false;
             }
@@ -147,7 +148,7 @@ pub(super) fn complete(
             if s.companion
                 .onboarding_ticket
                 .as_ref()
-                .is_none_or(|t| t.seq != ticket.seq)
+                .is_none_or(|t| t.visit != ticket.visit || t.seq != ticket.seq)
             {
                 return false;
             }
@@ -174,7 +175,7 @@ pub(super) fn complete(
             if s.companion
                 .pet_ticket
                 .as_ref()
-                .is_none_or(|t| t.seq != ticket.seq)
+                .is_none_or(|t| t.visit != ticket.visit || t.seq != ticket.seq)
             {
                 return false;
             }
@@ -209,7 +210,7 @@ pub(super) fn complete(
             if s.companion
                 .profile_ticket
                 .as_ref()
-                .is_none_or(|t| t.seq != ticket.seq)
+                .is_none_or(|t| t.visit != ticket.visit || t.seq != ticket.seq)
             {
                 return false;
             }
@@ -265,7 +266,7 @@ pub(super) fn complete(
             if s.companion
                 .header_pause
                 .as_ref()
-                .is_none_or(|t| t.seq != ticket.seq)
+                .is_none_or(|t| t.visit != ticket.visit || t.seq != ticket.seq)
             {
                 return false;
             }
@@ -299,7 +300,7 @@ pub(super) fn complete(
             if s.companion
                 .steer_ticket
                 .as_ref()
-                .is_none_or(|t| t.seq != ticket.seq)
+                .is_none_or(|t| t.visit != ticket.visit || t.seq != ticket.seq)
             {
                 return false;
             }

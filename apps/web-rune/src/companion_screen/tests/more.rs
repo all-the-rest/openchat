@@ -5,7 +5,7 @@ use super::*;
 #[test]
 fn onboarding_flow_creates_and_navigates() {
     let mut rt = runtime("/");
-    rt.update(|s, _| settle(s, vec![], Some("[]")));
+    rt.update(|s, tx| settle(s, tx, vec![], Some("[]")));
     rt.frame(0.016);
     assert!(has(&rt, "companion-onboarding-card"));
     assert!(has(&rt, "companion-onboarding-start"));
@@ -30,9 +30,10 @@ fn onboarding_flow_creates_and_navigates() {
     press(&mut rt, "companion-onboarding-create");
     assert!(rt.state.companion.onboarding_ticket.is_some());
     rt.update(|s, tx| {
-        let seq = s.companion.onboarding_ticket.as_ref().unwrap().seq;
+        let stored = s.companion.onboarding_ticket.as_ref().unwrap();
         let ticket = OnboardTicket {
-            seq,
+            visit: stored.visit,
+            seq: stored.seq,
             name: "Pip".into(),
         };
         let body = r#"{"id":"c7","sessionID":"s7","displayName":"Pip"}"#;
@@ -54,22 +55,27 @@ fn onboarding_flow_creates_and_navigates() {
 
 #[test]
 fn activity_scope_stale_and_empty_scope_fallback() {
-    let mut s = AppState::from_url("/agent/c1");
-    settle(
-        &mut s,
-        vec![
-            session("s1", None, false),
-            session("kid1", Some("s1"), false),
-            session("s9", None, false),
-        ],
-        Some(COMPANIONS),
-    );
+    let mut rt = runtime("/agent/c1");
+    rt.update(|s, tx| {
+        settle(
+            s,
+            tx,
+            vec![
+                session("s1", None, false),
+                session("kid1", Some("s1"), false),
+                session("s9", None, false),
+            ],
+            Some(COMPANIONS),
+        )
+    });
+    rt.frame(0.016);
     assert!(
-        s.companion.activity_ticket.is_some(),
+        rt.state.companion.activity_ticket.is_some(),
         "settle begins activity"
     );
     let ticket = ActivityTicket {
-        seq: s.companion.activity_ticket.as_ref().unwrap().seq,
+        visit: rt.state.companion.activity_ticket.as_ref().unwrap().visit,
+        seq: rt.state.companion.activity_ticket.as_ref().unwrap().seq,
         silent: false,
     };
     // scope: j1 sessionID s1 in subtree; j2 sessionID kid1 (child) in subtree; j3 foreign.
@@ -85,14 +91,6 @@ fn activity_scope_stale_and_empty_scope_fallback() {
         scoped.iter().map(|j| j.id.as_str()).collect::<Vec<_>>(),
         ["j1", "j2"]
     );
-    let tx_state = s;
-    let mut rt = Runtime::new(
-        tx_state,
-        crate::app::view,
-        (1280., 720.),
-        Env::new(false, 1.),
-    );
-    rt.frame(0.016);
     rt.update(|s, tx| {
         assert!(browser::complete(
             s,
@@ -106,8 +104,12 @@ fn activity_scope_stale_and_empty_scope_fallback() {
     // Silent refresh failure marks rows stale, keeps Ready.
     rt.update(|s, _| activity::begin(s, true));
     rt.update(|s, tx| {
-        let seq = s.companion.activity_ticket.as_ref().unwrap().seq;
-        let ticket = ActivityTicket { seq, silent: true };
+        let stored = s.companion.activity_ticket.as_ref().unwrap();
+        let ticket = ActivityTicket {
+            visit: stored.visit,
+            seq: stored.seq,
+            silent: true,
+        };
         assert!(browser::complete(s, tx, FetchJob::Activity(ticket), None));
     });
     rt.frame(0.016);
@@ -129,10 +131,11 @@ fn chat_drafts_isolated_across_companions() {
         s.chat.set_composer_text("draft for milo");
     });
     rt.frame(0.016);
-    rt.update(|s, _| {
+    rt.update(|s, tx| {
         s.apply_url("/agent/c2");
         settle(
             s,
+            tx,
             vec![session("s1", None, false), session("s2", None, false)],
             Some(COMPANIONS),
         );
@@ -145,6 +148,7 @@ fn chat_drafts_isolated_across_companions() {
         s.apply_url("/agent/c1");
         settle(
             s,
+            tx,
             vec![session("s1", None, false), session("s2", None, false)],
             Some(COMPANIONS),
         );
@@ -174,11 +178,16 @@ fn identity_boundary_clears_companion_state() {
 #[test]
 fn route_change_stales_inflight_activity() {
     let mut rt = ready_companion();
-    let seq = rt.state.companion.activity_ticket.as_ref().unwrap().seq;
+    let stored = rt.state.companion.activity_ticket.as_ref().unwrap();
+    let (visit, seq) = (stored.visit, stored.seq);
     rt.update(|s, _| s.apply_url("/"));
     rt.frame(0.016);
     rt.update(|s, tx| {
-        let ticket = ActivityTicket { seq, silent: false };
+        let ticket = ActivityTicket {
+            visit,
+            seq,
+            silent: false,
+        };
         assert!(
             !browser::complete(s, tx, FetchJob::Activity(ticket), Some((200, JOBS.into()))),
             "stale activity dropped"
@@ -189,7 +198,7 @@ fn route_change_stales_inflight_activity() {
 #[test]
 fn entry_failed_retry_rearms() {
     let mut rt = runtime("/");
-    rt.update(|s, _| settle(s, vec![], None));
+    rt.update(|s, tx| settle(s, tx, vec![], None));
     rt.frame(0.016);
     assert!(has(&rt, "companion-load-error"));
     assert!(has(&rt, "companion-entry-retry"));

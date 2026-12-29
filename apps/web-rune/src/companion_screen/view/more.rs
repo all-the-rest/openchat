@@ -139,7 +139,10 @@ pub(super) fn activity_control(s: &AppState, tokens: &Tokens, record: &Companion
                     .scroll(ScrollSpec::default())
                     .child(activity::list(s, tokens)),
             );
-        wrap = wrap.child(panel.absolute(-276., 52.));
+        wrap = wrap.child(
+            outside_press(panel, &["companion-header-activity"], activity_escape)
+                .absolute(-276., 52.),
+        );
     }
     wrap
 }
@@ -275,7 +278,9 @@ pub(super) fn more_control(s: &AppState, tokens: &Tokens, record: &CompanionReco
         "companion-more-browser-hint",
         t("companion.header.browserUnavailable"),
     ));
-    wrap.child(menu.absolute(-212., 52.))
+    wrap.child(
+        outside_press(menu, &["companion-header-more"], more_escape).absolute(-212., 52.),
+    )
 }
 
 fn begin_header_pause(s: &mut AppState, id: &str, paused_now: bool) {
@@ -283,7 +288,9 @@ fn begin_header_pause(s: &mut AppState, id: &str, paused_now: bool) {
         return;
     }
     let seq = s.companion.next_seq();
+    let visit = s.companion.visit;
     let ticket = HeaderPauseTicket {
+        visit,
         seq,
         menu_seq: s.companion.menu_seq,
         companion: id.to_owned(),
@@ -301,6 +308,7 @@ fn begin_header_pause(s: &mut AppState, id: &str, paused_now: bool) {
         s,
         FetchJob::HeaderPause {
             ticket: HeaderPauseTicket {
+                visit: stored.visit,
                 seq: stored.seq,
                 menu_seq: stored.menu_seq,
                 companion: stored.companion.clone(),
@@ -328,7 +336,12 @@ fn more_escape(s: &mut AppState, tx: &mut Tx) {
 
 fn activity_escape(s: &mut AppState, tx: &mut Tx) {
     s.companion.activity_open = false;
-    if parked(tx, &["companion-activity", "companion-activity-close"]) {
+    // Steer controls live inside the panel: focus parked on any of them
+    // (their keys are `tasks-activity-*`) restores to the opener too.
+    let in_steer = tx
+        .focused()
+        .is_some_and(|key| key.starts_with("tasks-activity-"));
+    if in_steer || parked(tx, &["companion-activity", "companion-activity-close"]) {
         tx.focus("companion-header-activity", false);
     }
 }

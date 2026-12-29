@@ -50,6 +50,10 @@ pub(crate) fn navigate(state: &mut AppState, tx: &mut Tx, route: Route) {
     if matches!(route, Route::Apps | Route::Artifact(_)) {
         return;
     }
+    if matches!(route, Route::Companion(_)) {
+        // Heading mounts after history settles; replay the focus then.
+        crate::companion_screen::arm_arrival_focus(state);
+    }
     tx.focus(
         if matches!(route, Route::Library | Route::Images) {
             crate::library_screen::status_key(&route)
