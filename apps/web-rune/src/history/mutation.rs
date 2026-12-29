@@ -171,18 +171,7 @@ impl History {
                     self.rebuild();
                 }
             }
-            MutationResult::Updated(row) => {
-                if !self.companions.contains(&row.id) {
-                    if let Some(existing) = self.rows.iter_mut().find(|r| r.id == row.id) {
-                        *existing = row;
-                        self.rebuild();
-                    }
-                } else if row.title.trim().is_empty() {
-                    self.titles.remove(&row.id);
-                } else {
-                    self.titles.insert(row.id.clone(), row.title.clone());
-                }
-            }
+            MutationResult::Updated(row) => self.update_row(row),
             MutationResult::Deleted(id) => {
                 self.rows.retain(|r| r.id != id);
                 self.titles.remove(&id);
@@ -197,6 +186,28 @@ impl History {
             }
         }
         true
+    }
+
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn unarchived(&mut self, row: Session) {
+        if self.pending {
+            self.unarchived_during_load.insert(row.id.clone());
+        }
+        self.update_row(row);
+    }
+
+    #[cfg(any(test, target_arch = "wasm32"))]
+    fn update_row(&mut self, row: Session) {
+        if !self.companions.contains(&row.id) {
+            if let Some(existing) = self.rows.iter_mut().find(|r| r.id == row.id) {
+                *existing = row;
+                self.rebuild();
+            }
+        } else if row.title.trim().is_empty() {
+            self.titles.remove(&row.id);
+        } else {
+            self.titles.insert(row.id.clone(), row.title.clone());
+        }
     }
 
     #[cfg(any(test, target_arch = "wasm32"))]

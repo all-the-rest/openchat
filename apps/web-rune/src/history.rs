@@ -185,7 +185,7 @@ impl MutationError {
 
 #[derive(Default)]
 pub(crate) struct History {
-    rows: Vec<Session>,
+    pub(crate) rows: Vec<Session>,
     /// Titles from all parsed sessions, including companion sessions excluded
     /// from `rows`, so excluded transcript sessions still show their title.
     titles: HashMap<String, String>,
@@ -194,8 +194,10 @@ pub(crate) struct History {
     companions_fresh: bool,
     // Only IDs present during a successful lookup remain writable on failure.
     verified_rows: HashSet<String>,
-    generation: u64,
-    pending: bool,
+    pub(crate) generation: u64,
+    pub(crate) pending: bool,
+    // PATCHes that settled before the initial history GET.
+    unarchived_during_load: HashSet<String>,
     failed: bool,
     expanded: HashSet<String>,
     collapsed: [bool; 2],
@@ -237,7 +239,11 @@ impl History {
     }
     pub(crate) fn destination(&mut self, route: &Route) {
         self.generation += 1;
-        self.pending = matches!(route, Route::Home | Route::Chat { .. } | Route::Approvals);
+        self.unarchived_during_load.clear();
+        self.pending = matches!(
+            route,
+            Route::Home | Route::Chat { .. } | Route::Approvals | Route::Search
+        );
         self.failed = false;
         self.narrow_open = false;
         self.pending_mutation = false;
@@ -271,7 +277,7 @@ impl History {
         }
     }
     #[cfg(any(test, target_arch = "wasm32"))]
-    fn finish(
+    pub(crate) fn finish(
         &mut self,
         generation: u64,
         route: &Route,
@@ -299,6 +305,11 @@ impl History {
                 .filter_map(|id| self.rows.iter().find(|row| &row.id == id).cloned())
                 .collect();
             merged.extend(rows);
+            for row in &mut merged {
+                if self.unarchived_during_load.contains(&row.id) {
+                    row.archived = false;
+                }
+            }
             self.titles = merged
                 .iter()
                 .filter(|r| !r.title.trim().is_empty())
@@ -306,6 +317,7 @@ impl History {
                 .collect();
             self.rows = merged;
         }
+        self.unarchived_during_load.clear();
         self.rows.retain(|r| !self.companions.contains(&r.id));
         if self.companions_fresh {
             self.verified_rows = self.rows.iter().map(|r| r.id.clone()).collect();
@@ -367,6 +379,7 @@ pub(crate) fn identity_boundary(state: &mut AppState) {
     state.history.destination(&state.route);
     crate::approvals_screen::identity_boundary(state);
     crate::worktrees_screen::reset(state);
+    crate::search_screen::destination(state);
     state.chat.invalidate();
     if let Route::Chat {
         session_id,
