@@ -100,19 +100,24 @@ mod web {
         });
         watch(listener.into_js_value());
         let owner = handle.clone();
+        let verified = state.auth.take_initial_owner();
         spawn_local(async move {
-            let Some(raw) = get("/api/auth/me").await else {
-                return;
-            };
-            let Ok(v) = rune::rune_json::parse_owned(&raw) else {
-                return;
-            };
-            let Some(user) = model::non_empty(&v, "user").map(str::to_owned) else {
-                return;
+            let user = if let Some(user) = verified {
+                user
+            } else {
+                let Some(raw) = get("/api/auth/me").await else { return; };
+                let Ok(v) = rune::rune_json::parse_owned(&raw) else { return; };
+                let Some(user) = model::non_empty(&v, "user") else { return; };
+                user.to_owned()
             };
             owner.update_if(move |s, tx| {
                 if !current(s, g, epoch) {
                     return false;
+                }
+                if s.auth.user() != Some(user.as_str()) {
+                    crate::history::identity_boundary(s);
+                    crate::auth_boot::after_submit(s, tx, false);
+                    return true;
                 }
                 if !draft_store::bind_owner(s, user.clone()) {
                     return true;

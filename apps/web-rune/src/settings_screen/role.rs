@@ -2,7 +2,7 @@
 //! section. Capture the identity synchronously, before scheduling any work.
 use super::*;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) struct RoleTicket(u64);
 
 impl SettingsFrameState {
@@ -26,12 +26,7 @@ impl SettingsFrameState {
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) async fn fetch_role() -> Option<String> {
-    let request = crate::bridge::FetchRequest {
-        method: "GET".to_owned(),
-        url: "/api/auth/me".to_owned(),
-        body: None,
-    };
-    let response = crate::bridge::fetch(&request).await.ok()?;
+    let response = crate::auth_gate::fetch_me().await.ok()?;
     role_from_me(response.status, &response.body)
 }
 

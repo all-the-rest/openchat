@@ -8,6 +8,7 @@ use crate::{
 };
 /// Shared-chat tokens stay in `route`; `path` is redacted.
 pub struct AppState {
+    pub(crate) auth: crate::auth_boot::Boot,
     pub route: Route,
     pub path: String,
     pub login: LoginState,
@@ -41,6 +42,7 @@ pub struct AppState {
 impl Default for AppState {
     fn default() -> Self {
         Self {
+            auth: Default::default(),
             route: Route::Home,
             path: "/".to_owned(),
             login: LoginState::default(),
@@ -117,7 +119,11 @@ impl AppState {
         }
         if matches!(&route, Route::Login) {
             self.login_entry_url = canonical_location.to_owned();
-            self.login_return_to = crate::login_screen::return_to_from_url(canonical_location);
+        }
+        if matches!(route, Route::Login | Route::AcceptInvite)
+            && let Some(target) = crate::login_screen::return_to_from_url(canonical_location)
+        {
+            self.login_return_to = Some(target);
         }
         self.path = if matches!(&route, Route::SharedChat(_)) {
             "/shared/:token".to_owned()
@@ -236,7 +242,7 @@ fn route_title_key(route: &Route) -> crate::i18n::Key {
     crate::i18n::key(name)
 }
 
-fn location_path_from_url(url: &str) -> String {
+pub(crate) fn location_path_from_url(url: &str) -> String {
     if let Some((scheme, remainder)) = url.split_once("://") {
         let mut chars = scheme.chars();
         let valid_scheme = chars.next().is_some_and(|f| f.is_ascii_alphabetic())
@@ -267,6 +273,7 @@ fn pathname(location_path: &str) -> String {
 }
 
 pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
+    if state.auth.blocked() { return crate::auth_boot::view(state, cx); }
     let page = page(state, cx);
     crate::palette::shell(state, cx, page)
 }
@@ -329,24 +336,10 @@ fn page(state: &AppState, cx: &mut Cx<AppState>) -> El {
 }
 
 fn initial_state() -> AppState {
-    let prefs = initial_prefs();
-    #[cfg(target_arch = "wasm32")]
-    let mut state = AppState::with_prefs(prefs);
-    #[cfg(not(target_arch = "wasm32"))]
-    let state = AppState::with_prefs(prefs);
-
-    #[cfg(target_arch = "wasm32")]
-    if let Some(url) = rune::web::current_url() {
-        if let Some(target) = state.apply_url_with_redirect(&url) {
-            let _ = rune::web::replace_url(&target);
-        }
-        return state;
-    }
-
-    state
+    AppState::with_prefs(initial_prefs())
 }
 
-fn initial_prefs() -> UiPrefs {
+pub(crate) fn initial_prefs() -> UiPrefs {
     #[cfg(target_arch = "wasm32")]
     {
         use crate::ui_prefs as up;
@@ -411,6 +404,11 @@ pub(crate) fn arrival_focus(state: &mut AppState, tx: &mut rune::Tx, previous_ro
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
+    crate::auth_boot::route(state, &location_path_from_url(url), tx, false);
+}
+
+#[cfg(target_arch = "wasm32")]
+pub(crate) fn enter(state: &mut AppState, url: &str, tx: &mut Tx, boot: bool) {
     let previous_route = state.route.clone();
     let was_invite = matches!(&state.route, Route::AcceptInvite);
 
@@ -419,7 +417,9 @@ pub(crate) fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::T
         let _ = tx.replace_url(&target);
     }
     let _ = crate::bridge::set_document(state.route_title(), state.locale());
-    if matches!(&state.route, Route::Login) && !was_login {
+    state.login.set_header_mode(state.auth.header());
+    state.invite.header_mode = state.auth.header();
+    if !boot && matches!(&state.route, Route::Login) && !was_login {
         if let Some(handle) = state.handle.clone() {
             crate::login_screen::spawn_mode_probe(handle);
         }
@@ -441,13 +441,13 @@ pub(crate) fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::T
         crate::models_screen::load_models(state);
         crate::settings_index_screen::spawn_index_loads(state);
     }
-    if !was_invite
+    if !boot && !was_invite
         && matches!(&state.route, Route::AcceptInvite)
         && let Some(handle) = state.handle.clone()
     {
         crate::invite_screen::spawn_invite_mode_probe(handle);
     }
-    if !matches!(previous_route, Route::Settings(_))
+    if !boot && !matches!(previous_route, Route::Settings(_))
         && matches!(&state.route, Route::Settings(_))
     {
         crate::settings_screen::spawn_settings_probe(state);
@@ -457,49 +457,18 @@ pub(crate) fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::T
 #[cfg(target_arch = "wasm32")]
 #[wasm_bindgen::prelude::wasm_bindgen(js_name = "mountOpenchatApp")]
 pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
+    crate::auth_boot::hint();
     let mut state = initial_state();
     crate::ui_prefs::apply_locale(state.locale());
-    crate::bridge::set_document(state.route_title(), state.locale())
-        .map_err(|error| wasm_bindgen::JsValue::from_str(&error))?;
     let app = rune::App::new(spec());
     let handle = app.handle();
     app.init(move || {
-        state.handle = Some(handle.clone());
-        crate::library_screen::destination(&mut state);
-        crate::memory_screen::destination(&mut state);
-        let callback = state.apps.take_callback();
-        crate::apps_screen::destination(&mut state);
-        if let Some((notice, banner, strip)) = callback {
-            state.apps.restore_callback(notice, banner, strip);
-        }
-        if let Some(strip) = state.apps.take_strip() {
-            let _ = rune::web::replace_url(&strip);
-        }
-        crate::approvals_screen::mount(&mut state);
-        crate::tasks_screen::mount(&mut state);
-        crate::companion_screen::destination(&mut state);
-        crate::models_screen::load_models(&state);
-        crate::notifications_screen::spawn_load(&state);
-        crate::agents_screen::spawn_load(&state);
-        crate::data_screen::spawn_load(&state);
-        crate::connectors_screen::spawn_load(&state);
-        crate::accounts_screen::spawn_load(&state);
-        crate::pets_screen::spawn_load(&state);
-        crate::history::spawn(&state);
-        crate::worktrees_screen::mount(&mut state);
-        crate::search_screen::mount(&mut state);
-        crate::chat_screen::spawn_load(&state);
-        crate::settings_index_screen::spawn_index_loads(&mut state);
-        match state.route {
-            Route::Login => crate::login_screen::spawn_mode_probe(handle.clone()),
-            Route::AcceptInvite => crate::invite_screen::spawn_invite_mode_probe(handle.clone()),
-            Route::Settings(_) => crate::settings_screen::spawn_settings_probe(&state),
-            _ => {}
-        }
+        state.handle = Some(handle);
+        crate::auth_boot::mount(&mut state);
         state
     })
     .on_url_change(apply_url_change)
-    .on_key_capture(crate::palette::capture)
+    .on_key_capture(|s, e, tx| !s.auth.blocked() && crate::palette::capture(s, e, tx))
     .try_run()
     .map_err(|error| wasm_bindgen::JsValue::from_str(&error))
 }

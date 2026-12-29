@@ -103,16 +103,27 @@ pub fn safe_return_path(value: &str) -> Option<String> {
     if value.chars().any(|c| c <= ' ' || c == '\\') {
         return None;
     }
-    Some(value.to_owned())
+    // Also reject nested encoded separators/controls in the pathname, not
+    // in the opaque query (OAuth state and share payloads can contain URLs).
+    let mut path = value.split(['?', '#']).next()?.to_owned();
+    for _ in 0..4 {
+        let decoded = percent_decode(&path.replace('+', "%2B"));
+        if decoded == path { return Some(value.to_owned()); }
+        if decoded.starts_with("//") || decoded.chars().any(|c| c.is_control() || c == '\\') {
+            return None;
+        }
+        path = decoded;
+    }
+    None
 }
 
 use crate::app_router::percent_decode;
 
 /// Extracts and validates the `from` query parameter (the server bounce
 /// form `/login?from=…`), mirroring React's `safeLoginReturnPath` query
-/// branch. Router-state `from` has no equivalent in the Rune app state.
+/// branch. A valid explicit target updates the SPA bounce held in memory.
 pub fn return_to_from_url(url: &str) -> Option<String> {
-    let query = url.split('?').nth(1)?.split('#').next()?;
+    let query = url.split('#').next()?.split_once('?')?.1;
     for pair in query.split('&') {
         if let Some((key, value)) = pair.split_once('=') {
             if key == "from" {
@@ -497,41 +508,10 @@ pub(crate) fn begin_login(state: &mut AppState, _tx: &mut Tx) {
         wasm_bindgen_futures::spawn_local(async move {
             let result = submit_request(request).await;
             handle.update_if(move |state, tx| {
-                if !accept_completion(state, result, attempt) {
-                    return true; // redraw cleared account data even on a stale completion
-                }
-                if matches!(state.login.phase(), LoginPhase::Succeeded) {
-                    let target = state
-                        .login_return_to
-                        .clone()
-                        .unwrap_or_else(|| "/".to_owned());
-                    navigate_after_login(tx, &target);
-                    if !is_google_callback_return(&target) {
-                        let previous_route = state.route.clone();
-                        state.apply_url(&target);
-                        // push_url does not fire on_url_change, so kick the
-                        // loads the URL-change path would have kicked. Each
-                        // spawn is route-guarded internally (Agents/Data/Connectors/
-                        // Accounts/Pets/Chat also dedupe in-flight loads; Notifications
-                        // is entered inside apply_url itself, so it needs no kick).
-                        crate::models_screen::load_models(state);
-                        crate::agents_screen::spawn_load(state);
-                        crate::data_screen::spawn_load(state);
-                        crate::connectors_screen::spawn_load(state);
-                        crate::accounts_screen::spawn_load(state);
-                        crate::pets_screen::spawn_load(state);
-                        crate::chat_screen::spawn_load(state);
-                        crate::settings_index_screen::spawn_index_loads(state);
-                        crate::app::arrival_focus(state, tx, &previous_route);
-                        if matches!(&state.route, crate::app_router::Route::Chat { .. }) {
-                            crate::chat_screen::settle_highlight(state, tx);
-                        }
-                        if matches!(&state.route, crate::app_router::Route::Settings(_))
-                        {
-                            crate::settings_screen::spawn_settings_probe(state);
-                        }
-                        let _ = crate::bridge::set_document(state.route_title(), state.locale());
-                    }
+                let current = accept_completion(state, result, attempt);
+                let accepted = current && matches!(state.login.phase(), LoginPhase::Succeeded);
+                if !current || state.auth.blocked() || accepted {
+                    crate::auth_boot::after_submit(state, tx, accepted);
                 }
                 true
             });
