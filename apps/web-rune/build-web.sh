@@ -9,7 +9,8 @@ for arg in "$@"; do
 Usage: build-web.sh [RUNE web-build options]
 
 Build the Rune web bundle for apps/web-rune. Requires RUNE_DIR to point to the
-pinned Rune checkout. A one-shot build stages the local bridge.js afterward.
+pinned Rune checkout and pnpm install (for the speech worker's Vite graph).
+A one-shot build stages the local bridge and dictation client afterward.
 USAGE
       exit 0
       ;;
@@ -44,3 +45,5 @@ done
 
 "$RUNE_DIR/scripts/web-build.sh" openchat-rune "$@"
 cp -- src/bridge.js "$out_dir/bridge.js"
+cp -- src/dictation.js "$out_dir/dictation.js"
+../web/node_modules/.bin/vite build --config dictation.vite.mjs --outDir "$out_dir"

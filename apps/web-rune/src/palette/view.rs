@@ -6,7 +6,11 @@ use crate::{
 use rune::{Cx, El, ScrollSpec, canvas, col, row, text, tok::type_};
 
 pub(crate) fn status(s: &AppState, tokens: &Tokens) -> El {
-    text(s.palette.notice.map(t).unwrap_or_default())
+    text(match s.palette.notice {
+        Some(key) => t(key).to_owned(),
+        None => crate::chat_screen::dictation::announcement(s)
+            .unwrap_or_else(|| s.approvals.badge()),
+    })
         .key("palette-status")
         .test_id("palette-status")
         .role("status")

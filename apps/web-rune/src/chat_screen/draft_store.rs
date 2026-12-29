@@ -99,6 +99,9 @@ impl ChatState {
             return;
         }
         let current = session_id == self.session_id;
+        if current && !append {
+            self.composer.dictation.reset();
+        }
         if current && !self.composer.edit.text.is_empty() {
             self.park_draft();
         }

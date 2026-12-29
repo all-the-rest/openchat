@@ -340,6 +340,15 @@ fn revision_inserts_once_and_never_sends() {
     assert_eq!(s.editor.instruction.text, "retained");
     assert!(!s.chat.submitting);
 }
+#[test]
+fn editor_owns_announcements_over_dictation() {
+    let mut rt = runtime(ready());
+    rt.state.chat.recording_fixture();
+    rt.frame(0.016);
+    assert!(rt.state.editor.visible(&rt.state.route));
+    assert!(crate::chat_screen::dictation::announcement(&rt.state).is_none());
+    assert!(!has(&rt, "dictation-announcer"));
+}
 fn runtime(editor: State) -> Runtime<AppState> {
     let mut s = AppState::from_url("/c/s");
     s.chat.status = crate::chat_screen::ChatLoadStatus::Ready;

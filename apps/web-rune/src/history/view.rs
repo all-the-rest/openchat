@@ -411,6 +411,7 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
     mutation_view::dialogs(s, tokens, &kit, &mut layer);
     crate::apps_screen::dialogs(s, tokens, &kit, &mut layer);
     crate::companion_screen::dialogs(s, tokens, &kit, &mut layer);
+    crate::chat_screen::dictation::dialog(s, tokens, &kit, &mut layer);
     let wide = cx.window_size().0 >= tokens.number("breakpoint-lg");
     let [top, right, bottom, left] = cx.safe_area();
     let mut shell = if wide { row() } else { col() }
@@ -441,9 +442,27 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
         crate::document_editor::dialog(s, tokens, &kit, &mut layer);
     } else if matches!(s.route, Route::Companion(_)) {
         shell = shell.child(crate::companion_screen::status(s, tokens));
-    } else if matches!(s.route, Route::Chat { .. }) {
+    } else if matches!(s.route, Route::Chat { .. }) && (wide || s.history.narrow_open) {
+        // The panel's badge is passive here: one shell status carries
+        // copy feedback, dictation and the approvals badge in that order.
         shell = shell.child(crate::palette::status(s, tokens));
+    } else if matches!(s.route, Route::Chat { .. }) {
+        // No panel mounts nav-approvals-live, so this one narrow announcer
+        // carries palette copy feedback first, then dictation state —
+        // never two competing live regions for the route.
+        shell = shell.child(
+            text(match s.palette.notice {
+                Some(key) => t(key).to_owned(),
+                None => crate::chat_screen::dictation::announcement(s).unwrap_or_default(),
+            })
+            .key("dictation-announcer")
+            .test_id("dictation-announcer")
+            .size(2., 2.)
+            .color(tokens.bg_app())
+            .live_region(rune::LiveRegion::Polite),
+        );
     }
+    shell = crate::chat_screen::dictation::escape(s, shell);
     let home = s.route == Route::Home;
     let heading = || {
         text(s.route_title())

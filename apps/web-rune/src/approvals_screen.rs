@@ -272,6 +272,14 @@ pub(crate) struct Store {
     settling: Vec<Pending>,
 }
 impl Store {
+    pub(crate) fn badge(&self) -> String {
+        self.data
+            .as_ref()
+            .filter(|q| !q.requests.is_empty())
+            .map(Queue::badge)
+            .unwrap_or_default()
+    }
+
     /// Whether a pending request targets `session_id` (React's
     /// `usePendingApprovals` waiting set for the companion entry rows);
     /// `None` while the queue is unloaded or failed — unknown, never

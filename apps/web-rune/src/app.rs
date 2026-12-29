@@ -143,6 +143,9 @@ impl AppState {
             self.chat.enter(session_id, message_id.as_deref());
         }
         let changed = self.route != route;
+        if changed {
+            self.chat.leave_dictation();
+        }
         self.route = route;
         if changed {
             self.palette.reset();
