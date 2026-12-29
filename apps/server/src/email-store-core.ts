@@ -18,7 +18,7 @@ import { EMAIL_SENDER_POLICY_DEFAULT } from "@openchat/contracts"
 
 export const EMAIL_ACCOUNT_ID = /^mail_[a-f0-9]{16}$/
 
-export type EmailErrorCode = "invalid" | "unavailable" | "not_found" | "limit"
+export type EmailErrorCode = "invalid" | "unavailable" | "not_found" | "limit" | "publication_pending"
 
 export class EmailError extends Error {
   readonly code: EmailErrorCode
@@ -59,6 +59,8 @@ export interface StoredEmailAccount {
 
 export interface StoredEmailSettings {
   version: 1
+  /** Opaque canonical revision, absent only on legacy/empty records. */
+  revision?: string
   accounts: StoredEmailAccount[]
   policy: EmailSenderPolicy
 }
@@ -117,9 +119,11 @@ export async function writeAtomicFile(file: string, text: string): Promise<void>
     }
     await chmod(tmp, 0o600)
     await rename(tmp, file)
-    await chmod(file, 0o600)
   } catch (error) {
     await unlink(tmp).catch(() => undefined)
     throw error
   }
+  await open(dirname(file), "r").then(async (dir) => {
+    try { await dir.sync() } finally { await dir.close() }
+  }).catch(() => undefined)
 }

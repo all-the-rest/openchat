@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { EventEmitter } from "node:events"
 import test from "node:test"
-import { supervise, readMailSnapshot } from "./email-supervisor.mjs"
+import { supervise, readMailSnapshot, readMailRevision } from "./email-supervisor.mjs"
 
 function fixture({ ready = true, failures = 0 } = {}) {
   const timers = new Set()
@@ -172,4 +172,20 @@ test("explicit valid account removal changes the snapshot and does not inject or
   assert.ok(removed)
   assert.notEqual(active.key, removed.key)
   assert.deepEqual(removed.secrets, {})
+})
+
+test("single revision envelope is read once and rejects wrong version or incomplete secrets", () => {
+  const { config, secrets } = inputs()
+  const envelope = { version: 1, revision: "a".repeat(32), config, secrets }
+  let reads = 0
+  const accepted = readMailRevision(() => { reads++; return JSON.stringify(envelope) })
+  assert.ok(accepted)
+  assert.equal(reads, 1)
+  assert.equal(accepted.revision, envelope.revision)
+  assert.deepEqual(accepted.secrets, secrets)
+  assert.equal(readMailRevision(() => JSON.stringify({ ...envelope, version: 2 })), null)
+  assert.equal(readMailRevision(() => JSON.stringify({ ...envelope, secrets: {} })), null)
+  assert.equal(readMailRevision(() => JSON.stringify({ ...envelope, revision: "not-a-revision" })), null)
+  const identical = readMailRevision(() => JSON.stringify({ ...envelope, revision: "b".repeat(32) }))
+  assert.equal(identical.key, accepted.key)
 })

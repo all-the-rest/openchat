@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { Hono } from "hono"
@@ -10,6 +10,7 @@ import {
 } from "@openchat/contracts"
 import type { AppEnv } from "../src/app"
 import { EmailStore } from "../src/email-store"
+import { writeEmailSidecar } from "../src/email-sidecar"
 import type { EmailProbe } from "../src/email-probe"
 import { EMAIL_ACTION_LIMIT, registerEmailRoutes } from "../src/email-routes"
 import { FixedWindowThrottle } from "../src/throttle"
@@ -29,7 +30,7 @@ interface Fixture {
 }
 
 function fixture(
-  options: { principal?: string; ownerPrincipal?: string; probe?: EmailProbe; limit?: number } = {},
+  options: { principal?: string; ownerPrincipal?: string; probe?: EmailProbe; limit?: number; publish?: typeof writeEmailSidecar } = {},
 ): Fixture {
   const dir = mkdtempSync(join(tmpdir(), "openchat-email-routes-"))
   dirs.push(dir)
@@ -45,6 +46,7 @@ function fixture(
     config,
     ...(options.ownerPrincipal === undefined ? {} : { ownerPrincipal: options.ownerPrincipal }),
     store,
+    ...(options.publish ? { publish: options.publish } : {}),
     probe: options.probe ?? (async () => ({ ok: true, code: "ok" })),
     throttle: new FixedWindowThrottle({
       limit: options.limit ?? EMAIL_ACTION_LIMIT,
@@ -94,7 +96,8 @@ describe("email routes", () => {
     const settings = (await response.json()) as EmailSettings
     expect(settings.accounts).toEqual([])
     expect(settings.policy).toEqual(EMAIL_SENDER_POLICY_DEFAULT)
-    expect(settings.active).toBe(true)
+    expect(settings.active).toBe(false)
+    expect(settings.publication).toBe("published")
   })
 
   it("creates, lists, updates and deletes a mailbox without echoing its secret", async () => {
@@ -128,7 +131,44 @@ describe("email routes", () => {
     await create(f)
     const file = f.store.fileFor("u_owner")
     expect(statSync(file).mode & 0o777).toBe(0o600)
-    expect(existsSync(join(f.root.mcpDir, "config.json"))).toBe(true)
+    expect(existsSync(join(f.root.mcpDir, "revision.json"))).toBe(true)
+  })
+
+  it("keeps a failed canonical publication pending and requires a fresh exact readiness acknowledgement", async () => {
+    let fail = true
+    const f = fixture({ publish: async (dir, record) => {
+      if (fail) throw new Error("synthetic publication failure")
+      await writeEmailSidecar(dir, record)
+    } })
+    const failed = await send(f, "POST", "/api/email/accounts", accountBody)
+    expect(failed.status).toBe(502)
+    expect(await failed.json()).toMatchObject({ error: { code: "email_publication_pending" } })
+    const pending = (await (await f.app.request("/api/email")).json()) as EmailSettings
+    expect(pending.accounts).toHaveLength(1)
+    expect(pending.active).toBe(false)
+    expect(pending.publication).toBe("pending")
+
+    fail = false
+    const published = (await (await f.app.request("/api/email")).json()) as EmailSettings
+    expect(published.publication).toBe("published")
+    expect(published.active).toBe(false)
+    const { revision } = await f.store.load("u_owner")
+    const statusDir = join(f.root.dir, "mcp-status")
+    mkdirSync(statusDir, { recursive: true })
+    const statusFile = join(statusDir, "status.json")
+    writeFileSync(statusFile, JSON.stringify({ version: 1, revision: "wrong", ready: true, updatedAt: Date.now() }))
+    expect(((await (await f.app.request("/api/email")).json()) as EmailSettings).active).toBe(false)
+    writeFileSync(statusFile, JSON.stringify({ version: 1, revision, ready: true, updatedAt: Date.now() - 60_000 }))
+    expect(((await (await f.app.request("/api/email")).json()) as EmailSettings).active).toBe(false)
+    writeFileSync(statusFile, JSON.stringify({ version: 1, revision, ready: true, updatedAt: Date.now() }))
+    const applied = (await (await f.app.request("/api/email")).json()) as EmailSettings
+    expect(applied.publication).toBe("applied")
+    expect(applied.active).toBe(true)
+    const external = join(f.root.dir, "fake-status.json")
+    writeFileSync(external, JSON.stringify({ version: 1, revision, ready: true, updatedAt: Date.now() }))
+    unlinkSync(statusFile)
+    symlinkSync(external, statusFile)
+    expect(((await (await f.app.request("/api/email")).json()) as EmailSettings).active).toBe(false)
   })
 
   it("answers fixed errors for an invalid body and an unknown mailbox", async () => {
@@ -213,18 +253,18 @@ describe("email routes", () => {
     expect(ownerView.accounts).toHaveLength(0)
     // Boot wrote the empty deny-by-default config; a non-owner's save must not
     // replace the sidecar's active configuration.
-    const boot = JSON.parse(readFileSync(join(mcpDir, "config.json"), "utf8")) as {
-      accounts: Record<string, unknown>
+    const boot = JSON.parse(readFileSync(join(mcpDir, "revision.json"), "utf8")) as {
+      config: { accounts: Record<string, unknown> }
     }
-    expect(boot.accounts).toEqual({})
+    expect(boot.config.accounts).toEqual({})
 
     expect((await post(ownerApp, accountBody)).status).toBe(201)
-    expect(existsSync(join(mcpDir, "config.json"))).toBe(true)
-    const rendered = JSON.parse(readFileSync(join(mcpDir, "config.json"), "utf8")) as {
-      accounts: Record<string, unknown>
+    expect(existsSync(join(mcpDir, "revision.json"))).toBe(true)
+    const rendered = JSON.parse(readFileSync(join(mcpDir, "revision.json"), "utf8")) as {
+      config: { accounts: Record<string, unknown> }
     }
-    expect(Object.keys(rendered.accounts)).toHaveLength(1)
-    expect(statSync(join(mcpDir, "secrets.json")).mode & 0o777).toBe(0o600)
+    expect(Object.keys(rendered.config.accounts)).toHaveLength(1)
+    expect(statSync(join(mcpDir, "revision.json")).mode & 0o777).toBe(0o600)
   })
 
   it("is absent without a key and unauthenticated on the real app", async () => {
@@ -240,6 +280,6 @@ describe("email routes", () => {
     expect(await json(response)).toMatchObject({ error: { code: expect.any(String) } })
     const owner = await on.app.request("/api/email", { headers: { cookie: await login(on) } })
     expect(owner.status).toBe(200)
-    expect(((await owner.json()) as EmailSettings).active).toBe(true)
+    expect(((await owner.json()) as EmailSettings).active).toBe(false)
   })
 })
