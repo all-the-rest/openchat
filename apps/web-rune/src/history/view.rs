@@ -319,11 +319,7 @@ fn panel(s: &AppState, tokens: &Tokens) -> El {
                 if s.history.pending_mutation {
                     return;
                 }
-                s.history.generation += 1;
-                s.history.pending = true;
-                s.history.failed = false;
-                #[cfg(target_arch = "wasm32")]
-                super::spawn(s);
+                super::reload(s);
             },
         ));
     } else if h.pending {

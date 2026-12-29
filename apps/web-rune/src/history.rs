@@ -559,6 +559,9 @@ pub(crate) fn reload(state: &mut AppState) {
     state.history.pending = true;
     state.history.failed = false;
     state.history.companions_failed = false;
+    if matches!(state.route, Route::Companion(_)) {
+        crate::chat_screen::spawn_load(state);
+    }
     #[cfg(target_arch = "wasm32")]
     spawn(state);
 }

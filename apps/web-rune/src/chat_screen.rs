@@ -390,6 +390,8 @@ pub(crate) fn clear_session(state: &mut AppState) {
 pub(crate) fn spawn_load(state: &AppState) {
     if !route_matches_session(state, &state.chat.session_id) {
         state.chat.away.set(true);
+        #[cfg(any(test, target_arch = "wasm32"))]
+        stream::suspend(&state.chat);
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -420,9 +422,7 @@ fn load(state: &AppState, silent: bool) {
             // Same session under a changed message id still applies: the
             // generation guard inside `finish_load` has the final say, and
             // the new target is exactly what the highlight should land on.
-            if !route_matches_session(state, &session_id)
-                || state.chat.stream_epoch.get() != epoch
-            {
+            if !stream::current(state, &session_id, generation, epoch) {
                 return false;
             }
             let changed = state.chat.finish_load(generation, &session_id, result, tx);
