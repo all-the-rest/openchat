@@ -23,6 +23,7 @@ pub struct AppState {
     pub notifications: crate::notifications_screen::NotificationsState,
     pub settings_index: crate::settings_index_screen::IndexState,
     pub(crate) memory: crate::memory_screen::State,
+    pub(crate) apps: crate::apps_screen::State,
     pub(crate) approvals: crate::approvals_screen::Store,
     pub(crate) tasks: crate::tasks_screen::Store,
     pub(crate) history: crate::history::History,
@@ -50,6 +51,7 @@ impl Default for AppState {
             notifications: Default::default(),
             settings_index: Default::default(),
             memory: Default::default(),
+            apps: Default::default(),
             approvals: Default::default(),
             tasks: Default::default(),
             history: crate::history::History::home(),
@@ -134,6 +136,7 @@ impl AppState {
         self.route = route;
         if changed {
             crate::memory_screen::destination(self);
+            crate::apps_screen::destination(self);
             crate::approvals_screen::destination(self);
             crate::tasks_screen::reset(self);
             crate::worktrees_screen::reset(self);
@@ -157,6 +160,8 @@ impl AppState {
         }
         self.search
             .on_url(canonical_location, self.route == Route::Search, changed);
+        self.apps
+            .on_url(canonical_location, self.route == Route::Apps);
         self.settings
             .frame_on_route_change(previous_settings, current_settings);
         if previous_settings != current_settings
@@ -274,7 +279,7 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
     }
     if matches!(
         &state.route,
-        Route::Chat { .. } | Route::Home | Route::Approvals | Route::Search | Route::Tasks | Route::Memory
+        Route::Chat { .. } | Route::Home | Route::Approvals | Route::Search | Route::Tasks | Route::Memory | Route::Apps
     ) {
         return crate::history::shell(state, cx);
     }
@@ -392,6 +397,9 @@ pub(crate) fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::T
         }
     }
     arrival_focus(state, tx, &previous_route); if matches!(&state.route, Route::Chat { .. }) { crate::chat_screen::settle_highlight(state, tx); }
+    if let Some(strip) = state.apps.take_strip() {
+        let _ = tx.replace_url(&strip);
+    }
     crate::agents_screen::spawn_load(state);
     crate::data_screen::spawn_load(state);
     crate::connectors_screen::spawn_load(state);
@@ -430,6 +438,14 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
     app.init(move || {
         state.handle = Some(handle.clone());
         crate::memory_screen::destination(&mut state);
+        let callback = state.apps.take_callback();
+        crate::apps_screen::destination(&mut state);
+        if let Some((notice, banner, strip)) = callback {
+            state.apps.restore_callback(notice, banner, strip);
+        }
+        if let Some(strip) = state.apps.take_strip() {
+            let _ = rune::web::replace_url(&strip);
+        }
         crate::approvals_screen::mount(&mut state);
         crate::tasks_screen::mount(&mut state);
         crate::models_screen::load_models(&state);

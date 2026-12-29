@@ -13,6 +13,7 @@ pub mod accounts_screen;
 pub mod agent_instructions_screen;
 pub mod agents_screen;
 pub mod app;
+mod apps_screen;
 mod approvals_screen;
 mod tasks_screen;
 mod memory_screen;

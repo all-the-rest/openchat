@@ -45,6 +45,11 @@ pub(crate) fn navigate(state: &mut AppState, tx: &mut Tx, route: Route) {
         let _ = crate::bridge::set_document(state.route_title(), state.locale());
     }
     state.history.narrow_open = false;
+    // AppsPage has no mount autofocus (its heading is a restore target
+    // only), so navigation there moves no focus.
+    if route == Route::Apps {
+        return;
+    }
     tx.focus(
         if route == Route::Memory {
             "memory-heading"
@@ -249,6 +254,7 @@ fn panel(s: &AppState, tokens: &Tokens) -> El {
         })
         .role("link"),
     );
+    list = list.child(crate::apps_screen::nav(s, tokens));
     if h.mutation_error.is_some() {
         list = list.child(mutation_view::mutation_error(s, tokens));
     }
@@ -351,6 +357,14 @@ fn content(s: &AppState, cx: &mut Cx<AppState>, tokens: &Tokens) -> El {
             .grow(1.)
             .scroll(ScrollSpec::default())
             .child(crate::approvals_screen::view(s, tokens))
+    } else if s.route == Route::Apps {
+        col()
+            .key("apps-scroll")
+            .test_id("apps-scroll")
+            .min_h(0.)
+            .grow(1.)
+            .scroll(ScrollSpec::default())
+            .child(crate::apps_screen::view(s, tokens))
     } else if s.route == Route::Search {
         // `SearchPage` `data-testid="search-scroll-container"`.
         col()
@@ -370,6 +384,7 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
     let kit = kit_from_tokens(tokens);
     let mut layer = Vec::new();
     mutation_view::dialogs(s, tokens, &kit, &mut layer);
+    crate::apps_screen::dialogs(s, tokens, &kit, &mut layer);
     let wide = cx.window_size().0 >= tokens.number("breakpoint-lg");
     let [top, right, bottom, left] = cx.safe_area();
     let mut shell = if wide { row() } else { col() }
@@ -389,6 +404,8 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
         shell = shell.child(crate::search_screen::status(s, tokens));
     } else if s.route == Route::Tasks {
         shell = shell.child(crate::tasks_screen::status(s, tokens));
+    } else if s.route == Route::Apps {
+        shell = shell.child(crate::apps_screen::status(s, tokens));
     }
     let home = s.route == Route::Home;
     let heading = || {

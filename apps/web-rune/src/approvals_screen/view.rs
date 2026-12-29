@@ -69,7 +69,7 @@ pub(crate) fn nav(s: &AppState, tokens: &Tokens) -> El {
         .size(2., 2.)
         .color(tokens.bg_app());
     // These routes own a persistent announcement region in the shell.
-    link.child(if matches!(s.route, Route::Approvals | Route::Search | Route::Tasks | Route::Memory) {
+    link.child(if matches!(s.route, Route::Approvals | Route::Search | Route::Tasks | Route::Memory | Route::Apps) {
         live
     } else {
         live.live_region(LiveRegion::Polite)
