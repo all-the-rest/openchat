@@ -23,6 +23,7 @@ pub struct AppState {
     pub notifications: crate::notifications_screen::NotificationsState,
     pub settings_index: crate::settings_index_screen::IndexState,
     pub(crate) approvals: crate::approvals_screen::Store,
+    pub(crate) tasks: crate::tasks_screen::Store,
     pub(crate) history: crate::history::History,
     pub(crate) worktrees: crate::worktrees_screen::State,
     pub(crate) search: crate::search_screen::State,
@@ -48,6 +49,7 @@ impl Default for AppState {
             notifications: Default::default(),
             settings_index: Default::default(),
             approvals: Default::default(),
+            tasks: Default::default(),
             history: crate::history::History::home(),
             worktrees: Default::default(),
             search: Default::default(),
@@ -130,6 +132,7 @@ impl AppState {
         self.route = route;
         if changed {
             crate::approvals_screen::destination(self);
+            crate::tasks_screen::reset(self);
             crate::worktrees_screen::reset(self);
             crate::search_screen::destination(self);
             self.history.destination(&self.route);
@@ -268,7 +271,7 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
     }
     if matches!(
         &state.route,
-        Route::Chat { .. } | Route::Home | Route::Approvals | Route::Search
+        Route::Chat { .. } | Route::Home | Route::Approvals | Route::Search | Route::Tasks
     ) {
         return crate::history::shell(state, cx);
     }
@@ -358,6 +361,8 @@ pub(crate) fn arrival_focus(state: &mut AppState, tx: &mut rune::Tx, previous_ro
         tx.focus("accept-invite-email", false);
     } else if matches!(&state.route, Route::Search) {
         tx.focus("search-query", false);
+    } else if matches!(&state.route, Route::Tasks) {
+        tx.focus("tasks-heading", false);
     } else if let Route::Settings(section) = &state.route {
         // React gate (useHeadingFocus(hash === "")): any Agents hash suppresses section-heading arrival.
         if *section != SettingsSection::Agents || state.hash_kind == HashKind::Empty {
@@ -420,6 +425,7 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
     app.init(move || {
         state.handle = Some(handle.clone());
         crate::approvals_screen::mount(&mut state);
+        crate::tasks_screen::mount(&mut state);
         crate::models_screen::load_models(&state);
         crate::notifications_screen::spawn_load(&state);
         crate::agents_screen::spawn_load(&state);

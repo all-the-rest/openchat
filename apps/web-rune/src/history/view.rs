@@ -50,6 +50,8 @@ pub(crate) fn navigate(state: &mut AppState, tx: &mut Tx, route: Route) {
             "approvals-heading"
         } else if route == Route::Search {
             "search-query"
+        } else if route == Route::Tasks {
+            "tasks-heading"
         } else if route == Route::Home {
             "app-title"
         } else {
@@ -238,6 +240,7 @@ fn panel(s: &AppState, tokens: &Tokens) -> El {
         .fill(tokens.bg_surface());
     list = list.child(mutation_view::new_chat(tokens));
     list = list.child(crate::approvals_screen::nav(s, tokens));
+    list = list.child(crate::tasks_screen::nav(s, tokens));
     if h.mutation_error.is_some() {
         list = list.child(mutation_view::mutation_error(s, tokens));
     }
@@ -319,7 +322,14 @@ fn panel(s: &AppState, tokens: &Tokens) -> El {
     section(section(list, s, tokens, 0), s, tokens, 1)
 }
 fn content(s: &AppState, cx: &mut Cx<AppState>, tokens: &Tokens) -> El {
-    if s.route == Route::Approvals {
+    if s.route == Route::Tasks {
+        col()
+            .key("tasks-scroll-container")
+            .min_h(0.)
+            .grow(1.)
+            .scroll(ScrollSpec::default())
+            .child(crate::tasks_screen::view(s, tokens))
+    } else if s.route == Route::Approvals {
         // Chat owns its transcript viewport so its composer stays pinned.
         col()
             .min_h(0.)
@@ -360,6 +370,8 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
         shell = shell.child(crate::approvals_screen::status(s, tokens));
     } else if s.route == Route::Search {
         shell = shell.child(crate::search_screen::status(s, tokens));
+    } else if s.route == Route::Tasks {
+        shell = shell.child(crate::tasks_screen::status(s, tokens));
     }
     let home = s.route == Route::Home;
     let heading = || {

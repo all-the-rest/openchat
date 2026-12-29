@@ -13,7 +13,7 @@ extern "C" {
 }
 
 pub(crate) fn mount(s: &mut AppState) {
-    if matches!(s.route, Route::Home | Route::Chat { .. } | Route::Approvals) {
+    if matches!(s.route, Route::Home | Route::Chat { .. } | Route::Approvals | Route::Tasks) {
         start(s);
     }
 }
