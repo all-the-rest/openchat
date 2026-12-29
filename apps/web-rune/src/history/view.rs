@@ -40,12 +40,16 @@ pub(crate) fn navigate(state: &mut AppState, tx: &mut Tx, route: Route) {
         }
         state.apply_url(&path);
         crate::chat_screen::spawn_load(state);
+        #[cfg(target_arch = "wasm32")]
+        crate::search_screen::spawn(state);
         let _ = crate::bridge::set_document(state.route_title(), state.locale());
     }
     state.history.narrow_open = false;
     tx.focus(
         if route == Route::Approvals {
             "approvals-heading"
+        } else if route == Route::Search {
+            "search-query"
         } else if route == Route::Home {
             "app-title"
         } else {
@@ -322,6 +326,15 @@ fn content(s: &AppState, cx: &mut Cx<AppState>, tokens: &Tokens) -> El {
             .grow(1.)
             .scroll(ScrollSpec::default())
             .child(crate::approvals_screen::view(s, tokens))
+    } else if s.route == Route::Search {
+        // `SearchPage` `data-testid="search-scroll-container"`.
+        col()
+            .key("search-scroll-container")
+            .test_id("search-scroll-container")
+            .min_h(0.)
+            .grow(1.)
+            .scroll(ScrollSpec::default())
+            .child(crate::search_screen::view(s, cx))
     } else {
         crate::chat_screen::view(s, cx)
     }
@@ -345,6 +358,8 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
         .fill(tokens.bg_app());
     if s.route == Route::Approvals {
         shell = shell.child(crate::approvals_screen::status(s, tokens));
+    } else if s.route == Route::Search {
+        shell = shell.child(crate::search_screen::status(s, tokens));
     }
     let home = s.route == Route::Home;
     let heading = || {

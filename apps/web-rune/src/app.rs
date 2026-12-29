@@ -25,6 +25,7 @@ pub struct AppState {
     pub(crate) approvals: crate::approvals_screen::Store,
     pub(crate) history: crate::history::History,
     pub(crate) worktrees: crate::worktrees_screen::State,
+    pub(crate) search: crate::search_screen::State,
     pub chat: crate::chat_screen::ChatState,
     #[cfg(target_arch = "wasm32")]
     pub(crate) handle: Option<rune::AppHandle<AppState>>,
@@ -49,6 +50,7 @@ impl Default for AppState {
             approvals: Default::default(),
             history: crate::history::History::home(),
             worktrees: Default::default(),
+            search: Default::default(),
             chat: Default::default(),
             #[cfg(target_arch = "wasm32")]
             handle: None,
@@ -129,6 +131,7 @@ impl AppState {
         if changed {
             crate::approvals_screen::destination(self);
             crate::worktrees_screen::reset(self);
+            crate::search_screen::destination(self);
             self.history.destination(&self.route);
             #[cfg(target_arch = "wasm32")]
             crate::history::spawn(self);
@@ -146,6 +149,8 @@ impl AppState {
             // Off-route: drop the secret-bearing URL copy.
             self.invite_entry_url.clear();
         }
+        self.search
+            .on_url(canonical_location, self.route == Route::Search, changed);
         self.settings
             .frame_on_route_change(previous_settings, current_settings);
         if previous_settings != current_settings
@@ -261,7 +266,10 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
     if matches!(&state.route, Route::AcceptInvite) {
         return crate::invite_screen::view(state, cx);
     }
-    if matches!(&state.route, Route::Chat { .. } | Route::Home | Route::Approvals) {
+    if matches!(
+        &state.route,
+        Route::Chat { .. } | Route::Home | Route::Approvals | Route::Search
+    ) {
         return crate::history::shell(state, cx);
     }
 
@@ -348,6 +356,8 @@ pub(crate) fn arrival_focus(state: &mut AppState, tx: &mut rune::Tx, previous_ro
         tx.focus("not-found-title", false);
     } else if matches!(&state.route, Route::AcceptInvite) && !state.invite.token.is_empty() {
         tx.focus("accept-invite-email", false);
+    } else if matches!(&state.route, Route::Search) {
+        tx.focus("search-query", false);
     } else if let Route::Settings(section) = &state.route {
         // React gate (useHeadingFocus(hash === "")): any Agents hash suppresses section-heading arrival.
         if *section != SettingsSection::Agents || state.hash_kind == HashKind::Empty {
@@ -379,6 +389,7 @@ pub(crate) fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::T
     crate::pets_screen::spawn_load(state);
     crate::worktrees_screen::spawn_load(state);
     crate::chat_screen::spawn_load(state);
+    crate::search_screen::spawn(state);
     if previous_route != state.route {
         crate::models_screen::load_models(state);
         crate::settings_index_screen::spawn_index_loads(state);
@@ -418,6 +429,7 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
         crate::pets_screen::spawn_load(&state);
         crate::history::spawn(&state);
         crate::worktrees_screen::mount(&mut state);
+        crate::search_screen::mount(&mut state);
         crate::chat_screen::spawn_load(&state);
         crate::settings_index_screen::spawn_index_loads(&mut state);
         match state.route {

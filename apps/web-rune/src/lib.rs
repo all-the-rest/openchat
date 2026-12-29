@@ -37,6 +37,7 @@ pub mod not_found_screen;
 pub mod notifications_screen;
 pub mod pets_screen;
 pub mod rules_screen;
+pub mod search_screen;
 pub mod settings_index_screen;
 pub mod settings_screen;
 pub mod settings_sections;
