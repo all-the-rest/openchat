@@ -22,6 +22,7 @@ pub struct AppState {
     pub models: crate::models_screen::ModelsState,
     pub notifications: crate::notifications_screen::NotificationsState,
     pub settings_index: crate::settings_index_screen::IndexState,
+    pub(crate) approvals: crate::approvals_screen::Store,
     pub(crate) history: crate::history::History,
     pub chat: crate::chat_screen::ChatState,
     #[cfg(target_arch = "wasm32")]
@@ -44,6 +45,7 @@ impl Default for AppState {
             models: crate::models_screen::ModelsState::default(),
             notifications: Default::default(),
             settings_index: Default::default(),
+            approvals: Default::default(),
             history: crate::history::History::home(),
             chat: Default::default(),
             #[cfg(target_arch = "wasm32")]
@@ -123,6 +125,7 @@ impl AppState {
         let changed = self.route != route;
         self.route = route;
         if changed {
+            crate::approvals_screen::destination(self);
             self.history.destination(&self.route);
             #[cfg(target_arch = "wasm32")]
             crate::history::spawn(self);
@@ -255,7 +258,7 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
     if matches!(&state.route, Route::AcceptInvite) {
         return crate::invite_screen::view(state, cx);
     }
-    if matches!(&state.route, Route::Chat { .. } | Route::Home) {
+    if matches!(&state.route, Route::Chat { .. } | Route::Home | Route::Approvals) {
         return crate::history::shell(state, cx);
     }
 
@@ -347,7 +350,7 @@ pub(crate) fn arrival_focus(state: &mut AppState, tx: &mut rune::Tx, previous_ro
 }
 
 #[cfg(target_arch = "wasm32")]
-fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
+pub(crate) fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::Tx) {
     let previous_route = state.route.clone();
     let was_invite = matches!(&state.route, Route::AcceptInvite);
 
@@ -397,6 +400,7 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
     let handle = app.handle();
     app.init(move || {
         state.handle = Some(handle.clone());
+        crate::approvals_screen::mount(&mut state);
         crate::models_screen::load_models(&state);
         crate::notifications_screen::spawn_load(&state);
         crate::agents_screen::spawn_load(&state);

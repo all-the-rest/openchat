@@ -32,7 +32,7 @@ pub(super) fn action(
                 .color(tokens.text_primary()),
         )
 }
-pub(super) fn navigate(state: &mut AppState, tx: &mut Tx, route: Route) {
+pub(crate) fn navigate(state: &mut AppState, tx: &mut Tx, route: Route) {
     let path = path_for_route(&route);
     if state.route != route {
         if tx.push_url(&path).is_err() {
@@ -44,7 +44,9 @@ pub(super) fn navigate(state: &mut AppState, tx: &mut Tx, route: Route) {
     }
     state.history.narrow_open = false;
     tx.focus(
-        if route == Route::Home {
+        if route == Route::Approvals {
+            "approvals-heading"
+        } else if route == Route::Home {
             "app-title"
         } else {
             "chat-heading"
@@ -231,6 +233,7 @@ fn panel(s: &AppState, tokens: &Tokens) -> El {
         .scroll(ScrollSpec::default())
         .fill(tokens.bg_surface());
     list = list.child(mutation_view::new_chat(tokens));
+    list = list.child(crate::approvals_screen::nav(s, tokens));
     if h.mutation_error.is_some() {
         list = list.child(mutation_view::mutation_error(s, tokens));
     }
@@ -311,6 +314,19 @@ fn panel(s: &AppState, tokens: &Tokens) -> El {
     }
     section(section(list, s, tokens, 0), s, tokens, 1)
 }
+fn content(s: &AppState, cx: &mut Cx<AppState>, tokens: &Tokens) -> El {
+    if s.route == Route::Approvals {
+        // Chat owns its transcript viewport so its composer stays pinned.
+        col()
+            .min_h(0.)
+            .grow(1.)
+            .scroll(ScrollSpec::default())
+            .child(crate::approvals_screen::view(s, tokens))
+    } else {
+        crate::chat_screen::view(s, cx)
+    }
+}
+
 pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
     let tokens = &Tokens::resolve(s.dark(cx.system_dark()));
     let kit = kit_from_tokens(tokens);
@@ -327,6 +343,9 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
         .pl(left)
         .pr(right)
         .fill(tokens.bg_app());
+    if s.route == Route::Approvals {
+        shell = shell.child(crate::approvals_screen::status(s, tokens));
+    }
     let home = s.route == Route::Home;
     let heading = || {
         text(s.route_title())
@@ -347,7 +366,7 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 .py(16.)
                 .child(heading())
         } else {
-            crate::chat_screen::view(s, cx)
+            content(s, cx, tokens)
         };
         shell = shell.child(
             col()
@@ -385,7 +404,7 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
                     .min_w(0.)
                     .min_h(0.)
                     .grow(1.)
-                    .child(crate::chat_screen::view(s, cx)),
+                    .child(content(s, cx, tokens)),
             );
         }
     }

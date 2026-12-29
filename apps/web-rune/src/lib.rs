@@ -13,6 +13,7 @@ pub mod accounts_screen;
 pub mod agent_instructions_screen;
 pub mod agents_screen;
 pub mod app;
+mod approvals_screen;
 pub mod app_router;
 pub mod appearance_screen;
 pub mod auth_gate;
