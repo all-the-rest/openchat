@@ -6,10 +6,14 @@ use wasm_bindgen_futures::spawn_local;
     inline_js = "export async function copyAnswer(text) { await navigator.clipboard.writeText(text) }"
 )]
 extern "C" {
-    #[wasm_bindgen(js_name=setTimeout)]
-    fn timeout(callback: JsValue, ms: u32);
     #[wasm_bindgen(catch,js_name=copyAnswer)]
     async fn write(value: &str) -> Result<JsValue, JsValue>;
+}
+
+#[wasm_bindgen]
+extern "C" {
+    #[wasm_bindgen(js_name=setTimeout)]
+    fn timeout(callback: JsValue, ms: u32);
 }
 
 pub(super) fn debounce(s: &AppState) {
