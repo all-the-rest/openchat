@@ -14,6 +14,7 @@ pub mod agent_instructions_screen;
 pub mod agents_screen;
 pub mod app;
 mod approvals_screen;
+mod tasks_screen;
 pub mod app_router;
 pub mod appearance_screen;
 pub mod auth_gate;

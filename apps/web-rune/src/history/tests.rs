@@ -252,3 +252,8 @@ fn history_partitions_each_visible_row_once_even_with_cycles() {
     .id("history_partitions_each_visible_row_once_even_with_cycles")
     .check();
 }
+
+#[test]
+fn tasks_direct_load_requests_history() {
+    assert!(AppState::from_url("/tasks").history.pending);
+}

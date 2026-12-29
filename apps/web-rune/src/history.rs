@@ -242,7 +242,7 @@ impl History {
         self.unarchived_during_load.clear();
         self.pending = matches!(
             route,
-            Route::Home | Route::Chat { .. } | Route::Approvals | Route::Search
+            Route::Home | Route::Chat { .. } | Route::Approvals | Route::Search | Route::Tasks
         );
         self.failed = false;
         self.narrow_open = false;
@@ -378,6 +378,7 @@ pub(crate) fn identity_boundary(state: &mut AppState) {
     };
     state.history.destination(&state.route);
     crate::approvals_screen::identity_boundary(state);
+    crate::tasks_screen::reset(state);
     crate::worktrees_screen::reset(state);
     crate::search_screen::destination(state);
     state.chat.invalidate();

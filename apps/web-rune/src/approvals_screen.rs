@@ -405,7 +405,7 @@ pub(crate) fn destination(s: &mut AppState) {
     store.announcements.clear();
     store.frame_pending = false;
     store.errors.clear();
-    if !matches!(s.route, Route::Home | Route::Chat { .. } | Route::Approvals) {
+    if !matches!(s.route, Route::Home | Route::Chat { .. } | Route::Approvals | Route::Tasks) {
         store.reset();
         return;
     }
