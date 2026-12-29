@@ -46,7 +46,9 @@ pub(crate) fn navigate(state: &mut AppState, tx: &mut Tx, route: Route) {
     }
     state.history.narrow_open = false;
     tx.focus(
-        if route == Route::Approvals {
+        if route == Route::Memory {
+            "memory-heading"
+        } else if route == Route::Approvals {
             "approvals-heading"
         } else if route == Route::Search {
             "search-query"
@@ -241,6 +243,12 @@ fn panel(s: &AppState, tokens: &Tokens) -> El {
     list = list.child(mutation_view::new_chat(tokens));
     list = list.child(crate::approvals_screen::nav(s, tokens));
     list = list.child(crate::tasks_screen::nav(s, tokens));
+    list = list.child(
+        action(tokens, "nav-memory", t("nav.memory"), |s, tx| {
+            navigate(s, tx, Route::Memory)
+        })
+        .role("link"),
+    );
     if h.mutation_error.is_some() {
         list = list.child(mutation_view::mutation_error(s, tokens));
     }
@@ -329,6 +337,13 @@ fn content(s: &AppState, cx: &mut Cx<AppState>, tokens: &Tokens) -> El {
             .grow(1.)
             .scroll(ScrollSpec::default())
             .child(crate::tasks_screen::view(s, tokens))
+    } else if s.route == Route::Memory {
+        col()
+            .key("memory-scroll")
+            .min_h(0.)
+            .grow(1.)
+            .scroll(ScrollSpec::default())
+            .child(crate::memory_screen::view(s, tokens))
     } else if s.route == Route::Approvals {
         // Chat owns its transcript viewport so its composer stays pinned.
         col()
@@ -366,7 +381,9 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
         .pl(left)
         .pr(right)
         .fill(tokens.bg_app());
-    if s.route == Route::Approvals {
+    if s.route == Route::Memory {
+        shell = shell.child(crate::memory_screen::status(s, tokens));
+    } else if s.route == Route::Approvals {
         shell = shell.child(crate::approvals_screen::status(s, tokens));
     } else if s.route == Route::Search {
         shell = shell.child(crate::search_screen::status(s, tokens));
