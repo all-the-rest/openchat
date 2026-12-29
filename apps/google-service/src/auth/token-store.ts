@@ -34,6 +34,8 @@ export interface StoredTokens {
    * callback, `desktop` for a CLI import. Refreshes must use the same client.
    */
   client?: OAuthClientKind
+  /** Exact OAuth client id for new grants; legacy records leave it absent. */
+  oauthClientId?: string
   updatedAt: number
 }
 
@@ -87,6 +89,7 @@ function parsePayload(text: string): StoredTokens {
   ) {
     throw malformed()
   }
+  if (record.oauthClientId !== undefined && (typeof record.oauthClientId !== "string" || record.oauthClientId.length === 0)) throw malformed()
   return {
     refreshToken: requireNullableString(record.refreshToken),
     accessToken: requireNullableString(record.accessToken),
@@ -95,6 +98,7 @@ function parsePayload(text: string): StoredTokens {
     account: requireNullableString(record.account),
     needsAuth: record.needsAuth,
     ...(record.client === "desktop" ? { client: "desktop" as const } : {}),
+    ...(typeof record.oauthClientId === "string" ? { oauthClientId: record.oauthClientId } : {}),
     updatedAt: record.updatedAt,
   }
 }
@@ -112,6 +116,9 @@ export class TokenStore {
   private readonly now: () => number
   /** Tail of the write chain: one writer at a time. */
   private queue: Promise<unknown> = Promise.resolve()
+  // In-process generation: only grant replacement/deletion advances it.
+  // No work survives process restart, and all writers use this one store.
+  private generation = 0
 
   constructor(options: TokenStoreOptions) {
     if (options.key.length !== KEY_BYTES) throw new Error("token key must be 32 bytes")
@@ -205,8 +212,8 @@ export class TokenStore {
       }
       // The open mode is subject to the umask; the store is 0600 regardless.
       await chmod(tmp, FILE_MODE)
+      // The temp already has the intended mode; rename is the commit point.
       await rename(tmp, this.file)
-      await chmod(this.file, FILE_MODE)
     } catch (error) {
       await unlink(tmp).catch(() => undefined)
       if (error instanceof GoogleError) throw error
@@ -225,7 +232,10 @@ export class TokenStore {
   /** Serialized write. Values are encrypted before they touch the disk. */
   save(tokens: StoredTokens): Promise<void> {
     const stamped = { ...tokens, updatedAt: this.now() }
-    return this.serialize(() => this.write(stamped))
+    return this.serialize(async () => {
+      await this.write(stamped)
+      this.generation++
+    })
   }
 
   /**
@@ -242,18 +252,62 @@ export class TokenStore {
       if (next === null) return null
       const stamped = { ...next, updatedAt: this.now() }
       await this.write(stamped)
+      this.generation++
       return stamped
     })
   }
 
-  /** Serialized removal; a missing file is not an error. */
-  delete(): Promise<void> {
+  /** Capture the current grant and generation in the write queue. */
+  snapshot(): Promise<{ tokens: StoredTokens | null; generation: number }> {
+    return this.serialize(async () => ({ tokens: await this.load(), generation: this.generation }))
+  }
+
+  /** Refresh/reauth writes apply only to the same still-current grant. */
+  updateCurrent(
+    generation: number,
+    mutate: (current: StoredTokens) => StoredTokens,
+  ): Promise<StoredTokens | null> {
     return this.serialize(async () => {
-      await unlink(this.file).catch((error: NodeJS.ErrnoException) => {
-        if (error.code !== "ENOENT") {
-          throw new GoogleError("unavailable", GOOGLE_MESSAGES.unavailable)
-        }
-      })
+      if (this.generation !== generation) return null
+      const current = await this.load()
+      if (current === null) return null
+      const stamped = { ...mutate(current), updatedAt: this.now() }
+      await this.write(stamped)
+      return stamped
+    })
+  }
+
+  /** A completed authorization may replace only the generation it began with. */
+  replaceCurrent(generation: number, tokens: StoredTokens): Promise<StoredTokens | null> {
+    return this.serialize(async () => {
+      if (this.generation !== generation) return null
+      const stamped = { ...tokens, updatedAt: this.now() }
+      await this.write(stamped)
+      this.generation++
+      return stamped
+    })
+  }
+
+  private async remove(): Promise<void> {
+    await unlink(this.file).catch((error: NodeJS.ErrnoException) => {
+      if (error.code !== "ENOENT") throw new GoogleError("unavailable", GOOGLE_MESSAGES.unavailable)
+    })
+    this.generation++
+  }
+
+  /** Serialized removal; even an already absent grant invalidates pending work. */
+  delete(): Promise<void> {
+    return this.serialize(() => this.remove())
+  }
+
+  /** Delete locally first, then hold the writer slot through remote revocation.
+   * New login snapshots wait until revocation completes; older work is stale.
+   */
+  disconnect(revoke: (tokens: StoredTokens | null) => Promise<void>): Promise<void> {
+    return this.serialize(async () => {
+      const current = await this.load()
+      await this.remove()
+      await revoke(current)
     })
   }
 }

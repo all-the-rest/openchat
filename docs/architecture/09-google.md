@@ -211,3 +211,9 @@ port (fake in tests, Hans on the Hans backend).
 | A | token store, OAuth/state/PKCE, internal API, BFF client, deployment skeleton | implemented |
 | B | Gmail/Calendar MCP tools, `mcp-http` path option, second listener 8806 | implemented |
 | C | CLI consent (Desktop client, loopback) + single-use import token | implemented |
+
+### Grant generation and installation scope
+
+The native Google connector remains an installation-level shared grant managed by the configured administrators, not a private per-user Google connection. A successful authorization stores the OAuth client kind and exact client id together with the grant. Legacy records without an exact id retain their existing use/refresh behavior, but never supply a refresh token to a newer authorization callback. The current scopes provide display account labels, not an immutable subject proof; a callback without a new refresh token therefore returns a reauthorization requirement and leaves the previous grant intact, even when its displayed account label would match. The login URL already requests fresh offline consent. Normal refresh responses may omit a replacement refresh token because they act on the proven current grant generation.
+
+The single-writer service tracks in-process grant generations. Refresh result/reauth writes and completed callback/import writes compare the captured generation inside the token-store queue. Disconnect deletes locally, invalidates the generation even if the file was absent, and serializes subsequent login snapshots behind best-effort remote revocation. Already-issued Google API requests cannot be recalled; a stale refresh never returns credentials or persists `needs_auth` for a replacement grant. After restart there are no old in-process requests to race. This does not create per-user credential isolation; see the separate connector design decision.

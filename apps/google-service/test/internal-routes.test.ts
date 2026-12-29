@@ -249,7 +249,7 @@ describe("POST /internal/google/callback", () => {
     expect(accepted.status).toBe(200)
   })
 
-  it("serializes its write with a concurrent TokenSource update (no lost update)", async () => {
+  it("rejects a callback superseded by a concurrent grant replacement", async () => {
     let releaseAccount: (() => void) | undefined
     const accountGate = new Promise<void>((resolve) => {
       releaseAccount = resolve
@@ -268,13 +268,7 @@ describe("POST /internal/google/callback", () => {
         needsAuth: true,
         updatedAt: 0,
       },
-      // Re-consent usually omits the refresh token: the stored one is kept.
-      tokenResponder: () =>
-        jsonResponse({
-          access_token: "access-fresh",
-          expires_in: 3600,
-          scope: GOOGLE_SCOPES.join(" "),
-        }),
+      tokenResponder: () => jsonResponse(grantBody()),
       apiResponder: (call) => {
         if (call.url.includes("/gmail/")) {
           accountStarted?.()
@@ -294,12 +288,55 @@ describe("POST /internal/google/callback", () => {
     // Lands while the callback is between its exchange and its write.
     await h.store.update((current) => ({ ...current!, refreshToken: "concurrent-refresh" }))
     releaseAccount?.()
-    expect((await callback).status).toBe(200)
+    expect((await callback).status).toBe(400)
     expect(await h.store.load()).toMatchObject({
       refreshToken: "concurrent-refresh",
-      accessToken: "access-fresh",
-      needsAuth: false,
+      accessToken: null,
+      needsAuth: true,
     })
+  })
+
+  it.each(["web", "desktop"] as const)("refuses missing refresh token on reconnect from %s without changing existing grant", async (client) => {
+    const h = await harness({
+      storeSeed: {
+        refreshToken: "previous-refresh",
+        accessToken: "previous-access",
+        accessExpiresAt: 1_800_000_000_000,
+        scopes: [...GOOGLE_SCOPES],
+        account: "owner@example.com",
+        needsAuth: false,
+        client,
+        oauthClientId: "previous-client",
+        updatedAt: 0,
+      },
+      tokenResponder: () => jsonResponse({
+        access_token: "new-access",
+        expires_in: 3600,
+        scope: GOOGLE_SCOPES.join(" "),
+      }),
+      apiResponder: () => jsonResponse({ emailAddress: "different@example.com" }),
+    })
+    const before = await h.store.load()
+    const state = await loginState(h)
+    const result = await h.app.request(internalRequest("/internal/google/callback", {
+      method: "POST",
+      body: JSON.stringify({ code: "code-1", state }),
+    }))
+    expect(result.status).toBe(409)
+    expect(await result.json()).toEqual({ error: { code: "needs_auth" } })
+    expect(await h.store.load()).toEqual(before)
+  })
+
+  it("does not resurrect a grant using a state minted before disconnect", async () => {
+    const h = await harness({ tokenResponder: () => jsonResponse(grantBody()) })
+    const state = await loginState(h)
+    await h.app.request(internalRequest("/internal/google/disconnect", { method: "POST", body: "{}" }))
+    const result = await h.app.request(internalRequest("/internal/google/callback", {
+      method: "POST",
+      body: JSON.stringify({ code: "code-1", state }),
+    }))
+    expect(result.status).toBe(400)
+    expect(await h.store.load()).toBeNull()
   })
 
   it("never reflects Google's error text", async () => {

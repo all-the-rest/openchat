@@ -124,6 +124,7 @@ export async function makeHarness(options: HarnessOptions = {}): Promise<Harness
     clientId: CLIENT_ID,
     configured: options.configured ?? true,
     desktopConfigured: options.desktopConfigured ?? true,
+    desktopClientId: options.desktopConfigured === false ? null : DESKTOP_CLIENT_ID,
     allowedOrigins: [ALLOWED_ORIGIN],
     store,
     state,
