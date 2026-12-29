@@ -19,7 +19,9 @@ pub use crate::bridge::{PromptChoice, PromptNotice};
 #[cfg(any(test, target_arch = "wasm32"))]
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
+mod route;
 pub use stream::*;
+pub(crate) use route::{route_matches_session, route_session};
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct TranscriptData {
     pub messages: Vec<ChatMessage>,
@@ -38,7 +40,7 @@ pub use model::{
 };
 pub use view::view;
 
-use crate::{app::AppState, app_router::Route};
+use crate::app::AppState;
 use rune::Tx;
 
 const STATUS: &str = "chat-status";
@@ -111,7 +113,7 @@ pub struct ChatState {
     merge_base: RefCell<Vec<ChatMessage>>,
     #[cfg(any(test, target_arch = "wasm32"))]
     flight_silent: Cell<bool>,
-    #[cfg(target_arch = "wasm32")]
+    #[cfg(any(test, target_arch = "wasm32"))]
     stream_generation: Cell<Option<u64>>,
     #[cfg(any(test, target_arch = "wasm32"))]
     stream_connected: Cell<bool>,
@@ -364,7 +366,7 @@ pub(crate) fn settle_highlight(state: &mut AppState, tx: &mut Tx) {
 }
 
 fn retry(state: &mut AppState, tx: &mut Tx) {
-    if !matches!(state.route, Route::Chat { .. }) {
+    if !route_matches_session(state, &state.chat.session_id) {
         return;
     }
     let chat = &mut state.chat;
@@ -379,9 +381,17 @@ fn retry(state: &mut AppState, tx: &mut Tx) {
     }
 }
 
+/// Tears down the bound chat session without losing drafts (parks the
+/// draft inside `enter`, stops any stream). For failed companion resolution.
+pub(crate) fn clear_session(state: &mut AppState) {
+    state.chat.enter("", None);
+}
+
 pub(crate) fn spawn_load(state: &AppState) {
-    if !matches!(state.route, Route::Chat { .. }) {
+    if !route_matches_session(state, &state.chat.session_id) {
         state.chat.away.set(true);
+        #[cfg(any(test, target_arch = "wasm32"))]
+        stream::suspend(&state.chat);
     }
     #[cfg(target_arch = "wasm32")]
     {
@@ -392,10 +402,9 @@ pub(crate) fn spawn_load(state: &AppState) {
 }
 #[cfg(target_arch = "wasm32")]
 fn load(state: &AppState, silent: bool) {
-    let Route::Chat { session_id, .. } = &state.route else {
+    let Some(session_id) = route_session(state) else {
         return;
     };
-    let session_id = session_id.clone();
     let Some(handle) = state.handle.clone() else {
         return;
     };
@@ -413,14 +422,7 @@ fn load(state: &AppState, silent: bool) {
             // Same session under a changed message id still applies: the
             // generation guard inside `finish_load` has the final say, and
             // the new target is exactly what the highlight should land on.
-            let Route::Chat {
-                session_id: current,
-                ..
-            } = &state.route
-            else {
-                return false;
-            };
-            if current != &session_id || state.chat.stream_epoch.get() != epoch {
+            if !stream::current(state, &session_id, generation, epoch) {
                 return false;
             }
             let changed = state.chat.finish_load(generation, &session_id, result, tx);
@@ -585,5 +587,14 @@ impl ChatState {
     }
     pub fn set_known_paused(&mut self, paused: bool) {
         self.known_paused = paused;
+    }
+    /// M4-3 COMPANION PLUMBING: read-back for companion-mode tests/drafts.
+    #[cfg(test)]
+    pub(crate) fn composer_text(&self) -> &str {
+        &self.composer.edit.text
+    }
+    #[cfg(test)]
+    pub(crate) fn set_composer_text(&mut self, text: &str) {
+        self.composer.edit = rune::TextEdit::new(text);
     }
 }

@@ -313,7 +313,9 @@ impl Completion {
     }
 }
 fn active(state: &AppState, id: &str, generation: u64) -> bool {
-    matches!(&state.route,Route::Chat{session_id,..} if session_id==id)
+    // M4-3: a companion route acts on its resolved session (see
+    // `chat_screen::route_matches_session`).
+    crate::chat_screen::route_matches_session(state, id)
         && state.chat.session_id == id
         && state.chat.generation == generation
 }
@@ -330,7 +332,7 @@ fn spawn_action(state: &mut AppState, action: Action) {
         wasm_bindgen_futures::spawn_local(async move {
             let completion = action.execute(&id).await;
             handle.update_if(move |state, tx| {
-                if !active(state, &id, generation) || state.chat.stream_epoch.get() != epoch {
+                if !current(state, &id, generation, epoch) {
                     return false;
                 }
                 let locale = state.locale().to_owned();
@@ -413,19 +415,34 @@ pub fn retry_last(state: &mut AppState, choice: PromptChoice) {
     }
 }
 
+/// A pending companion inventory hides the chat just like navigation away.
+/// Retire the entire visit before any callback can be discarded. `enter`
+/// detaches POST/cancel/upload state on return; the new epoch forces a
+/// silent snapshot for a warm transcript and a fresh Open for permissions.
+#[cfg(any(test, target_arch = "wasm32"))]
+pub(super) fn suspend(chat: &ChatState) {
+    chat.stream_epoch.set(chat.stream_epoch.get() + 1);
+    if chat.stop_generation(chat.generation) {
+        #[cfg(target_arch = "wasm32")]
+        let _ = bridge::stream_stop(&format!("g{}", chat.generation));
+    }
+    chat.started.take();
+    chat.flight_silent.set(false);
+    chat.pending_resync.set(false);
+    chat.merge_base.take();
+}
+
+#[cfg(any(test, target_arch = "wasm32"))]
+pub(super) fn current(state: &AppState, id: &str, generation: u64, epoch: u64) -> bool {
+    state.chat.stream_epoch.get() == epoch && active(state, id, generation)
+}
+
 #[cfg(target_arch = "wasm32")]
 pub(super) fn ensure_stream(state: &AppState) {
     let chat = &state.chat;
     let generation = chat.generation;
     let sub = format!("g{generation}");
     if !active(state, &chat.session_id, generation) {
-        chat.stream_epoch.set(chat.stream_epoch.get() + 1);
-        if chat.stream_generation.take().is_some() {
-            chat.stream_connected.set(false);
-            let _ = bridge::stream_stop(&sub);
-        }
-        // A load settling off-route cannot apply; allow another on return.
-        chat.started.set(None);
         return;
     }
     if chat.stream_generation.get() == Some(generation) || state.handle.is_none() {
@@ -445,6 +462,21 @@ pub(super) fn ensure_stream(state: &AppState) {
 // an overflow/bridge failure starts with Open. Both must start a fresh read.
 #[cfg(any(test, target_arch = "wasm32"))]
 impl ChatState {
+    /// Stops the read loop owned by `generation` after an inactivity
+    /// verdict: clears the owned stream generation (and the connection
+    /// flag) so a later same-session settlement's `ensure_stream`
+    /// restarts instead of seeing a stale `Some(generation)` for a dead
+    /// loop. Returns true when this generation owned the stream.
+    pub(super) fn stop_generation(&self, generation: u64) -> bool {
+        if self.stream_generation.get() == Some(generation) {
+            self.stream_generation.take();
+            self.stream_connected.set(false);
+            true
+        } else {
+            false
+        }
+    }
+
     pub(super) fn permission_frame(&mut self, frame: &Result<bridge::StreamFrame, String>) -> bool {
         use bridge::StreamFrame::*;
         let opened = match frame {
@@ -473,11 +505,15 @@ fn read_next(state: &AppState, id: String, generation: u64, epoch: u64, sub: Str
     wasm_bindgen_futures::spawn_local(async move {
         let frame = bridge::stream_next(&sub).await;
         handle.update_if(move |state, _| {
-            if !active(state, &id, generation) {
-                let _ = bridge::stream_stop(&sub);
+            // A stopped subscription may finish after the same generation
+            // has restarted. Never stop its replacement by generation alone.
+            if state.chat.stream_epoch.get() != epoch {
                 return false;
             }
-            if state.chat.stream_epoch.get() != epoch {
+            if !active(state, &id, generation) {
+                if state.chat.stop_generation(generation) {
+                    let _ = bridge::stream_stop(&sub);
+                }
                 return false;
             }
             if state.chat.permission_frame(&frame) {
@@ -511,3 +547,7 @@ fn read_next(state: &AppState, id: String, generation: u64, epoch: u64, sub: Str
         });
     });
 }
+
+#[cfg(test)]
+#[path = "stream_pending_tests.rs"]
+mod pending_tests;

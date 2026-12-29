@@ -8,7 +8,7 @@ const LIST: &str = r#"{"pets":[
 const LIST_ONE_LEFT: &str = r#"{"pets":[{"id":"pet_2","name":"Bo","atlas":{"width":1536,"height":1872,"version":1}}]}"#;
 
 fn entry(id: &str, name: &str) -> PetEntry {
-    PetEntry { id: id.into(), name: name.into(), description: None }
+    PetEntry { id: id.into(), name: name.into(), description: None, atlas_version: 2 }
 }
 fn ready_state() -> PetsState {
     PetsState {

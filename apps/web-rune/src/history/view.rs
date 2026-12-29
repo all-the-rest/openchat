@@ -50,6 +50,10 @@ pub(crate) fn navigate(state: &mut AppState, tx: &mut Tx, route: Route) {
     if matches!(route, Route::Apps | Route::Artifact(_)) {
         return;
     }
+    if matches!(route, Route::Companion(_)) {
+        // Heading mounts after history settles; replay the focus then.
+        crate::companion_screen::arm_arrival_focus(state);
+    }
     tx.focus(
         if matches!(route, Route::Library | Route::Images) {
             crate::library_screen::status_key(&route)
@@ -248,6 +252,7 @@ fn panel(s: &AppState, tokens: &Tokens) -> El {
         .scroll(ScrollSpec::default())
         .fill(tokens.bg_surface());
     list = list.child(mutation_view::new_chat(tokens));
+    list = list.child(crate::companion_screen::entry(s, tokens));
     list = list.child(crate::approvals_screen::nav(s, tokens));
     list = list.child(crate::tasks_screen::nav(s, tokens));
     list = list.child(
@@ -314,11 +319,7 @@ fn panel(s: &AppState, tokens: &Tokens) -> El {
                 if s.history.pending_mutation {
                     return;
                 }
-                s.history.generation += 1;
-                s.history.pending = true;
-                s.history.failed = false;
-                #[cfg(target_arch = "wasm32")]
-                super::spawn(s);
+                super::reload(s);
             },
         ));
     } else if h.pending {
@@ -396,6 +397,8 @@ fn content(s: &AppState, cx: &mut Cx<AppState>, tokens: &Tokens) -> El {
             .grow(1.)
             .scroll(ScrollSpec::default())
             .child(crate::search_screen::view(s, cx))
+    } else if matches!(s.route, Route::Companion(_)) {
+        crate::companion_screen::view(s, cx)
     } else {
         crate::chat_screen::view(s, cx)
     }
@@ -407,6 +410,7 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
     let mut layer = Vec::new();
     mutation_view::dialogs(s, tokens, &kit, &mut layer);
     crate::apps_screen::dialogs(s, tokens, &kit, &mut layer);
+    crate::companion_screen::dialogs(s, tokens, &kit, &mut layer);
     let wide = cx.window_size().0 >= tokens.number("breakpoint-lg");
     let [top, right, bottom, left] = cx.safe_area();
     let mut shell = if wide { row() } else { col() }
@@ -435,6 +439,8 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
     } else if s.editor.visible(&s.route) {
         // The editor's live status belongs inside its modal focus scope.
         crate::document_editor::dialog(s, tokens, &kit, &mut layer);
+    } else if matches!(s.route, Route::Companion(_)) {
+        shell = shell.child(crate::companion_screen::status(s, tokens));
     }
     let home = s.route == Route::Home;
     let heading = || {
