@@ -22,6 +22,7 @@ pub struct AppState {
     pub models: crate::models_screen::ModelsState,
     pub notifications: crate::notifications_screen::NotificationsState,
     pub settings_index: crate::settings_index_screen::IndexState,
+    pub(crate) memory: crate::memory_screen::State,
     pub(crate) approvals: crate::approvals_screen::Store,
     pub(crate) tasks: crate::tasks_screen::Store,
     pub(crate) history: crate::history::History,
@@ -48,6 +49,7 @@ impl Default for AppState {
             models: crate::models_screen::ModelsState::default(),
             notifications: Default::default(),
             settings_index: Default::default(),
+            memory: Default::default(),
             approvals: Default::default(),
             tasks: Default::default(),
             history: crate::history::History::home(),
@@ -131,6 +133,7 @@ impl AppState {
         let changed = self.route != route;
         self.route = route;
         if changed {
+            crate::memory_screen::destination(self);
             crate::approvals_screen::destination(self);
             crate::tasks_screen::reset(self);
             crate::worktrees_screen::reset(self);
@@ -271,7 +274,7 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
     }
     if matches!(
         &state.route,
-        Route::Chat { .. } | Route::Home | Route::Approvals | Route::Search | Route::Tasks
+        Route::Chat { .. } | Route::Home | Route::Approvals | Route::Search | Route::Tasks | Route::Memory
     ) {
         return crate::history::shell(state, cx);
     }
@@ -359,6 +362,8 @@ pub(crate) fn arrival_focus(state: &mut AppState, tx: &mut rune::Tx, previous_ro
         tx.focus("not-found-title", false);
     } else if matches!(&state.route, Route::AcceptInvite) && !state.invite.token.is_empty() {
         tx.focus("accept-invite-email", false);
+    } else if state.route == Route::Memory {
+        tx.focus("memory-heading", false);
     } else if matches!(&state.route, Route::Search) {
         tx.focus("search-query", false);
     } else if matches!(&state.route, Route::Tasks) {
@@ -424,6 +429,7 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
     let handle = app.handle();
     app.init(move || {
         state.handle = Some(handle.clone());
+        crate::memory_screen::destination(&mut state);
         crate::approvals_screen::mount(&mut state);
         crate::tasks_screen::mount(&mut state);
         crate::models_screen::load_models(&state);
