@@ -7,7 +7,7 @@ use rune::{Cx, El, ScrollSpec, Tx, col, row, text, tok::type_};
 fn t(name: &str) -> &'static str {
     i18n::text(i18n::key(name))
 }
-fn action(
+pub(super) fn action(
     tokens: &Tokens,
     key: &str,
     label: &str,
@@ -32,7 +32,7 @@ fn action(
                 .color(tokens.text_primary()),
         )
 }
-fn navigate(state: &mut AppState, tx: &mut Tx, route: Route) {
+pub(super) fn navigate(state: &mut AppState, tx: &mut Tx, route: Route) {
     let path = path_for_route(&route);
     if state.route != route {
         if tx.push_url(&path).is_err() {
@@ -122,6 +122,29 @@ impl Session {
         )
     }
 }
+fn with_actions(line: El, h: &History, item: &Session, tokens: &Tokens) -> El {
+    if !h.may_mutate(&item.id) {
+        return line;
+    }
+    let mut line = line.child(mutation_view::row_trigger(&item.id, item.name(), tokens));
+    if item.archived {
+        line = line.child(mutation_view::unarchive(item, tokens));
+    }
+    let mut wrap = col()
+        .w_full()
+        .key(format!("session-row-menu-wrap-{}", item.id))
+        .test_id("session-row-menu-wrap")
+        .child(line);
+    if h.menu.as_deref() == Some(&item.id) {
+        wrap = wrap.child(
+            row()
+                .pl(16.)
+                .w_full()
+                .child(mutation_view::row_menu(item, tokens)),
+        );
+    }
+    wrap
+}
 fn section(mut list: El, s: &AppState, tokens: &Tokens, index: usize) -> El {
     let h = &s.history;
     let pinned = index == 0;
@@ -186,15 +209,12 @@ fn section(mut list: El, s: &AppState, tokens: &Tokens, index: usize) -> El {
                 .w(44.),
             );
         }
-        list = list.child(line);
+        list = list.child(with_actions(line, h, root, tokens));
         if open {
             for &i in &group.children {
-                list = list.child(
-                    row()
-                        .pl(16.)
-                        .w_full()
-                        .child(h.rows[i].link(s, tokens, false)),
-                );
+                let child = &h.rows[i];
+                let line = row().pl(16.).w_full().child(child.link(s, tokens, false));
+                list = list.child(with_actions(line, h, child, tokens));
             }
         }
     }
@@ -210,6 +230,10 @@ fn panel(s: &AppState, tokens: &Tokens) -> El {
         .gap(4.)
         .scroll(ScrollSpec::default())
         .fill(tokens.bg_surface());
+    list = list.child(mutation_view::new_chat(tokens));
+    if h.mutation_error.is_some() {
+        list = list.child(mutation_view::mutation_error(s, tokens));
+    }
     if s.route != Route::Home {
         list = list.child(action(
             tokens,
@@ -245,6 +269,9 @@ fn panel(s: &AppState, tokens: &Tokens) -> El {
             "session-retry",
             t("chat.retry"),
             |s, _| {
+                if s.history.pending_mutation {
+                    return;
+                }
                 s.history.generation += 1;
                 s.history.pending = true;
                 s.history.failed = false;
@@ -274,7 +301,8 @@ fn panel(s: &AppState, tokens: &Tokens) -> El {
             return list.child(status("session.noMatch"));
         }
         for hit in hits {
-            list = list.child(row().w_full().child(hit.link(s, tokens, false)));
+            let line = row().w_full().child(hit.link(s, tokens, false));
+            list = list.child(with_actions(line, h, hit, tokens));
         }
         return list;
     }
@@ -285,6 +313,9 @@ fn panel(s: &AppState, tokens: &Tokens) -> El {
 }
 pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
     let tokens = &Tokens::resolve(s.dark(cx.system_dark()));
+    let kit = kit_from_tokens(tokens);
+    let mut layer = Vec::new();
+    mutation_view::dialogs(s, tokens, &kit, &mut layer);
     let wide = cx.window_size().0 >= tokens.number("breakpoint-lg");
     let [top, right, bottom, left] = cx.safe_area();
     let mut shell = if wide { row() } else { col() }
@@ -309,8 +340,22 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
     };
     if wide {
         shell = shell.child(panel(s, tokens).w(288.).h_full());
+        let body = if home {
+            col().px(16.).py(16.).child(heading())
+        } else {
+            crate::chat_screen::view(s, cx)
+        };
+        shell = shell.child(
+            col()
+                .key("session-content")
+                .min_w(0.)
+                .min_h(0.)
+                .grow(1.)
+                .scroll(ScrollSpec::default())
+                .child(body),
+        );
     } else if home {
-        return shell
+        shell = shell
             .child(heading())
             .child(panel(s, tokens).w_full().grow(1.).min_h(0.));
     } else {
@@ -329,21 +374,18 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
             .expanded(open),
         );
         if open {
-            return shell.child(panel(s, tokens).w_full().grow(1.).min_h(0.));
+            shell = shell.child(panel(s, tokens).w_full().grow(1.).min_h(0.));
+        } else {
+            shell = shell.child(
+                col()
+                    .key("session-content")
+                    .min_w(0.)
+                    .min_h(0.)
+                    .grow(1.)
+                    .scroll(ScrollSpec::default())
+                    .child(crate::chat_screen::view(s, cx)),
+            );
         }
     }
-    let body = if home {
-        col().px(16.).py(16.).child(heading())
-    } else {
-        crate::chat_screen::view(s, cx)
-    };
-    shell.child(
-        col()
-            .key("session-content")
-            .min_w(0.)
-            .min_h(0.)
-            .grow(1.)
-            .scroll(ScrollSpec::default())
-            .child(body),
-    )
+    rune_kit::root(shell, layer)
 }

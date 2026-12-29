@@ -1,60 +1,75 @@
-//! Account-scoped, read-only navigation shared by Home and Chat.
+//! Account-scoped session history navigation and mutations shared by Home and Chat.
 use crate::{app::AppState, app_router::Route};
 use rune::TextEdit;
 use std::collections::{HashMap, HashSet};
+mod mutation;
+mod mutation_view;
 mod view;
 pub(crate) use view::shell;
 #[cfg(test)]
 mod tests;
 
-#[derive(Default)]
-struct Session {
-    id: String,
-    title: String,
-    parent: Option<String>,
-    updated: f64,
-    pinned: bool,
-    archived: bool,
+#[derive(Clone, Debug, Default, PartialEq)]
+pub(crate) struct Session {
+    pub(crate) id: String,
+    pub(crate) title: String,
+    pub(crate) parent: Option<String>,
+    pub(crate) updated: f64,
+    pub(crate) pinned: bool,
+    pub(crate) archived: bool,
+}
+
+impl Session {
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn from_value(value: &rune::rune_json::Value, id_key: &str) -> Option<Self> {
+        use rune::rune_json::Value;
+        let string = |key: &str| {
+            value
+                .get(key)
+                .and_then(Value::as_str)
+                .filter(|v| !v.is_empty())
+        };
+        let flag = |key: &str| value.get(key).and_then(Value::as_bool).unwrap_or_default();
+        let id = string(id_key)?;
+        if matches!(id, "." | "..") {
+            return None;
+        }
+        Some(Self {
+            id: id.into(),
+            title: string("title").unwrap_or_default().into(),
+            parent: string("parentID").map(String::from),
+            updated: value
+                .get("updated")
+                .and_then(Value::as_f64)
+                .unwrap_or_default(),
+            pinned: flag("pinned"),
+            archived: flag("archived"),
+        })
+    }
 }
 
 #[cfg(any(test, target_arch = "wasm32"))]
 fn parse(body: &str, companions: bool) -> Option<Vec<Session>> {
-    use rune::rune_json::{self, Value};
+    use rune::rune_json;
     let value = rune_json::parse_owned(body).ok()?;
     let items = value.as_array().or_else(|| {
         value
             .get(if companions { "companions" } else { "sessions" })?
             .as_array()
     })?;
+    let id_key = if companions { "sessionID" } else { "id" };
     let mut seen = HashSet::new();
     let mut rows = Vec::new();
     for item in items {
-        let string = |key: &str| {
-            item.get(key)
-                .and_then(Value::as_str)
-                .filter(|v| !v.is_empty())
-        };
-        let flag = |key: &str| item.get(key).and_then(Value::as_bool).unwrap_or_default();
-        let Some(id) = string(if companions { "sessionID" } else { "id" }) else {
+        let Some(row) = Session::from_value(item, id_key) else {
             if companions {
                 return None;
             }
             continue;
         };
-        if matches!(id, "." | "..") || !seen.insert(id) {
-            continue;
+        if seen.insert(row.id.clone()) {
+            rows.push(row);
         }
-        rows.push(Session {
-            id: id.into(),
-            title: string("title").unwrap_or_default().into(),
-            parent: string("parentID").map(String::from),
-            updated: item
-                .get("updated")
-                .and_then(Value::as_f64)
-                .unwrap_or_default(),
-            pinned: flag("pinned"),
-            archived: flag("archived"),
-        });
     }
     Some(rows)
 }
@@ -134,6 +149,40 @@ fn groups(rows: &[Session]) -> Vec<Group> {
     list
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) enum MenuMode {
+    #[default]
+    Menu,
+    Rename,
+    Archive,
+    Delete,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum MutationError {
+    Create,
+    Rename,
+    Pin,
+    Unpin,
+    Archive,
+    Unarchive,
+    Delete,
+}
+
+impl MutationError {
+    pub(crate) fn key(self) -> &'static str {
+        match self {
+            Self::Create => "session.createFailed",
+            Self::Rename => "chat.renameFailed",
+            Self::Pin => "chat.pinFailed",
+            Self::Unpin => "chat.unpinFailed",
+            Self::Archive => "chat.archiveFailed",
+            Self::Unarchive => "session.unarchiveFailed",
+            Self::Delete => "chat.deleteFailed",
+        }
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct History {
     rows: Vec<Session>,
@@ -141,8 +190,10 @@ pub(crate) struct History {
     /// from `rows`, so excluded transcript sessions still show their title.
     titles: HashMap<String, String>,
     groups: Vec<Group>,
-    #[cfg(any(test, target_arch = "wasm32"))]
     companions: HashSet<String>,
+    companions_fresh: bool,
+    // Only IDs present during a successful lookup remain writable on failure.
+    verified_rows: HashSet<String>,
     generation: u64,
     pending: bool,
     failed: bool,
@@ -151,6 +202,18 @@ pub(crate) struct History {
     reveal: bool,
     narrow_open: bool,
     filter: TextEdit,
+    pub(crate) menu: Option<String>,
+    pub(crate) mode: MenuMode,
+    pub(crate) rename_draft: TextEdit,
+    pub(crate) ack: bool,
+    pub(crate) mutation_error: Option<MutationError>,
+    pub(crate) pending_mutation: bool,
+    /// Rows created in this tab, preserved if an older list response arrives
+    /// before the host includes them (React `createdHere` parity).
+    #[cfg(any(test, target_arch = "wasm32"))]
+    created_here: HashSet<String>,
+    #[cfg(test)]
+    pub(crate) last_action: Option<mutation::MutationAction>,
 }
 impl History {
     pub(crate) fn home() -> Self {
@@ -158,6 +221,9 @@ impl History {
             pending: true,
             ..Default::default()
         }
+    }
+    fn may_mutate(&self, id: &str) -> bool {
+        !self.companions.contains(id) && (self.companions_fresh || self.verified_rows.contains(id))
     }
     pub(crate) fn title(&self, id: &str) -> Option<&str> {
         let row_title = self
@@ -174,6 +240,12 @@ impl History {
         self.pending = matches!(route, Route::Home | Route::Chat { .. });
         self.failed = false;
         self.narrow_open = false;
+        self.pending_mutation = false;
+        self.mutation_error = None;
+        self.rename_draft = TextEdit::default();
+        self.menu = None;
+        self.mode = MenuMode::Menu;
+        self.ack = false;
         self.reveal = true;
         self.reveal_active(route);
     }
@@ -212,19 +284,42 @@ impl History {
         self.pending = false;
         // An initial companion fetch failure fails open (empty set), matching
         // React's useCompanions; a failed refresh retains the last good set.
+        self.companions_fresh = companions.is_some();
         if let Some(ids) = companions {
             self.companions = ids.into_iter().map(|r| r.id).collect();
         }
-        self.failed = sessions.is_none();
+        // Keep read-only navigation and offer retry until row ownership is known.
+        self.failed = sessions.is_none() || !self.companions_fresh;
         if let Some(rows) = sessions {
-            self.titles = rows
+            let known: HashSet<_> = rows.iter().map(|r| r.id.as_str()).collect();
+            self.created_here.retain(|id| !known.contains(id.as_str()));
+            let mut merged: Vec<Session> = self
+                .created_here
+                .iter()
+                .filter_map(|id| self.rows.iter().find(|row| &row.id == id).cloned())
+                .collect();
+            merged.extend(rows);
+            self.titles = merged
                 .iter()
                 .filter(|r| !r.title.trim().is_empty())
                 .map(|r| (r.id.clone(), r.title.clone()))
                 .collect();
-            self.rows = rows;
+            self.rows = merged;
         }
         self.rows.retain(|r| !self.companions.contains(&r.id));
+        if self.companions_fresh {
+            self.verified_rows = self.rows.iter().map(|r| r.id.clone()).collect();
+        }
+        if self
+            .menu
+            .as_ref()
+            .is_some_and(|id| !self.may_mutate(id) || !self.rows.iter().any(|r| &r.id == id))
+        {
+            self.menu = None;
+            self.mode = MenuMode::Menu;
+            self.rename_draft = TextEdit::default();
+            self.ack = false;
+        }
         self.groups = groups(&self.rows);
         self.reveal_active(route);
         true
@@ -262,6 +357,7 @@ pub(crate) fn spawn(state: &AppState) {
 }
 
 // Even a stale or unreadable auth response may have installed a cookie.
+// Default clears rows, titles, disclosure/filter, and any open rename/delete UI.
 #[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn identity_boundary(state: &mut AppState) {
     state.history = History {
