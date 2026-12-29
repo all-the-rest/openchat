@@ -5,7 +5,7 @@ use std::collections::{HashMap, HashSet};
 mod mutation;
 mod mutation_view;
 mod view;
-pub(crate) use view::shell;
+pub(crate) use view::{navigate, shell};
 #[cfg(test)]
 mod tests;
 
@@ -200,7 +200,7 @@ pub(crate) struct History {
     expanded: HashSet<String>,
     collapsed: [bool; 2],
     reveal: bool,
-    narrow_open: bool,
+    pub(crate) narrow_open: bool,
     filter: TextEdit,
     pub(crate) menu: Option<String>,
     pub(crate) mode: MenuMode,
@@ -237,7 +237,7 @@ impl History {
     }
     pub(crate) fn destination(&mut self, route: &Route) {
         self.generation += 1;
-        self.pending = matches!(route, Route::Home | Route::Chat { .. });
+        self.pending = matches!(route, Route::Home | Route::Chat { .. } | Route::Approvals);
         self.failed = false;
         self.narrow_open = false;
         self.pending_mutation = false;
@@ -365,6 +365,7 @@ pub(crate) fn identity_boundary(state: &mut AppState) {
         ..Default::default()
     };
     state.history.destination(&state.route);
+    crate::approvals_screen::identity_boundary(state);
     state.chat.invalidate();
     if let Route::Chat {
         session_id,
