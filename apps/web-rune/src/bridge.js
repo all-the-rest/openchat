@@ -120,7 +120,7 @@ export function openchatFetch(request, root = globalThis) {
   return boundedFetch(request, root)
 }
 
-function boundedFetch(request, root) {
+function boundedFetch(request, root, file) {
   return Promise.resolve()
     .then(() => {
       if (
@@ -144,6 +144,10 @@ function boundedFetch(request, root) {
       if (request.body !== null && request.body !== undefined) {
         options.body = request.body
         options.headers = { "Content-Type": "application/json" }
+      }
+      if (file) {
+        options.body = file
+        options.headers = { "Content-Type": "application/octet-stream" }
       }
       const controller = new AbortController()
       let activeReader = null
@@ -350,10 +354,11 @@ export function openchatChatCompact(request, root = globalThis) {
 export function openchatStorageGet(key, root = globalThis) {
   try {
     const value = root[HOST_KEY]?.storage?.getItem(key)
-    return typeof value === "string" ? value : null
+    if (value === null || typeof value === "string") return value
   } catch {
-    return null
+    // Do not expose host details. wasm-bindgen catches the sanitized failure.
   }
+  throw new Error("storage unavailable")
 }
 
 export function openchatStorageSet(key, value, root = globalThis) {
@@ -494,4 +499,45 @@ export function openchatMountIframe(request, root = globalThis) {
   if (typeof mount !== "function") throw new Error("iframe host unavailable")
   mount(request)
   return true
+}
+
+// Keep File objects in the browser: only chip metadata crosses into Rune.
+export function openchatPickFiles(root = globalThis) {
+  return new Promise((resolve) => {
+    const input = root.document.createElement("input")
+    input.type = "file"
+    input.multiple = true
+    input.dataset.testid = "attachment-input"
+    input.onchange = () => resolve(Array.from(input.files ?? []))
+    input.oncancel = () => resolve([])
+    input.click()
+  })
+}
+
+export async function openchatUploadFile(sessionID, file, root = globalThis) {
+  const query = new URLSearchParams({ name: file.name })
+  const url = `/api/sessions/${segment(sessionID)}/files?${query}`
+  const response = await boundedFetch({ url, method: "POST" }, root, file)
+  const result = JSON.parse(response.body)
+  if (response.status >= 200 && response.status < 300 && typeof result?.name === "string") {
+    return JSON.stringify({ name: result.name })
+  }
+  return JSON.stringify({ code: result?.error?.code ?? result?.code })
+}
+
+// One listener pair per mounted chat; removing the watch also releases the
+// pending wasm continuation on navigation or identity change.
+let stopWatch
+export function openchatWatchNetwork(callback) {
+  stopWatch?.()
+  stopWatch = undefined
+  if (!callback) return
+  const notify = () => callback(navigator.onLine === false)
+  addEventListener("online", notify)
+  addEventListener("offline", notify)
+  stopWatch = () => {
+    removeEventListener("online", notify)
+    removeEventListener("offline", notify)
+  }
+  notify()
 }

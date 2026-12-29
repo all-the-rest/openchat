@@ -408,3 +408,24 @@ fn stale_finish_after_session_switch_never_applies() {
     assert_eq!(name(&tree, HEADING), Some(t("app.route.chat")));
     assert!(rt.state.chat.messages.is_empty());
 }
+
+#[test]
+fn composer_accessible_names_follow_the_catalog() {
+    let _locale = i18n::locale_lock();
+    let original = i18n::active_locale();
+    for locale in ["en", "de"] {
+        i18n::set_locale(locale).unwrap();
+        let mut rt = runtime("a", None);
+        rt.update(|s, _| {
+            s.chat.status = ChatLoadStatus::Ready;
+            s.chat.submitting = true;
+            s.chat.composer.edit = rune::TextEdit::new("draft");
+        });
+        rt.frame(0.016);
+        let tree = rt.accessibility_json();
+        assert_eq!(name(&tree, "input"), Some(t("composer.label")));
+        assert_eq!(name(&tree, "send"), Some(t("composer.send")));
+        assert_eq!(name(&tree, "stop"), Some(t("composer.stop")));
+    }
+    i18n::set_locale(original).unwrap();
+}
