@@ -254,14 +254,6 @@ mod browser {
         }
     }
 
-    pub(super) fn start(s: &mut AppState, url: String) {
-        s.auth.pending = url;
-        s.auth.phase = Phase::Unknown;
-        if s.auth.begin() {
-            probe(s);
-        }
-    }
-
     // Login and invite responses can install a different cookie, even on
     // stale completions. Reconcile before any destination reads storage.
     pub(crate) fn after_submit(s: &mut AppState, tx: &mut Tx, current: bool) {
@@ -322,6 +314,16 @@ mod browser {
     }
 }
 
+#[cfg(any(test, target_arch = "wasm32"))]
+fn start(s: &mut AppState, url: String) {
+    s.auth.pending = url;
+    s.auth.phase = Phase::Unknown;
+    if s.auth.begin() {
+        #[cfg(target_arch = "wasm32")]
+        probe(s);
+    }
+}
+
 // Shared links never probe the gated endpoint. All other cold destinations
 // start behind the gate, including forms whose mode is not yet known.
 fn cold_entry(s: &mut AppState, url: &str) -> bool {
@@ -356,6 +358,18 @@ fn enter(s: &mut AppState, url: &str, _: &mut Tx, _: bool) {
 }
 
 #[cfg(any(test, target_arch = "wasm32"))]
+fn leave_without_entry(s: &mut AppState, url: &str) {
+    // Normal entry runs destination hooks in AppState. A blocked or external
+    // handoff has no entry, so restore cold_entry's neutral origin ourselves.
+    if matches!(s.route, Route::SharedChat(_)) && s.route != route_for_path(url) {
+        s.route = Route::Login;
+        crate::shared_screen::destination(s);
+        #[cfg(target_arch = "wasm32")]
+        let _ = crate::bridge::set_document(i18n::text(i18n::key("app.loading")), s.locale());
+    }
+}
+
+#[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn route(s: &mut AppState, url: &str, tx: &mut Tx, boot: bool) {
     // A probe completion (including retry) must not expose a password form
     // while header mode is unknown. Only subsequent history navigation may
@@ -368,10 +382,10 @@ pub(crate) fn route(s: &mut AppState, url: &str, tx: &mut Tx, boot: bool) {
         };
         s.auth.pending.clear();
     }
-    #[cfg(target_arch = "wasm32")]
     if matches!(s.auth.phase, Phase::Shared) && !matches!(route_for_path(url), Route::SharedChat(_))
     {
-        browser::start(s, url.into());
+        leave_without_entry(s, url);
+        start(s, url.into());
         return;
     }
     let from = s.login_return_to.as_deref();
@@ -379,7 +393,10 @@ pub(crate) fn route(s: &mut AppState, url: &str, tx: &mut Tx, boot: bool) {
     s.auth.initial_owner.set(boot);
     s.auth.share = None;
     match s.auth.decide(url, from) {
-        Handoff::Wait => s.auth.pending = url.into(),
+        Handoff::Wait => {
+            leave_without_entry(s, url);
+            s.auth.pending = url.into();
+        }
         Handoff::Login(from) => {
             let _ = tx.replace_url("/login");
             enter(s, "/login", tx, boot);
@@ -393,6 +410,7 @@ pub(crate) fn route(s: &mut AppState, url: &str, tx: &mut Tx, boot: bool) {
             s.login_return_to = None;
             s.login_entry_url.clear();
             if login_screen::is_google_callback_return(&target) {
+                leave_without_entry(s, &target);
                 s.auth.phase = Phase::Departing;
                 let _ = tx.open_url_same_tab(&target);
             } else {

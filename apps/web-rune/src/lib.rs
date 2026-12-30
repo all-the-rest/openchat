@@ -50,6 +50,7 @@ pub mod rules_screen;
 pub mod search_screen;
 pub mod settings_index_screen;
 pub mod settings_screen;
+mod shared_screen;
 pub mod settings_sections;
 pub mod surface;
 pub mod surface_tokens;
