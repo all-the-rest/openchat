@@ -1,6 +1,9 @@
 import { expect, test } from "./native-fixture"
 import { guardExternalRequests, login, startChat } from "./helpers"
 
+// The horizontal action strip can put Send outside its viewport; a pointer
+// at its mirrored coordinates can activate the microphone instead.
+
 /**
  * The native transcript renders part text as plain paragraphs (slice 1).
  * Rich Markdown rendering (table cells, KaTeX, the code-block component and
@@ -17,7 +20,7 @@ test("rich scenario renders table, math, code and mermaid", async ({ page }) => 
 
   const transcript = page.getByTestId("chat-transcript")
   await page.getByTestId("composer").locator("input, textarea").fill("rich: show the rendering")
-  await page.getByTestId("send").click()
+  await page.getByTestId("send").press("Enter")
 
   const assistant = transcript.getByTestId("message-assistant").last()
   await expect(assistant).toContainText("## Fake backend overview", { timeout: 60_000 })

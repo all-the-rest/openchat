@@ -1,6 +1,6 @@
 use super::*;
 use crate::bridge;
-use rune::AppHandle;
+use crate::app::ViewHandle;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::spawn_local;
 
@@ -26,7 +26,7 @@ pub(super) fn start(s: &mut AppState) {
     tick(handle, s.approvals.epoch, js_sys::Date::now() + 30_000.);
 }
 // One clock for both surfaces. Only timestamped page rows need local repaints.
-fn tick(handle: AppHandle<AppState>, epoch: u64, due: f64) {
+fn tick(handle: ViewHandle, epoch: u64, due: f64) {
     timeout(
         Closure::once_into_js(move || {
             handle.update_if(move |s, _| {
@@ -107,7 +107,7 @@ pub(super) fn reload(s: &mut AppState) {
 }
 // Rune can schedule its paint after this update callback. Cross a paint
 // boundary before changing the status again, even for back-to-back reads.
-fn after_paint(handle: AppHandle<AppState>, epoch: u64, page: u64) {
+fn after_paint(handle: ViewHandle, epoch: u64, page: u64) {
     frame(Closure::once_into_js(move || {
         frame(Closure::once_into_js(move || {
             handle.update_if(move |s, _| {

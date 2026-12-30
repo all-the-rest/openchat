@@ -60,7 +60,7 @@ test("a stale save conflicts, saves on top and restores an old version", async (
   })
   expect(write.status()).toBe(201)
 
-  await page.getByTestId("document-save").click()
+  await page.getByTestId("document-save").press("Enter")
   const conflict = page.getByTestId("document-conflict")
   await expect(conflict).toBeVisible()
   await expect(conflict).toContainText("Version 2 is now current")
@@ -69,13 +69,13 @@ test("a stale save conflicts, saves on top and restores an old version", async (
   // The refused draft is never replaced by the conflict.
   await expect(source).toHaveValue(DRAFT)
 
-  await page.getByTestId("document-save-on-top").click()
+  await page.getByTestId("document-save-on-top").press("Enter")
   await expect(page.getByText("Saved as version 3")).toBeVisible()
   await expect(page.getByTestId("document-current-badge")).toHaveCount(1)
 
-  await page.getByRole("button", { name: "Restore version 1" }).click()
+  await page.getByRole("button", { name: "Restore version 1" }).press("Enter")
   await expect(page.getByText("Restore version 1 as a new version?")).toBeVisible()
-  await page.getByTestId("document-restore-confirm").click()
+  await page.getByTestId("document-restore-confirm").press("Enter")
   await expect(page.getByText("Saved as version 4")).toBeVisible()
   await expect(source).toHaveValue(FAKE_EDITOR_MARKDOWN)
 

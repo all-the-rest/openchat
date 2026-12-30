@@ -17,7 +17,7 @@ async function send(page: Page, text: string): Promise<void> {
   const assistants = page.getByTestId("chat-transcript").getByTestId("message-assistant")
   const before = await assistants.count()
   await page.getByTestId("composer").locator("input, textarea").fill(text)
-  await page.getByTestId("send").click()
+  await page.getByTestId("send").press("Enter")
   await expect(
     page.getByTestId("chat-transcript").getByText(text, { exact: true }),
   ).toBeVisible()

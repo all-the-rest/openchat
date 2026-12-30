@@ -247,7 +247,7 @@ test("appearance choices persist to document attributes and the preview", async 
   expect(["openchat", "openchat-light"]).toContain(initialTheme)
   const switchTo = initialTheme === "openchat" ? "light" : "dark"
   const expectedTheme = switchTo === "dark" ? "openchat" : "openchat-light"
-  await page.getByRole("radio", { name: switchTo === "dark" ? "Dark" : "Light" }).click()
+  await page.getByRole("radio", { name: switchTo === "dark" ? "Dark" : "Light" }).press("Space")
   await expect(page.getByTestId("theme-current")).toContainText(
     switchTo === "dark" ? "Dark" : "Light",
   )
@@ -255,18 +255,18 @@ test("appearance choices persist to document attributes and the preview", async 
     switchTo === "dark" ? "Dark" : "Light",
   )
 
-  await page.getByRole("radio", { name: "Reduced motion" }).click()
+  await page.getByRole("radio", { name: "Reduced motion" }).press("Space")
   await expect(page.getByTestId("motion-current")).toContainText("Reduced motion")
   await expect(page.getByTestId("preview-motion")).toContainText("Reduced")
 
-  await page.getByRole("radio", { name: "Full motion" }).click()
+  await page.getByRole("radio", { name: "Full motion" }).press("Space")
   await expect(page.getByTestId("motion-current")).toContainText("Full motion")
   await expect(page.getByTestId("preview-motion")).toContainText("Full")
 
-  await page.getByRole("radio", { name: "Deutsch" }).click()
+  await page.getByRole("radio", { name: "Deutsch" }).press("Space")
   await expect(page.locator("html")).toHaveAttribute("lang", "de")
   await expect(page.getByTestId("language-current")).toContainText("Deutsch")
-  await page.getByRole("radio", { name: "English" }).click()
+  await page.getByRole("radio", { name: "English" }).press("Space")
   await expect(page.locator("html")).toHaveAttribute("lang", "en")
 
   // Native boot reads the stored scalars into <html> on the next document load.
@@ -288,13 +288,13 @@ test("the reduced-motion toggle collapses computed transition durations", async 
   expect(parseFloat(await probeTransitionDuration(page))).toBeGreaterThanOrEqual(0.1)
 
   // The native document attribute is applied from stored prefs at boot.
-  await page.getByRole("radio", { name: "Reduced motion" }).click()
+  await page.getByRole("radio", { name: "Reduced motion" }).press("Space")
   await expect(page.getByTestId("motion-current")).toContainText("Reduced motion")
   await page.reload()
   await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced")
   expect(parseFloat(await probeTransitionDuration(page))).toBeLessThan(0.01)
 
-  await page.getByRole("radio", { name: "Full motion" }).click()
+  await page.getByRole("radio", { name: "Full motion" }).press("Space")
   await page.reload()
   await expect(page.locator("html")).toHaveAttribute("data-motion", "full")
   expect(parseFloat(await probeTransitionDuration(page))).toBeGreaterThanOrEqual(0.1)
@@ -316,7 +316,7 @@ test.describe("with OS reduced motion preferred", () => {
     await expect(page.locator("html")).toHaveAttribute("data-motion", "reduced")
     expect(parseFloat(await probeTransitionDuration(page))).toBeLessThan(0.01)
 
-    await page.getByRole("radio", { name: "Full motion" }).click()
+    await page.getByRole("radio", { name: "Full motion" }).press("Space")
     await page.reload()
     await expect(page.locator("html")).toHaveAttribute("data-motion", "full")
     expect(parseFloat(await probeTransitionDuration(page))).toBeGreaterThanOrEqual(0.1)

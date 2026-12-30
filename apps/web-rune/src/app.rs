@@ -6,6 +6,26 @@ use crate::{
     theme::Tokens,
     ui_prefs::UiPrefs,
 };
+/// Rune's targeted host updates do not dirty cached views at the pinned
+/// revision. Treat a true return as a view change, just as `update_if`
+/// specifies; stale tickets and no-op callbacks must not invalidate anything.
+#[cfg(target_arch = "wasm32")]
+#[derive(Clone)]
+pub(crate) struct ViewHandle(rune::AppHandle<AppState>);
+
+#[cfg(target_arch = "wasm32")]
+impl ViewHandle {
+    pub(crate) fn update_if(&self, apply: impl FnOnce(&mut AppState, &mut Tx) -> bool + Send + 'static) {
+        self.0.update_if(move |state, tx| {
+            let changed = apply(state, tx);
+            if changed {
+                tx.invalidate_memos_by_prefix("");
+            }
+            changed
+        });
+    }
+}
+
 /// Shared-chat tokens stay in `route`; `path` is redacted.
 pub struct AppState {
     pub(crate) auth: crate::auth_boot::Boot,
@@ -42,7 +62,7 @@ pub struct AppState {
     /// Last stream-active value pushed to the non-React PWA guard.
     stream_signal: std::cell::Cell<bool>,
     #[cfg(target_arch = "wasm32")]
-    pub(crate) handle: Option<rune::AppHandle<AppState>>,
+    pub(crate) handle: Option<ViewHandle>,
 }
 impl Default for AppState {
     fn default() -> Self {
@@ -537,7 +557,7 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
     let app = rune::App::new(spec);
     let handle = app.handle();
     app.init(move || {
-        state.handle = Some(handle);
+        state.handle = Some(ViewHandle(handle));
         crate::auth_boot::mount(&mut state);
         state
     })

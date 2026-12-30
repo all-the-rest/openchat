@@ -120,14 +120,14 @@ test.describe.serial("activity and scheduled (#72)", () => {
     await login(page)
     await startChat(page)
 
-    await page.getByTestId("nav-tasks").click()
+    await page.getByTestId("nav-tasks").press("Enter")
     const form = page.getByTestId("tasks-create-form")
     // The destination is a Rune combobox that defaults to the first session;
     // this test pins the recurring-mode summary, not a specific destination.
     await form.getByTestId("tasks-create-prompt").locator("input, textarea").fill("Form recurring check")
-    await form.getByTestId("tasks-create-mode-every").click()
+    await form.getByTestId("tasks-create-mode-every").press("Enter")
     await form.getByTestId("tasks-create-timezone").locator("input, textarea").fill("+05:30")
-    await form.getByTestId("tasks-create-submit").click()
+    await form.getByTestId("tasks-create-submit").press("Enter")
 
     await expect(page.getByTestId("tasks-create-notice")).toContainText("Schedule created.")
     await expect(page.getByTestId("tasks-create-notice")).toContainText("Timezone +05:30")

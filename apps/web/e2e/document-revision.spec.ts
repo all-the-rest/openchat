@@ -33,18 +33,20 @@ test("a revision reference is read back and the next version is written", async 
   await login(page)
   await page.goto(CHAT_URL)
 
-  await page.getByTestId("document-part-edit").first().click()
+  await page.getByTestId("document-part-edit").first().press("Enter")
   const editorSource = page.getByTestId("document-editor-source").locator("textarea")
   await expect(editorSource).toHaveValue(FAKE_REVISION_MARKDOWN)
 
   // The panel action names the head in plain text: no hidden state.
   await page.getByTestId("document-revision-instruction").locator("input").fill("Make it shorter.")
-  await page.getByTestId("document-ask-revision").click()
+  await page.getByTestId("document-ask-revision").press("Enter")
+  // The editor is a modal; return to chat to expose its updated draft.
+  await page.getByTestId("session-files-toggle").press("Enter")
   const composer = page.getByTestId("composer").locator("textarea")
   await expect(composer).toHaveValue(new RegExp(`@doc:${FAKE_REVISION_DOCUMENT_ID}@v1`))
   await expect(composer).toHaveValue(/Make it shorter\./)
 
-  await page.getByTestId("send").click()
+  await page.getByTestId("send").press("Enter")
   await expect(composer).toHaveValue("")
 
   // The agent reads the referenced version...
@@ -78,7 +80,7 @@ test("a revision reference is read back and the next version is written", async 
 
   // Reopening shows the new head and the full lineage.
   await page.reload()
-  await page.getByTestId("document-part-edit").first().click()
+  await page.getByTestId("document-part-edit").first().press("Enter")
   await expect(editorSource).toHaveValue(NEXT_MARKDOWN)
   await expect(page.getByTestId("document-version")).toHaveCount(2)
   await expect(page.getByTestId("document-version").first()).toContainText("Version 2")

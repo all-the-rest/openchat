@@ -11,7 +11,7 @@ test("slow scenario can be stopped by the user", async ({ page }) => {
 
   const transcript = page.getByTestId("chat-transcript")
   await page.getByTestId("composer").locator("input, textarea").fill("slow: waiting")
-  await page.getByTestId("send").click()
+  await page.getByTestId("send").press("Enter")
 
   const assistant = transcript.getByTestId("message-assistant").last()
   await expect(assistant).toContainText("Slow scenario chunk")

@@ -29,7 +29,7 @@ async function boxHeight(page: Page, testID: string): Promise<number> {
 /** Opens a chat at phone widths via the command palette. */
 async function openChatFromPalette(page: Page): Promise<void> {
   await page.getByTestId("palette-open").click()
-  await page.getByRole("option", { name: "New chat" }).click()
+  await page.getByTestId("palette-list").getByRole("option", { name: "New chat" }).click()
   await expect(page).toHaveURL(/\/c\/[^/]+$/)
   await expect(page.getByTestId("composer")).toBeVisible()
 }
@@ -110,15 +110,16 @@ test.describe("keyboard-open composer at 390px", () => {
       const visualHeight = await page.evaluate(
         () => window.visualViewport?.height ?? window.innerHeight,
       )
-      const composerBox = await page.getByTestId("composer").boundingBox()
-      const sendBox = await page.getByTestId("send").boundingBox()
-      expect(composerBox).not.toBeNull()
-      expect(sendBox).not.toBeNull()
-      // The dock (and its send target) sit above the keyboard area:
-      // their bottoms are inside the shrunken visual viewport.
-      expect(composerBox!.y + composerBox!.height).toBeLessThanOrEqual(visualHeight + 1)
-      expect(sendBox!.y + sendBox!.height).toBeLessThanOrEqual(visualHeight + 1)
-      expect(sendBox!.height).toBeGreaterThanOrEqual(44)
+      // Chromium updates visualViewport before Rune paints its resized dock.
+      await expect(async () => {
+        const composerBox = await page.getByTestId("composer").boundingBox()
+        const sendBox = await page.getByTestId("send").boundingBox()
+        expect(composerBox).not.toBeNull()
+        expect(sendBox).not.toBeNull()
+        expect(composerBox!.y + composerBox!.height).toBeLessThanOrEqual(visualHeight + 1)
+        expect(sendBox!.y + sendBox!.height).toBeLessThanOrEqual(visualHeight + 1)
+        expect(sendBox!.height).toBeGreaterThanOrEqual(44)
+      }).toPass({ timeout: 5000 })
     } finally {
       await client.send("Emulation.clearDeviceMetricsOverride")
     }

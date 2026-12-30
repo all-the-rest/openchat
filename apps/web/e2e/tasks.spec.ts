@@ -3,8 +3,8 @@ import { guardExternalRequests, login, startChat } from "./helpers"
 
 /** Native single-selects are Kit comboboxes; untitled sessions use their id as label. */
 async function chooseSession(page: import("@playwright/test").Page, sessionID: string) {
-  await page.getByRole("combobox", { name: "Destination conversation" }).click()
-  await page.getByRole("option", { name: sessionID, exact: true }).click()
+  await page.getByRole("combobox", { name: "Destination conversation" }).press("Enter")
+  await page.getByRole("option", { name: sessionID, exact: true }).press("Enter")
 }
 
 /**
@@ -18,7 +18,7 @@ test("create, pause, reload and delete a schedule", async ({ page }) => {
   await login(page)
   const sessionID = await startChat(page)
 
-  await page.getByTestId("nav-tasks").click()
+  await page.getByTestId("nav-tasks").press("Enter")
   await expect(page).toHaveURL(/\/tasks$/)
   await expect(page.locator("h1", { hasText: "Tasks" })).toBeVisible()
   await expect(page.getByRole("note")).toContainText(
@@ -28,7 +28,7 @@ test("create, pause, reload and delete a schedule", async ({ page }) => {
   const form = page.getByTestId("tasks-create-form")
   await chooseSession(page, sessionID)
   await form.getByTestId("tasks-create-prompt").locator("input, textarea").fill("Summarise the notes")
-  await form.getByTestId("tasks-create-submit").click()
+  await form.getByTestId("tasks-create-submit").press("Enter")
   await expect(page.getByTestId("tasks-create-notice")).toHaveText("Schedule created.")
 
   const row = page.locator('[data-testid="tasks-schedule"]', { hasText: "Summarise the notes" })
@@ -37,11 +37,11 @@ test("create, pause, reload and delete a schedule", async ({ page }) => {
 
   // The native session link is a routed control (no DOM href): follow it to
   // prove the schedule points at this chat, then return to the task row.
-  await row.getByTestId("tasks-schedule-session").click()
+  await row.getByTestId("tasks-schedule-session").press("Enter")
   await expect(page).toHaveURL(new RegExp(`/c/${sessionID}$`))
   await page.goto("/tasks")
   const returned = page.locator('[data-testid="tasks-schedule"]', { hasText: "Summarise the notes" })
-  await returned.getByTestId("tasks-pause").click()
+  await returned.getByTestId("tasks-pause").press("Enter")
   await expect(returned.getByTestId("tasks-schedule-status")).toHaveText("Paused")
 
   // A reload re-reads the BFF store; the pause is not a client-only state.
@@ -49,8 +49,8 @@ test("create, pause, reload and delete a schedule", async ({ page }) => {
   const reloaded = page.locator('[data-testid="tasks-schedule"]', { hasText: "Summarise the notes" })
   await expect(reloaded.getByTestId("tasks-schedule-status")).toHaveText("Paused")
 
-  await reloaded.getByTestId("tasks-delete").click()
-  await reloaded.getByTestId("tasks-delete-confirm").click()
+  await reloaded.getByTestId("tasks-delete").press("Enter")
+  await reloaded.getByTestId("tasks-delete-confirm").press("Enter")
   await expect(page.locator('[data-testid="tasks-schedule"]', { hasText: "Summarise the notes" })).toHaveCount(0)
 
   expect(external).toEqual([])
@@ -62,11 +62,11 @@ test("expands the seeded run history and follows a run link", async ({ page }) =
   await login(page)
   const sessionID = await startChat(page)
 
-  await page.getByTestId("nav-tasks").click()
+  await page.getByTestId("nav-tasks").press("Enter")
   const form = page.getByTestId("tasks-create-form")
   await chooseSession(page, sessionID)
   await form.getByTestId("tasks-create-prompt").locator("input, textarea").fill("Run history check")
-  await form.getByTestId("tasks-create-submit").click()
+  await form.getByTestId("tasks-create-submit").press("Enter")
   await expect(page.getByTestId("tasks-create-notice")).toHaveText("Schedule created.")
 
   const row = page.locator('[data-testid="tasks-schedule"]', { hasText: "Run history check" })
@@ -75,7 +75,7 @@ test("expands the seeded run history and follows a run link", async ({ page }) =
   // The fake backend seeds a deterministic history: newest run first.
   const toggle = row.getByTestId("tasks-runs-toggle")
   await expect(toggle).toHaveAttribute("aria-expanded", "false")
-  await toggle.click()
+  await toggle.press("Enter")
   await expect(toggle).toHaveAttribute("aria-expanded", "true")
 
   const runs = row.getByTestId("tasks-runs-list")
@@ -88,7 +88,7 @@ test("expands the seeded run history and follows a run link", async ({ page }) =
   await expect(items.nth(1).getByTestId("tasks-run-error-preview")).toContainText("did not answer")
 
   // The newest run links into its session message.
-  await items.first().getByTestId("tasks-run-session").click()
+  await items.first().getByTestId("tasks-run-session").press("Enter")
   await expect(page).toHaveURL(new RegExp(`/c/${sessionID}/msg_sch_\\d+_run_3$`))
 
   expect(external).toEqual([])

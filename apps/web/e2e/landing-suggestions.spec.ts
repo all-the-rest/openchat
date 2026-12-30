@@ -54,7 +54,8 @@ test("fresh profile (no sessions) shows the empty variant without error or overf
   await expect(page.getByTestId("composer")).toBeVisible()
   await expect(page.getByTestId("landing-suggestions")).toHaveCount(0)
   await expect(page.getByTestId("landing-suggestion")).toHaveCount(0)
-  await expect(page.getByRole("alert")).toHaveCount(0)
+  // Rune keeps an empty assertive live region mounted even on success.
+  await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveCount(0)
   await expect(page).toHaveURL(/\/$/)
 
   const overflow = await page.evaluate(() => ({

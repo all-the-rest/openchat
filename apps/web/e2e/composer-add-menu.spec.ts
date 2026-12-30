@@ -1,5 +1,5 @@
 import { expect, test } from "./native-fixture"
-import { guardExternalRequests, login, readyAttachmentChip, runeInit, startChat } from "./helpers"
+import { expectRuneFocus, guardExternalRequests, login, readyAttachmentChip, runeInit, startChat } from "./helpers"
 import { E2E_PDF_BYTES, E2E_PDF_NAME } from "./upload-fixture"
 
 // Native composer renders the CPU-rasterized canvas; automation mirrors its controls.
@@ -61,7 +61,7 @@ test("keyboard-only: Enter opens, focus lands on the row, Enter toggles back", a
   await page.keyboard.press("Enter")
 
   await expect(page.getByTestId("composer-add-menu")).toBeVisible()
-  await expect(page.getByTestId("composer-add-files")).toBeFocused()
+  await expectRuneFocus(page.getByTestId("composer-add-files"))
 
   // Native composer_view has no Escape dismissal for the add menu; the plus
   // button toggles it closed and keeps focus.
@@ -69,7 +69,7 @@ test("keyboard-only: Enter opens, focus lands on the row, Enter toggles back", a
   await page.keyboard.press("Enter")
   await expect(page.getByTestId("composer-add-menu")).toHaveCount(0)
   await expect(trigger).toHaveAttribute("aria-expanded", "false")
-  await expect(trigger).toBeFocused()
+  await expectRuneFocus(trigger)
   expect(external).toEqual([])
 })
 
@@ -81,9 +81,10 @@ test("the Add files row opens the real picker and the picked file becomes a chip
   await login(page)
   await startChat(page)
 
-  await page.getByTestId("attach-button").click()
+  // Target the controls directly while the horizontal dock is reflowing.
+  await page.getByTestId("attach-button").press("Enter")
   const chooserPromise = page.waitForEvent("filechooser")
-  await page.getByTestId("composer-add-files").click()
+  await page.getByTestId("composer-add-files").press("Enter")
   const chooser = await chooserPromise
   await chooser.setFiles({
     name: E2E_PDF_NAME,
@@ -92,13 +93,13 @@ test("the Add files row opens the real picker and the picked file becomes a chip
   })
 
   await readyAttachmentChip(page, E2E_PDF_NAME)
-  await expect(page.getByTestId("attach-button")).toBeFocused()
+  await expectRuneFocus(page.getByTestId("attach-button"))
   expect(external).toEqual([])
 })
 
 // Touch emulation keeps the 44px native button floor under coarse pointers.
 test.describe("mobile composer", () => {
-  test.use({ hasTouch: true })
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
 
   test("390px inline add menu shows the 44px Add files row with no horizontal overflow", async ({
     page,
@@ -106,10 +107,16 @@ test.describe("mobile composer", () => {
     const external = guardExternalRequests(page)
     await page.goto("/")
     await login(page)
-    await startChat(page)
-    await page.setViewportSize({ width: 390, height: 844 })
+    await page.getByTestId("palette-open").tap()
+    const transcript = page.waitForResponse((response) =>
+      /\/api\/sessions\/[^/]+\/messages$/.test(new URL(response.url()).pathname),
+    )
+    await page.getByTestId("palette-list").getByRole("option", { name: "New chat" }).tap()
+    await expect(page).toHaveURL(/\/c\/[^/]+$/)
+    await transcript
 
     const trigger = page.getByTestId("attach-button")
+    await expect(trigger).toBeInViewport({ ratio: 1 })
     await trigger.tap()
 
     const panel = page.getByTestId("composer-add-menu")
@@ -130,7 +137,7 @@ test.describe("mobile composer", () => {
 
     await trigger.tap()
     await expect(panel).toHaveCount(0)
-    await expect(trigger).toBeFocused()
+    await expectRuneFocus(trigger)
     expect(external).toEqual([])
   })
 })

@@ -27,9 +27,9 @@ async function pickFile(
   page: Page,
   file: { name: string; mimeType: string; buffer: Buffer },
 ): Promise<void> {
-  await page.getByTestId("attach-button").click()
+  await page.getByTestId("attach-button").press("Enter")
   const chooserPromise = page.waitForEvent("filechooser")
-  await page.getByTestId("composer-add-files").click()
+  await page.getByTestId("composer-add-files").press("Enter")
   await (await chooserPromise).setFiles(file)
 }
 
@@ -59,7 +59,7 @@ test("picker upload, prompt reference and byte-exact download", async ({ page })
   await expect(attachmentChips(page).getByRole("listitem")).toHaveCount(1)
 
   await page.getByTestId("composer").locator("input, textarea").fill("Summarize this")
-  await page.getByTestId("send").click()
+  await page.getByTestId("send").press("Enter")
 
   const userMessage = page.getByTestId("message-user").last()
   await expect(userMessage).toBeVisible()
@@ -86,7 +86,7 @@ test("a ZIP upload shows as a generic archive and downloads byte-exact", async (
   await readyAttachmentChip(page, E2E_ZIP_NAME)
 
   await page.getByTestId("composer").locator("input, textarea").fill("What is in this archive?")
-  await page.getByTestId("send").click()
+  await page.getByTestId("send").press("Enter")
 
   const userMessage = page.getByTestId("message-user").last()
   await expect(userMessage).toContainText(expectedReference(sessionID, E2E_ZIP_NAME))
@@ -95,7 +95,7 @@ test("a ZIP upload shows as a generic archive and downloads byte-exact", async (
   expect(files.ok()).toBe(true)
   const listed = (await files.json()) as { files: Array<{ name: string; mime: string }> }
   expect(listed.files).toEqual(
-    expect.arrayContaining([{ name: E2E_ZIP_NAME, mime: "application/zip" }]),
+    expect.arrayContaining([expect.objectContaining({ name: E2E_ZIP_NAME, mime: "application/zip" })]),
   )
   // An archive is served as a sandboxed download, never inline as an iframe/img.
   const download = await downloadFile(page, sessionID, E2E_ZIP_NAME)

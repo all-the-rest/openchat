@@ -130,18 +130,18 @@ test("instructions typing enables save, cancel reverts and save round-trips", as
   await expect(save).toHaveAttribute("aria-disabled", "true")
   await field.fill(`${original} native edit`)
   await expect(save).not.toHaveAttribute("aria-disabled", "true")
-  await cancel.click()
+  await cancel.press("Enter")
   await expect(field).toHaveValue(original)
 
   try {
     await field.fill(`${original} native saved`)
-    await save.click()
+    await save.press("Enter")
     await expect(page.getByText("Saved.", { exact: true })).toBeVisible()
   } finally {
     const current = page.getByTestId("instructions-text").locator("textarea")
     if ((await current.inputValue()) !== original) {
       await current.fill(original)
-      await page.getByTestId("instructions-save").click()
+      await page.getByTestId("instructions-save").press("Enter")
       await expect(page.getByText("Saved.", { exact: true })).toBeVisible()
     }
   }
@@ -163,10 +163,10 @@ test("the inline rule delete confirmation opens and cancels", async ({ page }) =
     await expect(page.getByTestId("rules-editor")).toBeVisible()
     await expect(page.getByTestId("rules-status")).toBeVisible()
     await expect(page.getByTestId("rule-row").first()).toBeVisible()
-    await page.getByTestId("rule-delete").first().click()
+    await page.getByTestId("rule-delete").first().press("Enter")
     await expect(page.getByTestId("rule-delete-confirm-button")).toBeVisible()
     await expect(page.getByTestId("rule-delete-cancel")).toBeVisible()
-    await page.getByTestId("rule-delete-cancel").click()
+    await page.getByTestId("rule-delete-cancel").press("Enter")
     await expect(page.getByTestId("rule-delete-confirm-button")).toHaveCount(0)
   } finally {
     await page.request.delete(`/api/rules/${rule.id}`)
@@ -184,11 +184,11 @@ test("the auto rule mode previews and an empty save reports the field error", as
   await expect(page.getByTestId("rule-form")).toBeVisible()
   await expect(page.getByTestId("rule-mode")).toBeVisible()
 
-  await page.getByRole("radio", { name: "Act freely (auto)" }).click()
+  await page.getByRole("radio", { name: "Act freely (auto)" }).press("Space")
   await expect(page.getByTestId("rule-auto-any-resource")).toBeVisible()
 
   // The tool is required: saving an empty draft reports the field error.
-  await page.getByTestId("rule-save").click()
+  await page.getByTestId("rule-save").press("Enter")
   await expect(page.getByText("Enter a tool name.", { exact: true })).toBeVisible()
   expect(external).toEqual([])
 })

@@ -239,10 +239,7 @@ fn row_for(s: &AppState, tokens: &Tokens, kit: &rune_kit::Kit, record: &Companio
                 kit,
                 ButtonVariant::Ghost,
                 ControlSize::Small,
-                fmt(
-                    "companion.entry.profile",
-                    &[("name", name_arg(&record.display_name))],
-                ),
+                "…",
                 trigger_key.clone(),
                 false,
                 false,
@@ -261,6 +258,11 @@ fn row_for(s: &AppState, tokens: &Tokens, kit: &rune_kit::Kit, record: &Companio
                 },
             )
             .test_id("companion-profile-trigger")
+            .label(fmt(
+                "companion.entry.profile",
+                &[("name", name_arg(&record.display_name))],
+            ))
+            .w(44.)
             .expanded(profile_open),
         );
     if profile_open {

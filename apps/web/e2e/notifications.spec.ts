@@ -136,13 +136,15 @@ for (const width of [390, 1280]) {
     await resetPushPreferences(page)
     await openSettings(page)
 
+    await expect(page.getByTestId("notifications-master")).toHaveAttribute("aria-checked", "false")
+    // Disabled categories retain the three enabled preferences seeded above.
     for (const id of [
-      "notifications-master",
       "notifications-category-turns",
       "notifications-category-automations",
       "notifications-category-permissions",
     ]) {
-      await expect(page.getByTestId(id)).toHaveAttribute("aria-checked", "false")
+      await expect(page.getByTestId(id)).toHaveAttribute("aria-checked", "true")
+      await expect(page.getByTestId(id)).toBeDisabled()
     }
     await expect(page.locator("[data-rune-island]")).toHaveCount(0)
 

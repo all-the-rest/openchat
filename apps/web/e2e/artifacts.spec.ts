@@ -8,7 +8,7 @@ import {
   E2E_PDF_TITLE,
   FAKE_DOCUMENT_TITLE,
 } from "./artifact-fixture"
-import { guardExternalRequests, login } from "./helpers"
+import { expectRuneFocus, guardExternalRequests, login } from "./helpers"
 
 /**
  * `/library` (the `/artifacts` alias's target since #83) against the real
@@ -83,11 +83,11 @@ test("presents the artifact, leaves with Escape and resets at the same URL", asy
   await expect(page.getByTestId("artifact-present-layer")).toBeVisible()
   await expect(page.getByTestId("artifact-present-bar")).toBeVisible()
   await expect(page.getByTestId("artifact-frame")).toBeVisible()
-  await expect(page.getByTestId("artifact-exit-present")).toBeFocused()
+  await expectRuneFocus(page.getByTestId("artifact-exit-present"))
 
   await page.keyboard.press("Escape")
   await expect(page.getByTestId("artifact-present-layer")).toHaveCount(0)
-  await expect(page.getByTestId("artifact-present")).toBeFocused()
+  await expectRuneFocus(page.getByTestId("artifact-present"))
 
   // A probe on the current frame element: a reset must replace it, because the
   // parent cannot verify which document the next load belongs to.

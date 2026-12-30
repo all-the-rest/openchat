@@ -14,7 +14,7 @@ use rune_kit::ControlSize;
 #[cfg(target_arch = "wasm32")]
 use crate::app_router::Route;
 #[cfg(target_arch = "wasm32")]
-use rune::AppHandle;
+use crate::app::ViewHandle;
 
 use crate::{
     app::AppState,
@@ -312,7 +312,7 @@ fn finish_invite_result(state: &mut AppState, tx: &mut Tx) {
 /// Starts the `/api/auth/me` mode probe and applies it only while the invite
 /// route remains active.
 #[cfg(target_arch = "wasm32")]
-pub(crate) fn spawn_invite_mode_probe(handle: AppHandle<AppState>) {
+pub(crate) fn spawn_invite_mode_probe(handle: ViewHandle) {
     wasm_bindgen_futures::spawn_local(async move {
         let header_mode = fetch_header_mode().await;
         handle.update_if(move |state, _tx| {

@@ -43,7 +43,7 @@ pub(super) fn finish_permissions(chat: &mut ChatState, ticket: u64, snapshot: &V
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn refresh(_: &mut AppState) {}
 #[cfg(target_arch = "wasm32")]
-pub(super) use web::{refresh, start};
+pub(super) use web::{probe_host, refresh, start};
 #[cfg(target_arch = "wasm32")]
 mod web {
     use super::*;
@@ -153,6 +153,30 @@ mod web {
             });
         });
     }
+    // A stream gap invalidates the permission snapshot, not the independent
+    // reachability probe. Only the newest info read for this visit may settle.
+    pub(crate) fn probe_host(state: &AppState) {
+        let Some(host) = state.handle.clone() else { return };
+        let g = state.chat.generation;
+        let epoch = state.chat.stream_epoch.get();
+        let host_read = state.first_run.begin_info();
+        spawn_local(async move {
+            let info = get("/api/info")
+                .await
+                .and_then(|b| rune::rune_json::parse_owned(&b).ok());
+            host.update_if(move |s, _| {
+                if !current(s, g, epoch) {
+                    return false;
+                }
+                if !s.first_run.accept_info(host_read) {
+                    return false;
+                }
+                crate::first_run_screen::info(s, info.as_ref());
+                draft_store::send_initial(s);
+                true
+            });
+        });
+    }
     pub(crate) fn refresh(state: &mut AppState) {
         let Some(handle) = state.handle.clone() else {
             return;
@@ -169,24 +193,7 @@ mod web {
             "/api/sessions/{}/permissions",
             encode(&state.chat.session_id)
         );
-        let host = handle.clone();
-        let host_read = state.first_run.begin_info();
-        spawn_local(async move {
-            let info = get("/api/info")
-                .await
-                .and_then(|b| rune::rune_json::parse_owned(&b).ok());
-            host.update_if(move |s, _| {
-                if !current(s, g, epoch) || s.chat.composer.refresh_id.get() != ticket {
-                    return false;
-                }
-                if !s.first_run.accept_info(host_read) {
-                    return false;
-                }
-                crate::first_run_screen::info(s, info.as_ref());
-                draft_store::send_initial(s);
-                true
-            });
-        });
+        probe_host(state);
         spawn_local(async move {
             // Retry via the dock or the next network/stream refresh. No
             // individual event can certify the absence of other requests.

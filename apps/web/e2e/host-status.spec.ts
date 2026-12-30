@@ -34,7 +34,7 @@ test("a dropped host shows the banner and recovers without losing the chat", asy
 
   const transcript = page.getByTestId("chat-transcript")
   await page.getByTestId("composer").locator("input, textarea").fill("hello before the outage")
-  await page.getByTestId("send").click()
+  await page.getByTestId("send").press("Enter")
   await expect(transcript).toContainText("Hello from the deterministic fake backend.")
 
   // Drop the host. The event stream closes, the composer probes /api/info, and
@@ -57,7 +57,7 @@ test("a dropped host shows the banner and recovers without losing the chat", asy
 
   // A recovered host accepts a new prompt: Retry is not the only way forward.
   await composer.fill("after the tunnel")
-  await page.getByTestId("send").click()
+  await page.getByTestId("send").press("Enter")
   await expect(transcript.getByTestId("message-user").last()).toContainText("after the tunnel")
   await expect(unreachableNotice(page)).toHaveCount(0)
 

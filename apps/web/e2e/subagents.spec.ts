@@ -24,11 +24,11 @@ test("groups a subagent under its parent and opens the child chat", async ({ pag
   await expect(toggle).toHaveAttribute("aria-label", /Subagent chats \(1\)/)
   await expect(child).toBeHidden()
 
-  await toggle.click()
+  await toggle.press("Enter")
   await expect(toggle).toHaveAttribute("aria-expanded", "true")
   await expect(child).toBeVisible()
 
-  await child.click()
+  await child.press("Enter")
   await expect(page).toHaveURL(/\/c\/ses_subagent_child$/)
   await expect(
     page.locator("h1", { hasText: "Agent: check the figures" }),

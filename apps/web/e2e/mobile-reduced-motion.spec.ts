@@ -24,7 +24,7 @@ test("mobile chat fits the viewport and honours reduced motion", async ({ page }
   // command palette. Its New chat action uses the same session mutation as
   // the sidebar button.
   await page.getByTestId("palette-open").click()
-  await page.getByRole("option", { name: "New chat" }).click()
+  await page.getByTestId("palette-list").getByRole("option", { name: "New chat" }).click()
   await expect(page).toHaveURL(/\/c\/[^/]+$/)
   await expect(page.getByTestId("composer")).toBeVisible()
 

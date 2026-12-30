@@ -53,7 +53,7 @@ test("a chat hit jumps to the message and marks it", async ({ page }) => {
   const sessionID = await startChat(page)
 
   await page.getByTestId("composer").locator("input, textarea").fill("opencode deep link")
-  await page.getByTestId("send").click()
+  await page.getByTestId("send").press("Enter")
   await expect(page.getByTestId("message-assistant").last()).toBeVisible()
   await expect(page.getByTestId("stop")).toBeHidden()
 

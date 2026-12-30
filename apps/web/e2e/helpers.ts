@@ -241,3 +241,18 @@ export async function expectUnsignedGoogleSidecars(
     await expect(row.getByRole("button", { name: /Remove/ })).toHaveCount(0)
   }
 }
+
+/** The native canvas owns DOM focus while Rune points at a semantic proxy.
+ * Also accept direct focus when the bridge keeps it on an automation field. */
+export async function expectRuneFocus(control: Locator): Promise<void> {
+  await expect.poll(() => control.evaluate((element) => {
+    const owner = document.activeElement
+    if (owner === element) return true
+    if (!(owner instanceof HTMLCanvasElement)) return false
+    const id = owner.getAttribute("aria-activedescendant")
+    const proxy = id && document.getElementById(id)
+    const label = element.getAttribute("aria-label") || element.textContent?.trim()
+    return !!proxy && !!label && proxy.getAttribute("aria-label") === label &&
+      proxy.getAttribute("role") === (element.getAttribute("role") || (element.localName === "section" ? "region" : element.localName))
+  })).toBe(true)
+}

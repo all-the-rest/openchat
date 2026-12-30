@@ -18,7 +18,7 @@ test("a shared chat is readable anonymously until the link is revoked", async ({
 
   const text = `shared hello ${Date.now()}`
   await page.getByTestId("composer").locator("input, textarea").fill(text)
-  await page.getByTestId("send").click()
+  await page.getByTestId("send").press("Enter")
   await expect(page.getByTestId("composer")).toBeEnabled()
 
   const created = await page.request.post(`/api/sessions/${sessionID}/share`, { data: {} })
@@ -35,7 +35,7 @@ test("a shared chat is readable anonymously until the link is revoked", async ({
   await expect(anonymous.getByTestId("composer")).toHaveCount(0)
 
   // Revoking ends the read; the viewer stays on the public route.
-  const revoked = await page.request.delete(`/api/shares/${id}`)
+  const revoked = await page.request.delete(`/api/shares/${id}`, { data: {} })
   expect(revoked.ok()).toBe(true)
   await anonymous.reload()
   await expect(anonymous.getByTestId("shared-chat-unavailable")).toBeVisible()

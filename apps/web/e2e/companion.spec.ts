@@ -34,7 +34,7 @@ async function openApp(page: Page): Promise<void> {
 }
 
 function companionRow(page: Page, name: string) {
-  return page.locator('[data-testid="companion-row"]', { hasText: name })
+  return page.getByTestId("companion-row").and(page.getByRole("link", { name, exact: true }))
 }
 
 /**
@@ -88,9 +88,9 @@ test("the helper line reports active, paused and waiting from the backend", asyn
   const approval = (await asked.json()) as { id: string }
 
   await page.reload()
-  await expect(companionRow(page, activeName).getByTestId("companion-status")).toHaveText("Active")
-  await expect(companionRow(page, pausedName).getByTestId("companion-status")).toHaveText("Paused")
-  await expect(companionRow(page, waitingName).getByTestId("companion-status")).toHaveText("Waiting")
+  await expect(companionRow(page, activeName)).toHaveText(`${activeName} Active`)
+  await expect(companionRow(page, pausedName)).toHaveText(`${pausedName} Paused`)
+  await expect(companionRow(page, waitingName)).toHaveText(`${waitingName} Waiting for you`)
 
   // The Companion conversation is listed once, by its Companion row: wait for
   // a known ordinary row first, so an empty pre-render list cannot pass.
@@ -125,12 +125,12 @@ test("the long-lived conversation survives a reload and opens its profile", asyn
   await seedCompanion(page.request, name)
   await page.reload()
 
-  await companionRow(page, name).click()
+  await companionRow(page, name).press("Enter")
   await expect(page).toHaveURL(/\/agent\/[^/]+$/)
   const url = page.url()
   await expect(page.getByTestId("companion-header")).toBeVisible()
 
-  await page.getByTestId("companion-header-profile").click()
+  await page.getByTestId("companion-header-profile").press("Enter")
   await expect(page.getByTestId("companion-profile")).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(page.getByTestId("companion-profile")).toHaveCount(0)
@@ -147,13 +147,13 @@ test("first-run onboarding completes with every step skipped", async ({ page }) 
   await openApp(page)
 
   await expect(page.getByTestId("companion-onboarding-card")).toBeVisible()
-  await page.getByTestId("companion-onboarding-start").click()
+  await page.getByTestId("companion-onboarding-start").press("Enter")
   release()
   await expect(page.getByTestId("companion-onboarding-intro")).toBeVisible()
 
-  await page.getByTestId("companion-onboarding-skip-setup").click()
+  await page.getByTestId("companion-onboarding-skip-setup").press("Enter")
   await expect(page.getByTestId("companion-onboarding-summary")).toContainText("Companion")
-  await page.getByTestId("companion-onboarding-create").click()
+  await page.getByTestId("companion-onboarding-create").press("Enter")
 
   await expect(page).toHaveURL(/\/agent\/[^/]+$/)
   await expect(page.getByTestId("companion-header")).toBeVisible()
@@ -168,17 +168,17 @@ test("onboarding keeps a typed name and creates one conversation", async ({ page
   await openApp(page)
   const name = uniqueCompanionName("Onboarded")
 
-  await page.getByTestId("companion-onboarding-start").click()
+  await page.getByTestId("companion-onboarding-start").press("Enter")
   release()
   await expect(page.getByTestId("companion-onboarding-intro")).toBeVisible()
-  await page.getByTestId("companion-onboarding-next").click()
+  await page.getByTestId("companion-onboarding-next").press("Enter")
   await page.getByTestId("companion-onboarding-name-input").locator("input, textarea").fill(name)
-  await page.getByTestId("companion-onboarding-next").click()
+  await page.getByTestId("companion-onboarding-next").press("Enter")
   // The optional apps step appears when the backend reports the app surface.
   if (await page.getByTestId("companion-onboarding-apps").isVisible()) {
-    await page.getByTestId("companion-onboarding-skip").click()
+    await page.getByTestId("companion-onboarding-skip").press("Enter")
   }
-  await page.getByTestId("companion-onboarding-create").click()
+  await page.getByTestId("companion-onboarding-create").press("Enter")
 
   await expect(page).toHaveURL(/\/agent\/[^/]+$/)
   await expect(companionRow(page, name)).toBeVisible()

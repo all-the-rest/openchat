@@ -76,11 +76,15 @@ fn part_paragraphs(part: &ChatPart, tokens: &Tokens, user: bool) -> Vec<El> {
         }
         ChatPart::Tool {
             name,
+            input,
             output,
             error,
             ..
         } => {
             lines.push((name.clone(), false));
+            if let Some(input) = input.as_ref().filter(|s| !s.is_empty()) {
+                lines.push((input.clone(), false));
+            }
             if let Some(output) = output.as_ref().filter(|s| !s.is_empty()) {
                 lines.push((output.clone(), false));
             }

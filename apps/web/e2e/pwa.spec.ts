@@ -229,12 +229,25 @@ test("390px viewport: a long near-cap share lands intact as a draft, visible, wi
   const expectedDraft = `${joined.slice(0, 5999)}…`
   const query = new URLSearchParams({ title, text, url }).toString()
 
+  // The live region is deliberately retired on the next frame. Observe it
+  // from navigation rather than polling after the draft is already painted.
+  const announcements: string[] = []
+  await page.exposeFunction("recordArrival", (text: string) => announcements.push(text))
+  await page.addInitScript(() => {
+    new MutationObserver((_, observer) => {
+      const node = document.querySelector('[data-testid="share-arrival-announcement"]')
+      if (node?.textContent) {
+        observer.disconnect()
+        void (window as unknown as { recordArrival(text: string): void }).recordArrival(node.textContent)
+      }
+    }).observe(document, { childList: true, subtree: true, characterData: true })
+  })
   await page.goto(`/share?${query}`)
   await expect(page).toHaveURL(/\/$/)
   await expect(page.getByTestId("composer")).toBeVisible()
   await expect(composerField(page)).toHaveValue(expectedDraft)
   // Arrival is announced politely; the draft is intact and unsent.
-  await expect(page.getByTestId("share-arrival-announcement")).toContainText(
+  await expect.poll(() => announcements).toContain(
     "Shared text added to your draft.",
   )
   expect(new URL(page.url()).pathname).toBe("/")

@@ -49,7 +49,7 @@ test("clearing or sending a draft remains cleared after reload", async ({ page }
   await expect(page.getByTestId("composer").locator("input, textarea")).toHaveValue("")
 
   await page.getByTestId("composer").locator("input, textarea").fill("send this")
-  await page.getByTestId("send").click()
+  await page.getByTestId("send").press("Enter")
   await expect(page.getByTestId("composer").locator("input, textarea")).toHaveValue("")
   await expect.poll(() =>
     page.evaluate((key) => localStorage.getItem(key), draftKey(sessionID)),

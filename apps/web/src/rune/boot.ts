@@ -33,6 +33,23 @@ function initialAppearance() {
   }
 }
 
+// Rune moves its semantic focus proxy when a button opens a panel or
+// disappears. The browser can still be on the old mirror button or body.
+// Hand keyboard delivery back to the canvas, never away from an editor
+// or a host overlay.
+function syncButtonFocus() {
+  new MutationObserver((changes) => {
+    const canvas = changes.find(({ target }) => target instanceof HTMLCanvasElement)?.target
+    if (!(canvas instanceof HTMLCanvasElement)) return
+    const id = canvas.getAttribute("aria-activedescendant")
+    if (!id || document.getElementById(id)?.getAttribute("role") !== "button") return
+    const active = document.activeElement
+    if (active === document.body || active?.matches('[data-rune-a11y] button[aria-expanded="true"]')) {
+      canvas.focus({ preventScroll: true })
+    }
+  }).observe(document.body, { subtree: true, attributeFilter: ["aria-activedescendant"] })
+}
+
 // The document owns the full-window app, even across module re-evaluation.
 // Never retry a partially initialized wasm instance in the same realm.
 export async function bootNative(root: HTMLElement, runtime = load): Promise<void> {
@@ -52,6 +69,7 @@ export async function bootNative(root: HTMLElement, runtime = load): Promise<voi
     const glue = await runtime()
     await glue.default()
     glue.mountOpenchatApp()
+    syncButtonFocus()
     root.dataset.runeBoot = "mounted"
   } catch {
     teardownPwa?.()

@@ -16,12 +16,12 @@ test("locale and theme preferences persist and switch the document", async ({ pa
   await startChat(page)
 
   await page.goto("/settings/appearance")
-  await expect(page.locator("h1", { hasText: "Appearance" })).toBeVisible()
+  await expect(page.locator("h2", { hasText: "Appearance" })).toBeVisible()
   const html = page.locator("html")
   await expect(html).toHaveAttribute("data-theme", THEME_NAMES.light)
 
   // Interface language is a Rune radio group; the bridge syncs <html lang>.
-  await page.getByRole("radio", { name: "Deutsch" }).check()
+  await page.getByRole("radio", { name: "Deutsch" }).press("Space")
   await expect(html).toHaveAttribute("lang", "de")
   await expect
     .poll(() =>
@@ -31,7 +31,7 @@ test("locale and theme preferences persist and switch the document", async ({ pa
   await expect(page.getByRole("radio", { name: "English" })).toBeVisible()
 
   // Theme choices persist through the bridge; <html data-theme> resolves on boot.
-  await page.getByRole("radio", { name: "Dark" }).check()
+  await page.getByRole("radio", { name: "Dunkel" }).press("Space")
   await expect
     .poll(() =>
       page.evaluate((key) => window.localStorage.getItem(key), storedKey("openchat.theme")),
@@ -44,7 +44,7 @@ test("locale and theme preferences persist and switch the document", async ({ pa
     .toBe("dark")
 
   await page.goto("/settings/appearance")
-  await page.getByRole("radio", { name: "Light" }).check()
+  await page.getByRole("radio", { name: "Hell" }).press("Space")
   await expect
     .poll(() =>
       page.evaluate((key) => window.localStorage.getItem(key), storedKey("openchat.theme")),

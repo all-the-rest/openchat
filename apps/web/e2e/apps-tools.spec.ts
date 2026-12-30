@@ -20,8 +20,8 @@ function toolRow(fs: Locator, name: string): Locator {
 
 /** Native permission selects are Kit comboboxes with labelled options. */
 async function chooseMode(page: Page, row: Locator, label: string, option: string) {
-  await row.getByRole("combobox", { name: label }).click()
-  await page.getByRole("option", { name: option, exact: true }).click()
+  await row.getByRole("combobox", { name: label }).press("Enter")
+  await page.getByRole("option", { name: option, exact: true }).press("Enter")
 }
 
 test.describe.serial("tool detail (#71)", () => {
@@ -88,7 +88,7 @@ test.describe.serial("tool detail (#71)", () => {
 
     const fs = serverRow(page, "Filesystem")
     const tool = (name: string) => toolRow(fs, name)
-    await fs.getByRole("button", { name: "Tools for Filesystem" }).click()
+    await fs.getByRole("button", { name: "Tools for Filesystem" }).press("Enter")
     await expect(fs.getByTestId("apps-tools-panel")).toBeVisible()
 
     // Permission change shows the exact resulting rule, both ways.
@@ -102,23 +102,23 @@ test.describe.serial("tool detail (#71)", () => {
     )
 
     // Running the allow-mode read tool renders the host's plain result.
-    await tool("read_file").getByRole("button", { name: "Run read_file" }).click()
-    await tool("read_file").getByLabel(/path/).fill("src/a.ts")
+    await tool("read_file").getByRole("button", { name: "Run read_file" }).press("Enter")
+    await tool("read_file").getByRole("textbox", { name: "path" }).fill("src/a.ts")
     await tool("read_file")
       .getByTestId("apps-tool-run-form")
       .getByRole("button", { name: "Run read_file" })
-      .click()
+      .press("Enter")
     await expect(tool("read_file").getByTestId("apps-tool-run-result")).toContainText("src/a.ts")
 
     // A blocked write tool is refused by the host policy: nothing runs.
     await chooseMode(page, tool("write_file"), "Permission for write_file", "Block")
     await expect(tool("write_file").getByTestId("apps-tool-rule")).toContainText("never runs")
-    await tool("write_file").getByRole("button", { name: "Run write_file" }).click()
-    await tool("write_file").getByLabel(/path/).fill("notes.txt")
+    await tool("write_file").getByRole("button", { name: "Run write_file" }).press("Enter")
+    await tool("write_file").getByRole("textbox", { name: "path" }).fill("notes.txt")
     await tool("write_file")
       .getByTestId("apps-tool-run-form")
       .getByRole("button", { name: "Run write_file" })
-      .click()
+      .press("Enter")
     await expect(tool("write_file").getByTestId("apps-tool-run-error")).toContainText(
       "blocked by its permission",
     )

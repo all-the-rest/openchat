@@ -27,6 +27,8 @@ pub(super) fn sprite_frame(sheet: &str, version: u8, frame: Frame, size: f32, ke
     let atlas_h = cell_h * atlas_rows(version) as f32;
     el().key(key.to_owned())
         .size(size, cell_h)
+        .min_w(size)
+        .min_h(cell_h)
         .clip_rounded(0.)
         .a11y_hidden()
         .child(

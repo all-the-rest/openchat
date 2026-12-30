@@ -30,13 +30,14 @@ test("Ctrl+K searches a chat title and opens the session", async ({ page }) => {
   await expect(palette).toBeVisible()
   await expect(page.getByTestId("palette-input")).toBeFocused()
 
-  await page.getByTestId("palette-input").locator("input, textarea").fill("Palette target")
+  await page.keyboard.insertText("Palette target")
   const hit = page.getByTestId("palette-chat-option").filter({ hasText: "Palette target chat" })
   await expect(hit).toBeVisible()
-  await expect(page.getByTestId("palette-input")).toHaveAttribute(
-    "aria-activedescendant",
-    /^palette-option-chat-/,
-  )
+  // Rune assigns a dynamic id to the separate active-descendant mirror.
+  await expect.poll(() => page.evaluate(() => {
+    const id = document.querySelector('input[aria-activedescendant], textarea[aria-activedescendant]')?.getAttribute("aria-activedescendant")
+    return id && document.getElementById(id)?.getAttribute("aria-label")
+  })).toContain("Palette target chat")
 
   await page.keyboard.press("Enter")
   await expect(page).toHaveURL(new RegExp(`/c/${session.id}$`))

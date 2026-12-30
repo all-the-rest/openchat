@@ -28,7 +28,8 @@ test("the email part opens the host card on the preview, not the source", async 
 
   const part = page.getByTestId("document-part").first()
   await expect(part).toBeVisible()
-  await part.getByTestId("document-part-edit").click()
+  // Edit is a sibling of the document link in the native transcript.
+  await page.getByTestId("document-part-edit").first().press("Enter")
 
   await expect(page.getByTestId("session-files-panel")).toBeVisible()
   await expect(page.getByTestId("email-tab-preview")).toHaveAttribute("aria-selected", "true")

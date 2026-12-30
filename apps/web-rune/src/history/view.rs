@@ -243,6 +243,9 @@ fn panel(s: &AppState, tokens: &Tokens) -> El {
         .px(12.)
         .gap(4.)
         .scroll(ScrollSpec::default())
+        // Companion atlases need window-space clips on the first scroll
+        // frame, just like DOM-backed gallery images.
+        .paint_contained_self()
         .fill(tokens.bg_surface());
     list = list.child(mutation_view::new_chat(tokens));
     list = list.child(crate::companion_screen::entry(s, tokens));

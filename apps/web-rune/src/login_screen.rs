@@ -542,7 +542,7 @@ pub(crate) fn reload_for_gate(state: &mut AppState, tx: &mut Tx) {
 /// Best-effort `/api/auth/me` probe that flips the login screen into its
 /// header-mode gate. Applies only while still on the login route.
 #[cfg(target_arch = "wasm32")]
-pub(crate) fn spawn_mode_probe(handle: rune::AppHandle<AppState>) {
+pub(crate) fn spawn_mode_probe(handle: crate::app::ViewHandle) {
     wasm_bindgen_futures::spawn_local(async move {
         let header_mode = fetch_header_mode().await;
         handle.update_if(move |state, _tx| {

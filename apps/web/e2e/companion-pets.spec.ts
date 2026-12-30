@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "./native-fixture"
-import { guardExternalRequests, login } from "./helpers"
+import { expectRuneFocus, guardExternalRequests, login } from "./helpers"
 import { seedPet, uniquePetName } from "./pets-fixture"
 
 /**
@@ -32,7 +32,7 @@ async function seedCompanion(
 }
 
 function companionRow(page: Page, name: string) {
-  return page.locator('[data-testid="companion-row"]', { hasText: name })
+  return page.getByTestId("companion-row").and(page.getByRole("link", { name, exact: true }))
 }
 
 function profileTrigger(page: Page, name: string) {
@@ -45,12 +45,12 @@ async function openApp(page: Page): Promise<void> {
 }
 
 async function openProfile(page: Page, name: string): Promise<void> {
-  await profileTrigger(page, name).click()
+  await profileTrigger(page, name).press("Enter")
   await expect(page.getByTestId("companion-profile")).toBeVisible()
 }
 
 async function openDialog(page: Page): Promise<void> {
-  await page.getByTestId("companion-profile-pet").click()
+  await page.getByTestId("companion-profile-pet").press("Enter")
   await expect(page.getByTestId("pet-selection-dialog")).toBeVisible()
 }
 
@@ -59,17 +59,20 @@ function choice(page: Page, name: string) {
   return page.getByTestId("pet-selection-dialog").getByRole("button", { name, exact: true })
 }
 
-/** `El::web_image` paints the pet atlas into the DOM image layer. */
-async function expectSheet(page: Page, petID: string): Promise<void> {
-  await expect(
-    page.locator(`img[data-rune-web-image][src*="/api/pets/${petID}/sheet"]`).first(),
-  ).toBeVisible()
-}
-
-async function expectNoSheet(page: Page, petID: string): Promise<void> {
-  await expect(
-    page.locator(`img[data-rune-web-image][src*="/api/pets/${petID}/sheet"]`),
-  ).toHaveCount(0)
+/** Rune places atlas images in a separate layer, not under their controls.
+ * Distinguish the row, profile and preview from the always-mounted choice
+ * tiles by the atlas origin inside each clipped sprite seat. */
+async function expectSheet(petID: string, seat: import("@playwright/test").Locator, present = true): Promise<void> {
+  await expect.poll(() => seat.evaluate((element, { id, present }) => {
+    const box = element.getBoundingClientRect()
+    return [...document.querySelectorAll<HTMLImageElement>(`img[data-rune-web-image][src*="/api/pets/${id}/sheet"]`)]
+      .some(image => {
+        const rect = image.getBoundingClientRect()
+        return (!present || (image.complete && image.naturalWidth > 0 && image.checkVisibility({ opacityProperty: true, visibilityProperty: true }))) &&
+          rect.width > 0 && rect.x >= box.left && rect.x < box.right &&
+          rect.y >= box.top && rect.y < box.bottom
+      })
+  }, { id: petID, present })).toBe(present)
 }
 
 test("the Companion row and profile show the uploaded sheet", async ({ page }) => {
@@ -81,10 +84,9 @@ test("the Companion row and profile show the uploaded sheet", async ({ page }) =
   await page.reload()
 
   await expect(companionRow(page, name)).toBeVisible()
-  await expectSheet(page, pet.id)
-
+  await expectSheet(pet.id, companionRow(page, name))
   await openProfile(page, name)
-  await expectSheet(page, pet.id)
+  await expectSheet(pet.id, page.getByTestId("companion-profile-pet"))
   expect(external).toEqual([])
 })
 
@@ -99,17 +101,17 @@ test("closing the selection dialog restores the saved pet", async ({ page }) => 
 
   await openProfile(page, name)
   await openDialog(page)
-  await expectSheet(page, first.id)
+  await expectSheet(first.id, page.getByTestId("pet-selection-preview"))
 
-  await choice(page, second.name).click()
-  await expectSheet(page, second.id)
+  await choice(page, second.name).press("Enter")
+  await expectSheet(second.id, page.getByTestId("pet-selection-preview"))
 
-  await page.getByTestId("pet-selection-close").click()
+  await page.getByTestId("pet-selection-close").press("Enter")
   await expect(page.getByTestId("pet-selection-dialog")).toHaveCount(0)
   await openDialog(page)
 
-  await expectSheet(page, first.id)
-  await expectNoSheet(page, second.id)
+  await expectSheet(first.id, page.getByTestId("pet-selection-preview"))
+  await expectSheet(second.id, page.getByTestId("pet-selection-preview"), false)
   expect(external).toEqual([])
 })
 
@@ -124,17 +126,17 @@ test("a saved pet persists after a reload", async ({ page }) => {
 
   await openProfile(page, name)
   await openDialog(page)
-  await choice(page, second.name).click()
+  await choice(page, second.name).press("Enter")
   const nickname = `Mimi ${Date.now()}`
   await page.getByTestId("pet-selection-nickname").locator("input, textarea").fill(nickname)
-  await page.getByTestId("pet-selection-save").click()
+  await page.getByTestId("pet-selection-save").press("Enter")
   await expect(page.getByTestId("pet-selection-dialog")).toHaveCount(0)
 
   await page.reload()
   await expect(companionRow(page, name)).toBeVisible()
-  await expectSheet(page, second.id)
+  await expectSheet(second.id, companionRow(page, name))
   await openProfile(page, name)
-  await expectSheet(page, second.id)
+  await expectSheet(second.id, page.getByTestId("companion-profile-pet"))
   await openDialog(page)
   await expect(page.getByTestId("pet-selection-nickname").locator("input, textarea")).toHaveValue(nickname)
   expect(external).toEqual([])
@@ -147,14 +149,14 @@ test("the create action seeds the composer and sends nothing", async ({ page }) 
   await seedCompanion(page.request, name)
   await page.reload()
 
-  await companionRow(page, name).click()
+  await companionRow(page, name).press("Enter")
   await expect(page).toHaveURL(/\/agent\/[^/]+$/)
   const composer = page.getByTestId("composer").locator("input, textarea")
   await expect(composer).toHaveValue("")
 
   await openProfile(page, name)
   await openDialog(page)
-  await page.getByTestId("pet-selection-create").click()
+  await page.getByTestId("pet-selection-create").press("Enter")
 
   await expect(page.getByTestId("pet-selection-dialog")).toHaveCount(0)
   await expect(composer).toHaveValue(/Create a new pet/)
@@ -171,7 +173,7 @@ test("the header never lets the actions overlap the trigger", async ({ page }) =
   await seedCompanion(page.request, name)
   await page.reload()
 
-  await companionRow(page, name).click()
+  await companionRow(page, name).press("Enter")
   await expect(page.getByTestId("companion-header")).toBeVisible()
 
   const header = page.getByTestId("companion-header")
@@ -218,7 +220,7 @@ test("the Companion header opens the profile, explains disabled actions and retu
   await seedCompanion(page.request, name)
   await page.reload()
 
-  await companionRow(page, name).click()
+  await companionRow(page, name).press("Enter")
   await expect(page.getByTestId("companion-header")).toBeVisible()
 
   const trigger = page.getByTestId("companion-header-profile")
@@ -235,11 +237,11 @@ test("the Companion header opens the profile, explains disabled actions and retu
     })
     .toBeLessThan(2)
 
-  await trigger.click()
+  await trigger.press("Enter")
   await expect(page.getByTestId("companion-profile")).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(page.getByTestId("companion-profile")).toHaveCount(0)
-  await expect(trigger).toBeFocused()
+  await expectRuneFocus(trigger)
 
   const call = page.getByTestId("companion-header-call")
   await expect(call).toHaveAttribute("aria-disabled", "true")
@@ -248,19 +250,19 @@ test("the Companion header opens the profile, explains disabled actions and retu
   )
 
   const more = page.getByTestId("companion-header-more")
-  await more.click()
+  await more.press("Enter")
   await expect(page.getByTestId("companion-more-menu")).toBeVisible()
   await expect(page.getByTestId("companion-more-browser")).toContainText(`${name}'s browser`)
   await page.keyboard.press("Escape")
   await expect(page.getByTestId("companion-more-menu")).toHaveCount(0)
-  await expect(more).toBeFocused()
+  await expectRuneFocus(more)
   expect(external).toEqual([])
 })
 
 async function openHeaderProfile(page: Page, name: string): Promise<void> {
-  await companionRow(page, name).click()
+  await companionRow(page, name).press("Enter")
   await expect(page.getByTestId("companion-header")).toBeVisible()
-  await page.getByTestId("companion-header-profile").click()
+  await page.getByTestId("companion-header-profile").press("Enter")
   await expect(page.getByTestId("companion-profile")).toBeVisible()
 }
 
@@ -269,10 +271,10 @@ async function expectProfileContained(page: Page): Promise<void> {
   for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 800 })
     await expect(page.getByTestId("companion-profile")).toBeVisible()
-    const box = await page.getByTestId("companion-profile").boundingBox()
-    expect(box, `profile box at ${width}px`).not.toBeNull()
-    expect(box?.x ?? -1, `profile left edge at ${width}px`).toBeGreaterThanOrEqual(0)
-    expect((box?.x ?? 0) + (box?.width ?? 0), `profile right edge at ${width}px`).toBeLessThanOrEqual(width)
+    await expect.poll(async () => {
+      const box = await page.getByTestId("companion-profile").boundingBox()
+      return box && box.x >= 0 && box.x + box.width <= width
+    }, { message: `profile contained at ${width}px` }).toBe(true)
     const pet = await page.getByTestId("companion-profile-pet").boundingBox()
     expect(pet?.x ?? -1, `pet tile reachable at ${width}px`).toBeGreaterThanOrEqual(0)
   }

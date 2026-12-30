@@ -1,5 +1,5 @@
 import { expect, test } from "./native-fixture"
-import { guardExternalRequests, login } from "./helpers"
+import { expectRuneFocus, guardExternalRequests, login } from "./helpers"
 
 /**
  * Browser coverage of the native command palette (spec 02). Below 1024 px the
@@ -20,17 +20,17 @@ test("the palette carries the navigation commands", async ({ page }) => {
 
   const trigger = page.getByTestId("palette-open")
   await expect(trigger).toBeVisible()
-  await expect(trigger).toHaveAttribute("role", "button")
+  await expect(trigger).toHaveRole("button")
 
   await trigger.click()
   const dialog = page.getByTestId("command-palette")
   await expect(dialog).toBeVisible()
-  await expect(dialog).toHaveAttribute("role", "dialog")
+  await expect(dialog).toHaveRole("dialog")
   const list = page.getByTestId("palette-list")
-  await expect(list).toHaveAttribute("role", "listbox")
+  await expect(list).toHaveRole("listbox")
 
   await expect(page.getByRole("option", { name: "Go to apps" })).toBeVisible()
-  await expect(page.getByRole("option", { name: "New chat" })).toBeVisible()
+  await expect(page.getByTestId("palette-list").getByRole("option", { name: "New chat" })).toBeVisible()
   await expect(page.getByRole("option", { name: "Go to settings" })).toBeVisible()
   // The session list stays in the sidebar, not in the actions list.
   await expect(page.locator('[data-testid="command-palette"] [data-testid="session-item"]')).toHaveCount(0)
@@ -38,7 +38,7 @@ test("the palette carries the navigation commands", async ({ page }) => {
   // Escape closes it and hands focus back to the trigger.
   await page.keyboard.press("Escape")
   await expect(dialog).toHaveCount(0)
-  await expect(trigger).toBeFocused()
+  await expectRuneFocus(trigger)
 
   expect(external).toEqual([])
 })
@@ -50,7 +50,7 @@ test("the palette reaches /apps and closes itself", async ({ page }) => {
   await login(page)
 
   await page.getByTestId("palette-open").click()
-  await page.getByRole("option", { name: "Go to apps" }).click()
+  await page.getByTestId("palette-list").getByRole("option", { name: "Go to apps" }).press("Enter")
   await expect(page).toHaveURL(/\/apps$/)
   await expect(page.locator("h1", { hasText: "Apps" })).toBeVisible()
   await expect(page.getByTestId("command-palette")).toHaveCount(0)
