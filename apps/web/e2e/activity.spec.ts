@@ -72,7 +72,12 @@ test.describe.serial("activity and scheduled (#72)", () => {
     const scheduleRow = page.locator('[data-testid="tasks-schedule"]', {
       hasText: "Activity probe check",
     })
-    await expect(scheduleRow.getByTestId("tasks-schedule-status")).toHaveText("Active")
+    // The native board loads in stages (sessions+jobs, then one schedules
+    // read per session); under parallel-worker load that legitimately runs
+    // past the 20s expect default while still inside the 30s fetch bounds.
+    await expect(scheduleRow.getByTestId("tasks-schedule-status")).toHaveText("Active", {
+      timeout: 60_000,
+    })
     await expect(scheduleRow.getByTestId("tasks-schedule-timezone")).toContainText("+02:00")
 
     await expect(page.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: /waiting/ })).toBeVisible()

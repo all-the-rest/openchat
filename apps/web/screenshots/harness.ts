@@ -76,8 +76,16 @@ async function withInstantScrollBehavior(page: Page, capture: () => Promise<void
 
 /** UI login through the real form: username and password, then a redirect to `/`. */
 async function loginViaUi(page: Page, origin: string, landing: RegExp): Promise<void> {
-  await page.goto(`${origin}/login`)
+  // captureRoute already booted at `/` and settled on the login form (the
+  // unauthenticated boot replaces the URL with /login). Reuse that rendered
+  // form instead of reloading /login: a second cold boot only re-probes auth,
+  // which under parallel-worker load can stall past the capture timeout
+  // (CI run 52730371406: accounts-invite mobile sat in the boot probe for 120s).
+  if (!/\/login$/.test(page.url())) {
+    await page.goto(`${origin}/login`)
+  }
   await expect(page).toHaveURL(/\/login$/)
+  await waitForAppSettled(page)
   // Same bounded 429 retry as the e2e specs: the bcrypt concurrency gate is
   // routinely hit under the parallel workers.
   await submitLogin(page, { email: uiReviewUser, password: uiReviewPassword })
