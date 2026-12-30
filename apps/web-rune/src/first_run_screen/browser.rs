@@ -7,6 +7,8 @@ pub(crate) fn verify_owner(_: &AppState) {}
 pub(super) fn send(_: &AppState, _: Action, _: FetchRequest) {}
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) fn later(_: &AppState) {}
+#[cfg(not(target_arch = "wasm32"))]
+pub(super) fn schedule_recovery(_: &AppState, _: u64) {}
 #[cfg(target_arch = "wasm32")]
 pub(crate) use web::*;
 #[cfg(target_arch = "wasm32")]
@@ -50,25 +52,63 @@ mod web {
         if s.route != Route::Home {
             return;
         }
+        verify_owner(s);
+        probe_home(s);
+        catalogue_read(s);
+    }
+
+    // Home has no session stream to signal recovery. Keep one outstanding
+    // info read or timer, and fence both with the destination's read ticket.
+    fn probe_home(s: &AppState) {
         let Some(handle) = s.handle.clone() else {
             return;
         };
-        let read = s.first_run.begin_catalogue();
         let host = s.first_run.begin_info();
-        verify_owner(s);
-        let h = handle.clone();
         spawn_local(async move {
             let answer = get("/api/info")
                 .await
                 .and_then(|b| rune_json::parse_owned(&b).ok());
-            h.update_if(move |s, _| {
-                if !s.first_run.accept_info(host) {
+            handle.update_if(move |s, _| {
+                if s.route != Route::Home || !s.first_run.accept_info(host) {
                     return false;
                 }
+                let recovering = s.first_run.host_unreachable;
                 info(s, answer.as_ref());
+                if s.first_run.host_unreachable {
+                    return !recovering;
+                } else if recovering {
+                    crate::history::reload(s);
+                    catalogue_read(s);
+                }
                 true
             });
         });
+    }
+    pub(crate) fn schedule_recovery(s: &AppState, host: u64) {
+        let Some(next) = s.handle.clone() else {
+            return;
+        };
+        timeout(
+            Closure::once_into_js(move || {
+                next.update_if(move |s, _| {
+                    if s.route == Route::Home
+                        && s.first_run.accept_info(host)
+                        && s.first_run.recovery_ticket == Some(host)
+                    {
+                        s.first_run.recovery_ticket = None;
+                        probe_home(s);
+                    }
+                    false
+                });
+            }),
+            3000,
+        );
+    }
+    fn catalogue_read(s: &AppState) {
+        let Some(handle) = s.handle.clone() else {
+            return;
+        };
+        let read = s.first_run.begin_catalogue();
         spawn_local(async move {
             let models = get("/api/models")
                 .await

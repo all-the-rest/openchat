@@ -119,6 +119,23 @@ fn warm_target_and_empty_send_are_protected() {
     assert_eq!(stored(LANDING_DRAFT_KEY).as_deref(), Some("Seed"));
 }
 #[test]
+fn failed_provider_info_schedules_only_the_current_home_recovery() {
+    for stale in [false, true] {
+        let mut rt = runtime("/");
+        finish(&mut rt, Action::Load, 200, PROVIDERS);
+        rt.update(|s, _| dispatch(s, Action::Verify));
+        finish(&mut rt, Action::Verify, 200, MODELS);
+        let ticket = rt.state.first_run.verify_info;
+        if stale {
+            rt.state.first_run.begin_info();
+        }
+        finish(&mut rt, Action::Info, 502, "");
+        assert_eq!(rt.state.first_run.host_unreachable, !stale);
+        assert_eq!(rt.state.first_run.recovery_ticket, (!stale).then_some(ticket));
+    }
+}
+
+#[test]
 fn delayed_info_respects_intervening_sidebar_focus() {
     for moved in [false, true] {
         store_reset();

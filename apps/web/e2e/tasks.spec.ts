@@ -4,7 +4,10 @@ import { guardExternalRequests, login, startChat } from "./helpers"
 /** Native single-selects are Kit comboboxes; untitled sessions use their id as label. */
 async function chooseSession(page: import("@playwright/test").Page, sessionID: string) {
   await page.getByRole("combobox", { name: "Destination conversation" }).press("Enter")
-  await page.getByRole("option", { name: sessionID, exact: true }).press("Enter")
+  // Kit mounts only the first page of options until the list is filtered.
+  const field = page.getByTestId("tasks-create-session")
+  await field.locator("input").fill(sessionID)
+  await field.getByRole("option", { name: sessionID, exact: true }).press("Enter")
 }
 
 /**

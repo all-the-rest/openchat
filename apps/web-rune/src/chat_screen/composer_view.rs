@@ -111,6 +111,9 @@ pub(crate) fn dock(state: &AppState, tokens: &Tokens, kit: &Kit) -> El {
             }
         });
         let mut body = col().w_full().gap(6.).child(field);
+        if state.first_run.host_unreachable {
+            body = body.child(host_notice(tokens));
+        }
         if state.share.pending(state) {
             body = body.child(crate::share_target::view(state, tokens));
         }
@@ -300,15 +303,7 @@ pub(crate) fn dock(state: &AppState, tokens: &Tokens, kit: &Kit) -> El {
         );
     } else if draft.unreachable {
         root = root
-            .child(
-                text(t("host.unreachable"))
-                    .key("host-unreachable")
-                    .test_id("host-unreachable")
-                    .role("status")
-                    .w_full()
-                    .wrap_anywhere()
-                    .color(tokens.danger()),
-            )
+            .child(host_notice(tokens))
             .child(button(
                 tokens,
                 kit,
@@ -343,4 +338,14 @@ pub(crate) fn dock(state: &AppState, tokens: &Tokens, kit: &Kit) -> El {
             .font(TextStyle::new(12., 400.).lh(17.))
             .color(tokens.text_muted()),
     )
+}
+
+fn host_notice(tokens: &Tokens) -> El {
+    text(t("host.unreachable"))
+        .key("host-unreachable")
+        .test_id("host-unreachable")
+        .role("status")
+        .w_full()
+        .wrap_anywhere()
+        .color(tokens.danger())
 }

@@ -172,6 +172,62 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         .gap(16.)
         .fill(tokens.bg_app());
     if matches!(s.auth.phase, Phase::Failed) {
+        #[cfg(target_arch = "wasm32")]
+        if browser::offline()
+            && matches!(
+                route_for_path(&s.auth.pending),
+                Route::Home | Route::Chat { .. }
+            )
+        {
+            // The cached shell is public. Keep the cookie gate closed: no
+            // destination hooks, stored drafts or previous identity here.
+            let kit = kit_from_tokens(tokens);
+            let retry = button::button(
+                tokens,
+                &kit,
+                button::ButtonVariant::Primary,
+                rune_kit::ControlSize::Regular,
+                t("auth.retry"),
+                "boot-retry",
+                false,
+                false,
+                retry,
+            );
+            return col()
+                .w_full()
+                .h_full()
+                .fill(tokens.bg_app())
+                .child(
+                    rune::row()
+                        .role("banner")
+                        .test_id("app-bar")
+                        .w_full()
+                        .child(retry),
+                )
+                .child(
+                    main.grow(1.)
+                        .min_h(0.)
+                        .px(16.)
+                        .child(
+                            rune_kit::TextArea::new(&rune::TextEdit::default())
+                                .label(t("composer.label"))
+                                .placeholder(t("composer.placeholder"))
+                                .width(None)
+                                .rows(1)
+                                .state(rune_kit::State::Disabled)
+                                .build(&kit)
+                                .key("composer")
+                                .test_id("composer")
+                                .w_full(),
+                        )
+                        .child(
+                            text(t("offline.composerHint"))
+                                .role("status")
+                                .wrap_anywhere()
+                                .color(tokens.danger()),
+                        ),
+                );
+        }
         main.child(
             text(t("auth.bootFailed"))
                 .key("boot-error")
@@ -239,9 +295,12 @@ mod browser {
     #[wasm_bindgen(inline_js = r#"
         const host = () => globalThis[Symbol.for('openchat.rune.bridge.host')];
         export function bootHint() { host().authHint(); }
+        export function bootOffline() { return navigator.onLine === false; }
         export function bootScope(user, admin, reload) { host().authScope(user, admin, reload); }
     "#)]
     extern "C" {
+        #[wasm_bindgen(js_name=bootOffline)]
+        pub(super) fn offline() -> bool;
         #[wasm_bindgen(js_name=bootHint)]
         pub(crate) fn hint();
         #[wasm_bindgen(js_name=bootScope)]

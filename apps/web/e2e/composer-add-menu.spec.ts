@@ -115,7 +115,11 @@ test.describe("mobile composer", () => {
     await expect(page).toHaveURL(/\/c\/[^/]+$/)
     await transcript
 
+    // The async dictation path inserts a line below the actions, shifting
+    // the tap target even after the transcript has loaded.
+    await expect(page.getByTestId("dictation-path")).toBeVisible()
     const trigger = page.getByTestId("attach-button")
+    await expect(trigger).toBeEnabled()
     await expect(trigger).toBeInViewport({ ratio: 1 })
     await trigger.tap()
 

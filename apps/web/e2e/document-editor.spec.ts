@@ -7,7 +7,7 @@ import {
   FAKE_EDITOR_TITLE,
   FAKE_EDITOR_VERSION_ID,
 } from "./artifact-fixture"
-import { guardExternalRequests, login } from "./helpers"
+import { expectRuneFocus, guardExternalRequests, login } from "./helpers"
 
 /**
  * Slice 3 end to end against the fake backend and the real document store:
@@ -98,7 +98,7 @@ test("the full-screen sheet returns focus to the Edit action", async ({ page }) 
 
   await page.getByTestId("session-files-toggle").click()
   await expect(dialog).toHaveCount(0)
-  await expect(edit).toBeFocused()
+  await expectRuneFocus(edit)
 
   expect(external).toEqual([])
 })

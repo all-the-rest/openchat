@@ -57,7 +57,8 @@ test("a host-card save writes a new version without the recipients", async ({ pa
   await subject.fill("Email card saved")
   await page.getByTestId("email-to").locator("input").fill(RECIPIENT)
   await page.getByTestId("email-body").locator("textarea").fill("<h1>New body</h1>")
-  await page.getByTestId("document-save").click()
+  // The expanded preview can push Save below the canvas dialog viewport.
+  await page.getByTestId("document-save").press("Enter")
 
   await expect(page.getByText("Saved as version 2")).toBeVisible()
 
