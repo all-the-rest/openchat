@@ -320,7 +320,12 @@ test("a new deployment shows the guarded native notice without reloading by itse
       configurable: true,
     })
   })
-  // Rune mounts its own polite + assertive live regions.
+  // Service worker control can precede the signed-in shell. Wait for its
+  // transient Companion and chat loading statuses to leave the sidebar
+  // before measuring the live regions the update notice must preserve.
+  await expect(composerField(page)).toBeVisible()
+  await expect(page.getByTestId("companion-loading")).toHaveCount(0)
+  await expect(page.getByText("Loading chats…", { exact: true })).toHaveCount(0)
   const liveRegions = await page.locator("[aria-live]").count()
   expect(liveRegions).toBeGreaterThanOrEqual(2)
 
