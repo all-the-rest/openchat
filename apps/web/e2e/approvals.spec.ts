@@ -18,10 +18,14 @@ test.describe.serial("approvals queue, personalization and pause (#73)", () => {
     // Remount so the sidebar badge's first poll sees the seeded request.
     await page.reload()
     // The painted badge is a11y-hidden; its count is part of the link name.
-    const approvals = page.getByRole("link", { name: "Approvals 1 request waiting for approval" })
+    // Parallel specs also seed the shared queue. Require a positive count
+    // here and check our specific request and its removal below.
+    const approvals = page.getByRole("link", {
+      name: /^Approvals [1-9]\d* requests? waiting for approval$/,
+    })
     await expect(approvals).toBeVisible()
     await expect(
-      page.getByRole("status").filter({ hasText: "1 request waiting for approval" }),
+      page.getByRole("status").filter({ hasText: /^[1-9]\d* requests? waiting for approval$/ }),
     ).toBeVisible()
 
     await approvals.click()

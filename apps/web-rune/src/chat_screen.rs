@@ -425,6 +425,10 @@ fn load(state: &AppState, silent: bool) {
                 return false;
             }
             let changed = state.chat.finish_load(generation, &session_id, result, tx);
+            if changed {
+                // Refresh the cached loading view without waiting for an unrelated update.
+                tx.invalidate_memos_by_prefix("");
+            }
             draft_store::send_initial(state);
             if generation == state.chat.generation && state.chat.pending_resync.take() {
                 load(state, true);
