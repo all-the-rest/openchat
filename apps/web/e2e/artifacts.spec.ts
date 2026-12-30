@@ -1,5 +1,5 @@
 import { readFile } from "node:fs/promises"
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./native-fixture"
 import {
   E2E_ARTIFACT_HOST_URL,
   E2E_ARTIFACT_HTML,

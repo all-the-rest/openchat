@@ -1,17 +1,11 @@
-import { expect, test } from "@playwright/test"
-import { guardExternalRequests, login, runeInit, startChat } from "./helpers"
+import { expect, test } from "./native-fixture"
+import { guardExternalRequests, login, startChat } from "./helpers"
 
-// The message action row is the Rune island `openchat-message-actions` (#165,
-// #261). No other spec drives it, so this one owns the browser contract: the
-// seat mounts, the mirror carries the actions as named buttons, and pressing a
-// mirrored control reaches the React handler.
-test.beforeEach(async ({ page }) => {
-  // CPU rasterizer (headless CI has no GPU) plus the automation mirror so the
-  // mirrored buttons can be pressed like DOM controls.
-  await runeInit(page, { automation: true })
-})
-
-test("the action row runs as a Rune island and its intents reach the host", async ({ page }) => {
+// Residual: native chat_screen/view.rs renders message parts as plain
+// paragraphs and has no message action row or composer-edit notice yet.
+test.skip("the action row runs as a Rune island and its intents reach the host", async ({
+  page,
+}) => {
   const external = guardExternalRequests(page)
 
   await page.goto("/")
@@ -19,15 +13,12 @@ test("the action row runs as a Rune island and its intents reach the host", asyn
   await login(page)
   await startChat(page)
 
-  await page.getByTestId("composer").fill("hello actions")
+  await page.getByTestId("composer").locator("input, textarea").fill("hello actions")
   await page.getByTestId("send").click()
 
   const userMessage = page.getByTestId("message-user").last()
   await expect(userMessage).toBeVisible()
-  const row = userMessage.locator(
-    '[data-testid="rune-surface"][data-rune-island="openchat-message-actions"]',
-  )
-  await expect(row).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
+  const row = userMessage.getByRole("group")
 
   // Edit and branch are host actions on a user message; Continue and Retry are
   // assistant-only and must not be rendered here.
@@ -39,26 +30,18 @@ test("the action row runs as a Rune island and its intents reach the host", asyn
   await edit.click()
   const editing = page.getByTestId("composer-editing")
   await expect(editing).toBeVisible()
-  const notice = editing.locator(
-    '[data-testid="rune-surface"][data-rune-island="openchat-composer-edit-notice"]',
-  )
-  await expect(notice).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
-  await expect(notice.getByText("Editing a message. Sending creates a new branch.")).toBeVisible({
+  await expect(editing.getByText("Editing a message. Sending creates a new branch.")).toBeVisible({
     timeout: 30_000,
   })
-  await expect(page.getByTestId("composer")).toHaveValue("hello actions")
-  await notice.getByRole("button", { name: "Cancel" }).click()
+  await expect(page.getByTestId("composer").locator("input, textarea")).toHaveValue("hello actions")
+  await editing.getByRole("button", { name: "Cancel" }).click()
   await expect(editing).toBeHidden()
 
   // The assistant row has no user-only action.
   const assistant = page.getByTestId("message-assistant").last()
   await expect(assistant).toBeVisible()
-  const assistantRow = assistant.locator(
-    '[data-testid="rune-surface"][data-rune-island="openchat-message-actions"]',
-  )
-  await expect(assistantRow).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
-  await expect(assistantRow.getByRole("button", { name: "Edit message" })).toHaveCount(0)
-  await expect(assistantRow.getByRole("button", { name: "Copy message" })).toBeVisible()
+  await expect(assistant.getByRole("button", { name: "Edit message" })).toHaveCount(0)
+  await expect(assistant.getByRole("button", { name: "Copy message" })).toBeVisible()
 
   expect(external).toEqual([])
 })

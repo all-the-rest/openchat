@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./native-fixture"
 import { guardExternalRequests, login, submitLogin } from "./helpers"
 
 async function expectNoHorizontalOverflow(page: import("@playwright/test").Page) {

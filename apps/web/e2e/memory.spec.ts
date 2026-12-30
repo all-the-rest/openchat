@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./native-fixture"
 import { E2E_MEMORY_BFF_ORIGIN, E2E_MEMORY_TOKEN } from "./memory-fixture"
 import { guardExternalRequests, login } from "./helpers"
 
@@ -75,8 +75,9 @@ test("memory archive: cards, superseded filter, chain jump and prune preview", a
   // presents them next to the archive table (two views of the same facts).
   await expect(page.getByTestId("memory-own-notes")).toBeVisible()
 
-  // The superseded row is findable through the archive status filter.
-  await page.getByTestId("memory-filter-status").selectOption("superseded")
+  // The superseded row is findable through the archive status combobox.
+  await page.getByRole("combobox", { name: "Status" }).click()
+  await page.getByRole("option", { name: "Superseded", exact: true }).click()
   const supersededRow = page.locator('[data-testid="memory-row"]', {
     hasText: oldText,
   })
@@ -120,15 +121,13 @@ test("memory archive: cards, superseded filter, chain jump and prune preview", a
   )
   await expect(page.getByTestId("memory-prune-candidate")).toHaveCount(0)
 
-  // The delete-all warning links to the data settings, where memory is wiped.
+  // The delete-all warning links to the native data settings view.
   await expect(page.getByTestId("memory-data-notice")).toContainText(
     "also erases memory",
   )
   await page.getByTestId("memory-data-settings-link").click()
-  // The data sub-view is a Rune island now (#165): the host proves the
-  // navigation, the delete-all mirror itself is covered by rune-data.spec.
   await expect(page).toHaveURL(/\/settings\/data$/)
-  await expect(page.getByTestId("rune-data")).toBeVisible()
+  await expect(page.getByTestId("settings-data")).toBeVisible()
 
   expect(external).toEqual([])
 })

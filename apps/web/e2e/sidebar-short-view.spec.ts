@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./native-fixture"
 import { guardExternalRequests, login } from "./helpers"
 
 /**
@@ -14,17 +14,17 @@ test("the pinned section stays operable on a short phone viewport", async ({ pag
   await page.goto("/")
   await login(page)
 
-  await page.getByTestId("app-bar-menu").click()
-  await page.getByTestId("app-bar-menu-panel").getByTestId("menu-new-chat").click()
+  await page.getByTestId("palette-open").click()
+  await page.getByRole("option", { name: "New chat" }).click()
   await expect(page).toHaveURL(/\/c\/[^/]+$/)
 
-  await page.getByTestId("chat-menu").click()
-  await page.getByTestId("chat-pin").click()
-  await expect(page.getByTestId("chat-menu-status")).toHaveText("Chat pinned.")
+  await page.getByTestId("session-toggle").click()
+  const activeRow = page.locator('a[data-testid="session-item"][aria-current="page"]')
+  await activeRow.locator('xpath=../..').getByTestId("session-row-menu").click()
+  await page.getByTestId("session-row-pin").click()
 
-  await page.getByTestId("sidebar-toggle").click()
-  await expect(page.locator("#app-sidebar")).toBeVisible()
-  const toggle = page.getByTestId("sidebar-pinned-toggle")
+  const toggle = page.getByTestId("session.pinned")
+  await expect(toggle).toHaveAttribute("aria-expanded", "true")
   await toggle.click()
   await expect(toggle).toHaveAttribute("aria-expanded", "false")
 

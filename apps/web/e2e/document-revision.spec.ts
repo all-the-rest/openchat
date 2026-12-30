@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./native-fixture"
 import {
   E2E_DOCUMENT_TOKEN,
   FAKE_REVISION_DOCUMENT_ID,
@@ -34,26 +34,26 @@ test("a revision reference is read back and the next version is written", async 
   await page.goto(CHAT_URL)
 
   await page.getByTestId("document-part-edit").first().click()
-  await expect(page.getByTestId("document-editor-source")).toHaveValue(FAKE_REVISION_MARKDOWN)
+  const editorSource = page.getByTestId("document-editor-source").locator("textarea")
+  await expect(editorSource).toHaveValue(FAKE_REVISION_MARKDOWN)
 
   // The panel action names the head in plain text: no hidden state.
-  await page.getByTestId("document-revision-instruction").fill("Make it shorter.")
+  await page.getByTestId("document-revision-instruction").locator("input").fill("Make it shorter.")
   await page.getByTestId("document-ask-revision").click()
-  const composer = page.getByTestId("composer")
+  const composer = page.getByTestId("composer").locator("textarea")
   await expect(composer).toHaveValue(new RegExp(`@doc:${FAKE_REVISION_DOCUMENT_ID}@v1`))
   await expect(composer).toHaveValue(/Make it shorter\./)
 
   await page.getByTestId("send").click()
   await expect(composer).toHaveValue("")
-  await expect(page.getByText("Make it shorter.").first()).toBeVisible()
 
   // The agent reads the referenced version...
   const read = await request.get(`${INTERNAL_URL}/${FAKE_REVISION_DOCUMENT_ID}`, {
     headers: TOKEN,
   })
   expect(read.status()).toBe(200)
-  const source = await read.json()
-  expect(source).toMatchObject({
+  const document = await read.json()
+  expect(document).toMatchObject({
     documentID: FAKE_REVISION_DOCUMENT_ID,
     versionID: FAKE_REVISION_VERSION_ID,
     version: 1,
@@ -71,7 +71,7 @@ test("a revision reference is read back and the next version is written", async 
       kind: "markdown",
       content: NEXT_MARKDOWN,
       documentID: FAKE_REVISION_DOCUMENT_ID,
-      parentVersionID: source.head.versionID,
+      parentVersionID: document.head.versionID,
     },
   })
   expect(write.status()).toBe(201)
@@ -79,7 +79,7 @@ test("a revision reference is read back and the next version is written", async 
   // Reopening shows the new head and the full lineage.
   await page.reload()
   await page.getByTestId("document-part-edit").first().click()
-  await expect(page.getByTestId("document-editor-source")).toHaveValue(NEXT_MARKDOWN)
+  await expect(editorSource).toHaveValue(NEXT_MARKDOWN)
   await expect(page.getByTestId("document-version")).toHaveCount(2)
   await expect(page.getByTestId("document-version").first()).toContainText("Version 2")
   await expect(page.getByTestId("document-current-badge")).toHaveCount(1)

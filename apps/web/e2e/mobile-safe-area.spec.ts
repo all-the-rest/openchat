@@ -1,10 +1,10 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "./native-fixture"
 import { guardExternalRequests, login, startChat } from "./helpers"
 
 /**
  * Issue #85 (FR-33, spec 09): 360px sweep, keyboard-open composer and
- * coarse-pointer 44px targets measured in a real browser. Safe-area
- * `env()` insets themselves cannot be emulated here — CDP
+ * 44px target floor measured in a real browser. Safe-area `env()` insets
+ * themselves cannot be emulated here — CDP
  * `Emulation.setDeviceMetricsOverride` has no cutout parameter and
  * Playwright device descriptors carry no safe-area insets — so the
  * insets are pinned as declarations (unit audit test + the viewport
@@ -26,10 +26,10 @@ async function boxHeight(page: Page, testID: string): Promise<number> {
   return box!.height
 }
 
-/** Opens a chat at phone widths via the app-bar menu (390px pattern). */
-async function openChatFromAppBar(page: Page): Promise<void> {
-  await page.getByTestId("app-bar-menu").click()
-  await page.getByTestId("app-bar-menu-panel").getByTestId("menu-new-chat").click()
+/** Opens a chat at phone widths via the command palette. */
+async function openChatFromPalette(page: Page): Promise<void> {
+  await page.getByTestId("palette-open").click()
+  await page.getByRole("option", { name: "New chat" }).click()
   await expect(page).toHaveURL(/\/c\/[^/]+$/)
   await expect(page.getByTestId("composer")).toBeVisible()
 }
@@ -55,10 +55,10 @@ test.describe("360px core flows (FR-33)", () => {
     await expectNoHorizontalOverflow(page)
 
     // Chat open with the composer dock.
-    await openChatFromAppBar(page)
+    await openChatFromPalette(page)
     await expectNoHorizontalOverflow(page)
 
-    // Settings sub-navigation: below lg the index lives in a drawer (#214).
+    // Settings sub-navigation: below lg the index lives in a drawer.
     await page.goto("/settings")
     await page.getByTestId("settings-index-trigger").click()
     await expect(page.getByTestId("settings-nav-link").first()).toBeVisible()
@@ -89,12 +89,12 @@ test.describe("keyboard-open composer at 390px", () => {
     const external = guardExternalRequests(page)
     await page.goto("/")
     await login(page)
-    await openChatFromAppBar(page)
+    await openChatFromPalette(page)
 
     // Focus the composer as a touch user would, then shrink the layout
     // viewport the way Chromium does when the software keyboard opens
     // (CDP device-metrics override is the harness's keyboard stand-in).
-    await page.getByTestId("composer").click()
+    await page.getByTestId("composer").locator("input, textarea").click()
     const client = await page.context().newCDPSession(page)
     try {
       await client.send("Emulation.setDeviceMetricsOverride", {
@@ -126,48 +126,26 @@ test.describe("keyboard-open composer at 390px", () => {
   })
 })
 
-test.describe("coarse-pointer targets at desktop width", () => {
-  test.use({ viewport: { width: 1280, height: 800 }, hasTouch: true })
+for (const hasTouch of [true, false]) {
+  test.describe(`44px target floor at desktop width (hasTouch=${hasTouch})`, () => {
+    test.use({ viewport: { width: 1280, height: 800 }, hasTouch })
 
-  test("header, sidebar and session controls render at least 44px tall", async ({ page }) => {
-    const external = guardExternalRequests(page)
-    await page.goto("/")
-    await login(page)
-    await startChat(page)
+    test("shell, sidebar and session controls are at least 44px tall", async ({ page }) => {
+      const external = guardExternalRequests(page)
+      await page.goto("/")
+      await login(page)
+      await startChat(page)
 
-    // The F12-deferred pass: coarse pointers keep 44px header targets
-    // at ≥1024px instead of dropping to the dense fine-pointer height.
-    for (const testID of [
-      "palette-open",
-      "app-settings",
-      "chat-menu",
-      "usage-trigger",
-      "new-chat",
-      "nav-tasks",
-    ]) {
-      expect(await boxHeight(page, testID), testID).toBeGreaterThanOrEqual(44)
-    }
-    // Scoped like startChat's own assertion: the shared fake seeds other
-    // chats from parallel specs, so unscoped `session-item` strict-modes.
-    const sessionBox = await page
-      .locator('[data-testid="session-item"][aria-current="page"]')
-      .boundingBox()
-    expect(sessionBox).not.toBeNull()
-    expect(sessionBox!.height).toBeGreaterThanOrEqual(44)
-    expect(external).toEqual([])
+      // Native Rune controls keep the 44pt floor on fine and coarse pointers.
+      for (const testID of ["palette-open", "new-chat", "nav-tasks", "send"]) {
+        expect(await boxHeight(page, testID), testID).toBeGreaterThanOrEqual(44)
+      }
+      const sessionBox = await page
+        .locator('a[data-testid="session-item"][aria-current="page"]')
+        .boundingBox()
+      expect(sessionBox).not.toBeNull()
+      expect(sessionBox!.height).toBeGreaterThanOrEqual(44)
+      expect(external).toEqual([])
+    })
   })
-})
-
-test.describe("fine-pointer density is unchanged", () => {
-  test.use({ viewport: { width: 1280, height: 800 }, hasTouch: false })
-
-  test("header icon buttons stay at the dense fine-pointer height", async ({ page }) => {
-    const external = guardExternalRequests(page)
-    await page.goto("/")
-    await login(page)
-    await startChat(page)
-    expect(await boxHeight(page, "palette-open")).toBeLessThan(44)
-    expect(await boxHeight(page, "chat-menu")).toBeLessThan(44)
-    expect(external).toEqual([])
-  })
-})
+}

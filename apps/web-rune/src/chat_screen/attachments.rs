@@ -110,6 +110,7 @@ impl Uploads {
         }
         let mut list = row()
             .key("attachment-chips")
+            .test_id("attachment-chips")
             .w_full()
             .h(54.)
             .gap(6.)

@@ -212,6 +212,15 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     }
 }
 
+pub(crate) fn boot_title(s: &AppState) -> &'static str {
+    let key = if matches!(s.auth.phase, Phase::Failed) {
+        "auth.bootFailed"
+    } else {
+        "app.loading"
+    };
+    i18n::text_in(i18n::locale_index(s.locale()), i18n::key(key))
+}
+
 fn retry(s: &mut AppState, _: &mut Tx) {
     if s.auth.begin() {
         #[cfg(target_arch = "wasm32")]
@@ -261,6 +270,7 @@ mod browser {
     }
 
     pub(super) fn probe(s: &AppState) {
+        let _ = crate::bridge::set_document(boot_title(s), s.locale());
         let ticket = s.settings.role_ticket();
         let Some(handle) = s.handle.clone() else {
             return;
@@ -359,8 +369,6 @@ fn leave_without_entry(s: &mut AppState, url: &str) {
     if matches!(s.route, Route::SharedChat(_)) && s.route != route_for_path(url) {
         s.route = Route::Login;
         crate::shared_screen::destination(s);
-        #[cfg(target_arch = "wasm32")]
-        let _ = crate::bridge::set_document(i18n::text(i18n::key("app.loading")), s.locale());
     }
 }
 
@@ -389,6 +397,7 @@ pub(crate) fn route(s: &mut AppState, url: &str, tx: &mut Tx, boot: bool) {
     match s.auth.decide(url, from) {
         Handoff::Wait => {
             leave_without_entry(s, url);
+            let _ = crate::bridge::set_document(boot_title(s), s.locale());
             s.auth.pending = url.into();
         }
         Handoff::Login(from) => {

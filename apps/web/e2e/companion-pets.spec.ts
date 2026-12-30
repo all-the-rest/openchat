@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test"
+import { expect, test, type APIRequestContext, type Page } from "./native-fixture"
 import { guardExternalRequests, login } from "./helpers"
 import { seedPet, uniquePetName } from "./pets-fixture"
 
@@ -54,12 +54,22 @@ async function openDialog(page: Page): Promise<void> {
   await expect(page.getByTestId("pet-selection-dialog")).toBeVisible()
 }
 
-function choice(page: Page, petID: string) {
-  return page.locator(`[data-testid="pet-choice"][data-pet-id="${petID}"]`)
+/** Native pet tiles carry their name as the accessible name, not a data-pet-id. */
+function choice(page: Page, name: string) {
+  return page.getByTestId("pet-selection-dialog").getByRole("button", { name, exact: true })
 }
 
-function previewSprite(page: Page) {
-  return page.getByTestId("pet-selection-preview").locator(".pet-sprite")
+/** `El::web_image` paints the pet atlas into the DOM image layer. */
+async function expectSheet(page: Page, petID: string): Promise<void> {
+  await expect(
+    page.locator(`img[data-rune-web-image][src*="/api/pets/${petID}/sheet"]`).first(),
+  ).toBeVisible()
+}
+
+async function expectNoSheet(page: Page, petID: string): Promise<void> {
+  await expect(
+    page.locator(`img[data-rune-web-image][src*="/api/pets/${petID}/sheet"]`),
+  ).toHaveCount(0)
 }
 
 test("the Companion row and profile show the uploaded sheet", async ({ page }) => {
@@ -70,18 +80,11 @@ test("the Companion row and profile show the uploaded sheet", async ({ page }) =
   await seedCompanion(page.request, name, pet.id)
   await page.reload()
 
-  const row = companionRow(page, name)
-  await expect(row).toBeVisible()
-  await expect(row.locator(".pet-sprite")).toHaveCSS(
-    "background-image",
-    new RegExp(`/api/pets/${pet.id}/sheet`),
-  )
+  await expect(companionRow(page, name)).toBeVisible()
+  await expectSheet(page, pet.id)
 
   await openProfile(page, name)
-  await expect(page.getByTestId("companion-profile-pet").locator(".pet-sprite")).toHaveCSS(
-    "background-image",
-    new RegExp(`/api/pets/${pet.id}/sheet`),
-  )
+  await expectSheet(page, pet.id)
   expect(external).toEqual([])
 })
 
@@ -96,25 +99,17 @@ test("closing the selection dialog restores the saved pet", async ({ page }) => 
 
   await openProfile(page, name)
   await openDialog(page)
-  await expect(choice(page, first.id)).toHaveAttribute("aria-pressed", "true")
+  await expectSheet(page, first.id)
 
-  await choice(page, second.id).click()
-  await expect(choice(page, second.id)).toHaveAttribute("aria-pressed", "true")
-  await expect(previewSprite(page)).toHaveCSS(
-    "background-image",
-    new RegExp(`/api/pets/${second.id}/sheet`),
-  )
+  await choice(page, second.name).click()
+  await expectSheet(page, second.id)
 
   await page.getByTestId("pet-selection-close").click()
   await expect(page.getByTestId("pet-selection-dialog")).toHaveCount(0)
   await openDialog(page)
 
-  await expect(choice(page, first.id)).toHaveAttribute("aria-pressed", "true")
-  await expect(choice(page, second.id)).toHaveAttribute("aria-pressed", "false")
-  await expect(previewSprite(page)).toHaveCSS(
-    "background-image",
-    new RegExp(`/api/pets/${first.id}/sheet`),
-  )
+  await expectSheet(page, first.id)
+  await expectNoSheet(page, second.id)
   expect(external).toEqual([])
 })
 
@@ -129,24 +124,19 @@ test("a saved pet persists after a reload", async ({ page }) => {
 
   await openProfile(page, name)
   await openDialog(page)
-  await choice(page, second.id).click()
+  await choice(page, second.name).click()
   const nickname = `Mimi ${Date.now()}`
-  await page.getByTestId("pet-selection-nickname").fill(nickname)
+  await page.getByTestId("pet-selection-nickname").locator("input, textarea").fill(nickname)
   await page.getByTestId("pet-selection-save").click()
   await expect(page.getByTestId("pet-selection-dialog")).toHaveCount(0)
 
   await page.reload()
-  await expect(companionRow(page, name).locator(".pet-sprite")).toHaveCSS(
-    "background-image",
-    new RegExp(`/api/pets/${second.id}/sheet`),
-  )
+  await expect(companionRow(page, name)).toBeVisible()
+  await expectSheet(page, second.id)
   await openProfile(page, name)
-  await expect(page.getByTestId("companion-profile-pet").locator(".pet-sprite")).toHaveCSS(
-    "background-image",
-    new RegExp(`/api/pets/${second.id}/sheet`),
-  )
+  await expectSheet(page, second.id)
   await openDialog(page)
-  await expect(page.getByTestId("pet-selection-nickname")).toHaveValue(nickname)
+  await expect(page.getByTestId("pet-selection-nickname").locator("input, textarea")).toHaveValue(nickname)
   expect(external).toEqual([])
 })
 
@@ -159,7 +149,7 @@ test("the create action seeds the composer and sends nothing", async ({ page }) 
 
   await companionRow(page, name).click()
   await expect(page).toHaveURL(/\/agent\/[^/]+$/)
-  const composer = page.getByTestId("composer")
+  const composer = page.getByTestId("composer").locator("input, textarea")
   await expect(composer).toHaveValue("")
 
   await openProfile(page, name)
@@ -189,9 +179,8 @@ test("the header never lets the actions overlap the trigger", async ({ page }) =
   const call = page.getByTestId("companion-header-call")
   for (const width of [320, 390, 768, 1024]) {
     await page.setViewportSize({ width, height: 800 })
-    // The responsive shell animates the sidebar around the lg breakpoint, so
-    // a single measurement right after the resize can catch a mid-transition
-    // layout - poll until it settles instead.
+    // The responsive shell re-lays out around the lg breakpoint, so a single
+    // measurement right after the resize can catch a mid-transition layout.
     await expect
       .poll(
         async () => {
@@ -234,7 +223,6 @@ test("the Companion header opens the profile, explains disabled actions and retu
 
   const trigger = page.getByTestId("companion-header-profile")
   // The trigger is centred in the header, independent of the trailing cluster.
-  // Poll: the shell's sidebar transition can still be running after load.
   await expect
     .poll(async () => {
       const headerBox = await page.getByTestId("companion-header").boundingBox()

@@ -173,6 +173,10 @@ fn card(tokens: &Tokens, store: &Store, r: &Row) -> El {
         row()
             .key(r.id.key("session"))
             .role("link")
+            .href(crate::app_router::path_for_route(&Route::Chat {
+                session_id: session_id.clone(),
+                message_id: None,
+            }))
             .label(fmt(
                 "approvals.openChatFor",
                 &[("title", Arg::Text(r.session()))],

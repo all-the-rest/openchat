@@ -238,7 +238,7 @@ import {
   openchatFetch,
   openchatMountIframe,
   openchatPushSubscribe,
-  openchatSetDocument,
+  openchatSetDocument, openchatSetStreamActive,
   openchatStorageGet,
   openchatStorageRemove,
   openchatStorageSet,
@@ -264,9 +264,8 @@ export function call_openchat_storage_set(key, value) {
 export function call_openchat_storage_remove(key) {
   return callBridge(openchatStorageRemove, [key]);
 }
-export function call_openchat_set_document(title, lang) {
-  return callBridge(openchatSetDocument, [{ title, lang }]);
-}
+export function call_openchat_set_document(title, lang) { return callBridge(openchatSetDocument, [{ title, lang }]); }
+export function call_openchat_set_stream_active(active) { return callBridge(openchatSetStreamActive, [active]); }
 export function call_openchat_push_subscribe() {
   return Promise.resolve(callBridge(openchatPushSubscribe, []));
 }
@@ -309,10 +308,9 @@ extern "C" {
     #[wasm_bindgen::prelude::wasm_bindgen(catch, js_name = call_openchat_storage_remove)]
     fn js_storage_remove(key: &str) -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>;
     #[wasm_bindgen::prelude::wasm_bindgen(catch, js_name = call_openchat_set_document)]
-    fn js_set_document(
-        title: &str,
-        lang: &str,
-    ) -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>;
+    fn js_set_document(title: &str, lang: &str) -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>;
+    #[wasm_bindgen::prelude::wasm_bindgen(catch, js_name = call_openchat_set_stream_active)]
+    fn js_set_stream_active(active: bool) -> Result<wasm_bindgen::JsValue, wasm_bindgen::JsValue>;
     #[wasm_bindgen::prelude::wasm_bindgen(catch, js_name = call_openchat_push_subscribe)]
     fn js_push_subscribe() -> Result<js_sys::Promise, wasm_bindgen::JsValue>;
     #[wasm_bindgen::prelude::wasm_bindgen(catch, js_name = call_openchat_dictation_start)]
@@ -412,12 +410,12 @@ pub fn canonical_document_locale(locale: &str) -> Result<&'static str, String> {
 pub fn set_document(title: &str, lang: &str) -> Result<(), String> {
     let locale = canonical_document_locale(lang)?;
     let updated = js_set_document(title, locale).map_err(bridge_error)?;
-    if updated.as_bool() == Some(true) {
-        Ok(())
-    } else {
-        Err("document setup failed".to_owned())
-    }
+    if updated.as_bool() == Some(true) { Ok(()) } else { Err("document setup failed".to_owned()) }
 }
+
+/// Reports an answer-in-progress transition to the non-React PWA guard.
+#[cfg(target_arch = "wasm32")] pub fn set_stream_active(active: bool) { let _ = js_set_stream_active(active); }
+#[cfg(not(target_arch = "wasm32"))] pub fn set_stream_active(_active: bool) {}
 
 /// Rust gate before assigning the URL; the TS sink repeats the checks at `iframe.src`.
 #[cfg(target_arch = "wasm32")]

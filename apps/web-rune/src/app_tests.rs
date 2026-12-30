@@ -283,3 +283,15 @@ fn skeleton_keys_render_at_320_pixels_and_route_text_wraps() {
     assert!(by_key(&tree, "settings-section-notifications").is_some());
     assert!(by_key(&tree, "app-route").is_none());
 }
+#[test]
+fn stream_signal_fires_only_on_answer_transitions() {
+    let mut state = AppState::default();
+    // Mirrors React `submitting || streaming` from `useChatSession`.
+    assert!(!AppState::stream_signal_changed(&state.stream_signal, state.chat.is_running()));
+    state.chat.submitting = true;
+    assert!(AppState::stream_signal_changed(&state.stream_signal, state.chat.is_running()));
+    assert!(!AppState::stream_signal_changed(&state.stream_signal, state.chat.is_running()));
+    state.chat.submitting = false;
+    assert!(AppState::stream_signal_changed(&state.stream_signal, state.chat.is_running()));
+    assert!(!AppState::stream_signal_changed(&state.stream_signal, state.chat.is_running()));
+}

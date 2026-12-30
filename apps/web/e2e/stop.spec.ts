@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./native-fixture"
 import { guardExternalRequests, login, startChat } from "./helpers"
 
 test("slow scenario can be stopped by the user", async ({ page }) => {
@@ -9,8 +9,8 @@ test("slow scenario can be stopped by the user", async ({ page }) => {
   await login(page)
   await startChat(page)
 
-  const transcript = page.getByTestId("transcript")
-  await page.getByTestId("composer").fill("slow: waiting")
+  const transcript = page.getByTestId("chat-transcript")
+  await page.getByTestId("composer").locator("input, textarea").fill("slow: waiting")
   await page.getByTestId("send").click()
 
   const assistant = transcript.getByTestId("message-assistant").last()

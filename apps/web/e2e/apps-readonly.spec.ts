@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./native-fixture"
 import { asSeparateClient, guardExternalRequests, login, serverRow } from "./helpers"
 
 /**
@@ -18,14 +18,14 @@ test("the add dialog fits a 390px viewport", async ({ page }) => {
   await page.goto("/apps")
 
   await page.getByRole("button", { name: "Add server" }).click()
-  const panel = page.getByTestId("apps-add-dialog").locator("div").first()
-  const box = await panel.boundingBox()
+  const dialog = page.getByRole("dialog", { name: "Add MCP server" })
+  const box = await dialog.boundingBox()
   expect(box).not.toBeNull()
   expect(box?.x).toBeGreaterThanOrEqual(0)
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390)
 
   await page.keyboard.press("Escape")
-  await expect(page.getByTestId("apps-add-dialog")).toHaveCount(0)
+  await expect(dialog).toHaveCount(0)
 
   expect(external).toEqual([])
 })
@@ -87,10 +87,9 @@ test("a deep link lands on the page inside the app shell", async ({ page }) => {
   await expect(page.getByRole("heading", { level: 1, name: "Apps" })).toBeVisible()
   await expect(page.getByRole("region", { name: "Servers" })).toBeVisible()
 
-  // It renders inside the shell: sidebar, app bar, and the entry marked current.
-  await expect(page.getByRole("complementary")).toBeVisible()
-  await expect(page.getByTestId("app-bar")).toBeVisible()
-  await expect(page.getByTestId("nav-apps")).toHaveAttribute("aria-current", "page")
+  // It renders inside the native shell: sidebar navigation and its Apps entry.
+  await expect(page.getByRole("navigation", { name: "Chat sessions" })).toBeVisible()
+  await expect(page.getByTestId("nav-apps")).toBeVisible()
 
   expect(external).toEqual([])
 })

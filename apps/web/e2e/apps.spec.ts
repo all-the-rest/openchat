@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test, type Locator } from "./native-fixture"
 import {
   asSeparateClient,
   guardExternalRequests,
@@ -36,6 +36,12 @@ import {
  * users get in production. The E2E BFF runs with `TRUST_PROXY=1` for this
  * reason only.
  */
+
+/** Native single-selects are Kit comboboxes, not HTML `<select>` elements. */
+async function chooseOption(scope: Locator, name: string, option: string) {
+  await scope.getByRole("combobox", { name }).click()
+  await scope.getByRole("option", { name: option, exact: true }).click()
+}
 
 test.describe.serial("the fake inventory and its actions", () => {
   test("the sidebar entry opens the surface with every server and the skills", async ({ page }) => {
@@ -89,8 +95,8 @@ test.describe.serial("the fake inventory and its actions", () => {
     await expect(skills.getByRole("button")).toHaveCount(0)
 
     // The fake host lists tools, so the collapsed detail's toggle exists;
-    // the region itself is absent until expanded.
-    await expect(page.getByRole("region", { name: "Tools" })).toHaveCount(0)
+    // the native tool panel is absent until expanded.
+    await expect(page.getByTestId("apps-tools-panel")).toHaveCount(0)
 
     expect(external).toEqual([])
   })
@@ -115,12 +121,12 @@ test.describe.serial("the fake inventory and its actions", () => {
     // The row shows the host's answer, not an optimistic client guess.
     await expect(github.getByTestId("apps-server-status")).toHaveText("Connected")
     await expect(github.getByRole("button", { name: "Disconnect GitHub", exact: true })).toBeVisible()
-    await expect(page.getByTestId("apps-notice")).toHaveText("GitHub connected.")
+    await expect(page.getByTestId("apps-announcer")).toHaveText("GitHub connected.")
     await expect(page.getByRole("alert")).toHaveCount(0)
 
     await github.getByRole("button", { name: "Disconnect GitHub", exact: true }).click()
     await expect(github.getByTestId("apps-server-status")).toHaveText("Pending")
-    await expect(page.getByTestId("apps-notice")).toHaveText("GitHub disconnected.")
+    await expect(page.getByTestId("apps-announcer")).toHaveText("GitHub disconnected.")
     // A disconnect never removes the row or the other servers.
     await expect(page.locator('[data-testid="apps-server"]')).toHaveCount(5)
 
@@ -138,11 +144,11 @@ test.describe.serial("the fake inventory and its actions", () => {
     await page.getByRole("button", { name: "Add server" }).click()
     const dialog = page.getByRole("dialog", { name: "Add MCP server" })
     await expect(dialog).toBeVisible()
-    await dialog.getByLabel("Name").fill("e2e-docs")
-    await dialog.getByLabel("Endpoint URL").fill("https://example.test/mcp")
-    await dialog.getByLabel("Authentication").selectOption("bearer")
-    await dialog.getByLabel("Token or header value").fill("e2e-secret-token")
-    await dialog.getByTestId("apps-add-ack").check()
+    await dialog.getByLabel("Name (required)").fill("e2e-docs")
+    await dialog.getByLabel("Endpoint URL (required)").fill("https://example.test/mcp")
+    await chooseOption(dialog, "Authentication", "Bearer token")
+    await dialog.getByLabel("Token or header value (required)").fill("e2e-secret-token")
+    await dialog.getByTestId("apps-add-ack").click()
     await dialog.getByTestId("apps-add-submit").click()
 
     // The discovered tool is previewed read-only; the secret is gone already.
@@ -168,7 +174,7 @@ test.describe.serial("the fake inventory and its actions", () => {
     await confirm.getByTestId("apps-remove-confirm").click()
     await expect(serverRow(page, "e2e-docs")).toHaveCount(0)
     await expect(page.locator('[data-testid="apps-server"]')).toHaveCount(5)
-    await expect(page.getByTestId("apps-notice")).toHaveText("e2e-docs removed.")
+    await expect(page.getByTestId("apps-announcer")).toHaveText("e2e-docs removed.")
 
     expect(external).toEqual([])
   })
@@ -183,10 +189,10 @@ test.describe.serial("the fake inventory and its actions", () => {
 
     await page.getByRole("button", { name: "Add server" }).click()
     const dialog = page.getByRole("dialog", { name: "Add MCP server" })
-    await dialog.getByLabel("Name").fill("e2e-broken")
+    await dialog.getByLabel("Name (required)").fill("e2e-broken")
     // The fake probe fails deterministically for an `unreachable` hostname.
-    await dialog.getByLabel("Endpoint URL").fill("https://unreachable.test/mcp")
-    await dialog.getByTestId("apps-add-ack").check()
+    await dialog.getByLabel("Endpoint URL (required)").fill("https://unreachable.test/mcp")
+    await dialog.getByTestId("apps-add-ack").click()
     await dialog.getByTestId("apps-add-submit").click()
     await expect(dialog.getByTestId("apps-add-tool")).toContainText("ping")
 
@@ -224,7 +230,7 @@ test.describe.serial("the fake inventory and its actions", () => {
     // The fake login URL points back at the BFF callback, so the whole loop
     // (login-url → state cookie → callback → redirect) runs in-browser.
     await card.getByTestId("apps-google-connect").click()
-    await expect(page.getByTestId("apps-notice")).toHaveText("Google connected.")
+    await expect(page.getByTestId("apps-announcer")).toHaveText("Google connected.")
     await expect(card.getByTestId("apps-google-disconnect")).toBeVisible()
     await expect(card).toContainText("Account: owner@example.com")
     await expect(card).toContainText("Gmail: read and modify mail")
@@ -368,8 +374,9 @@ test.describe.serial("the fake inventory and its actions", () => {
       expect(new URL(page.url()).searchParams.get("from")).toBe(callbackUrl)
       await expect(page.getByTestId("login-email")).toBeVisible()
       await submitLogin(page)
-      await expect(page).toHaveURL(/\/apps\?google=connected$/)
-      await expect(page.getByTestId("apps-notice")).toHaveText("Google connected.")
+      // Native scrubs the `google`/`code` query params after parsing the outcome.
+      await expect(page).toHaveURL(/\/apps$/)
+      await expect(page.getByTestId("apps-announcer")).toHaveText("Google connected.")
       const card = page.getByTestId("apps-google-card")
       await expect(card.getByTestId("apps-google-disconnect")).toBeVisible()
       await expect(card).toContainText("Account: owner@example.com")

@@ -397,7 +397,7 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
                             |state: &mut AppState| &mut state.login.email,
                             |_: &mut AppState, _: &mut Tx| {},
                             Some(begin_login),
-                        ))
+                        ).test_id("login-email"))
                         .child(text_input::text_input(
                             tokens,
                             &kit,
@@ -411,7 +411,7 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
                             |state: &mut AppState| &mut state.login.password,
                             |_: &mut AppState, _: &mut Tx| {},
                             Some(begin_login),
-                        ))
+                        ).test_id("login-password"))
                         .child(error.map_or_else(
                             || text("").key("login-error-empty"),
                             |message| {
@@ -436,6 +436,7 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
                                 pending,
                                 begin_login,
                             )
+                            .test_id("login-submit")
                             .w_full(),
                         ),
                 ),

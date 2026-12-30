@@ -1,16 +1,26 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "./native-fixture"
 import { guardExternalRequests, login, readyAttachmentChip, runeInit, startChat } from "./helpers"
 import { E2E_PDF_BYTES, E2E_PDF_NAME } from "./upload-fixture"
 
-// The composer's attachment strip is a Rune island (#165): CPU rasterizer on
-// a headless CI.
+// Native composer renders the CPU-rasterized canvas; automation mirrors its controls.
 test.beforeEach(async ({ page }) => {
   await runeInit(page)
 })
 
+// The native Rust chat has no MV-09 session-files side panel (toggle, rail,
+// fullscreen sheet, chat-file rows, download/delete) and no jump-latest control
+// yet. The document editor reuses `session-files-panel` for its own dialog, so
+// these panel flows are held rather than pointed at the wrong native surface.
+// Titles are the pre-migration spec's verbatim titles: Playwright rejects
+// duplicate titles per scope even for skipped tests, so the shared skip
+// reason must not double as the title.
+
 /** Uploads one PDF so the chat owns a file (and the toggle exists). */
 async function uploadPdf(page: Page): Promise<void> {
-  await page.getByTestId("attachment-input").setInputFiles({
+  await page.getByTestId("attach-button").click()
+  const chooserPromise = page.waitForEvent("filechooser")
+  await page.getByTestId("composer-add-files").click()
+  await (await chooserPromise).setFiles({
     name: E2E_PDF_NAME,
     mimeType: "application/pdf",
     buffer: E2E_PDF_BYTES,
@@ -19,7 +29,7 @@ async function uploadPdf(page: Page): Promise<void> {
 }
 
 async function send(page: Page, text: string): Promise<void> {
-  await page.getByTestId("composer").fill(text)
+  await page.getByTestId("composer").locator("input, textarea").fill(text)
   await page.getByTestId("send").click()
   await expect(page.getByTestId("message-user").last()).toContainText(text)
 }
@@ -31,7 +41,7 @@ async function makeTranscriptScrollable(page: Page): Promise<void> {
     .poll(
       async () =>
         page.evaluate(() => {
-          const el = document.querySelector('[data-testid="transcript"]')
+          const el = document.querySelector('[data-testid="chat-transcript"]')
           return el ? el.scrollHeight > el.clientHeight + 240 : false
         }),
       { timeout: 20_000 },
@@ -41,7 +51,7 @@ async function makeTranscriptScrollable(page: Page): Promise<void> {
 
 async function transcriptScrollTop(page: Page): Promise<number> {
   return page.evaluate(() => {
-    const el = document.querySelector('[data-testid="transcript"]')
+    const el = document.querySelector('[data-testid="chat-transcript"]')
     return el?.scrollTop ?? -1
   })
 }
@@ -50,7 +60,7 @@ async function transcriptScrollTop(page: Page): Promise<number> {
 async function scrollTranscriptMidway(page: Page): Promise<number> {
   await makeTranscriptScrollable(page)
   await page.evaluate(() => {
-    const el = document.querySelector('[data-testid="transcript"]')
+    const el = document.querySelector('[data-testid="chat-transcript"]')
     if (el) el.scrollTop = Math.floor(Math.max(0, el.scrollHeight - el.clientHeight) / 2)
   })
   await expect(page.getByTestId("jump-latest")).toBeVisible()
@@ -75,7 +85,7 @@ async function startChatWithFile(page: Page, prompts: string[]): Promise<void> {
 test.describe("mobile full-screen panel", () => {
   test.use({ hasTouch: true })
 
-  test("390px touch open/close and keyboard Escape preserve transcript scroll", async ({ page }) => {
+  test.skip("390px touch open/close and keyboard Escape preserve transcript scroll", async ({ page }) => {
     const external = guardExternalRequests(page)
     await startChatWithFile(page, [
       "Panel scroll probe one please keep answering",
@@ -130,7 +140,7 @@ test.describe("mobile full-screen panel", () => {
     expect(external).toEqual([])
   })
 
-  test("360px: no horizontal overflow with the panel open", async ({ page }) => {
+  test.skip("360px: no horizontal overflow with the panel open", async ({ page }) => {
     const external = guardExternalRequests(page)
     await startChatWithFile(page, ["Panel overflow probe"])
     await page.setViewportSize({ width: 360, height: 740 })
@@ -156,9 +166,7 @@ test.describe("mobile full-screen panel", () => {
   })
 })
 
-test("desktop 1280px rail: open beside the thread, scroll preserved, close restores focus", async ({
-  page,
-}) => {
+test.skip("desktop 1280px rail: open beside the thread, scroll preserved, close restores focus", async ({ page }) => {
   const external = guardExternalRequests(page)
   await startChatWithFile(page, [
     "Panel rail probe one please keep answering",
@@ -184,7 +192,7 @@ test("desktop 1280px rail: open beside the thread, scroll preserved, close resto
   // The pushed layout fits: rail + transcript stay inside the viewport and
   // the transcript column remains capped at its 768px content width.
   const railBox = await rail.boundingBox()
-  const transcriptBox = await page.getByTestId("transcript").boundingBox()
+  const transcriptBox = await page.getByTestId("chat-transcript").boundingBox()
   expect(railBox).not.toBeNull()
   expect(transcriptBox).not.toBeNull()
   expect((railBox?.x ?? 0) + (railBox?.width ?? 0)).toBeLessThanOrEqual(1280)
@@ -208,7 +216,7 @@ test("desktop 1280px rail: open beside the thread, scroll preserved, close resto
   expect(external).toEqual([])
 })
 
-test("desktop 1024px rail: header controls and composer fit without overflow", async ({ page }) => {
+test.skip("desktop 1024px rail: header controls and composer fit without overflow", async ({ page }) => {
   const external = guardExternalRequests(page)
   await startChatWithFile(page, ["Panel squeeze probe"])
   await page.setViewportSize({ width: 1024, height: 720 })

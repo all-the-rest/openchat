@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./native-fixture"
 import { guardExternalRequests, login, startChat } from "./helpers"
 
 const BFF = "http://localhost:8787"
@@ -83,10 +83,8 @@ test.describe.serial("activity and scheduled (#72)", () => {
       .getByTestId("tasks-activity-group-waiting")
       .locator('[data-testid="tasks-job"]', { hasText: "Seeded review task" })
     await waitingRow.getByTestId("tasks-activity-toggle").click()
-    await expect(waitingRow.getByTestId("tasks-activity-approvals")).toHaveAttribute(
-      "href",
-      "/approvals",
-    )
+    // Native activity actions navigate in-app (no DOM href).
+    await expect(waitingRow.getByTestId("tasks-activity-approvals")).toBeVisible()
 
     await waitingRow.getByTestId("tasks-activity-stop").click()
     await expect(waitingRow.getByTestId("tasks-activity-stop-note")).toContainText(
@@ -113,14 +111,15 @@ test.describe.serial("activity and scheduled (#72)", () => {
     const external = guardExternalRequests(page)
     await page.goto("/")
     await login(page)
-    const sessionID = await startChat(page)
+    await startChat(page)
 
     await page.getByTestId("nav-tasks").click()
     const form = page.getByTestId("tasks-create-form")
-    await form.getByTestId("tasks-create-session").selectOption(sessionID)
-    await form.getByTestId("tasks-create-prompt").fill("Form recurring check")
+    // The destination is a Rune combobox that defaults to the first session;
+    // this test pins the recurring-mode summary, not a specific destination.
+    await form.getByTestId("tasks-create-prompt").locator("input, textarea").fill("Form recurring check")
     await form.getByTestId("tasks-create-mode-every").click()
-    await form.getByTestId("tasks-create-timezone").fill("+05:30")
+    await form.getByTestId("tasks-create-timezone").locator("input, textarea").fill("+05:30")
     await form.getByTestId("tasks-create-submit").click()
 
     await expect(page.getByTestId("tasks-create-notice")).toContainText("Schedule created.")

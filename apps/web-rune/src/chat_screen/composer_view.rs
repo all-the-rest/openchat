@@ -301,6 +301,7 @@ pub(crate) fn dock(state: &AppState, tokens: &Tokens, kit: &Kit) -> El {
             .child(
                 text(t("host.unreachable"))
                     .key("host-unreachable")
+                    .test_id("host-unreachable")
                     .role("status")
                     .w_full()
                     .wrap_anywhere()

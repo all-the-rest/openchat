@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "./native-fixture"
 import {
   E2E_DOCUMENT_TOKEN,
   FAKE_EDITOR_DOCUMENT_ID,
@@ -26,7 +26,10 @@ async function openEditor(page: Page) {
   await page.goto(CHAT_URL)
   const edit = page.getByTestId("document-part-edit").first()
   await edit.click()
-  await expect(page.getByTestId("document-editor-source")).toHaveValue(FAKE_EDITOR_MARKDOWN)
+  // Native testid sits on the Kit field wrapper; the textarea is its mirror child.
+  await expect(page.getByTestId("document-editor-source").locator("textarea")).toHaveValue(
+    FAKE_EDITOR_MARKDOWN,
+  )
 }
 
 test.describe.configure({ mode: "serial" })
@@ -38,7 +41,7 @@ test("a stale save conflicts, saves on top and restores an old version", async (
   const external = guardExternalRequests(page)
   await openEditor(page)
 
-  const source = page.getByTestId("document-editor-source")
+  const source = page.getByTestId("document-editor-source").locator("textarea")
   await source.fill(DRAFT)
 
   // A concurrent writer advances the head while the panel still holds v1.
@@ -88,13 +91,13 @@ test("the full-screen sheet returns focus to the Edit action", async ({ page }) 
   await page.goto(CHAT_URL)
   const edit = page.getByTestId("document-part-edit").first()
   await edit.click()
-  const panel = page.getByTestId("session-files-panel")
-  await expect(panel).toHaveAttribute("data-presentation", "fullscreen")
-  await expect(panel).toHaveAttribute("role", "dialog")
-  await expect(page.getByTestId("document-editor-source")).toBeVisible()
+  const dialog = page.getByRole("dialog", { name: "Document" })
+  await expect(dialog).toBeVisible()
+  await expect(page.getByTestId("session-files-panel")).toBeVisible()
+  await expect(page.getByTestId("document-editor-source").locator("textarea")).toBeVisible()
 
-  await page.getByTestId("session-files-panel-back").click()
-  await expect(panel).toHaveCount(0)
+  await page.getByTestId("session-files-toggle").click()
+  await expect(dialog).toHaveCount(0)
   await expect(edit).toBeFocused()
 
   expect(external).toEqual([])

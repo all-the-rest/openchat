@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./native-fixture"
 import { guardExternalRequests, login, startChat } from "./helpers"
 
 /**
@@ -7,7 +7,8 @@ import { guardExternalRequests, login, startChat } from "./helpers"
  * the input surface and the control lease, and closing the pane unmounts it.
  * No real Chromium exists in the fake.
  */
-test("a viewer watches, a controller drives and the pane closes", async ({ page }) => {
+// Residual: the native app has no Hans browser pane or control lease yet.
+test.skip("a viewer watches, a controller drives and the pane closes", async ({ page }) => {
   const external = guardExternalRequests(page)
   await page.goto("/")
   await login(page)

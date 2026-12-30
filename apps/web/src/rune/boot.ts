@@ -1,0 +1,70 @@
+import { resolveLocale, translate } from "../i18n"
+import { installNativePwa } from "../pwa/native"
+import { registerServiceWorker } from "../pwa/register"
+import { scopedStorage } from "../storage/scope"
+import { installRuneBridgeHost } from "./bridge-host"
+
+interface Runtime {
+  default(): Promise<unknown>
+  mountOpenchatApp(): void
+}
+
+function load(): Promise<Runtime> {
+  const url = `${import.meta.env.OPENCHAT_RUNE_DIR}/app.js`
+  return import(/* @vite-ignore */ url)
+}
+
+function initialAppearance() {
+  const html = document.documentElement
+  const matches = (query: string) => window.matchMedia?.(query).matches
+  try {
+    const theme = scopedStorage.getItem("openchat.theme")
+    const light = theme === "light" || (theme !== "dark" && matches("(prefers-color-scheme: light)"))
+    html.dataset.theme = light ? "openchat-light" : "openchat"
+    html.style.colorScheme = light ? "light" : "dark"
+    const motion = scopedStorage.getItem("openchat.motion")
+    const reduced = motion === "reduce" ||
+      (motion !== "no-preference" && matches("(prefers-reduced-motion: reduce)"))
+    html.dataset.motion = reduced ? "reduced" : "full"
+  } catch {
+    // Blocked storage must not prevent the auth probe.
+  }
+}
+
+// The document owns the full-window app, even across module re-evaluation.
+// Never retry a partially initialized wasm instance in the same realm.
+export async function bootNative(root: HTMLElement, runtime = load): Promise<void> {
+  if (root.dataset.runeBoot) return
+  root.dataset.runeBoot = "loading"
+  let teardownPwa: (() => void) | undefined
+  try {
+    installRuneBridgeHost().authHint?.()
+    const locale = resolveLocale()
+    document.documentElement.lang = locale
+    document.title = translate(locale, "app.loading")
+    initialAppearance()
+    registerServiceWorker()
+    // Waiting-worker notice + the Rust stream-active sink, installed before
+    // the wasm mount so no update or stream transition is missed (P1-1).
+    teardownPwa = installNativePwa()
+    const glue = await runtime()
+    await glue.default()
+    glue.mountOpenchatApp()
+    root.dataset.runeBoot = "mounted"
+  } catch {
+    teardownPwa?.()
+    root.dataset.runeBoot = "failed"
+    const locale = resolveLocale()
+    document.documentElement.lang = locale
+    const message = document.createElement("p")
+    message.setAttribute("role", "alert")
+    document.title = translate(locale, "auth.bootFailed")
+    message.textContent = document.title
+    const retry = document.createElement("button")
+    retry.className = "btn btn-primary mt-4"
+    retry.textContent = translate(locale, "auth.retry")
+    retry.onclick = () => window.location.reload()
+    root.className = "flex h-dvh flex-col items-center justify-center bg-app text-base-content"
+    root.replaceChildren(message, retry)
+  }
+}

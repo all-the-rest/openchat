@@ -280,17 +280,17 @@ fn setup_guide(tokens: &Tokens) -> El {
     ];
     // Native text at the setup-guide island's fonts; no canvas seat is
     // needed when the copy is host-rendered (tasks precedent).
-    let mut list = col().key("apps-google-setup-steps").gap(2.).child(
-        line(tokens, t("apps.google.setupHeading"))
+    let heading = line(tokens, t("apps.google.setupHeading"))
             .key("apps-google-setup-heading")
             .role("heading")
             .level(3)
             .font(crate::islands::google_setup_guide::HEADING_FONT)
-            .color(tokens.text_primary()),
-    );
+            .color(tokens.text_primary());
+    let mut list = col().key("apps-google-setup-steps").role("list").gap(2.);
     for (index, step) in steps.iter().enumerate() {
         list = list.child(
             line(tokens, format!("{}. {step}", index + 1))
+                .role("listitem")
                 .font(crate::islands::google_setup_guide::STEP_FONT),
         );
     }
@@ -302,5 +302,5 @@ fn setup_guide(tokens: &Tokens) -> El {
             line(tokens, t("apps.google.notConfiguredBody"))
                 .font(crate::islands::google_setup_guide::BODY_FONT),
         )
-        .child(list)
+        .child(col().gap(2.).child(heading).child(list))
 }

@@ -1,14 +1,13 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./native-fixture"
 import { guardExternalRequests, login, startChat, storedKey } from "./helpers"
 
 const THEME_NAMES = { dark: "openchat", light: "openchat-light" } as const
-const OTHER_THEME = { dark: "light", light: "dark" } as const
 
-// Pin the OS preference so the initial theme is deterministic; the toggle then
+// Pin the OS preference so the initial theme is deterministic; the choice then
 // has exactly one correct target.
 test.use({ colorScheme: "light" })
 
-test("locale and theme preferences switch the document", async ({ page }) => {
+test("locale and theme preferences persist and switch the document", async ({ page }) => {
   const external = guardExternalRequests(page)
 
   await page.goto("/")
@@ -16,37 +15,45 @@ test("locale and theme preferences switch the document", async ({ page }) => {
   await login(page)
   await startChat(page)
 
-  // Locale switch updates copy and the document language.
-  await page.getByTestId("locale-select").selectOption("de")
-  await expect(page.locator("html")).toHaveAttribute("lang", "de")
-  await expect(page.getByRole("heading", { name: "Unterhaltungen" })).toBeVisible()
-  await expect(page.getByRole("heading", { name: "Chat-Verlauf" })).toBeAttached()
-
-  // Theme switch toggles the daisyUI data-theme and persists the choice.
+  await page.goto("/settings/appearance")
+  await expect(page.getByRole("heading", { level: 1, name: "Appearance" })).toBeVisible()
   const html = page.locator("html")
-  await expect(html).toHaveAttribute("data-theme", /^openchat(-light)?$/)
   await expect(html).toHaveAttribute("data-theme", THEME_NAMES.light)
 
-  await page.getByTestId("theme-toggle").click()
-  await expect(html).toHaveAttribute("data-theme", THEME_NAMES[OTHER_THEME.light])
+  // Interface language is a Rune radio group; the bridge syncs <html lang>.
+  await page.getByRole("radio", { name: "Deutsch" }).check()
+  await expect(html).toHaveAttribute("lang", "de")
   await expect
-    .poll(() => page.evaluate(() => document.documentElement.style.colorScheme))
-    .toBe("dark")
+    .poll(() =>
+      page.evaluate((key) => window.localStorage.getItem(key), storedKey("openchat.locale")),
+    )
+    .toBe("de")
+  await expect(page.getByRole("radio", { name: "English" })).toBeVisible()
+
+  // Theme choices persist through the bridge; <html data-theme> resolves on boot.
+  await page.getByRole("radio", { name: "Dark" }).check()
   await expect
     .poll(() =>
       page.evaluate((key) => window.localStorage.getItem(key), storedKey("openchat.theme")),
     )
+    .toBe("dark")
+  await page.reload()
+  await expect(html).toHaveAttribute("data-theme", THEME_NAMES.dark)
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.style.colorScheme))
     .toBe("dark")
 
-  await page.getByTestId("theme-toggle").click()
-  await expect(html).toHaveAttribute("data-theme", THEME_NAMES[OTHER_THEME.dark])
-  await expect
-    .poll(() => page.evaluate(() => document.documentElement.style.colorScheme))
-    .toBe("light")
+  await page.goto("/settings/appearance")
+  await page.getByRole("radio", { name: "Light" }).check()
   await expect
     .poll(() =>
       page.evaluate((key) => window.localStorage.getItem(key), storedKey("openchat.theme")),
     )
+    .toBe("light")
+  await page.reload()
+  await expect(html).toHaveAttribute("data-theme", THEME_NAMES.light)
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.style.colorScheme))
     .toBe("light")
 
   expect(external).toEqual([])

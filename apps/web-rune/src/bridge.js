@@ -525,6 +525,17 @@ export async function openchatUploadFile(sessionID, file, root = globalThis) {
   return JSON.stringify({ code: result?.error?.code ?? result?.code })
 }
 
+// Rust pushes shell-wide answer-in-progress transitions so the native PWA
+// guard can withhold an explicit update reload without polling.
+export function openchatSetStreamActive(active, root = globalThis) {
+  try {
+    const callback = root[HOST_KEY]?.setStreamActive
+    if (typeof callback === "function") callback(active === true)
+  } catch {
+    // A host guard failure must never disturb the running app.
+  }
+}
+
 // One listener pair per mounted chat; removing the watch also releases the
 // pending wasm continuation on navigation or identity change.
 let stopWatch

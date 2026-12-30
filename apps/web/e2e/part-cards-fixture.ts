@@ -13,11 +13,11 @@ type PartCardsSseHook = "long-error" | "long-reasoning" | "hold-completion"
  *   its 384 pt cap.
  * - `hold-completion` holds `session.message.completed` /
  *   `execution.succeeded` / `failed` / `interrupted` after a reasoning delta
- *   until the reasoning island has committed a mirrored frame and the bridge's
- *   live-region rAF has flushed. `message.completed` is the event that flips
- *   the transcript's `streaming` prop to false, so holding it is what keeps
- *   the mount inside the streaming window under parallel CI workers even
- *   though the fake backend streams at 15 ms per chunk.
+ *   until the native transcript has painted the fake reasoning text and
+ *   the bridge's live-region rAF has flushed. `message.completed` is the event
+ *   that ends the streaming turn, so holding it keeps the reasoning delta
+ *   visible under parallel CI workers even though the fake streams at 15 ms
+ *   per chunk.
  */
 export async function installPartCardsSseHook(
   page: Page,
@@ -45,14 +45,18 @@ export async function installPartCardsSseHook(
       let holdCompletion = false
       const held: Array<() => void> = []
       let releasing = false
-      // Wait for the mirrored header button, not just `data-rune-status="ready"`:
-      // React sets the status before the island's first Rune frame runs `on_mount`.
-      const islandReady = () =>
-        !!document.querySelector(
-          '[data-testid="rune-surface"][data-rune-island="openchat-reasoning-block"] button[aria-label="Reasoning"]',
+      // Wait for the native reasoning paragraph in the assistant card: the
+      // Rust runtime paints the delta into the accessibility mirror on a frame.
+      // The marker is the normal fake reasoning scenario's streamed text
+      // (`REASONING_TEXT` in the fake scenarios), NOT the `long-reasoning`
+      // hook's "Reasoning line N:" output — this hook never rewrites deltas,
+      // so gating on the long text would hold completion forever.
+      const reasoningReady = () =>
+        Array.from(document.querySelectorAll('[data-testid="message-assistant"]')).some((node) =>
+          (node.textContent ?? "").includes("The user wants a deterministic answer."),
         )
       const release = () => {
-        if (releasing || !holdCompletion || !islandReady() || held.length === 0) return
+        if (releasing || !holdCompletion || !reasoningReady() || held.length === 0) return
         releasing = true
         setTimeout(() => {
           for (const deliver of held.splice(0)) deliver()
