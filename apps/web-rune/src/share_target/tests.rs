@@ -254,6 +254,7 @@ fn redispatch_preserves_first_success_but_other_token_replaces_it() {
 }
 #[test]
 fn arrival_content_is_delivered_once_files_win_combined() {
+    let _locale = i18n::locale_lock();
     for (text, files, key) in [
         (true, false, "pwa.shareFilled"),
         (false, true, "pwa.shareFilesFilled"),
@@ -355,6 +356,7 @@ fn cleanup_never_borrows_a_new_login_or_deletes_ordinary_creates() {
 
 #[test]
 fn veto_never_dispatches_and_landing_keeps_the_failure() {
+    let _locale = i18n::locale_lock();
     for (device, scrubbed) in [(None, true), (Some("b"), true), (Some("a"), false)] {
         let mut s = state();
         hint(&mut s, device);
