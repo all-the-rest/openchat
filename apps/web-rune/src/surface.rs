@@ -191,6 +191,7 @@ mod tests {
 
     #[test]
     fn surface_renders_and_button_updates_state() {
+        let _locale = crate::i18n::locale_lock();
         let mut rt: Runtime<State> = app().headless_runtime(SIZE, Env::new(true, 1.0));
         rt.frame(0.0);
 

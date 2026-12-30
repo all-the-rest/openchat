@@ -163,6 +163,7 @@ fn google_state_parser_round_trips_only_canonical_values() {
 
 #[test]
 fn both_google_sidecar_name_generations_follow_each_known_state() {
+    let _locale = crate::i18n::locale_lock();
     let names = [
         "gmail-mcp",
         "calendar-mcp",
@@ -246,6 +247,7 @@ fn unknown_google_status_is_neutral_and_unknown_server_names_keep_host_status() 
 
 #[test]
 fn rendered_google_notes_match_state_and_connected_keeps_transport_status() {
+    let _locale = crate::i18n::locale_lock();
     let cases = [
         (
             GoogleState::Disconnected,
@@ -472,6 +474,7 @@ fn outer_390_canvas_326_and_outer_1280_canvas_588_copy_fit() {
 #[cfg(not(target_arch = "wasm32"))]
 #[test]
 fn native_review_scenes_are_registered_with_synthetic_sidecars() {
+    let _locale = crate::i18n::locale_lock();
     let expected = [
         ("unknown", None),
         ("connected", Some(GoogleState::Connected)),
@@ -512,6 +515,7 @@ fn native_review_scenes_are_registered_with_synthetic_sidecars() {
 
 #[test]
 fn ready_lists_servers_with_their_status() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt: Runtime<ConnectorsState> =
         app().headless_runtime(NARROW_CANVAS, Env::new(true, 1.0));
     rt.frame(0.0);

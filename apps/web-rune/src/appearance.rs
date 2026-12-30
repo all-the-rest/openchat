@@ -488,6 +488,7 @@ mod tests {
 
     #[test]
     fn view_renders_every_group_and_the_preview() {
+        let _locale = crate::i18n::locale_lock();
         let mut rt: Runtime<AppearanceState> = app().headless_runtime(SIZE, Env::new(true, 1.0));
         rt.frame(0.0);
         let tree = rt.accessibility_json();
@@ -516,6 +517,7 @@ mod tests {
 
     #[test]
     fn the_preview_follows_the_resolved_theme() {
+        let _locale = crate::i18n::locale_lock();
         let mut light = rune::App::new(rune::AppSpec::new(
             "OpenChat",
             SIZE,

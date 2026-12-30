@@ -454,6 +454,7 @@ pub(super) fn app_at(url: &str) -> AppState {
 
 #[test]
 fn narrow_drawer_keeps_the_search_announcer_mounted() {
+    let _locale = crate::i18n::locale_lock();
     let mut app = app_at("/search?scope=all&q=alpha");
     load(&mut app.search, sample());
     let count = i18n::format(
@@ -523,6 +524,7 @@ fn loading_skeleton_busy_and_unknown_status_passthrough() {
 
 #[test]
 fn archived_hit_offers_unarchive_and_drops_marker_after_success() {
+    let _locale = crate::i18n::locale_lock();
     let mut app = app_at("/search?scope=all&q=alpha");
     load(&mut app.search, sample());
     let mut rt = Runtime::new(app, crate::app::view, (1280., 900.), Env::new(false, 1.));

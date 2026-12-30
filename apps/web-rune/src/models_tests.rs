@@ -67,6 +67,7 @@ fn props_parse_with_defaults() {
 
 #[test]
 fn groups_by_provider_and_renders_rows() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt: Runtime<ModelsState> = app().headless_runtime(SIZE, Env::new(true, 1.0));
     rt.frame(0.0);
     let tree = rt.accessibility_json();

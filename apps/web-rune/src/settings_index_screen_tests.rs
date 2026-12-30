@@ -39,6 +39,7 @@ fn showing(data: FallbackStatus) -> Value {
 
 #[test]
 fn info_projects_required_fields_and_nullable_server() {
+    let _locale = crate::i18n::locale_lock();
     let info = info_from(200, INFO).unwrap();
     assert_eq!(
         info,
@@ -78,6 +79,7 @@ fn rejects_failed_and_incomplete_responses() {
 
 #[test]
 fn loading_and_errors() {
+    let _locale = crate::i18n::locale_lock();
     let tree = render(InfoLoad::Loading, FallbackLoad::Loading);
     assert_eq!(name(&tree, "status-failed"), tr("settings.loadFailed"));
     assert_eq!(name(&tree, "fallback-loading"), tr("settings.loading"));
@@ -92,6 +94,7 @@ fn loading_and_errors() {
 
 #[test]
 fn invalid_precedes_unconfigured_and_ledger_warning_is_independent() {
+    let _locale = crate::i18n::locale_lock();
     for (code, detail) in [
         ("entry", "settings.fallbackInvalidEntry"),
         ("chain_json", "settings.fallbackInvalidChainJson"),
@@ -120,6 +123,7 @@ fn invalid_precedes_unconfigured_and_ledger_warning_is_independent() {
 
 #[test]
 fn configured_policy_and_number_display() {
+    let _locale = crate::i18n::locale_lock();
     assert_eq!(format_number(2.5), "2.5");
     assert_eq!(format_number(2.0), "2");
     assert_eq!(format_number(-0.0), "0");

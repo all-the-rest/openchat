@@ -201,6 +201,7 @@ fn show(rt: &mut Runtime<AppState>, change: impl FnOnce(&mut AgentsState)) -> Va
 }
 #[test]
 fn load_branches_and_catalogue_options() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime();
     let v = show(&mut rt, |_| {});
     assert_eq!(node(&v, HEADING)["name"], heading("").as_str());
@@ -240,6 +241,7 @@ fn load_branches_and_catalogue_options() {
 }
 #[test]
 fn editor_value_counts_actions_and_feedback() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime();
     let v = show(&mut rt, |p| {
         p.finish(0, agents_from(200, LIST));

@@ -109,6 +109,7 @@ fn only_latest_visit_can_load_after_save() {
 
 #[test]
 fn toggle_is_serial_and_uses_only_the_stored_value() {
+    let _locale = crate::i18n::locale_lock();
     let mut s = MemoryState::default();
     for status in [
         MemoryStatus::Loading,
@@ -180,6 +181,7 @@ fn tree(rt: &mut Runtime<AppState>) -> Value {
 
 #[test]
 fn load_states_and_retry_keep_the_status_target_and_archive() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime();
     assert_eq!(
         node(&tree(&mut rt), "memory-loading")["name"],
@@ -225,6 +227,7 @@ fn switch_state(tree: &Value, flag: &str) -> bool {
 
 #[test]
 fn switch_stays_checked_until_save_and_reports_errors() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime();
     rt.update(|app, _| {
         let s = &mut app.settings.agents.memory;

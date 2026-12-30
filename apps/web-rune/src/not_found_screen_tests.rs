@@ -73,6 +73,7 @@ fn pathname_bound_is_eighty_unicode_scalar_values() {
 
 #[test]
 fn renders_localized_heading_description_and_action_links() {
+    let _locale = crate::i18n::locale_lock();
     let state = copy("/missing");
     let expected = ScreenCopy {
         title: i18n::text(i18n::key("notFound.title")).to_owned(),

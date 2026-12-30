@@ -164,6 +164,7 @@ fn submit_focuses_invalid_and_restores_after_refresh() {
 }
 #[test]
 fn schedule_empty_no_destination_and_disabled_submit() {
+    let _locale = crate::i18n::locale_lock();
     let mut s = ready();
     s.tasks.board = Board::parse("[]", "[]");
     let rt = runtime(s);

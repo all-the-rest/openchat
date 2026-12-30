@@ -200,6 +200,7 @@ fn row_derivations() {
 
 #[test]
 fn error_mapping() {
+    let _locale = crate::i18n::locale_lock();
     let f = |status: u16, code: Option<&str>| Failure {
         status,
         code: code.map(str::to_owned),

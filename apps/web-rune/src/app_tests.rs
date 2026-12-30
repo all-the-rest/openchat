@@ -23,6 +23,7 @@ fn focused(rt: &mut Runtime<AppState>, key: &str) -> bool {
 }
 #[test]
 fn skeleton_renders_keyed_title_and_route_then_updates_from_url() {
+    let _locale = crate::i18n::locale_lock();
     let mut runtime: Runtime<AppState> =
         rune::App::new(spec()).headless_runtime(SIZE, Env::new(true, 1.0));
     runtime.frame(0.0);

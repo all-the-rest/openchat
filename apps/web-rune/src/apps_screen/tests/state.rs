@@ -196,6 +196,7 @@ fn add_create_draft_snapshot_discipline() {
 
 #[test]
 fn created_test_chain() {
+    let _locale = crate::i18n::locale_lock();
     let mut st = ready_state();
     st.open_add("o".into());
     st.add.created = Some(Created {

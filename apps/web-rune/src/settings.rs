@@ -326,6 +326,7 @@ mod tests {
 
     #[test]
     fn index_renders_nav_and_status_rows() {
+        let _locale = crate::i18n::locale_lock();
         let mut rt: Runtime<SettingsState> = app().headless_runtime(SIZE, Env::new(true, 1.0));
         rt.frame(0.0);
         let tree = rt.accessibility_json();

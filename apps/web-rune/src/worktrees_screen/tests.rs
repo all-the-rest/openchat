@@ -199,6 +199,7 @@ fn create_request_trims_and_omits_empty_optionals() {
 
 #[test]
 fn create_success_clears_fields_sets_notice_and_reload_applies() {
+    let _locale = crate::i18n::locale_lock();
     let mut s = ready_state();
     s.branch = RuneTextEdit::new("feat/new");
     s.from = RuneTextEdit::new("main");

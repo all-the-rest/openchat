@@ -117,6 +117,7 @@ fn tree(rt: &mut Runtime<AppState>) -> Value {
 
 #[test]
 fn catalogue_and_host_states_are_independent() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime();
     let loading = tree(&mut rt);
     assert_eq!(
@@ -167,6 +168,7 @@ fn ready() -> Runtime<AppState> {
 
 #[test]
 fn renders_provider_rows_status_and_only_reported_metadata() {
+    let _locale = crate::i18n::locale_lock();
     let v = tree(&mut ready());
     assert_eq!(name(&v, "host-default-model"), Some("Second"));
     for name in [
@@ -235,6 +237,7 @@ fn model_writes_merge_the_latest_agent() {
 
 #[test]
 fn actions_have_contextual_names_and_park_even_without_storage() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = ready();
     rt.update(|s, _| s.models.choice.agent = Some("cached".into()));
     let v = tree(&mut rt);

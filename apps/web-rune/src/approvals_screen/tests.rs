@@ -35,6 +35,7 @@ fn malformed_and_partial() {
 }
 #[test]
 fn request_and_age() {
+    let _locale = crate::i18n::locale_lock();
     let s = loaded();
     let r = &s.data.as_ref().unwrap().requests[0];
     let req = r.id.request(Choice::Deny);

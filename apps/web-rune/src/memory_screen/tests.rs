@@ -155,6 +155,7 @@ fn states_and_route_exclusive_announcer() {
 }
 #[test]
 fn archive_actions_and_jump_focus() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime(ready());
     ids(
         &mut rt,
@@ -411,6 +412,7 @@ fn expiry_ms_parses_server_timestamps() {
 }
 #[test]
 fn derived_expiry_filters_and_renders_on_any_target() {
+    let _locale = crate::i18n::locale_lock();
     let mut s = ready();
     s.memory.facts[0].expires = "2000-01-01T00:00:00.000Z".into();
     s.memory.filters.values[2] = "expired".into();
@@ -495,6 +497,7 @@ fn load_failure_clears_row_drafts() {
 }
 #[test]
 fn no_matches_copy_branches_on_completed_full_search() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime(ready());
     // Searching state (React `fullActive` false) keeps the loaded-window copy.
     rt.update(|s, tx| {

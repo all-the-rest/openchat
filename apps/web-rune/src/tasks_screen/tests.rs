@@ -85,6 +85,7 @@ fn stop_requires_confirmation_and_locks_through_reload() {
 }
 #[test]
 fn malformed_rows_and_ambiguous_children_never_enable_steering() {
+    let _locale = crate::i18n::locale_lock();
     for malformed in ["null", "{}", "bad"] {
         assert!(Board::parse(S, malformed).is_none());
         assert!(waiting(malformed).is_none());
@@ -168,6 +169,7 @@ fn has(rt: &Runtime<AppState>, id: &str) -> bool {
 }
 #[test]
 fn page_states_and_copy() {
+    let _locale = crate::i18n::locale_lock();
     let mut s = AppState::from_url("/tasks");
     let rt = runtime(AppState::from_url("/tasks"), 1280.);
     for id in [

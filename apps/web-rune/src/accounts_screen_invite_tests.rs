@@ -53,6 +53,7 @@ fn click(rt: &mut rune::Runtime<AppState>, key: &str) {
 
 #[test]
 fn invite_card_phases_and_native_failure() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime();
     settle_load(&mut rt, SUPER_VIEWER, LIST);
     let tree = rt.accessibility_json();
