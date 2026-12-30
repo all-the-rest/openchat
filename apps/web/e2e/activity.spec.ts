@@ -87,15 +87,17 @@ test.describe.serial("activity and scheduled (#72)", () => {
     const waitingRow = page
       .getByTestId("tasks-activity-group-waiting")
       .locator('[data-testid="tasks-job"]', { hasText: "Seeded review task" })
-    await waitingRow.getByTestId("tasks-activity-toggle").click()
+    // The activity rows sit below the schedule form. Playwright cannot scroll
+    // Rune's canvas via the accessibility mirror, so use keyboard activation.
+    await waitingRow.getByTestId("tasks-activity-toggle").press("Enter")
     // Native activity actions navigate in-app (no DOM href).
     await expect(waitingRow.getByTestId("tasks-activity-approvals")).toBeVisible()
 
-    await waitingRow.getByTestId("tasks-activity-stop").click()
+    await waitingRow.getByTestId("tasks-activity-stop").press("Enter")
     await expect(waitingRow.getByTestId("tasks-activity-stop-note")).toContainText(
       "does not pause or delete any schedule",
     )
-    await waitingRow.getByTestId("tasks-activity-stop-confirm").click()
+    await waitingRow.getByTestId("tasks-activity-stop-confirm").press("Enter")
     await expect(page.getByTestId("tasks-activity-notice")).toContainText(/Stopped:/)
 
     // Stop-task interrupted the task session only; the schedule stays Active.
@@ -104,7 +106,7 @@ test.describe.serial("activity and scheduled (#72)", () => {
     const doneRow = page
       .getByTestId("tasks-activity-group-done")
       .locator('[data-testid="tasks-job"]', { hasText: "Seeded finished task" })
-    await doneRow.getByTestId("tasks-activity-toggle").click()
+    await doneRow.getByTestId("tasks-activity-toggle").press("Enter")
     await expect(doneRow.getByTestId("tasks-activity-unverified")).toContainText(
       "No result is attached",
     )
