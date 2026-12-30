@@ -105,7 +105,11 @@ jobs:
           path: apps/web/public/rune
       - run: pnpm --filter @openchat/web exec playwright install --with-deps chromium
       # The Playwright config starts the fake BFF (8787) and Vite (5173).
+      # TEMPORARY inventory run — collect all failures without fail-fast.
+      # Remove the env override after inventory; keep config support.
       - run: pnpm --filter @openchat/web exec playwright test --shard=${{ matrix.shard }}/4
+        env:
+          PW_MAX_FAILURES: "0"
       # Playwright error contexts (ARIA snapshots) for failed tests;
       # without this the concrete page state behind a red run is guesswork.
       - uses: actions/upload-artifact@v4
