@@ -263,6 +263,115 @@ fn cold_forms_stay_hidden_on_probe_failure_until_retry_resolves_mode() {
 }
 
 #[test]
+fn cold_shared_exit_fences_fetch_even_when_auth_defers_entry() {
+    use crate::{bridge::FetchResponse, shared_screen::Phase as Screen};
+    let success = || Ok(FetchResponse {
+        status: 200,
+        retry_after: None,
+        body: r#"{"title":"Private A","expiresAt":42,"messages":[]}"#.into(),
+    });
+    for probe_first in [false, true] {
+        for failed_probe in [false, true] {
+            let mut rt = runtime();
+            rt.update(|s, tx| {
+                assert!(cold_entry(s, "/shared/A"));
+                let old = s.shared.ticket().unwrap();
+                route(s, "/", tx, false);
+                assert!(matches!(s.auth.phase, Phase::Loading));
+                assert_eq!(s.auth.pending, "/");
+                assert_eq!(s.shared.ticket(), None);
+                let stale = |s: &mut AppState| {
+                    assert!(!s.shared.apply_result(old, success()));
+                    assert!(!s.shared.apply_result(old, Err("offline".into())));
+                    assert!(matches!(s.shared.phase, Screen::Loading));
+                };
+                if !probe_first {
+                    stale(s);
+                }
+                assert!(s.auth.settle(true, if failed_probe { Phase::Failed } else { verified() }));
+                let url = std::mem::take(&mut s.auth.pending);
+                route(s, &url, tx, true);
+                if probe_first {
+                    stale(s);
+                }
+                route(s, "/shared/A", tx, false);
+                let fresh = s.shared.ticket().unwrap();
+                assert_ne!(fresh, old);
+                stale(s);
+                assert_eq!(s.entry_title(), s.route_title());
+                assert!(s.shared.apply_result(fresh, success()));
+                assert_eq!(s.entry_title(), "Private A");
+            });
+        }
+    }
+}
+
+#[test]
+fn failed_public_shared_exit_fences_pending_and_drops_ready_before_retry() {
+    use crate::{bridge::FetchResponse, shared_screen::Phase as Screen};
+    let success = || Ok(FetchResponse {
+        status: 200,
+        retry_after: None,
+        body: r#"{"title":"Private A","expiresAt":42,"messages":[{"id":"1","role":"user","text":"Secret"}]}"#.into(),
+    });
+    for ready in [false, true] {
+        let mut rt = runtime();
+        rt.update(|s, tx| {
+            assert!(cold_entry(s, "/shared/A"));
+            route(s, "/", tx, false);
+            assert!(s.auth.settle(true, Phase::Failed));
+            let url = std::mem::take(&mut s.auth.pending);
+            route(s, &url, tx, true);
+            assert!(matches!(s.auth.phase, Phase::Failed));
+
+            route(s, "/shared/A", tx, false);
+            assert!(matches!(s.auth.phase, Phase::FailedPublic));
+            let old = s.shared.ticket().unwrap();
+            if ready {
+                assert!(s.shared.apply_result(old, success()));
+                assert_eq!(s.entry_title(), "Private A");
+            }
+            route(s, "/", tx, false);
+            assert!(matches!(s.auth.phase, Phase::Failed));
+            assert_eq!(s.auth.pending, "/");
+            assert!(!matches!(s.route, Route::SharedChat(_)));
+            assert_eq!(s.shared.ticket(), None);
+            assert!(!s.shared.apply_result(old, success()));
+            assert!(!s.shared.apply_result(old, Err("offline".into())));
+            assert!(matches!(s.shared.phase, Screen::Loading));
+            assert_ne!(s.entry_title(), "Private A");
+
+            route(s, "/shared/A", tx, false);
+            let fresh = s.shared.ticket().unwrap();
+            assert_ne!(fresh, old);
+            assert!(!s.shared.apply_result(old, success()));
+            assert!(!s.shared.apply_result(old, Err("offline".into())));
+            assert!(matches!(s.shared.phase, Screen::Loading));
+            assert_eq!(s.entry_title(), s.route_title());
+            assert!(s.shared.apply_result(fresh, success()));
+        });
+    }
+}
+
+#[test]
+fn cold_shared_exit_drops_settled_payload_before_probe() {
+    let mut rt = runtime();
+    rt.update(|s, tx| {
+        assert!(cold_entry(s, "/shared/A"));
+        let ticket = s.shared.ticket().unwrap();
+        assert!(s.shared.apply_result(ticket, Ok(crate::bridge::FetchResponse {
+            status: 200,
+            retry_after: None,
+            body: r#"{"title":"Private A","expiresAt":42,"messages":[]}"#.into(),
+        })));
+        assert_eq!(s.entry_title(), "Private A");
+        route(s, "/", tx, false);
+        assert!(matches!(s.shared.phase, crate::shared_screen::Phase::Loading));
+        assert_ne!(s.entry_title(), "Private A");
+    });
+}
+
+#[test]
 fn cold_shared_chat_skips_probe_and_cannot_be_blocked_by_a_503() {
     let mut rt = runtime();
     rt.update(|s, _| {
@@ -273,7 +382,7 @@ fn cold_shared_chat_skips_probe_and_cannot_be_blocked_by_a_503() {
     });
     rt.frame(0.);
     let tree = rt.accessibility_json().to_string();
-    assert!(tree.contains("app-route") && !tree.contains("boot-retry"));
+    assert!(tree.contains("shared-screen") && !tree.contains("boot-retry"));
 }
 
 #[test]

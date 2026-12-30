@@ -74,13 +74,12 @@ fn shared_chat_token_never_renders_in_accessibility_tree() {
     );
     assert!(matches!(&runtime.state.route, Route::SharedChat(_)));
     assert_eq!(runtime.state.path, "/shared/:token");
-    let route = by_key(&tree, "app-route").expect("route placeholder");
-    assert_eq!(
-        route.get("name").and_then(Value::as_str),
-        Some("/shared/:token")
-    );
-    let heading = by_key(&tree, "app-title").expect("shared route heading");
-    assert!(!heading.to_string().contains("SECRETTOKEN"));
+    // The shared destination replaces the generic route placeholder: its
+    // own loading branch renders (React `shared-chat-loading`), still with
+    // no token anywhere in the tree.
+    let _screen = by_key(&tree, "shared-screen").expect("shared-chat destination");
+    assert!(by_key(&tree, "app-route").is_none());
+    assert!(by_key(&tree, "app-title").is_none());
 }
 #[test]
 fn settings_route_heading_and_document_title_use_the_selected_catalog() {

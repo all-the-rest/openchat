@@ -36,6 +36,7 @@ pub struct AppState {
     pub(crate) search: crate::search_screen::State,
     pub(crate) companion: crate::companion_screen::State,
     pub(crate) first_run: crate::first_run_screen::State,
+    pub(crate) shared: crate::shared_screen::State,
     pub chat: crate::chat_screen::ChatState,
     #[cfg(target_arch = "wasm32")]
     pub(crate) handle: Option<rune::AppHandle<AppState>>,
@@ -71,6 +72,7 @@ impl Default for AppState {
             search: Default::default(),
             companion: Default::default(),
             first_run: Default::default(),
+            shared: Default::default(),
             chat: Default::default(),
             #[cfg(target_arch = "wasm32")]
             handle: None,
@@ -94,6 +96,15 @@ impl AppState {
     }
     pub fn route_title(&self) -> &'static str {
         route_title_in(&self.route, crate::i18n::locale_index(&self.prefs.locale))
+    }
+    pub(crate) fn entry_title(&self) -> String {
+        // A changed destination has already cleared the previous payload.
+        if matches!(self.route, Route::SharedChat(_))
+            && let Some(title) = self.shared.document_title(crate::i18n::locale_index(self.locale()))
+        {
+            return title;
+        }
+        self.route_title().to_owned()
     }
     pub(crate) fn locale(&self) -> &str {
         &self.prefs.locale
@@ -179,8 +190,11 @@ impl AppState {
             self.history.destination(&self.route);
             crate::companion_screen::destination(self);
             crate::library_screen::destination(self);
+            crate::shared_screen::destination(self);
             #[cfg(target_arch = "wasm32")]
             crate::history::spawn(self);
+            #[cfg(target_arch = "wasm32")]
+            crate::shared_screen::spawn(self);
         }
         if matches!(&self.route, Route::AcceptInvite) {
             let token = crate::app_router::token_from_url(url).unwrap_or_default();
@@ -322,6 +336,9 @@ fn page(state: &AppState, cx: &mut Cx<AppState>) -> El {
     if matches!(&state.route, Route::AcceptInvite) {
         return crate::invite_screen::view(state, cx);
     }
+    if matches!(&state.route, Route::SharedChat(_)) {
+        return crate::shared_screen::view(state, cx);
+    }
     if matches!(
         &state.route,
         Route::Chat { .. } | Route::Companion(_) | Route::Home | Route::Approvals | Route::Search | Route::Tasks | Route::Memory | Route::Apps
@@ -433,7 +450,7 @@ pub(crate) fn enter(state: &mut AppState, url: &str, tx: &mut Tx, boot: bool) {
     if let Some(target) = state.apply_url_with_redirect(url) {
         let _ = tx.replace_url(&target);
     }
-    let _ = crate::bridge::set_document(state.route_title(), state.locale());
+    let _ = crate::bridge::set_document(&state.entry_title(), state.locale());
     state.login.set_header_mode(state.auth.header());
     state.invite.header_mode = state.auth.header();
     if !boot && matches!(&state.route, Route::Login) && !was_login {
