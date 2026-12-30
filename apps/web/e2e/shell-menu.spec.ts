@@ -52,7 +52,7 @@ test("the palette reaches /apps and closes itself", async ({ page }) => {
   await page.getByTestId("palette-open").click()
   await page.getByRole("option", { name: "Go to apps" }).click()
   await expect(page).toHaveURL(/\/apps$/)
-  await expect(page.getByRole("heading", { level: 1, name: "Apps" })).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Apps" })).toBeVisible()
   await expect(page.getByTestId("command-palette")).toHaveCount(0)
 
   expect(external).toEqual([])

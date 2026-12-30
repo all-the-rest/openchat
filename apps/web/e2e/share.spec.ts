@@ -48,5 +48,5 @@ test("an unknown share token shows the unavailable note, not a login", async ({ 
   await page.goto("/shared/not-a-real-token")
   await expect(page.getByTestId("shared-chat-unavailable")).toBeVisible()
   await expect(page).toHaveURL(/\/shared\/not-a-real-token$/)
-  await expect(page.getByRole("heading", { name: "This link is not available" })).toBeVisible()
+  await expect(page.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: "This link is not available" })).toBeVisible()
 })

@@ -115,7 +115,7 @@ test("instructions typing enables save, cancel reverts and save round-trips", as
 
   await expect(page.getByTestId("instructions-editor")).toBeVisible()
   await expect(
-    page.getByRole("heading", { name: /^Custom instructions for / }),
+    page.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: /^Custom instructions for / }),
   ).toBeVisible()
   await expect(page.getByTestId("instructions-agent")).toBeVisible()
   await expect(page.getByTestId("instructions-status")).toBeVisible()

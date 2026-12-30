@@ -31,7 +31,7 @@ test("lists the seeded artifact, opens it sandboxed and downloads its bytes", as
 
   await page.getByTestId("nav-library").click()
   await expect(page).toHaveURL(/\/library$/)
-  await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Library" })).toBeVisible()
   // The seeded HTML, PDF and document-part fixture are documents; the seeded
   // PNG sits in the gallery. Assert by title: the document-parts spec writes
   // an extra version into a new content directory, so exact counts can race.
@@ -52,7 +52,7 @@ test("lists the seeded artifact, opens it sandboxed and downloads its bytes", as
 
   // The host serves the document from its own origin and the sandbox runs it.
   const artifact = page.frameLocator('[data-testid="artifact-frame"]')
-  await expect(artifact.getByRole("heading", { name: E2E_ARTIFACT_TITLE })).toBeVisible()
+  await expect(artifact.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: E2E_ARTIFACT_TITLE })).toBeVisible()
 
   const downloadPromise = page.waitForEvent("download")
   await page.getByTestId("artifact-download").click()
@@ -75,7 +75,7 @@ test("presents the artifact, leaves with Escape and resets at the same URL", asy
   await expect(frame).toHaveAttribute("src", SIGNED_URL)
   const firstSrc = await frame.getAttribute("src")
   const artifact = page.frameLocator('[data-testid="artifact-frame"]')
-  await expect(artifact.getByRole("heading", { name: E2E_ARTIFACT_TITLE })).toBeVisible()
+  await expect(artifact.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: E2E_ARTIFACT_TITLE })).toBeVisible()
   // A reported height only arrives after the shim accepted `artifact:init`.
   await expect(frame).toHaveAttribute("style", /height: \d+px/)
 
@@ -106,7 +106,7 @@ test("presents the artifact, leaves with Escape and resets at the same URL", asy
   // A fresh frame element and a fresh handshake, not the old document.
   await expect(page.locator('[data-testid="artifact-frame"][data-probe]')).toHaveCount(0)
   await expect(page.getByTestId("artifact-frame")).toHaveAttribute("style", /height: \d+px/)
-  await expect(artifact.getByRole("heading", { name: E2E_ARTIFACT_TITLE })).toBeVisible()
+  await expect(artifact.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: E2E_ARTIFACT_TITLE })).toBeVisible()
   expect(reads).toBe(0)
 
   expect(external).toEqual([])

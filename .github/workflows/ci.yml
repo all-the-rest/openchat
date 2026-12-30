@@ -116,6 +116,15 @@ jobs:
           name: ui-review-screenshots
           path: apps/web/ui-review/
           retention-days: 7
+      # Playwright error contexts (ARIA snapshots) for the first failure;
+      # without this the concrete page state behind a red run is guesswork.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-test-results
+          path: apps/web/test-results
+          retention-days: 7
+          if-no-files-found: warn
 
   sso:
     name: sso

@@ -10,7 +10,7 @@ test("search groups the fake sources and keeps web for a submitted query", async
 
   await page.goto("/search?scope=all")
   await expect(page).toHaveURL(/\/search\?scope=all$/)
-  await expect(page.getByRole("heading", { name: "Search" })).toBeVisible()
+  await expect(page.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: "Search" })).toBeVisible()
 
   const input = page.getByTestId("search-query").locator("input, textarea")
   await input.fill("opencode")

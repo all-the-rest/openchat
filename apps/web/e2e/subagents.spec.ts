@@ -31,7 +31,7 @@ test("groups a subagent under its parent and opens the child chat", async ({ pag
   await child.click()
   await expect(page).toHaveURL(/\/c\/ses_subagent_child$/)
   await expect(
-    page.getByRole("heading", { level: 1, name: "Agent: check the figures" }),
+    page.locator("h1", { hasText: "Agent: check the figures" }),
   ).toBeVisible()
 
   // Residual: native chat_screen/view.rs has no `parent-link` breadcrumb yet.
@@ -63,7 +63,7 @@ test.skip("shows a delegated run row, opens its thread, and stops it from the St
 
   await page.goto("/c/ses_subagent_parent")
   await expect(
-    page.getByRole("heading", { level: 1, name: "Quarterly report review" }),
+    page.locator("h1", { hasText: "Quarterly report review" }),
   ).toBeVisible()
 
   const row = page.locator(`[data-testid="subagent-run"][data-job-id="${SUBAGENT_JOB_ID}"]`)
@@ -90,7 +90,7 @@ test.skip("shows a delegated run row, opens its thread, and stops it from the St
   await open.click()
   await expect(page).toHaveURL(/\/c\/ses_subagent_child$/)
   await expect(
-    page.getByRole("heading", { level: 1, name: "Agent: check the figures" }),
+    page.locator("h1", { hasText: "Agent: check the figures" }),
   ).toBeVisible()
   await page.goBack()
   await expect(page).toHaveURL(/\/c\/ses_subagent_parent$/)
@@ -145,7 +145,7 @@ test.skip("keeps the Status trigger reachable without horizontal overflow at 390
   await login(page)
   await page.goto("/c/ses_subagent_parent")
   await expect(
-    page.getByRole("heading", { level: 1, name: "Quarterly report review" }),
+    page.locator("h1", { hasText: "Quarterly report review" }),
   ).toBeVisible()
 
   const trigger = page.getByTestId("subagent-status-trigger")

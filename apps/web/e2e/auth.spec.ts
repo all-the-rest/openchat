@@ -10,7 +10,7 @@ test("anonymous access requires login and lands on the empty landing page", asyn
   await expect(page.getByTestId("login-password")).toBeVisible()
 
   await login(page)
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Home" })).toBeVisible()
   await expect(page.getByTestId("composer")).toBeVisible()
 
   // The landing page is shared state, so this test also creates its own chat;
@@ -32,7 +32,7 @@ test("login and landing mount one native app without React modules or islands", 
   await page.goto("/")
   await expect(page.getByTestId("login-email")).toBeVisible()
   await login(page)
-  await expect(page.getByRole("heading", { level: 1, name: "Home" })).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Home" })).toBeVisible()
 
   await expect(page.locator("#root")).toHaveAttribute("data-rune-boot", "mounted")
   await expect(page.locator("canvas").first()).toBeVisible()

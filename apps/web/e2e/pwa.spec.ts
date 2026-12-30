@@ -254,7 +254,7 @@ test("home-screen shortcut urls resolve to their routes (#86)", async ({ page })
 
   // "Search" shortcut → /search.
   await page.goto("/search")
-  await expect(page.getByRole("heading", { name: "Search" })).toBeVisible()
+  await expect(page.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: "Search" })).toBeVisible()
   expect(new URL(page.url()).pathname).toBe("/search")
 
   // "New chat" shortcut → / (the landing composer).

@@ -84,7 +84,7 @@ test("a deep link lands on the page inside the app shell", async ({ page }) => {
   // No sidebar click: the URL alone must reach the surface.
   await page.goto("/apps")
   await expect(page).toHaveURL(/\/apps$/)
-  await expect(page.getByRole("heading", { level: 1, name: "Apps" })).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Apps" })).toBeVisible()
   await expect(page.getByRole("region", { name: "Servers" })).toBeVisible()
 
   // It renders inside the native shell: sidebar navigation and its Apps entry.

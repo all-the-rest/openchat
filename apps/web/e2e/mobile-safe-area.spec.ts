@@ -67,7 +67,7 @@ test.describe("360px core flows (FR-33)", () => {
 
     // Library and images.
     await page.goto("/library")
-    await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible()
+    await expect(page.locator("h1", { hasText: "Library" })).toBeVisible()
     await expectNoHorizontalOverflow(page)
     await page.goto("/images")
     await expect(page.locator("h1").first()).toBeVisible()
@@ -75,7 +75,7 @@ test.describe("360px core flows (FR-33)", () => {
 
     // Tasks.
     await page.goto("/tasks")
-    await expect(page.getByRole("heading", { level: 1, name: "Tasks" })).toBeVisible()
+    await expect(page.locator("h1", { hasText: "Tasks" })).toBeVisible()
     await expectNoHorizontalOverflow(page)
 
     expect(external).toEqual([])

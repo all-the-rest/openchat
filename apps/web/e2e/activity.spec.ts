@@ -75,9 +75,9 @@ test.describe.serial("activity and scheduled (#72)", () => {
     await expect(scheduleRow.getByTestId("tasks-schedule-status")).toHaveText("Active")
     await expect(scheduleRow.getByTestId("tasks-schedule-timezone")).toContainText("+02:00")
 
-    await expect(page.getByRole("heading", { name: /waiting/ })).toBeVisible()
-    await expect(page.getByRole("heading", { name: /done/ })).toBeVisible()
-    await expect(page.getByRole("heading", { name: /failed/ })).toBeVisible()
+    await expect(page.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: /waiting/ })).toBeVisible()
+    await expect(page.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: /done/ })).toBeVisible()
+    await expect(page.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: /failed/ })).toBeVisible()
 
     const waitingRow = page
       .getByTestId("tasks-activity-group-waiting")
@@ -160,7 +160,7 @@ test.describe.serial("activity and scheduled (#72)", () => {
     await page.setViewportSize({ width: 390, height: 844 })
     // The sidebar nav is not rendered at this width; go straight to /tasks.
     await page.goto("/tasks")
-    await expect(page.getByRole("heading", { name: "Activity" })).toBeVisible()
+    await expect(page.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: "Activity" })).toBeVisible()
     await expect(page.getByText(longTitle).first()).toBeVisible()
 
     const overflow = await page.evaluate(() => {

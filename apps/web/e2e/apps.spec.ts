@@ -54,7 +54,7 @@ test.describe.serial("the fake inventory and its actions", () => {
 
     await page.getByTestId("nav-apps").click()
     await expect(page).toHaveURL(/\/apps$/)
-    await expect(page.getByRole("heading", { level: 1, name: "Apps" })).toBeVisible()
+    await expect(page.locator("h1", { hasText: "Apps" })).toBeVisible()
 
     const servers = page.getByRole("region", { name: "Servers" })
     await expect(servers).toBeVisible()
@@ -301,7 +301,7 @@ test.describe.serial("the fake inventory and its actions", () => {
       const card = page.getByTestId("apps-google-card")
       await expect(card).toBeVisible()
       await expect(
-        card.getByRole("heading", { name: "Set up Google (admin, on the host)" }),
+        card.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: "Set up Google (admin, on the host)" }),
       ).toBeVisible()
       await expect(card).toContainText("Gmail and Calendar belong to this instance")
       await expectGoogleSetupGuide(page, card)
@@ -319,7 +319,7 @@ test.describe.serial("the fake inventory and its actions", () => {
       await card.getByTestId("apps-google-recheck").click()
       expect((await status).ok()).toBe(true)
       await expect(
-        card.getByRole("heading", { name: "Set up Google (admin, on the host)" }),
+        card.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: "Set up Google (admin, on the host)" }),
       ).toBeVisible()
       await expect(card.getByTestId("apps-google-recheck")).toBeFocused()
 

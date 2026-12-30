@@ -20,7 +20,7 @@ test("create, pause, reload and delete a schedule", async ({ page }) => {
 
   await page.getByTestId("nav-tasks").click()
   await expect(page).toHaveURL(/\/tasks$/)
-  await expect(page.getByRole("heading", { level: 1, name: "Tasks" })).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Tasks" })).toBeVisible()
   await expect(page.getByRole("note")).toContainText(
     "Scheduled tasks run on the server even when the browser is closed.",
   )

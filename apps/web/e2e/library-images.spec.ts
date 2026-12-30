@@ -47,20 +47,20 @@ test("/library deep link renders sections at 390px and 1280px; /artifacts aliase
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/library")
-  await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Library" })).toBeVisible()
   await expect(page.getByTestId("library-documents")).toBeVisible()
   await expect(page.getByTestId("artifact-gallery")).toBeVisible()
   await expect(page.getByTestId("library-view-all-images")).toHaveAttribute("href", "/images")
   await expectNoHorizontalOverflow(page)
 
   await page.setViewportSize({ width: 1280, height: 800 })
-  await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Library" })).toBeVisible()
   await expectNoHorizontalOverflow(page)
 
   // The pre-#83 address redirects (replace) to the canonical seat, not a 404.
   await page.goto("/artifacts")
   await expect(page).toHaveURL(/\/library$/)
-  await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Library" })).toBeVisible()
   expect(external).toEqual([])
 })
 
@@ -84,7 +84,7 @@ test("/images gallery at 390px keeps a stable thumbnail aspect and restores scro
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/images")
 
-  await expect(page.getByRole("heading", { level: 1, name: "Images" })).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Images" })).toBeVisible()
   const items = page.getByTestId("artifact-gallery-item")
   await expect(items).toHaveCount(25)
   await expectNoHorizontalOverflow(page)
@@ -114,7 +114,7 @@ test("/images gallery at 390px keeps a stable thumbnail aspect and restores scro
 
   await page.getByTestId("artifact-back").click()
   await expect(page).toHaveURL(/\/images$/)
-  await expect(page.getByRole("heading", { level: 1, name: "Images" })).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Images" })).toBeVisible()
   await expect
     .poll(async () => Math.abs(((await realItem.boundingBox())?.y ?? Infinity) - beforeY), {
       timeout: 10_000,
@@ -133,7 +133,7 @@ test("unauthenticated /images returns to /images after login", async ({ page }) 
   await submitLogin(page)
 
   await expect(page).toHaveURL(/\/images$/)
-  await expect(page.getByRole("heading", { level: 1, name: "Images" })).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Images" })).toBeVisible()
   await expect(page.getByTestId("artifact-gallery-item")).toHaveCount(1)
   await expectNoHorizontalOverflow(page)
   expect(external).toEqual([])

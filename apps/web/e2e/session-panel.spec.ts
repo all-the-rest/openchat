@@ -120,7 +120,7 @@ test.describe("mobile full-screen panel", () => {
     expect(deleteBox?.height).toBeGreaterThanOrEqual(44)
     await expect(panel).toHaveAttribute("role", "dialog")
     await expect(
-      panel.getByRole("heading", { name: "Files in this chat" }),
+      panel.locator('[role="heading"][aria-label="Files in this chat"]'),
     ).toBeFocused()
     await expect(panel.getByTestId("chat-file").filter({ hasText: E2E_PDF_NAME })).toBeVisible()
     expect(await transcriptScrollTop(page)).toBe(before)
@@ -185,7 +185,9 @@ test.skip("desktop 1280px rail: open beside the thread, scroll preserved, close 
   const rail = page.getByTestId("session-files-panel")
   await expect(rail).toBeVisible()
   await expect(rail).toHaveAttribute("data-presentation", "rail")
-  await expect(rail.getByRole("heading", { name: "Files in this chat" })).toBeFocused()
+  // The focused native heading is the bridge focus proxy (explicit role);
+  // the mirrored h2 has only the implicit heading role.
+  await expect(rail.locator('[role="heading"][aria-label="Files in this chat"]')).toBeFocused()
   await expect(rail.getByTestId("chat-file").filter({ hasText: E2E_PDF_NAME })).toBeVisible()
   expect(await transcriptScrollTop(page)).toBe(before)
 

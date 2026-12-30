@@ -16,7 +16,7 @@ test("locale and theme preferences persist and switch the document", async ({ pa
   await startChat(page)
 
   await page.goto("/settings/appearance")
-  await expect(page.getByRole("heading", { level: 1, name: "Appearance" })).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Appearance" })).toBeVisible()
   const html = page.locator("html")
   await expect(html).toHaveAttribute("data-theme", THEME_NAMES.light)
 

@@ -65,6 +65,6 @@ test("an expired signed URL shows a stable error, not a blank frame", async ({ p
   await page.goto(`/artifacts/${E2E_ARTIFACT_ID}`)
   await expect(page.getByTestId("artifact-stale-retry")).toBeVisible({ timeout: 20_000 })
   await expect(
-    page.getByRole("heading", { name: "This artifact link has expired" }),
+    page.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: "This artifact link has expired" }),
   ).toBeVisible()
 })

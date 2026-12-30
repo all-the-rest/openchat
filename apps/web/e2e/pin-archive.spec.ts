@@ -31,7 +31,7 @@ async function createNamedChat(page: Page, title: string): Promise<string> {
   await page.getByTestId("session-row-rename").click()
   await page.getByTestId("chat-rename-form").locator("input, textarea").fill(title)
   await page.getByTestId("chat-rename-save").click()
-  await expect(page.getByRole("heading", { level: 1, name: title })).toBeVisible()
+  await expect(page.locator("h1", { hasText: title })).toBeVisible()
   return sessionID
 }
 

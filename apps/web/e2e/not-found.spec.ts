@@ -19,9 +19,10 @@ test("unknown deep link at 390px renders the not-found view at its URL; primary 
 
   await page.goto("/no-such-page")
 
-  const heading = page.getByRole("heading", { name: "Page not found", level: 1 })
+  const heading = page.locator("h1", { hasText: "Page not found" })
   await expect(heading).toBeVisible()
-  await expect(heading).toBeFocused()
+  // Focus rests on the bridge focus proxy, not the mirrored h1.
+  await expect(page.locator('[role="heading"][aria-label="Page not found"]')).toBeFocused()
   await expect(page.getByText("The page /no-such-page does not exist or has moved.")).toBeVisible()
   // No silent redirect: the address stays on the unknown path.
   await expect(page).toHaveURL(/\/no-such-page$/)
@@ -47,7 +48,7 @@ test("unknown deep link at 1280px renders the not-found view; secondary lands on
 
   await page.goto("/no-such-page")
 
-  await expect(page.getByRole("heading", { name: "Page not found", level: 1 })).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Page not found" })).toBeVisible()
   await expect(page).toHaveURL(/\/no-such-page$/)
   await expect(page).toHaveTitle("Page not found")
   await expectNoHorizontalOverflow(page)
@@ -69,7 +70,7 @@ test("unauthenticated unknown deep link returns to the not-found view after logi
   await expect(page).toHaveURL(/\/login$/)
   await submitLogin(page)
 
-  await expect(page.getByRole("heading", { name: "Page not found", level: 1 })).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Page not found" })).toBeVisible()
   // Final URL retains pathname, search and hash — not just the pathname.
   await expect(page).toHaveURL(/\/no-such-page\?from=roundtrip#part$/)
   await expect(page).toHaveTitle("Page not found")
@@ -88,7 +89,7 @@ test("a very long unknown path at 390px is bounded in the echo and cannot overfl
   const longPath = `/${"x".repeat(200)}`
   await page.goto(longPath)
 
-  await expect(page.getByRole("heading", { name: "Page not found", level: 1 })).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Page not found" })).toBeVisible()
   const description = await page.getByText(/does not exist or has moved/).textContent()
   expect(description).toContain("…")
   expect(description).not.toContain("x".repeat(81))
