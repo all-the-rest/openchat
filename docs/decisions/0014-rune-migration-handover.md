@@ -104,7 +104,7 @@ Split of the current frontend (see owner goal in §4):
 - **Bucket C (glue needing a decision):** `RuneSurface` mounting
   (M5-0b4: `index.html` → `native.ts` → `rune/boot.ts` installs the bridge
   and initializes wasm, then calls `mountOpenchatApp` once for all routes;
-  island registration remains inert until the M5-1 purge),
+  M5-1 removes the app's island registrations),
   `api/client`+transport+events (no app-level `fetch` in Rune at the
   pinned rev → thin non-React JS bridge recommended), routing
   (**in Rune**: `current_url`/`push_url`/`same_tab_router`),
@@ -173,12 +173,10 @@ owned `State` + `.key(..)`):
   **M3** apps/tasks/approvals/worktrees/search/memory;
   **M4** artifacts/documents/companion/pets/dictation/browser/palette;
   **M5** endgame: purge `react`, `react-dom`, `react-router-dom`,
-  Lingui React, Tailwind/daisyUI, JS markdown stack from
-  `apps/web/package.json`; `index.html` becomes canvas root + theme
-  bootstrap + boot script; delete 251 Vitest-React files (Rust headless
-  tests + 63 Playwright specs/screenshots become primary); rebaseline
-  ratchet test-count/file-length rules. End state: zero `.tsx`/`.jsx`
-  in `apps/web/src`.
+  Lingui React and the JS markdown stack from `apps/web/package.json`.
+  The native host retains Tailwind/daisyUI (see §10). Retire the React
+  suites and rebaseline only the test-count floor. End state: zero
+  `.tsx`/`.jsx` in `apps/web/src`.
 
 Per wave (unchanged discipline): 4–6 parallel builders in isolated
 worktrees, 2 review rounds per slice, targeted tests only locally,
@@ -267,3 +265,61 @@ no Rune island calls them today. `DictationButton` registers the React-owned
 controller, but its capture, permission, and transcription flow remains React
 owned; do not claim Rune dictation end-to-end coverage until a Rune caller is
 added and verified.
+
+## 10. M5-1 acceptance: native entry, not feature parity
+
+The C1 ownership notes above are historical. The native entry installs the
+bridge and mounts one Rune app; no React shell remains. Tailwind and daisyUI
+still style the host DOM: `apps/web/src/styles.css` loads them for the PWA
+update notice (`pwa/native.ts`) and boot failure/retry UI (`rune/boot.ts`).
+
+**Test-count exception.** Before merging the purge, reset the floor from
+4,763 to 2,921. At `7c9c6c32` the counter reported 4,830 declarations.
+Removing 222 TSX suites (1,674 declarations) and 27 legacy TS suites (220),
+then retaining three catalog tests in `apps/web/test/i18n.test.ts`, gives
+4,830 − 1,674 − 220 + 3 = 2,939. The merged cutover (`ac5291e7`) also
+removed 18 skipped Playwright declarations (#368), leaving 2,921.
+All other limits stay at zero. Before the cutover merge, 1,126
+Rust library tests and 169 web Vitest tests passed locally; Playwright runs
+in CI. Ratchet counts TS declarations, not Rust tests or executed scenarios.
+Related native suites do not establish case-by-case replacement.
+
+**Gaps even where related tests pass** (deleted tests below refer to
+`apps/web/test` at `7c9c6c32`):
+
+- Owner-side chat sharing: `apps/web/e2e/share.spec.ts:5–7` mints the link
+  through the BFF, bypassing the missing button. Anonymous reading and
+  incoming share targets do not test owner creation, one-time URL reveal
+  and copy, status without redisclosure, revoke, retry or focus return
+  (`share-chat.test.tsx:101–150`).
+- Pet creation and transfer: `apps/web-rune/src/pets_screen_tests.rs:166–173`
+  asserts that create/upload/download controls and sheet URLs are absent.
+  Listing and editing do not cover starting, resuming or dismissing a
+  generation session, validating its ID and importing a named sheet, or
+  bounded PNG upload/download, cancellation and mutual exclusion
+  (`pet-creation.test.tsx`, `rune-pet-transfer.test.ts`). The absence
+  check also does not test sprite rendering or atlas geometry.
+- Under `apps/web/e2e`, `landing-suggestions.spec.ts:16–23` checks absence,
+  `completion.spec.ts:109–110` excludes favorites, and
+  `composer-add-menu.spec.ts:66` notes missing Escape dismissal.
+  `render.spec.ts:5–9` and `part-cards.spec.ts:5–10` check content, not
+  rich Markdown, math, diagrams, card disclosures or their accessibility.
+  Native equivalents for form-card replies, branch/edit flows, install
+  hints, cross-tab sign-out and all legacy focus/race cases remain unproven.
+
+**Historical coverage gaps from M5-0b4:** #368 removed the 18 skipped
+Playwright cases listed below from `apps/web/e2e` (tracked in #363–#371).
+Upstream `rune` had already deleted `message-actions.spec.ts` before the
+purge. Its sole test is recorded in #368, not a remaining gap in this tree.
+
+| Spec | Removed cases | Historical coverage gap |
+| --- | ---: | --- |
+| `browser` | 1 | Viewer, controller lease and pane lifecycle |
+| `subagents` | 3 | Delegated runs, Status controls and narrow layouts |
+| `session-panel` | 4 | Files rail, mobile dismissal, scroll/focus and fit |
+| `uploads` | 2 | Drop and clipboard paste, not picker uploads |
+| `long-transcript` | 1 | Windowing and navigation |
+| `message-actions` | 1 | Message actions and edit notice |
+| `palette-export-usage` | 2 | Chat download and usage panel |
+| `approvals` | 1 | Pause/resume and badge |
+| `compaction` | 3 | Compact now, failure/retry and neutral context meter |

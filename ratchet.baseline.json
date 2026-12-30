@@ -16,8 +16,8 @@
       "reason": "Paid down from 8 to 0 in #274 by splitting the eight oversized first-party Rust modules from the #165 Rune migration into sibling *_tests.rs files; this baseline stays 0 while the counter limit is 600."
     },
     "test-count": {
-      "value": 4763,
-      "reason": "This #288/Rune integration adds 34 declared tests over the previous 4729 baseline, covering Google service status, setup/recheck, retry focus, and route parity."
+      "value": 2921,
+      "reason": "M5-1 (#165, #261): retire 222 TSX and 27 legacy TS suites, retain three catalog tests. Cutover removed 18 skipped Playwright tests (#368). Rust tests are outside this counter; see ADR-0014 for native coverage gaps."
     },
     "ui-review-blockers": {
       "value": 0
