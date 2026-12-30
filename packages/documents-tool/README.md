@@ -50,3 +50,34 @@ sidecar supplies the corresponding `HANS_MCP_SERVER_NAME`. These values
 must match; never expose or log the secret. An unsigned/stdio setup retains
 the existing fill/convert tools but does not advertise HTML PDF. A signed
 call still requires the current authenticated chat session.
+
+
+### Reusing chat files in a PDF
+
+In signed current-session mode, first call `documents_list_assets` with that
+session ID. Results contain only name, size, MIME and SHA-256, never file
+bytes or a host path. Pages contain up to 50 entries sorted by exact stored
+name; pass the last name as `after` if `truncated` is true. The listing is
+a metadata snapshot, not a file integrity receipt.
+
+For `documents_html_to_pdf`, pass selected PNG/JPEG references with their
+exact listed fields and a unique short ASCII `key`. In HTML use
+`<img src="bloodpdf://asset-photo">` for key `photo`. A maximum of four
+images, 2 MiB each / 4 MiB total, and 1.5 million decoded pixels each /
+3 million total is permitted. Animated and invalid images are rejected.
+The isolated renderer receives only the explicitly selected verified bytes
+and registers them under synthetic names; no arbitrary paths or network
+resources are resolved. Missing/unresolved asset references are rejected.
+Output remains subject to existing file quotas and
+artifact limits.
+
+References are scoped to the currently signed owned chat. Later turns and
+server restarts can rediscover indexed files. Deletion or changed bytes
+invalidate references; any replacement with identical name and bytes
+has the same content identity. The BFF checks integrity again before
+publishing the output and rechecks account ownership before the card receipt.
+The session/account and filesystem stores are not a single global transaction.
+Existing session archive/delete/fork behavior
+applies: no cross-session lookup or implicit file copying is introduced.
+An image reference is not a vision attachment and does not send its binary
+payload to a model.

@@ -6,7 +6,7 @@ const DEPS: BffOptions = { bffUrl: "http://bff:8787", token: "internal-token" }
 
 describe("documents tool dispatch", () => {
   it("exposes exactly the two documents tool names", () => {
-    expect(Object.keys(TOOL_OPS).sort()).toEqual(["documents_convert", "documents_fill", "documents_html_to_pdf"])
+    expect(Object.keys(TOOL_OPS).sort()).toEqual(["documents_convert", "documents_fill", "documents_html_to_pdf", "documents_list_assets"])
     expect(TOOL_OPS.documents_fill).toBe("fill")
     expect(TOOL_OPS.documents_convert).toBe("convert")
   })

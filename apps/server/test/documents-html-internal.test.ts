@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { existsSync } from "node:fs"
-import { mkdtemp, readdir, rm } from "node:fs/promises"
+import { mkdtemp, readdir, rm, writeFile, unlink, symlink, link } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { internalPrincipalHeaders } from "@openchat/contracts/internal-principal"
@@ -181,5 +181,63 @@ describe("documents_html_to_pdf via real BFF chat file routes", () => {
     const result = await (await f.invoke({ ...f.request, ...change })).json()
     expect(result).toMatchObject({ ok: false })
     expect(f.htmlPdf).not.toHaveBeenCalled()
+  })
+})
+
+describe("signed document asset references", () => {
+  const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZsAAAAASUVORK5CYII=", "base64")
+  const ref = { name: "photo.png", mime: "image/png", sha256: createHash("sha256").update(PNG).digest("hex"), size: PNG.length }
+  async function uploaded(f: Awaited<ReturnType<typeof fixture>>) {
+    const response = await f.server.app.request(`/api/sessions/${f.session.id}/files?name=photo.png`, {
+      method: "POST", headers: { cookie: f.cookie, "content-type": "application/octet-stream" }, body: new Uint8Array(PNG),
+    })
+    expect(response.ok).toBe(true)
+  }
+  function selected(f: Awaited<ReturnType<typeof fixture>>) {
+    return { ...f.request, html: '<img src="bloodpdf://asset-photo">', assets: [{ ...ref, key: "photo" }] }
+  }
+  it("lists only compact metadata, uses explicit bytes internally and preserves original", async () => {
+    const f = await fixture()
+    await uploaded(f)
+    const result = await (await f.invoke({ op: "list_assets", sessionID: f.session.id })).json()
+    expect(result).toEqual({ ok: true, assets: [ref], truncated: false })
+    expect(JSON.stringify(result)).not.toContain(PNG.toString("base64"))
+    expect((await f.invoke({ op: "list_assets", sessionID: f.session.id }, null)).status).toBe(403)
+    expect((await f.invoke({ op: "list_assets", sessionID: "different" })).status).toBe(403)
+    expect(await (await f.invoke(selected(f))).json()).toMatchObject({ ok: true, filename: "report.pdf" })
+    expect(f.htmlPdf).toHaveBeenCalledWith({ name: "report", html: selected(f).html, assets: [{ key: "photo", mime: ref.mime, sha256: ref.sha256, data: PNG.toString("base64") }] })
+    expect(Buffer.from(await (await f.download(ref.name)).arrayBuffer())).toEqual(PNG)
+    expect(Buffer.from(await (await f.download("report.pdf")).arrayBuffer())).toEqual(PDF)
+  })
+  it.each(["changed", "symlink", "hardlink", "missing"] as const)("refuses %s indexed bytes before rendering", async (kind) => {
+    const f = await fixture()
+    await uploaded(f)
+    const path = join(f.workspace, "chats", f.session.id, "files", ref.name)
+    if (kind === "changed") await writeFile(path, Buffer.alloc(PNG.length, 1))
+    else if (kind === "hardlink") await link(path, path + ".link")
+    else {
+      await unlink(path)
+      if (kind === "symlink") {
+        await writeFile(path + ".target", PNG)
+        await symlink(path + ".target", path)
+      }
+    }
+    expect(await (await f.invoke(selected(f))).json()).toMatchObject({ ok: false })
+    expect(f.htmlPdf).not.toHaveBeenCalled()
+  })
+  it("rejects stale/foreign references and deletion during renderer execution", async () => {
+    const f = await fixture()
+    await uploaded(f)
+    expect(await (await f.invoke({ ...selected(f), assets: [{ ...ref, key: "photo", sha256: "0".repeat(64) }] })).json()).toMatchObject({ ok: false })
+    const other = await createSession(f.server, f.cookie)
+    expect(await (await f.invoke({ ...selected(f), sessionID: other.id }, other.id)).json()).toMatchObject({ ok: false })
+    expect(f.htmlPdf).not.toHaveBeenCalled()
+    f.htmlPdf.mockImplementationOnce(async ({ name }) => {
+      const removed = await f.server.app.request(`/api/sessions/${f.session.id}/files/photo.png`, { method: "DELETE", headers: { cookie: f.cookie, "content-type": "application/json" }, body: "{}" })
+      expect(removed.status).toBe(204)
+      return { ok: true, value: { pdf: new Uint8Array(PDF), pdfName: `${name}.pdf` } }
+    })
+    expect(await (await f.invoke(selected(f))).json()).toMatchObject({ ok: false })
+    expect((await f.download("report.pdf")).status).toBe(404)
   })
 })

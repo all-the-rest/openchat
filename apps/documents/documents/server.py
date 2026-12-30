@@ -63,7 +63,7 @@ class Operations:
         self,
         render: Render | None = None,
         convert: Convert | None = None,
-        html_pdf: Convert | None = None,
+        html_pdf: Callable[..., bytes] | None = None,
     ) -> None:
         self.render = render or render_template
         self.convert = convert or docx_to_pdf
@@ -222,7 +222,7 @@ def make_handler(service: Service):
 
 def dispatch(service: Service, path: str, request: dict, workdir: str) -> dict:
     if path == "/html-pdf":
-        if set(request) - {"html", "name"}:
+        if set(request) - {"html", "name", "assets"}:
             raise DocumentError("bad_request")
         html = request.get("html")
         if not isinstance(html, str) or not html.strip() or CONTROL.search(html):
@@ -234,7 +234,9 @@ def dispatch(service: Service, path: str, request: dict, workdir: str) -> dict:
         if len(raw) > MAX_HTML_BYTES:
             raise DocumentError("too_large")
         name = output_name(request.get("name"))
-        pdf = service.ops.html_pdf(raw, workdir)
+        if "assets" in request and not isinstance(request["assets"], list):
+            raise DocumentError("bad_request", "assets")
+        pdf = service.ops.html_pdf(raw, workdir, request["assets"]) if "assets" in request else service.ops.html_pdf(raw, workdir)
         return {"pdf": base64.b64encode(pdf).decode("ascii"), "pdfName": f"{name}.pdf"}
 
     if path == "/fill":

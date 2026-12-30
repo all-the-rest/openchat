@@ -89,16 +89,39 @@ export const HTML_PDF_TOOL = {
     properties: {
       sessionID: { type: "string", description: "The current chat session ID." },
       name: { type: "string", description: "Optional simple filename stem, without .pdf." },
-      html: { type: "string", description: "Self-contained HTML with inline CSS and data URI images." },
+      html: { type: "string", description: "Self-contained HTML. Selected images use bloodpdf://asset-KEY as img src." },
+      assets: {
+        type: "array", maxItems: 4, items: {
+          type: "object", additionalProperties: false,
+          required: ["key", "name", "sha256", "mime", "size"],
+          properties: {
+            key: { type: "string", pattern: "^[A-Za-z0-9][A-Za-z0-9_-]{0,31}$" },
+            name: { type: "string" }, sha256: { type: "string", pattern: "^[0-9a-f]{64}$" },
+            mime: { enum: ["image/png", "image/jpeg"] },
+            size: { type: "integer", minimum: 1, maximum: 2097152 },
+          },
+        },
+      },
     },
     required: ["sessionID", "html"],
+    additionalProperties: false,
+  },
+} as const
+export const LIST_ASSETS_TOOL = {
+  name: "documents_list_assets",
+  title: "List current chat files",
+  description: "List up to 50 current-chat file references (name, SHA-256, MIME, size), without file data. For more results pass the last returned name as after. Use PNG/JPEG references with documents_html_to_pdf.",
+  inputSchema: {
+    type: "object",
+    properties: { sessionID: { type: "string" }, after: { type: "string" } },
+    required: ["sessionID"],
     additionalProperties: false,
   },
 } as const
 export const DOCUMENTS_TOOLS = [DOCUMENTS_FILL_TOOL, DOCUMENTS_CONVERT_TOOL] as const
 
 function advertisedTools(signedSessions: boolean) {
-  return signedSessions ? [...DOCUMENTS_TOOLS, HTML_PDF_TOOL] : [...DOCUMENTS_TOOLS]
+  return signedSessions ? [...DOCUMENTS_TOOLS, HTML_PDF_TOOL, LIST_ASSETS_TOOL] : [...DOCUMENTS_TOOLS]
 }
 
 function failure(id: JsonRpcId, code: number, message: string): JsonRpcFailure {
@@ -155,7 +178,7 @@ export async function handleRpc(
       const name = typeof params.name === "string" ? params.name : ""
       if (!advertisedTools(signedSessions).some((tool) => tool.name === name)) return failure(id, -32602, "Unknown tool")
       const args = isRecord(params.arguments) ? params.arguments : {}
-      if (name === HTML_PDF_TOOL.name && (!principal?.session || args.sessionID !== principal.session)) {
+      if ((name === HTML_PDF_TOOL.name || name === LIST_ASSETS_TOOL.name) && (!principal?.session || args.sessionID !== principal.session)) {
         return { jsonrpc: "2.0", id, result: toolContent({
           text: "sessionID: HTML PDF requires the authenticated current chat",
           isError: true,

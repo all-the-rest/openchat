@@ -80,7 +80,7 @@ describe("documents MCP protocol", () => {
 it("advertises HTML PDF only with configured signed HTTP and refuses a forged session argument", async () => {
   const listed = await handleRpc({ jsonrpc: "2.0", id: 1, method: "tools/list" }, call, undefined, true)
   expect(listed).toMatchObject({ result: { tools: [
-    { name: "documents_fill" }, { name: "documents_convert" }, { name: "documents_html_to_pdf" },
+    { name: "documents_fill" }, { name: "documents_convert" }, { name: "documents_html_to_pdf" }, { name: "documents_list_assets" },
   ] } })
   const request = { jsonrpc: "2.0", id: 2, method: "tools/call",
     params: { name: "documents_html_to_pdf", arguments: { sessionID: "s", html: "<h1>Hi</h1>" } } }
