@@ -1,5 +1,5 @@
 //! Chat transcript, live updates and optimistic actions.
-mod attachments;
+pub(crate) mod attachments;
 mod composer;
 mod composer_host;
 #[cfg(test)]

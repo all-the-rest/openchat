@@ -24,6 +24,7 @@ mod library_screen;
 pub mod app_router;
 pub mod appearance_screen;
 mod auth_boot;
+mod share_target;
 pub mod auth_gate;
 pub mod bridge;
 pub mod chat_screen;

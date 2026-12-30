@@ -108,7 +108,11 @@ pub(crate) fn dock(state: &AppState, tokens: &Tokens, kit: &Kit) -> El {
                 tx.focus_when_shown("composer", false);
             }
         });
-        return col().w_full().gap(6.).child(field).child(
+        let mut body = col().w_full().gap(6.).child(field);
+        if state.share.pending(state) {
+            body = body.child(crate::share_target::view(state, tokens));
+        }
+        return body.child(
             button(
                 tokens,
                 kit,
@@ -116,7 +120,7 @@ pub(crate) fn dock(state: &AppState, tokens: &Tokens, kit: &Kit) -> El {
                 ControlSize::Small,
                 t("composer.send"),
                 "send",
-                !chat.can_send_landing() || state.history.pending_mutation,
+                !crate::share_target::can_send(state) || state.history.pending_mutation,
                 state.history.pending_mutation,
                 |s: &mut AppState| crate::history::mutation::send_landing(s),
             )

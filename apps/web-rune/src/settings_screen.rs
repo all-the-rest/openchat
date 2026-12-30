@@ -33,6 +33,8 @@ const HEADING_FONT: TextStyle = TextStyle::new(20.0, 600.0).lh(28.0);
 const GROUP_LABEL_FONT: TextStyle = TextStyle::new(12.0, 500.0).lh(17.0);
 
 mod role;
+#[cfg(any(test, target_arch = "wasm32"))]
+pub(crate) use role::RoleTicket;
 #[cfg(target_arch = "wasm32")]
 pub(crate) use role::{fetch_role, spawn_settings_probe};
 

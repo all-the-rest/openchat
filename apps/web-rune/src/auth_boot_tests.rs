@@ -197,11 +197,11 @@ fn share_waits_for_login_and_preserves_verbatim_payload() {
     runtime().update(|s, tx| {
         let path = "/share?text=private%20message&url=https%3A%2F%2Fexample.test";
         bounce(s, tx, path);
-        assert!(s.auth.share.is_none());
+        assert!(s.share.announcement(s).is_none());
         complete(s, tx, verified());
         // The landing consumer now handles the verbatim return after verification.
         assert!(s.route == Route::Home);
-        assert!(s.auth.share.is_none() && s.login_return_to.is_none());
+        assert!(s.share.announcement(s).is_none() && s.login_return_to.is_none());
         assert!(s.chat.landing_edit().text.is_empty()); // no hint in this host
     });
 }

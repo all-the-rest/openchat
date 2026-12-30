@@ -8,6 +8,7 @@ use rune::{Cx, El, ScrollSpec, canvas, col, row, text, tok::type_};
 pub(crate) fn status(s: &AppState, tokens: &Tokens) -> El {
     text(match s.palette.notice {
         Some(key) => t(key).to_owned(),
+        None if s.route == Route::Home => s.share.announcement(s).unwrap_or_default().into(),
         None => crate::chat_screen::dictation::announcement(s)
             .unwrap_or_else(|| s.approvals.badge()),
     })

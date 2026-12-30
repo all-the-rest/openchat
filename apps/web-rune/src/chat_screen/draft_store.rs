@@ -20,16 +20,13 @@ export function lastUserHint() {
 "#)]
 extern "C" {
     #[wasm_bindgen::prelude::wasm_bindgen(js_name = lastUserHint)]
-    fn last_user_hint() -> Option<String>;
+    pub(crate) fn last_user_hint() -> Option<String>;
 }
 #[cfg(not(target_arch = "wasm32"))]
 fn last_user_hint() -> Option<String> {
     None
 }
 
-const SHARE_TITLE_LIMIT: usize = 200;
-const SHARE_TEXT_LIMIT: usize = 4000;
-const SHARE_URL_LIMIT: usize = 2048;
 const SHARE_TOTAL_LIMIT: usize = 6000;
 
 #[cfg(test)]
@@ -54,9 +51,11 @@ pub(super) struct Drafts {
     // session's editor, permission state or pending send for a landing edit.
     landing: TextEdit,
     landing_loaded: bool,
+    seed_applied: bool,
     // Encoded hint + newline + draft. False means storage denied the write
     // and the URL is still the authoritative reload fallback.
     parked: Option<(String, bool)>,
+    references: Vec<String>,
     creating: Option<(String, bool)>,
     #[cfg(test)]
     pub reader: Option<fn(&str) -> Read>,
@@ -199,6 +198,7 @@ impl ChatState {
             return false;
         }
         let d = &mut self.drafts;
+        d.seed_applied = d.owner.is_some();
         if d.owner.is_some() {
             d.landing = TextEdit::new(text);
             return self.persist_landing();
@@ -230,6 +230,7 @@ impl ChatState {
     pub(crate) fn discard_pending_share(&mut self) {
         self.drafts.clear_parked();
     }
+    pub(crate) fn seed_applied(&self) -> bool { self.drafts.seed_applied }
     pub(crate) fn landing_ready(&self) -> bool {
         self.drafts.owner.is_some() && self.drafts.landing_loaded
     }
@@ -282,6 +283,7 @@ impl ChatState {
                 !user.trim().is_empty() && encode(user) == hint && d.hint().as_deref() == Some(user)
             });
             if current && matches {
+                d.seed_applied = true;
                 d.landing = TextEdit::new(text);
                 self.persist_landing();
                 return;
@@ -297,10 +299,22 @@ impl ChatState {
         d.landing = TextEdit::new(d.get_raw(&key).ok().flatten().unwrap_or_default());
         d.landing_loaded = true;
     }
+    pub(crate) fn share_matches(&self, user: &str) -> bool {
+        !user.trim().is_empty()
+            && self.drafts.hint().as_deref() == Some(user)
+            && self.drafts.owner.as_deref().is_none_or(|o| o == user)
+    }
     pub(crate) fn can_send_landing(&self) -> bool {
         self.landing_ready()
             && !self.landing_edit().is_composing()
             && !self.landing_edit().text.trim().is_empty()
+    }
+    pub(crate) fn snapshot_files(&mut self) {
+        self.drafts.creating = Some((self.drafts.landing.text.clone(), true));
+    }
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(crate) fn landing_references(&mut self, names: Vec<String>) {
+        self.drafts.references = names;
     }
     pub(crate) fn snapshot_landing(&mut self, home: bool, send: bool) {
         self.drafts.creating =
@@ -308,6 +322,7 @@ impl ChatState {
     }
     #[cfg(any(test, target_arch = "wasm32"))]
     pub(crate) fn finish_landing(&mut self, created: Option<&str>) {
+        let names = std::mem::take(&mut self.drafts.references);
         let Some((text, send)) = self.drafts.creating.take() else {
             return;
         };
@@ -323,10 +338,18 @@ impl ChatState {
         {
             return;
         }
-        self.composer.edit = TextEdit::new(&text);
+        let mut prompt = if !names.is_empty() && text.trim().is_empty() {
+            String::new()
+        } else {
+            text.clone()
+        };
+        for (i, name) in names.iter().enumerate() {
+            super::attachments::reference(&mut prompt, id, name, i == 0);
+        }
+        self.composer.edit = TextEdit::new(&prompt);
         self.park_draft();
         if send {
-            self.composer.initial = Some(text.clone());
+            self.composer.initial = Some(prompt);
         }
         if self.drafts.landing.text == text && !self.drafts.landing.is_composing() {
             let Some(key) = self.drafts.key("") else {
@@ -477,70 +500,7 @@ pub(super) fn retry_pending(chat: &mut ChatState, load: &impl Fn(&str) -> Read) 
     }
 }
 
-/// Derives the shared draft from the `/share?title=&text=&url=` target
-/// (`apps/web/src/pages/SharePage.tsx` + `pwa/share.ts::composeSharedText`).
-/// Bounds and truncation marker match React; the caller scrubs the URL once
-/// the seed is persisted so a reload reads the draft instead of re-ingesting.
+#[cfg(test)]
 pub(crate) fn shared_seed_from_url(url: &str) -> Option<String> {
-    let path_end = url.find(['?', '#']).unwrap_or(url.len());
-    if crate::app_router::route_for_path(&url[..path_end]) != crate::app_router::Route::Share {
-        return None;
-    }
-    let query = url[path_end..].split('#').next().unwrap_or("");
-    let query = query.strip_prefix('?').unwrap_or("");
-    let mut title: Option<String> = None;
-    let mut text: Option<String> = None;
-    let mut href: Option<String> = None;
-    for pair in query.split('&') {
-        let (key, value) = pair.split_once('=').unwrap_or((pair, ""));
-        let value = crate::app_router::percent_decode(value).trim().to_owned();
-        match crate::app_router::percent_decode(key).as_str() {
-            "title" if title.is_none() => title = Some(value),
-            "text" if text.is_none() => text = Some(value),
-            "url" if href.is_none() => href = Some(value),
-            _ => {}
-        }
-    }
-    let title = title.unwrap_or_default();
-    let text = text.unwrap_or_default();
-    let href = href.unwrap_or_default();
-    let mut truncated = false;
-    let cap = |value: &str, limit: usize, truncated: &mut bool| -> String {
-        if value.chars().count() > limit {
-            *truncated = true;
-        }
-        value.chars().take(limit).collect()
-    };
-    let mut parts = Vec::new();
-    let capped_title = if !title.is_empty() && title != text {
-        let capped = cap(&title, SHARE_TITLE_LIMIT, &mut truncated);
-        parts.push(capped.clone());
-        capped
-    } else {
-        String::new()
-    };
-    let capped_text = if !text.is_empty() {
-        cap(&text, SHARE_TEXT_LIMIT, &mut truncated)
-    } else {
-        String::new()
-    };
-    if !capped_text.is_empty() {
-        parts.push(capped_text.clone());
-    }
-    if !href.is_empty() && !capped_title.contains(&href) && !capped_text.contains(&href) {
-        parts.push(cap(&href, SHARE_URL_LIMIT, &mut truncated));
-    }
-    let joined = parts.join("\n\n");
-    let points: Vec<char> = joined.chars().collect();
-    let draft =
-        if points.len() > SHARE_TOTAL_LIMIT || (truncated && points.len() == SHARE_TOTAL_LIMIT) {
-            truncated = true;
-            points[..SHARE_TOTAL_LIMIT - 1].iter().collect()
-        } else {
-            joined
-        };
-    if !truncated {
-        return (!draft.is_empty()).then_some(draft);
-    }
-    Some(format!("{draft}…"))
+    crate::share_target::parse(url)?.draft
 }

@@ -583,6 +583,7 @@ pub(crate) fn identity_boundary(state: &mut AppState) {
     crate::tasks_screen::reset(state);
     crate::worktrees_screen::reset(state);
     crate::search_screen::destination(state);
+    state.share = Default::default();
     state.chat.discard_pending_share();
     state.chat.invalidate();
     crate::first_run_screen::destination(state);

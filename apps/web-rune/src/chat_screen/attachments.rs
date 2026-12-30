@@ -71,9 +71,7 @@ impl Uploads {
             return false;
         };
         let value = rune::rune_json::parse_owned(raw).unwrap_or_default();
-        if let Some(name) =
-            model::non_empty(&value, "name").filter(|n| !n.contains(['\n', '\r', '/']))
-        {
+        if let Some(name) = stored_name(&value) {
             chip.status = Status::Ready;
             *stored = Some(name.into());
         } else {
@@ -96,14 +94,8 @@ impl Uploads {
         let mut prompt = text.to_owned();
         for (chip, stored) in &self.items {
             if let Some(name) = stored {
-                // Protocol text, not localized display copy.
-                if self.sent.is_empty() {
-                    prompt.push_str("\n\nAttached files:");
-                }
+                reference(&mut prompt, session, name, self.sent.is_empty());
                 self.sent.push(chip.id);
-                prompt.push_str(&format!(
-                    "\n- {name} (/workspace/chats/{session}/files/{name})"
-                ));
             }
         }
         prompt
@@ -145,7 +137,7 @@ pub(super) fn pick(_: &AppState) {}
 #[cfg(target_arch = "wasm32")]
 pub(super) use web::pick;
 #[cfg(target_arch = "wasm32")]
-mod web {
+pub(crate) mod web {
     use super::*;
     use wasm_bindgen::{JsValue, prelude::wasm_bindgen};
     use wasm_bindgen_futures::{JsFuture, spawn_local};
@@ -160,9 +152,9 @@ mod web {
         #[wasm_bindgen(catch,js_name=openchatPickFiles)]
         fn picker() -> Result<js_sys::Promise, JsValue>;
         #[wasm_bindgen(catch,js_name=openchatUploadFile)]
-        async fn upload(session: &str, file: JsValue) -> Result<JsValue, JsValue>;
+        pub(crate) async fn upload(session: &str, file: JsValue) -> Result<JsValue, JsValue>;
         #[wasm_bindgen(js_name=openchatChipSize)]
-        fn size(bytes: f64, locale: &str) -> String;
+        pub(crate) fn size(bytes: f64, locale: &str) -> String;
     }
     pub(crate) fn pick(state: &AppState) {
         let Some(handle) = state.handle.clone() else {
@@ -223,4 +215,21 @@ mod web {
             });
         });
     }
+}
+
+pub(super) fn reference(prompt: &mut String, session: &str, name: &str, first: bool) {
+    if first {
+        if !prompt.is_empty() {
+            prompt.push_str("\n\n");
+        }
+        prompt.push_str("Attached files:");
+    }
+    prompt.push_str(&format!(
+        "\n- {name} (/workspace/chats/{session}/files/{name})"
+    ));
+}
+
+#[cfg(any(test, target_arch = "wasm32"))]
+pub(crate) fn stored_name(value: &rune::rune_json::Value) -> Option<&str> {
+    model::non_empty(value, "name").filter(|n| !n.contains(['\n', '\r', '/']))
 }

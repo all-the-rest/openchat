@@ -541,3 +541,20 @@ export function openchatWatchNetwork(callback) {
   }
   notify()
 }
+
+// Authenticated #105 claim. Return actual File objects, never JSON/base64.
+export async function openchatClaimShare(token, root = globalThis) {
+  const response = await root.fetch(`/api/share/stash/${encodeURIComponent(token)}`, {
+    method: "POST",
+    credentials: "same-origin",
+    headers: { "content-type": "application/json", accept: "multipart/form-data" },
+    body: "{}",
+  })
+  if (!response.ok) return response.status === 404 ? "expired" : "failed"
+  const form = await response.formData()
+  const field = (key) => typeof form.get(key) === "string" ? form.get(key) : ""
+  const files = form.getAll("files").filter((file) => typeof file !== "string")
+  if (files.length > 10) return "too_many"
+  if (files.reduce((sum, file) => sum + file.size, 0) > 20 * 1024 * 1024) return "too_large"
+  return [field("title"), field("text"), field("url"), files]
+}
