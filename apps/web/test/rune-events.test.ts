@@ -168,7 +168,8 @@ describe("Rune island event boundary", () => {
         props: { content: "small" },
       }),
     )
-    await waitFor(() => expect(mountRuneIsland).toHaveBeenCalledTimes(1))
+    // Mount schedules the ready effect; let its valid update finish before testing rejection.
+    await waitFor(() => expect(updateIsland).toHaveBeenCalledWith('{"content":"small"}'))
     updateIsland.mockClear()
     sizedSurface.rerender(
       createElement(RuneSurface, {
