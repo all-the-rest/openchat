@@ -37,6 +37,7 @@ pub struct AppState {
     pub(crate) companion: crate::companion_screen::State,
     pub(crate) first_run: crate::first_run_screen::State,
     pub(crate) shared: crate::shared_screen::State,
+    pub(crate) share: crate::share_target::State,
     pub chat: crate::chat_screen::ChatState,
     #[cfg(target_arch = "wasm32")]
     pub(crate) handle: Option<rune::AppHandle<AppState>>,
@@ -73,6 +74,7 @@ impl Default for AppState {
             companion: Default::default(),
             first_run: Default::default(),
             shared: Default::default(),
+            share: Default::default(),
             chat: Default::default(),
             #[cfg(target_arch = "wasm32")]
             handle: None,
@@ -124,9 +126,19 @@ impl AppState {
         let location_path = location_path_from_url(url);
         // Park the share seed before scrubbing the URL. Only a verified
         // /me owner may materialize it in the landing editor and storage.
-        let share_seed = crate::chat_screen::draft_store::shared_seed_from_url(&location_path);
-        let redirect = redirect_target(&location_path)
-            .or_else(|| share_seed.as_ref().map(|_| "/".to_owned()));
+        let share = crate::share_target::parse(&location_path);
+        let mut share_seed = None;
+        let mut redirect = redirect_target(&location_path);
+        if let Some(input) = share {
+            if let Some(token) = &input.token {
+                if let Some(path) = self.share.redispatch(token) { return Some(path.into()); }
+            } else {
+                redirect = Some("/".into());
+            }
+            share_seed = self.share.destination(input);
+        } else if pathname(&location_path) != "/" || self.share.claiming() {
+            self.share = Default::default();
+        }
         let canonical_location = redirect.as_deref().unwrap_or(&location_path);
         let fragment = canonical_location.split_once('#').map_or("", |(_, hash)| hash);
         let path = pathname(canonical_location);
@@ -303,6 +315,7 @@ fn pathname(location_path: &str) -> String {
 
 pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
     if state.auth.blocked() { return crate::auth_boot::view(state, cx); }
+    if state.route == Route::Share { return col(); }
     let page = page(state, cx);
     crate::palette::shell(state, cx, page)
 }
@@ -443,6 +456,14 @@ pub(crate) fn apply_url_change(state: &mut AppState, url: &str, tx: &mut rune::T
 
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn enter(state: &mut AppState, url: &str, tx: &mut Tx, boot: bool) {
+    if let Some(token) = crate::share_target::parse(url).and_then(|v| v.token) {
+        if let Some(scrub) = state.apply_url_with_redirect(url) {
+            let _ = tx.replace_url(&scrub);
+            return;
+        }
+        crate::share_target::claim(state, token, tx);
+        return;
+    }
     let previous_route = state.route.clone();
     let was_invite = matches!(&state.route, Route::AcceptInvite);
 

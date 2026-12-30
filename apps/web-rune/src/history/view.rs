@@ -446,6 +446,12 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
             .focusable(true).tab_index(-1)
             .absolute(0.,0.).size(2.,2.).color(tokens.bg_app())
             .on_mount(|s: &mut AppState, tx: &mut Tx| s.first_run.mark_connected_delivered(tx)));
+    } else if s.route == Route::Home && s.share.announcement(s).is_some() {
+        let status = crate::palette::status(s, tokens);
+        shell = shell.child(if s.share.error.is_none() && s.palette.notice.is_none() {
+            status.key("share-arrival-announcement").test_id("share-arrival-announcement")
+                .on_mount(|s: &mut AppState, tx: &mut Tx| s.share.delivered(tx))
+        } else { status });
     } else if matches!(s.route, Route::Companion(_)) {
         shell = shell.child(crate::companion_screen::status(s, tokens));
     } else if matches!(s.route, Route::Chat { .. }) && (wide || s.history.narrow_open) {
@@ -482,8 +488,11 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
     };
     let landing = || {
         let title = heading();
-        col().w_full().gap(12.).child(title)
-            .child(crate::chat_screen::composer_view::dock(s, tokens, &kit))
+        let mut body = col().w_full().gap(12.).child(title);
+        if s.share.error.is_some() {
+            body = body.child(crate::share_target::error(s, tokens));
+        }
+        body.child(crate::chat_screen::composer_view::dock(s, tokens, &kit))
     };
     if wide {
         shell = shell.child(panel(s, tokens).w(288.).h_full());

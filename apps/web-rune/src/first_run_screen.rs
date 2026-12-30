@@ -103,12 +103,13 @@ impl State {
 // Mount can trigger several rebuilds inside one Runtime::frame. Only a
 // subsequent frame may remove the delivered node from the accessibility tree.
 pub(crate) fn poll(s: &mut AppState, _: f64, tx: &mut Tx) -> bool {
+    let share_changed = s.share.poll(tx);
     if s.first_run.delivered.is_some_and(|frame| frame != tx.frame_id()) {
         s.first_run.delivered = None;
         s.first_run.connected = false;
         return true;
     }
-    false
+    share_changed
 }
 pub(crate) fn destination(s: &mut AppState) {
     let old = &s.first_run;

@@ -34,11 +34,7 @@ pub(crate) struct Boot {
     entering: bool,
     // The initial Companion session may resolve after history loads.
     initial_owner: std::cell::Cell<bool>,
-    pub(crate) share: Option<ShareTarget>,
 }
-
-// Opaque until the share-target slice consumes it; never persist or log it.
-pub(crate) struct ShareTarget(pub(crate) String);
 
 // No Debug: URLs can contain a bearer or an OAuth exchange pair.
 enum Handoff {
@@ -132,7 +128,6 @@ pub(crate) fn identity_boundary(s: &mut AppState) {
         return;
     }
     s.auth.initial_owner.set(false);
-    s.auth.share = None;
     if s.auth.user().is_some() {
         // history::identity_boundary restarts active destinations. Disarm
         // protected ones first; re-enter only after the new cookie settles.
@@ -391,7 +386,6 @@ pub(crate) fn route(s: &mut AppState, url: &str, tx: &mut Tx, boot: bool) {
     let from = s.login_return_to.as_deref();
     s.auth.entering = boot;
     s.auth.initial_owner.set(boot);
-    s.auth.share = None;
     match s.auth.decide(url, from) {
         Handoff::Wait => {
             leave_without_entry(s, url);
@@ -416,15 +410,9 @@ pub(crate) fn route(s: &mut AppState, url: &str, tx: &mut Tx, boot: bool) {
             } else {
                 let _ = tx.replace_url(&target);
                 enter(s, &target, tx, boot);
-                if s.route == Route::Share {
-                    s.auth.share = Some(ShareTarget(target));
-                }
             }
         }
         Handoff::Enter | Handoff::SharedChat | Handoff::ShareTarget => enter(s, url, tx, boot),
-    }
-    if s.route == Route::Share && s.auth.share.is_none() {
-        s.auth.share = Some(ShareTarget(url.into()));
     }
     if !matches!(s.route, Route::Chat { .. } | Route::Companion(_)) {
         s.auth.initial_owner.set(false);
@@ -437,3 +425,8 @@ use browser::probe;
 #[cfg(test)]
 #[path = "auth_boot_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+pub(crate) fn verified_for_test(s: &mut AppState, body: &str) {
+    s.auth.phase = response(200, body);
+}

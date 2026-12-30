@@ -254,7 +254,7 @@ pub(crate) fn spawn(state: &mut AppState, action: MutationAction) {
 }
 
 pub(crate) fn send_landing(state: &mut AppState) {
-    if state.route == Route::Home && !state.first_run.visible() && state.chat.can_send_landing() {
+    if state.route == Route::Home && !state.first_run.visible() && crate::share_target::can_send(state) {
         start(state, MutationAction::Create, true);
     }
 }
@@ -275,7 +275,7 @@ fn start(state: &mut AppState, action: MutationAction, send: bool) {
     }
     if matches!(action, MutationAction::Create) {
         let home = state.route == Route::Home && !state.first_run.visible();
-        state.chat.snapshot_landing(home, send);
+        crate::share_target::snapshot(state, home, send);
     }
     state.history.pending_mutation = true;
     state.history.mutation_error = None;
@@ -289,6 +289,7 @@ fn start(state: &mut AppState, action: MutationAction, send: bool) {
     #[cfg(target_arch = "wasm32")]
     if let Some(handle) = state.handle.clone() {
         let generation = state.history.generation;
+        let ticket = send.then(|| crate::share_target::SendTicket::new(state));
         let raw = if matches!(action, MutationAction::Create) {
             crate::bridge::storage_get(crate::models_screen::COMPLETION_KEY)
                 .ok()
@@ -300,7 +301,23 @@ fn start(state: &mut AppState, action: MutationAction, send: bool) {
         wasm_bindgen_futures::spawn_local(async move {
             let response = crate::bridge::fetch(&url).await;
             handle.update_if(move |state, tx| {
-                apply_and_navigate(state, tx, generation, &action, action.to_result(response))
+                let result = action.to_result(response);
+                if let Some(ticket) = ticket {
+                    let created = match &result {
+                        Ok(MutationResult::Created(row)) => Some(row),
+                        _ => None,
+                    };
+                    if let Some(changed) = ticket.abandoned(
+                        state, created.map(|row| row.id.as_str()), crate::share_target::discard,
+                    ) {
+                        return changed;
+                    }
+                    if let Some(row) = created
+                        && crate::share_target::upload(state, ticket, row.clone()) {
+                        return true;
+                    }
+                }
+                apply_and_navigate(state, tx, generation, &action, result)
             });
         });
     }
