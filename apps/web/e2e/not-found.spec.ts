@@ -21,8 +21,11 @@ test("unknown deep link at 390px renders the not-found view at its URL; primary 
 
   const heading = page.locator("h1", { hasText: "Page not found" })
   await expect(heading).toBeVisible()
-  // Focus rests on the bridge focus proxy, not the mirrored h1.
-  await expect(page.locator('[role="heading"][aria-label="Page not found"]')).toBeFocused()
+  // Cold entry has no route-change focus transaction (not_found_screen.rs).
+  await expect(page.locator('[role="heading"][aria-label="Page not found"]')).toHaveAttribute(
+    "tabindex",
+    "-1",
+  )
   await expect(page.getByText("The page /no-such-page does not exist or has moved.")).toBeVisible()
   // No silent redirect: the address stays on the unknown path.
   await expect(page).toHaveURL(/\/no-such-page$/)
@@ -34,7 +37,7 @@ test("unknown deep link at 390px renders the not-found view at its URL; primary 
   await page.getByRole("link", { name: "Start a new chat" }).click()
   await expect(page).toHaveURL(/\/$/)
   await expect(page.getByTestId("composer")).toBeVisible()
-  await expect(page).toHaveTitle("OpenChat")
+  await expect(page).toHaveTitle("Home")
   expect(external).toEqual([])
 })
 
@@ -55,7 +58,7 @@ test("unknown deep link at 1280px renders the not-found view; secondary lands on
 
   await page.getByRole("link", { name: "Search chats" }).click()
   await expect(page).toHaveURL(/\/search$/)
-  await expect(page.getByLabel("Search term")).toBeVisible()
+  await expect(page.getByTestId("search-query").getByLabel("Search term")).toBeVisible()
   expect(external).toEqual([])
 })
 

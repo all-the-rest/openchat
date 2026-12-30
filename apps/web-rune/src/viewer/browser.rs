@@ -152,6 +152,9 @@ pub(super) fn install(s: &mut AppState) {
                     return false;
                 }
                 event(s, tx, &name, value, data);
+                // Frame events change the viewer independently of metadata.
+                // In particular, ready must retire the mirrored handshake cover.
+                tx.invalidate_memos_by_prefix("");
                 true
             });
         },
