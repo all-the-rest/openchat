@@ -7,10 +7,14 @@ for (const path of [
 ]) {
   test(`cold native entry: ${path}`, async ({ page }) => {
     let instances = 0
+    const glue = page.waitForResponse((response) => new URL(response.url()).pathname.endsWith("/app.js"))
     page.on("request", (request) => {
       if (new URL(request.url()).pathname.endsWith("/app_bg.wasm")) instances++
     })
     await page.goto(path)
+    const moduleResponse = await glue
+    expect(new URL(moduleResponse.url()).searchParams.has("import")).toBe(false)
+    expect(moduleResponse.status()).toBe(200)
     await expect(page.locator("#root")).toHaveAttribute("data-rune-boot", "mounted")
     await expect(page.locator("canvas").first()).toBeVisible()
     if (path === "/accept-invite") {

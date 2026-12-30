@@ -11,6 +11,8 @@ interface Runtime {
 
 function load(): Promise<Runtime> {
   const url = `${import.meta.env.OPENCHAT_RUNE_DIR}/app.js`
+  // Even with @vite-ignore, dev adds ?import to root-relative URLs, bypassing public/.
+  if (import.meta.env.DEV) return import(/* @vite-ignore */ new URL(url, location.origin).href)
   return import(/* @vite-ignore */ url)
 }
 
