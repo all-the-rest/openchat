@@ -16,6 +16,8 @@ import type {
   ServerInfo,
   SessionContext,
   SessionInfo,
+  TranscriptPage,
+  TranscriptPageRequest,
   WorktreeInfo,
 } from "@openchat/contracts"
 import { BackendError } from "./errors"
@@ -38,6 +40,7 @@ import { FakeEvents } from "./fake-events"
 import { FakeForms } from "./fake-forms"
 import { FakeSessionLifecycle } from "./fake-session-lifecycle"
 import { FakeSessionStore } from "./fake-sessions"
+import { fakeMessagePage } from "./fake-message-page"
 import { createFakeBrowser, FakeBrowserSurface } from "./fake-browser"
 import { forkSessionState } from "./fake-fork"
 import { FakeRunner } from "./fake-runs"
@@ -153,6 +156,10 @@ export class FakeBackend extends FakeSessionLifecycle implements ChatBackend {
 
   async listMessages(sessionID: string): Promise<Message[]> {
     return this.requireSession(sessionID).messages.map((message) => clone(message))
+  }
+
+  async listMessagePage(sessionID: string, page: TranscriptPageRequest): Promise<TranscriptPage> {
+    return clone(fakeMessagePage(this.requireSession(sessionID).messages, page))
   }
 
   async forkSession(sessionID: string, beforeMessageID: string): Promise<SessionInfo> {

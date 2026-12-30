@@ -7,6 +7,7 @@ import type {
   PermissionDecision,
   Schedule,
   SessionContext,
+  TranscriptPageRequest,
 } from "@openchat/contracts"
 import { BackendError } from "./errors"
 import type {
@@ -132,6 +133,11 @@ export class FakeHostSwitchCore {
   async listMessages(sessionID: string): ReturnType<ChatBackend["listMessages"]> {
     this.guard()
     return this.backend.listMessages(sessionID)
+  }
+
+  async listMessagePage(sessionID: string, page: TranscriptPageRequest): ReturnType<ChatBackend["listMessagePage"]> {
+    this.guard()
+    return this.backend.listMessagePage(sessionID, page)
   }
 
   async forkSession(

@@ -8,6 +8,8 @@ import type {
   ServerInfo,
   SessionContext,
   SessionInfo,
+  TranscriptPage,
+  TranscriptPageRequest,
 } from "@openchat/contracts"
 import type {
   ChatBackend,
@@ -20,6 +22,7 @@ import type {
 import { truncateChars, type Sanitize } from "./hans-sanitize"
 import { BackendError } from "./errors"
 import { HansClient } from "./hans-client"
+import { listHansMessagePage } from "./hans-message-page"
 import type { FetchLike } from "./hans-client"
 import { HansEvents } from "./hans-events"
 import { HansGlobalEventsConsumer } from "./hans-global-events"
@@ -241,6 +244,10 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
       sessionID,
       this.client.sanitize,
     )
+  }
+
+  async listMessagePage(sessionID: string, page: TranscriptPageRequest): Promise<TranscriptPage> {
+    return listHansMessagePage(this.client, sessionID, page)
   }
 
   async forkSession(sessionID: string, beforeMessageID: string): Promise<SessionInfo> {

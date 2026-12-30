@@ -38,6 +38,8 @@ import type {
   SessionContext,
   SessionHandoff,
   SessionInfo,
+  TranscriptPage,
+  TranscriptPageRequest,
   SetMcpToolPolicyRequest,
   UpdateCustomRuleRequest,
   WorktreeInfo,
@@ -233,6 +235,8 @@ export interface ChatBackend extends GoogleConnectPort {
   /** Stores one instruction entry for a session, replacing any previous value. */
   putInstruction(sessionID: string, key: string, value: string): Promise<void>
   listMessages(sessionID: string): Promise<Message[]>
+  /** Explicitly bounded complete-turn page; never falls back to a full transcript. */
+  listMessagePage(sessionID: string, page: TranscriptPageRequest): Promise<TranscriptPage>
   /**
    * Creates a branch from `sessionID` ending before `beforeMessageID`. The
    * original chat is untouched; the fork is marked with `branchOf` and
