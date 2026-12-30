@@ -146,15 +146,11 @@ test.describe.serial("the fake inventory and its actions", () => {
     const dialog = page.getByRole("dialog", { name: "Add MCP server" })
     await expect(dialog).toBeVisible()
     await dialog.getByTestId("apps-add-name").getByLabel("Name (required)").fill("e2e-docs")
-    await dialog
-      .getByTestId("apps-add-url")
-      .getByLabel("Endpoint URL (required)")
-      .fill("https://example.test/mcp")
+    const url = dialog.getByTestId("apps-add-url")
+    await url.getByLabel("Endpoint URL (required)").fill("https://example.test/mcp")
     await chooseOption(dialog, "Authentication", "Bearer token")
-    await dialog
-      .getByTestId("apps-add-authValue")
-      .getByLabel("Token or header value (required)")
-      .fill("e2e-secret-token")
+    const token = dialog.getByTestId("apps-add-authValue")
+    await token.getByLabel("Token or header value (required)").fill("e2e-secret-token")
     await dialog.getByTestId("apps-add-ack").click()
     await dialog.getByTestId("apps-add-submit").click()
 
@@ -198,10 +194,8 @@ test.describe.serial("the fake inventory and its actions", () => {
     const dialog = page.getByRole("dialog", { name: "Add MCP server" })
     await dialog.getByTestId("apps-add-name").getByLabel("Name (required)").fill("e2e-broken")
     // The fake probe fails deterministically for an `unreachable` hostname.
-    await dialog
-      .getByTestId("apps-add-url")
-      .getByLabel("Endpoint URL (required)")
-      .fill("https://unreachable.test/mcp")
+    const url = dialog.getByTestId("apps-add-url")
+    await url.getByLabel("Endpoint URL (required)").fill("https://unreachable.test/mcp")
     await dialog.getByTestId("apps-add-ack").click()
     await dialog.getByTestId("apps-add-submit").click()
     await expect(dialog.getByTestId("apps-add-tool")).toContainText("ping")
@@ -214,11 +208,10 @@ test.describe.serial("the fake inventory and its actions", () => {
     await expect(statusOf(page, "e2e-broken")).toHaveText("Disabled")
     await expect(page.locator("body")).not.toContainText("unreachable.test")
 
-    await serverRow(page, "e2e-broken")
-      .getByRole("button", { name: "Remove e2e-broken" })
-      .press("Enter")
+    const broken = serverRow(page, "e2e-broken")
+    await broken.getByRole("button", { name: "Remove e2e-broken" }).press("Enter")
     await page.getByTestId("apps-remove-confirm").click()
-    await expect(serverRow(page, "e2e-broken")).toHaveCount(0)
+    await expect(broken).toHaveCount(0)
     await expect(page.locator('[data-testid="apps-server"]')).toHaveCount(5)
 
     expect(external).toEqual([])
@@ -318,7 +311,8 @@ test.describe.serial("the fake inventory and its actions", () => {
       await expect(card).toContainText("Gmail and Calendar belong to this instance")
       await expectGoogleSetupGuide(page, card)
 
-      await expect(card.getByTestId("apps-google-recheck")).toHaveText("Check again")
+      const recheck = card.getByTestId("apps-google-recheck")
+      await expect(recheck).toHaveText("Check again")
       await expect(card.getByTestId("apps-google-connect")).toHaveCount(0)
       await expect(card.getByTestId("apps-google-reconnect")).toHaveCount(0)
       await expect(card.getByTestId("apps-google-disconnect")).toHaveCount(0)
@@ -328,12 +322,13 @@ test.describe.serial("the fake inventory and its actions", () => {
         response.url().endsWith("/api/auth/google/status") &&
         response.request().method() === "GET",
       )
-      await card.getByTestId("apps-google-recheck").click()
+      await recheck.press("Enter")
       expect((await status).ok()).toBe(true)
       await expect(
         card.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: "Set up Google (admin, on the host)" }),
       ).toBeVisible()
-      await expect(card.getByTestId("apps-google-recheck")).toBeFocused()
+      await expect(recheck).toBeEnabled()
+      await expect(recheck).toBeFocused()
 
       await expectUnsignedGoogleSidecars(page, "Google is not set up on this instance yet")
     } finally {

@@ -156,6 +156,7 @@ pub(super) fn complete(
             {
                 return false;
             }
+            tx.invalidate_memos_by_prefix("");
             if let Some(target) = s.apps.google.take_settle() {
                 // The completion lands while focus still names the
                 // disappearing control (Recheck/Connect/Retry): that

@@ -288,11 +288,10 @@ fn setup_guide(tokens: &Tokens) -> El {
             .color(tokens.text_primary());
     let mut list = col().key("apps-google-setup-steps").role("list").gap(2.);
     for (index, step) in steps.iter().enumerate() {
-        list = list.child(
-            line(tokens, format!("{}. {step}", index + 1))
-                .role("listitem")
-                .font(crate::islands::google_setup_guide::STEP_FONT),
-        );
+        // Rune mirrors list items as containers; keep the text in a child.
+        let copy = line(tokens, format!("{}. {step}", index + 1))
+            .font(crate::islands::google_setup_guide::STEP_FONT);
+        list = list.child(col().role("listitem").child(copy));
     }
     col()
         .key("apps-google-setup-copy")
