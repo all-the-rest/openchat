@@ -166,6 +166,7 @@ export interface TestServerOptions {
   /** Delete-all stores; shared by two apps for owner-scoping tests. */
   pushStore?: PushStore
   memoryStore?: ReturnType<typeof createMemoryStore>
+  documentsClient?: import("@openchat/python-tool/documents-client").DocumentsClient
   artifactStore?: ArtifactStore
   chatFilesStore?: ChatFilesStore
   /** Delete-all throttle; injected by tests that check refusal paths. */
@@ -255,6 +256,7 @@ export function makeServer(options: TestServerOptions = {}): TestServer {
       petsStore: options.petsStore,
       pushStore: options.pushStore,
       memoryStore: options.memoryStore,
+      documentsClient: options.documentsClient,
       artifactStore: options.artifactStore,
       chatFilesStore: options.chatFilesStore,
       dataDeleteThrottle: options.dataDeleteThrottle,

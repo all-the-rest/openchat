@@ -17,6 +17,8 @@ export interface BranchRouteDeps {
   backend: ChatBackend
   /** Keeps the BFF's memory invalidator pointed at the new branch. */
   noteSession?: (sessionID: string) => void
+  /** Newly forked session belongs to the authenticated caller. */
+  noteOwner?: (sessionID: string, principal: string) => void
 }
 
 /**
@@ -43,6 +45,7 @@ export function registerBranchRoute(app: Hono<AppEnv>, deps: BranchRouteDeps): v
         c.req.param("id"),
         parsed.data.messageID,
       )
+      deps.noteOwner?.(session.id, c.get("user"))
       deps.noteSession?.(session.id)
       return c.json(session satisfies SessionInfo)
     } catch (error) {

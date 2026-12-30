@@ -1,3 +1,4 @@
+import { listHansOwnedSessionIDs, trackHansSession } from "./hans-session-owner"
 import type {
   AgentInfo,
   AutomationRun,
@@ -8,6 +9,8 @@ import type {
   ServerInfo,
   SessionContext,
   SessionInfo,
+  TranscriptPage,
+  TranscriptPageRequest,
 } from "@openchat/contracts"
 import type {
   ChatBackend,
@@ -17,9 +20,9 @@ import type {
   PromptResult,
   SessionFlags,
 } from "./index"
-import { truncateChars, type Sanitize } from "./hans-sanitize"
-import { BackendError } from "./errors"
 import { HansClient } from "./hans-client"
+import { listHansMessagePage } from "./hans-message-page"
+import { HansCapabilityPort } from "./hans-capabilities"
 import type { FetchLike } from "./hans-client"
 import { HansEvents } from "./hans-events"
 import { HansGlobalEventsConsumer } from "./hans-global-events"
@@ -32,8 +35,10 @@ import { HansBrowserSurface } from "./hans-browser"
 import { HansPhase3Surface } from "./hans-phase3"
 import { HansRun } from "./hans-run"
 import {
+  createHansSession,
   forkBeforeMessageId,
   normalizeSessionContext,
+  requiredSession,
   pauseHansSession,
   resumeHansSession,
   setHansSessionFlags,
@@ -41,7 +46,6 @@ import {
 import {
   normalizeAgents,
   normalizeMessages,
-  normalizeSession,
   normalizeSessionList,
   MAX_SESSION_LIST,
 } from "./hans-normalize"
@@ -76,25 +80,17 @@ export interface HansBackendOptions {
   globalEventsNow?: () => number // injectable sustained-check clock (tests)
 }
 
-const MAX_SESSION_AGENTS = 512 // evict least-recently tracked beyond the cap
-const MAX_TRACKED_AGENT = 200 // sanitized+bounded cap for retained agent strings
-
-function requiredSession(raw: unknown, workspace: string, sanitize: Sanitize): SessionInfo {
-  const session = normalizeSession(raw, workspace, sanitize)
-  if (!session) {
-    throw new BackendError("unavailable", "Hans backend returned an invalid session")
-  }
-  return session
-}
 
 /** Hans adapter behind the ChatBackend port; phase-2/3 surfaces live in
  * `HansPhase2Surface`/`HansPhase3Surface`; parity gaps throw `unsupported` (#64). */
 export class HansBackend extends HansPhase3Surface implements ChatBackend {
   private readonly now: () => number
   private readonly model?: string
+  private readonly attentionOwner: () => string | undefined
   private readonly catalogue: HansModelCatalogue
   private readonly events: HansEvents
   readonly browser = new HansBrowserSurface(this.client)
+  readonly capabilities = new HansCapabilityPort(this.client)
   /** One global stream per principal (#99); created lazily in its context. */
   private readonly globalEvents = new Map<string, HansGlobalEventsConsumer>()
   private readonly globalEventsOptions: HansGlobalEventsOptions
@@ -117,6 +113,7 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
     const now = options.now ?? (() => Date.now())
     const events = new HansEvents(now)
     super(client, options.workspace, (type, data) => events.emit(type, data))
+    this.attentionOwner = options.ssoHeader?.trim() ? currentHansUser : () => options.username
     this.now = now
     const model = options.model?.trim()
     this.model = model && model.length > 0 ? model : undefined
@@ -135,24 +132,8 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
     this.globalEvents.clear()
   }
 
-  private trackSession(
-    raw: unknown,
-    fallbackID?: string,
-    fallbackAgent?: string,
-  ): void {
-    const record = asRecord(raw)
-    const id = idText(record?.id) ?? fallbackID
-    const rawAgent = typeof record?.agent === "string" ? record.agent : undefined
-    const cleanAgent = this.client.sanitize(rawAgent ?? fallbackAgent ?? "")
-    const agent = truncateChars(cleanAgent, MAX_TRACKED_AGENT)
-    if (id && agent.length > 0) {
-      this.sessionAgents.delete(id) // re-tracking refreshes LRU position
-      this.sessionAgents.set(id, agent)
-    }
-    while (this.sessionAgents.size > MAX_SESSION_AGENTS) {
-      const oldest = this.sessionAgents.keys().next().value
-      if (oldest !== undefined) this.sessionAgents.delete(oldest)
-    }
+  private trackSession(raw: unknown, fallbackID?: string, fallbackAgent?: string): void {
+    trackHansSession(this.sessionAgents, this.client.sanitize, raw, fallbackID, fallbackAgent)
   }
 
   async info(): Promise<ServerInfo> {
@@ -189,15 +170,14 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
     return normalizeSessionList(data, this.workspace, this.client.sanitize)
   }
 
+  async listOwnedSessionIDs(options?: { requireComplete?: boolean }): Promise<string[]> {
+    return listHansOwnedSessionIDs(this.client, this.attentionOwner(), options?.requireComplete)
+  }
+
   async createSession(input: CreateSessionInput): Promise<SessionInfo> {
-    // Hans owns its workspace, so `directory` has no API field (model is Hans-validated).
-    const body: Record<string, unknown> = {}
-    if (input.title !== undefined) body.title = input.title
-    if (input.agent !== undefined) body.agent = input.agent
-    if (input.model !== undefined) body.model = input.model
-    const raw = await this.client.requestJson<unknown>("POST", "/api/sessions", body)
+    const { raw, session } = await createHansSession(this.client, this.workspace, this.capabilities, input)
     this.trackSession(raw, undefined, input.agent)
-    return requiredSession(raw, this.workspace, this.client.sanitize)
+    return session
   }
 
   async renameSession(sessionID: string, title: string): Promise<SessionInfo> {
@@ -241,6 +221,10 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
       sessionID,
       this.client.sanitize,
     )
+  }
+
+  async listMessagePage(sessionID: string, page: TranscriptPageRequest): Promise<TranscriptPage> {
+    return listHansMessagePage(this.client, sessionID, page)
   }
 
   async forkSession(sessionID: string, beforeMessageID: string): Promise<SessionInfo> {

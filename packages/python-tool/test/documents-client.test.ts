@@ -106,3 +106,16 @@ describe("documents service client", () => {
     }
   })
 })
+
+
+it("HTML PDF accepts only a matching bounded PDF receipt", async () => {
+  const request = { html: "<h1>Hi</h1>", name: "invoice" }
+  const { client: api, seen } = client(json({ pdf: PDF, pdfName: "invoice.pdf" }))
+  expect(await api.htmlPdf!(request)).toEqual({ ok: true, value: {
+    pdf: new Uint8Array(Buffer.from(PDF, "base64")), pdfName: "invoice.pdf",
+  } })
+  expect(JSON.parse(String(seen[0]?.body))).toEqual(request)
+  for (const invalid of [{pdf:PDF,pdfName:"../escape.pdf"},{pdf:Buffer.alloc(700*1024+1).toString("base64"),pdfName:"invoice.pdf"}]) {
+    expect((await client(json(invalid)).client.htmlPdf!(request)).ok).toBe(false)
+  }
+})

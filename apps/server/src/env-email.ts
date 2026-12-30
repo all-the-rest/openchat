@@ -11,8 +11,10 @@ import { read, readSecret, type EnvSource } from "./env-parse"
 export interface EmailEnv {
   /** BFF-only directory: the encrypted per-user store and the rendered sidecar files. */
   EMAIL_DATA_DIR: string
-  /** Where the sidecar reads `config.json` + `secrets.json` (default: under the data dir). */
+  /** Where the sidecar reads the atomic revision envelope. */
   EMAIL_MCP_DIR: string
+  /** Separate read-only readiness status volume (no credentials). */
+  EMAIL_MCP_STATUS_DIR: string
   /** Base64 32-byte AES-256-GCM key; empty disables the email surface. */
   EMAIL_SECRET_KEY: string
 }
@@ -29,7 +31,7 @@ export function isEmailSecretKey(value: string): boolean {
 }
 
 /**
- * Reads `EMAIL_DATA_DIR`, `EMAIL_MCP_DIR` and `EMAIL_SECRET_KEY`.
+ * Reads `EMAIL_DATA_DIR`, `EMAIL_MCP_DIR`, `EMAIL_MCP_STATUS_DIR` and `EMAIL_SECRET_KEY`.
  *
  * The email surface is off when the key is unset. A configured directory
  * without a key, or a key that is not 32 base64-encoded bytes, refuses boot:
@@ -42,15 +44,16 @@ export function loadEmailEnv(
 ): EmailEnv {
   const configuredDir = read(source, "EMAIL_DATA_DIR")
   const configuredMcpDir = read(source, "EMAIL_MCP_DIR")
+  const configuredStatusDir = read(source, "EMAIL_MCP_STATUS_DIR")
   const key = readSecret(source, "EMAIL_SECRET_KEY") ?? ""
   const dataDir = configuredDir ?? join(accountStoreDir, "email")
   if (key.length === 0) {
-    if (configuredDir !== undefined || configuredMcpDir !== undefined) {
+    if (configuredDir !== undefined || configuredMcpDir !== undefined || configuredStatusDir !== undefined) {
       throw new Error(
-        "EMAIL_DATA_DIR/EMAIL_MCP_DIR are set but EMAIL_SECRET_KEY is missing; set both or neither",
+        "EMAIL_DATA_DIR/EMAIL_MCP_DIR/EMAIL_MCP_STATUS_DIR are set but EMAIL_SECRET_KEY is missing",
       )
     }
-    return { EMAIL_DATA_DIR: dataDir, EMAIL_MCP_DIR: join(dataDir, "mcp"), EMAIL_SECRET_KEY: "" }
+    return { EMAIL_DATA_DIR: dataDir, EMAIL_MCP_DIR: join(dataDir, "mcp"), EMAIL_MCP_STATUS_DIR: join(dataDir, "mcp-status"), EMAIL_SECRET_KEY: "" }
   }
   if (!isEmailSecretKey(key)) {
     throw new Error("EMAIL_SECRET_KEY must be 32 base64-encoded bytes")
@@ -58,6 +61,7 @@ export function loadEmailEnv(
   return {
     EMAIL_DATA_DIR: dataDir,
     EMAIL_MCP_DIR: configuredMcpDir ?? join(dataDir, "mcp"),
+    EMAIL_MCP_STATUS_DIR: configuredStatusDir ?? join(dataDir, "mcp-status"),
     EMAIL_SECRET_KEY: key,
   }
 }

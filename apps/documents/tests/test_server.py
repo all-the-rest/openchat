@@ -24,6 +24,7 @@ def fake_ops(render=None, convert=None) -> Operations:
     return Operations(
         render=render or (lambda data, values: b"filled-docx"),
         convert=convert or (lambda data, workdir: b"%PDF-1.7\nfake-pdf"),
+        html_pdf=lambda data, workdir: b"%PDF-1.7\nhtml-pdf",
     )
 
 
@@ -77,6 +78,15 @@ class ServerCase(unittest.TestCase):
         self.assertTrue(base64.b64decode(body["pdf"]).startswith(b"%PDF-"))
         self.assertEqual(body["docxName"], "invoice.docx")
         self.assertEqual(body["pdfName"], "invoice.pdf")
+
+    def test_html_pdf_route(self) -> None:
+        status, body = self.call("POST", "/html-pdf", json.dumps({"html":"<p>Grüße</p>","name":"report"}).encode(), AUTH)
+        self.assertEqual(status, 200)
+        self.assertEqual(body["pdfName"], "report.pdf")
+        self.assertEqual(base64.b64decode(body["pdf"]), b"%PDF-1.7\nhtml-pdf")
+        for change in ({"html":"ä" * 100001}, {"html":""}, {"url":"http://example.test"}):
+            status, body = self.call("POST", "/html-pdf", json.dumps({"html":"<p>ok</p>", **change}).encode(), AUTH)
+            self.assertIn(status, (400, 413))
 
     def test_values_are_checked(self) -> None:
         status, body = self.fill(values={"../bad": "x"})

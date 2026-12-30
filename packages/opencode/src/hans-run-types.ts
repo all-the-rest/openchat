@@ -1,3 +1,5 @@
+import type { ToolPart } from "@openchat/contracts"
+import type { ToolRunState } from "./hans-subagent"
 import type { BackendErrorCode } from "./errors"
 export interface HansRunCallbacks {
   emit(type: string, data: Record<string, unknown>): void
@@ -15,4 +17,16 @@ export interface HansRunOptions {
   callbacks: HansRunCallbacks
   /** Aborts this turn's HTTP stream when interrupted. */
   abortStream?: () => void
+}
+
+export function runningToolPart(id: string, entry: ToolRunState): ToolPart {
+  return {
+    type: "tool",
+    id,
+    callID: id,
+    name: entry.name,
+    status: "running",
+    input: entry.input,
+    startedAt: entry.startedAt,
+  }
 }

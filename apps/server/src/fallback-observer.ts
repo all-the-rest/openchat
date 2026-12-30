@@ -99,6 +99,8 @@ export interface FallbackObserverDeps {
   warn?: (message: string) => void
   /** Injectable reconnect delay; tests shorten it. */
   reconnectMs?: number
+  /** Observe confirmed host events before forwarding to clients. */
+  hostEvent?: (event: EventEnvelope) => void
 }
 
 export class FallbackObserver {
@@ -238,6 +240,7 @@ export class FallbackObserver {
       return
     }
 
+    try { this.deps.hostEvent?.(event) } catch { this.warn("attention state could not be recorded") }
     this.deps.engine.observe(event)
     if (event.type === EVENT.interrupted) {
       if (sessionID !== undefined) this.deps.engine.forget(sessionID)

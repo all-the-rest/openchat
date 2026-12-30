@@ -3,18 +3,20 @@ import { postDocuments } from "./bff"
 import type { BffOptions } from "./bff"
 
 /**
- * Tool dispatch. Each of the two MCP tools maps 1:1 onto one internal `op`;
+ * Tool dispatch. Each MCP tool maps 1:1 onto one internal `op`;
  * arguments become the rest of the request body. This is a thin client: the
  * BFF repeats validation with the chat-file guards and owns every byte.
  */
 
 export type ToolDeps = BffOptions
 
-type DocumentsOp = "fill" | "convert"
+type DocumentsOp = "fill" | "convert" | "html_pdf" | "list_assets"
 
 export const TOOL_OPS: Record<string, DocumentsOp> = {
   documents_fill: "fill",
   documents_convert: "convert",
+  documents_html_to_pdf: "html_pdf",
+  documents_list_assets: "list_assets",
 }
 
 export type DocumentsToolResult =

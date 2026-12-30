@@ -1,0 +1,8 @@
+{
+  "name": "openchat-bloodpdf-renderer",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "bloodpdf": "1.5.3"
+  }
+}

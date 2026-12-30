@@ -185,7 +185,7 @@ fn part_from(value: &Value) -> Option<ChatPart> {
     }
 }
 
-fn message_from(value: &Value) -> Option<ChatMessage> {
+pub(super) fn message_from(value: &Value) -> Option<ChatMessage> {
     let role = match text(value, "role")? {
         "user" => Role::User,
         "assistant" => Role::Assistant,
@@ -383,6 +383,16 @@ pub(crate) fn encode(value: &str) -> String {
 #[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn messages_url(session_id: &str) -> String {
     format!("/api/sessions/{}/messages", encode(session_id))
+}
+
+#[cfg(any(test, target_arch = "wasm32"))]
+pub(crate) fn page_url(session_id: &str, limit: u32, before: Option<&str>) -> String {
+    let mut url = format!("{}/page?limit={limit}", messages_url(session_id));
+    if let Some(cursor) = before {
+        url.push_str("&before=");
+        url.push_str(&encode(cursor));
+    }
+    url
 }
 
 #[cfg(any(test, target_arch = "wasm32"))]

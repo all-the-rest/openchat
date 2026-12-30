@@ -1,6 +1,7 @@
 import { mkdir, mkdtemp, readdir, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { runWithHansUser } from "@openchat/opencode"
 import type { DeleteAllDataResponse } from "@openchat/contracts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { ArtifactStore } from "../src/artifacts-store"
@@ -106,10 +107,10 @@ const subscription = (endpoint: string) => ({
 
 async function seedData(ctx: Ctx, sessions = 2): Promise<void> {
   for (let index = 0; index < sessions; index += 1) {
-    const session = await ctx.server.backend.createSession({
+    const session = await runWithHansUser(ctx.principal, () => ctx.server.backend.createSession({
       title: `Chat ${index}`,
       directory: ctx.workspace,
-    })
+    }))
     if (index === 0) {
       await ctx.server.backend.createSchedule({
         sessionID: session.id,

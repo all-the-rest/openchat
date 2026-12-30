@@ -1,7 +1,9 @@
+import { registerLifecycleRoutes } from "./session-route-wiring"
+import type { SessionAttentionStore } from "./session-attention-store"
 import type { Context, Hono } from "hono"
 import { join } from "node:path"
 import type { ChatBackend } from "@openchat/opencode"
-import { FakeHostSwitch, currentHansUser } from "@openchat/opencode"
+import { FakeHostSwitch, currentHansUser, runWithHansUser } from "@openchat/opencode"
 import type { DocumentsClient } from "@openchat/python-tool/documents-client"
 import type { AuthSettings, CredentialVerifier } from "./auth"
 import type { AccountStore } from "./account-store"
@@ -10,7 +12,6 @@ import type { EnvConfig } from "./env"
 import { registerAuthRoutes } from "./auth-routes"
 import type { ProvisionAccount } from "./auth-routes"
 import { registerCatalogRoutes, registerFormRoutes, registerPermissionRoutes } from "./completion-routes"
-import { registerSessionRoutes } from "./sessions"
 import { registerPromptRoute } from "./prompt-route"
 import { registerAppsRoutes } from "./apps"
 import { registerGoogleRoutes } from "./google"
@@ -64,7 +65,6 @@ import { registerTranscribeRoute } from "./transcribe"
 import { registerTasksRoutes } from "./tasks"
 import { registerWorktreeRoutes } from "./worktrees"
 import { registerFallbackRoute } from "./fallback-route"
-import { registerBranchRoute } from "./branch-route"
 import type { UsageLedger } from "./usage-ledger"
 import type { SessionOwners } from "./session-owners"
 
@@ -129,6 +129,8 @@ export interface RouteDeps {
   ledgerError?: () => boolean
   /** Server-owned merged event stream for the SSE route. */
   events: import("./events-route").EventSource
+  attention?: SessionAttentionStore
+  attentionEligible?: (principal: string) => boolean
   /** Session → principal registry; a deleted chat is forgotten here too. */
   sessionOwners?: SessionOwners
   /** Ends a disabled principal's SSE hub and push registrations (#187). */
@@ -244,24 +246,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     config: deps.config,
     connectThrottle: deps.providerConnectThrottle,
   })
-  registerSessionRoutes(app, {
-    config: deps.config,
-    backend: deps.backend,
-    memory: { store: memoryStore, invalidator: memoryInvalidator },
-    forget: (id) => {
-      deps.fallback?.forget(id)
-      // A deleted session can never own an event again; its entry would only
-      // keep a stale principal alive in the bounded registry.
-      deps.sessionOwners?.forget(id)
-      // Its share links die with it.
-      void shareStore.revokeSession(id).catch(() => undefined)
-    },
-    // Only a session the backend returned to this principal is recorded; a
-    // request path alone never claims an owner (#99).
-    noteOwner: (id, principal) => deps.sessionOwners?.record(id, principal),
-    actionThrottle: deps.appsActionThrottle,
-  })
-  registerBranchRoute(app, { backend: deps.backend, noteSession: (id) => memoryInvalidator.noteSession(id) })
+  registerLifecycleRoutes(app, deps, memoryStore, memoryInvalidator, shareStore)
   registerPromptRoute(app, deps)
   registerFallbackRoute(app, {
     policy: deps.chatPolicy,
@@ -330,6 +315,13 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     sessionOwners: deps.sessionOwners,
     accounts: deps.accounts,
     documentsClient: deps.documentsClient,
+    chatFilesStore,
+    // Exact signed HTML/asset operations need owner authority, not a readable share.
+    sessionExists: async (id) => {
+      if (!deps.backend.listOwnedSessionIDs) return false
+      const principal = currentHansUser() ?? (deps.config.HANS_SSO_HEADER ? undefined : deps.ownerPrincipal ?? deps.config.OPENCHAT_USER)
+      return principal !== undefined && runWithHansUser(principal, async () => (await deps.backend.listOwnedSessionIDs!()).includes(id))
+    },
   })
   registerMemoryRoutes(app, {
     config: deps.config,
@@ -373,11 +365,15 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     pets: petsStore,
     forget: (id) => {
       deps.fallback?.forget(id)
+      const principal = currentHansUser()
+      if (principal) deps.attention?.remove(principal, id)
       deps.sessionOwners?.forget(id)
       // A deleted chat's share links must stop working with it.
       void shareStore.revokeSession(id).catch(() => undefined)
     },
+    clearAttention: (principal) => deps.attention?.clearPrincipal(principal),
     throttle: deps.dataDeleteThrottle,
+    ownerPrincipal: deps.ownerPrincipal,
     principalMerge: deps.principalMerge,
     warn: deps.warn,
   })

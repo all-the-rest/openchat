@@ -54,6 +54,8 @@ export interface DataDeletionRouteDeps {
   pets: PetsStore
   /** Drops server-owned turn state for a session that no longer exists. */
   forget: (sessionID: string) => void
+  /** Private attention metadata is cleared with the caller's sessions. */
+  clearAttention?: (principal: string) => void
   /** Destructive-action throttle; injected by tests with a clock. */
   throttle: FixedWindowThrottle
   /**
@@ -63,6 +65,7 @@ export interface DataDeletionRouteDeps {
    * legacy principals, so the target's copies are cleared too.
    */
   principalMerge?: { target: string; legacy: string[] }
+  ownerPrincipal?: string
   warn?: (message: string) => void
 }
 
@@ -146,46 +149,59 @@ export function registerDataDeletionRoutes(
     // owner credential and no account, so it keeps the full cascade.
     const account = c.get("account")
     const isSuperAdmin = account === undefined || account.role === "super-admin"
-    /** The caller's own sessions, or null when the host list failed. */
-    let ownedSessions: string[] | null = null
-
-    // 1. Sessions first. Schedules are deleted before their session on hosts
-    //    that do not cascade them; a `not_found` means the host already did it
-    //    and is not an error. Each session is independent so one bad host row
-    //    cannot leave the rest of the cascade unattempted.
+    // A readable host row can belong to a different principal. Never use a
+    // cached owner or a readable list as authority for destructive actions.
+    let ownedSessions: string[]
     try {
-      const sessions = await backend.listSessions()
-      ownedSessions = sessions.map((session) => session.id)
-      for (const session of sessions) {
-        try {
-          const schedules = await backend.listSchedules(session.id)
-          for (const schedule of schedules) {
-            if (schedule.sessionID !== session.id) continue
-            try {
-              await backend.deleteSchedule(schedule.id)
-              deleted.schedules += 1
-            } catch (error) {
-              if (!isMissing(error)) fail("schedules")
-            }
-          }
-        } catch (error) {
-          if (!isMissing(error)) fail("schedules")
-        }
-        try {
-          await backend.deleteSession(session.id)
-          deleted.sessions += 1
-        } catch (error) {
-          if (!isMissing(error)) fail("sessions")
-        }
-        // A deleted session can never finish a turn: strand no engine waiter.
-        forget(session.id)
+      if (!backend.listOwnedSessionIDs || (config.BACKEND_MODE === "hans" &&
+        !config.HANS_SSO_HEADER && config.AUTH_MODE !== "basic" && user !== deps.ownerPrincipal)) {
+        return jsonError(c, 503, "ownership_unavailable", "Session ownership is unavailable")
+      }
+      ownedSessions = await backend.listOwnedSessionIDs({ requireComplete: true })
+      if (!Array.isArray(ownedSessions) || !ownedSessions.every(id => typeof id === "string" && id.length > 0)) {
+        return jsonError(c, 503, "ownership_unavailable", "Session ownership is unavailable")
       }
     } catch {
-      // Without the session list neither the sessions nor their schedules
-      // could be reached.
-      fail("sessions")
-      fail("schedules")
+      return jsonError(c, 503, "ownership_unavailable", "Session ownership is unavailable")
     }
+    const confirmedDeleted: string[] = []
+
+    // 1. Only authoritative owned sessions are eligible. Schedule errors
+    // remain partial failures; a refused session deletion cannot authorize
+    // deleting its local files or revoking its shares.
+    for (const id of new Set(ownedSessions)) {
+      try {
+        const schedules = await backend.listSchedules(id)
+        for (const schedule of schedules) {
+          if (schedule.sessionID !== id) continue
+          try {
+            await backend.deleteSchedule(schedule.id)
+            deleted.schedules += 1
+          } catch (error) {
+            if (!isMissing(error)) fail("schedules")
+          }
+        }
+      } catch (error) {
+        if (!isMissing(error)) fail("schedules")
+      }
+      try {
+        await backend.deleteSession(id)
+        deleted.sessions += 1
+        confirmedDeleted.push(id)
+        forget(id)
+      } catch {
+        // A host may intentionally report a foreign session as not found.
+        fail("sessions")
+      }
+    }
+
+    // Clear orphan attention rows too, including the same human's legacy
+    // keys when this existing principal-merge policy authorizes it.
+    try {
+      const family = principalMerge && [principalMerge.target, ...principalMerge.legacy].includes(user)
+        ? [principalMerge.target, ...principalMerge.legacy] : [user]
+      for (const principal of new Set(family)) deps.clearAttention?.(principal)
+    } catch { fail("sessions") }
 
     // 2. BFF-owned records keyed by the authenticated principal. Companion host
     //    sessions were removed in step 1; only the records remain here. The
@@ -216,27 +232,21 @@ export function registerDataDeletionRoutes(
       fail("pets")
     }
 
-    // 3. Per-session working files and indexes. A super-admin keeps the full
-    //    cascade; a regular account only removes directories of its own
-    //    sessions (the host scopes that list). Without the list nothing can be
-    //    attributed to the caller, and removing the whole tree would take
-    //    other accounts' chats.
+    // 3. A regular account removes only confirmed deleted session files.
+    // The existing explicitly authorized super-admin global wipe is allowed
+    // only when every intended host deletion succeeded; otherwise restrict
+    // the cascade to the successful deletions, leaving failed rows intact.
+    const global = isSuperAdmin && confirmedDeleted.length === new Set(ownedSessions).size
     try {
-      if (!isSuperAdmin && ownedSessions === null) {
-        fail("chatFiles")
-      } else {
-        const result = await chatFiles.deleteAll(
-          isSuperAdmin ? undefined : (ownedSessions ?? []),
-        )
-        deleted.chatFiles = result.removed
-        if (!result.ok) fail("chatFiles")
-      }
+      const result = await chatFiles.deleteAll(global ? undefined : confirmedDeleted)
+      deleted.chatFiles = result.removed
+      if (!result.ok || (isSuperAdmin && !global)) fail("chatFiles")
     } catch {
       fail("chatFiles")
     }
 
     // 4. Artifacts: one whole directory is the atomic delete unit.
-    if (isSuperAdmin) {
+    if (global) {
       try {
         const result = await artifacts.deleteAll()
         deleted.artifacts = result.removed
@@ -244,18 +254,22 @@ export function registerDataDeletionRoutes(
       } catch {
         fail("artifacts")
       }
+    } else if (isSuperAdmin) {
+      fail("artifacts")
     } else {
       skipped.push("artifacts")
     }
 
     // 5. Memory facts, audit log and index, in that order.
-    if (isSuperAdmin) {
+    if (global) {
       try {
         memory.wipe()
         deleted.memory = true
       } catch {
         fail("memory")
       }
+    } else if (isSuperAdmin) {
+      fail("memory")
     } else {
       skipped.push("memory")
     }

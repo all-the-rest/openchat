@@ -1,8 +1,10 @@
+import type { CreateCapabilities } from "./capabilities"
 import type { AppsSurfaceInfo } from "./apps"
 import type { ArtifactsSurfaceInfo } from "./artifacts"
 import type { PromptNotice } from "./compaction"
 
 export * from "./apps"
+export * from "./capabilities"
 export * from "./artifacts"
 export * from "./browser"
 export * from "./compaction"
@@ -281,6 +283,7 @@ export interface InboxResponse {
 }
 
 export interface CreateSessionRequest {
+  capabilities?: CreateCapabilities
   title?: string
   /** Per-browser default applied when the session is created. */
   model?: string

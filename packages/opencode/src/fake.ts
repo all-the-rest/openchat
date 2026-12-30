@@ -39,7 +39,6 @@ import { FakeForms } from "./fake-forms"
 import { FakeSessionLifecycle } from "./fake-session-lifecycle"
 import { FakeSessionStore } from "./fake-sessions"
 import { createFakeBrowser, FakeBrowserSurface } from "./fake-browser"
-import { forkSessionState } from "./fake-fork"
 import { FakeRunner } from "./fake-runs"
 import { FakePermissions } from "./fake-permissions"
 import { fakeSearch } from "./fake-search"
@@ -50,7 +49,7 @@ import type {
   RecordedPrompt,
   RunState,
 } from "./fake-state"
-import { longTranscriptMessages, seedFakeChats } from "./fake-seed"
+import { seedFakeChats } from "./fake-seed"
 
 export type { FakeBackendOptions, RecordedPrompt } from "./fake-state"
 
@@ -149,30 +148,6 @@ export class FakeBackend extends FakeSessionLifecycle implements ChatBackend {
     this.recorded.delete(sessionID)
     this.fallbackFired.delete(sessionID)
     this.forms.forget(sessionID)
-  }
-
-  async listMessages(sessionID: string): Promise<Message[]> {
-    return this.requireSession(sessionID).messages.map((message) => clone(message))
-  }
-
-  async forkSession(sessionID: string, beforeMessageID: string): Promise<SessionInfo> {
-    const parent = this.requireSession(sessionID)
-    const forked = forkSessionState(parent, beforeMessageID, {
-      id: this.events.nextID("ses"),
-      now: this.clock(),
-    })
-    if (!forked) {
-      throw new BackendError("invalid", `Unknown message: ${beforeMessageID}`)
-    }
-    this.store.seed(forked)
-    this.events.emit(EVENT.sessionCreated, forked.info.id, {
-      sessionID: forked.info.id,
-      title: forked.info.title,
-      directory: forked.info.directory,
-      branchOf: forked.info.branchOf,
-      branchBefore: forked.info.branchBefore,
-    }, true)
-    return clone(forked.info)
   }
 
   async prompt(sessionID: string, input: PromptInput): Promise<PromptResult> {
@@ -324,15 +299,6 @@ export class FakeBackend extends FakeSessionLifecycle implements ChatBackend {
   /** Fake-mode control: appends one deterministic background job row. */
   seedJob(job: BackgroundJob): BackgroundJob {
     return this.addJob(job)
-  }
-
-  /** Fake-mode fixture control (#92): append the deterministic rich transcript. */
-  seedTranscript(sessionID: string, count: number): number {
-    const session = this.requireSession(sessionID)
-    const messages = longTranscriptMessages(sessionID, count, this.clock(), this.events.nextID("msg"))
-    session.messages.push(...messages)
-    session.info.updated = this.clock()
-    return messages.length
   }
 
   async listApps(): Promise<AppsSnapshot> {

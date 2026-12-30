@@ -27,7 +27,6 @@ import type {
   ModelRef,
   PermissionDecision,
   PermissionRequest,
-  ProviderFormAnswer,
   ProviderInfo,
   ProviderOAuthAttempt,
   RunMcpToolRequest,
@@ -38,13 +37,19 @@ import type {
   SessionContext,
   SessionHandoff,
   SessionInfo,
+  TranscriptPage,
+  TranscriptPageRequest,
   SetMcpToolPolicyRequest,
   UpdateCustomRuleRequest,
   WorktreeInfo,
 } from "@openchat/contracts"
+import type { CapabilityPort, CreateSessionInput } from "./capability-port"
+export type { CapabilityPort, CreateSessionInput } from "./capability-port"
 import type { GoogleConnectPort } from "./google-port"
 import type { BrowserPort } from "./browser"
 import type { CreateScheduleInput } from "./schedule-input"
+import type { ProviderAttemptInput, ProviderKeyInput, ProviderOAuthInput, ProviderOAuthStatus } from "./provider-input"
+export type { ProviderAttemptInput, ProviderKeyInput, ProviderOAuthInput, ProviderOAuthStatus } from "./provider-input"
 
 export { BackendError } from "./errors"
 export type { BackendErrorCode } from "./errors"
@@ -67,40 +72,6 @@ export interface PromptInput {
   agent?: string
   /** Fallback-engine switch target; takes precedence over `model`/`variant`. */
   modelRef?: ModelRef
-}
-
-export interface CreateSessionInput {
-  title?: string
-  /** Absolute workspace directory; the browser never chooses this. */
-  directory: string
-  /** Per-browser default applied at creation; ignored when unknown. */
-  model?: string
-  agent?: string
-}
-
-/** Kind of provider attempt the browser is polling. */
-export type ProviderOAuthStatus = "pending" | "complete" | "failed" | "expired"
-
-export interface ProviderKeyInput {
-  providerID: string
-  methodID?: string
-  /** Forwarded to the host exactly once; adapters must not retain it. */
-  key: string
-  answer?: ProviderFormAnswer
-  label?: string
-}
-
-export interface ProviderOAuthInput {
-  providerID: string
-  methodID: string
-  answer?: ProviderFormAnswer
-  label?: string
-}
-
-export interface ProviderAttemptInput {
-  providerID: string
-  attemptID: string
-  code?: string
 }
 
 /**
@@ -186,6 +157,8 @@ export interface HansReconcileSummary {
  * implement it; keeping the surface small keeps both adapters honest.
  */
 export interface ChatBackend extends GoogleConnectPort {
+  /** Native capability v1, optional on older or external hosts. */
+  capabilities?: CapabilityPort
   /** Optional owner browser surface (openchat#221); an absent host answers a fixed 404. */
   browser?: BrowserPort
   /**
@@ -208,6 +181,8 @@ export interface ChatBackend extends GoogleConnectPort {
   ): Promise<HansReconcileSummary>
   info(): Promise<ServerInfo>
   listSessions(): Promise<SessionInfo[]>
+  /** Strict owner-only inventory, not merely readable/shared sessions. */
+  listOwnedSessionIDs?(options?: { requireComplete?: boolean }): Promise<string[]>
   createSession(input: CreateSessionInput): Promise<SessionInfo>
   /** Renames one chat; throws `not_found` for an unknown session. */
   renameSession(sessionID: string, title: string): Promise<SessionInfo>
@@ -233,6 +208,8 @@ export interface ChatBackend extends GoogleConnectPort {
   /** Stores one instruction entry for a session, replacing any previous value. */
   putInstruction(sessionID: string, key: string, value: string): Promise<void>
   listMessages(sessionID: string): Promise<Message[]>
+  /** Explicitly bounded complete-turn page; never falls back to a full transcript. */
+  listMessagePage(sessionID: string, page: TranscriptPageRequest): Promise<TranscriptPage>
   /**
    * Creates a branch from `sessionID` ending before `beforeMessageID`. The
    * original chat is untouched; the fork is marked with `branchOf` and

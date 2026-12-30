@@ -139,12 +139,14 @@ services:
       EMAIL_SECRET_KEY: ${EMAIL_SECRET_KEY:-}
       EMAIL_DATA_DIR: /data/email
       EMAIL_MCP_DIR: /data/email/mcp
+      EMAIL_MCP_STATUS_DIR: /data/email/mcp-status
     volumes:
       # The encrypted mailbox store (BFF only) and, below it, the rendered
       # sidecar config on its own volume so the sidecar can mount just that
       # directory read-only. Never in Hans.
       - email-data:/data/email
       - email-mcp-data:/data/email/mcp
+      - email-mcp-status:/data/email/mcp-status:ro
     # Unions with the base networks: the BFF also joins the internal
     # `sidecars` network so the sidecars' /internal/* calls reach it
     # without the sidecars sitting on `backend`, the internal `sttnet`
@@ -386,7 +388,7 @@ services:
       # `auth`); the seed script writes the same value into hans.json.
       OPENCHAT_MCP_HTTP_TOKEN: ${DOCUMENTS_MCP_TOKEN:?set 32+ random characters in .env}
       HANS_MCP_PRINCIPAL_SECRET: ${HANS_MCP_PRINCIPAL_SECRET:-}
-      HANS_MCP_SERVER_NAME: openchat-documents
+      HANS_MCP_SERVER_NAME: ${HANS_MCP_PRINCIPAL_SECRET:+openchat-documents}
     depends_on:
       bff:
         condition: service_healthy
@@ -427,7 +429,7 @@ services:
       context: .
       dockerfile: deploy/Dockerfile.email-mcp
       args:
-        EMAIL_MCP_VERSION: ${EMAIL_MCP_VERSION:-0.4.0}
+        EMAIL_MCP_VERSION: ${EMAIL_MCP_VERSION:-0.4.1}
     image: openchat-email-mcp:${OPENCHAT_TAG:-local}
     restart: unless-stopped
     read_only: true
@@ -454,10 +456,12 @@ services:
       EMAIL_MCP_HTTP_TOKEN: ${EMAIL_MCP_TOKEN:-}
       # The supervisor reads mcp/config.json and mcp/secrets.json here.
       EMAIL_MCP_CONFIG_DIR: /data
+      EMAIL_MCP_STATUS_DIR: /data/status
     volumes:
       # Only the rendered config, read-only: the sidecar never sees the
       # encrypted store or its key. The BFF is the sole writer (same uid).
       - email-mcp-data:/data/mcp:ro
+      - email-mcp-status:/data/status
     healthcheck:
       test:
         - CMD
@@ -704,6 +708,7 @@ volumes:
   google-data:
   email-data:
   email-mcp-data:
+  email-mcp-status: {}
 
 networks:
   # Internal, members bff + hans only (issue #99): Hans accepts the

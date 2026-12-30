@@ -71,6 +71,24 @@ export interface Message {
   usage?: TokenUsage
 }
 
+/** Opt-in transcript page for a newest-to-oldest history walk. Messages
+ * inside each page retain their chronological (oldest-first) order.
+ * The opaque cursor is exclusive and is not a message offset. */
+export interface TranscriptPageRequest {
+  limit: number
+  before?: string
+}
+
+export interface TranscriptPage {
+  messages: Message[]
+  nextBefore: string | null
+}
+
+export const TRANSCRIPT_PAGE_DEFAULT = 50
+export const TRANSCRIPT_PAGE_MAX = 100
+// Leave a full MiB of headroom under the Rune bridge's 4 MiB JSON cap.
+export const TRANSCRIPT_PAGE_MAX_BYTES = 3 * 1024 * 1024
+
 export const toolPartSchema = z.object({
   type: z.literal("tool"),
   id: z.string(),

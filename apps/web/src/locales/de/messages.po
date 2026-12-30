@@ -8656,3 +8656,63 @@ msgstr "Deine Anmeldung ist abgelaufen. Melde dich erneut an, um Live-Updates fo
 #: src/i18n/messages/chat.ts
 msgid "auth.headerDescription"
 msgstr "Deine Anmeldung ist abgelaufen. Fahre fort, um dich erneut anzumelden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.historyLoading"
+msgstr "Ältere Nachrichten werden geladen…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.historyOlder"
+msgstr "Ältere Nachrichten laden"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.historyOversize"
+msgstr "Ein Nachrichtenabschnitt überschreitet das Größenlimit und kann nicht sicher angezeigt werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.historyUnsupported"
+msgstr "Dieser Host unterstützt keinen begrenzten Chatverlauf."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.historyTargetPending"
+msgstr "Die verlinkte Nachricht ist noch nicht geladen. Ältere Nachrichten können oben geöffnet werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.historyTargetMissing"
+msgstr "Die verlinkte Nachricht befindet sich nicht in diesem Chatverlauf."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.unread"
+msgstr "Ungelesen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.showAll"
+msgstr "Alle Chats anzeigen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.showUnread"
+msgstr "Ungelesene Chats anzeigen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.markRead"
+msgstr "Als gelesen markieren"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.markUnread"
+msgstr "Als ungelesen markieren"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.attentionFailed"
+msgstr "Lesestatus hat sich geändert oder konnte nicht gespeichert werden. Versuche es erneut."

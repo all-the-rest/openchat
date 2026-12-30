@@ -18,17 +18,19 @@
 # the upstream README's config reference before doing so.
 
 ARG NODE_IMAGE=node:24-alpine@sha256:116b800c3754b440ee0aa3ed2f20f5bf3d99a554bfd9adeea09ea8017f6e85f5
-ARG EMAIL_MCP_VERSION=0.4.0
+ARG EMAIL_MCP_VERSION=0.4.1
 
 FROM ${NODE_IMAGE}
 ARG EMAIL_MCP_VERSION
 RUN npm install --global "@all-the.rest/email-mcp@${EMAIL_MCP_VERSION}"
 COPY deploy/email-mcp/entrypoint.mjs /usr/local/bin/openchat-email-entrypoint.mjs
+COPY deploy/email-mcp/email-supervisor.mjs /usr/local/bin/email-supervisor.mjs
+COPY deploy/email-mcp/email-status.mjs /usr/local/bin/email-status.mjs
 # The rendered config is mounted read-only at /data/mcp; the mountpoints are
 # pre-created so a read-only rootfs never needs to make them. The sidecar runs
 # as the same unprivileged user as the BFF, which is the writer of those 0600
 # files: no root process ever sees the mailbox config.
-RUN mkdir -p /data/mcp && chown -R node:node /data
+RUN mkdir -p /data/mcp /data/status && chown -R node:node /data && chmod 700 /data/status
 USER node
 EXPOSE 8807
 ENTRYPOINT ["node", "/usr/local/bin/openchat-email-entrypoint.mjs"]

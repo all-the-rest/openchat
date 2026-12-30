@@ -249,7 +249,7 @@ describe("POST /internal/google/callback", () => {
     expect(accepted.status).toBe(200)
   })
 
-  it("serializes its write with a concurrent TokenSource update (no lost update)", async () => {
+  it("rejects a callback superseded by a concurrent grant replacement", async () => {
     let releaseAccount: (() => void) | undefined
     const accountGate = new Promise<void>((resolve) => {
       releaseAccount = resolve
@@ -268,13 +268,7 @@ describe("POST /internal/google/callback", () => {
         needsAuth: true,
         updatedAt: 0,
       },
-      // Re-consent usually omits the refresh token: the stored one is kept.
-      tokenResponder: () =>
-        jsonResponse({
-          access_token: "access-fresh",
-          expires_in: 3600,
-          scope: GOOGLE_SCOPES.join(" "),
-        }),
+      tokenResponder: () => jsonResponse(grantBody()),
       apiResponder: (call) => {
         if (call.url.includes("/gmail/")) {
           accountStarted?.()
@@ -294,11 +288,11 @@ describe("POST /internal/google/callback", () => {
     // Lands while the callback is between its exchange and its write.
     await h.store.update((current) => ({ ...current!, refreshToken: "concurrent-refresh" }))
     releaseAccount?.()
-    expect((await callback).status).toBe(200)
+    expect((await callback).status).toBe(400)
     expect(await h.store.load()).toMatchObject({
       refreshToken: "concurrent-refresh",
-      accessToken: "access-fresh",
-      needsAuth: false,
+      accessToken: null,
+      needsAuth: true,
     })
   })
 

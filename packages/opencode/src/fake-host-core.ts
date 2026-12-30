@@ -7,6 +7,7 @@ import type {
   PermissionDecision,
   Schedule,
   SessionContext,
+  TranscriptPageRequest,
 } from "@openchat/contracts"
 import { BackendError } from "./errors"
 import type {
@@ -58,6 +59,16 @@ export class FakeHostSwitchCore {
     return this.down ? undefined : this.backend.browser
   }
 
+  get capabilities(): ChatBackend["capabilities"] {
+    const inner = this.backend.capabilities
+    if (!inner) return undefined
+    return {
+      registry: () => { this.guard(); return inner.registry() },
+      session: (id) => { this.guard(); return inner.session(id) },
+      patch: (id, input) => { this.guard(); return inner.patch(id, input) },
+    }
+  }
+
   setHostDown(down: boolean): void {
     if (down === this.hostDown) return
     this.hostDown = down
@@ -82,6 +93,12 @@ export class FakeHostSwitchCore {
   async listSessions(): ReturnType<ChatBackend["listSessions"]> {
     this.guard()
     return this.backend.listSessions()
+  }
+
+  async listOwnedSessionIDs(options?: { requireComplete?: boolean }): Promise<string[]> {
+    this.guard()
+    if (!this.backend.listOwnedSessionIDs) throw new BackendError("unsupported", "Owner inventory unavailable")
+    return this.backend.listOwnedSessionIDs(options)
   }
 
   async createSession(input: CreateSessionInput): ReturnType<ChatBackend["createSession"]> {
@@ -132,6 +149,11 @@ export class FakeHostSwitchCore {
   async listMessages(sessionID: string): ReturnType<ChatBackend["listMessages"]> {
     this.guard()
     return this.backend.listMessages(sessionID)
+  }
+
+  async listMessagePage(sessionID: string, page: TranscriptPageRequest): ReturnType<ChatBackend["listMessagePage"]> {
+    this.guard()
+    return this.backend.listMessagePage(sessionID, page)
   }
 
   async forkSession(

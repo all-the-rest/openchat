@@ -206,6 +206,54 @@ describe("TokenSource", () => {
     expect(oauth.calls).toBe(1)
   })
 
+  it.each(["success", "invalid_grant", "missing_scope"] as const)(
+    "discards a stale refresh (%s) across disconnect and reconnect",
+    async (outcome) => {
+      let release!: () => void
+      let entered!: () => void
+      const gate = new Promise<void>((resolve) => { release = resolve })
+      const started = new Promise<void>((resolve) => { entered = resolve })
+      const oauth = refresher(async () => {
+        entered()
+        await gate
+        if (outcome === "invalid_grant") throw new GoogleError("invalid_grant", "fixed")
+        return {
+          accessToken: "stale-access",
+          refreshToken: "stale-refresh",
+          expiresInSeconds: 3600,
+          scopes: outcome === "missing_scope" ? ["gmail.modify"] : [...GOOGLE_SCOPES],
+        }
+      })
+      const { source, store } = await makeSource(stored({ accessExpiresAt: NOW }), oauth)
+      const pending = source.accessToken()
+      await started
+      const rejected = expect(pending).rejects.toMatchObject({ code: "unavailable" })
+      await store.delete()
+      await store.save(stored({
+        account: "new@example.com",
+        refreshToken: "new-refresh",
+        accessToken: "new-access",
+      }))
+      expect(await source.accessToken()).toBe("new-access")
+      release()
+      await rejected
+      expect(await store.load()).toMatchObject({
+        account: "new@example.com",
+        refreshToken: "new-refresh",
+        accessToken: "new-access",
+        needsAuth: false,
+      })
+    },
+  )
+
+  it("does not send a cached grant to a different configured OAuth client", async () => {
+    const oauth = refresher(async () => { throw new Error("must not refresh") })
+    const { store } = await makeSource(stored({ oauthClientId: "previous-client" }), oauth)
+    const source = new TokenSource({ store, oauth, clientIds: { web: "new-client" }, now: () => NOW })
+    await expect(source.accessToken()).rejects.toMatchObject({ code: "needs_auth" })
+    expect(oauth.calls).toBe(0)
+  })
+
   it("persists needs_auth on invalid_grant", async () => {
     const oauth = refresher(async () => {
       throw new GoogleError("invalid_grant", "fixed")

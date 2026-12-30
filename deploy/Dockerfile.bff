@@ -82,9 +82,9 @@ FROM ${NODE_IMAGE} AS runtime
 RUN apt-get update \
  && apt-get install -y --no-install-recommends tini \
  && rm -rf /var/lib/apt/lists/* \
- && mkdir -p /app/web /artifacts /accounts /workspace/chats /workspace/.memory /data/email/mcp \
+ && mkdir -p /app/web /artifacts /accounts /workspace/chats /workspace/.memory /data/email/mcp /data/email/mcp-status \
  && chown -R node:node /app /artifacts /accounts /workspace/chats /workspace/.memory /data \
- && chmod 700 /accounts /workspace/.memory /data/email
+ && chmod 700 /accounts /workspace/.memory /data/email /data/email/mcp-status
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
