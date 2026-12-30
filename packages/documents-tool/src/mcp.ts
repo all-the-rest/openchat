@@ -76,13 +76,30 @@ export interface JsonRpcFailure {
 export type JsonRpcResponse = JsonRpcSuccess | JsonRpcFailure
 
 /**
- * Exactly two tools: the two chat-file documents tools. `docx_from_text` and
+ * Three chat-file document tools, including offline HTML to PDF. `docx_from_text` and
  * the archive tools need the sandboxed Python runtime, which neither the BFF
  * nor this sidecar carries, so they are deliberately absent here.
  */
+export const HTML_PDF_TOOL = {
+  name: "documents_html_to_pdf",
+  title: "Create a PDF from HTML",
+  description: "Render self-contained HTML and inline CSS to a selectable-text A4 PDF in the current chat. No external resources are fetched. Returns a downloadable file receipt; input cap 200,000 UTF-8 bytes.",
+  inputSchema: {
+    type: "object",
+    properties: {
+      sessionID: { type: "string", description: "The current chat session ID." },
+      name: { type: "string", description: "Optional simple filename stem, without .pdf." },
+      html: { type: "string", description: "Self-contained HTML with inline CSS and data URI images." },
+    },
+    required: ["sessionID", "html"],
+    additionalProperties: false,
+  },
+} as const
 export const DOCUMENTS_TOOLS = [DOCUMENTS_FILL_TOOL, DOCUMENTS_CONVERT_TOOL] as const
 
-const TOOL_NAMES = new Set<string>(DOCUMENTS_TOOLS.map((tool) => tool.name))
+function advertisedTools(signedSessions: boolean) {
+  return signedSessions ? [...DOCUMENTS_TOOLS, HTML_PDF_TOOL] : [...DOCUMENTS_TOOLS]
+}
 
 function failure(id: JsonRpcId, code: number, message: string): JsonRpcFailure {
   return { jsonrpc: "2.0", id, error: { code, message } }
@@ -107,6 +124,7 @@ export async function handleRpc(
   message: unknown,
   call: ToolCall,
   principal?: McpPrincipal,
+  signedSessions = false,
 ): Promise<JsonRpcResponse | null> {
   if (!isRecord(message)) return failure(null, -32700, "Parse error")
 
@@ -132,16 +150,19 @@ export async function handleRpc(
     case "ping":
       return { jsonrpc: "2.0", id, result: {} }
     case "tools/list":
-      return { jsonrpc: "2.0", id, result: { tools: [...DOCUMENTS_TOOLS] } }
+      return { jsonrpc: "2.0", id, result: { tools: advertisedTools(signedSessions) } }
     case "tools/call": {
       const name = typeof params.name === "string" ? params.name : ""
-      if (!TOOL_NAMES.has(name)) return failure(id, -32602, "Unknown tool")
+      if (!advertisedTools(signedSessions).some((tool) => tool.name === name)) return failure(id, -32602, "Unknown tool")
+      const args = isRecord(params.arguments) ? params.arguments : {}
+      if (name === HTML_PDF_TOOL.name && (!principal?.session || args.sessionID !== principal.session)) {
+        return { jsonrpc: "2.0", id, result: toolContent({
+          text: "sessionID: HTML PDF requires the authenticated current chat",
+          isError: true,
+        }) }
+      }
       try {
-        const result = await call(
-          name,
-          isRecord(params.arguments) ? params.arguments : {},
-          principal,
-        )
+        const result = await call(name, args, principal)
         return { jsonrpc: "2.0", id, result: toolContent(result) }
       } catch {
         return {

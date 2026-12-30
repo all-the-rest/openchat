@@ -14,7 +14,7 @@ import {
   MAX_FILE_BYTES,
   MAX_TITLE,
 } from "@openchat/python-tool/limits"
-import { INTERNAL_PRINCIPAL_SCOPES } from "@openchat/contracts/internal-principal"
+import { checkInternalPrincipal, INTERNAL_PRINCIPAL_SCOPES } from "@openchat/contracts/internal-principal"
 import type { AppEnv } from "./app"
 import { bearerMatches, hasJsonContentType } from "./bearer"
 import {
@@ -29,6 +29,7 @@ import { BODY_TOO_LARGE, INVALID_JSON, jsonError, payloadTooLarge, readJson } fr
 import { clientAddress } from "./middleware"
 import { ArtifactStore } from "./artifacts-store"
 import { FixedWindowThrottle } from "./throttle"
+import type { ChatFilesStore, ChatFileFailureReason } from "./chat-files-store"
 
 /**
  * `POST /internal/documents` (issue #107): the BFF-side half of the documents
@@ -64,10 +65,9 @@ interface DocumentsInput {
   name?: string
 }
 
-interface ValidatedRequest {
-  op: "fill" | "convert"
-  input: DocumentsInput
-}
+interface HtmlPdfInput { sessionID: string; html: string; name: string }
+type ValidatedRequest = { op: "fill" | "convert"; input: DocumentsInput }
+  | { op: "html_pdf"; input: HtmlPdfInput }
 
 interface CardReceipt {
   artifactID: string
@@ -93,6 +93,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /** Stable, fixed errors only: no upstream body or store reason is echoed. */
 function validateRequest(body: unknown): Checked<ValidatedRequest> {
   if (!isRecord(body)) return fail(INVALID_BODY_MESSAGE)
+  if (body.op === "html_pdf") {
+    if (Object.keys(body).some((key) => !["op", "sessionID", "html", "name"].includes(key))) return fail("input: unknown field")
+    if (typeof body.sessionID !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(body.sessionID)) return fail("sessionID: invalid chat ID")
+    if (typeof body.html !== "string" || !body.html.trim() || Buffer.byteLength(body.html, "utf8") > 200_000) return fail("html: must contain 1–200,000 UTF-8 bytes")
+    const name = body.name ?? "document"
+    if (typeof name !== "string" || !/^[A-Za-z0-9][A-Za-z0-9 _.-]{0,119}$/.test(name) || name.includes("..") || /\.pdf$/i.test(name)) return fail("name: invalid filename stem")
+    return ok({ op: "html_pdf", input: { sessionID: body.sessionID, html: body.html, name } })
+  }
   const args: Record<string, unknown> = { templatePath: body.templatePath }
   if (body.values !== undefined) args.values = body.values
   if (body.name !== undefined) args.name = body.name
@@ -106,7 +114,7 @@ function validateRequest(body: unknown): Checked<ValidatedRequest> {
     if (!checked.ok) return fail(checked.error)
     return ok({ op: "convert", input: checked.value.value })
   }
-  return fail("op must be fill or convert")
+  return fail("op must be fill, convert or html_pdf")
 }
 
 interface CardPlan {
@@ -173,6 +181,25 @@ export interface DocumentsInternalRouteDeps {
   accounts?: PrincipalAccounts
   /** Injected clock for the principal's timestamp window. */
   principalNow?: () => number
+  /** Shared indexed store used by the public chat-file routes. */
+  chatFilesStore?: ChatFilesStore
+  /** Authoritative host existence check, executed in the caller's context. */
+  sessionExists?: (sessionID: string) => Promise<boolean>
+}
+
+const FILE_ERROR: Record<ChatFileFailureReason, string> = {
+  "invalid-session": "sessionID: unknown chat",
+  "invalid-name": "name: invalid filename",
+  empty: "internal: empty PDF",
+  "too-large": "size: PDF exceeds the configured file limit",
+  "quota-chat": "size: this chat's file quota is exhausted",
+  "quota-total": "size: the workspace file quota is exhausted",
+  "name-conflict": "name: no free file name",
+  io: "internal: PDF or artifact could not be stored",
+}
+
+async function knownSession(deps: DocumentsInternalRouteDeps, id: string): Promise<boolean> {
+  try { return await deps.sessionExists?.(id) === true } catch { return false }
 }
 
 /** Run one validated operation, returning a compact, token-free result. */
@@ -183,6 +210,34 @@ async function dispatch(
   const { config } = deps
   const workspaceDir = config.WORKSPACE_DIR
   if (!workspaceDir) return { ok: false, error: "templatePath: WORKSPACE_DIR is not configured" }
+  if (request.op === "html_pdf") {
+    if (!deps.documents.htmlPdf || !deps.chatFilesStore) return { ok: false, error: "unavailable: HTML PDF renderer not configured" }
+    const { html, name, sessionID } = request.input
+    const result = await deps.documents.htmlPdf({ html, name })
+    if (!result.ok) return { ok: false, error: result.error }
+    const { pdf, pdfName } = result.value
+    if (pdfName !== `${name}.pdf` || !Buffer.from(pdf).subarray(0, 5).equals(Buffer.from("%PDF-"))) return { ok: false, error: "internal: invalid PDF result" }
+    const planned = planCard(name, pdfName, PDF_MIME, pdf)
+    if (!planned.ok) return planned
+    let receipt: CardReceipt | undefined
+    const written = await deps.chatFilesStore.write(sessionID, {
+      name: pdfName, bytes: Buffer.from(pdf), origin: "agent", mime: PDF_MIME,
+    }, {
+      // Recheck inside the shared write queue, not just before queuing: a
+      // previous file operation can delay us until after session deletion.
+      beforeWrite: () => knownSession(deps, sessionID),
+      afterIndexed: async (file) => {
+        const card = planCard(name, file.name, PDF_MIME, pdf)
+        if (!card.ok) throw Error("artifact plan refused")
+        const stored = await storeCard(deps.store, card.value)
+        if (!stored.ok) throw Error("artifact store refused")
+        receipt = stored.value
+      },
+    })
+    if (!written.ok) return { ok: false, error: FILE_ERROR[written.reason] }
+    if (!receipt) return { ok: false, error: "internal: missing artifact receipt" }
+    return { ok: true, ...receipt, files: [written.file.name] }
+  }
   const template = await readTemplate(workspaceDir, request.input.templatePath)
   if (!template.ok) return { ok: false, error: template.error }
   const base64 = Buffer.from(template.bytes).toString("base64")
@@ -291,9 +346,27 @@ export function registerDocumentsInternalRoute(
 
     // The template path names the chat folder the BFF will write into: it must
     // belong to the asserted principal, or A could fill a template into B's chat.
-    const parts = templateParts(checked.value.input.templatePath)
-    if (decision.principal && !ownsSession(deps.sessionOwners, parts?.sessionID, decision.principal)) {
+    const sessionID = checked.value.op === "html_pdf"
+      ? checked.value.input.sessionID
+      : templateParts(checked.value.input.templatePath)?.sessionID
+    if (decision.principal && !ownsSession(deps.sessionOwners, sessionID, decision.principal)) {
       return jsonError(c, 403, "principal_mismatch", PRINCIPAL_FOREIGN_SESSION_MESSAGE)
+    }
+    if (checked.value.op === "html_pdf") {
+      // readInternalPrincipal intentionally drops verified claims in legacy
+      // single-owner mode. The new operation still requires the signed chat
+      // ID to match exactly, with or without header SSO.
+      const current = checkInternalPrincipal({
+        secret: token, scope: INTERNAL_PRINCIPAL_SCOPES.documents,
+        header: (header) => c.req.header(header),
+        nowSeconds: Math.floor((deps.principalNow?.() ?? Date.now()) / 1000),
+      })
+      if (!current.ok || current.principal.session !== sessionID) {
+        return jsonError(c, 403, "principal_mismatch", PRINCIPAL_FOREIGN_SESSION_MESSAGE)
+      }
+      if (sessionID === undefined || !await runAsPrincipal(decision.principal, () => knownSession(deps, sessionID))) {
+        return jsonError(c, 403, "principal_mismatch", PRINCIPAL_FOREIGN_SESSION_MESSAGE)
+      }
     }
     const result = await runAsPrincipal(decision.principal, () => dispatch(deps, checked.value))
     return c.json(result)

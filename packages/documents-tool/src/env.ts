@@ -19,7 +19,7 @@ export interface ToolEnv {
   bffUrl: string
   /** Shared bearer token for `POST /internal/documents`. Never logged. */
   token: string
-  /** Hans assertion verifier (#97); absent in stdio and single-user mode. */
+  /** Hans assertion verifier (#97); optional in legacy single-owner mode. */
   principal?: { secret: string; server: string }
 }
 

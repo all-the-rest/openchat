@@ -330,6 +330,8 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     sessionOwners: deps.sessionOwners,
     accounts: deps.accounts,
     documentsClient: deps.documentsClient,
+    chatFilesStore,
+    sessionExists: async (id) => (await deps.backend.listSessions()).some((session) => session.id === id),
   })
   registerMemoryRoutes(app, {
     config: deps.config,

@@ -130,3 +130,11 @@ describe("postDocuments status mapping", () => {
     expect(JSON.stringify(body)).not.toContain("Bad Gateway")
   })
 })
+
+
+it("does not mistake an HTML PDF principal refusal for an invalid bearer token", async () => {
+  const { fetch } = client(new Response("private details", { status: 403 }))
+  expect(await postDocuments(options(fetch), {
+    op: "html_pdf", sessionID: "session-1", html: "<p>Hello</p>",
+  })).toEqual({ ok: false, error: "sessionID: HTML PDF requires an authenticated current chat that exists and belongs to the caller" })
+})

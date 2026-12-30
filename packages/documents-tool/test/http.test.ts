@@ -1,4 +1,5 @@
 import type { Server } from "node:http"
+import { signHansPrincipal } from "@openchat/mcp-http"
 import { afterEach, describe, expect, it } from "vitest"
 import { createMcpHttpServer, requireMcpHttpToken, type McpHttpOptions } from "../src/http"
 import { SERVER_NAME, type ToolCall } from "../src/mcp"
@@ -13,8 +14,8 @@ afterEach(async () => {
   }
 })
 
-async function start(options: { token?: string } = {}): Promise<string> {
-  const server = createMcpHttpServer(call, { token: options.token ?? TOKEN })
+async function start(options: { token?: string; principal?: McpHttpOptions["principal"] } = {}): Promise<string> {
+  const server = createMcpHttpServer(call, { token: options.token ?? TOKEN, ...(options.principal ? { principal: options.principal } : {}) })
   servers.push(server)
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve))
   const address = server.address()
@@ -22,10 +23,10 @@ async function start(options: { token?: string } = {}): Promise<string> {
   return `http://127.0.0.1:${address.port}`
 }
 
-async function post(base: string, body: unknown, token = TOKEN) {
+async function post(base: string, body: unknown, token = TOKEN, headers: Record<string, string> = {}) {
   return fetch(`${base}/mcp`, {
     method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+    headers: { "content-type": "application/json", authorization: `Bearer ${token}`, ...headers },
     body: typeof body === "string" ? body : JSON.stringify(body),
   })
 }
@@ -98,4 +99,32 @@ describe("documents MCP HTTP transport (issue #107)", () => {
     // The helper adds "Bearer ", so pass the raw secret here.
     expect((await post(base, list, "sidecar-secret")).status).toBe(200)
   })
+})
+
+it("only signed HTTP advertises HTML PDF; signed calls must name their current chat", async () => {
+  const signedSecret = "synthetic-hans-principal-secret-0123456789"
+  const base = await start({ principal: { server: SERVER_NAME, secret: signedSecret } })
+  const signedList = await (await post(base, list)).json()
+  expect(signedList).toMatchObject({ result: { tools: [
+    { name: "documents_fill" }, { name: "documents_convert" }, { name: "documents_html_to_pdf" },
+  ] } })
+  const body = { jsonrpc: "2.0", id: 3, method: "tools/call", params: {
+    name: "documents_html_to_pdf", arguments: { sessionID: "session-a", html: "<p>Example</p>" },
+  } }
+  function signed(session: string) {
+    const timestamp = Math.floor(Date.now() / 1000)
+    return {
+      "x-hans-user": "test-user",
+      "x-hans-session": session,
+      "x-hans-assertion-ts": String(timestamp),
+      "x-hans-assertion": signHansPrincipal(signedSecret, {
+        timestamp, server: SERVER_NAME, tool: body.params.name, user: "test-user", session,
+      }),
+    }
+  }
+  expect(await (await post(base, body)).json()).toMatchObject({ error: { code: -32001 } })
+  expect(await (await post(base, body, TOKEN, signed("session-b"))).json()).toMatchObject({ result: { isError: true } })
+  expect(await (await post(base, body, TOKEN, signed("session-a"))).json()).toMatchObject({ result: { content: [{ text: "{}" }] } })
+  const unsigned = await start()
+  expect(await (await post(unsigned, body)).json()).toMatchObject({ error: { code: -32602 } })
 })
