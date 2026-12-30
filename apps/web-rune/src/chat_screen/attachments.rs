@@ -203,6 +203,9 @@ mod web {
                         .and_then(|v| v.as_f64())
                         .unwrap_or_default();
                     let label = size(bytes, s.locale());
+                    // A newly selected attachment changes the prompt. Never
+                    // auto-send files absent from the landing submission.
+                    s.chat.composer.initial = None;
                     let id = s.chat.composer.uploads.add(name, label);
                     let session = s.chat.session_id.clone();
                     spawn_local(async move {

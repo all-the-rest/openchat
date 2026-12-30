@@ -236,6 +236,10 @@ impl State {
     ) -> Option<CompanionStatus> {
         companion_status(self.paused_for(s, record), self.waiting_for(s, record))
     }
+    #[cfg(test)]
+    pub(crate) fn announce(&mut self, message: &str) {
+        self.announcement = message.into();
+    }
 }
 
 pub(super) enum FetchJob {

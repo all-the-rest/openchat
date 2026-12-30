@@ -125,9 +125,12 @@ mod web {
                 dictation::browser::start(s, &user);
                 s.chat.focus_fill(tx);
                 s.chat.options.refresh();
+                s.chat.composer.verified = true;
+                draft_store::send_initial(s);
                 true
             });
         });
+        let read = state.first_run.begin_catalogue();
         spawn_local(async move {
             let models = get("/api/models")
                 .await
@@ -139,9 +142,13 @@ mod web {
                 if !current(s, g, epoch) {
                     return false;
                 }
+                if !s.first_run.accept_catalogue(read) {
+                    return false;
+                }
                 let opts = &mut s.chat.options;
                 opts.models = models.unwrap_or_default();
                 opts.agents = agents.unwrap_or_default();
+                crate::first_run_screen::catalogue(s, s.chat.options.models.is_empty());
                 true
             });
         });
@@ -163,16 +170,20 @@ mod web {
             encode(&state.chat.session_id)
         );
         let host = handle.clone();
+        let host_read = state.first_run.begin_info();
         spawn_local(async move {
-            let reachable = get("/api/info")
+            let info = get("/api/info")
                 .await
-                .and_then(|b| rune::rune_json::parse_owned(&b).ok())
-                .is_some_and(|v| v["host"]["reachable"].as_bool() != Some(false));
+                .and_then(|b| rune::rune_json::parse_owned(&b).ok());
             host.update_if(move |s, _| {
                 if !current(s, g, epoch) || s.chat.composer.refresh_id.get() != ticket {
                     return false;
                 }
-                s.chat.composer.unreachable = !reachable;
+                if !s.first_run.accept_info(host_read) {
+                    return false;
+                }
+                crate::first_run_screen::info(s, info.as_ref());
+                draft_store::send_initial(s);
                 true
             });
         });
@@ -191,8 +202,19 @@ mod web {
                     return false;
                 }
                 s.chat.focus_fill(tx);
+                draft_store::send_initial(s);
                 true
             });
         });
+    }
+}
+
+impl ChatState {
+    pub(crate) fn provider_models(&mut self, models: Vec<crate::models_screen::ModelEntry>) {
+        self.options.models = models;
+    }
+    pub(crate) fn provider_host(&mut self, reachable: bool) {
+        self.composer.host_checked = true;
+        self.composer.unreachable = !reachable;
     }
 }

@@ -224,3 +224,37 @@ fn ordinary_chat_keeps_flights_on_history_reload() {
     assert!(current(&s, "s1", g, epoch));
     assert_eq!(s.chat.started.get(), Some(g));
 }
+
+#[test]
+fn last_permission_reply_flushes_only_a_pending_landing_send_once() {
+    for send in [true, false] {
+        let mut s = AppState::default();
+        assert!(draft_store::bind_owner(&mut s, "alice".into()));
+        s.chat.drafts.reader = Some(|_| Ok(None));
+        s.chat.ingest_landing_seed("landing prompt");
+        s.chat.snapshot_landing(true, send);
+        s.apply_url("/c/fresh");
+        s.chat.finish_landing(Some("fresh"));
+        s.chat.status = ChatLoadStatus::Ready;
+        s.chat.composer.verified = true;
+        s.chat.provider_host(true);
+        let snapshot = rune::rune_json::parse_owned(r#"[{"id":"a"},{"id":"b"}]"#).unwrap();
+        composer_host::permissions(&mut s.chat.composer, &snapshot);
+        draft_store::send_initial(&mut s);
+        assert_eq!(s.chat.composer.initial.is_some(), send);
+        let reply = |s: &mut AppState, id: &str| {
+            assert!(receive_event(s, &format!(r#"{{"type":"permission.replied","data":{{"sessionID":"fresh","requestID":"{id}"}}}}"#)));
+        };
+        reply(&mut s, "a");
+        assert_eq!(s.chat.local_counter, 0);
+        assert_eq!(s.chat.composer.initial.is_some(), send);
+        reply(&mut s, "b");
+        assert!(s.chat.composer.initial.is_none());
+        reply(&mut s, "b");
+        // The native POST stub immediately rolls the optimistic row back.
+        // Its monotonic local ID and send failure still record the attempt.
+        assert_eq!(s.chat.local_counter, u64::from(send));
+        assert_eq!(s.chat.action_error, send.then_some(ChatErrorKind::Send));
+        assert_eq!(s.chat.composer.edit.text, "landing prompt");
+    }
+}

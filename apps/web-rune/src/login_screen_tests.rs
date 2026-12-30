@@ -278,6 +278,7 @@ fn post_body_matches_react_user_password_endpoint_contract() {
 
 #[test]
 fn login_route_renders_labeled_fields_and_masks_password_in_accessibility_tree() {
+    let _locale = crate::i18n::locale_lock();
     for dark in [false, true] {
         let mut state = AppState::from_url("/login");
         assert!(matches!(&state.route, Route::Login));
@@ -353,6 +354,7 @@ fn login_route_renders_labeled_fields_and_masks_password_in_accessibility_tree()
 
 #[test]
 fn failed_login_renders_a_single_assertive_alert_and_invalid_submit_is_disabled() {
+    let _locale = crate::i18n::locale_lock();
     let mut state = AppState::from_url("/login");
     state.login = ready_login();
     state.login.phase = LoginPhase::Failed(LoginErrorKind::Failed);

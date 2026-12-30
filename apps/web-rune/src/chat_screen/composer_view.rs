@@ -12,43 +12,117 @@ fn t(key: &str) -> &'static str {
     i18n::text(i18n::key(key))
 }
 
-pub(super) fn dock(state: &AppState, tokens: &Tokens, kit: &Kit) -> El {
+pub(crate) fn dock(state: &AppState, tokens: &Tokens, kit: &Kit) -> El {
+    if state.route == crate::app_router::Route::Home && state.first_run.owner_failed {
+        return col()
+            .w_full()
+            .gap(6.)
+            .child(
+                text(t("auth.bootFailed"))
+                    .role("alert")
+                    .wrap_anywhere()
+                    .color(tokens.danger()),
+            )
+            .child(
+                button(
+                    tokens,
+                    kit,
+                    ButtonVariant::Primary,
+                    ControlSize::Small,
+                    t("auth.retry"),
+                    "landing-owner-retry",
+                    false,
+                    false,
+                    |s: &mut AppState| crate::first_run_screen::retry_owner(s),
+                )
+                .test_id("landing-owner-retry"),
+            );
+    }
+    if state.first_run.visible() {
+        return crate::first_run_screen::view(state, tokens, kit);
+    }
     let chat = &state.chat;
     let draft = &chat.composer;
+    let landing = state.route == crate::app_router::Route::Home;
+    let disabled = if landing {
+        !chat.landing_ready()
+    } else {
+        draft.disabled()
+    };
     let running = chat.is_running();
     let generation = chat.generation;
     // Kit handles Shift+Return and active IME preedit before on_submit.
-    let field = TextArea::new(&draft.edit)
-        .label(t("composer.label"))
-        .placeholder(t("composer.placeholder"))
-        .width(None)
-        .rows(1)
-        .auto_grow(1, 8)
-        .state(if draft.disabled() {
-            rune_kit::State::Disabled
+    let field = TextArea::new(if landing {
+        chat.landing_edit()
+    } else {
+        &draft.edit
+    })
+    .label(t("composer.label"))
+    .placeholder(t("composer.placeholder"))
+    .width(None)
+    .rows(1)
+    .auto_grow(1, 8)
+    .state(if disabled {
+        rune_kit::State::Disabled
+    } else {
+        rune_kit::State::Rest
+    })
+    .return_inserts_newline(!landing && draft.unreachable)
+    .on_edit(move |s: &mut AppState| {
+        if landing {
+            s.chat.landing_edit_mut()
         } else {
-            rune_kit::State::Rest
-        })
-        .return_inserts_newline(draft.unreachable)
-        .on_edit(|s: &mut AppState| &mut s.chat.composer.edit)
-        .on_change(|s: &mut AppState, _| {
-            s.chat.flush_dictation();
-            s.chat.composer.blocked = false;
-            s.chat.park_draft();
-        })
-        .on_blur(|s: &mut AppState, _| s.chat.flush_dictation())
-        .on_submit(move |s: &mut AppState, _| {
-            if s.chat.generation == generation
-                && let Some(f) = s.chat.submit_draft(true)
+            &mut s.chat.composer.edit
+        }
+    })
+    .on_change(move |s: &mut AppState, _| {
+        if landing {
+            s.chat.persist_landing();
+            return;
+        }
+        s.chat.flush_dictation();
+        s.chat.composer.initial = None;
+        s.chat.composer.blocked = false;
+        s.chat.park_draft();
+    })
+    .on_blur(move |s: &mut AppState, _| if !landing { s.chat.flush_dictation(); })
+    .on_submit(move |s: &mut AppState, _| {
+        if landing {
+            crate::history::mutation::send_landing(s);
+        } else if s.chat.generation == generation
+            && let Some(f) = s.chat.submit_draft(true)
+        {
+            spawn_send(s, f);
+        }
+    })
+    .build(kit)
+    .key("composer")
+    .test_id("composer")
+    .w_full()
+    .min_h(44.);
+    if landing {
+        let field = field.on_mount(|s: &mut AppState, tx: &mut Tx| {
+            if std::mem::take(&mut s.first_run.focus_landing)
+                && s.route == crate::app_router::Route::Home
             {
-                spawn_send(s, f);
+                tx.focus_when_shown("composer", false);
             }
-        })
-        .build(kit)
-        .key("composer")
-        .test_id("composer")
-        .w_full()
-        .min_h(44.);
+        });
+        return col().w_full().gap(6.).child(field).child(
+            button(
+                tokens,
+                kit,
+                ButtonVariant::Primary,
+                ControlSize::Small,
+                t("composer.send"),
+                "send",
+                !chat.can_send_landing() || state.history.pending_mutation,
+                state.history.pending_mutation,
+                |s: &mut AppState| crate::history::mutation::send_landing(s),
+            )
+            .test_id("send"),
+        );
+    }
     let mut actions = row()
         .key("composer-actions")
         .test_id("composer-actions")

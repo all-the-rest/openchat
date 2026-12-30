@@ -27,6 +27,7 @@ mod auth_boot;
 pub mod auth_gate;
 pub mod bridge;
 pub mod chat_screen;
+mod first_run_screen;
 mod history;
 mod palette;
 mod worktrees_screen;

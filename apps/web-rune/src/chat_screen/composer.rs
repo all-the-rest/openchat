@@ -15,6 +15,9 @@ pub(super) enum PermissionLoad {
 pub(super) struct Composer {
     pub dictation: dictation::Dictation,
     pub edit: TextEdit,
+    pub initial: Option<String>,
+    pub verified: bool,
+    pub host_checked: bool,
     pub blocked: bool,
     pending: Option<(String, String)>,
     pub intent: Option<String>,
@@ -57,6 +60,9 @@ impl Composer {
     }
 
     pub fn detach(&mut self) {
+        self.initial = None;
+        self.verified = false;
+        self.host_checked = false;
         self.permission_load = PermissionLoad::Unresolved;
         self.uploads.discard_pending();
         self.pending = None;
@@ -99,6 +105,17 @@ impl Composer {
 }
 
 impl ChatState {
+    #[cfg(any(test, target_arch = "wasm32"))]
+    pub(super) fn take_initial(&mut self) -> Option<SendFlight> {
+        let c = &mut self.composer;
+        if !c.verified || !c.host_checked || c.gated() || self.status != ChatLoadStatus::Ready {
+            return None;
+        }
+        if c.initial.take()? != c.edit.text || c.edit.is_composing() {
+            return None;
+        }
+        self.submit_draft(false)
+    }
     pub(super) fn submit_draft(&mut self, enter: bool) -> Option<SendFlight> {
         let draft = &mut self.composer;
         if draft.gated()
@@ -108,6 +125,7 @@ impl ChatState {
         {
             return None;
         }
+        draft.initial = None;
         let value = draft.edit.text.to_string();
         if draft.sending() {
             if enter {
@@ -134,5 +152,17 @@ impl ChatState {
             return None;
         }
         self.submit_draft(true)
+    }
+}
+
+#[cfg(test)]
+impl ChatState {
+    pub(crate) fn test_initial(&mut self) -> Option<String> {
+        self.status = ChatLoadStatus::Ready;
+        assert!(self.take_initial().is_none());
+        self.composer.permission_load = PermissionLoad::Loaded;
+        self.composer.verified = true;
+        self.provider_host(true);
+        self.take_initial().map(|f| f.text)
     }
 }

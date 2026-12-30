@@ -495,6 +495,19 @@ impl ChatState {
     }
 }
 
+// Called only after read_next validates the visit, generation and epoch.
+// A reply can release the last send guard without another snapshot arriving.
+#[cfg(any(test, target_arch = "wasm32"))]
+fn receive_event(state: &mut AppState, raw: &str) -> bool {
+    let Ok(env) = rune::rune_json::parse_owned(raw) else { return false };
+    let locale = state.locale().to_owned();
+    if !state.chat.apply_stream_event(&env, &locale) { return false; }
+    if model::text(&env, "type") == Some("permission.replied") {
+        draft_store::send_initial(state);
+    }
+    true
+}
+
 // Rune queues update_if closures. Arm the next await only inside the guarded
 // callback, so even a backlogged host cannot pull past a session switch.
 #[cfg(target_arch = "wasm32")]
@@ -522,12 +535,7 @@ fn read_next(state: &AppState, id: String, generation: u64, epoch: u64, sub: Str
                 composer_host::refresh(state);
             }
             let changed = match frame {
-                Ok(Event(raw)) => {
-                    let locale = state.locale().to_owned();
-                    rune::rune_json::parse_owned(&raw)
-                        .ok()
-                        .is_some_and(|env| state.chat.apply_stream_event(&env, &locale))
-                }
+                Ok(Event(raw)) => receive_event(state, &raw),
                 Ok(Open | Error) => true,
                 Ok(Reconnected) => {
                     load(state, true);

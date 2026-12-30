@@ -440,6 +440,12 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
     } else if s.editor.visible(&s.route) {
         // The editor's live status belongs inside its modal focus scope.
         crate::document_editor::dialog(s, tokens, &kit, &mut layer);
+    } else if let Some(notice) = s.first_run.connected_notice() {
+        shell = shell.child(text(notice).key("first-run-notice")
+            .test_id("first-run-notice").role("status").live_region(rune::LiveRegion::Polite)
+            .focusable(true).tab_index(-1)
+            .absolute(0.,0.).size(2.,2.).color(tokens.bg_app())
+            .on_mount(|s: &mut AppState, tx: &mut Tx| s.first_run.mark_connected_delivered(tx)));
     } else if matches!(s.route, Route::Companion(_)) {
         shell = shell.child(crate::companion_screen::status(s, tokens));
     } else if matches!(s.route, Route::Chat { .. }) && (wide || s.history.narrow_open) {
@@ -474,6 +480,11 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
             .font(type_::TITLE)
             .color(tokens.text_primary())
     };
+    let landing = || {
+        let title = heading();
+        col().w_full().gap(12.).child(title)
+            .child(crate::chat_screen::composer_view::dock(s, tokens, &kit))
+    };
     if wide {
         shell = shell.child(panel(s, tokens).w(288.).h_full());
         let body = if home {
@@ -481,7 +492,7 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
                 .scroll(ScrollSpec::default())
                 .px(16.)
                 .py(16.)
-                .child(heading())
+                .child(landing())
         } else {
             content(s, cx, tokens)
         };
@@ -495,7 +506,7 @@ pub(crate) fn shell(s: &AppState, cx: &mut Cx<AppState>) -> El {
         );
     } else if home {
         shell = shell
-            .child(heading())
+            .child(landing())
             .child(panel(s, tokens).w_full().grow(1.).min_h(0.));
     } else {
         let open = s.history.narrow_open;

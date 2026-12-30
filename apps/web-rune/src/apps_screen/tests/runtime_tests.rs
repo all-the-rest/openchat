@@ -1,6 +1,7 @@
 use super::super::google::{GooglePhase, ServerGoogle};
 use super::*;
 
+// Keep each large Runtime<AppState> in a separate debug-test stack frame.
 #[test]
 fn runtime_pages_and_announcer() {
     // Loading: pending + spinner copy, route-exclusive announcer present.
@@ -15,7 +16,10 @@ fn runtime_pages_and_announcer() {
     assert!(!tree.contains("approvals-status"));
     assert!(!tree.contains("search-status"));
     assert!(!tree.contains("tasks-status"));
+}
 
+#[test]
+fn runtime_available_apps() {
     // Ready + available: header action, Google card, rows.
     let rt = runtime(ready_app());
     for id in [
@@ -32,6 +36,10 @@ fn runtime_pages_and_announcer() {
     assert!(!has(&rt, "apps-loading"));
     // The recheck button exists only on the not-configured card (React).
     assert!(!has(&rt, "apps-google-recheck"));
+}
+
+#[test]
+fn runtime_google_not_configured() {
     let mut s = ready_app();
     s.apps.google.status =
         Some(google_from(200, r#"{"state":"not_configured","scopes":[]}"#).unwrap());
@@ -39,7 +47,10 @@ fn runtime_pages_and_announcer() {
     let rt = runtime(s);
     assert!(has(&rt, "apps-google-recheck"));
     assert!(has(&rt, "apps-google-setup-copy"));
+}
 
+#[test]
+fn runtime_apps_unavailable() {
     // Unavailable: note only, no add button, no rows.
     let mut s = ready_app();
     s.apps.data.as_mut().unwrap().available = false;
@@ -51,7 +62,10 @@ fn runtime_pages_and_announcer() {
     );
     assert!(!has(&rt, "apps-add-open"));
     assert!(!has(&rt, "apps-server"));
+}
 
+#[test]
+fn runtime_apps_load_error() {
     // Error: load-failed + retry + diagnostics.
     let mut s = AppState::from_url("/apps");
     s.apps.status = LoadStatus::Error;
@@ -59,7 +73,10 @@ fn runtime_pages_and_announcer() {
     for id in ["apps-retry", "diagnostics-link"] {
         assert!(has(&rt, id), "{id}");
     }
+}
 
+#[test]
+fn runtime_google_gone() {
     // Gone Google card renders no card shell.
     let mut s = ready_app();
     s.apps.google.phase = GooglePhase::Gone;

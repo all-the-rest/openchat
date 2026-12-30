@@ -171,6 +171,7 @@ pub(crate) fn mutation_error(state: &AppState, tokens: &Tokens) -> El {
         .key("session-mutation-error")
         .test_id("session-mutation-error")
         .role("alert")
+        .live_region(rune::LiveRegion::Assertive)
         .wrap_anywhere()
         .font(type_::BODY)
         .color(tokens.danger())

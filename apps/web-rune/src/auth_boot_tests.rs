@@ -199,8 +199,10 @@ fn share_waits_for_login_and_preserves_verbatim_payload() {
         bounce(s, tx, path);
         assert!(s.auth.share.is_none());
         complete(s, tx, verified());
-        assert!(s.route == Route::Share);
-        assert_eq!(s.auth.share.as_ref().unwrap().0, path);
+        // The landing consumer now handles the verbatim return after verification.
+        assert!(s.route == Route::Home);
+        assert!(s.auth.share.is_none() && s.login_return_to.is_none());
+        assert!(s.chat.landing_edit().text.is_empty()); // no hint in this host
     });
 }
 

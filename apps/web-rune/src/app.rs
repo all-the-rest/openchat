@@ -35,6 +35,7 @@ pub struct AppState {
     pub(crate) worktrees: crate::worktrees_screen::State,
     pub(crate) search: crate::search_screen::State,
     pub(crate) companion: crate::companion_screen::State,
+    pub(crate) first_run: crate::first_run_screen::State,
     pub chat: crate::chat_screen::ChatState,
     #[cfg(target_arch = "wasm32")]
     pub(crate) handle: Option<rune::AppHandle<AppState>>,
@@ -69,6 +70,7 @@ impl Default for AppState {
             worktrees: Default::default(),
             search: Default::default(),
             companion: Default::default(),
+            first_run: Default::default(),
             chat: Default::default(),
             #[cfg(target_arch = "wasm32")]
             handle: None,
@@ -107,9 +109,13 @@ impl AppState {
         &mut self.prefs
     }
 
-    fn apply_url_with_redirect(&mut self, url: &str) -> Option<String> {
+    pub(crate) fn apply_url_with_redirect(&mut self, url: &str) -> Option<String> {
         let location_path = location_path_from_url(url);
-        let redirect = redirect_target(&location_path);
+        // Park the share seed before scrubbing the URL. Only a verified
+        // /me owner may materialize it in the landing editor and storage.
+        let share_seed = crate::chat_screen::draft_store::shared_seed_from_url(&location_path);
+        let redirect = redirect_target(&location_path)
+            .or_else(|| share_seed.as_ref().map(|_| "/".to_owned()));
         let canonical_location = redirect.as_deref().unwrap_or(&location_path);
         let fragment = canonical_location.split_once('#').map_or("", |(_, hash)| hash);
         let path = pathname(canonical_location);
@@ -148,13 +154,20 @@ impl AppState {
         if let Route::Chat { session_id, message_id } = &route {
             self.chat.enter(session_id, message_id.as_deref());
         }
+        let retarget = matches!((&self.route, &route),
+            (Route::Chat {session_id:a,..},Route::Chat {session_id:b,..}) if a==b);
         let changed = self.route != route;
         if changed {
             self.chat.leave_dictation();
         }
         self.route = route;
+        if self.route == Route::Home && !changed && share_seed.is_none() {
+            self.chat.restore_landing_draft();
+        }
+        let scrub = share_seed.as_deref().is_none_or(|seed| self.chat.ingest_landing_seed(seed));
         if changed {
             self.palette.reset();
+            if !retarget { crate::first_run_screen::destination(self); }
             crate::viewer::destination(self);
             self.editor.destination(&self.route);
             crate::memory_screen::destination(self);
@@ -198,7 +211,9 @@ impl AppState {
         {
             crate::notifications_screen::enter(self);
         }
-        redirect
+        // If storage was denied, retain the original URL as the reload
+        // fallback rather than acknowledging an in-memory-only handoff.
+        if scrub { redirect } else { None }
     }
 }
 
@@ -355,7 +370,9 @@ pub(crate) fn initial_prefs() -> UiPrefs {
 }
 
 pub fn spec() -> rune::AppSpec<AppState> {
-    AppSpec::new("OpenChat", (1280.0, 900.0), initial_state, view)
+    let mut spec = AppSpec::new("OpenChat", (1280.0, 900.0), initial_state, view);
+    spec.poll = Some(crate::first_run_screen::poll);
+    spec
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)] enum HashKind { Empty, Custom, Other }

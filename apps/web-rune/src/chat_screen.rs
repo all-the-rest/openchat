@@ -4,11 +4,11 @@ mod composer;
 mod composer_host;
 #[cfg(test)]
 mod composer_tests;
-mod composer_view;
+pub(crate) mod composer_view;
 pub(crate) mod dictation;
 #[cfg(test)]
 mod dock_tests;
-mod draft_store;
+pub(crate) mod draft_store;
 mod fold;
 mod options;
 #[cfg(not(target_arch = "wasm32"))]
@@ -39,10 +39,8 @@ pub use model::{
     merge_document_parts, message_text, messages_from, session_title_from, token_usage_from,
 };
 pub use view::view;
-
 use crate::app::AppState;
 use rune::Tx;
-
 const STATUS: &str = "chat-status";
 const HEADING: &str = "chat-heading";
 const RETRY: &str = "chat-retry";
@@ -151,6 +149,7 @@ impl ChatState {
     pub(crate) fn invalidate(&mut self) {
         self.stop_stream();
         *self = Self {
+            drafts: self.drafts.reset(),
             generation: self.generation + 1,
             stream_epoch: Cell::new(self.stream_epoch.get() + 1),
             ..Self::default()
@@ -426,6 +425,7 @@ fn load(state: &AppState, silent: bool) {
                 return false;
             }
             let changed = state.chat.finish_load(generation, &session_id, result, tx);
+            draft_store::send_initial(state);
             if generation == state.chat.generation && state.chat.pending_resync.take() {
                 load(state, true);
             }
