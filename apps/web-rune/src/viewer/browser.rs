@@ -80,6 +80,12 @@ pub(super) fn request(s: &AppState, ticket: Ticket, mode: Read) {
         {
             result = load(&id, &pin).await;
         }
+        // Check the final response before mounting: frame events cannot
+        // reliably report a cross-origin refusal, and images have no handshake.
+        let result = result.and_then(|m| {
+            check_expiry(js_sys::Date::parse(&m.expires), js_sys::Date::now())?;
+            Ok(m)
+        });
         let source = if result.as_ref().is_ok_and(|m| m.kind == Kind::Source) {
             get(path(&id, true)).await.ok()
         } else {

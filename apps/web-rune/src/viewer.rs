@@ -231,6 +231,14 @@ enum Read {
     Recover,
     Refresh,
 }
+#[cfg(any(test, target_arch = "wasm32"))]
+fn check_expiry(expires: f64, now: f64) -> Result<(), Phase> {
+    if expires.is_finite() && expires > now {
+        Ok(())
+    } else {
+        Err(Phase::Stale)
+    }
+}
 fn finish(
     s: &mut AppState,
     ticket: Ticket,
