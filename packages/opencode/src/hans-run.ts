@@ -28,6 +28,7 @@ export class HansRun {
   private awaitingCommand = false
   private interruptedFlag = false
   private lastAssistant?: string
+  private lastAssistantVisible = false
   private pendingTask?: string
   private readonly tools = new Map<string, ToolRunState>()
   private readonly deltas: HansDeltas
@@ -230,6 +231,7 @@ export class HansRun {
       : Array.isArray(message.toolCalls)
         ? message.toolCalls
         : []
+    this.lastAssistantVisible = content.trim().length > 0 && calls.length === 0
     calls.forEach((rawCall, index) => {
       const call = asRecord(rawCall)
       const rawCallID = (call ? idText(call.id) : undefined) ?? `call_${rawId}_${index}`
@@ -393,6 +395,7 @@ export class HansRun {
       this.emit(EVENT.messageCompleted, {
         sessionID: this.cleanSessionID(),
         messageID: this.lastAssistant,
+        visibleAssistant: this.lastAssistantVisible,
       })
     }
     this.emit(EVENT.executionSucceeded, { sessionID: this.cleanSessionID() })

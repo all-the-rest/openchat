@@ -92,6 +92,7 @@ function requiredSession(raw: unknown, workspace: string, sanitize: Sanitize): S
 export class HansBackend extends HansPhase3Surface implements ChatBackend {
   private readonly now: () => number
   private readonly model?: string
+  private readonly attentionOwner: () => string | undefined
   private readonly catalogue: HansModelCatalogue
   private readonly events: HansEvents
   readonly browser = new HansBrowserSurface(this.client)
@@ -117,6 +118,7 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
     const now = options.now ?? (() => Date.now())
     const events = new HansEvents(now)
     super(client, options.workspace, (type, data) => events.emit(type, data))
+    this.attentionOwner = options.ssoHeader?.trim() ? currentHansUser : () => options.username
     this.now = now
     const model = options.model?.trim()
     this.model = model && model.length > 0 ? model : undefined
@@ -187,6 +189,19 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
       for (const item of data.slice(0, MAX_SESSION_LIST)) this.trackSession(item)
     }
     return normalizeSessionList(data, this.workspace, this.client.sanitize)
+  }
+
+  async listOwnedSessionIDs(): Promise<string[]> {
+    const owner = this.attentionOwner()
+    if (!owner) return []
+    const body = await this.client.requestJson<unknown>("GET", "/api/sessions")
+    const data = asRecord(body)?.data
+    if (!Array.isArray(data)) throw new BackendError("unavailable", "Invalid Hans session list")
+    return data.slice(0, MAX_SESSION_LIST).flatMap((raw) => {
+      const row = asRecord(raw)
+      return row?.username === owner && typeof row.id === "string" && this.client.sanitize(row.id) === row.id
+        ? [row.id] : []
+    })
   }
 
   async createSession(input: CreateSessionInput): Promise<SessionInfo> {

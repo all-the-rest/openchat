@@ -1,3 +1,5 @@
+import { registerSessionAttentionRoutes } from "./session-attention-routes"
+import type { SessionAttentionStore } from "./session-attention-store"
 import type { Context, Hono } from "hono"
 import { join } from "node:path"
 import type { ChatBackend } from "@openchat/opencode"
@@ -129,6 +131,8 @@ export interface RouteDeps {
   ledgerError?: () => boolean
   /** Server-owned merged event stream for the SSE route. */
   events: import("./events-route").EventSource
+  attention?: SessionAttentionStore
+  attentionEligible?: (principal: string) => boolean
   /** Session → principal registry; a deleted chat is forgotten here too. */
   sessionOwners?: SessionOwners
   /** Ends a disabled principal's SSE hub and push registrations (#187). */
@@ -244,6 +248,9 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     config: deps.config,
     connectThrottle: deps.providerConnectThrottle,
   })
+  if (deps.attention) registerSessionAttentionRoutes(app, deps.backend, deps.attention, deps.events,
+    (c) => deps.attentionEligible?.(c.get("user")) === true,
+  )
   registerSessionRoutes(app, {
     config: deps.config,
     backend: deps.backend,
@@ -252,6 +259,8 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
       deps.fallback?.forget(id)
       // A deleted session can never own an event again; its entry would only
       // keep a stale principal alive in the bounded registry.
+      const principal = currentHansUser()
+      if (principal) deps.attention?.remove(principal, id)
       deps.sessionOwners?.forget(id)
       // Its share links die with it.
       void shareStore.revokeSession(id).catch(() => undefined)
@@ -373,10 +382,13 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     pets: petsStore,
     forget: (id) => {
       deps.fallback?.forget(id)
+      const principal = currentHansUser()
+      if (principal) deps.attention?.remove(principal, id)
       deps.sessionOwners?.forget(id)
       // A deleted chat's share links must stop working with it.
       void shareStore.revokeSession(id).catch(() => undefined)
     },
+    clearAttention: (principal) => deps.attention?.clearPrincipal(principal),
     throttle: deps.dataDeleteThrottle,
     principalMerge: deps.principalMerge,
     warn: deps.warn,

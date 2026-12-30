@@ -42,6 +42,7 @@ export function forkSessionState(
   }))
   return {
     info,
+    owner: parent.owner,
     messages,
     // The host carries instruction entries into a fork, so a host-side index
     // or preference set is not lost on the new branch.

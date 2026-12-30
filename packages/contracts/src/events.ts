@@ -22,6 +22,7 @@ export const EVENT = {
   reasoningDelta: "session.reasoning.delta",
   toolUpdated: "session.tool.updated",
   messageCompleted: "session.message.completed",
+  sessionAttentionChanged: "session.attention.changed",
   inboxEnqueued: "session.inbox.enqueued",
   inboxDelivered: "session.inbox.delivered",
   inboxCancelled: "session.inbox.cancelled",
