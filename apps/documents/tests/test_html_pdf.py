@@ -1,6 +1,7 @@
 """Real offline renderer and bounds; Docker build runs the installed path."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import io
 import os
@@ -15,7 +16,29 @@ from documents import html_pdf
 from documents.errors import DocumentError
 
 
+def image_asset(size=(20, 10), color=(200, 30, 60), key="photo"):
+    from PIL import Image
+    out = io.BytesIO()
+    Image.new("RGB", size, color).save(out, format="PNG")
+    raw = out.getvalue()
+    return raw, {"key": key, "mime": "image/png", "sha256": hashlib.sha256(raw).hexdigest(),
+                 "data": base64.b64encode(raw).decode()}
+
+
 class HtmlPdfLimits(unittest.TestCase):
+    def test_asset_integrity_and_decoded_pixel_limits_before_process(self):
+        _, good = image_asset()
+        _, huge = image_asset((1501, 1000))
+        _, a = image_asset((1500, 1000), key="a")
+        _, b = image_asset((1500, 1000), key="b")
+        _, c = image_asset((20, 10), key="c")
+        for assets in ([{**good, "sha256": "0"*64}], [{**good, "mime": "image/jpeg"}],
+                       [{**good, "key": "../file"}], [good, good], [huge], [a, b, c]):
+            with tempfile.TemporaryDirectory() as work, patch.object(html_pdf.subprocess, "Popen") as start:
+                with self.assertRaises(DocumentError):
+                    html_pdf.html_to_pdf(b"<p>text</p>", work, assets)
+                start.assert_not_called()
+
     def test_refuses_oversize_before_process(self):
         with tempfile.TemporaryDirectory() as work, patch.object(html_pdf.subprocess, "Popen") as start:
             with self.assertRaises(DocumentError) as error:
@@ -26,6 +49,31 @@ class HtmlPdfLimits(unittest.TestCase):
 
 @unittest.skipUnless((html_pdf.RENDERER / "node_modules/bloodpdf").is_dir() or os.environ.get("OPENCHAT_TEST_RENDERER"), "BloodPDF image not built")
 class RealHtmlPdf(unittest.TestCase):
+    def test_render_selected_png_as_real_pdf_image_and_keep_source(self):
+        from pypdf import PdfReader
+        raw, asset = image_asset()
+        renderer = Path(os.environ.get("OPENCHAT_TEST_RENDERER", str(html_pdf.RENDERER)))
+        node = shutil.which("node") or html_pdf.NODE
+        with tempfile.TemporaryDirectory() as work, patch.object(html_pdf, "RENDERER", renderer), patch.object(html_pdf, "NODE", node):
+            pdf = html_pdf.html_to_pdf(b'<h1>Photo</h1><img src="bloodpdf://asset-photo">', work, [asset])
+            reader = PdfReader(io.BytesIO(pdf), strict=True)
+            images = list(reader.pages[0].images)
+            self.assertTrue(any(img.image.size == (20, 10) for img in images))
+            self.assertEqual(hashlib.sha256(raw).hexdigest(), asset["sha256"])
+            self.assertEqual(list(Path(work).iterdir()), [])
+            for markup in (
+                '<img src="bloodpdf://asset-">',
+                '<img src="bloodpdf://ASSET-missing">',
+                '<img src="bloodpdf://asset-%6dissing">',
+                '<img src="bloodpdf&#58;//asset-missing">',
+                '<img src="&#98;loodpdf://asset-missing">',
+                '<img src="asset-missing">',
+                '<div style="background-image:url(bloodpdf://asset-missing)">test</div>',
+            ):
+                with self.subTest(markup=markup), self.assertRaises(DocumentError):
+                    html_pdf.html_to_pdf(markup.encode(), work)
+                self.assertEqual(list(Path(work).iterdir()), [])
+
     def test_offline_valid_unicode_pdf_with_limits_and_no_leak(self):
         from pypdf import PdfReader
         requests = []

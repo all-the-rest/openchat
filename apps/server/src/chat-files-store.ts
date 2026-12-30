@@ -1,15 +1,11 @@
-/**
- * Per-chat working-file storage. Every operation is scoped to one session id,
- * names are single path segments and every resolved path is checked against
- * the chat's real directory. Writes are serialised in-process so the quota
- * check still holds when two uploads arrive together.
- */
+/** Per-chat storage with scoped, single-segment paths and serialised quota writes. */
 import { createHash } from "node:crypto"
 import { constants } from "node:fs"
 import type { Dirent } from "node:fs"
 import { chmod, lstat, mkdir, open, readdir, realpath, rm, unlink } from "node:fs/promises"
 import { dirname, join } from "node:path"
-import type { ChatFileInfo, ChatFileOrigin, ChatFileQuota } from "@openchat/contracts"
+import { readVerifiedChatFile } from "./chat-files-verified"
+import type { ChatFileInfo, ChatFileOrigin, ChatFileQuota, DocumentAssetRef } from "@openchat/contracts"
 import { COMPANION_DIR_NAME } from "./companion-store"
 import { PUSH_DIR_NAME } from "./push-store"
 import {
@@ -191,7 +187,7 @@ export class ChatFilesStore {
   private async locate(
     sessionID: string,
     name: string,
-  ): Promise<{ path: string; info: ChatFileInfo } | null> {
+  ): Promise<{ path: string; info: ChatFileInfo; entry: ChatFileInfo } | null> {
     if (!isSafeFileName(name)) return null
     const dirs = await this.existingDirs(sessionID)
     if (!dirs) return null
@@ -201,7 +197,7 @@ export class ChatFilesStore {
     if (!entry) return null
     const info = await this.inspect(dirs.filesReal, entry)
     if (!info) return null
-    return { path: join(dirs.filesReal, name), info }
+    return { path: join(dirs.filesReal, name), info, entry }
   }
 
   /**
@@ -369,6 +365,9 @@ export class ChatFilesStore {
     }
   }
 
+  async readVerified(sessionID: string, ref: DocumentAssetRef, maxBytes: number): Promise<Buffer | null> {
+    return readVerifiedChatFile(sessionID, ref, maxBytes, name => this.locate(sessionID, name))
+  }
   async remove(sessionID: string, name: string): Promise<ChatFileRemoveResult> {
     if (!isSafeSessionID(sessionID) || !isSafeFileName(name)) return "not-found"
     return this.run(async (): Promise<ChatFileRemoveResult> => {

@@ -106,7 +106,7 @@ it("only signed HTTP advertises HTML PDF; signed calls must name their current c
   const base = await start({ principal: { server: SERVER_NAME, secret: signedSecret } })
   const signedList = await (await post(base, list)).json()
   expect(signedList).toMatchObject({ result: { tools: [
-    { name: "documents_fill" }, { name: "documents_convert" }, { name: "documents_html_to_pdf" },
+    { name: "documents_fill" }, { name: "documents_convert" }, { name: "documents_html_to_pdf" }, { name: "documents_list_assets" },
   ] } })
   const body = { jsonrpc: "2.0", id: 3, method: "tools/call", params: {
     name: "documents_html_to_pdf", arguments: { sessionID: "session-a", html: "<p>Example</p>" },

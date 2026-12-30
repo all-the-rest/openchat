@@ -10,12 +10,13 @@ import type { BffOptions } from "./bff"
 
 export type ToolDeps = BffOptions
 
-type DocumentsOp = "fill" | "convert" | "html_pdf"
+type DocumentsOp = "fill" | "convert" | "html_pdf" | "list_assets"
 
 export const TOOL_OPS: Record<string, DocumentsOp> = {
   documents_fill: "fill",
   documents_convert: "convert",
   documents_html_to_pdf: "html_pdf",
+  documents_list_assets: "list_assets",
 }
 
 export type DocumentsToolResult =

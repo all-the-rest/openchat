@@ -102,7 +102,7 @@ export async function postDocuments(
     return { ok: false, error: REDIRECTED }
   }
   if (response.status < 200 || response.status >= 300) {
-    if (request.op === "html_pdf" && response.status === 403) {
+    if ((request.op === "html_pdf" || request.op === "list_assets") && response.status === 403) {
       return { ok: false, error: "sessionID: HTML PDF requires an authenticated current chat that exists and belongs to the caller" }
     }
     return { ok: false, error: statusError(response.status) }

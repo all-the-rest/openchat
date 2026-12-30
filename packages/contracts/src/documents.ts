@@ -24,11 +24,32 @@ interface TemplateDocumentsRequest {
   name?: string
 }
 
+export interface DocumentAssetRef {
+  name: string
+  sha256: string
+  mime: string
+  size: number
+}
+
+export interface DocumentImageRef extends DocumentAssetRef {
+  key: string
+}
+
+export interface DocumentAssetList {
+  assets: DocumentAssetRef[]
+  truncated: boolean
+}
+
 export type DocumentsInternalRequest = TemplateDocumentsRequest | {
+  op: "list_assets"
+  sessionID: string
+  after?: string
+} | {
   op: "html_pdf"
   sessionID: string
   name?: string
   html: string
+  assets?: DocumentImageRef[]
 }
 
 /** One stored artifact card plus the files written beside the template. */
@@ -43,5 +64,5 @@ export interface DocumentsStoredFile {
 }
 
 export type DocumentsInternalResult =
-  | ({ ok: true } & DocumentsStoredFile)
+  | ({ ok: true } & (DocumentsStoredFile | DocumentAssetList))
   | { ok: false; error: string }
