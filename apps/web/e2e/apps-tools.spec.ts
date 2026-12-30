@@ -26,6 +26,9 @@ async function chooseMode(page: Page, row: Locator, label: string, option: strin
 
 test.describe.serial("tool detail (#71)", () => {
   test("tool detail: inventory, toggle, refresh review and approval (#71)", async ({ page }) => {
+    // Keep the expanded review and its controls in the canvas viewport:
+    // Playwright cannot auto-scroll Rune through the DOM mirror.
+    await page.setViewportSize({ width: 1280, height: 1600 })
     const external = guardExternalRequests(page)
     await asSeparateClient(page, "203.0.113.38")
 

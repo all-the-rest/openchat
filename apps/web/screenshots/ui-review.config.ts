@@ -388,7 +388,8 @@ export const uiReviewConfig: UiReviewConfig = {
       viewports: ["mobile", "desktop"],
       seeds: { empty: seedEmptyChat },
       nav: chatTranscript,
-      scrollContainerSelector: '[data-testid="chat-transcript"]',
+      // Rune renders the empty state instead of the message list.
+      scrollContainerSelector: '[data-testid="chat-empty"]',
       // The microphone and the recording pill only render when the BFF
       // advertises a configured STT service, which the screenshots config sets.
       variants: [{ name: "recording", action: "start-dictation" }],

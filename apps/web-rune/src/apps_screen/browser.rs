@@ -55,6 +55,7 @@ fn panel_done(s: &mut AppState, tx: &mut Tx, server: &str, done: PanelDone) -> b
         PanelDone::Stale => false,
         PanelDone::Applied => {
             s.apps.settle_panel(server, tx);
+            tx.invalidate_memos_by_prefix("");
             true
         }
         PanelDone::SyncJob(job) => {
