@@ -375,8 +375,12 @@ pub(super) fn complete(
             let outcome = ok_body(&result)
                 .and_then(|(status, body)| tools_from(status, &body))
                 .ok_or_else(|| failure(&result));
-            s.apps
-                .finish_tools(seq, dialog_gen, &name, fallback, outcome)
+            let applied = s.apps.finish_tools(seq, dialog_gen, &name, fallback, outcome);
+            if applied {
+                // Refresh both the initial preview and the post-test announcement.
+                tx.invalidate_memos_by_prefix("");
+            }
+            applied
         }
         Job::PanelRead {
             seq,

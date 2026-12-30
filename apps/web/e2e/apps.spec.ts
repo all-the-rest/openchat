@@ -145,10 +145,16 @@ test.describe.serial("the fake inventory and its actions", () => {
     await page.getByRole("button", { name: "Add server" }).click()
     const dialog = page.getByRole("dialog", { name: "Add MCP server" })
     await expect(dialog).toBeVisible()
-    await dialog.getByLabel("Name (required)").fill("e2e-docs")
-    await dialog.getByLabel("Endpoint URL (required)").fill("https://example.test/mcp")
+    await dialog.getByTestId("apps-add-name").getByLabel("Name (required)").fill("e2e-docs")
+    await dialog
+      .getByTestId("apps-add-url")
+      .getByLabel("Endpoint URL (required)")
+      .fill("https://example.test/mcp")
     await chooseOption(dialog, "Authentication", "Bearer token")
-    await dialog.getByLabel("Token or header value (required)").fill("e2e-secret-token")
+    await dialog
+      .getByTestId("apps-add-authValue")
+      .getByLabel("Token or header value (required)")
+      .fill("e2e-secret-token")
     await dialog.getByTestId("apps-add-ack").click()
     await dialog.getByTestId("apps-add-submit").click()
 
@@ -168,7 +174,7 @@ test.describe.serial("the fake inventory and its actions", () => {
     await expect(page.locator('[data-testid="apps-server"]')).toHaveCount(6)
 
     // Removal is confirmation-gated and returns the inventory to five rows.
-    await serverRow(page, "e2e-docs").getByRole("button", { name: "Remove e2e-docs" }).click()
+    await serverRow(page, "e2e-docs").getByRole("button", { name: "Remove e2e-docs" }).press("Enter")
     const confirm = page.getByRole("alertdialog")
     await expect(confirm).toBeVisible()
     await expect(serverRow(page, "e2e-docs")).toBeVisible()
@@ -190,9 +196,12 @@ test.describe.serial("the fake inventory and its actions", () => {
 
     await page.getByRole("button", { name: "Add server" }).click()
     const dialog = page.getByRole("dialog", { name: "Add MCP server" })
-    await dialog.getByLabel("Name (required)").fill("e2e-broken")
+    await dialog.getByTestId("apps-add-name").getByLabel("Name (required)").fill("e2e-broken")
     // The fake probe fails deterministically for an `unreachable` hostname.
-    await dialog.getByLabel("Endpoint URL (required)").fill("https://unreachable.test/mcp")
+    await dialog
+      .getByTestId("apps-add-url")
+      .getByLabel("Endpoint URL (required)")
+      .fill("https://unreachable.test/mcp")
     await dialog.getByTestId("apps-add-ack").click()
     await dialog.getByTestId("apps-add-submit").click()
     await expect(dialog.getByTestId("apps-add-tool")).toContainText("ping")
@@ -205,7 +214,9 @@ test.describe.serial("the fake inventory and its actions", () => {
     await expect(statusOf(page, "e2e-broken")).toHaveText("Disabled")
     await expect(page.locator("body")).not.toContainText("unreachable.test")
 
-    await serverRow(page, "e2e-broken").getByRole("button", { name: "Remove e2e-broken" }).click()
+    await serverRow(page, "e2e-broken")
+      .getByRole("button", { name: "Remove e2e-broken" })
+      .press("Enter")
     await page.getByTestId("apps-remove-confirm").click()
     await expect(serverRow(page, "e2e-broken")).toHaveCount(0)
     await expect(page.locator('[data-testid="apps-server"]')).toHaveCount(5)
