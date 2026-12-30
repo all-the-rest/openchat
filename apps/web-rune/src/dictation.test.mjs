@@ -353,10 +353,29 @@ test("terminal cancellation during real client decode never creates another work
 
 test("UI test ids and status roles remain represented in the native dock", async () => {
   const native = await readFile(new URL("./chat_screen/dictation/view.rs", import.meta.url), "utf8")
-  for (const name of ["DictationButton", "DictationFeedback", "RecordingPill"]) {
-    const react = await readFile(new URL(`../../web/src/dictation/${name}.tsx`, import.meta.url), "utf8")
-    for (const [, id] of react.matchAll(/data-testid="([^"]+)"/g)) assert.ok(native.includes(`"${id}"`), id)
-    for (const [, role] of react.matchAll(/role="([^"]+)"/g)) assert.ok(native.includes(`.role("${role}")`), role)
+  const ids = [
+    "dictation",
+    "dictation-path",
+    "dictation-delete-model",
+    "dictation-use-local",
+    "dictation-progress",
+    "dictation-busy",
+    "dictation-notice",
+    "dictation-error",
+    "dictation-retry",
+    "dictation-consent",
+    "dictation-consent-download",
+    "dictation-consent-server",
+    "dictation-consent-cancel",
+    "dictation-pill",
+    "dictation-elapsed",
+    "dictation-level",
+    "dictation-stop",
+    "dictation-cancel",
+  ]
+  for (const id of ids) assert.ok(native.includes(`"${id}"`), id)
+  for (const role of ["status", "alert", "meter"]) {
+    assert.ok(native.includes(`.role("${role}")`), role)
   }
   for (const method of ["label", "help", "checked", "busy", "aria_disabled", "range_value"]) {
     assert.ok(native.includes(`.${method}(`), method)

@@ -146,7 +146,7 @@ for (const width of [390, 1280]) {
       await expect(page.getByTestId(id)).toHaveAttribute("aria-checked", "true")
       await expect(page.getByTestId(id)).toBeDisabled()
     }
-    await expect(page.locator("[data-rune-island]")).toHaveCount(0)
+    await expect(page.locator("#root")).toHaveAttribute("data-rune-boot", "mounted")
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,

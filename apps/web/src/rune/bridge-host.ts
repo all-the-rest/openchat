@@ -1,9 +1,8 @@
 /**
  * Plain TypeScript adapters for the minimal Rune bridge.
  *
- * This module intentionally has no React dependency. React-owned services
- * register their action callbacks at their existing lifecycle boundaries;
- * scoped browser storage and the iframe DOM sink are installed here.
+ * bootNative installs the host before loading wasm. It provides scoped
+ * browser storage, browser services and the iframe DOM sink.
  */
 import { browserPushEnv, pushApi } from "../push/client"
 import { clearLastUser, readLastUser, writeLastUser } from "../auth/last-user"
@@ -49,7 +48,7 @@ export interface RuneBridgeHost {
   mountIframe?: (request: IframeMountRequest) => void
   registerViewerSlot?: (slot: HTMLElement) => () => void
   trustedViewerUrl?: typeof isTrustedArtifactUrl
-  /** Registered by the existing React-owned service controllers. */
+  /** Optional callbacks for hosts that supply action adapters. */
   pushAction?: () => Promise<void> | void
   dictationStartAction?: () => Promise<void> | void
   dictationStopAction?: () => Promise<void> | void
@@ -103,7 +102,7 @@ function pushEnvironment(): NonNullable<RuneBridgeHost["pushEnv"]> {
     },
     async requestPermission() {
       // Exceptions propagate: a failed request (including lost capability)
-      // is an update failure with Retry (React rememberFailure), never a
+      // is an update failure with Retry, never a
       // permission denial.
       if (!supported()) throw new Error("push unsupported")
       return env.requestPermission()
@@ -198,15 +197,13 @@ export function installRuneBridgeHost(
   return host
 }
 
-/** Registers the existing React-owned push action without moving its BFF calls. */
+/** Bind an optional push action for the lifetime of its adapter. */
 export function registerRunePushAdapter(
   root: object,
   callback: () => Promise<void> | void,
 ): () => void {
   const host = hostAt(root)
-  // React-only test and preview mounts can exist without the optional Rune
-  // bridge. Their push control remains owned by React; no bridge action is
-  // available until the composition root installs a host.
+  // Registration before host installation is a no-op, not a queued action.
   if (!host) return () => undefined
   host.pushAction = callback
   return () => {
@@ -214,14 +211,13 @@ export function registerRunePushAdapter(
   }
 }
 
-/** Registers current dictation controller actions from the React shell. */
+/** Bind optional dictation actions to an installed host. */
 export function registerRuneDictationAdapter(
   root: object,
   adapter: { start: () => Promise<void> | void; stop: () => Promise<void> | void },
 ): () => void {
   const host = hostAt(root)
-  // See registerRunePushAdapter: absence of a Rune host must not break the
-  // existing React dictation control or non-Rune test mounts.
+  // As with push, callers can safely dispose an unbound adapter.
   if (!host) return () => undefined
   host.dictationStartAction = adapter.start
   host.dictationStopAction = adapter.stop

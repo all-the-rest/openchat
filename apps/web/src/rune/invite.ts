@@ -2,11 +2,11 @@ import { api } from "../api/client"
 import { isLocale, translate, type Locale, type MessageKey } from "../i18n"
 
 /**
- * JS-owned one-time invite reveal for the Rune bridge (#165): the island only
+ * JS-owned one-time invite reveal for the Rune bridge (#165): the screen only
  * ever sends closed intents (`create`/`copy`/`dismiss` with a generation, plus
  * the locale on `create`) and receives closed outcomes. The revealed invite
  * URL is a credential: it lives only in this closure and in the readonly
- * overlay input — never storage, logs, or island props — and creating never
+ * overlay input — never storage, logs, or screen props — and creating never
  * auto-copies. A new create clears the prior invite and its DOM synchronously;
  * generation + epoch guards drop any token that resolves after a newer create
  * or a matching dismiss superseded it.
@@ -168,7 +168,7 @@ export function createInviteService(deps: InviteDependencies = {}): InviteServic
 
     // The live region mounts before every other overlay node, ahead of any
     // announcement text, and is never unmounted for the service lifetime.
-    // The host also runs alongside React. Mount Rune controls only while revealing.
+    // Mount the host's interactive controls only while revealing the invite.
     rootEl.append(live, error)
     overlay = { live, reveal, notice, input, copyButton, error }
     return overlay

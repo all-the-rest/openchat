@@ -285,12 +285,10 @@ test("offline reload keeps the native shell and explains the disabled composer",
   await waitForControlledShell(page)
 
   // Native contract: the precached versioned `/rune-<hash>` bundle boots the
-  // full-window Rune canvas offline. There is no `offline-banner` or
-  // `openchat-banner-notice` React island; Rune owns the offline hint and the
+  // full-window Rune canvas offline. Rune owns the offline hint and the
   // only live regions on the page.
   await expect(page.locator("#root")).toHaveAttribute("data-rune-boot", "mounted")
   await expect(page.locator("canvas").first()).toBeVisible()
-  await expect(page.locator("[data-rune-island]")).toHaveCount(0)
 
   await context.setOffline(true)
   try {
@@ -301,7 +299,6 @@ test("offline reload keeps the native shell and explains the disabled composer",
     await expect(page.getByText("Sending is unavailable while offline. Reconnect to start a new prompt."))
       .toBeVisible()
     await expect(composerField(page)).toHaveAttribute("aria-disabled", "true")
-    await expect(page.locator("[data-rune-island]")).toHaveCount(0)
   } finally {
     await context.setOffline(false)
   }
@@ -323,7 +320,12 @@ test("a new deployment shows the guarded native notice without reloading by itse
       configurable: true,
     })
   })
-  // Rune mounts its own polite + assertive live regions.
+  // Service worker control can precede the signed-in shell. Wait for its
+  // transient Companion and chat loading statuses to leave the sidebar
+  // before measuring the live regions the update notice must preserve.
+  await expect(composerField(page)).toBeVisible()
+  await expect(page.getByTestId("companion-loading")).toHaveCount(0)
+  await expect(page.getByText("Loading chats…", { exact: true })).toHaveCount(0)
   const liveRegions = await page.locator("[aria-live]").count()
   expect(liveRegions).toBeGreaterThanOrEqual(2)
 

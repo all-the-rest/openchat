@@ -11,7 +11,7 @@ import { expect } from "@playwright/test"
 import type { Page } from "@playwright/test"
 import { runeInit, submitLogin } from "../e2e/helpers"
 import { LOCALE_STORAGE_KEY } from "../src/i18n"
-import { THEME_STORAGE_KEY } from "../src/theme/provider"
+import { THEME_STORAGE_KEY } from "../src/rune/boot"
 import { captureSections } from "./capture"
 import { uiReviewConfig, uiReviewPassword, uiReviewUser } from "./ui-review.config"
 import type {

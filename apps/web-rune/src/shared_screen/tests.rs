@@ -414,36 +414,20 @@ fn german_ready_branch_localizes_note_and_roles() {
     i18n::set_locale("en").unwrap();
 }
 
-/// Every `data-testid` in `SharedChatPage.tsx` (including the
-/// `shared-message-<id>` template) appears in the native view source, and
-/// the native view introduces no test id the React page does not have
-/// (the retry button is keyed only, like React's role-only button).
+/// Public selectors for the native shared chat, including the message template.
 #[test]
-fn testid_parity_with_shared_chat_page() {
-    const REACT: &str = include_str!("../../../web/src/pages/SharedChatPage.tsx");
+fn shared_chat_selector_contract() {
     const VIEW: &str = include_str!("view.rs");
 
-    let react_literals: Vec<&str> = [
+    for id in [
         "shared-chat-loading",
         "shared-chat-unavailable",
         "shared-chat",
         "shared-chat-expiry",
-    ]
-    .into_iter()
-    .filter(|id| REACT.contains(&format!("data-testid=\"{id}\"")))
-    .collect();
-    assert_eq!(react_literals.len(), 4, "probe drifted from the React page");
-    for id in &react_literals {
-        assert!(VIEW.contains(&format!("\"{id}\"")), "view missing {id}");
+    ] {
+        assert_eq!(VIEW.matches(&format!("\"{id}\"")).count(), 1, "{id}");
     }
-    // The message template id and its `shared-message-` prefix.
-    assert!(REACT.contains("shared-message-${message.id}"));
     assert!(VIEW.contains("shared-message-{}"));
-
-    // No extra quoted shared-chat test ids hide in the native view.
-    for id in ["shared-chat-loading", "shared-chat-unavailable", "shared-chat-expiry"] {
-        assert_eq!(VIEW.matches(id).count(), 1, "{id}");
-    }
     assert!(!VIEW.contains(".test_id(\"shared-retry\")"), "retry stays key-only");
-    assert!(REACT.contains("share.retry"), "react retry affordance drifted");
+    assert!(VIEW.contains("share.retry"));
 }

@@ -198,8 +198,7 @@ export function mountIframeSlot(
   const frame = slot.ownerDocument.createElement("iframe")
   frame.src = url
   frame.title = options.title
-  // Match ArtifactFrame's sandbox="allow-scripts" at
-  // apps/web/src/artifacts/parts.tsx:176-182; never add allow-same-origin.
+  // Keep the sandbox origin opaque; never add allow-same-origin.
   frame.setAttribute("sandbox", "allow-scripts")
   frame.referrerPolicy = "no-referrer"
   frame.loading = "lazy"
