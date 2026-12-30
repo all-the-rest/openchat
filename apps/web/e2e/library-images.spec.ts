@@ -103,10 +103,15 @@ test("/images gallery at 390px keeps a stable thumbnail aspect and restores scro
   // records in sessionStorage before opening the viewer.
   const storedOffset = () =>
     page.evaluate(() => Number(window.sessionStorage.getItem("openchat.scroll.images") ?? 0))
+  const itemY = () => realItem.evaluate((item) => item.getBoundingClientRect().y)
+  const startY = await itemY()
   await page.mouse.move(195, 422)
   await page.mouse.wheel(0, 1400)
   await expect.poll(storedOffset).toBeGreaterThan(1000)
-  const beforeY = (await realItem.boundingBox())?.y ?? 0
+  // Rune publishes scroll offsets before the mirror moves. Do not capture
+  // the pre-wheel position as the reference for the viewer's return.
+  await expect.poll(async () => Math.abs(startY - await itemY() - 1400)).toBeLessThan(2)
+  const beforeY = await itemY()
 
   await realItem.click()
   await expect(page).toHaveURL(new RegExp(`/artifacts/${E2E_IMAGE_ID}$`))
