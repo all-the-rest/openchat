@@ -103,11 +103,13 @@ jobs:
       # The Playwright config starts the fake BFF (8787) and Vite (5173).
       - run: pnpm run test:e2e
       # UI-review captures: dark/German/drawer/expanded states at the four
-      # breakpoints. Same fake backend, no provider. `always()` keeps these
-      # running after a red E2E step; the upload below is `always()` too, so a
-      # failed run leaves the screenshots that explain it.
+      # breakpoints. Same fake backend, no provider. `!cancelled()` keeps
+      # these running after a red E2E step (failed != cancelled) so the
+      # upload below still leaves the screenshots that explain it, but skips
+      # them after a job timeout/cancellation, where the E2E web servers may
+      # still hold their ports and every capture would fail noisily.
       - run: pnpm --filter @openchat/web run test:screenshots
-        if: always()
+        if: ${{ !cancelled() }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
