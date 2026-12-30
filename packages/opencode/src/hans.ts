@@ -19,8 +19,7 @@ import type {
   PromptResult,
   SessionFlags,
 } from "./index"
-import { truncateChars, type Sanitize } from "./hans-sanitize"
-import { BackendError } from "./errors"
+import { truncateChars } from "./hans-sanitize"
 import { HansClient } from "./hans-client"
 import { listHansMessagePage } from "./hans-message-page"
 import type { FetchLike } from "./hans-client"
@@ -37,6 +36,7 @@ import { HansRun } from "./hans-run"
 import {
   forkBeforeMessageId,
   normalizeSessionContext,
+  requiredSession,
   pauseHansSession,
   resumeHansSession,
   setHansSessionFlags,
@@ -44,7 +44,6 @@ import {
 import {
   normalizeAgents,
   normalizeMessages,
-  normalizeSession,
   normalizeSessionList,
   MAX_SESSION_LIST,
 } from "./hans-normalize"
@@ -81,14 +80,6 @@ export interface HansBackendOptions {
 
 const MAX_SESSION_AGENTS = 512 // evict least-recently tracked beyond the cap
 const MAX_TRACKED_AGENT = 200 // sanitized+bounded cap for retained agent strings
-
-function requiredSession(raw: unknown, workspace: string, sanitize: Sanitize): SessionInfo {
-  const session = normalizeSession(raw, workspace, sanitize)
-  if (!session) {
-    throw new BackendError("unavailable", "Hans backend returned an invalid session")
-  }
-  return session
-}
 
 /** Hans adapter behind the ChatBackend port; phase-2/3 surfaces live in
  * `HansPhase2Surface`/`HansPhase3Surface`; parity gaps throw `unsupported` (#64). */
