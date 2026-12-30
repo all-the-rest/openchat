@@ -52,10 +52,11 @@ test("a failing action keeps the row and never prints the upstream text", async 
 
   const postgres = serverRow(page, "Postgres")
   await expect(postgres.getByTestId("apps-server-status")).toHaveText("Failed")
-  await postgres.getByRole("button", { name: "Connect Postgres", exact: true }).click()
+  // Postgres can be below the fold. Playwright cannot scroll Rune's canvas via the DOM mirror.
+  await postgres.getByRole("button", { name: "Connect Postgres", exact: true }).press("Enter")
 
   // The banner is the localised "host did not answer", keyed by the 502 code.
-  const banner = page.getByRole("alert")
+  const banner = page.getByRole("alert").and(page.getByTestId("apps-banner"))
   await expect(banner).toBeVisible()
   await expect(banner).toHaveText(/The host did not answer\./)
   await expect(banner).not.toContainText("apps_unavailable")
