@@ -47,7 +47,9 @@ pub(crate) fn dock(state: &AppState, tokens: &Tokens, kit: &Kit) -> El {
     let disabled = if landing {
         !chat.landing_ready()
     } else {
-        draft.disabled()
+        // A tunnel outage also fails the permissions probe. Keep the draft
+        // editable, but never bypass send gating or a known approval.
+        draft.disabled() && !(draft.unreachable && !draft.offline && draft.permissions.is_empty())
     };
     let running = chat.is_running();
     let generation = chat.generation;
@@ -109,6 +111,9 @@ pub(crate) fn dock(state: &AppState, tokens: &Tokens, kit: &Kit) -> El {
             }
         });
         let mut body = col().w_full().gap(6.).child(field);
+        if state.first_run.host_unreachable {
+            body = body.child(host_notice(tokens));
+        }
         if state.share.pending(state) {
             body = body.child(crate::share_target::view(state, tokens));
         }
@@ -232,6 +237,11 @@ pub(crate) fn dock(state: &AppState, tokens: &Tokens, kit: &Kit) -> El {
     if let Some(pill) = dictation::pill(state, tokens) {
         root = root.child(pill);
     }
+    // The dock is bottom-aligned. Grow async dictation feedback upward
+    // so the field and attach target stay put while a press is in flight.
+    if let Some(feedback) = dictation::feedback(state, tokens) {
+        root = root.child(feedback);
+    }
     if let Some(options) = options::render(chat, tokens, kit) {
         root = root.child(options);
     }
@@ -269,9 +279,6 @@ pub(crate) fn dock(state: &AppState, tokens: &Tokens, kit: &Kit) -> El {
     if let Some(chips) = draft.uploads.render(generation, tokens) {
         root = root.child(chips);
     }
-    if let Some(feedback) = dictation::feedback(state, tokens) {
-        root = root.child(feedback);
-    }
     if draft.offline {
         root = root.child(
             text(t("offline.composerHint"))
@@ -281,7 +288,7 @@ pub(crate) fn dock(state: &AppState, tokens: &Tokens, kit: &Kit) -> El {
                 .wrap_anywhere()
                 .color(tokens.danger()),
         );
-    } else if draft.permission_load == composer::PermissionLoad::Failed {
+    } else if !draft.unreachable && draft.permission_load == composer::PermissionLoad::Failed {
         root = root.child(
             button(
                 tokens,
@@ -298,14 +305,7 @@ pub(crate) fn dock(state: &AppState, tokens: &Tokens, kit: &Kit) -> El {
         );
     } else if draft.unreachable {
         root = root
-            .child(
-                text(t("host.unreachable"))
-                    .key("host-unreachable")
-                    .role("status")
-                    .w_full()
-                    .wrap_anywhere()
-                    .color(tokens.danger()),
-            )
+            .child(host_notice(tokens))
             .child(button(
                 tokens,
                 kit,
@@ -340,4 +340,14 @@ pub(crate) fn dock(state: &AppState, tokens: &Tokens, kit: &Kit) -> El {
             .font(TextStyle::new(12., 400.).lh(17.))
             .color(tokens.text_muted()),
     )
+}
+
+fn host_notice(tokens: &Tokens) -> El {
+    text(t("host.unreachable"))
+        .key("host-unreachable")
+        .test_id("host-unreachable")
+        .role("status")
+        .w_full()
+        .wrap_anywhere()
+        .color(tokens.danger())
 }

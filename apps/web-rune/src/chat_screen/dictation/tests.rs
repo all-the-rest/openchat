@@ -345,6 +345,7 @@ fn speech_uses_canonical_language_and_discloses_server_fallback() {
 }
 #[test]
 fn chat_copy_and_recording_share_one_live_region() {
+    let _locale = crate::i18n::locale_lock();
     fn node<'a>(v: &'a Value, key: &str) -> Option<&'a Value> {
         if v.get("key").and_then(Value::as_str) == Some(key) {
             return Some(v);
@@ -375,6 +376,7 @@ fn chat_copy_and_recording_share_one_live_region() {
 }
 #[test]
 fn shell_announcer_and_pill() {
+    let _locale = crate::i18n::locale_lock();
     for (width, agent) in [(390., false), (1280., false), (1280., true)] {
         let mut s = state();
         if agent {

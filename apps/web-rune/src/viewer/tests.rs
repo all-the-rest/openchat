@@ -176,6 +176,13 @@ fn silent_remints_once_then_accepts_legacy_but_errors_are_terminal() {
     assert!(!s.viewer.recovered);
 }
 #[test]
+fn final_metadata_must_still_be_valid_after_remint() {
+    for expires in [99., 100., f64::NAN] {
+        assert_eq!(check_expiry(expires, 100.), Err(Phase::Stale));
+    }
+    assert_eq!(check_expiry(101., 100.), Ok(()));
+}
+#[test]
 fn refresh_failure_retains_the_working_frame() {
     let mut s = ready("text/html", "");
     let ticket = s.viewer.ticket();

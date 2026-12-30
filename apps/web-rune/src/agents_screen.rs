@@ -240,6 +240,7 @@ fn spawn_catalogue(state: &AppState, retrying: bool) {
                 settle(tx, &s.status);
             }
             crate::agent_instructions_screen::spawn_load(state);
+            tx.invalidate_memos_by_prefix("");
             true
         });
     });

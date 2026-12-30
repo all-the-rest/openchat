@@ -369,6 +369,17 @@ fn profile_delete_confirm_escape_and_delete_home() {
 }
 
 #[test]
+fn companion_sidebar_draws_the_assigned_sheet() {
+    let mut rt = runtime("/");
+    rt.update(|s, _| spawn_load(s));
+    let records = COMPANIONS.replace("Nia", "Sheet 1798654177276-t3hm1");
+    rt.update(|s, tx| settle(s, tx, vec![session("s2", None, false)], Some(&records)));
+    rt.frame(0.016);
+    answer_pets(&mut rt);
+    assert!(rt.web_images().iter().any(|img| img.url.as_ref() == "/api/pets/pet_1/sheet"));
+}
+
+#[test]
 fn pet_selection_dirty_save_and_create_seed() {
     let mut rt = ready_companion();
     answer_pets(&mut rt);

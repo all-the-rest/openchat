@@ -162,6 +162,7 @@ fn stable_signature_preserves_selection_but_changed_order_resets_it_permanently(
 }
 #[test]
 fn trigger_exposes_localized_help_and_keyboard_description() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime("/");
     let trigger = rt
         .elements()
@@ -177,6 +178,7 @@ fn trigger_exposes_localized_help_and_keyboard_description() {
 }
 #[test]
 fn copy_settles_only_for_the_current_session_in_the_route_announcer() {
+    let _locale = crate::i18n::locale_lock();
     for (path, key) in [
         ("/c/s", "palette-status"),
         ("/agent/a", "companion-announcer"),
@@ -413,6 +415,7 @@ fn late_close_cannot_steal_an_intervening_focus() {
 }
 #[test]
 fn roles_and_labels_are_filtered_by_trimmed_lowercase_not_folded_accents() {
+    let _locale = crate::i18n::locale_lock();
     let mut s = AppState::default();
     s.settings.role = Some("admin".into());
     assert!(items(&s, false).iter().any(|i| i.id == "settings-accounts"));
@@ -481,6 +484,7 @@ fn stale_query_close_reopen_route_and_identity_tickets() {
 }
 #[test]
 fn feedback_is_based_on_chat_count_not_matching_actions() {
+    let _locale = crate::i18n::locale_lock();
     let mut s = AppState::default();
     assert_eq!(
         view::feedback(&s.palette, false),

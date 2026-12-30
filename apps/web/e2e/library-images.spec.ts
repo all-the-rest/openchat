@@ -1,5 +1,5 @@
 import { ArtifactSigner } from "@openchat/contracts/artifacts/sign"
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./native-fixture"
 import {
   E2E_ARTIFACT_HOST_URL,
   E2E_IMAGE_ID,
@@ -47,20 +47,20 @@ test("/library deep link renders sections at 390px and 1280px; /artifacts aliase
 
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/library")
-  await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Library" })).toBeVisible()
   await expect(page.getByTestId("library-documents")).toBeVisible()
   await expect(page.getByTestId("artifact-gallery")).toBeVisible()
   await expect(page.getByTestId("library-view-all-images")).toHaveAttribute("href", "/images")
   await expectNoHorizontalOverflow(page)
 
   await page.setViewportSize({ width: 1280, height: 800 })
-  await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Library" })).toBeVisible()
   await expectNoHorizontalOverflow(page)
 
   // The pre-#83 address redirects (replace) to the canonical seat, not a 404.
   await page.goto("/artifacts")
   await expect(page).toHaveURL(/\/library$/)
-  await expect(page.getByRole("heading", { level: 1, name: "Library" })).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Library" })).toBeVisible()
   expect(external).toEqual([])
 })
 
@@ -84,7 +84,7 @@ test("/images gallery at 390px keeps a stable thumbnail aspect and restores scro
   await page.setViewportSize({ width: 390, height: 844 })
   await page.goto("/images")
 
-  await expect(page.getByRole("heading", { level: 1, name: "Images" })).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Images" })).toBeVisible()
   const items = page.getByTestId("artifact-gallery-item")
   await expect(items).toHaveCount(25)
   await expectNoHorizontalOverflow(page)
@@ -98,17 +98,20 @@ test("/images gallery at 390px keeps a stable thumbnail aspect and restores scro
   expect(ratio).toBeGreaterThan(1.28)
   expect(ratio).toBeLessThan(1.39)
 
-  // Scroll the page-owned container (the window itself never scrolls in the
-  // shell) until the real thumbnail is centred, and wait for the position to
-  // be recorded before opening the viewer.
-  await realItem.evaluate((element) => element.scrollIntoView({ block: "center" }))
-  await page.waitForFunction(
-    () => Number(window.sessionStorage.getItem("openchat.scroll.images") ?? 0) > 0,
-  )
-  const scrolledTo = await page.evaluate(
-    () => document.querySelector('[data-testid="images-scroll"]')?.scrollTop ?? 0,
-  )
-  expect(scrolledTo).toBeGreaterThan(1000)
+  // Native scroll is Rune-owned (the mirror clips overflow rather than
+  // scrolling a DOM box), so drive it with a wheel and read the offset Rune
+  // records in sessionStorage before opening the viewer.
+  const storedOffset = () =>
+    page.evaluate(() => Number(window.sessionStorage.getItem("openchat.scroll.images") ?? 0))
+  const itemY = () => realItem.evaluate((item) => item.getBoundingClientRect().y)
+  const startY = await itemY()
+  await page.mouse.move(195, 422)
+  await page.mouse.wheel(0, 1400)
+  await expect.poll(storedOffset).toBeGreaterThan(1000)
+  // Rune publishes scroll offsets before the mirror moves. Do not capture
+  // the pre-wheel position as the reference for the viewer's return.
+  await expect.poll(async () => Math.abs(startY - await itemY() - 1400)).toBeLessThan(2)
+  const beforeY = await itemY()
 
   await realItem.click()
   await expect(page).toHaveURL(new RegExp(`/artifacts/${E2E_IMAGE_ID}$`))
@@ -116,18 +119,13 @@ test("/images gallery at 390px keeps a stable thumbnail aspect and restores scro
 
   await page.getByTestId("artifact-back").click()
   await expect(page).toHaveURL(/\/images$/)
-  await expect(page.getByRole("heading", { level: 1, name: "Images" })).toBeVisible()
-  await expect.poll(
-    async () =>
-      page.evaluate(
-        () => document.querySelector('[data-testid="images-scroll"]')?.scrollTop ?? 0,
-      ),
-    { timeout: 10_000 },
-  ).toBeGreaterThan(scrolledTo - 80)
-  const restored = await page.evaluate(
-    () => document.querySelector('[data-testid="images-scroll"]')?.scrollTop ?? 0,
-  )
-  expect(Math.abs(restored - scrolledTo)).toBeLessThanOrEqual(80)
+  await expect(page.locator("h1", { hasText: "Images" })).toBeVisible()
+  await expect
+    .poll(async () => Math.abs(((await realItem.boundingBox())?.y ?? Infinity) - beforeY), {
+      timeout: 10_000,
+    })
+    .toBeLessThan(80)
+  expect(await storedOffset()).toBeGreaterThan(1000)
   expect(external).toEqual([])
 })
 
@@ -140,7 +138,7 @@ test("unauthenticated /images returns to /images after login", async ({ page }) 
   await submitLogin(page)
 
   await expect(page).toHaveURL(/\/images$/)
-  await expect(page.getByRole("heading", { level: 1, name: "Images" })).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Images" })).toBeVisible()
   await expect(page.getByTestId("artifact-gallery-item")).toHaveCount(1)
   await expectNoHorizontalOverflow(page)
   expect(external).toEqual([])

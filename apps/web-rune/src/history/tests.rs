@@ -98,6 +98,12 @@ fn return_navigates_and_disclosures_survive_in_flight_refresh() {
     assert!(rt.state.history.expanded.contains("p"));
     enter(&mut rt, "session-link-a/b+%");
     assert_eq!(rt.state.path, "/c/a%2Fb%2B%25");
+    let mirror = rune::rune_json::parse_owned(&rt.a11y_json()).unwrap().into_array().unwrap();
+    let mut current = mirror.iter().filter(|item| item["ti"] == "session-item" && item["cu"] == "page");
+    let active = current.next().expect("current session");
+    assert_eq!(active["k"], "link");
+    assert_eq!(active["h"], "/c/a%2Fb%2B%25");
+    assert!(current.next().is_none());
     enter(&mut rt, "session-children-p");
     enter(&mut rt, "session.pinned");
     let s = &mut rt.state;

@@ -331,7 +331,7 @@ pub(crate) fn title_of(state: &AppState, id: &str) -> String {
         .to_owned()
 }
 
-/// Applies a settled mutation and handles create/delete-active navigation.
+/// Applies a settled mutation and handles create/delete/archive-active navigation.
 #[cfg(any(test, target_arch = "wasm32"))]
 pub(crate) fn apply_and_navigate(
     state: &mut AppState,
@@ -345,6 +345,9 @@ pub(crate) fn apply_and_navigate(
     } else {
         None
     };
+    let archived_active = matches!(action, MutationAction::SetArchived { archived: true, .. })
+        && matches!(&result, Ok(MutationResult::Updated(row)) if row.archived
+            && matches!(&state.route, Route::Chat { session_id, .. } if session_id == &row.id));
     let deleted_active = matches!(&result, Ok(MutationResult::Deleted(id))
         if matches!(&state.route, Route::Chat { session_id, .. } if session_id == id));
     if !state
@@ -365,7 +368,7 @@ pub(crate) fn apply_and_navigate(
         state.chat.finish_landing(Some(&id));
     } else if matches!(action, MutationAction::Create) {
         state.chat.finish_landing(None);
-    } else if deleted_active {
+    } else if deleted_active || archived_active {
         super::view::navigate(state, tx, Route::Home);
     }
     true

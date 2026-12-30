@@ -104,6 +104,7 @@ fn patch_request_trims_name_encodes_id_and_writes_nothing_optimistically() {
 
 #[test]
 fn dialog_prefills_counts_and_focuses_name_first() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime();
     settle_load(&mut rt, LIST);
     // An Edit button per row, labelled with the pet.
@@ -125,6 +126,7 @@ fn dialog_prefills_counts_and_focuses_name_first() {
 
 #[test]
 fn name_required_error_and_eighty_unit_budget() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime();
     settle_load(&mut rt, LIST);
     open_dialog(&mut rt, "pet_1");
@@ -161,6 +163,7 @@ fn name_required_error_and_eighty_unit_budget() {
 
 #[test]
 fn description_counter_over_limit_blocks_save_at_501_allows_500() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime();
     settle_load(&mut rt, LIST);
     open_dialog(&mut rt, "pet_1");
@@ -216,6 +219,7 @@ fn cancel_and_escape_discard_the_draft_and_return_focus_to_edit() {
 
 #[test]
 fn failed_save_keeps_the_dialog_open_with_its_error() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime();
     settle_load(&mut rt, LIST);
     open_dialog(&mut rt, "pet_1");

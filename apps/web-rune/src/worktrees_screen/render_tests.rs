@@ -34,6 +34,7 @@ fn click(rt: &mut rune::Runtime<AppState>, key: &str) {
 
 #[test]
 fn render_ready_rows_match_react_testids_and_labels() {
+    let _locale = crate::i18n::locale_lock();
     let rt = runtime_with(ready_state());
     for id in [
         "worktrees-note",
@@ -82,6 +83,7 @@ fn render_ready_rows_match_react_testids_and_labels() {
 
 #[test]
 fn render_loading_empty_and_error_states() {
+    let _locale = crate::i18n::locale_lock();
     let loading = runtime_with(State::default());
     assert_eq!(by_testid(&loading, "worktrees-loading").len(), 1);
     assert!(by_testid(&loading, "worktrees-list").is_empty());
@@ -102,6 +104,7 @@ fn render_loading_empty_and_error_states() {
 
 #[test]
 fn note_seat_renders_at_catalog_height() {
+    let _locale = crate::i18n::locale_lock();
     let mut app = AppState::from_url("/worktrees");
     app.worktrees = ready_state();
     let mut rt = rune::Runtime::new(app, view, (320.0, 1400.0), Env::new(false, 1.0));
@@ -137,6 +140,7 @@ fn app_dispatch_renders_the_screen_for_the_route() {
 
 #[test]
 fn remove_dialog_opens_on_cancel_focuses_and_escape_restores() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime_with(ready_state());
     click(&mut rt, &remove_button_key(NOTES));
     rt.frame(1.0 / 60.0);
@@ -228,6 +232,7 @@ fn oversized_remove_dialog_keeps_actions_inside_panel() {
 
 #[test]
 fn create_submit_without_bridge_shows_generic_failure_and_keeps_draft() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime_with(ready_state());
     rt.update(|state, _| {
         state.worktrees.branch = RuneTextEdit::new("feat/headless");
@@ -245,6 +250,7 @@ fn create_submit_without_bridge_shows_generic_failure_and_keeps_draft() {
 
 #[test]
 fn remove_confirm_without_bridge_shows_failure_and_stays_open() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime_with(ready_state());
     click(&mut rt, &remove_button_key(RELEASE));
     rt.frame(1.0 / 60.0);

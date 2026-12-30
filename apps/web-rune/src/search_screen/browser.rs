@@ -58,9 +58,12 @@ fn load(s: &mut AppState, request: FetchRequest) {
             .ok()
             .filter(|r| (200..300).contains(&r.status))
             .and_then(|r| model::normalize(&r.body));
-        handle.update_if(move |s, _| {
-            s.search.finish(generation, result);
-            true
+        handle.update_if(move |s, tx| {
+            let changed = s.search.finish(generation, result);
+            if changed {
+                tx.invalidate_memos_by_prefix("");
+            }
+            changed
         });
     });
 }

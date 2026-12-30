@@ -55,6 +55,7 @@ fn panel_done(s: &mut AppState, tx: &mut Tx, server: &str, done: PanelDone) -> b
         PanelDone::Stale => false,
         PanelDone::Applied => {
             s.apps.settle_panel(server, tx);
+            tx.invalidate_memos_by_prefix("");
             true
         }
         PanelDone::SyncJob(job) => {
@@ -127,6 +128,7 @@ pub(super) fn complete(
                 }
                 None => {}
             }
+            tx.invalidate_memos_by_prefix("");
             true
         }
         Job::GoogleStatus {
@@ -154,6 +156,7 @@ pub(super) fn complete(
             {
                 return false;
             }
+            tx.invalidate_memos_by_prefix("");
             if let Some(target) = s.apps.google.take_settle() {
                 // The completion lands while focus still names the
                 // disappearing control (Recheck/Connect/Retry): that
@@ -373,8 +376,12 @@ pub(super) fn complete(
             let outcome = ok_body(&result)
                 .and_then(|(status, body)| tools_from(status, &body))
                 .ok_or_else(|| failure(&result));
-            s.apps
-                .finish_tools(seq, dialog_gen, &name, fallback, outcome)
+            let applied = s.apps.finish_tools(seq, dialog_gen, &name, fallback, outcome);
+            if applied {
+                // Refresh both the initial preview and the post-test announcement.
+                tx.invalidate_memos_by_prefix("");
+            }
+            applied
         }
         Job::PanelRead {
             seq,

@@ -1,7 +1,8 @@
 use super::*;
 use crate::bridge;
 use js_sys::{Array, Date, Object, Promise, Reflect};
-use rune::{AppHandle, Tx};
+use crate::app::ViewHandle;
+use rune::Tx;
 use wasm_bindgen::prelude::*;
 use wasm_bindgen_futures::{JsFuture, future_to_promise, spawn_local};
 
@@ -10,7 +11,7 @@ extern "C" {
     #[wasm_bindgen(js_name=setTimeout)]
     fn timeout(callback: JsValue, ms: u32);
 }
-pub(super) fn tick(h: AppHandle<AppState>, epoch: u64) {
+pub(super) fn tick(h: ViewHandle, epoch: u64) {
     timeout(
         Closure::once_into_js(move || {
             h.update_if(move |s, _| {

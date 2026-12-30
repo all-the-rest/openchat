@@ -172,6 +172,62 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         .gap(16.)
         .fill(tokens.bg_app());
     if matches!(s.auth.phase, Phase::Failed) {
+        #[cfg(target_arch = "wasm32")]
+        if browser::offline()
+            && matches!(
+                route_for_path(&s.auth.pending),
+                Route::Home | Route::Chat { .. }
+            )
+        {
+            // The cached shell is public. Keep the cookie gate closed: no
+            // destination hooks, stored drafts or previous identity here.
+            let kit = kit_from_tokens(tokens);
+            let retry = button::button(
+                tokens,
+                &kit,
+                button::ButtonVariant::Primary,
+                rune_kit::ControlSize::Regular,
+                t("auth.retry"),
+                "boot-retry",
+                false,
+                false,
+                retry,
+            );
+            return col()
+                .w_full()
+                .h_full()
+                .fill(tokens.bg_app())
+                .child(
+                    rune::row()
+                        .role("banner")
+                        .test_id("app-bar")
+                        .w_full()
+                        .child(retry),
+                )
+                .child(
+                    main.grow(1.)
+                        .min_h(0.)
+                        .px(16.)
+                        .child(
+                            rune_kit::TextArea::new(&rune::TextEdit::default())
+                                .label(t("composer.label"))
+                                .placeholder(t("composer.placeholder"))
+                                .width(None)
+                                .rows(1)
+                                .state(rune_kit::State::Disabled)
+                                .build(&kit)
+                                .key("composer")
+                                .test_id("composer")
+                                .w_full(),
+                        )
+                        .child(
+                            text(t("offline.composerHint"))
+                                .role("status")
+                                .wrap_anywhere()
+                                .color(tokens.danger()),
+                        ),
+                );
+        }
         main.child(
             text(t("auth.bootFailed"))
                 .key("boot-error")
@@ -212,6 +268,15 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
     }
 }
 
+pub(crate) fn boot_title(s: &AppState) -> &'static str {
+    let key = if matches!(s.auth.phase, Phase::Failed) {
+        "auth.bootFailed"
+    } else {
+        "app.loading"
+    };
+    i18n::text_in(i18n::locale_index(s.locale()), i18n::key(key))
+}
+
 fn retry(s: &mut AppState, _: &mut Tx) {
     if s.auth.begin() {
         #[cfg(target_arch = "wasm32")]
@@ -230,9 +295,12 @@ mod browser {
     #[wasm_bindgen(inline_js = r#"
         const host = () => globalThis[Symbol.for('openchat.rune.bridge.host')];
         export function bootHint() { host().authHint(); }
+        export function bootOffline() { return navigator.onLine === false; }
         export function bootScope(user, admin, reload) { host().authScope(user, admin, reload); }
     "#)]
     extern "C" {
+        #[wasm_bindgen(js_name=bootOffline)]
+        pub(super) fn offline() -> bool;
         #[wasm_bindgen(js_name=bootHint)]
         pub(crate) fn hint();
         #[wasm_bindgen(js_name=bootScope)]
@@ -261,6 +329,7 @@ mod browser {
     }
 
     pub(super) fn probe(s: &AppState) {
+        let _ = crate::bridge::set_document(boot_title(s), s.locale());
         let ticket = s.settings.role_ticket();
         let Some(handle) = s.handle.clone() else {
             return;
@@ -273,6 +342,9 @@ mod browser {
                 if !s.auth.settle(ticket == s.settings.role_ticket(), result) {
                     return false;
                 }
+                // Rune can retain the boot view across a queued state update.
+                // Invalidate it in the same transaction as the accepted response.
+                tx.invalidate_memos_by_prefix("");
                 let url = &s.auth.pending;
                 match &s.auth.phase {
                     Phase::Verified { user, role, .. } => {
@@ -359,8 +431,6 @@ fn leave_without_entry(s: &mut AppState, url: &str) {
     if matches!(s.route, Route::SharedChat(_)) && s.route != route_for_path(url) {
         s.route = Route::Login;
         crate::shared_screen::destination(s);
-        #[cfg(target_arch = "wasm32")]
-        let _ = crate::bridge::set_document(i18n::text(i18n::key("app.loading")), s.locale());
     }
 }
 
@@ -389,6 +459,7 @@ pub(crate) fn route(s: &mut AppState, url: &str, tx: &mut Tx, boot: bool) {
     match s.auth.decide(url, from) {
         Handoff::Wait => {
             leave_without_entry(s, url);
+            let _ = crate::bridge::set_document(boot_title(s), s.locale());
             s.auth.pending = url.into();
         }
         Handoff::Login(from) => {

@@ -18,6 +18,7 @@ fn assert_announcement(rt: &Runtime<ConnectorsState>, key: &str, role: &str, exp
 
 #[test]
 fn loading_and_error_copy_are_announced_with_the_visible_text() {
+    let _locale = crate::i18n::locale_lock();
     let loading_state = ConnectorsState::from_props(ConnectorsProps {
         status: "loading".into(),
         available: true,
@@ -48,6 +49,7 @@ fn loading_and_error_copy_are_announced_with_the_visible_text() {
 
 #[test]
 fn empty_state_remains_visible_without_a_phantom_server_list() {
+    let _locale = crate::i18n::locale_lock();
     let props = ConnectorsProps {
         status: "ready".into(),
         available: true,
@@ -94,6 +96,7 @@ fn focused_retry_activates_with_return_and_space() {
 
 #[test]
 fn google_retry_stays_present_and_focused_across_host_status_updates() {
+    let _locale = crate::i18n::locale_lock();
     let mut props = ready();
     props.servers.push(Server {
         name: "openchat-gmail".into(),
@@ -160,6 +163,7 @@ fn google_retry_stays_present_and_focused_across_host_status_updates() {
 
 #[test]
 fn google_status_error_offers_a_google_only_host_retry() {
+    let _locale = crate::i18n::locale_lock();
     let mut props = ready();
     props.google_status = "error".into();
     props.google_retry_available = true;
@@ -198,6 +202,7 @@ fn google_status_error_offers_a_google_only_host_retry() {
 
 #[test]
 fn terminal_google_status_overrides_stale_retry_flags() {
+    let _locale = crate::i18n::locale_lock();
     for (status, key) in [
         ("forbidden", "settings.connectorsGoogleStatusForbidden"),
         ("unsupported", "settings.connectorsGoogleStatusUnsupported"),

@@ -147,7 +147,7 @@ pub(crate) fn view(s: &AppState, cx: &mut Cx<AppState>) -> El {
         .w_full()
         .h_full()
         .min_h(0.)
-        .child(header(s, &tokens, &kit, record))
+        .child(header(s, &tokens, cx.window_size().0, record))
         .child(crate::chat_screen::view(s, cx))
 }
 
@@ -192,7 +192,7 @@ fn icon_button(
     )
 }
 
-fn header(s: &AppState, tokens: &Tokens, _kit: &rune_kit::Kit, record: &CompanionRecord) -> El {
+fn header(s: &AppState, tokens: &Tokens, width: f32, record: &CompanionRecord) -> El {
     let id = record.id.clone();
     let name = record.display_name.clone();
     let profile_open = s.companion.panel == Panel::Profile
@@ -224,20 +224,20 @@ fn header(s: &AppState, tokens: &Tokens, _kit: &rune_kit::Kit, record: &Companio
         .py(6.)
         .radius(tokens.radius_md())
         .hover_fill(tokens.bg_hover())
+        .min_w(0.)
         .child(sprite(s, record.pet_id.as_deref(), PetState::Idle, 22.))
         .child(
             text(name.clone())
+                .min_w(0.)
                 .truncate()
                 .font(TextStyle::new(14., 500.).lh(20.))
                 .color(tokens.text_primary()),
         );
-    let mut profile_wrap = col()
+    let wide = width >= 640.;
+    let profile_wrap = col()
         .key("companion-header-profile-wrap")
+        .min_w(0.)
         .child(profile_button);
-    if profile_open {
-        profile_wrap =
-            profile_wrap.child(super::profile::view(s, tokens, record).absolute(0., 52.));
-    }
     let call = icon_button(
         tokens,
         "companion-header-call",
@@ -263,15 +263,19 @@ fn header(s: &AppState, tokens: &Tokens, _kit: &rune_kit::Kit, record: &Companio
         },
     );
     let more_wrap = more::more_control(s, tokens, record);
-    row()
+    let mut bar = row()
         .key("companion-header")
         .test_id("companion-header")
         .w_full()
         .gap(8.)
         .center_y()
         .px(12.)
-        .py(6.)
-        .child(el_spacer("companion-header-spacer-left"))
+        .py(6.);
+    // Balance the four 44px actions and their three 4px gaps on wide screens.
+    if wide {
+        bar = bar.child(rune::el().w(188.).a11y_hidden());
+    }
+    bar = bar.child(el_spacer("companion-header-spacer-left"))
         .child(profile_wrap)
         .child(el_spacer("companion-header-spacer-right"))
         .child(
@@ -288,7 +292,13 @@ fn header(s: &AppState, tokens: &Tokens, _kit: &rune_kit::Kit, record: &Companio
             tokens,
             "companion-header-call-hint",
             t("companion.header.callUnavailable"),
-        ))
+        ).absolute(0., 0.));
+    if profile_open {
+        let content = width - if width >= tokens.number("breakpoint-lg") { 288. } else { 0. };
+        let left = if wide { ((content - 288.) / 2.).max(0.) } else { 12. };
+        bar = bar.child(super::profile::view(s, tokens, record).absolute(left, 52.));
+    }
+    bar
 }
 
 fn el_spacer(key: &str) -> El {

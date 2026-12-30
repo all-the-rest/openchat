@@ -53,6 +53,8 @@ export interface RuneBridgeHost {
   pushAction?: () => Promise<void> | void
   dictationStartAction?: () => Promise<void> | void
   dictationStopAction?: () => Promise<void> | void
+  /** Shell-wide answer-in-progress signal pushed from Rust to the native PWA guard. */
+  setStreamActive?: (active: boolean) => void
 }
 
 type BridgeRoot = Record<symbol, unknown>

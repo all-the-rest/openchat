@@ -533,6 +533,8 @@ fn read_next(state: &AppState, id: String, generation: u64, epoch: u64, sub: Str
             if state.chat.permission_frame(&frame) {
                 draft_store::retry_pending(&mut state.chat, &bridge::storage_get);
                 composer_host::refresh(state);
+            } else if matches!(frame, Ok(Error | Closed) | Err(_)) {
+                composer_host::probe_host(state);
             }
             let changed = match frame {
                 Ok(Event(raw)) => receive_event(state, &raw),

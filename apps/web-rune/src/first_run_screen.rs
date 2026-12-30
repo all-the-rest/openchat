@@ -31,6 +31,7 @@ pub(crate) struct State {
     visit: u64,
     pub(crate) focus_landing: bool,
     pub(crate) owner_failed: bool,
+    pub(crate) host_unreachable: bool,
     mounted: bool,
     /// One-shot connected announcement, mounted only in the shell announcer
     /// after gate reconciliation (never alongside a card-local notice).
@@ -40,6 +41,7 @@ pub(crate) struct State {
     verify_info: u64,
     read: Cell<u64>,
     info_read: Cell<u64>,
+    recovery_ticket: Option<u64>,
     empty: Option<bool>,
     available: Option<bool>,
     card: Option<Card>,
@@ -149,7 +151,22 @@ pub(crate) fn catalogue(s: &mut AppState, empty: bool) {
 }
 pub(crate) fn info(s: &mut AppState, v: Option<&Value>) {
     let reachable = v.is_some_and(|v| v["host"]["reachable"].as_bool() != Some(false));
-    if s.route != Route::Home {
+    if s.route == Route::Home {
+        if reachable && s.first_run.host_unreachable {
+            // A failed catalogue read is not proof of an empty host.
+            s.first_run.empty = None;
+        }
+        s.first_run.host_unreachable = !reachable;
+        // Both the Home probe and provider verification publish accepted
+        // info reads here. Only one timer may own the current read.
+        let ticket = s.first_run.info_read.get();
+        if reachable {
+            s.first_run.recovery_ticket = None;
+        } else if s.first_run.recovery_ticket != Some(ticket) {
+            s.first_run.recovery_ticket = Some(ticket);
+            browser::schedule_recovery(s, ticket);
+        }
+    } else {
         s.chat.provider_host(reachable)
     }
     s.first_run.available = v.filter(|_| reachable).map(|v| !rows(v, "models").is_empty());

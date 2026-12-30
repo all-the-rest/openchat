@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test, type Locator } from "./native-fixture"
 import {
   asSeparateClient,
   guardExternalRequests,
@@ -37,6 +37,12 @@ import {
  * reason only.
  */
 
+/** Native single-selects are Kit comboboxes, not HTML `<select>` elements. */
+async function chooseOption(scope: Locator, name: string, option: string) {
+  await scope.getByRole("combobox", { name }).click()
+  await scope.getByRole("option", { name: option, exact: true }).click()
+}
+
 test.describe.serial("the fake inventory and its actions", () => {
   test("the sidebar entry opens the surface with every server and the skills", async ({ page }) => {
     const external = guardExternalRequests(page)
@@ -48,7 +54,7 @@ test.describe.serial("the fake inventory and its actions", () => {
 
     await page.getByTestId("nav-apps").click()
     await expect(page).toHaveURL(/\/apps$/)
-    await expect(page.getByRole("heading", { level: 1, name: "Apps" })).toBeVisible()
+    await expect(page.locator("h1", { hasText: "Apps" })).toBeVisible()
 
     const servers = page.getByRole("region", { name: "Servers" })
     await expect(servers).toBeVisible()
@@ -89,8 +95,8 @@ test.describe.serial("the fake inventory and its actions", () => {
     await expect(skills.getByRole("button")).toHaveCount(0)
 
     // The fake host lists tools, so the collapsed detail's toggle exists;
-    // the region itself is absent until expanded.
-    await expect(page.getByRole("region", { name: "Tools" })).toHaveCount(0)
+    // the native tool panel is absent until expanded.
+    await expect(page.getByTestId("apps-tools-panel")).toHaveCount(0)
 
     expect(external).toEqual([])
   })
@@ -115,12 +121,13 @@ test.describe.serial("the fake inventory and its actions", () => {
     // The row shows the host's answer, not an optimistic client guess.
     await expect(github.getByTestId("apps-server-status")).toHaveText("Connected")
     await expect(github.getByRole("button", { name: "Disconnect GitHub", exact: true })).toBeVisible()
-    await expect(page.getByTestId("apps-notice")).toHaveText("GitHub connected.")
-    await expect(page.getByRole("alert")).toHaveCount(0)
+    await expect(page.getByTestId("apps-announcer")).toHaveText("GitHub connected.")
+    // Rune keeps an empty assertive live region mounted even on success.
+    await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveCount(0)
 
     await github.getByRole("button", { name: "Disconnect GitHub", exact: true }).click()
     await expect(github.getByTestId("apps-server-status")).toHaveText("Pending")
-    await expect(page.getByTestId("apps-notice")).toHaveText("GitHub disconnected.")
+    await expect(page.getByTestId("apps-announcer")).toHaveText("GitHub disconnected.")
     // A disconnect never removes the row or the other servers.
     await expect(page.locator('[data-testid="apps-server"]')).toHaveCount(5)
 
@@ -138,11 +145,13 @@ test.describe.serial("the fake inventory and its actions", () => {
     await page.getByRole("button", { name: "Add server" }).click()
     const dialog = page.getByRole("dialog", { name: "Add MCP server" })
     await expect(dialog).toBeVisible()
-    await dialog.getByLabel("Name").fill("e2e-docs")
-    await dialog.getByLabel("Endpoint URL").fill("https://example.test/mcp")
-    await dialog.getByLabel("Authentication").selectOption("bearer")
-    await dialog.getByLabel("Token or header value").fill("e2e-secret-token")
-    await dialog.getByTestId("apps-add-ack").check()
+    await dialog.getByTestId("apps-add-name").getByLabel("Name (required)").fill("e2e-docs")
+    const url = dialog.getByTestId("apps-add-url")
+    await url.getByLabel("Endpoint URL (required)").fill("https://example.test/mcp")
+    await chooseOption(dialog, "Authentication", "Bearer token")
+    const token = dialog.getByTestId("apps-add-authValue")
+    await token.getByLabel("Token or header value (required)").fill("e2e-secret-token")
+    await dialog.getByTestId("apps-add-ack").click()
     await dialog.getByTestId("apps-add-submit").click()
 
     // The discovered tool is previewed read-only; the secret is gone already.
@@ -161,14 +170,14 @@ test.describe.serial("the fake inventory and its actions", () => {
     await expect(page.locator('[data-testid="apps-server"]')).toHaveCount(6)
 
     // Removal is confirmation-gated and returns the inventory to five rows.
-    await serverRow(page, "e2e-docs").getByRole("button", { name: "Remove e2e-docs" }).click()
+    await serverRow(page, "e2e-docs").getByRole("button", { name: "Remove e2e-docs" }).press("Enter")
     const confirm = page.getByRole("alertdialog")
     await expect(confirm).toBeVisible()
     await expect(serverRow(page, "e2e-docs")).toBeVisible()
     await confirm.getByTestId("apps-remove-confirm").click()
     await expect(serverRow(page, "e2e-docs")).toHaveCount(0)
     await expect(page.locator('[data-testid="apps-server"]')).toHaveCount(5)
-    await expect(page.getByTestId("apps-notice")).toHaveText("e2e-docs removed.")
+    await expect(page.getByTestId("apps-announcer")).toHaveText("e2e-docs removed.")
 
     expect(external).toEqual([])
   })
@@ -183,10 +192,11 @@ test.describe.serial("the fake inventory and its actions", () => {
 
     await page.getByRole("button", { name: "Add server" }).click()
     const dialog = page.getByRole("dialog", { name: "Add MCP server" })
-    await dialog.getByLabel("Name").fill("e2e-broken")
+    await dialog.getByTestId("apps-add-name").getByLabel("Name (required)").fill("e2e-broken")
     // The fake probe fails deterministically for an `unreachable` hostname.
-    await dialog.getByLabel("Endpoint URL").fill("https://unreachable.test/mcp")
-    await dialog.getByTestId("apps-add-ack").check()
+    const url = dialog.getByTestId("apps-add-url")
+    await url.getByLabel("Endpoint URL (required)").fill("https://unreachable.test/mcp")
+    await dialog.getByTestId("apps-add-ack").click()
     await dialog.getByTestId("apps-add-submit").click()
     await expect(dialog.getByTestId("apps-add-tool")).toContainText("ping")
 
@@ -198,9 +208,10 @@ test.describe.serial("the fake inventory and its actions", () => {
     await expect(statusOf(page, "e2e-broken")).toHaveText("Disabled")
     await expect(page.locator("body")).not.toContainText("unreachable.test")
 
-    await serverRow(page, "e2e-broken").getByRole("button", { name: "Remove e2e-broken" }).click()
+    const broken = serverRow(page, "e2e-broken")
+    await broken.getByRole("button", { name: "Remove e2e-broken" }).press("Enter")
     await page.getByTestId("apps-remove-confirm").click()
-    await expect(serverRow(page, "e2e-broken")).toHaveCount(0)
+    await expect(broken).toHaveCount(0)
     await expect(page.locator('[data-testid="apps-server"]')).toHaveCount(5)
 
     expect(external).toEqual([])
@@ -224,7 +235,7 @@ test.describe.serial("the fake inventory and its actions", () => {
     // The fake login URL points back at the BFF callback, so the whole loop
     // (login-url → state cookie → callback → redirect) runs in-browser.
     await card.getByTestId("apps-google-connect").click()
-    await expect(page.getByTestId("apps-notice")).toHaveText("Google connected.")
+    await expect(page.getByTestId("apps-announcer")).toHaveText("Google connected.")
     await expect(card.getByTestId("apps-google-disconnect")).toBeVisible()
     await expect(card).toContainText("Account: owner@example.com")
     await expect(card).toContainText("Gmail: read and modify mail")
@@ -295,12 +306,13 @@ test.describe.serial("the fake inventory and its actions", () => {
       const card = page.getByTestId("apps-google-card")
       await expect(card).toBeVisible()
       await expect(
-        card.getByRole("heading", { name: "Set up Google (admin, on the host)" }),
+        card.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: "Set up Google (admin, on the host)" }),
       ).toBeVisible()
       await expect(card).toContainText("Gmail and Calendar belong to this instance")
       await expectGoogleSetupGuide(page, card)
 
-      await expect(card.getByTestId("apps-google-recheck")).toHaveText("Check again")
+      const recheck = card.getByTestId("apps-google-recheck")
+      await expect(recheck).toHaveText("Check again")
       await expect(card.getByTestId("apps-google-connect")).toHaveCount(0)
       await expect(card.getByTestId("apps-google-reconnect")).toHaveCount(0)
       await expect(card.getByTestId("apps-google-disconnect")).toHaveCount(0)
@@ -310,12 +322,13 @@ test.describe.serial("the fake inventory and its actions", () => {
         response.url().endsWith("/api/auth/google/status") &&
         response.request().method() === "GET",
       )
-      await card.getByTestId("apps-google-recheck").click()
+      await recheck.press("Enter")
       expect((await status).ok()).toBe(true)
       await expect(
-        card.getByRole("heading", { name: "Set up Google (admin, on the host)" }),
+        card.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: "Set up Google (admin, on the host)" }),
       ).toBeVisible()
-      await expect(card.getByTestId("apps-google-recheck")).toBeFocused()
+      await expect(recheck).toBeEnabled()
+      await expect(recheck).toBeFocused()
 
       await expectUnsignedGoogleSidecars(page, "Google is not set up on this instance yet")
     } finally {
@@ -368,8 +381,9 @@ test.describe.serial("the fake inventory and its actions", () => {
       expect(new URL(page.url()).searchParams.get("from")).toBe(callbackUrl)
       await expect(page.getByTestId("login-email")).toBeVisible()
       await submitLogin(page)
-      await expect(page).toHaveURL(/\/apps\?google=connected$/)
-      await expect(page.getByTestId("apps-notice")).toHaveText("Google connected.")
+      // Native scrubs the `google`/`code` query params after parsing the outcome.
+      await expect(page).toHaveURL(/\/apps$/)
+      await expect(page.getByTestId("apps-announcer")).toHaveText("Google connected.")
       const card = page.getByTestId("apps-google-card")
       await expect(card.getByTestId("apps-google-disconnect")).toBeVisible()
       await expect(card).toContainText("Account: owner@example.com")

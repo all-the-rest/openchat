@@ -450,6 +450,7 @@ fn email_surface_exposes_only_native_preview() {
 }
 #[test]
 fn palette_copy_feedback_uses_the_mounted_editor_status() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime(ready());
     for (ok, key) in [(true, "palette.copied"), (false, "palette.copyFailed")] {
         rt.update(|s, tx| {

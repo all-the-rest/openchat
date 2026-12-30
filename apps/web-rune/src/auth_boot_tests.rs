@@ -5,6 +5,24 @@ fn verified() -> Phase {
 }
 
 #[test]
+fn scoped_boot_title_tracks_probe_failure_and_retry_without_route_content() {
+    let mut rt = runtime();
+    rt.update(|s, _| {
+        s.prefs_mut().locale = "de".into();
+        start(s, "/c/private".into());
+    });
+    let title = |key| i18n::text_in(i18n::locale_index("de"), i18n::key(key));
+    assert_eq!(boot_title(&rt.state), title("app.loading"));
+    rt.update(|s, tx| {
+        assert!(s.auth.settle(true, Phase::Failed));
+        route(s, "/c/private", tx, true);
+    });
+    assert_eq!(boot_title(&rt.state), title("auth.bootFailed"));
+    rt.update(retry);
+    assert_eq!(boot_title(&rt.state), title("app.loading"));
+}
+
+#[test]
 fn public_and_protected_truth_table() {
     for phase in [
         Phase::Unknown,

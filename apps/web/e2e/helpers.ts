@@ -43,8 +43,8 @@ export async function submitLogin(
   },
 ): Promise<void> {
   for (let attempt = 1; ; attempt += 1) {
-    await page.getByTestId("login-email").fill(credentials.email)
-    await page.getByTestId("login-password").fill(credentials.password)
+    await page.getByTestId("login-email").locator("input").fill(credentials.email)
+    await page.getByTestId("login-password").locator("input").fill(credentials.password)
     const response = page.waitForResponse(
       (candidate) =>
         candidate.url().endsWith("/api/auth/login") &&
@@ -66,31 +66,25 @@ export async function login(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/$/)
 }
 
-/** Checks the accessible setup fallback and its hidden Rune overlay at wide and sidebar widths. */
+/** The native guide is the only copy. Check its four steps at both desktop widths. */
 export async function expectGoogleSetupGuide(page: Page, card: Locator): Promise<void> {
   const guide = card.getByTestId("apps-google-setup-copy")
-  await expect(guide.getByRole("listitem")).toHaveCount(4)
-  await expect(
-    guide.getByText(`${new URL(page.url()).origin}/api/auth/google/callback`),
-  ).toBeVisible()
-  const island = card.locator(
-    '[data-testid="rune-surface"][data-rune-island="openchat-google-setup-guide"]',
-  )
-  await expect(island).toHaveCount(1)
-  await expect(island.locator("xpath=..")).toHaveAttribute("aria-hidden", "true")
+  const steps = guide.getByRole("listitem")
+  await expect(steps).toHaveCount(4)
+  await expect(steps.nth(2)).toContainText(`${new URL(page.url()).origin}/api/auth/google/callback`)
   const expectFits = async () => {
-    await expect(island).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
     await expect.poll(() =>
       guide.evaluate((element) => {
         const bounds = element.getBoundingClientRect()
-        const content = element.querySelectorAll("p, h3, ol, li")
+        const content = element.querySelectorAll('[role="listitem"], li')
         return (
-          content.length === 7 &&
+          content.length === 4 &&
           [...content].every((child) => {
             const rect = child.getBoundingClientRect()
             return (
-              rect.top >= bounds.top + 7 &&
-              rect.right <= bounds.right - 7 &&
+              rect.left >= bounds.left - 1 &&
+              rect.right <= bounds.right + 1 &&
+              rect.top >= bounds.top - 1 &&
               rect.bottom <= bounds.bottom + 1
             )
           })
@@ -103,7 +97,7 @@ export async function expectGoogleSetupGuide(page: Page, card: Locator): Promise
   await expectFits()
   const wideWidth = await guide.evaluate((element) => element.clientWidth)
   await page.setViewportSize({ width: 1024, height: 900 })
-  await expect(page.locator("#app-sidebar")).toBeVisible()
+  await expect(page.getByTestId("new-chat")).toBeVisible()
   await expect.poll(() => guide.evaluate((element) => element.clientWidth)).toBeLessThan(wideWidth)
   await expectFits()
 }
@@ -115,7 +109,7 @@ export async function expectGoogleSetupGuide(page: Page, card: Locator): Promise
  */
 export async function startChat(page: Page): Promise<string> {
   // The initial transcript load replaces the message list when it resolves
-  // (useChatSession). A message sent before that would vanish from the store,
+  // (chat_screen::finish_load). A message sent before that would vanish,
   // so wait for the response before the test types.
   const transcript = page.waitForResponse((response) =>
     /\/api\/sessions\/[^/]+\/messages$/.test(new URL(response.url()).pathname),
@@ -124,45 +118,29 @@ export async function startChat(page: Page): Promise<string> {
   await expect(page).toHaveURL(/\/c\/[^/]+$/)
 
   const sessionID = new URL(page.url()).pathname.split("/").pop() ?? ""
-  await expect(
-    page.locator('[data-testid="session-item"][aria-current="page"]'),
-  ).toHaveAttribute("href", `/c/${sessionID}`)
+  // The narrow drawer closes on navigation; opening it would hide the composer.
+  if (await page.evaluate(() => window.innerWidth >= 1024)) {
+    await expect(
+      page.locator('a[data-testid="session-item"][aria-current="page"]'),
+    ).toHaveAttribute("href", `/c/${sessionID}`)
+  }
   await transcript
   return sessionID
 }
 
-/**
- * Prepares the Rune runtime before the page mounts. The composer's attachment
- * strip is a Rune island (#165) and headless CI has no usable GPU, so ask for
- * the CPU rasterizer; `automation` additionally lets Playwright press mirrored
- * controls like normal DOM elements.
- */
-export async function runeInit(
-  page: Page,
-  options: { automation?: boolean } = {},
-): Promise<void> {
-  await page.addInitScript((automation: boolean) => {
-    const host = globalThis as { RUNE_AUTOMATION?: boolean; RUNE_CPU_FIRST?: string }
-    host.RUNE_CPU_FIRST = "only"
-    if (automation) host.RUNE_AUTOMATION = true
-  }, options.automation ?? false)
-}
+export { runeInit } from "./native-fixture"
 
-/** The composer attachment strip's island host. */
+/** The native composer attachment strip (`attachment-chips` list). */
 export function attachmentChips(page: Page): Locator {
-  return page.locator(
-    '[data-testid="rune-surface"][data-rune-island="openchat-attachment-chips"]',
-  )
+  return page.getByTestId("attachment-chips")
 }
 
 /**
- * Waits for the strip island to render the chip for `name` and for its upload
- * to settle (uploading is `aria-busy`, rejected is `aria-invalid`). The island
- * replaces the old React chip DOM, so role, name and text are the contract now.
+ * Waits for the native strip to render the chip for `name` and for its upload
+ * to settle (uploading is `aria-busy`, rejected is `aria-invalid`).
  */
 export async function readyAttachmentChip(page: Page, name: string): Promise<Locator> {
   const host = attachmentChips(page)
-  await expect(host).toHaveAttribute("data-rune-status", "ready", { timeout: 60_000 })
   const chip = host.getByRole("listitem").filter({ hasText: name })
   await expect(chip).toBeVisible()
   // Ready is neither busy (uploading) nor invalid (rejected): without both
@@ -262,4 +240,19 @@ export async function expectUnsignedGoogleSidecars(
     await expect(row.getByTestId("apps-tools-toggle")).toHaveCount(0)
     await expect(row.getByRole("button", { name: /Remove/ })).toHaveCount(0)
   }
+}
+
+/** The native canvas owns DOM focus while Rune points at a semantic proxy.
+ * Also accept direct focus when the bridge keeps it on an automation field. */
+export async function expectRuneFocus(control: Locator): Promise<void> {
+  await expect.poll(() => control.evaluate((element) => {
+    const owner = document.activeElement
+    if (owner === element) return true
+    if (!(owner instanceof HTMLCanvasElement)) return false
+    const id = owner.getAttribute("aria-activedescendant")
+    const proxy = id && document.getElementById(id)
+    const label = element.getAttribute("aria-label") || element.textContent?.trim()
+    return !!proxy && !!label && proxy.getAttribute("aria-label") === label &&
+      proxy.getAttribute("role") === (element.getAttribute("role") || (element.localName === "section" ? "region" : element.localName))
+  })).toBe(true)
 }

@@ -14,6 +14,7 @@ import {
   openchatMountIframe,
   openchatPushSubscribe,
   openchatSetDocument,
+  openchatSetStreamActive,
   openchatStorageGet,
   openchatStorageRemove,
   openchatStorageSet,
@@ -592,4 +593,22 @@ test("setDocument updates title and document language", () => {
   assert.equal(document.documentElement.lang, "de")
   assert.equal(context.__openchatSetDocument({ title: "Ignored", lang: "de/../../../" }), false)
   assert.equal(document.title, "OpenChat")
+})
+
+test("setStreamActive forwards only booleans to the installed host guard", () => {
+  const { root } = loadBridge()
+  const host = root[Symbol.for("openchat.rune.bridge.host")]
+  const seen = []
+  host.setStreamActive = (value) => seen.push(value)
+  openchatSetStreamActive(true, root)
+  openchatSetStreamActive(false, root)
+  openchatSetStreamActive("true", root)
+  assert.deepEqual(seen, [true, false, false])
+
+  host.setStreamActive = () => {
+    throw new Error("host guard failed")
+  }
+  assert.doesNotThrow(() => openchatSetStreamActive(true, root))
+  delete host.setStreamActive
+  assert.doesNotThrow(() => openchatSetStreamActive(true, root))
 })

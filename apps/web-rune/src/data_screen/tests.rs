@@ -296,6 +296,7 @@ fn retry_parks_once_then_settles_to_heading() {
 
 #[test]
 fn stale_flight_after_reentry_neither_announces_nor_settles() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime();
     show(&mut rt, |data| {
         data.list = List::Ready(vec![Session {
@@ -396,6 +397,7 @@ fn started_flag_survives_stale_finish_and_rearms_once_per_visit() {
 
 #[test]
 fn deletion_link_hrefs_and_labels() {
+    let _locale = crate::i18n::locale_lock();
     assert_eq!(MEMORY_EXPORT_HREF, "/api/memory/export");
     assert_eq!(LIBRARY_HREF, "/library");
     let mut rt = runtime();

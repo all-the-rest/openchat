@@ -1,17 +1,16 @@
 // UI-review route manifest: captured pages/states. Auth routes use the real
 // login form; the seed project writes session IDs once per run.
 
-import { type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 import { readFileSync } from "node:fs"
 import { isAbsolute, resolve } from "node:path"
 import process from "node:process"
 import {
-  waitForAppBarMenu,
   waitForAppsInventory,
-  waitForMermaid,
-  waitForRuneIslands,
+  waitForCommandPalette,
+  waitForRichChat,
   waitForSearchResults,
-  waitForToolCards,
+  waitForToolOutput,
 } from "./waits"
 
 export type UiReviewState = "filled" | "empty"
@@ -21,7 +20,7 @@ export type UiReviewAuth = "user" | "none"
 /** `theme`/`locale` seed localStorage before mount; `action` runs after load. */
 export type UiReviewTheme = "dark" | "light"
 export type UiReviewLocale = "en" | "de"
-export type UiReviewVariantAction = "open-drawer" | "expand-tool" | "start-dictation"
+export type UiReviewVariantAction = "start-dictation"
 
 export interface UiReviewVariant {
   name: string
@@ -39,8 +38,8 @@ export interface UiReviewViewportSize {
 
 export interface UiReviewClickStep {
   kind: "click"
-  /** Landmarks; the chat app bar and the Code bar are both `banner`. */
-  scope: "banner" | "complementary" | "main"
+  /** Landmarks; `page` = unscoped (the native protected shell has no `main` landmark; its app bar is `banner`). */
+  scope: "banner" | "complementary" | "page"
   role: "link" | "button"
   name?: string
   /** Target by test id instead of accessible name, for chrome without a stable one. */
@@ -76,7 +75,10 @@ export interface UiReviewRoute {
   auth?: UiReviewAuth
   viewports?: UiReviewViewport[]
   note?: string
+  /** Native document title (`route_title_key`) in English; see `expectedTitleDe`. */
   expectedTitle: string
+  /** German variant of the route title; defaults to `expectedTitle` when equal. */
+  expectedTitleDe?: string
   seeds?: Partial<Record<UiReviewState, UiReviewSeed>>
   leadingSections?: number
   trailingSections?: number
@@ -108,7 +110,6 @@ export function uiReviewSeedFilePath(): string {
 }
 
 const ORIGIN = "http://127.0.0.1:5173"
-const APP_TITLE = "OpenChat"
 const ALL_VIEWPORTS: UiReviewViewport[] = ["mobile", "tablet", "desktop", "wide"]
 
 let seedFileCache: UiReviewSeedFile | undefined
@@ -190,7 +191,8 @@ export const uiReviewConfig: UiReviewConfig = {
     {
       name: "accept-invite",
       path: "/accept-invite",
-      expectedTitle: APP_TITLE,
+      expectedTitle: "Accept invitation",
+      expectedTitleDe: "Einladung annehmen",
       states: ["empty"],
       auth: "none",
       viewports: ALL_VIEWPORTS,
@@ -207,7 +209,8 @@ export const uiReviewConfig: UiReviewConfig = {
     {
       name: "accounts-invite",
       path: "/settings/accounts",
-      expectedTitle: APP_TITLE,
+      expectedTitle: "Accounts",
+      expectedTitleDe: "Konten",
       states: ["empty"],
       auth: "user",
       viewports: ["mobile", "desktop"],
@@ -218,17 +221,19 @@ export const uiReviewConfig: UiReviewConfig = {
           path: "/settings/accounts",
           reason: "Admin-only deep link; the sidebar entry sits in a collapsed menu on mobile.",
         },
-        { kind: "click", scope: "main", role: "button", testid: "invite-create" },
+        { kind: "click", scope: "page", role: "button", testid: "invite-create" },
       ],
+      // `invite-hide` only enters the tree once creation succeeded and the invite is revealed (the link itself is a JS-host overlay, never a Rust node).
       waitForContentReady: async (page) => {
-        await page.getByTestId("invite-url").waitFor({ state: "visible" })
+        await page.getByTestId("invite-hide").waitFor({ state: "visible", timeout: 30_000 })
       },
       variants: [DARK, GERMAN],
     },
     {
       name: "login",
       path: "/login",
-      expectedTitle: APP_TITLE,
+      expectedTitle: "Sign in",
+      expectedTitleDe: "Anmelden",
       states: ["empty"],
       auth: "none",
       viewports: ALL_VIEWPORTS,
@@ -244,84 +249,83 @@ export const uiReviewConfig: UiReviewConfig = {
     {
       name: "landing",
       path: "/",
-      expectedTitle: APP_TITLE,
+      expectedTitle: "Home",
+      expectedTitleDe: "Startseite",
       states: ["empty"],
       auth: "user",
       viewports: ALL_VIEWPORTS,
-      note: "Transcript empty state. The sidebar lists the four sessions the seed project created for this run, in creation order.",
-      variants: [
-        DARK,
-        GERMAN,
-        // The drawer only exists below the wide breakpoint.
-        { name: "drawer", action: "open-drawer", viewports: ["mobile", "tablet"] },
-      ],
+      note: "Transcript empty state. The sidebar lists the four sessions the seed project created for this run, in creation order. At narrow widths the native shell renders the session panel inline below the landing composer, so there is no separate drawer state to capture.",
+      variants: [DARK, GERMAN],
     },
     {
       name: "shell-menu",
       path: "/",
-      expectedTitle: APP_TITLE,
+      expectedTitle: "Home",
+      expectedTitleDe: "Startseite",
       states: ["empty"],
       auth: "user",
       viewports: ["mobile", "tablet"],
-      note: "The app bar's overflow menu at the narrow layouts: Search, Apps, Worktrees, Library, Settings and New chat. The session list stays in the drawer.",
+      note: "The native command palette at the narrow layouts (the React app-bar overflow menu is gone): Search, Apps, Worktrees, Library, Settings and New chat. The session list stays in the inline panel.",
       nav: [
         {
           kind: "click",
           scope: "banner",
           role: "button",
-          testid: "app-bar-menu",
+          testid: "palette-open",
         },
       ],
-      waitForContentReady: waitForAppBarMenu,
+      waitForContentReady: waitForCommandPalette,
     },
     {
       name: "chat-rich",
       path: "/c/:sessionId",
-      expectedTitle: APP_TITLE,
+      expectedTitle: "Chat",
       states: ["filled"],
       auth: "user",
       viewports: ALL_VIEWPORTS,
       seeds: { filled: seedRichChat },
       nav: chatTranscript,
-      scrollContainerSelector: '[data-testid="transcript"]',
-      waitForContentReady: async (page) => {
-        await waitForMermaid(page)
-        await waitForRuneIslands(page, [
-          "openchat-code-block",
-          "openchat-tool-card",
-          "openchat-reasoning-block",
-        ])
-      },
+      scrollContainerSelector: '[data-testid="chat-transcript"]',
+      waitForContentReady: waitForRichChat,
       variants: [DARK, GERMAN],
     },
     {
       name: "chat-tools",
       path: "/c/:sessionId",
-      expectedTitle: APP_TITLE,
+      expectedTitle: "Chat",
       states: ["filled"],
       auth: "user",
       viewports: ["mobile", "desktop"],
       seeds: { filled: seedToolsChat },
       nav: chatTranscript,
-      scrollContainerSelector: '[data-testid="transcript"]',
-      waitForContentReady: waitForToolCards,
-      variants: [DARK, { name: "expanded", action: "expand-tool" }],
+      scrollContainerSelector: '[data-testid="chat-transcript"]',
+      waitForContentReady: waitForToolOutput,
+      // No "expanded" variant: native tool parts render fully expanded as
+      // plain paragraphs, so the base capture already shows that state.
+      variants: [DARK],
     },
     {
       name: "chat-error",
       path: "/c/:sessionId",
-      expectedTitle: APP_TITLE,
+      expectedTitle: "Chat",
       states: ["filled"],
       auth: "user",
       viewports: ["mobile", "desktop"],
       seeds: { filled: seedErrorChat },
       nav: chatTranscript,
-      scrollContainerSelector: '[data-testid="transcript"]',
+      scrollContainerSelector: '[data-testid="chat-transcript"]',
+      waitForContentReady: async (page) => {
+        await expect(page.getByTestId("message-assistant").last()).toContainText(
+          "The provider failed before it could answer.",
+          { timeout: 30_000 },
+        )
+      },
     },
     {
       name: "search",
       path: searchQuery,
-      expectedTitle: APP_TITLE,
+      expectedTitle: "Search",
+      expectedTitleDe: "Suche",
       states: ["filled"],
       auth: "user",
       viewports: ALL_VIEWPORTS,
@@ -340,7 +344,8 @@ export const uiReviewConfig: UiReviewConfig = {
     {
       name: "search-empty",
       path: searchNoHits,
-      expectedTitle: APP_TITLE,
+      expectedTitle: "Search",
+      expectedTitleDe: "Suche",
       states: ["empty"],
       auth: "user",
       viewports: ["mobile", "desktop"],
@@ -357,7 +362,7 @@ export const uiReviewConfig: UiReviewConfig = {
     {
       name: "apps",
       path: "/apps",
-      expectedTitle: APP_TITLE,
+      expectedTitle: "Apps",
       states: ["filled"],
       auth: "user",
       viewports: ALL_VIEWPORTS,
@@ -371,22 +376,20 @@ export const uiReviewConfig: UiReviewConfig = {
       ],
       waitForContentReady: async (page) => {
         await waitForAppsInventory(page)
-        await waitForRuneIslands(page, [
-          "openchat-server-list-heading-copy",
-          "openchat-skill-auto-badge",
-        ])
+        await page.getByTestId("apps-skill-auto").first().waitFor({ timeout: 30_000 })
       },
     },
     {
       name: "chat-empty",
       path: "/c/:sessionId",
-      expectedTitle: APP_TITLE,
+      expectedTitle: "Chat",
       states: ["empty"],
       auth: "user",
       viewports: ["mobile", "desktop"],
       seeds: { empty: seedEmptyChat },
       nav: chatTranscript,
-      scrollContainerSelector: '[data-testid="transcript"]',
+      // Rune renders the empty state instead of the message list.
+      scrollContainerSelector: '[data-testid="chat-empty"]',
       // The microphone and the recording pill only render when the BFF
       // advertises a configured STT service, which the screenshots config sets.
       variants: [{ name: "recording", action: "start-dictation" }],

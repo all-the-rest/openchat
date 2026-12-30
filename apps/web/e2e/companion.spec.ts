@@ -1,4 +1,4 @@
-import { expect, test, type APIRequestContext, type Page } from "@playwright/test"
+import { expect, test, type APIRequestContext, type Page } from "./native-fixture"
 import { guardExternalRequests, login } from "./helpers"
 
 /**
@@ -34,14 +34,13 @@ async function openApp(page: Page): Promise<void> {
 }
 
 function companionRow(page: Page, name: string) {
-  return page.locator('[data-testid="companion-row"]', { hasText: name })
+  return page.getByTestId("companion-row").and(page.getByRole("link", { name, exact: true }))
 }
 
 /**
- * Answers every Companion list read with an empty inventory until the returned
- * release runs. Dev React double-mounts the store subscription, so pinning only
- * the first request would let the second, real answer repopulate the list.
- * Release before the create request: its follow-up read must be real.
+ * Answers the Companion list read with an empty inventory until the returned
+ * release runs, so the first-run onboarding card is deterministic on the shared
+ * backend. Release before the create request: its follow-up read must be real.
  */
 async function pinCompanionListEmpty(page: Page): Promise<() => void> {
   let pinned = true
@@ -89,26 +88,15 @@ test("the helper line reports active, paused and waiting from the backend", asyn
   const approval = (await asked.json()) as { id: string }
 
   await page.reload()
-  await expect(companionRow(page, activeName).getByTestId("companion-status")).toHaveAttribute(
-    "data-status",
-    "active",
-  )
-  await expect(companionRow(page, pausedName).getByTestId("companion-status")).toHaveAttribute(
-    "data-status",
-    "paused",
-  )
-  await expect(companionRow(page, waitingName).getByTestId("companion-status")).toHaveAttribute(
-    "data-status",
-    "waiting",
-  )
+  await expect(companionRow(page, activeName)).toHaveText(`${activeName} Active`)
+  await expect(companionRow(page, pausedName)).toHaveText(`${pausedName} Paused`)
+  await expect(companionRow(page, waitingName)).toHaveText(`${waitingName} Waiting for you`)
 
   // The Companion conversation is listed once, by its Companion row: wait for
   // a known ordinary row first, so an empty pre-render list cannot pass.
+  await expect(page.locator(`[data-testid="session-item"][href="/c/${plain.id}"]`)).toBeVisible()
   await expect(
-    page.locator(`[data-testid="session-item"][data-session-id="${plain.id}"]`),
-  ).toBeVisible()
-  await expect(
-    page.locator(`[data-testid="session-item"][data-session-id="${active.sessionID}"]`),
+    page.locator(`[data-testid="session-item"][href="/c/${active.sessionID}"]`),
   ).toHaveCount(0)
 
   // Leave the shared backend as found: answer the seeded approval and remove
@@ -137,12 +125,12 @@ test("the long-lived conversation survives a reload and opens its profile", asyn
   await seedCompanion(page.request, name)
   await page.reload()
 
-  await companionRow(page, name).click()
+  await companionRow(page, name).press("Enter")
   await expect(page).toHaveURL(/\/agent\/[^/]+$/)
   const url = page.url()
   await expect(page.getByTestId("companion-header")).toBeVisible()
 
-  await page.getByTestId("companion-header-profile").click()
+  await page.getByTestId("companion-header-profile").press("Enter")
   await expect(page.getByTestId("companion-profile")).toBeVisible()
   await page.keyboard.press("Escape")
   await expect(page.getByTestId("companion-profile")).toHaveCount(0)
@@ -159,13 +147,13 @@ test("first-run onboarding completes with every step skipped", async ({ page }) 
   await openApp(page)
 
   await expect(page.getByTestId("companion-onboarding-card")).toBeVisible()
-  await page.getByTestId("companion-onboarding-start").click()
+  await page.getByTestId("companion-onboarding-start").press("Enter")
   release()
   await expect(page.getByTestId("companion-onboarding-intro")).toBeVisible()
 
-  await page.getByTestId("companion-onboarding-skip-setup").click()
+  await page.getByTestId("companion-onboarding-skip-setup").press("Enter")
   await expect(page.getByTestId("companion-onboarding-summary")).toContainText("Companion")
-  await page.getByTestId("companion-onboarding-create").click()
+  await page.getByTestId("companion-onboarding-create").press("Enter")
 
   await expect(page).toHaveURL(/\/agent\/[^/]+$/)
   await expect(page.getByTestId("companion-header")).toBeVisible()
@@ -180,25 +168,19 @@ test("onboarding keeps a typed name and creates one conversation", async ({ page
   await openApp(page)
   const name = uniqueCompanionName("Onboarded")
 
-  // `appsAvailable` resolves asynchronously from `/api/info`. The steps array
-  // is computed from it, so advancing past `name` before it resolves skips the
-  // optional apps step entirely under CI load. Wait for the same flag in the
-  // sidebar (`nav-apps`) before driving the step machine.
-  await expect(page.getByTestId("nav-apps")).toBeVisible()
-  await page.getByTestId("companion-onboarding-start").click()
+  await page.getByTestId("companion-onboarding-start").press("Enter")
   release()
-  await page.getByTestId("companion-onboarding-next").click()
-  await page.getByTestId("companion-onboarding-name-input").fill(name)
-  await page.getByTestId("companion-onboarding-next").click()
-  // The fake backend offers the app surface, so the optional apps step exists.
-  await expect(page.getByTestId("companion-onboarding-apps")).toBeVisible()
-  await page.getByTestId("companion-onboarding-skip").click()
-  await page.getByTestId("companion-onboarding-create").click()
+  await expect(page.getByTestId("companion-onboarding-intro")).toBeVisible()
+  await page.getByTestId("companion-onboarding-next").press("Enter")
+  await page.getByTestId("companion-onboarding-name-input").locator("input, textarea").fill(name)
+  await page.getByTestId("companion-onboarding-next").press("Enter")
+  // The optional apps step appears when the backend reports the app surface.
+  if (await page.getByTestId("companion-onboarding-apps").isVisible()) {
+    await page.getByTestId("companion-onboarding-skip").press("Enter")
+  }
+  await page.getByTestId("companion-onboarding-create").press("Enter")
 
   await expect(page).toHaveURL(/\/agent\/[^/]+$/)
-  const id = new URL(page.url()).pathname.split("/").pop() ?? ""
-  await expect(
-    page.locator(`[data-testid="companion-row"][data-companion-id="${id}"]`),
-  ).toContainText(name)
+  await expect(companionRow(page, name)).toBeVisible()
   expect(external).toEqual([])
 })

@@ -82,6 +82,17 @@ function run(root: string, ...args: string[]) {
 }
 
 describe("bundle budget", () => {
+  it("allows native routing but rejects island imports in the native entry", () => {
+    const fixture = validBuild()
+    fixture.manifest["index.html"] = { file: "assets/index-entry.js", isEntry: true }
+    const root = build(fixture)
+    const entry = join(root, DIST, "assets/index-entry.js")
+    writeFileSync(entry, "glue.mountOpenchatApp()")
+    expect(run(root).status).toBe(0)
+    writeFileSync(entry, "glue.mountOpenchatApp(); glue.mount_rune_island()")
+    expect(run(root).status).toBe(1)
+  })
+
   it("accepts the split build and exempts Mermaid's lazy graph", () => {
     const result = run(build(validBuild()))
     expect(result.status).toBe(0)

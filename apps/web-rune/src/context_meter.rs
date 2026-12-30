@@ -214,6 +214,7 @@ mod tests {
 
     #[test]
     fn view_formats_a_known_fill_in_the_active_locale() {
+        let _locale = crate::i18n::locale_lock();
         let mut rt: Runtime<ContextMeterState> =
             rune::App::new(rune::AppSpec::new("OpenChat", SIZE, known_state, view))
                 .headless_runtime(SIZE, Env::new(true, 1.0));
@@ -238,6 +239,7 @@ mod tests {
 
     #[test]
     fn view_stays_neutral_without_a_fill() {
+        let _locale = crate::i18n::locale_lock();
         let mut rt: Runtime<ContextMeterState> =
             rune::App::new(rune::AppSpec::new("OpenChat", SIZE, unknown_state, view))
                 .headless_runtime(SIZE, Env::new(true, 1.0));

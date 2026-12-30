@@ -167,6 +167,7 @@ fn shrinking_response_during_arrow_walk_never_panics() {
 
 #[test]
 fn checked_unchecked_and_unavailable_chips_render_distinct_indicators() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime(AppState::from_url("/search?scope=all"));
     let web =
         |rt: &mut Runtime<AppState>| node(&tree(rt), "search-source-web").unwrap().to_string();
@@ -185,6 +186,7 @@ fn checked_unchecked_and_unavailable_chips_render_distinct_indicators() {
 
 #[test]
 fn only_one_live_region_announces_search_results() {
+    let _locale = crate::i18n::locale_lock();
     let mut app = AppState::from_url("/search?scope=all&q=alpha");
     load(&mut app.search, sample());
     let mut rt = runtime(app);
@@ -303,6 +305,7 @@ fn unarchive_success_updates_shared_history_rows() {
 
 #[test]
 fn shell_search_surface_has_scroll_viewport_input_sources_and_announcer() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = Runtime::new(
         app_at("/search?scope=all&q=alpha"),
         crate::app::view,
@@ -365,6 +368,7 @@ fn shell_search_surface_has_scroll_viewport_input_sources_and_announcer() {
 
 #[test]
 fn results_grouping_copy_and_announcer_count_parity() {
+    let _locale = crate::i18n::locale_lock();
     let mut app = app_at("/search?scope=all&q=alpha");
     load(&mut app.search, sample());
     let mut rt = Runtime::new(app, crate::app::view, (1280., 900.), Env::new(false, 1.));
@@ -425,6 +429,7 @@ fn results_grouping_copy_and_announcer_count_parity() {
 
 #[test]
 fn no_sources_error_retry_and_web_hint_states() {
+    let _locale = crate::i18n::locale_lock();
     let mut app = app_at("/search?scope=all&q=alpha");
     let mut no_host_sources = sample();
     no_host_sources.available.clear();

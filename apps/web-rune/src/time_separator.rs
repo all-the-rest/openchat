@@ -122,6 +122,7 @@ mod tests {
 
     #[test]
     fn view_renders_a_named_separator_with_the_time() {
+        let _locale = crate::i18n::locale_lock();
         let state = || TimeSeparatorState::from_props(TimeSeparatorProps { when: "3:42 PM".into() });
         let mut rt: Runtime<TimeSeparatorState> =
             rune::App::new(rune::AppSpec::new("OpenChat", SIZE, state, view))

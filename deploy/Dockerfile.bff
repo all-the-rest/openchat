@@ -16,7 +16,7 @@
 
 ARG NODE_IMAGE=node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
 
-FROM ${NODE_IMAGE} AS build
+FROM ${NODE_IMAGE} AS dependencies
 WORKDIR /repo
 ENV CI=true
 # The version matches `packageManager` in package.json; corepack is deprecated
@@ -42,6 +42,27 @@ COPY tsconfig.base.json ./
 COPY packages ./packages
 COPY apps/server ./apps/server
 COPY apps/web ./apps/web
+
+# Local wasm output is excluded by .dockerignore. Build the production
+# bundle with the same pinned Rune script and bindgen as the rune CI job.
+FROM rust:bookworm@sha256:2c873f08f668851095c2df73442a1a3097ba696d5a3ad46b05b52b69cf6b2e19 AS rune
+WORKDIR /repo
+RUN apt-get update && apt-get install -y --no-install-recommends python3 \
+ && rm -rf /var/lib/apt/lists/* \
+ && rustup target add wasm32-unknown-unknown \
+ && cargo install --locked wasm-bindgen-cli --version 0.2.129
+COPY apps/web-rune/Cargo.toml apps/web-rune/Cargo.toml
+RUN rev=$(sed -n 's/.*rev = "\([0-9a-f]*\)".*/\1/p' apps/web-rune/Cargo.toml | head -1) \
+ && git init /rune \
+ && git -C /rune fetch --depth 1 https://github.com/anomalyco/rune "$rev" \
+ && git -C /rune checkout FETCH_HEAD
+COPY --from=dependencies /usr/local/bin/node /usr/local/bin/node
+COPY --from=dependencies /repo /repo
+COPY apps/web-rune ./apps/web-rune
+RUN RUNE_DIR=/rune apps/web-rune/build-web.sh --no-html --out ../web/public/rune
+
+FROM dependencies AS build
+COPY --from=rune /repo/apps/web/public/rune ./apps/web/public/rune
 # The pinned on-device dictation model set is gitignored and only present when
 # `pnpm run stt:fetch` ran before the build (issue #196). Create the directory
 # so the runtime COPY below always has a source: without the models the web app

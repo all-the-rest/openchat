@@ -182,6 +182,7 @@ fn google_parser_states_and_terminal_classification() {
 
 #[test]
 fn independent_loads_render_loading_then_ready() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime();
     let tree = show(&mut rt, |s| {
         assert!(s.start_apps().is_some());
@@ -219,6 +220,7 @@ fn independent_loads_render_loading_then_ready() {
 
 #[test]
 fn unavailable_and_empty_keep_the_apps_link_only_when_ready() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime();
     finish_apps(&mut rt, 200, APPS_UNAVAILABLE);
     let tree = rt.accessibility_json();
@@ -244,6 +246,7 @@ fn unavailable_and_empty_keep_the_apps_link_only_when_ready() {
 
 #[test]
 fn sidecar_rows_follow_the_google_state() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = ready_runtime(GOOGLE_DISCONNECTED);
     let cases: [(Option<GoogleState>, &str, Option<&str>); 5] = [
         (
@@ -297,6 +300,7 @@ fn sidecar_rows_follow_the_google_state() {
 
 #[test]
 fn both_sidecar_name_generations_are_overridden() {
+    let _locale = crate::i18n::locale_lock();
     // Both name generations from the contracts set follow the Google state.
     for sidecar in ["gmail-mcp", "calendar-mcp", "openchat-gmail", "openchat-calendar"] {
         let body = format!(
@@ -316,6 +320,7 @@ fn both_sidecar_name_generations_are_overridden() {
 
 #[test]
 fn google_retry_parks_settles_and_retains_the_last_state() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime();
     finish_apps(&mut rt, 200, APPS);
     // A retryable failure (401) with no settled state yet offers Retry and
@@ -389,6 +394,7 @@ fn google_retry_parks_settles_and_retains_the_last_state() {
 
 #[test]
 fn terminal_google_phases_retain_state_and_offer_no_retry() {
+    let _locale = crate::i18n::locale_lock();
     for (status, outcome, phase, announcement) in [
         (
             403,
@@ -452,6 +458,7 @@ fn terminal_google_phases_retain_state_and_offer_no_retry() {
 
 #[test]
 fn apps_retry_parks_on_status_and_settles_displaced_only() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime();
     finish_google(&mut rt, google_from(200, GOOGLE_CONNECTED));
     finish_apps(&mut rt, 500, "{}");
@@ -506,6 +513,7 @@ fn apps_retry_parks_on_status_and_settles_displaced_only() {
 
 #[test]
 fn enter_resets_and_stale_finishes_are_rejected() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = ready_runtime(GOOGLE_CONNECTED);
     let (old_apps, old_google) = {
         let s = &rt.state.settings.connectors;

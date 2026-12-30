@@ -1,23 +1,5 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./native-fixture"
 import { guardExternalRequests, login, startChat } from "./helpers"
-
-/** Dev-server module paths that belong to the lazy chat/renderer payload. */
-function isChatCode(pathname: string): boolean {
-  return (
-    pathname.startsWith("/src/render/") ||
-    pathname.startsWith("/src/chat/Transcript") ||
-    pathname.startsWith("/src/pages/ChatPage")
-  )
-}
-
-test.beforeEach(async ({ page }) => {
-  // The logged-in landing hero is a Rune island (#165): the headless browser
-  // needs the CPU rasterizer to expose its accessibility mirror.
-  await page.addInitScript(() => {
-    const host = globalThis as { RUNE_CPU_FIRST?: string }
-    host.RUNE_CPU_FIRST = "only"
-  })
-})
 
 test("anonymous access requires login and lands on the empty landing page", async ({ page }) => {
   const external = guardExternalRequests(page)
@@ -28,9 +10,8 @@ test("anonymous access requires login and lands on the empty landing page", asyn
   await expect(page.getByTestId("login-password")).toBeVisible()
 
   await login(page)
-  await expect(
-    page.getByRole("heading", { name: "What do you want to work on?" }),
-  ).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Home" })).toBeVisible()
+  await expect(page.getByTestId("composer")).toBeVisible()
 
   // The landing page is shared state, so this test also creates its own chat;
   // nothing here depends on which chats the other workers already made.
@@ -39,16 +20,23 @@ test("anonymous access requires login and lands on the empty landing page", asyn
   expect(external).toEqual([])
 })
 
-test("login and landing never download chat or renderer code", async ({ page }) => {
+test("login and landing mount one native app without React modules or islands", async ({ page }) => {
   const requests: string[] = []
-  page.on("request", (request) => requests.push(new URL(request.url()).pathname))
+  let instances = 0
+  page.on("request", (request) => {
+    const pathname = new URL(request.url()).pathname
+    requests.push(pathname)
+    if (pathname.endsWith("/app_bg.wasm")) instances++
+  })
 
   await page.goto("/")
   await expect(page.getByTestId("login-email")).toBeVisible()
   await login(page)
-  await expect(
-    page.getByRole("heading", { name: "What do you want to work on?" }),
-  ).toBeVisible()
+  await expect(page.locator("h1", { hasText: "Home" })).toBeVisible()
 
-  expect(requests.filter(isChatCode)).toEqual([])
+  await expect(page.locator("#root")).toHaveAttribute("data-rune-boot", "mounted")
+  await expect(page.locator("canvas").first()).toBeVisible()
+  await expect(page.locator("[data-rune-island]")).toHaveCount(0)
+  expect(requests.filter((path) => path.startsWith("/src/") && path.endsWith(".tsx"))).toEqual([])
+  expect(instances).toBe(1)
 })

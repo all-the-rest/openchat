@@ -6,6 +6,26 @@ use crate::{
     theme::Tokens,
     ui_prefs::UiPrefs,
 };
+/// Rune's targeted host updates do not dirty cached views at the pinned
+/// revision. Treat a true return as a view change, just as `update_if`
+/// specifies; stale tickets and no-op callbacks must not invalidate anything.
+#[cfg(target_arch = "wasm32")]
+#[derive(Clone)]
+pub(crate) struct ViewHandle(rune::AppHandle<AppState>);
+
+#[cfg(target_arch = "wasm32")]
+impl ViewHandle {
+    pub(crate) fn update_if(&self, apply: impl FnOnce(&mut AppState, &mut Tx) -> bool + Send + 'static) {
+        self.0.update_if(move |state, tx| {
+            let changed = apply(state, tx);
+            if changed {
+                tx.invalidate_memos_by_prefix("");
+            }
+            changed
+        });
+    }
+}
+
 /// Shared-chat tokens stay in `route`; `path` is redacted.
 pub struct AppState {
     pub(crate) auth: crate::auth_boot::Boot,
@@ -39,8 +59,10 @@ pub struct AppState {
     pub(crate) shared: crate::shared_screen::State,
     pub(crate) share: crate::share_target::State,
     pub chat: crate::chat_screen::ChatState,
+    /// Last stream-active value pushed to the non-React PWA guard.
+    stream_signal: std::cell::Cell<bool>,
     #[cfg(target_arch = "wasm32")]
-    pub(crate) handle: Option<rune::AppHandle<AppState>>,
+    pub(crate) handle: Option<ViewHandle>,
 }
 impl Default for AppState {
     fn default() -> Self {
@@ -76,6 +98,7 @@ impl Default for AppState {
             shared: Default::default(),
             share: Default::default(),
             chat: Default::default(),
+            stream_signal: std::cell::Cell::new(false),
             #[cfg(target_arch = "wasm32")]
             handle: None,
         }
@@ -114,6 +137,17 @@ impl AppState {
 
     pub(crate) fn dark(&self, system_dark: bool) -> bool {
         self.prefs.initial_dark(system_dark)
+    }
+    /// Returns true only on a false↔true transition, so the bridge fires once
+    /// per change and never once per frame.
+    pub(crate) fn stream_signal_changed(cache: &std::cell::Cell<bool>, active: bool) -> bool {
+        cache.replace(active) != active
+    }
+    pub(crate) fn sync_stream_signal(&self) {
+        let active = self.chat.is_running();
+        if Self::stream_signal_changed(&self.stream_signal, active) {
+            crate::bridge::set_stream_active(active);
+        }
     }
     pub(crate) fn prefs(&self) -> &UiPrefs {
         &self.prefs
@@ -314,6 +348,7 @@ fn pathname(location_path: &str) -> String {
 }
 
 pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
+    state.sync_stream_signal();
     if state.auth.blocked() { return crate::auth_boot::view(state, cx); }
     if state.route == Route::Share { return col(); }
     let page = page(state, cx);
@@ -515,10 +550,14 @@ pub fn mount_openchat_app() -> Result<(), wasm_bindgen::JsValue> {
     crate::auth_boot::hint();
     let mut state = initial_state();
     crate::ui_prefs::apply_locale(state.locale());
-    let app = rune::App::new(spec());
+    // Rune sets the window title during canvas setup, before the auth
+    // result. Never use a protected destination's title at this point.
+    let mut spec = spec();
+    spec.title = crate::auth_boot::boot_title(&state).into();
+    let app = rune::App::new(spec);
     let handle = app.handle();
     app.init(move || {
-        state.handle = Some(handle);
+        state.handle = Some(ViewHandle(handle));
         crate::auth_boot::mount(&mut state);
         state
     })

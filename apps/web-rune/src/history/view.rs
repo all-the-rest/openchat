@@ -95,25 +95,18 @@ impl Session {
         if let Some(marker) = badge {
             label.push_str(&format!(", {marker}"));
         }
-        if selected {
-            label.push_str(&format!(", {}", t("document.current")));
-        }
+        let destination = Route::Chat { session_id: id.clone(), message_id: None };
         let mut link = row()
             .key(format!("session-link-{id}"))
             .test_id("session-item")
-            .role("link")
+            // href supplies real anchor semantics. Install on_press afterwards
+            // to retain in-app history, drawer dismissal and focus handling.
+            .href(path_for_route(&destination))
             .label(label)
             .focusable(true)
             .press_on_return()
             .on_press(move |s: &mut AppState, tx: &mut Tx| {
-                navigate(
-                    s,
-                    tx,
-                    Route::Chat {
-                        session_id: id.clone(),
-                        message_id: None,
-                    },
-                )
+                navigate(s, tx, destination.clone())
             })
             .min_w(0.)
             .grow(1.)
@@ -123,7 +116,7 @@ impl Session {
             .gap(6.)
             .hover_fill(tokens.bg_hover());
         if selected {
-            link = link.fill(tokens.bg_selected());
+            link = link.current(rune::Current::Page).fill(tokens.bg_selected());
         }
         if let Some(marker) = badge {
             link = link.child(
@@ -250,6 +243,9 @@ fn panel(s: &AppState, tokens: &Tokens) -> El {
         .px(12.)
         .gap(4.)
         .scroll(ScrollSpec::default())
+        // Companion atlases need window-space clips on the first scroll
+        // frame, just like DOM-backed gallery images.
+        .paint_contained_self()
         .fill(tokens.bg_surface());
     list = list.child(mutation_view::new_chat(tokens));
     list = list.child(crate::companion_screen::entry(s, tokens));
@@ -262,6 +258,14 @@ fn panel(s: &AppState, tokens: &Tokens) -> El {
         .role("link"),
     );
     list = list.child(crate::apps_screen::nav(s, tokens));
+    // React's sidebar settings entry (`app-settings`); the palette command
+    // alone left no discoverable route to the settings index.
+    list = list.child(
+        action(tokens, "app-settings", t("settings.title"), |s, tx| {
+            navigate(s, tx, Route::Settings(crate::app_router::SettingsSection::Index))
+        })
+        .role("link"),
+    );
     if s.library.available() {
         let link = action(tokens, "nav-library", t("nav.library"), |s, tx| {
             if s.route == Route::Library {

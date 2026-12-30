@@ -255,6 +255,7 @@ fn mutation_guards_and_request_shapes() {
 
 #[test]
 fn load_gating_forbidden_error_then_ready_rows() {
+    let _locale = crate::i18n::locale_lock();
     // A regular user never sees the list, even though the fetch ran.
     let mut rt = runtime();
     rt.frame(0.);
@@ -367,6 +368,7 @@ fn load_gating_forbidden_error_then_ready_rows() {
 
 #[test]
 fn confirm_failure_keeps_confirmation_success_settles_to_heading() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime();
     settle_load(&mut rt, SUPER_VIEWER, LIST);
     click(&mut rt, "account-toggle-user@example.com");

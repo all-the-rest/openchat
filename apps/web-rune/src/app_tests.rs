@@ -23,6 +23,7 @@ fn focused(rt: &mut Runtime<AppState>, key: &str) -> bool {
 }
 #[test]
 fn skeleton_renders_keyed_title_and_route_then_updates_from_url() {
+    let _locale = crate::i18n::locale_lock();
     let mut runtime: Runtime<AppState> =
         rune::App::new(spec()).headless_runtime(SIZE, Env::new(true, 1.0));
     runtime.frame(0.0);
@@ -282,4 +283,16 @@ fn skeleton_keys_render_at_320_pixels_and_route_text_wraps() {
     assert!(by_key(&tree, "settings-title").is_some());
     assert!(by_key(&tree, "settings-section-notifications").is_some());
     assert!(by_key(&tree, "app-route").is_none());
+}
+#[test]
+fn stream_signal_fires_only_on_answer_transitions() {
+    let mut state = AppState::default();
+    // Mirrors React `submitting || streaming` from `useChatSession`.
+    assert!(!AppState::stream_signal_changed(&state.stream_signal, state.chat.is_running()));
+    state.chat.submitting = true;
+    assert!(AppState::stream_signal_changed(&state.stream_signal, state.chat.is_running()));
+    assert!(!AppState::stream_signal_changed(&state.stream_signal, state.chat.is_running()));
+    state.chat.submitting = false;
+    assert!(AppState::stream_signal_changed(&state.stream_signal, state.chat.is_running()));
+    assert!(!AppState::stream_signal_changed(&state.stream_signal, state.chat.is_running()));
 }

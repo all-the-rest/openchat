@@ -35,6 +35,7 @@ fn malformed_and_partial() {
 }
 #[test]
 fn request_and_age() {
+    let _locale = crate::i18n::locale_lock();
     let s = loaded();
     let r = &s.data.as_ref().unwrap().requests[0];
     let req = r.id.request(Choice::Deny);
@@ -90,6 +91,7 @@ fn identity_reset_rejects_stale_load() {
 }
 #[test]
 fn native_accessibility() {
+    let _locale = crate::i18n::locale_lock();
     let mut s = AppState::from_url("/approvals");
     s.approvals = loaded();
     let mut rt = Runtime::new(s, crate::app::view, (1280., 900.), Env::new(false, 1.));
@@ -245,6 +247,7 @@ fn failure_visible_before_refresh_and_retry_supersedes_focus() {
 
 #[test]
 fn narrow_drawer_keeps_each_concurrent_denial_in_the_live_tree() {
+    let _locale = crate::i18n::locale_lock();
     fn status(node: &Value) -> Option<&Value> {
         if node.get("key").and_then(Value::as_str) == Some("approvals-status") {
             return Some(node);

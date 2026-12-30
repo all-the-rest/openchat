@@ -246,6 +246,26 @@ fn stale_generation_and_identity_switch_reject_mutation_completions() {
 }
 
 #[test]
+fn archive_only_leaves_the_affected_active_chat() {
+    for (url, expected) in [("/c/p", "/"), ("/c/c", "/c/c")] {
+        let mut rt = runtime(loaded(url));
+        rt.frame(0.);
+        rt.update(|s, tx| {
+            let generation = s.history.generation;
+            apply_and_navigate(
+                s,
+                tx,
+                generation,
+                &MutationAction::SetArchived { id: "p".into(), archived: true },
+                Ok(MutationResult::Updated(row("p", "Root", true, true))),
+            );
+        });
+        assert_eq!(rt.state.path, expected);
+        assert!(rt.state.history.rows.iter().any(|r| r.id == "p" && r.archived));
+    }
+}
+
+#[test]
 fn delete_active_navigates_home_and_create_navigates_to_new_chat() {
     let s = loaded("/c/p");
     let generation = s.history.generation;

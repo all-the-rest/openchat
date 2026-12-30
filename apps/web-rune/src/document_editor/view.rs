@@ -539,7 +539,7 @@ fn tabs(e: &State, k: &Tokens, content: El) -> El {
             move |s, _| s.editor.preview = preview,
         )
         .role("tab")
-        .a11y_selected(active)
+        .focus_selected(active)
         .tab_index(if active { 0 } else { -1 })
         .on_key(move |s: &mut AppState, ev: &KeyEvent, tx: &mut Tx| {
             if !matches!(ev.key, Key::Left | Key::Right) {

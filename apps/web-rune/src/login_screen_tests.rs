@@ -288,6 +288,21 @@ fn login_route_renders_labeled_fields_and_masks_password_in_accessibility_tree()
 
         let runtime = runtime(state, dark);
         let tree = runtime.accessibility_json();
+        let mirror = rune::rune_json::parse_owned(&runtime.a11y_json()).unwrap().into_array().unwrap();
+        let index = |id: &str| mirror.iter().position(|item| item["ti"] == id).unwrap();
+        assert_eq!(mirror[index("login-submit")]["k"], "button");
+        for id in ["login-email", "login-password"] {
+            let field = index(id);
+            assert!(mirror.iter().any(|item| {
+                if item["k"] != "textbox" { return false; }
+                let mut node = item;
+                while let Some(parent) = node["a"].as_u64() {
+                    if parent as usize == field { return true; }
+                    node = &mirror[parent as usize];
+                }
+                false
+            }), "no mirrored editor in {id}");
+        }
         let tree_text = tree.to_string();
         assert!(
             !tree_text.contains(TEST_PASSWORD),

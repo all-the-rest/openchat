@@ -298,9 +298,9 @@ impl State {
     }
 
     /// Applies a response only for the generation that issued it.
-    pub(crate) fn finish(&mut self, generation: u64, result: Option<Response>) {
+    pub(crate) fn finish(&mut self, generation: u64, result: Option<Response>) -> bool {
         if self.generation != generation || self.in_flight != Some(generation) {
-            return;
+            return false;
         }
         self.in_flight = None;
         match result {
@@ -311,6 +311,7 @@ impl State {
             }
             None => self.status = Status::Error,
         }
+        true
     }
 
     pub(crate) fn begin_unarchive(&mut self, session_id: &str) -> bool {

@@ -16,6 +16,8 @@ pub mod review;
 mod stream;
 #[cfg(test)]
 mod stream_tests;
+#[cfg(target_arch = "wasm32")]
+mod transcript;
 pub use crate::bridge::{PromptChoice, PromptNotice};
 #[cfg(any(test, target_arch = "wasm32"))]
 use std::cell::{Cell, RefCell};
@@ -416,7 +418,7 @@ fn load(state: &AppState, silent: bool) {
     };
     let epoch = state.chat.stream_epoch.get();
     wasm_bindgen_futures::spawn_local(async move {
-        let result = fetch_transcript(&session_id).await;
+        let result = transcript::fetch_transcript(&session_id).await;
         handle.update_if(move |state, tx| {
             // Same session under a changed message id still applies: the
             // generation guard inside `finish_load` has the final say, and
@@ -425,6 +427,10 @@ fn load(state: &AppState, silent: bool) {
                 return false;
             }
             let changed = state.chat.finish_load(generation, &session_id, result, tx);
+            if changed {
+                // Refresh the cached loading view without waiting for an unrelated update.
+                tx.invalidate_memos_by_prefix("");
+            }
             draft_store::send_initial(state);
             if generation == state.chat.generation && state.chat.pending_resync.take() {
                 load(state, true);
@@ -432,41 +438,6 @@ fn load(state: &AppState, silent: bool) {
             changed
         });
     });
-}
-
-/// Messages are authoritative; the shared history supplies the title.
-#[cfg(target_arch = "wasm32")]
-async fn fetch_transcript(session_id: &str) -> Option<TranscriptData> {
-    use crate::bridge;
-    let get = |url: String| bridge::FetchRequest {
-        method: "GET".into(),
-        url,
-        body: None,
-    };
-    let messages = bridge::fetch(&get(model::messages_url(session_id)))
-        .await
-        .ok()
-        .and_then(|r| model::messages_from(r.status, &r.body))?;
-    let versions = bridge::fetch(&get(model::documents_url(session_id)))
-        .await
-        .ok()
-        .map_or_else(Vec::new, |r| {
-            model::document_versions_from(r.status, &r.body)
-        });
-    let inbox_url = format!(
-        "{}/inbox",
-        model::messages_url(session_id).strip_suffix("/messages")?
-    );
-    let inbox = bridge::fetch(&get(inbox_url))
-        .await
-        .ok()
-        .map_or_else(Vec::new, |r| inbox_from(r.status, &r.body));
-    Some(TranscriptData {
-        usage: last_message_usage(&messages),
-        inbox,
-        messages: model::merge_document_parts(messages, &versions),
-        title: None,
-    })
 }
 
 #[cfg(test)]

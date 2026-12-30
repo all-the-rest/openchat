@@ -102,7 +102,9 @@ Split of the current frontend (see owner goal in §4):
   (ADR-0012 §6), sandboxed artifact host (separate origin, ADR-0012 §5),
   Vite/build scripts, Playwright harness, `@openchat/contracts`.
 - **Bucket C (glue needing a decision):** `RuneSurface` mounting
-  (→ single full-viewport Rune app + ~60-line non-React boot),
+  (M5-0b4: `index.html` → `native.ts` → `rune/boot.ts` installs the bridge
+  and initializes wasm, then calls `mountOpenchatApp` once for all routes;
+  island registration remains inert until the M5-1 purge),
   `api/client`+transport+events (no app-level `fetch` in Rune at the
   pinned rev → thin non-React JS bridge recommended), routing
   (**in Rune**: `current_url`/`push_url`/`same_tab_router`),

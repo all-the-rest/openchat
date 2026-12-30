@@ -228,6 +228,7 @@ fn locale_radio_activation_sets_german_preference_then_restores_english() {
 
 #[test]
 fn apply_helpers_canonicalize_and_persist_values() {
+    let _locale = crate::i18n::locale_lock();
     let mut runtime = appearance_runtime();
 
     runtime.update(|state, _tx| {

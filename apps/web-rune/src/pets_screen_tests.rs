@@ -145,6 +145,7 @@ fn delete_guards_and_request_shape() {
 
 #[test]
 fn loading_preset_and_ready_rows_render_with_deferred_surfaces_absent() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime();
     rt.frame(1. / 60.);
     let loading = rt.accessibility_json();
@@ -175,6 +176,7 @@ fn loading_preset_and_ready_rows_render_with_deferred_surfaces_absent() {
 
 #[test]
 fn empty_error_and_retry_states() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime();
     settle_load(&mut rt, r#"{"pets":[]}"#);
     let empty = rt.accessibility_json();
@@ -249,6 +251,7 @@ fn radio_clicks_select_pet_and_preset() {
 
 #[test]
 fn inline_confirm_focuses_cancel_restores_trigger_and_fails_closed() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime();
     settle_load(&mut rt, LIST);
     click(&mut rt, &delete_key("pet_1"));

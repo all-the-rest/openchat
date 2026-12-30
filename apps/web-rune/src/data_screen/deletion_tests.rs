@@ -72,6 +72,7 @@ fn one_post_survives_navigation_but_results_do_not() {
 
 #[test]
 fn skipped_only_and_mixed_failed_use_react_copy_semantics() {
+    let _locale = crate::i18n::locale_lock();
     // Skipped-only: concatenation-free skipped copy naming only skipped areas.
     let skipped = FULL
         .replace("\"ok\":true", "\"ok\":false")

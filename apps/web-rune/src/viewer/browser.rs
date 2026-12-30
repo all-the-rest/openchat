@@ -80,12 +80,24 @@ pub(super) fn request(s: &AppState, ticket: Ticket, mode: Read) {
         {
             result = load(&id, &pin).await;
         }
+        // Check the final response before mounting: frame events cannot
+        // reliably report a cross-origin refusal, and images have no handshake.
+        let result = result.and_then(|m| {
+            check_expiry(js_sys::Date::parse(&m.expires), js_sys::Date::now())?;
+            Ok(m)
+        });
         let source = if result.as_ref().is_ok_and(|m| m.kind == Kind::Source) {
             get(path(&id, true)).await.ok()
         } else {
             None
         };
-        handle.update_if(move |s, _| finish(s, ticket, mode, result, source));
+        handle.update_if(move |s, tx| {
+            if !finish(s, ticket, mode, result, source) {
+                return false;
+            }
+            tx.invalidate_memos_by_prefix("");
+            true
+        });
     });
 }
 fn event(s: &mut AppState, tx: &mut rune::Tx, name: &str, value: String, data: String) {
@@ -140,6 +152,9 @@ pub(super) fn install(s: &mut AppState) {
                     return false;
                 }
                 event(s, tx, &name, value, data);
+                // Frame events change the viewer independently of metadata.
+                // In particular, ready must retire the mirrored handshake cover.
+                tx.invalidate_memos_by_prefix("");
                 true
             });
         },

@@ -90,6 +90,7 @@ fn disable_needs_confirmation() {
 
 #[test]
 fn confirm_disable_chip_label_uses_inverse_text_on_danger() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt: Runtime<AccountsState> = app().headless_runtime(SIZE, Env::new(true, 1.0));
     rt.frame(0.0);
     rt.click("account-toggle-user@example.com");

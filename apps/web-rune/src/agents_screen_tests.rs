@@ -109,6 +109,7 @@ fn focused(rt: &mut Runtime<AppState>, key: &str) -> bool {
 }
 #[test]
 fn loading_error_retry_and_empty_keep_status_and_footer() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime();
     assert_eq!(
         name(&tree(&mut rt), "agents-loading"),
@@ -145,6 +146,7 @@ fn loading_error_retry_and_empty_keep_status_and_footer() {
 }
 #[test]
 fn rows_and_contextual_actions_park_on_status() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime();
     rt.update(|app, _| {
         let s = &mut app.settings.agents;

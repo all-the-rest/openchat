@@ -196,7 +196,7 @@ pub(crate) fn spawn_index_loads(state: &mut AppState) {
 }
 
 #[cfg(target_arch = "wasm32")]
-fn spawn_fallback(handle: rune::AppHandle<AppState>, attempt: u64, retry: bool) {
+fn spawn_fallback(handle: crate::app::ViewHandle, attempt: u64, retry: bool) {
     wasm_bindgen_futures::spawn_local(async move {
         let result = load("/api/fallback", fallback_from).await;
         handle.update_if(move |state, tx| {

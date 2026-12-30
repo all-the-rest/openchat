@@ -97,13 +97,14 @@ pub(super) fn send(s: &AppState, ticket: Ticket) {
             .ok()
             .filter(|r| (200..300).contains(&r.status));
         handle.update_if(move |s, tx| {
-            let updated = complete(s, tx, ticket, response.as_ref().map(|r| r.body.as_str()));
-            if updated
-                && matches!(&s.library.phase,Phase::Ready(groups) if !groups.images.is_empty())
-            {
+            if !complete(s, tx, ticket, response.as_ref().map(|r| r.body.as_str())) {
+                return false;
+            }
+            tx.invalidate_memos_by_prefix("");
+            if matches!(&s.library.phase,Phase::Ready(groups) if !groups.images.is_empty()) {
                 libraryNoReferrer()
             }
-            updated
+            true
         });
     });
 }

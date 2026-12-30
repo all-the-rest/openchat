@@ -181,6 +181,7 @@ fn prefixed_owner_and_namespaced_images_stay_in_the_gallery() {
 
 #[test]
 fn lists_render_exclusive_status_sections_and_opener() {
+    let _locale = crate::i18n::locale_lock();
     for name in ["library", "images"] {
         let mut rt = runtime(&format!("/{name}"));
         let from = rt.state.route.clone();
@@ -275,6 +276,7 @@ fn retry_parks_then_settles_without_stealing_focus() {
 }
 #[test]
 fn untrusted_empty_and_missing_opener_fallback() {
+    let _locale = crate::i18n::locale_lock();
     let mut rt = runtime("/images");
     rt.state.library.arrival.opener = Some("a".repeat(64));
     answer(
