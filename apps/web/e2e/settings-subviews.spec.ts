@@ -105,7 +105,7 @@ for (const width of [390, 1280]) {
       if (subview.path === "/settings/connectors") {
         await expect(page.getByTestId("connector-row").first()).toBeVisible()
       }
-      await expect(page.locator("[data-rune-island]")).toHaveCount(0)
+      await expect(page.locator("#root")).toHaveAttribute("data-rune-boot", "mounted")
       const overflow = await page.evaluate(
         () => document.documentElement.scrollWidth - window.innerWidth,
       )

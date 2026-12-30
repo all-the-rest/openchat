@@ -1,3 +1,4 @@
+/// <reference lib="es2024.promise" />
 import { expect, test } from "./native-fixture"
 import { E2E_EMAIL, storedKey } from "./helpers"
 
@@ -24,7 +25,6 @@ for (const path of [
     } else {
       await expect(page.getByTestId("login-page")).toBeVisible()
     }
-    await expect(page.locator("[data-rune-island]")).toHaveCount(0)
     expect(instances).toBe(1)
   })
 }

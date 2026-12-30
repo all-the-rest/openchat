@@ -20,7 +20,7 @@ test("anonymous access requires login and lands on the empty landing page", asyn
   expect(external).toEqual([])
 })
 
-test("login and landing mount one native app without React modules or islands", async ({ page }) => {
+test("login and landing mount one native app without React modules", async ({ page }) => {
   const requests: string[] = []
   let instances = 0
   page.on("request", (request) => {
@@ -36,7 +36,6 @@ test("login and landing mount one native app without React modules or islands", 
 
   await expect(page.locator("#root")).toHaveAttribute("data-rune-boot", "mounted")
   await expect(page.locator("canvas").first()).toBeVisible()
-  await expect(page.locator("[data-rune-island]")).toHaveCount(0)
   expect(requests.filter((path) => path.startsWith("/src/") && path.endsWith(".tsx"))).toEqual([])
   expect(instances).toBe(1)
 })

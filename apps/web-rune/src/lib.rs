@@ -1,11 +1,4 @@
-//! OpenChat on Rune (issue #165).
-//!
-//! This crate migrates `apps/web` to Rune: a thin registration root
-//! (`lib.rs`), the island registry for the still-live React shell
-//! (`islands`), and the C1 foundation modules for the component-first
-//! full-app migration (`app`, `app_router`, `bridge`, `events`,
-//! `kit_adapter`, `layout_seat`, `surface_tokens`, `ui_prefs`) alongside
-//! the shared `theme` tokens and `i18n` catalog runtime.
+//! OpenChat on Rune (issue #165). The web host mounts `app` directly.
 
 #![forbid(unsafe_code)]
 
@@ -53,27 +46,6 @@ pub mod settings_index_screen;
 pub mod settings_screen;
 mod shared_screen;
 pub mod settings_sections;
-pub mod surface;
 pub mod surface_tokens;
 pub mod theme;
 pub mod ui_prefs;
-
-#[cfg(not(target_arch = "wasm32"))]
-pub use surface::run_app;
-
-/// Sets the island locale from the app locale before an island mounts.
-/// The React host calls it on every mount with the app's locale.
-#[cfg(target_arch = "wasm32")]
-#[wasm_bindgen::prelude::wasm_bindgen]
-pub fn set_locale(locale: &str) -> Result<(), wasm_bindgen::JsValue> {
-    i18n::set_locale(locale)
-        .map(|_| ())
-        .map_err(|error| wasm_bindgen::JsValue::from_str(&error))
-}
-
-/// Registers the islands when the WebAssembly module loads.
-#[cfg(target_arch = "wasm32")]
-#[wasm_bindgen::prelude::wasm_bindgen(start)]
-pub fn start() -> Result<(), wasm_bindgen::JsValue> {
-    islands::register_all().map_err(|error| wasm_bindgen::JsValue::from_str(&error))
-}

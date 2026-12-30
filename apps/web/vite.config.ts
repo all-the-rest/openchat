@@ -2,33 +2,11 @@ import { createHash } from "node:crypto"
 import { existsSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
-import lingui from "@lingui/vite-plugin"
 import tailwindcss from "@tailwindcss/vite"
-import react from "@vitejs/plugin-react"
 import type { Plugin } from "vite"
 import { defineConfig } from "vitest/config"
 
 const BFF_TARGET = process.env.OPENCHAT_BFF_TARGET ?? "http://localhost:8787"
-
-/**
- * Syntax highlighting is the single largest renderer dependency family
- * (~150 kB minified: `highlight.js` plus `lowlight`, once per-language grammars
- * included). It belongs to chat only and is loaded alongside the lazy
- * `ChatPage` chunk; a named group keeps it below the 500 kB chunk gate that
- * `scripts/check-bundle.ts` enforces instead of forcing one oversized chunk.
- */
-const HIGHLIGHT_MODULES =
-  /[\\/]node_modules[\\/](?:\.pnpm[\\/])?(?:highlight\.js|lowlight)(?:@|[\\/])/
-
-/**
- * The Markdown math renderer (`rehype-katex` and its KaTeX dependency) is
- * chat-only. A named group keeps the statically imported `ChatPage` chunk below
- * the 500 kB gate without wrapping the transcript in a lazy Suspense boundary
- * (#92). Matching the wrapper package (not `katex` generically) keeps Mermaid's
- * separately bundled KaTeX copy in its lazy graph.
- */
-const MARKDOWN_MODULES =
-  /[\\/]node_modules[\\/](?:\.pnpm[\\/])?rehype-katex(?:@|[\\/])/
 
 const WEB_DIR = dirname(fileURLToPath(import.meta.url))
 const DIST_DIR = join(WEB_DIR, "dist")
@@ -151,27 +129,9 @@ function serviceWorkerVersion(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), tailwindcss(), lingui({ macroTransform: true }), serviceWorkerVersion()],
+  plugins: [tailwindcss(), serviceWorkerVersion()],
   build: {
-    // `scripts/check-bundle.ts` reads the manifest to tell the eager route
-    // shell apart from lazily imported route and renderer chunks.
     manifest: true,
-    // The only chunks still above 500 kB are in Mermaid's lazy graph (ELK
-    // ~1.5 MB, parser core ~629 kB), fetched when a diagram renders. The
-    // enforced gate is `scripts/check-bundle.ts` (500 kB, Mermaid graph
-    // exempt); this advisory limit only keeps a green build warning-free.
-    chunkSizeWarningLimit: 1600,
-    rolldownOptions: {
-      output: {
-        codeSplitting: {
-          groups: [
-            { name: "locale-de", test: /[/\\]locales[/\\]de[/\\]/ },
-            { name: "renderer-highlight", test: HIGHLIGHT_MODULES },
-            { name: "renderer-markdown", test: MARKDOWN_MODULES },
-          ],
-        },
-      },
-    },
   },
   server: {
     port: 5173,
@@ -187,7 +147,7 @@ export default defineConfig({
   test: {
     environment: "jsdom",
     setupFiles: ["./test/setup.ts"],
-    include: ["test/**/*.test.{ts,tsx}"],
+    include: ["test/**/*.test.ts"],
     css: false,
     clearMocks: true,
     restoreMocks: true,

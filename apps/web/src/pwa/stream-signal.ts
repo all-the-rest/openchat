@@ -1,9 +1,8 @@
 /**
- * Shell-wide "an answer is in progress" flag, without React dependencies.
+ * Host-wide "an answer is in progress" flag.
  * The update notice uses it to withhold the reload action: activating a new
- * worker mid-stream would cut the response off. Streams set it from
- * `useChatSession` (React) or from Rust through the bridge host (native);
- * no polling is involved.
+ * worker mid-stream would cut the response off. Rust pushes transitions
+ * through the sink installed by installNativePwa; no polling is involved.
  */
 let active = false
 const listeners = new Set<() => void>()

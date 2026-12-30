@@ -4,6 +4,8 @@ import { registerServiceWorker } from "../pwa/register"
 import { scopedStorage } from "../storage/scope"
 import { installRuneBridgeHost } from "./bridge-host"
 
+export const THEME_STORAGE_KEY = "openchat.theme"
+
 interface Runtime {
   default(): Promise<unknown>
   mountOpenchatApp(): void
@@ -20,7 +22,7 @@ function initialAppearance() {
   const html = document.documentElement
   const matches = (query: string) => window.matchMedia?.(query).matches
   try {
-    const theme = scopedStorage.getItem("openchat.theme")
+    const theme = scopedStorage.getItem(THEME_STORAGE_KEY)
     const light = theme === "light" || (theme !== "dark" && matches("(prefers-color-scheme: light)"))
     html.dataset.theme = light ? "openchat-light" : "openchat"
     html.style.colorScheme = light ? "light" : "dark"
