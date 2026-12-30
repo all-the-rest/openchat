@@ -85,7 +85,13 @@ pub(super) fn request(s: &AppState, ticket: Ticket, mode: Read) {
         } else {
             None
         };
-        handle.update_if(move |s, _| finish(s, ticket, mode, result, source));
+        handle.update_if(move |s, tx| {
+            if !finish(s, ticket, mode, result, source) {
+                return false;
+            }
+            tx.invalidate_memos_by_prefix("");
+            true
+        });
     });
 }
 fn event(s: &mut AppState, tx: &mut rune::Tx, name: &str, value: String, data: String) {

@@ -272,6 +272,7 @@ fn grid(k: &Tokens, items: &[Item], columns: usize, embedded: bool, overlay: boo
             // They paint above the canvas, so omit them behind shell dialogs.
             let mut image = col()
                 .test_id("artifact-gallery-image")
+                .absolute(0., 0.)
                 .role("img")
                 .label(item.title.clone())
                 .w_full()
@@ -279,8 +280,10 @@ fn grid(k: &Tokens, items: &[Item], columns: usize, embedded: bool, overlay: boo
             if !overlay && let Some(src) = &item.thumbnail {
                 image = image.web_image_fit(src.clone(), SurfaceFit::Fill);
             }
+            // Rune omits image semantics inside links. Reserve the same space
+            // in the link and mirror the image as its non-interactive sibling.
             let tile = opener(k, item, "artifact-gallery-item", label)
-                .child(image)
+                .child(col().w_full().aspect_ratio(4. / 3.))
                 .child(
                     text(item.title.clone())
                         .truncate()
@@ -289,7 +292,7 @@ fn grid(k: &Tokens, items: &[Item], columns: usize, embedded: bool, overlay: boo
                         .font(card::META_FONT)
                         .color(k.text_primary()),
                 );
-            line = line.child(cell.role("listitem").child(tile));
+            line = line.child(cell.role("listitem").child(image).child(tile));
         }
         list = list.child(line);
     }
@@ -332,6 +335,8 @@ pub(crate) fn view(s: &AppState, k: &Tokens, width: f32) -> El {
         .min_h(0.)
         .busy(matches!(s.library.phase, Phase::Pending | Phase::Loading))
         .scroll(ScrollSpec::default())
+        // DOM images need window-space clips, not deferred scroll transforms.
+        .paint_contained_self()
         .on_scroll_offset_state(move |s: &mut AppState, pos, tx| {
             if s.library.visit == visit
                 && s.library.arrival.done
