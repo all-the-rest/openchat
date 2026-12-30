@@ -15,10 +15,17 @@ test.describe("mobile landing", () => {
 
     // Native `history::landing` renders no suggestion rows yet; the "or
     // nothing" branch is the active contract with a touch-sized composer.
-    await expect(page.getByTestId("composer")).toBeVisible()
-    const box = await page.getByTestId("composer").boundingBox()
-    expect(box?.height).toBeGreaterThanOrEqual(44)
-    expect(box?.width).toBeGreaterThanOrEqual(350)
+    // Narrow Home replaces the wide composer's mirror. Measure one live
+    // mobile box, not the still-visible desktop node during the resize.
+    const dock = page.getByTestId("composer")
+    await expect(dock).toBeVisible()
+    await expect(async () => {
+      const box = await dock.boundingBox()
+      expect(box).not.toBeNull()
+      expect(box!.height).toBeGreaterThanOrEqual(44)
+      expect(box!.width).toBeGreaterThanOrEqual(350)
+      expect(box!.width).toBeLessThanOrEqual(390)
+    }).toPass({ timeout: 5000 })
     await expect(page.getByTestId("landing-suggestions")).toHaveCount(0)
     await expect(page.getByTestId("landing-suggestion")).toHaveCount(0)
 
