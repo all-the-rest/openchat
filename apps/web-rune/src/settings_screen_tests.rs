@@ -47,6 +47,7 @@ fn visible_sections_hides_accounts_without_a_management_role() {
 
 #[test]
 fn filter_matches_localized_labels_case_insensitively() {
+    let _locale = i18n::locale_lock();
     let all = visible_sections(Some("admin"));
     assert_eq!(filter_sections(&all, ""), all);
     assert_eq!(filter_sections(&all, "   "), all);
@@ -138,6 +139,7 @@ fn frame_route_changes_reset_on_entry_and_dismiss_on_moves() {
 
 #[test]
 fn wide_view_shows_sidebar_groups_search_and_active_row_without_trigger() {
+    let _locale = i18n::locale_lock();
     let state = AppState::from_url("/settings/models");
     let rt = runtime(state, WIDE);
     let tree = rt.accessibility_json();
@@ -192,6 +194,7 @@ fn wide_view_shows_sidebar_groups_search_and_active_row_without_trigger() {
 
 #[test]
 fn narrow_view_shows_trigger_and_back_link_without_the_sidebar() {
+    let _locale = i18n::locale_lock();
     let state = AppState::from_url("/settings/models");
     let tree = runtime(state, NARROW).accessibility_json();
     assert!(by_key(&tree, "settings-index-trigger").is_some());
@@ -263,6 +266,7 @@ fn drawer_open_is_ignored_at_wide_width() {
 
 #[test]
 fn search_no_match_renders_the_localized_empty_state() {
+    let _locale = i18n::locale_lock();
     let mut state = AppState::from_url("/settings");
     state.settings.nav_query.replace_text("zzz-nothing");
     let tree = runtime(state, WIDE).accessibility_json();
@@ -280,6 +284,7 @@ fn search_no_match_renders_the_localized_empty_state() {
 
 #[test]
 fn every_section_renders_its_placeholder_heading_key() {
+    let _locale = i18n::locale_lock();
     for entry in SECTIONS {
         let state = AppState::from_url(entry.path);
         let tree = runtime(state, WIDE).accessibility_json();
