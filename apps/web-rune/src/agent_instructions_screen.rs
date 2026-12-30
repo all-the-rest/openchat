@@ -331,6 +331,7 @@ fn spawn_request(state: &AppState, action: Action) {
                     }
                 }
             }
+            tx.invalidate_memos_by_prefix("");
             true
         });
     });

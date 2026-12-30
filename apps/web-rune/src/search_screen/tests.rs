@@ -203,9 +203,9 @@ fn stale_response_cannot_overwrite_newer_answer() {
     assert!(s.fire(new).is_some());
     let mut beta = sample();
     beta.query = "beta".into();
-    s.finish(new, Some(beta));
+    assert!(s.finish(new, Some(beta)));
     assert_eq!(s.response.as_ref().unwrap().query, "beta");
-    s.finish(old, Some(sample()));
+    assert!(!s.finish(old, Some(sample())));
     assert_eq!(s.response.as_ref().unwrap().query, "beta");
     assert_eq!(s.status, Status::Ready);
 }

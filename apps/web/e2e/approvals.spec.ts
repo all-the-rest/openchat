@@ -59,7 +59,8 @@ test.describe.serial("approvals queue, personalization and pause (#73)", () => {
     const text = page.getByTestId("instructions-text").locator("input, textarea")
     await expect(text).toBeVisible()
     await text.fill("E2E standing preference: show file paths.")
-    await page.getByTestId("instructions-save").click()
+    // Rune scrolls the canvas, not the DOM mirror. Activate below-fold controls by keyboard.
+    await page.getByTestId("instructions-save").press("Enter")
     await expect(page.getByText("Saved.")).toBeVisible()
 
     await page.reload()
@@ -69,7 +70,7 @@ test.describe.serial("approvals queue, personalization and pause (#73)", () => {
 
     await page.getByTestId("rule-tool").locator("input, textarea").fill("e2e_probe_tool")
     await page.getByTestId("rule-resource").locator("input, textarea").fill("e2e-probe.txt")
-    await page.getByTestId("rule-save").click()
+    await page.getByTestId("rule-save").press("Enter")
     const row = page.getByTestId("rule-row").filter({ hasText: "e2e_probe_tool" })
     await expect(row).toBeVisible()
     await expect(row).toContainText("Ask first (ask)")
