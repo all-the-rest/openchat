@@ -11,8 +11,6 @@ import {
   E2E_HTML_BYTES,
   E2E_PDF_BYTES,
   E2E_PDF_NAME,
-  E2E_PNG_BYTES,
-  E2E_PNG_NAME,
   E2E_ZIP_BYTES,
   E2E_ZIP_NAME,
   expectedReference,
@@ -105,56 +103,6 @@ test("a ZIP upload shows as a generic archive and downloads byte-exact", async (
 
   expect(external).toEqual([])
 })
-
-test.skip(
-  "native Rust composer has no drop-to-upload handler yet; use the picker contract",
-  async ({ page }) => {
-    const external = guardExternalRequests(page)
-    await page.goto("/")
-    await login(page)
-    await startChat(page)
-
-    const zone = page.getByTestId("composer-dropzone")
-    await expect(zone).toBeVisible()
-    await page.evaluate((bytes: number[]) => {
-      const transfer = new DataTransfer()
-      transfer.items.add(
-        new File([new Uint8Array(bytes)], "dropped.pdf", { type: "application/pdf" }),
-      )
-      const event = new Event("drop", { bubbles: true, cancelable: true })
-      Object.defineProperty(event, "dataTransfer", { value: transfer })
-      document.querySelector('[data-testid="composer-dropzone"]')?.dispatchEvent(event)
-    }, Array.from(E2E_PDF_BYTES))
-
-    await readyAttachmentChip(page, "dropped.pdf")
-    expect(external).toEqual([])
-  },
-)
-
-test.skip(
-  "native Rust composer has no clipboard paste-to-upload handler yet; use the picker contract",
-  async ({ page }) => {
-    const external = guardExternalRequests(page)
-    await page.goto("/")
-    await login(page)
-    await startChat(page)
-
-    const field = page.getByTestId("composer").locator("input, textarea")
-    await expect(field).toBeVisible()
-    await page.evaluate((bytes: number[]) => {
-      const transfer = new DataTransfer()
-      transfer.items.add(
-        new File([new Uint8Array(bytes)], "pasted.png", { type: "image/png" }),
-      )
-      const event = new Event("paste", { bubbles: true, cancelable: true })
-      Object.defineProperty(event, "clipboardData", { value: transfer })
-      document.querySelector('[data-testid="composer"]')?.dispatchEvent(event)
-    }, Array.from(E2E_PNG_BYTES))
-
-    await readyAttachmentChip(page, E2E_PNG_NAME)
-    expect(external).toEqual([])
-  },
-)
 
 test("a rejected type stays as an error chip and can be removed", async ({ page }) => {
   const external = guardExternalRequests(page)

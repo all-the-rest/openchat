@@ -78,58 +78,6 @@ test.describe.serial("approvals queue, personalization and pause (#73)", () => {
     expect(external).toEqual([])
   })
 
-  // Residual: the native chat header has no chat-menu/pause/resume controls or
-  // chat-paused-badge yet, so this pause interaction cannot run natively.
-  test.skip("pausing a chat shows the badge and resuming clears it", async ({ page }) => {
-    const external = guardExternalRequests(page)
-    await page.goto("/")
-    await login(page)
-    const sessionID = await startChat(page)
-
-    // A schedule on this chat stays active while the chat is paused: pause
-    // touches only the chat's own run, never automation schedules.
-    await page.getByTestId("nav-tasks").click()
-    const form = page.getByTestId("tasks-create-form")
-    await form.getByTestId("tasks-create-session").click()
-    await page.getByRole("menuitem", { name: sessionID }).click()
-    await form.getByTestId("tasks-create-prompt").locator("input, textarea").fill("Approval pause probe")
-    await form.getByTestId("tasks-create-submit").click()
-    await expect(page.getByTestId("tasks-create-notice")).toHaveText("Schedule created.")
-    const schedule = page.locator('[data-testid="tasks-schedule"]', {
-      hasText: "Approval pause probe",
-    })
-    await expect(schedule.getByTestId("tasks-schedule-status")).toHaveText("Active")
-    await schedule.getByTestId("tasks-schedule-session").click()
-    await expect(page).toHaveURL(new RegExp(`/c/${sessionID}$`))
-
-    await page.getByTestId("chat-menu").click()
-    await page.getByTestId("chat-pause").click()
-    const confirm = page.getByTestId("chat-pause-confirm")
-    await expect(confirm).toContainText("Subagent chats it delegated and scheduled tasks keep running")
-    await page.getByTestId("chat-pause-confirm-button").click()
-
-    await expect(page.getByTestId("chat-paused-badge")).toBeVisible()
-    await expect(page.getByTestId("chat-paused-badge")).toHaveText("Paused")
-
-    await page.getByTestId("nav-tasks").click()
-    await expect(
-      page
-        .locator('[data-testid="tasks-schedule"]', { hasText: "Approval pause probe" })
-        .getByTestId("tasks-schedule-status"),
-    ).toHaveText("Active")
-    await page
-      .locator('[data-testid="tasks-schedule"]', { hasText: "Approval pause probe" })
-      .getByTestId("tasks-schedule-session")
-      .click()
-    await expect(page).toHaveURL(new RegExp(`/c/${sessionID}$`))
-
-    await page.getByTestId("chat-menu").click()
-    await page.getByTestId("chat-resume").click()
-    await expect(page.getByTestId("chat-paused-badge")).toHaveCount(0)
-
-    expect(external).toEqual([])
-  })
-
   test("the queue page has no horizontal overflow at 390px", async ({ page }) => {
     const external = guardExternalRequests(page)
     await page.setViewportSize({ width: 390, height: 844 })
