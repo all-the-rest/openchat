@@ -59,7 +59,12 @@ export default defineConfig({
   // CI fail-fast: at 90s per test timeout a broken boot otherwise burns the
   // whole 25-min job budget before anyone sees the first failure. Local
   // runs keep collecting all failures (maxFailures 0 = unlimited).
-  maxFailures: process.env.CI ? 1 : 0,
+  // Set PW_MAX_FAILURES to override either default for an inventory run.
+  maxFailures: process.env.PW_MAX_FAILURES
+    ? Number(process.env.PW_MAX_FAILURES)
+    : process.env.CI
+      ? 1
+      : 0,
   retries: 0,
   timeout: 90_000,
   expect: { timeout: 20_000 },
