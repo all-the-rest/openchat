@@ -45,7 +45,7 @@ COPY apps/web ./apps/web
 
 # Local wasm output is excluded by .dockerignore. Build the production
 # bundle with the same pinned Rune script and bindgen as the rune CI job.
-FROM rust:bookworm AS rune
+FROM rust:bookworm@sha256:2c873f08f668851095c2df73442a1a3097ba696d5a3ad46b05b52b69cf6b2e19 AS rune
 WORKDIR /repo
 RUN apt-get update && apt-get install -y --no-install-recommends python3 \
  && rm -rf /var/lib/apt/lists/* \

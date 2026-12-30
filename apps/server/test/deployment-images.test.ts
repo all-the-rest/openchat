@@ -18,8 +18,18 @@ describe("image invariants", () => {
         expect(text).toMatch(/ARG NODE_IMAGE=node:24-bookworm-slim@sha256:[0-9a-f]{64}/)
         const stages = text.match(/^FROM .*$/gm) ?? []
         expect(stages.length).toBeGreaterThanOrEqual(2)
+        const stageNames = new Set(
+          stages.flatMap((stage) => {
+            const match = stage.match(/\sAS\s+(\S+)$/i)
+            return match ? [match[1]] : []
+          }),
+        )
         for (const stage of stages) {
           if (stage.includes("${NODE_IMAGE}")) continue
+          const image = stage.replace(/^FROM\s+/i, "").split(/\s+/)[0]
+          // A reference to an earlier build stage is not an external
+          // image; only literal registry images must be digest-pinned.
+          if (stageNames.has(image)) continue
           expect(stage, "every literal FROM must be pinned").toMatch(/@sha256:[0-9a-f]{64}/)
         }
       })
