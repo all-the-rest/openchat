@@ -237,6 +237,11 @@ pub(crate) fn dock(state: &AppState, tokens: &Tokens, kit: &Kit) -> El {
     if let Some(pill) = dictation::pill(state, tokens) {
         root = root.child(pill);
     }
+    // The dock is bottom-aligned. Grow async dictation feedback upward
+    // so the field and attach target stay put while a press is in flight.
+    if let Some(feedback) = dictation::feedback(state, tokens) {
+        root = root.child(feedback);
+    }
     if let Some(options) = options::render(chat, tokens, kit) {
         root = root.child(options);
     }
@@ -273,9 +278,6 @@ pub(crate) fn dock(state: &AppState, tokens: &Tokens, kit: &Kit) -> El {
     root = root.child(actions);
     if let Some(chips) = draft.uploads.render(generation, tokens) {
         root = root.child(chips);
-    }
-    if let Some(feedback) = dictation::feedback(state, tokens) {
-        root = root.child(feedback);
     }
     if draft.offline {
         root = root.child(
