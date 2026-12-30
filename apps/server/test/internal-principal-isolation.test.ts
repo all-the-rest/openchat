@@ -116,6 +116,10 @@ async function stack(): Promise<Stack> {
     config,
     store: artifactStore,
     accounts,
+    // This suite tests principal isolation, not capacity: pin the threshold so
+    // a nearly full dev disk cannot turn a valid write into a 507. The full
+    // behavior is covered deterministically in artifacts-internal.test.ts.
+    fullThreshold: 1,
   })
   registerArtifactDocumentsInternalRoute(app, {
     config,

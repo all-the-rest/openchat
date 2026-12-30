@@ -59,7 +59,7 @@ All routes require `Authorization: Bearer <GOOGLE_INTERNAL_TOKEN>` and answer
 
 | Route | Body | Answer |
 | --- | --- | --- |
-| `GET /internal/google/status` | — | `{state, account, scopes}` (`disconnected` / `connected` / `needs_auth` / `not_configured` when no Web client is configured and no grant is stored (#288)), short scope names, no token fields |
+| `GET /internal/google/status` | — | `{state, account, scopes}`; a missing OAuth client for the stored grant returns `not_configured` with `configuration:{missingClient:"web"|"desktop"}` and no account/scopes; a missing Web client also reports that typed detail for absent grants (#288) while a stored unmarked grant outranks it; a configured Desktop grant needing auth can return `recovery:"desktop_import"` when Web OAuth is absent |
 | `POST /internal/google/login-url` | `{redirectUri}` | `{url}`; mints 256-bit `state` + PKCE S256 verifier (10 min, single use) |
 | `POST /internal/google/callback` | `{code, state}` | `{ok:true}`; consumes the state **before** the exchange, stores the grant |
 | `POST /internal/google/disconnect` | `{}` | `{ok:true}`; revokes at Google (body, not URL) and deletes locally even if revoking fails |
@@ -111,7 +111,26 @@ Gmail `search_emails`, `get_email`, `create_draft`, `send_email`,
   callback, `desktop` for a CLI import). Refresh tokens are bound to that
   client, so `TokenSource` and the import route refresh with the matching
   client; without a configured Desktop pair an import answers
-  `not_configured` instead of silently trying the Web client.
+  `not_configured` instead of silently trying the Web client. `TokenSource`
+  checks that the grant's bound client is configured before reusing a cached
+  access token or refreshing; a Desktop grant never remains usable just
+  because its optional client was later removed.
+- When the Web client is wholly absent, status reports `not_configured` for
+  a missing grant record. A stored grant without an explicit Desktop marker
+  (Web-minted records store no marker; legacy CLI imports predate it)
+  outranks the missing Web client (#288): status keeps its
+  `connected`/`needs_auth` state and cached tokens stay usable; a refresh
+  binds to the Web client and fails `not_configured` only when a refresh is
+  actually needed without one.
+  An explicitly Desktop-imported grant keeps its `connected`/`needs_auth`
+  state only while its Desktop client is configured. If that client is absent,
+  even a cached access token is refused and status returns
+  `not_configured` with `configuration:{missingClient:"desktop"}` so the UI
+  asks an administrator to restore the Desktop pair rather than showing the
+  unrelated Web setup guide. If the Desktop client is configured, its grant
+  needs auth and Web OAuth is absent, status adds the fixed
+  `recovery:"desktop_import"` hint so the UI directs the owner to a fresh CLI
+  consent/import instead of offering a browser reconnect that cannot work.
 
 ## CLI consent and import (slice C)
 
@@ -149,13 +168,18 @@ Gmail `search_emails`, `get_email`, `create_draft`, `send_email`,
 
 `TokenSource.accessToken()` is what every future Google API call uses:
 
-1. no record or `needsAuth` → `needs_auth`;
-2. a stored grant missing one of the three scopes is persisted as
+1. with Web OAuth absent and no record → `not_configured`; a stored
+   unmarked (legacy/Web-minted) grant stays usable from cache and refreshes
+   through the Web client (#288); an explicitly Desktop-bound grant remains
+   eligible for the Desktop client and is refused when that client is
+   absent;
+2. no record or `needsAuth` → `needs_auth`;
+3. a stored grant missing one of the three scopes is persisted as
    `needsAuth` and refused without a network call;
-3. a cached access token outside a 60 s skew window is reused;
-4. otherwise one refresh is shared by all concurrent callers
+4. a cached access token outside a 60 s skew window is reused;
+5. otherwise one refresh is shared by all concurrent callers
    (single flight);
-5. `invalid_grant` → persisted `needsAuth`; network/5xx → `unavailable`
+6. `invalid_grant` → persisted `needsAuth`; network/5xx → `unavailable`
    without touching the stored grant.
 
 ## Account label

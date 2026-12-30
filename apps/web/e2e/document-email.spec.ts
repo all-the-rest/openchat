@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./native-fixture"
 import {
   E2E_DOCUMENT_TOKEN,
   FAKE_EMAIL_DOCUMENT_ID,
@@ -28,16 +28,19 @@ test("the email part opens the host card on the preview, not the source", async 
 
   const part = page.getByTestId("document-part").first()
   await expect(part).toBeVisible()
-  await part.getByTestId("document-part-edit").click()
+  // Edit is a sibling of the document link in the native transcript.
+  await page.getByTestId("document-part-edit").first().press("Enter")
 
   await expect(page.getByTestId("session-files-panel")).toBeVisible()
   await expect(page.getByTestId("email-tab-preview")).toHaveAttribute("aria-selected", "true")
-  const frame = page.getByTestId("email-preview")
-  await expect(frame).toBeVisible()
-  await expect(frame).toHaveAttribute("sandbox", "")
-  await expect(frame).not.toHaveAttribute("src")
+  // Native preview is a plain-text rendering of the body, never a raw HTML frame.
+  const preview = page.getByTestId("email-preview")
+  await expect(preview).toBeVisible()
+  await expect(preview).toContainText("First paragraph.")
+  await expect(preview).not.toContainText("<style>")
+  await expect(preview).not.toContainText("#1f2937")
   await expect(page.getByTestId("email-source")).toHaveCount(0)
-  await expect(page.getByTestId("email-subject")).toHaveValue(FAKE_EMAIL_TITLE)
+  await expect(page.getByTestId("email-subject").locator("input")).toHaveValue(FAKE_EMAIL_TITLE)
 
   expect(external).toEqual([])
 })
@@ -49,12 +52,13 @@ test("a host-card save writes a new version without the recipients", async ({ pa
   await page.goto(CHAT_URL)
   await page.getByTestId("document-part-edit").first().click()
 
-  const subject = page.getByTestId("email-subject")
+  const subject = page.getByTestId("email-subject").locator("input")
   await expect(subject).toHaveValue(FAKE_EMAIL_TITLE)
   await subject.fill("Email card saved")
-  await page.getByTestId("email-to").fill(RECIPIENT)
-  await page.getByTestId("email-body").fill("<h1>New body</h1>")
-  await page.getByTestId("document-save").click()
+  await page.getByTestId("email-to").locator("input").fill(RECIPIENT)
+  await page.getByTestId("email-body").locator("textarea").fill("<h1>New body</h1>")
+  // The expanded preview can push Save below the canvas dialog viewport.
+  await page.getByTestId("document-save").press("Enter")
 
   await expect(page.getByText("Saved as version 2")).toBeVisible()
 

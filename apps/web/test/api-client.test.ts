@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { api } from "../src/api/client"
+import { GOOGLE_STATUS_TIMEOUT_MS } from "../src/api/google"
 
 const fetchMock = vi.fn()
 
@@ -157,5 +158,42 @@ describe("auth client", () => {
     expect(url).toBe("/api/auth/login")
     expect(init.method).toBe("POST")
     expect(JSON.parse(String(init.body))).toEqual({ user: "owner", password: "secret" })
+  })
+})
+
+describe("Google status deadline", () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it("aborts and rejects a stalled request at the deadline", async () => {
+    vi.useFakeTimers()
+    let signal: AbortSignal | undefined
+    fetchMock.mockImplementationOnce((_url: string, init: RequestInit) => {
+      signal = init.signal ?? undefined
+      return new Promise((_resolve, reject) => {
+        signal?.addEventListener("abort", () => reject(new DOMException("Aborted", "AbortError")))
+      })
+    })
+
+    const pending = api.googleStatus()
+    const rejection = expect(pending).rejects.toMatchObject({ name: "AbortError" })
+    await vi.advanceTimersByTimeAsync(GOOGLE_STATUS_TIMEOUT_MS)
+    await rejection
+    expect(signal?.aborted).toBe(true)
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it("clears the deadline timer after success", async () => {
+    vi.useFakeTimers()
+    fetchMock.mockResolvedValueOnce(
+      new Response(JSON.stringify({ state: "disconnected", account: null, scopes: [] }), {
+        status: 200,
+        headers: { "content-type": "application/json" },
+      }),
+    )
+
+    await expect(api.googleStatus()).resolves.toMatchObject({ state: "disconnected" })
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

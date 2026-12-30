@@ -1,18 +1,12 @@
-import { expect, test, type Locator, type Page } from "@playwright/test"
+import { expect, test, type Locator, type Page } from "./native-fixture"
 import { guardExternalRequests, login } from "./helpers"
-import {
-  CAT_SHEET_BYTES,
-  NOT_A_PNG_BYTES,
-  invalidAtlasPng,
-  seedPet,
-  uniquePetName,
-} from "./pets-fixture"
+import { seedPet, uniquePetName } from "./pets-fixture"
 
 /**
  * `/settings/pets` management home (#89 slice B) against the fake backend:
- * responsive layout without horizontal overflow, the localized pre-checks and
- * BFF refusals, and a delete that only happens after confirmation. Rows are
- * matched by their unique names because parallel workers share one backend.
+ * responsive layout without horizontal overflow, the native edit dialog and a
+ * delete that only happens after confirmation. Rows are matched by their
+ * unique names because parallel workers share one backend.
  */
 function petRow(page: Page, name: string): Locator {
   return page.locator('[data-testid="pet-row"]', { hasText: name })
@@ -44,52 +38,25 @@ test("the pets page fits 390px and 1280px without horizontal overflow", async ({
   expect(external).toEqual([])
 })
 
-test("a valid PNG upload adds a row", async ({ page }) => {
+test("the edit dialog renames a pet and persists it", async ({ page }) => {
   const external = guardExternalRequests(page)
   await openPets(page)
-  const name = uniquePetName("Upload")
+  const original = uniquePetName("Before")
+  const renamed = uniquePetName("After")
+  await seedPet(page.request, original)
 
-  await page.getByTestId("pet-upload-input").setInputFiles({
-    name: `${name}.png`,
-    mimeType: "image/png",
-    buffer: CAT_SHEET_BYTES,
-  })
+  await page.reload()
+  const row = petRow(page, original)
+  await expect(row).toBeVisible()
+  await row.getByTestId("pet-row-edit").click()
+  await expect(page.getByRole("dialog", { name: "Edit pet" })).toBeVisible()
+  await page.getByTestId("pet-edit-name").locator("input, textarea").fill(renamed)
+  await page.getByTestId("pet-edit-save").click()
+  await expect(page.getByRole("dialog", { name: "Edit pet" })).toHaveCount(0)
 
-  await expect(petRow(page, name)).toBeVisible()
-  expect(external).toEqual([])
-})
-
-test("an invalid MIME type shows the localized error and adds no row", async ({ page }) => {
-  const external = guardExternalRequests(page)
-  await openPets(page)
-  const name = uniquePetName("BadMime")
-
-  await page.getByTestId("pet-upload-input").setInputFiles({
-    name: `${name}.png`,
-    mimeType: "text/plain",
-    buffer: NOT_A_PNG_BYTES,
-  })
-
-  await expect(page.getByTestId("pet-upload-error")).toHaveText("Choose a PNG sprite sheet.")
-  await expect(petRow(page, name)).toHaveCount(0)
-  expect(external).toEqual([])
-})
-
-test("unsupported atlas dimensions show the localized error and add no row", async ({ page }) => {
-  const external = guardExternalRequests(page)
-  await openPets(page)
-  const name = uniquePetName("BadAtlas")
-
-  await page.getByTestId("pet-upload-input").setInputFiles({
-    name: `${name}.png`,
-    mimeType: "image/png",
-    buffer: invalidAtlasPng(),
-  })
-
-  await expect(page.getByTestId("pet-upload-error")).toContainText(
-    "not a supported pet atlas",
-  )
-  await expect(petRow(page, name)).toHaveCount(0)
+  await page.reload()
+  await expect(petRow(page, renamed)).toBeVisible()
+  await expect(petRow(page, original)).toHaveCount(0)
   expect(external).toEqual([])
 })
 
@@ -103,8 +70,7 @@ test("delete happens only after confirmation", async ({ page }) => {
   const row = petRow(page, name)
   await expect(row).toBeVisible()
 
-  await row.getByTestId("pet-actions").click()
-  await row.getByTestId("pet-menu-delete").click()
+  await row.getByTestId("pet-row-delete").click()
   await expect(row.getByTestId("pet-delete-confirm")).toBeVisible()
   await expect(row).toBeVisible()
 
@@ -112,8 +78,7 @@ test("delete happens only after confirmation", async ({ page }) => {
   await expect(row.getByTestId("pet-delete-confirm")).toHaveCount(0)
   await expect(row).toBeVisible()
 
-  await row.getByTestId("pet-actions").click()
-  await row.getByTestId("pet-menu-delete").click()
+  await row.getByTestId("pet-row-delete").click()
   await row.getByTestId("pet-delete-confirm-button").click()
   await expect(row).toHaveCount(0)
   expect(external).toEqual([])

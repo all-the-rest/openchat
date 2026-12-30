@@ -44,14 +44,19 @@ Measured light values (OBS-010 … OBS-016) — use these for the light theme:
 | `color-text-secondary` | `#5d5d5d` |
 | `color-text-muted` | `#8f8f8f` |
 | `color-border-subtle` | `rgba(0, 0, 0, 0.08)` |
+| `color-danger` | `#c22b22` |
 | `color-bubble-user` | `#def3e5` |
 | `color-bubble-user-text` | `#14361a` |
 | `color-action` | `#2f7d36` |
 
 `#8f8f8f` on `#fcfcfc` is below 4.5:1: use it only for non-essential meta, and
-use `#5d5d5d` where the text must be readable. The reference action green
-(`#53b559`) is too light for white label text; darken it to `#2f7d36` for
-primary buttons and keep the lighter green for icon-only accents.
+use `#5d5d5d` where the text must be readable. The dark default danger
+(`#f85149`) fails AA on `#fcfcfc`/`#ffffff`; the measured light danger
+`#c22b22` reaches 5.59:1 on `#fcfcfc` and 5.73:1 on `#ffffff`, and 4.78:1
+against its own 10 % tint composited over `#fcfcfc` (WCAG AA for normal text).
+The reference action green (`#53b559`) is too light for white label text;
+darken it to `#2f7d36` for primary buttons and keep the lighter green for
+icon-only accents.
 
 Measured dark values (OBS-027):
 

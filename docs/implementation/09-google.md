@@ -128,7 +128,7 @@ Port (`packages/opencode/src/index.ts`, types in `packages/contracts/src/google.
 
 | Port method | Google service route (#106) | Notes |
 | --- | --- | --- |
-| `googleStatus()` | `GET /internal/google/status` | `{state, account, scopes}`; scopes normalized to short names; unknown state word → `unavailable` |
+| `googleStatus()` | `GET /internal/google/status` | `{state, account, scopes, recovery?, configuration?}`; scopes normalized to short names; `configuration.missingClient` is `web` or `desktop`; unknown state word → `unavailable` |
 | `googleLoginUrl({redirectUri?})` | `POST /internal/google/login-url` | `{url}` verbatim; the BFF passes `origin + /api/auth/google/callback`; shape-validated, never sanitized or logged |
 | `exchangeGoogleCallback({code, state})` | `POST /internal/google/callback` | Exactly those two keys are sent |
 | `disconnectGoogle()` | `POST /internal/google/disconnect` | Revoke + delete service-side |
@@ -162,7 +162,9 @@ bounce below is the one pre-handler response):
 
 Card states (`GoogleConnectCard`): before the first status fetch settles the
 card renders nothing (no shell/spinner, so unsupported hosts never flash it);
-then `not_configured` (admin setup guide, no connect button, #288) →
+then `not_configured` (the Web client shows the admin setup guide; a missing
+Desktop client instead shows a targeted host-configuration message and
+Check-again action, never the unrelated Web guide) →
 `disconnected` (Connect) → `connecting`
 (URL fetch in flight; the browser then leaves for Google) → `connected`
 (account label + localized scope labels; unknown scopes render as their

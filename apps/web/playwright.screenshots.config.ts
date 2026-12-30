@@ -27,6 +27,14 @@ export default defineConfig({
   fullyParallel: true,
   workers: 4,
   forbidOnly: !!process.env.CI,
+  // Same CI fail-fast as playwright.config.ts: one broken capture should not
+  // burn the job budget route by route.
+  // Set PW_MAX_FAILURES to override the CI or local default (0 = unlimited).
+  maxFailures: process.env.PW_MAX_FAILURES
+    ? Number(process.env.PW_MAX_FAILURES)
+    : process.env.CI
+      ? 1
+      : 0,
   retries: 0,
   timeout: 120_000,
   reporter: [["list"]],

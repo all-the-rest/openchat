@@ -380,7 +380,7 @@
 }
 
 /* The Appearance reduced-motion toggle (#78) sets `data-motion="reduced"` on
- * the root (`theme/motion.tsx`); the same collapse applies on top of the OS
+ * the root; the same collapse applies on top of the OS
  * media query above, so an explicit choice measurably shortens every
  * transition/animation duration in the app. */
 :root[data-motion="reduced"] *,

@@ -1,12 +1,20 @@
-import { expect, test } from "@playwright/test"
-import { guardExternalRequests, login, startChat } from "./helpers"
+import { expect, test } from "./native-fixture"
+import { expectRuneFocus, guardExternalRequests, login, readyAttachmentChip, runeInit, startChat } from "./helpers"
 import { E2E_PDF_BYTES, E2E_PDF_NAME } from "./upload-fixture"
 
-/** Menuitem texts with whitespace collapsed, for the same-rows proof. */
+// Native composer renders the CPU-rasterized canvas; automation mirrors its controls.
+test.beforeEach(async ({ page }) => {
+  await runeInit(page)
+})
+
+/** The native add menu's single button text, whitespace collapsed. */
 async function rowTexts(page: import("@playwright/test").Page): Promise<string[]> {
-  return page.getByRole("menuitem").evaluateAll((items) =>
-    items.map((item) => (item.textContent ?? "").replace(/\s+/g, " ").trim()),
-  )
+  return page
+    .getByTestId("composer-add-menu")
+    .getByRole("button")
+    .evaluateAll((items) =>
+      items.map((item) => (item.textContent ?? "").replace(/\s+/g, " ").trim()),
+    )
 }
 
 test("desktop panel opens from the plus button with only the Add files row", async ({ page }) => {
@@ -20,31 +28,29 @@ test("desktop panel opens from the plus button with only the Add files row", asy
   await trigger.click()
 
   await expect(trigger).toHaveAttribute("aria-expanded", "true")
-  await expect(trigger).toHaveAttribute("aria-haspopup", "menu")
   const panel = page.getByTestId("composer-add-menu")
   await expect(panel).toBeVisible()
-  await expect(panel.getByRole("menuitem")).toHaveCount(1)
-  expect(await rowTexts(page)).toEqual(["Add filesAttach a file from this device"])
+  await expect(panel).toHaveAttribute("role", "group")
+  await expect(panel.getByRole("button")).toHaveCount(1)
+  expect(await rowTexts(page)).toEqual(["Add files"])
   await expect(page.getByText(/web search|image generation|deep research/i)).toHaveCount(0)
 
+  // The native add menu is an inline row inside the composer dropzone.
   const box = await panel.boundingBox()
+  const zoneBox = await page.getByTestId("composer-dropzone").boundingBox()
   expect(box).not.toBeNull()
+  expect(zoneBox).not.toBeNull()
   expect(box?.x).toBeGreaterThanOrEqual(0)
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(1280)
-  // Spec 15 geometry: the panel's right edge aligns with the composer's
-  // right edge (the dropzone that owns the trigger), within subpixel slack.
-  const zoneBox = await page.getByTestId("composer-dropzone").boundingBox()
-  expect(zoneBox).not.toBeNull()
-  const panelRight = (box?.x ?? 0) + (box?.width ?? 0)
-  const zoneRight = (zoneBox?.x ?? 0) + (zoneBox?.width ?? 0)
-  expect(Math.abs(panelRight - zoneRight)).toBeLessThanOrEqual(2)
+  expect(box?.x).toBeGreaterThanOrEqual((zoneBox?.x ?? 0) - 1)
+  expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(
+    (zoneBox?.x ?? 0) + (zoneBox?.width ?? 0) + 1,
+  )
 
   expect(external).toEqual([])
 })
 
-test("keyboard-only: Enter opens, focus lands on the row, Escape returns focus to the plus button", async ({
-  page,
-}) => {
+test("keyboard-only: Enter opens, focus lands on the row, Enter toggles back", async ({ page }) => {
   const external = guardExternalRequests(page)
   await page.goto("/")
   await login(page)
@@ -55,12 +61,15 @@ test("keyboard-only: Enter opens, focus lands on the row, Escape returns focus t
   await page.keyboard.press("Enter")
 
   await expect(page.getByTestId("composer-add-menu")).toBeVisible()
-  await expect(page.getByTestId("composer-add-files")).toBeFocused()
+  await expectRuneFocus(page.getByTestId("composer-add-files"))
 
-  await page.keyboard.press("Escape")
+  // Native composer_view has no Escape dismissal for the add menu; the plus
+  // button toggles it closed and keeps focus.
+  await trigger.focus()
+  await page.keyboard.press("Enter")
   await expect(page.getByTestId("composer-add-menu")).toHaveCount(0)
   await expect(trigger).toHaveAttribute("aria-expanded", "false")
-  await expect(trigger).toBeFocused()
+  await expectRuneFocus(trigger)
   expect(external).toEqual([])
 })
 
@@ -72,9 +81,10 @@ test("the Add files row opens the real picker and the picked file becomes a chip
   await login(page)
   await startChat(page)
 
-  await page.getByTestId("attach-button").click()
+  // Target the controls directly while the horizontal dock is reflowing.
+  await page.getByTestId("attach-button").press("Enter")
   const chooserPromise = page.waitForEvent("filechooser")
-  await page.getByTestId("composer-add-files").click()
+  await page.getByTestId("composer-add-files").press("Enter")
   const chooser = await chooserPromise
   await chooser.setFiles({
     name: E2E_PDF_NAME,
@@ -82,54 +92,53 @@ test("the Add files row opens the real picker and the picked file becomes a chip
     buffer: E2E_PDF_BYTES,
   })
 
-  await expect(page.getByTestId("attachment-chip")).toHaveAttribute("data-status", "ready")
-  await expect(page.getByTestId("attachment-name")).toHaveText(E2E_PDF_NAME)
-  await expect(page.getByTestId("attach-button")).toBeFocused()
+  await readyAttachmentChip(page, E2E_PDF_NAME)
+  await expectRuneFocus(page.getByTestId("attach-button"))
   expect(external).toEqual([])
 })
 
-// Touch emulation makes `(pointer: coarse)` match, which is the condition
-// spec 15 puts the 44px sheet rows under; a 390px mouse viewport stays fine.
-test.describe("mobile sheet", () => {
-  test.use({ hasTouch: true })
+// Touch emulation keeps the 44px native button floor under coarse pointers.
+test.describe("mobile composer", () => {
+  test.use({ hasTouch: true, viewport: { width: 390, height: 844 } })
 
-  test("390px sheet shows the same rows at touch size with no horizontal overflow; backdrop closes", async ({
+  test("390px inline add menu shows the 44px Add files row with no horizontal overflow", async ({
     page,
   }) => {
-  const external = guardExternalRequests(page)
-  await page.goto("/")
-  await login(page)
-  await startChat(page)
-  await page.setViewportSize({ width: 390, height: 844 })
+    const external = guardExternalRequests(page)
+    await page.goto("/")
+    await login(page)
+    await page.getByTestId("palette-open").tap()
+    const transcript = page.waitForResponse((response) =>
+      /\/api\/sessions\/[^/]+\/messages$/.test(new URL(response.url()).pathname),
+    )
+    await page.getByTestId("palette-list").getByRole("option", { name: "New chat" }).tap()
+    await expect(page).toHaveURL(/\/c\/[^/]+$/)
+    await transcript
 
-  const trigger = page.getByTestId("attach-button")
-  await trigger.click()
+    const trigger = page.getByTestId("attach-button")
+    await expect(trigger).toBeEnabled()
+    await expect(trigger).toBeInViewport({ ratio: 1 })
+    await trigger.tap()
 
-  const sheet = page.getByTestId("composer-add-sheet")
-  await expect(sheet).toBeVisible()
-  await expect(sheet).toHaveAttribute("role", "dialog")
-  await expect(trigger).toHaveAttribute("aria-haspopup", "dialog")
-  // Inside the modal dialog the row is a plain button (by role/name), never
-  // an orphan menuitem — the desktop presentation keeps role=menuitem.
-  await expect(sheet.getByRole("button", { name: /Add files/ })).toHaveCount(1)
-  await expect(sheet.getByRole("menuitem")).toHaveCount(0)
-  const sheetRowText = ((await page.getByTestId("composer-add-files").textContent()) ?? "")
-    .replace(/\s+/g, " ")
-    .trim()
-  expect(sheetRowText).toEqual("Add filesAttach a file from this device")
+    const panel = page.getByTestId("composer-add-menu")
+    await expect(panel).toBeVisible()
+    await expect(panel).toHaveAttribute("role", "group")
+    await expect(panel.getByRole("button", { name: /Add files/ })).toHaveCount(1)
+    await expect(panel.getByRole("menuitem")).toHaveCount(0)
+    expect(await rowTexts(page)).toEqual(["Add files"])
 
-  const rowBox = await page.getByTestId("composer-add-files").boundingBox()
-  expect(rowBox?.height).toBeGreaterThanOrEqual(44)
+    const rowBox = await page.getByTestId("composer-add-files").boundingBox()
+    expect(rowBox?.height).toBeGreaterThanOrEqual(44)
 
-  const overflow = await page.evaluate(() => ({
-    scrollWidth: document.documentElement.scrollWidth,
-    innerWidth: window.innerWidth,
-  }))
-  expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth)
+    const overflow = await page.evaluate(() => ({
+      scrollWidth: document.documentElement.scrollWidth,
+      innerWidth: window.innerWidth,
+    }))
+    expect(overflow.scrollWidth).toBeLessThanOrEqual(overflow.innerWidth)
 
-    await page.getByTestId("composer-add-sheet-backdrop").click({ position: { x: 195, y: 80 } })
-    await expect(sheet).toHaveCount(0)
-    await expect(trigger).toBeFocused()
+    await trigger.tap()
+    await expect(panel).toHaveCount(0)
+    await expectRuneFocus(trigger)
     expect(external).toEqual([])
   })
 })

@@ -1,4 +1,4 @@
-import { reportNetworkFailure, reportNetworkSuccess } from "../pwa/offline"
+import { reportNetworkFailure, reportNetworkSuccess } from "../pwa/network"
 
 export interface ApiErrorBody {
   error?: {

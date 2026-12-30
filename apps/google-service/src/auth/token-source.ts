@@ -30,6 +30,8 @@ export interface TokenSourceOptions {
   now?: () => number
   skewMs?: number
   requiredScopes?: readonly string[]
+  webConfigured?: boolean
+  desktopConfigured?: boolean
   audit?: Auditor
 }
 
@@ -41,12 +43,18 @@ function unavailable(): GoogleError {
   return new GoogleError("unavailable", GOOGLE_MESSAGES.unavailable)
 }
 
+function notConfigured(): GoogleError {
+  return new GoogleError("not_configured", GOOGLE_MESSAGES.notConfigured)
+}
+
 export class TokenSource {
   private readonly store: TokenStore
   private readonly oauth: OAuthRefresher
   private readonly now: () => number
   private readonly skewMs: number
   private readonly requiredScopes: readonly string[]
+  private readonly webConfigured: boolean
+  private readonly desktopConfigured: boolean
   private readonly audit?: Auditor
   private inflight: Promise<string> | null = null
 
@@ -56,6 +64,8 @@ export class TokenSource {
     this.now = options.now ?? (() => Date.now())
     this.skewMs = options.skewMs ?? 60_000
     this.requiredScopes = options.requiredScopes ?? GOOGLE_SCOPES
+    this.webConfigured = options.webConfigured ?? true
+    this.desktopConfigured = options.desktopConfigured ?? true
     this.audit = options.audit
   }
 
@@ -81,6 +91,13 @@ export class TokenSource {
   }
 
   private async refresh(tokens: StoredTokens): Promise<string> {
+    // A refresh binds to the grant's client (unmarked grants bind to Web).
+    // Without that client's credentials the attempt must fail
+    // not_configured up front instead of burning a token-endpoint call that
+    // Google would reject as invalid_request.
+    const kind = tokens.client ?? "web"
+    if (kind === "desktop" && !this.desktopConfigured) throw notConfigured()
+    if (kind === "web" && !this.webConfigured) throw notConfigured()
     const refreshToken = tokens.refreshToken
     if (refreshToken === null) {
       await this.persistNeedsAuth()
@@ -133,10 +150,21 @@ export class TokenSource {
     return grant.accessToken
   }
 
-  /** One fresh-or-cached access token; throws `needs_auth`/`unavailable`. */
+  /** One fresh-or-cached access token; throws a fixed auth/configuration code. */
   async accessToken(): Promise<string> {
     const tokens = await this.store.load()
-    if (tokens === null || tokens.needsAuth) throw needsAuth()
+    // Missing OAuth credentials make grants bound to that client unusable,
+    // including cached access tokens. Never fall back across client kinds.
+    // An unmarked grant is legacy (Web-minted records store no marker;
+    // pre-marker CLI imports are unmarked too): like main (#288) it stays
+    // usable from cache, and a refresh binds to the Web client, failing
+    // not_configured only when a refresh is needed without one.
+    if (!this.webConfigured && tokens === null) {
+      throw notConfigured()
+    }
+    if (tokens === null) throw needsAuth()
+    if (tokens.client === "desktop" && !this.desktopConfigured) throw notConfigured()
+    if (tokens.needsAuth) throw needsAuth()
     await this.requireScopes(tokens)
     if (
       tokens.accessToken !== null &&

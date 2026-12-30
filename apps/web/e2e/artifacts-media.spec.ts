@@ -1,5 +1,5 @@
 import { ArtifactSigner } from "@openchat/contracts/artifacts/sign"
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./native-fixture"
 import {
   E2E_ARTIFACT_HOST_URL,
   E2E_ARTIFACT_ID,
@@ -23,17 +23,19 @@ test("an image artifact appears as a card and opens the viewer", async ({ page }
   const gallery = page.getByTestId("artifact-gallery")
   await expect(gallery).toBeVisible()
   await expect(page.getByTestId("artifact-gallery-item")).toHaveCount(1)
+  // Native tiles are a role="img" mirror plus a display-only web_image_fit <img>.
   const thumbnail = page.getByTestId("artifact-gallery-image")
-  await expect(thumbnail).toHaveAttribute("src", SIGNED_IMAGE)
-  await expect(thumbnail).toHaveAttribute("loading", "lazy")
-  await expect(thumbnail).toHaveAttribute("alt", E2E_IMAGE_TITLE)
+  await expect(thumbnail).toHaveAttribute("role", "img")
+  await expect(thumbnail).toHaveAttribute("aria-label", E2E_IMAGE_TITLE)
+  await expect(page.locator("img[data-rune-web-image]")).toHaveAttribute("src", SIGNED_IMAGE)
 
   await page.getByTestId("artifact-gallery-item").click()
   await expect(page).toHaveURL(new RegExp(`/artifacts/${E2E_IMAGE_ID}$`))
   const image = page.getByTestId("artifact-image")
   await expect(image).toBeVisible()
   await expect(image).toHaveAttribute("src", SIGNED_IMAGE)
-  await expect(page.getByTestId("artifact-card-download")).toBeVisible()
+  await expect(image).toHaveAttribute("alt", E2E_IMAGE_TITLE)
+  await expect(page.getByTestId("artifact-download")).toBeVisible()
 
   // Back returns to the seat it was opened from (#83): the library here.
   await page.getByTestId("artifact-back").click()
@@ -63,6 +65,6 @@ test("an expired signed URL shows a stable error, not a blank frame", async ({ p
   await page.goto(`/artifacts/${E2E_ARTIFACT_ID}`)
   await expect(page.getByTestId("artifact-stale-retry")).toBeVisible({ timeout: 20_000 })
   await expect(
-    page.getByRole("heading", { name: "This artifact link has expired" }),
+    page.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: "This artifact link has expired" }),
   ).toBeVisible()
 })

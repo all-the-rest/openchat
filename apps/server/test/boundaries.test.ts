@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync } from "node:fs"
+import { existsSync, readFileSync, readdirSync } from "node:fs"
 import { join, relative, resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 
@@ -54,6 +54,9 @@ function manifest(appDir: string): Record<string, unknown> {
 function apps(): App[] {
   return readdirSync(APPS, { withFileTypes: true })
     .filter((entry) => entry.isDirectory() && !entry.name.startsWith("."))
+    // Rust-only crates (apps/web-rune, #165) have no JS manifest and cannot
+    // form an app→app import edge in the JavaScript workspace.
+    .filter((entry) => existsSync(join(APPS, entry.name, "package.json")))
     .map((entry) => {
       const name = manifest(entry.name).name
       if (typeof name !== "string") throw new Error(`${entry.name}: manifest has no name`)

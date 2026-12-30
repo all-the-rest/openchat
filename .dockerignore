@@ -10,6 +10,10 @@ node_modules
 **/test-results
 **/playwright-report
 apps/web/ui-review
+# Rune build outputs (#165): the wasm bundle and cargo target are local
+# artifacts, never image inputs.
+apps/web/public/rune
+apps/web-rune/target
 
 .git
 .github

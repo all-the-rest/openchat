@@ -7,7 +7,8 @@
  * - no JavaScript chunk larger than 500 kB before gzip, except chunks only the
  *   lazily imported Mermaid graph can reach (its ELK layout is ~1.5 MB and is
  *   fetched only when a diagram renders);
- * - every non-login route is a dynamic import of the entry, so the initial
+ * - native builds delegate routes and the lazy speech worker to Rune;
+ * - in legacy builds every non-login route is a dynamic import of the entry, so the initial
  *   payload stays the login/landing shell;
  * - `LoginPage` and `LandingPage` are *not* dynamic entries: they are the first
  *   paint and belong to the entry chunk;
@@ -182,7 +183,13 @@ export function violations(root: string): Violation[] {
     if (violation) found.push(violation)
   }
 
-  for (const route of LAZY_ROUTES) {
+  const entryPath = entry && join(distDir, entry.file)
+  const source = entryPath && existsSync(entryPath) ? readFileSync(entryPath, "utf8") : ""
+  const native = source.includes("mountOpenchatApp")
+  if (native && (entry?.dynamicImports?.length || source.includes("mount_rune_island"))) {
+    found.push({ bytes: 0, file: "index.html", reason: "native boot must not load island routes" })
+  }
+  for (const route of native ? [] : LAZY_ROUTES) {
     const chunk = manifest[route]
     const direct = entry?.dynamicImports?.includes(route) === true
     if (chunk?.isDynamicEntry !== true || !direct) {
@@ -207,16 +214,14 @@ export function violations(root: string): Violation[] {
   // Issue #47: the speech worker is a lazy asset and its ONNX runtime must
   // never be inlined into the first-paint JavaScript.
   if (entry !== undefined) {
-    if (!(entry.assets ?? []).some((asset) => /local-worker-.*\.js$/.test(asset))) {
+    if (!native && !(entry.assets ?? []).some((asset) => /local-worker-.*\.js$/.test(asset))) {
       found.push({
         bytes: 0,
         file: "assets/local-worker-*.js",
         reason: "speech worker must be a lazy asset of the entry",
       })
     }
-    const entryPath = join(distDir, entry.file)
-    if (existsSync(entryPath)) {
-      const source = readFileSync(entryPath, "utf8")
+    if (source) {
       if (/onnxruntime|@huggingface\/transformers/.test(source)) {
         found.push({
           bytes: 0,

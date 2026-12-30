@@ -13,7 +13,7 @@
     "kind": "inner",
     "selector": "[data-testid=\"transcript\"]",
     "maxScrollY": 0,
-    "viewportHeight": 517
+    "viewportHeight": 542
   },
   "sections": 1,
   "capturedSectionIndexes": [

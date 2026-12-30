@@ -42,11 +42,13 @@ export interface InternalGoogleDeps {
   clientId: string
   /**
    * False when no Web OAuth client is configured (#288): status then reads
-   * `not_configured` (unless a CLI-imported grant exists) and login-url
-   * answers the fixed `not_configured` refusal instead of building a URL
-   * with an empty client.
+   * `not_configured` for absent/Web-bound grants and login-url answers the
+   * fixed `not_configured` refusal instead of building a URL with an empty
+   * client. Desktop grants are checked against `desktopConfigured` separately.
    */
   configured?: boolean
+  /** False when the optional Desktop OAuth pair is absent. */
+  desktopConfigured?: boolean
   allowedOrigins: readonly string[]
   store: TokenStore
   state: StateStore
@@ -129,15 +131,43 @@ export function registerInternalGoogleRoutes(app: Hono, deps: InternalGoogleDeps
   app.get("/internal/google/status", async (c) => {
     c.header("Cache-Control", "no-store")
     const tokens = await deps.store.load()
+    const desktopConfigured = deps.desktopConfigured !== false
+    const webConfigured = deps.configured !== false
+    if (tokens?.client === "desktop" && !desktopConfigured) {
+      return c.json({
+        state: "not_configured",
+        account: null,
+        scopes: [],
+        configuration: { missingClient: "desktop" },
+      })
+    }
+    // No stored grant at all: the honest answer without a Web client is the
+    // instance setup state (#288). A stored grant without an explicit
+    // Desktop marker (Web-minted records store no marker; legacy CLI imports
+    // predate it) outranks the missing Web client, as on main (#288);
+    // refreshing it binds to the Web client and fails not_configured only
+    // when a refresh is actually needed without one.
+    if (!webConfigured && tokens === null) {
+      return c.json({
+        state: "not_configured",
+        account: null,
+        scopes: [],
+        configuration: { missingClient: "web" },
+      })
+    }
     if (tokens === null) {
-      // A stored (e.g. CLI-imported) grant outranks the missing Web client;
-      // without either, the honest answer is the instance setup state (#288).
-      const state = deps.configured === false ? "not_configured" : "disconnected"
-      return c.json({ state, account: null, scopes: [] })
+      return c.json({ state: "disconnected", account: null, scopes: [] })
     }
     const scopes = tokens.scopes.map(shortScope)
     if (tokens.needsAuth) {
-      return c.json({ state: "needs_auth", account: tokens.account, scopes })
+      return c.json({
+        state: "needs_auth",
+        account: tokens.account,
+        scopes,
+        ...(deps.configured === false && tokens.client === "desktop"
+          ? { recovery: "desktop_import" }
+          : {}),
+      })
     }
     return c.json({ state: "connected", account: tokens.account, scopes })
   })

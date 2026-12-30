@@ -5,9 +5,9 @@
   {
     "name": "openchat",
     "tiers": {
-      // All four rules are cheap and need no network; the floor makes an empty
+      // All six rules are cheap and need no network; the floor makes an empty
       // selection fail.
-      "fast": { "floor": 4 }
+      "fast": { "floor": 6 }
     },
     "rules": {
       "ui-review-blockers": {
@@ -54,6 +54,31 @@
         "description": "counts apps/**, packages/** and scripts/** source files whose line count exceeds 400; generated, vendored and declaration files are skipped",
         "count": {
           "command": ["node", "scripts/count-long-files.ts"]
+        }
+      },
+      // Baselined from the #165 Rune migration (8 files, 650 excess lines)
+      // and paid down to 0 in #274 by splitting those modules' test blocks
+      // into sibling *_tests.rs files; both baselines stay 0.
+      "rust-file-length": {
+        "class": "first-party Rust source files over 600 lines",
+        "incident": "drift: the #165 Rune migration leaves eight first-party Rust modules over 600 lines; splitting them in follow-up slices is the paydown toward 0",
+        "unit": "file over 600 lines",
+        "direction": "ceiling",
+        "tier": "fast",
+        "description": "counts first-party .rs files under apps/**, packages/** and scripts/** whose line count exceeds 600; generated output and Rust build artifacts (target) are skipped",
+        "count": {
+          "command": ["node", "scripts/count-long-files.ts", "--rust"]
+        }
+      },
+      "rust-file-excess-lines": {
+        "class": "total lines over 600 in first-party Rust sources",
+        "incident": "drift: the #165 Rune migration leaves 650 lines above the 600-line ceiling in eight Rust modules; splitting those modules in follow-up slices is the paydown toward 0",
+        "unit": "line over 600",
+        "direction": "ceiling",
+        "tier": "fast",
+        "description": "sums lines - 600 over first-party .rs files under apps/**, packages/** and scripts/** whose line count exceeds 600; generated output and Rust build artifacts (target) are skipped",
+        "count": {
+          "command": ["node", "scripts/count-long-files.ts", "--rust", "--excess"]
         }
       }
     }

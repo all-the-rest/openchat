@@ -77,7 +77,7 @@ describe("Caddy fragment", () => {
     // so the intersection never narrows the app. Only the artifact origin is
     // framed - Hans has no code. site.
     expect(csp).toBe(contentSecurityPolicy(["https://artifacts.__OPENCHAT_DOMAIN__"]))
-    expect(csp).toContain("script-src 'self'")
+    expect(csp).toContain("script-src 'self' 'wasm-unsafe-eval'")
     expect(csp).toContain("object-src 'none'")
     expect(csp).toContain("base-uri 'self'")
     expect(csp).toContain("frame-src 'self' https://artifacts.__OPENCHAT_DOMAIN__")
@@ -206,6 +206,24 @@ describe("Caddy fragment", () => {
         "/icons/*",
       ].sort(),
     )
+    // A separate negation keeps native modules public without exempting HTML.
+    const patterns = [...exempt.matchAll(/^\s*not path_regexp runeAssets (\S+)$/gm)]
+    expect(patterns).toHaveLength(1)
+    const native = new RegExp(patterns[0]![1]!)
+    const dir = "/rune-0123456789abcdef"
+    for (const file of [
+      "app.js", "app_bg.wasm", "snippets/rune-ab12/src/bridge.js",
+      "assets/worker-B_23.mjs", "assets/ort-wasm-simd.wasm",
+    ]) {
+      expect(`${dir}/${file}`).toMatch(native)
+    }
+    for (const path of [
+      "/api/info", `/api${dir}/app.js`, "/rune-evil/app.js", "/rune/app.js",
+      `${dir}0/app.js`, `${dir}/index.html`, `${dir}/settings`,
+      `${dir}/../private.js`, `${dir}/app.js.html`,
+    ]) {
+      expect(path).not.toMatch(native)
+    }
     // `/api/auth/me` must stay gated: forward_auth copies the identity header
     // for it, and the SPA skips /me on /shared/* instead. `/api/info` is never
     // called on that route (SurfaceProvider lives in the protected shell).

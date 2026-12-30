@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./native-fixture"
 import { STT_MODEL_TOTAL_BYTES, STT_MODEL_VERSION } from "@openchat/contracts"
 import { guardExternalRequests, login, startChat, storedKey } from "./helpers"
 import { LOCAL_STT_BFF_PORT, LOCAL_STT_WEB_PORT } from "./local-stt-fixture"
@@ -66,7 +66,7 @@ test.describe("on-device dictation", () => {
     await page.goto("/")
     await login(page)
     await startChat(page)
-    const composer = page.getByTestId("composer")
+    const composer = page.getByTestId("composer").locator("input, textarea")
     const mic = page.getByTestId("dictation")
 
     await expect(mic).toBeVisible()

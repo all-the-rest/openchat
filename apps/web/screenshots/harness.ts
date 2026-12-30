@@ -9,9 +9,9 @@
 
 import { expect } from "@playwright/test"
 import type { Page } from "@playwright/test"
-import { submitLogin } from "../e2e/helpers"
+import { runeInit, submitLogin } from "../e2e/helpers"
 import { LOCALE_STORAGE_KEY } from "../src/i18n"
-import { THEME_STORAGE_KEY } from "../src/theme/provider"
+import { THEME_STORAGE_KEY } from "../src/rune/boot"
 import { captureSections } from "./capture"
 import { uiReviewConfig, uiReviewPassword, uiReviewUser } from "./ui-review.config"
 import type {
@@ -22,8 +22,6 @@ import type {
   UiReviewViewport,
 } from "./ui-review.config"
 
-/** How long the drawer slide-in (`duration-200`) needs before the pixels hold. */
-const DRAWER_TRANSITION_MS = 250
 /** Long enough for the dictation clock to leave `0:00` and the meter to move. */
 const DICTATION_SETTLE_MS = 1200
 
@@ -41,11 +39,26 @@ function resolveUrl(routePath: string, origin: string): string {
   return new URL(routePath, origin).toString()
 }
 
+/**
+ * Post-probe settle marker for every screen class. The auth boot view
+ * (`role="main"`, spinner/loading) is deliberately NOT a marker: it only
+ * exists while the auth probe is blocked, so it cannot prove settle. After
+ * the probe the view dispatch mounts exactly one of: the protected shell's
+ * `app-bar` banner (palette shell, all authenticated routes), the
+ * `login-page` screen, or the `accept-invite` screen — the latter two are
+ * unprotected, so they render without the palette shell after the probe.
+ */
+export function settledShell(page: Page) {
+  return page
+    .locator('[data-testid="app-bar"], [data-testid="login-page"], [data-testid="accept-invite"]')
+    .first()
+}
+
 /** Let the SPA + i18n settle so later clicks never race a layout shift. */
 export async function waitForAppSettled(page: Page): Promise<void> {
   // No `networkidle`: the authenticated app holds an SSE connection open.
   await page.waitForLoadState("domcontentloaded")
-  await page.getByRole("main").waitFor({ state: "visible" })
+  await settledShell(page).waitFor({ state: "visible" })
   await page.waitForTimeout(300)
 }
 
@@ -63,8 +76,16 @@ async function withInstantScrollBehavior(page: Page, capture: () => Promise<void
 
 /** UI login through the real form: username and password, then a redirect to `/`. */
 async function loginViaUi(page: Page, origin: string, landing: RegExp): Promise<void> {
-  await page.goto(`${origin}/login`)
+  // captureRoute already booted at `/` and settled on the login form (the
+  // unauthenticated boot replaces the URL with /login). Reuse that rendered
+  // form instead of reloading /login: a second cold boot only re-probes auth,
+  // which under parallel-worker load can stall past the capture timeout
+  // (CI run 52730371406: accounts-invite mobile sat in the boot probe for 120s).
+  if (!/\/login$/.test(page.url())) {
+    await page.goto(`${origin}/login`)
+  }
   await expect(page).toHaveURL(/\/login$/)
+  await waitForAppSettled(page)
   // Same bounded 429 retry as the e2e specs: the bcrypt concurrency gate is
   // routinely hit under the parallel workers.
   await submitLogin(page, { email: uiReviewUser, password: uiReviewPassword })
@@ -83,7 +104,7 @@ async function applyNavStep(
     return
   }
 
-  const region = page.getByRole(step.scope)
+  const region = step.scope === "page" ? page : page.getByRole(step.scope)
   let locator =
     step.testid !== undefined
       ? region.getByTestId(step.testid)
@@ -124,34 +145,14 @@ async function applyVariantSettings(page: Page, variant?: UiReviewVariant): Prom
   )
 }
 
-/** Post-load variant: open the mobile drawer, expand a tool card or start dictation. */
+/** Post-load variant: start dictation. (Drawer/tool-expand variants are gone: the native shell renders the session panel inline at narrow widths and tool parts always expanded.) */
 async function applyVariantAction(page: Page, variant?: UiReviewVariant): Promise<void> {
-  if (variant?.action === "open-drawer") {
-    await page.getByTestId("sidebar-toggle").click()
-    const drawer = page.getByTestId("app-drawer")
-    await expect(drawer).toBeVisible()
-    await expect(drawer).toHaveAttribute("aria-modal", "true")
-    await page.waitForTimeout(DRAWER_TRANSITION_MS)
-    return
-  }
-
   if (variant?.action === "start-dictation") {
     // The control only exists when `/api/info` advertises a configured STT
     // service, so a missing button is a real failure, not an empty state.
     await page.getByTestId("dictation").click()
     await expect(page.getByTestId("dictation-pill")).toBeVisible()
     await page.waitForTimeout(DICTATION_SETTLE_MS)
-    return
-  }
-
-  if (variant?.action === "expand-tool") {
-    const toggle = page.locator('[data-testid="tool-card"] button[aria-expanded]').first()
-    await toggle.waitFor({ state: "visible", timeout: 30_000 })
-    await toggle.click()
-    await expect(toggle).toHaveAttribute("aria-expanded", "true")
-    const panelID = await toggle.getAttribute("aria-controls")
-    if (!panelID) throw new Error("Expanded tool card toggle has no aria-controls target")
-    await expect(page.locator(`[id="${panelID}"]`)).toBeVisible()
   }
 }
 
@@ -163,8 +164,16 @@ async function settleAndCapture(
   variant?: UiReviewVariant,
 ): Promise<void> {
   await waitForAppSettled(page)
-  await expect(page).toHaveTitle(route.expectedTitle)
-  await expect(page.getByRole("main")).toBeVisible()
+  // Native document titles are the localized route titles, so the German
+  // variant legitimately carries the German title.
+  const titles = [route.expectedTitle, route.expectedTitleDe ?? route.expectedTitle]
+  await expect
+    .poll(async () => titles.includes(await page.title()), {
+      timeout: 30_000,
+      message: `Expected document title to be one of ${titles.join(" / ")}`,
+    })
+    .toBe(true)
+  await expect(settledShell(page)).toBeVisible()
   await applyVariantAction(page, variant)
   await withInstantScrollBehavior(page, () =>
     captureSections(page, state, viewport, route, variant),
@@ -182,6 +191,8 @@ export async function captureRoute(
   const origin = uiReviewConfig.primaryOrigin
   const seed = route.seeds?.[state] ? await route.seeds[state]() : {}
 
+  // Screenshots run under their own config, outside the E2E context fixture.
+  await runeInit(page)
   await applyVariantSettings(page, variant)
   await page.goto(`${origin}/`)
   await waitForAppSettled(page)

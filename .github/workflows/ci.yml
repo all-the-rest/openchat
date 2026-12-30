@@ -33,11 +33,63 @@ jobs:
       - run: pnpm run deploy:test
       - run: pnpm run build
 
-  e2e:
-    name: e2e
+  rune:
+    name: rune
     needs: fast
     runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/web-rune
+      # The repo .cargo/config.toml links host targets with mold (#311).
+      - name: Install mold linker
+        run: sudo apt-get update && sudo apt-get install -y mold
+      # Rust tests: the crate's own suite (islands, theme, i18n, settings).
+      - run: cargo test --manifest-path apps/web-rune/Cargo.toml
+      # Must match Rune's own lock (apps/web-rune/README.md).
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-bindgen@0.2.129
+      # Rune's web build script lives in the Rune checkout at the pinned rev.
+      - name: Check out Rune at the pinned revision
+        run: |
+          rev=$(sed -n 's/.*rev = "\([0-9a-f]*\)".*/\1/p' apps/web-rune/Cargo.toml | head -1)
+          git init "$RUNNER_TEMP/rune"
+          git -C "$RUNNER_TEMP/rune" remote add origin https://github.com/anomalyco/rune
+          git -C "$RUNNER_TEMP/rune" fetch --depth 1 origin "$rev"
+          git -C "$RUNNER_TEMP/rune" checkout FETCH_HEAD
+      # The standalone dictation engine uses the workspace's Vite worker graph.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @openchat/web...
+      - run: node --test apps/web-rune/src/dictation.test.mjs apps/web-rune/build-web.test.mjs
+      - name: Build the wasm bundle
+        # `--out` is relative to apps/web-rune (build-web.sh cds there first).
+        run: RUNE_DIR="$RUNNER_TEMP/rune" apps/web-rune/build-web.sh --dev --no-html --out ../web/public/rune
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rune-wasm-bundle
+          path: apps/web/public/rune
+          if-no-files-found: error
+          retention-days: 7
+
+  e2e:
+    name: e2e (${{ matrix.shard }}/4)
+    needs: [fast, rune]
+    runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -46,15 +98,49 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The Rune specs run against the bundle built by the `rune` job.
+      - uses: actions/download-artifact@v4
+        with:
+          name: rune-wasm-bundle
+          path: apps/web/public/rune
       - run: pnpm --filter @openchat/web exec playwright install --with-deps chromium
       # The Playwright config starts the fake BFF (8787) and Vite (5173).
-      - run: pnpm run test:e2e
-      # UI-review captures: dark/German/drawer/expanded states at the four
-      # breakpoints. Same fake backend, no provider. `always()` keeps these
-      # running after a red E2E step; the upload below is `always()` too, so a
-      # failed run leaves the screenshots that explain it.
+      # TEMPORARY inventory run — collect all failures without fail-fast.
+      # Remove the env override after inventory; keep config support.
+      - run: pnpm --filter @openchat/web exec playwright test --shard=${{ matrix.shard }}/4
+        env:
+          PW_MAX_FAILURES: "0"
+      # Playwright error contexts (ARIA snapshots) for failed tests;
+      # without this the concrete page state behind a red run is guesswork.
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: e2e-test-results-${{ matrix.shard }}
+          path: apps/web/test-results
+          retention-days: 7
+          if-no-files-found: warn
+
+  # UI-review captures run without waiting for E2E, even if a shard fails.
+  # Separate runners keep the fake BFF and Vite ports from colliding.
+  screenshots:
+    name: screenshots
+    needs: [fast, rune]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - uses: actions/download-artifact@v4
+        with:
+          name: rune-wasm-bundle
+          path: apps/web/public/rune
+      - run: pnpm --filter @openchat/web exec playwright install --with-deps chromium
       - run: pnpm --filter @openchat/web run test:screenshots
-        if: always()
       - uses: actions/upload-artifact@v4
         if: always()
         with:

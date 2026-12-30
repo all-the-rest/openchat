@@ -22,6 +22,9 @@ export const GOOGLE_CONNECT_STATES = [
 ] as const
 export type GoogleConnectState = (typeof GOOGLE_CONNECT_STATES)[number]
 
+/** OAuth client kind a Google grant is bound to. */
+export type GoogleOAuthClientKind = "web" | "desktop"
+
 /**
  * Status answer of the Google connect surface. `account` is the owner's own
  * connected address (single-owner UI, locked decision 7) or `null` while
@@ -32,6 +35,10 @@ export interface GoogleStatus {
   state: GoogleConnectState
   account: string | null
   scopes: string[]
+  /** Present only when a Desktop-imported grant needs CLI re-import. */
+  recovery?: "desktop_import"
+  /** Present when setup is blocked by a missing OAuth client pair. */
+  configuration?: { missingClient: GoogleOAuthClientKind }
 }
 
 /** The service-built authorization URL the browser is redirected to verbatim. */

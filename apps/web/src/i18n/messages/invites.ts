@@ -31,6 +31,7 @@ export const invites = {
     id: "invites.createFailed",
     message: "The invitation could not be created.",
   }),
+  "invites.hide": msg({ id: "invites.hide", message: "Hide" }),
   "invites.acceptTitle": msg({ id: "invites.acceptTitle", message: "Accept invitation" }),
   "invites.acceptDescription": msg({
     id: "invites.acceptDescription",

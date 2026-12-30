@@ -47,6 +47,8 @@ export interface HarnessOptions {
   storeSeed?: Parameters<TokenStore["save"]>[0]
   /** Defaults true (the documented setup); false drives `not_configured`. */
   configured?: boolean
+  /** Defaults true; false models the optional Desktop client being absent. */
+  desktopConfigured?: boolean
 }
 
 export function jsonResponse(body: unknown, status = 200): Response {
@@ -121,11 +123,18 @@ export async function makeHarness(options: HarnessOptions = {}): Promise<Harness
     internalToken: INTERNAL_TOKEN,
     clientId: CLIENT_ID,
     configured: options.configured ?? true,
+    desktopConfigured: options.desktopConfigured ?? true,
     allowedOrigins: [ALLOWED_ORIGIN],
     store,
     state,
     oauth,
-    import: { tokens: importTokens, oauth: new OAuthClientSet({ web: oauth, desktop: desktopOAuth }) },
+    import: {
+      tokens: importTokens,
+      oauth: new OAuthClientSet({
+        web: oauth,
+        desktop: options.desktopConfigured === false ? null : desktopOAuth,
+      }),
+    },
     apiClient,
     audit: auditor,
     loginThrottle: new FixedWindowThrottle({ limit: 10, windowMs: 60_000, now }),

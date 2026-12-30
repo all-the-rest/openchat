@@ -644,10 +644,10 @@ services:
       NODE_ENV: production
       GOOGLE_INTERNAL_PORT: "8805"
       GOOGLE_MCP_PORT: ${GOOGLE_MCP_PORT:-8806}
-      # Every Google value defaults to empty: Compose interpolates all
-      # services before profile selection, so a `:?` here would break even
-      # `--profile hans config`. The service itself fails closed at boot
-      # (loadGoogleEnv) when the `google` profile is enabled without them.
+      # Every Google value defaults to empty because Compose interpolates all
+      # services before profile selection. Required service credentials and
+      # half-configured client pairs still fail closed at boot; a wholly absent
+      # Web OAuth pair/origins instead starts in degraded not_configured mode.
       # Shared with the BFF; the service refuses anything but the exact bearer.
       GOOGLE_INTERNAL_TOKEN: ${GOOGLE_INTERNAL_TOKEN:-}
       # Per-path MCP bearers Hans presents (seed writes the same values).

@@ -1,6 +1,6 @@
-import { expect, test } from "@playwright/test"
+import { expect, test } from "./native-fixture"
 import { E2E_MEMORY_BFF_ORIGIN, E2E_MEMORY_TOKEN } from "./memory-fixture"
-import { guardExternalRequests, login } from "./helpers"
+import { expectRuneFocus, guardExternalRequests, login } from "./helpers"
 
 /**
  * Memory archive parity (issue #74) and follow-up #102 against the fake
@@ -75,8 +75,9 @@ test("memory archive: cards, superseded filter, chain jump and prune preview", a
   // presents them next to the archive table (two views of the same facts).
   await expect(page.getByTestId("memory-own-notes")).toBeVisible()
 
-  // The superseded row is findable through the archive status filter.
-  await page.getByTestId("memory-filter-status").selectOption("superseded")
+  // The superseded row is findable through the archive status combobox.
+  await page.getByRole("combobox", { name: "Status" }).press("Enter")
+  await page.getByRole("option", { name: "Superseded", exact: true }).press("Enter")
   const supersededRow = page.locator('[data-testid="memory-row"]', {
     hasText: oldText,
   })
@@ -84,23 +85,23 @@ test("memory archive: cards, superseded filter, chain jump and prune preview", a
   await expect(supersededRow.getByTestId("memory-actor")).toHaveText("Agent")
 
   // The chain jumps from the old row to the fact that superseded it.
-  await supersededRow.getByTestId("memory-chain-link").click()
+  await supersededRow.getByTestId("memory-chain-link").press("Enter")
   await expect(page.locator('[data-testid="memory-row"]', { hasText: newText })).toBeVisible()
   await expect(page.locator('[data-testid="memory-row"]', { hasText: oldText })).toHaveCount(0)
 
   // Full archive search queries the server with the current filter and exits
   // back to the loaded window.
-  await page.getByTestId("memory-search-full").click()
+  await page.getByTestId("memory-search-full").press("Enter")
   await expect(page.getByTestId("memory-search-exit")).toBeVisible()
   await expect(page.getByTestId("memory-showing")).toContainText(
     "matching facts in the full archive",
   )
   await expect(page.locator('[data-testid="memory-row"]', { hasText: newText })).toBeVisible()
-  await page.getByTestId("memory-search-exit").click()
+  await page.getByTestId("memory-search-exit").press("Enter")
   await expect(page.getByTestId("memory-search-exit")).toHaveCount(0)
 
   // Prune preview lists the superseded row with its reason and changes nothing.
-  await page.getByTestId("memory-prune-preview").click()
+  await page.getByTestId("memory-prune-preview").press("Enter")
   const candidate = page.locator('[data-testid="memory-prune-candidate"]', {
     hasText: oldID,
   })
@@ -109,23 +110,24 @@ test("memory archive: cards, superseded filter, chain jump and prune preview", a
 
   // Owner-confirmed apply posts literal confirm:true and settles from the
   // server response only after the inline confirmation.
-  await page.getByTestId("memory-prune-apply").click()
+  await page.getByTestId("memory-prune-apply").press("Enter")
   await expect(page.getByTestId("memory-prune-apply-panel")).toContainText(
     "Applying removes every prune candidate (1 fact)",
   )
-  await expect(page.getByTestId("memory-prune-apply-confirm")).toBeFocused()
-  await page.getByTestId("memory-prune-apply-confirm").click()
+  await expectRuneFocus(page.getByTestId("memory-prune-apply-confirm"))
+  await page.getByTestId("memory-prune-apply-confirm").press("Enter")
   await expect(page.getByTestId("memory-prune-result")).toHaveText(
     "Prune applied: 1 fact removed.",
   )
   await expect(page.getByTestId("memory-prune-candidate")).toHaveCount(0)
 
-  // The delete-all warning links to the data settings, where memory is wiped.
+  // The delete-all warning links to the native data settings view.
   await expect(page.getByTestId("memory-data-notice")).toContainText(
     "also erases memory",
   )
-  await page.getByTestId("memory-data-settings-link").click()
-  await expect(page.getByTestId("data-delete-section")).toBeVisible()
+  await page.getByTestId("memory-data-settings-link").press("Enter")
+  await expect(page).toHaveURL(/\/settings\/data$/)
+  await expect(page.getByTestId("settings-data")).toBeVisible()
 
   expect(external).toEqual([])
 })
@@ -153,8 +155,15 @@ test("memory archive at 390px: labelled scroll region, no page overflow", async 
   const region = page.getByTestId("memory-archive-region")
   await expect(region).toBeVisible()
   await expect(region).toHaveAttribute("aria-label", "Archive")
-  await region.focus()
-  await expect(region).toBeFocused()
+  // Tab through Rune: the mirrored section itself has no DOM tabindex.
+  for (let step = 0; step < 40; step++) {
+    await page.keyboard.press("Tab")
+    if (await page.evaluate(() => {
+      const id = document.querySelector("canvas[aria-activedescendant]")?.getAttribute("aria-activedescendant")
+      return id && document.getElementById(id)?.getAttribute("aria-label") === "Archive"
+    })) break
+  }
+  await expectRuneFocus(region)
 
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,

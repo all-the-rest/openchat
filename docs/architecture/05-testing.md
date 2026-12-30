@@ -35,8 +35,15 @@ The fast ratchet rules live in `ratchet.config.jsonc` and are pinned by
   `packages/**`, `scripts/**`); `scripts/count-long-files.ts` counts files
   strictly greater than 400 lines. **Ceiling:** the limit is 400, new oversized
   files need a split, not a baseline update.
+- `rust-file-length` — first-party Rust source files over 600 lines (`--rust`);
+  baselined at 8 from the #165 Rune migration (#274) and paid down to 0 by
+  splitting those modules' test blocks into sibling `*_tests.rs` files.
+  **Ceiling:** the baseline stays 0.
+- `rust-file-excess-lines` — total lines over 600 in first-party Rust sources
+  (`--rust --excess`); baselined at 650 from the #165 Rune migration (#274) and
+  paid down to 0 by the same module splits. **Ceiling:** the baseline stays 0.
 
-The fast tier floor is four rules, so a run that selects nothing fails instead
+The fast tier floor is six rules, so a run that selects nothing fails instead
 of passing vacuously.
 
 `@anomaly/tear` model and property suites are extra coverage outside the
@@ -55,10 +62,12 @@ against the direction is
 counters themselves are the single source of truth: `ratchet count` shows the
 current numbers, and each counter prints only an integer without arguments
 (`node scripts/count-tests.ts`, `node scripts/count-long-files.ts`); `--list`
-shows the per-file breakdown for humans.
+shows the per-file breakdown for humans. `scripts/count-long-files.ts` also
+accepts `--rust` (600-line ceiling on `.rs` sources), `--limit <n>` and
+`--excess` (sum of `lines - limit`).
 
 CI runs the fast job (`lint`, `typecheck`, `test`, `build`), the `ratchet` job
-(`ratchet check --tier fast`, all four rules), and the slow job: the four
+(`ratchet check --tier fast`, all six rules), and the slow job: the four
 parallel E2E tests on four workers first, then the screenshot set in the same
 runner (Chromium is already installed). All E2E tests share one fake backend
 instance; isolation comes from each test logging in and creating its own chat,

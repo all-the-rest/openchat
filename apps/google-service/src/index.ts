@@ -55,7 +55,14 @@ const desktopOAuth =
 const oauthSet = new OAuthClientSet({ web: oauth, desktop: desktopOAuth })
 const importTokens = new ImportTokenStore({ file: env.IMPORT_TOKEN_FILE })
 const apiClient = new GoogleApiClient()
-const tokens = new TokenSource({ store, oauth: oauthSet, skewMs: env.REFRESH_SKEW_MS, audit })
+const tokens = new TokenSource({
+  store,
+  oauth: oauthSet,
+  webConfigured: env.CONFIGURED,
+  desktopConfigured: env.DESKTOP_CLIENT_ID !== null,
+  skewMs: env.REFRESH_SKEW_MS,
+  audit,
+})
 const toolConfig = {
   allowDirectSend: env.GMAIL_ALLOW_DIRECT_SEND,
   defaultTimeZone: env.DEFAULT_TIMEZONE,
@@ -65,6 +72,7 @@ const app = createGoogleApi({
   internalToken: env.INTERNAL_TOKEN,
   clientId: env.CLIENT_ID,
   configured: env.CONFIGURED,
+  desktopConfigured: env.DESKTOP_CLIENT_ID !== null,
   allowedOrigins: env.ALLOWED_ORIGINS,
   store,
   state,

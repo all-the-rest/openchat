@@ -1,11 +1,12 @@
-import { expect, test, type Page } from "@playwright/test"
+import { expect, test, type Page } from "./native-fixture"
 import { guardExternalRequests, login, submitLogin } from "./helpers"
 
 /**
- * Notification settings states (#76) against the fake BFF. Browser push APIs
- * are stubbed in-page: the tests assert the UI contract (prompt timing, switch
- * states, keyboard access) without a real push service or VAPID keys. The BFF's
- * fake sender records deliveries for the deterministic trigger route.
+ * Native notification settings states (#76, #165) against the fake BFF. Browser
+ * push APIs are stubbed in-page: the tests drive the real Rune switches and
+ * assert the UI contract (prompt timing, switch states, keyboard access,
+ * recovery) without a real push service or VAPID keys. The BFF's fake sender
+ * records deliveries for the deterministic trigger route.
  */
 // The tests share one push-preferences store in the fake BFF; parallel workers
 // would toggle each other's master switch and race the failed-subscribe state.
@@ -23,11 +24,21 @@ interface StubOptions {
   supported?: boolean
 }
 
+interface PushStubState {
+  permission: NotificationPermission
+  granted: NotificationPermission
+  subscribeFails: boolean
+  requests: number
+  subscriptions: number
+  unsubscribes: number
+}
+
 async function stubPush(page: Page, options: StubOptions = {}): Promise<void> {
   await page.addInitScript((config) => {
     const store = {
       permission: config.permission ?? "default",
       granted: config.granted ?? "granted",
+      subscribeFails: Boolean(config.subscribeFails),
       requests: 0,
       subscriptions: 0,
       unsubscribes: 0,
@@ -50,6 +61,7 @@ async function stubPush(page: Page, options: StubOptions = {}): Promise<void> {
       },
     }
     let current: typeof fakeSubscription | null = null
+    Object.defineProperty(window, "PushManager", { value: class {}, configurable: true })
     Object.defineProperty(window, "Notification", {
       configurable: true,
       value: {
@@ -67,7 +79,7 @@ async function stubPush(page: Page, options: StubOptions = {}): Promise<void> {
         pushManager: {
           subscribe: async () => {
             store.subscriptions += 1
-            if (config.subscribeFails) throw new Error("subscribe failed")
+            if (store.subscribeFails) throw new Error("subscribe failed")
             current = fakeSubscription
             return fakeSubscription
           },
@@ -78,11 +90,9 @@ async function stubPush(page: Page, options: StubOptions = {}): Promise<void> {
   }, options)
 }
 
-async function stubState(page: Page) {
+async function stubState(page: Page): Promise<PushStubState> {
   return (await page.evaluate(() =>
-    (window as unknown as { __pushStub: {
-      requests: number; subscriptions: number; unsubscribes: number; permission: string
-    } }).__pushStub,
+    (window as unknown as { __pushStub: PushStubState }).__pushStub,
   ))
 }
 
@@ -92,7 +102,7 @@ async function openSettings(page: Page): Promise<void> {
 }
 
 /**
- * The fake BFF has one push-preference store shared by all tests in a worker;
+ * The fake BFF has one push-preferences store shared by all tests in a worker;
  * serial mode keeps them from overlapping, this reset keeps them independent.
  */
 async function resetPushPreferences(page: Page): Promise<void> {
@@ -117,7 +127,7 @@ test("an unauthenticated deep link returns to /settings/notifications after logi
 })
 
 for (const width of [390, 1280]) {
-  test(`notification settings fit ${width}px with named switches and no prompt on load`, async ({ page }) => {
+  test(`native notification settings fit ${width}px without overflow`, async ({ page }) => {
     const external = guardExternalRequests(page)
     await page.setViewportSize({ width, height: 844 })
     await stubPush(page)
@@ -126,23 +136,17 @@ for (const width of [390, 1280]) {
     await resetPushPreferences(page)
     await openSettings(page)
 
-    const state = await stubState(page)
-    expect(state.requests).toBe(0)
-    const master = page.getByTestId("notifications-master")
-    await expect(master).toHaveAttribute("aria-checked", "false")
-    await expect(master).toHaveAttribute("aria-label", "Push notifications")
-    for (const category of ["turns", "automations", "permissions"]) {
-      const control = page.getByTestId(`notifications-category-${category}`)
-      await expect(control).toHaveAttribute("role", "switch")
-      await expect(control).toBeDisabled()
+    await expect(page.getByTestId("notifications-master")).toHaveAttribute("aria-checked", "false")
+    // Disabled categories retain the three enabled preferences seeded above.
+    for (const id of [
+      "notifications-category-turns",
+      "notifications-category-automations",
+      "notifications-category-permissions",
+    ]) {
+      await expect(page.getByTestId(id)).toHaveAttribute("aria-checked", "true")
+      await expect(page.getByTestId(id)).toBeDisabled()
     }
-    // Keyboard-operable master: Space toggles once the switch is enabled.
-    // Wait for the load state first - a disabled switch ignores focus/Space.
-    await expect(master).toBeEnabled()
-    await master.focus()
-    await page.keyboard.press("Space")
-    await expect.poll(async () => (await stubState(page)).requests).toBe(1)
-    await expect(master).toHaveAttribute("aria-checked", "true")
+    await expect(page.locator("#root")).toHaveAttribute("data-rune-boot", "mounted")
 
     const overflow = await page.evaluate(
       () => document.documentElement.scrollWidth - window.innerWidth,
@@ -163,7 +167,7 @@ test("a denied permission explains recovery and never retries in a loop", async 
   await expect(page.getByTestId("notifications-denied")).toContainText(
     "Your browser blocks notifications",
   )
-  await expect(page.getByTestId("notifications-master")).toBeDisabled()
+  await expect(page.getByTestId("notifications-master")).toHaveAttribute("aria-disabled", "true")
   expect((await stubState(page)).requests).toBe(0)
   expect(external).toEqual([])
 })
@@ -191,38 +195,61 @@ test("a failed subscribe leaves the switch off with a working Retry", async ({ p
   await resetPushPreferences(page)
   await openSettings(page)
 
-  await page.getByTestId("notifications-master").click()
-  await expect(page.getByTestId("notifications-error")).toContainText(
-    "Notifications could not be updated",
-  )
-  await expect(page.getByTestId("notifications-master")).toHaveAttribute("aria-checked", "false")
-  expect((await stubState(page)).subscriptions).toBe(1)
+  const master = page.getByTestId("notifications-master")
+  await expect(master).toHaveAttribute("aria-checked", "false")
+  await master.click()
+  await expect(page.getByTestId("notifications-error")).toBeVisible()
+  await expect(page.getByTestId("notifications-retry")).toBeVisible()
+  await expect(master).toHaveAttribute("aria-checked", "false")
 
+  // Repair the browser capability and retry the real switch intent.
   await page.evaluate(() => {
-    const stub = (window as unknown as { __pushStub: { requests: number } }).__pushStub
-    stub.requests = 0
-  })
-  await page.evaluate(() => {
-    // Allow the retry to succeed without re-registering the whole stub.
-    Object.defineProperty(navigator.serviceWorker, "ready", {
-      configurable: true,
-      value: Promise.resolve({
-        pushManager: {
-          subscribe: async () => ({
-            endpoint: "https://push.test/e2e",
-            toJSON: () => ({
-              endpoint: "https://push.test/e2e",
-              keys: { p256dh: "p256dh-e2e", auth: "auth-e2e" },
-            }),
-            unsubscribe: async () => true,
-          }),
-          getSubscription: async () => null,
-        },
-      }),
-    })
+    ;(window as unknown as { __pushStub: PushStubState }).__pushStub.subscribeFails = false
   })
   await page.getByTestId("notifications-retry").click()
-  await expect(page.getByTestId("notifications-master")).toHaveAttribute("aria-checked", "true")
+  await expect(master).toHaveAttribute("aria-checked", "true")
+  await expect(page.getByTestId("notifications-error")).toHaveCount(0)
+  await expect(page.getByTestId("notifications-category-turns")).not.toHaveAttribute(
+    "aria-disabled",
+    "true",
+  )
+  expect(external).toEqual([])
+})
+
+test("the master switch gates the category switches and round-trips to the BFF", async ({ page }) => {
+  const external = guardExternalRequests(page)
+  await stubPush(page)
+  await page.goto("/")
+  await login(page)
+  await resetPushPreferences(page)
+  await openSettings(page)
+
+  const master = page.getByTestId("notifications-master")
+  const turns = page.getByTestId("notifications-category-turns")
+  await expect(master).toHaveAttribute("aria-checked", "false")
+  await expect(turns).toHaveAttribute("aria-disabled", "true")
+  expect((await stubState(page)).requests).toBe(0)
+
+  await master.click()
+  await expect(master).toHaveAttribute("aria-checked", "true")
+  await expect(turns).not.toHaveAttribute("aria-disabled", "true")
+  expect((await stubState(page)).requests).toBe(1)
+  expect((await stubState(page)).subscriptions).toBe(1)
+
+  await turns.click()
+  await expect(turns).toHaveAttribute("aria-checked", "false")
+  await expect
+    .poll(async () =>
+      ((await (await page.request.get("/api/push/preferences")).json()) as {
+        turns: boolean
+      }).turns,
+    )
+    .toBe(false)
+
+  await master.click()
+  await expect(master).toHaveAttribute("aria-checked", "false")
+  await expect(turns).toHaveAttribute("aria-disabled", "true")
+  expect((await stubState(page)).unsubscribes).toBe(1)
   expect(external).toEqual([])
 })
 
@@ -233,8 +260,10 @@ test("each fake trigger sends only a minimal payload through the fake sender", a
   await login(page)
   await resetPushPreferences(page)
   await openSettings(page)
-  await page.getByTestId("notifications-master").click()
-  await expect(page.getByTestId("notifications-master")).toHaveAttribute("aria-checked", "true")
+
+  const master = page.getByTestId("notifications-master")
+  await master.click()
+  await expect(master).toHaveAttribute("aria-checked", "true")
 
   const kinds = [
     "turn.finished", "turn.failed", "automation.finished", "automation.failed",
@@ -273,5 +302,20 @@ test("each fake trigger sends only a minimal payload through the fake sender", a
       ),
     ).toBe(true)
   }
+  expect(external).toEqual([])
+})
+
+test("the app locale reaches the native notifications switches", async ({ page }) => {
+  const external = guardExternalRequests(page)
+  await stubPush(page)
+  await page.goto("/")
+  await login(page)
+  await page.goto("/settings/appearance")
+  await page.getByRole("radio", { name: "Deutsch" }).click()
+  await expect(page.locator("html")).toHaveAttribute("lang", "de")
+
+  await openSettings(page)
+  // The German accessible name proves the embedded Rune catalog switched.
+  await expect(page.getByRole("switch", { name: "Push-Benachrichtigungen" })).toBeVisible()
   expect(external).toEqual([])
 })

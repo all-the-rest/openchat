@@ -1,0 +1,4 @@
+{
+  "dictation.download.fallback": "The {size} model runs on this device. If local transcription fails, the recording is automatically sent to the server. Future recordings use the server until you switch back.",
+  "dictation.path.fallback": "Dictation: on this device. If transcription fails, audio is automatically sent to the server."
+}

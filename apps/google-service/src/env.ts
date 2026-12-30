@@ -27,7 +27,7 @@ export interface GoogleServiceEnv {
   TOKEN_FILE: string
   CLIENT_ID: string
   CLIENT_SECRET: string
-  /** False when no Web client is configured: status reads `not_configured` (#288). */
+  /** Without a Web client, Web grants read `not_configured`; Desktop imports retain state (#288). */
   CONFIGURED: boolean
   /** Desktop OAuth client for imported (CLI-consent) refresh tokens; pair or null. */
   DESKTOP_CLIENT_ID: string | null
@@ -296,6 +296,12 @@ export function loadGoogleEnv(
   }
   const gmailToken = readMcpToken(source, "GMAIL_MCP_TOKEN")
   const calendarToken = readMcpToken(source, "CALENDAR_MCP_TOKEN")
+  if (gmailToken === internalToken) {
+    throw new Error("GMAIL_MCP_TOKEN must differ from GOOGLE_INTERNAL_TOKEN")
+  }
+  if (calendarToken === internalToken) {
+    throw new Error("CALENDAR_MCP_TOKEN must differ from GOOGLE_INTERNAL_TOKEN")
+  }
   if (gmailToken === calendarToken) {
     throw new Error("GMAIL_MCP_TOKEN and CALENDAR_MCP_TOKEN must differ")
   }
