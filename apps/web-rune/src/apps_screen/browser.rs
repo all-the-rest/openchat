@@ -128,6 +128,7 @@ pub(super) fn complete(
                 }
                 None => {}
             }
+            tx.invalidate_memos_by_prefix("");
             true
         }
         Job::GoogleStatus {

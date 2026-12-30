@@ -122,7 +122,8 @@ test.describe.serial("the fake inventory and its actions", () => {
     await expect(github.getByTestId("apps-server-status")).toHaveText("Connected")
     await expect(github.getByRole("button", { name: "Disconnect GitHub", exact: true })).toBeVisible()
     await expect(page.getByTestId("apps-announcer")).toHaveText("GitHub connected.")
-    await expect(page.getByRole("alert")).toHaveCount(0)
+    // Rune keeps an empty assertive live region mounted even on success.
+    await expect(page.getByRole("alert").filter({ hasText: /\S/ })).toHaveCount(0)
 
     await github.getByRole("button", { name: "Disconnect GitHub", exact: true }).click()
     await expect(github.getByTestId("apps-server-status")).toHaveText("Pending")
