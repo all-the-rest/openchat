@@ -17,12 +17,14 @@ test.describe.serial("approvals queue, personalization and pause (#73)", () => {
 
     // Remount so the sidebar badge's first poll sees the seeded request.
     await page.reload()
-    await expect(page.getByTestId("nav-approvals-badge")).toBeVisible()
-    await expect(page.getByTestId("nav-approvals-live")).toContainText(
-      "waiting for approval",
-    )
+    // The painted badge is a11y-hidden; its count is part of the link name.
+    const approvals = page.getByRole("link", { name: "Approvals 1 request waiting for approval" })
+    await expect(approvals).toBeVisible()
+    await expect(
+      page.getByRole("status").filter({ hasText: "1 request waiting for approval" }),
+    ).toBeVisible()
 
-    await page.getByTestId("nav-approvals").click()
+    await approvals.click()
     await expect(page).toHaveURL(/\/approvals$/)
     const row = page.getByTestId("approval-request").filter({ hasText: "E2E queue probe run" })
     await expect(row).toBeVisible()

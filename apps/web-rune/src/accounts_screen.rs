@@ -108,11 +108,15 @@ pub(crate) fn spawn_load(state: &AppState) {
         let viewer = match boot_viewer { Some(v) => Some(v), None => fetch_viewer().await };
         let accounts = fetch_accounts().await;
         handle.update_if(move |state, tx| {
-            state.route == ROUTE
+            let changed = state.route == ROUTE
                 && state
                     .settings
                     .accounts
-                    .finish_load(request, viewer, accounts, tx)
+                    .finish_load(request, viewer, accounts, tx);
+            if changed {
+                tx.invalidate_memos_by_prefix("");
+            }
+            changed
         });
     });
 }
@@ -192,11 +196,15 @@ fn run_create(state: &mut AppState, tx: &mut Tx, visit: u64, generation: u32) {
         wasm_bindgen_futures::spawn_local(async move {
             let outcome = crate::bridge::create_invite(generation, &locale).await;
             handle.update_if(move |state, tx| {
-                state.route == ROUTE
+                let changed = state.route == ROUTE
                     && state
                         .settings
                         .accounts
-                        .finish_create(visit, generation, outcome, tx)
+                        .finish_create(visit, generation, outcome, tx);
+                if changed {
+                    tx.invalidate_memos_by_prefix("");
+                }
+                changed
             });
         });
         return;

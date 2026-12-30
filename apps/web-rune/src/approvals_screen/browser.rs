@@ -100,6 +100,7 @@ pub(super) fn reload(s: &mut AppState) {
             if again {
                 reload(s);
             }
+            tx.invalidate_memos_by_prefix("");
             true
         });
     });

@@ -283,6 +283,9 @@ mod browser {
                 if !s.auth.settle(ticket == s.settings.role_ticket(), result) {
                     return false;
                 }
+                // Rune can retain the boot view across a queued state update.
+                // Invalidate it in the same transaction as the accepted response.
+                tx.invalidate_memos_by_prefix("");
                 let url = &s.auth.pending;
                 match &s.auth.phase {
                     Phase::Verified { user, role, .. } => {
