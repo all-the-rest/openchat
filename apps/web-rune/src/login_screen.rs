@@ -566,5 +566,14 @@ pub(crate) fn accept_completion(
 }
 
 #[cfg(test)]
+pub(crate) fn test_login(s: &mut AppState, name: &str) {
+    s.apply_url("/login");
+    s.login.email.replace_text(name);
+    s.login.password.replace_text("fixture");
+    let attempt = s.login.on_submit().unwrap().attempt();
+    assert!(accept_completion(s, Ok(()), attempt));
+    s.apply_url("/");
+}
+#[cfg(test)]
 #[path = "login_screen_tests.rs"]
 mod tests;

@@ -502,7 +502,6 @@ impl History {
         self.finish(generation, route, sessions, lightweight)
     }
 }
-
 #[cfg(target_arch = "wasm32")]
 pub(crate) fn spawn(state: &AppState) {
     use crate::bridge;
@@ -584,12 +583,10 @@ pub(crate) fn identity_boundary(state: &mut AppState) {
     crate::tasks_screen::reset(state);
     crate::worktrees_screen::reset(state);
     crate::search_screen::destination(state);
+    state.chat.discard_pending_share();
     state.chat.invalidate();
-    if let Route::Chat {
-        session_id,
-        message_id,
-    } = &state.route
-    {
+    crate::first_run_screen::destination(state);
+    if let Route::Chat { session_id, message_id } = &state.route {
         state.chat.enter(session_id, message_id.as_deref());
     }
     crate::companion_screen::identity_boundary(state);

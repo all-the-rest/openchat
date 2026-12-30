@@ -250,6 +250,16 @@ impl History {
 
 /// Starts a mutation. The non-Web build has no bridge: no state is fabricated.
 pub(crate) fn spawn(state: &mut AppState, action: MutationAction) {
+    start(state, action, false);
+}
+
+pub(crate) fn send_landing(state: &mut AppState) {
+    if state.route == Route::Home && !state.first_run.visible() && state.chat.can_send_landing() {
+        start(state, MutationAction::Create, true);
+    }
+}
+
+fn start(state: &mut AppState, action: MutationAction, send: bool) {
     // Create never targets an existing row, so it remains safe before lookup.
     if let MutationAction::Rename { id, .. }
     | MutationAction::SetPinned { id, .. }
@@ -262,6 +272,10 @@ pub(crate) fn spawn(state: &mut AppState, action: MutationAction) {
     }
     if state.history.pending_mutation {
         return;
+    }
+    if matches!(action, MutationAction::Create) {
+        let home = state.route == Route::Home && !state.first_run.visible();
+        state.chat.snapshot_landing(home, send);
     }
     state.history.pending_mutation = true;
     state.history.mutation_error = None;
@@ -327,10 +341,13 @@ pub(crate) fn apply_and_navigate(
             state,
             tx,
             Route::Chat {
-                session_id: id,
+                session_id: id.clone(),
                 message_id: None,
             },
         );
+        state.chat.finish_landing(Some(&id));
+    } else if matches!(action, MutationAction::Create) {
+        state.chat.finish_landing(None);
     } else if deleted_active {
         super::view::navigate(state, tx, Route::Home);
     }

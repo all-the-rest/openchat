@@ -177,13 +177,18 @@ fn apply_url_updates_canonical_state_for_redirects() {
 }
 #[test]
 fn path_queries_with_url_text_and_invalid_schemes_are_distinguished() {
-    let path_form = AppState::from_url("/share?text=https://example.test/x");
-    assert_eq!(path_form.path, "/share");
-    assert!(matches!(&path_form.route, Route::Share));
-    let absolute =
-        AppState::from_url("https://chat.example.test/share?text=https://example.test/x");
-    assert_eq!(absolute.path, "/share");
-    assert!(matches!(&absolute.route, Route::Share));
+    let mut path_form = AppState::default();
+    assert!(crate::chat_screen::draft_store::bind_owner(&mut path_form, "alice".into()));
+    path_form.apply_url("/share?text=https://example.test/x");
+    assert_eq!(path_form.path, "/");
+    assert!(matches!(&path_form.route, Route::Home));
+    assert_eq!(path_form.chat.landing_edit().text.as_str(), "https://example.test/x");
+    let mut absolute = AppState::default();
+    assert!(crate::chat_screen::draft_store::bind_owner(&mut absolute, "alice".into()));
+    absolute.apply_url("https://chat.example.test/share?text=https://example.test/x");
+    assert_eq!(absolute.path, "/");
+    assert!(matches!(&absolute.route, Route::Home));
+    assert_eq!(absolute.chat.landing_edit().text.as_str(), "https://example.test/x");
     let invalid = AppState::from_url("javascript://settings/models");
     assert_eq!(invalid.path, "");
     assert!(matches!(&invalid.route, Route::NotFound));

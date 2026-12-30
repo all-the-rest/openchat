@@ -496,3 +496,19 @@ fn settle(
     send(s, next);
     true
 }
+
+/// Headless fixture that opens the editor on a chat session without a fetch.
+#[cfg(test)]
+pub(crate) fn test_open(session: &str) -> State {
+    let mut editor = State::default();
+    editor.open = true;
+    editor.target = Some(model::Target {
+        session: session.into(),
+        doc: "d".into(),
+        clicked: "v1".into(),
+        content: "a".repeat(64),
+        kind: "text".into(),
+        title: "Clicked".into(),
+    });
+    editor
+}
