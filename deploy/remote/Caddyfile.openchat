@@ -95,8 +95,12 @@ chat.__OPENCHAT_DOMAIN__ {
 		# Only the stable hashed uid keys an account; name/email are display
 		# metadata and groups only gate optional account creation (never a
 		# role). None of them is identity for the BFF.
+		# Like /assets/*, the versioned Rune modules and WASM contain no
+		# account data. Anonymous boot needs them; the share token in the
+		# API request, not the bundle, grants access to the shared chat.
 		@gate_exempt {
 			not path /healthz /internal/* /shared/* /api/share/* /assets/* /sw.js /manifest.webmanifest /icons/*
+			not path_regexp runeAssets ^/rune-[0-9a-f]{16}/([A-Za-z0-9_-][A-Za-z0-9_.-]*/)*[A-Za-z0-9_-][A-Za-z0-9_.-]*\.(m?js|wasm)$
 		}
 		forward_auth @gate_exempt authentik:9000 {
 			uri /outpost.goauthentik.io/auth/caddy
