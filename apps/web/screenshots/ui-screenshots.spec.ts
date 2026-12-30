@@ -40,7 +40,7 @@ for (const route of routes) {
           try {
             await captureRoute(page, route, state, viewport, variant)
           } catch (err) {
-            dumpPageDiagnostics(page)
+            await dumpPageDiagnostics(page)
             throw err
           }
         })

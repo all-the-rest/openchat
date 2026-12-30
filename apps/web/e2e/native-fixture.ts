@@ -36,9 +36,39 @@ export function attachPageDiagnostics(page: Page): void {
   })
 }
 
-export function dumpPageDiagnostics(page: Page): void {
-  const lines = diagnostics.get(page)
-  if (!lines?.length) return
+export async function dumpPageDiagnostics(page: Page): Promise<void> {
+  const lines = diagnostics.get(page) ?? []
+  // Runtime probe: distinguishes a wedged app state from a wedged frame loop
+  // (network completions landing but the DOM mirror never re-syncing because
+  // rAF stopped firing in headless), which the request timeline cannot.
+  try {
+    const probe = await page.evaluate(async () => {
+      const rafMs = await new Promise<number>((resolve) => {
+        const started = performance.now()
+        let done = false
+        requestAnimationFrame(() => {
+          done = true
+          resolve(Math.round(performance.now() - started))
+        })
+        setTimeout(() => {
+          if (!done) resolve(-1)
+        }, 700)
+      })
+      const canvas = document.querySelector("canvas")
+      return {
+        rafMs,
+        visibility: document.visibilityState,
+        hidden: document.hidden,
+        a11yNodes: document.querySelectorAll("[data-rune-a11y] *").length,
+        canvas: canvas ? [canvas.width, canvas.height] : null,
+        title: document.title,
+      }
+    })
+    lines.push(`probe: ${JSON.stringify(probe)}`)
+  } catch (err) {
+    lines.push(`probe failed: ${err instanceof Error ? err.message : String(err)}`)
+  }
+  if (!lines.length) return
   console.log(`--- page diagnostics (${page.url()}) ---\n${lines.join("\n")}\n--- end page diagnostics ---`)
 }
 
@@ -51,7 +81,7 @@ export const test = base.extend({
     attachPageDiagnostics(page)
     await use(page)
     if (testInfo.status !== "passed" && testInfo.status !== "skipped") {
-      dumpPageDiagnostics(page)
+      await dumpPageDiagnostics(page)
     }
   },
 })
