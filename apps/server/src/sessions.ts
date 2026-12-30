@@ -1,6 +1,7 @@
 import type { Context, Hono } from "hono"
 import { MEMORY_INDEX_KEY } from "@openchat/contracts"
 import type { ChatBackend } from "@openchat/opencode"
+import { requireCapabilityPort } from "./capability-routes"
 import {
   compactRequestSchema,
   createSessionRequestSchema,
@@ -75,11 +76,13 @@ export function registerSessionRoutes(app: Hono<AppEnv>, deps: SessionRouteDeps)
     if (!parsed.success) {
       return jsonError(c, 400, "invalid_request", invalidMessage(parsed.error))
     }
+    if (parsed.data.capabilities !== undefined) requireCapabilityPort(config, backend)
     const session = await backend.createSession({
       title: parsed.data.title,
       directory: config.WORKSPACE_DIR,
       model: parsed.data.model,
       agent: parsed.data.agent,
+      ...(parsed.data.capabilities === undefined ? {} : { capabilities: parsed.data.capabilities }),
     })
     // The host created it for this principal; record it before any turn can
     // author a document receipt for it.
@@ -124,6 +127,9 @@ export function registerSessionRoutes(app: Hono<AppEnv>, deps: SessionRouteDeps)
       body !== null && typeof body === "object" && !Array.isArray(body)
         ? (body as Record<string, unknown>)
         : undefined
+    if (record && "capabilities" in record) {
+      return jsonError(c, 400, "invalid_request", "Use the session capabilities route")
+    }
     if (record && ("pinned" in record || "archived" in record)) {
       if ("title" in record) {
         return jsonError(

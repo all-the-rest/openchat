@@ -42,6 +42,8 @@ import type {
   UpdateCustomRuleRequest,
   WorktreeInfo,
 } from "@openchat/contracts"
+import type { CapabilityPort, CreateSessionInput } from "./capability-port"
+export type { CapabilityPort, CreateSessionInput } from "./capability-port"
 import type { GoogleConnectPort } from "./google-port"
 import type { BrowserPort } from "./browser"
 import type { CreateScheduleInput } from "./schedule-input"
@@ -67,15 +69,6 @@ export interface PromptInput {
   agent?: string
   /** Fallback-engine switch target; takes precedence over `model`/`variant`. */
   modelRef?: ModelRef
-}
-
-export interface CreateSessionInput {
-  title?: string
-  /** Absolute workspace directory; the browser never chooses this. */
-  directory: string
-  /** Per-browser default applied at creation; ignored when unknown. */
-  model?: string
-  agent?: string
 }
 
 /** Kind of provider attempt the browser is polling. */
@@ -186,6 +179,8 @@ export interface HansReconcileSummary {
  * implement it; keeping the surface small keeps both adapters honest.
  */
 export interface ChatBackend extends GoogleConnectPort {
+  /** Native capability v1, optional on older or external hosts. */
+  capabilities?: CapabilityPort
   /** Optional owner browser surface (openchat#221); an absent host answers a fixed 404. */
   browser?: BrowserPort
   /**

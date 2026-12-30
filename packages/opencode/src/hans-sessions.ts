@@ -1,7 +1,8 @@
 import type { SessionContext, SessionInfo } from "@openchat/contracts"
 import { BackendError } from "./errors"
 import type { HansClient } from "./hans-client"
-import type { SessionFlags } from "./index"
+import type { CreateSessionInput, SessionFlags } from "./index"
+import { capabilityCommit, type HansCapabilityPort } from "./hans-capabilities"
 import { normalizeSession, normalizeTokenUsage } from "./hans-normalize"
 import { requirePathID } from "./hans-policy"
 import { asRecord } from "./hans-records"
@@ -119,4 +120,28 @@ export function forkBeforeMessageId(beforeMessageID: string): number {
     )
   }
   return parsed
+}
+
+/** Create native selection in the same Hans transaction, never as a later PATCH. */
+export async function createHansSession(
+  client: HansClient,
+  workspace: string,
+  capabilities: HansCapabilityPort,
+  input: CreateSessionInput,
+): Promise<{ raw: unknown; session: SessionInfo }> {
+  // Hans owns its workspace; arbitrary directory paths are not passed.
+  const body: Record<string, unknown> = {}
+  if (input.title !== undefined) body.title = input.title
+  if (input.agent !== undefined) body.agent = input.agent
+  if (input.model !== undefined) body.model = input.model
+  if (input.capabilities !== undefined) body.capabilities = await capabilities.prepareCreate(input.capabilities, input.model)
+  const raw = await client.requestJson<unknown>("POST", "/api/sessions", body)
+  const session = normalizeSession(raw, workspace, client.sanitize)
+  if (!session) throw new BackendError("unavailable", "Hans backend returned an invalid session")
+  if (input.capabilities !== undefined) {
+    const commit = capabilityCommit(raw)
+    if (commit.revision !== 1) throw new BackendError("unavailable", "Hans returned invalid initial capability revision")
+    session.capabilities = commit
+  }
+  return { raw, session }
 }

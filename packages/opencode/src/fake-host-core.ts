@@ -58,6 +58,16 @@ export class FakeHostSwitchCore {
     return this.down ? undefined : this.backend.browser
   }
 
+  get capabilities(): ChatBackend["capabilities"] {
+    const inner = this.backend.capabilities
+    if (!inner) return undefined
+    return {
+      registry: () => { this.guard(); return inner.registry() },
+      session: (id) => { this.guard(); return inner.session(id) },
+      patch: (id, input) => { this.guard(); return inner.patch(id, input) },
+    }
+  }
+
   setHostDown(down: boolean): void {
     if (down === this.hostDown) return
     this.hostDown = down

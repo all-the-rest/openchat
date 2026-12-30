@@ -20,6 +20,7 @@ import type {
 import { truncateChars, type Sanitize } from "./hans-sanitize"
 import { BackendError } from "./errors"
 import { HansClient } from "./hans-client"
+import { HansCapabilityPort } from "./hans-capabilities"
 import type { FetchLike } from "./hans-client"
 import { HansEvents } from "./hans-events"
 import { HansGlobalEventsConsumer } from "./hans-global-events"
@@ -32,6 +33,7 @@ import { HansBrowserSurface } from "./hans-browser"
 import { HansPhase3Surface } from "./hans-phase3"
 import { HansRun } from "./hans-run"
 import {
+  createHansSession,
   forkBeforeMessageId,
   normalizeSessionContext,
   pauseHansSession,
@@ -95,6 +97,7 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
   private readonly catalogue: HansModelCatalogue
   private readonly events: HansEvents
   readonly browser = new HansBrowserSurface(this.client)
+  readonly capabilities = new HansCapabilityPort(this.client)
   /** One global stream per principal (#99); created lazily in its context. */
   private readonly globalEvents = new Map<string, HansGlobalEventsConsumer>()
   private readonly globalEventsOptions: HansGlobalEventsOptions
@@ -190,14 +193,9 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
   }
 
   async createSession(input: CreateSessionInput): Promise<SessionInfo> {
-    // Hans owns its workspace, so `directory` has no API field (model is Hans-validated).
-    const body: Record<string, unknown> = {}
-    if (input.title !== undefined) body.title = input.title
-    if (input.agent !== undefined) body.agent = input.agent
-    if (input.model !== undefined) body.model = input.model
-    const raw = await this.client.requestJson<unknown>("POST", "/api/sessions", body)
+    const { raw, session } = await createHansSession(this.client, this.workspace, this.capabilities, input)
     this.trackSession(raw, undefined, input.agent)
-    return requiredSession(raw, this.workspace, this.client.sanitize)
+    return session
   }
 
   async renameSession(sessionID: string, title: string): Promise<SessionInfo> {
