@@ -52,6 +52,7 @@ for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 
     await expect(link).toHaveAccessibleName(/Unread$/)
     if (mobile) await page.keyboard.press("Escape")
     const beta = await startChat(page)
+    expect(beta).not.toBe(alpha)
     await expect(page).toHaveURL(new RegExp(`/c/${beta}$`))
     await openHistory()
     await expect(link).toHaveAccessibleName(/Unread$/)
