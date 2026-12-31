@@ -1,7 +1,6 @@
 //! Chat transcript, live updates and optimistic actions.
 pub(crate) mod attachments;
 mod composer;
-mod session_choices;
 mod composer_host;
 #[cfg(test)]
 mod composer_tests;
@@ -85,7 +84,6 @@ pub struct ChatState {
     composer: composer::Composer,
     drafts: draft_store::Drafts,
     options: options::Options,
-    session_choices: session_choices::Panel,
     pub(crate) session_id: String,
     pub(crate) title: Option<String>,
     /// Deep-link target from `Route::Chat.message_id`, when present.
@@ -184,7 +182,6 @@ impl ChatState {
             // Off-route completions and terminal events are discarded. A remount
             // cannot inherit the prior submission, unlike a warm retarget.
             if self.away.take() {
-                self.session_choices.retire();
                 self.composer.detach();
                 self.submitting = false;
                 self.cancelling.clear();
