@@ -8716,3 +8716,103 @@ msgstr "Mark as unread"
 #: src/i18n/messages/chat.ts
 msgid "session.attentionFailed"
 msgstr "Read status changed or could not be saved. Try again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.title"
+msgstr "Skills & MCPs"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.intent"
+msgstr "Selections are preferences for this chat, not permission to execute a tool or proof of connection."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.search"
+msgstr "Search capabilities"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.kind"
+msgstr "Kind"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.all"
+msgstr "All"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.mcp"
+msgstr "MCP servers"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.refresh"
+msgstr "Refresh selection"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.unavailable"
+msgstr "Session capability selection is unavailable on this host."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.conflict"
+msgstr "Selection changed elsewhere. Review the refreshed state before trying again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.failed"
+msgstr "The selection could not be refreshed or changed. Try refreshing."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.legacy"
+msgstr "Your first selection creates chat-specific preferences."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.empty"
+msgstr "No matching capabilities."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.active"
+msgstr "Selected to load"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.advertised"
+msgstr "Advertised"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.discoverable"
+msgstr "Discoverable"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.activate"
+msgstr "Activate"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.suppress"
+msgstr "Suppress"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.activateNamed"
+msgstr "Activate {name}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.suppressNamed"
+msgstr "Suppress {name}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.suppressed"
+msgstr "Suppressed for this chat"

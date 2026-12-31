@@ -3,6 +3,7 @@ import { useT } from "../i18n/provider"
 import { AgentSelect, EffortSelect } from "./CompletionPicker"
 import { effectiveModel, useCompletionOrNull } from "./completion"
 import { ModelSelect } from "./ModelPicker"
+import { SessionCapabilityPicker } from "./SessionCapabilityPicker"
 
 /**
  * The next turn's model, agent and effort beside the draft (#211). The header
@@ -11,7 +12,7 @@ import { ModelSelect } from "./ModelPicker"
  * the current choice; the panel reuses the existing pickers. Selecting only
  * writes the completion state, so it can never submit the draft.
  */
-export function ComposerOptions() {
+export function ComposerOptions({ sessionID, running = false }: { sessionID?: string; running?: boolean } = {}) {
   const t = useT()
   const completion = useCompletionOrNull()
   const [open, setOpen] = useState(false)
@@ -46,20 +47,18 @@ export function ComposerOptions() {
     }
   }, [open])
 
-  if (!completion?.loaded) return null
-  const { model, variant, agent, models, agents, favorites } = completion
-  // Same visibility guards as the pickers themselves: no catalogue means no
-  // model trigger, and one agent is the host's decision, not a choice.
-  const hasModels = models.length > 0 || favorites.length > 0
-  const hasAgents = agents.length > 1
-  if (!hasModels && !hasAgents) return null
+  // Model and agent selectors keep their old guards. An existing chat can
+  // inspect its session capability preferences even when neither is offered.
+  const hasModels = !!completion?.loaded && (completion.models.length > 0 || completion.favorites.length > 0)
+  const hasAgents = !!completion?.loaded && completion.agents.length > 1
+  if (!hasModels && !hasAgents && !sessionID) return null
 
-  const active = effectiveModel(models, model)
-  const modelName = active?.name ?? t("chat.defaultChoice")
+  const active = completion?.loaded ? effectiveModel(completion.models, completion.model) : null
+  const modelName = active?.name ?? t(hasModels || hasAgents ? "chat.defaultChoice" : "capabilities.title")
   const modelLabel =
-    active && model === active.id && variant ? `${modelName}: ${variant}` : modelName
-  const agentName = hasAgents
-    ? agents.find((entry) => entry.id === agent)?.name ?? t("chat.defaultChoice")
+    active && completion && completion.model === active.id && completion.variant ? `${modelName}: ${completion.variant}` : modelName
+  const agentName = hasAgents && completion
+    ? completion.agents.find((entry) => entry.id === completion.agent)?.name ?? t("chat.defaultChoice")
     : null
 
   return (
@@ -103,6 +102,7 @@ export function ComposerOptions() {
           ) : null}
           <AgentSelect />
           <EffortSelect />
+          {sessionID ? <SessionCapabilityPicker key={sessionID} sessionID={sessionID} disabled={running} /> : null}
         </div>
       ) : null}
     </div>
