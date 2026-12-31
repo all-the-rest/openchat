@@ -16,6 +16,7 @@ export interface PendingState {
   challenge: string
   redirectUri: string
   createdAt: number
+  grantGeneration?: number
 }
 
 export interface StateStoreOptions {
@@ -62,7 +63,7 @@ export class StateStore {
   }
 
   /** Mints a new pair and remembers the verifier against the state. */
-  create(redirectUri: string): { state: string; challenge: string } {
+  create(redirectUri: string, grantGeneration?: number): { state: string; challenge: string } {
     const now = this.now()
     this.prune(now)
     while (this.entries.size >= this.maxEntries) {
@@ -73,7 +74,7 @@ export class StateStore {
     const state = randomState()
     const verifier = randomVerifier()
     const challenge = pkceChallenge(verifier)
-    this.entries.set(state, { verifier, challenge, redirectUri, createdAt: now })
+    this.entries.set(state, { verifier, challenge, redirectUri, createdAt: now, ...(grantGeneration !== undefined ? { grantGeneration } : {}) })
     return { state, challenge }
   }
 

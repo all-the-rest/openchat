@@ -43,10 +43,21 @@ function importRequest(importToken: string | null, body: unknown = { refreshToke
   })
 }
 
+async function mintPending(h: Harness) {
+  const response = await h.app.request(internalRequest("/internal/google/import-token", {
+    method: "POST", body: "{}",
+  }))
+  expect(response.status).toBe(200)
+  expect(await response.json()).toEqual({ ok: true })
+  const pending = await h.importTokens.read()
+  if (pending === null) throw new Error("minted token file missing")
+  return pending
+}
+
 describe("POST /internal/google/import", () => {
   it("requires the internal bearer and a bounded import token", async () => {
     const h = await harness({ tokenResponder: () => jsonResponse(grant()) })
-    const { token } = await h.importTokens.mint()
+    const { token } = await mintPending(h)
     expect(
       (
         await h.app.request(
@@ -65,7 +76,7 @@ describe("POST /internal/google/import", () => {
 
   it("stores the imported grant with the Desktop client and resolves the account", async () => {
     const h = await harness({ tokenResponder: () => jsonResponse(grant()) })
-    const { token } = await h.importTokens.mint()
+    const { token } = await mintPending(h)
     const response = await h.app.request(importRequest(token))
     expect(response.status).toBe(200)
     expect(await response.json()).toEqual({ ok: true })
@@ -87,9 +98,90 @@ describe("POST /internal/google/import", () => {
     expect(h.audit).toContain("import ok")
   })
 
+  it("mints through the bearer-protected service without returning the value", async () => {
+    const h = await harness()
+    expect((await h.app.request(internalRequest("/internal/google/import-token", {
+      method: "POST", body: "{}",
+    }, null))).status).toBe(401)
+    expect(await h.importTokens.read()).toBeNull()
+    await mintPending(h)
+    expect(h.tokenCalls).toEqual([])
+  })
+
+  it("rejects a pending import minted before disconnect; a fresh mint works", async () => {
+    const h = await harness({ tokenResponder: () => jsonResponse(grant()) })
+    const { token } = await mintPending(h)
+    const disconnected = await h.app.request(internalRequest("/internal/google/disconnect", { method: "POST", body: "{}" }))
+    expect(disconnected.status).toBe(200)
+    expect((await h.app.request(importRequest(token))).status).toBe(401)
+    expect(h.tokenCalls).toEqual([])
+    expect(await h.store.load()).toBeNull()
+    const fresh = await mintPending(h)
+    expect((await h.app.request(importRequest(fresh.token))).status).toBe(200)
+    expect((await h.store.load())?.refreshToken).toBe(REFRESH_TOKEN)
+  })
+
+  it("rejects a pending import minted before grant replacement", async () => {
+    const h = await harness({ tokenResponder: () => jsonResponse(grant()) })
+    const { token } = await mintPending(h)
+    await h.store.save({
+      refreshToken: "replacement-refresh", accessToken: "replacement-access",
+      accessExpiresAt: h.now() + 100_000, scopes: [...GOOGLE_SCOPES],
+      account: "replacement@example.com", needsAuth: false, updatedAt: h.now(),
+    })
+    expect((await h.app.request(importRequest(token))).status).toBe(401)
+    expect((await h.store.load())?.refreshToken).toBe("replacement-refresh")
+    expect(h.tokenCalls).toEqual([])
+  })
+
+  it("cannot resurrect a grant if disconnect races an in-flight Desktop refresh", async () => {
+    let entered!: () => void
+    let finish!: (response: Response) => void
+    const started = new Promise<void>((resolve) => { entered = resolve })
+    const deferred = new Promise<Response>((resolve) => { finish = resolve })
+    const h = await harness({ tokenResponder: () => { entered(); return deferred } })
+    const { token } = await mintPending(h)
+    const request = h.app.request(importRequest(token))
+    await started
+    try {
+      expect((await h.app.request(internalRequest("/internal/google/disconnect", { method: "POST", body: "{}" }))).status).toBe(200)
+    } finally {
+      finish(jsonResponse(grant()))
+    }
+    expect((await request).status).toBe(400)
+    expect(await h.store.load()).toBeNull()
+  })
+
+  it("orders a slow mint against disconnect without admitting a stale file", async () => {
+    const h = await harness({ tokenResponder: () => jsonResponse(grant()) })
+    let entered!: () => void
+    let finish!: () => void
+    const started = new Promise<void>((resolve) => { entered = resolve })
+    const delay = new Promise<void>((resolve) => { finish = resolve })
+    const original = h.importTokens.mint.bind(h.importTokens)
+    h.importTokens.mint = async (generation) => {
+      entered()
+      await delay
+      return original(generation)
+    }
+    const minting = h.app.request(internalRequest("/internal/google/import-token", {
+      method: "POST", body: "{}",
+    }))
+    await started
+    const disconnect = h.app.request(internalRequest("/internal/google/disconnect", { method: "POST", body: "{}" }))
+    finish()
+    expect((await minting).status).toBe(200)
+    expect((await disconnect).status).toBe(200)
+    const pending = await h.importTokens.read()
+    if (pending === null) throw new Error("minted token file missing")
+    expect((await h.app.request(importRequest(pending.token))).status).toBe(401)
+    expect(h.tokenCalls).toEqual([])
+    expect(await h.store.load()).toBeNull()
+  })
+
   it("is single use: the same import token cannot be replayed", async () => {
     const h = await harness({ tokenResponder: () => jsonResponse(grant()) })
-    const { token } = await h.importTokens.mint()
+    const { token } = await mintPending(h)
     expect((await h.app.request(importRequest(token))).status).toBe(200)
     const replay = await h.app.request(importRequest(token))
     expect(replay.status).toBe(401)
@@ -98,7 +190,7 @@ describe("POST /internal/google/import", () => {
 
   it("refuses an expired import token", async () => {
     const h = await harness({ tokenResponder: () => jsonResponse(grant()) })
-    const { token } = await h.importTokens.mint()
+    const { token } = await mintPending(h)
     h.advance(10 * 60_000)
     expect((await h.app.request(importRequest(token))).status).toBe(401)
     expect(await h.store.load()).toBeNull()
@@ -106,7 +198,7 @@ describe("POST /internal/google/import", () => {
 
   it("consumes the import token before storing: a failed refresh burns it", async () => {
     const h = await harness({ tokenResponder: () => new Response("boom", { status: 500 }) })
-    const { token } = await h.importTokens.mint()
+    const { token } = await mintPending(h)
     expect((await h.app.request(importRequest(token))).status).toBe(503)
     expect(await h.store.load()).toBeNull()
     expect((await h.app.request(importRequest(token))).status).toBe(401)
@@ -117,7 +209,7 @@ describe("POST /internal/google/import", () => {
       tokenResponder: () =>
         jsonResponse({ error: "invalid_grant", error_description: `bad ${REFRESH_TOKEN}` }, 400),
     })
-    const { token } = await h.importTokens.mint()
+    const { token } = await mintPending(h)
     const response = await h.app.request(importRequest(token))
     expect(response.status).toBe(400)
     const text = await response.text()
@@ -137,7 +229,7 @@ describe("POST /internal/google/import", () => {
     ["non-JSON", "not json"],
   ])("refuses %s without consuming the import token", async (_label, body) => {
     const h = await harness({ tokenResponder: () => jsonResponse(grant()) })
-    const { token } = await h.importTokens.mint()
+    const { token } = await mintPending(h)
     expect((await h.app.request(importRequest(token, body))).status).toBe(400)
     expect((await h.app.request(importRequest(token))).status).toBe(200)
   })
@@ -146,7 +238,7 @@ describe("POST /internal/google/import", () => {
     const h = await harness({
       tokenResponder: () => jsonResponse(grant({ scope: "https://www.googleapis.com/auth/gmail.modify" })),
     })
-    const { token } = await h.importTokens.mint()
+    const { token } = await mintPending(h)
     expect((await h.app.request(importRequest(token))).status).toBe(400)
     expect(await h.store.load()).toBeNull()
     expect(h.audit).toContain("import invalid")
@@ -154,7 +246,7 @@ describe("POST /internal/google/import", () => {
 
   it("keeps the required scopes when Google omits them on refresh", async () => {
     const h = await harness({ tokenResponder: () => jsonResponse(grant({ scope: undefined })) })
-    const { token } = await h.importTokens.mint()
+    const { token } = await mintPending(h)
     expect((await h.app.request(importRequest(token))).status).toBe(200)
     expect((await h.store.load())?.scopes).toEqual([...GOOGLE_SCOPES])
   })
@@ -165,18 +257,18 @@ describe("POST /internal/google/import", () => {
       tokens: h.importTokens,
       oauth: new OAuthClientSet({ web: h.deps.oauth }),
     }
-    const { token } = await h.importTokens.mint()
+    const { token } = await mintPending(h)
     expect((await h.app.request(importRequest(token))).status).toBe(501)
     expect((await h.app.request(importRequest(token))).status).toBe(401)
   })
 
   it("never echoes the import or refresh token", async () => {
     const h = await harness({ tokenResponder: () => jsonResponse(grant()) })
-    const { token } = await h.importTokens.mint()
+    const { token } = await mintPending(h)
     const success = await (await h.app.request(importRequest(token))).text()
     expect(success).not.toContain(token)
     expect(success).not.toContain(REFRESH_TOKEN)
-    const minted = await h.importTokens.mint()
+    const minted = await mintPending(h)
     const failure = await (await h.app.request(importRequest(`${minted.token}wrong`))).text()
     expect(failure).not.toContain(minted.token)
   })

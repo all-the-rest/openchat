@@ -43,7 +43,7 @@ import route. The web callback stays the primary path.
 | --- | --- | --- |
 | Browser → BFF | session cookie; `code`/`state` on the callback | existing BFF auth, state-cookie hash binding, throttles |
 | BFF → service | shared `GOOGLE_INTERNAL_TOKEN` | constant-time bearer compare on `/internal/google/*` |
-| CLI → import route | `GOOGLE_INTERNAL_TOKEN` + single-use import token | constant-time compares; the pending token is claimed by atomic rename before any Google call |
+| CLI → mint/import routes | `GOOGLE_INTERNAL_TOKEN` + single-use import token (for import) | mint returns no token; the CLI reads the private volume, claim by atomic rename before any Google call |
 | Hans → MCP paths | `GMAIL_MCP_TOKEN` on `/gmail/mcp`, `CALENDAR_MCP_TOKEN` on `/calendar/mcp` | hash-then-constant-time bearer compare per path (shared transport) |
 | Service → Google | the service's egress only | `google-egress` network (no other container joins it) |
 | Service → token file | the single writer | `google-data` volume mounted only in the service, 0600 file |
@@ -63,6 +63,7 @@ All routes require `Authorization: Bearer <GOOGLE_INTERNAL_TOKEN>` and answer
 | `POST /internal/google/login-url` | `{redirectUri}` | `{url}`; mints 256-bit `state` + PKCE S256 verifier (10 min, single use) |
 | `POST /internal/google/callback` | `{code, state}` | `{ok:true}`; consumes the state **before** the exchange, stores the grant |
 | `POST /internal/google/disconnect` | `{}` | `{ok:true}`; revokes at Google (body, not URL) and deletes locally even if revoking fails |
+| `POST /internal/google/import-token` | `{}` | `{ok:true}`; service-local CLI asks the service to mint the pending file, never returns its token; rate-limited with login URL |
 | `POST /internal/google/import` | `{refreshToken}` + `X-Import-Token` header | `{ok:true}`; consumes the pending import token **before** refreshing with the Desktop client, resolves the account and stores the grant. `400` for a missing import token header, `401` for an unknown/expired/replayed one, `501` without the Desktop client |
 
 Errors are `{error:{code}}` with a fixed code (`invalid_request`,
@@ -141,9 +142,11 @@ Gmail `search_emails`, `get_email`, `create_draft`, `send_email`,
   then one code exchange with the same redirect URI and verifier. The
   refresh token goes into a `0600` file (atomic write); it is never printed,
   logged or put in argv. A timeout bounds the wait.
-- `google-cli mint-import-token` writes a 256-bit single-use import token
-  (10-minute TTL, `0600`) next to the token store; the value is never
-  printed. `google-cli import --stdin` reads the consent JSON from stdin and
+- `google-cli mint-import-token` asks the running service to write a
+  256-bit single-use import token (10-minute TTL, `0600`) next to the token
+  store. The internal bearer authenticates the mint, whose response is
+  only `{ok:true}`; the token value stays in the service-private volume
+  and is never printed. `google-cli import --stdin` reads the consent JSON from stdin and
   calls the import route of the running service (the service remains the
   only writer of the token store).
 - The import route claims the pending token by atomic rename before the
@@ -211,3 +214,9 @@ port (fake in tests, Hans on the Hans backend).
 | A | token store, OAuth/state/PKCE, internal API, BFF client, deployment skeleton | implemented |
 | B | Gmail/Calendar MCP tools, `mcp-http` path option, second listener 8806 | implemented |
 | C | CLI consent (Desktop client, loopback) + single-use import token | implemented |
+
+### Grant generation and installation scope
+
+The native Google connector remains an installation-level shared grant managed by the configured administrators, not a private per-user Google connection. A successful authorization stores the OAuth client kind and exact client id together with the grant. Legacy records without an exact id retain their existing use/refresh behavior, but never supply a refresh token to a newer authorization callback. The current scopes provide display account labels, not an immutable subject proof; a callback without a new refresh token therefore returns a reauthorization requirement and leaves the previous grant intact, even when its displayed account label would match. The login URL already requests fresh offline consent. Normal refresh responses may omit a replacement refresh token because they act on the proven current grant generation.
+
+The single-writer service tracks in-process grant generations. Refresh result/reauth writes and completed callback/import writes compare the captured generation inside the token-store queue. Disconnect deletes locally, invalidates the generation even if the file was absent, and serializes subsequent login snapshots behind best-effort remote revocation. Already-issued Google API requests cannot be recalled; a stale refresh never returns credentials or persists `needs_auth` for a replacement grant. The Desktop mint and file claim are serialized in the same writer queue, and each pending token is tied to both the grant generation and a random service-boot epoch. A pre-disconnect/replacement/restart token cannot authorize a new grant even when unused. Discard legacy unbound pending files and mint again on the running service after upgrade/restart; a consumed but late provider response is still guarded by generation CAS. After restart there are no old in-process requests to race. This does not create per-user credential isolation; see the separate connector design decision.

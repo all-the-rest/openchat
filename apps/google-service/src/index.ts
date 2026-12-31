@@ -60,6 +60,7 @@ const tokens = new TokenSource({
   oauth: oauthSet,
   webConfigured: env.CONFIGURED,
   desktopConfigured: env.DESKTOP_CLIENT_ID !== null,
+  clientIds: { web: env.CLIENT_ID, ...(env.DESKTOP_CLIENT_ID !== null ? { desktop: env.DESKTOP_CLIENT_ID } : {}) },
   skewMs: env.REFRESH_SKEW_MS,
   audit,
 })
@@ -73,6 +74,7 @@ const app = createGoogleApi({
   clientId: env.CLIENT_ID,
   configured: env.CONFIGURED,
   desktopConfigured: env.DESKTOP_CLIENT_ID !== null,
+  desktopClientId: env.DESKTOP_CLIENT_ID,
   allowedOrigins: env.ALLOWED_ORIGINS,
   store,
   state,
