@@ -1,5 +1,5 @@
-import { expect, test } from "./native-fixture"
-import { guardExternalRequests, login, startChat } from "./helpers"
+import { expect, test } from "@playwright/test"
+import { guardExternalRequests, login } from "./helpers"
 import { ONBOARDING_BFF_REQUEST_ORIGIN, ONBOARDING_WEB_ORIGIN } from "./onboarding-fixture"
 
 const KEY = "first-run-api-key-123"
@@ -22,25 +22,25 @@ test("a fresh host is connected, verified and used for the first prompt", async 
   await expect(card).toContainText("opencode auth login")
   await expect(page.getByTestId("composer")).toHaveCount(0)
 
-  // Native method and region fields are ARIA radios, not <select>/checkbox inputs.
-  await page.getByTestId("provider-method-fake-cloud-api-key").press("Space")
-  await page.getByTestId("provider-key-input").locator("input, textarea").fill(KEY)
-  await page.getByTestId("provider-field-region-1").press("Space")
+  await page.getByTestId("provider-method-fake-cloud-api-key").check()
+  await page.getByTestId("provider-key-input").fill(KEY)
+  await page.getByTestId("provider-field-region").selectOption("us")
 
   const responsePromise = page.waitForResponse(
     (response) =>
       response.url().endsWith("/api/providers/fake-cloud/connect/key") &&
       response.request().method() === "POST",
   )
-  await page.getByTestId("provider-connect-submit").press("Enter")
+  await page.getByTestId("provider-connect-submit").click()
   const response = await responsePromise
   expect(response.ok()).toBe(true)
   const body = await response.text()
   expect(body).not.toContain(KEY)
 
-  // Home has a draft field; the model picker lives in a session.
+  // The card disappears exactly when the catalogue yields a model; the
+  // composer summary (#211) is the picker's new home.
   await expect(card).toHaveCount(0)
-  await startChat(page)
+  await expect(page.getByTestId("composer-options-trigger")).toBeVisible()
   await expect(page.getByTestId("composer")).toBeVisible()
 
   const status = await page.request.get(`${ONBOARDING_BFF_REQUEST_ORIGIN}/api/providers/status`)
@@ -73,17 +73,17 @@ test("a fresh host is connected, verified and used for the first prompt", async 
   })
   expect(JSON.stringify(record)).not.toContain(KEY)
 
-  // Model choice is the native combobox: open the composer summary, then the
-  // Model picker, and take the Fake Echo row.
-  await page.getByTestId("composer-options-trigger").press("Enter")
-  await page.getByRole("combobox", { name: "Model" }).press("Enter")
-  await page.getByRole("option", { name: "Fake Echo", exact: true }).press("Enter")
-  await page.getByTestId("composer").locator("input, textarea").fill("first run prompt")
-  await page.getByTestId("send").press("Enter")
+  // Model choice is the picker from #51, not a native select: open the
+  // composer summary, then the picker, and take the default fake row.
+  await page.getByTestId("composer-options-trigger").click()
+  await page.getByTestId("model-select").click()
+  await page.getByRole("menuitem", { name: /Fake Echo: thorough/ }).click()
+  await page.getByTestId("composer").fill("first run prompt")
+  await page.getByTestId("send").click()
 
   await expect(page).toHaveURL(/\/c\/[^/]+$/)
   const sessionID = new URL(page.url()).pathname.split("/").pop() ?? ""
-  await expect(page.getByTestId("chat-transcript")).toContainText(
+  await expect(page.getByTestId("transcript")).toContainText(
     "Hello from the deterministic fake backend",
   )
 

@@ -1,13 +1,7 @@
-import { expect, test } from "./native-fixture"
+import { expect, test } from "@playwright/test"
 import { guardExternalRequests, login, startChat } from "./helpers"
 
-// The horizontal action strip can put Send outside its viewport; a pointer
-// at its mirrored coordinates can activate the microphone instead.
-
-/** The mixed rich scenario contains reasoning, tool output, math and a
- * diagram. The initial static slice leaves that whole message literal.
- */
-test("mixed rich scenario keeps readable literal source", async ({ page }) => {
+test("rich scenario renders table, math, code and mermaid", async ({ page }) => {
   const external = guardExternalRequests(page)
 
   await page.goto("/")
@@ -15,31 +9,31 @@ test("mixed rich scenario keeps readable literal source", async ({ page }) => {
   await login(page)
   await startChat(page)
 
-  const transcript = page.getByTestId("chat-transcript")
-  await page.getByTestId("composer").locator("input, textarea").fill("rich: show the rendering")
-  await page.getByTestId("send").press("Enter")
+  const transcript = page.getByTestId("transcript")
+  await page.getByTestId("composer").fill("rich: show the rendering")
+  await page.getByTestId("send").click()
 
   const assistant = transcript.getByTestId("message-assistant").last()
-  await expect(assistant).toContainText("## Fake backend overview", { timeout: 60_000 })
-  await expect(assistant).toContainText("| Part | Purpose | Rendered |")
-  await expect(assistant).toContainText("export function greet(name: string): string {")
-  await expect(assistant).toContainText("\\int_0^1 x^2")
-  await expect(assistant).toContainText("flowchart LR")
-  await expect(assistant).toContainText("README contents")
+  await expect(assistant.getByRole("cell").first()).toBeVisible()
+  await expect(assistant.locator(".katex").first()).toBeVisible()
+  // The language label belongs to the first code block; a plain text match
+  // would turn strict-mode ambiguous as soon as a second block appears.
+  await expect(assistant.locator("figcaption").first()).toContainText("ts")
+  await expect(assistant.getByTestId("mermaid").locator("svg").first()).toBeVisible()
 
   expect(external).toEqual([])
 })
 
 for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-  test(`static Markdown has a native heading and literal fenced source at ${viewport.width}px`, async ({ page }) => {
+  test(`static Markdown has a heading and literal fenced source at ${viewport.width}px`, async ({ page }) => {
     await page.setViewportSize(viewport)
     await page.goto("/")
     await login(page)
     await startChat(page)
-    await page.getByTestId("composer").locator("input, textarea").fill("static-gfm: show simple formatting")
+    await page.getByTestId("composer").fill("static-gfm: show simple formatting")
     await page.getByTestId("send").press("Enter")
 
-    const assistant = page.getByTestId("chat-transcript").getByTestId("message-assistant").last()
+    const assistant = page.getByTestId("transcript").getByTestId("message-assistant").last()
     await expect(assistant.getByRole("heading", { name: "Static GFM summary", exact: true })).toBeVisible({ timeout: 60_000 })
     await expect(assistant).not.toContainText("## Static GFM summary")
     await expect(assistant).toContainText("Ordinary formatting")

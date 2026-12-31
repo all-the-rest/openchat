@@ -1,4 +1,4 @@
-import { expect, test } from "./native-fixture"
+import { expect, test } from "@playwright/test"
 import { guardExternalRequests, login } from "./helpers"
 
 /**
@@ -14,30 +14,18 @@ test("the pinned section stays operable on a short phone viewport", async ({ pag
   await page.goto("/")
   await login(page)
 
-  await page.getByTestId("palette-open").click()
-  await page.getByTestId("palette-list").getByRole("option", { name: "New chat" }).click()
+  await page.getByTestId("app-bar-menu").click()
+  await page.getByTestId("app-bar-menu-panel").getByTestId("menu-new-chat").click()
   await expect(page).toHaveURL(/\/c\/[^/]+$/)
 
-  await page.getByTestId("session-toggle").press("Enter")
-  const activeRow = page.locator('a[data-testid="session-item"][aria-current="page"]')
-  await activeRow.locator('xpath=following-sibling::button[@data-testid="session-row-menu"][1]').press("Enter")
-  await page.getByTestId("session-row-pin").press("Enter")
+  await page.getByTestId("chat-menu").click()
+  await page.getByTestId("chat-pin").click()
+  await expect(page.getByTestId("chat-menu-status")).toHaveText("Chat pinned.")
 
-  const toggle = page.getByTestId("session.pinned")
-  await expect(toggle).toHaveAttribute("aria-expanded", "true")
-  // The canvas scrolls, not its DOM automation mirror.
-  const viewport = page.viewportSize()!
-  await page.mouse.move(120, 240)
-  const initial = (await toggle.boundingBox())!
-  await page.mouse.wheel(0, initial.y - viewport.height / 2)
-  await expect(async () => {
-    const box = (await toggle.boundingBox())!
-    expect(box.x).toBeGreaterThanOrEqual(0)
-    expect(box.y).toBeGreaterThanOrEqual(0)
-    expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
-    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height)
-  }).toPass({ timeout: 5000 })
-  await toggle.tap()
+  await page.getByTestId("sidebar-toggle").click()
+  await expect(page.locator("#app-sidebar")).toBeVisible()
+  const toggle = page.getByTestId("sidebar-pinned-toggle")
+  await toggle.click()
   await expect(toggle).toHaveAttribute("aria-expanded", "false")
 
   expect(external).toEqual([])

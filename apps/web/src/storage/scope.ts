@@ -5,7 +5,7 @@
  * caches to another. Once a user is signed in, every key written through
  * `scopedStorage` carries that user's namespace. Before sign-in (the login
  * screen) and in tests without a scope the key stays unchanged, so nothing
- * that runs signed out breaks. `bootNative` seeds the scope from the last
+ * that runs signed out breaks. `main.tsx` seeds the scope from the last
  * signed-in user so the first paint already reads the right namespace; the
  * scope is a UX isolation, not a security boundary - the session cookie
  * still gates every API call.

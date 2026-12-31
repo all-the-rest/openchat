@@ -1,10 +1,15 @@
 # Handover — Rune Migration Status, Analyses, and Continuation Plan
 
-**Status:** handover record (2026-12-26), supersedes no ADR; reads with
-[ADR-0012](0012-rune-frontend.md). Tracking: [#165](https://github.com/all-the-rest/openchat/issues/165),
-PR [#285](https://github.com/all-the-rest/openchat/pull/285) (`rune -> main`, **do not merge yet**).
+**Status:** historical handover snapshot (2026-12-26), supersedes no ADR;
+reads with [ADR-0012](0012-rune-frontend.md). Tracking:
+[#165](https://github.com/all-the-rest/openchat/issues/165),
+PR [#285](https://github.com/all-the-rest/openchat/pull/285) (merged 2026-12-30).
+The owner authorized a React restoration on 2026-12-31, effective when its
+pull request merges. This document retains the original migration planning
+and measurements; its continuation steps and old branch statuses describe
+that historical snapshot, not active work for the restored frontend.
 
-## 1. Current state (verified)
+## 1. State at handover (verified 2026-12-26)
 
 - Branch tip `origin/rune` = `89cb4a9`; PR #285 open at that tip.
 - Full CI on the tip is green: run `51918107643` on `89cb4a9`, 6/6 jobs

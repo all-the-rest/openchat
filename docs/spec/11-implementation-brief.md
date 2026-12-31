@@ -63,8 +63,10 @@ Do not build the design system, artifacts or settings before this works.
 ## Definition of done for a slice
 
 - Acceptance scenarios for the slice pass.
-- Rune surfaces ([ADR-0012](../decisions/0012-rune-frontend.md)) keep their
-  parity suite green, and iframe surfaces count as DOM islands.
+- For the React restoration, React routes and components keep their
+  acceptance and regression suites green. The restored styling follows
+  [ADR-0007](../decisions/0007-styling.md); [ADR-0012](../decisions/0012-rune-frontend.md)
+  records the historical Rune migration.
 - `pnpm run lint`, `pnpm run typecheck`, `pnpm run test`, `pnpm run build` pass.
 - New UI has keyboard access and visible focus.
 - New backend calls have timeouts, cancellation and user-visible errors.
@@ -72,13 +74,14 @@ Do not build the design system, artifacts or settings before this works.
 
 ## Local build verification
 
-Commands run in `apps/web-rune` (the crate manifest lives there; the
-repository root has no `Cargo.toml`).
+For the React restoration, run frontend verification from the repository root:
 
-- Compile-only validation: `cargo check --tests` (or `--lib` when test code
-  need not type-check) — skips code generation and linking.
-- Test execution: focused `cargo test --lib <filter>` only; full suites run
-  in CI.
-- The repo `.cargo/config.toml` selects the mold linker for the
-  `x86_64-unknown-linux-gnu` host target (#311); `mold` and `clang` must be
-  installed locally or linking fails.
+- Type checking: `pnpm --filter @openchat/web run typecheck`.
+- Focused frontend tests: `pnpm --filter @openchat/web exec vitest run <test-file>`.
+- Frontend build: `pnpm --filter @openchat/web run build`.
+- Run the full repository checks and the browser acceptance suites in CI.
+  The restored React frontend does not require a Rune/WASM compilation step.
+
+These verification instructions apply once the restoration pull request
+merges; the original Rune validation procedure remains in its historical
+migration record.

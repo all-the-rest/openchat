@@ -13,7 +13,6 @@ import { artifacts } from "./artifacts"
 import { browser } from "./browser"
 import { chat } from "./chat"
 import { companion } from "./companion"
-import { connectors } from "./connectors"
 import { dataDeletion } from "./dataDeletion"
 import { dictation } from "./dictation"
 import { files } from "./files"
@@ -24,7 +23,6 @@ import { onboarding } from "./onboarding"
 import { palette } from "./palette"
 import { pets } from "./pets"
 import { pwa } from "./pwa"
-import { rune } from "./rune"
 import { render } from "./render"
 import { search } from "./search"
 import { share } from "./share"
@@ -40,7 +38,6 @@ export const messages = {
   ...shell,
   ...shortcuts,
   ...companion,
-  ...connectors,
   ...dataDeletion,
   ...search,
   ...share,
@@ -58,7 +55,6 @@ export const messages = {
   ...palette,
   ...pets,
   ...pwa,
-  ...rune,
   ...render,
   ...settings,
   ...settingsIndex,

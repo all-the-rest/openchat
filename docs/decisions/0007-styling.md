@@ -1,6 +1,9 @@
 # ADR 0007 — Tailwind 4 and daisyUI 5 as the Styling Layer
 
-**Status:** superseded by [ADR-0012](0012-rune-frontend.md) (2026-12-22); accepted for v1 (2026-11-17)
+**Status:** accepted for the React restoration (2026-12-31; effective when the
+restoration change merges); originally accepted for v1 (2026-11-17).
+[ADR-0012](0012-rune-frontend.md) superseded this decision during the historical
+Rune migration (2026-12-22 to 2026-12-30).
 **Deciders:** owner, orchestrator
 
 ## Context

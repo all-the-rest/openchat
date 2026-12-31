@@ -1,4 +1,4 @@
-import { expect, test } from "./native-fixture"
+import { expect, test } from "@playwright/test"
 import { guardExternalRequests, login, submitLogin } from "./helpers"
 
 async function expectNoHorizontalOverflow(page: import("@playwright/test").Page) {
@@ -19,13 +19,9 @@ test("unknown deep link at 390px renders the not-found view at its URL; primary 
 
   await page.goto("/no-such-page")
 
-  const heading = page.locator("h1", { hasText: "Page not found" })
+  const heading = page.getByRole("heading", { name: "Page not found", level: 1 })
   await expect(heading).toBeVisible()
-  // Cold entry has no route-change focus transaction (not_found_screen.rs).
-  await expect(page.locator('[role="heading"][aria-label="Page not found"]')).toHaveAttribute(
-    "tabindex",
-    "-1",
-  )
+  await expect(heading).toBeFocused()
   await expect(page.getByText("The page /no-such-page does not exist or has moved.")).toBeVisible()
   // No silent redirect: the address stays on the unknown path.
   await expect(page).toHaveURL(/\/no-such-page$/)
@@ -37,7 +33,7 @@ test("unknown deep link at 390px renders the not-found view at its URL; primary 
   await page.getByRole("link", { name: "Start a new chat" }).click()
   await expect(page).toHaveURL(/\/$/)
   await expect(page.getByTestId("composer")).toBeVisible()
-  await expect(page).toHaveTitle("Home")
+  await expect(page).toHaveTitle("OpenChat")
   expect(external).toEqual([])
 })
 
@@ -51,14 +47,14 @@ test("unknown deep link at 1280px renders the not-found view; secondary lands on
 
   await page.goto("/no-such-page")
 
-  await expect(page.locator("h1", { hasText: "Page not found" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Page not found", level: 1 })).toBeVisible()
   await expect(page).toHaveURL(/\/no-such-page$/)
   await expect(page).toHaveTitle("Page not found")
   await expectNoHorizontalOverflow(page)
 
   await page.getByRole("link", { name: "Search chats" }).click()
   await expect(page).toHaveURL(/\/search$/)
-  await expect(page.getByTestId("search-query").getByLabel("Search term")).toBeVisible()
+  await expect(page.getByLabel("Search term")).toBeVisible()
   expect(external).toEqual([])
 })
 
@@ -73,7 +69,7 @@ test("unauthenticated unknown deep link returns to the not-found view after logi
   await expect(page).toHaveURL(/\/login$/)
   await submitLogin(page)
 
-  await expect(page.locator("h1", { hasText: "Page not found" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Page not found", level: 1 })).toBeVisible()
   // Final URL retains pathname, search and hash — not just the pathname.
   await expect(page).toHaveURL(/\/no-such-page\?from=roundtrip#part$/)
   await expect(page).toHaveTitle("Page not found")
@@ -92,7 +88,7 @@ test("a very long unknown path at 390px is bounded in the echo and cannot overfl
   const longPath = `/${"x".repeat(200)}`
   await page.goto(longPath)
 
-  await expect(page.locator("h1", { hasText: "Page not found" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Page not found", level: 1 })).toBeVisible()
   const description = await page.getByText(/does not exist or has moved/).textContent()
   expect(description).toContain("…")
   expect(description).not.toContain("x".repeat(81))

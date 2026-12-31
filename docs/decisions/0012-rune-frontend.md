@@ -1,8 +1,14 @@
 # ADR 0012 — Rune as the Frontend Target (supersedes ADR-0007)
 
-**Status:** accepted (2026-12-22)
+**Status:** historical — accepted 2026-12-22, cut over on Main 2026-12-30.
+The owner authorized restoring React on 2026-12-31; that change takes effect
+when the restoration pull request merges. [ADR-0007](0007-styling.md) records
+the reinstated styling decision for the restored frontend.
 **Deciders:** owner, orchestrator
-**Supersedes:** [ADR-0007](0007-styling.md) (Tailwind 4 + daisyUI 5)
+**Originally superseded:** [ADR-0007](0007-styling.md) (Tailwind 4 + daisyUI 5)
+
+The original decision below is preserved as the migration record, not as a
+new instruction to resume the Rune migration.
 
 ## Context
 

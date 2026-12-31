@@ -1,4 +1,4 @@
-import { expect, test } from "./native-fixture"
+import { expect, test } from "@playwright/test"
 import { guardExternalRequests, login, startChat } from "./helpers"
 
 const BFF = "http://localhost:8787"
@@ -72,32 +72,27 @@ test.describe.serial("activity and scheduled (#72)", () => {
     const scheduleRow = page.locator('[data-testid="tasks-schedule"]', {
       hasText: "Activity probe check",
     })
-    // The native board loads in stages (sessions+jobs, then one schedules
-    // read per session); under parallel-worker load that legitimately runs
-    // past the 20s expect default while still inside the 30s fetch bounds.
-    await expect(scheduleRow.getByTestId("tasks-schedule-status")).toHaveText("Active", {
-      timeout: 60_000,
-    })
+    await expect(scheduleRow.getByTestId("tasks-schedule-status")).toHaveText("Active")
     await expect(scheduleRow.getByTestId("tasks-schedule-timezone")).toContainText("+02:00")
 
-    await expect(page.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: /waiting/ })).toBeVisible()
-    await expect(page.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: /done/ })).toBeVisible()
-    await expect(page.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: /failed/ })).toBeVisible()
+    await expect(page.getByRole("heading", { name: /waiting/ })).toBeVisible()
+    await expect(page.getByRole("heading", { name: /done/ })).toBeVisible()
+    await expect(page.getByRole("heading", { name: /failed/ })).toBeVisible()
 
     const waitingRow = page
       .getByTestId("tasks-activity-group-waiting")
       .locator('[data-testid="tasks-job"]', { hasText: "Seeded review task" })
-    // The activity rows sit below the schedule form. Playwright cannot scroll
-    // Rune's canvas via the accessibility mirror, so use keyboard activation.
-    await waitingRow.getByTestId("tasks-activity-toggle").press("Enter")
-    // Native activity actions navigate in-app (no DOM href).
-    await expect(waitingRow.getByTestId("tasks-activity-approvals")).toBeVisible()
+    await waitingRow.getByTestId("tasks-activity-toggle").click()
+    await expect(waitingRow.getByTestId("tasks-activity-approvals")).toHaveAttribute(
+      "href",
+      "/approvals",
+    )
 
-    await waitingRow.getByTestId("tasks-activity-stop").press("Enter")
+    await waitingRow.getByTestId("tasks-activity-stop").click()
     await expect(waitingRow.getByTestId("tasks-activity-stop-note")).toContainText(
       "does not pause or delete any schedule",
     )
-    await waitingRow.getByTestId("tasks-activity-stop-confirm").press("Enter")
+    await waitingRow.getByTestId("tasks-activity-stop-confirm").click()
     await expect(page.getByTestId("tasks-activity-notice")).toContainText(/Stopped:/)
 
     // Stop-task interrupted the task session only; the schedule stays Active.
@@ -106,7 +101,7 @@ test.describe.serial("activity and scheduled (#72)", () => {
     const doneRow = page
       .getByTestId("tasks-activity-group-done")
       .locator('[data-testid="tasks-job"]', { hasText: "Seeded finished task" })
-    await doneRow.getByTestId("tasks-activity-toggle").press("Enter")
+    await doneRow.getByTestId("tasks-activity-toggle").click()
     await expect(doneRow.getByTestId("tasks-activity-unverified")).toContainText(
       "No result is attached",
     )
@@ -118,16 +113,15 @@ test.describe.serial("activity and scheduled (#72)", () => {
     const external = guardExternalRequests(page)
     await page.goto("/")
     await login(page)
-    await startChat(page)
+    const sessionID = await startChat(page)
 
-    await page.getByTestId("nav-tasks").press("Enter")
+    await page.getByTestId("nav-tasks").click()
     const form = page.getByTestId("tasks-create-form")
-    // The destination is a Rune combobox that defaults to the first session;
-    // this test pins the recurring-mode summary, not a specific destination.
-    await form.getByTestId("tasks-create-prompt").locator("input, textarea").fill("Form recurring check")
-    await form.getByTestId("tasks-create-mode-every").press("Enter")
-    await form.getByTestId("tasks-create-timezone").locator("input, textarea").fill("+05:30")
-    await form.getByTestId("tasks-create-submit").press("Enter")
+    await form.getByTestId("tasks-create-session").selectOption(sessionID)
+    await form.getByTestId("tasks-create-prompt").fill("Form recurring check")
+    await form.getByTestId("tasks-create-mode-every").click()
+    await form.getByTestId("tasks-create-timezone").fill("+05:30")
+    await form.getByTestId("tasks-create-submit").click()
 
     await expect(page.getByTestId("tasks-create-notice")).toContainText("Schedule created.")
     await expect(page.getByTestId("tasks-create-notice")).toContainText("Timezone +05:30")
@@ -167,7 +161,7 @@ test.describe.serial("activity and scheduled (#72)", () => {
     await page.setViewportSize({ width: 390, height: 844 })
     // The sidebar nav is not rendered at this width; go straight to /tasks.
     await page.goto("/tasks")
-    await expect(page.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: "Activity" })).toBeVisible()
+    await expect(page.getByRole("heading", { name: "Activity" })).toBeVisible()
     await expect(page.getByText(longTitle).first()).toBeVisible()
 
     const overflow = await page.evaluate(() => {

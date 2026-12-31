@@ -1,6 +1,6 @@
 /**
- * MediaRecorder, AudioContext and timer plumbing for dictation. The native
- * dictation dock owns UI state; this module owns the browser
+ * MediaRecorder, AudioContext and timer plumbing for dictation. The state
+ * machine in `useDictation` owns React state; this module owns the browser
  * objects so teardown is one call and cannot be forgotten on a path change.
  */
 import { baseMimeType } from "./format"

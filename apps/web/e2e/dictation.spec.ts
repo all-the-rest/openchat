@@ -1,4 +1,4 @@
-import { expect, test } from "./native-fixture"
+import { expect, test } from "@playwright/test"
 import { guardExternalRequests, login, startChat } from "./helpers"
 
 /** Must match the fake STT service in `fake-stt.ts`. */
@@ -19,7 +19,7 @@ test("dictation records in Chromium and inserts the transcript without sending",
   await login(page)
   await startChat(page)
 
-  const composer = page.getByTestId("composer").locator("input, textarea")
+  const composer = page.getByTestId("composer")
   const mic = page.getByTestId("dictation")
   const pill = page.getByTestId("dictation-pill")
   const elapsed = page.getByTestId("dictation-elapsed")
@@ -45,7 +45,7 @@ test("dictation records in Chromium and inserts the transcript without sending",
   await expect(page.getByTestId("dictation-busy")).toBeHidden()
 
   // The transcript is editable draft text: nothing was sent to the session.
-  const transcript = page.getByTestId("chat-transcript")
+  const transcript = page.getByTestId("transcript")
   await expect(transcript.getByTestId("message-user")).toHaveCount(0)
   await expect(transcript.getByTestId("message-assistant")).toHaveCount(0)
   expect(transcribeRequests).toHaveLength(1)
