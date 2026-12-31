@@ -121,6 +121,22 @@ describe("installNativePwa", () => {
     expect(h.reload).toHaveBeenCalledWith(worker)
   })
 
+  it("Later cancels a pending explicit page reload, including on teardown", () => {
+    const h = track(mount())
+    const cancel = vi.fn()
+    h.reload.mockReturnValue(cancel)
+    h.publish(worker)
+    button(h.notice()!, "update-reload").click()
+    button(h.notice()!, "update-dismiss").click()
+    expect(cancel).toHaveBeenCalledTimes(1)
+    expect(h.notice()).toBeNull()
+
+    h.publish({} as ServiceWorker)
+    button(h.notice()!, "update-reload").click()
+    h.teardown()
+    expect(cancel).toHaveBeenCalledTimes(2)
+  })
+
   it("wires the Rust bridge host signal and detaches it on teardown", () => {
     const host = installRuneBridgeHost()
     const h = track(mount())

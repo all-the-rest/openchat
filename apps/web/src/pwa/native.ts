@@ -74,6 +74,7 @@ export function installNativePwa(hooks: NativePwaHooks = {}): () => void {
   let shownWorker: ServiceWorker | null = null
   let dismissed = false
   let disposed = false
+  let cancelUpdate: (() => void) | undefined
   let banner: BannerView | null = null
 
   const createBanner = (): BannerView => {
@@ -102,7 +103,8 @@ export function installNativePwa(hooks: NativePwaHooks = {}): () => void {
       // never post SKIP_WAITING while an answer is still streaming.
       const current = worker
       if (!current || dismissed || getStreamActive()) return
-      reload(current)
+      const cancel = reload(current)
+      if (cancel) cancelUpdate = cancel
     })
 
     const dismissButton = document.createElement("button")
@@ -110,6 +112,8 @@ export function installNativePwa(hooks: NativePwaHooks = {}): () => void {
     dismissButton.dataset.testid = "update-dismiss"
     dismissButton.className = "btn btn-ghost btn-xs shrink-0 pointer-coarse:min-h-11"
     dismissButton.addEventListener("click", () => {
+      cancelUpdate?.()
+      cancelUpdate = undefined
       dismissed = true
       render()
     })
@@ -161,6 +165,8 @@ export function installNativePwa(hooks: NativePwaHooks = {}): () => void {
 
   const teardown = (): void => {
     disposed = true
+    cancelUpdate?.()
+    cancelUpdate = undefined
     unsubscribeWaiting()
     unsubscribeStream()
     observer?.disconnect()
