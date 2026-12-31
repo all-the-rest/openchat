@@ -275,7 +275,7 @@ export class ChatFilesStore {
     return visible
   }
 
-  async write(sessionID: string, draft: ChatFileDraft): Promise<ChatFileWriteResult> {
+  async write(sessionID: string, draft: ChatFileDraft, hooks?: { beforeWrite?: () => Promise<boolean>; afterIndexed?: (file: ChatFileInfo) => Promise<void> }): Promise<ChatFileWriteResult> {
     if (!isSafeSessionID(sessionID)) return { ok: false, reason: "invalid-session" }
     const name = normalizeFileName(draft.name)
     if (!name) return { ok: false, reason: "invalid-name" }
@@ -284,6 +284,7 @@ export class ChatFilesStore {
     if (bytes.byteLength > this.maxFileBytes) return { ok: false, reason: "too-large" }
 
     return this.run(async (): Promise<ChatFileWriteResult> => {
+      if (await hooks?.beforeWrite?.() === false) return { ok: false, reason: "invalid-session" }
       const entries = await readChatIndex(this.workspaceDir, sessionID)
       const used = entries.reduce((sum, file) => sum + file.size, 0)
       // Both quotas are checked before the directory chain exists, so an
@@ -335,6 +336,12 @@ export class ChatFilesStore {
           sha256: createHash("sha256").update(bytes).digest("hex"),
         }
         await writeChatIndex(this.workspaceDir, sessionID, [...entries, file])
+        // Keep dependent publication and rollback under the same quota lock,
+        // preventing a later upload/delete from replacing the reserved name.
+        try { await hooks?.afterIndexed?.(file) } catch (error) {
+          await writeChatIndex(this.workspaceDir, sessionID, entries)
+          throw error
+        }
         return { ok: true, file }
       } catch (error) {
         await handle.close().catch(() => undefined)

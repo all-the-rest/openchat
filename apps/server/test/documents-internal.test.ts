@@ -229,7 +229,7 @@ describe("internal documents route: guards and result", () => {
     const f = await fixture()
     expect(await (await post(f, { ...FILL, op: "extract" })).json()).toEqual({
       ok: false,
-      error: "op must be fill or convert",
+      error: "op must be fill, convert or html_pdf",
     })
     expect(await (await post(f, [FILL])).json()).toEqual({
       ok: false,

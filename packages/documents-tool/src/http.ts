@@ -17,7 +17,8 @@ export { MCP_HTTP_PATH, requireMcpHttpToken } from "@openchat/mcp-http"
 export type { McpHttpOptions } from "@openchat/mcp-http"
 
 export function createMcpHttpServer(call: ToolCall, options: McpHttpOptions): Server {
-  return createSharedMcpHttpServer(call, handleRpc, options)
+  return createSharedMcpHttpServer(call, (message, fn, principal) =>
+    handleRpc(message, fn, principal, options.principal !== undefined), options)
 }
 
 /** Listens on all interfaces; the compose network, not the bind, is the boundary. */
@@ -26,5 +27,6 @@ export function serveMcpHttp(
   port: number,
   options: McpHttpOptions,
 ): Promise<Server> {
-  return serveSharedMcpHttp(call, handleRpc, port, options)
+  return serveSharedMcpHttp(call, (message, fn, principal) =>
+    handleRpc(message, fn, principal, options.principal !== undefined), port, options)
 }

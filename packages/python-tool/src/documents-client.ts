@@ -64,6 +64,7 @@ export interface DocumentsClientOptions {
 export interface DocumentsClient {
   fill(request: FillRequest): Promise<DocumentsResult<FillResponse>>
   convert(request: { document: string; name: string }): Promise<DocumentsResult<ConvertResponse>>
+  htmlPdf?(request: { html: string; name: string }): Promise<DocumentsResult<ConvertResponse>>
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -177,5 +178,13 @@ export function createDocumentsClient(options: DocumentsClientOptions): Document
     return { ok: true, value: { pdf: pdf.value, pdfName: result.value.pdfName } }
   }
 
-  return { fill, convert }
+  async function htmlPdf(request: { html: string; name: string }): Promise<DocumentsResult<ConvertResponse>> {
+    const result = await post("/html-pdf", request)
+    if (!result.ok) return result
+    const pdf = decode(result.value.pdf, "pdf", 700 * 1024)
+    if (!pdf.ok) return pdf
+    if (result.value.pdfName !== `${request.name}.pdf`) return { ok: false, error: SERVICE_ERROR.invalid_output }
+    return { ok: true, value: { pdf: pdf.value, pdfName: result.value.pdfName } }
+  }
+  return { fill, convert, htmlPdf }
 }

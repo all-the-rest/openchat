@@ -1,6 +1,7 @@
 /**
  * Wire contract for `POST /internal/documents` (issue #107). The MCP sidecar
- * sends one of two operations and a chat-relative template path; the BFF owns
+ * sends a template operation with a chat-relative path, or inline HTML with an
+ * authenticated session id; the BFF owns
  * the service token, the chat-file guards and artifact storage. Neither the
  * template bytes nor the generated PDF/DOCX bytes ever cross this boundary —
  * only the compact receipt and the names written into the chat folder.
@@ -14,13 +15,20 @@ export type DocumentsJsonValue =
   | DocumentsJsonValue[]
   | { [key: string]: DocumentsJsonValue }
 
-export interface DocumentsInternalRequest {
+interface TemplateDocumentsRequest {
   /** Last key written by the caller, so an argument cannot redirect the op. */
   op: "fill" | "convert"
   /** `<sessionID>/files/<name>.docx|.dotx`, relative to `WORKSPACE_DIR/chats`. */
   templatePath: string
   values?: Record<string, DocumentsJsonValue>
   name?: string
+}
+
+export type DocumentsInternalRequest = TemplateDocumentsRequest | {
+  op: "html_pdf"
+  sessionID: string
+  name?: string
+  html: string
 }
 
 /** One stored artifact card plus the files written beside the template. */

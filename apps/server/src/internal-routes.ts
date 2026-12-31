@@ -1,6 +1,7 @@
 import type { Hono } from "hono"
 import type { DocumentsClient } from "@openchat/python-tool/documents-client"
 import { createDocumentsClient } from "@openchat/python-tool/documents-client"
+import type { ChatFilesStore } from "./chat-files-store"
 import type { AccountStore } from "./account-store"
 import type { AppEnv } from "./app"
 import type { EnvConfig } from "./env"
@@ -40,6 +41,8 @@ export interface InternalRouteDeps {
   accounts?: AccountStore
   /** Injected in tests; otherwise built from `DOCUMENTS_URL`/`DOCUMENTS_TOKEN`. */
   documentsClient?: DocumentsClient
+  chatFilesStore: ChatFilesStore
+  sessionExists: (sessionID: string) => Promise<boolean>
 }
 
 export function registerInternalRoutes(app: Hono<AppEnv>, deps: InternalRouteDeps): void {
@@ -75,6 +78,8 @@ export function registerInternalRoutes(app: Hono<AppEnv>, deps: InternalRouteDep
     accounts: deps.accounts,
     sessionOwners: deps.sessionOwners,
     principalNow: deps.now,
+    chatFilesStore: deps.chatFilesStore,
+    sessionExists: deps.sessionExists,
     documents:
       deps.documentsClient ??
       createDocumentsClient({

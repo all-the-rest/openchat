@@ -386,7 +386,7 @@ services:
       # `auth`); the seed script writes the same value into hans.json.
       OPENCHAT_MCP_HTTP_TOKEN: ${DOCUMENTS_MCP_TOKEN:?set 32+ random characters in .env}
       HANS_MCP_PRINCIPAL_SECRET: ${HANS_MCP_PRINCIPAL_SECRET:-}
-      HANS_MCP_SERVER_NAME: openchat-documents
+      HANS_MCP_SERVER_NAME: ${HANS_MCP_PRINCIPAL_SECRET:+openchat-documents}
     depends_on:
       bff:
         condition: service_healthy

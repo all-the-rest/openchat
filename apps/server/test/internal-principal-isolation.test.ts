@@ -17,6 +17,7 @@ import {
   createOwnedMemoryStore,
   ownerStoreDir,
 } from "../src/owner-stores"
+import { ChatFilesStore } from "../src/chat-files-store"
 import { SessionOwners } from "../src/session-owners"
 import { makeConfig } from "./helpers"
 
@@ -105,6 +106,7 @@ async function stack(): Promise<Stack> {
       },
     }),
     convert: async () => ({ ok: true, value: { pdf: new Uint8Array(PDF), pdfName: "t.pdf" } }),
+    htmlPdf: async ({name}) => ({ ok: true, value: { pdf: new Uint8Array(PDF), pdfName: `${name}.pdf` } }),
   }
   const app = new Hono<AppEnv>()
   registerMemoryInternalRoute(app, {
@@ -138,6 +140,10 @@ async function stack(): Promise<Stack> {
     documents,
     accounts,
     sessionOwners: owners,
+    chatFilesStore: new ChatFilesStore({
+      workspaceDir: workspace, quotaPerChatBytes: 1024, quotaTotalBytes: 2048, maxFileBytes: 1024,
+    }),
+    sessionExists: async (id) => id === SESSION_A || id === SESSION_B,
   })
   return { app, memoryRoot, artifactsRoot, workspace, owners }
 }
@@ -286,4 +292,17 @@ describe("two-user isolation (#97): the internal principal selects the store", (
     )
     expect(response.status).toBe(403)
   })
+})
+
+
+it("HTML PDF cannot write into another account's chat", async () => {
+  const f = await stack()
+  const request = { op: "html_pdf", sessionID: SESSION_A, name: "my-report", html: "<p>Example</p>" }
+  const headers = envelope(DOCUMENTS, "documents", MEMBER, SESSION_B)
+  const forbidden = await post(f.app, "/internal/documents", DOCUMENTS, request, headers)
+  expect(forbidden.status).toBe(403)
+  expect(existsSync(join(f.workspace, "chats", SESSION_A, "files", "my-report.pdf"))).toBe(false)
+  const own = await post(f.app, "/internal/documents", DOCUMENTS, { ...request, sessionID: SESSION_B }, headers)
+  expect(await own.json()).toMatchObject({ ok: true, files: ["my-report.pdf"] })
+  expect(readFileSync(join(f.workspace, "chats", SESSION_B, "files", "my-report.pdf"))).toEqual(PDF)
 })

@@ -1,9 +1,17 @@
 # Documents service (issue #46): fill .dotx/.docx templates and export PDF with
 # LibreOffice. It exists only for what the Alpine agent image cannot do. It
-# carries no Node, no second Markdown extractor and no repo checkout, publishes no port, and is
+# carries only a short-lived Node WASM renderer, no second Markdown extractor and no repo checkout, publishes no port, and is
 # reachable only on the internal `backend` compose network. Build needs the
 # index; the running container makes no outbound request and installs nothing.
 ARG BASE_IMAGE=python:3.13-slim@sha256:e48f59cdba69a3cbd9ed2cf0f348d90d45a8d350d98134cf1070bc106ee9ed90
+ARG NODE_IMAGE=node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
+FROM ${NODE_IMAGE} AS bloodpdf-build
+WORKDIR /opt/openchat-bloodpdf
+COPY apps/documents/renderer/package.json apps/documents/renderer/package-lock.json ./
+RUN npm ci --ignore-scripts --no-audit --no-fund \
+ && echo "25c3b363c37181b5a7d674b35eac9641fbccbb03fd75c8b1b83960a60ff27d1d  node_modules/bloodpdf/bloodpdf.wasm" | sha256sum -c
+COPY apps/documents/renderer/render.mjs ./
+
 FROM ${BASE_IMAGE}
 
 ENV PYTHONUNBUFFERED=1 \
@@ -20,6 +28,7 @@ RUN apt-get update \
       libreoffice-writer-nogui \
       libreoffice-core-nogui \
       fontconfig \
+      util-linux \
       fonts-dejavu-core \
       fonts-crosextra-carlito \
       fonts-crosextra-caladea \
@@ -32,12 +41,18 @@ RUN pip install --no-cache-dir --require-hashes -r /app/requirements.lock \
  && python -c "import docxtpl, docx, pypdf, PIL, jinja2; print('documents deps ok')"
 
 COPY apps/documents/documents /app/documents
+COPY --from=bloodpdf-build /usr/local/bin/node /usr/local/bin/node
+COPY --from=bloodpdf-build /opt/openchat-bloodpdf /opt/openchat-bloodpdf
+RUN echo "57f73e11f51999432bf7ab22ce55b6f945d5eca1bf824404cfa9ec2e3718c84e  /usr/share/fonts/truetype/dejavu/DejaVuSans.ttf" | sha256sum -c \
+ && node --version
 
 RUN useradd --create-home --uid 10001 --shell /usr/sbin/nologin documents \
  && mkdir -p /tmp/openchat-documents \
  && chown -R documents:documents /app /tmp/openchat-documents
 USER documents
 ENV HOME=/home/documents TMPDIR=/tmp/openchat-documents
+COPY apps/documents/tests/test_html_pdf.py /tmp/test_html_pdf.py
+RUN PYTHONPATH=/app OPENCHAT_TEST_RENDERER=/opt/openchat-bloodpdf python -m unittest discover -s /tmp -p test_html_pdf.py
 
 EXPOSE 8099
 HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
