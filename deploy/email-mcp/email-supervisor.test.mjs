@@ -106,21 +106,71 @@ test("an asynchronous process error waits for close before retrying", () => {
   assert.equal(f.timers.size, 1)
 })
 
-test("identical rewrites and invalid partial snapshots do not restart a healthy child", () => {
-  const f = fixture()
-  f.supervisor.changed()
-  f.ready = false
+test("identical effective snapshots are accepted and invalid partial snapshots do not restart", () => {
+  const f = { ready: true, revision: 1, finishes: 0, children: [], timers: new Set() }
+  const accepted = []
+  const supervisor = supervise({
+    readSnapshot: () => f.ready ? { key: "effective", revision: f.revision } : null,
+    launch(snapshot) {
+      assert.equal(f.children.filter(c => !c.closed).length, 0, "another child is live")
+      const c = new EventEmitter()
+      c.revision = snapshot.revision
+      c.signals = []
+      c.closed = false
+      c.kill = signal => { c.signals.push(signal); return true }
+      c.close = () => { c.closed = true; c.emit("close") }
+      f.children.push(c)
+      return c
+    },
+    delay(fn) { f.timers.add(fn); return fn },
+    cancel(fn) { f.timers.delete(fn) },
+    acceptUnchanged: snapshot => accepted.push(snapshot.revision),
+    finish() { f.finishes++ },
+    log() {},
+  })
+  supervisor.start()
   f.revision = 2
-  f.supervisor.changed()
+  supervisor.changed()
+  assert.deepEqual(f.children[0].signals, [])
+  assert.deepEqual(accepted, [2])
+  f.ready = false
+  f.revision = 3
+  supervisor.changed()
   assert.deepEqual(f.children[0].signals, [])
   f.ready = true
-  f.supervisor.changed()
-  assert.deepEqual(f.children[0].signals, ["SIGTERM"])
-  f.revision = 3
-  f.supervisor.changed()
-  f.children[0].close()
-  assert.equal(f.children.length, 2)
-  assert.equal(f.children[1].revision, 3)
+  supervisor.changed()
+  assert.deepEqual(accepted, [2, 3])
+  assert.deepEqual(f.children[0].signals, [])
+})
+
+test("launch returning null waits and retries without claiming a child", () => {
+  const timers = new Set()
+  const children = []
+  let available = false
+  const supervisor = supervise({
+    readSnapshot: () => ({ key: "current" }),
+    launch() {
+      if (!available) return null
+      const c = new EventEmitter()
+      c.kill = () => {}
+      c.close = () => c.emit("close")
+      children.push(c)
+      return c
+    },
+    delay(fn) { timers.add(fn); return fn },
+    cancel(fn) { timers.delete(fn) },
+    finish() {},
+    log() {},
+  })
+  supervisor.start()
+  assert.equal(children.length, 0)
+  assert.equal(timers.size, 1)
+  available = true
+  const retry = timers.values().next().value
+  timers.delete(retry)
+  retry()
+  assert.equal(children.length, 1)
+  assert.equal(timers.size, 0)
 })
 
 test("an invalid source after an accepted restart stops rather than resurrects the old snapshot", () => {

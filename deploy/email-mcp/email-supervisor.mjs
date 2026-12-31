@@ -42,6 +42,11 @@ export function supervise({ readSnapshot, launch, log, finish, acceptUnchanged =
       retryLater()
       return
     }
+    if (!next) {
+      log("email-mcp is not available yet")
+      retryLater()
+      return
+    }
     child = next
     runningKey = snapshot.key
     next.on("error", () => log("email-mcp process error"))
