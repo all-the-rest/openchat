@@ -1,4 +1,18 @@
 {
+  "chat.sessionChoices.activate": "Activate",
+  "chat.sessionChoices.active": "Selected",
+  "chat.sessionChoices.conflict": "Selection changed elsewhere. Review the refreshed state before editing.",
+  "chat.sessionChoices.empty": "No matching capabilities",
+  "chat.sessionChoices.failed": "Could not load or update selection. Refresh to try again.",
+  "chat.sessionChoices.inactive": "Not selected",
+  "chat.sessionChoices.info": "Selection for this chat only. Activation is not a permission grant.",
+  "chat.sessionChoices.mcp": "MCP",
+  "chat.sessionChoices.refresh": "Refresh selection",
+  "chat.sessionChoices.search": "Find skills or MCPs",
+  "chat.sessionChoices.skill": "Skill",
+  "chat.sessionChoices.suppress": "Deactivate",
+  "chat.sessionChoices.title": "Skills & MCPs",
+  "chat.sessionChoices.unavailable": "Selection unavailable for this chat",
   "dictation.download.fallback": "The {size} model runs on this device. If local transcription fails, the recording is automatically sent to the server. Future recordings use the server until you switch back.",
   "dictation.path.fallback": "Dictation: on this device. If transcription fails, audio is automatically sent to the server."
 }

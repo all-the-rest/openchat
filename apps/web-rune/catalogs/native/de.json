@@ -1,4 +1,18 @@
 {
+  "chat.sessionChoices.activate": "Aktivieren",
+  "chat.sessionChoices.active": "Ausgewählt",
+  "chat.sessionChoices.conflict": "Auswahl wurde an anderer Stelle geändert. Aktualisierten Stand vor dem Bearbeiten prüfen.",
+  "chat.sessionChoices.empty": "Keine passenden Fähigkeiten",
+  "chat.sessionChoices.failed": "Auswahl konnte nicht geladen oder geändert werden. Zum erneuten Versuch aktualisieren.",
+  "chat.sessionChoices.inactive": "Nicht ausgewählt",
+  "chat.sessionChoices.info": "Auswahl nur für diesen Chat. Aktivierung ist keine Berechtigungsfreigabe.",
+  "chat.sessionChoices.mcp": "MCP",
+  "chat.sessionChoices.refresh": "Auswahl aktualisieren",
+  "chat.sessionChoices.search": "Skills oder MCPs suchen",
+  "chat.sessionChoices.skill": "Skill",
+  "chat.sessionChoices.suppress": "Deaktivieren",
+  "chat.sessionChoices.title": "Skills & MCPs",
+  "chat.sessionChoices.unavailable": "Auswahl für diesen Chat nicht verfügbar",
   "dictation.download.fallback": "Das {size} große Modell läuft auf diesem Gerät. Schlägt die lokale Transkription fehl, wird die Aufnahme automatisch an den Server gesendet. Weitere Aufnahmen gehen an den Server, bis du wieder umstellst.",
   "dictation.path.fallback": "Diktat: auf diesem Gerät. Schlägt die Transkription fehl, wird die Aufnahme automatisch an den Server gesendet."
 }

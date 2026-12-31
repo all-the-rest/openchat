@@ -1,5 +1,5 @@
-//! Slice 1 transcript view: plain-text paragraphs on tokens, no Markdown,
-//! or part-card parity yet. Every string is in the a11y
+//! Transcript view: plain-text paragraphs and a bounded static Markdown subset.
+//! Every string is in the a11y
 //! tree (role labels are visible small headings rather than sr-only text),
 //! and a deep-linked message is focusable at `tab_index(-1)` so the
 //! focus-once settle in `chat_screen` can land on it.
@@ -356,6 +356,10 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
                         )
                     {
                         card = card.child(link);
+                        continue;
+                    }
+                    if let Some(markdown) = super::static_markdown::assistant_part(message, part, &kit) {
+                        card = card.child(markdown);
                         continue;
                     }
                     for line in part_paragraphs(part, &tokens, message.role == Role::User) {

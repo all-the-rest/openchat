@@ -3,6 +3,7 @@ import type { FakeScenario, ReasoningPart, TextPart, ToolPart } from "@openchat/
 const SCENARIOS: FakeScenario[] = [
   "default",
   "rich",
+  "static-gfm",
   "reasoning",
   "tools",
   "error",
@@ -21,7 +22,7 @@ export function isFakeScenario(value: string): value is FakeScenario {
  * Otherwise the constructor scenario wins.
  */
 export function resolveScenario(text: string, fallback: FakeScenario): FakeScenario {
-  const match = /^(rich|reasoning|tools|error|slow|fallback-text|fallback):/.exec(text.trimStart())
+  const match = /^(rich|static-gfm|reasoning|tools|error|slow|fallback-text|fallback):/.exec(text.trimStart())
   const name = match?.[1]
   return name && isFakeScenario(name) ? name : fallback
 }
@@ -91,6 +92,26 @@ const RICH_MARKDOWN = [
   "  Prompt --> Backend",
   "  Backend --> Events",
   "  Events --> UI",
+  "```",
+].join("\n")
+
+// Exactly one text part: the current native static Markdown slice leaves
+// mixed reasoning/tool messages and incomplete streams on the literal path.
+const STATIC_GFM_TEXT = [
+  "## Static GFM summary",
+  "",
+  "**Ordinary formatting**",
+  "",
+  "| Item | Quantity |",
+  "| --- | --- |",
+  "| Apples | 2 |",
+  "",
+  "```html",
+  "<strong>Example HTML</strong>",
+  "```",
+  "",
+  "```jsx",
+  '<Card title="Example JSX" />',
   "```",
 ].join("\n")
 
@@ -174,6 +195,15 @@ export async function runScenario(
     runtime.emitTool(tool, { status: "running" })
     if (!(await runtime.pause())) return "interrupted"
     runtime.emitTool(tool, { status: "success", output: "README contents" })
+    return "completed"
+  }
+
+  if (scenario === "static-gfm") {
+    const textPart = runtime.addTextPart()
+    for (const delta of chunkText(STATIC_GFM_TEXT, 48)) {
+      if (!(await runtime.pause())) return "interrupted"
+      runtime.streamText(textPart.id, delta)
+    }
     return "completed"
   }
 

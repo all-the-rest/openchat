@@ -245,6 +245,9 @@ pub(crate) fn dock(state: &AppState, tokens: &Tokens, kit: &Kit) -> El {
     if let Some(options) = options::render(chat, tokens, kit) {
         root = root.child(options);
     }
+    if route_matches_session(state, &chat.session_id) {
+        root = root.child(session_choices::render(chat, tokens, kit));
+    }
     root = root.child(field);
     if draft.uploads.open {
         root = root.child(

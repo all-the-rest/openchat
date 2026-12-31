@@ -429,3 +429,40 @@ fn composer_accessible_names_follow_the_catalog() {
     }
     i18n::set_locale(original).unwrap();
 }
+
+#[test]
+fn static_assistant_reply_uses_native_heading_and_mixed_reply_stays_literal() {
+    let _locale = i18n::locale_lock();
+    let mut rt = runtime("ses_1", None);
+    let messages = messages_from(200, r##"[
+      {"id":"m1","sessionID":"ses_1","role":"assistant","status":"complete",
+       "parts":[{"type":"text","id":"p1","text":"## Summary"}]},
+      {"id":"m2","sessionID":"ses_1","role":"assistant","status":"complete",
+       "parts":[{"type":"text","id":"p2","text":"## Math\n\n$2+2$"}]},
+      {"id":"m3","sessionID":"ses_1","role":"user","status":"complete",
+       "parts":[{"type":"text","id":"p3","text":"## User source"}]},
+      {"id":"m4","sessionID":"ses_1","role":"assistant","status":"streaming",
+       "parts":[{"type":"text","id":"p4","text":"## Partial"}]},
+      {"id":"m5","sessionID":"ses_1","role":"assistant","status":"complete",
+       "parts":[{"type":"text","id":"p5","text":"## Tool result"},
+                {"type":"tool","id":"t1","callID":"c1","name":"sample","status":"success","output":"Example"}]},
+      {"id":"m6","sessionID":"ses_1","role":"assistant","status":"complete",
+       "parts":[{"type":"text","id":"p6","text":"## Mixed text"},
+                {"type":"text","id":"p7","text":"$2+2$"}]}
+    ]"##).unwrap();
+    assert!(finish(&mut rt, "ses_1", Some(TranscriptData {
+        messages,
+        ..TranscriptData::default()
+    })));
+    rt.frame(1. / 60.);
+    let tree = rt.accessibility_json();
+    let heading = find(&tree, "name", "Summary").expect("native heading");
+    assert_eq!(heading.get("role").and_then(Value::as_str), Some("heading"));
+    assert!(find(&tree, "name", "## Summary").is_none());
+    assert_eq!(name(&tree, "chat-part-p2"), Some("## Math\n\n$2+2$"));
+    assert_eq!(name(&tree, "chat-part-p3"), Some("## User source"));
+    assert_eq!(name(&tree, "chat-part-p4"), Some("## Partial"));
+    assert_eq!(name(&tree, "chat-part-p5"), Some("## Tool result"));
+    assert_eq!(name(&tree, "chat-part-p6"), Some("## Mixed text"));
+    assert_eq!(name(&tree, "chat-part-p7"), Some("$2+2$"));
+}

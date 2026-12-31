@@ -131,6 +131,7 @@ export interface ArtifactEventData {
 export type FakeScenario =
   | "default"
   | "rich"
+  | "static-gfm"
   | "reasoning"
   | "tools"
   | "error"
