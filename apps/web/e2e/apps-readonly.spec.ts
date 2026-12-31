@@ -1,4 +1,4 @@
-import { expect, test } from "./native-fixture"
+import { expect, test } from "@playwright/test"
 import { asSeparateClient, guardExternalRequests, login, serverRow } from "./helpers"
 
 /**
@@ -18,14 +18,14 @@ test("the add dialog fits a 390px viewport", async ({ page }) => {
   await page.goto("/apps")
 
   await page.getByRole("button", { name: "Add server" }).click()
-  const dialog = page.getByRole("dialog", { name: "Add MCP server" })
-  const box = await dialog.boundingBox()
+  const panel = page.getByTestId("apps-add-dialog").locator("div").first()
+  const box = await panel.boundingBox()
   expect(box).not.toBeNull()
   expect(box?.x).toBeGreaterThanOrEqual(0)
   expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(390)
 
   await page.keyboard.press("Escape")
-  await expect(dialog).toHaveCount(0)
+  await expect(page.getByTestId("apps-add-dialog")).toHaveCount(0)
 
   expect(external).toEqual([])
 })
@@ -52,11 +52,10 @@ test("a failing action keeps the row and never prints the upstream text", async 
 
   const postgres = serverRow(page, "Postgres")
   await expect(postgres.getByTestId("apps-server-status")).toHaveText("Failed")
-  // Postgres can be below the fold. Playwright cannot scroll Rune's canvas via the DOM mirror.
-  await postgres.getByRole("button", { name: "Connect Postgres", exact: true }).press("Enter")
+  await postgres.getByRole("button", { name: "Connect Postgres", exact: true }).click()
 
   // The banner is the localised "host did not answer", keyed by the 502 code.
-  const banner = page.getByRole("alert").and(page.getByTestId("apps-banner"))
+  const banner = page.getByRole("alert")
   await expect(banner).toBeVisible()
   await expect(banner).toHaveText(/The host did not answer\./)
   await expect(banner).not.toContainText("apps_unavailable")
@@ -85,12 +84,13 @@ test("a deep link lands on the page inside the app shell", async ({ page }) => {
   // No sidebar click: the URL alone must reach the surface.
   await page.goto("/apps")
   await expect(page).toHaveURL(/\/apps$/)
-  await expect(page.locator("h1", { hasText: "Apps" })).toBeVisible()
+  await expect(page.getByRole("heading", { level: 1, name: "Apps" })).toBeVisible()
   await expect(page.getByRole("region", { name: "Servers" })).toBeVisible()
 
-  // It renders inside the native shell: sidebar navigation and its Apps entry.
-  await expect(page.getByRole("navigation", { name: "Chat sessions" })).toBeVisible()
-  await expect(page.getByTestId("nav-apps")).toBeVisible()
+  // It renders inside the shell: sidebar, app bar, and the entry marked current.
+  await expect(page.getByRole("complementary")).toBeVisible()
+  await expect(page.getByTestId("app-bar")).toBeVisible()
+  await expect(page.getByTestId("nav-apps")).toHaveAttribute("aria-current", "page")
 
   expect(external).toEqual([])
 })

@@ -1,32 +1,24 @@
 import { readFileSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { expect, test, type Page } from "./native-fixture"
-import { guardExternalRequests, login, runeInit, startChat, submitLogin } from "./helpers"
+import { expect, test, type Page } from "@playwright/test"
+import { guardExternalRequests, login, startChat, submitLogin } from "./helpers"
 import { PWA_ORIGIN } from "./pwa-fixture"
+import { installPartCardsSseHook, releasePartCardsCompletion } from "./part-cards-fixture"
 import { E2E_PNG_BYTES, E2E_PNG_NAME } from "./upload-fixture"
 
 /**
  * The PWA needs a production build: Vite's dev server has no service worker.
  * This spec therefore uses its own BFF with `WEB_DIST_DIR` pointing at
  * `apps/web/dist` (built by the webServer command). Serial because the version
- * test edits that shared `sw.js` on disk. The native Rune shell uses
- * automation mirrors so Playwright can drive its testids as DOM controls.
+ * test edits that shared `sw.js` on disk.
  */
 test.describe.configure({ mode: "serial" })
 test.use({ baseURL: PWA_ORIGIN })
 
-test.beforeEach(async ({ page }) => {
-  await runeInit(page)
-})
-
 const WEB_DIR = dirname(dirname(fileURLToPath(import.meta.url)))
 const SW_PATH = join(WEB_DIR, "dist", "sw.js")
-
-/** Native `composer` testid wraps the mirrored `<textarea>`. */
-function composerField(page: Page) {
-  return page.getByTestId("composer").locator("input, textarea")
-}
+const BUILD_MANIFEST = join(WEB_DIR, "dist", ".vite", "manifest.json")
 
 async function waitForControlledShell(page: Page): Promise<void> {
   await expect(page.locator('link[rel="manifest"]')).toHaveCount(1)
@@ -126,7 +118,7 @@ test("share target fills the composer as a draft and never sends (#86)", async (
   // The redirect scrubs the share params onto the landing route…
   await expect(page).toHaveURL(/\/$/)
   // …and the content sits in the composer as an editable draft.
-  await expect(composerField(page)).toHaveValue(SHARE_DRAFT)
+  await expect(page.getByTestId("composer")).toHaveValue(SHARE_DRAFT)
   // Never auto-sent: sending from the landing page creates a session and
   // navigates to /c/:id; neither happened.
   expect(new URL(page.url()).pathname).toBe("/")
@@ -135,7 +127,7 @@ test("share target fills the composer as a draft and never sends (#86)", async (
   // The scrubbed reload keeps the persisted draft (localStorage) —
   // the share state is gone, the content is not re-filled or lost.
   await page.reload()
-  await expect(composerField(page)).toHaveValue(SHARE_DRAFT)
+  await expect(page.getByTestId("composer")).toHaveValue(SHARE_DRAFT)
   expect(new URL(page.url()).pathname).toBe("/")
   expect(external).toEqual([])
 })
@@ -150,7 +142,7 @@ test("unauthenticated share returns through login with content intact (#86)", as
   await submitLogin(page)
 
   await expect(page).toHaveURL(/\/$/)
-  await expect(composerField(page)).toHaveValue(SHARE_DRAFT)
+  await expect(page.getByTestId("composer")).toHaveValue(SHARE_DRAFT)
   expect(new URL(page.url()).pathname).toBe("/")
   expect(external).toEqual([])
 })
@@ -180,11 +172,9 @@ test("POST file share survives login as a pending chip and uploads only on send 
 
   // Claimed once: the text is a draft and the file is a pending chip.
   // Nothing was uploaded and no chat was created by the share itself.
-  await expect(composerField(page)).toHaveValue("Shared image\n\nlook at this")
+  await expect(page.getByTestId("composer")).toHaveValue("Shared image\n\nlook at this")
   const chip = page.getByTestId("pending-share-file")
-  // Native Rune renders the localized pending status as text, not a
-  // `data-status` attribute on a React list item.
-  await expect(chip).toContainText("Waits for send")
+  await expect(chip).toHaveAttribute("data-status", "pending")
   await expect(page.getByTestId("pending-share-file-name")).toHaveText(E2E_PNG_NAME)
   expect(new URL(page.url()).pathname).toBe("/")
   await expect(page.getByTestId("send")).toBeEnabled()
@@ -195,9 +185,11 @@ test("POST file share survives login as a pending chip and uploads only on send 
   await expect(page).toHaveURL(/\/c\/[^/]+$/)
   const userMessage = page.getByTestId("message-user").last()
   await expect(userMessage).toBeVisible()
-  // The fixture PNG has valid magic but no decodable image data; native Rune
-  // shows the stored filename in the prompt text rather than a download link.
-  await expect(userMessage).toContainText(E2E_PNG_NAME)
+  // The fixture PNG has valid magic but no decodable image data, so the
+  // preview falls back to its download link - the honest UI either way.
+  const attachment = userMessage.getByRole("link", { name: E2E_PNG_NAME })
+  await expect(attachment).toBeVisible()
+  await expect(attachment).toHaveAttribute("href", /\/files\/pasted\.png$/)
   expect(external).toEqual([])
 })
 
@@ -208,7 +200,7 @@ test("empty share lands on the new-chat page with an empty draft (#86)", async (
 
   await page.goto("/share")
   await expect(page).toHaveURL(/\/$/)
-  await expect(composerField(page)).toHaveValue("")
+  await expect(page.getByTestId("composer")).toHaveValue("")
   expect(external).toEqual([])
 })
 
@@ -229,25 +221,13 @@ test("390px viewport: a long near-cap share lands intact as a draft, visible, wi
   const expectedDraft = `${joined.slice(0, 5999)}…`
   const query = new URLSearchParams({ title, text, url }).toString()
 
-  // The live region is deliberately retired on the next frame. Observe it
-  // from navigation rather than polling after the draft is already painted.
-  const announcements: string[] = []
-  await page.exposeFunction("recordArrival", (text: string) => announcements.push(text))
-  await page.addInitScript(() => {
-    new MutationObserver((_, observer) => {
-      const node = document.querySelector('[data-testid="share-arrival-announcement"]')
-      if (node?.textContent) {
-        observer.disconnect()
-        void (window as unknown as { recordArrival(text: string): void }).recordArrival(node.textContent)
-      }
-    }).observe(document, { childList: true, subtree: true, characterData: true })
-  })
   await page.goto(`/share?${query}`)
   await expect(page).toHaveURL(/\/$/)
-  await expect(page.getByTestId("composer")).toBeVisible()
-  await expect(composerField(page)).toHaveValue(expectedDraft)
+  const composer = page.getByTestId("composer")
+  await expect(composer).toBeVisible()
+  await expect(composer).toHaveValue(expectedDraft)
   // Arrival is announced politely; the draft is intact and unsent.
-  await expect.poll(() => announcements).toContain(
+  await expect(page.getByTestId("share-arrival-announcement")).toContainText(
     "Shared text added to your draft.",
   )
   expect(new URL(page.url()).pathname).toBe("/")
@@ -267,7 +247,7 @@ test("home-screen shortcut urls resolve to their routes (#86)", async ({ page })
 
   // "Search" shortcut → /search.
   await page.goto("/search")
-  await expect(page.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: "Search" })).toBeVisible()
+  await expect(page.getByRole("heading", { name: "Search" })).toBeVisible()
   expect(new URL(page.url()).pathname).toBe("/search")
 
   // "New chat" shortcut → / (the landing composer).
@@ -277,35 +257,48 @@ test("home-screen shortcut urls resolve to their routes (#86)", async ({ page })
   expect(external).toEqual([])
 })
 
-test("offline reload keeps the native shell and explains the disabled composer", async ({ page, context }) => {
+test("offline reload keeps the shell and explains the disabled composer", async ({ page, context }) => {
   const external = guardExternalRequests(page)
   await page.goto("/")
   await login(page)
   await startChat(page)
   await waitForControlledShell(page)
 
-  // Native contract: the precached versioned `/rune-<hash>` bundle boots the
-  // full-window Rune canvas offline. Rune owns the offline hint and the
-  // only live regions on the page.
-  await expect(page.locator("#root")).toHaveAttribute("data-rune-boot", "mounted")
-  await expect(page.locator("canvas").first()).toBeVisible()
+  // Vite records shell styles under a chunk's `css` list rather than always
+  // emitting separate manifest entries. Check the actual production build,
+  // then the installed worker's cache, not just the checked-in sw.js template.
+  const manifest = JSON.parse(readFileSync(BUILD_MANIFEST, "utf8")) as Record<string, {
+    file: string; css?: string[]
+  }>
+  const styles = [...new Set(Object.values(manifest).flatMap((chunk) => chunk.css ?? []))]
+  expect(styles.length).toBeGreaterThan(0)
+  const generated = readFileSync(SW_PATH, "utf8")
+  const precache = JSON.parse(generated.match(/const PRECACHE = (\[[^\]]*\])/)?.[1] ?? "[]") as string[]
+  for (const style of styles) expect(precache).toContain(`/${style}`)
+  const cachedStyles = await page.evaluate(async (paths) => Promise.all(paths.map(async (path) => {
+    const response = await caches.match(`/${path}`)
+    return response?.headers.get("content-type") ?? ""
+  })), styles)
+  for (const contentType of cachedStyles) expect(contentType).toContain("text/css")
 
   await context.setOffline(true)
   try {
     await page.reload()
-    await expect(page.locator("#root")).toHaveAttribute("data-rune-boot", "mounted")
-    await expect(page.locator("canvas").first()).toBeVisible()
     await expect(page.getByTestId("app-bar")).toBeVisible()
+    const banner = page.getByTestId("offline-banner")
+    await expect(banner).toBeVisible()
+    await expect(banner).toContainText("You are offline")
+    await expect(page.getByTestId("composer")).toBeDisabled()
     await expect(page.getByText("Sending is unavailable while offline. Reconnect to start a new prompt."))
       .toBeVisible()
-    await expect(composerField(page)).toHaveAttribute("aria-disabled", "true")
   } finally {
     await context.setOffline(false)
   }
   expect(external).toEqual([])
 })
 
-test("a new deployment shows the guarded native notice without reloading by itself", async ({ page }) => {
+test("a new deployment shows the guarded notice without reloading by itself", async ({ page }) => {
+  await installPartCardsSseHook(page, "hold-completion")
   const external = guardExternalRequests(page)
   await page.goto("/")
   await login(page)
@@ -320,14 +313,6 @@ test("a new deployment shows the guarded native notice without reloading by itse
       configurable: true,
     })
   })
-  // Service worker control can precede the signed-in shell. Wait for its
-  // transient Companion and chat loading statuses to leave the sidebar
-  // before measuring the live regions the update notice must preserve.
-  await expect(composerField(page)).toBeVisible()
-  await expect(page.getByTestId("companion-loading")).toHaveCount(0)
-  await expect(page.getByText("Loading chats…", { exact: true })).toHaveCount(0)
-  const liveRegions = await page.locator("[aria-live]").count()
-  expect(liveRegions).toBeGreaterThanOrEqual(2)
 
   try {
     writeFileSync(SW_PATH, bumped)
@@ -338,30 +323,13 @@ test("a new deployment shows the guarded native notice without reloading by itse
     const notice = page.getByTestId("update-notice")
     await expect(notice).toBeVisible()
     await expect(notice).toContainText("A new version is available")
-    await expect(page.getByTestId("update-reload")).toBeEnabled()
-    await expect(page.getByTestId("update-dismiss")).toBeVisible()
-    // The host notice adds no competing `role="status"` or `aria-live` region.
+    const reload = page.getByTestId("update-reload")
+    const dismiss = page.getByTestId("update-dismiss")
+    await expect(reload).toBeEnabled()
+    await expect(dismiss).toBeVisible()
+    // React owns this one status announcement, not a second host region.
+    await expect(notice).toHaveAttribute("role", "status")
     await expect(notice.locator('[role="status"], [aria-live]')).toHaveCount(0)
-    await expect(page.locator("[aria-live]")).toHaveCount(liveRegions)
-
-    // The Rust stream-state signal feeds the host bridge guard: an answer in
-    // progress withholds explicit activation and explains why.
-    const setStreamActive = (active: boolean) =>
-      page.evaluate((next) => {
-        const host = (
-          globalThis as Record<symbol, { setStreamActive?: (active: boolean) => void }>
-        )[Symbol.for("openchat.rune.bridge.host")]
-        host?.setStreamActive?.(next)
-      }, active)
-    await setStreamActive(true)
-    await expect(page.getByTestId("update-reload")).toBeDisabled()
-    await expect(notice).toContainText("Wait for the current answer to finish before reloading.")
-    await expect(page.getByTestId("update-reload")).toHaveAttribute(
-      "aria-describedby",
-      "update-streaming-hint",
-    )
-    await setStreamActive(false)
-    await expect(page.getByTestId("update-reload")).toBeEnabled()
 
     // The marker and the URL survive: the notice never reloaded the page.
     expect(
@@ -370,6 +338,32 @@ test("a new deployment shows the guarded native notice without reloading by itse
       ),
     ).toBe(true)
     expect(new URL(page.url()).pathname).toBe("/")
+
+    // Hold the fake provider's completion while a real React turn is active.
+    // The test drives the ordinary composer, not the stream guard directly.
+    const sessionId = await startChat(page)
+    await page.getByTestId("composer").fill("reasoning: next version")
+    await page.getByTestId("send").press("Enter")
+    try {
+      await expect(page.getByTestId("stop")).toBeVisible({ timeout: 60_000 })
+      await expect(page.getByTestId("message-assistant").last().getByRole("button", { name: /^Reasoning/ }))
+        .toHaveAttribute("aria-expanded", "true", { timeout: 60_000 })
+      await expect(reload).toBeDisabled()
+      await expect(notice).toContainText("Wait for the current answer to finish before reloading.")
+      await expect(reload).toHaveAttribute("aria-describedby", "update-streaming-hint")
+    } finally {
+      await releasePartCardsCompletion(page)
+    }
+    await expect(page.getByTestId("message-assistant").last()).toContainText(
+      "Reasoning finished. Here is the answer.", { timeout: 60_000 },
+    )
+    await expect(page.getByTestId("stop")).toBeHidden()
+    await expect(reload).toBeEnabled()
+    await expect(reload).not.toHaveAttribute("aria-describedby", "update-streaming-hint")
+    await dismiss.click()
+    await expect(notice).toHaveCount(0)
+    expect(new URL(page.url()).pathname).toBe(`/c/${sessionId}`)
+    expect(await page.evaluate(() => (window as Window & { __pwaNoSilentReload?: boolean }).__pwaNoSilentReload)).toBe(true)
   } finally {
     writeFileSync(SW_PATH, original)
   }

@@ -1,4 +1,4 @@
-import { expect, test } from "./native-fixture"
+import { expect, test } from "@playwright/test"
 import {
   E2E_DOCUMENT_TOKEN,
   FAKE_DOCUMENT_ID,
@@ -29,20 +29,16 @@ test("renders the seeded document part after a full reload", async ({ page }) =>
   await login(page)
   await page.goto(CHAT_URL)
 
-  // Native parts are role="link" controls without an href; version/kind is a sibling line.
   const part = page.getByTestId("document-part")
-  await expect(part).toHaveAttribute("role", "link")
-  await expect(part).toContainText("Open Document part fixture")
-  await expect(page.getByText("Version 1 · HTML email")).toBeVisible()
-
-  await part.click()
-  const frame = page.getByTestId("artifact-frame")
+  await expect(part).toContainText("Document part fixture")
+  await expect(part).toContainText("Version 1")
+  await expect(part).toContainText("HTML email")
+  const frame = part.getByTestId("artifact-frame")
   await expect(frame).toHaveAttribute("sandbox", "allow-scripts")
   expect(await frame.getAttribute("sandbox")).not.toContain("allow-same-origin")
-  await page.goBack()
 
   await page.reload()
-  await expect(page.getByText("Version 1 · HTML email")).toBeVisible()
+  await expect(page.getByTestId("document-part")).toContainText("Version 1")
   expect(external).toEqual([])
 })
 
@@ -54,7 +50,7 @@ test("a document write becomes a live part and survives reload as version two", 
   await page.goto("/")
   await login(page)
   await page.goto(CHAT_URL)
-  await expect(page.getByText("Version 1 · HTML email")).toBeVisible()
+  await expect(page.getByTestId("document-part")).toContainText("Version 1")
 
   const response = await request.post(INTERNAL_URL, {
     headers: {
@@ -78,9 +74,9 @@ test("a document write becomes a live part and survives reload as version two", 
 
   // The SSE receipt is folded into the same assistant message without a
   // transcript reload: both lineage versions are now present.
-  await expect(page.getByText("Version 2 · HTML email")).toBeVisible()
+  await expect(page.getByText("Version 2")).toBeVisible()
   await page.reload()
   await expect(page.getByTestId("document-part")).toHaveCount(2)
-  await expect(page.getByText("Version 2 · HTML email")).toBeVisible()
+  await expect(page.getByTestId("document-part").nth(1)).toContainText("Version 2")
   expect(external).toEqual([])
 })

@@ -92,27 +92,21 @@ paths; local MCP servers live in the user-level config.
 **Supported platform: Linux x86-64 (`linux/amd64`).** The release images are
 published for that platform only; macOS and Windows are not target platforms.
 
-Local development (Node ≥ 24, pnpm ≥ 10, Git, Python 3 and stable Rust
-with rustup). Run from the repository root with `RUNE_DIR` set to an
-absolute path to a fresh Rune checkout location:
+Local development for the restored React/Vite/TypeScript frontend
+(Node ≥ 24, pnpm ≥ 10):
 
 ```bash
 pnpm install
 cp .env.example .env   # fill in the required secrets, see the comments
-rustup target add wasm32-unknown-unknown
-cargo install --locked wasm-bindgen-cli --version 0.2.129
-rev=$(sed -n 's/.*rev = "\([0-9a-f]*\)".*/\1/p' apps/web-rune/Cargo.toml | head -1)
-git init "${RUNE_DIR:?set RUNE_DIR first}"
-git -C "$RUNE_DIR" fetch --depth 1 https://github.com/anomalyco/rune "$rev"
-git -C "$RUNE_DIR" checkout FETCH_HEAD
-RUNE_DIR="$RUNE_DIR" apps/web-rune/build-web.sh --dev --no-html --out ../web/public/rune
 pnpm run dev           # BFF on :8787, web on :5173
 ```
 
-Repeat the `build-web.sh` step after native changes and before building a
-local preview. Without `apps/web/public/rune`, the host-only build used by
-fast CI can pass but the browser cannot mount the app. The BFF image builds
-its own release bundle; it does not use this local output.
+This frontend restoration takes effect when the restoration pull request is
+merged. The earlier Rune migration is retained in Git history and documented
+in [ADR-0012](docs/decisions/0012-rune-frontend.md); its toolchain is not
+required for the restored React development loop.
+
+For a local frontend build, run `pnpm --filter @openchat/web run build`.
 
 Docker Compose (the BFF serves the built SPA on one origin; the Hans overlay
 is required for the in-stack backend):

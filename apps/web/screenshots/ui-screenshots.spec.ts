@@ -15,7 +15,6 @@
 // functional suite), with `apps/web/ui-review/` uploaded as an artifact.
 
 import { test } from "@playwright/test"
-import { attachPageDiagnostics, dumpPageDiagnostics } from "../e2e/native-fixture"
 import { viewportForPage } from "./capture"
 import { captureRoute } from "./harness"
 import { routes } from "./ui-review.config"
@@ -36,13 +35,7 @@ for (const route of routes) {
             actualViewport.label !== viewport,
             `actual viewport ${actualViewport.width}x${actualViewport.height} maps to ${actualViewport.label}, not ${viewport}`,
           )
-          attachPageDiagnostics(page)
-          try {
-            await captureRoute(page, route, state, viewport, variant)
-          } catch (err) {
-            await dumpPageDiagnostics(page)
-            throw err
-          }
+          await captureRoute(page, route, state, viewport, variant)
         })
       }
     }

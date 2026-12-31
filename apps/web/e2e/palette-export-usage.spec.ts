@@ -1,6 +1,10 @@
-import { expect, test } from "./native-fixture"
+import { readFileSync } from "node:fs"
+import { expect, test } from "@playwright/test"
 import type { SessionInfo } from "@openchat/contracts"
-import { guardExternalRequests, login } from "./helpers"
+import { guardExternalRequests, login, startChat } from "./helpers"
+
+/** The panel formats numbers for English; pin the browser locale. */
+test.use({ locale: "en-US" })
 
 test("Ctrl+K searches a chat title and opens the session", async ({ page }) => {
   const external = guardExternalRequests(page)
@@ -26,18 +30,84 @@ test("Ctrl+K searches a chat title and opens the session", async ({ page }) => {
   await expect(palette).toBeVisible()
   await expect(page.getByTestId("palette-input")).toBeFocused()
 
-  await page.keyboard.insertText("Palette target")
+  await page.getByTestId("palette-input").fill("Palette target")
   const hit = page.getByTestId("palette-chat-option").filter({ hasText: "Palette target chat" })
   await expect(hit).toBeVisible()
-  // Rune assigns a dynamic id to the separate active-descendant mirror.
-  await expect.poll(() => page.evaluate(() => {
-    const id = document.querySelector('input[aria-activedescendant], textarea[aria-activedescendant]')?.getAttribute("aria-activedescendant")
-    return id && document.getElementById(id)?.getAttribute("aria-label")
-  })).toContain("Palette target chat")
+  await expect(page.getByTestId("palette-input")).toHaveAttribute(
+    "aria-activedescendant",
+    /^palette-option-chat-/,
+  )
 
   await page.keyboard.press("Enter")
   await expect(page).toHaveURL(new RegExp(`/c/${session.id}$`))
   await expect(palette).toHaveCount(0)
+
+  expect(external).toEqual([])
+})
+
+test("Download chat writes the slugified title and the loaded transcript", async ({ page }) => {
+  const external = guardExternalRequests(page)
+
+  await page.goto("/")
+  await login(page)
+  await startChat(page)
+
+  await page.getByTestId("composer").fill("Export me")
+  await page.getByTestId("send").click()
+  await expect(page.getByTestId("message-assistant").last()).toBeVisible()
+  await expect(page.getByTestId("stop")).toBeHidden()
+
+  await page.getByTestId("chat-menu").click()
+  const downloadPromise = page.waitForEvent("download")
+  await page.getByTestId("chat-download").click()
+  const download = await downloadPromise
+
+  expect(download.suggestedFilename()).toBe("untitled.md")
+  const path = await download.path()
+  expect(path).not.toBeNull()
+  const content = readFileSync(path!, "utf8")
+  const lines = content.split("\n")
+
+  expect(lines[0]).toBe("# Untitled")
+  expect(lines[1]).toBe("")
+  expect(lines[2]).toMatch(/^Date: \d{4}-\d{2}-\d{2}$/)
+  expect(lines[4]).toBe("## You said")
+  expect(content).toContain("Export me")
+  expect(content).toContain("## Assistant answer")
+  expect(content).toContain("Hello from the deterministic fake backend.")
+  // Tool bodies never appear; this transcript has none at all.
+  expect(content).not.toContain("SECRET")
+
+  expect(external).toEqual([])
+})
+
+test("the usage panel shows the fake backend's reported numbers", async ({ page }) => {
+  const external = guardExternalRequests(page)
+
+  await page.goto("/")
+  await login(page)
+  await startChat(page)
+
+  // The panel claims a window only for a model the owner chose; the host
+  // default is not part of the catalogue, so pick one deliberately.
+  await page.getByTestId("composer-options-trigger").click()
+  await page.getByTestId("model-select").click()
+  await page.getByRole("menuitem", { name: /Fake Echo: Default/ }).click()
+  await expect(page.getByTestId("model-select")).toContainText("Fake Echo")
+
+  await page.getByTestId("composer").fill("Usage check")
+  await page.getByTestId("send").click()
+  await expect(page.getByTestId("message-assistant").last()).toBeVisible()
+  await expect(page.getByTestId("stop")).toBeHidden()
+
+  await page.getByTestId("usage-trigger").click()
+  const panel = page.getByTestId("usage-panel")
+  await expect(panel).toBeVisible()
+  await expect(page.getByTestId("usage-input")).toHaveText("1,200")
+  await expect(page.getByTestId("usage-output")).toHaveText("333")
+  await expect(page.getByTestId("usage-cached")).toHaveText("500")
+  await expect(page.getByTestId("usage-limit")).toHaveText("128,000")
+  await expect(page.getByRole("progressbar")).toHaveAttribute("aria-valuenow", "1")
 
   expect(external).toEqual([])
 })

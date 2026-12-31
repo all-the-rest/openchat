@@ -5,33 +5,16 @@
 // position, so "ready" must be a visible marker that survives re-checking.
 // They live here rather than in the manifest to keep the manifest to route data
 // (and inside the 400-line budget).
-//
-// Native (Rune) contracts only: the transcript renders part text as plain
-// paragraphs inside `message-assistant` (no Mermaid SVG, no tool-card
-// disclosures, no island hosts), so readiness waits for the fake scenario's
-// final rendered text instead of island mount states.
 
 import { expect } from "@playwright/test"
 import type { Page } from "@playwright/test"
 
-/**
- * The rich scenario streams reasoning, then the Markdown body as raw text,
- * then one tool call whose output is the last part. Waiting for the tool
- * output covers the whole turn; the heading proves the body arrived.
- */
-export const waitForRichChat = async (page: Page) => {
-  const assistant = page.getByTestId("message-assistant").last()
-  await expect(assistant).toContainText("## Fake backend overview", { timeout: 30_000 })
-  await expect(assistant).toContainText("README contents")
+export const waitForMermaid = async (page: Page) => {
+  await page.locator('[data-testid="mermaid"] svg').first().waitFor({ timeout: 30_000 })
 }
 
-/**
- * The tools scenario ends with the failing `read` call; its error text is
- * the last streamed part, so it proves both tool cards rendered.
- */
-export const waitForToolOutput = async (page: Page) => {
-  const assistant = page.getByTestId("message-assistant").last()
-  await expect(assistant).toContainText("File not found: missing.txt", { timeout: 30_000 })
+export const waitForToolCards = async (page: Page) => {
+  await page.locator('[data-testid="tool-card"]').first().waitFor({ timeout: 30_000 })
 }
 
 /**
@@ -39,7 +22,7 @@ export const waitForToolOutput = async (page: Page) => {
  * the first hit covers both and fails loudly if the fixture stops matching.
  */
 export const waitForSearchResults = async (page: Page) => {
-  await page.locator('[data-testid="search-result"]').first().waitFor({ timeout: 30_000 })
+  await page.locator("[data-search-result]").first().waitFor({ timeout: 30_000 })
 }
 
 /**
@@ -53,10 +36,10 @@ export const waitForAppsInventory = async (page: Page) => {
 }
 
 /**
- * The native command palette is open. The dialog is the marker of the state:
- * before the click it is absent, and a closed or unmounted palette fails
- * loudly instead of capturing the plain bar.
+ * The app bar's overflow menu is open. The panel is the marker of the state:
+ * before the click it is absent, and a closed or unmounted menu fails loudly
+ * instead of capturing the plain bar.
  */
-export const waitForCommandPalette = async (page: Page) => {
-  await expect(page.getByTestId("command-palette")).toBeVisible({ timeout: 30_000 })
+export const waitForAppBarMenu = async (page: Page) => {
+  await expect(page.getByTestId("app-bar-menu-panel")).toBeVisible({ timeout: 30_000 })
 }

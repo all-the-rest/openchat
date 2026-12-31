@@ -20,7 +20,10 @@ export const catalogs: Record<Locale, Messages> = {
   de: deMessages,
 }
 
-/** Keep host translations independent of global locale changes. */
+/**
+ * One instance per locale. The provider hands the active instance to Lingui's
+ * React context; `translate()` reads the same instance from outside a tree.
+ */
 const instances: Record<Locale, I18n> = {
   en: new I18n({ locale: "en", messages: { en: enMessages } }),
   de: new I18n({ locale: "de", messages: { de: deMessages } }),
@@ -49,7 +52,10 @@ export function resolveLocale(): Locale {
   return preferred.toLowerCase().startsWith("de") ? "de" : "en"
 }
 
-/** Locale-pinned translation for the native host. */
+/**
+ * Locale-pinned translation for code that cannot use the React hook. The
+ * provider's `t()` does the same lookup on the active instance.
+ */
 export function translate(locale: Locale, key: MessageKey, vars?: MessageVars): string {
   return getI18n(locale)._(key, vars)
 }

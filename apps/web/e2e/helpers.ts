@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test"
+import { expect, type Page } from "@playwright/test"
 
 /** Hosts the app itself uses in the E2E run (BFF on 8787, Vite on 5173). */
 const LOCAL_HOSTS = new Set(["localhost", "127.0.0.1", "::1", "[::1]"])
@@ -43,8 +43,8 @@ export async function submitLogin(
   },
 ): Promise<void> {
   for (let attempt = 1; ; attempt += 1) {
-    await page.getByTestId("login-email").locator("input").fill(credentials.email)
-    await page.getByTestId("login-password").locator("input").fill(credentials.password)
+    await page.getByTestId("login-email").fill(credentials.email)
+    await page.getByTestId("login-password").fill(credentials.password)
     const response = page.waitForResponse(
       (candidate) =>
         candidate.url().endsWith("/api/auth/login") &&
@@ -66,42 +66,6 @@ export async function login(page: Page): Promise<void> {
   await expect(page).toHaveURL(/\/$/)
 }
 
-/** The native guide is the only copy. Check its four steps at both desktop widths. */
-export async function expectGoogleSetupGuide(page: Page, card: Locator): Promise<void> {
-  const guide = card.getByTestId("apps-google-setup-copy")
-  const steps = guide.getByRole("listitem")
-  await expect(steps).toHaveCount(4)
-  await expect(steps.nth(2)).toContainText(`${new URL(page.url()).origin}/api/auth/google/callback`)
-  const expectFits = async () => {
-    await expect.poll(() =>
-      guide.evaluate((element) => {
-        const bounds = element.getBoundingClientRect()
-        const content = element.querySelectorAll('[role="listitem"], li')
-        return (
-          content.length === 4 &&
-          [...content].every((child) => {
-            const rect = child.getBoundingClientRect()
-            return (
-              rect.left >= bounds.left - 1 &&
-              rect.right <= bounds.right + 1 &&
-              rect.top >= bounds.top - 1 &&
-              rect.bottom <= bounds.bottom + 1
-            )
-          })
-        )
-      }),
-    ).toBe(true)
-  }
-
-  await page.setViewportSize({ width: 1440, height: 900 })
-  await expectFits()
-  const wideWidth = await guide.evaluate((element) => element.clientWidth)
-  await page.setViewportSize({ width: 1024, height: 900 })
-  await expect(page.getByTestId("new-chat")).toBeVisible()
-  await expect.poll(() => guide.evaluate((element) => element.clientWidth)).toBeLessThan(wideWidth)
-  await expectFits()
-}
-
 /**
  * Creates a chat and waits for it to become the active route. The shared fake
  * backend already holds chats from parallel tests, so the active sidebar entry
@@ -109,7 +73,7 @@ export async function expectGoogleSetupGuide(page: Page, card: Locator): Promise
  */
 export async function startChat(page: Page): Promise<string> {
   // The initial transcript load replaces the message list when it resolves
-  // (chat_screen::finish_load). A message sent before that would vanish,
+  // (useChatSession). A message sent before that would vanish from the store,
   // so wait for the response before the test types.
   const transcript = page.waitForResponse((response) =>
     /\/api\/sessions\/[^/]+\/messages\/page$/.test(new URL(response.url()).pathname),
@@ -124,30 +88,8 @@ export async function startChat(page: Page): Promise<string> {
       page.locator('a[data-testid="session-item"][aria-current="page"]'),
     ).toHaveAttribute("href", `/c/${sessionID}`)
   }
-  await transcript
+  expect((await transcript).ok()).toBe(true)
   return sessionID
-}
-
-export { runeInit } from "./native-fixture"
-
-/** The native composer attachment strip (`attachment-chips` list). */
-export function attachmentChips(page: Page): Locator {
-  return page.getByTestId("attachment-chips")
-}
-
-/**
- * Waits for the native strip to render the chip for `name` and for its upload
- * to settle (uploading is `aria-busy`, rejected is `aria-invalid`).
- */
-export async function readyAttachmentChip(page: Page, name: string): Promise<Locator> {
-  const host = attachmentChips(page)
-  const chip = host.getByRole("listitem").filter({ hasText: name })
-  await expect(chip).toBeVisible()
-  // Ready is neither busy (uploading) nor invalid (rejected): without both
-  // checks an error chip would satisfy a readiness wait.
-  await expect(chip).not.toHaveAttribute("aria-busy", "true")
-  await expect(chip).not.toHaveAttribute("aria-invalid", "true")
-  return chip
 }
 
 export async function asSeparateClient(page: Page, address: string): Promise<void> {
@@ -240,19 +182,4 @@ export async function expectUnsignedGoogleSidecars(
     await expect(row.getByTestId("apps-tools-toggle")).toHaveCount(0)
     await expect(row.getByRole("button", { name: /Remove/ })).toHaveCount(0)
   }
-}
-
-/** The native canvas owns DOM focus while Rune points at a semantic proxy.
- * Also accept direct focus when the bridge keeps it on an automation field. */
-export async function expectRuneFocus(control: Locator): Promise<void> {
-  await expect.poll(() => control.evaluate((element) => {
-    const owner = document.activeElement
-    if (owner === element) return true
-    if (!(owner instanceof HTMLCanvasElement)) return false
-    const id = owner.getAttribute("aria-activedescendant")
-    const proxy = id && document.getElementById(id)
-    const label = element.getAttribute("aria-label") || element.textContent?.trim()
-    return !!proxy && !!label && proxy.getAttribute("aria-label") === label &&
-      proxy.getAttribute("role") === (element.getAttribute("role") || (element.localName === "section" ? "region" : element.localName))
-  })).toBe(true)
 }

@@ -1,0 +1,89 @@
+import { render, screen, waitFor } from "@testing-library/react"
+import userEvent from "@testing-library/user-event"
+import { MemoryRouter } from "react-router-dom"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { SessionSidebar } from "../src/chat/SessionSidebar"
+import { parseAttention } from "../src/chat/useSessionAttention"
+import { I18nProvider } from "../src/i18n/provider"
+import { ThemeProvider } from "../src/theme/provider"
+
+const mocks = vi.hoisted(() => ({ request: vi.fn(), unread: false, revision: 1 }))
+vi.mock("../src/api/transport", async (original) => ({
+  ...await original<typeof import("../src/api/transport")>(), request: mocks.request,
+}))
+vi.mock("../src/auth/provider", () => ({ useAuth: () => ({ status: "authenticated", user: "tester", signOut: vi.fn() }) }))
+vi.mock("../src/chat/sessions", () => ({ useSessions: () => ({
+  sessions: [
+    { id: "alpha", title: "Alpha notes", directory: "/w", created: 1, updated: 2, pinned: false, archived: false, paused: false },
+    { id: "beta", title: "Beta plan", directory: "/w", created: 1, updated: 1, pinned: false, archived: false, paused: false },
+  ], loading: false, failed: false, refresh: vi.fn(), create: vi.fn(),
+}) }))
+
+function renderSidebar() {
+  return render(<ThemeProvider initialTheme="dark"><I18nProvider initialLocale="en">
+    <MemoryRouter><SessionSidebar /></MemoryRouter>
+  </I18nProvider></ThemeProvider>)
+}
+function snapshot() {
+  return { sessions: [
+    { sessionID: "alpha", generation: "fixture", revision: mocks.revision, unread: mocks.unread },
+    { sessionID: "beta", generation: "fixture", revision: 1, unread: false },
+  ] }
+}
+beforeEach(() => {
+  window.localStorage.clear()
+  mocks.unread = false
+  mocks.revision = 1
+  mocks.request.mockReset()
+  mocks.request.mockImplementation(async (path: string, init?: RequestInit) => {
+    if (path === "/api/session-attention") return snapshot()
+    if (path === "/api/sessions/alpha/attention") {
+      expect(init?.method).toBe("PATCH")
+      expect(JSON.parse(String(init?.body))).toEqual({ action: mocks.unread ? "read" : "unread", generation: "fixture", revision: mocks.revision })
+      mocks.unread = !mocks.unread
+      mocks.revision++
+      return undefined
+    }
+    return []
+  })
+})
+
+describe("session attention", () => {
+  it("only accepts authoritative complete distinct entries", () => {
+    expect(parseAttention(snapshot()).get("alpha")).toEqual({ generation: "fixture", revision: 1, unread: false })
+    const invalid = { ...snapshot().sessions[0], revision: 1.5 }
+    expect(() => parseAttention({ sessions: [invalid] })).toThrow()
+    expect(() => parseAttention({ sessions: [snapshot().sessions[0], snapshot().sessions[0]] })).toThrow()
+  })
+
+  it("sets unread, filters and acknowledges only after authoritative refresh", async () => {
+    const user = userEvent.setup()
+    const first = renderSidebar()
+    await screen.findByTestId("session-unread-filter")
+    await user.click(screen.getByRole("button", { name: "Chat actions for Alpha notes" }))
+    await user.click(screen.getByRole("menuitem", { name: "Mark as unread" }))
+    await screen.findByRole("link", { name: "Alpha notes Unread" })
+    first.unmount()
+
+    renderSidebar()
+    await screen.findByRole("link", { name: "Alpha notes Unread" })
+    await user.click(screen.getByTestId("session-unread-filter"))
+    expect(screen.queryByText("Beta plan")).toBeNull()
+    await user.click(screen.getByRole("button", { name: "Chat actions for Alpha notes" }))
+    await user.click(screen.getByRole("menuitem", { name: "Mark as read" }))
+    await waitFor(() => expect(screen.queryByText("Alpha notes")).toBeNull())
+    await user.click(screen.getByTestId("session-unread-filter"))
+    await screen.findByText("Alpha notes")
+    expect(screen.queryByText("Unread")).toBeNull()
+    expect(mocks.request.mock.calls.filter(([path]) => path === "/api/sessions/alpha/attention")).toHaveLength(2)
+  })
+
+  it("keeps baseline history usable when the host does not provide attention", async () => {
+    mocks.request.mockImplementation(async () => { throw new Error("Unavailable") })
+    renderSidebar()
+    await screen.findByText("Alpha notes")
+    await waitFor(() => expect(mocks.request).toHaveBeenCalledWith("/api/session-attention"))
+    expect(screen.queryByTestId("session-unread-filter")).toBeNull()
+    expect(screen.queryByTestId("session-row-attention")).toBeNull()
+  })
+})

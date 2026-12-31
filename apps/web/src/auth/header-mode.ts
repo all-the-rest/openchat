@@ -1,6 +1,9 @@
 /**
- * Legacy deployment-mode helpers. The native bridge uses the gate reload
- * marker below, not this module's in-memory mode, to prevent reload loops.
+ * Deployment-wide auth mode, kept outside the React context. The SSE notice
+ * must react to header mode but renders under test providers that mock
+ * `auth/provider` with only `useAuth`, so it reads this plain module instead of
+ * adding a new hook those mocks do not export. `AuthProvider` is the sole
+ * writer; every entry point resets it through `rememberMode(null)`.
  */
 export type KnownAuthMode = "session" | "basic" | "header" | null
 

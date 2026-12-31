@@ -224,6 +224,14 @@ export const api = {
     return unwrapList<SessionInfo>(body, "sessions")
   },
 
+  sessionAttention(): Promise<unknown> {
+    return request<unknown>("/api/session-attention")
+  },
+
+  setSessionAttention(sessionID: string, input: { action: "read" | "unread"; generation: string; revision: number }): Promise<void> {
+    return request<void>(`${sessionPath(sessionID)}/attention`, { method: "PATCH", body: JSON.stringify(input) })
+  },
+
   createSession(input: CreateSessionRequest = {}): Promise<SessionInfo> {
     return request<SessionInfo>("/api/sessions", {
       method: "POST",

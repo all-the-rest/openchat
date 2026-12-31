@@ -1,10 +1,11 @@
 import "@testing-library/jest-dom/vitest"
+import { cleanup } from "@testing-library/react"
 import { afterEach, vi } from "vitest"
-import { reportNetworkSuccess } from "../src/pwa/network"
-import { setStreamActive } from "../src/pwa/stream-signal"
+import { reportNetworkSuccess } from "../src/pwa/offline"
+import { setStreamActive } from "../src/pwa/stream-guard"
 import { setStorageScope } from "../src/storage/scope"
 
-// Host tests stub transport by default. Without a stub, jsdom's
+// Component tests exercise UI behaviour, not transport. Without a stub, jsdom's
 // failed relative fetches would legitimately flip the shell's offline signal.
 vi.stubGlobal(
   "fetch",
@@ -12,6 +13,7 @@ vi.stubGlobal(
 )
 
 afterEach(() => {
+  cleanup()
   reportNetworkSuccess()
   setStreamActive(false)
   setStorageScope(null)
