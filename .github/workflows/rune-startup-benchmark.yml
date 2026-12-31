@@ -1,0 +1,57 @@
+name: Rune startup benchmark
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/workflows/rune-startup-benchmark.yml'
+      - 'scripts/measure-rune-assets*.mjs'
+      - 'apps/web/playwright.startup.config.mjs'
+      - 'apps/web/perf/rune-startup.spec.mjs'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: rune-startup-benchmark-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node --test scripts/measure-rune-assets.test.mjs
+      # The same release recipe as the product, not the regular CI --dev bundle.
+      # Stop at the build-only rune stage: no runtime container, push or deploy.
+      - name: Produce and measure the optimized Rune bundle
+        run: |
+          docker build --target rune --file deploy/Dockerfile.bff --tag openchat-rune-benchmark:local .
+          container=$(docker create openchat-rune-benchmark:local)
+          trap 'docker rm "$container" >/dev/null' EXIT
+          mkdir -p apps/web/public/rune
+          docker cp "$container:/repo/apps/web/public/rune/." apps/web/public/rune/
+          node scripts/measure-rune-assets.mjs apps/web/public/rune "production rune stage $GITHUB_SHA" > rune-asset-metrics.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rune-release-asset-metrics
+          path: rune-asset-metrics.json
+          if-no-files-found: error
+          retention-days: 7
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @openchat/web exec playwright install --with-deps chromium
+      - run: pnpm --filter @openchat/web exec playwright test -c playwright.startup.config.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rune-startup-results
+          path: apps/web/test-results/
+          retention-days: 7
+          if-no-files-found: warn
