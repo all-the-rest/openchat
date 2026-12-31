@@ -180,6 +180,9 @@ test("onboarding keeps a typed name and creates one conversation", async ({ page
   await openApp(page)
   const name = uniqueCompanionName("Onboarded")
 
+  // This scenario expects the optional Apps step. Wait for the sidebar to
+  // reflect the same async /api/info capability before advancing onboarding.
+  await expect(page.getByTestId("nav-apps")).toBeVisible()
   await page.getByTestId("companion-onboarding-start").click()
   release()
   await page.getByTestId("companion-onboarding-next").click()
