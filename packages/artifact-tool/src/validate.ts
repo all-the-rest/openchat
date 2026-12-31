@@ -73,19 +73,27 @@ const CSS_RULES: readonly Rule[] = [
 ]
 
 /** Inspect module statements only, never nested declarations or expressions. */
-function hasAppDeclaration(code: string): boolean {
+function appDeclarationError(code: string): string | null {
   try {
     // Recognize legacy JSX here so the JS-only compiler still diagnoses it.
     const { program } = parse(code, { sourceType: "module", plugins: ["jsx"] })
-    return program.body.some((statement) => {
+    const found = program.body.some((statement) => {
       const fn = statement.type === "ExportNamedDeclaration" ? statement.declaration : statement
       return fn?.type === "FunctionDeclaration" &&
         fn.id?.name === "App" && !fn.async && !fn.generator &&
         fn.params.length === 1 && fn.params[0]?.type === "Identifier" &&
         fn.params[0].name === "root"
     })
-  } catch {
-    return false
+    return found ? null : "app: no top-level function App found"
+  } catch (error) {
+    const loc = isRecord(error) ? error.loc : undefined
+    if (error instanceof SyntaxError && isRecord(loc) &&
+      typeof loc.line === "number" && typeof loc.column === "number") {
+      // Babel appends its zero-based column; report it once, one-based like esbuild.
+      const detail = error.message.replace(/ \(\d+:\d+\)$/, "")
+      return `code:${loc.line}:${loc.column + 1}: ${detail}`
+    }
+    return "code: unable to parse JavaScript"
   }
 }
 
@@ -186,9 +194,8 @@ export function validateAppInput(input: unknown): ValidationResult {
   const cssViolation = findViolation(stylesheet, CSS_RULES)
   if (cssViolation) return { ok: false, error: formatViolation(cssViolation) }
 
-  if (!hasAppDeclaration(code)) {
-    return { ok: false, error: "app: no top-level function App found" }
-  }
+  const declarationError = appDeclarationError(code)
+  if (declarationError) return { ok: false, error: declarationError }
 
   return { ok: true, value: { title: trimmedTitle, code, css: stylesheet } }
 }

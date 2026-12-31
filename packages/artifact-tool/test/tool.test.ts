@@ -106,6 +106,14 @@ describe("openchat_app_write: happy path", () => {
 })
 
 describe("openchat_app_write: validation stops before the network", () => {
+  it("reports the syntax error location without calling the BFF", async () => {
+    const { fetchImpl, calls } = stub(ok())
+    const code = "function App(root) {\n const value =\n}"
+    const result = await write(fetchImpl, { title: "Broken", code })
+    expect(failure(result)).toMatch(/^code:3:1: Unexpected token/)
+    expect(calls).toHaveLength(0)
+  })
+
   it("returns the validator message and never calls fetch", async () => {
     const { fetchImpl, calls } = stub(ok())
     const result = await write(fetchImpl, { title: "x", code: "const a = fetch('/x')" })
