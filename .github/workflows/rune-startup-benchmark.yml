@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/rune-startup-benchmark.yml'
       - 'scripts/measure-rune-assets*.mjs'
+      - 'scripts/compare-rune-size*.mjs'
       - 'apps/web/playwright.startup.config.mjs'
       - 'apps/web/perf/rune-startup.spec.mjs'
 
@@ -28,30 +29,59 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-      - run: node --test scripts/measure-rune-assets.test.mjs
-      # The same release recipe as the product, not the regular CI --dev bundle.
-      # Stop at the build-only rune stage: no runtime container, push or deploy.
-      - name: Produce and measure the optimized Rune bundle
+      - run: node --test scripts/measure-rune-assets.test.mjs scripts/compare-rune-size.test.mjs
+      # Paired release builds on one runner, same production prerequisite
+      # recipe. The tracked Dockerfile stays unchanged; only the last Rune
+      # command in a disposable copy adds --size. No runtime container or push.
+      - name: Produce and measure both optimized Rune bundles
         run: |
-          docker build --target rune --file deploy/Dockerfile.bff --tag openchat-rune-benchmark:local .
-          container=$(docker create openchat-rune-benchmark:local)
-          trap 'docker rm "$container" >/dev/null' EXIT
-          mkdir -p apps/web/public/rune
-          docker cp "$container:/repo/apps/web/public/rune/." apps/web/public/rune/
-          node scripts/measure-rune-assets.mjs apps/web/public/rune "production rune stage $GITHUB_SHA" > rune-asset-metrics.json
+          set -euo pipefail
+          root="$RUNNER_TEMP/rune-pair"
+          mkdir -p "$root/default" "$root/size"
+          node scripts/compare-rune-size.mjs derive deploy/Dockerfile.bff "$RUNNER_TEMP/rune-size.Dockerfile"
+          for mode in default size; do
+            recipe=deploy/Dockerfile.bff
+            if [ "$mode" = size ]; then recipe="$RUNNER_TEMP/rune-size.Dockerfile"; fi
+            image="openchat-rune-benchmark:$mode"
+            docker build --progress=plain --target rune --file "$recipe" --tag "$image" . 2>&1 | tee "$RUNNER_TEMP/rune-$mode-build.log"
+            node scripts/compare-rune-size.mjs timing "$mode" "$RUNNER_TEMP/rune-$mode-build.log" > "$root/$mode/build.json"
+            container=$(docker create "$image")
+            trap 'docker rm "$container" >/dev/null' EXIT
+            mkdir -p "$RUNNER_TEMP/rune-$mode-assets"
+            docker cp "$container:/repo/apps/web/public/rune/." "$RUNNER_TEMP/rune-$mode-assets/"
+            docker rm "$container" >/dev/null
+            trap - EXIT
+            docker image rm "$image" >/dev/null
+            node scripts/measure-rune-assets.mjs "$RUNNER_TEMP/rune-$mode-assets" "$mode production Rune stage $GITHUB_SHA" > "$root/$mode/assets.json"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: rune-release-asset-metrics
-          path: rune-asset-metrics.json
+          path: ${{ runner.temp }}/rune-pair/*/*.json
           if-no-files-found: error
           retention-days: 7
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @openchat/web exec playwright install --with-deps chromium
-      - run: pnpm --filter @openchat/web exec playwright test -c playwright.startup.config.mjs
+      - name: Compare both bundles in the same synthetic production browser fixture
+        run: |
+          set -euo pipefail
+          root="$RUNNER_TEMP/rune-pair"
+          for mode in default size; do
+            test ! -e apps/web/public/rune
+            mkdir -p apps/web/public/rune
+            cp -a "$RUNNER_TEMP/rune-$mode-assets/." apps/web/public/rune/
+            pnpm --filter @openchat/web exec playwright test -c playwright.startup.config.mjs --output "$RUNNER_TEMP/rune-$mode-browser"
+            mapfile -t output < <(find "$RUNNER_TEMP/rune-$mode-browser" -name rune-startup.json -type f)
+            test "${#output[@]}" = 1
+            cp "${output[0]}" "$root/$mode/startup.json"
+            mv apps/web/public/rune "$RUNNER_TEMP/rune-$mode-staged"
+          done
+          node scripts/compare-rune-size.mjs compare "$root" > "$root/comparison.json"
+          cat "$root/comparison.json"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: rune-startup-results
-          path: apps/web/test-results/
+          name: rune-paired-comparison
+          path: ${{ runner.temp }}/rune-pair/
           retention-days: 7
           if-no-files-found: warn
