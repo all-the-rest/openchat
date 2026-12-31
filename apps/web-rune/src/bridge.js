@@ -199,6 +199,7 @@ function closeStream() {
   const previous = stream
   if (!previous) return
   stream = null
+  previous.stopLifecycle?.()
   previous.queue.length = 0
   for (const resolve of previous.waiters.splice(0)) resolve({ kind: "closed" })
   try {
@@ -237,8 +238,36 @@ export function openchatStreamStart(request, root = globalThis) {
       else current.queue.push(frame)
     }
     let opened = false
+    const foreground = () => root.document?.visibilityState !== "hidden" &&
+      root.navigator?.onLine !== false
+    let stale = !foreground()
+    const suspend = () => { stale = true }
+    const resume = () => {
+      if (stream !== current || !stale || !foreground()) return
+      // Wait for native open while connecting; reconcile an open sleeping page.
+      if (source.readyState === 1 && opened) {
+        stale = false
+        push({ kind: "reconnected" })
+      } else if (source.readyState === 2) {
+        // Existing Closed recovery reconciles and restarts terminal sources.
+        stale = false
+        closeStream()
+      }
+    }
+    const visibility = () => foreground() ? resume() : suspend()
+    const lifecycle = [
+      [root, "online", resume], [root, "offline", suspend],
+      [root, "pagehide", suspend], [root, "pageshow", resume],
+      [root.document, "visibilitychange", visibility],
+    ]
+    for (const [target, event, listener] of lifecycle) target?.addEventListener?.(event, listener)
+    current.stopLifecycle = () => {
+      for (const [target, event, listener] of lifecycle) target?.removeEventListener?.(event, listener)
+    }
     source.addEventListener("open", () => {
-      push({ kind: opened ? "reconnected" : "open" })
+      const reconnect = opened || stale
+      if (foreground()) stale = false
+      push({ kind: reconnect ? "reconnected" : "open" })
       opened = true
     })
     source.addEventListener("error", () => push({ kind: "error" }))
