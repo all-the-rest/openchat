@@ -24,6 +24,7 @@ FROM ${NODE_IMAGE}
 ARG EMAIL_MCP_VERSION
 RUN npm install --global "@all-the.rest/email-mcp@${EMAIL_MCP_VERSION}"
 COPY deploy/email-mcp/entrypoint.mjs /usr/local/bin/openchat-email-entrypoint.mjs
+COPY deploy/email-mcp/email-supervisor.mjs /usr/local/bin/email-supervisor.mjs
 # The rendered config is mounted read-only at /data/mcp; the mountpoints are
 # pre-created so a read-only rootfs never needs to make them. The sidecar runs
 # as the same unprivileged user as the BFF, which is the writer of those 0600

@@ -19,6 +19,7 @@
 import { spawn } from "node:child_process"
 import { readFileSync, watchFile } from "node:fs"
 import { join } from "node:path"
+import { supervise } from "./email-supervisor.mjs"
 
 const root = process.env.EMAIL_MCP_CONFIG_DIR ?? "/data"
 const mcpDir = join(root, "mcp")
@@ -69,64 +70,28 @@ function childEnv() {
   return env
 }
 
-let child = null
-let stopping = false
-let pending = false
-
-function start() {
-  if (stopping) return
-  if (!ensureConfig()) {
-    // The BFF is the only writer of this read-only mount; it creates the
-    // empty deny-by-default config at boot. Wait instead of failing a race.
-    log("waiting for mcp/config.json from the BFF")
-    setTimeout(start, 1000)
-    return
-  }
-  child = spawn("email-mcp", [], { env: childEnv(), stdio: "inherit" })
-  child.on("exit", (code, signal) => {
-    child = null
-    if (stopping) return
-    if (pending) {
-      pending = false
-      start()
-      return
+const supervisor = supervise({
+  launch() {
+    if (!ensureConfig()) {
+      // Startup still waits for the existing configuration source.
+      log("waiting for mcp/config.json from the BFF")
+      return null
     }
-    log("email-mcp exited; restarting in 1s")
-    setTimeout(start, 1000)
-  })
-  child.on("error", () => {
-    log("email-mcp could not be started")
-    process.exitCode = 1
-  })
-}
+    return spawn("email-mcp", [], { env: childEnv(), stdio: "inherit" })
+  },
+  log,
+  finish() { process.exit(0) },
+})
 
-/** A config change replaces the running server, coalescing a burst of writes. */
-function restart() {
-  if (stopping) return
-  if (child === null) {
-    start()
-    return
-  }
-  pending = true
-  child.kill("SIGTERM")
-}
+process.on("SIGTERM", () => supervisor.shutdown("SIGTERM"))
+process.on("SIGINT", () => supervisor.shutdown("SIGINT"))
 
-function shutdown(signal) {
-  stopping = true
-  if (child !== null) child.kill(signal)
-  process.exit(0)
-}
-
-process.on("SIGTERM", () => shutdown("SIGTERM"))
-process.on("SIGINT", () => shutdown("SIGINT"))
-
-start()
+supervisor.start()
 // Both files are replaced by rename, so poll the paths rather than inodes.
 for (const path of [configPath, secretsPath]) {
   watchFile(path, { interval: 1000 }, (current, previous) => {
     if (current.mtimeMs !== previous.mtimeMs || current.size !== previous.size) {
-      log("configuration changed; restarting email-mcp")
-      restart()
+      supervisor.changed()
     }
   })
 }
