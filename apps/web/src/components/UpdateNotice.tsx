@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { useT } from "../i18n/provider"
 import { useStreamActive } from "../pwa/stream-guard"
 import { requestReload, subscribeWaiting } from "../pwa/register"
@@ -8,8 +8,11 @@ const STREAM_HINT_ID = "update-streaming-hint"
 export interface UpdateNoticeProps {
   /** Injectable so the update flow can be tested without a real worker. */
   subscribe?: (listener: (worker: ServiceWorker | null) => void) => () => void
-  reload?: (worker: ServiceWorker) => void
+  reload?: (worker: ServiceWorker, onSettled: () => void) => void | (() => void)
 }
+
+const reloadNotice = (worker: ServiceWorker, onSettled: () => void) =>
+  requestReload(worker, undefined, onSettled)
 
 /**
  * A new deployment waits for permission. The notice appears only when a worker
@@ -19,19 +22,43 @@ export interface UpdateNoticeProps {
  */
 export function UpdateNotice({
   subscribe = subscribeWaiting,
-  reload = requestReload,
+  reload = reloadNotice,
 }: UpdateNoticeProps) {
   const t = useT()
   const streaming = useStreamActive()
   const [worker, setWorker] = useState<ServiceWorker | null>(null)
-  const [dismissed, setDismissed] = useState(false)
+  const [dismissed, setDismissed] = useState<ServiceWorker | null>(null)
+  const [pending, setPending] = useState<ServiceWorker | null>(null)
+  const cancelUpdate = useRef<{ worker: ServiceWorker; cancel: () => void } | undefined>(undefined)
 
   useEffect(() => subscribe(setWorker), [subscribe])
-  useEffect(() => {
-    if (worker) setDismissed(false)
-  }, [worker])
+  useEffect(() => () => cancelUpdate.current?.cancel(), [])
 
-  if (!worker || dismissed) return null
+  // The selected worker may already control the page while an intervening
+  // answer keeps the requested reload pending. Later must remain available.
+  const offer = pending ?? worker
+  if (!offer || dismissed === offer) return null
+
+  const activate = () => {
+    if (pending || cancelUpdate.current) return
+    let settled = false
+    const cancel = reload(offer, () => {
+      settled = true
+      if (cancelUpdate.current?.worker === offer) cancelUpdate.current = undefined
+      setPending(current => current === offer ? null : current)
+    })
+    if (cancel && !settled) {
+      cancelUpdate.current = { worker: offer, cancel }
+      setPending(offer)
+    }
+  }
+
+  const dismiss = () => {
+    cancelUpdate.current?.cancel()
+    cancelUpdate.current = undefined
+    setPending(null)
+    setDismissed(offer)
+  }
 
   return (
     <div
@@ -51,8 +78,8 @@ export function UpdateNotice({
       <button
         type="button"
         data-testid="update-reload"
-        onClick={() => reload(worker)}
-        disabled={streaming}
+        onClick={activate}
+        disabled={streaming || !!pending}
         aria-describedby={streaming ? STREAM_HINT_ID : undefined}
         className="btn btn-primary btn-xs shrink-0 pointer-coarse:min-h-11"
       >
@@ -61,7 +88,7 @@ export function UpdateNotice({
       <button
         type="button"
         data-testid="update-dismiss"
-        onClick={() => setDismissed(true)}
+        onClick={dismiss}
         className="btn btn-ghost btn-xs shrink-0 pointer-coarse:min-h-11"
       >
         {t("update.dismiss")}

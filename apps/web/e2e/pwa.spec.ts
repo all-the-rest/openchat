@@ -364,6 +364,27 @@ test("a new deployment shows the guarded notice without reloading by itself", as
     await expect(notice).toHaveCount(0)
     expect(new URL(page.url()).pathname).toBe(`/c/${sessionId}`)
     expect(await page.evaluate(() => (window as Window & { __pwaNoSilentReload?: boolean }).__pwaNoSilentReload)).toBe(true)
+
+    // A later deployment offers the explicit update again. The selected new
+    // worker must control this page before its requested navigation.
+    writeFileSync(SW_PATH, bumped.replace('"test-bump"', '"test-bump-2"'))
+    await page.evaluate(async () => {
+      const registration = await navigator.serviceWorker.getRegistration()
+      await registration?.update()
+    })
+    await expect(notice).toBeVisible()
+    await page.evaluate(() => {
+      sessionStorage.removeItem("pwa-test-controller")
+      navigator.serviceWorker.addEventListener("controllerchange", () => {
+        sessionStorage.setItem("pwa-test-controller", "yes")
+      }, { once: true })
+    })
+    const navigation = page.waitForEvent("framenavigated", frame => frame === page.mainFrame())
+    await reload.click()
+    await navigation
+    await expect(page).toHaveURL(new RegExp(`/c/${sessionId}$`))
+    expect(await page.evaluate(() => sessionStorage.getItem("pwa-test-controller"))).toBe("yes")
+    await expect(notice).toHaveCount(0)
   } finally {
     writeFileSync(SW_PATH, original)
   }
