@@ -79,18 +79,17 @@ export type JsonRpcResponse = JsonRpcSuccess | JsonRpcFailure
 
 /**
  * The model-facing contract. The description is the enforcement the prompt
- * cannot give: it names the retry budget and what the tool already injects, so
- * the model does not write imports or a network call in the first place.
+ * cannot give: it names the retry budget and runtime constraints, so the model
+ * does not write imports or a network call in the first place.
  */
 export const ARTIFACT_TOOL = {
   name: "openchat_app_write",
   title: "Write an interactive app",
   description: [
     "Store one interactive app (calculator, chart, simulation, dashboard) as a sandboxed artifact.",
-    "Pass `title`, one Preact JSX module in `code`, and optional CSS in `css`.",
-    "The module must declare `function App()` at top level and return JSX.",
-    "Do not write imports: `h`, `Fragment`, `render`, `useState`, `useEffect`, `useMemo`,",
-    "`useRef`, `useCallback` and `useReducer` from Preact are injected at write time.",
+    "Pass `title`, one plain JavaScript module in `code`, and optional CSS in `css`.",
+    "Declare a synchronous top-level `function App(root)` and populate the supplied element using standard DOM APIs.",
+    "Use local state and event listeners. No imports, JSX, or framework hooks are available.",
     "The app runs offline in a sandbox: no fetch/XHR/WebSocket, no CDN or URL literals,",
     "no storage or cookies, no eval/new Function/document.write, no window.open/top/parent.",
     "Style with the CSS variables --bg, --fg, --muted, --accent and --radius.",
@@ -108,7 +107,7 @@ export const ARTIFACT_TOOL = {
       code: {
         type: "string",
         description:
-          "One JSX module with a top-level `function App()`; at most 64 KiB. No imports.",
+          "One plain JavaScript module with a top-level `function App(root)`; at most 64 KiB. No imports or JSX.",
       },
       css: {
         type: "string",

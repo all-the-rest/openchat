@@ -1,4 +1,4 @@
-// JSX source for openchat_app_write (slice 3 compiles it to h()); not final HTML.
+// Historical JSX compatibility/security-test fixture, not current openchat_app_write input.
 // Fixture: an SVG drawn from a local array and a content-driven height. No CDN.
 const SERIES = [3, 7, 5, 11, 9, 14, 12]
 

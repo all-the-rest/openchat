@@ -3,15 +3,18 @@ import { describe, expect, it } from "vitest"
 import { BRIDGE_SCRIPT } from "@openchat/contracts/artifacts/bridge"
 import {
   ESBUILD_VERSION,
-  PREACT_VERSION,
   RUNTIME_TAIL,
   compileModule,
 } from "../src/compile"
-import { SHELL_CSS, SHELL_VERSION, bridgeScript, buildDocument, escapeHtml } from "../src/shell"
+import { SHELL_CSS, SHELL_VERSION, VANILLA_FORMAT, bridgeScript, buildDocument, escapeHtml } from "../src/shell"
 
-const APP = `function App() {
-  const [count, setCount] = useState(0)
-  return <button onClick={() => setCount(count + 1)}>{count}</button>
+const APP = `function App(root) {
+  let count = 0
+  const button = document.createElement("button")
+  button.type = "button"
+  button.textContent = String(count)
+  button.addEventListener("click", () => { count += 1; button.textContent = String(count) })
+  root.appendChild(button)
 }`
 
 const CSS = "body { font-family: system-ui }"
@@ -22,10 +25,10 @@ const CSS = "body { font-family: system-ui }"
  * `<script>` element would end early.
  */
 const ESCAPING_APP = [
-  "function App() {",
+  "function App(root) {",
   '  const literal = "</script><script>alert(1)</script>"',
   "  const template = `</script>`",
-  "  return <p>{literal}{template}</p>",
+  "  root.textContent = literal + template",
   "}",
 ].join("\n")
 
@@ -38,12 +41,12 @@ async function compileOrThrow(code: string): Promise<string> {
 describe("compiler", () => {
   it("produces one self-contained IIFE with the mount call", async () => {
     const script = await compileOrThrow(APP)
-    expect(script.startsWith("(() => {")).toBe(true)
+    expect(script.startsWith("(()=>{")).toBe(true)
     expect(script.trimEnd().endsWith("})();")).toBe(true)
     // The shell must mount into #root; that is the only DOM contract.
     expect(script).toContain('document.getElementById("root")')
     expect(script).toContain("artifact shell is missing #root")
-    expect(RUNTIME_TAIL).toContain("render(h(App), __openchatRoot)")
+    expect(RUNTIME_TAIL).toContain("App(__openchatRoot)")
   })
 
   it("leaves no import statement in the output", async () => {
@@ -64,23 +67,15 @@ describe("compiler", () => {
     expect(second).toBe(first)
   })
 
-  it("injects every documented hook", async () => {
-    const script = await compileOrThrow(
-      `function App() {
-        const [a, setA] = useState(0)
-        const [b, dispatch] = useReducer((x) => x, 0)
-        const ref = useRef(null)
-        const memo = useMemo(() => a, [a])
-        const cb = useCallback(() => setA(1), [])
-        useEffect(() => {}, [])
-        return <div ref={ref} onClick={cb}>{memo}{b}{dispatch ? "" : ""}</div>
-      }`,
-    )
-    expect(script.length).toBeGreaterThan(1000)
+  it("compiles a small framework-free interactive app", async () => {
+    const script = await compileOrThrow(APP)
+    expect(script).toContain("createElement")
+    expect(script).toContain("addEventListener")
+    expect(script.length).toBeLessThan(1024)
   })
 
   it("reports a syntax error with a code position", async () => {
-    const result = await compileModule("function App() {\n  return <div>\n}")
+    const result = await compileModule("function App(root) {\n  const value =\n}")
     expect("error" in result).toBe(true)
     if ("error" in result) {
       expect(result.error).toMatch(/^code:\d+:\d+: /)
@@ -90,18 +85,14 @@ describe("compiler", () => {
     }
   })
 
-  it("reports an unsupported bundler construct as a compiler error", async () => {
-    const result = await compileModule(
-      'import { useState } from "preact"\nfunction App() { return <div /> }',
-    )
-    // The validator normally rejects imports first; the compiler is the
-    // backstop and must not throw out of the tool.
-    expect("error" in result || "script" in result).toBe(true)
+  it("rejects legacy JSX in new authoring rather than silently compiling it", async () => {
+    const result = await compileModule("function App(root) { return <div>Example</div> }")
+    expect("error" in result).toBe(true)
   })
 
-  it("names the pinned toolchain versions", () => {
-    expect(ESBUILD_VERSION).toMatch(/^\d+\.\d+\.\d+/)
-    expect(PREACT_VERSION).toMatch(/^\d+\.\d+\.\d+/)
+  it("names the pinned compiler and plain authoring format", () => {
+    expect(ESBUILD_VERSION).toMatch(/^\d+\.\d+\.\d+$/)
+    expect(VANILLA_FORMAT).toBe("vanilla-js-v1")
   })
 })
 
@@ -112,7 +103,7 @@ describe("shell", () => {
       title: "Counter",
       css: CSS,
       script,
-      tools: { esbuild: ESBUILD_VERSION, preact: PREACT_VERSION },
+      tools: { esbuild: ESBUILD_VERSION, format: VANILLA_FORMAT },
     })
     expect(document.startsWith('<!doctype html><html lang="en" data-oc="')).toBe(true)
     // Generation 2 is the document that carries the bridge shim.
@@ -128,7 +119,7 @@ describe("shell", () => {
     expect(document).toContain(`<script>${script}</script>`)
     expect(document).toContain(`<!-- openchat artifact shell ${SHELL_VERSION}`)
     expect(document).toContain(`esbuild ${ESBUILD_VERSION}`)
-    expect(document).toContain(`preact ${PREACT_VERSION}`)
+    expect(document).toContain(`app-format ${VANILLA_FORMAT}`)
     expect(document.trimEnd().endsWith("</body></html>")).toBe(true)
   })
 
@@ -138,7 +129,7 @@ describe("shell", () => {
       title: "Counter",
       css: "",
       script,
-      tools: { esbuild: ESBUILD_VERSION, preact: PREACT_VERSION },
+      tools: { esbuild: ESBUILD_VERSION, format: VANILLA_FORMAT },
     })
     const bridgeTag = `<script>${BRIDGE_SCRIPT}</script>`
     const bundleTag = `<script>${script}</script>`
@@ -168,7 +159,7 @@ describe("shell", () => {
       title: "Counter",
       css: "",
       script,
-      tools: { esbuild: ESBUILD_VERSION, preact: PREACT_VERSION },
+      tools: { esbuild: ESBUILD_VERSION, format: VANILLA_FORMAT },
     })
     // The bridge and the bundle: a third terminator would mean an escape
     // failed somewhere between app source and the stored document.
@@ -181,7 +172,7 @@ describe("shell", () => {
       title: "Counter",
       css: CSS,
       script,
-      tools: { esbuild: ESBUILD_VERSION, preact: PREACT_VERSION },
+      tools: { esbuild: ESBUILD_VERSION, format: VANILLA_FORMAT },
     }
     expect(buildDocument(input)).toBe(buildDocument(input))
   })

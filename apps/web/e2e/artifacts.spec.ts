@@ -5,6 +5,8 @@ import {
   E2E_ARTIFACT_HTML,
   E2E_ARTIFACT_ID,
   E2E_ARTIFACT_TITLE,
+  E2E_VANILLA_ID,
+  E2E_VANILLA_TITLE,
   E2E_PDF_TITLE,
   FAKE_DOCUMENT_TITLE,
 } from "./artifact-fixture"
@@ -109,5 +111,24 @@ test("presents the artifact, leaves with Escape and resets at the same URL", asy
   await expect(artifact.locator(":is(h1,h2,h3,h4,h5,h6)", { hasText: E2E_ARTIFACT_TITLE })).toBeVisible()
   expect(reads).toBe(0)
 
+  expect(external).toEqual([])
+})
+
+// The separately seeded legacy fixture above continues to open/download
+// unchanged. This app was compiled through the current framework-free writer.
+test("opens and interacts with a newly authored vanilla calculator", async ({ page }) => {
+  const external = guardExternalRequests(page)
+  await page.goto("/")
+  await login(page)
+  await page.getByTestId("nav-library").click()
+  await page.getByRole("link", { name: `Open ${E2E_VANILLA_TITLE}` }).click()
+  await expect(page).toHaveURL(new RegExp(`/artifacts/${E2E_VANILLA_ID}$`))
+  const artifact = page.frameLocator('[data-testid="artifact-frame"]')
+  await expect(artifact.getByRole("heading", { name: E2E_VANILLA_TITLE })).toBeVisible()
+  await expect(artifact.getByTestId("calculator-total")).toHaveText("105")
+  await artifact.getByRole("button", { name: "Add 100" }).click()
+  await expect(artifact.getByTestId("calculator-total")).toHaveText("210")
+  await page.getByTestId("artifact-reset").click()
+  await expect(artifact.getByTestId("calculator-total")).toHaveText("105")
   expect(external).toEqual([])
 })

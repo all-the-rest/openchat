@@ -138,10 +138,9 @@ Content-Security-Policy:
 - User input, local computation, canvas/SVG drawing and animation work without
   a network connection. Artifacts must be self-contained: inline scripts and
   styles, data-URI assets.
-- Framework apps are written as one Preact JSX component through the
+- New apps are written in plain JavaScript with `function App(root)` through the
   `openchat_app_write` tool; the tool validates and compiles it to a single
-  portable HTML document at write time. The runtime is never injected per
-  request and needs no `eval`
+  portable HTML document at write time. New apps need no `eval`
   ([`../architecture/07-artifact-runtime.md`](../architecture/07-artifact-runtime.md)).
 - The app sees exactly `window.openchat`: `theme`, `locale`, `onInit(fn)`,
   `result(payload)` and `setHeight(px)`. Nothing else is privileged.

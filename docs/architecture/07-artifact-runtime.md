@@ -5,7 +5,7 @@ ADR-0006.
 
 The chat can show interactive apps — calculators, charts, simulations,
 dashboards — without letting model output run on the app origin and without a
-network at runtime. The model writes one Preact component; the host compiles it
+network at runtime. The model writes a plain JavaScript `function App(root)`; the host compiles it
 into a single portable HTML document, stores it as an artifact, and serves it
 from the sandboxed artifact origin.
 
@@ -13,7 +13,7 @@ from the sandboxed artifact origin.
 
 ```
 model ──tool call──▶ openchat_app_write (MCP, next to OpenCode)
-                         │ validate → Bun.build (JSX → h)
+                         │ validate → esbuild (plain JavaScript)
                          ▼
                    BFF POST /internal/artifacts  (bearer, never public)
                          ▼
@@ -51,7 +51,7 @@ the project `opencode.json`:
 Tool: `openchat_app_write({ title, code, css? })`
 
 - `title` — ≤ 120 characters, plain text.
-- `code` — one JSX module, ≤ 64 KiB, top-level `function App()`.
+- `code` — one plain JavaScript module, ≤ 64 KiB, top-level `function App(root)`.
 - `css` — optional, ≤ 32 KiB, inlined into one `<style>`.
 
 Result: `{ artifactID, title, bytes, warnings? }` — never the HTML, so the model
@@ -68,47 +68,36 @@ Reject before compiling:
 | Rule | Reason |
 | --- | --- |
 | exactly one `code` string, ≤ 64 KiB | bounds the bundle and the turn |
-| no `import` / `require` / dynamic `import()` | the runtime is pre-injected; imports would need the network |
+| no `import` / `require` / dynamic `import()` | apps are self-contained; external modules are unavailable offline |
 | no `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `navigator.sendBeacon` | offline guarantee |
 | no `http:` / `https:` / `//` URL literal | no CDN, no remote images |
 | no `eval`, `new Function`, `document.write` | keeps `unsafe-eval` out of the CSP |
 | no `localStorage`, `sessionStorage`, `indexedDB`, `document.cookie` | opaque origin has no storage; reject early with a clear message |
 | no `window.open`, `window.top`, `window.parent` | the sandbox blocks it; do not rely on it |
 | no `</script` in code or css | shell injection |
-| `App` is defined at top level | the shell renders it after mount |
+| `App` is defined at top level | the shell calls `App(root)` to populate the artifact root |
 
 Any hit fails the tool call. The sandbox and CSP remain the backstop; the
 validator exists for good error messages and deterministic output.
 
 ## Build
 
-`Bun.build` in the tool process, pinned with the repo's Bun version:
+The tool uses the locally pinned esbuild compiler, writes no intermediate
+workspace files, and produces one minified ES2020 IIFE. The app supplies
+`function App(root)` and uses ordinary DOM APIs and local event handlers; no
+framework or JSX runtime is injected.
 
-```ts
-await Bun.build({
-  entrypoints: [entry],
-  format: "iife",
-  minify: true,
-  jsx: { runtime: "classic", factory: "h", fragment: "Fragment" },
-})
-```
-
-- Preact, hooks (`useState`, `useEffect`, `useMemo`, `useRef`, `useCallback`,
-  `useReducer`), `h`, `Fragment` and `render` are injected; the model writes no
-  imports.
-- Output is deterministic for identical input and toolchain. The shell carries
-  `data-oc="1"` and a comment with the Bun version, so a snapshot test catches
-  drift.
-- No `eval`, no WASM, no worker, no external request at runtime.
-- Measured reference bundle: Preact 10.29 + hooks + a small app ≈ 5.4 KiB
-  gzipped; compile time ≈ 20 ms.
+- Identical input and compiler produce deterministic bytes. New documents
+  carry `app-format vanilla-js-v1` and the esbuild version in their comment.
+- New authoring does not accept JSX; use plain JavaScript for new builds.
+- The existing artifact viewer and playback contract are unchanged.
 
 ## Shell
 
 The tool assembles one document and stores it as the artifact's `index.html`:
 
 ```html
-<!doctype html><html lang="en" data-oc="1"><head>
+<!doctype html><html lang="en" data-oc="2"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
@@ -117,7 +106,7 @@ The tool assembles one document and stores it as the artifact's `index.html`:
 <style>/* validated user css */</style>
 </head><body><div id="root"></div>
 <script>/* bridge shim */</script>
-<script>/* preact + App IIFE */</script>
+<script>/* App IIFE */</script>
 </body></html>
 ```
 
@@ -143,8 +132,8 @@ window.openchat = {
 - Height is content-driven; a fixed `100vh` is rejected by review and breaks the
   frame.
 - Reset remounts the frame at the same signed URL with a fresh nonce; the
-  parent never re-seeds a nonce into a document it cannot verify. State must
-  live in hooks, and no new signature is minted.
+  parent never re-seeds a nonce into a document it cannot verify. App state must
+  be initialized inside the app, and no new signature is minted.
 - The bridge keeps the rules from
   [`04-artifact-sandbox.md`](04-artifact-sandbox.md): messages are accepted by
   `event.source` plus nonce, never by `event.origin` (`"null"` under
@@ -188,11 +177,11 @@ bug could do. Keep `default-src 'none'`, `connect-src 'none'`, no `'self'`.
   can pick it up.
 - **Escaping.** One bug turns model text into executable script. Single code
   path, fuzz tests, `\u003c` escaping.
-- **Toolchain drift.** Determinism depends on the pinned Bun version; assert it
+- **Toolchain drift.** Output depends on the pinned esbuild version; assert it
   in the snapshot test.
 - **Model skips the tool.** Detect fenced HTML with remote references in chat
   output and offer a one-click "open as app", which runs the same validator.
-- **Preact ceiling.** No workers, storage or devtools; enough for FR-37, and
+- **App capability ceiling.** No workers, storage or devtools; enough for FR-37, and
   documented in the app prompt.
 
 ## Tests

@@ -5,6 +5,9 @@ import {
   E2E_ARTIFACT_HTML,
   E2E_ARTIFACT_ID,
   E2E_ARTIFACT_TITLE,
+  E2E_VANILLA_HTML,
+  E2E_VANILLA_ID,
+  E2E_VANILLA_TITLE,
   E2E_IMAGE_CREATED_AT,
   E2E_IMAGE_ID,
   E2E_IMAGE_PNG,
@@ -90,6 +93,13 @@ export function seedArtifactStore(dir: string): void {
     createdAt: E2E_ARTIFACT_CREATED_AT,
     file: "index.html",
     bytes: E2E_ARTIFACT_HTML,
+  })
+  seedArtifact(dir, {
+    id: E2E_VANILLA_ID,
+    title: E2E_VANILLA_TITLE,
+    createdAt: "2026-11-18T12:00:30.000Z",
+    file: "index.html",
+    bytes: E2E_VANILLA_HTML,
   })
   // One image and one PDF, seeded the same way: id-named directory, exact
   // bytes and a sidecar carrying the sniffed MIME.

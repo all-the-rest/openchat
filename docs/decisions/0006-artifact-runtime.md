@@ -1,61 +1,39 @@
 # ADR 0006 — Compile Interactive Apps at Write Time
 
-**Status:** accepted for V2 (2026-11-17)
+**Status:** accepted; updated for the pre-alpha vanilla-only authoring choice
+(2026-12-31). The original framework-specific authoring choice is superseded.
 **Deciders:** owner, orchestrator
 
 ## Context
 
-FR-37 … FR-40 require interactive HTML/CSS/JS apps: calculators, charts,
-simulations, small tools, with reset/present/download and a validated result
-bridge. The owner wants "beautiful interactive apps", ideally small React or
-SolidJS apps, served inside our UI.
-
-The artifact sandbox must stay offline, cookie-less and script-only. The
-artifact host is a read-only byte server with no network and no build tooling;
-the artifact store is OpenCode's `experimental.artifacts` static provider.
-
-Candidates:
-
-| Option | Result |
-| --- | --- |
-| Model writes plain HTML in chat | Unenforceable; CDN links, truncation and broken apps reach the user |
-| Model writes JSX, browser compiles it | Needs `unsafe-eval` and large tools; slow on mobile |
-| Import map to host-served modules | Requires `script-src 'self'`, which exposes every artifact-origin path and breaks the portable download |
-| Solid runtime tag (`solid-js/html`) | Confirmed `new Function` in the runtime; needs `unsafe-eval` |
-| esbuild-wasm in the frame | ~10 MB WASM, no storage, `wasm-unsafe-eval` |
-| Compile in the tool, store one HTML file | Small, deterministic, offline, no eval |
+FR-37 … FR-40 require interactive apps such as calculators, charts,
+simulations and small tools. The app should be portable, responsive and small.
+Users should not need a separate framework runtime to read the generated app.
 
 ## Decision
 
-1. A **tool** (`openchat_app_write`) is the only way to create an interactive
-   app. It validates, compiles and stores; errors return into the turn.
-2. The model writes **one Preact JSX component**. `Bun.build` turns it into an
-   IIFE with Preact and hooks injected. No imports, no network, no eval.
-3. The tool assembles a **single portable HTML document** (`data-oc="1"`,
-   `#root`, bridge shim) and stores it via the BFF and OpenCode's artifact API.
-4. Runtime injection happens at **write time**, never at serve time. The
-   artifact host stays a read-only byte server; preview and download are
-   byte-identical.
-5. The artifact CSP drops `'unsafe-eval'`. It keeps `default-src 'none'`,
-   `connect-src 'none'` and no `'self'`.
+1. New interactive apps are authored through the existing `openchat_app_write`
+   tool, using plain JavaScript with a synchronous `function App(root)` and
+   optional CSS. HTML or code fences in ordinary chat are not app creation.
+2. The repository-pinned esbuild compiler validates syntax and bundles a
+   minified self-contained ES2020 script at write time. The existing document
+   shell mounts the app on its supplied root.
+3. The compiled document records `vanilla-js-v1` and the actual compiler
+   version. Preview and download consume the stored document; no new
+   renderer or runtime-loading mechanism is introduced.
+4. No JSX, framework dependencies or framework hooks are supported for new
+   app authoring. Local DOM APIs, state and event handlers are sufficient for
+   the intended interactive tools.
 
 ## Consequences
 
-- Apps are offline and deterministic, and the sandbox gains no new capability.
-- Reset is a re-mount inside the frame; no new signed URL is needed.
-- The bundle is small (~5.4 KiB gzipped for Preact + a small app, ~20 ms build).
-- Preact is the supported framework. Solid or real React would need a
-  build-time transform the runtime cannot provide without eval or a bundler;
-  they are out of scope until a concrete need appears.
-- Runtime fixes require re-rendering stored artifacts in a migration, not a
-  serve-time rewrite.
-- The MCP tool runs where OpenCode runs, so a remote OpenCode host needs an
-  explicit BFF URL or the degraded workspace mode.
-- Determinism depends on the pinned Bun version; snapshot tests assert it.
+- New apps ship only their own logic instead of a framework runtime.
+- Identical app source and toolchain produce deterministic output.
+- Existing viewer and storage remain unchanged. The authoring entry point
+  changes; other validation rules are retained. There is no migration or
+  compatibility commitment for obsolete pre-alpha authoring formats.
+- A future authoring format requires its own explicit design decision and
+  verification rather than being inferred from a code snippet in chat.
 
-## Alternatives rejected
-
-- Solid, React without Preact, or import maps — CSP cost, size or portability.
-- Browser-side compilation — `unsafe-eval`, size, mobile latency.
-- Serve-time rewriting — the artifact host has no network or build tooling, and
-  preview would diverge from download.
+Current implementation: [Artifact runtime](../architecture/07-artifact-runtime.md)
+and [Artifact implementation](../implementation/09-artifacts.md).

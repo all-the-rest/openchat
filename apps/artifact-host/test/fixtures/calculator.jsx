@@ -1,4 +1,4 @@
-// JSX source for openchat_app_write (slice 3 compiles it to h()); not final HTML.
+// Historical JSX compatibility/security-test fixture, not current openchat_app_write input.
 // Fixture: slider + radio + result through the bridge. No imports, no network.
 function App() {
   const [principal, setPrincipal] = useState(1000)

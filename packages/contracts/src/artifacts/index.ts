@@ -9,7 +9,7 @@ import type { ArtifactDocumentSummary } from "./document"
 
 export { ARTIFACT_MAX_BYTES, ARTIFACT_TITLE_MAX } from "./limits"
 
-/** Largest `code` input of `openchat_app_write`: one JSX module, 64 KiB. */
+/** Largest `code` input of `openchat_app_write`: one plain JavaScript module, 64 KiB. */
 export const ARTIFACT_CODE_MAX_BYTES = 65_536
 
 /** Largest `css` input of `openchat_app_write`: 32 KiB, inlined into one style. */

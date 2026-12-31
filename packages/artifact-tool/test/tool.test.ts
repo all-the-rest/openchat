@@ -8,9 +8,13 @@ const BFF = "http://bff.example:8787"
 const TOKEN = "test-internal-token-0123456789abcdef"
 const RECEIPT = { artifactID: "b".repeat(64), title: "Counter", bytes: 24_000 }
 
-const APP = `function App() {
-  const [count, setCount] = useState(0)
-  return <button onClick={() => setCount(count + 1)}>{count}</button>
+const APP = `function App(root) {
+  let count = 0
+  const button = document.createElement("button")
+  button.type = "button"
+  button.textContent = String(count)
+  button.addEventListener("click", () => { count += 1; button.textContent = String(count) })
+  root.appendChild(button)
 }`
 
 interface Call {
@@ -72,6 +76,8 @@ describe("openchat_app_write: happy path", () => {
     expect(body.title).toBe("Counter")
     expect(body.html.startsWith("<!doctype html")).toBe(true)
     expect(body.html).toContain('<div id="root"></div>')
+    expect(body.html).toContain("app-format vanilla-js-v1")
+    expect(body.html).not.toContain("preact ")
     expect(body.html).toContain("<style>body { color: red }</style>")
     expect(body.html).toContain('document.getElementById("root")')
     // The bridge is inlined ahead of the bundle, so the app IIFE finds
@@ -84,6 +90,13 @@ describe("openchat_app_write: happy path", () => {
     expect(body.html.toLowerCase()).not.toContain("https:")
   })
 
+  it("rejects unsupported old JSX source without writing a new artifact", async () => {
+    const { fetchImpl, calls } = stub(ok())
+    const result = await write(fetchImpl, { title: "Old source", code: "function App(root) { return <p>Example</p> }" })
+    expect(failure(result)).toMatch(/^code:/)
+    expect(calls).toHaveLength(0)
+  })
+
   it("strips a trailing slash from the BFF URL", () => {
     expect(writeUrl("http://bff.example:8787/")).toBe("http://bff.example:8787/internal/artifacts")
     expect(writeUrl("http://bff.example:8787/bff")).toBe(
@@ -93,6 +106,14 @@ describe("openchat_app_write: happy path", () => {
 })
 
 describe("openchat_app_write: validation stops before the network", () => {
+  it("reports the syntax error location without calling the BFF", async () => {
+    const { fetchImpl, calls } = stub(ok())
+    const code = "function App(root) {\n const value =\n}"
+    const result = await write(fetchImpl, { title: "Broken", code })
+    expect(failure(result)).toMatch(/^code:3:1: Unexpected token/)
+    expect(calls).toHaveLength(0)
+  })
+
   it("returns the validator message and never calls fetch", async () => {
     const { fetchImpl, calls } = stub(ok())
     const result = await write(fetchImpl, { title: "x", code: "const a = fetch('/x')" })

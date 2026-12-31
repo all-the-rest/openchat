@@ -182,11 +182,14 @@ the control.
 
 ## Fixtures
 
+The three JSX files are historical compatibility and security-test fixtures,
+not current `openchat_app_write` input.
+
 | Fixture | Form | What it pins |
 | --- | --- | --- |
-| `calculator.jsx` | JSX source for `openchat_app_write` | range + radio inputs, `aria-live` result, `openchat.result({ title, text, data })`. |
-| `chart.jsx` | JSX source | local array → `<svg>` polyline (`role="img"`), `openchat.setHeight(260)`, no remote reference. |
-| `broken.jsx` | JSX source | `throw` during `App()`; the shell (slice 3) owns the error panel. |
+| `calculator.jsx` | Historical JSX | range + radio inputs, `aria-live` result, `openchat.result({ title, text, data })`. |
+| `chart.jsx` | Historical JSX | local array → `<svg>` polyline (`role="img"`), `openchat.setHeight(260)`, no remote reference. |
+| `broken.jsx` | Historical JSX | `throw` during `App()`; the shell (slice 3) owns the error panel. |
 | `cdn.html` | final HTML (not compiled) | a remote `<script src>`; the validator/CSP refusal. |
 
 All four are read from disk by the tests. No fixture, test or shim makes a

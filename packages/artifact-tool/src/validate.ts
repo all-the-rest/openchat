@@ -1,3 +1,4 @@
+import { parse } from "@babel/parser"
 import {
   ARTIFACT_CODE_MAX_BYTES,
   ARTIFACT_CSS_MAX_BYTES,
@@ -5,7 +6,7 @@ import {
 } from "@openchat/contracts"
 
 /**
- * The JSX validator from
+ * The plain-JavaScript validator from
  * [`07-artifact-runtime.md`](../../../docs/architecture/07-artifact-runtime.md).
  * It runs before the compiler so every rejection carries a line number and a
  * construct name the model can act on. The sandbox and the CSP stay the
@@ -71,9 +72,30 @@ const CSS_RULES: readonly Rule[] = [
   { label: "shell-injection", pattern: /<\/(?:script|style)/gi },
 ]
 
-/** A declaration of `App` at the start of a line, optionally exported. */
-const APP_DECLARATION =
-  /^[ \t]*(?:export\s+)?(?:async\s+)?function\s+App\s*[({]|^[ \t]*(?:export\s+)?(?:const|let|var)\s+App\s*=|^[ \t]*(?:export\s+)?class\s+App\s*\{/m
+/** Inspect module statements only, never nested declarations or expressions. */
+function appDeclarationError(code: string): string | null {
+  try {
+    // Recognize legacy JSX here so the JS-only compiler still diagnoses it.
+    const { program } = parse(code, { sourceType: "module", plugins: ["jsx"] })
+    const found = program.body.some((statement) => {
+      const fn = statement.type === "ExportNamedDeclaration" ? statement.declaration : statement
+      return fn?.type === "FunctionDeclaration" &&
+        fn.id?.name === "App" && !fn.async && !fn.generator &&
+        fn.params.length === 1 && fn.params[0]?.type === "Identifier" &&
+        fn.params[0].name === "root"
+    })
+    return found ? null : "app: no top-level function App found"
+  } catch (error) {
+    const loc = isRecord(error) ? error.loc : undefined
+    if (error instanceof SyntaxError && isRecord(loc) &&
+      typeof loc.line === "number" && typeof loc.column === "number") {
+      // Babel appends its zero-based column; report it once, one-based like esbuild.
+      const detail = error.message.replace(/ \(\d+:\d+\)$/, "")
+      return `code:${loc.line}:${loc.column + 1}: ${detail}`
+    }
+    return "code: unable to parse JavaScript"
+  }
+}
 
 export interface ValidatedApp {
   /** Trimmed title, still capped by the store at 120 code points. */
@@ -172,9 +194,8 @@ export function validateAppInput(input: unknown): ValidationResult {
   const cssViolation = findViolation(stylesheet, CSS_RULES)
   if (cssViolation) return { ok: false, error: formatViolation(cssViolation) }
 
-  if (!APP_DECLARATION.test(code)) {
-    return { ok: false, error: "app: no top-level function App found" }
-  }
+  const declarationError = appDeclarationError(code)
+  if (declarationError) return { ok: false, error: declarationError }
 
   return { ok: true, value: { title: trimmedTitle, code, css: stylesheet } }
 }

@@ -368,7 +368,7 @@ Interactive apps are created by a tool, not by chat prose:
 - `openchat_app_write({ title, code, css? })` is exposed by the
   `openchat-artifacts` MCP server that ships with the repo and runs next to
   OpenCode.
-- The tool validates the component, compiles it with `Bun.build` (Preact), and
+- The tool validates the plain JavaScript module, compiles it with esbuild, and
   stores one HTML document through the BFF route
   `POST /internal/artifacts` (bearer token `ARTIFACT_INTERNAL_TOKEN`, never part
   of the public allowlist).

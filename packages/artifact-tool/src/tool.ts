@@ -1,8 +1,8 @@
 import type { ArtifactInternalCreateRequest } from "@openchat/contracts"
 import { postDocument } from "./bff"
 import type { BffOptions } from "./bff"
-import { ESBUILD_VERSION, PREACT_VERSION, compileModule } from "./compile"
-import { buildDocument } from "./shell"
+import { ESBUILD_VERSION, compileModule } from "./compile"
+import { buildDocument, VANILLA_FORMAT } from "./shell"
 import { validateAppInput } from "./validate"
 
 /**
@@ -35,7 +35,7 @@ export async function writeApp(input: unknown, deps: ToolDeps): Promise<WriteRes
     title,
     css,
     script: compiled.script,
-    tools: { esbuild: ESBUILD_VERSION, preact: PREACT_VERSION },
+    tools: { esbuild: ESBUILD_VERSION, format: VANILLA_FORMAT },
   })
   const body: ArtifactInternalCreateRequest = { title, html }
   const posted = await postDocument(deps, body)

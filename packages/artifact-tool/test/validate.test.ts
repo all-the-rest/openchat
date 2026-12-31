@@ -1,16 +1,22 @@
+import { gen, property } from "@anomaly/tear/pbt"
+import { propTest } from "@anomaly/tear/pbt/vitest"
 import { ARTIFACT_CODE_MAX_BYTES, ARTIFACT_CSS_MAX_BYTES } from "@openchat/contracts"
 import { describe, expect, it } from "vitest"
 import { findViolation, kib, validateAppInput } from "../src/validate"
 
 /**
- * The JSX validator table from
+ * The app validator table from
  * `docs/architecture/07-artifact-runtime.md`. Every row is one construct the
  * tool must reject before it compiles anything.
  */
 
-const APP = `function App() {
-  const [count, setCount] = useState(0)
-  return <button onClick={() => setCount(count + 1)}>{count}</button>
+const APP = `function App(root) {
+  let count = 0
+  const button = document.createElement("button")
+  button.type = "button"
+  button.textContent = String(count)
+  button.addEventListener("click", () => { count += 1; button.textContent = String(count) })
+  root.appendChild(button)
 }`
 
 function withPrefix(line: string): string {
@@ -29,13 +35,26 @@ describe("validator: accepted input", () => {
     expect(result).toEqual({ ok: true, value: { title: "Counter", code: APP, css: "" } })
   })
 
+  it("accepts an exported ordinary synchronous function", () => {
+    expect(validateAppInput({ title: "app", code: "export function App(root) { root.textContent = 'ok' }" }).ok).toBe(true)
+  })
+
   it.each([
-    ["a const arrow component", "const App = () => <div>ok</div>"],
-    ["an async function", "async function App() { return <div>ok</div> }"],
-    ["a class component", "class App { render() { return <div>ok</div> } }"],
-    ["an exported function", "export function App() { return <div>ok</div> }"],
-  ])("accepts %s", (_label, code) => {
-    expect(validateAppInput({ title: "app", code }).ok).toBe(true)
+    ["a const arrow component", "const App = () => 'ok'"],
+    ["an async function", "async function App(root) { root.textContent = 'ok' }"],
+    ["a generator", "function* App(root) {}"],
+    ["a missing parameter", "function App() {}"],
+    ["a different parameter", "function App(element) {}"],
+    ["an extra parameter", "function App(root, other) {}"],
+    ["a destructured parameter", "function App({ root }) {}"],
+    ["a nested declaration", `function Outer() {\n  ${APP}\n}`],
+    ["an IIFE", `(() => {\n${APP}\n})()`],
+    ["a named expression", `const outer =\n${APP}`],
+    ["a block comment", `/*\n${APP}\n*/`],
+    ["a template literal", `const example = \`\n${APP}\n\``],
+    ["a class component", "class App { render() { return 'ok' } }"],
+  ])("rejects non-contract declaration %s", (_label, code) => {
+    expect(validateAppInput({ title: "app", code }).ok).toBe(false)
   })
 
   it("accepts CSS and treats null as absent", () => {
@@ -128,6 +147,14 @@ describe("validator: css", () => {
 })
 
 describe("validator: structure", () => {
+  propTest(
+    "accepts App only at module depth zero",
+    property(gen.int({ min: 0, max: 8 }), (depth) => {
+      const code = `const marker = "}"\n${"{\n".repeat(depth)}${APP}${"\n}".repeat(depth)}`
+      expect(validateAppInput({ title: "app", code }).ok, "module scope").toBe(depth === 0)
+    }).example([1]),
+  )
+
   it.each([
     ["a missing App", "const app = () => <div>ok</div>", "app: no top-level function App found"],
     ["an inline nested App", "function Outer() { function App() { return 1 } }", "app: no top-level function App found"],

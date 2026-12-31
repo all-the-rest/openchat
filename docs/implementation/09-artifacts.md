@@ -231,8 +231,7 @@ Warnings and refusals name the variable only, never a value.
 **Status:** 2026-11-18. Third slice for issue #13. It adds the MCP tool, the
 validator, the compiler, the document shell and the internal bearer route.
 Built to
-[`../architecture/07-artifact-runtime.md`](../architecture/07-artifact-runtime.md),
-with one owner-visible deviation (esbuild instead of `Bun.build`, below).
+[`../architecture/07-artifact-runtime.md`](../architecture/07-artifact-runtime.md).
 
 ### What ships
 
@@ -240,7 +239,7 @@ with one owner-visible deviation (esbuild instead of `Bun.build`, below).
 | --- | --- | --- |
 | Tool package | `packages/artifact-tool/` | stdio MCP server `openchat-artifacts` exposing `openchat_app_write`; own `package.json`, `tsconfig.json` and tests. |
 | Validator | `packages/artifact-tool/src/validate.ts` | Pure rule table over `title`/`code`/`css`; no I/O, no compiler dependency. |
-| Compiler | `packages/artifact-tool/src/compile.ts` | Syntax pass, then one esbuild IIFE bundling Preact plus the app; output stays in memory. |
+| Compiler | `packages/artifact-tool/src/compile.ts` | Syntax pass, then one minified esbuild IIFE for the plain JavaScript app; output stays in memory. |
 | Shell | `packages/artifact-tool/src/shell.ts` | The document from the architecture: meta, tokens, user CSS, `#root`, the inline bridge and bundle, `data-oc="2"` (the generation that carries the bridge). |
 | BFF client | `packages/artifact-tool/src/bff.ts` | One redirect-free POST to the internal route, fixed status mapping, no upstream text. |
 | MCP surface | `packages/artifact-tool/src/mcp.ts` | Newline-delimited JSON-RPC on stdio: `initialize`, `ping`, `tools/list`, `tools/call`. |
@@ -258,7 +257,7 @@ write route.
 | Field | Rule |
 | --- | --- |
 | `title` | Plain text, 1–120 code points after trimming. |
-| `code` | One JSX module, at most 64 KiB, top-level `App` declaration. |
+| `code` | One plain JavaScript module, at most 64 KiB, top-level `function App(root)` declaration. |
 | `css` | Optional, at most 32 KiB, inlined into one `<style>`. |
 
 Result: `{ artifactID, title, bytes, warnings? }`. Never the HTML and never a
@@ -288,7 +287,7 @@ with `<construct>: line N`.
 
 | Rule | Label | Example |
 | --- | --- | --- |
-| no `import` / dynamic `import()` / `require` | `import`, `dynamic-import`, `require` | `import { useState } from "preact"` |
+| no `import` / dynamic `import()` / `require` | `import`, `dynamic-import`, `require` | `import { calculate } from "./math.js"` |
 | no network | `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `sendBeacon` | `await fetch("/x")` |
 | no URL literal | `cdn-url` | `"https://cdn.example/x.js"`, `"//cdn.example/x.js"` |
 | no code generation | `eval`, `new Function`, `document.write` | `eval("1")` |
@@ -309,40 +308,22 @@ Two precision notes:
 - A hit inside a comment or a string still counts. A rule with exceptions is a
   bypass.
 
-### Compiler: esbuild instead of `Bun.build`
+### Compiler: plain JavaScript via esbuild
 
-The architecture pins `Bun.build` with the repo's Bun version. This repository
-is Node/pnpm and has no Bun runtime, so the same step runs on **esbuild**
-(`packages/artifact-tool`, pinned by the lockfile at `0.28.2`). Reasons, in the
-order that decided it:
+The Node/pnpm tool uses the repository-pinned esbuild compiler (see
+`packages/artifact-tool`). New authoring takes `function App(root)` and
+produces a minified self-contained IIFE from plain JavaScript. No framework
+hooks, JSX transform or external runtime dependency is used. The existing
+shell calls the function with its root element.
 
-1. **No Bun in the toolchain.** Adding a Bun binary to CI, the dev loop and the
-   deploy image for one build call is a second package manager with no other
-   user. esbuild is already a repository dependency (Vite/Vitest) and is
-   allow-listed for its install script.
-2. **Same contract.** `bundle: true, write: false, format: "iife"` plus classic
-   JSX (`jsxFactory: "h"`, `jsxFragment: "Fragment"`) produces exactly the shape
-   the architecture asks for: one self-contained script with Preact and hooks
-   inlined, no imports left, no `eval`.
-3. **Same determinism.** esbuild is deterministic for identical input and a
-   pinned version. The tool builds twice in its test suite and compares bytes;
-   the shell carries the toolchain versions in a comment.
+Syntax errors are collected on the module before the mount tail is appended,
+so diagnostics point to the model's actual source. The tool builds twice in
+its test suite and compares bytes. The shell records the compiler version and
+`vanilla-js-v1` format. New builds use the current plain-JavaScript authoring
+contract rather than JSX.
 
-Two consequences:
-
-- **No minification.** The architecture's Bun snippet passes `minify: true`;
-  here the output is unminified so the downloaded document stays inspectable.
-  Measured at generation 2 with the compile-test app (Preact 10.29.8 + hooks +
-  a counter): **20,046 bytes of bundle plus the 5,680-byte bridge inside a
-  26,600-byte document**, 8,633 bytes gzipped — far below the 1 MiB document
-  cap.
-- **`preact` is a dependency of the tool**, resolved from the tool package's own
-  `node_modules` through `resolveDir`. The artifact never fetches a runtime.
-
-Syntax errors are collected on the module **before** the runtime is appended.
-Otherwise an unclosed JSX tag swallows the appended code and the compiler
-reports a line the model never wrote; the two-pass order keeps `code:3:14` on
-line 3 of the app.
+The earlier Preact/JSX pipeline and its measurements are historical; see
+ADR-0006.
 
 ### Shell
 
@@ -358,8 +339,8 @@ The tool assembles the documented document and posts it as the artifact's
 | `<style>` (second) | The validated user CSS. |
 | `<div id="root">` | The only mount point; the bundle throws a named error if it is absent. |
 | `<script>` (first) | The `window.openchat` shim from `packages/contracts/src/artifacts/bridge.ts`, inlined as a classic script so it is installed before the bundle runs. |
-| `<script>` (second) | The Preact + app IIFE, ending in `render(h(App), root)`. |
-| Comment | `openchat artifact shell 2; esbuild <version>; preact <version>` — toolchain drift shows up in a diff. |
+| `<script>` (second) | The framework-free app IIFE, ending in `App(root)`. |
+| Comment | `openchat artifact shell 2; esbuild <version>; app-format vanilla-js-v1` — new builds record their provenance. |
 
 - **The runtime is injected at write time**, never per request, so the preview,
   the download and a re-render of stored bytes are the same document.
@@ -452,7 +433,7 @@ Content-Type: application/json
 
 Before it works:
 
-1. `pnpm install` in the repository (adds `esbuild` and `preact` to the tool
+1. `pnpm install` in the repository (adds `esbuild` to the tool
    package; esbuild's install script is already allow-listed in
    `pnpm-workspace.yaml`).
 2. Export `ARTIFACT_INTERNAL_TOKEN` (at least 32 characters) for the BFF **and**
@@ -487,7 +468,7 @@ a tool ran.
 | File | Covers |
 | --- | --- |
 | `packages/artifact-tool/test/validate.test.ts` | every construct in the table (import, dynamic import, require, five network APIs, three URL forms, eval/new Function/document.write, four storage forms, three window forms, `</script`), CSS `@import`/URL/`</style`, missing `App`, input shape, title cap (code points, emoji), 64 KiB and 32 KiB caps at the exact byte, UTF-8 byte counting, first-hit line, the `//` comment exception, data URIs accepted. |
-| `packages/artifact-tool/test/compile.test.ts` | self-contained IIFE, mount into `#root`, no import statement, deterministic bytes, all documented hooks compile, syntax error with `code:line:column` inside the module, toolchain versions, shell structure, bridge inlined before the bundle with `window.openchat` present, title escaping, an app fixture that really contains `</script` escaped to exactly two script terminators. |
+| `packages/artifact-tool/test/compile.test.ts` | self-contained IIFE, mount into `#root`, no import statement, deterministic bytes, ordinary plain-JavaScript apps compile, syntax error with `code:line:column` inside the module, toolchain versions, shell structure, bridge inlined before the bundle with `window.openchat` present, title escaping, an app fixture that really contains `</script` escaped to exactly two script terminators. |
 | `packages/artifact-tool/test/tool.test.ts` | receipt only, URL/bearer/redirect-free envelope, compiled HTML in the body with the bridge ahead of the bundle, validator stops before the network, status table (400/401/403/413/415/429/503/500/418) without upstream text, redirect refused, unreachable BFF, malformed receipts. |
 | `packages/artifact-tool/test/mcp.test.ts` | initialize version negotiation and fallback, ping, tool listing and schema, argument passthrough, `isError`, unknown tool/method, notification silence, throwing handler, stdio framing and parse-error recovery. |
 | `packages/artifact-tool/test/env.test.ts` | default BFF URL, trailing slash, path prefix, missing token refusal, URL validation table, no token in a refusal. |
