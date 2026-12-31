@@ -68,22 +68,29 @@ export async function login(page: Page): Promise<void> {
 
 /**
  * Creates a chat and waits for it to become the active route. The shared fake
- * backend already holds chats from parallel tests, so the active sidebar entry
- * (`aria-current="page"`) identifies the one this test just created.
+ * backend already holds chats from parallel tests, so on desktop the active
+ * sidebar entry (`aria-current="page"`) identifies the one this test created.
+ * On phones the closed drawer is unmounted; create through the visible app bar.
  */
 export async function startChat(page: Page): Promise<string> {
+  const wide = await page.evaluate(() => window.matchMedia("(min-width: 1024px)").matches)
   // The initial transcript load replaces the message list when it resolves
   // (useChatSession). A message sent before that would vanish from the store,
   // so wait for the response before the test types.
   const transcript = page.waitForResponse((response) =>
     /\/api\/sessions\/[^/]+\/messages\/page$/.test(new URL(response.url()).pathname),
   )
-  await page.getByTestId("new-chat").click()
+  if (wide) {
+    await page.getByTestId("new-chat").click()
+  } else {
+    await page.getByTestId("app-bar-menu").click()
+    await page.getByTestId("app-bar-menu-panel").getByRole("menuitem", { name: "New chat" }).click()
+  }
   await expect(page).toHaveURL(/\/c\/[^/]+$/)
 
   const sessionID = new URL(page.url()).pathname.split("/").pop() ?? ""
   // The narrow drawer closes on navigation; opening it would hide the composer.
-  if (await page.evaluate(() => window.innerWidth >= 1024)) {
+  if (wide) {
     await expect(
       page.locator('a[data-testid="session-item"][aria-current="page"]'),
     ).toHaveAttribute("href", `/c/${sessionID}`)
