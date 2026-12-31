@@ -234,7 +234,7 @@ The Google service reads these; the BFF reads only `GOOGLE_SERVICE_URL` and
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Web OAuth client (step 4 above); both empty = service boots `not_configured` and `/apps` shows the setup guide (#288), a half pair still refuses to boot |
 | `GOOGLE_CLIENT_FILE` | Optional 0600 JSON client file on `google-data` instead of the pair above (never both) |
 | `GOOGLE_DESKTOP_CLIENT_ID` / `GOOGLE_DESKTOP_CLIENT_SECRET` | Desktop client (step 5). Used twice: by `google-consent` on the owner machine to mint the grant, and by the service to refresh it (a refresh token only works with the client that minted it). Without the pair an import answers `not_configured` |
-| `GOOGLE_IMPORT_TOKEN_FILE` | Pending single-use import token (0600 on `google-data`; empty = `import-token.json` next to the token file). Written by `google-cli mint-import-token`, consumed by the import route |
+| `GOOGLE_IMPORT_TOKEN_FILE` | Pending single-use import token (0600 on `google-data`; empty = `import-token.json` next to the token file). Written by the running service on `google-cli mint-import-token`, consumed by the import route; invalidated on grant change or service restart |
 | `GOOGLE_ALLOWED_ORIGINS` | Comma-separated exact callback origins; each must be registered in Google Console. Replaces the old single `GOOGLE_REDIRECT_URI`: the BFF derives `origin + /api/auth/google/callback` per request |
 | `GOOGLE_SERVICE_URL` | BFF → service base URL (`http://google-service:8805` with the google profile); set together with the token below or neither |
 | `GOOGLE_INTERNAL_TOKEN` | Shared BFF ↔ service bearer, 32+ characters |
@@ -373,7 +373,7 @@ path; the fallback exists so a tunnel-only setup is not blocked.
    (single writer). A replay or an expired token answers `401`; a failed
    refresh burns the token - mint a new one.
 
-The import token lives only in its 0600 file on `google-data`; it is never
+The mint command now requires the running service and its existing internal bearer. A pending token is bound to the current grant generation and service boot, so mint again after disconnect, reconnect, service restart or upgrade from an older unbound token format. The mint route does not return the token. The import token lives only in its 0600 file on `google-data`; it is never
 printed to stdout/stderr or passed in argv. `/apps` then shows the imported
 account as connected (the card reads the same status route).
 

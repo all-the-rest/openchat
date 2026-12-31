@@ -5,16 +5,11 @@ import type { DocumentsClient } from "@openchat/python-tool/documents-client"
 import { readTemplate, templateParts } from "@openchat/python-tool/template"
 import { writeChatOutputs } from "@openchat/python-tool/chat-output"
 import {
-  validateDocumentsConvert,
-  validateDocumentsFill,
-} from "@openchat/python-tool/validate-documents"
-import type { DocumentsJsonValue } from "@openchat/contracts"
-import {
   ARTIFACT_MAX_BYTES,
   MAX_FILE_BYTES,
   MAX_TITLE,
 } from "@openchat/python-tool/limits"
-import { INTERNAL_PRINCIPAL_SCOPES } from "@openchat/contracts/internal-principal"
+import { checkInternalPrincipal, INTERNAL_PRINCIPAL_SCOPES } from "@openchat/contracts/internal-principal"
 import type { AppEnv } from "./app"
 import { bearerMatches, hasJsonContentType } from "./bearer"
 import {
@@ -29,6 +24,12 @@ import { BODY_TOO_LARGE, INVALID_JSON, jsonError, payloadTooLarge, readJson } fr
 import { clientAddress } from "./middleware"
 import { ArtifactStore } from "./artifacts-store"
 import { FixedWindowThrottle } from "./throttle"
+import {
+  ASSET_ERROR, ASSET_LIST_LIMIT, INVALID_BODY_MESSAGE, MAX_ASSET_BYTES,
+  ok, fail, validateRequest, type Checked, type ValidatedRequest,
+} from "./documents-internal-input"
+import { sniffFile, extensionMatches } from "./file-sniff"
+import type { ChatFilesStore, ChatFileFailureReason } from "./chat-files-store"
 
 /**
  * `POST /internal/documents` (issue #107): the BFF-side half of the documents
@@ -54,21 +55,6 @@ const DOCX_MIME = "application/vnd.openxmlformats-officedocument.wordprocessingm
 const PDF_MIME = "application/pdf"
 const UNAVAILABLE_MESSAGE = "Documents are not configured"
 const TOO_MANY_MESSAGE = "Too many documents operations"
-const INVALID_BODY_MESSAGE = "body must be a JSON object"
-
-type Checked<T> = { ok: true; value: T } | { ok: false; error: string }
-
-interface DocumentsInput {
-  templatePath: string
-  values?: Record<string, DocumentsJsonValue>
-  name?: string
-}
-
-interface ValidatedRequest {
-  op: "fill" | "convert"
-  input: DocumentsInput
-}
-
 interface CardReceipt {
   artifactID: string
   title: string
@@ -76,37 +62,6 @@ interface CardReceipt {
   mediaType: string
   bytes: number
   fileBytes: number
-}
-
-function ok<T>(value: T): Checked<T> {
-  return { ok: true, value }
-}
-
-function fail<T>(error: string): Checked<T> {
-  return { ok: false, error }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value)
-}
-
-/** Stable, fixed errors only: no upstream body or store reason is echoed. */
-function validateRequest(body: unknown): Checked<ValidatedRequest> {
-  if (!isRecord(body)) return fail(INVALID_BODY_MESSAGE)
-  const args: Record<string, unknown> = { templatePath: body.templatePath }
-  if (body.values !== undefined) args.values = body.values
-  if (body.name !== undefined) args.name = body.name
-  if (body.op === "fill") {
-    const checked = validateDocumentsFill(args)
-    if (!checked.ok) return fail(checked.error)
-    return ok({ op: "fill", input: checked.value.value })
-  }
-  if (body.op === "convert") {
-    const checked = validateDocumentsConvert(args)
-    if (!checked.ok) return fail(checked.error)
-    return ok({ op: "convert", input: checked.value.value })
-  }
-  return fail("op must be fill or convert")
 }
 
 interface CardPlan {
@@ -173,16 +128,91 @@ export interface DocumentsInternalRouteDeps {
   accounts?: PrincipalAccounts
   /** Injected clock for the principal's timestamp window. */
   principalNow?: () => number
+  /** Shared indexed store used by the public chat-file routes. */
+  chatFilesStore?: ChatFilesStore
+  /** Authoritative host existence check, executed in the caller's context. */
+  sessionExists?: (sessionID: string) => Promise<boolean>
+}
+
+const FILE_ERROR: Record<ChatFileFailureReason, string> = {
+  "invalid-session": "sessionID: unknown chat",
+  "invalid-name": "name: invalid filename",
+  empty: "internal: empty PDF",
+  "too-large": "size: PDF exceeds the configured file limit",
+  "quota-chat": "size: this chat's file quota is exhausted",
+  "quota-total": "size: the workspace file quota is exhausted",
+  "name-conflict": "name: no free file name",
+  io: "internal: PDF or artifact could not be stored",
+}
+
+async function knownSession(deps: DocumentsInternalRouteDeps, id: string): Promise<boolean> {
+  try { return await deps.sessionExists?.(id) === true } catch { return false }
 }
 
 /** Run one validated operation, returning a compact, token-free result. */
 async function dispatch(
   deps: DocumentsInternalRouteDeps,
   request: ValidatedRequest,
+  authorized: (id: string) => Promise<boolean>,
 ): Promise<DocumentsInternalResult> {
   const { config } = deps
   const workspaceDir = config.WORKSPACE_DIR
   if (!workspaceDir) return { ok: false, error: "templatePath: WORKSPACE_DIR is not configured" }
+  if (request.op === "list_assets") {
+    const { sessionID, after } = request.input
+    if (!deps.chatFilesStore) return { ok: false, error: "unavailable: chat files not configured" }
+    const files = (await deps.chatFilesStore.list(sessionID)).filter(file => file.mime.length <= 128 && (after === undefined || file.name > after))
+      .sort((a, b) => a.name < b.name ? -1 : a.name === b.name ? 0 : 1)
+    if (!await authorized(sessionID)) return { ok: false, error: "sessionID: unknown chat" }
+    return { ok: true, assets: files.slice(0, ASSET_LIST_LIMIT).map(({ name, sha256, mime, size }) => ({ name, sha256, mime, size })), truncated: files.length > ASSET_LIST_LIMIT }
+  }
+  if (request.op === "html_pdf") {
+    if (!deps.documents.htmlPdf || !deps.chatFilesStore) return { ok: false, error: "unavailable: HTML PDF renderer not configured" }
+    const { html, name, sessionID, assets } = request.input
+    const store = deps.chatFilesStore
+    const loadAssets = async () => {
+      const loaded = []
+      for (const ref of assets) {
+        const bytes = await store.readVerified(sessionID, ref, MAX_ASSET_BYTES)
+        const sniffed = bytes && sniffFile(bytes)
+        if (!bytes || !sniffed || sniffed.mime !== ref.mime || !extensionMatches(ref.name, sniffed.kind)) return null
+        loaded.push({ key: ref.key, mime: ref.mime, sha256: ref.sha256, data: bytes.toString("base64") })
+      }
+      return loaded
+    }
+    if (!await authorized(sessionID)) return { ok: false, error: "sessionID: unknown chat" }
+    const loaded = await loadAssets()
+    if (!loaded || !await authorized(sessionID)) return { ok: false, error: ASSET_ERROR }
+    const result = await deps.documents.htmlPdf({ html, name, ...(loaded.length ? { assets: loaded } : {}) })
+    if (!result.ok) return { ok: false, error: result.error }
+    const { pdf, pdfName } = result.value
+    if (pdfName !== `${name}.pdf` || !Buffer.from(pdf).subarray(0, 5).equals(Buffer.from("%PDF-"))) return { ok: false, error: "internal: invalid PDF result" }
+    const planned = planCard(name, pdfName, PDF_MIME, pdf)
+    if (!planned.ok) return planned
+    let receipt: CardReceipt | undefined
+    const written = await deps.chatFilesStore.write(sessionID, {
+      name: pdfName, bytes: Buffer.from(pdf), origin: "agent", mime: PDF_MIME,
+    }, {
+      // Recheck inside the shared write queue, not just before queuing: a
+      // previous file operation can delay us until after session deletion.
+      beforeWrite: async () => await authorized(sessionID)
+        && (assets.length === 0 || await loadAssets() !== null)
+        && await authorized(sessionID),
+      afterIndexed: async (file) => {
+        // The atomic file/index operations above contain async I/O. Recheck
+        // once more before the dependent card receipt; rejection rolls back.
+        if (!await authorized(sessionID)) throw Error("session no longer authorized")
+        const card = planCard(name, file.name, PDF_MIME, pdf)
+        if (!card.ok) throw Error("artifact plan refused")
+        const stored = await storeCard(deps.store, card.value)
+        if (!stored.ok) throw Error("artifact store refused")
+        receipt = stored.value
+      },
+    })
+    if (!written.ok) return { ok: false, error: FILE_ERROR[written.reason] }
+    if (!receipt) return { ok: false, error: "internal: missing artifact receipt" }
+    return { ok: true, ...receipt, files: [written.file.name] }
+  }
   const template = await readTemplate(workspaceDir, request.input.templatePath)
   if (!template.ok) return { ok: false, error: template.error }
   const base64 = Buffer.from(template.bytes).toString("base64")
@@ -291,11 +321,36 @@ export function registerDocumentsInternalRoute(
 
     // The template path names the chat folder the BFF will write into: it must
     // belong to the asserted principal, or A could fill a template into B's chat.
-    const parts = templateParts(checked.value.input.templatePath)
-    if (decision.principal && !ownsSession(deps.sessionOwners, parts?.sessionID, decision.principal)) {
+    const sessionID = (checked.value.op === "html_pdf" || checked.value.op === "list_assets")
+      ? checked.value.input.sessionID
+      : templateParts(checked.value.input.templatePath)?.sessionID
+    if (decision.principal && !ownsSession(deps.sessionOwners, sessionID, decision.principal)) {
       return jsonError(c, 403, "principal_mismatch", PRINCIPAL_FOREIGN_SESSION_MESSAGE)
     }
-    const result = await runAsPrincipal(decision.principal, () => dispatch(deps, checked.value))
+    if (checked.value.op === "html_pdf" || checked.value.op === "list_assets") {
+      // readInternalPrincipal intentionally drops verified claims in legacy
+      // single-owner mode. The new operation still requires the signed chat
+      // ID to match exactly, with or without header SSO.
+      const current = checkInternalPrincipal({
+        secret: token, scope: INTERNAL_PRINCIPAL_SCOPES.documents,
+        header: (header) => c.req.header(header),
+        nowSeconds: Math.floor((deps.principalNow?.() ?? Date.now()) / 1000),
+      })
+      if (!current.ok || current.principal.session !== sessionID) {
+        return jsonError(c, 403, "principal_mismatch", PRINCIPAL_FOREIGN_SESSION_MESSAGE)
+      }
+      if (sessionID === undefined || !await runAsPrincipal(decision.principal, () => knownSession(deps, sessionID))) {
+        return jsonError(c, 403, "principal_mismatch", PRINCIPAL_FOREIGN_SESSION_MESSAGE)
+      }
+    }
+    const activeOwner = (id: string): boolean => {
+      if (!decision.principal) return true
+      const account = deps.accounts?.findById(decision.principal.user)
+      return account !== undefined && account.disabledAt === undefined && ownsSession(deps.sessionOwners, id, decision.principal)
+    }
+    const result = await runAsPrincipal(decision.principal, () => dispatch(deps, checked.value,
+      async (id) => activeOwner(id) && await knownSession(deps, id) && activeOwner(id),
+    ))
     return c.json(result)
   })
 }

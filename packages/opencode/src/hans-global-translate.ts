@@ -42,6 +42,7 @@ const UNSYNTHESIZABLE_SESSION_FIELDS = new Set([
   "pinned",
   "archived",
   "paused",
+  "capabilities",
 ])
 
 /** Maps one envelope onto a contract event or `undefined` to drop: locally
@@ -99,7 +100,15 @@ export function translateHansGlobalEvent(
         const model = boundedText(data.model, sanitize)
         if (model) out.model = model
       }
+      if (fields.includes("capabilities") && typeof data.capabilityRevision === "number" &&
+          Number.isSafeInteger(data.capabilityRevision) && data.capabilityRevision > 0) {
+        out.capabilityRevision = data.capabilityRevision
+      }
       return { type: EVENT.sessionUpdated, data: out }
+    }
+    case "capability.registry.changed": {
+      if (data.kind !== "skill" && data.kind !== "mcp") return undefined
+      return { type: EVENT.capabilityRegistryChanged, data: { kind: data.kind } }
     }
     case "session.compacted": {
       // `compact()` emits nothing; no summary/reason rides the payload.

@@ -4,6 +4,7 @@ import {
   GOOGLE_SCOPES,
   shortScope,
   type OAuthRefresher,
+  type OAuthClientKind,
   type TokenGrant,
 } from "./oauth"
 import type { StoredTokens, TokenStore } from "./token-store"
@@ -32,6 +33,7 @@ export interface TokenSourceOptions {
   requiredScopes?: readonly string[]
   webConfigured?: boolean
   desktopConfigured?: boolean
+  clientIds?: Partial<Record<OAuthClientKind, string>>
   audit?: Auditor
 }
 
@@ -56,7 +58,8 @@ export class TokenSource {
   private readonly webConfigured: boolean
   private readonly desktopConfigured: boolean
   private readonly audit?: Auditor
-  private inflight: Promise<string> | null = null
+  private readonly clientIds?: Partial<Record<OAuthClientKind, string>>
+  private inflight: { generation: number; promise: Promise<string> } | null = null
 
   constructor(options: TokenSourceOptions) {
     this.store = options.store
@@ -67,6 +70,7 @@ export class TokenSource {
     this.webConfigured = options.webConfigured ?? true
     this.desktopConfigured = options.desktopConfigured ?? true
     this.audit = options.audit
+    this.clientIds = options.clientIds
   }
 
   /** True when every required scope is in the stored grant. */
@@ -75,22 +79,22 @@ export class TokenSource {
     return this.requiredScopes.every((scope) => granted.has(shortScope(scope)))
   }
 
-  private async persistNeedsAuth(): Promise<void> {
-    await this.store.update((current) =>
-      current === null
-        ? null
-        : { ...current, needsAuth: true, accessToken: null, accessExpiresAt: null },
+  private async persistNeedsAuth(generation: number): Promise<void> {
+    const saved = await this.store.updateCurrent(generation, (current) =>
+      ({ ...current, needsAuth: true, accessToken: null, accessExpiresAt: null }),
     )
+    // A superseded grant must not mark the newly connected tool needs_auth.
+    if (saved === null) throw unavailable()
   }
 
-  private async requireScopes(tokens: StoredTokens): Promise<void> {
+  private async requireScopes(tokens: StoredTokens, generation: number): Promise<void> {
     if (this.scopesCovered(tokens)) return
-    await this.persistNeedsAuth()
+    await this.persistNeedsAuth(generation)
     this.audit?.("token", "needs_auth")
     throw needsAuth()
   }
 
-  private async refresh(tokens: StoredTokens): Promise<string> {
+  private async refresh(tokens: StoredTokens, generation: number): Promise<string> {
     // A refresh binds to the grant's client (unmarked grants bind to Web).
     // Without that client's credentials the attempt must fail
     // not_configured up front instead of burning a token-endpoint call that
@@ -100,15 +104,16 @@ export class TokenSource {
     if (kind === "web" && !this.webConfigured) throw notConfigured()
     const refreshToken = tokens.refreshToken
     if (refreshToken === null) {
-      await this.persistNeedsAuth()
+      await this.persistNeedsAuth(generation)
       throw needsAuth()
     }
     let grant: TokenGrant
     try {
       grant = await this.oauth.refresh(refreshToken, tokens.client ?? "web")
     } catch (error) {
+      if ((await this.store.snapshot()).generation !== generation) throw unavailable()
       if (error instanceof GoogleError && error.code === "invalid_grant") {
-        await this.persistNeedsAuth()
+        await this.persistNeedsAuth(generation)
         this.audit?.("token", "needs_auth")
         throw needsAuth()
       }
@@ -129,14 +134,13 @@ export class TokenSource {
       const granted = new Set(grant.scopes.map(shortScope))
       const missing = this.requiredScopes.some((scope) => !granted.has(shortScope(scope)))
       if (missing) {
-        await this.persistNeedsAuth()
+        await this.persistNeedsAuth(generation)
         this.audit?.("token", "needs_auth")
         throw needsAuth()
       }
     }
     const expiresAt = this.now() + grant.expiresInSeconds * 1000
-    await this.store.update((current) => {
-      if (current === null) return null
+    const saved = await this.store.updateCurrent(generation, (current) => {
       return {
         ...current,
         accessToken: grant.accessToken,
@@ -146,13 +150,14 @@ export class TokenSource {
         needsAuth: false,
       }
     })
+    if (saved === null) throw unavailable()
     this.audit?.("token", "refreshed")
     return grant.accessToken
   }
 
   /** One fresh-or-cached access token; throws a fixed auth/configuration code. */
   async accessToken(): Promise<string> {
-    const tokens = await this.store.load()
+    const { tokens, generation } = await this.store.snapshot()
     // Missing OAuth credentials make grants bound to that client unusable,
     // including cached access tokens. Never fall back across client kinds.
     // An unmarked grant is legacy (Web-minted records store no marker;
@@ -164,8 +169,14 @@ export class TokenSource {
     }
     if (tokens === null) throw needsAuth()
     if (tokens.client === "desktop" && !this.desktopConfigured) throw notConfigured()
+    if (tokens.oauthClientId !== undefined && this.clientIds !== undefined) {
+      const kind = tokens.client ?? "web"
+      const configured = this.clientIds[kind]
+      if (!configured) throw notConfigured()
+      if (configured !== tokens.oauthClientId) throw needsAuth()
+    }
     if (tokens.needsAuth) throw needsAuth()
-    await this.requireScopes(tokens)
+    if (!this.scopesCovered(tokens)) await this.requireScopes(tokens, generation)
     if (
       tokens.accessToken !== null &&
       tokens.accessExpiresAt !== null &&
@@ -173,11 +184,11 @@ export class TokenSource {
     ) {
       return tokens.accessToken
     }
-    if (this.inflight !== null) return this.inflight
-    const run = this.refresh(tokens).finally(() => {
-      if (this.inflight === run) this.inflight = null
+    if (this.inflight?.generation === generation) return this.inflight.promise
+    const run = this.refresh(tokens, generation).finally(() => {
+      if (this.inflight?.promise === run) this.inflight = null
     })
-    this.inflight = run
+    this.inflight = { generation, promise: run }
     return run
   }
 }

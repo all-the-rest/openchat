@@ -428,6 +428,7 @@ pub(super) fn suspend(chat: &ChatState) {
         let _ = bridge::stream_stop(&format!("g{}", chat.generation));
     }
     chat.started.take();
+    chat.older_loading.set(false);
     chat.flight_silent.set(false);
     chat.pending_resync.set(false);
     chat.merge_base.take();
@@ -500,6 +501,10 @@ impl ChatState {
 #[cfg(any(test, target_arch = "wasm32"))]
 fn receive_event(state: &mut AppState, raw: &str) -> bool {
     let Ok(env) = rune::rune_json::parse_owned(raw) else { return false };
+    #[cfg(target_arch = "wasm32")]
+    if model::text(&env, "type") == Some("session.attention.changed") {
+        crate::history::attention::spawn(state);
+    }
     let locale = state.locale().to_owned();
     if !state.chat.apply_stream_event(&env, &locale) { return false; }
     if model::text(&env, "type") == Some("permission.replied") {
@@ -533,6 +538,7 @@ fn read_next(state: &AppState, id: String, generation: u64, epoch: u64, sub: Str
             if state.chat.permission_frame(&frame) {
                 draft_store::retry_pending(&mut state.chat, &bridge::storage_get);
                 composer_host::refresh(state);
+                crate::history::attention::spawn(state);
             } else if matches!(frame, Ok(Error | Closed) | Err(_)) {
                 composer_host::probe_host(state);
             }

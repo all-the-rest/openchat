@@ -118,7 +118,8 @@ service with `DOCUMENTS_URL` / `DOCUMENTS_TOKEN`. `docx_fill`, `xlsx_write`,
 `pdf_from_markdown` and `read_document` are unchanged.
 
 **Hans backend (issue #107).** `packages/documents-tool` is the MCP transport
-for the same two tools; it exposes only `documents_fill` and `documents_convert`.
+for those two tools; signed HTTP deployments additionally expose the HTML PDF
+tool described below.
 Its `POST /internal/documents` call reaches a BFF route that repeats the python
 tool's validation, reads the template with the same guarded resolver, calls the
 service with the BFF-only `DOCUMENTS_TOKEN`, writes the outputs into the chat
@@ -262,3 +263,37 @@ expect a word processor:
 - `apps/server/test/{deployment,remote-compose-merge,remote-deploy-limits,remote-deploy-build,remote-deploy}.test.ts`
   — service set, no port, backend only, token interpolation, image pins, build
   set, mem/reservation, seed-config fields.
+
+## Offline HTML PDF (issue #352)
+
+The existing authenticated `openchat-documents` HTTP MCP exposes
+`documents_html_to_pdf` (current session ID, optional simple filename stem,
+self-contained HTML ≤200,000 UTF-8 bytes). The BFF requires an exact authenticated current-session assertion, checks
+the session exists and belongs to the caller, delegates bytes to the existing
+documents service and uses the same quota-enforced indexed file store as
+public downloads. Artifact refusal rolls back the file and index under the
+store lock. Names are collision-safe. The model receives only a
+compact artifact receipt. No arbitrary paths, attachments, URL fetching or
+CLI options are accepted.
+
+The documents image adds only the pinned glibc Node binary and a locked
+BloodPDF 1.5.3 SDK. Each request runs a fresh zero-import WASM engine with
+explicit trusted WASM/font hash verification, no host decoder callback,
+read-only Node permission allowlist, 32 MiB WASM growth limit, 10s deadline,
+100-page and 700 KiB artifact caps. Errors are fixed codes. No persistent
+renderer or cross-user cache. Existing LibreOffice DOCX paths remain intact.
+External images/stylesheets are not fetched; embed them as data URIs.
+The Docker build runs the real renderer canary test with the installed engine
+as the unprivileged user.
+
+
+The HTML PDF tool is advertised only by the HTTP sidecar when the Hans
+principal verifier is configured. Set `HANS_MCP_PRINCIPAL_SECRET` (at least
+32 characters) in the deployment environment and seed the matching
+`mcp.servers[].principalSecret` for `openchat-documents` in Hans using
+`deploy/hans/seed-hans-mcp.py`; verify the seeded config with the same
+script's `--check` preflight before starting the sidecar. The compose
+sidecar supplies the corresponding `HANS_MCP_SERVER_NAME`. These values
+must match; never expose or log the secret. An unsigned/stdio setup retains
+the existing fill/convert tools but does not advertise HTML PDF. A signed
+call still requires the current authenticated chat session.

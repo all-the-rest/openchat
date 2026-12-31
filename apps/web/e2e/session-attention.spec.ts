@@ -1,0 +1,28 @@
+import { expect, test } from "./native-fixture"
+import { login, startChat } from "./helpers"
+
+test("manual unread survives a reload, filters history, and can be acknowledged", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.goto("/")
+  await login(page)
+  const id = await startChat(page)
+  const link = page.locator(`a[data-testid="session-item"][href="/c/${id}"]`)
+  const menu = link.locator('xpath=following-sibling::button[@data-testid="session-row-menu"][1]')
+  await expect(page.getByTestId("session-unread-filter")).toBeVisible()
+  await menu.press("Enter")
+  const toggle = page.getByTestId("session-row-attention")
+  await expect(toggle).toHaveText("Mark as unread")
+  await toggle.press("Enter")
+  await expect(link).toHaveAccessibleName(/Unread$/)
+  await page.reload()
+  await expect(link).toHaveAccessibleName(/Unread$/)
+  await page.getByTestId("session-unread-filter").press("Enter")
+  await expect(link).toBeVisible()
+  await menu.press("Enter")
+  await expect(toggle).toHaveText("Mark as read")
+  await toggle.press("Enter")
+  await expect(link).toHaveCount(0)
+  await page.getByTestId("session-unread-filter").press("Enter")
+  await expect(link).toBeVisible()
+  await expect(link).not.toHaveAccessibleName(/Unread$/)
+})

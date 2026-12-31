@@ -112,7 +112,7 @@ export async function startChat(page: Page): Promise<string> {
   // (chat_screen::finish_load). A message sent before that would vanish,
   // so wait for the response before the test types.
   const transcript = page.waitForResponse((response) =>
-    /\/api\/sessions\/[^/]+\/messages$/.test(new URL(response.url()).pathname),
+    /\/api\/sessions\/[^/]+\/messages\/page$/.test(new URL(response.url()).pathname),
   )
   await page.getByTestId("new-chat").click()
   await expect(page).toHaveURL(/\/c\/[^/]+$/)

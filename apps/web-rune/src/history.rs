@@ -3,6 +3,11 @@ use crate::{app::AppState, app_router::Route};
 use rune::TextEdit;
 use std::collections::{HashMap, HashSet};
 pub(crate) mod mutation;
+pub(crate) mod attention;
+#[cfg(target_arch = "wasm32")]
+mod browser;
+#[cfg(target_arch = "wasm32")]
+pub(crate) use browser::spawn;
 mod mutation_view;
 mod view;
 pub(crate) use view::{navigate, shell};
@@ -271,6 +276,7 @@ impl MutationError {
 pub(crate) struct History {
     pub(crate) rows: Vec<Session>,
     pub(crate) defaults: mutation::Defaults,
+    pub(crate) attention: attention::Attention,
     pub(crate) companion_recents: Vec<Session>,
     /// Titles from all parsed sessions, including companion sessions excluded
     /// from `rows`, so excluded transcript sessions still show their title.
@@ -364,6 +370,7 @@ impl History {
         self.companions_failed = false;
         self.narrow_open = false;
         self.pending_mutation = false;
+        self.attention.destination();
         self.mutation_error = None;
         self.rename_draft = TextEdit::default();
         self.menu = None;
@@ -502,56 +509,6 @@ impl History {
         self.finish(generation, route, sessions, lightweight)
     }
 }
-#[cfg(target_arch = "wasm32")]
-pub(crate) fn spawn(state: &AppState) {
-    use crate::bridge;
-    if !state.history.pending {
-        return;
-    }
-    let Some(handle) = state.handle.clone() else {
-        return;
-    };
-    let generation = state.history.generation;
-    async fn get(url: &str, companions: bool) -> Option<Vec<Session>> {
-        let r = bridge::fetch(&bridge::FetchRequest {
-            method: "GET".into(),
-            url: url.into(),
-            body: None,
-        })
-        .await
-        .ok()?;
-        if !(200..300).contains(&r.status) {
-            return None;
-        }
-        parse(&r.body, companions)
-    }
-    wasm_bindgen_futures::spawn_local(async move {
-        let sessions = get("/api/sessions", false).await;
-        let raw = bridge::fetch(&bridge::FetchRequest {
-            method: "GET".into(),
-            url: "/api/companions".into(),
-            body: None,
-        })
-        .await
-        .ok()
-        .filter(|r| (200..300).contains(&r.status))
-        .map(|r| r.body);
-        // One determination for the whole read: only a successful full
-        // parse yields actionable records AND the lightweight exclusion
-        // set; any failure/malformed payload fails closed together.
-        let records = raw.as_deref().and_then(parse_companions);
-        handle.update_if(move |s, tx| {
-            let applied = s
-                .history
-                .finish_companions(generation, &s.route, sessions, records);
-            if applied {
-                crate::companion_screen::on_history_settled(s, tx);
-            }
-            applied
-        });
-    });
-}
-
 /// Arms a fresh sessions+companions read (the retry button, and the
 /// re-read after a companion create/delete, React `useCompanions.load`).
 pub(crate) fn reload(state: &mut AppState) {

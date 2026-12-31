@@ -49,6 +49,7 @@ export interface InternalGoogleDeps {
   configured?: boolean
   /** False when the optional Desktop OAuth pair is absent. */
   desktopConfigured?: boolean
+  desktopClientId?: string | null
   allowedOrigins: readonly string[]
   store: TokenStore
   state: StateStore
@@ -159,7 +160,11 @@ export function registerInternalGoogleRoutes(app: Hono, deps: InternalGoogleDeps
       return c.json({ state: "disconnected", account: null, scopes: [] })
     }
     const scopes = tokens.scopes.map(shortScope)
-    if (tokens.needsAuth) {
+    const boundId = tokens.client === "desktop" ? deps.desktopClientId : deps.clientId
+    if (tokens.oauthClientId !== undefined && !boundId) {
+      return c.json({ state: "not_configured", account: null, scopes: [], configuration: { missingClient: tokens.client ?? "web" } })
+    }
+    if (tokens.needsAuth || (tokens.oauthClientId !== undefined && tokens.oauthClientId !== boundId)) {
       return c.json({
         state: "needs_auth",
         account: tokens.account,
@@ -191,7 +196,8 @@ export function registerInternalGoogleRoutes(app: Hono, deps: InternalGoogleDeps
       if (error instanceof GoogleError) return fail(c, error)
       throw error
     }
-    const { state, challenge } = deps.state.create(redirectUri)
+    const { generation } = await deps.store.snapshot()
+    const { state, challenge } = deps.state.create(redirectUri, generation)
     const url = buildLoginUrl({
       clientId: deps.clientId,
       redirectUri,
@@ -221,16 +227,18 @@ export function registerInternalGoogleRoutes(app: Hono, deps: InternalGoogleDeps
     // Single use: the entry is gone before any exchange starts, so a replay
     // (even a parallel one) can never reuse the verifier.
     const pending = deps.state.consume(state)
-    if (pending === null) {
+    if (pending === null || pending.grantGeneration === undefined) {
       deps.audit("oauth", "invalid")
       return fail(c, invalid())
     }
     try {
+      if ((await deps.store.snapshot()).generation !== pending.grantGeneration) return fail(c, invalid())
       const grant = await deps.oauth.exchangeCode({
         code,
         verifier: pending.verifier,
         redirectUri: pending.redirectUri,
       })
+      if ((await deps.store.snapshot()).generation !== pending.grantGeneration) return fail(c, invalid())
       const scopes =
         grant.scopes.length > 0 ? grant.scopes : [...GOOGLE_SCOPES]
       const granted = new Set(scopes.map(shortScope))
@@ -238,22 +246,23 @@ export function registerInternalGoogleRoutes(app: Hono, deps: InternalGoogleDeps
         deps.audit("oauth", "invalid")
         return fail(c, invalid())
       }
-      // Display data only, fetched outside the store queue.
+      // Gmail/Calendar labels are display data, not immutable subjects.
+      // Without a newly issued refresh grant we cannot prove same principal
+      // and OAuth client, even if a displayed address happens to match.
+      if (grant.refreshToken === null) {
+        deps.audit("oauth", "invalid")
+        return fail(c, new GoogleError("needs_auth", GOOGLE_MESSAGES.needsAuth))
+      }
       const account = await fetchAccountLabel(deps.apiClient, grant.accessToken)
-      // Read-modify-write inside the store's queue: a concurrent TokenSource
-      // refresh (or needsAuth persist) cannot be lost between load and save.
-      const saved = await deps.store.update((existing) => {
-        const refreshToken = grant.refreshToken ?? existing?.refreshToken ?? null
-        if (refreshToken === null) return null
-        return {
-          refreshToken,
-          accessToken: grant.accessToken,
-          accessExpiresAt: now() + grant.expiresInSeconds * 1000,
-          scopes,
-          account,
-          needsAuth: false,
-          updatedAt: now(),
-        }
+      const saved = await deps.store.replaceCurrent(pending.grantGeneration, {
+        refreshToken: grant.refreshToken,
+        accessToken: grant.accessToken,
+        accessExpiresAt: now() + grant.expiresInSeconds * 1000,
+        scopes,
+        account,
+        needsAuth: false,
+        oauthClientId: deps.clientId,
+        updatedAt: now(),
       })
       if (saved === null) {
         deps.audit("oauth", "invalid")
@@ -274,20 +283,36 @@ export function registerInternalGoogleRoutes(app: Hono, deps: InternalGoogleDeps
   })
 
   app.post("/internal/google/disconnect", async (c) => {
-    const tokens = await deps.store.load()
-    const target = tokens?.refreshToken ?? tokens?.accessToken ?? null
-    if (target !== null) {
+    await deps.store.disconnect(async (tokens) => {
+      const target = tokens?.refreshToken ?? tokens?.accessToken ?? null
+      if (target === null) return
       try {
         await deps.oauth.revoke(target)
       } catch {
-        // Revocation failed (network/5xx): the local grant is still deleted,
-        // so the service forgets the token; Google's copy is the owner's to
-        // revoke from their account page.
+        // Local deletion is already committed. Do not retain credentials on
+        // a remote revocation failure; owner may revoke from their account.
         deps.audit("oauth", "unavailable")
       }
-    }
-    await deps.store.delete()
+    })
     deps.audit("oauth", "disconnected")
+    c.header("Cache-Control", "no-store")
+    return c.json({ ok: true })
+  })
+
+  // Only the running service mints; the internal bearer never receives the
+  // token itself. The service-local CLI still needs the private volume.
+  app.post("/internal/google/import-token", async (c) => {
+    const limited = throttled(c, deps.loginThrottle)
+    if (limited) return limited
+    const body = await readBody(c)
+    if (body === null || Object.keys(body).length !== 0) return fail(c, invalid())
+    const imported = deps.import
+    if (imported === undefined) return fail(c, new GoogleError("not_configured", GOOGLE_MESSAGES.notConfigured))
+    try {
+      await deps.store.withCurrentGeneration((generation) => imported.tokens.mint(generation))
+    } catch {
+      return fail(c, new GoogleError("unavailable", GOOGLE_MESSAGES.unavailable))
+    }
     c.header("Cache-Control", "no-store")
     return c.json({ ok: true })
   })
@@ -317,11 +342,14 @@ export function registerInternalGoogleRoutes(app: Hono, deps: InternalGoogleDeps
       MAX_IMPORT_TOKEN_LENGTH,
     )
     if (refreshToken === null || presented === null) return fail(c, invalid())
-    if (deps.import === undefined) {
+    const imported = deps.import
+    if (imported === undefined) {
       deps.audit("import", "denied")
       return fail(c, new GoogleError("not_configured", GOOGLE_MESSAGES.notConfigured))
     }
-    const outcome = await deps.import.tokens.consume(presented)
+    const { generation, outcome } = await deps.store.withCurrentGeneration(async (generation) => ({
+      generation, outcome: await imported.tokens.consume(presented, generation),
+    }))
     if (outcome !== "ok") {
       deps.audit("import", "denied")
       c.header("WWW-Authenticate", 'Bearer realm="google-service"')
@@ -330,7 +358,8 @@ export function registerInternalGoogleRoutes(app: Hono, deps: InternalGoogleDeps
     }
     let grant
     try {
-      grant = await deps.import.oauth.refresh(refreshToken, "desktop")
+      if ((await deps.store.snapshot()).generation !== generation) return fail(c, invalid())
+      grant = await imported.oauth.refresh(refreshToken, "desktop")
     } catch (error) {
       if (error instanceof GoogleError && error.code === "unavailable") {
         deps.audit("import", "unavailable")
@@ -351,18 +380,18 @@ export function registerInternalGoogleRoutes(app: Hono, deps: InternalGoogleDeps
       return fail(c, invalid())
     }
     const account = await fetchAccountLabel(deps.apiClient, grant.accessToken)
-    // Serialized read-modify-write: a concurrent TokenSource update is never
-    // lost, and the imported grant replaces whatever was stored before.
-    await deps.store.update(() => ({
-      refreshToken,
+    const saved = await deps.store.replaceCurrent(generation, {
+      refreshToken: grant.refreshToken ?? refreshToken,
       accessToken: grant.accessToken,
       accessExpiresAt: now() + grant.expiresInSeconds * 1000,
       scopes,
       account,
       needsAuth: false,
       client: "desktop",
+      ...(deps.desktopClientId ? { oauthClientId: deps.desktopClientId } : {}),
       updatedAt: now(),
-    }))
+    })
+    if (saved === null) return fail(c, invalid())
     deps.audit("import", "ok")
     c.header("Cache-Control", "no-store")
     return c.json({ ok: true })

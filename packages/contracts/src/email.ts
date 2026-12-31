@@ -88,11 +88,13 @@ export interface EmailSettings {
   accounts: EmailAccountSummary[]
   policy: EmailSenderPolicy
   /**
-   * True when this principal's configuration feeds the running sidecar. One
-   * sidecar instance exists per deployment today, so only the deployment
-   * owner is active; everyone else manages an isolated, inactive store.
+   * True only when the deployment owner's exact current revision is
+   * published and acknowledged ready by the running shared sidecar.
+   * Non-owners remain inactive.
    */
   active: boolean
+  /** Optional for older/fake servers; published means atomically staged, not live. */
+  publication?: "applied" | "published" | "pending" | "inactive"
 }
 
 /** Sanitized test-connection outcomes; an upstream message never crosses. */

@@ -22,8 +22,8 @@ export * from "./email-store-core"
  *   mailbox endpoints, the sender policy and the credential values.
  *   Plaintext exists only in memory.
  * - The sidecar never reads this file: `email-sidecar.ts` renders the
- *   upstream config (env-var names only) and the secret values into two
- *   separate files.
+ *   upstream config (env-var names only) and matching secret values into
+ *   one atomic publication envelope.
  * - Every write is serialized and atomic; a corrupt file or a wrong key is
  *   one fixed error, never a reset and never a value in the message.
  */
@@ -128,8 +128,11 @@ function parseSettings(value: unknown): StoredEmailSettings {
   if (!policy.success) throw malformed()
   const accounts = value.accounts.map(parseAccount)
   if (new Set(accounts.map((account) => account.id)).size !== accounts.length) throw malformed()
-  return { version: 1, accounts, policy: policy.data }
+  if (value.revision !== undefined && (typeof value.revision !== "string" || !/^[a-f0-9]{32}$/.test(value.revision))) throw malformed()
+  return { version: 1, accounts, policy: policy.data, ...(typeof value.revision === "string" ? { revision: value.revision } : {}) }
 }
+
+export type EmailPublisher = (record: StoredEmailSettings) => Promise<void>
 
 export interface EmailStoreOptions {
   /** BFF-only root; each principal gets `owners/<sha256>/`. */
@@ -220,20 +223,56 @@ export class EmailStore {
     return this.decode(principal, text)
   }
 
-  /** Serialized read-modify-write; a mutator error aborts without writing. */
+  private async write(principal: string, record: StoredEmailSettings): Promise<void> {
+    try {
+      await writeAtomicFile(this.fileFor(principal), this.encode(principal, record))
+    } catch {
+      throw new EmailError("unavailable", "The email store could not be written")
+    }
+  }
+
+  /** Canonical mutation and publication share the same writer slot. A failed
+   * publication leaves the encrypted revision durable and visibly pending.
+   */
   update(
     principal: string,
     mutate: (current: StoredEmailSettings) => StoredEmailSettings,
+    publish?: EmailPublisher,
   ): Promise<StoredEmailSettings> {
     return this.serialize(async () => {
       const current = await this.load(principal)
-      const next = mutate(current)
-      try {
-        await writeAtomicFile(this.fileFor(principal), this.encode(principal, next))
-      } catch {
-        throw new EmailError("unavailable", "The email store could not be written")
+      const next = { ...mutate(current), revision: randomBytes(16).toString("hex") }
+      await this.write(principal, next)
+      if (publish !== undefined) {
+        try {
+          await publish(next)
+        } catch {
+          throw new EmailError("publication_pending", "Email settings saved; publication is pending")
+        }
       }
       return next
+    })
+  }
+
+  /** Boot/read reconciliation always publishes the latest canonical owner
+   * revision inside the writer queue; legacy records get a stable revision.
+   */
+  reconcile(
+    principal: string,
+    publish: EmailPublisher,
+  ): Promise<{ record: StoredEmailSettings; published: boolean }> {
+    return this.serialize(async () => {
+      let record = await this.load(principal)
+      if (record.revision === undefined) {
+        record = { ...record, revision: randomBytes(16).toString("hex") }
+        await this.write(principal, record)
+      }
+      try {
+        await publish(record)
+        return { record, published: true }
+      } catch {
+        return { record, published: false }
+      }
     })
   }
 

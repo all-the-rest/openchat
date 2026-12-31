@@ -1,6 +1,9 @@
 import { Hono } from "hono"
 import { describe, expect, it } from "vitest"
-import type { EventEnvelope } from "@openchat/contracts"
+import { EVENT, type EventEnvelope } from "@openchat/contracts"
+import { FakeBackend } from "@openchat/opencode"
+import type { EnvConfig } from "../src/env"
+import { makeConfig } from "./helpers"
 import type { AppEnv } from "../src/app"
 import { registerEventRoute } from "../src/events-route"
 import type { EventSource } from "../src/events-route"
@@ -47,7 +50,7 @@ function scriptedSource(count: number) {
   return { source, pulled: () => pulled, principals }
 }
 
-function appWith(source: EventSource, principal = "alice") {
+function appWith(source: EventSource, principal = "alice", overrides: Partial<EnvConfig> = {}) {
   const app = new Hono<AppEnv>()
   // The route runs after the auth middleware in the real app; mirror only the
   // variable it reads.
@@ -57,6 +60,8 @@ function appWith(source: EventSource, principal = "alice") {
   })
   registerEventRoute(app, {
     events: source,
+    config: { ...makeConfig(), ...overrides },
+    backend: new FakeBackend(),
     sseHeartbeatMs: 60_000,
   } as unknown as RouteDeps)
   return app
@@ -193,5 +198,27 @@ describe("SSE backpressure", () => {
     push()
     expect(closes()).toBe(1)
     expect((await reader.read()).done).toBe(true)
+  })
+})
+
+describe("capability event identity admission", () => {
+  const values: EventEnvelope[] = [
+    { id: "registry", created: 1, type: EVENT.capabilityRegistryChanged, data: { kind: "skill" } },
+    { id: "capability", created: 2, type: EVENT.sessionUpdated, data: { sessionID: "ses_a", fields: ["capabilities"], capabilityRevision: 2 } },
+    { id: "mixed", created: 3, type: EVENT.sessionUpdated, data: { sessionID: "ses_a", fields: ["pinned", "capabilities"], pinned: true, capabilityRevision: 3 } },
+    { id: "ordinary", created: 4, type: EVENT.sessionUpdated, data: { sessionID: "ses_a", fields: ["archived"], archived: true } },
+  ]
+  const source: EventSource = { async *subscribe() { yield* values } }
+
+  it.each(["session", "header"] as const)("strips only capability metadata in legacy %s mode", async (mode) => {
+    const response = await appWith(source, "alice", { BACKEND_MODE: "hans", AUTH_MODE: mode, HANS_SSO_HEADER: "" }).request("/api/events")
+    const events = (await response.text()).split("\n").filter((line) => line.startsWith("data: ")).map((line) => JSON.parse(line.slice(6)))
+    expect(events).toEqual([{ ...values[2], data: { sessionID: "ses_a", fields: ["pinned"], pinned: true } }, values[3]])
+  })
+
+  it("preserves capability events with per-account SSO", async () => {
+    const response = await appWith(source, "alice", { BACKEND_MODE: "hans", AUTH_MODE: "session", HANS_SSO_HEADER: "X-OpenChat-User" }).request("/api/events")
+    const events = (await response.text()).split("\n").filter((line) => line.startsWith("data: ")).map((line) => JSON.parse(line.slice(6)))
+    expect(events).toEqual(values)
   })
 })

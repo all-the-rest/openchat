@@ -22,6 +22,7 @@ from typing import Callable
 
 from .convert import docx_to_pdf
 from .errors import DocumentError, error_body
+from .html_pdf import html_to_pdf, MAX_HTML_BYTES
 from .limits import (
     MAX_BODY_BYTES,
     MAX_KEY_CHARS,
@@ -62,9 +63,11 @@ class Operations:
         self,
         render: Render | None = None,
         convert: Convert | None = None,
+        html_pdf: Callable[..., bytes] | None = None,
     ) -> None:
         self.render = render or render_template
         self.convert = convert or docx_to_pdf
+        self.html_pdf = html_pdf or html_to_pdf
 
 
 class Service:
@@ -198,7 +201,7 @@ def make_handler(service: Service):
                 self.reply(401, error_body("unauthorized"))
                 return
             path = self.path.split("?", 1)[0]
-            if path not in ("/fill", "/convert"):
+            if path not in ("/fill", "/convert", "/html-pdf"):
                 self.reply(404, error_body("not_found"))
                 return
             try:
@@ -218,6 +221,24 @@ def make_handler(service: Service):
 
 
 def dispatch(service: Service, path: str, request: dict, workdir: str) -> dict:
+    if path == "/html-pdf":
+        if set(request) - {"html", "name", "assets"}:
+            raise DocumentError("bad_request")
+        html = request.get("html")
+        if not isinstance(html, str) or not html.strip() or CONTROL.search(html):
+            raise DocumentError("bad_request", "html")
+        try:
+            raw = html.encode("utf-8")
+        except UnicodeError:
+            raise DocumentError("bad_request", "html")
+        if len(raw) > MAX_HTML_BYTES:
+            raise DocumentError("too_large")
+        name = output_name(request.get("name"))
+        if "assets" in request and not isinstance(request["assets"], list):
+            raise DocumentError("bad_request", "assets")
+        pdf = service.ops.html_pdf(raw, workdir, request["assets"]) if "assets" in request else service.ops.html_pdf(raw, workdir)
+        return {"pdf": base64.b64encode(pdf).decode("ascii"), "pdfName": f"{name}.pdf"}
+
     if path == "/fill":
         template = decode(request.get("template"), "template", MAX_TEMPLATE_BYTES)
         if not template.startswith(ZIP_PREFIX):

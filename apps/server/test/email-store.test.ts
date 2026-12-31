@@ -18,6 +18,7 @@ import {
   newEmailAccountId,
   publicEmailAccount,
   type StoredEmailAccount,
+  type StoredEmailSettings,
 } from "../src/email-store"
 import { renderEmailMcp, writeEmailSidecar } from "../src/email-sidecar"
 
@@ -195,16 +196,65 @@ describe("EmailStore", () => {
     expect(rendered.secrets[`${prefix}_CLIENT_SECRET`]).toBe("client-secret")
   })
 
-  it("writes the sidecar config and secrets as separate 0600 files", async () => {
+  it("atomically writes one private revision and keeps config free of secret values", async () => {
     const root = dirs()
     const mail = store(root)
-    const record = { ...emptyEmailSettings(), accounts: [account()] }
+    const record = { ...emptyEmailSettings(), accounts: [account()], revision: "a".repeat(32) }
     await writeEmailSidecar(root.mcpDir, record)
-    const configFile = join(root.mcpDir, "config.json")
-    const secretsFile = join(root.mcpDir, "secrets.json")
-    expect(statSync(configFile).mode & 0o777).toBe(0o600)
-    expect(statSync(secretsFile).mode & 0o777).toBe(0o600)
-    expect(readFileSync(configFile, "utf8")).not.toContain("super-secret-app-password")
-    expect(readFileSync(secretsFile, "utf8")).toContain("super-secret-app-password")
+    const file = join(root.mcpDir, "revision.json")
+    expect(statSync(file).mode & 0o777).toBe(0o600)
+    const revision = JSON.parse(readFileSync(file, "utf8"))
+    expect(revision.revision).toBe(record.revision)
+    expect(JSON.stringify(revision.config)).not.toContain("super-secret-app-password")
+    expect(JSON.stringify(revision.secrets)).toContain("super-secret-app-password")
+    const inode = statSync(file).ino
+    await writeEmailSidecar(root.mcpDir, record)
+    expect(statSync(file).ino).toBe(inode)
+  })
+  it("serializes publication with concurrent canonical edits", async () => {
+    const root = dirs(), mail = store(root)
+    let release!: () => void
+    let entered!: () => void
+    const gate = new Promise<void>((resolve) => { release = resolve })
+    const started = new Promise<void>((resolve) => { entered = resolve })
+    const seen: string[] = []
+    const publish = async (record: StoredEmailSettings) => {
+      seen.push(record.revision ?? "")
+      if (seen.length === 1) { entered(); await gate }
+      await writeEmailSidecar(root.mcpDir, record)
+    }
+    const a = mail.update("u_owner", (current) => ({ ...current, accounts: [...current.accounts, account()] }), publish)
+    await started
+    const b = mail.update("u_owner", (current) => ({ ...current, accounts: [...current.accounts, account()] }), publish)
+    expect(seen).toHaveLength(1)
+    release()
+    const [, latest] = await Promise.all([a, b])
+    const revision = JSON.parse(readFileSync(join(root.mcpDir, "revision.json"), "utf8"))
+    expect(revision.revision).toBe(latest.revision)
+    expect(Object.keys(revision.config.accounts)).toHaveLength(2)
+    expect(seen).toHaveLength(2)
+  })
+
+  it("reconciles the latest canonical owner revision after a failed publish and restart", async () => {
+    const root = dirs(), mail = store(root)
+    const publish = (record: StoredEmailSettings) => writeEmailSidecar(root.mcpDir, record)
+    const previous = await mail.update("u_owner", (current) => ({ ...current, accounts: [account()] }), publish)
+    const file = join(root.mcpDir, "revision.json")
+    const before = readFileSync(file, "utf8")
+    await expect(mail.update("u_owner", (current) => ({ ...current, accounts: [] }), async () => {
+      throw new Error("synthetic publication failure")
+    })).rejects.toMatchObject({ code: "publication_pending" })
+    expect(readFileSync(file, "utf8")).toBe(before)
+    const restarted = store(root)
+    const canonical = await restarted.load("u_owner")
+    expect(canonical.revision).not.toBe(previous.revision)
+    const result = await restarted.reconcile("u_owner", publish)
+    expect(result.published).toBe(true)
+    const revision = JSON.parse(readFileSync(file, "utf8"))
+    expect(revision.revision).toBe(canonical.revision)
+    expect(revision.config.accounts).toEqual({})
+    const inode = statSync(file).ino
+    await restarted.reconcile("u_owner", publish)
+    expect(statSync(file).ino).toBe(inode)
   })
 })

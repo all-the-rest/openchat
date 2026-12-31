@@ -91,7 +91,9 @@ impl Session {
         } else {
             None
         };
+        let unread = s.history.attention.unread(&id);
         let mut label = self.name().to_owned();
+        if unread { label.push_str(&format!(", {}", t("session.unread"))); }
         if let Some(marker) = badge {
             label.push_str(&format!(", {marker}"));
         }
@@ -126,6 +128,9 @@ impl Session {
                     .color(tokens.text_secondary()),
             );
         }
+        if unread {
+            link = link.child(text("•").a11y_hidden().color(tokens.accent()));
+        }
         link.child(
             text(self.name().to_owned())
                 .min_w(0.)
@@ -154,7 +159,7 @@ fn with_actions(line: El, h: &History, item: &Session, tokens: &Tokens) -> El {
             row()
                 .pl(16.)
                 .w_full()
-                .child(mutation_view::row_menu(item, tokens)),
+                .child(mutation_view::row_menu(item, h, tokens)),
         );
     }
     wrap
@@ -336,12 +341,20 @@ fn panel(s: &AppState, tokens: &Tokens) -> El {
             list.child(status("session.empty"))
         };
     }
+    if h.attention.available {
+        list = list.child(action(tokens, "session-unread-filter",
+            t(if h.attention.unread_only { "session.showAll" } else { "session.showUnread" }),
+            |s, _| s.history.attention.unread_only = !s.history.attention.unread_only));
+    }
+    if h.attention.error {
+        list = list.child(status("session.attentionFailed"));
+    }
     let needle = h.filter.text.trim().to_lowercase();
-    if !needle.is_empty() {
+    if !needle.is_empty() || h.attention.unread_only {
         let mut hits: Vec<_> = h
             .rows
             .iter()
-            .filter(|r| r.name().to_lowercase().contains(&needle))
+            .filter(|r| r.name().to_lowercase().contains(&needle) && (!h.attention.unread_only || h.attention.unread(&r.id)))
             .collect();
         hits.sort_by(|a, b| b.updated.total_cmp(&a.updated));
         if hits.is_empty() {

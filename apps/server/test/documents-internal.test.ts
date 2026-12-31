@@ -229,7 +229,7 @@ describe("internal documents route: guards and result", () => {
     const f = await fixture()
     expect(await (await post(f, { ...FILL, op: "extract" })).json()).toEqual({
       ok: false,
-      error: "op must be fill or convert",
+      error: "op must be fill, convert, html_pdf or list_assets",
     })
     expect(await (await post(f, [FILL])).json()).toEqual({
       ok: false,
@@ -291,7 +291,7 @@ describe("internal documents route: guards and result", () => {
     expect(response.status).toBe(200)
     const body = (await response.json()) as DocumentsInternalResult
     expect(body.ok).toBe(true)
-    if (!body.ok) throw new Error("expected a stored document")
+    if (!body.ok || !("files" in body)) throw new Error("expected a stored document")
     expect(body.filename).toBe("template-filled.docx")
     expect(body.files).toEqual(["letter.docx", "letter.pdf"])
     expect(body.fileBytes).toBe(DOCX.byteLength)
@@ -326,7 +326,7 @@ describe("internal documents route: guards and result", () => {
     expect(response.status).toBe(200)
     const body = (await response.json()) as DocumentsInternalResult
     expect(body.ok).toBe(true)
-    if (!body.ok) throw new Error("expected a stored document")
+    if (!body.ok || !("files" in body)) throw new Error("expected a stored document")
     expect(body.files).toEqual(["template.pdf"])
     expect(body.mediaType).toBe("application/pdf")
     expect(await readdir(join(f.workspace, "chats", "session-1", "files"))).toEqual([

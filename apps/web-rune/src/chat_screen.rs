@@ -11,6 +11,10 @@ mod dock_tests;
 pub(crate) mod draft_store;
 mod fold;
 mod options;
+mod pagination;
+#[cfg(target_arch = "wasm32")]
+use pagination::load;
+mod page_model;
 #[cfg(not(target_arch = "wasm32"))]
 pub mod review;
 mod stream;
@@ -31,6 +35,7 @@ pub struct TranscriptData {
     pub title: Option<String>,
     pub usage: Option<TokenUsage>,
     pub inbox: Vec<InboxEntry>,
+    pub next_before: Option<String>,
 }
 mod model;
 mod view;
@@ -86,6 +91,15 @@ pub struct ChatState {
     highlight_applied: bool,
     pub(crate) status: ChatLoadStatus,
     pub(crate) messages: Vec<ChatMessage>,
+    pub(crate) next_before: Option<String>,
+    pub(crate) history_error: Option<page_model::PageError>,
+    pub(crate) older_error: Option<page_model::PageError>,
+    #[cfg(any(test, target_arch = "wasm32"))]
+    older_loading: Cell<bool>,
+    #[cfg(any(test, target_arch = "wasm32"))]
+    older_cursors: HashSet<String>,
+    #[cfg(any(test, target_arch = "wasm32"))]
+    deep_pages: u8,
     /// Bumped on every session switch; only the newest generation may apply.
     generation: u64,
     away: std::cell::Cell<bool>,
@@ -175,6 +189,8 @@ impl ChatState {
             if self.target_message_id != target {
                 self.target_message_id = target;
                 self.highlight_applied = false;
+                #[cfg(any(test, target_arch = "wasm32"))]
+                { self.deep_pages = 0; }
             }
             return false;
         }
@@ -209,7 +225,7 @@ impl ChatState {
             ChatLoadStatus::Ready | ChatLoadStatus::Error => silent,
             ChatLoadStatus::Loading => !silent,
         };
-        if self.started.get().is_some() {
+        if self.started.get().is_some() || self.older_loading.get() {
             if silent {
                 self.pending_resync.set(true);
             }
@@ -286,6 +302,20 @@ impl ChatState {
                         .filter(|e| changes.inbox.contains(&e.id)),
                 );
 
+                self.history_error = None;
+                // A latest-page resync must not discard already-read older
+                // pages when it overlaps the known history. If the windows
+                // are disjoint, reset to the newly authoritative bounded
+                // latest page; preserving one would silently create a gap.
+                if transcript.next_before.is_some()
+                    && let Some(prefix) = pagination::older_prefix(&base, &self.messages, &transcript.messages)
+                {
+                    transcript.messages.splice(0..0, prefix);
+                } else {
+                    self.next_before = transcript.next_before;
+                    self.older_cursors.clear();
+                }
+                pagination::retain_current_window(&mut self.messages, &base, &transcript.messages);
                 self.messages = merge_while_loading(&base, &self.messages, transcript.messages);
                 self.inbox = transcript.inbox;
                 self.title = transcript.title;
@@ -305,6 +335,7 @@ impl ChatState {
         result: Option<TranscriptData>,
         tx: &mut Tx,
     ) -> bool {
+        let cold = self.status == ChatLoadStatus::Loading;
         let recovering = self.status == ChatLoadStatus::Error && tx.focused() == Some(RETRY);
         if !self.apply_load(generation, session_id, result) {
             return false;
@@ -312,6 +343,12 @@ impl ChatState {
         let retrying = std::mem::take(&mut self.retrying);
         if self.settle_highlight(tx) {
             return true;
+        }
+        // A cold, ordinary chat starts at the latest loaded message, not
+        // the first turn in this bounded page. Silent resync never scrolls.
+        if cold && self.status == ChatLoadStatus::Ready && self.target_message_id.is_none()
+            && let Some(message) = self.messages.last() {
+            tx.scroll_key_to(&message_key(&message.id), 0.);
         }
         if recovering {
             tx.focus(HEADING, false);
@@ -364,6 +401,8 @@ fn settle(tx: &mut Tx, key: &str) {
 /// after `enter` retargets within a ready session, focus the new target.
 pub(crate) fn settle_highlight(state: &mut AppState, tx: &mut Tx) {
     state.chat.settle_highlight(tx);
+    #[cfg(target_arch = "wasm32")]
+    pagination::maybe_seek_history(state);
 }
 
 fn retry(state: &mut AppState, tx: &mut Tx) {
@@ -401,45 +440,6 @@ pub(crate) fn spawn_load(state: &AppState) {
         load(state, false);
     }
 }
-#[cfg(target_arch = "wasm32")]
-fn load(state: &AppState, silent: bool) {
-    let Some(session_id) = route_session(state) else {
-        return;
-    };
-    let Some(handle) = state.handle.clone() else {
-        return;
-    };
-    let Some(generation) = (if silent {
-        state.chat.start_load_inner(true)
-    } else {
-        state.chat.start_load()
-    }) else {
-        return;
-    };
-    let epoch = state.chat.stream_epoch.get();
-    wasm_bindgen_futures::spawn_local(async move {
-        let result = transcript::fetch_transcript(&session_id).await;
-        handle.update_if(move |state, tx| {
-            // Same session under a changed message id still applies: the
-            // generation guard inside `finish_load` has the final say, and
-            // the new target is exactly what the highlight should land on.
-            if !stream::current(state, &session_id, generation, epoch) {
-                return false;
-            }
-            let changed = state.chat.finish_load(generation, &session_id, result, tx);
-            if changed {
-                // Refresh the cached loading view without waiting for an unrelated update.
-                tx.invalidate_memos_by_prefix("");
-            }
-            draft_store::send_initial(state);
-            if generation == state.chat.generation && state.chat.pending_resync.take() {
-                load(state, true);
-            }
-            changed
-        });
-    });
-}
-
 #[cfg(test)]
 #[path = "chat_screen_tests.rs"]
 mod tests;
@@ -538,7 +538,7 @@ impl ChatState {
         if self.status == ChatLoadStatus::Loading {
             "chat.loading"
         } else if self.status == ChatLoadStatus::Error {
-            "chat.loadFailed"
+            self.history_error.map_or("chat.loadFailed", page_model::PageError::key)
         } else if self.is_queued() {
             "chat.statusQueued"
         } else if self.submitting {

@@ -109,7 +109,7 @@ test.describe("mobile composer", () => {
     await login(page)
     await page.getByTestId("palette-open").tap()
     const transcript = page.waitForResponse((response) =>
-      /\/api\/sessions\/[^/]+\/messages$/.test(new URL(response.url()).pathname),
+      /\/api\/sessions\/[^/]+\/messages\/page$/.test(new URL(response.url()).pathname),
     )
     await page.getByTestId("palette-list").getByRole("option", { name: "New chat" }).tap()
     await expect(page).toHaveURL(/\/c\/[^/]+$/)

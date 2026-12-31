@@ -5,8 +5,12 @@ import type {
   FormAnswer,
   FormField,
   FormRequest,
+  Message,
+  ModelInfo,
   SessionHandoff,
   SessionInfo,
+  TranscriptPage,
+  TranscriptPageRequest,
 } from "@openchat/contracts"
 import { EVENT } from "@openchat/contracts"
 import type { CreateSessionInput, SessionFlags } from "./index"
@@ -14,10 +18,15 @@ import type { FakeCompaction } from "./fake-compaction"
 import type { FakeEvents } from "./fake-events"
 import type { FakeForms } from "./fake-forms"
 import { BackendError } from "./errors"
+import { FakeCapabilityPort } from "./fake-capabilities"
+import { currentHansUser } from "./hans-identity"
+import { forkSessionState } from "./fake-fork"
 import { clone } from "./fake-parts"
 import type { PartWriter } from "./fake-parts"
 import { FakePolicyStore } from "./fake-policy"
 import type { FakeSessionStore } from "./fake-sessions"
+import { fakeMessagePage } from "./fake-message-page"
+import { longTranscriptMessages } from "./fake-seed"
 import type { SessionState } from "./fake-state"
 
 /**
@@ -32,6 +41,11 @@ export abstract class FakeSessionLifecycle extends FakePolicyStore {
   protected abstract readonly forms: FakeForms
   protected abstract readonly compaction: FakeCompaction
   protected abstract readonly parts: PartWriter
+  abstract listModels(): Promise<ModelInfo[]>
+  readonly capabilities = new FakeCapabilityPort(
+    () => this.store, () => this.listModels(),
+    (sessionID, capabilityRevision) => this.events.emit(EVENT.sessionUpdated, sessionID, { sessionID, fields: ["capabilities"], capabilityRevision }, true),
+  )
 
   /**
    * Fake-mode test seam (#76): emits one envelope on the same stream the BFF
@@ -52,7 +66,30 @@ export abstract class FakeSessionLifecycle extends FakePolicyStore {
       .sort((left, right) => left.created - right.created)
   }
 
+  async listOwnedSessionIDs(_options?: { requireComplete?: boolean }): Promise<string[]> {
+    const owner = currentHansUser()
+    return this.store.list().filter((session) => session.owner === owner).map((session) => session.info.id)
+  }
+
+  async listMessages(sessionID: string): Promise<Message[]> {
+    return this.requireSession(sessionID).messages.map((message) => clone(message))
+  }
+
+  async listMessagePage(sessionID: string, page: TranscriptPageRequest): Promise<TranscriptPage> {
+    return clone(fakeMessagePage(this.requireSession(sessionID).messages, page))
+  }
+
+  /** Fake-mode fixture control (#92): append the deterministic rich transcript. */
+  seedTranscript(sessionID: string, count: number): number {
+    const session = this.requireSession(sessionID)
+    const messages = longTranscriptMessages(sessionID, count, this.clock(), this.events.nextID("msg"))
+    session.messages.push(...messages)
+    session.info.updated = this.clock()
+    return messages.length
+  }
+
   async createSession(input: CreateSessionInput): Promise<SessionInfo> {
+    const capabilities = input.capabilities === undefined ? undefined : await this.capabilities.prepareCreate(input)
     const created = this.clock()
     // An empty title lets the UI render its own localized placeholder.
     const info: SessionInfo = {
@@ -60,11 +97,44 @@ export abstract class FakeSessionLifecycle extends FakePolicyStore {
       directory: input.directory, created, updated: created,
       pinned: false, archived: false, paused: false,
     }
-    this.store.create(info, input.model, input.agent)
+    const state = this.store.create(info, input.model, input.agent)
+    state.owner = currentHansUser()
+    state.capabilityOwner = currentHansUser() ?? ""
+    state.capabilitySelection = capabilities
     this.events.emit(EVENT.sessionCreated, info.id, {
       sessionID: info.id, title: info.title, directory: info.directory,
     }, true)
-    return clone(info)
+    return { ...clone(info), ...(capabilities ? { capabilities: { version: 1 as const, revision: capabilities.revision } } : {}) }
+  }
+
+  async forkSession(sessionID: string, beforeMessageID: string): Promise<SessionInfo> {
+    const parent = this.requireSession(sessionID)
+    const owner = currentHansUser() ?? ""
+    if (parent.owner !== undefined && parent.owner !== currentHansUser()) throw new BackendError("not_found", "Not found")
+    if (parent.capabilitySelection && parent.capabilityOwner !== owner) throw new BackendError("not_found", "Not found")
+    const forked = forkSessionState(parent, beforeMessageID, {
+      id: this.events.nextID("ses"),
+      now: this.clock(),
+    })
+    if (!forked) {
+      throw new BackendError("invalid", `Unknown message: ${beforeMessageID}`)
+    }
+    forked.owner = currentHansUser()
+    forked.capabilityOwner = owner
+    if (parent.capabilitySelection) {
+      forked.capabilitySelection = { revision: 1, overrides: { ...parent.capabilitySelection.overrides } }
+      forked.agent = parent.agent
+      forked.model = parent.model
+    }
+    this.store.seed(forked)
+    this.events.emit(EVENT.sessionCreated, forked.info.id, {
+      sessionID: forked.info.id,
+      title: forked.info.title,
+      directory: forked.info.directory,
+      branchOf: forked.info.branchOf,
+      branchBefore: forked.info.branchBefore,
+    }, true)
+    return clone(forked.info)
   }
 
   async putInstruction(sessionID: string, key: string, value: string): Promise<void> {

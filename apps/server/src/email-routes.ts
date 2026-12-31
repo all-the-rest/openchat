@@ -30,7 +30,7 @@ import {
   type StoredEmailSettings,
 } from "./email-store"
 import { createEmailProbe, type EmailProbe } from "./email-probe"
-import { ensureEmailSidecarFiles, writeEmailSidecar } from "./email-sidecar"
+import { readEmailSidecarReady, writeEmailSidecar } from "./email-sidecar"
 import { FixedWindowThrottle } from "./throttle"
 
 /** Per-address mutation budget: 30 mailbox changes in a fixed 60 s window. */
@@ -53,6 +53,8 @@ export interface EmailRouteDeps {
   ownerPrincipal?: string
   /** Tests inject a store over a temp directory. */
   store?: EmailStore
+  /** Tests inject an atomic publication failure without a sidecar. */
+  publish?: typeof writeEmailSidecar
   /** Tests inject a probe; the default speaks IMAP/SMTP on the network. */
   probe?: EmailProbe
   throttle?: FixedWindowThrottle
@@ -130,6 +132,9 @@ function mergedAccount(
 /** One fixed body per failure; upstream and store messages never cross. */
 function failure(c: Context<AppEnv>, error: unknown): Response {
   if (error instanceof EmailError) {
+    if (error.code === "publication_pending") {
+      return jsonError(c, 502, "email_publication_pending", "Email settings saved; sidecar publication is pending")
+    }
     if (error.code === "invalid") {
       return jsonError(c, 400, "email_invalid", "The mailbox settings were rejected")
     }
@@ -160,9 +165,13 @@ export function registerEmailRoutes(app: Hono<AppEnv>, deps: EmailRouteDeps): vo
       key: Buffer.from(config.EMAIL_SECRET_KEY, "base64"),
     })
   const probe = deps.probe ?? createEmailProbe()
-  // The sidecar's mount is read-only: the BFF creates its initial empty
-  // config here, owned by the same unprivileged user that reads it there.
-  ensureEmailSidecarFiles(config.EMAIL_MCP_DIR)
+  const publish = (record: StoredEmailSettings): Promise<void> =>
+    (deps.publish ?? writeEmailSidecar)(config.EMAIL_MCP_DIR, record)
+  // Production always supplies the resolved immutable owner. Reconcile from
+  // encrypted canonical state, never from residual runtime files.
+  if (deps.ownerPrincipal !== undefined) {
+    void store.reconcile(deps.ownerPrincipal, publish).catch(() => undefined)
+  }
   const throttle =
     deps.throttle ??
     new FixedWindowThrottle({ limit: EMAIL_ACTION_LIMIT, windowMs: EMAIL_ACTION_WINDOW_MS })
@@ -188,18 +197,20 @@ export function registerEmailRoutes(app: Hono<AppEnv>, deps: EmailRouteDeps): vo
     return raw
   }
 
-  const persist = async (record: StoredEmailSettings, principal: string): Promise<void> => {
-    if (active(principal)) await writeEmailSidecar(config.EMAIL_MCP_DIR, record)
-  }
+  const publisherFor = (principal: string) => active(principal) ? publish : undefined
 
   app.get("/api/email", async (c) => {
     const principal = c.get("user")
     try {
-      const record = await store.load(principal)
+      const outcome = active(principal) ? await store.reconcile(principal, publish) : null
+      const record = outcome?.record ?? await store.load(principal)
+      const ready = outcome?.published === true && record.revision !== undefined &&
+        await readEmailSidecarReady(config.EMAIL_MCP_STATUS_DIR, record.revision)
       const answer: EmailSettings = {
         accounts: record.accounts.map(publicEmailAccount),
         policy: record.policy,
-        active: active(principal),
+        active: ready,
+        publication: outcome === null ? "inactive" : !outcome.published ? "pending" : ready ? "applied" : "published",
       }
       c.header("Cache-Control", "no-store")
       return c.json(answer)
@@ -220,14 +231,13 @@ export function registerEmailRoutes(app: Hono<AppEnv>, deps: EmailRouteDeps): vo
     const principal = c.get("user")
     try {
       let created: StoredEmailAccount | undefined
-      const record = await store.update(principal, (current) => {
+      await store.update(principal, (current) => {
         if (current.accounts.length >= EMAIL_ACCOUNT_LIMIT) {
           throw new EmailError("limit", "The mailbox limit is reached")
         }
         created = storedAccount(parsed.data, store.stamp())
         return { ...current, accounts: [...current.accounts, created] }
-      })
-      await persist(record, principal)
+      }, publisherFor(principal))
       return c.json(publicEmailAccount(created as StoredEmailAccount), 201)
     } catch (error) {
       return failure(c, error)
@@ -250,15 +260,14 @@ export function registerEmailRoutes(app: Hono<AppEnv>, deps: EmailRouteDeps): vo
     const principal = c.get("user")
     try {
       let updated: StoredEmailAccount | undefined
-      const record = await store.update(principal, (current) => {
+      await store.update(principal, (current) => {
         const index = current.accounts.findIndex((account) => account.id === id)
         if (index === -1) throw new EmailError("not_found", "Unknown mailbox")
         updated = mergedAccount(current.accounts[index] as StoredEmailAccount, parsed.data, store.stamp())
         const accounts = [...current.accounts]
         accounts[index] = updated
         return { ...current, accounts }
-      })
-      await persist(record, principal)
+      }, publisherFor(principal))
       return c.json(publicEmailAccount(updated as StoredEmailAccount))
     } catch (error) {
       return failure(c, error)
@@ -274,14 +283,13 @@ export function registerEmailRoutes(app: Hono<AppEnv>, deps: EmailRouteDeps): vo
     }
     const principal = c.get("user")
     try {
-      const record = await store.update(principal, (current) => {
+      await store.update(principal, (current) => {
         const accounts = current.accounts.filter((account) => account.id !== id)
         if (accounts.length === current.accounts.length) {
           throw new EmailError("not_found", "Unknown mailbox")
         }
         return { ...current, accounts }
-      })
-      await persist(record, principal)
+      }, publisherFor(principal))
       return c.json({ ok: true })
     } catch (error) {
       return failure(c, error)
@@ -302,8 +310,7 @@ export function registerEmailRoutes(app: Hono<AppEnv>, deps: EmailRouteDeps): vo
       const record = await store.update(principal, (current) => ({
         ...current,
         policy: parsed.data,
-      }))
-      await persist(record, principal)
+      }), publisherFor(principal))
       return c.json(record.policy)
     } catch (error) {
       return failure(c, error)

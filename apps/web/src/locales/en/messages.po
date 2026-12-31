@@ -8656,3 +8656,63 @@ msgstr "Your sign-in expired. Sign in again to resume live updates."
 #: src/i18n/messages/chat.ts
 msgid "auth.headerDescription"
 msgstr "Your sign-in has expired. Continue to sign in again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.historyLoading"
+msgstr "Loading earlier messages…"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.historyOlder"
+msgstr "Load earlier messages"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.historyOversize"
+msgstr "A message turn exceeds the history size limit. It cannot be displayed safely."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.historyUnsupported"
+msgstr "This host does not support bounded chat history."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.historyTargetPending"
+msgstr "The linked message is not loaded yet. Earlier messages can be opened above."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "chat.historyTargetMissing"
+msgstr "The linked message is not in this chat history."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.unread"
+msgstr "Unread"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.showAll"
+msgstr "Show all chats"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.showUnread"
+msgstr "Show unread chats"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.markRead"
+msgstr "Mark as read"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.markUnread"
+msgstr "Mark as unread"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "session.attentionFailed"
+msgstr "Read status changed or could not be saved. Try again."

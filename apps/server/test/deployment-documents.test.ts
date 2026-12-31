@@ -71,10 +71,13 @@ describe("documents service boundaries", () => {
 })
 
 describe("documents image invariants", () => {
-  it("uses a digest-pinned glibc Python base, not Alpine and not Node", () => {
+  it("keeps the digest-pinned glibc Python base; Node is a pinned build stage only", () => {
     expect(IMAGE).toMatch(/^ARG BASE_IMAGE=python:3\.13-slim@sha256:[0-9a-f]{64}$/m)
     expect(IMAGE).toMatch(/^FROM \$\{BASE_IMAGE\}$/m)
-    expect(IMAGE).not.toMatch(/alpine|node:|NODE_IMAGE/)
+    expect(IMAGE).not.toMatch(/alpine/)
+    expect(IMAGE).toMatch(/^ARG NODE_IMAGE=node:24-bookworm-slim@sha256:[0-9a-f]{64}$/m)
+    expect(IMAGE).toContain("COPY --from=bloodpdf-build /usr/local/bin/node /usr/local/bin/node")
+    expect(IMAGE).toContain("npm ci --ignore-scripts")
   })
 
   it("installs headless LibreOffice and metric-compatible fonts", () => {
@@ -101,4 +104,11 @@ describe("documents image invariants", () => {
     expect(IMAGE).not.toMatch(/COPY .*\.env/)
     expect(IMAGE).not.toMatch(/ENV .*(?:PASSWORD|SECRET|TOKEN)=/)
   })
+})
+
+it("configures the docs principal verifier as a pair, including unsigned legacy mode", () => {
+  for (const compose of ["compose.hans.yaml", "deploy/compose.yaml"]) {
+    const contents = readFileSync(join(ROOT, compose), "utf8")
+    expect(contents).toContain("HANS_MCP_SERVER_NAME: ${HANS_MCP_PRINCIPAL_SECRET:+openchat-documents}")
+  }
 })

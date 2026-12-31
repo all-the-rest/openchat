@@ -9,8 +9,8 @@ import { resolveImportTokenFile } from "../paths"
  *   google-cli mint-import-token
  *   google-cli import --stdin
  *
- * `mint-import-token` creates the pending single-use import token in its
- * 0600 file and prints no value. `import --stdin` reads the owner-machine
+ * `mint-import-token` asks the running service to mint its generation-bound
+ * single-use import token in its 0600 file and prints no value. `import --stdin` reads the owner-machine
  * consent JSON from stdin and posts exactly `{refreshToken}` to the internal
  * import route of the running service - the service stays the single writer
  * of the token store. The CLI never prints a token: neither the refresh token
@@ -72,8 +72,28 @@ function errorText(error: unknown): string {
 }
 
 async function mintImportToken(io: CliIo): Promise<number> {
-  const store = new ImportTokenStore({ file: resolveImportTokenFile(io.env), now: io.now })
-  await store.mint()
+  const internalToken = io.env.GOOGLE_INTERNAL_TOKEN?.trim() ?? ""
+  if (internalToken.length < 32) {
+    io.stderr("GOOGLE_INTERNAL_TOKEN is required")
+    return 1
+  }
+  const port = io.env.GOOGLE_INTERNAL_PORT?.trim() || "8805"
+  const fetchImpl = io.fetch ?? fetch
+  let response: Response
+  try {
+    response = await fetchImpl(`http://127.0.0.1:${port}/internal/google/import-token`, {
+      method: "POST",
+      headers: { authorization: `Bearer ${internalToken}`, "content-type": "application/json" },
+      body: "{}",
+    })
+  } catch {
+    io.stderr("the Google service is not reachable")
+    return 1
+  }
+  if (!response.ok) {
+    io.stderr(`mint failed (${response.status})`)
+    return 1
+  }
   io.stdout(
     `import token minted; valid for ${IMPORT_TOKEN_TTL_MS / 60_000} minutes (the value stays in the token file)`,
   )
@@ -98,7 +118,7 @@ async function importFromStdin(args: string[], io: CliIo): Promise<number> {
     return 1
   }
   const store = new ImportTokenStore({ file: resolveImportTokenFile(io.env), now: io.now })
-  const pending = await store.read()
+  const pending = await store.read().catch(() => null)
   if (pending === null) {
     io.stderr("no pending import token; run mint-import-token first")
     return 1

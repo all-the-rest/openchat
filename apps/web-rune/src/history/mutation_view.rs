@@ -63,7 +63,7 @@ pub(crate) fn row_trigger(id: &str, title: &str, tokens: &Tokens) -> El {
     .min_h(44.)
 }
 
-pub(crate) fn row_menu(row: &Session, tokens: &Tokens) -> El {
+pub(crate) fn row_menu(row: &Session, history: &History, tokens: &Tokens) -> El {
     let id = row.id.clone();
     let mut list = col()
         .key(format!("session-row-actions-{id}"))
@@ -119,6 +119,19 @@ pub(crate) fn row_menu(row: &Session, tokens: &Tokens) -> El {
             },
         ));
     }
+    if !history.attention.pending && let Some(entry) = history.attention.entry(&id) {
+        let attention_id = id.clone();
+        list = list.child(view::action(tokens,
+            "session-row-attention",
+            i18n::text(i18n::key(if entry.unread { "session.markRead" } else { "session.markUnread" })),
+            move |state, _| {
+                attention::mutate(state, &attention_id);
+                close(state);
+            }));
+    }
+    // Only owner-proven BFF attention entries are actionable. No guessed
+    // state, timestamp inference, or fallback through session PATCH.
+    // The menu state is rendered from the current revision, not a local toggle.
     list.child(view::action(
         tokens,
         "session-row-delete",

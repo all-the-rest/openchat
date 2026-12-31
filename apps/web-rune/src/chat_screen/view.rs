@@ -251,6 +251,24 @@ pub fn view(state: &AppState, cx: &mut Cx<AppState>) -> El {
                 .color(tokens.danger()),
         );
     }
+    if s.status == ChatLoadStatus::Ready && s.target_message_id.as_ref()
+        .is_some_and(|id| !s.messages.iter().any(|m| &m.id == id)) {
+        root = root.child(text(t(if s.next_before.is_some() {
+            "chat.historyTargetPending"
+        } else { "chat.historyTargetMissing" })).key("chat-history-target-status")
+            .role("status").wrap_anywhere().color(tokens.text_secondary()));
+    }
+    if s.status == ChatLoadStatus::Ready && s.next_before.is_some() {
+        root = root.child(
+            button(&tokens, &kit, ButtonVariant::Outline, ControlSize::Small,
+                t(if s.loading_older() { "chat.historyLoading" } else { "chat.historyOlder" }),
+                "chat-history-older", !s.can_load_older(), s.loading_older(), super::pagination::load_older).test_id("chat-history-older"),
+        );
+        if let Some(error) = s.older_error {
+            root = root.child(text(t(error.key())).key("chat-history-error")
+                .test_id("chat-history-error").role("alert").color(tokens.danger()));
+        }
+    }
     root = root.child(match s.status {
         ChatLoadStatus::Loading => skeleton(&tokens),
         ChatLoadStatus::Error => col()

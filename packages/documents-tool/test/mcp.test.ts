@@ -4,7 +4,7 @@ import { DOCUMENTS_TOOLS, handleRpc, SERVER_NAME } from "../src/mcp"
 const call = async () => ({ text: "{}", isError: false })
 
 describe("documents MCP protocol", () => {
-  it("lists only the two chat-file documents tools", async () => {
+  it("lists only fill/convert in the unsigned or stdio path", async () => {
     expect(DOCUMENTS_TOOLS.map((tool) => tool.name)).toEqual([
       "documents_fill",
       "documents_convert",
@@ -75,4 +75,17 @@ describe("documents MCP protocol", () => {
       result: {},
     })
   })
+})
+
+it("advertises HTML PDF only with configured signed HTTP and refuses a forged session argument", async () => {
+  const listed = await handleRpc({ jsonrpc: "2.0", id: 1, method: "tools/list" }, call, undefined, true)
+  expect(listed).toMatchObject({ result: { tools: [
+    { name: "documents_fill" }, { name: "documents_convert" }, { name: "documents_html_to_pdf" }, { name: "documents_list_assets" },
+  ] } })
+  const request = { jsonrpc: "2.0", id: 2, method: "tools/call",
+    params: { name: "documents_html_to_pdf", arguments: { sessionID: "s", html: "<h1>Hi</h1>" } } }
+  expect(await handleRpc(request, call)).toMatchObject({ error: { code: -32602 } })
+  expect(await handleRpc(request, call, { user: "u", session: "other" }, true)).toMatchObject({ result: { isError: true } })
+  expect(await handleRpc(request, call, { user: "u" }, true)).toMatchObject({ result: { isError: true } })
+  expect(await handleRpc(request, call, { user: "u", session: "s" }, true)).toMatchObject({ result: { content: [{ text: "{}" }] } })
 })

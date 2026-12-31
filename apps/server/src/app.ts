@@ -1,6 +1,7 @@
+import { createSessionAttentionRuntime } from "./session-attention-runtime"
 import { join } from "node:path"
 import { Hono } from "hono"
-import { BackendError, HansBackend } from "@openchat/opencode"
+import { HansBackend } from "@openchat/opencode"
 import type { ChatBackend } from "@openchat/opencode"
 import type { AuthSettings, CredentialVerifier, SessionAccount } from "./auth"
 import { usesAccountIdentities } from "./account-auth"
@@ -20,14 +21,13 @@ import { PETS_DIR_NAME, createPetsStore } from "./pets-store"
 import type { PetsStore } from "./pets-store"
 import type { EnvConfig } from "./env"
 import { createHeaderSignup } from "./header-signup"
-import { jsonError } from "./http"
+import { appErrorHandler } from "./app-errors"
 import {
   authSettings,
   registerAuthentication,
   registerRequestGuards,
 } from "./middleware"
 import { PROVIDER_CONNECT_LIMIT, PROVIDER_CONNECT_WINDOW_MS } from "./providers"
-import { resolveOwnerPrincipal } from "./owner-stores"
 import type { PushStore } from "./push-store"
 import type { FakePushSender, PushSender } from "./push-sender"
 import { createPushWiring } from "./push-wiring"
@@ -264,10 +264,9 @@ export function createApp(
   // One hub per principal, created in that principal's identity context: its
   // Hans stream and fallback retries then run as that user (#99), and the SSE
   // route forwards only that user's merged stream.
-  const principalEvents = new PrincipalEvents({
-    backend,
-    engine: fallback,
-    owners: sessionOwners,
+  const { store: attention, owner: attentionOwner, eligible: attentionEligible, observe } =
+    createSessionAttentionRuntime(config, settings.mode, accountStore, sessionOwners)
+  const principalEvents = new PrincipalEvents({ backend, engine: fallback, owners: sessionOwners, hostEvent: observe,
     // Basic mode authenticates as the legacy principal: suppressing it there
     // would silence the very user the rollback logs in as.
     push:
@@ -283,31 +282,7 @@ export function createApp(
 
   const app = new Hono<AppEnv>()
 
-  app.onError((error, c) => {
-    if (error instanceof BackendError) {
-      // Status table: not_found 404, conflict 409, invalid 400,
-      // unsupported 501, unavailable 502. An unknown code stays a 400.
-      const status =
-        error.code === "not_found"
-          ? 404
-          : error.code === "conflict"
-            ? 409
-            : error.code === "invalid"
-              ? 400
-              : error.code === "unsupported"
-                ? 501
-                : error.code === "unavailable"
-                  ? 502
-                  : 400
-      // 501 is a valid HTTP status but not in the shared `jsonError` union;
-      // build the same body here so an unsupported capability stays a 501.
-      if (status === 501) {
-        return c.json({ error: { code: error.code, message: error.message } }, 501)
-      }
-      return jsonError(c, status, error.code, error.message)
-    }
-    return jsonError(c, 500, "internal_error", "Unexpected server error")
-  })
+  app.onError(appErrorHandler)
 
   app.get("/healthz", (c) =>
     c.json({ ok: true, mode: config.BACKEND_MODE, version }),
@@ -357,6 +332,8 @@ export function createApp(
     usageLedger,
     ledgerError: () => fallback.ledgerError?.() === true,
     events: principalEvents,
+    attention,
+    attentionEligible,
     warn,
     google: options.google,
     push: { store: pushStore, vapid: config, fakeMode: config.BACKEND_MODE === "fake", sender: pushSender, fakeSender },
@@ -374,7 +351,7 @@ export function createApp(
     // The bootstrap/admin account keeps the legacy store directories (#187);
     // every other account gets its own. Basic mode has no store and keeps the
     // single legacy principal.
-    ownerPrincipal: resolveOwnerPrincipal(accountStore, config.OPENCHAT_USER),
+    ownerPrincipal: attentionOwner,
     // A disabled account loses the streams and devices it registered while
     // enabled; its epoch already rejects new cookies (#187).
     revokePrincipal: createPrincipalRevoker(principalEvents, pushStore),

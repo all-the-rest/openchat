@@ -6,7 +6,7 @@ const DEPS: BffOptions = { bffUrl: "http://bff:8787", token: "internal-token" }
 
 describe("documents tool dispatch", () => {
   it("exposes exactly the two documents tool names", () => {
-    expect(Object.keys(TOOL_OPS).sort()).toEqual(["documents_convert", "documents_fill"])
+    expect(Object.keys(TOOL_OPS).sort()).toEqual(["documents_convert", "documents_fill", "documents_html_to_pdf", "documents_list_assets"])
     expect(TOOL_OPS.documents_fill).toBe("fill")
     expect(TOOL_OPS.documents_convert).toBe("convert")
   })
@@ -62,4 +62,11 @@ describe("documents tool dispatch", () => {
       result: refusal,
     })
   })
+})
+
+
+it("HTML PDF writes the fixed internal operation last", () => {
+  expect(buildDocumentsRequest("documents_html_to_pdf", {
+    sessionID: "s", html: "<h1>Hello</h1>", op: "fill",
+  })).toEqual({sessionID:"s", html:"<h1>Hello</h1>", op:"html_pdf"})
 })

@@ -17,6 +17,7 @@ import {
   createOwnedMemoryStore,
   ownerStoreDir,
 } from "../src/owner-stores"
+import { ChatFilesStore } from "../src/chat-files-store"
 import { SessionOwners } from "../src/session-owners"
 import { makeConfig } from "./helpers"
 
@@ -69,7 +70,11 @@ interface Stack {
   owners: SessionOwners
 }
 
-async function stack(): Promise<Stack> {
+async function stack(options: { afterRender?: () => void } = {}): Promise<Stack & { disable: (user: string) => void }> {
+  const disabled = new Set<string>()
+  const localAccounts = {
+    findById: (user: string) => disabled.has(user) ? { disabledAt: new Date().toISOString() } : accounts.findById(user),
+  }
   const memoryRoot = await temp("openchat-iso-memory-")
   const artifactsRoot = await temp("openchat-iso-artifacts-")
   const workspace = await temp("openchat-iso-workspace-")
@@ -105,17 +110,21 @@ async function stack(): Promise<Stack> {
       },
     }),
     convert: async () => ({ ok: true, value: { pdf: new Uint8Array(PDF), pdfName: "t.pdf" } }),
+    htmlPdf: async ({name}) => {
+      options.afterRender?.()
+      return { ok: true, value: { pdf: new Uint8Array(PDF), pdfName: `${name}.pdf` } }
+    },
   }
   const app = new Hono<AppEnv>()
   registerMemoryInternalRoute(app, {
     config,
     store: createOwnedMemoryStore({ rootDir: memoryRoot, ownerPrincipal: ADMIN }),
-    accounts,
+    accounts: localAccounts,
   })
   registerArtifactInternalRoute(app, {
     config,
     store: artifactStore,
-    accounts,
+    accounts: localAccounts,
     // This suite tests principal isolation, not capacity: pin the threshold so
     // a nearly full dev disk cannot turn a valid write into a 507. The full
     // behavior is covered deterministically in artifacts-internal.test.ts.
@@ -129,17 +138,21 @@ async function stack(): Promise<Stack> {
       ownerPrincipal: ADMIN,
       artifacts: artifactStore,
     }),
-    accounts,
+    accounts: localAccounts,
     sessionOwners: owners,
   })
   registerDocumentsInternalRoute(app, {
     config,
     store: artifactStore,
     documents,
-    accounts,
+    accounts: localAccounts,
     sessionOwners: owners,
+    chatFilesStore: new ChatFilesStore({
+      workspaceDir: workspace, quotaPerChatBytes: 1024, quotaTotalBytes: 2048, maxFileBytes: 1024,
+    }),
+    sessionExists: async (id) => id === SESSION_A || id === SESSION_B,
   })
-  return { app, memoryRoot, artifactsRoot, workspace, owners }
+  return { app, memoryRoot, artifactsRoot, workspace, owners, disable: user => { disabled.add(user) } }
 }
 
 function post(
@@ -286,4 +299,50 @@ describe("two-user isolation (#97): the internal principal selects the store", (
     )
     expect(response.status).toBe(403)
   })
+})
+
+
+it("HTML PDF cannot write into another account's chat", async () => {
+  const f = await stack()
+  const request = { op: "html_pdf", sessionID: SESSION_A, name: "my-report", html: "<p>Example</p>" }
+  const headers = envelope(DOCUMENTS, "documents", MEMBER, SESSION_B)
+  const forbidden = await post(f.app, "/internal/documents", DOCUMENTS, request, headers)
+  expect(forbidden.status).toBe(403)
+  expect(existsSync(join(f.workspace, "chats", SESSION_A, "files", "my-report.pdf"))).toBe(false)
+  const own = await post(f.app, "/internal/documents", DOCUMENTS, { ...request, sessionID: SESSION_B }, headers)
+  expect(await own.json()).toMatchObject({ ok: true, files: ["my-report.pdf"] })
+  expect(readFileSync(join(f.workspace, "chats", SESSION_B, "files", "my-report.pdf"))).toEqual(PDF)
+})
+
+it("document assets are current-session and owner scoped, even for an authenticated other owner", async () => {
+  const f = await stack()
+  const store = new ChatFilesStore({ workspaceDir: f.workspace, quotaPerChatBytes: 1024, quotaTotalBytes: 2048, maxFileBytes: 1024 })
+  const bytes = Buffer.from("synthetic private report")
+  const written = await store.write(SESSION_A, { name: "private.pdf", mime: "application/pdf", origin: "upload", bytes })
+  expect(written.ok).toBe(true)
+  if (!written.ok) throw Error("fixture failed")
+  const list = (sessionID: string, user: string, signed: string) => post(f.app, "/internal/documents", DOCUMENTS,
+    { op: "list_assets", sessionID }, envelope(DOCUMENTS, "documents", user, signed))
+  expect((await list(SESSION_A, MEMBER, SESSION_A)).status).toBe(403)
+  expect((await list(SESSION_A, ADMIN, SESSION_B)).status).toBe(403)
+  expect(await (await list(SESSION_B, MEMBER, SESSION_B)).json()).toEqual({ ok: true, assets: [], truncated: false })
+  expect(await (await list(SESSION_A, ADMIN, SESSION_A)).json()).toEqual({
+    ok: true, assets: [{ name: "private.pdf", mime: "application/pdf", size: bytes.length, sha256: written.file.sha256 }], truncated: false,
+  })
+})
+
+it("account disabled while rendering cannot publish a derived PDF", async () => {
+  const f = await stack({ afterRender: () => f.disable(ADMIN) })
+  const store = new ChatFilesStore({ workspaceDir: f.workspace, quotaPerChatBytes: 1024, quotaTotalBytes: 2048, maxFileBytes: 1024 })
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZsAAAAASUVORK5CYII=", "base64")
+  const written = await store.write(SESSION_A, { name: "photo.png", mime: "image/png", origin: "upload", bytes: png })
+  if (!written.ok) throw Error("fixture failed")
+  const { name, mime, size, sha256 } = written.file
+  const result = await post(f.app, "/internal/documents", DOCUMENTS, {
+    op: "html_pdf", sessionID: SESSION_A, name: "private-report",
+    html: '<img src="bloodpdf://asset-image">', assets: [{ key: "image", name, mime, size, sha256 }],
+  }, envelope(DOCUMENTS, "documents", ADMIN, SESSION_A))
+  expect(await result.json()).toMatchObject({ ok: false })
+  expect(existsSync(join(f.workspace, "chats", SESSION_A, "files", "private-report.pdf"))).toBe(false)
+  expect(await store.list(SESSION_A)).toEqual([written.file])
 })

@@ -10,6 +10,7 @@ import { sanitizeDeep } from "./hans-sanitize"
 import { emitHansGateFrame } from "./hans-gate-frames"
 import { emitSubagentFrame, toolName, type ToolRunState } from "./hans-subagent"
 import type { HansRunOptions } from "./hans-run-types"
+import { runningToolPart } from "./hans-run-types"
 
 /**
  * Translates one Hans SSE turn into normalized event envelopes. Provider deltas (`text_delta`,
@@ -28,6 +29,7 @@ export class HansRun {
   private awaitingCommand = false
   private interruptedFlag = false
   private lastAssistant?: string
+  private lastAssistantVisible = false
   private pendingTask?: string
   private readonly tools = new Map<string, ToolRunState>()
   private readonly deltas: HansDeltas
@@ -114,19 +116,6 @@ export class HansRun {
     else if (this.started) this.failTerminal(clean)
     else this.terminal = true
     this.options.callbacks.onPreError(clean, code)
-  }
-
-  private runningPart(callID: string, entry: ToolRunState): ToolPart {
-    const id = this.clean(callID)
-    return {
-      type: "tool",
-      id,
-      callID: id,
-      name: entry.name,
-      status: "running",
-      input: entry.input,
-      startedAt: entry.startedAt,
-    }
   }
 
   onFrame(frame: HansFrame): boolean {
@@ -230,6 +219,7 @@ export class HansRun {
       : Array.isArray(message.toolCalls)
         ? message.toolCalls
         : []
+    this.lastAssistantVisible = content.trim().length > 0 && calls.length === 0
     calls.forEach((rawCall, index) => {
       const call = asRecord(rawCall)
       const rawCallID = (call ? idText(call.id) : undefined) ?? `call_${rawId}_${index}`
@@ -252,7 +242,7 @@ export class HansRun {
       this.emit(EVENT.toolUpdated, {
         sessionID: this.cleanSessionID(),
         messageID: id,
-        part: this.runningPart(rawCallID, entry),
+        part: runningToolPart(this.clean(rawCallID), entry),
       })
     })
   }
@@ -281,7 +271,7 @@ export class HansRun {
     this.emit(EVENT.toolUpdated, {
       sessionID: this.cleanSessionID(),
       messageID: entry.messageID,
-      part: this.runningPart(rawCallID, entry),
+      part: runningToolPart(this.clean(rawCallID), entry),
     })
   }
 
@@ -393,6 +383,7 @@ export class HansRun {
       this.emit(EVENT.messageCompleted, {
         sessionID: this.cleanSessionID(),
         messageID: this.lastAssistant,
+        visibleAssistant: this.lastAssistantVisible,
       })
     }
     this.emit(EVENT.executionSucceeded, { sessionID: this.cleanSessionID() })

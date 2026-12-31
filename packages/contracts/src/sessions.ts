@@ -1,4 +1,5 @@
 import { z } from "zod"
+import type { CapabilityCommit } from "./capabilities"
 
 import type { TokenUsage } from "./compaction"
 
@@ -14,6 +15,8 @@ export interface UsageReport {
 }
 
 export interface SessionInfo {
+  /** Owner create response only: committed native capability selection. */
+  capabilities?: CapabilityCommit
   id: string
   title: string
   directory: string
@@ -43,6 +46,24 @@ export interface SessionInfo {
   /** Absent until the host reports a run; zero-token reports are omitted. */
   usage?: TokenUsage
 }
+
+/** BFF-owned attention metadata, deliberately separate from host timestamps. */
+export interface SessionAttention {
+  generation: string
+  revision: number
+  assistantRevision: number
+  readRevision: number
+  manualUnread: boolean
+  unread: boolean
+}
+
+export const sessionAttentionRequestSchema = z.object({
+  action: z.enum(["read", "unread"]),
+  generation: z.string().min(1).max(64),
+  revision: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+}).strict()
+
+export type SessionAttentionRequest = z.infer<typeof sessionAttentionRequestSchema>
 
 export const forkSessionRequestSchema = z.object({
   /** User message the new branch ends before. */
