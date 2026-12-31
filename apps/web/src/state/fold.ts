@@ -188,15 +188,21 @@ function applyErrorEvent(messages: Message[], event: EventEnvelope): Message[] {
   const messageID = readString(data, "messageID")
   const errorID = `error-${event.id || String(event.created)}`
 
-  const errorPart: ErrorPart = {
+  // A structured session.error can carry the actual durable transcript part.
+  // Use its id so the later completion snapshot updates the same card.
+  const suppliedPart = event.type === EVENT.error ? readSnapshotPart(data.part) : null
+  const canonical = suppliedPart?.type === "error" ? suppliedPart : null
+  const errorPart: ErrorPart = canonical ?? {
     type: "error",
     id: errorID,
     message: readString(data, "message") ?? "",
   }
-  const code = readString(data, "code")
-  if (code) errorPart.code = code
-  const retryable = readBoolean(data, "retryable")
-  if (retryable !== undefined) errorPart.retryable = retryable
+  if (!canonical) {
+    const code = readString(data, "code")
+    if (code) errorPart.code = code
+    const retryable = readBoolean(data, "retryable")
+    if (retryable !== undefined) errorPart.retryable = retryable
+  }
 
   let index = messageID
     ? messages.findIndex((message) => message.id === messageID)
@@ -219,9 +225,9 @@ function applyErrorEvent(messages: Message[], event: EventEnvelope): Message[] {
   if (!message) return messages
   if (message.parts.some((part) => part.id === errorPart.id)) return messages
 
-  // A failed execution after a structured session.error must not stack a
-  // second error card; the first one is more specific.
-  if (message.parts.some((part) => part.type === "error")) {
+  // A generic terminal notification must not stack a second error card;
+  // distinct durable error parts, unlike summary events, are real transcript parts.
+  if (!canonical && message.parts.some((part) => part.type === "error")) {
     if (message.status === "error") return messages
     return replaceMessage(messages, index, { ...message, status: "error" })
   }

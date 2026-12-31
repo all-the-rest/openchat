@@ -41,6 +41,13 @@ test("the error scenario renders the provider failure in an alert", async ({ pag
   await expect(error).toBeVisible({ timeout: 60_000 })
   await expect(error).toHaveAttribute("role", "alert")
   await expect(error).toContainText("The provider failed before it could answer.")
+  await expect(page.getByTestId("stop")).toBeHidden()
+  await expect(error).toHaveCount(1)
+
+  await page.reload()
+  await expect(error).toHaveCount(1, { timeout: 60_000 })
+  await expect(error).toHaveAttribute("role", "alert")
+  await expect(error).toContainText("The provider failed before it could answer.")
   expect(external).toEqual([])
 })
 

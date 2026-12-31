@@ -56,15 +56,11 @@ export default defineConfig({
   fullyParallel: true,
   workers: 4,
   forbidOnly: !!process.env.CI,
-  // CI fail-fast: at 90s per test timeout a broken boot otherwise burns the
-  // whole 25-min job budget before anyone sees the first failure. Local
-  // runs keep collecting all failures (maxFailures 0 = unlimited).
-  // Set PW_MAX_FAILURES to override either default for an inventory run.
+  // Report all failures by default, both in CI and locally (0 = unlimited).
+  // PW_MAX_FAILURES remains available for explicitly bounded diagnostic runs.
   maxFailures: process.env.PW_MAX_FAILURES
     ? Number(process.env.PW_MAX_FAILURES)
-    : process.env.CI
-      ? 1
-      : 0,
+    : 0,
   retries: 0,
   timeout: 90_000,
   expect: { timeout: 20_000 },

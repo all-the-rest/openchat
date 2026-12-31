@@ -64,7 +64,8 @@ export async function installPartCardsSseHook(
               deliver.call(
                 this,
                 new MessageEvent(event.type, {
-                  data: data.replace(short, long),
+                  // The same error text occurs in live fields and the durable part.
+                  data: data.replaceAll(short, long),
                   lastEventId: (event as MessageEvent).lastEventId,
                   origin: (event as MessageEvent).origin,
                 }),

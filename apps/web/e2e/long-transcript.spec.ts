@@ -27,16 +27,22 @@ test("long transcript mounts only the visible slice and preserves navigation", a
   const firstMessageID = body[0]?.id ?? ""
   expect(firstMessageID).toBeTruthy()
 
+  const initialPage = page.waitForResponse(r => new URL(r.url()).pathname === `/api/sessions/${sessionID}/messages/page` && !new URL(r.url()).searchParams.has("before"))
   await page.goto(`/c/${sessionID}`)
+  const initial = await initialPage
+  expect(initial.ok()).toBe(true)
+  const firstPage = await initial.json() as { messages: Array<{ id: string }> }
+  expect(firstPage.messages).toHaveLength(40)
+  const loadedIDs = new Set(firstPage.messages.map(message => message.id))
   const transcript = page.getByTestId("transcript")
   await expect(transcript.getByText("Fixture answer 250", { exact: true })).toBeVisible()
   const rendered = () =>
     transcript.locator('[data-testid="message-user"], [data-testid="message-assistant"]').count()
 
-  // Only the tail slice is mounted; the rest is represented by a spacer.
+  // A bounded 40-row server page fits entirely inside the virtual tail buffer.
   expect(await rendered()).toBeGreaterThan(0)
   expect(await rendered()).toBeLessThan(100)
-  await expect(transcript.locator('[data-transcript-spacer="top"]')).toHaveCount(1)
+  await expect(transcript.locator('[data-transcript-spacer="top"]')).toHaveCount(0)
   await expect(
     transcript.getByText("Fixture request 1: explain the deterministic rich response."),
   ).toHaveCount(0)
@@ -55,9 +61,14 @@ test("long transcript mounts only the visible slice and preserves navigation", a
     await expect(older).toBeEnabled()
     const response = page.waitForResponse(r => new URL(r.url()).pathname === `/api/sessions/${sessionID}/messages/page` && new URL(r.url()).searchParams.has("before"))
     await older.click()
-    expect((await response).ok()).toBe(true)
+    const result = await response
+    expect(result.ok()).toBe(true)
+    const olderPage = await result.json() as { messages: Array<{ id: string }> }
+    for (const message of olderPage.messages) loadedIDs.add(message.id)
     await expect.poll(async () => (await older.count()) === 0 || await older.isEnabled()).toBe(true)
   }
+  await expect(page.getByTestId("chat-history-older")).toHaveCount(0)
+  expect([...loadedIDs].sort()).toEqual(body.map(message => message.id).sort())
   await transcript.evaluate((element) => { element.scrollTop = 0 })
   await expect(
     transcript.getByText("Fixture request 1: explain the deterministic rich response."),
@@ -70,6 +81,13 @@ test("long transcript mounts only the visible slice and preserves navigation", a
   await expect(transcript.getByText("Fixture answer 250", { exact: true })).toBeVisible()
   await expect(page.getByTestId("jump-latest")).toHaveCount(0)
   await expect(transcript.locator('[data-transcript-spacer="bottom"]')).toHaveCount(0)
+  // Now all 500 rows are loaded: the tail must actually be virtualized.
+  await expect(transcript.locator('[data-transcript-spacer="top"]')).toHaveCount(1)
+  await expect(
+    transcript.getByText("Fixture request 1: explain the deterministic rich response."),
+  ).toHaveCount(0)
+  expect(await rendered()).toBeGreaterThan(0)
+  expect(await rendered()).toBeLessThan(100)
 
   // Middle scroll renders one bounded slice with spacers on both sides.
   await transcript.evaluate((element) => {
