@@ -1,7 +1,7 @@
 # @openchat/artifact-tool
 
 The MCP server for OpenChat's artifacts. `openchat_app_write` validates one
-Preact JSX module, compiles it into a self-contained document and stores it
+plain JavaScript module containing `function App(root)`, compiles it into a self-contained document and stores it
 through the BFF. `openchat_document_write` stores one immutable document
 version, and `openchat_document_read` reads a version's source (the head by
 default) plus the lineage position. See
@@ -18,7 +18,7 @@ model ──tools/call──▶ this server ──POST /internal/artifacts──
 ## Run
 
 ```bash
-pnpm install                                   # esbuild + preact, once
+pnpm install                                   # esbuild, once
 pnpm --filter @openchat/artifact-tool run start   # stdio MCP server
 ```
 

@@ -11,6 +11,7 @@ import { BRIDGE_SCRIPT } from "@openchat/contracts/artifacts/bridge"
  * the document that carries the bridge shim ahead of the bundle.
  */
 export const SHELL_VERSION = "2"
+export const VANILLA_FORMAT = "vanilla-js-v1" as const
 
 /**
  * Reset and the design tokens an app may use. The artifact has no access to
@@ -43,7 +44,7 @@ export interface ShellInput {
   /** Minified IIFE from `compileModule`. */
   script: string
   /** Toolchain versions for the drift comment; injected by the caller/tests. */
-  tools: { esbuild: string; preact: string }
+  tools: { esbuild: string } & ({ format: typeof VANILLA_FORMAT } | { preact: string })
 }
 
 const HTML_ESCAPES: Record<string, string> = {
@@ -64,12 +65,13 @@ export function escapeHtml(text: string): string {
  */
 export function buildDocument(input: ShellInput): string {
   const bridgeTag = `<script>${bridgeScript()}</script>\n`
+  const format = "format" in input.tools ? `app-format ${input.tools.format}` : `preact ${input.tools.preact}`
   return `<!doctype html><html lang="en" data-oc="${SHELL_VERSION}"><head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>${escapeHtml(input.title)}</title>
-<!-- openchat artifact shell ${SHELL_VERSION}; esbuild ${input.tools.esbuild}; preact ${input.tools.preact} -->
+<!-- openchat artifact shell ${SHELL_VERSION}; esbuild ${input.tools.esbuild}; ${format} -->
 <style>${SHELL_CSS}</style>
 <style>${input.css}</style>
 </head><body><div id="root"></div>

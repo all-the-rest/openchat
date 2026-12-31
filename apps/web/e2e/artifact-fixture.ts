@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto"
 import { buildDocument } from "../../../packages/artifact-tool/src/shell"
+import { writeApp } from "../../../packages/artifact-tool/src/tool"
 
 export {
   FAKE_DOCUMENT_ARTIFACT_ID,
@@ -73,6 +74,51 @@ export const E2E_ARTIFACT_HTML = buildDocument({
 export const E2E_ARTIFACT_ID = createHash("sha256")
   .update(E2E_ARTIFACT_HTML)
   .digest("hex")
+
+/** An actual newly compiled vanilla artifact beside the unchanged legacy fixture. */
+export const E2E_VANILLA_TITLE = "Vanilla calculator"
+export const E2E_VANILLA_SOURCE = `function App(root) {
+  let principal = 100
+  const heading = document.createElement("h1")
+  heading.textContent = "Vanilla calculator"
+  const button = document.createElement("button")
+  button.type = "button"
+  button.textContent = "Add 100"
+  const output = document.createElement("output")
+  output.setAttribute("data-testid", "calculator-total")
+  output.setAttribute("aria-live", "polite")
+  function update() { output.textContent = String(Math.round(principal * 1.05)) }
+  button.addEventListener("click", () => { principal += 100; update() })
+  root.append(heading, button, output)
+  update()
+}`
+
+// The actual writer validates, compiles and assembles the artifact. Capture
+// its one payload in memory for the deterministic local E2E store.
+async function compileVanillaFixture(): Promise<{ html: string; id: string }> {
+  const captured: Array<{ html: string; id: string }> = []
+  const receipt = await writeApp({ title: E2E_VANILLA_TITLE, code: E2E_VANILLA_SOURCE }, {
+    bffUrl: "http://127.0.0.1:1",
+    token: E2E_DOCUMENT_TOKEN,
+    fetch: async (_url, init) => {
+      const body = JSON.parse(String(init.body)) as { title: string; html: string }
+      const id = createHash("sha256").update(body.html).digest("hex")
+      captured.push({ html: body.html, id })
+      return new Response(JSON.stringify({ artifactID: id, title: body.title, bytes: Buffer.byteLength(body.html) }), {
+        status: 201,
+        headers: { "content-type": "application/json" },
+      })
+    },
+  })
+  if (!receipt.ok) throw new Error(`The vanilla fixture did not compile: ${receipt.error}`)
+  const compiled = captured[0]
+  if (captured.length !== 1 || !compiled || receipt.value.artifactID !== compiled.id) throw new Error("Missing vanilla fixture receipt")
+  return compiled
+}
+
+const vanillaFixture = await compileVanillaFixture()
+export const E2E_VANILLA_HTML = vanillaFixture.html
+export const E2E_VANILLA_ID = vanillaFixture.id
 
 /** One valid 1×1 PNG, stored as media bytes and signed like any artifact. */
 export const E2E_IMAGE_PNG = Buffer.from(

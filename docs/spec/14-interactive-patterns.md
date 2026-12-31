@@ -216,7 +216,7 @@ until a decision; the exact rule is shown before "always allow" is saved.
 
 Use when the model needs code: simulations, games, custom visualization.
 
-- **Creation:** `openchat_app_write` with one Preact component; validation and
+- **Creation:** `openchat_app_write` with plain JavaScript `function App(root)`; validation and
   compile at write time; no CDN, no network, no `eval`.
 - **Placement:** inline in the message when the app is small; right rail or
   sheet when it is a document. Inline frames report their height through
@@ -248,5 +248,5 @@ For each new pattern:
 3. Tokens only; no hex, no `dark:` variants.
 4. A11y: name, label, live region, no color-only meaning.
 5. Failure path: schema error → ErrorCard; artifact error → source view.
-6. i18n: every string in `en` and `de`, no literal in JSX.
+6. i18n: every string in `en` and `de`, no unlocalized UI string literals.
 7. Offline: no third-party request from a card that claims to work offline.

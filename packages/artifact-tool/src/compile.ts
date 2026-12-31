@@ -4,12 +4,11 @@ import { build, transform } from "esbuild"
 import type { BuildFailure, BuildResult } from "esbuild"
 
 /**
- * The compile step. The architecture names `Bun.build`; the repository is
- * Node/pnpm, so the same job runs on esbuild. The deviation and its reason are
- * recorded in `docs/implementation/09-artifacts.md`.
+ * The in-memory plain-JavaScript compile step uses the repository-pinned
+ * esbuild. See `docs/implementation/09-artifacts.md`.
  */
 
-/** Package root: `preact` and `preact/hooks` resolve from the tool's own tree. */
+/** Package root for the existing in-memory build. */
 const PACKAGE_ROOT = fileURLToPath(new URL("..", import.meta.url))
 const require = createRequire(import.meta.url)
 
@@ -19,30 +18,16 @@ function installedVersion(specifier: string): string {
 }
 
 export const ESBUILD_VERSION = installedVersion("esbuild")
-export const PREACT_VERSION = installedVersion("preact")
 
-/**
- * Injected runtime and mount, appended after the app module. Imports are legal
- * after statements (they hoist), so the user's line numbers stay 1..n: an
- * error at `code:3:14` points at line 3 of what the model wrote.
- */
+/** The existing shell supplies the one local mount; no framework runtime. */
 export const RUNTIME_TAIL = `
-import { h, render, Fragment } from "preact"
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useReducer,
-  useRef,
-  useState,
-} from "preact/hooks"
 const __openchatRoot = document.getElementById("root")
 if (!__openchatRoot) throw new Error("artifact shell is missing #root")
-render(h(App), __openchatRoot)
+App(__openchatRoot)
 `
 
 export interface CompileSuccess {
-  /** Minified IIFE: Preact plus the app, no imports left. */
+  /** Minified self-contained IIFE, no framework or imports. */
   script: string
   /** Non-blocking compiler messages, already formatted. */
   warnings: string[]
@@ -73,23 +58,17 @@ function diagnostic(error: unknown): string | null {
   return formatLocation(first.location, first.text)
 }
 
-/** Shared JSX options, so the syntax pass and the bundle parse identically. */
-const JSX_OPTIONS = {
-  loader: "jsx",
-  jsx: "transform",
-  jsxFactory: "h",
-  jsxFragment: "Fragment",
-  sourcefile: "app.jsx",
+/** Plain JavaScript in both the syntax pass and bundle. */
+const JS_OPTIONS = {
+  loader: "js",
+  sourcefile: "app.js",
   logLevel: "silent",
 } as const
 
-/**
- * Syntax first, on the module alone: an unclosed JSX tag otherwise swallows the
- * appended runtime and the error points at a line the model never wrote.
- */
+/** Syntax first, so diagnostics point to the source rather than the mount. */
 async function checkSyntax(code: string): Promise<string | null> {
   try {
-    await transform(code, JSX_OPTIONS)
+    await transform(code, JS_OPTIONS)
     return null
   } catch (error: unknown) {
     return diagnostic(error) ?? "compiler: the module failed without a diagnostic"
@@ -109,9 +88,9 @@ export async function compileModule(code: string): Promise<CompileResult> {
     result = await build({
       stdin: {
         contents: `${code}\n${RUNTIME_TAIL}`,
-        loader: "jsx",
+        loader: "js",
         resolveDir: PACKAGE_ROOT,
-        sourcefile: "app.jsx",
+        sourcefile: "app.js",
       },
       bundle: true,
       write: false,
@@ -120,9 +99,7 @@ export async function compileModule(code: string): Promise<CompileResult> {
       target: "es2020",
       charset: "utf8",
       legalComments: "none",
-      jsx: "transform",
-      jsxFactory: "h",
-      jsxFragment: "Fragment",
+      minify: true,
       logLevel: "silent",
     })
   } catch (error: unknown) {

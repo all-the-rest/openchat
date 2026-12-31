@@ -71,9 +71,8 @@ const CSS_RULES: readonly Rule[] = [
   { label: "shell-injection", pattern: /<\/(?:script|style)/gi },
 ]
 
-/** A declaration of `App` at the start of a line, optionally exported. */
-const APP_DECLARATION =
-  /^[ \t]*(?:export\s+)?(?:async\s+)?function\s+App\s*[({]|^[ \t]*(?:export\s+)?(?:const|let|var)\s+App\s*=|^[ \t]*(?:export\s+)?class\s+App\s*\{/m
+/** The plain JavaScript authoring contract has one synchronous App function. */
+const APP_DECLARATION = /^[ \t]*(?:export\s+)?function\s+App\s*\(/m
 
 export interface ValidatedApp {
   /** Trimmed title, still capped by the store at 120 code points. */
