@@ -68,14 +68,14 @@ Reject before compiling:
 | Rule | Reason |
 | --- | --- |
 | exactly one `code` string, ≤ 64 KiB | bounds the bundle and the turn |
-| no `import` / `require` / dynamic `import()` | the runtime is pre-injected; imports would need the network |
+| no `import` / `require` / dynamic `import()` | apps are self-contained; external modules are unavailable offline |
 | no `fetch`, `XMLHttpRequest`, `WebSocket`, `EventSource`, `navigator.sendBeacon` | offline guarantee |
 | no `http:` / `https:` / `//` URL literal | no CDN, no remote images |
 | no `eval`, `new Function`, `document.write` | keeps `unsafe-eval` out of the CSP |
 | no `localStorage`, `sessionStorage`, `indexedDB`, `document.cookie` | opaque origin has no storage; reject early with a clear message |
 | no `window.open`, `window.top`, `window.parent` | the sandbox blocks it; do not rely on it |
 | no `</script` in code or css | shell injection |
-| `App` is defined at top level | the shell renders it after mount |
+| `App` is defined at top level | the shell calls `App(root)` to populate the artifact root |
 
 Any hit fails the tool call. The sandbox and CSP remain the backstop; the
 validator exists for good error messages and deterministic output.
@@ -177,7 +177,7 @@ bug could do. Keep `default-src 'none'`, `connect-src 'none'`, no `'self'`.
   can pick it up.
 - **Escaping.** One bug turns model text into executable script. Single code
   path, fuzz tests, `\u003c` escaping.
-- **Toolchain drift.** Determinism depends on the pinned Bun version; assert it
+- **Toolchain drift.** Output depends on the pinned esbuild version; assert it
   in the snapshot test.
 - **Model skips the tool.** Detect fenced HTML with remote references in chat
   output and offer a one-click "open as app", which runs the same validator.

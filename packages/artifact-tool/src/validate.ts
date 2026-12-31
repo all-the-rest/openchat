@@ -5,7 +5,7 @@ import {
 } from "@openchat/contracts"
 
 /**
- * The JSX validator from
+ * The plain-JavaScript validator from
  * [`07-artifact-runtime.md`](../../../docs/architecture/07-artifact-runtime.md).
  * It runs before the compiler so every rejection carries a line number and a
  * construct name the model can act on. The sandbox and the CSP stay the

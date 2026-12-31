@@ -79,8 +79,8 @@ export type JsonRpcResponse = JsonRpcSuccess | JsonRpcFailure
 
 /**
  * The model-facing contract. The description is the enforcement the prompt
- * cannot give: it names the retry budget and what the tool already injects, so
- * the model does not write imports or a network call in the first place.
+ * cannot give: it names the retry budget and runtime constraints, so the model
+ * does not write imports or a network call in the first place.
  */
 export const ARTIFACT_TOOL = {
   name: "openchat_app_write",

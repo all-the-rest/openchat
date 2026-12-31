@@ -121,16 +121,16 @@ Notes:
 - If an artifact needs network access, add an explicit per-artifact allowlist
   and document the threat model; never enable it globally.
 
-## React, JSX and build artifacts
+## JavaScript and build artifacts
 
 - The model never writes HTML for an interactive app. It calls
-  `openchat_app_write` with one Preact JSX component; the tool validates and
-  compiles it with `Bun.build`, then stores one portable HTML document. See
+  `openchat_app_write` with one plain JavaScript module that defines
+  `function App(root)`; the tool validates and compiles it with esbuild, then
+  stores one portable HTML document. See
   [`07-artifact-runtime.md`](07-artifact-runtime.md) and ADR-0006.
 - No `eval`, no import maps, no WASM bundler in the frame: the artifact CSP
   grants no `'unsafe-eval'` and no `'self'`.
-- Fallback if the tool path is unavailable: a Preact + `htm` runtime embedded in
-  the artifact, also eval-free.
+- There is no framework or JSX fallback; interactive apps use standard DOM APIs.
 - The app only displays the result; it never executes artifact code on the app
   origin.
 

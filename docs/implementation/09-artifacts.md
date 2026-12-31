@@ -231,8 +231,7 @@ Warnings and refusals name the variable only, never a value.
 **Status:** 2026-11-18. Third slice for issue #13. It adds the MCP tool, the
 validator, the compiler, the document shell and the internal bearer route.
 Built to
-[`../architecture/07-artifact-runtime.md`](../architecture/07-artifact-runtime.md),
-with one owner-visible deviation (esbuild instead of `Bun.build`, below).
+[`../architecture/07-artifact-runtime.md`](../architecture/07-artifact-runtime.md).
 
 ### What ships
 
