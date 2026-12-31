@@ -258,6 +258,8 @@ pub(super) fn render(chat: &ChatState, tokens: &Tokens, kit: &Kit) -> El {
                 tx.focus_when_shown("session-choices-search", false);
                 fetch(s, None);
             }
+            // Render the open/busy state before the asynchronous response.
+            tx.invalidate_memos_by_prefix("");
         },
     )
     .expanded(p.open)
@@ -270,7 +272,9 @@ pub(super) fn render(chat: &ChatState, tokens: &Tokens, kit: &Kit) -> El {
         .label(t("chat.sessionChoices.search"))
         .rows(1)
         .on_edit(|s: &mut AppState| &mut s.chat.session_choices.search)
-        .on_change(|_: &mut AppState, _: &mut Tx| {})
+        .on_change(|_: &mut AppState, tx: &mut Tx| {
+            tx.invalidate_memos_by_prefix("");
+        })
         .build(kit)
         .key("session-choices-search")
         .test_id("session-choices-search")
@@ -290,6 +294,7 @@ pub(super) fn render(chat: &ChatState, tokens: &Tokens, kit: &Kit) -> El {
             }
             s.chat.session_choices.open = false;
             tx.focus("session-choices-trigger", false);
+            tx.invalidate_memos_by_prefix("");
             true
         })
         .child(text(t("chat.sessionChoices.info")).wrap_anywhere())
@@ -308,7 +313,8 @@ pub(super) fn render(chat: &ChatState, tokens: &Tokens, kit: &Kit) -> El {
                     if tx.focused() == Some("session-choices-refresh") {
                         tx.focus("session-choices-search", false);
                     }
-                    fetch(s, None)
+                    fetch(s, None);
+                    tx.invalidate_memos_by_prefix("");
                 }
             },
         ));
@@ -374,7 +380,8 @@ pub(super) fn render(chat: &ChatState, tokens: &Tokens, kit: &Kit) -> El {
                                 if tx.focused() == Some(focus_key.as_str()) {
                                     tx.focus("session-choices-search", false);
                                 }
-                                fetch(s, Some(id.clone()))
+                                fetch(s, Some(id.clone()));
+                                tx.invalidate_memos_by_prefix("");
                             }
                         },
                     )),
