@@ -9,7 +9,7 @@ permissions:
 jobs:
   compare:
     runs-on: ubuntu-24.04
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
         with:
@@ -19,6 +19,11 @@ jobs:
         with:
           ref: 289487001857be1f29c08267e605d3eaf61d7858
           path: baseline
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: e21f365d4c409a71b6a6eca59c103741d8d5ef9f
+          path: core
           persist-credentials: false
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -33,12 +38,13 @@ jobs:
           lscpu
           free -h
           df -h "$RUNNER_TEMP"
-          sha256sum baseline/apps/web-rune/Cargo.lock candidate/apps/web-rune/Cargo.lock
-          cargo tree --locked --manifest-path candidate/apps/web-rune/Cargo.toml -p openchat-core -e normal
+          sha256sum baseline/apps/web-rune/Cargo.lock core/apps/web-rune/Cargo.lock candidate/apps/web-rune/Cargo.lock
+          cargo tree --locked --manifest-path core/apps/web-rune/Cargo.toml -p openchat-core -e normal
+          cargo tree --locked --manifest-path candidate/apps/web-rune/Cargo.toml -p openchat-ui -e normal,dev
           cargo tree --locked --manifest-path baseline/apps/web-rune/Cargo.toml -p openchat-rune -e normal,build,dev
           cargo tree --locked --manifest-path candidate/apps/web-rune/Cargo.toml -p openchat-rune -e normal,build,dev
       - name: Compare ordinary native edit loops
         run: |
           python3 candidate/scripts/benchmark-rune-crates.py \
-            --baseline baseline --candidate candidate \
+            --baseline baseline --core core --ui candidate \
             --targets "$RUNNER_TEMP/rune-crate-benchmark-targets" --samples 3

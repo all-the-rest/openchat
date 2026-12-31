@@ -10,7 +10,7 @@ use rune::Theme;
 use std::sync::OnceLock;
 
 /// The theme document, embedded so the wasm bundle carries its own tokens.
-const THEME_JSON: &str = include_str!("../assets/theme.json");
+const THEME_JSON: &str = include_str!("../../assets/theme.json");
 static RESOLVED_THEMES: OnceLock<[Tokens; 2]> = OnceLock::new();
 
 /// Every colour token the UI may use. Both appearances define all of them

@@ -104,6 +104,7 @@ version = "0.0.0"
 dependencies = [
  "js-sys",
  "openchat-core",
+ "openchat-ui",
  "rune",
  "rune-i18n",
  "rune-kit",
@@ -111,6 +112,15 @@ dependencies = [
  "tear-pbt",
  "wasm-bindgen",
  "wasm-bindgen-futures",
+]
+
+[[package]]
+name = "openchat-ui"
+version = "0.0.0"
+dependencies = [
+ "rune",
+ "rune-kit",
+ "rune-markdown",
 ]
 
 [[package]]
