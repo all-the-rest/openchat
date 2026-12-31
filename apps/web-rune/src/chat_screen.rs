@@ -38,6 +38,7 @@ pub struct TranscriptData {
     pub next_before: Option<String>,
 }
 mod model;
+mod static_markdown;
 mod view;
 pub(crate) use model::encode;
 pub use model::{

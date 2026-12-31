@@ -49,6 +49,42 @@ class HtmlPdfLimits(unittest.TestCase):
 
 @unittest.skipUnless((html_pdf.RENDERER / "node_modules/bloodpdf").is_dir() or os.environ.get("OPENCHAT_TEST_RENDERER"), "BloodPDF image not built")
 class RealHtmlPdf(unittest.TestCase):
+    def test_a4_page_break_and_configured_margin(self):
+        from pypdf import PdfReader
+
+        html = (
+            b'<html><head><style>body { margin: 0; padding: 0; } div { margin: 0; padding: 0; }</style></head>'
+            b'<body><div>First synthetic page</div>'
+            b'<div style="page-break-before:always">Second synthetic page</div></body></html>'
+        )
+        renderer = Path(os.environ.get("OPENCHAT_TEST_RENDERER", str(html_pdf.RENDERER)))
+        node = shutil.which("node") or html_pdf.NODE
+        with tempfile.TemporaryDirectory() as work, patch.object(html_pdf, "RENDERER", renderer), patch.object(html_pdf, "NODE", node):
+            reader = PdfReader(io.BytesIO(html_pdf.html_to_pdf(html, work)), strict=True)
+            self.assertEqual(len(reader.pages), 2)
+            points_per_mm = 72 / 25.4
+            margin = 15 * points_per_mm
+            for page, marker in zip(reader.pages, ("First synthetic page", "Second synthetic page")):
+                width, height = float(page.mediabox.width), float(page.mediabox.height)
+                self.assertAlmostEqual(width, 210 * points_per_mm, delta=0.1)
+                self.assertAlmostEqual(height, 297 * points_per_mm, delta=0.1)
+                origins = []
+
+                def visitor(text, cm, tm, _font, font_size):
+                    if text.strip() == marker:
+                        # Text matrix origin transformed into page coordinates.
+                        x = tm[4] * cm[0] + tm[5] * cm[2] + cm[4]
+                        y = tm[4] * cm[1] + tm[5] * cm[3] + cm[5]
+                        origins.append((x, y, font_size))
+
+                self.assertEqual(page.extract_text(visitor_text=visitor).strip(), marker)
+                self.assertEqual(len(origins), 1)
+                x, y, font_size = origins[0]
+                self.assertAlmostEqual(x, margin, delta=1)
+                # The renderer rounds to whole points; a font baseline sits
+                # roughly one em below the top of the first line.
+                self.assertAlmostEqual(height - y - font_size, margin, delta=2)
+
     def test_render_selected_png_as_real_pdf_image_and_keep_source(self):
         from pypdf import PdfReader
         raw, asset = image_asset()
