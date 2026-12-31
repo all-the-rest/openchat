@@ -19,9 +19,9 @@ vi.mock("../src/chat/sessions", () => ({ useSessions: () => ({
   ], loading: false, failed: false, refresh: vi.fn(), create: vi.fn(),
 }) }))
 
-function renderSidebar() {
+function renderSidebar(initialPath = "/") {
   return render(<ThemeProvider initialTheme="dark"><I18nProvider initialLocale="en">
-    <MemoryRouter><SessionSidebar /></MemoryRouter>
+    <MemoryRouter initialEntries={[initialPath]}><SessionSidebar /></MemoryRouter>
   </I18nProvider></ThemeProvider>)
 }
 function snapshot() {
@@ -76,6 +76,51 @@ describe("session attention", () => {
     await screen.findByText("Alpha notes")
     expect(screen.queryByText("Unread")).toBeNull()
     expect(mocks.request.mock.calls.filter(([path]) => path === "/api/sessions/alpha/attention")).toHaveLength(2)
+  })
+
+  it("keeps a current chat manually unread until navigating away and deliberately reopening it", async () => {
+    const user = userEvent.setup()
+    renderSidebar("/c/alpha")
+    await screen.findByTestId("session-unread-filter")
+    await user.click(screen.getByRole("button", { name: "Chat actions for Alpha notes" }))
+    await user.click(screen.getByRole("menuitem", { name: "Mark as unread" }))
+    const unreadLink = await screen.findByRole("link", { name: "Alpha notes Unread" })
+    await user.click(unreadLink)
+    expect(unreadLink).toHaveAttribute("aria-current", "page")
+    expect(mocks.unread).toBe(true)
+    await user.click(screen.getByRole("link", { name: /^Beta plan/ }))
+    expect(mocks.unread).toBe(true)
+    await user.click(unreadLink)
+    await waitFor(() => expect(unreadLink).not.toHaveAccessibleName(/Unread$/))
+    expect(unreadLink).toHaveAccessibleName(/^Alpha notes/)
+    expect(mocks.request.mock.calls.filter(([path]) => path === "/api/sessions/alpha/attention")
+      .map(([, init]) => JSON.parse(init.body))).toEqual([
+        { action: "unread", generation: "fixture", revision: 1 },
+        { action: "read", generation: "fixture", revision: 2 },
+      ])
+  })
+
+  it("does not clear a newer completion after the observed reopen revision conflicts", async () => {
+    const user = userEvent.setup()
+    mocks.unread = true
+    mocks.request.mockImplementation(async (path: string, init?: RequestInit) => {
+      if (path === "/api/session-attention") return snapshot()
+      if (path === "/api/sessions/alpha/attention") {
+        expect(JSON.parse(String(init?.body))).toEqual({ action: "read", generation: "fixture", revision: 1 })
+        mocks.revision = 2 // newer ordinary completion arrived before the read
+        throw new Error("Revision conflict")
+      }
+      return []
+    })
+    renderSidebar("/c/beta")
+    const unreadLink = await screen.findByRole("link", { name: "Alpha notes Unread" })
+    await user.click(unreadLink)
+    await waitFor(() => expect(mocks.request.mock.calls.filter(([path]) => path === "/api/session-attention")).toHaveLength(2))
+    expect(unreadLink).toHaveAccessibleName("Alpha notes Unread")
+    expect(unreadLink).toHaveAttribute("aria-current", "page")
+    expect(mocks.request.mock.calls.filter(([path]) => path === "/api/sessions/alpha/attention")
+      .map(([, init]) => JSON.parse(init.body))).toEqual([{ action: "read", generation: "fixture", revision: 1 }])
+    expect(mocks.unread).toBe(true)
   })
 
   it("keeps baseline history usable when the host does not provide attention", async () => {

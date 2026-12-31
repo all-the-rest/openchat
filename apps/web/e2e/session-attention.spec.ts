@@ -28,3 +28,40 @@ test("manual unread survives a reload, filters history, and can be acknowledged"
   await expect(link).not.toHaveAccessibleName(/Unread$/)
   expect(external).toEqual([])
 })
+
+for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`deliberately reopening history acknowledges unread at ${viewport.width}px`, async ({ page }) => {
+    const external = guardExternalRequests(page)
+    const mobile = viewport.width < 1024
+    await page.setViewportSize(viewport)
+    await page.goto("/")
+    await login(page)
+    const alpha = await startChat(page)
+    const link = page.locator(`a[data-testid="session-item"][href="/c/${alpha}"]`)
+    const menu = page.locator(`[data-testid="session-row-menu"][data-session-id="${alpha}"]`)
+    const openHistory = async () => {
+      if (mobile) await page.getByTestId("sidebar-toggle").click()
+      await expect(page.getByTestId("session-unread-filter")).toBeVisible()
+    }
+    await openHistory()
+    await menu.click()
+    await page.getByTestId("session-row-attention").click()
+    await expect(link).toHaveAccessibleName(/Unread$/)
+    await link.click()
+    if (mobile) await openHistory()
+    await expect(link).toHaveAccessibleName(/Unread$/)
+    if (mobile) await page.keyboard.press("Escape")
+    const beta = await startChat(page)
+    await expect(page).toHaveURL(new RegExp(`/c/${beta}$`))
+    await openHistory()
+    await expect(link).toHaveAccessibleName(/Unread$/)
+    const read = page.waitForResponse(response => response.url().endsWith(`/api/sessions/${alpha}/attention`) && response.request().method() === "PATCH")
+    await link.click()
+    await expect(page).toHaveURL(new RegExp(`/c/${alpha}$`))
+    expect((await read).ok()).toBe(true)
+    if (mobile) await openHistory()
+    await expect(link).toBeVisible()
+    await expect(link).not.toHaveAccessibleName(/Unread$/)
+    expect(external).toEqual([])
+  })
+}

@@ -36,7 +36,7 @@ export function SessionHistory({
   onSetPinned,
   onArchive,
   onDelete,
-  onAnnounce, attentionRows, attentionPending, onToggleAttention,
+  onAnnounce, attentionRows, attentionPending, onToggleAttention, onReopen,
 }: SessionHistoryProps) {
   const t = useT()
   const [pinnedCollapsed, setPinnedCollapsed] = useState(() => readPinnedCollapsed())
@@ -62,7 +62,7 @@ export function SessionHistory({
       group={group}
       expanded={expanded.has(group.session.id)}
       onToggle={onToggleGroup}
-      onNavigate={onNavigate}
+      onNavigate={onNavigate} onReopen={onReopen}
       onRename={onRename}
       onSetPinned={onSetPinned}
       onArchive={onArchive}
