@@ -54,6 +54,8 @@ export interface DataDeletionRouteDeps {
   pets: PetsStore
   /** Drops server-owned turn state for a session that no longer exists. */
   forget: (sessionID: string) => void
+  /** Private attention metadata is cleared with the caller's sessions. */
+  clearAttention?: (principal: string) => void
   /** Destructive-action throttle; injected by tests with a clock. */
   throttle: FixedWindowThrottle
   /**
@@ -186,6 +188,14 @@ export function registerDataDeletionRoutes(
       fail("sessions")
       fail("schedules")
     }
+
+    // Clear orphan attention rows too, including the same human's legacy
+    // keys when this existing principal-merge policy authorizes it.
+    try {
+      const family = principalMerge && [principalMerge.target, ...principalMerge.legacy].includes(user)
+        ? [principalMerge.target, ...principalMerge.legacy] : [user]
+      for (const principal of new Set(family)) deps.clearAttention?.(principal)
+    } catch { fail("sessions") }
 
     // 2. BFF-owned records keyed by the authenticated principal. Companion host
     //    sessions were removed in step 1; only the records remain here. The

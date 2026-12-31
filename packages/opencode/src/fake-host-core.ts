@@ -84,6 +84,12 @@ export class FakeHostSwitchCore {
     return this.backend.listSessions()
   }
 
+  async listOwnedSessionIDs(): Promise<string[]> {
+    this.guard()
+    if (!this.backend.listOwnedSessionIDs) throw new BackendError("unsupported", "Owner inventory unavailable")
+    return this.backend.listOwnedSessionIDs()
+  }
+
   async createSession(input: CreateSessionInput): ReturnType<ChatBackend["createSession"]> {
     this.guard()
     return this.backend.createSession(input)

@@ -44,6 +44,24 @@ export interface SessionInfo {
   usage?: TokenUsage
 }
 
+/** BFF-owned attention metadata, deliberately separate from host timestamps. */
+export interface SessionAttention {
+  generation: string
+  revision: number
+  assistantRevision: number
+  readRevision: number
+  manualUnread: boolean
+  unread: boolean
+}
+
+export const sessionAttentionRequestSchema = z.object({
+  action: z.enum(["read", "unread"]),
+  generation: z.string().min(1).max(64),
+  revision: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER),
+}).strict()
+
+export type SessionAttentionRequest = z.infer<typeof sessionAttentionRequestSchema>
+
 export const forkSessionRequestSchema = z.object({
   /** User message the new branch ends before. */
   messageID: z.string().min(1).max(200),

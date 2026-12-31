@@ -1,3 +1,4 @@
+import { SessionAttentionStore, attentionEvent, completedAssistantID } from "./session-attention-store"
 import { join } from "node:path"
 import { Hono } from "hono"
 import { BackendError, HansBackend } from "@openchat/opencode"
@@ -264,10 +265,27 @@ export function createApp(
   // One hub per principal, created in that principal's identity context: its
   // Hans stream and fallback retries then run as that user (#99), and the SSE
   // route forwards only that user's merged stream.
+  const attention = new SessionAttentionStore(join(config.ACCOUNT_STORE_DIR, "attention"))
+  const attentionOwner = resolveOwnerPrincipal(accountStore, config.OPENCHAT_USER)
+  const attentionEligible = (principal: string): boolean => config.BACKEND_MODE !== "hans" ||
+    config.HANS_SSO_HEADER.length > 0 || !usesAccountIdentities(settings.mode) || principal === attentionOwner
   const principalEvents = new PrincipalEvents({
     backend,
     engine: fallback,
     owners: sessionOwners,
+    hostEvent: (principal, event) => {
+      if (!attentionEligible(principal)) return undefined
+      const id = event.data.sessionID
+      if (typeof id !== "string" || sessionOwners.owner(id) !== principal) return undefined
+      if (event.type === "session.deleted") {
+        attention.remove(principal, id)
+        sessionOwners.forget(id)
+        return undefined
+      }
+      const message = completedAssistantID(event)
+      const state = message === undefined ? undefined : attention.complete(principal, id, message)
+      return state === undefined ? undefined : attentionEvent(id, state)
+    },
     // Basic mode authenticates as the legacy principal: suppressing it there
     // would silence the very user the rollback logs in as.
     push:
@@ -357,6 +375,8 @@ export function createApp(
     usageLedger,
     ledgerError: () => fallback.ledgerError?.() === true,
     events: principalEvents,
+    attention,
+    attentionEligible,
     warn,
     google: options.google,
     push: { store: pushStore, vapid: config, fakeMode: config.BACKEND_MODE === "fake", sender: pushSender, fakeSender },
@@ -374,7 +394,7 @@ export function createApp(
     // The bootstrap/admin account keeps the legacy store directories (#187);
     // every other account gets its own. Basic mode has no store and keeps the
     // single legacy principal.
-    ownerPrincipal: resolveOwnerPrincipal(accountStore, config.OPENCHAT_USER),
+    ownerPrincipal: attentionOwner,
     // A disabled account loses the streams and devices it registered while
     // enabled; its epoch already rejects new cookies (#187).
     revokePrincipal: createPrincipalRevoker(principalEvents, pushStore),

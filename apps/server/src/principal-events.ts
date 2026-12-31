@@ -47,6 +47,7 @@ export interface PrincipalEventsDeps {
   warn?: (message: string) => void
   /** Injectable reconnect delay; tests shorten it. */
   reconnectMs?: number
+  hostEvent?: (principal: string, event: EventEnvelope) => EventEnvelope | undefined
 }
 
 interface Hub {
@@ -94,6 +95,10 @@ export class PrincipalEvents {
         engine: this.deps.engine,
         warn: this.warn,
         reconnectMs: this.deps.reconnectMs,
+        hostEvent: (event) => {
+          const changed = this.deps.hostEvent?.(principal, event)
+          if (changed) observer.emit(changed)
+        },
       })
       observer.start()
       const push = this.deps.push

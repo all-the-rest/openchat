@@ -14,6 +14,7 @@ import type { FakeCompaction } from "./fake-compaction"
 import type { FakeEvents } from "./fake-events"
 import type { FakeForms } from "./fake-forms"
 import { BackendError } from "./errors"
+import { currentHansUser } from "./hans-identity"
 import { clone } from "./fake-parts"
 import type { PartWriter } from "./fake-parts"
 import { FakePolicyStore } from "./fake-policy"
@@ -52,6 +53,11 @@ export abstract class FakeSessionLifecycle extends FakePolicyStore {
       .sort((left, right) => left.created - right.created)
   }
 
+  async listOwnedSessionIDs(): Promise<string[]> {
+    const owner = currentHansUser()
+    return this.store.list().filter((session) => session.owner === owner).map((session) => session.info.id)
+  }
+
   async createSession(input: CreateSessionInput): Promise<SessionInfo> {
     const created = this.clock()
     // An empty title lets the UI render its own localized placeholder.
@@ -60,7 +66,7 @@ export abstract class FakeSessionLifecycle extends FakePolicyStore {
       directory: input.directory, created, updated: created,
       pinned: false, archived: false, paused: false,
     }
-    this.store.create(info, input.model, input.agent)
+    this.store.create(info, input.model, input.agent).owner = currentHansUser()
     this.events.emit(EVENT.sessionCreated, info.id, {
       sessionID: info.id, title: info.title, directory: info.directory,
     }, true)

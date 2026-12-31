@@ -208,6 +208,8 @@ export interface ChatBackend extends GoogleConnectPort {
   ): Promise<HansReconcileSummary>
   info(): Promise<ServerInfo>
   listSessions(): Promise<SessionInfo[]>
+  /** Strict owner-only inventory, not merely readable/shared sessions. */
+  listOwnedSessionIDs?(): Promise<string[]>
   createSession(input: CreateSessionInput): Promise<SessionInfo>
   /** Renames one chat; throws `not_found` for an unknown session. */
   renameSession(sessionID: string, title: string): Promise<SessionInfo>
