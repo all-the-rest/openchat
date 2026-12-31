@@ -47,6 +47,7 @@ export function ComposerOptions({ sessionID, running = false }: { sessionID?: st
     }
   }, [open])
 
+  if (!completion?.loaded) return null
   // Model and agent selectors keep their old guards. An existing chat can
   // inspect its session capability preferences even when neither is offered.
   const hasModels = !!completion?.loaded && (completion.models.length > 0 || completion.favorites.length > 0)
