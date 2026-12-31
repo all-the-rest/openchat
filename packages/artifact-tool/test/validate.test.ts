@@ -1,3 +1,5 @@
+import { gen, property } from "@anomaly/tear/pbt"
+import { propTest } from "@anomaly/tear/pbt/vitest"
 import { ARTIFACT_CODE_MAX_BYTES, ARTIFACT_CSS_MAX_BYTES } from "@openchat/contracts"
 import { describe, expect, it } from "vitest"
 import { findViolation, kib, validateAppInput } from "../src/validate"
@@ -40,6 +42,16 @@ describe("validator: accepted input", () => {
   it.each([
     ["a const arrow component", "const App = () => 'ok'"],
     ["an async function", "async function App(root) { root.textContent = 'ok' }"],
+    ["a generator", "function* App(root) {}"],
+    ["a missing parameter", "function App() {}"],
+    ["a different parameter", "function App(element) {}"],
+    ["an extra parameter", "function App(root, other) {}"],
+    ["a destructured parameter", "function App({ root }) {}"],
+    ["a nested declaration", `function Outer() {\n  ${APP}\n}`],
+    ["an IIFE", `(() => {\n${APP}\n})()`],
+    ["a named expression", `const outer =\n${APP}`],
+    ["a block comment", `/*\n${APP}\n*/`],
+    ["a template literal", `const example = \`\n${APP}\n\``],
     ["a class component", "class App { render() { return 'ok' } }"],
   ])("rejects non-contract declaration %s", (_label, code) => {
     expect(validateAppInput({ title: "app", code }).ok).toBe(false)
@@ -135,6 +147,14 @@ describe("validator: css", () => {
 })
 
 describe("validator: structure", () => {
+  propTest(
+    "accepts App only at module depth zero",
+    property(gen.int({ min: 0, max: 8 }), (depth) => {
+      const code = `const marker = "}"\n${"{\n".repeat(depth)}${APP}${"\n}".repeat(depth)}`
+      expect(validateAppInput({ title: "app", code }).ok, "module scope").toBe(depth === 0)
+    }).example([1]),
+  )
+
   it.each([
     ["a missing App", "const app = () => <div>ok</div>", "app: no top-level function App found"],
     ["an inline nested App", "function Outer() { function App() { return 1 } }", "app: no top-level function App found"],

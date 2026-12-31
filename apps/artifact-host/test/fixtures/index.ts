@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs"
 
 /**
- * Fixture inputs for the tool slice, not compiled output. `calculator`,
- * `chart` and `broken` are the JSX the model writes; `cdn.html` is final HTML
+ * `calculator`, `chart` and `broken` are historical JSX fixtures for compatibility
+ * and security tests, not current `openchat_app_write` input. `cdn.html` is final HTML
  * on purpose (a document, not an app), so the remote-reference rule can be
  * checked against exactly the shape a hand-written artifact would have.
  *

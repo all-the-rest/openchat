@@ -1,3 +1,4 @@
+import { parse } from "@babel/parser"
 import {
   ARTIFACT_CODE_MAX_BYTES,
   ARTIFACT_CSS_MAX_BYTES,
@@ -71,8 +72,22 @@ const CSS_RULES: readonly Rule[] = [
   { label: "shell-injection", pattern: /<\/(?:script|style)/gi },
 ]
 
-/** The plain JavaScript authoring contract has one synchronous App function. */
-const APP_DECLARATION = /^[ \t]*(?:export\s+)?function\s+App\s*\(/m
+/** Inspect module statements only, never nested declarations or expressions. */
+function hasAppDeclaration(code: string): boolean {
+  try {
+    // Recognize legacy JSX here so the JS-only compiler still diagnoses it.
+    const { program } = parse(code, { sourceType: "module", plugins: ["jsx"] })
+    return program.body.some((statement) => {
+      const fn = statement.type === "ExportNamedDeclaration" ? statement.declaration : statement
+      return fn?.type === "FunctionDeclaration" &&
+        fn.id?.name === "App" && !fn.async && !fn.generator &&
+        fn.params.length === 1 && fn.params[0]?.type === "Identifier" &&
+        fn.params[0].name === "root"
+    })
+  } catch {
+    return false
+  }
+}
 
 export interface ValidatedApp {
   /** Trimmed title, still capped by the store at 120 code points. */
@@ -171,7 +186,7 @@ export function validateAppInput(input: unknown): ValidationResult {
   const cssViolation = findViolation(stylesheet, CSS_RULES)
   if (cssViolation) return { ok: false, error: formatViolation(cssViolation) }
 
-  if (!APP_DECLARATION.test(code)) {
+  if (!hasAppDeclaration(code)) {
     return { ok: false, error: "app: no top-level function App found" }
   }
 

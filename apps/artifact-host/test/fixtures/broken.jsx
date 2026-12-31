@@ -1,4 +1,4 @@
-// JSX source for openchat_app_write (slice 3 compiles it to h()); not final HTML.
+// Historical JSX compatibility/security-test fixture, not current openchat_app_write input.
 // Fixture: the app throws on mount. The shell must contain the failure; the
 // viewer must not lose the frame or the chat.
 function App() {
