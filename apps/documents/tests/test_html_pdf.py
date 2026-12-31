@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import http.client
 import io
+import json
 import os
 import shutil
 import tempfile
@@ -84,6 +86,52 @@ class RealHtmlPdf(unittest.TestCase):
                 # The renderer rounds to whole points; a font baseline sits
                 # roughly one em below the top of the first line.
                 self.assertAlmostEqual(height - y - font_size, margin, delta=2)
+
+    def test_http_document_route_returns_real_pdf(self):
+        from pypdf import PdfReader
+        from documents.server import Service, make_handler
+
+        _, asset = image_asset()
+        html = (
+            '<html><head><style>body, div { margin: 0; padding: 0; }</style></head>'
+            '<body><div>Grüße €</div>'
+            '<div style="page-break-before:always">Second synthetic page</div>'
+            '<img src="bloodpdf://asset-photo"></body></html>'
+        )
+        payload = json.dumps({"html": html, "name": "synthetic-report", "assets": [asset]}).encode()
+        renderer = Path(os.environ.get("OPENCHAT_TEST_RENDERER", str(html_pdf.RENDERER)))
+        node = shutil.which("node") or html_pdf.NODE
+        token = "synthetic-documents-test"
+        with patch.object(html_pdf, "RENDERER", renderer), patch.object(html_pdf, "NODE", node):
+            # Use the actual service and default rendering operations, not the
+            # fake PDF bytes in the separate HTTP contract tests.
+            with ThreadingHTTPServer(("127.0.0.1", 0), make_handler(Service(token))) as server:
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                connection = http.client.HTTPConnection("127.0.0.1", server.server_address[1], timeout=30)
+                try:
+                    connection.request("POST", "/html-pdf", payload, {
+                        "Authorization": f"Bearer {token}", "Content-Type": "application/json",
+                    })
+                    response = connection.getresponse()
+                    status, body = response.status, json.loads(response.read())
+                finally:
+                    connection.close()
+                    server.shutdown()
+                    thread.join(timeout=5)
+                self.assertFalse(thread.is_alive())
+
+        self.assertEqual(status, 200)
+        self.assertEqual(body["pdfName"], "synthetic-report.pdf")
+        pdf = base64.b64decode(body["pdf"], validate=True)
+        reader = PdfReader(io.BytesIO(pdf), strict=True)
+        self.assertEqual(len(reader.pages), 2)
+        self.assertIn("Grüße €", reader.pages[0].extract_text())
+        self.assertIn("Second synthetic page", reader.pages[1].extract_text())
+        for page in reader.pages:
+            self.assertAlmostEqual(float(page.mediabox.width), 210 * 72 / 25.4, delta=0.1)
+            self.assertAlmostEqual(float(page.mediabox.height), 297 * 72 / 25.4, delta=0.1)
+        self.assertTrue(any(img.image.size == (20, 10) for img in reader.pages[1].images))
 
     def test_render_selected_png_as_real_pdf_image_and_keep_source(self):
         from pypdf import PdfReader
