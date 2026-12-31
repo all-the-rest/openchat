@@ -11,6 +11,7 @@ import { registerAuthRoutes } from "./auth-routes"
 import type { ProvisionAccount } from "./auth-routes"
 import { registerCatalogRoutes, registerFormRoutes, registerPermissionRoutes } from "./completion-routes"
 import { registerSessionRoutes } from "./sessions"
+import { registerCapabilityRoutes } from "./capability-routes"
 import { registerPromptRoute } from "./prompt-route"
 import { registerAppsRoutes } from "./apps"
 import { registerGoogleRoutes } from "./google"
@@ -244,6 +245,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     config: deps.config,
     connectThrottle: deps.providerConnectThrottle,
   })
+  registerCapabilityRoutes(app, deps.config, deps.backend)
   registerSessionRoutes(app, {
     config: deps.config,
     backend: deps.backend,

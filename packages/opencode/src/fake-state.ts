@@ -1,3 +1,4 @@
+import type { FakeCapabilitySelection } from "./fake-capabilities"
 import type {
   BackgroundJob,
   FakeScenario,
@@ -16,6 +17,9 @@ export interface RunState {
 }
 
 export interface SessionState {
+  /** Owner of this fixture's capability operations; seeded old rows have no owner. */
+  capabilityOwner?: string
+  capabilitySelection?: FakeCapabilitySelection
   info: SessionInfo
   messages: Message[]
   /** Instruction entries written through `putInstruction`, keyed by entry key. */

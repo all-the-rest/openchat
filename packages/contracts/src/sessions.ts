@@ -1,4 +1,5 @@
 import { z } from "zod"
+import type { CapabilityCommit } from "./capabilities"
 
 import type { TokenUsage } from "./compaction"
 
@@ -14,6 +15,8 @@ export interface UsageReport {
 }
 
 export interface SessionInfo {
+  /** Owner create response only: committed native capability selection. */
+  capabilities?: CapabilityCommit
   id: string
   title: string
   directory: string

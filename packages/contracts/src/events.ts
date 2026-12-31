@@ -1,4 +1,5 @@
 import { z } from "zod"
+import { createCapabilitiesSchema } from "./capabilities"
 
 import type { ArtifactDocumentSummary } from "./artifacts/document"
 import type { ToolPart } from "./transcript"
@@ -11,6 +12,7 @@ import type { FallbackReason, ModelRef } from "./turn-policy"
 export const EVENT = {
   sessionCreated: "session.created",
   sessionUpdated: "session.updated",
+  capabilityRegistryChanged: "capability.registry.changed",
   sessionDeleted: "session.deleted",
   sessionSubagent: "session.subagent",
   automationDelivered: "automation.delivered",
@@ -146,6 +148,7 @@ export const promptRequestSchema = z.object({
 })
 
 export const createSessionRequestSchema = z.object({
+  capabilities: createCapabilitiesSchema.optional(),
   title: z.string().min(1).max(120).optional(),
   model: z.string().min(1).max(200).optional(),
   agent: z.string().min(1).max(200).optional(),

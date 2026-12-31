@@ -5,6 +5,7 @@ import type {
   FormAnswer,
   FormField,
   FormRequest,
+  ModelInfo,
   SessionHandoff,
   SessionInfo,
 } from "@openchat/contracts"
@@ -14,6 +15,9 @@ import type { FakeCompaction } from "./fake-compaction"
 import type { FakeEvents } from "./fake-events"
 import type { FakeForms } from "./fake-forms"
 import { BackendError } from "./errors"
+import { FakeCapabilityPort } from "./fake-capabilities"
+import { currentHansUser } from "./hans-identity"
+import { forkSessionState } from "./fake-fork"
 import { clone } from "./fake-parts"
 import type { PartWriter } from "./fake-parts"
 import { FakePolicyStore } from "./fake-policy"
@@ -32,6 +36,11 @@ export abstract class FakeSessionLifecycle extends FakePolicyStore {
   protected abstract readonly forms: FakeForms
   protected abstract readonly compaction: FakeCompaction
   protected abstract readonly parts: PartWriter
+  abstract listModels(): Promise<ModelInfo[]>
+  readonly capabilities = new FakeCapabilityPort(
+    () => this.store, () => this.listModels(),
+    (sessionID, capabilityRevision) => this.events.emit(EVENT.sessionUpdated, sessionID, { sessionID, fields: ["capabilities"], capabilityRevision }, true),
+  )
 
   /**
    * Fake-mode test seam (#76): emits one envelope on the same stream the BFF
@@ -53,6 +62,7 @@ export abstract class FakeSessionLifecycle extends FakePolicyStore {
   }
 
   async createSession(input: CreateSessionInput): Promise<SessionInfo> {
+    const capabilities = input.capabilities === undefined ? undefined : await this.capabilities.prepareCreate(input)
     const created = this.clock()
     // An empty title lets the UI render its own localized placeholder.
     const info: SessionInfo = {
@@ -60,11 +70,41 @@ export abstract class FakeSessionLifecycle extends FakePolicyStore {
       directory: input.directory, created, updated: created,
       pinned: false, archived: false, paused: false,
     }
-    this.store.create(info, input.model, input.agent)
+    const state = this.store.create(info, input.model, input.agent)
+    state.capabilityOwner = currentHansUser() ?? ""
+    state.capabilitySelection = capabilities
     this.events.emit(EVENT.sessionCreated, info.id, {
       sessionID: info.id, title: info.title, directory: info.directory,
     }, true)
-    return clone(info)
+    return { ...clone(info), ...(capabilities ? { capabilities: { version: 1 as const, revision: capabilities.revision } } : {}) }
+  }
+
+  async forkSession(sessionID: string, beforeMessageID: string): Promise<SessionInfo> {
+    const parent = this.requireSession(sessionID)
+    const owner = currentHansUser() ?? ""
+    if (parent.capabilitySelection && parent.capabilityOwner !== owner) throw new BackendError("not_found", "Not found")
+    const forked = forkSessionState(parent, beforeMessageID, {
+      id: this.events.nextID("ses"),
+      now: this.clock(),
+    })
+    if (!forked) {
+      throw new BackendError("invalid", `Unknown message: ${beforeMessageID}`)
+    }
+    forked.capabilityOwner = owner
+    if (parent.capabilitySelection) {
+      forked.capabilitySelection = { revision: 1, overrides: { ...parent.capabilitySelection.overrides } }
+      forked.agent = parent.agent
+      forked.model = parent.model
+    }
+    this.store.seed(forked)
+    this.events.emit(EVENT.sessionCreated, forked.info.id, {
+      sessionID: forked.info.id,
+      title: forked.info.title,
+      directory: forked.info.directory,
+      branchOf: forked.info.branchOf,
+      branchBefore: forked.info.branchBefore,
+    }, true)
+    return clone(forked.info)
   }
 
   async putInstruction(sessionID: string, key: string, value: string): Promise<void> {

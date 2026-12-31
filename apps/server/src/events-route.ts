@@ -1,8 +1,9 @@
 import type { Hono } from "hono"
-import type { EventEnvelope } from "@openchat/contracts"
+import { EVENT, type EventEnvelope } from "@openchat/contracts"
 import type { AppEnv } from "./app"
 import type { RouteDeps } from "./routes"
 import { SSE_RETRY_FRAME } from "./sse"
+import { hasCapabilityIdentity } from "./capability-routes"
 
 /**
  * The already-merged event stream a browser receives. It is principal-aware:
@@ -41,15 +42,35 @@ function sseHeaders(): Record<string, string> {
   }
 }
 
+/** Never reveal capability changes where the matching HTTP metadata routes
+ * reject the installation identity. Keep unrelated session updates intact. */
+function filterCapabilityEvent(event: EventEnvelope, allowed: boolean): EventEnvelope | undefined {
+  if (allowed) return event
+  if (event.type === EVENT.capabilityRegistryChanged) return undefined
+  if (event.type !== EVENT.sessionUpdated) return event
+  const fields = event.data.fields
+  const hasCapabilityField = Array.isArray(fields) && fields.includes("capabilities")
+  if (!hasCapabilityField && !("capabilityRevision" in event.data)) return event
+  const data = { ...event.data }
+  delete data.capabilityRevision
+  if (hasCapabilityField) {
+    const remaining = fields.filter((field) => field !== "capabilities")
+    if (remaining.length === 0) return undefined
+    data.fields = remaining
+  }
+  return { ...event, data }
+}
+
 /**
  * The one SSE proxy. It forwards the authenticated principal's server-owned
- * event stream unchanged, adds a retry frame and a heartbeat, and tears its
+ * event stream with the capability identity guard, adds a retry frame and a heartbeat, and tears its
  * subscriber down with the response. Fallback observation and retries live in
  * the per-principal hubs, so a closed browser tab cannot stop a ledger row or
  * a retry.
  */
 export function registerEventRoute(app: Hono<AppEnv>, deps: RouteDeps): void {
   const { events, sseHeartbeatMs } = deps
+  const allowCapabilityEvents = hasCapabilityIdentity(deps.config) && Boolean(deps.backend.capabilities)
 
   app.get("/api/events", (c) => {
     const lifecycle = new AbortController()
@@ -117,7 +138,8 @@ export function registerEventRoute(app: Hono<AppEnv>, deps: RouteDeps): void {
               }
             }, sseHeartbeatMs)
             for await (const event of subscription) {
-              await write(`data: ${JSON.stringify(event)}\n\n`)
+              const filtered = filterCapabilityEvent(event, allowCapabilityEvents)
+              if (filtered) await write(`data: ${JSON.stringify(filtered)}\n\n`)
             }
           } catch {
             // The client went away or the server stream stopped; closing is
