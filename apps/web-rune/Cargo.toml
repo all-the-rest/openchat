@@ -7,7 +7,15 @@ publish = false
 [lib]
 crate-type = ["cdylib", "rlib"]
 
+[workspace]
+members = ["core", "ui"]
+# Preserve ordinary cargo test coverage after moving tests into member crates.
+default-members = [".", "core", "ui"]
+resolver = "3"
+
 [dependencies]
+openchat-core = { path = "core" }
+openchat-ui = { path = "ui" }
 # Rune is pre-1.0: pin one `dev` revision. `dev` is never rewritten upstream.
 rune = { git = "https://github.com/anomalyco/rune", rev = "62e6d897a5fbf4fc9029e6dbecbe6ce2d3afc424" }
 # Same revision: the catalog runtime (never a crates.io copy of another rev).

@@ -1,0 +1,9 @@
+[package]
+name = "openchat-core"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+# Same pinned first-party JSON type re-exported by Rune.
+rune-json = { git = "https://github.com/anomalyco/rune", rev = "62e6d897a5fbf4fc9029e6dbecbe6ce2d3afc424" }

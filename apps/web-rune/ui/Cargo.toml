@@ -1,0 +1,12 @@
+[package]
+name = "openchat-ui"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+[dependencies]
+rune = { git = "https://github.com/anomalyco/rune", rev = "62e6d897a5fbf4fc9029e6dbecbe6ce2d3afc424" }
+rune-kit = { git = "https://github.com/anomalyco/rune", rev = "62e6d897a5fbf4fc9029e6dbecbe6ce2d3afc424", default-features = false, features = ["syntax", "markdown", "mermaid", "math", "menu"] }
+
+[dev-dependencies]
+rune-markdown = { git = "https://github.com/anomalyco/rune", rev = "62e6d897a5fbf4fc9029e6dbecbe6ce2d3afc424" }
