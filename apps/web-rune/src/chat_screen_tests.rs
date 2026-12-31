@@ -434,7 +434,7 @@ fn composer_accessible_names_follow_the_catalog() {
 fn static_assistant_reply_uses_native_heading_and_mixed_reply_stays_literal() {
     let _locale = i18n::locale_lock();
     let mut rt = runtime("ses_1", None);
-    let messages = messages_from(200, r##"[
+    let messages = messages_from(200, r###"[
       {"id":"m1","sessionID":"ses_1","role":"assistant","status":"complete",
        "parts":[{"type":"text","id":"p1","text":"## Summary"}]},
       {"id":"m2","sessionID":"ses_1","role":"assistant","status":"complete",
@@ -449,7 +449,7 @@ fn static_assistant_reply_uses_native_heading_and_mixed_reply_stays_literal() {
       {"id":"m6","sessionID":"ses_1","role":"assistant","status":"complete",
        "parts":[{"type":"text","id":"p6","text":"## Mixed text"},
                 {"type":"text","id":"p7","text":"$2+2$"}]}
-    ]"##).unwrap();
+    ]"###).unwrap();
     assert!(finish(&mut rt, "ses_1", Some(TranscriptData {
         messages,
         ..TranscriptData::default()
