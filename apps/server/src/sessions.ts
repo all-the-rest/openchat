@@ -6,6 +6,9 @@ import {
   createSessionRequestSchema,
   renameSessionRequestSchema,
   setSessionFlagsRequestSchema,
+  TRANSCRIPT_PAGE_DEFAULT,
+  TRANSCRIPT_PAGE_MAX,
+  TRANSCRIPT_PAGE_MAX_BYTES,
 } from "@openchat/contracts"
 import type { InboxResponse, SessionInfo } from "@openchat/contracts"
 import type { AppEnv } from "./app"
@@ -164,6 +167,35 @@ export function registerSessionRoutes(app: Hono<AppEnv>, deps: SessionRouteDeps)
 
   app.get("/api/sessions/:id/messages", async (c) => {
     return c.json(await backend.listMessages(c.req.param("id")))
+  })
+
+  // Additive route: old clients keep the existing raw array response above.
+  // Never fall back to that unbounded endpoint for an opt-in page.
+  app.get("/api/sessions/:id/messages/page", async (c) => {
+    c.header("Cache-Control", "no-store")
+    const limits = c.req.queries("limit") ?? []
+    const beforeValues = c.req.queries("before") ?? []
+    const limitText = limits[0]
+    const before = beforeValues[0]
+    const limit = limitText === undefined ? TRANSCRIPT_PAGE_DEFAULT : Number(limitText)
+    if (limits.length > 1 || beforeValues.length > 1
+      || (limitText !== undefined && !/^[1-9][0-9]{0,2}$/.test(limitText))
+      || limit > TRANSCRIPT_PAGE_MAX
+      || (before !== undefined && (before.length === 0 || before.length > 200
+        || /[\u0000-\u0020\u007f]/.test(before)))) {
+      return jsonError(c, 400, "invalid_request", "Invalid transcript page parameters")
+    }
+    const page = await backend.listMessagePage(c.req.param("id"), {
+      limit,
+      ...(before === undefined ? {} : { before }),
+    })
+    // Bound the *serialized* UTF-8 envelope, including metadata/escaping.
+    // The host may have returned a smaller raw body that expands on projection.
+    const body = JSON.stringify(page)
+    if (Buffer.byteLength(body, "utf8") > TRANSCRIPT_PAGE_MAX_BYTES) {
+      return jsonError(c, 413, "payload_too_large", "Transcript page exceeds the byte limit")
+    }
+    return c.body(body, 200, { "Content-Type": "application/json; charset=utf-8" })
   })
 
   app.get("/api/sessions/:id/inbox", async (c) => {

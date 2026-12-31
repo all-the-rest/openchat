@@ -286,7 +286,7 @@ export function createApp(
   app.onError((error, c) => {
     if (error instanceof BackendError) {
       // Status table: not_found 404, conflict 409, invalid 400,
-      // unsupported 501, unavailable 502. An unknown code stays a 400.
+      // unsupported 501, unavailable 502, payload_too_large 413.
       const status =
         error.code === "not_found"
           ? 404
@@ -298,7 +298,9 @@ export function createApp(
                 ? 501
                 : error.code === "unavailable"
                   ? 502
-                  : 400
+                  : error.code === "payload_too_large"
+                    ? 413
+                    : 400
       // 501 is a valid HTTP status but not in the shared `jsonError` union;
       // build the same body here so an unsupported capability stays a 501.
       if (status === 501) {

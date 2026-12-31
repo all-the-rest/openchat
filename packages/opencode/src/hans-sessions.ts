@@ -1,6 +1,7 @@
 import type { SessionContext, SessionInfo } from "@openchat/contracts"
 import { BackendError } from "./errors"
 import type { HansClient } from "./hans-client"
+import type { Sanitize } from "./hans-sanitize"
 import type { SessionFlags } from "./index"
 import { normalizeSession, normalizeTokenUsage } from "./hans-normalize"
 import { requirePathID } from "./hans-policy"
@@ -12,6 +13,14 @@ import { asRecord } from "./hans-records"
  * facade's own session methods use. Bodies live here so lifecycle writes sit
  * with the session domain instead of a phase surface.
  */
+
+export function requiredSession(raw: unknown, workspace: string, sanitize: Sanitize): SessionInfo {
+  const session = normalizeSession(raw, workspace, sanitize)
+  if (!session) {
+    throw new BackendError("unavailable", "Hans backend returned an invalid session")
+  }
+  return session
+}
 
 /**
  * PATCHes only the flags the caller set; Hans rejects unknown fields and

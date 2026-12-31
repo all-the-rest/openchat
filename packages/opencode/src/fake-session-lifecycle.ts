@@ -5,8 +5,11 @@ import type {
   FormAnswer,
   FormField,
   FormRequest,
+  Message,
   SessionHandoff,
   SessionInfo,
+  TranscriptPage,
+  TranscriptPageRequest,
 } from "@openchat/contracts"
 import { EVENT } from "@openchat/contracts"
 import type { CreateSessionInput, SessionFlags } from "./index"
@@ -18,6 +21,8 @@ import { clone } from "./fake-parts"
 import type { PartWriter } from "./fake-parts"
 import { FakePolicyStore } from "./fake-policy"
 import type { FakeSessionStore } from "./fake-sessions"
+import { fakeMessagePage } from "./fake-message-page"
+import { longTranscriptMessages } from "./fake-seed"
 import type { SessionState } from "./fake-state"
 
 /**
@@ -50,6 +55,23 @@ export abstract class FakeSessionLifecycle extends FakePolicyStore {
         return info
       })
       .sort((left, right) => left.created - right.created)
+  }
+
+  async listMessages(sessionID: string): Promise<Message[]> {
+    return this.requireSession(sessionID).messages.map((message) => clone(message))
+  }
+
+  async listMessagePage(sessionID: string, page: TranscriptPageRequest): Promise<TranscriptPage> {
+    return clone(fakeMessagePage(this.requireSession(sessionID).messages, page))
+  }
+
+  /** Fake-mode fixture control (#92): append the deterministic rich transcript. */
+  seedTranscript(sessionID: string, count: number): number {
+    const session = this.requireSession(sessionID)
+    const messages = longTranscriptMessages(sessionID, count, this.clock(), this.events.nextID("msg"))
+    session.messages.push(...messages)
+    session.info.updated = this.clock()
+    return messages.length
   }
 
   async createSession(input: CreateSessionInput): Promise<SessionInfo> {

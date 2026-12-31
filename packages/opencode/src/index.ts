@@ -27,7 +27,6 @@ import type {
   ModelRef,
   PermissionDecision,
   PermissionRequest,
-  ProviderFormAnswer,
   ProviderInfo,
   ProviderOAuthAttempt,
   RunMcpToolRequest,
@@ -38,6 +37,8 @@ import type {
   SessionContext,
   SessionHandoff,
   SessionInfo,
+  TranscriptPage,
+  TranscriptPageRequest,
   SetMcpToolPolicyRequest,
   UpdateCustomRuleRequest,
   WorktreeInfo,
@@ -45,6 +46,8 @@ import type {
 import type { GoogleConnectPort } from "./google-port"
 import type { BrowserPort } from "./browser"
 import type { CreateScheduleInput } from "./schedule-input"
+import type { ProviderAttemptInput, ProviderKeyInput, ProviderOAuthInput, ProviderOAuthStatus } from "./provider-input"
+export type { ProviderAttemptInput, ProviderKeyInput, ProviderOAuthInput, ProviderOAuthStatus } from "./provider-input"
 
 export { BackendError } from "./errors"
 export type { BackendErrorCode } from "./errors"
@@ -76,31 +79,6 @@ export interface CreateSessionInput {
   /** Per-browser default applied at creation; ignored when unknown. */
   model?: string
   agent?: string
-}
-
-/** Kind of provider attempt the browser is polling. */
-export type ProviderOAuthStatus = "pending" | "complete" | "failed" | "expired"
-
-export interface ProviderKeyInput {
-  providerID: string
-  methodID?: string
-  /** Forwarded to the host exactly once; adapters must not retain it. */
-  key: string
-  answer?: ProviderFormAnswer
-  label?: string
-}
-
-export interface ProviderOAuthInput {
-  providerID: string
-  methodID: string
-  answer?: ProviderFormAnswer
-  label?: string
-}
-
-export interface ProviderAttemptInput {
-  providerID: string
-  attemptID: string
-  code?: string
 }
 
 /**
@@ -233,6 +211,8 @@ export interface ChatBackend extends GoogleConnectPort {
   /** Stores one instruction entry for a session, replacing any previous value. */
   putInstruction(sessionID: string, key: string, value: string): Promise<void>
   listMessages(sessionID: string): Promise<Message[]>
+  /** Explicitly bounded complete-turn page; never falls back to a full transcript. */
+  listMessagePage(sessionID: string, page: TranscriptPageRequest): Promise<TranscriptPage>
   /**
    * Creates a branch from `sessionID` ending before `beforeMessageID`. The
    * original chat is untouched; the fork is marked with `branchOf` and
