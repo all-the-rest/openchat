@@ -1,8 +1,11 @@
 # web-rune
 
-The Rune target for the OpenChat web frontend (issue #165). The React app in
-`apps/web` stays the live frontend until a surface is flipped over; this crate
-grows surface by surface (see the slice plan in #165).
+Historical Rune frontend experiment (issue #165). Production uses the React
+app in `apps/web` again after PR #388; no Rune cutover is planned. The retained
+crate is an optional historical test target (`pnpm rust:test`), not the active
+frontend or a replacement for React. The surface/route inventory below is
+historical; named former React bridges and `/rune/*` routes are not active
+entry points in the restored application.
 
 ## Stack
 
