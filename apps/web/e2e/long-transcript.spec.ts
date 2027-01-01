@@ -56,6 +56,7 @@ test("long transcript mounts only the visible slice and preserves navigation", a
 
   // Open earlier bounded server pages on demand, then the original virtual
   // window assertions still hold for the loaded 500-row transcript.
+  const expectedCursors: string[] = []
   for (let index = 0; index < 20; index += 1) {
     await transcript.evaluate((element) => { element.scrollTop = 0 })
     const older = page.getByTestId("chat-history-older")
@@ -65,6 +66,7 @@ test("long transcript mounts only the visible slice and preserves navigation", a
     await older.click()
     const result = await response
     expect(result.ok()).toBe(true)
+    expectedCursors.push(new URL(result.url()).searchParams.get("before") ?? "")
     const olderPage = await result.json() as { messages: Array<{ id: string }> }
     for (const message of olderPage.messages) loadedIDs.add(message.id)
     await expect.poll(async () => (await older.count()) === 0 || await older.isEnabled()).toBe(true)
@@ -101,7 +103,21 @@ test("long transcript mounts only the visible slice and preserves navigation", a
 
   // A deep link to a message far above the tail reveals its slice, focuses it
   // and mounts a bounded window rather than the whole history.
-  await page.goto(`/c/${sessionID}/${firstMessageID}`)
+  // Follow the same bounded pages as above. Under load the serial reads can
+  // outlast one UI assertion; duplicate cursors must not count as progress.
+  const cursors = new Set<string>()
+  const history = page.waitForResponse(response => {
+    const url = new URL(response.url())
+    const before = url.searchParams.get("before")
+    if (response.request().method() !== "GET" || url.pathname !== `/api/sessions/${sessionID}/messages/page` || !before) return false
+    expect(response.ok()).toBe(true)
+    expect(before).toBe(expectedCursors[cursors.size])
+    expect(cursors.has(before)).toBe(false)
+    cursors.add(before)
+    return cursors.size === expectedCursors.length
+  })
+  const [oldest] = await Promise.all([history, page.goto(`/c/${sessionID}/${firstMessageID}`)])
+  expect(await oldest.json()).toMatchObject({ nextBefore: null })
   await expect(
     transcript.getByText("Fixture request 1: explain the deterministic rich response."),
   ).toBeVisible()
