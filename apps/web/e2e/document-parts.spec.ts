@@ -1,7 +1,10 @@
+import { readFile } from "node:fs/promises"
 import { expect, test } from "@playwright/test"
 import {
   E2E_DOCUMENT_TOKEN,
   FAKE_DOCUMENT_ID,
+  FAKE_DOCUMENT_HTML,
+  FAKE_DOCUMENT_TITLE,
   FAKE_DOCUMENT_MESSAGE_ID,
   FAKE_DOCUMENT_SESSION_ID,
   FAKE_DOCUMENT_VERSION_ID,
@@ -23,7 +26,8 @@ const V2_HTML = "<!doctype html><html><body>version two</body></html>"
 // durable version-two write.
 test.describe.configure({ mode: "serial" })
 
-test("renders the seeded document part after a full reload", async ({ page }) => {
+test("downloads the seeded document directly at mobile width and renders it after reload", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 })
   const external = guardExternalRequests(page)
   await page.goto("/")
   await login(page)
@@ -36,6 +40,14 @@ test("renders the seeded document part after a full reload", async ({ page }) =>
   const frame = part.getByTestId("artifact-frame")
   await expect(frame).toHaveAttribute("sandbox", "allow-scripts")
   expect(await frame.getAttribute("sandbox")).not.toContain("allow-same-origin")
+
+  const downloadPromise = page.waitForEvent("download")
+  await part.getByTestId("document-part-download").click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toBe(`${FAKE_DOCUMENT_TITLE}.html`)
+  const path = await download.path()
+  expect(path).not.toBeNull()
+  await expect(readFile(path ?? "", "utf8")).resolves.toBe(FAKE_DOCUMENT_HTML)
 
   await page.reload()
   await expect(page.getByTestId("document-part")).toContainText("Version 1")

@@ -7,6 +7,7 @@ import {
   type ChangeEvent,
   type KeyboardEvent as ReactKeyboardEvent,
 } from "react"
+import type { ChatFileInfo } from "@openchat/contracts"
 import { useT } from "../i18n/provider"
 import { PaperclipIcon, PlusIcon } from "../components/icons"
 import { useMediaQuery } from "../lib/useMediaQuery"
@@ -24,7 +25,7 @@ const MENU_ITEM = '[role="menuitem"]:not([disabled])'
  * opens a panel above the composer on wide viewports and a bottom sheet below
  * 640 px. Both presentations render the same row set.
  *
- * Rows: "Add files" is the only row today. Web search, image generation and
+ * Rows: "Add files" and available indexed files from this chat. Web search, image generation and
  * deep research have no truthful composer row on any host yet (see
  * docs/implementation/43-composer-add-menu.md): `PromptRequest` carries no
  * per-prompt tool toggle, and image generation/deep research have no
@@ -44,9 +45,13 @@ const MENU_ITEM = '[role="menuitem"]:not([disabled])'
  */
 export function ComposerAddMenu({
   onPick,
+  storedFiles,
+  onPickStored,
   coarse = false,
 }: {
   onPick(files: readonly File[]): void
+  storedFiles?: readonly ChatFileInfo[]
+  onPickStored?: (file: ChatFileInfo) => void
   /** Coarse pointer (Composer's media query): rows get 44 px touch targets. */
   coarse?: boolean
 }) {
@@ -229,6 +234,21 @@ export function ComposerAddMenu({
     </button>
   )
 
+  const storedRows = (menuItem: boolean) => onPickStored && storedFiles?.map((file) => (
+    <button
+      key={file.name}
+      type="button"
+      role={menuItem ? "menuitem" : undefined}
+      data-testid="composer-use-stored-file"
+      onClick={() => { onPickStored(file); close(true) }}
+      className={rowClass}
+      title={file.name}
+    >
+      <PaperclipIcon className="size-4 shrink-0" />
+      <span className="truncate text-sm">{t("composer.reuseFile", { name: file.name })}</span>
+    </button>
+  ))
+
   return (
     <div className="relative" onKeyDown={onMenuKeyDown}>
       <button
@@ -290,6 +310,7 @@ export function ComposerAddMenu({
               </button>
             </div>
             {addFilesRow(false)}
+            {storedRows(false)}
           </div>
         </div>
       ) : open ? (
@@ -303,6 +324,7 @@ export function ComposerAddMenu({
           className="absolute end-0 bottom-full z-50 mb-2 max-h-[378px] w-[min(48rem,calc(100vw-2rem))] overflow-y-auto rounded-composer border border-subtle bg-elevated p-2 shadow-lg"
         >
           {addFilesRow(true)}
+          {storedRows(true)}
         </div>
       ) : null}
     </div>

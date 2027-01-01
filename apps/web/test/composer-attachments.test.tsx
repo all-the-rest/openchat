@@ -54,6 +54,30 @@ beforeEach(() => {
 })
 
 describe("composer attachments", () => {
+  it("reuses a stored file in a later turn without uploading it again", async () => {
+    const onSend = vi.fn(async (_text: string) => undefined)
+    render(
+      <I18nProvider initialLocale="en">
+        <Composer onSend={onSend} onStop={vi.fn()} running={false} sessionID={SESSION}
+          dictation={null} storedFiles={[stored]} />
+      </I18nProvider>,
+    )
+    const user = userEvent.setup()
+    await user.click(screen.getByTestId("attach-button"))
+    await user.click(screen.getByTestId("composer-use-stored-file"))
+    expect(screen.getByTestId("attachment-mode")).toHaveTextContent("File only")
+    expect(mocks.uploadChatFile).not.toHaveBeenCalled()
+    await user.click(screen.getByTestId("attach-button"))
+    expect(screen.queryByTestId("composer-use-stored-file")).toBeNull()
+    await user.keyboard("{Escape}")
+    await user.type(screen.getByTestId("composer"), "Use this again")
+    await user.click(screen.getByTestId("send"))
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(
+      "Use this again\n\nAttached files:\n- report.pdf (/workspace/chats/ses_upload/files/report.pdf)",
+    ))
+    expect(mocks.uploadChatFile).not.toHaveBeenCalled()
+  })
+
   it("uploads a picked file immediately and shows a ready chip", async () => {
     renderComposer()
     pick(pdfFile())

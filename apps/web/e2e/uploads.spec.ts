@@ -54,6 +54,35 @@ test("picker upload, prompt reference and byte-exact download", async ({ page })
   expect(external).toEqual([])
 })
 
+test("reuse an indexed chat file after reload without another upload", async ({ page }) => {
+  const external = guardExternalRequests(page)
+  let uploads = 0
+  page.on("request", (request) => {
+    if (request.method() === "POST" && new URL(request.url()).pathname.endsWith("/files")) uploads += 1
+  })
+  await page.goto("/")
+  await login(page)
+  await startChat(page)
+
+  await page.getByTestId("attachment-input").setInputFiles({
+    name: E2E_PDF_NAME,
+    mimeType: "application/pdf",
+    buffer: E2E_PDF_BYTES,
+  })
+  await expect(page.getByTestId("attachment-chip")).toHaveAttribute("data-status", "ready")
+  expect(uploads).toBe(1)
+
+  await page.reload()
+  await page.getByTestId("attach-button").click()
+  await page.getByTestId("composer-use-stored-file").filter({ hasText: E2E_PDF_NAME }).click()
+  await expect(page.getByTestId("attachment-mode")).toHaveText("File only")
+  await page.getByTestId("composer").fill("Use this file again")
+  await page.getByTestId("send").click()
+  await expect(page.getByTestId("message-user").last().getByTestId("message-attachment-file")).toHaveText(E2E_PDF_NAME)
+  expect(uploads).toBe(1)
+  expect(external).toEqual([])
+})
+
 test("a ZIP upload shows as a generic archive and downloads byte-exact", async ({ page }) => {
   const external = guardExternalRequests(page)
   await page.goto("/")

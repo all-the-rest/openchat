@@ -81,7 +81,6 @@ export function ChatPage({ sessionID, sessionActions = "session", header }: Chat
   const [filesVersion, setFilesVersion] = useState(0)
   const refreshFiles = useCallback(() => setFilesVersion((value) => value + 1), [])
   const headingRef = useRef<HTMLHeadingElement>(null)
-  // The side panel owns file reads; the heading is its focus fallback (MV-09).
   const sidePanel = useSessionSidePanel({
     sessionID: sessionId,
     version: filesVersion,
@@ -390,6 +389,7 @@ export function ChatPage({ sessionID, sessionActions = "session", header }: Chat
           onSend={submit}
           onStop={() => void chat.stop()}
           onAttachmentsChanged={refreshFiles}
+          storedFiles={sidePanel.files.status === "ready" && sidePanel.files.loadedSession === sessionId ? sidePanel.files.data?.files : undefined}
         />
       </div>
       <Suspense fallback={null}>

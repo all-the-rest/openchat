@@ -1,3 +1,4 @@
+import type { ChatFileInfo } from "@openchat/contracts"
 import type { RefObject } from "react"
 import { HOST_BANNER_ID } from "../components/HostStatusBanner"
 import { OFFLINE_BANNER_ID } from "../components/OfflineBanner"
@@ -10,6 +11,8 @@ import { ComposerAddMenu } from "./AddMenu"
 export interface ComposerActionsProps {
   sessionID?: string
   addFiles: (files: readonly File[]) => void
+  storedFiles?: readonly ChatFileInfo[]
+  addStoredFile: (file: ChatFileInfo) => void
   coarsePointer: boolean
   dictation: DictationController
   running: boolean
@@ -33,6 +36,8 @@ export interface ComposerActionsProps {
 export function ComposerActions({
   sessionID,
   addFiles,
+  storedFiles,
+  addStoredFile,
   coarsePointer,
   dictation,
   running,
@@ -57,7 +62,7 @@ export function ComposerActions({
         coarsePointer ? "min-h-11 [&>button]:min-h-11 [&>button]:min-w-11" : ""
       }`}
     >
-      {sessionID ? <ComposerAddMenu onPick={addFiles} coarse={coarsePointer} /> : null}
+      {sessionID ? <ComposerAddMenu onPick={addFiles} storedFiles={storedFiles} onPickStored={addStoredFile} coarse={coarsePointer} /> : null}
       {dictation.enabled ? <DictationButton dictation={dictation} /> : null}
       {running && !canSubmit ? null : (
         <button

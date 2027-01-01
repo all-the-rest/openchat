@@ -1,12 +1,11 @@
 import type { ArtifactResponse } from "@openchat/contracts"
 import { artifactKind } from "@openchat/contracts/artifacts/mime"
-import { useState } from "react"
 import { Link } from "react-router-dom"
-import { api } from "../api/client"
 import { ErrorBanner } from "../components/ErrorBanner"
 import type { MessageKey } from "../i18n"
 import { useI18n, useT } from "../i18n/provider"
-import { artifactFilename, formatArtifactDate, formatBytes, saveBlob } from "./files"
+import { formatArtifactDate, formatBytes } from "./files"
+import { useArtifactDownload } from "./useArtifactDownload"
 import { PdfPreview } from "./PdfPreview"
 import { isImageArtifact, isPdfArtifact } from "./media"
 
@@ -32,26 +31,6 @@ const KIND_KEY: Record<Kind, MessageKey> = {
   html: "artifacts.kind.html",
 }
 
-/** A download never navigates to the signed URL and leaves no signed link behind. */
-function useDownload(artifact: ArtifactResponse) {
-  const [downloading, setDownloading] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const download = async () => {
-    if (downloading) return
-    setDownloading(true)
-    setFailed(false)
-    try {
-      const blob = await api.artifactDownload(artifact.id)
-      saveBlob(blob, artifactFilename(artifact.title, artifact.mime))
-    } catch {
-      setFailed(true)
-    } finally {
-      setDownloading(false)
-    }
-  }
-  return { download, downloading, failed, dismiss: () => setFailed(false) }
-}
-
 /**
  * The one renderer for an artifact produced during a turn. Images use the
  * signed URL from the BFF — never a remote image host — with capped dimensions
@@ -61,7 +40,7 @@ function useDownload(artifact: ArtifactResponse) {
 export function ArtifactCard({ artifact, artifactOrigin = null, compact = false, onOpen }: ArtifactCardProps) {
   const t = useT()
   const { locale } = useI18n()
-  const { download, downloading, failed, dismiss } = useDownload(artifact)
+  const { download, downloading, failed, dismiss } = useArtifactDownload(artifact)
   const image = isImageArtifact(artifact, artifactOrigin)
   const pdf = isPdfArtifact(artifact)
   const kind = artifactKind(artifact.mime)

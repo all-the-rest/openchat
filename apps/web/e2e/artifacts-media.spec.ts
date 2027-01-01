@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises"
 import { ArtifactSigner } from "@openchat/contracts/artifacts/sign"
 import { expect, test } from "@playwright/test"
 import {
@@ -6,6 +7,7 @@ import {
   E2E_ARTIFACT_SIGNING_KEY,
   E2E_IMAGE_ID,
   E2E_IMAGE_TITLE,
+  E2E_IMAGE_PNG,
 } from "./artifact-fixture"
 import { guardExternalRequests, login } from "./helpers"
 
@@ -33,7 +35,13 @@ test("an image artifact appears as a card and opens the viewer", async ({ page }
   const image = page.getByTestId("artifact-image")
   await expect(image).toBeVisible()
   await expect(image).toHaveAttribute("src", SIGNED_IMAGE)
-  await expect(page.getByTestId("artifact-card-download")).toBeVisible()
+  const downloadPromise = page.waitForEvent("download")
+  await page.getByTestId("artifact-card-download").click()
+  const download = await downloadPromise
+  expect(download.suggestedFilename()).toBe(`${E2E_IMAGE_TITLE}.png`)
+  const path = await download.path()
+  expect(path).not.toBeNull()
+  await expect(readFile(path ?? "")).resolves.toEqual(E2E_IMAGE_PNG)
 
   // Back returns to the seat it was opened from (#83): the library here.
   await page.getByTestId("artifact-back").click()

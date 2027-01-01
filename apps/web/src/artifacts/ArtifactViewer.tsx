@@ -143,7 +143,7 @@ export function ArtifactViewer({
     setDownloadFailed(false)
     try {
       const blob = await api.artifactDownload(meta.id)
-      saveBlob(blob, artifactFilename(meta.title))
+      saveBlob(blob, artifactFilename(meta.title, meta.mime))
     } catch {
       setDownloadFailed(true)
     } finally {

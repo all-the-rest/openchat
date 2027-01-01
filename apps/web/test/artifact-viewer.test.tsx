@@ -324,6 +324,8 @@ describe("artifact download names", () => {
   it("adds the HTML extension once", () => {
     expect(artifactFilename("Interest calculator")).toBe("Interest calculator.html")
     expect(artifactFilename("Report.HTML")).toBe("Report.HTML")
+    expect(artifactFilename("Report", "text/markdown; charset=utf-8")).toBe("Report.md")
+    expect(artifactFilename("Report.txt", "text/plain; charset=utf-8")).toBe("Report.txt")
   })
 
   it("never turns a title into a path", () => {

@@ -140,6 +140,7 @@ export const chat = {
   "composer.cancelEdit": msg({ id: "composer.cancelEdit", message: "Cancel" }),
   "composer.attach": msg({ id: "composer.attach", message: "Attach files" }),
   "composer.addFiles": msg({ id: "composer.addFiles", message: "Add files" }),
+  "composer.reuseFile": msg({ id: "composer.reuseFile", message: "Use {name} again" }),
   "composer.addFilesHint": msg({ id: "composer.addFilesHint", message: "Attach a file from this device" }),
   "composer.addMenuTitle": msg({ id: "composer.addMenuTitle", message: "Add to message" }),
   "composer.optionsLabel": msg({ id: "composer.optionsLabel", message: "Model, agent and effort" }),

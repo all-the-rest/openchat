@@ -8826,3 +8826,6 @@ msgstr "File only"
 #: src/i18n/messages/chat.ts
 msgid "composer.attachmentFileOnlyHint"
 msgstr "Stored in this chat; file bytes are not sent as model input."
+
+msgid "composer.reuseFile"
+msgstr "Use {name} again"

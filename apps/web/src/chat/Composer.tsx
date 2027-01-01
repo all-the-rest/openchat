@@ -8,7 +8,7 @@ import {
   type DragEvent,
   type KeyboardEvent,
 } from "react"
-import type { DictationInfo } from "@openchat/contracts"
+import type { ChatFileInfo, DictationInfo } from "@openchat/contracts"
 import { useT } from "../i18n/provider"
 import { ComposerActions } from "./ComposerActions"
 import { ComposerOptions } from "./ComposerOptions"
@@ -41,6 +41,8 @@ export interface ComposerProps {
   sessionID?: string
   /** Called after an upload or a send so the file list can refetch. */
   onAttachmentsChanged?: () => void
+  /** Current session's existing indexed files, supplied by the file panel. */
+  storedFiles?: readonly ChatFileInfo[]
   /**
    * A user message being edited. Setting it prefills the field; cancelling
    * restores whatever draft the composer held before the edit started.
@@ -70,6 +72,7 @@ export function Composer({
   dictation: dictationOverride,
   sessionID,
   onAttachmentsChanged,
+  storedFiles,
   edit = null,
   onCancelEdit,
   fillRequest = null,
@@ -81,6 +84,7 @@ export function Composer({
     uploading,
     storedNames,
     addFiles,
+    addStoredFile,
     remove: removeAttachment,
     clearSent,
   } = useAttachments(sessionID, () => onAttachmentsChanged?.())
@@ -327,6 +331,8 @@ export function Composer({
           <ComposerActions
             sessionID={sessionID}
             addFiles={addFiles}
+            storedFiles={storedFiles?.filter((file) => !storedNames.includes(file.name))}
+            addStoredFile={addStoredFile}
             coarsePointer={coarsePointer}
             dictation={dictation}
             running={running}
