@@ -63,6 +63,36 @@ describe("composer attachments", () => {
     expect(screen.getByTestId("attachment-name")).toHaveTextContent("report.pdf")
   })
 
+  it("keeps mixed uploads file-only and submits only the stored references", async () => {
+    mocks.uploadChatFile.mockImplementation(async (_session: string, name: string, file: File) => ({
+      ...stored, name, displayName: name, mime: file.type, size: file.size,
+    }))
+    const { onSend } = renderComposer()
+    const imageBytes = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10])
+    fireEvent.change(screen.getByTestId("attachment-input"), {
+      target: { files: [new File([imageBytes], "photo.png", { type: "image/png" }), pdfFile()] },
+    })
+    await waitFor(() => expect(screen.getAllByTestId("attachment-mode")).toHaveLength(2))
+    for (const badge of screen.getAllByTestId("attachment-mode")) expect(badge).toHaveTextContent("File only")
+    const user = userEvent.setup()
+    await user.type(screen.getByTestId("composer"), "Use these files")
+    await user.click(screen.getByTestId("send"))
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(
+      "Use these files\n\nAttached files:\n- photo.png (/workspace/chats/ses_upload/files/photo.png)\n- report.pdf (/workspace/chats/ses_upload/files/report.pdf)",
+    ))
+    expect(mocks.uploadChatFile).toHaveBeenCalledTimes(2)
+  })
+
+  it("labels a ready file in German without exposing an unavailable vision mode", async () => {
+    render(
+      <I18nProvider initialLocale="de">
+        <Composer onSend={vi.fn()} onStop={vi.fn()} running={false} sessionID={SESSION} dictation={null} />
+      </I18nProvider>,
+    )
+    pick(pdfFile())
+    expect(await screen.findByTestId("attachment-mode")).toHaveTextContent("Nur Datei")
+  })
+
   it("appends the reference block to the prompt text on send", async () => {
     const { onSend } = renderComposer()
     pick(pdfFile())

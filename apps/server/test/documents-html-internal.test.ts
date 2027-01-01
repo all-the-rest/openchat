@@ -7,6 +7,7 @@ import { internalPrincipalHeaders } from "@openchat/contracts/internal-principal
 import type { DocumentsClient } from "@openchat/python-tool/documents-client"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { ArtifactStore } from "../src/artifacts-store"
+import { ChatFilesStore } from "../src/chat-files-store"
 import { createSession, login, makeServer, TEST_PASSWORD_HASH } from "./helpers"
 
 const PDF = Buffer.from(
@@ -235,6 +236,25 @@ describe("signed document asset references", () => {
     expect(f.htmlPdf).toHaveBeenCalledWith({ name: "report", html: selected(f).html, assets: [{ key: "photo", mime: ref.mime, sha256: ref.sha256, data: PNG.toString("base64") }] })
     expect(Buffer.from(await (await f.download(ref.name)).arrayBuffer())).toEqual(PNG)
     expect(Buffer.from(await (await f.download("report.pdf")).arrayBuffer())).toEqual(PDF)
+  })
+  it("retains a selected original and its digest when the file store is reopened", async () => {
+    const f = await fixture()
+    await uploaded(f)
+    const reopened = new ChatFilesStore({
+      workspaceDir: f.workspace,
+      quotaPerChatBytes: f.server.config.WORKSPACE_QUOTA_PER_CHAT_BYTES,
+      quotaTotalBytes: f.server.config.WORKSPACE_QUOTA_TOTAL_BYTES,
+      maxFileBytes: f.server.config.WORKSPACE_MAX_FILE_BYTES,
+    })
+    const persisted = await reopened.list(f.session.id)
+    expect(persisted).toHaveLength(1)
+    expect(persisted[0]).toMatchObject(ref)
+    const bytes = await reopened.read(f.session.id, ref.name)
+    expect(bytes?.bytes).toEqual(PNG)
+    expect(await (await f.invoke(selected(f))).json()).toMatchObject({ ok: true, filename: "report.pdf" })
+    expect(f.htmlPdf).toHaveBeenCalledTimes(1)
+    expect((await reopened.read(f.session.id, ref.name))?.bytes).toEqual(PNG)
+    expect((await reopened.read(f.session.id, "report.pdf"))?.bytes).toEqual(PDF)
   })
   it.each(["changed", "symlink", "hardlink", "missing"] as const)("refuses %s indexed bytes before rendering", async (kind) => {
     const f = await fixture()
