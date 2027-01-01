@@ -16,18 +16,27 @@ export function neighbourRowTrigger(sessionID: string): HTMLElement | null {
   return all[own + 1] ?? all[own - 1] ?? null
 }
 
-/** Restores focus after the store update committed: own row first, else neighbour. */
+/** A delayed pin move must not undo an intervening meaningful focus change. */
+export function mayRestorePinFocus(sessionID: string): boolean {
+  const active = document.activeElement
+  if (!active || active === document.body || active === document.documentElement) return true
+  return active.closest<HTMLElement>('[data-testid="session-row-menu"], [data-testid="session-row-menu-panel"]')
+    ?.dataset.sessionId === sessionID
+}
+
+/** Restore focus when the list is known to have committed. */
+export function focusRowNow(sessionID: string, neighbour: HTMLElement | null): void {
+  const row = Array.from(document.querySelectorAll<HTMLElement>('[data-testid="session-row-menu"]'))
+    .find((element) => element.dataset.sessionId === sessionID)
+  // A collapsed section may keep its list mounted under hidden.
+  if (row && !row.closest("[hidden]")) {
+    row.focus()
+    return
+  }
+  if (neighbour?.isConnected && !neighbour.closest("[hidden]")) neighbour.focus()
+}
+
+/** Restore focus after an ordinary row action. Pin moves use the parent commit instead. */
 export function restoreRowFocus(sessionID: string, neighbour: HTMLElement | null): void {
-  requestAnimationFrame(() => {
-    const row = document.querySelector<HTMLElement>(
-      `[data-testid="session-row-menu"][data-session-id="${sessionID}"]`,
-    )
-    // A collapsed section keeps its list mounted under `hidden`; focusing a
-    // hidden row silently does nothing, so fall through to the neighbour.
-    if (row && !row.closest("[hidden]")) {
-      row.focus()
-      return
-    }
-    if (neighbour && !neighbour.closest("[hidden]")) neighbour.focus()
-  })
+  requestAnimationFrame(() => focusRowNow(sessionID, neighbour))
 }

@@ -60,6 +60,7 @@ import {
   resumeHansSchedule,
 } from "./hans-schedules"
 import { runHansPrompt } from "./hans-turn"
+import { observeHansDurableText, type DurableTextObservation, type DurableTextObservationInput } from "./hans-durable-receipt"
 
 export interface HansBackendOptions {
   baseUrl: string
@@ -242,6 +243,10 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
     const session = requiredSession(raw, this.workspace, this.client.sanitize)
     this.trackSession(raw, session.id, this.sessionAgents.get(sessionID))
     return session
+  }
+
+  observeDurableText(sessionID: string, input: DurableTextObservationInput): Promise<DurableTextObservation> {
+    return observeHansDurableText(this.client, sessionID, input)
   }
 
   async prompt(sessionID: string, input: PromptInput): Promise<PromptResult> {

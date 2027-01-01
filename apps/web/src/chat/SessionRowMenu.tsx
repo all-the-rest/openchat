@@ -40,12 +40,14 @@ export function SessionRowMenu({
   session,
   actions,
   onAnnounce,
+  onRestorePinFocus,
   unread = false,
   attentionPending = false,
 }: {
   session: SessionInfo
   actions: SessionRowMenuActions
   onAnnounce?: (message: string) => void
+  onRestorePinFocus?: (id: string, pinned: boolean, neighbour: HTMLElement | null) => void
   unread?: boolean
   attentionPending?: boolean
 }) {
@@ -75,7 +77,8 @@ export function SessionRowMenu({
   useEffect(() => {
     if (!open) return
 
-    const onPointerDown = (event: PointerEvent) => {
+    // Pointer and focus leaving the menu close it using the same boundary.
+    const onOutside = (event: Event) => {
       const target = event.target
       if (!(target instanceof Node)) return
       if (panelRef.current?.contains(target) || triggerRef.current?.contains(target)) return
@@ -93,21 +96,13 @@ export function SessionRowMenu({
       }
       close(true)
     }
-    // Focus leaving the menu closes it, like pointer-down out.
-    const onFocusIn = (event: FocusEvent) => {
-      const target = event.target
-      if (!(target instanceof Node)) return
-      if (panelRef.current?.contains(target) || triggerRef.current?.contains(target)) return
-      if (document.querySelector('[data-testid="chat-archive-dialog"]')?.contains(target)) return
-      close(false)
-    }
-    document.addEventListener("pointerdown", onPointerDown)
+    document.addEventListener("pointerdown", onOutside)
     document.addEventListener("keydown", onKeyDown)
-    document.addEventListener("focusin", onFocusIn)
+    document.addEventListener("focusin", onOutside)
     return () => {
-      document.removeEventListener("pointerdown", onPointerDown)
+      document.removeEventListener("pointerdown", onOutside)
       document.removeEventListener("keydown", onKeyDown)
-      document.removeEventListener("focusin", onFocusIn)
+      document.removeEventListener("focusin", onOutside)
     }
   }, [open, close, mode, busy])
 
@@ -191,7 +186,8 @@ export function SessionRowMenu({
     try {
       if (await actions.setPinned(next)) {
         close(false)
-        restoreRowFocus(session.id, neighbour)
+        if (onRestorePinFocus) onRestorePinFocus(session.id, next, neighbour)
+        else restoreRowFocus(session.id, neighbour)
         announce(next ? "chat.pinDone" : "chat.unpinDone")
       } else {
         setFailure(next ? "chat.pinFailed" : "chat.unpinFailed")

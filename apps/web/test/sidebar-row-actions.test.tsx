@@ -1,9 +1,10 @@
 import type { SessionInfo } from "@openchat/contracts"
-import { render, screen, waitFor, within } from "@testing-library/react"
+import { act, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { MemoryRouter, useLocation } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { RECENT_COLLAPSED_STORAGE_KEY } from "../src/chat/session-groups"
+import { SessionHistory } from "../src/chat/SessionHistory"
 import { SessionSidebar } from "../src/chat/SessionSidebar"
 import { SessionsProvider } from "../src/chat/sessions"
 import { I18nProvider } from "../src/i18n/provider"
@@ -151,6 +152,69 @@ describe("sidebar row actions", () => {
     // The stored flag flips the item label without a reload.
     await user.click(screen.getByRole("button", { name: "Chat actions for Alpha notes" }))
     expect(screen.getByTestId("session-row-pin")).toHaveTextContent("Unpin chat")
+  })
+
+  it("restores pinned-row focus after a later committed list update", async () => {
+    const user = userEvent.setup()
+    let complete!: (value: boolean) => void
+    const onSetPinned = vi.fn(() => new Promise<boolean>((resolve) => { complete = resolve }))
+    const onAnnounce = vi.fn()
+    const view = (pinned: boolean) => {
+      const group = { session: session({ id: "ses_a", title: "Alpha notes", pinned }), children: [], orphan: false }
+      return (
+        <ThemeProvider initialTheme="dark">
+          <I18nProvider initialLocale="en">
+            <MemoryRouter>
+              <SessionHistory
+                pinnedGroups={pinned ? [group] : []}
+                mainGroups={pinned ? [] : [group]}
+                expanded={new Set()}
+                onToggleGroup={() => undefined}
+                onSetPinned={onSetPinned}
+                onAnnounce={onAnnounce}
+              />
+              <input aria-label="Outside control" />
+            </MemoryRouter>
+          </I18nProvider>
+        </ThemeProvider>
+      )
+    }
+    const { rerender } = render(view(false))
+    await user.click(screen.getByRole("button", { name: "Chat actions for Alpha notes" }))
+    await user.click(screen.getByTestId("session-row-pin"))
+    expect(onSetPinned).toHaveBeenCalledWith("ses_a", true)
+    // The request resolves before the parent commits the replacement row.
+    const frame = vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => {
+      callback(0)
+      return 1
+    })
+    try {
+      await act(async () => complete(true))
+    } finally {
+      frame.mockRestore()
+    }
+    expect(onAnnounce).toHaveBeenCalledWith("Chat pinned.")
+    rerender(view(true))
+    const row = within(screen.getByTestId("sidebar-pinned-list")).getByTestId("session-row-menu")
+    await waitFor(() => expect(row).toHaveFocus())
+
+    await user.click(row)
+    await user.click(screen.getByTestId("session-row-pin"))
+    expect(onSetPinned).toHaveBeenLastCalledWith("ses_a", false)
+    await act(async () => complete(true))
+    expect(onAnnounce).toHaveBeenCalledWith("Chat unpinned.")
+    rerender(view(false))
+    const recent = within(screen.getByTestId("sidebar-recent-list")).getByTestId("session-row-menu")
+    await waitFor(() => expect(recent).toHaveFocus())
+
+    await user.click(recent)
+    await user.click(screen.getByTestId("session-row-pin"))
+    await act(async () => complete(true))
+    const outside = screen.getByRole("textbox", { name: "Outside control" })
+    await user.click(outside)
+    expect(outside).toHaveFocus()
+    rerender(view(true))
+    expect(outside).toHaveFocus()
   })
 
   it("archives only after the acknowledgement dialog, without navigating", async () => {
