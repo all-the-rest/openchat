@@ -110,6 +110,18 @@ describe("artifact viewer", () => {
     expect(screen.queryByTestId("artifact-draft")).toBeNull()
   })
 
+  it("clears the handshake cover for a trusted image and downloads through its card", async () => {
+    const blob = new Blob(["image bytes"], { type: "image/png" })
+    mocks.artifact.mockResolvedValue(artifact({ mime: "image/png", title: "Illustration" }))
+    mocks.artifactDownload.mockResolvedValue(blob)
+    renderViewer()
+    expect(await screen.findByTestId("artifact-image")).toHaveAttribute("src", artifact().url)
+    expect(screen.queryByTestId("artifact-handshake-cover")).toBeNull()
+    await userEvent.click(screen.getByTestId("artifact-card-download"))
+    await waitFor(() => expect(savedLink?.download).toBe("Illustration.png"))
+    expect(mocks.artifactDownload).toHaveBeenCalledWith(ID)
+    expect(savedBlob).toBe(blob)
+  })
   it("shows the result panel even when the route passes no callback", async () => {
     renderViewer()
     const frame = (await screen.findByTestId("artifact-frame")) as HTMLIFrameElement
