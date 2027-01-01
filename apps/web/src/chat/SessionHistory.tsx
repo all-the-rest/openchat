@@ -1,4 +1,4 @@
-import { useState } from "react"
+import { useLayoutEffect, useState } from "react"
 import { ChevronDownIcon } from "../components/icons"
 import { useT } from "../i18n/provider"
 import {
@@ -9,6 +9,7 @@ import {
   type SessionGroup,
 } from "./session-groups"
 import { SessionGroupRow, type SessionRowActionProps } from "./SessionRows"
+import { focusRowNow, mayRestorePinFocus } from "./rowMenuFocus"
 
 export interface SessionHistoryProps extends SessionRowActionProps {
   pinnedGroups: readonly SessionGroup[]
@@ -41,6 +42,34 @@ export function SessionHistory({
   const t = useT()
   const [pinnedCollapsed, setPinnedCollapsed] = useState(() => readPinnedCollapsed())
   const [recentCollapsed, setRecentCollapsed] = useState(() => readRecentCollapsed())
+  const [pinFocus, setPinFocus] = useState<{ id: string; pinned: boolean; neighbour: HTMLElement | null } | null>(null)
+
+  // A network mutation can resolve before React commits the moving row. The
+  // parent survives that move, so wait for the requested pin state here.
+  useLayoutEffect(() => {
+    if (!pinFocus) return
+    if (!mayRestorePinFocus(pinFocus.id)) {
+      setPinFocus(null)
+      return
+    }
+    const group = [...pinnedGroups, ...mainGroups].find((candidate) =>
+      candidate.session.id === pinFocus.id || candidate.children.some((child) => child.id === pinFocus.id),
+    )
+    const row = group?.session.id === pinFocus.id
+      ? group.session
+      : group?.children.find((child) => child.id === pinFocus.id)
+    if (row && row.pinned !== pinFocus.pinned) {
+      // Cancel even if the user's new control later unmounts and focus is
+      // back on body by the time the flag update commits.
+      const cancel = () => {
+        if (!mayRestorePinFocus(pinFocus.id)) setPinFocus((current) => current === pinFocus ? null : current)
+      }
+      document.addEventListener("focusin", cancel)
+      return () => document.removeEventListener("focusin", cancel)
+    }
+    focusRowNow(pinFocus.id, pinFocus.neighbour)
+    setPinFocus(null)
+  }, [pinFocus, pinnedGroups, mainGroups])
 
   const togglePinned = () =>
     setPinnedCollapsed((current) => {
@@ -65,6 +94,9 @@ export function SessionHistory({
       onNavigate={onNavigate} onReopen={onReopen}
       onRename={onRename}
       onSetPinned={onSetPinned}
+      onRestorePinFocus={(id, pinned, neighbour) => {
+        if (mayRestorePinFocus(id)) setPinFocus({ id, pinned, neighbour })
+      }}
       onArchive={onArchive}
       onDelete={onDelete}
       onAnnounce={onAnnounce}

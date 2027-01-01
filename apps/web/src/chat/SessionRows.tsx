@@ -35,6 +35,7 @@ export interface SessionRowActionProps {
   onToggleAttention?: (sessionID: string, observed: AttentionEntry) => Promise<boolean>
   onRename?: (sessionID: string, title: string) => Promise<boolean>
   onSetPinned?: (sessionID: string, pinned: boolean) => Promise<boolean>
+  onRestorePinFocus?: (id: string, pinned: boolean, neighbour: HTMLElement | null) => void
   onArchive?: (sessionID: string) => Promise<boolean>
   onDelete?: (sessionID: string) => Promise<boolean>
   /** Sidebar live region; the row itself may unmount on success. */
@@ -49,6 +50,7 @@ export function SessionGroupRow({
   onNavigate,
   onRename,
   onSetPinned,
+  onRestorePinFocus,
   onArchive,
   onDelete,
   onAnnounce,
@@ -71,6 +73,7 @@ export function SessionGroupRow({
       <SessionRowMenu
         session={target}
         onAnnounce={onAnnounce}
+        onRestorePinFocus={onRestorePinFocus}
         unread={entry?.unread}
         attentionPending={attentionPending}
         actions={{

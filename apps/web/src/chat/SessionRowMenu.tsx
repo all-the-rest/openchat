@@ -40,12 +40,14 @@ export function SessionRowMenu({
   session,
   actions,
   onAnnounce,
+  onRestorePinFocus,
   unread = false,
   attentionPending = false,
 }: {
   session: SessionInfo
   actions: SessionRowMenuActions
   onAnnounce?: (message: string) => void
+  onRestorePinFocus?: (id: string, pinned: boolean, neighbour: HTMLElement | null) => void
   unread?: boolean
   attentionPending?: boolean
 }) {
@@ -191,7 +193,8 @@ export function SessionRowMenu({
     try {
       if (await actions.setPinned(next)) {
         close(false)
-        restoreRowFocus(session.id, neighbour)
+        if (onRestorePinFocus) onRestorePinFocus(session.id, next, neighbour)
+        else restoreRowFocus(session.id, neighbour)
         announce(next ? "chat.pinDone" : "chat.unpinDone")
       } else {
         setFailure(next ? "chat.pinFailed" : "chat.unpinFailed")

@@ -327,7 +327,7 @@ export class HansClient {
             // bound codepoints so an astral character is never split.
             message = truncateChars(this.sanitize(value), MAX_UPSTREAM_MESSAGE_CHARS)
           }
-          // Only the 403 policy reads the tag; bounded like every host string.
+          // Only explicitly recognized per-route tags are retained; bounded like every host string.
           const rawTag = (parsed as Record<string, unknown>)._tag
           if (typeof rawTag === "string" && rawTag.trim().length > 0) {
             tag = truncateChars(this.sanitize(rawTag), 64)
@@ -357,7 +357,8 @@ export class HansClient {
       return new HansHttpError("not_found", message ?? "Not found on Hans backend", status)
     }
     if (status === 409) {
-      return new HansHttpError("conflict", message ?? "Hans backend conflict", status)
+      const receiptTag = tag === "ReceiptExpired" || tag === "ReceiptConflict" ? tag : undefined
+      return new HansHttpError("conflict", message ?? "Hans backend conflict", status, receiptTag)
     }
     if (status === 429) {
       // Delta-seconds only; an HTTP date or a hostile value is dropped.

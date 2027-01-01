@@ -27,7 +27,9 @@ test("long transcript mounts only the visible slice and preserves navigation", a
   const firstMessageID = body[0]?.id ?? ""
   expect(firstMessageID).toBeTruthy()
 
-  const initialPage = page.waitForResponse(r => new URL(r.url()).pathname === `/api/sessions/${sessionID}/messages/page` && !new URL(r.url()).searchParams.has("before"))
+  // Leave the previous chat document before capturing a fresh navigation response.
+  await page.goto("about:blank")
+  const initialPage = page.waitForResponse(r => r.request().method() === "GET" && new URL(r.url()).pathname === `/api/sessions/${sessionID}/messages/page` && !new URL(r.url()).searchParams.has("before"))
   await page.goto(`/c/${sessionID}`)
   const initial = await initialPage
   expect(initial.ok()).toBe(true)
@@ -59,7 +61,7 @@ test("long transcript mounts only the visible slice and preserves navigation", a
     const older = page.getByTestId("chat-history-older")
     if (await older.count() === 0) break
     await expect(older).toBeEnabled()
-    const response = page.waitForResponse(r => new URL(r.url()).pathname === `/api/sessions/${sessionID}/messages/page` && new URL(r.url()).searchParams.has("before"))
+    const response = page.waitForResponse(r => r.request().method() === "GET" && new URL(r.url()).pathname === `/api/sessions/${sessionID}/messages/page` && new URL(r.url()).searchParams.has("before"))
     await older.click()
     const result = await response
     expect(result.ok()).toBe(true)
