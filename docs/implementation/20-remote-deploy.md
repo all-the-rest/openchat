@@ -815,17 +815,30 @@ matrix and that no matrix entry points at a missing file.
 
 ## Keyless deploy-agent stack (#220)
 
-The SSH driver above stays the rollback path, but production can also be rolled
-out by the deploy-agent on the VPS: GitHub Actions requests a short-lived OIDC
-token and calls the agent, which writes the compose file and runs
-`docker compose pull && up -d --wait`. No SSH key and no long-lived secret sits
-on the runner.
+The SSH driver above stays the rollback path, but production is rolled out
+automatically by the deploy-agent on the VPS: GitHub Actions requests a
+short-lived OIDC token and calls the agent, which writes the compose file and
+runs `docker compose pull && up -d --wait`. No SSH key and no long-lived secret
+sits on the runner.
+
+**Mandatory serial order.** Every automatic rollout runs
+`CI` green on `main` → `images.yml` publishes one immutable `:<sha>` tag for
+all 11 services → `auto-deploy.yml` reads that exact tag from the images run
+name and skips it if `main` advanced → `deploy.yml` (`workflow_dispatch` only,
+because the agent forbids `event_name=workflow_run`) mints the OIDC token and
+POSTs `{stack: all-the-rest_openchat, image_tag: <sha>}`. `deploy.yml` also
+re-checks `expected_sha` against current `main` before calling the agent. A
+push-triggered deploy or an implicit `latest` is not allowed: either can roll
+out untested code or a missing image. `apps/server/test/auto-deploy.test.ts`
+and `apps/server/test/deploy-agent.test.ts` pin this chain.
 
 | Piece | Path | What it is |
 | --- | --- | --- |
 | Production stack | `deploy/compose.yaml` | The merged single file (base + Hans overlay + remote overlay). Every OpenChat image is `ghcr.io/all-the-rest/openchat/<service>:${DEPLOY_IMAGE_TAG:-latest}`; no `build:`, no published port, `webnet` as the external edge, the four disk binds and the `disks-ready` gate. Hans services carry no profile (production always runs Hans); `google` and `email` stay optional. |
-| Deploy workflow | `.github/workflows/deploy.yml` | OIDC audience `deploy-vps`, `POST $DEPLOY_URL/v1/deploy` with `{stack: openchat, image_tag?}`. Runs only on `main` and only when the `DEPLOY_URL` repository variable is set. |
-| Image publishing | `.github/workflows/release.yml` | Builds and pushes every image the production stack pulls (11 services), for `linux/amd64` only (the supported platform), tagged with the release version and `latest`. |
+| CI-green image publish | `.github/workflows/images.yml` | `workflow_run` on successful `CI` push on `main`; checks out `github.event.workflow_run.head_sha` and builds/pushes all 11 `linux/amd64` images with one immutable `:<sha>` tag. Run name `images:<sha>` carries the tag for the next hop. No `latest` here. |
+| Auto-deploy trigger | `.github/workflows/auto-deploy.yml` | `workflow_run` on successful `images.yml`; reads `display_title`, verifies the tag is still current `main`, and dispatches `deploy.yml` via `gh workflow run` with `image_tag` and `expected_sha`. No OIDC token or `/v1/deploy` call. |
+| Deploy workflow | `.github/workflows/deploy.yml` | `workflow_dispatch` only (required exact `image_tag`, optional `expected_sha`), `environment: production`; OIDC audience `deploy-vps`, `POST $DEPLOY_URL/v1/deploy` with `{stack: all-the-rest_openchat, image_tag}`. Runs only on `main` of this repository and only when the `DEPLOY_URL` repository variable is set. |
+| Versioned releases | `.github/workflows/release.yml` | Tag-triggered (`v<version>`) release builds with their own fast gates; pushes the 11 images tagged with the version and `latest`, and creates the GitHub Release. Not part of the automatic `main` rollout. |
 
 **No new release for an image fix.** The release workflow has two dispatch
 inputs for that: `source_tag` checks out an existing tag, `image_only` skips
@@ -864,9 +877,14 @@ docker manifest inspect ghcr.io/all-the-rest/openchat/hans:3.1.2
   broader `all-the-rest/*` wildcard. The exact entry is still recommended
   belt-and-braces: `env-required` fails early on a missing `.env`.
 - The `DEPLOY_URL` repository variable (`https://deploy.reisinger.pictures`).
+- Required Reviewers on the `production` GitHub Actions environment (owner
+  admin step) as the human approval gate for rollouts.
 
-A rollout can be pinned to a version instead of `latest` with the `image_tag`
-input; that is also the rollback path (`image_tag: 3.1.1`).
+Automatic deploys always carry the exact `:<sha>` tag built from the CI-green
+commit. For a deliberate rollback, dispatch `Deploy` by hand with an older
+published tag (`image_tag: 3.2.2`), omitting `expected_sha`; restore the
+deploy-agent's compose backup if the rollback also needs the earlier
+`deploy/compose.yaml`.
 
 ## Acceptance on the host
 

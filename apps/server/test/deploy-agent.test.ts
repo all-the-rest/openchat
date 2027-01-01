@@ -230,8 +230,12 @@ describe("deploy workflow", () => {
     expect(DEPLOY_WORKFLOW).toContain("github.ref == 'refs/heads/main'")
     // A fork's main must not mint a token for the real endpoint.
     expect(DEPLOY_WORKFLOW).toContain("github.repository == 'all-the-rest/openchat'")
-    // A pinch of the rollout: the tag is forwarded, an aborted request is not retried.
-    expect(DEPLOY_WORKFLOW).toContain("image_tag")
+    // OIDC is minted only on workflow_dispatch: the agent hard-forbids workflow_run.
+    expect(DEPLOY_WORKFLOW).toContain("github.event_name == 'workflow_dispatch'")
+    expect(DEPLOY_WORKFLOW).not.toMatch(/^ {2}push:/m)
+    // A pinch of the rollout: an exact tag is always sent, an aborted request is not retried.
+    expect(DEPLOY_WORKFLOW).toContain("{stack: $stack, image_tag: $tag}")
+    expect(DEPLOY_WORKFLOW).toContain("environment: production")
     expect(DEPLOY_WORKFLOW).not.toContain("--retry 600")
     expect(DEPLOY_WORKFLOW).toMatch(/--max-time 600 -X POST/)
   })
@@ -250,10 +254,12 @@ describe("deploy workflow", () => {
         env: { ...process.env, IMAGE_TAG: tag },
       })
 
-    for (const tag of ["", "3.1.2", "latest", "sha-abc_1.2", "_x"]) {
+    for (const tag of ["3.2.2", "a".repeat(40), "sha-abc_1.2", "_x"]) {
       expect(run(tag).status, `${JSON.stringify(tag)} must pass`).toBe(0)
     }
     for (const tag of [
+      "",
+      "latest",
       "latest\n  privileged: true",
       "latest\n",
       "-x",

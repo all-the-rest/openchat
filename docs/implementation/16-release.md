@@ -188,6 +188,11 @@ release's images, `image_only`).
 - The version job rejects a tag name that does not equal `v$(cat VERSION)`.
 - A `source_tag` rebuild also re-tags `latest`; pass `image_tag` when deploying
   after rebuilding an older release.
+- Automatic `main` rollouts are a separate chain (see
+  [`20-remote-deploy.md`](20-remote-deploy.md#keyless-deploy-agent-stack-220)):
+  `images.yml` publishes immutable `:<sha>` tags after green CI and
+  `auto-deploy.yml` dispatches `deploy.yml` with that exact tag. A versioned
+  release tag updates `latest` but does not itself trigger a deployment.
 
 ### Using a released image
 
