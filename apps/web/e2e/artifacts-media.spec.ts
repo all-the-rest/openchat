@@ -60,9 +60,15 @@ test("an expired signed URL shows a stable error, not a blank frame", async ({ p
     await route.fulfill({ response, json: body })
   })
 
-  await page.goto(`/artifacts/${E2E_ARTIFACT_ID}`)
-  await expect(page.getByTestId("artifact-stale-retry")).toBeVisible({ timeout: 20_000 })
-  await expect(
-    page.getByRole("heading", { name: "This artifact link has expired" }),
-  ).toBeVisible()
+  try {
+    await page.goto(`/artifacts/${E2E_ARTIFACT_ID}`)
+    await expect(page.getByTestId("artifact-stale-retry")).toBeVisible({ timeout: 20_000 })
+    await expect(
+      page.getByRole("heading", { name: "This artifact link has expired" }),
+    ).toBeVisible()
+  } finally {
+    // The viewer may still be fetching metadata after the error renders.
+    // Drain in-flight fixture handlers before Playwright tears the page down.
+    await page.unrouteAll({ behavior: "wait" })
+  }
 })

@@ -1,3 +1,4 @@
+import type { MouseEvent } from "react"
 import { NavLink } from "react-router-dom"
 import type { SessionInfo } from "@openchat/contracts"
 import { ChevronDownIcon } from "../components/icons"
@@ -17,8 +18,18 @@ const linkClass = ({ isActive }: { isActive: boolean }) =>
     isActive ? "bg-selected text-base-content" : "text-secondary hover:bg-hover focus-visible:bg-hover"
   }`
 
+/** Only a plain in-app activation counts as reopening, not a new-tab gesture. */
+function activateHistoryLink(event: MouseEvent<HTMLAnchorElement>, id: string,
+  onReopen?: (id: string) => void, onNavigate?: () => void) {
+  if (!event.defaultPrevented && event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) {
+    onReopen?.(id)
+  }
+  onNavigate?.()
+}
+
 /** Mutations a row menu runs; ids stay bound by the row that renders it. */
 export interface SessionRowActionProps {
+  onReopen?: (sessionID: string) => void
   attentionRows?: ReadonlyMap<string, AttentionEntry> | null
   attentionPending?: boolean
   onToggleAttention?: (sessionID: string, observed: AttentionEntry) => Promise<boolean>
@@ -41,7 +52,7 @@ export function SessionGroupRow({
   onArchive,
   onDelete,
   onAnnounce,
-  attentionRows, attentionPending, onToggleAttention,
+  attentionRows, attentionPending, onToggleAttention, onReopen,
 }: {
   group: SessionGroup
   expanded: boolean
@@ -80,7 +91,7 @@ export function SessionGroupRow({
           to={`/c/${session.id}`}
           data-testid="session-item"
           data-session-id={session.id}
-          onClick={() => onNavigate?.()}
+          onClick={(event) => activateHistoryLink(event, session.id, onReopen, onNavigate)}
           aria-label={attentionRows?.get(session.id)?.unread ? `${title} ${t("session.unread")}` : undefined}
           className={linkClass}
         >
@@ -134,7 +145,7 @@ export function SessionGroupRow({
                   to={`/c/${child.id}`}
                   data-testid="session-child"
                   data-session-id={child.id}
-                  onClick={() => onNavigate?.()}
+                  onClick={(event) => activateHistoryLink(event, child.id, onReopen, onNavigate)}
                   aria-label={attentionRows?.get(child.id)?.unread ? `${child.title || t("session.untitled")} ${t("session.unread")}` : undefined}
                   className={linkClass}
                 >
@@ -168,7 +179,7 @@ export function SessionSearchRow({
   onNavigate,
   onUnarchive,
   unarchiving,
-  attentionRows, attentionPending, onToggleAttention, onAnnounce,
+  attentionRows, attentionPending, onToggleAttention, onAnnounce, onReopen,
 }: {
   session: SessionInfo
   onNavigate?: () => void
@@ -186,7 +197,7 @@ export function SessionSearchRow({
         to={`/c/${session.id}`}
         data-testid="session-item"
         data-session-id={session.id}
-        onClick={() => onNavigate?.()}
+        onClick={(event) => activateHistoryLink(event, session.id, onReopen, onNavigate)}
         aria-label={entry?.unread ? `${title} ${t("session.unread")}` : undefined}
         className={linkClass}
       >

@@ -16,7 +16,7 @@ export type ConnectionState = "connecting" | "open" | "closed"
 export interface EventStreamValue {
   connection: ConnectionState
   /**
-   * Increments every time the EventSource reconnects after its first open.
+   * Increments after a reconnect or a stale foreground resume.
    * Consumers use it to resynchronize state that may have changed while the
    * stream was down (spec 10 M).
    */
@@ -53,36 +53,83 @@ export function EventStreamProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (typeof EventSource === "undefined") return
 
-    const source = new EventSource("/api/events")
-    let opens = 0
+    let disposed = false
+    let closeSource = () => {}
+    const foreground = () => document.visibilityState !== "hidden" && navigator.onLine !== false
 
-    const handle = (message: MessageEvent) => {
-      if (typeof message.data !== "string") return
-      let parsed: unknown
-      try {
-        parsed = JSON.parse(message.data)
-      } catch {
-        return
+    const connect = (recovering = false): void => {
+      closeSource()
+      if (disposed) return
+      if (recovering) setConnection("connecting")
+      const source = new EventSource("/api/events")
+      let opened = false
+      let stale = !foreground()
+
+      const handle = (message: MessageEvent) => {
+        if (typeof message.data !== "string") return
+        let parsed: unknown
+        try {
+          parsed = JSON.parse(message.data)
+        } catch {
+          return
+        }
+        if (!isEnvelope(parsed)) return
+        for (const listener of listeners.current) listener(parsed)
       }
-      if (!isEnvelope(parsed)) return
-      for (const listener of listeners.current) listener(parsed)
+
+      const suspend = () => { stale = true }
+      const resume = () => {
+        if (!stale || !foreground()) return
+        if (source.readyState === 1 && opened) {
+          stale = false
+          // The browser may have missed events while suspended despite an open socket.
+          setReconnect((count) => count + 1)
+        } else if (source.readyState === 2) {
+          stale = false
+          // Terminal sources do not reconnect by themselves. Connecting ones do.
+          connect(true)
+        }
+      }
+      const visibility = () => foreground() ? resume() : suspend()
+      const onOpen = () => {
+        setConnection("open")
+        if (opened || recovering || stale) setReconnect((count) => count + 1)
+        opened = true
+        if (foreground()) stale = false
+      }
+      const onError = () => {
+        setConnection("closed")
+        if (source.readyState === 2) stale = true
+      }
+      const typedHandle = handle as EventListenerFunction
+      source.addEventListener("open", onOpen)
+      source.addEventListener("error", onError)
+      source.addEventListener("message", typedHandle)
+      for (const type of NAMED_EVENTS) source.addEventListener(type, typedHandle)
+      window.addEventListener("online", resume)
+      window.addEventListener("offline", suspend)
+      window.addEventListener("pagehide", suspend)
+      window.addEventListener("pageshow", resume)
+      document.addEventListener("visibilitychange", visibility)
+
+      closeSource = () => {
+        source.removeEventListener("open", onOpen)
+        source.removeEventListener("error", onError)
+        source.removeEventListener("message", typedHandle)
+        for (const type of NAMED_EVENTS) source.removeEventListener(type, typedHandle)
+        window.removeEventListener("online", resume)
+        window.removeEventListener("offline", suspend)
+        window.removeEventListener("pagehide", suspend)
+        window.removeEventListener("pageshow", resume)
+        document.removeEventListener("visibilitychange", visibility)
+        source.close()
+      }
     }
 
-    const typedHandle = handle as EventListenerFunction
-    source.addEventListener("open", () => {
-      setConnection("open")
-      opens += 1
-      // The first open is the initial connection; later ones are reconnects.
-      if (opens > 1) setReconnect((count) => count + 1)
-    })
-    source.addEventListener("error", () => setConnection("closed"))
-    source.addEventListener("message", typedHandle)
-    for (const type of NAMED_EVENTS) source.addEventListener(type, typedHandle)
-
+    connect()
     return () => {
-      source.removeEventListener("message", typedHandle)
-      for (const type of NAMED_EVENTS) source.removeEventListener(type, typedHandle)
-      source.close()
+      disposed = true
+      closeSource()
     }
   }, [])
 

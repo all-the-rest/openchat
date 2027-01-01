@@ -24,14 +24,15 @@ interface RenderOptions {
   models?: ModelInfo[]
   agents?: AgentInfo[]
   initial?: Completion
+  sessionID?: string
 }
 
-function renderComposer({ models = MODELS, agents = AGENTS, initial }: RenderOptions = {}) {
+function renderComposer({ models = MODELS, agents = AGENTS, initial, sessionID }: RenderOptions = {}) {
   const onSend = vi.fn(async (_text: string): Promise<void> => undefined)
   render(
     <I18nProvider initialLocale="en">
       <CompletionProvider catalogue={{ models, agents }} initial={initial}>
-        <Composer onSend={onSend} onStop={vi.fn()} running={false} />
+        <Composer onSend={onSend} onStop={vi.fn()} running={false} sessionID={sessionID} />
       </CompletionProvider>
     </I18nProvider>,
   )
@@ -61,6 +62,17 @@ describe("composer options", () => {
 
     expect(screen.getByTestId("composer-options-model")).toHaveTextContent("GPT X")
     expect(screen.queryByTestId("composer-options-agent")).not.toBeInTheDocument()
+  })
+
+  it("keeps existing-session capabilities discoverable without model or agent choices", async () => {
+    const user = userEvent.setup()
+    renderComposer({ models: [], agents: [{ id: "general", name: "General" }], sessionID: "existing" })
+    const options = screen.getByTestId("composer-options-trigger")
+    expect(options).toHaveTextContent("Skills & MCPs")
+    await user.click(options)
+    expect(screen.getByTestId("session-capabilities-trigger")).toBeVisible()
+    expect(screen.queryByTestId("model-select")).not.toBeInTheDocument()
+    expect(screen.queryByTestId("agent-select")).not.toBeInTheDocument()
   })
 
   it("opens the existing pickers from the composer", async () => {

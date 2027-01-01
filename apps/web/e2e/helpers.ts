@@ -68,27 +68,36 @@ export async function login(page: Page): Promise<void> {
 
 /**
  * Creates a chat and waits for it to become the active route. The shared fake
- * backend already holds chats from parallel tests, so on desktop the active
- * sidebar entry (`aria-current="page"`) identifies the one this test created.
+ * backend already holds chats from parallel tests. Use the actual create
+ * response to identify the new chat, even if the previous route is also a chat.
  * On phones the closed drawer is unmounted; create through the visible app bar.
  */
 export async function startChat(page: Page): Promise<string> {
   const wide = await page.evaluate(() => window.matchMedia("(min-width: 1024px)").matches)
-  // The initial transcript load replaces the message list when it resolves
-  // (useChatSession). A message sent before that would vanish from the store,
-  // so wait for the response before the test types.
-  const transcript = page.waitForResponse((response) =>
-    /\/api\/sessions\/[^/]+\/messages\/page$/.test(new URL(response.url()).pathname),
-  )
+  const created = page.waitForResponse((response) =>
+    response.request().method() === "POST" && new URL(response.url()).pathname === "/api/sessions",
+  ).then(async (response) => {
+    expect(response.ok()).toBe(true)
+    const { id } = (await response.json()) as { id: string }
+    expect(id).toBeTruthy()
+    return id
+  })
+  // Arm both waiters before clicking. Only the new chat's initial transcript
+  // may satisfy readiness, never an old chat's background page refresh.
+  const transcript = page.waitForResponse(async (response) => {
+    const path = new URL(response.url()).pathname
+    if (response.request().method() !== "GET" || !/\/api\/sessions\/[^/]+\/messages\/page$/.test(path)) return false
+    return path === `/api/sessions/${encodeURIComponent(await created)}/messages/page`
+  })
   if (wide) {
     await page.getByTestId("new-chat").click()
   } else {
     await page.getByTestId("app-bar-menu").click()
     await page.getByTestId("app-bar-menu-panel").getByRole("menuitem", { name: "New chat" }).click()
   }
-  await expect(page).toHaveURL(/\/c\/[^/]+$/)
+  const sessionID = await created
+  await expect(page).toHaveURL(new URL(`/c/${encodeURIComponent(sessionID)}`, page.url()).href)
 
-  const sessionID = new URL(page.url()).pathname.split("/").pop() ?? ""
   // The narrow drawer closes on navigation; opening it would hide the composer.
   if (wide) {
     await expect(
