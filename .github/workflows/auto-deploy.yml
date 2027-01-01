@@ -1,0 +1,66 @@
+name: Deploy a published image tag
+
+# Serial automatic rollout, step 3 (issue #220): wait for images.yml to
+# succeed, then deploy the exact tag it published. The tag is carried in that
+# run's name (`images:<sha>`), not derived from this second hop's head_sha,
+# which on a workflow_run run is the default-branch tip at run creation.
+# If main has moved on, skip this rollout and let the newer commit's own
+# CI -> images -> deploy chain run. The OIDC token is minted only in the
+# workflow_dispatch run of deploy.yml: the deploy-agent forbids
+# event_name=workflow_run.
+on:
+  workflow_run:
+    workflows: ["Publish images"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  actions: write
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.repository }}
+  cancel-in-progress: false
+
+jobs:
+  dispatch:
+    if: >-
+      github.repository == 'all-the-rest/openchat' &&
+      github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Read the published tag
+        env:
+          DISPLAY_TITLE: ${{ github.event.workflow_run.display_title }}
+        run: |
+          case "$DISPLAY_TITLE" in
+            images:*) tag="${DISPLAY_TITLE#images:}" ;;
+            *) echo "::error::unexpected run name: $DISPLAY_TITLE"; exit 1 ;;
+          esac
+          if [[ ! "$tag" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::run name does not contain a commit sha: $tag"
+            exit 1
+          fi
+          echo "TAG=$tag" >> "$GITHUB_ENV"
+
+      - name: Verify the published commit is still current main
+        id: fresh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          main_sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [ "$TAG" = "$main_sha" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipping deploy of $TAG: main moved on to $main_sha"
+            echo "current=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Dispatch the deploy workflow
+        if: steps.fresh.outputs.current == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" \
+            --ref main -f image_tag="$TAG" -f expected_sha="$TAG"

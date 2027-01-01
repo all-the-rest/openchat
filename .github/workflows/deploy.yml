@@ -1,28 +1,24 @@
 name: Deploy
 
-# Keyless production rollout (issue #220). release.yml publishes the images to
-# GHCR; this workflow requests a short-lived OIDC token from GitHub and asks the
-# deploy-agent on the VPS to write deploy/compose.yaml and run
-# `docker compose pull && up -d --wait`. No SSH key and no long-lived secret
-# lives on the runner: the agent validates the token's audience, repository and
-# commit against its own allowlist.
-#
-# Known limit (same as the other stacks): a push-triggered run races release.yml
-# when both fire from one change, so it can roll out a compose change before the
-# matching image exists. Use workflow_dispatch with an explicit image_tag for a
-# deterministic rollout.
+# Keyless production rollout (issue #220), step 4 of the serial chain:
+# CI green on main -> images.yml publishes an immutable :<sha> tag for every
+# service -> auto-deploy.yml verifies main and dispatches this workflow with
+# that exact tag. This workflow runs ONLY on workflow_dispatch so the OIDC
+# token it mints has event_name=workflow_dispatch (the deploy-agent forbids
+# workflow_run), and an exact published image_tag is mandatory - never an
+# implicit `latest`. Manual dispatch with an older published tag is the
+# deliberate rollback path.
 on:
-  push:
-    branches: [main]
-    paths:
-      - deploy/compose.yaml
-      - .github/workflows/deploy.yml
   workflow_dispatch:
     inputs:
       image_tag:
-        description: "Image tag to deploy (empty = latest)"
+        description: "Exact published image tag to deploy (e.g. <sha> or 3.2.2)"
+        required: true
+        type: string
+      expected_sha:
+        description: "Main commit the tag was built from (auto-deploy sets this; skip if main moved on)"
         required: false
-        default: ""
+        type: string
 
 permissions:
   id-token: write # OIDC token from GitHub
@@ -36,10 +32,16 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    # Stay silent until the deploy-agent is reachable; the API only accepts main
-    # of this repository (a fork's main must never mint a token for the real
-    # endpoint, even if its owner sets DEPLOY_URL).
-    if: github.repository == 'all-the-rest/openchat' && vars.DEPLOY_URL != '' && github.ref == 'refs/heads/main'
+    # The owner configures Required Reviewers on this environment as the human
+    # approval gate for production rollouts.
+    environment: production
+    # Only main of this repository may reach the real endpoint; a fork's main
+    # must never mint a token for it even if its owner sets DEPLOY_URL.
+    if: >-
+      github.repository == 'all-the-rest/openchat' &&
+      vars.DEPLOY_URL != '' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name == 'workflow_dispatch'
     env:
       DEPLOY_URL: ${{ vars.DEPLOY_URL }}
     steps:
@@ -49,7 +51,25 @@ jobs:
             https://*) ;;
             *) echo "::error::DEPLOY_URL must be an https URL"; exit 1 ;;
           esac
+      - name: Verify the requested commit is still current main
+        id: fresh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA: ${{ inputs.expected_sha }}
+        run: |
+          if [ -z "$EXPECTED_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          main_sha="$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)"
+          if [ "$main_sha" = "$EXPECTED_SHA" ]; then
+            echo "current=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Skipping deploy: main moved on to $main_sha"
+            echo "current=false" >> "$GITHUB_OUTPUT"
+          fi
       - name: Request OIDC token
+        if: steps.fresh.outputs.current == 'true'
         run: |
           TOKEN=$(curl -sS -f --max-time 30 --retry 2 \
             -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
@@ -57,15 +77,17 @@ jobs:
           echo "::add-mask::$TOKEN"
           echo "DEPLOY_TOKEN=$TOKEN" >> "$GITHUB_ENV"
       - name: Validate the image tag
-        # Defense in depth: the agent may substitute this into YAML, so only
-        # Docker tag grammar (empty = latest) may leave the runner. A negated
-        # glob rejects every character outside the set, newlines included;
-        # a line-oriented grep would let "latest\n  privileged: true" through.
+        if: steps.fresh.outputs.current == 'true'
+        # Defense in depth: the agent substitutes this into DEPLOY_IMAGE_TAG
+        # (and hence the compose image reference), so only Docker tag grammar
+        # may leave the runner. A negated glob also rejects newlines; `latest`
+        # is forbidden because it is mutable and could deploy the wrong build.
         env:
           IMAGE_TAG: ${{ inputs.image_tag }}
         run: |
           case "$IMAGE_TAG" in
-            "") ;;
+            ""|latest)
+              echo "::error::image_tag must be an exact published tag, not latest"; exit 1 ;;
             *[!A-Za-z0-9_.-]*|[-.]*)
               echo "::error::image_tag is not a Docker tag"; exit 1 ;;
           esac
@@ -73,12 +95,12 @@ jobs:
             echo "::error::image_tag is not a Docker tag"; exit 1
           fi
       - name: Request deploy
+        if: steps.fresh.outputs.current == 'true'
         env:
           IMAGE_TAG: ${{ inputs.image_tag }}
         run: |
           jq -n --arg stack all-the-rest_openchat --arg tag "$IMAGE_TAG" \
-            '{stack: $stack} + (if $tag == "" then {} else {image_tag: $tag} end)' \
-            > body.json
+            '{stack: $stack, image_tag: $tag}' > body.json
           # A deploy can take minutes (image pull + up --wait): generous
           # timeout, deliberately NO --retry - an aborted request may have run
           # server-side and a retry would deploy twice.

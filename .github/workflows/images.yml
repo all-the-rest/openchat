@@ -1,0 +1,106 @@
+name: Publish images
+run-name: images:${{ github.event.workflow_run.head_sha }}
+
+# Serial automatic rollout, step 2 (issue #220): CI green on the exact commit
+# comes FIRST. This workflow runs only when the `CI` workflow completed
+# successfully on a push to main, checks out that workflow's `head_sha` (never
+# the possibly already advanced default-branch tip) and publishes one immutable
+# :<sha> tag for EVERY service in deploy/compose.yaml. A per-service build would
+# leave holes: a change to one service still needs a tag for all of them before
+# the deploy-agent runs `docker compose pull`.
+#
+# No :latest is published here. Versioned releases own :latest, and automatic
+# deploys always carry the exact :<sha> tag through auto-deploy.yml.
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+  actions: read
+
+concurrency:
+  group: images-${{ github.event.workflow_run.head_sha || github.ref }}
+  cancel-in-progress: false
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE_PREFIX: ghcr.io/all-the-rest/openchat
+  PLATFORMS: linux/amd64
+  IMAGE_TAG: ${{ github.event.workflow_run.head_sha }}
+
+jobs:
+  publish:
+    name: image ${{ matrix.image }}
+    if: >-
+      github.repository == 'all-the-rest/openchat' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - image: bff
+            dockerfile: deploy/Dockerfile.bff
+          - image: artifact-host
+            dockerfile: deploy/Dockerfile.artifact-host
+          - image: documents
+            dockerfile: deploy/Dockerfile.documents
+          - image: documents-tool
+            dockerfile: deploy/Dockerfile.documents-tool
+          - image: google-service
+            dockerfile: deploy/Dockerfile.google-service
+          - image: hans
+            dockerfile: deploy/hans/Dockerfile
+          - image: artifact-tool
+            dockerfile: deploy/Dockerfile.artifact-tool
+          - image: memory-tool
+            dockerfile: deploy/Dockerfile.memory-tool
+          - image: email-mcp
+            dockerfile: deploy/Dockerfile.email-mcp
+          - image: stt
+            dockerfile: deploy/Dockerfile.stt
+          - image: llm-proxy
+            dockerfile: deploy/llm-proxy/Dockerfile
+    steps:
+      - name: Validate the published commit tag
+        env:
+          TAG: ${{ env.IMAGE_TAG }}
+        run: |
+          if [[ ! "$TAG" =~ ^[0-9a-f]{40}$ ]]; then
+            echo "::error::expected a 40-character CI commit sha, got: $TAG"
+            exit 1
+          fi
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          # The exact commit whose CI just went green, not the default-branch tip.
+          ref: ${{ github.event.workflow_run.head_sha }}
+      # See release.yml: gitignored on-device models must not break the build.
+      - run: mkdir -p apps/web/public/models
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+      - name: Log in to GHCR
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build and publish ${{ matrix.image }}
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: .
+          file: ${{ matrix.dockerfile }}
+          platforms: ${{ env.PLATFORMS }}
+          push: true
+          provenance: true
+          sbom: true
+          tags: ${{ env.IMAGE_PREFIX }}/${{ matrix.image }}:${{ env.IMAGE_TAG }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
