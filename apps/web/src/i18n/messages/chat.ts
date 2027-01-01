@@ -147,6 +147,8 @@ export const chat = {
   "composer.attachmentsLabel": msg({ id: "composer.attachmentsLabel", message: "Attachments" }),
   "composer.attachmentRemove": msg({ id: "composer.attachmentRemove", message: "Remove {name}" }),
   "composer.attachmentUploading": msg({ id: "composer.attachmentUploading", message: "Uploading…" }),
+  "composer.attachmentFileOnly": msg({ id: "composer.attachmentFileOnly", message: "File only" }),
+  "composer.attachmentFileOnlyHint": msg({ id: "composer.attachmentFileOnlyHint", message: "Stored in this chat; file bytes are not sent as model input." }),
   "composer.attachmentFailed": msg({ id: "composer.attachmentFailed", message: "Upload failed." }),
   "composer.attachmentTypeError": msg({ id: "composer.attachmentTypeError", message: "This file type is not allowed." }),
   "composer.attachmentTooLarge": msg({ id: "composer.attachmentTooLarge", message: "This file is too large." }),

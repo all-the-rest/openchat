@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.2] - 2027-01-01
+
+### Added
+
+- support self-contained vanilla JavaScript applets in the React frontend (#331)
+- reconcile SSE foreground streams and acknowledge explicit PWA updates in React
+- add Companion and History-Reopen follow-ups, plus the existing-session Capability-Picker (#325, #356)
+- annotate file-only attachments and test that the original file remains available after the document store is reopened
+
+### Changed
+
+- pin Hans to v0.20.1 (`ghcr.io/all-the-rest/hans:0.20.1@sha256:10924ca2fcbaa63c8ceb131e3e0de8153ab0c81c487cd13050c7c6ed57bfab25`); the upstream patch fixes all-the-rest/hans#237 only. all-the-rest/hans#239 remains open.
+
+### Fixed
+
+- resolve the BloodPDF regression
+- repair calendar test fixtures
+
 ## [3.2.1] - 2026-12-26
 
 ### Added
