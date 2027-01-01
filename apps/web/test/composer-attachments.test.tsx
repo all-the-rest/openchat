@@ -64,6 +64,7 @@ describe("composer attachments", () => {
     )
     const user = userEvent.setup()
     await user.click(screen.getByTestId("attach-button"))
+    expect(screen.getByTestId("composer-use-stored-file")).toHaveTextContent("Use report.pdf again")
     await user.click(screen.getByTestId("composer-use-stored-file"))
     expect(screen.getByTestId("attachment-mode")).toHaveTextContent("File only")
     expect(mocks.uploadChatFile).not.toHaveBeenCalled()
@@ -110,9 +111,14 @@ describe("composer attachments", () => {
   it("labels a ready file in German without exposing an unavailable vision mode", async () => {
     render(
       <I18nProvider initialLocale="de">
-        <Composer onSend={vi.fn()} onStop={vi.fn()} running={false} sessionID={SESSION} dictation={null} />
+        <Composer onSend={vi.fn()} onStop={vi.fn()} running={false} sessionID={SESSION} dictation={null}
+          storedFiles={[stored]} />
       </I18nProvider>,
     )
+    const user = userEvent.setup()
+    await user.click(screen.getByTestId("attach-button"))
+    expect(screen.getByTestId("composer-use-stored-file")).toHaveTextContent("report.pdf erneut verwenden")
+    await user.keyboard("{Escape}")
     pick(pdfFile())
     expect(await screen.findByTestId("attachment-mode")).toHaveTextContent("Nur Datei")
   })

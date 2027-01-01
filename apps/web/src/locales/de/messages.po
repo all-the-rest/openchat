@@ -8827,5 +8827,7 @@ msgstr "Nur Datei"
 msgid "composer.attachmentFileOnlyHint"
 msgstr "In diesem Chat gespeichert; Dateidaten werden nicht als Modelleingabe gesendet."
 
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "composer.reuseFile"
 msgstr "{name} erneut verwenden"
