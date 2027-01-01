@@ -2,6 +2,31 @@ import { describe, expect, it, vi } from "vitest"
 import { createSession, login, makeServer } from "./helpers"
 
 describe("published output routes", () => {
+  describe.each(["download", "preview"])("%s", (action) => {
+    it.each([
+      ["session access denied", 404],
+      ["ownership unconfirmed", 404],
+      ["listing fails", 502],
+    ] as const)("never reads files when %s", async (reason, status) => {
+      const server = makeServer()
+      const cookie = await login(server)
+      const denied = reason === "session access denied"
+      const id = denied ? "unknown-session" : (await createSession(server, cookie, "Publication fixture")).id
+      const readPublishedOutput = vi.fn()
+      const listOwnedSessionIDs = vi.fn(async () => {
+        if (reason === "listing fails") throw new Error("Listing unavailable")
+        return denied ? [id] : []
+      })
+      Object.assign(server.backend, { readPublishedOutput, listOwnedSessionIDs })
+      const response = await server.app.request(`/api/sessions/${id}/published-outputs/${"a".repeat(32)}/${action}`, { headers: { cookie } })
+      expect(response.status).toBe(status)
+      expect(response.headers.get("cache-control")).toBe("no-store")
+      if (denied) expect(listOwnedSessionIDs).not.toHaveBeenCalled()
+      else expect(listOwnedSessionIDs).toHaveBeenCalledExactlyOnceWith({ requireComplete: true })
+      expect(readPublishedOutput).not.toHaveBeenCalled()
+    })
+  })
+
   it("downloads a confirmed owned publication as inert exact bytes", async () => {
     const server = makeServer()
     const cookie = await login(server)
