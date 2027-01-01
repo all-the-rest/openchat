@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.3] - 2027-01-01
+
+### Changed
+
+- Reuse retained files within the same chat and download authored documents from their message cards.
+- Load transcript PDF previews only when opened. Files published by Hans support verified downloads and raster image previews; published PDFs remain download-only.
+- Update the Hans backend to 0.20.3 and BloodPDF to 1.8.0.
+
+### Tests
+
+- Check PDF rendering against visual references and exercise both provider formats with isolated synthetic fixtures through the real backend.
+- Cover denied file access, unavailable ownership information, mismatched download hashes and sizes, and unsupported previews.
+
 ## [3.2.2] - 2027-01-01
 
 ### Added
