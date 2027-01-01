@@ -57,6 +57,11 @@ export function AttachmentChipList({ attachments, onRemove }: ChipListProps) {
               {t("composer.attachmentUploading")}
             </span>
           ) : null}
+          {item.status === "ready" ? (
+            <span data-testid="attachment-mode" className="text-xs opacity-70" title={t("composer.attachmentFileOnlyHint")}>
+              {t("composer.attachmentFileOnly")}
+            </span>
+          ) : null}
           {item.status === "error" ? (
             <span data-testid="attachment-error" className="text-xs">
               {t(errorKey(item.errorCode))}
