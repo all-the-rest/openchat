@@ -127,6 +127,10 @@ export function useTranscriptWindow(
   // Session arrival/switch: clear cached heights and rebuild a tail or
   // highlighted window. Same-session message updates keep the window stable.
   const sessionID = messages[0]?.sessionID ?? null
+  const first = previousMessages.current[0]
+  const prepend = first && enabled && sessionRef.current === sessionID && view.end > 0
+    ? messages.findIndex(message => message.id === first.id)
+    : -1
   useLayoutEffect(() => {
     if (!enabled) return
     const previous = previousMessages.current
@@ -143,8 +147,6 @@ export function useTranscriptWindow(
       return
     }
     if (sessionRef.current === sessionID && viewRef.current.end > 0) {
-      const first = previous[0]
-      const prepend = first ? messages.findIndex(message => message.id === first.id) : -1
       if (prepend > 0) {
         const view = viewRef.current
         updateView({ start: view.start + prepend, end: view.end + prepend })
@@ -168,7 +170,7 @@ export function useTranscriptWindow(
     )
     viewRef.current = next
     setView(next)
-  }, [enabled, messages, sessionID, highlightMessageID, updateView])
+  }, [enabled, messages, sessionID, highlightMessageID, updateView, prepend])
 
   const recordHeight = useCallback((id: string, height: number) => {
     if (!Number.isFinite(height) || height <= 0) return
@@ -280,8 +282,11 @@ export function useTranscriptWindow(
   )
 
   const n = messages.length
-  const start = Math.min(view.start, n)
-  const end = Math.max(start, Math.min(view.end, n))
+  // Shift the rendered slice before the layout effect commits the new indices.
+  // Otherwise every older page mounts unrelated rich rows and remounts the anchor.
+  const shift = Math.max(0, prepend)
+  const start = Math.min(view.start + shift, n)
+  const end = Math.max(start, Math.min(view.end + shift, n))
   const topHeight = start > 0 ? strideSum(heights, 0, start) - TRANSCRIPT_GAP : 0
   const bottomHeight = end < n
     ? strideSum(heights, end, n) - TRANSCRIPT_GAP

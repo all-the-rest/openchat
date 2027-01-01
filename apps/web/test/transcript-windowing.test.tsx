@@ -1,7 +1,10 @@
 import type { Message } from "@openchat/contracts"
-import { fireEvent, render, screen } from "@testing-library/react"
+import { gen, property } from "@anomaly/tear/pbt"
+import { propTest } from "@anomaly/tear/pbt/vitest"
+import { fireEvent, render, renderHook, screen } from "@testing-library/react"
 import { describe, expect, it, vi } from "vitest"
 import { Transcript } from "../src/chat/Transcript"
+import { useTranscriptWindow } from "../src/chat/useTranscriptWindow"
 import { I18nProvider } from "../src/i18n/provider"
 import { ThemeProvider } from "../src/theme/provider"
 
@@ -52,6 +55,22 @@ function stubScroll(element: HTMLElement, scrollHeight: number, clientHeight: nu
     },
   }
 }
+
+propTest(
+  "prepending history keeps the same rows even on the first render",
+  property(gen.int({ min: 1, max: 40 }), (count) => {
+    const all = longMessages(80 + count)
+    const slices: string[][] = []
+    const hook = renderHook((messages: Message[]) => {
+      const { start, end } = useTranscriptWindow(messages, { current: null }, true)
+      slices.push(messages.slice(start, end).map(message => message.id))
+    }, { initialProps: all.slice(count) })
+    hook.rerender(all)
+    hook.unmount()
+    expect(slices[0]?.length).toBeGreaterThan(0)
+    for (const slice of slices.slice(1)) expect(slice).toEqual(slices[0])
+  }),
+)
 
 describe("transcript windowing (#92)", () => {
   it("mounts only a bounded tail slice and moves the window while scrolling", () => {
