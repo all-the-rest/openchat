@@ -59,8 +59,8 @@ export class HansStubSurface {
   }
 
   async listForms(_sessionID: string): Promise<FormRequest[]> {
-    // Hans exposes only `POST .../forms/:id/reply`; there is no form list route
-    // (forms arrive as transient turn frames / global events, Hans #51/#56).
+    // Forms arrive as turn frames until the v0.20.4 pendingQuestionForms
+    // snapshot is wired for reconnect (Hans #255).
     return []
   }
 }

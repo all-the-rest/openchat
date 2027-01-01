@@ -260,8 +260,8 @@ export interface ChatBackend extends GoogleConnectPort {
     decision: PermissionDecision,
   ): Promise<void>
   /**
-   * Open question forms of a session, oldest first. Hans has no form list
-   * route and silently answers `[]` (forms arrive as turn frames).
+   * Open question forms of a session, oldest first. The Hans adapter still
+   * returns `[]` (forms arrive as turn frames).
    */
   listForms(sessionID: string): Promise<FormRequest[]>
   /**
