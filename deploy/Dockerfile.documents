@@ -9,7 +9,7 @@ FROM ${NODE_IMAGE} AS bloodpdf-build
 WORKDIR /opt/openchat-bloodpdf
 COPY apps/documents/renderer/package.json apps/documents/renderer/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund \
- && echo "25c3b363c37181b5a7d674b35eac9641fbccbb03fd75c8b1b83960a60ff27d1d  node_modules/bloodpdf/bloodpdf.wasm" | sha256sum -c
+ && echo "3f25e04920428924ab19280f809e5b38202e1822891478af19d3a20f370d506c  node_modules/bloodpdf/bloodpdf.wasm" | sha256sum -c
 COPY apps/documents/renderer/render.mjs ./
 
 FROM ${BASE_IMAGE}

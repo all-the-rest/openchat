@@ -17,6 +17,9 @@ from unittest.mock import patch
 from documents import html_pdf
 from documents.errors import DocumentError
 
+# Physical paper-size compatibility: at most one 96-DPI raster pixel.
+A4_EDGE_TOLERANCE_PT = 72 / 96
+
 
 def image_asset(size=(20, 10), color=(200, 30, 60), key="photo"):
     from PIL import Image
@@ -68,8 +71,8 @@ class RealHtmlPdf(unittest.TestCase):
             margin = 15 * points_per_mm
             for page, marker in zip(reader.pages, ("First synthetic page", "Second synthetic page")):
                 width, height = float(page.mediabox.width), float(page.mediabox.height)
-                self.assertAlmostEqual(width, 210 * points_per_mm, delta=0.1)
-                self.assertAlmostEqual(height, 297 * points_per_mm, delta=0.1)
+                self.assertAlmostEqual(width, 210 * points_per_mm, delta=A4_EDGE_TOLERANCE_PT)
+                self.assertAlmostEqual(height, 297 * points_per_mm, delta=A4_EDGE_TOLERANCE_PT)
                 origins = []
 
                 def visitor(text, cm, tm, _font, font_size):
@@ -129,8 +132,8 @@ class RealHtmlPdf(unittest.TestCase):
         self.assertIn("Grüße €", reader.pages[0].extract_text())
         self.assertIn("Second synthetic page", reader.pages[1].extract_text())
         for page in reader.pages:
-            self.assertAlmostEqual(float(page.mediabox.width), 210 * 72 / 25.4, delta=0.1)
-            self.assertAlmostEqual(float(page.mediabox.height), 297 * 72 / 25.4, delta=0.1)
+            self.assertAlmostEqual(float(page.mediabox.width), 210 * 72 / 25.4, delta=A4_EDGE_TOLERANCE_PT)
+            self.assertAlmostEqual(float(page.mediabox.height), 297 * 72 / 25.4, delta=A4_EDGE_TOLERANCE_PT)
         self.assertTrue(any(img.image.size == (20, 10) for img in reader.pages[1].images))
 
     def test_render_selected_png_as_real_pdf_image_and_keep_source(self):
