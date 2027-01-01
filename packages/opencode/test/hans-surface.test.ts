@@ -296,9 +296,10 @@ describe("HansBackend schedules on automations", () => {
     })
     expect(listed[1]?.nextRunAt).toBeUndefined()
 
+    const futureEndDate = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 16)
     await backend.createSchedule({
       sessionID: "s1", prompt: "Hourly", every: "1 hour", timezone: "+02:00",
-      endDate: "2027-01-01T00:00",
+      endDate: futureEndDate,
     })
     const everyCall = calls.filter(
       (call) => call.method === "POST" && call.url.endsWith("/api/automations"),
@@ -309,7 +310,7 @@ describe("HansBackend schedules on automations", () => {
       trigger: { type: "every", seconds: 3600 },
       action: { type: "prompt", prompt: "Hourly" },
       tz: "+02:00",
-      expires: new Date(Date.parse("2027-01-01T00:00")).toISOString(),
+      expires: new Date(Date.parse(futureEndDate)).toISOString(),
     })
 
     await backend.createSchedule({
