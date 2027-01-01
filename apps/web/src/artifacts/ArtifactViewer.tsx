@@ -174,7 +174,12 @@ export function ArtifactViewer({
   // `verifying` keeps the loading cover over the frame area — chrome
   // Back/Download outside the cover stay reachable — until settle
   // flips a correct artifact to its frame or a foreign one to the card.
-  const verifying = phase === "ready" && !frameFailed && !verified && !degraded
+  // Image cards and PDF previews have no HTML bridge or frame-load callback.
+  // Wait for the origin pin, but never cover their ordinary preview/actions
+  // with a handshake they cannot produce.
+  const staticMedia = meta !== null && (artifactKind(meta.mime) === "image" || artifactKind(meta.mime) === "pdf")
+  const verifying = phase === "ready" && !frameFailed && !verified && !degraded &&
+    (!staticMedia || !pinSettled)
 
   const content =
     phase === "loading" ? (

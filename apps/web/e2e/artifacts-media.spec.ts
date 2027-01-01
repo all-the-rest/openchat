@@ -35,8 +35,13 @@ test("an image artifact appears as a card and opens the viewer", async ({ page }
   const image = page.getByTestId("artifact-image")
   await expect(image).toBeVisible()
   await expect(image).toHaveAttribute("src", SIGNED_IMAGE)
+  await expect(page.getByTestId("artifact-handshake-cover")).toHaveCount(0)
+  const responsePromise = page.waitForResponse((response) =>
+    new URL(response.url()).pathname === `/api/artifacts/${E2E_IMAGE_ID}/download`,
+  )
   const downloadPromise = page.waitForEvent("download")
   await page.getByTestId("artifact-card-download").click()
+  expect((await responsePromise).ok()).toBe(true)
   const download = await downloadPromise
   expect(download.suggestedFilename()).toBe(`${E2E_IMAGE_TITLE}.png`)
   const path = await download.path()

@@ -62,7 +62,7 @@ test("reuse an indexed chat file after reload without another upload", async ({ 
   })
   await page.goto("/")
   await login(page)
-  await startChat(page)
+  const sessionID = await startChat(page)
 
   await page.getByTestId("attachment-input").setInputFiles({
     name: E2E_PDF_NAME,
@@ -72,7 +72,13 @@ test("reuse an indexed chat file after reload without another upload", async ({ 
   await expect(page.getByTestId("attachment-chip")).toHaveAttribute("data-status", "ready")
   expect(uploads).toBe(1)
 
+  const indexedFiles = page.waitForResponse((response) =>
+    response.request().method() === "GET" &&
+      new URL(response.url()).pathname === `/api/sessions/${encodeURIComponent(sessionID)}/files`,
+  )
   await page.reload()
+  expect((await indexedFiles).ok()).toBe(true)
+  await expect(page.getByTestId("session-files-toggle")).toBeVisible()
   await page.getByTestId("attach-button").click()
   await page.getByTestId("composer-use-stored-file").filter({ hasText: E2E_PDF_NAME }).click()
   await expect(page.getByTestId("attachment-mode")).toHaveText("File only")
