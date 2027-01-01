@@ -144,6 +144,8 @@ describe("models sub-view", () => {
     expect(document.body.textContent).not.toContain("apiKey")
     // Host default is read-only context.
     expect(await screen.findByTestId("host-default-model")).toHaveTextContent("GPT X")
+    expect(screen.getByText("The backend defines this default. OpenChat currently displays it without changing it.")).toBeInTheDocument()
+    expect(screen.getByTestId("host-default")).not.toHaveTextContent("OpenCode")
 
     // Browser-local copy: button name carries provider + model + id, the
     // marker and helper say this browser only (host default unchanged).
@@ -218,6 +220,8 @@ describe("models sub-view", () => {
   it("labels the browser-local default in German", async () => {
     wrap(<ModelsSettings />, ["/settings/models"], "de")
     expect(await screen.findAllByTestId("model-row")).not.toHaveLength(0)
+    expect(screen.getByText("Das Backend legt dieses Standardmodell fest. OpenChat zeigt es derzeit nur an.")).toBeInTheDocument()
+    expect(screen.getByTestId("host-default")).not.toHaveTextContent("OpenCode")
     expect(
       screen.getByText(/Diese Auswahl gilt nur in diesem Browser/),
     ).toBeInTheDocument()

@@ -4870,7 +4870,7 @@ msgstr "OpenChat needs a connection to load chats and send messages. Reconnect t
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.hostDefaultHint"
-msgstr "OpenCode chooses this on the host. Change it in the OpenCode configuration; OpenChat only reads it."
+msgstr "The backend defines this default. OpenChat currently displays it without changing it."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts

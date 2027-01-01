@@ -47,7 +47,7 @@ export const settings = {
   "settings.hostDefault": msg({ id: "settings.hostDefault", message: "Host default model" }),
   "settings.hostDefaultUnset": msg({ id: "settings.hostDefaultUnset", message: "Not set" }),
   "settings.hostDefaultUnavailable": msg({ id: "settings.hostDefaultUnavailable", message: "The host default could not be read." }),
-  "settings.hostDefaultHint": msg({ id: "settings.hostDefaultHint", message: "OpenCode chooses this on the host. Change it in the OpenCode configuration; OpenChat only reads it." }),
+  "settings.hostDefaultHint": msg({ id: "settings.hostDefaultHint", message: "The backend defines this default. OpenChat currently displays it without changing it." }),
   "settings.personalization": msg({ id: "settings.personalization", message: "Personalization" }),
   "settings.instructionsAgent": msg({ id: "settings.instructionsAgent", message: "Agent" }),
   "settings.instructionsLabel": msg({ id: "settings.instructionsLabel", message: "Custom instructions for {agent}" }),
