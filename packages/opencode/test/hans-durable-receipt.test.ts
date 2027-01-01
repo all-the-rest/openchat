@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest"
+import { gen, property } from "@anomaly/tear/pbt"
+import { propTest } from "@anomaly/tear/pbt/vitest"
 import { hansBackend, jsonResponse, rejectsWith } from "./hans-helpers"
 import { runWithHansUser } from "../src/hans-identity"
 
@@ -6,6 +8,31 @@ const input = { operationId: "run-1000-fixture", content: "synthetic text", mode
 const base = { delivery: "durable", operationId: input.operationId }
 
 describe("read-only durable receipt observation", () => {
+  it("counts long interior whitespace but excludes Unicode padding at the byte limit", async () => {
+    const { backend, calls } = hansBackend(() => jsonResponse({ ...base, status: "not-observed" }))
+    const content = `\u0085a${" ".repeat(128 * 1024 - 2)}b\u3000`
+    await backend.observeDurableText("fixture", { ...input, content })
+    await rejectsWith(backend.observeDurableText("fixture", { ...input, content: "x" + content }), "invalid")
+    expect(calls.map(call => call.body)).toEqual([{ ...base, ...input, content }])
+    backend.dispose()
+  })
+
+  propTest("rejects Unicode whitespace alone but preserves BOM as content", property(
+    gen.array(gen.constantFrom(" ", "\t", "\n", "\u0085", "\u00a0", "\u2028", "\u3000"), { minLength: 1, maxLength: 16 }),
+    async (chars) => {
+      const { backend, calls } = hansBackend(() => jsonResponse({ ...base, status: "not-observed" }))
+      const padding = chars.join("")
+      try {
+        await rejectsWith(backend.observeDurableText("fixture", { ...input, content: padding }), "invalid")
+        const content = `${padding}\ufeff${padding}`
+        await backend.observeDurableText("fixture", { ...input, content })
+        expect(calls.map(call => call.body)).toEqual([{ ...base, ...input, content }])
+      } finally {
+        backend.dispose()
+      }
+    },
+  ))
+
   it("uses only the receipt route and preserves the exact submitted body", async () => {
     const { backend, calls } = hansBackend(() => jsonResponse({ ...base, status: "started-or-unknown", id: "receipt-1", messageId: 7 }, 202))
     await expect(backend.observeDurableText("fixture/session", input)).resolves.toEqual({ operationId: input.operationId, status: "started-or-unknown", receiptId: "receipt-1", messageID: "7" })

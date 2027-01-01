@@ -20,7 +20,13 @@ export type DurableTextObservation =
 export async function observeHansDurableText(client: HansClient, sessionID: string, input: DurableTextObservationInput): Promise<DurableTextObservation> {
   const { operationId, content, model } = input
   const operation = /^run-(0|[1-9]\d*)-[A-Za-z0-9_-]+$/.exec(operationId)
-  const canonical = content.replace(/^\p{White_Space}+|\p{White_Space}+$/gu, "")
+  // All Unicode White_Space characters fit in one UTF-16 code unit.
+  const whitespace = /\p{White_Space}/u
+  let start = 0
+  let end = content.length
+  while (start < end && whitespace.test(content.charAt(start))) start++
+  while (end > start && whitespace.test(content.charAt(end - 1))) end--
+  const canonical = content.slice(start, end)
   const payload = { delivery: "durable", operationId, content, ...(model === undefined ? {} : { model }) }
   const encoder = new TextEncoder()
   // The host owns the timestamp and freshness policy. Send the original body
