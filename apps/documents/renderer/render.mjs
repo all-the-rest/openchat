@@ -39,7 +39,7 @@ function mentionsAssetReference(html) {
 
 async function main() {
   const wasm = checkedBytes(fileURLToPath(import.meta.resolve("bloodpdf/bloodpdf.wasm")),
-    "25c3b363c37181b5a7d674b35eac9641fbccbb03fd75c8b1b83960a60ff27d1d")
+    "3f25e04920428924ab19280f809e5b38202e1822891478af19d3a20f370d506c")
   const module = new WebAssembly.Module(wasm)
   if (WebAssembly.Module.imports(module).length !== 0) throw Error("imports")
   const font = checkedBytes(FONT, "57f73e11f51999432bf7ab22ce55b6f945d5eca1bf824404cfa9ec2e3718c84e")

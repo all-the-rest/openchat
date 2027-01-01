@@ -5,8 +5,9 @@ import { ErrorCard } from "./ErrorCard"
 import { Markdown } from "./Markdown"
 import { ReasoningBlock } from "./ReasoningBlock"
 import { ToolCard } from "./ToolCard"
+import { PublishedOutputCard } from "./PublishedOutputCard"
 
-export function MessagePart({ part, streaming }: { part: Part; streaming: boolean }) {
+export function MessagePart({ part, streaming, sessionID }: { part: Part; streaming: boolean; sessionID?: string }) {
   const t = useT()
 
   switch (part.type) {
@@ -17,7 +18,13 @@ export function MessagePart({ part, streaming }: { part: Part; streaming: boolea
       return <ReasoningBlock part={part} streaming={streaming} />
 
     case "tool":
-      return <ToolCard part={part} />
+      return <>
+        <ToolCard part={part} />
+        {sessionID && part.status === "success" && part.generatedOutput ? (
+          <PublishedOutputCard key={part.generatedOutput.id} sessionID={sessionID}
+            output={part.generatedOutput} before={part.generatedOutputBefore} />
+        ) : null}
+      </>
 
     case "error":
       return <ErrorCard part={part} />

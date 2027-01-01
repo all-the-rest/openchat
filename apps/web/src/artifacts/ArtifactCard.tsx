@@ -1,12 +1,11 @@
 import type { ArtifactResponse } from "@openchat/contracts"
 import { artifactKind } from "@openchat/contracts/artifacts/mime"
-import { useState } from "react"
 import { Link } from "react-router-dom"
-import { api } from "../api/client"
 import { ErrorBanner } from "../components/ErrorBanner"
 import type { MessageKey } from "../i18n"
 import { useI18n, useT } from "../i18n/provider"
-import { artifactFilename, formatArtifactDate, formatBytes, saveBlob } from "./files"
+import { formatArtifactDate, formatBytes } from "./files"
+import { useArtifactDownload } from "./useArtifactDownload"
 import { PdfPreview } from "./PdfPreview"
 import { isImageArtifact, isPdfArtifact } from "./media"
 
@@ -20,6 +19,8 @@ export interface ArtifactCardProps {
   artifactOrigin?: string | null
   /** Gallery/list size: thumbnails only, no nested preview frame. */
   compact?: boolean
+  /** Defer inline PDF frame in chat; explicit Open still routes to the trusted viewer. */
+  previewPdf?: boolean
   onOpen?(): void
 }
 
@@ -32,36 +33,16 @@ const KIND_KEY: Record<Kind, MessageKey> = {
   html: "artifacts.kind.html",
 }
 
-/** A download never navigates to the signed URL and leaves no signed link behind. */
-function useDownload(artifact: ArtifactResponse) {
-  const [downloading, setDownloading] = useState(false)
-  const [failed, setFailed] = useState(false)
-  const download = async () => {
-    if (downloading) return
-    setDownloading(true)
-    setFailed(false)
-    try {
-      const blob = await api.artifactDownload(artifact.id)
-      saveBlob(blob, artifactFilename(artifact.title, artifact.mime))
-    } catch {
-      setFailed(true)
-    } finally {
-      setDownloading(false)
-    }
-  }
-  return { download, downloading, failed, dismiss: () => setFailed(false) }
-}
-
 /**
  * The one renderer for an artifact produced during a turn. Images use the
  * signed URL from the BFF — never a remote image host — with capped dimensions
  * and lazy loading. PDFs use the sandboxed preview; everything else is a plain
  * file card with the same download action.
  */
-export function ArtifactCard({ artifact, artifactOrigin = null, compact = false, onOpen }: ArtifactCardProps) {
+export function ArtifactCard({ artifact, artifactOrigin = null, compact = false, previewPdf = true, onOpen }: ArtifactCardProps) {
   const t = useT()
   const { locale } = useI18n()
-  const { download, downloading, failed, dismiss } = useDownload(artifact)
+  const { download, downloading, failed, dismiss } = useArtifactDownload(artifact)
   const image = isImageArtifact(artifact, artifactOrigin)
   const pdf = isPdfArtifact(artifact)
   const kind = artifactKind(artifact.mime)
@@ -108,7 +89,7 @@ export function ArtifactCard({ artifact, artifactOrigin = null, compact = false,
           />
         </figure>
       ) : null}
-      {pdf && !compact ? <PdfPreview artifact={artifact} artifactOrigin={artifactOrigin} /> : null}
+      {pdf && !compact && previewPdf ? <PdfPreview artifact={artifact} artifactOrigin={artifactOrigin} /> : null}
       <div className="card-body gap-2 p-3">
         <div className="flex items-start gap-2">
           <h3 className="card-title min-w-0 flex-1 truncate text-sm">{artifact.title}</h3>

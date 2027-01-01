@@ -1,7 +1,8 @@
 # 43 — Composer add-menu panel and mobile attachments sheet
 
 Status: wave F8 on issue #79 (MV-02). Implemented truthfully with the row set
-every host can serve today (Add files only); optional capability rows are
+every host can serve today (Add files, plus existing indexed chat files when
+available); optional capability rows are
 deferred with the exact contract/port work they need — see Deferrals.
 Spec: `04-composer.md` (Add menu, Mobile composer), `09-accessibility.md`,
 `15-missing-views.md` MV-02. Code: `apps/web/src/chat/AddMenu.tsx` (new),
@@ -35,9 +36,12 @@ fake/hans adapters), `apps/server` routes and `apps/web` composer code:
 | Image generation | No port method, no contract type, no BFF route. Architecture (`02-opencode-integration.md` §Image generation) describes the host API (`experimental.generate.image`, needs an explicit image model + artifact persistence) and says to hide the feature when `model.list({types:["image"]})` is empty — that list is not in our model contract (`ModelInfo.capabilities.image` is image **input**) | absent | absent | **Omit.** Needs a port method + contract + persistence/gallery surface first |
 | Deep research | Nothing in contracts, port, adapters, routes or UI | absent | absent | **Omit.** No signal exists at any layer |
 
-Result: on **both** hosts today the truthful row set is exactly one row —
-Add files — so the desktop panel and the mobile sheet both render that row
-alone (no empty section headers, no fake-disabled placeholders). The rows are
+Result: on **both** hosts the truthful row set starts with Add files. In an
+existing chat, the same desktop and mobile menu also lists indexed files from
+the current session’s already loaded file list (#355). Choosing one makes a
+file-only chip using the stored name, without uploading it again. Already
+selected rows are omitted; sending uses the existing textual file-reference
+format. No binary model upload or new transport is introduced. The rows are
 rendered from one shared row element, so the same-rows acceptance holds by
 construction and is pinned by tests at both breakpoints; a future capability
 row joins that one list only with its contract/port/signal shipped.
@@ -154,18 +158,11 @@ its chunk arrived.
   (dictation, coarse 44px targets) or push the panel past the right edge.
   Deviation risk is therefore confined to that fallback frame/environment,
   as recorded here rather than papered over with a guessed clamp.
-- **Roving tabindex (desktop menu)**: deferred, deliberately. There is a single
-  row today, so a roving index can never leave 0: the wiring would be
-  unprovable scaffolding beside `tabIndex=0`, and the hand-rendered row
-  element (not a data-driven list) must be revisited when a second row
-  arrives anyway. It would also diverge `AddMenu` alone from the pinned
-  `ChatMenu`/`AppBarMenu` contract (every menuitem naturally tabbable;
-  edge-Tab closes displaced-only, outside focusin closes) without a
-  cross-menu decision on Tab-from-active semantics. Revisit trigger: when
-  a second row ships — convert the rows to a list, make only the active
-  menuitem tabbable, update it together with arrow/Home/End focus, and pin
-  the multi-row behaviour (ideally aligned across menus). Sheet buttons
-  keep natural tab order regardless (the dialog tab trap owns Tab there).
+- **Roving tabindex (desktop menu)**: deferred as a cross-menu decision.
+  Existing-file rows share the existing arrow/Home/End navigation, natural Tab
+  order, and edge-Tab dismissal contract. Sheet buttons keep natural tab order
+  with the dialog’s existing Tab trap. Revisit together with ChatMenu and
+  AppBarMenu if the application adopts a roving-tabindex pattern.
 - **Spec 04 wording**: the Add-menu focus bullet now spells out the
   displaced-only outside-close and the sheet backdrop/Tab behaviour this
   wave shipped (docs/spec/04-composer.md).

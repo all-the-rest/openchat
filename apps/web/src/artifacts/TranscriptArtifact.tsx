@@ -14,7 +14,7 @@ import { DocumentPart } from "./DocumentPart"
  * metadata read or signed-URL mint before `DocumentPart` does its own.
  */
 export function TranscriptArtifact({ part }: { part: ArtifactPart }) {
-  return part.document ? <DocumentPart part={part} /> : <ArtifactTranscriptCard part={part} />
+  return part.document ? <DocumentPart part={part} /> : <ArtifactTranscriptCard key={part.artifactID} part={part} />
 }
 
 function ArtifactTranscriptCard({ part }: { part: ArtifactPart }) {
@@ -22,6 +22,7 @@ function ArtifactTranscriptCard({ part }: { part: ArtifactPart }) {
   const artifactOrigin = useArtifactOriginPin()
   const [artifact, setArtifact] = useState<Awaited<ReturnType<typeof api.artifact>> | null>(null)
   const [failed, setFailed] = useState(false)
+  const [attempt, setAttempt] = useState(0)
 
   useEffect(() => {
     let active = true
@@ -30,7 +31,12 @@ function ArtifactTranscriptCard({ part }: { part: ArtifactPart }) {
     void api
       .artifact(part.artifactID)
       .then((next) => {
-        if (active) setArtifact(next)
+        if (!active) return
+        if (next.id !== part.artifactID) {
+          setFailed(true)
+          return
+        }
+        setArtifact(next)
       })
       .catch(() => {
         if (active) setFailed(true)
@@ -38,15 +44,20 @@ function ArtifactTranscriptCard({ part }: { part: ArtifactPart }) {
     return () => {
       active = false
     }
-  }, [part.artifactID])
+  }, [part.artifactID, attempt])
 
-  if (artifact) return <ArtifactCard artifact={artifact} artifactOrigin={artifactOrigin} />
+  if (artifact) return <ArtifactCard artifact={artifact} artifactOrigin={artifactOrigin} previewPdf={false} />
   return (
     <section data-testid="artifact-transcript-card" className="rounded-card border border-subtle bg-surface p-3">
       <h3 className="truncate text-sm font-semibold">{part.title}</h3>
       <p role={failed ? "alert" : "status"} className="mt-1 text-xs text-muted">
         {failed ? t("artifacts.missingBody") : t("artifacts.viewerLoading")}
       </p>
+      {failed ? (
+        <button type="button" className="btn btn-sm pointer-coarse:min-h-11 mt-2" onClick={() => setAttempt((value) => value + 1)}>
+          {t("artifacts.retry")}
+        </button>
+      ) : null}
     </section>
   )
 }

@@ -195,3 +195,32 @@ jobs:
             fi
           fi
           docker build --file deploy/Dockerfile.documents --tag openchat-documents:ci .
+          # Compare the real container renderer to a synthetic reference PDF.
+          # Poppler and the locked Python dependencies are host test tools only;
+          # the production image gains no rasterizer or extra permissions.
+          command -v pdftoppm >/dev/null || { sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils; }
+          visual="$RUNNER_TEMP/openchat-documents-visual"
+          mkdir -p "$visual"
+          python3 -m venv "$visual/venv"
+          "$visual/venv/bin/python" -m pip install --require-hashes -r apps/documents/requirements.lock
+          docker run --rm --network=none -i --entrypoint python openchat-documents:ci - render < apps/documents/tests/visual_pdf.py > "$visual/candidate.pdf"
+          docker run --rm --network=none -i --entrypoint python openchat-documents:ci - render-without-image < apps/documents/tests/visual_pdf.py > "$visual/missing.pdf"
+          "$visual/venv/bin/python" apps/documents/tests/visual_pdf.py compare apps/documents/tests/fixtures/bloodpdf-1.5.3-visual.pdf "$visual/candidate.pdf" "$visual/missing.pdf"
+
+  llm-fixture:
+    name: llm-fixture (${{ matrix.provider }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        provider: [openai, anthropic]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: bash deploy/test/llm-fixture/run.sh "${{ matrix.provider }}"

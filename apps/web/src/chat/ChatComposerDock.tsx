@@ -5,6 +5,7 @@
  * that page module inside the 400-line gate once it gains the side-panel
  * wiring; the former footer block renders here unchanged.
  */
+import type { ChatFileInfo } from "@openchat/contracts"
 import { Suspense, lazy, useEffect } from "react"
 import type { MessageKey } from "../i18n"
 import { useT } from "../i18n/provider"
@@ -43,6 +44,7 @@ export function ChatComposerDock({
   onSend,
   onStop,
   onAttachmentsChanged,
+  storedFiles,
 }: {
   chat: ChatSessionValue
   forms: FormsValue
@@ -57,6 +59,7 @@ export function ChatComposerDock({
   onSend: (text: string) => Promise<void>
   onStop: () => void
   onAttachmentsChanged: () => void
+  storedFiles?: readonly ChatFileInfo[]
 }) {
   const t = useT()
   const fill = useComposerFill(sessionID)
@@ -94,6 +97,7 @@ export function ChatComposerDock({
             draftKey={sessionID}
             sessionID={sessionID}
             onAttachmentsChanged={onAttachmentsChanged}
+            storedFiles={storedFiles}
             edit={editing}
             onCancelEdit={onCancelEdit}
             fillRequest={fill ? { text: fill.text, nonce: fill.nonce } : null}

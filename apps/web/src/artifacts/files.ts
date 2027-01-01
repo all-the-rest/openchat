@@ -20,7 +20,9 @@ const MAX_FILENAME_BASE = 120
  * leading dot never survive, and the extension is added exactly once.
  */
 export function artifactFilename(title: string, mime?: string): string {
-  const extension = mime ? artifactExtension(mime) : ARTIFACT_EXTENSION
+  const mediaType = mime?.split(";")[0]?.trim().toLowerCase()
+  const extension = mediaType === "text/markdown" ? ".md" : mediaType === "text/plain" ? ".txt" :
+    mediaType ? artifactExtension(mediaType) : ARTIFACT_EXTENSION
   const flattened = title
     .replace(UNSAFE_FILENAME, " ")
     .replace(/\s+/g, " ")

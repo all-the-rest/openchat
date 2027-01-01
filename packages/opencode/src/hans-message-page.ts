@@ -40,8 +40,13 @@ export async function listHansMessagePage(
     || (typeof next === "string" && page.before !== undefined && BigInt(next) >= BigInt(page.before))) {
     throw new BackendError("unavailable", "Hans returned an invalid transcript page")
   }
-  return {
-    messages: normalizeMessages(response.messages, sessionID, client.sanitize),
-    nextBefore: next,
+  const messages = normalizeMessages(response.messages, sessionID, client.sanitize)
+  if (page.before !== undefined) {
+    for (const message of messages) {
+      for (const part of message.parts) {
+        if (part.type === "tool" && part.generatedOutput) part.generatedOutputBefore = page.before
+      }
+    }
   }
+  return { messages, nextBefore: next }
 }

@@ -47,6 +47,8 @@ import type { CapabilityPort, CreateSessionInput } from "./capability-port"
 export type { CapabilityPort, CreateSessionInput } from "./capability-port"
 import type { GoogleConnectPort } from "./google-port"
 import type { BrowserPort } from "./browser"
+import type { GeneratedOutputRead } from "./hans-generated-output-read"
+export type { GeneratedOutputRead } from "./hans-generated-output-read"
 import type { CreateScheduleInput } from "./schedule-input"
 import type { ProviderAttemptInput, ProviderKeyInput, ProviderOAuthInput, ProviderOAuthStatus } from "./provider-input"
 export type { ProviderAttemptInput, ProviderKeyInput, ProviderOAuthInput, ProviderOAuthStatus } from "./provider-input"
@@ -161,6 +163,8 @@ export interface ChatBackend extends GoogleConnectPort {
   capabilities?: CapabilityPort
   /** Optional owner browser surface (openchat#221); an absent host answers a fixed 404. */
   browser?: BrowserPort
+  /** Optional owner-only published file lookup. Cursor is a page locator only. */
+  readPublishedOutput?(sessionID: string, outputID: string, before: string | undefined, preview: boolean): Promise<GeneratedOutputRead>
   /**
    * Ensures the account has the corresponding Hans principal. Only the Hans
    * adapter implements this; callers provide the enabled super-admin actor

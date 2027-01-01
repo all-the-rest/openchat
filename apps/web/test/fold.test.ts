@@ -380,3 +380,12 @@ describe("fallback notice", () => {
     expect(withDelta[1]?.parts[0]).toEqual({ type: "text", id: "part_1", text: "Hello" })
   })
 })
+
+describe("published output metadata", () => {
+  it("retains a successful typed file and its history hint in live state", () => {
+    const ref = { id: "a".repeat(32), sha256: "b".repeat(64), displayName: "report.pdf", mime: "application/pdf" as const, byteLength: 123 }
+    const part = tool({ name: "code", status: "success", generatedOutput: ref, generatedOutputBefore: "42" })
+    const result = applyEvent([assistant()], envelope(EVENT.toolUpdated, { sessionID: "ses_1", messageID: "msg_1", part }))
+    expect(result[0]?.parts[0]).toMatchObject({ generatedOutput: ref, generatedOutputBefore: "42" })
+  })
+})

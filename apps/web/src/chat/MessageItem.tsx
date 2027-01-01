@@ -245,7 +245,7 @@ export const MessageItem = memo(function MessageItem({
               part.type === "text" ? (
                 <UserText key={part.id} text={part.text} sessionID={message.sessionID} />
               ) : (
-                <MessagePart key={part.id} part={part} streaming={false} />
+                <MessagePart key={part.id} part={part} streaming={false} sessionID={message.sessionID} />
               ),
             )}
           </div>
@@ -253,7 +253,7 @@ export const MessageItem = memo(function MessageItem({
       ) : (
         <div className="flex w-full min-w-0 flex-col gap-2">
           {message.parts.map((part) => (
-            <MessagePart key={part.id} part={part} streaming={streaming} />
+            <MessagePart key={part.id} part={part} streaming={streaming} sessionID={message.sessionID} />
           ))}
           {streaming ? (
             <span

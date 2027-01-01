@@ -78,6 +78,15 @@ export function useAttachments(sessionID: string | undefined, onUploaded: () => 
     [sessionID, onUploaded],
   )
 
+  const addStoredFile = useCallback((file: ChatFileInfo) => {
+    if (!sessionID) return
+    const id = nextID.current
+    nextID.current += 1
+    setAttachments((current) => current.some((item) => item.storedName === file.name)
+      ? current
+      : [...current, { id, name: file.displayName, size: file.size, status: "ready", storedName: file.name }])
+  }, [sessionID])
+
   const remove = useCallback((id: number) => {
     setAttachments((current) => current.filter((item) => item.id !== id))
   }, [])
@@ -104,5 +113,5 @@ export function useAttachments(sessionID: string | undefined, onUploaded: () => 
     item.status === "ready" && item.storedName ? [item.storedName] : [],
   )
 
-  return { attachments, uploading, storedNames, addFiles, remove, clearSent }
+  return { attachments, uploading, storedNames, addFiles, addStoredFile, remove, clearSent }
 }

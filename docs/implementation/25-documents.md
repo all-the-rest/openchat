@@ -277,7 +277,7 @@ compact artifact receipt. No arbitrary paths, attachments, URL fetching or
 CLI options are accepted.
 
 The documents image adds only the pinned glibc Node binary and a locked
-BloodPDF 1.5.3 SDK. Each request runs a fresh zero-import WASM engine with
+BloodPDF 1.8.0 SDK. Each request runs a fresh zero-import WASM engine with
 explicit trusted WASM/font hash verification, no host decoder callback,
 read-only Node permission allowlist, 32 MiB WASM growth limit, 10s deadline,
 100-page and 700 KiB artifact caps. Errors are fixed codes. No persistent

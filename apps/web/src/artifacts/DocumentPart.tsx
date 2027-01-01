@@ -1,6 +1,8 @@
 import type { ArtifactPart, ArtifactResponse, DocumentKind } from "@openchat/contracts"
 import { useEffect, useRef, useState } from "react"
 import { api } from "../api/client"
+import { ErrorBanner } from "../components/ErrorBanner"
+import { useArtifactDownload } from "./useArtifactDownload"
 import { useArtifactOriginPin } from "../surface/SurfaceProvider"
 import { useT } from "../i18n/provider"
 import { isTrustedArtifactUrl } from "./media"
@@ -46,6 +48,9 @@ export function DocumentPart({ part }: { part: ArtifactPart }) {
     }
   }, [part.artifactID])
 
+  const { download, downloading, failed: downloadFailed, dismiss } = useArtifactDownload(
+    meta?.id === part.artifactID ? meta : null,
+  )
   const isSource = document?.kind === "markdown" || document?.kind === "text"
   useEffect(() => {
     if (!isSource || !meta) return
@@ -74,8 +79,19 @@ export function DocumentPart({ part }: { part: ArtifactPart }) {
   const header = (
     <div className="flex flex-wrap items-baseline justify-between gap-2">
       <h3 className="truncate text-sm font-semibold">{part.title}</h3>
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2">
         <p className="text-xs text-muted">{metaLine}</p>
+        {meta?.id === part.artifactID ? (
+          <button
+            type="button"
+            data-testid="document-part-download"
+            onClick={() => void download()}
+            disabled={downloading}
+            className="btn btn-outline btn-xs pointer-coarse:min-h-11"
+          >
+            {downloading ? t("artifacts.downloading") : t("artifacts.download")}
+          </button>
+        ) : null}
         {editable ? (
           <button
             type="button"
@@ -121,6 +137,7 @@ export function DocumentPart({ part }: { part: ArtifactPart }) {
         className="overflow-hidden rounded-card border border-subtle bg-surface p-3"
       >
         {header}
+        {downloadFailed ? <ErrorBanner message={t("artifacts.downloadFailed")} onDismiss={dismiss} /> : null}
         {trusted ? (
           <div className="mt-2 h-64 w-full overflow-hidden rounded-card border border-subtle">
             <ArtifactFrame
@@ -147,6 +164,7 @@ export function DocumentPart({ part }: { part: ArtifactPart }) {
       className="rounded-card border border-subtle bg-surface p-3"
     >
       {header}
+      {downloadFailed ? <ErrorBanner message={t("artifacts.downloadFailed")} onDismiss={dismiss} /> : null}
       {sourceFailed ? (
         <p role="alert" className="mt-2 text-xs text-muted">
           {t("artifacts.documentSourceFailed")}

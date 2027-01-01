@@ -54,6 +54,31 @@ beforeEach(() => {
 })
 
 describe("composer attachments", () => {
+  it("reuses a stored file in a later turn without uploading it again", async () => {
+    const onSend = vi.fn(async (_text: string) => undefined)
+    render(
+      <I18nProvider initialLocale="en">
+        <Composer onSend={onSend} onStop={vi.fn()} running={false} sessionID={SESSION}
+          dictation={null} storedFiles={[stored]} />
+      </I18nProvider>,
+    )
+    const user = userEvent.setup()
+    await user.click(screen.getByTestId("attach-button"))
+    expect(screen.getByTestId("composer-use-stored-file")).toHaveTextContent("Use report.pdf again")
+    await user.click(screen.getByTestId("composer-use-stored-file"))
+    expect(screen.getByTestId("attachment-mode")).toHaveTextContent("File only")
+    expect(mocks.uploadChatFile).not.toHaveBeenCalled()
+    await user.click(screen.getByTestId("attach-button"))
+    expect(screen.queryByTestId("composer-use-stored-file")).toBeNull()
+    await user.keyboard("{Escape}")
+    await user.type(screen.getByTestId("composer"), "Use this again")
+    await user.click(screen.getByTestId("send"))
+    await waitFor(() => expect(onSend).toHaveBeenCalledWith(
+      "Use this again\n\nAttached files:\n- report.pdf (/workspace/chats/ses_upload/files/report.pdf)",
+    ))
+    expect(mocks.uploadChatFile).not.toHaveBeenCalled()
+  })
+
   it("uploads a picked file immediately and shows a ready chip", async () => {
     renderComposer()
     pick(pdfFile())
@@ -86,9 +111,14 @@ describe("composer attachments", () => {
   it("labels a ready file in German without exposing an unavailable vision mode", async () => {
     render(
       <I18nProvider initialLocale="de">
-        <Composer onSend={vi.fn()} onStop={vi.fn()} running={false} sessionID={SESSION} dictation={null} />
+        <Composer onSend={vi.fn()} onStop={vi.fn()} running={false} sessionID={SESSION} dictation={null}
+          storedFiles={[stored]} />
       </I18nProvider>,
     )
+    const user = userEvent.setup()
+    await user.click(screen.getByTestId("attach-button"))
+    expect(screen.getByTestId("composer-use-stored-file")).toHaveTextContent("report.pdf erneut verwenden")
+    await user.keyboard("{Escape}")
     pick(pdfFile())
     expect(await screen.findByTestId("attachment-mode")).toHaveTextContent("Nur Datei")
   })

@@ -100,6 +100,40 @@ describe("read-only document part", () => {
     expect(mocks.artifactDownload).not.toHaveBeenCalled()
   })
 
+  it("downloads an authored document directly using its stored format", async () => {
+    mocks.artifact.mockResolvedValue(artifact({ mime: "text/markdown; charset=utf-8" }))
+    const blob = new Blob(["# report"], { type: "text/markdown" })
+    mocks.artifactDownload.mockResolvedValue(blob)
+    const create = vi.fn(() => "blob:document")
+    const revoke = vi.fn()
+    Object.defineProperty(globalThis.URL, "createObjectURL", { value: create, configurable: true })
+    Object.defineProperty(globalThis.URL, "revokeObjectURL", { value: revoke, configurable: true })
+    const filenames: string[] = []
+    const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(function (this: HTMLAnchorElement) {
+      filenames.push(this.download)
+    })
+    try {
+      renderView(<DocumentPart part={part({ document: summary })} />)
+      await screen.findByTestId("document-part-source")
+      fireEvent.click(screen.getByTestId("document-part-download"))
+      await waitFor(() => expect(click).toHaveBeenCalledTimes(1))
+      expect(filenames).toEqual(["Quarterly report.md"])
+      expect(create).toHaveBeenCalledWith(blob)
+      expect(mocks.artifactDownload).toHaveBeenLastCalledWith(ID)
+    } finally {
+      click.mockRestore()
+    }
+  })
+
+  it("reports a failed document download and permits retry", async () => {
+    mocks.artifactDownload.mockRejectedValueOnce(new Error("unavailable"))
+    renderView(<DocumentPart part={part({ document: { ...summary, kind: "html-email" } })} />)
+    const button = await screen.findByTestId("document-part-download")
+    fireEvent.click(button)
+    expect(await screen.findByText("The download failed. Try again.")).toBeTruthy()
+    expect(button).not.toBeDisabled()
+  })
+
   it("never mounts a frame for an unverified signed URL", async () => {
     mocks.artifact.mockResolvedValue(artifact({ url: `https://cdn.example.net/a/${ID}?exp=1&sig=${SIG}` }))
     renderView(<DocumentPart part={part({ document: { ...summary, kind: "html-email" } })} />)
