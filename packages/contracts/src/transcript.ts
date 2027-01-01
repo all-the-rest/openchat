@@ -20,6 +20,19 @@ export interface ReasoningPart {
   text: string
 }
 
+/** Immutable metadata emitted only by a successful host publication. */
+export const generatedOutputSchema = z.object({
+  id: z.string().regex(/^[0-9a-f]{32}$/),
+  displayName: z.string().min(1).max(200).refine((name) =>
+    new TextEncoder().encode(name).length <= 200 &&
+    name !== "." && name !== ".." && !/[\\/\u0000-\u001f\u007f]/.test(name),
+  ),
+  sha256: z.string().regex(/^[0-9a-f]{64}$/),
+  mime: z.enum(["text/plain", "application/pdf", "application/octet-stream", "image/png", "image/jpeg"]),
+  byteLength: z.number().int().min(0).max(16 * 1024 * 1024),
+}).strict()
+export type GeneratedOutput = z.infer<typeof generatedOutputSchema>
+
 export interface ToolPart {
   type: "tool"
   id: string
@@ -31,6 +44,9 @@ export interface ToolPart {
   error?: string
   startedAt?: number
   endedAt?: number
+  generatedOutput?: GeneratedOutput
+  /** Optional transcript page locator; never an authorization proof. */
+  generatedOutputBefore?: string
 }
 
 export interface ErrorPart {
@@ -100,6 +116,8 @@ export const toolPartSchema = z.object({
   error: z.string().optional(),
   startedAt: z.number().optional(),
   endedAt: z.number().optional(),
+  generatedOutput: generatedOutputSchema.optional(),
+  generatedOutputBefore: z.string().regex(/^[1-9][0-9]{0,18}$/).optional(),
 })
 
 export const artifactDocumentSummarySchema = z.object({

@@ -5,6 +5,7 @@ import { textPartID } from "./part-ids"
 import { HansDeltas } from "./hans-deltas"
 import type { HansFrame } from "./hans-sse"
 import { serializeArguments } from "./hans-normalize"
+import { readHansGeneratedOutput } from "./hans-generated-output"
 import { asRecord, idText } from "./hans-records"
 import { sanitizeDeep } from "./hans-sanitize"
 import { emitHansGateFrame } from "./hans-gate-frames"
@@ -295,8 +296,14 @@ export class HansRun {
       part.startedAt = tracked.startedAt
       if (tracked.input.length > 0) part.input = tracked.input
     }
-    if (ok) part.output = output
-    else part.error = output
+    if (ok) {
+      part.output = output
+      const row = asRecord(frame.message)
+      if (row && idText(row.tool_call_id) === rawCallID && row.name === rawName) {
+        const generatedOutput = readHansGeneratedOutput(row, (value) => this.clean(value))
+        if (generatedOutput) part.generatedOutput = generatedOutput
+      }
+    } else part.error = output
     this.emit(EVENT.toolUpdated, {
       sessionID: this.cleanSessionID(),
       messageID: tracked?.messageID ?? this.lastAssistant ?? "",

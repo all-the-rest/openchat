@@ -6,7 +6,7 @@ import type {
   ToolPart,
   ToolStatus,
 } from "@openchat/contracts"
-import { isDocumentKind } from "@openchat/contracts"
+import { generatedOutputSchema, isDocumentKind } from "@openchat/contracts"
 
 /**
  * Readers for untrusted event/snapshot payloads. Kept out of `fold.ts` so the
@@ -62,6 +62,15 @@ export function readToolPart(value: unknown): ToolPart | null {
   if (typeof raw.error === "string") part.error = raw.error
   if (typeof raw.startedAt === "number") part.startedAt = raw.startedAt
   if (typeof raw.endedAt === "number") part.endedAt = raw.endedAt
+  if (status === "success" && (name === "code" || name === "document")) {
+    const ref = generatedOutputSchema.safeParse(raw.generatedOutput)
+    if (ref.success) {
+      part.generatedOutput = ref.data
+      if (typeof raw.generatedOutputBefore === "string" && /^[1-9][0-9]{0,18}$/.test(raw.generatedOutputBefore)) {
+        part.generatedOutputBefore = raw.generatedOutputBefore
+      }
+    }
+  }
   return part
 }
 

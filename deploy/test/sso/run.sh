@@ -51,7 +51,7 @@ export AUTHENTIK_SECRET_KEY AUTHENTIK_PG_PASS AUTHENTIK_BOOTSTRAP_TOKEN
 export AUTHENTIK_BOOTSTRAP_PASSWORD HANS_ADMIN_PASSWORD
 export AUTHENTIK_BOOTSTRAP_EMAIL=admin@example.invalid
 export HANS_SANDBOX_RUNTIME=${HANS_SANDBOX_RUNTIME:-local}
-export HANS_IMAGE=${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.20.1@sha256:10924ca2fcbaa63c8ceb131e3e0de8153ab0c81c487cd13050c7c6ed57bfab25}
+export HANS_IMAGE=${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.20.3-backend@sha256:9bdd8d63356382ebfcccd68d7f8f9bfb542e40477b77c4071a68103865333b6e}
 export AUTHENTIK_TAG=${AUTHENTIK_TAG:-2026.11.1}
 # Hans runs as the caller so the 0600 config it writes stays editable here.
 HANS_UID=$(id -u)

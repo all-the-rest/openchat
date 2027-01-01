@@ -8,6 +8,7 @@ import type {
   ToolPart,
 } from "@openchat/contracts"
 import { textPartID } from "./part-ids"
+import { readHansGeneratedOutput } from "./hans-generated-output"
 import { asRecord, finiteNumber, idText, stringValue } from "./hans-records"
 import { identitySanitize, sanitizeDeep, type Sanitize } from "./hans-sanitize"
 
@@ -262,6 +263,12 @@ export function normalizeMessages(
         rawCallID && rawCallID.length > 0 ? toolParts.get(rawCallID) : undefined
       if (existing) {
         applyToolResult(existing, content, created, ok)
+        const generatedOutput = readHansGeneratedOutput(record, sanitize)
+        if (generatedOutput && existing.name === sanitize(stringValue(record.name) ?? "")) {
+          existing.generatedOutput = generatedOutput
+        } else {
+          delete existing.generatedOutput
+        }
         continue
       }
       const rawName = stringValue(record.name) ?? "tool"
@@ -280,6 +287,8 @@ export function normalizeMessages(
       }
       if (status === "error") part.error = content
       else part.output = content
+      const generatedOutput = readHansGeneratedOutput(record, sanitize)
+      if (generatedOutput) part.generatedOutput = generatedOutput
       lastAssistant.parts.push(part)
       if (rawCallID && rawCallID.length > 0) toolParts.set(rawCallID, part)
       continue

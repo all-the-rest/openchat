@@ -22,6 +22,7 @@ import type {
 } from "./index"
 import { HansClient } from "./hans-client"
 import { listHansMessagePage } from "./hans-message-page"
+import { readHansPublishedOutput, type GeneratedOutputRead } from "./hans-generated-output-read"
 import { HansCapabilityPort } from "./hans-capabilities"
 import type { FetchLike } from "./hans-client"
 import { HansEvents } from "./hans-events"
@@ -225,6 +226,10 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
 
   async listMessagePage(sessionID: string, page: TranscriptPageRequest): Promise<TranscriptPage> {
     return listHansMessagePage(this.client, sessionID, page)
+  }
+
+  async readPublishedOutput(sessionID: string, outputID: string, before: string | undefined, preview: boolean): Promise<GeneratedOutputRead> {
+    return readHansPublishedOutput(this.client, sessionID, outputID, before, preview)
   }
 
   async forkSession(sessionID: string, beforeMessageID: string): Promise<SessionInfo> {

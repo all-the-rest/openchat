@@ -29,6 +29,7 @@ import { registerInternalRoutes } from "./internal-routes"
 import { registerInfoRoutes } from "./info-routes"
 import { registerChatFilesRoutes } from "./chat-files"
 import { registerBrowserRoutes } from "./browser-routes"
+import { registerPublishedOutputRoutes } from "./published-output-routes"
 import { createMemoryInvalidator } from "./memory-instructions"
 import { registerMemoryRoutes } from "./memory-public-route"
 import { createMemoryStore } from "./memory-store"
@@ -333,6 +334,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
   // Owner browser surface (#221): the Hans port when this host has one, with
   // the same chat-ownership proof as the chat-file routes.
   registerBrowserRoutes(app, { backend: deps.backend, canAccessSession })
+  registerPublishedOutputRoutes(app, { backend: deps.backend, canAccessSession })
   // Share links live beside the chat data; only token hashes are persisted.
   registerShareRoutes(app, {
     backend: deps.backend,
