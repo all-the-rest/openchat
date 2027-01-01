@@ -5,6 +5,7 @@ import type { ReactNode } from "react"
 import { MemoryRouter } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { ArtifactCard } from "../src/artifacts/ArtifactCard"
+import { TranscriptArtifact } from "../src/artifacts/TranscriptArtifact"
 import { ImageGallery } from "../src/artifacts/ImageGallery"
 import { PdfPreview } from "../src/artifacts/PdfPreview"
 import { isImageArtifact, isTrustedArtifactUrl } from "../src/artifacts/media"
@@ -199,5 +200,62 @@ describe("image gallery", () => {
       <ImageGallery artifacts={[artifact({ mime: "application/pdf" })]} artifactOrigin={ORIGIN} />,
     )
     expect(container).toBeEmptyDOMElement()
+  })
+})
+
+function transcriptPart(id = ID, title = "Published attachment") {
+  return { type: "artifact" as const, id: "part", artifactID: id, title }
+}
+
+describe("published attachment transcript cards", () => {
+  it("defers the PDF frame to the explicit viewer route and keeps a direct download action", async () => {
+    mocks.artifact.mockResolvedValue(artifact({ mime: "application/pdf", title: "Report" }))
+    renderView(<TranscriptArtifact part={transcriptPart()} />)
+    expect(await screen.findByTestId("artifact-pdf-card")).toBeInTheDocument()
+    expect(screen.queryByTestId("artifact-pdf-frame")).not.toBeInTheDocument()
+    expect(screen.getByRole("link", { name: "Open Report" })).toHaveAttribute("href", `/artifacts/${ID}`)
+    expect(screen.getByTestId("artifact-card-download")).toBeEnabled()
+    expect(mocks.artifactDownload).not.toHaveBeenCalled()
+  })
+
+  it("keeps pinned-origin image previews inline while PDF preview is deferred", () => {
+    renderView(<ArtifactCard artifact={artifact()} artifactOrigin={ORIGIN} previewPdf={false} />)
+    expect(screen.getByTestId("artifact-image")).toHaveAttribute("src", URL)
+  })
+
+  it("retries metadata loading without changing artifact identity", async () => {
+    mocks.artifact.mockRejectedValueOnce(new Error("temporary"))
+    mocks.artifact.mockResolvedValueOnce(artifact({ mime: "application/pdf", title: "Report" }))
+    renderView(<TranscriptArtifact part={transcriptPart()} />)
+    expect(await screen.findByRole("alert")).toBeInTheDocument()
+    await userEvent.click(screen.getByRole("button", { name: "Retry" }))
+    expect(await screen.findByTestId("artifact-pdf-card")).toBeInTheDocument()
+    expect(mocks.artifact.mock.calls).toEqual([[ID], [ID]])
+  })
+
+  it("does not render a metadata response carrying a different artifact id", async () => {
+    mocks.artifact.mockResolvedValue(artifact({ id: OTHER }))
+    renderView(<TranscriptArtifact part={transcriptPart()} />)
+    expect(await screen.findByRole("alert")).toBeInTheDocument()
+    expect(screen.queryByTestId("artifact-card-download")).not.toBeInTheDocument()
+  })
+
+  it("replaces a previous card with the new identity while its metadata is pending", async () => {
+    mocks.artifact.mockResolvedValueOnce(artifact({ title: "First report", mime: "application/pdf" }))
+    let resolveNext!: (value: ArtifactResponse) => void
+    mocks.artifact.mockReturnValueOnce(new Promise<ArtifactResponse>((resolve) => { resolveNext = resolve }))
+    const view = (id: string, title: string) => (
+      <I18nProvider initialLocale="en">
+        <MemoryRouter><TranscriptArtifact part={transcriptPart(id, title)} /></MemoryRouter>
+      </I18nProvider>
+    )
+    const { rerender } = render(view(ID, "First report"))
+    expect(await screen.findByRole("link", { name: "Open First report" })).toBeInTheDocument()
+    rerender(view(OTHER, "Second report"))
+    expect(screen.queryByRole("link", { name: "Open First report" })).not.toBeInTheDocument()
+    expect(screen.queryByTestId("artifact-card-download")).not.toBeInTheDocument()
+    expect(screen.getByRole("status")).toBeInTheDocument()
+    resolveNext(artifact({ id: OTHER, title: "Second report", mime: "application/pdf" }))
+    expect(await screen.findByRole("link", { name: "Open Second report" })).toHaveAttribute("href", `/artifacts/${OTHER}`)
   })
 })

@@ -19,6 +19,8 @@ export interface ArtifactCardProps {
   artifactOrigin?: string | null
   /** Gallery/list size: thumbnails only, no nested preview frame. */
   compact?: boolean
+  /** Defer inline PDF frame in chat; explicit Open still routes to the trusted viewer. */
+  previewPdf?: boolean
   onOpen?(): void
 }
 
@@ -37,7 +39,7 @@ const KIND_KEY: Record<Kind, MessageKey> = {
  * and lazy loading. PDFs use the sandboxed preview; everything else is a plain
  * file card with the same download action.
  */
-export function ArtifactCard({ artifact, artifactOrigin = null, compact = false, onOpen }: ArtifactCardProps) {
+export function ArtifactCard({ artifact, artifactOrigin = null, compact = false, previewPdf = true, onOpen }: ArtifactCardProps) {
   const t = useT()
   const { locale } = useI18n()
   const { download, downloading, failed, dismiss } = useArtifactDownload(artifact)
@@ -87,7 +89,7 @@ export function ArtifactCard({ artifact, artifactOrigin = null, compact = false,
           />
         </figure>
       ) : null}
-      {pdf && !compact ? <PdfPreview artifact={artifact} artifactOrigin={artifactOrigin} /> : null}
+      {pdf && !compact && previewPdf ? <PdfPreview artifact={artifact} artifactOrigin={artifactOrigin} /> : null}
       <div className="card-body gap-2 p-3">
         <div className="flex items-start gap-2">
           <h3 className="card-title min-w-0 flex-1 truncate text-sm">{artifact.title}</h3>
