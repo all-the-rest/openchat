@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.4] - 2027-01-01
+
+### Changed
+
+- Update the Hans backend to 0.20.4 (#414).
+- Check Hans receipts in read-only mode without queuing or resending messages. Trim Unicode whitespace in linear time (#384, #385).
+
+### Fixed
+
+- Restore keyboard focus after pinning or unpinning a sidebar chat, even when the list updates later (#410).
+- Keep visible transcript rows in place when loading older messages (#416).
+
+### Tests
+
+- Make the long-transcript end-to-end test wait for the new chat page’s message requests rather than responses from the previous page (#411).
+
 ## [3.2.3] - 2027-01-01
 
 ### Changed
