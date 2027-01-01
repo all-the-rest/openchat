@@ -12,6 +12,7 @@ import type {
   PermissionsResponse,
 } from "@openchat/contracts"
 import type { AppEnv } from "./app"
+import { registerAdminModelRoutes } from "./admin-model-routes"
 import {
   BODY_TOO_LARGE,
   INVALID_JSON,
@@ -24,7 +25,7 @@ import {
 /** The model and agent catalogues the browser pickers render. */
 export function registerCatalogRoutes(app: Hono<AppEnv>, backend: ChatBackend): void {
   app.get("/api/models", async (c) => c.json(await backend.listModels() satisfies ModelInfo[]))
-  // Read-only: the host-wide default is configuration, never a write target.
+  // Effective default for this caller; installation-wide writes have a separate admin route.
   app.get("/api/models/default", async (c) => {
     c.header("Cache-Control", "no-store")
     try {
@@ -39,6 +40,7 @@ export function registerCatalogRoutes(app: Hono<AppEnv>, backend: ChatBackend): 
     }
   })
   app.get("/api/agents", async (c) => c.json(await backend.listAgents() satisfies AgentInfo[]))
+  registerAdminModelRoutes(app, backend)
 }
 
 /** Caps of the cross-session approval queue aggregation (#73). */

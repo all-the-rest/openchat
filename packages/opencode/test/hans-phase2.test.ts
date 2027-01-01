@@ -95,12 +95,13 @@ describe("Hans phase-2 models and streaming", () => {
         default: true,
       },
     ])
-    expect(await backend.hostDefaultModel()).toEqual(models[1])
+    expect(await backend.hostDefaultModel()).toMatchObject({ id: "m3", default: true })
+    expect(catalogueReads).toBe(2)
 
     const refreshed = await backend.listModels()
     expect(refreshed.map((model) => model.id)).toEqual(["m3"])
     expect(refreshed[0]?.default).toBe(true)
-    expect(catalogueReads).toBe(2)
+    expect(catalogueReads).toBe(3)
 
     const missing = await rejectsWith(
       backend.prompt("s1", { text: "hi", model: "nope" }),
@@ -108,7 +109,7 @@ describe("Hans phase-2 models and streaming", () => {
     )
     expect(missing.message).toContain("nope")
     // The miss triggered one forced refresh against the stale cached entry.
-    expect(catalogueReads).toBe(3)
+    expect(catalogueReads).toBe(4)
 
     expect(await backend.prompt("s1", { text: "hi", model: "m3" })).toEqual({
       messageID: "1",

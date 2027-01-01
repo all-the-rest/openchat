@@ -8831,3 +8831,33 @@ msgstr "Stored in this chat; file bytes are not sent as model input."
 #: src/i18n/messages/chat.ts
 msgid "composer.reuseFile"
 msgstr "Use {name} again"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminSelect"
+msgstr "Installation default model for new chats"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminHint"
+msgstr "Changes apply to new chats without a personal model choice. Existing explicit chat and browser selections are unchanged."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminSave"
+msgstr "Save installation default"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminSaved"
+msgstr "Installation default saved."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminFailed"
+msgstr "The installation default could not be changed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminUnavailable"
+msgstr "The backend does not currently offer installation default management."

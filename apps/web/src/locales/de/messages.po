@@ -8831,3 +8831,33 @@ msgstr "In diesem Chat gespeichert; Dateidaten werden nicht als Modelleingabe ge
 #: src/i18n/messages/chat.ts
 msgid "composer.reuseFile"
 msgstr "{name} erneut verwenden"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminSelect"
+msgstr "Standardmodell der Installation für neue Chats"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminHint"
+msgstr "Änderungen gelten für neue Chats ohne eigene Modellauswahl. Bestehende explizite Chat- und Browser-Auswahlen bleiben unverändert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminSave"
+msgstr "Standardmodell der Installation speichern"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminSaved"
+msgstr "Standardmodell der Installation gespeichert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminFailed"
+msgstr "Das Standardmodell der Installation konnte nicht geändert werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminUnavailable"
+msgstr "Das Backend bietet derzeit keine Verwaltung des Standardmodells der Installation an."

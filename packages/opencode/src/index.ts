@@ -249,8 +249,11 @@ export interface ChatBackend extends GoogleConnectPort {
   /** Completes a paste-code attempt; no-op for attempts the host runs itself. */
   completeProviderOAuth(input: ProviderAttemptInput): Promise<void>
   cancelProviderOAuth(input: { providerID: string; attemptID: string }): Promise<void>
-  /** Host-wide default; read-only because the API exposes no write. */
+  /** Effective current user's host default. */
   hostDefaultModel(): Promise<ModelInfo | null>
+  /** Optional admin-only installation default; unsupported hosts omit these methods. */
+  getAdminDefaultModel?(): Promise<{ modelId: string | null }>
+  setAdminDefaultModel?(modelId: string): Promise<{ modelId: string }>
   /** Outstanding permission requests of a session, oldest first. */
   listPermissions(sessionID: string): Promise<PermissionRequest[]>
   /** Answers one request. Throws `not_found` for an unknown request id. */

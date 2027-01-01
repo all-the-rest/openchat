@@ -141,14 +141,16 @@ describe("Hans model catalogue cache", () => {
     expect(missing.message).toContain("nope")
   })
 
-  it("keeps one catalogue cache per principal", async () => {
+  it("refreshes the effective host default per principal", async () => {
+    let changed = false
     const { backend, calls } = hansBackend(
       (call) => {
         if (call.url.endsWith("/api/models")) {
           const who = currentHansUser() ?? "none"
+          const id = `model-${who}${changed && who === "alice" ? "-new" : ""}`
           return jsonResponse({
-            data: [{ id: `model-${who}`, label: who, default: true }],
-            default: `model-${who}`,
+            data: [{ id, label: who, default: true }],
+            default: id,
           })
         }
         return jsonResponse({}, 404)
@@ -165,8 +167,11 @@ describe("Hans model catalogue cache", () => {
     expect(bob?.id).toBe("model-bob")
     expect(reads()).toBe(2)
 
-    // The second read per principal is cached, not refetched.
-    expect(await runWithHansUser("alice", () => backend.hostDefaultModel())).toEqual(alice)
-    expect(reads()).toBe(2)
+    // A runtime default change must be visible to subsequent reads without
+    // leaking one principal's model into another principal's catalogue.
+    changed = true
+    expect((await runWithHansUser("alice", () => backend.hostDefaultModel()))?.id).toBe("model-alice-new")
+    expect(await runWithHansUser("bob", () => backend.hostDefaultModel())).toEqual(bob)
+    expect(reads()).toBe(4)
   })
 })

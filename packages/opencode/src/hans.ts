@@ -289,7 +289,7 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
   }
 
   async hostDefaultModel(): Promise<ModelInfo | null> {
-    const models = await this.catalogue.load(false)
+    const models = await this.catalogue.load(true)
     return (
       models.find((model) => model.default === true) ??
       (this.model ? models.find((model) => model.id === this.model) : undefined) ??
