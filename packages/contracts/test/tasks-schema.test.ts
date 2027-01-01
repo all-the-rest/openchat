@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import {
   createScheduleRequestSchema,
   isFutureInstant,
@@ -11,6 +11,14 @@ import {
 const valid = { prompt: "Summarise the weekly notes", ends: { after: "30 minutes" } }
 
 describe("create schedule request", () => {
+  beforeEach(() => {
+    vi.spyOn(Date, "now").mockReturnValue(Date.parse("2026-12-01T00:00:00Z"))
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
   it("accepts a one-shot duration and an instant", () => {
     expect(createScheduleRequestSchema.safeParse(valid).success).toBe(true)
     expect(

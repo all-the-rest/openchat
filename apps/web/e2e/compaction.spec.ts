@@ -112,3 +112,35 @@ test("a failed compaction shows its reason and retries", async ({ page }) => {
   expect(await compactionRecord(page, sessionID)).toMatchObject({ count: 2, failures: 1 })
   expect(external).toEqual([])
 })
+
+for (const viewport of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
+  test(`the header meter stays neutral while no usage is reported at ${viewport.width}px`, async ({ page }) => {
+    const external = guardExternalRequests(page)
+    await page.setViewportSize(viewport)
+    await page.goto("/")
+    await login(page)
+    await startChat(page)
+    await expect(page.getByTestId("chat-status")).toHaveText("Ready")
+
+    // Secondary header controls are behind an accessible disclosure on
+    // narrow screens. Reveal them as a user would, without forcing a click.
+    if (viewport.width < 640) {
+      const more = page.getByTestId("chat-header-more")
+      await expect(more).toHaveAttribute("aria-expanded", "false")
+      await more.click()
+      await expect(more).toHaveAttribute("aria-expanded", "true")
+      await expect(page.getByTestId("chat-header-actions-panel")).toBeVisible()
+    }
+
+    // React presents unknown usage as a labelled dash, rather than inventing
+    // a zero-percent number or a determinate progress value.
+    const meter = page.getByTestId("context-fill-unknown")
+    await expect(meter).toBeVisible()
+    await expect(meter).toHaveText("–")
+    await expect(meter).toHaveAttribute("aria-label", "Context usage unknown")
+    await expect(meter).toHaveAttribute("title", "Context usage unknown")
+    await expect(meter).not.toHaveAttribute("aria-valuenow")
+    await expect(page.getByTestId("context-fill")).toHaveCount(0)
+    expect(external).toEqual([])
+  })
+}

@@ -46,6 +46,13 @@ export function SessionSidebar({
   const activeSessionID = /^\/c\/([^/]+)/.exec(location.pathname)?.[1]
   const { sessions, loading, failed, create, rename, remove, setFlags } = useSessions()
   const attention = useSessionAttention(sessions)
+  // The explicitly activated row supplies the revision the user saw. Start
+  // the existing read operation before a narrow drawer can unmount; never
+  // acknowledge from a route effect, reload or later activity refresh.
+  const reopen = (id: string) => {
+    const observed = attention.rows?.get(id)
+    if (id !== activeSessionID && observed?.unread) void attention.toggle(id, observed)
+  }
   const [unreadOnly, setUnreadOnly] = useState(false)
   const filteringUnread = Boolean(attention.rows && unreadOnly)
   useEffect(() => { if (!attention.rows) setUnreadOnly(false) }, [attention.rows])
@@ -322,7 +329,7 @@ export function SessionSidebar({
                   <SessionSearchRow
                     key={session.id}
                     session={session}
-                    onNavigate={onNavigate}
+                    onNavigate={onNavigate} onReopen={reopen}
                     onUnarchive={(id) => void unarchive(id)}
                     unarchiving={unarchiving}
                     attentionRows={attention.rows} attentionPending={attention.pending} onToggleAttention={attention.toggle} onAnnounce={announce}
@@ -340,7 +347,7 @@ export function SessionSidebar({
               mainGroups={mainGroups}
               expanded={expanded}
               onToggleGroup={toggleGroup}
-              onNavigate={onNavigate}
+              onNavigate={onNavigate} onReopen={reopen}
               onRename={renameRow}
               onSetPinned={setPinnedRow}
               onArchive={archiveRow}

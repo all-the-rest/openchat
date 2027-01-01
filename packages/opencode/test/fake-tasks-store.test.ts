@@ -94,19 +94,20 @@ describe("fake task store", () => {
     const backend = makeBackend()
     await backend.createSession({ title: "Notes", directory: WORKSPACE })
 
+    const futureEndDate = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 16)
     const every = await backend.createSchedule({
       sessionID: "ses_1",
       prompt: "Hourly check",
       every: "2 hours",
       timezone: "+02:00",
-      endDate: "2027-01-01T00:00",
+      endDate: futureEndDate,
     })
     expect(every).toMatchObject({
       triggerKind: "every",
       triggerDetail: "2 hours",
       timezone: "+02:00",
       nextRunAt: 1_000 + 2 * 3_600_000,
-      endsAt: Date.parse("2027-01-01T00:00"),
+      endsAt: Date.parse(futureEndDate),
     })
 
     const cron = await backend.createSchedule({

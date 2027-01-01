@@ -26,8 +26,9 @@ describe("schedule form timings", () => {
     await user.clear(screen.getByTestId("tasks-create-every"))
     await user.type(screen.getByTestId("tasks-create-every"), "2 hours")
     await user.type(screen.getByTestId("tasks-create-timezone"), "+02:00")
+    const futureEndDate = new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 16)
     fireEvent.change(screen.getByTestId("tasks-create-enddate"), {
-      target: { value: "2027-01-01T00:00" },
+      target: { value: futureEndDate },
     })
     await user.click(screen.getByTestId("tasks-create-submit"))
 
@@ -37,7 +38,7 @@ describe("schedule form timings", () => {
       prompt: "Hourly check",
       every: "2 hours",
       timezone: "+02:00",
-      endDate: "2027-01-01T00:00",
+      endDate: futureEndDate,
     })
   })
 

@@ -308,7 +308,7 @@ export function Composer({
         </div>
       ) : null}
       <div className="rounded-composer border border-strong bg-surface ps-4 pe-2 py-2 focus-within:border-focus-ring">
-        <ComposerOptions />
+        <ComposerOptions sessionID={sessionID} running={running} />
         <div className="flex flex-col gap-2 sm:flex-row sm:items-end">
           <textarea
             ref={textareaRef}

@@ -4,6 +4,10 @@ import { BackendError } from "@openchat/opencode"
 import { json, login, makeServer } from "./helpers"
 import type { TestServer } from "./helpers"
 
+function futureScheduleDate(): string {
+  return new Date(Date.now() + 7 * 86_400_000).toISOString().slice(0, 16)
+}
+
 async function post(server: TestServer, path: string, cookie: string, body: unknown = {}): Promise<Response> {
   return server.app.request(path, {
     method: "POST",
@@ -95,7 +99,7 @@ describe("task routes", () => {
     for (const body of [
       { prompt: "Run it", ends: {} },
       { prompt: "Run it", ends: { after: "91 days" } },
-      { prompt: "Run it", ends: { after: "5 minutes", at: "2026-11-20T09:30" } },
+      { prompt: "Run it", ends: { after: "5 minutes", at: futureScheduleDate() } },
     ]) {
       const response = await post(server, `/api/sessions/${id}/schedules`, cookie, body)
       expect(response.status).toBe(400)
@@ -115,7 +119,7 @@ describe("task routes", () => {
 
     const created = await post(server, `/api/sessions/${id}/schedules`, cookie, {
       prompt: "Weekly summary",
-      ends: { at: "2027-11-20T09:30" },
+      ends: { at: futureScheduleDate() },
     })
     expect(created.status).toBe(201)
     const row = await json<Schedule>(created)
@@ -147,11 +151,12 @@ describe("task routes", () => {
     const server = makeServer()
     const { cookie, id } = await seeded(server)
 
+    const futureEndDate = futureScheduleDate()
     const recurring = await post(server, `/api/sessions/${id}/schedules`, cookie, {
       prompt: "Hourly check",
       every: "1 hour",
       timezone: "+02:00",
-      endDate: "2027-01-01T00:00",
+      endDate: futureEndDate,
     })
     expect(recurring.status).toBe(201)
     expect(await json<Schedule>(recurring)).toMatchObject({
@@ -181,7 +186,7 @@ describe("task routes", () => {
     for (const body of [
       { prompt: "x", every: "1 hour", cron: "0 9 * * 1" },
       { prompt: "x", every: "1 hour", timezone: "../etc" },
-      { prompt: "x", ends: { after: "5 minutes" }, endDate: "2027-01-01T00:00" },
+      { prompt: "x", ends: { after: "5 minutes" }, endDate: futureEndDate },
     ]) {
       const rejected = await post(server, `/api/sessions/${id}/schedules`, cookie, body)
       expect(rejected.status).toBe(400)
