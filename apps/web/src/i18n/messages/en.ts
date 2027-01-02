@@ -27,6 +27,7 @@ import { render } from "./render"
 import { search } from "./search"
 import { share } from "./share"
 import { settings } from "./settings"
+import { modelRules } from "./modelRules"
 import { settingsIndex } from "./settingsIndex"
 import { shell } from "./shell"
 import { shortcuts } from "./shortcuts"
@@ -57,6 +58,7 @@ export const messages = {
   ...pwa,
   ...render,
   ...settings,
+  ...modelRules,
   ...settingsIndex,
   ...tasks,
   ...worktrees,
