@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { UpdateNotice } from "../src/components/UpdateNotice"
 import { I18nProvider } from "../src/i18n/provider"
-import { setStreamActive } from "../src/pwa/stream-guard"
+import { beginPendingSubmission, getStreamActive, setStreamActive } from "../src/pwa/stream-guard"
 import { requestReload } from "../src/pwa/register"
 
 const worker = {} as ServiceWorker
@@ -120,6 +120,25 @@ describe("update notice", () => {
       if (descriptor) Object.defineProperty(navigator, "serviceWorker", descriptor)
       else Reflect.deleteProperty(navigator, "serviceWorker")
     }
+  })
+
+  it("withholds the reload for overlapping unresolved submissions before streaming state", () => {
+    const { announce } = renderNotice()
+    announce(worker)
+    let releaseFirst!: () => void
+    let releaseSecond!: () => void
+    act(() => { releaseFirst = beginPendingSubmission(); releaseSecond = beginPendingSubmission() })
+    try {
+      expect(screen.getByTestId("update-reload")).toBeDisabled()
+      expect(requestReload(worker)).toBeUndefined()
+      act(() => { releaseFirst(); releaseFirst(); setStreamActive(false) })
+      expect(getStreamActive()).toBe(true)
+      expect(screen.getByTestId("update-reload")).toBeDisabled()
+      act(() => { setStreamActive(true); releaseSecond() })
+      expect(screen.getByTestId("update-reload")).toBeDisabled()
+      act(() => setStreamActive(false))
+      expect(screen.getByTestId("update-reload")).toBeEnabled()
+    } finally { act(() => { releaseFirst(); releaseSecond() }) }
   })
 
   it("withholds the reload while an answer is streaming", () => {

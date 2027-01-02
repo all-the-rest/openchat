@@ -14,7 +14,7 @@ import { useSurfaceOrNull } from "../surface/SurfaceProvider"
 import { SOURCE_LOCALE } from "../i18n"
 import { useI18nOrNull } from "../i18n/provider"
 import { createID } from "../lib/ids"
-import { setStreamActive } from "../pwa/stream-guard"
+import { beginPendingSubmission, setStreamActive } from "../pwa/stream-guard"
 import { applyEvent, isTerminalEvent } from "../state/fold"
 import { completeModelValue, useCompletionOrNull } from "./completion"
 import { applyCompactionEvent, dropCompaction } from "./compaction"
@@ -162,6 +162,7 @@ export function useChatSession(sessionID: string, sessionPausedKnown = false): C
       setStopped(false)
       setError(null)
 
+      const releasePending = beginPendingSubmission()
       try {
         // The response confirms the run, not the user message ID: the fake and
         // live backends return the assistant message ID here.
@@ -195,6 +196,8 @@ export function useChatSession(sessionID: string, sessionPausedKnown = false): C
         setQueued(false)
         setError(pausedRefusal ? "sendPaused" : "send")
         throw failure
+      } finally {
+        releasePending()
       }
     },
     [sessionID, completion?.model, completion?.variant, completion?.agent, completion?.models, locale],

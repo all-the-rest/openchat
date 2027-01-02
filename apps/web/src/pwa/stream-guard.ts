@@ -6,6 +6,7 @@ import { useSyncExternalStore } from "react"
  * response off. Streams set it from `useChatSession`; no polling is involved.
  */
 let active = false
+let pendingSubmissions = 0
 const listeners = new Set<() => void>()
 
 function emit(): void {
@@ -14,12 +15,28 @@ function emit(): void {
 
 export function setStreamActive(next: boolean): void {
   if (active === next) return
+  const previous = getStreamActive()
   active = next
-  emit()
+  if (previous !== getStreamActive()) emit()
+}
+
+/** Cover the POST flight even before React has committed the stream state. */
+export function beginPendingSubmission(): () => void {
+  const previous = getStreamActive()
+  pendingSubmissions += 1
+  if (previous !== getStreamActive()) emit()
+  let released = false
+  return () => {
+    if (released) return
+    released = true
+    const before = getStreamActive()
+    pendingSubmissions -= 1
+    if (before !== getStreamActive()) emit()
+  }
 }
 
 export function getStreamActive(): boolean {
-  return active
+  return active || pendingSubmissions > 0
 }
 
 export function subscribeStreamActive(listener: () => void): () => void {

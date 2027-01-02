@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 
 import { EventStreamProvider } from "../src/api/events"
 import { useChatSession } from "../src/chat/useChatSession"
+import { getStreamActive } from "../src/pwa/stream-guard"
 
 const mocks = vi.hoisted(() => ({
   listMessages: vi.fn(),
@@ -83,6 +84,22 @@ describe("in-flight transcript load", () => {
     // replacing the list would fail the second (#145).
     expect(await screen.findByText("loaded answer")).toBeInTheDocument()
     expect(screen.getByText("sent during load")).toBeInTheDocument()
+  })
+
+  it("registers the submission guard before the ordinary prompt request starts", async () => {
+    const pending = Promise.withResolvers<{ ok: boolean; messageID: string }>()
+    mocks.prompt.mockImplementationOnce(() => {
+      expect(getStreamActive()).toBe(true)
+      return pending.promise
+    })
+    const { unmount } = render(<EventStreamProvider><Probe /></EventStreamProvider>)
+    fireEvent.click(screen.getByText("send"))
+    await waitFor(() => expect(mocks.prompt).toHaveBeenCalledOnce())
+    unmount()
+    // Leaving the chat retires the stream flag, but not the pending POST.
+    expect(getStreamActive()).toBe(true)
+    await act(async () => pending.resolve({ ok: true, messageID: "msg_b" }))
+    expect(getStreamActive()).toBe(false)
   })
 
   it("does not apply a stale load after an A → B → A switch", async () => {
