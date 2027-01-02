@@ -5,6 +5,24 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [3.2.5] - 2027-01-02
+
+### Added
+
+- Let administrators set the installation-wide default model in Settings on supported Hans hosts (#428).
+- Show published output cards from completed tool calls using authenticated output identity, without relying on assistant text (#428).
+- Let authenticated conversation owners check a text message receipt without replaying the message (#428).
+- Save capability presets for the configured workspace as account-scoped metadata without activating them in chats (#428).
+
+### Changed
+
+- Update Hans to 0.21.0 and remove obsolete OpenCode instructions from onboarding and status messages (#428).
+
+### Fixed
+
+- Prevent delayed model lookups from overwriting the updated default after an administrator saves a change (#428).
+- Verify app shell integrity during precaching and remove only newly created candidate caches if installation fails (#428).
+
 ## [3.2.4] - 2027-01-01
 
 ### Changed
