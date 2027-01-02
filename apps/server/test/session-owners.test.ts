@@ -1,6 +1,8 @@
-import { describe, expect, it } from "vitest"
+import { describe, expect, it, vi } from "vitest"
+import { FakeBackend } from "@openchat/opencode"
+import { makeConfig } from "./helpers"
 
-import { SessionOwners } from "../src/session-owners"
+import { readOwnedSessionInventory, SessionOwners } from "../src/session-owners"
 
 describe("SessionOwners", () => {
   it("records, reads, forgets and clears ownership", () => {
@@ -58,5 +60,34 @@ describe("SessionOwners", () => {
     owners.record("ses_1", "mallory")
 
     expect(owners.owner("ses_1")).toBe("alice")
+  })
+})
+
+describe("authoritative owner inventory", () => {
+  it("requests complete inventory and rejects malformed, duplicate or unavailable responses", async () => {
+    const config = makeConfig()
+    const backend = new FakeBackend({ workspace: config.WORKSPACE_DIR })
+    const inventory = vi.spyOn(backend, "listOwnedSessionIDs")
+      .mockResolvedValueOnce(["ses_1", "ses_2"])
+      .mockResolvedValueOnce(["ses_1", "ses_1"])
+      .mockResolvedValueOnce([""])
+      .mockRejectedValueOnce(new Error("unavailable"))
+    expect(await readOwnedSessionInventory(config, backend, "owner")).toEqual(new Set(["ses_1", "ses_2"]))
+    expect(await readOwnedSessionInventory(config, backend, "owner")).toBeUndefined()
+    expect(await readOwnedSessionInventory(config, backend, "owner")).toBeUndefined()
+    expect(await readOwnedSessionInventory(config, backend, "owner")).toBeUndefined()
+    expect(inventory.mock.calls).toEqual(Array.from({ length: 4 }, () => [{ requireComplete: true }]))
+  })
+
+  it("does not attribute a single-credential Hans inventory to another account", async () => {
+    const config = { ...makeConfig(), BACKEND_MODE: "hans" as const, HANS_SSO_HEADER: "" }
+    const backend = new FakeBackend({ workspace: config.WORKSPACE_DIR })
+    const inventory = vi.spyOn(backend, "listOwnedSessionIDs").mockResolvedValue(["ses_1"])
+    expect(await readOwnedSessionInventory(config, backend, "member", "owner")).toBeUndefined()
+    expect(await readOwnedSessionInventory(config, backend, "owner")).toBeUndefined()
+    expect(inventory).not.toHaveBeenCalled()
+    expect(await readOwnedSessionInventory(config, backend, "owner", "owner")).toEqual(new Set(["ses_1"]))
+    expect(await readOwnedSessionInventory({ ...config, AUTH_MODE: "basic" }, backend, "owner")).toEqual(new Set(["ses_1"]))
+    expect(await readOwnedSessionInventory({ ...config, HANS_SSO_HEADER: "X-Test-User" }, backend, "member")).toEqual(new Set(["ses_1"]))
   })
 })

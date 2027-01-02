@@ -7,10 +7,30 @@
  * user whose stream must receive it. The registry is bounded: a long-lived
  * server must not grow one entry per session it ever saw.
  *
- * Entries come from two places: the boot audit (one owner-scoped
- * `listSessions` per principal) and the sessions the backend returned to a
- * principal while serving it (list/create). A deletion forgets the id again.
+ * Boot and list registration require authoritative owned-session inventory;
+ * a readable inventory is not proof of ownership. Creation records the
+ * backend-created session for its principal. A deletion forgets the id again.
  */
+
+import type { ChatBackend } from "@openchat/opencode"
+import type { EnvConfig } from "./env"
+
+/** A partial or unavailable inventory cannot establish owner provenance. */
+export async function readOwnedSessionInventory(
+  config: EnvConfig, backend: ChatBackend, principal: string, ownerPrincipal?: string,
+): Promise<Set<string> | undefined> {
+  if (!backend.listOwnedSessionIDs || (config.BACKEND_MODE === "hans" &&
+      !config.HANS_SSO_HEADER && config.AUTH_MODE !== "basic" &&
+      principal !== ownerPrincipal)) return undefined
+  try {
+    const ids = await backend.listOwnedSessionIDs({ requireComplete: true })
+    if (!Array.isArray(ids) || !ids.every(id => typeof id === "string" && id.length > 0) ||
+        new Set(ids).size !== ids.length) return undefined
+    return new Set(ids)
+  } catch {
+    return undefined
+  }
+}
 
 /** Entries kept before the oldest one is dropped. */
 export const SESSION_OWNERS_CAPACITY = 10_000

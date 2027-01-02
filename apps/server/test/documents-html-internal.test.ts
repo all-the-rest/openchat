@@ -185,6 +185,9 @@ describe("documents_html_to_pdf via real BFF chat file routes", () => {
     // Fake host lists this readable row to the grantee, as a shared Hans row would.
     const readable = await f.server.app.request("/api/sessions", { headers: { cookie } })
     expect(readable.status).toBe(200)
+    expect(f.server.app.sessionOwners.owner(f.session.id)).toBeUndefined()
+    // Simulate a pre-existing stale registry record, independently of listing.
+    f.server.app.sessionOwners.record(f.session.id, grantee.id)
     expect(f.server.app.sessionOwners.owner(f.session.id)).toBe(grantee.id)
     for (const body of [f.request, { op: "list_assets", sessionID: f.session.id }]) {
       const denied = await f.server.app.request("/internal/documents", {

@@ -50,6 +50,7 @@ export const settings = {
   "settings.hostDefaultHint": msg({ id: "settings.hostDefaultHint", message: "The backend defines this default. OpenChat currently displays it without changing it." }),
   "settings.hostDefaultAdminSelect": msg({ id: "settings.hostDefaultAdminSelect", message: "Installation default model for new chats" }),
   "settings.hostDefaultAdminHint": msg({ id: "settings.hostDefaultAdminHint", message: "Changes apply to new chats without a personal model choice. Existing explicit chat and browser selections are unchanged." }),
+  "settings.hostDefaultAdminAmbiguous": msg({ id: "settings.hostDefaultAdminAmbiguous", message: "Some model IDs are ambiguous and cannot be selected." }),
   "settings.hostDefaultAdminSave": msg({ id: "settings.hostDefaultAdminSave", message: "Save installation default" }),
   "settings.hostDefaultAdminSaved": msg({ id: "settings.hostDefaultAdminSaved", message: "Installation default saved." }),
   "settings.hostDefaultAdminFailed": msg({ id: "settings.hostDefaultAdminFailed", message: "The installation default could not be changed." }),

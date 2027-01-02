@@ -50,4 +50,23 @@ describe("installation default editor", () => {
     expect(screen.queryByRole("combobox")).toBeNull()
     expect(api.setAdminDefaultModel).not.toHaveBeenCalled()
   })
+  it("does not offer or save an ID shared by multiple providers", async () => {
+    const user = userEvent.setup()
+    const onSaved = vi.fn()
+    const view = (models = MODELS) => <I18nProvider initialLocale="en">
+      <AdminDefaultModelSettings models={models} onSaved={onSaved} />
+    </I18nProvider>
+    const { rerender } = render(view())
+    const picker = screen.getByRole("combobox")
+    await waitFor(() => expect(picker).toHaveValue(MODELS[0]!.id))
+    await user.selectOptions(picker, MODELS[1]!.id)
+    const save = screen.getByRole("button", { name: "Save installation default" })
+    expect(save).toBeEnabled()
+    rerender(view([...MODELS, { ...MODELS[1]!, providerID: "duplicate-provider" }]))
+    expect(screen.getByText("Some model IDs are ambiguous and cannot be selected.")).toBeVisible()
+    expect(screen.queryByRole("option", { name: /Fake Echo/ })).toBeNull()
+    expect(save).toBeDisabled()
+    expect(api.setAdminDefaultModel).not.toHaveBeenCalled()
+  })
+
 })

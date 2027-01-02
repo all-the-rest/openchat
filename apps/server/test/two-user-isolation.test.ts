@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import type { SessionInfo } from "@openchat/contracts"
 import { json } from "./helpers"
 import {
@@ -26,6 +26,21 @@ async function create(server: TwoUserServer, cookie: string, title: string): Pro
 }
 
 describe("two-user isolation (#94): chats", () => {
+  it("keeps readable inventory separate from authoritative owner registration", async () => {
+    const server = await twoUserServer()
+    const id = await create(server, server.adminCookie, "shared readable fixture")
+    server.app.sessionOwners.forget(id)
+    expect(await sessionList(server, server.memberCookie)).toContain(id)
+    expect(server.app.sessionOwners.owner(id)).toBeUndefined()
+    const unavailable = vi.spyOn(server.fake, "listOwnedSessionIDs")
+      .mockRejectedValueOnce(new Error("unavailable"))
+    expect(await sessionList(server, server.adminCookie)).toContain(id)
+    expect(server.app.sessionOwners.owner(id)).toBeUndefined()
+    unavailable.mockRestore()
+    expect(await sessionList(server, server.adminCookie)).toContain(id)
+    expect(server.app.sessionOwners.owner(id)).toBe(server.adminID)
+  })
+
   it("keeps sessions and schedules behind their owner", async () => {
     const server = await twoUserServer({ owned: true })
     const calls = server.host?.calls ?? []
