@@ -25,6 +25,13 @@ export function providerEndpoints(request: Request) {
       return request<HostDefaultModelResponse>("/api/models/default")
     },
 
+    adminDefaultModel(): Promise<{ modelId: string | null }> {
+      return request("/api/admin/models/default")
+    },
+    setAdminDefaultModel(modelId: string): Promise<{ modelId: string }> {
+      return request("/api/admin/models/default", { method: "PUT", body: JSON.stringify({ modelId }) })
+    },
+
     async providers(): Promise<ProviderInfo[]> {
       const body = await request<unknown>("/api/providers")
       if (Array.isArray(body)) return body as ProviderInfo[]

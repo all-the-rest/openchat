@@ -17,6 +17,7 @@
   // source valid (and directly testable) on its own.
   const VERSION = "dev"
   const PRECACHE = ["/", "/index.html", "/manifest.webmanifest"]
+  const INTEGRITY = {}
 
   const CACHE_PREFIX = "openchat-shell-"
   const SHELL_CACHE = CACHE_PREFIX + VERSION
@@ -66,24 +67,24 @@
   }
 
   async function install() {
+    const existing = (await caches.keys()).includes(SHELL_CACHE)
     const cache = await caches.open(SHELL_CACHE)
-    // `addAll` follows redirects and would cache whatever came back — with an
-    // Authentik gate that can be the IdP login page stored as `/`. Fetch each
-    // entry and cache only a same-origin, non-redirected, ok response.
-    await Promise.all(
-      PRECACHE.map(async (path) => {
-        try {
-          const url = new URL(path, scope.location.origin)
-          const response = await fetch(new Request(url, { cache: "reload" }))
-          if (safePrecacheResponse(new Request(url), response)) {
-            await cache.put(url.href, response)
-          }
-        } catch {
-          // One missing asset must not fail the install; navigation falls back
-          // to whatever shell entries did load.
-        }
-      }),
-    )
+    // Activation is only safe with a complete, matching shell. A gated,
+    // missing or mismatched asset makes installation fail, leaving the
+    // previous active worker and its cache untouched. SRI also rejects a
+    // deployment changing files during this installation.
+    const results = await Promise.allSettled(PRECACHE.map(async (path) => {
+      const url = new URL(path, scope.location.origin)
+      const request = new Request(url, { cache: "reload", integrity: INTEGRITY[path] ?? "" })
+      const response = await fetch(request)
+      if (!safePrecacheResponse(request, response)) throw new Error("Shell asset unavailable")
+      await cache.put(url.href, response)
+    }))
+    if (results.some((result) => result.status === "rejected")) {
+      // A same-version worker may already be serving this cache.
+      if (!existing) await caches.delete(SHELL_CACHE)
+      throw new Error("Incomplete offline shell; update not installed")
+    }
     // Deliberately no skipWaiting: the app shows an update notice and only the
     // user's explicit reload activates this worker.
   }
@@ -126,7 +127,8 @@
     const cache = await caches.open(SHELL_CACHE)
     const cached = await cache.match(request)
     if (cached) return cached
-    const response = await fetch(request)
+    const integrity = INTEGRITY[new URL(request.url).pathname]
+    const response = await fetch(integrity ? new Request(request, { integrity }) : request)
     if (safePrecacheResponse(request, response) && isCacheable(request, new URL(request.url))) {
       await cache.put(request, response.clone())
     }

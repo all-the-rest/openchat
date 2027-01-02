@@ -46,7 +46,7 @@ describe("Hans overlay shape", () => {
       /^ {4}build:\n {6}context: \.\n {6}dockerfile: deploy\/hans\/Dockerfile$/m,
     )
     expect(hans).toContain(
-      "HANS_BASE_IMAGE: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.20.4-backend@sha256:6c5e7c5647c5fd586f925bd089974cb3a142634b205879370302eab701e3bfcd}",
+      "HANS_BASE_IMAGE: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.21.0-backend@sha256:097ba6b22451e4c65ca85c465ea501be5fb70fdfabc13763fbd4c3938ee6232b}",
     )
     expect(hans).toContain("image: openchat-hans:${OPENCHAT_TAG:-local}")
     // Never pull the locally built tag (a squatted registry name), always

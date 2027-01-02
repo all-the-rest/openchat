@@ -11,8 +11,8 @@ export const shell = {
   "app.tagline": msg({ id: "app.tagline", message: "A workspace for your agent." }),
   "app.loading": msg({ id: "app.loading", message: "Loading…" }),
 
-  "host.unreachable": msg({ id: "host.unreachable", message: "OpenCode host not reachable" }),
-  "host.unreachableHint": msg({ id: "host.unreachableHint", message: "The app is running, but the OpenCode host did not answer. Retry once the tunnel is back." }),
+  "host.unreachable": msg({ id: "host.unreachable", message: "Hans backend not reachable" }),
+  "host.unreachableHint": msg({ id: "host.unreachableHint", message: "The app is running, but Hans did not answer. Check the backend connection and retry." }),
   "host.retry": msg({ id: "host.retry", message: "Retry" }),
 
   "nav.skipToContent": msg({ id: "nav.skipToContent", message: "Skip to content" }),

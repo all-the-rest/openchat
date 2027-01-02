@@ -60,7 +60,7 @@ import {
   resumeHansSchedule,
 } from "./hans-schedules"
 import { runHansPrompt } from "./hans-turn"
-import { observeHansDurableText, type DurableTextObservation, type DurableTextObservationInput } from "./hans-durable-receipt"
+import { durableTextReceiptObservationSupported, observeHansDurableText, type DurableTextObservation, type DurableTextObservationInput } from "./hans-durable-receipt"
 
 export interface HansBackendOptions {
   baseUrl: string
@@ -245,6 +245,8 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
     return session
   }
 
+  durableTextReceiptObservationSupported(): Promise<boolean> { return durableTextReceiptObservationSupported(this.client) }
+
   observeDurableText(sessionID: string, input: DurableTextObservationInput): Promise<DurableTextObservation> {
     return observeHansDurableText(this.client, sessionID, input)
   }
@@ -289,7 +291,7 @@ export class HansBackend extends HansPhase3Surface implements ChatBackend {
   }
 
   async hostDefaultModel(): Promise<ModelInfo | null> {
-    const models = await this.catalogue.load(false)
+    const models = await this.catalogue.load(true)
     return (
       models.find((model) => model.default === true) ??
       (this.model ? models.find((model) => model.id === this.model) : undefined) ??

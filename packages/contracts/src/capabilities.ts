@@ -52,3 +52,16 @@ export interface SessionCapabilityView {
   activationIsIntent: true
   catalog: { metadata: CapabilityMetadata; active: boolean; advertised: boolean; override: "inherit" | "activate" | "suppress" }[]
 }
+
+/** One saved project preference for the server-configured workspace. Not
+ * selected-agent capability availability or runtime activation. */
+export const projectPresetResponseSchema = z.object({
+  revision: z.uuid().nullable(),
+  preset: createCapabilitiesSchema.nullable(),
+  unavailable: z.number().int().min(0).max(128),
+}).strict()
+export const projectPresetUpdateSchema = z.object({
+  expectedRevision: z.uuid().nullable(),
+  preset: createCapabilitiesSchema.nullable(),
+}).strict()
+export type ProjectPresetResponse = z.infer<typeof projectPresetResponseSchema>

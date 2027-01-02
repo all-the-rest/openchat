@@ -35,6 +35,24 @@ const MAX_INBOX_TEXT = 128 * 1024
  * client/workspace as every other surface.
  */
 export class HansPhase3Surface extends HansPhase2Surface {
+  async getAdminDefaultModel(): Promise<{ modelId: string | null }> {
+    const raw = asRecord(await this.client.requestJson<unknown>("GET", "/api/admin/models/default"))
+    const modelId = raw?.modelId
+    if (modelId === null) return { modelId }
+    if (typeof modelId !== "string" || !boundedId(modelId) || this.client.sanitize(modelId) !== modelId) {
+      throw new BackendError("unavailable", "Invalid host default response")
+    }
+    return { modelId }
+  }
+
+  async setAdminDefaultModel(modelId: string): Promise<{ modelId: string }> {
+    const raw = asRecord(await this.client.requestJson<unknown>("PUT", "/api/admin/models/default", { modelId }))
+    if (raw?.modelId !== modelId || this.client.sanitize(modelId) !== modelId) {
+      throw new BackendError("unavailable", "Invalid host default response")
+    }
+    return { modelId }
+  }
+
   async compact(
     sessionID: string,
     options: CompactOptions = {},

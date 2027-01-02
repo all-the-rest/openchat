@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from "react"
 import { useT } from "../i18n/provider"
 import { useSessionCapabilities } from "./sessionCapabilities"
+import { ProjectCapabilityPreset } from "./ProjectCapabilityPreset"
 import type { SessionCapabilityView } from "@openchat/contracts"
 
 export function SessionCapabilityPicker({ sessionID, disabled }: { sessionID: string; disabled: boolean }) {
@@ -39,6 +40,7 @@ function CapabilityPanel({ sessionID, disabled, panelID }: { sessionID: string; 
   }
   return <div id={panelID} role="group" aria-label={t("capabilities.title")} data-testid="session-capabilities-panel" className="flex min-w-0 flex-col gap-2 p-1">
     <p className="text-xs text-muted">{t("capabilities.intent")}</p>
+    <ProjectCapabilityPreset view={pending ? null : view} disabled={disabled || pending} />
     <label className="text-xs text-muted">{t("capabilities.search")}
       <input ref={search} type="search" value={filter} maxLength={128} onChange={event => setFilter(event.target.value)} className="w-full rounded-row border border-subtle bg-surface px-2 py-1 text-sm pointer-coarse:min-h-11" />
     </label>

@@ -1860,7 +1860,7 @@ msgstr "Connected apps of this workspace. Connect or disconnect them in Apps."
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.noModelYet"
-msgstr "Connected, but the host still reports no model. Check the provider in OpenCode, then check again."
+msgstr "Connected, but Hans still reports no model. Ask your administrator to check the provider configuration, then check again."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -4870,12 +4870,12 @@ msgstr "OpenChat needs a connection to load chats and send messages. Reconnect t
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.hostDefaultHint"
-msgstr "OpenCode chooses this on the host. Change it in the OpenCode configuration; OpenChat only reads it."
+msgstr "The backend defines this default. OpenChat currently displays it without changing it."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
 msgid "host.unreachable"
-msgstr "OpenCode host not reachable"
+msgstr "Hans backend not reachable"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
@@ -5250,7 +5250,7 @@ msgstr "Prompt: {text}"
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.hostHint"
-msgstr "Providers the app cannot configure are added on the host with opencode auth login."
+msgstr "Providers unavailable here must be configured by the administrator on the Hans server."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -6980,7 +6980,7 @@ msgstr "The app could not read this artifact. Try again."
 #. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
 msgid "host.unreachableHint"
-msgstr "The app is running, but the OpenCode host did not answer. Retry once the tunnel is back."
+msgstr "The app is running, but Hans did not answer. Check the backend connection and retry."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -7875,7 +7875,7 @@ msgstr "This method is not available in the app. Use the host-side option."
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.hostOnly"
-msgstr "This method runs on the host. Run opencode auth login in a terminal on the server, then check again."
+msgstr "This method requires setup on the Hans server. Ask your administrator to configure a supported provider, then check again."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
@@ -8831,3 +8831,113 @@ msgstr "Stored in this chat; file bytes are not sent as model input."
 #: src/i18n/messages/chat.ts
 msgid "composer.reuseFile"
 msgstr "Use {name} again"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminSelect"
+msgstr "Installation default model for new chats"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminHint"
+msgstr "Changes apply to new chats without a personal model choice. Existing explicit chat and browser selections are unchanged."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminSave"
+msgstr "Save installation default"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminSaved"
+msgstr "Installation default saved."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminFailed"
+msgstr "The installation default could not be changed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminUnavailable"
+msgstr "The backend does not currently offer installation default management."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetTitle"
+msgstr "Local project preset"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetHint"
+msgstr "Save the explicit choices for this workspace in this browser. This does not change any chat or activate capabilities."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetSave"
+msgstr "Save current choices as preset"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetClear"
+msgstr "Remove local preset"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetCount"
+msgstr "Saved choices: {count}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetFailed"
+msgstr "The local preset could not be saved or removed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetDifference"
+msgstr "Available saved choices differing from this chat: {count}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetPreview"
+msgstr "Copyable selection preview (available choices only)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetTitle"
+msgstr "Server-saved project preset"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetHint"
+msgstr "Save choices for the configured workspace across devices. Inspect first; no chat or capability is changed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetLoad"
+msgstr "Inspect server preset"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetSave"
+msgstr "Save current choices across devices"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetClear"
+msgstr "Remove server preset"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetConflict"
+msgstr "Preset changed elsewhere. Inspect it again before saving."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetFailed"
+msgstr "Server preset unavailable. Inspect again to retry."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetUnavailable"
+msgstr "Unavailable saved choices: {count}"

@@ -38,7 +38,12 @@ export function DocumentPart({ part }: { part: ArtifactPart }) {
     void api
       .artifact(part.artifactID)
       .then((next) => {
-        if (active) setMeta(next)
+        if (!active) return
+        if (next.id !== part.artifactID) {
+          setFailed(true)
+          return
+        }
+        setMeta(next)
       })
       .catch(() => {
         if (active) setFailed(true)

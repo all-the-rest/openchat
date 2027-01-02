@@ -1,3 +1,5 @@
+import { ProjectPresetStore } from "./project-preset-store"
+import { registerProjectPresetRoutes } from "./project-preset-routes"
 import { registerLifecycleRoutes } from "./session-route-wiring"
 import type { SessionAttentionStore } from "./session-attention-store"
 import type { Context, Hono } from "hono"
@@ -12,6 +14,7 @@ import type { EnvConfig } from "./env"
 import { registerAuthRoutes } from "./auth-routes"
 import type { ProvisionAccount } from "./auth-routes"
 import { registerCatalogRoutes, registerFormRoutes, registerPermissionRoutes } from "./completion-routes"
+import { registerDurableTextReceiptRoute } from "./durable-text-receipt-route"
 import { registerPromptRoute } from "./prompt-route"
 import { registerAppsRoutes } from "./apps"
 import { registerGoogleRoutes } from "./google"
@@ -239,7 +242,8 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     }
   }
 
-  registerAuthRoutes(app, deps)
+  const projectPresets = new ProjectPresetStore(join(deps.config.ACCOUNT_STORE_DIR, "project-presets"), deps.config.WORKSPACE_DIR)
+  registerAuthRoutes(app, { ...deps, clearProjectPresets: principal => projectPresets.clearPrincipal(principal) })
   registerInfoRoutes(app, deps, appsCache)
   registerCatalogRoutes(app, deps.backend)
   registerProviderRoutes(app, {
@@ -248,7 +252,13 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
     connectThrottle: deps.providerConnectThrottle,
   })
   registerLifecycleRoutes(app, deps, memoryStore, memoryInvalidator, shareStore)
+  registerProjectPresetRoutes(app, deps.config, deps.backend, projectPresets, (principal, epoch) => {
+    if (deps.settings.mode === "basic") return true
+    const account = deps.accounts?.findById(principal)
+    return account !== undefined && !account.disabledAt && account.sessionEpoch === epoch
+  })
   registerPromptRoute(app, deps)
+  registerDurableTextReceiptRoute(app, deps.config, deps.backend)
   registerFallbackRoute(app, {
     policy: deps.chatPolicy,
     ledger: deps.usageLedger,
@@ -374,6 +384,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
       void shareStore.revokeSession(id).catch(() => undefined)
     },
     clearAttention: (principal) => deps.attention?.clearPrincipal(principal),
+    clearProjectPresets: (principal) => projectPresets.clearPrincipal(principal),
     throttle: deps.dataDeleteThrottle,
     ownerPrincipal: deps.ownerPrincipal,
     principalMerge: deps.principalMerge,

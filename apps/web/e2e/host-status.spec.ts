@@ -41,7 +41,7 @@ test("a dropped host shows the banner and recovers without losing the chat", asy
 
   const composer = page.getByTestId("composer")
   await composer.fill("draft survives the tunnel")
-  await expect(page.getByTestId("host-unreachable")).toContainText("OpenCode host not reachable")
+  await expect(page.getByTestId("host-unreachable")).toContainText("Hans backend not reachable")
 
   // Bring it back. The browser reconnects the event stream; the banner clears
   // on that open without a page reload, and the draft is still in the composer.

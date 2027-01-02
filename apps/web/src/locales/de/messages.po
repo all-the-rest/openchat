@@ -1860,7 +1860,7 @@ msgstr "Verbundene Apps dieses Arbeitsbereichs. Verbinden oder trennen Sie sie u
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.noModelYet"
-msgstr "Verbunden, aber der Host meldet weiterhin kein Modell. Prüfe den Provider in OpenCode und prüfe danach erneut."
+msgstr "Verbunden, aber Hans meldet weiterhin kein Modell. Bitte einen Administrator, die Anbieterkonfiguration zu prüfen, und prüfe danach erneut."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -4870,12 +4870,12 @@ msgstr "OpenChat braucht eine Verbindung, um Chats zu laden und Nachrichten zu s
 #. js-lingui-explicit-id
 #: src/i18n/messages/settings.ts
 msgid "settings.hostDefaultHint"
-msgstr "OpenCode legt das auf dem Host fest. Ändere es in der OpenCode-Konfiguration; OpenChat liest es nur."
+msgstr "Das Backend legt dieses Standardmodell fest. OpenChat zeigt es derzeit nur an."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
 msgid "host.unreachable"
-msgstr "OpenCode-Host nicht erreichbar"
+msgstr "Hans-Backend nicht erreichbar"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
@@ -5250,7 +5250,7 @@ msgstr "Prompt: {text}"
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.hostHint"
-msgstr "Provider, die die App nicht konfigurieren kann, werden auf dem Host mit opencode auth login hinzugefügt."
+msgstr "Anbieter, die hier nicht verfügbar sind, müssen vom Administrator auf dem Hans-Server konfiguriert werden."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -6980,7 +6980,7 @@ msgstr "Die App konnte dieses Artefakt nicht lesen. Versuch es erneut."
 #. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
 msgid "host.unreachableHint"
-msgstr "Die App läuft, aber der OpenCode-Host hat nicht geantwortet. Versuch es erneut, sobald der Tunnel wieder steht."
+msgstr "Die App läuft, aber Hans hat nicht geantwortet. Prüfe die Backend-Verbindung und versuche es erneut."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -7875,7 +7875,7 @@ msgstr "Diese Methode ist in der App nicht verfügbar. Nutze die Option auf dem 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.hostOnly"
-msgstr "Diese Methode läuft auf dem Host. Führe opencode auth login in einem Terminal auf dem Server aus und prüfe danach erneut."
+msgstr "Diese Methode erfordert eine Einrichtung auf dem Hans-Server. Bitte einen Administrator, einen unterstützten Anbieter zu konfigurieren, und prüfe danach erneut."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
@@ -8831,3 +8831,113 @@ msgstr "In diesem Chat gespeichert; Dateidaten werden nicht als Modelleingabe ge
 #: src/i18n/messages/chat.ts
 msgid "composer.reuseFile"
 msgstr "{name} erneut verwenden"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminSelect"
+msgstr "Standardmodell der Installation für neue Chats"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminHint"
+msgstr "Änderungen gelten für neue Chats ohne eigene Modellauswahl. Bestehende explizite Chat- und Browser-Auswahlen bleiben unverändert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminSave"
+msgstr "Standardmodell der Installation speichern"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminSaved"
+msgstr "Standardmodell der Installation gespeichert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminFailed"
+msgstr "Das Standardmodell der Installation konnte nicht geändert werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminUnavailable"
+msgstr "Das Backend bietet derzeit keine Verwaltung des Standardmodells der Installation an."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetTitle"
+msgstr "Lokale Projektvorlage"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetHint"
+msgstr "Speichere die ausdrücklichen Auswahlen für diesen Arbeitsbereich in diesem Browser. Dies ändert keinen Chat und aktiviert keine Funktionen."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetSave"
+msgstr "Aktuelle Auswahl als Vorlage speichern"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetClear"
+msgstr "Lokale Vorlage entfernen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetCount"
+msgstr "Gespeicherte Auswahlen: {count}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetFailed"
+msgstr "Die lokale Vorlage konnte nicht gespeichert oder entfernt werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetDifference"
+msgstr "Verfügbare gespeicherte Auswahlen, die von diesem Chat abweichen: {count}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetPreview"
+msgstr "Kopierbare Auswahlvorschau (nur verfügbare Auswahlen)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetTitle"
+msgstr "Servergespeicherte Projektvorlage"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetHint"
+msgstr "Auswahlen für den konfigurierten Arbeitsbereich geräteübergreifend speichern. Zuerst prüfen; kein Chat und keine Funktion wird geändert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetLoad"
+msgstr "Servervorlage prüfen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetSave"
+msgstr "Aktuelle Auswahl geräteübergreifend speichern"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetClear"
+msgstr "Servervorlage entfernen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetConflict"
+msgstr "Vorlage wurde an anderer Stelle geändert. Prüfe sie erneut vor dem Speichern."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetFailed"
+msgstr "Servervorlage nicht verfügbar. Zum erneuten Versuch nochmals prüfen."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetUnavailable"
+msgstr "Nicht verfügbare gespeicherte Auswahlen: {count}"

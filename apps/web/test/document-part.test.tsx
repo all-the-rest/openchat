@@ -151,6 +151,24 @@ describe("read-only document part", () => {
     expect(await screen.findByRole("alert")).toBeTruthy()
   })
 
+  it("does not render or download mismatched document metadata", async () => {
+    mocks.artifact.mockResolvedValue(artifact({ id: "b".repeat(64) }))
+    renderView(<DocumentPart part={part({ document: summary })} />)
+    expect(await screen.findByRole("alert")).toBeTruthy()
+    expect(screen.queryByTestId("document-part-source")).toBeNull()
+    expect(screen.queryByTestId("document-part-download")).toBeNull()
+    expect(mocks.artifactDownload).not.toHaveBeenCalled()
+  })
+
+  it("never frames mismatched document metadata", async () => {
+    const otherID = "b".repeat(64)
+    mocks.artifact.mockResolvedValue(artifact({ id: otherID, url: `${ORIGIN}/a/${otherID}?exp=4070908800&sig=${SIG}` }))
+    renderView(<DocumentPart part={part({ document: { ...summary, kind: "html-email" } })} />)
+    expect(await screen.findByRole("alert")).toBeTruthy()
+    expect(screen.queryByTestId("artifact-frame")).toBeNull()
+    expect(mocks.artifactDownload).not.toHaveBeenCalled()
+  })
+
   it("reports a failed source read", async () => {
     mocks.artifactDownload.mockRejectedValueOnce(new Error("failed"))
     renderView(<DocumentPart part={part({ document: summary })} />)

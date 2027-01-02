@@ -14,7 +14,7 @@ import { DocumentPart } from "./DocumentPart"
  * metadata read or signed-URL mint before `DocumentPart` does its own.
  */
 export function TranscriptArtifact({ part }: { part: ArtifactPart }) {
-  return part.document ? <DocumentPart part={part} /> : <ArtifactTranscriptCard key={part.artifactID} part={part} />
+  return part.document ? <DocumentPart key={part.artifactID} part={part} /> : <ArtifactTranscriptCard key={part.artifactID} part={part} />
 }
 
 function ArtifactTranscriptCard({ part }: { part: ArtifactPart }) {

@@ -2,41 +2,14 @@ import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { runInNewContext } from "node:vm"
+import { gen, property } from "@anomaly/tear/pbt"
+import { propTest } from "@anomaly/tear/pbt/vitest"
 import { describe, expect, it, vi } from "vitest"
+import type { FakeEvent, Listener, WorkerApi } from "./service-worker-types"
 
 const WEB_DIR = dirname(dirname(fileURLToPath(import.meta.url)))
 const SOURCE = readFileSync(join(WEB_DIR, "public", "sw.js"), "utf8")
 const ORIGIN = "https://app.test"
-
-type Listener = (event: FakeEvent) => void
-
-interface FakeEvent {
-  request?: Request
-  mode?: string
-  data?: unknown
-  notification?: { close(): void; data?: unknown }
-  respondWith?: (result: Promise<Response> | Response) => void
-  waitUntil?: (promise: Promise<unknown>) => void
-}
-
-interface WorkerApi {
-  VERSION: string
-  SHELL_CACHE: string
-  PRECACHE: string[]
-  isApi(url: URL): boolean
-  isCacheable(request: Request, url: URL): boolean
-  offlineApiResponse(): Response
-  install(): Promise<void>
-  activate(): Promise<void>
-  handleFetch(event: FakeEvent): void
-  titleFor(kind: string): string
-  safeSameOriginPath(value: unknown): string
-  readPushData(event: FakeEvent): unknown
-  handlePush(event: FakeEvent): void
-  focusOrOpen(path: string): Promise<unknown>
-  handleNotificationClick(event: FakeEvent): void
-  PUSH_TITLES: Record<string, Record<string, string>>
-}
 
 interface Harness {
   api: WorkerApi
@@ -62,7 +35,7 @@ function fakeRequest(url: string, mode = "no-cors"): Request {
   return { url: new URL(url, ORIGIN).href, method: "GET", mode } as unknown as Request
 }
 
-function loadWorker(online = true): Harness {
+function loadWorker(online = true, existingShell = true): Harness {
   const store = new Map<string, Response>()
   const cache = {
     addAll: async (paths: string[]) => {
@@ -77,7 +50,7 @@ function loadWorker(online = true): Harness {
   const cacheDelete = vi.fn(async (_name: string) => true)
   const caches = {
     open: cachesOpen,
-    keys: async () => ["openchat-shell-dev", "openchat-shell-old", "unrelated"],
+    keys: async () => [...(existingShell ? ["openchat-shell-dev"] : []), "openchat-shell-old", "unrelated"],
     delete: cacheDelete,
   }
   const fetchMock = vi.fn(async (request: Request) => {
@@ -115,7 +88,7 @@ function loadWorker(online = true): Harness {
   const source = SOURCE.replace(
     /const PRECACHE = \[[^\]]*\]/,
     `const PRECACHE = ${JSON.stringify(["/", "/index.html", "/manifest.webmanifest", "/assets/index-abc123.js"])}`,
-  )
+  ).replace("const INTEGRITY = {}", `const INTEGRITY = ${JSON.stringify({ "/assets/index-abc123.js": "sha256-test" })}`)
   runInNewContext(source, {
     self: scope,
     Request,
@@ -204,6 +177,19 @@ describe("service worker routing", () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it("never refills a missing immutable asset from a mismatched release", async () => {
+    const { api, fetchMock, store } = loadWorker()
+    const asset = new Request(`${ORIGIN}/assets/index-abc123.js`)
+    fetchMock.mockImplementation(async (request: Request) => {
+      expect(request.integrity).toBe("sha256-test")
+      throw new TypeError("integrity mismatch")
+    })
+    const { event, result } = fetchEvent(asset)
+    api.handleFetch(event)
+    await expect(result()).rejects.toThrow("integrity mismatch")
+    expect(store.has(keyOf(asset))).toBe(false)
+  })
+
   it("falls back to the cached shell for an offline navigation", async () => {
     const { api, store } = loadWorker(false)
     store.set(keyOf("/index.html"), new Response("offline-shell"))
@@ -222,6 +208,35 @@ describe("service worker routing", () => {
     expect(skipWaiting).not.toHaveBeenCalled()
   })
 
+  propTest(
+    "failed install deletes only a newly created shell after all writes settle",
+    property(gen.bool(), gen.int({ min: 0, max: 3 }), async (existing, failedIndex) => {
+      const { api, fetchMock, cacheDelete, store } = loadWorker(true, existing)
+      for (let i = 0; i < failedIndex; i++) fetchMock.mockImplementationOnce(fetchMock.getMockImplementation()!)
+      fetchMock.mockRejectedValueOnce(new Error("missing asset"))
+      cacheDelete.mockImplementation(async () => store.clear())
+      await expect(api.install()).rejects.toThrow("Incomplete offline shell")
+      expect(cacheDelete.mock.calls).toEqual(existing ? [] : [[api.SHELL_CACHE]])
+      expect(store.size).toBe(existing ? api.PRECACHE.length - 1 : 0)
+    }).example([false, 0]).example([true, 0]),
+  )
+
+  it("does not install an incomplete or mismatched build", async () => {
+    const { api, fetchMock, claim, cacheDelete } = loadWorker()
+    fetchMock.mockImplementation(async (request: Request) => {
+      if (request.url.endsWith("index-abc123.js")) {
+        expect(request.integrity).toBe("sha256-test")
+        throw new TypeError("integrity mismatch")
+      }
+      const response = new Response("network")
+      Object.defineProperty(response, "url", { value: request.url })
+      return response
+    })
+    await expect(api.install()).rejects.toThrow("Incomplete offline shell")
+    expect(claim).not.toHaveBeenCalled()
+    expect(cacheDelete).not.toHaveBeenCalled()
+  })
+
   it("never caches a gate redirect or an IdP login page as the shell", async () => {
     const { api, fetchMock, store } = loadWorker()
     fetchMock.mockImplementation(async (request: Request) => {
@@ -234,7 +249,7 @@ describe("service worker routing", () => {
       return response
     })
 
-    await api.install()
+    await expect(api.install()).rejects.toThrow("Incomplete offline shell")
     expect(store.size).toBe(0)
     expect(store.get(keyOf("/"))).toBeUndefined()
     expect(store.get(keyOf("/index.html"))).toBeUndefined()

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from "@testing-library/react"
+import { act, render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ReactNode } from "react"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
@@ -12,6 +12,9 @@ import { CATALOGUE, MODELS } from "./model-fixtures"
 
 const mocks = vi.hoisted(() => ({
   models: vi.fn(),
+  adminDefaultModel: vi.fn(),
+  setAdminDefaultModel: vi.fn(),
+  auth: vi.fn(),
   hostDefaultModel: vi.fn(),
 }))
 
@@ -37,6 +40,7 @@ vi.mock("../src/chat/completion", async (importOriginal) => {
   }
 })
 
+vi.mock("../src/auth/provider", () => ({ useAuthOrNull: mocks.auth }))
 vi.mock("../src/api/client", () => ({ api: mocks }))
 
 function defaults() {
@@ -84,6 +88,31 @@ afterEach(() => {
 })
 
 describe("models sub-view", () => {
+  it.each(["success", "error"])("ignores stale initial and post-save %s after a newer save", async (outcome) => {
+    const user = userEvent.setup()
+    mocks.auth.mockReturnValue({ status: "authenticated", role: "admin" })
+    mocks.adminDefaultModel.mockResolvedValue({ modelId: MODELS[0]!.id })
+    mocks.setAdminDefaultModel.mockImplementation(async (modelId: string) => ({ modelId }))
+    const initial = Promise.withResolvers<unknown>()
+    const firstSave = Promise.withResolvers<unknown>()
+    mocks.hostDefaultModel.mockReturnValueOnce(initial.promise).mockReturnValueOnce(firstSave.promise)
+    wrapRoutes()
+    const picker = await screen.findByRole("combobox")
+    await waitFor(() => expect(picker).toHaveValue(MODELS[0]!.id))
+    for (const model of [MODELS[1]!, MODELS[0]!]) {
+      await user.selectOptions(picker, model.id)
+      await user.click(screen.getByRole("button", { name: "Save installation default" }))
+    }
+    expect(await screen.findByTestId("host-default-model")).toHaveTextContent(MODELS[0]!.name)
+    for (const pending of [initial, firstSave]) {
+      await act(async () => {
+        if (outcome === "error") pending.reject(new Error("late failure"))
+        else pending.resolve({ model: MODELS[1] })
+      })
+      expect(screen.getByTestId("host-default-model")).toHaveTextContent(MODELS[0]!.name)
+    }
+  })
+
   it("renders reported fields, omits unreported context, and sets the browser default", async () => {
     const user = userEvent.setup()
     // A credential-shaped extra field must never reach the DOM.
@@ -144,6 +173,8 @@ describe("models sub-view", () => {
     expect(document.body.textContent).not.toContain("apiKey")
     // Host default is read-only context.
     expect(await screen.findByTestId("host-default-model")).toHaveTextContent("GPT X")
+    expect(screen.getByText("The backend defines this default. OpenChat currently displays it without changing it.")).toBeInTheDocument()
+    expect(screen.getByTestId("host-default")).not.toHaveTextContent("OpenCode")
 
     // Browser-local copy: button name carries provider + model + id, the
     // marker and helper say this browser only (host default unchanged).
@@ -218,6 +249,8 @@ describe("models sub-view", () => {
   it("labels the browser-local default in German", async () => {
     wrap(<ModelsSettings />, ["/settings/models"], "de")
     expect(await screen.findAllByTestId("model-row")).not.toHaveLength(0)
+    expect(screen.getByText("Das Backend legt dieses Standardmodell fest. OpenChat zeigt es derzeit nur an.")).toBeInTheDocument()
+    expect(screen.getByTestId("host-default")).not.toHaveTextContent("OpenCode")
     expect(
       screen.getByText(/Diese Auswahl gilt nur in diesem Browser/),
     ).toBeInTheDocument()

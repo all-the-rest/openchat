@@ -1,6 +1,8 @@
 import type { ModelInfo } from "@openchat/contracts"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { api } from "../api/client"
+import { useAuthOrNull } from "../auth/provider"
+import { AdminDefaultModelSettings } from "./AdminDefaultModelSettings"
 import { useCompletionOrNull } from "../chat/completion"
 import { useI18n, useT } from "../i18n/provider"
 import { useHeadingFocus, useSettleFocus } from "./useSettleFocus"
@@ -40,6 +42,8 @@ export function ModelsSettings() {
   const t = useT()
   const { locale } = useI18n()
   const completion = useCompletionOrNull()
+  const auth = useAuthOrNull()
+  const canEditHost = auth?.status === "authenticated" && (auth.role === "admin" || auth.role === "super-admin" || auth.authMode === "basic")
   const headingRef = useHeadingFocus()
   const [status, setStatus] = useState<LoadStatus>("loading")
   const [models, setModels] = useState<ModelInfo[]>([])
@@ -66,20 +70,26 @@ export function ModelsSettings() {
     void load()
   }, [load])
 
-  useEffect(() => {
-    let active = true
+  const hostGeneration = useRef<symbol | null>(null)
+  const loadHostDefault = useCallback(() => {
+    const generation = Symbol()
+    hostGeneration.current = generation
     void api.hostDefaultModel().then(
       (value) => {
-        if (active) setHostDefault(value.model)
+        if (generation === hostGeneration.current) setHostDefault(value.model)
       },
       () => {
-        if (active) setHostDefault("error")
+        if (generation === hostGeneration.current) setHostDefault("error")
       },
     )
-    return () => {
-      active = false
-    }
   }, [])
+
+  useEffect(() => {
+    loadHostDefault()
+    return () => {
+      hostGeneration.current = null
+    }
+  }, [loadHostDefault])
 
   const retry = () => {
     park()
@@ -274,7 +284,14 @@ export function ModelsSettings() {
                 ? t("settings.hostDefaultUnset")
                 : hostDefault.name}
         </p>
-        <p className="mt-1 text-xs text-muted">{t("settings.hostDefaultHint")}</p>
+        {canEditHost ? (
+          <AdminDefaultModelSettings models={models} onSaved={() => {
+            if (hostGeneration.current === null) return
+            void load()
+            void completion?.refreshModels().catch(() => undefined)
+            loadHostDefault()
+          }} />
+        ) : <p className="mt-1 text-xs text-muted">{t("settings.hostDefaultHint")}</p>}
       </section>
     </div>
   )

@@ -1,8 +1,9 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { describe, expect, it, vi } from "vitest"
-import type { GeneratedOutput } from "@openchat/contracts"
+import type { GeneratedOutput, ToolPart } from "@openchat/contracts"
 import { I18nProvider } from "../src/i18n/provider"
+import { MessagePart } from "../src/render/MessagePart"
 import { PublishedOutputCard } from "../src/render/PublishedOutputCard"
 import { publishedOutputPath } from "../src/api/published-outputs"
 
@@ -21,6 +22,25 @@ const output: GeneratedOutput = {
 }
 
 describe("published output card", () => {
+  it("renders authenticated typed output directly with no assistant prose, and not for unfinished calls", async () => {
+    const part: ToolPart = { type: "tool", id: "p1", callID: "c1", name: "publish", status: "success", generatedOutput: output, generatedOutputBefore: "42" }
+    function view(status: ToolPart["status"]) {
+      return <I18nProvider initialLocale="en"><MessagePart part={{ ...part, status }} streaming={false} sessionID="s1" /></I18nProvider>
+    }
+    const { rerender } = render(view("running"))
+    expect(screen.queryByTestId("published-output-card")).toBeNull()
+    rerender(view("success"))
+    expect(screen.getByTestId("tool-card")).toBeTruthy()
+    expect(screen.getByTestId("published-output-card")).toHaveTextContent("report.pdf")
+    const blob = new Blob(["fixture"], { type: "application/octet-stream" })
+    mocks.download.mockResolvedValueOnce(blob)
+    await userEvent.click(screen.getByRole("button", { name: "Download" }))
+    await waitFor(() => expect(mocks.saveBlob).toHaveBeenCalledWith(blob, "report.pdf"))
+    expect(mocks.download).toHaveBeenLastCalledWith("s1", output.id, "42")
+    rerender(view("error"))
+    expect(screen.queryByTestId("published-output-card")).toBeNull()
+  })
+
   it("shows a direct PDF download without loading a preview", async () => {
     const blob = new Blob(["fixture report"], { type: "application/octet-stream" })
     mocks.download.mockResolvedValueOnce(blob)

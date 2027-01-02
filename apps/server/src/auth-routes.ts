@@ -70,6 +70,7 @@ export interface AuthRouteDeps {
    * that were opened while it was enabled.
    */
   revokePrincipal?: (principal: string) => void
+  clearProjectPresets?: (principal: string) => void
 }
 
 export type { ProvisionAccount } from "./account-provision"
