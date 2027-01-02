@@ -3,7 +3,7 @@ import { msg } from "@lingui/core/macro"
 export const modelRules = {
   "settings.modelRulesCount": msg({ id: "settings.modelRulesCount", message: "Preview contains {count} models." }),
   "settings.modelRulesTitle": msg({ id: "settings.modelRulesTitle", message: "Model-rule sandbox" }),
-  "settings.modelRulesHint": msg({ id: "settings.modelRulesHint", message: "Local preview of the visible catalogue only. Rules are not saved or enforced and do not determine actual access. Exact rules require a provider; globs use * and ? as wildcards." }),
+  "settings.modelRulesHint": msg({ id: "settings.modelRulesHint", message: "Server preview of the current visible catalogue only. Rules are not saved or enforced and do not determine actual access. Exact rules require a provider; globs use * and ? as wildcards." }),
   "settings.modelRulesDefault": msg({ id: "settings.modelRulesDefault", message: "Enable unmatched models in preview" }),
   "settings.modelRulesProvider": msg({ id: "settings.modelRulesProvider", message: "Provider" }),
   "settings.modelRulesAllProviders": msg({ id: "settings.modelRulesAllProviders", message: "All providers" }),
@@ -19,6 +19,7 @@ export const modelRules = {
   "settings.modelRulesRemove": msg({ id: "settings.modelRulesRemove", message: "Remove rule" }),
   "settings.modelRulesPreview": msg({ id: "settings.modelRulesPreview", message: "Calculate preview" }),
   "settings.modelRulesTooLarge": msg({ id: "settings.modelRulesTooLarge", message: "The preview exceeds its limits. Remove or narrow rules." }),
+  "settings.modelRulesUnavailable": msg({ id: "settings.modelRulesUnavailable", message: "The catalogue changed or the preview is unavailable. Refresh and try again." }),
   "settings.modelRulesEnabled": msg({ id: "settings.modelRulesEnabled", message: "Would be enabled" }),
   "settings.modelRulesDisabled": msg({ id: "settings.modelRulesDisabled", message: "Would be disabled" }),
 } as const
