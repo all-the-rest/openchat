@@ -13,7 +13,11 @@ import { CATALOGUE, MODELS } from "./model-fixtures"
 const mocks = vi.hoisted(() => ({
   models: vi.fn(),
   hostDefaultModel: vi.fn(),
+  adminDefaultModel: vi.fn(),
 }))
+
+const authControl = vi.hoisted(() => ({ role: null as null | "operator" | "admin" | "super-admin" }))
+vi.mock("../src/auth/provider", () => ({ useAuthOrNull: () => authControl.role ? { status: "authenticated", role: authControl.role, authMode: "sso" } : null }))
 
 const completionControl = vi.hoisted(() => ({ throwOnSet: false }))
 
@@ -42,6 +46,7 @@ vi.mock("../src/api/client", () => ({ api: mocks }))
 function defaults() {
   mocks.models.mockResolvedValue(MODELS)
   mocks.hostDefaultModel.mockResolvedValue({ model: MODELS[0] })
+  mocks.adminDefaultModel.mockResolvedValue({ modelId: MODELS[0]!.id })
 }
 
 function wrap(
@@ -74,6 +79,7 @@ function wrapRoutes(initialEntries: string[] = ["/settings/models"]) {
 beforeEach(() => {
   window.localStorage.clear()
   completionControl.throwOnSet = false
+  authControl.role = null
   for (const fn of Object.values(mocks)) fn.mockReset()
   defaults()
 })
@@ -84,6 +90,22 @@ afterEach(() => {
 })
 
 describe("models sub-view", () => {
+  it("does not show the sandbox without an authenticated admin", async () => {
+    wrap(<ModelsSettings />)
+    await screen.findAllByTestId("model-row")
+    expect(screen.queryByTestId("model-rules-preview")).not.toBeInTheDocument()
+  })
+  it.each(["admin", "super-admin"] as const)("shows the local sandbox for %s", async (role) => {
+    authControl.role = role
+    wrap(<ModelsSettings />)
+    expect(await screen.findByTestId("model-rules-preview")).toBeInTheDocument()
+  })
+  it("does not show the sandbox to an ordinary authenticated user", async () => {
+    authControl.role = "operator"
+    wrap(<ModelsSettings />)
+    await screen.findAllByTestId("model-row")
+    expect(screen.queryByTestId("model-rules-preview")).not.toBeInTheDocument()
+  })
   it("renders reported fields, omits unreported context, and sets the browser default", async () => {
     const user = userEvent.setup()
     // A credential-shaped extra field must never reach the DOM.
