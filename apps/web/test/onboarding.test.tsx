@@ -180,6 +180,26 @@ describe("provider key form", () => {
     expect(screen.queryByTestId("first-run-card")).not.toBeInTheDocument()
   })
 
+  it("explains host-side setup for Hans rather than an OpenCode command", async () => {
+    mocks.providers.mockResolvedValueOnce([{ ...PROVIDERS[0]!, methods: [{ id: "host", type: "command", label: "Host setup", form: [] }] }])
+    const user = userEvent.setup()
+    wrap(gate())
+    const card = await screen.findByTestId("first-run-card")
+    await user.click(await screen.findByTestId("provider-method-fake-cloud-host"))
+    expect(card).toHaveTextContent("This method requires setup on the Hans server.")
+    expect(card).toHaveTextContent("Providers unavailable here must be configured by the administrator on the Hans server.")
+    expect(card).not.toHaveTextContent("opencode auth login")
+  })
+
+  it("identifies Hans when a connected provider still offers no models", async () => {
+    const user = userEvent.setup()
+    wrap(gate())
+    await screen.findByTestId("first-run-card")
+    await user.type(await screen.findByTestId("provider-key-input"), "test-api-key-123")
+    await user.click(screen.getByTestId("provider-connect-submit"))
+    expect(await screen.findByTestId("first-run-notice")).toHaveTextContent("Connected, but Hans still reports no model.")
+  })
+
   it("keeps the non-secret form and shows the error after a rejected value", async () => {
     mocks.connectProviderKey.mockRejectedValueOnce(
       Object.assign(new Error('The provider field "key" is out of range'), {

@@ -9,9 +9,7 @@
  */
 import {
   STT_MODEL_DIR,
-  STT_MODEL_FILES,
   STT_MODEL_TOTAL_BYTES,
-  sttCacheKey,
 } from "@openchat/contracts"
 
 export type LocalErrorCode =
@@ -85,11 +83,6 @@ export interface WorkerDeps {
   now(): number
   hasWebGpu(): boolean
   hasWebAssembly(): boolean
-}
-
-/** Files whose absence is mapped to `model_unavailable`, never a stack trace. */
-export function modelFilePaths(): string[] {
-  return STT_MODEL_FILES.map((file) => sttCacheKey(file.path))
 }
 
 function errorCode(failure: unknown): LocalErrorCode {

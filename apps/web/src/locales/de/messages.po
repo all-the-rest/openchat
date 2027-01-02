@@ -1860,7 +1860,7 @@ msgstr "Verbundene Apps dieses Arbeitsbereichs. Verbinden oder trennen Sie sie u
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.noModelYet"
-msgstr "Verbunden, aber der Host meldet weiterhin kein Modell. Prüfe den Provider in OpenCode und prüfe danach erneut."
+msgstr "Verbunden, aber Hans meldet weiterhin kein Modell. Bitte einen Administrator, die Anbieterkonfiguration zu prüfen, und prüfe danach erneut."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -4875,7 +4875,7 @@ msgstr "Das Backend legt dieses Standardmodell fest. OpenChat zeigt es derzeit n
 #. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
 msgid "host.unreachable"
-msgstr "OpenCode-Host nicht erreichbar"
+msgstr "Hans-Backend nicht erreichbar"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/search.ts
@@ -5250,7 +5250,7 @@ msgstr "Prompt: {text}"
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.hostHint"
-msgstr "Provider, die die App nicht konfigurieren kann, werden auf dem Host mit opencode auth login hinzugefügt."
+msgstr "Anbieter, die hier nicht verfügbar sind, müssen vom Administrator auf dem Hans-Server konfiguriert werden."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -6980,7 +6980,7 @@ msgstr "Die App konnte dieses Artefakt nicht lesen. Versuch es erneut."
 #. js-lingui-explicit-id
 #: src/i18n/messages/shell.ts
 msgid "host.unreachableHint"
-msgstr "Die App läuft, aber der OpenCode-Host hat nicht geantwortet. Versuch es erneut, sobald der Tunnel wieder steht."
+msgstr "Die App läuft, aber Hans hat nicht geantwortet. Prüfe die Backend-Verbindung und versuche es erneut."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/memory.ts
@@ -7875,7 +7875,7 @@ msgstr "Diese Methode ist in der App nicht verfügbar. Nutze die Option auf dem 
 #. js-lingui-explicit-id
 #: src/i18n/messages/onboarding.ts
 msgid "firstRun.hostOnly"
-msgstr "Diese Methode läuft auf dem Host. Führe opencode auth login in einem Terminal auf dem Server aus und prüfe danach erneut."
+msgstr "Diese Methode erfordert eine Einrichtung auf dem Hans-Server. Bitte einen Administrator, einen unterstützten Anbieter zu konfigurieren, und prüfe danach erneut."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/companion.ts
