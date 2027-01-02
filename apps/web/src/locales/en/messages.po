@@ -8861,3 +8861,43 @@ msgstr "The installation default could not be changed."
 #: src/i18n/messages/settings.ts
 msgid "settings.hostDefaultAdminUnavailable"
 msgstr "The backend does not currently offer installation default management."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetTitle"
+msgstr "Local project preset"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetHint"
+msgstr "Save the explicit choices for this workspace in this browser. This does not change any chat or activate capabilities."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetSave"
+msgstr "Save current choices as preset"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetClear"
+msgstr "Remove local preset"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetCount"
+msgstr "Saved choices: {count}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetFailed"
+msgstr "The local preset could not be saved or removed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetDifference"
+msgstr "Available saved choices differing from this chat: {count}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetPreview"
+msgstr "Copyable selection preview (available choices only)"

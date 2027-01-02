@@ -63,9 +63,9 @@ function localizedPushTitles(): Record<string, Record<string, string>> {
 
 /**
  * Injects a content-derived version and the exact precache list into the
- * hand-written service worker. Hashing the build manifest means the same source
- * always produces the same version; any asset change produces a new one, which
- * is the signal the in-app "reload to update" notice watches for.
+ * hand-written service worker. Include every exact precache byte and the
+ * worker source in the version so changing a non-manifest asset or the worker
+ * never overwrites the active version during installation.
  */
 function serviceWorkerVersion(): Plugin {
   return {
@@ -75,10 +75,10 @@ function serviceWorkerVersion(): Plugin {
       const manifestPath = join(DIST_DIR, ".vite", "manifest.json")
       const manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as Record<
         string,
-        { file: string; css?: string[] }
+        { file: string; css?: string[]; assets?: string[] }
       >
       const assets = [...new Set(Object.values(manifest).flatMap((chunk) =>
-        [chunk.file, ...(chunk.css ?? [])].map((file) => `/${file}`),
+        [chunk.file, ...(chunk.css ?? []), ...(chunk.assets ?? [])].map((file) => `/${file}`),
       ))].sort()
       const icons = readdirSync(join(WEB_DIR, "public", "icons"))
         .filter((name) => name.endsWith(".png"))
@@ -91,12 +91,17 @@ function serviceWorkerVersion(): Plugin {
         .map((name) => `/pets/${name}`)
         .sort()
       const precache = [...new Set(["/", "/index.html", "/manifest.webmanifest", ...icons, ...pets, ...assets])]
-      const version = createHash("sha256").update(JSON.stringify(manifest)).digest("hex").slice(0, 12)
-
+      const integrity = Object.fromEntries(precache.map((path) => {
+        const bytes = readFileSync(join(DIST_DIR, path === "/" ? "index.html" : path.slice(1)))
+        return [path, `sha256-${createHash("sha256").update(bytes).digest("base64")}`]
+      }))
+      const titles = localizedPushTitles()
       let source = readFileSync(SW_SOURCE, "utf8")
+      const version = createHash("sha256").update(source).update(JSON.stringify(integrity))
+        .update(JSON.stringify(titles)).digest("hex").slice(0, 12)
       source = source.replace('const VERSION = "dev"', `const VERSION = ${JSON.stringify(version)}`)
       source = source.replace(/const PRECACHE = \[[^\]]*\]/, `const PRECACHE = ${JSON.stringify(precache)}`)
-      const titles = localizedPushTitles()
+      source = source.replace("const INTEGRITY = {}", `const INTEGRITY = ${JSON.stringify(integrity)}`)
       source = source.replace(
         /const PUSH_TITLES = JSON\.parse\('[^']*'\)/,
         `const PUSH_TITLES = ${JSON.stringify(titles)}`,
@@ -104,6 +109,7 @@ function serviceWorkerVersion(): Plugin {
       if (
         !source.includes(`const VERSION = "${version}"`) ||
         source.includes('"dev"') ||
+        !source.includes(`const INTEGRITY = ${JSON.stringify(integrity)}`) ||
         !source.includes(`const PUSH_TITLES = ${JSON.stringify(titles)}`)
       ) {
         throw new Error("service worker version injection failed: placeholders not found")

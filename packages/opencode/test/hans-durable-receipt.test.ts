@@ -101,3 +101,19 @@ describe("read-only durable receipt observation", () => {
     backend.dispose()
   })
 })
+
+describe("durable receipt health negotiation", () => {
+  it.each([
+    [{ ok: true, durableTextSubmission: true, durableTextReceiptObservation: true }, true],
+    [{ ok: true, durableTextSubmission: true }, false],
+    [{ ok: true, durableTextSubmission: true, durableTextReceiptObservation: "true" }, false],
+    [{ ok: false, durableTextSubmission: true, durableTextReceiptObservation: true }, false],
+  ] as const)("recognizes only explicit capability evidence", async (health, expected) => {
+    const { backend, calls } = hansBackend(() => jsonResponse(health))
+    expect(await backend.durableTextReceiptObservationSupported()).toBe(expected)
+    expect(calls.map(call => ({ method: call.method, url: call.url }))).toEqual([
+      { method: "GET", url: "http://hans.internal:8787/api/health" },
+    ])
+    backend.dispose()
+  })
+})

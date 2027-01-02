@@ -2,16 +2,13 @@ import { BackendError } from "./errors"
 import { HansHttpError, type HansClient } from "./hans-client"
 import { asRecord, boundedId } from "./hans-records"
 
-export interface DurableTextObservationInput {
-  /** Persisted exact wire id/content/model from the first attempted submission. */
-  operationId: string
-  content: string
-  model?: string
-}
+import type { DurableTextObservation, DurableTextObservationInput } from "@openchat/contracts"
+export type { DurableTextObservation, DurableTextObservationInput } from "@openchat/contracts"
 
-export type DurableTextObservation =
-  | { operationId: string; status: "not-observed" | "expired" | "conflict" }
-  | { operationId: string; status: "started-or-unknown" | "completed" | "interrupted" | "failed"; receiptId: string; messageID: string }
+export async function durableTextReceiptObservationSupported(client: HansClient): Promise<boolean> {
+  const record = asRecord(await client.requestJson<unknown>("GET", "/api/health"))
+  return record?.ok === true && record.durableTextSubmission === true && record.durableTextReceiptObservation === true
+}
 
 /**
  * Observe the owner-scoped Hans receipt, never submit or replay a turn.

@@ -324,4 +324,12 @@ export const chat = {
   "capabilities.suppressNamed": msg({ id: "capabilities.suppressNamed", message: "Suppress {name}" }),
   "capabilities.suppressed": msg({ id: "capabilities.suppressed", message: "Suppressed for this chat" }),
 
+  "capabilities.presetTitle": msg({ id: "capabilities.presetTitle", message: "Local project preset" }),
+  "capabilities.presetHint": msg({ id: "capabilities.presetHint", message: "Save the explicit choices for this workspace in this browser. This does not change any chat or activate capabilities." }),
+  "capabilities.presetSave": msg({ id: "capabilities.presetSave", message: "Save current choices as preset" }),
+  "capabilities.presetClear": msg({ id: "capabilities.presetClear", message: "Remove local preset" }),
+  "capabilities.presetCount": msg({ id: "capabilities.presetCount", message: "Saved choices: {count}" }),
+  "capabilities.presetFailed": msg({ id: "capabilities.presetFailed", message: "The local preset could not be saved or removed." }),
+  "capabilities.presetDifference": msg({ id: "capabilities.presetDifference", message: "Available saved choices differing from this chat: {count}" }),
+  "capabilities.presetPreview": msg({ id: "capabilities.presetPreview", message: "Copyable selection preview (available choices only)" }),
 } as const

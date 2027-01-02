@@ -1,4 +1,6 @@
 import type {
+  DurableTextObservation,
+  DurableTextObservationInput,
   AgentInfo,
   AgentInstructions,
   AppSkill,
@@ -187,6 +189,9 @@ export interface ChatBackend extends GoogleConnectPort {
   listSessions(): Promise<SessionInfo[]>
   /** Strict owner-only inventory, not merely readable/shared sessions. */
   listOwnedSessionIDs?(options?: { requireComplete?: boolean }): Promise<string[]>
+  /** Optional, read-only durable receipt surface. Never submits a message. */
+  durableTextReceiptObservationSupported?(): Promise<boolean>
+  observeDurableText?(sessionID: string, input: DurableTextObservationInput): Promise<DurableTextObservation>
   createSession(input: CreateSessionInput): Promise<SessionInfo>
   /** Renames one chat; throws `not_found` for an unknown session. */
   renameSession(sessionID: string, title: string): Promise<SessionInfo>

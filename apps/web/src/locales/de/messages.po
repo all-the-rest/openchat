@@ -8861,3 +8861,43 @@ msgstr "Das Standardmodell der Installation konnte nicht geändert werden."
 #: src/i18n/messages/settings.ts
 msgid "settings.hostDefaultAdminUnavailable"
 msgstr "Das Backend bietet derzeit keine Verwaltung des Standardmodells der Installation an."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetTitle"
+msgstr "Lokale Projektvorlage"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetHint"
+msgstr "Speichere die ausdrücklichen Auswahlen für diesen Arbeitsbereich in diesem Browser. Dies ändert keinen Chat und aktiviert keine Funktionen."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetSave"
+msgstr "Aktuelle Auswahl als Vorlage speichern"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetClear"
+msgstr "Lokale Vorlage entfernen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetCount"
+msgstr "Gespeicherte Auswahlen: {count}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetFailed"
+msgstr "Die lokale Vorlage konnte nicht gespeichert oder entfernt werden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetDifference"
+msgstr "Verfügbare gespeicherte Auswahlen, die von diesem Chat abweichen: {count}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.presetPreview"
+msgstr "Kopierbare Auswahlvorschau (nur verfügbare Auswahlen)"

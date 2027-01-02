@@ -12,6 +12,7 @@ import type { EnvConfig } from "./env"
 import { registerAuthRoutes } from "./auth-routes"
 import type { ProvisionAccount } from "./auth-routes"
 import { registerCatalogRoutes, registerFormRoutes, registerPermissionRoutes } from "./completion-routes"
+import { registerDurableTextReceiptRoute } from "./durable-text-receipt-route"
 import { registerPromptRoute } from "./prompt-route"
 import { registerAppsRoutes } from "./apps"
 import { registerGoogleRoutes } from "./google"
@@ -249,6 +250,7 @@ export function registerRoutes(app: Hono<AppEnv>, deps: RouteDeps): void {
   })
   registerLifecycleRoutes(app, deps, memoryStore, memoryInvalidator, shareStore)
   registerPromptRoute(app, deps)
+  registerDurableTextReceiptRoute(app, deps.config, deps.backend)
   registerFallbackRoute(app, {
     policy: deps.chatPolicy,
     ledger: deps.usageLedger,
