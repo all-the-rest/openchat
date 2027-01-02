@@ -19,7 +19,8 @@ export function AdminDefaultModelSettings({ models, onSaved }: { models: ModelIn
     return () => { active = false }
   }, [])
   if (unavailable) return <p role="status" className="text-xs text-muted">{t("settings.hostDefaultAdminUnavailable")}</p>
-  const selectionVisible = models.some((model) => model.id === selected && model.configured !== false)
+  const selectedModel = models.find((model) => model.id === selected)
+  const selectionVisible = selectedModel && (selected === current || selectedModel.configured !== false)
   const save = async () => {
     if (!selectionVisible || selected === current || saving) return
     setSaving(true)

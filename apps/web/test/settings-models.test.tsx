@@ -163,6 +163,21 @@ describe("models sub-view", () => {
     expect(mocks.setAdminDefaultModel).toHaveBeenCalledTimes(1)
   })
 
+  it("shows an unconfigured installation default but blocks selecting it again", async () => {
+    const user = userEvent.setup()
+    mocks.auth.mockReturnValue({ status: "authenticated", role: "admin" })
+    mocks.adminDefaultModel.mockResolvedValue({ modelId: MODELS[1]!.id })
+    mocks.models.mockResolvedValue([MODELS[0], { ...MODELS[1], configured: false }])
+    wrapRoutes()
+    const picker = await screen.findByRole("combobox")
+    await waitFor(() => expect(picker).toHaveValue(MODELS[1]!.id))
+    expect(screen.getByRole("button", { name: "Save installation default" })).toBeDisabled()
+    await user.selectOptions(picker, MODELS[0]!.id)
+    await user.selectOptions(picker, MODELS[1]!.id)
+    expect(picker).toHaveValue(MODELS[0]!.id)
+    expect(mocks.setAdminDefaultModel).not.toHaveBeenCalled()
+  })
+
   it("shows host-reported local setup and prevents choosing an unconfigured model", async () => {
     mocks.auth.mockReturnValue({ status: "authenticated", role: "admin" })
     mocks.adminDefaultModel.mockResolvedValue({ modelId: MODELS[0]!.id })
