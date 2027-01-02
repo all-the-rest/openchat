@@ -162,8 +162,8 @@ describe("host unreachable banner", () => {
     expect(await screen.findByText("search page")).toBeInTheDocument()
     expect(banner).toHaveAttribute("role", "status")
     expect(banner).toHaveAttribute("aria-live", "polite")
-    expect(banner).toHaveTextContent("OpenCode host not reachable")
-    expect(banner).toHaveTextContent("The app is running, but the OpenCode host did not answer.")
+    expect(banner).toHaveTextContent("Hans backend not reachable")
+    expect(banner).toHaveTextContent("The app is running, but Hans did not answer.")
     // F13 wraps the banners: the wrapper sits directly under the bar and
     // holds the banner (this assertion predates the wrapper; same failure at HEAD).
     expect(screen.getByTestId("app-bar").nextElementSibling).toBe(screen.getByTestId("app-banners"))

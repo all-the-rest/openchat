@@ -19,7 +19,8 @@ test("a fresh host is connected, verified and used for the first prompt", async 
   const card = page.getByTestId("first-run-card")
   await expect(card).toBeVisible()
   await expect(card).toContainText("Connect a provider")
-  await expect(card).toContainText("opencode auth login")
+  await expect(card).toContainText("Providers unavailable here must be configured by the administrator on the Hans server.")
+  await expect(card).not.toContainText("opencode auth login")
   await expect(page.getByTestId("composer")).toHaveCount(0)
 
   await page.getByTestId("provider-method-fake-cloud-api-key").check()
