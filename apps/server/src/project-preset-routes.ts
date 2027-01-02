@@ -1,5 +1,5 @@
 import type { Hono } from "hono"
-import { capabilityIDSchema, projectPresetUpdateSchema, type CapabilityRegistry, type CreateCapabilities } from "@openchat/contracts"
+import { capabilityIDSchema, namedPresetUpdateSchema, projectPresetUpdateSchema, type CapabilityRegistry, type CreateCapabilities } from "@openchat/contracts"
 import type { ChatBackend } from "@openchat/opencode"
 import type { AppEnv } from "./app"
 import type { EnvConfig } from "./env"
@@ -23,6 +23,44 @@ export function filterProjectPreset(preset: CreateCapabilities, allowed: Readonl
 export function registerProjectPresetRoutes(app: Hono<AppEnv>, config: EnvConfig, backend: ChatBackend, store: ProjectPresetStore, active: (principal: string, epoch: number | undefined) => boolean): void {
   const path = "/api/project-capability-preset"
   const allowed = async () => allowedIDs(await requireCapabilityPort(config, backend).registry())
+  app.get(path + "/named", async c => {
+    c.header("Cache-Control", "no-store")
+    const user = c.get("user")
+    if (!user) return jsonError(c, 401, "unauthorized", "Authentication required")
+    const epoch = c.get("account")?.sessionEpoch
+    const fence = store.begin(user)
+    try {
+      const ids = await allowed()
+      if (!active(user, epoch)) return jsonError(c, 401, "unauthorized", "Authentication required")
+      if (!fence.valid()) return jsonError(c, 409, "preset_conflict", "Project preset changed")
+      const { revision, presets } = store.getNamed(user)
+      return c.json({ revision, presets: presets.map(entry => ({ name: entry.name, ...filterProjectPreset(entry.preset, ids) })) })
+    } finally { fence.finish() }
+  })
+  app.put(path + "/named", async c => {
+    c.header("Cache-Control", "no-store")
+    const user = c.get("user")
+    if (!user) return jsonError(c, 401, "unauthorized", "Authentication required")
+    const epoch = c.get("account")?.sessionEpoch
+    const fence = store.begin(user)
+    try {
+      const body = await readJson(c)
+      if (body === BODY_TOO_LARGE) return payloadTooLarge(c)
+      if (body === INVALID_JSON) return jsonError(c, 400, "invalid_request", "Invalid JSON body")
+      const parsed = namedPresetUpdateSchema.safeParse(body)
+      if (!parsed.success) return jsonError(c, 400, "invalid_request", "Invalid named preset")
+      const { name, preset, expectedRevision } = parsed.data
+      if (preset && filterProjectPreset(preset, await allowed()).unavailable) {
+        return jsonError(c, 400, "invalid_request", "Capability is not available")
+      }
+      if (!active(user, epoch)) return jsonError(c, 401, "unauthorized", "Authentication required")
+      if (!fence.valid()) return jsonError(c, 409, "preset_conflict", "Project preset changed")
+      const result = store.updateNamed(user, expectedRevision, name, preset)
+      if (result.status === "conflict") return jsonError(c, 409, "preset_conflict", "Project preset changed")
+      if (result.status === "limit") return jsonError(c, 400, "invalid_request", "Named preset limit reached")
+      return c.json({ revision: result.revision })
+    } finally { fence.finish() }
+  })
   app.get(path, async c => {
     c.header("Cache-Control", "no-store")
     const user = c.get("user")

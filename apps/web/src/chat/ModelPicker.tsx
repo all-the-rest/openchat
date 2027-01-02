@@ -8,6 +8,7 @@ import {
 } from "react"
 import { useT } from "../i18n/provider"
 import { useCompletion } from "./completion"
+import { modelProviderLabel } from "./model-provider-label"
 import { favoriteKey, isStaleFavorite, type ModelFavorite } from "./favorites"
 
 const PANEL =
@@ -91,7 +92,7 @@ function OptionRow({
         data-testid="model-option"
         data-model-option={true}
         aria-current={active ? "true" : undefined}
-        disabled={stale}
+        disabled={stale || model?.configured === false}
         onClick={onChoose}
         className={`${ROW} ${active ? "bg-base-300" : ""}`}
       >
@@ -99,6 +100,9 @@ function OptionRow({
         {model ? <CapabilityBadges model={model} /> : null}
         {model?.status === "deprecated" ? (
           <span className="badge badge-xs badge-warning">{t("chat.deprecated")}</span>
+        ) : null}
+        {model?.configured === false ? (
+          <span className="badge badge-xs badge-warning">{t("chat.modelNotConfigured")}</span>
         ) : null}
         {stale ? (
           <span className="badge badge-xs badge-warning">{t("chat.stale")}</span>
@@ -158,6 +162,7 @@ export function ModelSelect({
   const filtered = useMemo(
     () => models.filter((entry) =>
       !needle ||
+      entry.id.toLocaleLowerCase().includes(needle) ||
       entry.name.toLocaleLowerCase().includes(needle) ||
       entry.providerName.toLocaleLowerCase().includes(needle) ||
       entry.providerID.toLocaleLowerCase().includes(needle)),
@@ -180,9 +185,9 @@ export function ModelSelect({
       byProvider.set(entry.providerID, list)
     }
     return [...byProvider.entries()].map(([id, entries]) => ({
-      id, name: entries[0]?.providerName ?? id, entries,
+      id, name: entries[0] ? modelProviderLabel(entries[0], models) : id, entries,
     }))
-  }, [filtered])
+  }, [filtered, models])
 
   const choose = (choice: Choice) => {
     setModel(choice.model, choice.variant)

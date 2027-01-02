@@ -65,3 +65,17 @@ export const projectPresetUpdateSchema = z.object({
   preset: createCapabilitiesSchema.nullable(),
 }).strict()
 export type ProjectPresetResponse = z.infer<typeof projectPresetResponseSchema>
+
+/** Private named snapshots, not projects, chat defaults or grants. */
+export const namedPresetNameSchema = z.string().min(1).max(64).refine(name => name.trim() === name && !/[\x00-\x1f\x7f]/.test(name))
+const namedPresetSchema = z.object({ name: namedPresetNameSchema, preset: createCapabilitiesSchema }).strict()
+export const namedPresetListSchema = z.object({
+  revision: z.uuid().nullable(),
+  presets: z.array(namedPresetSchema.extend({ unavailable: z.number().int().min(0).max(128) })).max(8),
+}).strict()
+export const namedPresetUpdateSchema = z.object({
+  expectedRevision: z.uuid().nullable(), name: namedPresetNameSchema, preset: createCapabilitiesSchema.nullable(),
+}).strict()
+export const namedPresetRowSchema = z.object({ revision: z.uuid(), presets: z.array(namedPresetSchema).max(8) }).strict()
+  .refine(row => new Set(row.presets.map(preset => preset.name)).size === row.presets.length)
+export type NamedPresetList = z.infer<typeof namedPresetListSchema>

@@ -8,10 +8,10 @@ import { ModelSelect } from "../src/chat/ModelPicker"
 import { I18nProvider } from "../src/i18n/provider"
 import { CATALOGUE } from "./model-fixtures"
 
-function wrap(children: ReactNode) {
+function wrap(children: ReactNode, catalogue = CATALOGUE) {
   return render(
     <I18nProvider initialLocale="en">
-      <CompletionProvider catalogue={CATALOGUE}>{children}</CompletionProvider>
+      <CompletionProvider catalogue={catalogue}>{children}</CompletionProvider>
     </I18nProvider>,
   )
 }
@@ -38,7 +38,7 @@ describe("model combobox", () => {
     expect(within(menu).getAllByText("128k").length).toBeGreaterThan(0)
   })
 
-  it("filters by model name and by provider name", async () => {
+  it("filters by model name, stable model ID and provider name", async () => {
     const user = userEvent.setup()
     wrap(<ModelSelect />)
     await user.click(screen.getByTestId("model-select"))
@@ -52,6 +52,36 @@ describe("model combobox", () => {
     await user.type(search, "fake provider")
     expect(screen.queryByRole("menuitem", { name: /GPT X/ })).not.toBeInTheDocument()
     expect(screen.getByRole("menuitem", { name: /Fake Echo/ })).toBeInTheDocument()
+
+    await user.clear(search)
+    await user.type(search, "local/phi")
+    expect(screen.queryByRole("menuitem", { name: /Fake Echo/ })).not.toBeInTheDocument()
+    expect(screen.getByRole("menuitem", { name: /Phi Local/ })).toBeInTheDocument()
+  })
+
+  it("keeps otherwise identical provider names distinguishable while searching", async () => {
+    const user = userEvent.setup()
+    const first = CATALOGUE.models[0]!
+    wrap(<ModelSelect />, { ...CATALOGUE, models: [...CATALOGUE.models, { ...first, id: "other/gpt-x", providerID: "other" }] })
+    await user.click(screen.getByTestId("model-select"))
+    expect(screen.getByText("OpenAI (openai)")).toBeInTheDocument()
+    expect(screen.getByText("OpenAI (other)")).toBeInTheDocument()
+    await user.type(screen.getByTestId("model-search"), "other/gpt-x")
+    expect(screen.queryByText("OpenAI (openai)")).not.toBeInTheDocument()
+    expect(screen.getByText("OpenAI (other)")).toBeInTheDocument()
+  })
+
+  it("shows but cannot newly select explicitly unconfigured models or their favorites", async () => {
+    window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify([{ model: "fake/echo", variant: null }]))
+    const user = userEvent.setup()
+    wrap(<ModelSelect />, { ...CATALOGUE, models: CATALOGUE.models.map((m) =>
+      m.id === "fake/echo" ? { ...m, configured: false } : m) })
+    await user.click(screen.getByTestId("model-select"))
+    const rows = screen.getAllByRole("menuitem", { name: /Fake Echo.*Not configured on host/ })
+    expect(rows).toHaveLength(2)
+    for (const row of rows) expect(row).toBeDisabled()
+    expect(screen.getByRole("menuitem", { name: /Phi Local/ })).toBeEnabled()
+    expect(window.localStorage.getItem(COMPLETION_STORAGE_KEY)).toBeNull()
   })
 
   it("offers variants as a second level and applies the chosen one", async () => {

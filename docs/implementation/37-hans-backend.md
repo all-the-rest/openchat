@@ -19,10 +19,10 @@ and every UI view is a later wave. The browser surface (#66) is consumed by
 the browser pane (#221) through the Hans v0.17 client contract: Hans keeps
 the sandboxed Chromium, OpenChat renders its frames and sends whitelisted
 input.
-The deployment pin is Hans **v0.21.0** (the separate backend-only base image of the derived
+The deployment pin is Hans **v0.21.1** (the separate backend-only base image of the derived
 `openchat-hans` build, `compose.hans.yaml` default `HANS_IMAGE`), and it is
 always raised to the latest release (owner
-decision 2026-12-17) with a config-migration review. The v0.20.4 → v0.21.0 upgrade needs no config or schema migration.
+decision 2026-12-17) with a config-migration review. The v0.21.0 → v0.21.1 upgrade needs no config or schema migration.
 The new pending-form snapshot is additive (see Forms below).
 
 v0.17.0 was the minor

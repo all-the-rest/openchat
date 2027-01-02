@@ -43,15 +43,16 @@ vi.mock("../src/chat/message-pages", async (importOriginal) => {
 
 vi.mock("../src/api/client", () => ({ api: mocks }))
 
-vi.mock("../src/auth/provider", () => ({
-  useAuth: () => ({
+vi.mock("../src/auth/provider", () => {
+  const useAuth = () => ({
     status: "authenticated",
     user: "tester",
     signIn: vi.fn(),
     signOut: vi.fn(),
     retry: vi.fn(),
-  }),
-}))
+  })
+  return { useAuth, useAuthOrNull: useAuth }
+})
 
 type Listener = (event: MessageEvent) => void
 

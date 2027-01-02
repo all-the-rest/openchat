@@ -23,7 +23,7 @@ interface Harness {
   showNotification: ReturnType<typeof vi.fn>
   openWindow: ReturnType<typeof vi.fn>
   clientsMatchAll: ReturnType<typeof vi.fn>
-  client: { url: string; focus: ReturnType<typeof vi.fn>; navigate: ReturnType<typeof vi.fn> }
+  client: { id: string; url: string; focus: ReturnType<typeof vi.fn>; navigate: ReturnType<typeof vi.fn> }
   scope: { navigator: { language: string } }
 }
 
@@ -67,6 +67,7 @@ function loadWorker(online = true, existingShell = true): Harness {
   const showNotification = vi.fn(async () => undefined)
   const openWindow = vi.fn(async () => undefined)
   const client = {
+    id: "client-1",
     url: `${ORIGIN}/c/ses_1`,
     focus: vi.fn(async () => undefined),
     navigate: vi.fn(async () => undefined),
@@ -276,15 +277,24 @@ describe("service worker routing", () => {
     expect(result()).toBeUndefined()
   })
 
-  it("activates a waiting worker only on an explicit SKIP_WAITING message", () => {
-    const { listeners, skipWaiting } = loadWorker()
+  it("activates a waiting worker only for an explicit request by the sole client", async () => {
+    const { listeners, skipWaiting, client, clientsMatchAll } = loadWorker()
     const message = listeners.get("message")?.[0]
     expect(message).toBeDefined()
-
+    let pending: Promise<unknown> | undefined
+    const event = { data: { type: "SKIP_WAITING" }, source: client, waitUntil: (p: Promise<unknown>) => { pending = p } }
     message?.({ data: { type: "UNRELATED" } })
+    clientsMatchAll.mockResolvedValueOnce([client, { ...client, id: "other-tab" }])
+    message?.(event)
+    await pending
     expect(skipWaiting).not.toHaveBeenCalled()
-    message?.({ data: { type: "SKIP_WAITING" } })
+    message?.({ ...event, source: { id: "unknown" } })
+    await pending
+    expect(skipWaiting).not.toHaveBeenCalled()
+    message?.(event)
+    await pending
     expect(skipWaiting).toHaveBeenCalledTimes(1)
+    expect(clientsMatchAll).toHaveBeenCalledWith({ type: "all", includeUncontrolled: true })
   })
 })
 

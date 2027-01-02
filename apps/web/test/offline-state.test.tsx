@@ -1,8 +1,23 @@
-import { act, render, screen } from "@testing-library/react"
+import { act, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest"
+import { setStorageScope } from "../src/storage/scope"
+import { useAuthOrNull } from "../src/auth/provider"
 import { Composer } from "../src/chat/Composer"
 import { OfflineBanner } from "../src/components/OfflineBanner"
 import { I18nProvider } from "../src/i18n/provider"
+
+vi.mock("../src/auth/provider", async (importOriginal) => {
+  const original = await importOriginal<typeof import("../src/auth/provider")>()
+  return { ...original, useAuthOrNull: vi.fn(() => null) }
+})
+
+function setAccount(user: string, role: "member" | null) {
+  setStorageScope(user)
+  vi.mocked(useAuthOrNull).mockReturnValue({
+    user, role: role && "admin", status: "authenticated", displayName: null, authMode: null,
+    signIn: vi.fn(), signOut: vi.fn(), retry: vi.fn(),
+  })
+}
 
 function setOnline(online: boolean): void {
   act(() => {
@@ -20,7 +35,7 @@ function renderShell() {
   )
 }
 
-afterEach(() => setOnline(true))
+afterEach(() => { setOnline(true); vi.mocked(useAuthOrNull).mockReturnValue(null) })
 
 describe("offline state", () => {
   it("shows a polite banner only while the browser is offline", () => {
@@ -56,5 +71,76 @@ describe("offline state", () => {
     expect(textarea).toBeEnabled()
     expect(screen.queryByText("Sending is unavailable while offline. Reconnect to start a new prompt."))
       .toBeNull()
+  })
+})
+
+
+describe("offline draft in an authenticated existing chat", () => {
+  function mounted(onSend = vi.fn()) {
+    return { onSend, ...render(<I18nProvider initialLocale="en">
+      <Composer sessionID="session-a" draftKey="session-a" onSend={onSend} onStop={vi.fn()} running={false} />
+    </I18nProvider>) }
+  }
+  it("retains edited text, no dispatch until explicit online send", () => {
+    setAccount("owner", "member")
+    const { onSend, unmount } = mounted()
+    setOnline(false)
+    const input = screen.getByTestId("composer")
+    expect(input).toBeEnabled()
+    fireEvent.change(input, { target: { value: "offline draft" } })
+    fireEvent.keyDown(input, { key: "Enter" })
+    expect(screen.getByTestId("send")).toBeDisabled()
+    expect(screen.queryByTestId("attach-button")).toBeNull()
+    expect(onSend).not.toHaveBeenCalled()
+    expect(localStorage.getItem("openchat.user:owner:openchat.draft.session-a")).toBe("offline draft")
+    unmount()
+    mounted(onSend)
+    expect(screen.getByTestId("composer")).toHaveValue("offline draft")
+    setOnline(true)
+    expect(onSend).not.toHaveBeenCalled()
+    expect(screen.getByTestId("send")).toBeEnabled()
+    fireEvent.click(screen.getByTestId("send"))
+    expect(onSend).toHaveBeenCalledExactlyOnceWith("offline draft")
+  })
+  it("does not enable the offline field for a remembered account", () => {
+    setAccount("owner", null)
+    setOnline(false)
+    mounted()
+    expect(screen.getByTestId("composer")).toBeDisabled()
+  })
+  it("checks the account again before an old field writes", () => {
+    setAccount("owner", "member")
+    setOnline(false)
+    mounted()
+    const input = screen.getByTestId("composer")
+    setStorageScope("other")
+    fireEvent.change(input, { target: { value: "must not leak" } })
+    expect(localStorage.getItem("openchat.user:other:openchat.draft.session-a")).toBeNull()
+    expect(localStorage.getItem("openchat.user:owner:openchat.draft.session-a")).toBeNull()
+  })
+  it("warns when clearing a draft does not remove its stored copy", () => {
+    setAccount("owner", "member")
+    const key = "openchat.user:owner:openchat.draft.session-a"
+    localStorage.setItem(key, "old text")
+    setOnline(false)
+    mounted()
+    const spy = vi.spyOn(Storage.prototype, "removeItem").mockImplementation(() => { throw new Error("unavailable") })
+    try {
+      fireEvent.change(screen.getByTestId("composer"), { target: { value: "" } })
+      expect(screen.getByText("The saved draft could not be removed. It may return on reload.")).toBeInTheDocument()
+      expect(screen.getByTestId("composer")).toHaveValue("")
+      expect(localStorage.getItem(key)).toBe("old text")
+    } finally { spy.mockRestore() }
+  })
+  it("warns visibly when device storage cannot be confirmed", () => {
+    setAccount("owner", "member")
+    setOnline(false)
+    mounted()
+    const spy = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("unavailable") })
+    try {
+      fireEvent.change(screen.getByTestId("composer"), { target: { value: "unsaved text" } })
+      expect(screen.getByText("This draft is not confirmed saved on this device. Keep this tab open.")).toBeInTheDocument()
+      expect(screen.getByTestId("composer")).toHaveValue("unsaved text")
+    } finally { spy.mockRestore() }
   })
 })

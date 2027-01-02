@@ -54,6 +54,8 @@ export interface ModelInfo {
   contextLimit: number
   capabilities: ModelCapabilities
   status: ModelStatus
+  /** Host-reported local setup status, not a remote availability or health probe. */
+  configured?: boolean
   /** True for the host's default chat model; at most one entry carries it. */
   default?: boolean
 }

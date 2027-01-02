@@ -51,6 +51,7 @@ export function normalizeModelCatalogue(
       capabilities: { tools: true, reasoning: true, image: false },
       status: "active",
     }
+    if (typeof record.configured === "boolean") model.configured = record.configured
     if (record.default === true || (defaultId !== undefined && rawId === defaultId)) {
       model.default = true
     }
