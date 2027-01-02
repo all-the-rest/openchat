@@ -45,10 +45,15 @@ export const pwa = {
     message: "Sending is unavailable while offline. Reconnect to start a new prompt.",
   }),
 
+  "offline.draftHint": msg({ id: "offline.draftHint", message: "Edit your local draft while offline. Nothing is sent automatically; send it yourself when connected." }),
+  "offline.draftStorageWarning": msg({ id: "offline.draftStorageWarning", message: "This draft is not confirmed saved on this device. Keep this tab open." }),
+
+  "offline.draftClearWarning": msg({ id: "offline.draftClearWarning", message: "The saved draft could not be removed. It may return on reload." }),
+
   "update.title": msg({ id: "update.title", message: "A new version is available" }),
   "update.hint": msg({
     id: "update.hint",
-    message: "Reload when you are ready. Nothing changes until you do.",
+    message: "Close other OpenChat tabs, then reload when you are ready.",
   }),
   "update.reload": msg({ id: "update.reload", message: "Reload to update" }),
   "update.dismiss": msg({ id: "update.dismiss", message: "Later" }),

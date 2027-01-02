@@ -4,6 +4,7 @@ export interface FakeEvent {
   request?: Request
   mode?: string
   data?: unknown
+  source?: { id: string }
   notification?: { close(): void; data?: unknown }
   respondWith?: (result: Promise<Response> | Response) => void
   waitUntil?: (promise: Promise<unknown>) => void

@@ -19,7 +19,7 @@ export function AdminDefaultModelSettings({ models, onSaved }: { models: ModelIn
     return () => { active = false }
   }, [])
   if (unavailable) return <p role="status" className="text-xs text-muted">{t("settings.hostDefaultAdminUnavailable")}</p>
-  const selectionVisible = models.some((model) => model.id === selected)
+  const selectionVisible = models.some((model) => model.id === selected && model.configured !== false)
   const save = async () => {
     if (!selectionVisible || selected === current || saving) return
     setSaving(true)
@@ -38,7 +38,7 @@ export function AdminDefaultModelSettings({ models, onSaved }: { models: ModelIn
         {t("settings.hostDefaultAdminSelect")}
         <select className="select select-bordered w-full" value={selectionVisible ? selected : ""} disabled={current === undefined || models.length === 0 || saving} onChange={(event) => { setSelected(event.target.value); setResult(null) }}>
           <option value="" disabled>{t("settings.hostDefaultUnset")}</option>
-          {models.map((model) => <option key={model.id} value={model.id}>{`${modelProviderLabel(model, models)} · ${model.name} (${model.id})`}</option>)}
+          {models.map((model) => <option key={model.id} value={model.id} disabled={model.configured === false}>{`${modelProviderLabel(model, models)} · ${model.name} (${model.id})${model.configured === false ? ` · ${t("chat.modelNotConfigured")}` : ""}`}</option>)}
         </select>
       </label>
       <p className="text-xs text-muted">{t("settings.hostDefaultAdminHint")}</p>

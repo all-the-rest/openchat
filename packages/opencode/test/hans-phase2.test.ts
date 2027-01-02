@@ -25,6 +25,7 @@ describe("Hans phase-2 models and streaming", () => {
                   label: "Model One",
                   providerId: "p1",
                   providerName: "openai",
+                  configured: false,
                   default: false,
                   contextLimit: 128000,
                 },
@@ -33,6 +34,7 @@ describe("Hans phase-2 models and streaming", () => {
                   label: "",
                   providerId: "",
                   providerName: "",
+                  configured: "false",
                   default: true,
                 },
                 { id: "", label: "broken" },
@@ -82,6 +84,7 @@ describe("Hans phase-2 models and streaming", () => {
         contextLimit: 128000,
         capabilities: { tools: true, reasoning: true, image: false },
         status: "active",
+        configured: false,
       },
       {
         id: "m2",

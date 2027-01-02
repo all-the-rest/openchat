@@ -163,6 +163,20 @@ describe("models sub-view", () => {
     expect(mocks.setAdminDefaultModel).toHaveBeenCalledTimes(1)
   })
 
+  it("shows host-reported local setup and prevents choosing an unconfigured model", async () => {
+    mocks.auth.mockReturnValue({ status: "authenticated", role: "admin" })
+    mocks.adminDefaultModel.mockResolvedValue({ modelId: MODELS[0]!.id })
+    mocks.models.mockResolvedValue([MODELS[0], { ...MODELS[1], configured: false }, MODELS[2]])
+    wrapRoutes()
+    const rows = await screen.findAllByTestId("model-row")
+    expect(rows[1]).toHaveTextContent("Not configured on host")
+    expect(within(rows[1]!).getByRole("button")).toBeDisabled()
+    expect(within(rows[2]!).getByRole("button")).toBeEnabled()
+    const picker = screen.getByRole("combobox")
+    expect(within(picker).getByRole("option", { name: /Fake Echo.*Not configured on host/ })).toBeDisabled()
+    expect(within(picker).getByRole("option", { name: /Phi Local/ })).toBeEnabled()
+  })
+
   it("renders reported fields, omits unreported context, and sets the browser default", async () => {
     const user = userEvent.setup()
     // A credential-shaped extra field must never reach the DOM.

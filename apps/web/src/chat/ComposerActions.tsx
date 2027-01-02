@@ -62,7 +62,7 @@ export function ComposerActions({
         coarsePointer ? "min-h-11 [&>button]:min-h-11 [&>button]:min-w-11" : ""
       }`}
     >
-      {sessionID ? <ComposerAddMenu onPick={addFiles} storedFiles={storedFiles} onPickStored={addStoredFile} coarse={coarsePointer} /> : null}
+      {sessionID && !offline ? <ComposerAddMenu onPick={addFiles} storedFiles={storedFiles} onPickStored={addStoredFile} coarse={coarsePointer} /> : null}
       {dictation.enabled ? <DictationButton dictation={dictation} /> : null}
       {running && !canSubmit ? null : (
         <button

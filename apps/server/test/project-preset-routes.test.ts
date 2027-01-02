@@ -146,3 +146,83 @@ describe("configured-workspace project preset metadata", () => {
     expect(one.get("bob").preset).toEqual(preset)
   })
 })
+
+describe("private named capability snapshots", () => {
+  const named = (server: ReturnType<typeof makeServer>, cookie: string, method = "GET", body?: unknown) =>
+    server.app.request(endpoint + "/named", { method, headers: { cookie, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) })
+
+  it("saves independent names, lists across restart, filters revoked choices, and protects other accounts", async () => {
+    const { env, server } = setup()
+    const alice = await login(server)
+    createBob(server)
+    const bob = await login(server, "secret-password", "bob@example.test")
+    expect((await named(server, "")).status).toBe(401)
+    const first = await json<{revision: string}>(await named(server, alice, "PUT", { expectedRevision: null, name: "Release", preset }))
+    expect((await named(server, alice, "PUT", { expectedRevision: null, name: "Other", preset })).status).toBe(409)
+    const second = await json<{revision: string}>(await named(server, alice, "PUT", { expectedRevision: first.revision, name: "Other", preset: { ...preset, suppress: [] } }))
+    const restarted = makeServer({ env, accountStore: server.accounts })
+    expect(await json(await named(restarted, await login(restarted)))).toEqual({ revision: second.revision, presets: [
+      { name: "Release", preset, unavailable: 0 },
+      { name: "Other", preset: { ...preset, suppress: [] }, unavailable: 0 },
+    ] })
+    expect(await json(await named(server, bob))).toEqual({ revision: null, presets: [] })
+    expect((await named(server, bob, "PUT", { expectedRevision: second.revision, name: "Other", preset })).status).toBe(409)
+    const registry = await server.backend.capabilities!.registry()
+    vi.spyOn(server.backend.capabilities!, "registry").mockResolvedValue({ ...registry, catalog: registry.catalog.filter(row => row.metadata.id !== mcp) })
+    expect(await json(await named(server, alice))).toEqual({ revision: second.revision, presets: [
+      { name: "Release", preset: { ...preset, suppress: [] }, unavailable: 1 },
+      { name: "Other", preset: { ...preset, suppress: [] }, unavailable: 0 },
+    ] })
+    expect((await named(server, alice, "PUT", { expectedRevision: second.revision, name: "Release", preset })).status).toBe(400)
+    expect(await json(await req(server, alice))).toEqual({ revision: null, preset: null, unavailable: 0 })
+    expect(await json(await server.app.request("/api/sessions", { headers: { cookie: alice } }))).toEqual([])
+    vi.spyOn(server.backend.capabilities!, "registry").mockRejectedValue(Error("unavailable"))
+    expect((await named(server, alice, "PUT", { expectedRevision: second.revision, name: "Release", preset: null })).status).toBe(200)
+  })
+
+  it("rejects pending named saves after account disable/re-enable and removes only its metadata on permanent deletion", async () => {
+    const { server, storage } = setup()
+    const admin = await login(server)
+    const account = createBob(server)
+    const cookie = await login(server, "secret-password", "bob@example.test")
+    const saved = await json<{revision: string}>(await named(server, cookie, "PUT", { expectedRevision: null, name: "Bob", preset }))
+    expect((await named(server, admin, "PUT", { expectedRevision: null, name: "Admin", preset })).status).toBe(200)
+    const registry = await server.backend.capabilities!.registry()
+    let finish!: (value: typeof registry) => void
+    const spy = vi.spyOn(server.backend.capabilities!, "registry").mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const saving = named(server, cookie, "PUT", { expectedRevision: saved.revision, name: "Late", preset })
+    await vi.waitFor(() => expect(spy).toHaveBeenCalled())
+    server.accounts.disable(account.id)
+    server.accounts.enable(account.id)
+    finish(registry)
+    expect((await saving).status).toBe(401)
+    expect(storage.getNamed(account.id).presets).toHaveLength(1)
+    server.accounts.disable(account.id)
+    expect((await server.app.request(`/api/accounts/${account.id}`, { method: "DELETE", headers: { cookie: admin, "content-type": "application/json" } })).status).toBe(204)
+    expect(storage.getNamed(account.id)).toEqual({ revision: null, presets: [] })
+    expect(await json(await named(server, admin))).toMatchObject({ presets: [{ name: "Admin", preset }] })
+  })
+
+  it("enforces names/count and clears snapshots on account deletion even with in-flight save", async () => {
+    const { server, storage } = setup()
+    const account = createBob(server)
+    const cookie = await login(server, "secret-password", "bob@example.test")
+    expect((await named(server, cookie, "PUT", { expectedRevision: null, name: " ", preset })).status).toBe(400)
+    expect((await named(server, cookie, "PUT", { expectedRevision: null, name: "Other", preset, project:"other" })).status).toBe(400)
+    let revision: string | null = null
+    for (let index = 0; index < 8; index++) {
+      const result: { revision: string } = await json<{revision: string}>(await named(server, cookie, "PUT", { expectedRevision: revision, name: "Preset " + index, preset }))
+      revision = result.revision
+    }
+    expect((await named(server, cookie, "PUT", { expectedRevision: revision, name: "Ninth", preset })).status).toBe(400)
+    const registry = await server.backend.capabilities!.registry()
+    let finish!: (value: typeof registry) => void
+    const spy = vi.spyOn(server.backend.capabilities!, "registry").mockImplementationOnce(() => new Promise(resolve => { finish = resolve }))
+    const saving = named(server, cookie, "PUT", { expectedRevision: revision, name: "Preset 0", preset })
+    await vi.waitFor(() => expect(spy).toHaveBeenCalled())
+    expect((await deletion(server, cookie)).status).toBe(200)
+    finish(registry)
+    expect((await saving).status).toBe(409)
+    expect(storage.getNamed(account.id)).toEqual({ revision: null, presets: [] })
+  })
+})

@@ -21,8 +21,9 @@ import { RecordingPill } from "../dictation/RecordingPill"
 import { useDictation } from "../dictation/useDictation"
 import { useDictationConfig } from "../dictation/useDictationConfig"
 import { useMediaQuery } from "../lib/useMediaQuery"
-import { useOffline } from "../pwa/offline"
+import { getOfflineSnapshot, useOffline } from "../pwa/offline"
 import { readDraft, writeDraft } from "./drafts"
+import { useOfflineDraftMode } from "./useOfflineDraftMode"
 
 export interface ComposerProps {
   onSend(text: string): Promise<void> | void
@@ -92,6 +93,7 @@ export function Composer({
   // path. Keep the textarea usable so the draft is not lost.
   const hostUnreachable = useSurfaceOrNull()?.hostReachable === false
   const offline = useOffline()
+  const offlineDraft = useOfflineDraftMode(draftKey, sessionID)
   const [value, setValue] = useState(() => (draftKey ? readDraft(draftKey) : ""))
   const sendButtonRef = useRef<HTMLButtonElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
@@ -136,6 +138,11 @@ export function Composer({
     textareaRef,
     canSendEmpty,
   })
+
+  // An offline draft is never a queued send intent.
+  useEffect(() => {
+    if (offline) clearQueuedSubmit()
+  }, [offline, clearQueuedSubmit])
 
   // A route change from /c/one to /c/two reuses the composer; load that
   // session's draft instead of carrying the other chat's text over.
@@ -236,12 +243,14 @@ export function Composer({
     element.setSelectionRange(position, position)
   }, [value])
 
+  const canEditOffline = offlineDraft.allowed && !edit && !uploading && attachments.length === 0
   const handleChange = (event: ChangeEvent<HTMLTextAreaElement>) => {
+    if (getOfflineSnapshot() && (!canEditOffline || !offlineDraft.stillScoped())) return
     updateValue(event.target.value)
   }
 
   const handleDrop = (event: DragEvent<HTMLDivElement>) => {
-    if (disabled || uploading || event.dataTransfer.files.length === 0) return
+    if (disabled || getOfflineSnapshot() || uploading || event.dataTransfer.files.length === 0) return
     event.preventDefault()
     addFiles(Array.from(event.dataTransfer.files))
   }
@@ -253,7 +262,7 @@ export function Composer({
       const file = item.getAsFile()
       return file ? [file] : []
     })
-    if (files.length === 0 || disabled || uploading) return
+    if (files.length === 0 || disabled || getOfflineSnapshot() || uploading) return
     event.preventDefault()
     addFiles(files)
   }
@@ -262,8 +271,8 @@ export function Composer({
     if (event.key !== "Enter" || event.shiftKey) return
     if (event.nativeEvent.isComposing) return
     // While the host is down Enter edits the draft (a newline) instead of
-    // firing a request that cannot succeed. Offline disables the field itself.
-    if (hostUnreachable || offline) return
+    // firing a request that cannot succeed. An offline draft never sends.
+    if (hostUnreachable || getOfflineSnapshot()) return
     event.preventDefault()
     // C1: during the POST window, queue the intent instead of dropping it;
     // the hook's settle effect submits it if the draft is unchanged.
@@ -323,16 +332,16 @@ export function Composer({
             onPaste={handlePaste}
             rows={1}
             autoFocus={autoFocus}
-            disabled={disabled || offline}
+            disabled={disabled || (offline && !canEditOffline)}
             aria-label={t("composer.label")}
             placeholder={t("composer.placeholder")}
             className="max-h-48 min-h-9 w-full min-w-0 resize-none bg-transparent py-1.5 text-base leading-6 text-base-content outline-none placeholder:text-muted sm:w-auto sm:flex-1"
           />
           <ComposerActions
             sessionID={sessionID}
-            addFiles={addFiles}
+            addFiles={(files) => { if (!getOfflineSnapshot()) addFiles(files) }}
             storedFiles={storedFiles?.filter((file) => !storedNames.includes(file.name))}
-            addStoredFile={addStoredFile}
+            addStoredFile={(file) => { if (!getOfflineSnapshot()) addStoredFile(file) }}
             coarsePointer={coarsePointer}
             dictation={dictation}
             running={running}
@@ -350,7 +359,10 @@ export function Composer({
       </div>
       {offline ? (
         <p id="offline-composer-hint" className="px-2 pt-1.5 text-xs text-error">
-          {t("offline.composerHint")}
+          {canEditOffline ? t("offline.draftHint") : t("offline.composerHint")}
+          {canEditOffline && !offlineDraft.savedLocally(value) ? (
+            <span role="status"> {value ? t("offline.draftStorageWarning") : t("offline.draftClearWarning")}</span>
+          ) : null}
         </p>
       ) : null}
       {blockedCommand ? (

@@ -92,7 +92,7 @@ function OptionRow({
         data-testid="model-option"
         data-model-option={true}
         aria-current={active ? "true" : undefined}
-        disabled={stale}
+        disabled={stale || model?.configured === false}
         onClick={onChoose}
         className={`${ROW} ${active ? "bg-base-300" : ""}`}
       >
@@ -100,6 +100,9 @@ function OptionRow({
         {model ? <CapabilityBadges model={model} /> : null}
         {model?.status === "deprecated" ? (
           <span className="badge badge-xs badge-warning">{t("chat.deprecated")}</span>
+        ) : null}
+        {model?.configured === false ? (
+          <span className="badge badge-xs badge-warning">{t("chat.modelNotConfigured")}</span>
         ) : null}
         {stale ? (
           <span className="badge badge-xs badge-warning">{t("chat.stale")}</span>

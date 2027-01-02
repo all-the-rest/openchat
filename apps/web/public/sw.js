@@ -153,9 +153,18 @@
     }
   }
 
+  async function activateForRequester(source) {
+    // Conservatively defer forced takeover while another same-origin client
+    // is open. The browser does not atomically enumerate clients and activate;
+    // a page can still open in the gap, so this is not a version-retention lock.
+    if (!source || typeof source.id !== "string") return
+    const clients = await scope.clients.matchAll({ type: "all", includeUncontrolled: true })
+    if (clients.length === 1 && clients[0].id === source.id) await scope.skipWaiting()
+  }
+
   function handleMessage(event) {
     const data = event.data
-    if (data && data.type === "SKIP_WAITING") void scope.skipWaiting()
+    if (data && data.type === "SKIP_WAITING") event.waitUntil(activateForRequester(event.source))
   }
 
   /** Locale comes from the worker itself: the payload carries no user data. */

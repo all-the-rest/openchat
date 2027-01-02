@@ -3,6 +3,7 @@ import { createCapabilitiesSchema, type CreateCapabilities, type SessionCapabili
 import { useAuthOrNull } from "../auth/provider"
 import { useT } from "../i18n/provider"
 import { snapshotProjectPreset } from "./projectPresetSnapshot"
+import { NamedCapabilityPresets } from "./NamedCapabilityPresets"
 import { ServerProjectPreset } from "./ServerProjectPreset"
 import { scopedKey, scopedStorage } from "../storage/scope"
 
@@ -25,7 +26,7 @@ export function ProjectCapabilityPreset({ view, disabled }: { view: SessionCapab
   // Never create a legacy/unscoped key which a later account could inherit.
   if (auth?.status !== "authenticated" || !auth.user ||
     scopedKey(key) !== `openchat.user:${auth.user}:${key}`) return null
-  return <div key={auth.user}><PresetPanel account={auth.user} view={view} disabled={disabled} /><ServerProjectPreset account={auth.user} view={view} disabled={disabled} /></div>
+  return <div key={auth.user}><PresetPanel account={auth.user} view={view} disabled={disabled} /><ServerProjectPreset account={auth.user} view={view} disabled={disabled} /><NamedCapabilityPresets account={auth.user} view={view} disabled={disabled} /></div>
 }
 
 function PresetPanel({ account, view, disabled }: { account: string; view: SessionCapabilityView | null; disabled: boolean }) {

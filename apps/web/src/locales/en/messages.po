@@ -4389,6 +4389,11 @@ msgstr "No mailbox configured yet."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "chat.modelNotConfigured"
+msgstr "Not configured on host"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "chat.noModels"
 msgstr "No matching models"
 
@@ -5490,7 +5495,7 @@ msgstr "Reload to update"
 #. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
 msgid "update.hint"
-msgstr "Reload when you are ready. Nothing changes until you do."
+msgstr "Close other OpenChat tabs, then reload when you are ready."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -8904,6 +8909,36 @@ msgstr "Copyable selection preview (available choices only)"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "capabilities.namedPresetTitle"
+msgstr "Private named capability presets"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.namedPresetHint"
+msgstr "Save up to eight named snapshots for this workspace. They do not change chats or activate capabilities."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.namedPresetLoad"
+msgstr "Inspect named presets"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.namedPresetName"
+msgstr "Preset name"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.namedPresetSave"
+msgstr "Save or replace named preset with current choices"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.namedPresetRemove"
+msgstr "Remove named preset"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "capabilities.serverPresetTitle"
 msgstr "Server-saved project preset"
 
@@ -8941,3 +8976,18 @@ msgstr "Server preset unavailable. Inspect again to retry."
 #: src/i18n/messages/chat.ts
 msgid "capabilities.serverPresetUnavailable"
 msgstr "Unavailable saved choices: {count}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "offline.draftHint"
+msgstr "Edit your local draft while offline. Nothing is sent automatically; send it yourself when connected."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "offline.draftStorageWarning"
+msgstr "This draft is not confirmed saved on this device. Keep this tab open."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "offline.draftClearWarning"
+msgstr "The saved draft could not be removed. It may return on reload."

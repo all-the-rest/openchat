@@ -4389,6 +4389,11 @@ msgstr "Noch kein Postfach eingerichtet."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "chat.modelNotConfigured"
+msgstr "Auf dem Host nicht konfiguriert"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "chat.noModels"
 msgstr "Keine passenden Modelle"
 
@@ -5490,7 +5495,7 @@ msgstr "Neu laden zum Aktualisieren"
 #. js-lingui-explicit-id
 #: src/i18n/messages/pwa.ts
 msgid "update.hint"
-msgstr "Lade neu, wenn du bereit bist. Vorher ändert sich nichts."
+msgstr "Schließe andere OpenChat-Tabs und lade neu, wenn du bereit bist."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/apps.ts
@@ -8904,6 +8909,36 @@ msgstr "Kopierbare Auswahlvorschau (nur verfügbare Auswahlen)"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "capabilities.namedPresetTitle"
+msgstr "Private benannte Funktionsvorlagen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.namedPresetHint"
+msgstr "Speichere bis zu acht benannte Vorlagen für diesen Workspace. Sie ändern keine Chats und aktivieren keine Funktionen."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.namedPresetLoad"
+msgstr "Benannte Vorlagen ansehen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.namedPresetName"
+msgstr "Vorlagenname"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.namedPresetSave"
+msgstr "Benannte Vorlage mit aktuellen Einstellungen speichern oder ersetzen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.namedPresetRemove"
+msgstr "Benannte Vorlage entfernen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "capabilities.serverPresetTitle"
 msgstr "Servergespeicherte Projektvorlage"
 
@@ -8941,3 +8976,18 @@ msgstr "Servervorlage nicht verfügbar. Zum erneuten Versuch nochmals prüfen."
 #: src/i18n/messages/chat.ts
 msgid "capabilities.serverPresetUnavailable"
 msgstr "Nicht verfügbare gespeicherte Auswahlen: {count}"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "offline.draftHint"
+msgstr "Bearbeite deinen lokalen Entwurf offline. Es wird nichts automatisch gesendet; sende ihn selbst, wenn du wieder verbunden bist."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "offline.draftStorageWarning"
+msgstr "Die Speicherung des Entwurfs auf diesem Gerät konnte nicht bestätigt werden. Lass diesen Tab geöffnet."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "offline.draftClearWarning"
+msgstr "Der gespeicherte Entwurf konnte nicht entfernt werden. Er kann nach dem Neuladen wieder erscheinen."

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
 import { withAttachmentReferences } from "./attachment-ref"
 import type { Attachment } from "./useAttachments"
+import { getOfflineSnapshot } from "../pwa/offline"
 
 interface ComposerSubmitOptions {
   value: string
@@ -83,7 +84,7 @@ export function useComposerSubmit(options: ComposerSubmitOptions) {
   }, [valueRef])
 
   const submit = useCallback(async () => {
-    if (hostUnreachable || offline || uploading) return
+    if (hostUnreachable || offline || getOfflineSnapshot() || uploading) return
     const text = value.trim()
     if (sending || (!text && !canSendEmpty)) return
     // #194: `/goal` would reach the backend as a command and change goal state

@@ -226,6 +226,9 @@ export function ModelsSettings() {
                             {t(statusKey)}
                           </span>
                         ) : null}
+                        {model.configured === false ? (
+                          <span className="badge badge-sm badge-warning">{t("chat.modelNotConfigured")}</span>
+                        ) : null}
                         {model.default ? (
                           <span className="badge badge-sm badge-outline">
                             {t("settings.modelsHostDefault")}
@@ -255,7 +258,7 @@ export function ModelsSettings() {
                             data-testid="model-set-default"
                             data-model-id={model.id}
                             aria-label={`${t("settings.modelsUseDefault")}: ${model.providerName} ${model.name} (${model.id})`}
-                            disabled={!completion}
+                            disabled={!completion || model.configured === false}
                             onClick={() => setDefault(model)}
                             className="btn btn-ghost btn-sm min-h-11 lg:min-h-0 lg:pointer-coarse:min-h-11"
                           >

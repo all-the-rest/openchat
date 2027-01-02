@@ -71,6 +71,19 @@ describe("model combobox", () => {
     expect(screen.getByText("OpenAI (other)")).toBeInTheDocument()
   })
 
+  it("shows but cannot newly select explicitly unconfigured models or their favorites", async () => {
+    window.localStorage.setItem(FAVORITES_STORAGE_KEY, JSON.stringify([{ model: "fake/echo", variant: null }]))
+    const user = userEvent.setup()
+    wrap(<ModelSelect />, { ...CATALOGUE, models: CATALOGUE.models.map((m) =>
+      m.id === "fake/echo" ? { ...m, configured: false } : m) })
+    await user.click(screen.getByTestId("model-select"))
+    const rows = screen.getAllByRole("menuitem", { name: /Fake Echo.*Not configured on host/ })
+    expect(rows).toHaveLength(2)
+    for (const row of rows) expect(row).toBeDisabled()
+    expect(screen.getByRole("menuitem", { name: /Phi Local/ })).toBeEnabled()
+    expect(window.localStorage.getItem(COMPLETION_STORAGE_KEY)).toBeNull()
+  })
+
   it("offers variants as a second level and applies the chosen one", async () => {
     const user = userEvent.setup()
     wrap(<ModelSelect />)
