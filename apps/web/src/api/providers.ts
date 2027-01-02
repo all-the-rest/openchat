@@ -1,5 +1,7 @@
 import type {
   HostDefaultModelResponse,
+  ModelAvailabilityPolicy,
+  ModelAvailabilityPreviewResponse,
   ProviderConnectResponse,
   ProviderInfo,
   ProviderKeyConnectRequest,
@@ -30,6 +32,10 @@ export function providerEndpoints(request: Request) {
     },
     setAdminDefaultModel(modelId: string): Promise<{ modelId: string }> {
       return request("/api/admin/models/default", { method: "PUT", body: JSON.stringify({ modelId }) })
+    },
+
+    previewModelAvailability(policy: ModelAvailabilityPolicy): Promise<ModelAvailabilityPreviewResponse> {
+      return request("/api/admin/models/availability/preview", { method: "POST", body: JSON.stringify(policy) })
     },
 
     async providers(): Promise<ProviderInfo[]> {

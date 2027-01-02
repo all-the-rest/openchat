@@ -103,3 +103,15 @@ export function previewModelAvailability(
   }
   return candidates.map((candidate) => modelAvailability(policy, candidate))
 }
+
+/** Read-only server preview, never a saved policy or admission result. */
+export const modelAvailabilityPreviewResponseSchema = z.strictObject({
+  rows: z.array(z.strictObject({
+    providerID: boundedText(100),
+    modelID: boundedText(200),
+    enabled: z.boolean(),
+  })).max(MAX_AVAILABILITY_PREVIEW_MODELS),
+}).refine(({ rows }) => new Set(rows.map((row) => JSON.stringify([row.providerID, row.modelID]))).size === rows.length, {
+  message: "Ambiguous catalogue identity", path: ["rows"],
+})
+export type ModelAvailabilityPreviewResponse = z.infer<typeof modelAvailabilityPreviewResponseSchema>

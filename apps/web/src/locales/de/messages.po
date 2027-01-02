@@ -8915,7 +8915,7 @@ msgstr "Glob"
 #. js-lingui-explicit-id
 #: src/i18n/messages/modelRules.ts
 msgid "settings.modelRulesHint"
-msgstr "Nur lokale Vorschau des sichtbaren Katalogs. Regeln werden nicht gespeichert oder durchgesetzt und bestimmen keinen tatsächlichen Zugriff. Exakte Regeln erfordern einen Anbieter; bei Glob-Mustern sind * und ? Platzhalter."
+msgstr "Server-Vorschau nur des aktuellen sichtbaren Katalogs. Regeln werden nicht gespeichert oder durchgesetzt und bestimmen keinen tatsächlichen Zugriff. Exakte Regeln erfordern einen Anbieter; bei Glob-Mustern sind * und ? Platzhalter."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/modelRules.ts
@@ -8956,6 +8956,11 @@ msgstr "Modellregel-Vorschau"
 #: src/i18n/messages/modelRules.ts
 msgid "settings.modelRulesTooLarge"
 msgstr "Die Vorschau überschreitet ihre Grenzen. Entferne oder präzisiere Regeln."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/modelRules.ts
+msgid "settings.modelRulesUnavailable"
+msgstr "Der Katalog hat sich geändert oder die Vorschau ist nicht verfügbar. Aktualisiere die Seite und versuche es erneut."
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/modelRules.ts

@@ -1,15 +1,15 @@
-import { useId, useState } from "react"
+import { useId, useRef, useState } from "react"
 import {
   modelAvailabilityPolicySchema,
   modelAvailabilityRuleSchema,
-  previewModelAvailability,
-  type ModelAvailabilityDecision,
+  modelAvailabilityPreviewResponseSchema,
   type ModelAvailabilityRule,
   type ModelInfo,
 } from "@openchat/contracts"
+import { api, ApiError } from "../api/client"
 import { useT } from "../i18n/provider"
 
-/** A local what-if editor over the visible catalogue, never an authorization
+/** A what-if editor over the caller-filtered catalogue, never an authorization
  * decision. No policy persistence, admission changes, or provider calls. */
 export function ModelAvailabilityPreview({ models }: { models: ModelInfo[] }) {
   const t = useT()
@@ -21,25 +21,38 @@ export function ModelAvailabilityPreview({ models }: { models: ModelInfo[] }) {
   const [match, setMatch] = useState<ModelAvailabilityRule["match"]>("exact")
   const [pattern, setPattern] = useState("")
   const [action, setAction] = useState<ModelAvailabilityRule["action"]>("disable")
-  const [failure, setFailure] = useState(false)
-  const [preview, setPreview] = useState<{ source: ModelInfo[]; decisions: ModelAvailabilityDecision[] } | null>(null)
+  const [failure, setFailure] = useState<"limit" | "unavailable" | null>(null)
+  const [pending, setPending] = useState(false)
+  const sequence = useRef(0)
+  const latestModels = useRef(models); latestModels.current = models
+  const [preview, setPreview] = useState<{ source: ModelInfo[]; decisions: boolean[] } | null>(null)
   const providers = [...new Map(models.map((model) => [model.providerID, model.providerName])).entries()]
-  const invalidate = () => { setPreview(null); setFailure(false) }
+  const invalidate = () => { sequence.current += 1; setPreview(null); setFailure(null); setPending(false) }
   const draft = modelAvailabilityRuleSchema.safeParse({ id: `draft-${nextId}`, providerID: provider || null, match, pattern, action })
   const validProvider = provider === "" || providers.some(([id]) => id === provider)
   const add = () => {
     if (!draft.success || !validProvider || rules.length >= 100) return
     setRules([...rules, draft.data]); setNextId(nextId + 1); setPattern(""); invalidate()
   }
-  const evaluate = () => {
+  const evaluate = async () => {
     invalidate()
+    const request = sequence.current
     const policy = modelAvailabilityPolicySchema.safeParse({ defaultEnabled, rules })
-    if (!policy.success) { setFailure(true); return }
-    const decisions = previewModelAvailability(policy.data, models.map((model) => ({
-      providerID: model.providerID, modelID: model.id, configuredAndPermitted: true,
-    })))
-    if (decisions === null) { setFailure(true); return }
-    setPreview({ source: models, decisions })
+    if (!policy.success) { setFailure("limit"); return }
+    setPending(true)
+    try {
+      const response = modelAvailabilityPreviewResponseSchema.parse(await api.previewModelAvailability(policy.data))
+      if (request !== sequence.current || latestModels.current !== models) return
+      const key = (provider: string, model: string) => JSON.stringify([provider, model])
+      const byIdentity = new Map(response.rows.map((row) => [key(row.providerID, row.modelID), row.enabled]))
+      const decisions = models.map((model) => byIdentity.get(key(model.providerID, model.id)))
+      if (new Set(models.map((model) => key(model.providerID, model.id))).size !== models.length || byIdentity.size !== models.length || decisions.some((value) => value === undefined)) {
+        setFailure("unavailable"); return
+      }
+      setPreview({ source: models, decisions: decisions.map((value) => value === true) })
+    } catch (error) {
+      if (request === sequence.current && latestModels.current === models) setFailure(error instanceof ApiError && error.code === "preview_limit" ? "limit" : "unavailable")
+    } finally { if (request === sequence.current) setPending(false) }
   }
   const result = preview?.source === models ? preview.decisions : null
   const controls = {
@@ -85,13 +98,13 @@ export function ModelAvailabilityPreview({ models }: { models: ModelInfo[] }) {
           <button type="button" className="btn btn-ghost btn-sm" aria-label={`${t("settings.modelRulesRemove")}: ${rule.pattern} · ${rule.providerID ?? t("settings.modelRulesAllProviders")} · ${controls[rule.action]}`} onClick={() => { setRules(rules.filter((entry) => entry.id !== rule.id)); invalidate() }}>{t("settings.modelRulesRemove")}</button>
         </li>)}
       </ul>
-      <button type="button" className="btn btn-sm" onClick={evaluate}>{t("settings.modelRulesPreview")}</button>
-      {failure ? <p role="alert" className="text-sm text-error">{t("settings.modelRulesTooLarge")}</p> : null}
+      <button type="button" className="btn btn-sm" disabled={pending} onClick={() => void evaluate()}>{t("settings.modelRulesPreview")}</button>
+      {failure ? <p role="alert" className="text-sm text-error">{t(failure === "limit" ? "settings.modelRulesTooLarge" : "settings.modelRulesUnavailable")}</p> : null}
       <p role="status" aria-live="polite" className="text-xs text-muted">{result ? t("settings.modelRulesCount", { count: result.length }) : ""}</p>
       {result ? <ul aria-label={t("settings.modelRulesPreview")} className="max-h-80 overflow-y-auto text-sm">
         {models.map((model, index) => <li key={`${model.providerID}:${model.id}:${index}`} data-testid="model-rule-result" className="flex flex-wrap justify-between gap-2 py-1">
           <span className="break-all">{`${model.providerName} · ${model.id}`}</span>
-          <span>{result[index]?.enabled ? t("settings.modelRulesEnabled") : t("settings.modelRulesDisabled")}</span>
+          <span>{result[index] ? t("settings.modelRulesEnabled") : t("settings.modelRulesDisabled")}</span>
         </li>)}
       </ul> : null}
     </section>
