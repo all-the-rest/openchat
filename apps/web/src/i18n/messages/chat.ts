@@ -339,6 +339,8 @@ export const chat = {
   "capabilities.namedPresetName": msg({ id: "capabilities.namedPresetName", message: "Preset name" }),
   "capabilities.namedPresetSave": msg({ id: "capabilities.namedPresetSave", message: "Save or replace named preset with current choices" }),
   "capabilities.namedPresetRemove": msg({ id: "capabilities.namedPresetRemove", message: "Remove named preset" }),
+  "capabilities.namedPresetRecall": msg({ id: "capabilities.namedPresetRecall", message: "Replace local preset with available choices" }),
+  "capabilities.namedPresetRecalled": msg({ id: "capabilities.namedPresetRecalled", message: "Local preset replaced. Chat choices are unchanged." }),
   "capabilities.serverPresetTitle": msg({ id: "capabilities.serverPresetTitle", message: "Server-saved project preset" }),
   "capabilities.serverPresetHint": msg({ id: "capabilities.serverPresetHint", message: "Save choices for the configured workspace across devices. Inspect first; no chat or capability is changed." }),
   "capabilities.serverPresetLoad": msg({ id: "capabilities.serverPresetLoad", message: "Inspect server preset" }),

@@ -8939,6 +8939,16 @@ msgstr "Remove named preset"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "capabilities.namedPresetRecall"
+msgstr "Replace local preset with available choices"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.namedPresetRecalled"
+msgstr "Local preset replaced. Chat choices are unchanged."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "capabilities.serverPresetTitle"
 msgstr "Server-saved project preset"
 

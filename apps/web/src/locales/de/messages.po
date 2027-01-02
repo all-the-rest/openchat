@@ -8939,6 +8939,16 @@ msgstr "Benannte Vorlage entfernen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "capabilities.namedPresetRecall"
+msgstr "Lokale Vorlage durch verfügbare Auswahlen ersetzen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.namedPresetRecalled"
+msgstr "Lokale Vorlage ersetzt. Chat-Auswahlen bleiben unverändert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "capabilities.serverPresetTitle"
 msgstr "Servergespeicherte Projektvorlage"
 

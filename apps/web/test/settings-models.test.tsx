@@ -168,7 +168,13 @@ describe("models sub-view", () => {
     mocks.auth.mockReturnValue({ status: "authenticated", role: "admin" })
     mocks.adminDefaultModel.mockResolvedValue({ modelId: MODELS[1]!.id })
     mocks.models.mockResolvedValue([MODELS[0], { ...MODELS[1], configured: false }])
+    mocks.hostDefaultModel.mockResolvedValue({ model: { ...MODELS[1], configured: false } })
     wrapRoutes()
+    await waitFor(() => {
+      expect(screen.getByTestId("host-default-model")).toHaveTextContent(MODELS[1]!.providerName)
+      expect(screen.getByTestId("host-default-model")).toHaveTextContent(MODELS[1]!.id)
+      expect(screen.getByTestId("host-default-model")).toHaveTextContent("Not configured on host")
+    })
     const picker = await screen.findByRole("combobox")
     await waitFor(() => expect(picker).toHaveValue(MODELS[1]!.id))
     expect(screen.getByRole("button", { name: "Save installation default" })).toBeDisabled()

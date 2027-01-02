@@ -3,7 +3,7 @@
  * a type/size/quota rejection happens before the prompt is sent. The chip keeps
  * the server's stored name because that is what the reference block must use.
  */
-import { useCallback, useEffect, useRef, useState } from "react"
+import { useCallback, useLayoutEffect, useRef, useState } from "react"
 import type { ChatFileInfo } from "@openchat/contracts"
 import { api, ApiError } from "../api/client"
 
@@ -25,24 +25,20 @@ function codeOf(error: unknown): string | undefined {
 export function useAttachments(sessionID: string | undefined, onUploaded: () => void) {
   const [attachments, setAttachments] = useState<Attachment[]>([])
   const nextID = useRef(1)
-  const alive = useRef(true)
+  const scope = useRef(0)
 
-  useEffect(() => {
-    alive.current = true
-    return () => {
-      alive.current = false
-    }
-  }, [])
-
-  // A route change reuses the composer; a chip from the previous chat must not
-  // be referenced by a prompt in the new one.
-  useEffect(() => {
+  // A route change reuses the composer. Retire the previous flight before
+  // paint, even if the user later returns to that same session.
+  useLayoutEffect(() => {
+    scope.current += 1
     setAttachments([])
+    return () => { scope.current += 1 }
   }, [sessionID])
 
   const addFiles = useCallback(
     (files: readonly File[]) => {
       if (!sessionID || files.length === 0) return
+      const flightScope = scope.current
       for (const file of files) {
         const id = nextID.current
         nextID.current += 1
@@ -53,7 +49,7 @@ export function useAttachments(sessionID: string | undefined, onUploaded: () => 
         void api
           .uploadChatFile(sessionID, file.name, file)
           .then((stored: ChatFileInfo) => {
-            if (!alive.current) return
+            if (scope.current !== flightScope) return
             setAttachments((current) =>
               current.map((item) =>
                 item.id === id
@@ -64,7 +60,7 @@ export function useAttachments(sessionID: string | undefined, onUploaded: () => 
             onUploaded()
           })
           .catch((error: unknown) => {
-            if (!alive.current) return
+            if (scope.current !== flightScope) return
             setAttachments((current) =>
               current.map((item) =>
                 item.id === id

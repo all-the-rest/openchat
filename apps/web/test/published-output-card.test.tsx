@@ -30,7 +30,7 @@ const output: GeneratedOutput = {
 
 describe("published output card", () => {
   it("renders authenticated typed output directly with no assistant prose, and not for unfinished calls", async () => {
-    const part: ToolPart = { type: "tool", id: "p1", callID: "c1", name: "publish", status: "success", generatedOutput: output, generatedOutputBefore: "42" }
+    const part: ToolPart = { type: "tool", id: "p1", callID: "c1", name: "code", status: "success", generatedOutput: output, generatedOutputBefore: "42" }
     function view(status: ToolPart["status"]) {
       return <I18nProvider initialLocale="en"><MessagePart part={{ ...part, status }} streaming={false} sessionID="s1" /></I18nProvider>
     }
@@ -46,6 +46,15 @@ describe("published output card", () => {
     expect(mocks.download).toHaveBeenLastCalledWith("s1", output.id, "42", expect.any(AbortSignal))
     rerender(view("error"))
     expect(screen.queryByTestId("published-output-card")).toBeNull()
+  })
+
+  it("does not display publication metadata from an unrelated tool", () => {
+    const part: ToolPart = { type: "tool", id: "p1", callID: "c1", name: "read_file", status: "success",
+      generatedOutput: output, generatedOutputBefore: "42" }
+    render(<I18nProvider initialLocale="en"><MessagePart part={part} streaming={false} sessionID="s1" /></I18nProvider>)
+    expect(screen.getByTestId("tool-card")).toBeTruthy()
+    expect(screen.queryByTestId("published-output-card")).toBeNull()
+    expect(mocks.download).not.toHaveBeenCalled()
   })
 
   it("shows a direct PDF download without loading a preview", async () => {

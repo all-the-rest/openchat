@@ -62,7 +62,7 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
       credentials: "same-origin",
     })
   } catch (error) {
-    reportNetworkFailure()
+    if (!init.signal?.aborted) reportNetworkFailure()
     throw error
   }
   reportNetworkSuccess()

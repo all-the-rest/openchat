@@ -300,7 +300,10 @@ export function ModelsSettings() {
               ? t("settings.hostDefaultUnavailable")
               : hostDefault === null
                 ? t("settings.hostDefaultUnset")
-                : hostDefault.name}
+                : <>
+                  {`${modelProviderLabel(hostDefault, models)} · ${hostDefault.name} (${hostDefault.id})`}
+                  {hostDefault.configured === false ? <span className="badge badge-sm badge-warning">{t("chat.modelNotConfigured")}</span> : null}
+                </>}
         </p>
         {canEditHost ? (
           <AdminDefaultModelSettings models={status === "ready" ? models : []} onSaved={() => {
