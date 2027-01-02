@@ -8861,3 +8861,103 @@ msgstr "The installation default could not be changed."
 #: src/i18n/messages/settings.ts
 msgid "settings.hostDefaultAdminUnavailable"
 msgstr "The backend does not currently offer installation default management."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelRulesAction"
+msgstr "Preview action"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelRulesAdd"
+msgstr "Add preview rule"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelRulesAllProviders"
+msgstr "All providers"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelRulesDefault"
+msgstr "Enable unmatched models in preview"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelRulesDisable"
+msgstr "Disable"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelRulesDisabled"
+msgstr "Would be disabled"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelRulesEnable"
+msgstr "Enable"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelRulesEnabled"
+msgstr "Would be enabled"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelRulesExact"
+msgstr "Exact model ID"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelRulesGlob"
+msgstr "Glob"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelRulesHint"
+msgstr "Local preview of the visible catalogue only. Rules are not saved or enforced and do not determine actual access. Exact rules require a provider; globs use * and ? as wildcards."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelRulesMatch"
+msgstr "Match type"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelRulesPattern"
+msgstr "Model ID or pattern"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelRulesPreview"
+msgstr "Calculate preview"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelRulesProvider"
+msgstr "Provider"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelRulesRemove"
+msgstr "Remove rule"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelRulesSubstring"
+msgstr "Substring"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelRulesTitle"
+msgstr "Model-rule sandbox"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelRulesTooLarge"
+msgstr "The preview exceeds its limits. Remove or narrow rules."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.modelRulesCount"
+msgstr "Preview contains {count} models."

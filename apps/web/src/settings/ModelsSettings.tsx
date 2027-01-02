@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { api } from "../api/client"
 import { useAuthOrNull } from "../auth/provider"
 import { AdminDefaultModelSettings } from "./AdminDefaultModelSettings"
+import { ModelAvailabilityPreview } from "./ModelAvailabilityPreview"
 import { useCompletionOrNull } from "../chat/completion"
 import { useI18n, useT } from "../i18n/provider"
 import { useHeadingFocus, useSettleFocus } from "./useSettleFocus"
@@ -266,6 +267,8 @@ export function ModelsSettings() {
           <p className="text-xs text-muted">{t("settings.modelsBrowserDefaultHint")}</p>
         </>
       )}
+
+      {canEditHost && status === "ready" ? <ModelAvailabilityPreview models={models} /> : null}
 
       <section aria-label={t("settings.hostDefault")} data-testid="host-default">
         <h3 className="text-sm font-semibold text-secondary">{t("settings.hostDefault")}</h3>
