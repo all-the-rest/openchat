@@ -332,4 +332,12 @@ export const chat = {
   "capabilities.presetFailed": msg({ id: "capabilities.presetFailed", message: "The local preset could not be saved or removed." }),
   "capabilities.presetDifference": msg({ id: "capabilities.presetDifference", message: "Available saved choices differing from this chat: {count}" }),
   "capabilities.presetPreview": msg({ id: "capabilities.presetPreview", message: "Copyable selection preview (available choices only)" }),
+  "capabilities.serverPresetTitle": msg({ id: "capabilities.serverPresetTitle", message: "Server-saved project preset" }),
+  "capabilities.serverPresetHint": msg({ id: "capabilities.serverPresetHint", message: "Save choices for the configured workspace across devices. Inspect first; no chat or capability is changed." }),
+  "capabilities.serverPresetLoad": msg({ id: "capabilities.serverPresetLoad", message: "Inspect server preset" }),
+  "capabilities.serverPresetSave": msg({ id: "capabilities.serverPresetSave", message: "Save current choices across devices" }),
+  "capabilities.serverPresetClear": msg({ id: "capabilities.serverPresetClear", message: "Remove server preset" }),
+  "capabilities.serverPresetConflict": msg({ id: "capabilities.serverPresetConflict", message: "Preset changed elsewhere. Inspect it again before saving." }),
+  "capabilities.serverPresetFailed": msg({ id: "capabilities.serverPresetFailed", message: "Server preset unavailable. Inspect again to retry." }),
+  "capabilities.serverPresetUnavailable": msg({ id: "capabilities.serverPresetUnavailable", message: "Unavailable saved choices: {count}" }),
 } as const

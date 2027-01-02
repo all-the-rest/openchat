@@ -8901,3 +8901,43 @@ msgstr "Available saved choices differing from this chat: {count}"
 #: src/i18n/messages/chat.ts
 msgid "capabilities.presetPreview"
 msgstr "Copyable selection preview (available choices only)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetTitle"
+msgstr "Server-saved project preset"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetHint"
+msgstr "Save choices for the configured workspace across devices. Inspect first; no chat or capability is changed."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetLoad"
+msgstr "Inspect server preset"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetSave"
+msgstr "Save current choices across devices"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetClear"
+msgstr "Remove server preset"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetConflict"
+msgstr "Preset changed elsewhere. Inspect it again before saving."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetFailed"
+msgstr "Server preset unavailable. Inspect again to retry."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetUnavailable"
+msgstr "Unavailable saved choices: {count}"

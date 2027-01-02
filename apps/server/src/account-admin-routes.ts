@@ -42,6 +42,7 @@ export interface AccountAdminRouteDeps {
   reconcileAccounts?: ReconcileAccounts
   /** Ends a removed principal's open SSE hub and push registrations. */
   revokePrincipal?: (principal: string) => void
+  clearProjectPresets?: (principal: string) => void
 }
 
 /** One password digest never leaves the store through a route. */
@@ -239,6 +240,11 @@ export function registerAccountAdminRoutes(
       }
       if (!(await provision(withoutHash(target)))) {
         return jsonError(c, 503, PROVISION_ERROR_CODE, PROVISION_ERROR_MESSAGE)
+      }
+      // Metadata belongs to the account, not its login label. Keep the
+      // disabled row retryable if cleanup fails.
+      try { deps.clearProjectPresets?.(target.id) } catch {
+        return jsonError(c, 503, "preset_cleanup_unavailable", "Account metadata cleanup unavailable")
       }
       if (!accounts.deleteUser(target.id)) {
         return jsonError(c, 404, "not_found", "Account not found")

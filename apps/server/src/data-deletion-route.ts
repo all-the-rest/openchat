@@ -56,6 +56,7 @@ export interface DataDeletionRouteDeps {
   forget: (sessionID: string) => void
   /** Private attention metadata is cleared with the caller's sessions. */
   clearAttention?: (principal: string) => void
+  clearProjectPresets?: (principal: string) => void
   /** Destructive-action throttle; injected by tests with a clock. */
   throttle: FixedWindowThrottle
   /**
@@ -200,7 +201,10 @@ export function registerDataDeletionRoutes(
     try {
       const family = principalMerge && [principalMerge.target, ...principalMerge.legacy].includes(user)
         ? [principalMerge.target, ...principalMerge.legacy] : [user]
-      for (const principal of new Set(family)) deps.clearAttention?.(principal)
+      for (const principal of new Set(family)) {
+        deps.clearAttention?.(principal)
+        deps.clearProjectPresets?.(principal)
+      }
     } catch { fail("sessions") }
 
     // 2. BFF-owned records keyed by the authenticated principal. Companion host

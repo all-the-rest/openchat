@@ -8901,3 +8901,43 @@ msgstr "Verfügbare gespeicherte Auswahlen, die von diesem Chat abweichen: {coun
 #: src/i18n/messages/chat.ts
 msgid "capabilities.presetPreview"
 msgstr "Kopierbare Auswahlvorschau (nur verfügbare Auswahlen)"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetTitle"
+msgstr "Servergespeicherte Projektvorlage"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetHint"
+msgstr "Auswahlen für den konfigurierten Arbeitsbereich geräteübergreifend speichern. Zuerst prüfen; kein Chat und keine Funktion wird geändert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetLoad"
+msgstr "Servervorlage prüfen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetSave"
+msgstr "Aktuelle Auswahl geräteübergreifend speichern"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetClear"
+msgstr "Servervorlage entfernen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetConflict"
+msgstr "Vorlage wurde an anderer Stelle geändert. Prüfe sie erneut vor dem Speichern."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetFailed"
+msgstr "Servervorlage nicht verfügbar. Zum erneuten Versuch nochmals prüfen."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.serverPresetUnavailable"
+msgstr "Nicht verfügbare gespeicherte Auswahlen: {count}"

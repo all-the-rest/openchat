@@ -2,6 +2,8 @@ import { useRef, useState } from "react"
 import { createCapabilitiesSchema, type CreateCapabilities, type SessionCapabilityView } from "@openchat/contracts"
 import { useAuthOrNull } from "../auth/provider"
 import { useT } from "../i18n/provider"
+import { snapshotProjectPreset } from "./projectPresetSnapshot"
+import { ServerProjectPreset } from "./ServerProjectPreset"
 import { scopedKey, scopedStorage } from "../storage/scope"
 
 const key = "openchat.project-capability-preset.v1"
@@ -16,22 +18,14 @@ export function readProjectPreset(raw: string | null): CreateCapabilities | null
   } catch { return null }
 }
 
-export function snapshotProjectPreset(view: SessionCapabilityView): CreateCapabilities | null {
-  if (!view.supported || view.mode !== "native") return null
-  const parsed = createCapabilitiesSchema.safeParse({
-    version: 1,
-    activate: view.catalog.filter(row => row.override === "activate").map(row => row.metadata.id),
-    suppress: view.catalog.filter(row => row.override === "suppress").map(row => row.metadata.id),
-  })
-  return parsed.success ? parsed.data : null
-}
+export { snapshotProjectPreset } from "./projectPresetSnapshot"
 
 export function ProjectCapabilityPreset({ view, disabled }: { view: SessionCapabilityView | null; disabled: boolean }) {
   const auth = useAuthOrNull()
   // Never create a legacy/unscoped key which a later account could inherit.
   if (auth?.status !== "authenticated" || !auth.user ||
     scopedKey(key) !== `openchat.user:${auth.user}:${key}`) return null
-  return <PresetPanel key={auth.user} account={auth.user} view={view} disabled={disabled} />
+  return <div key={auth.user}><PresetPanel account={auth.user} view={view} disabled={disabled} /><ServerProjectPreset account={auth.user} view={view} disabled={disabled} /></div>
 }
 
 function PresetPanel({ account, view, disabled }: { account: string; view: SessionCapabilityView | null; disabled: boolean }) {
