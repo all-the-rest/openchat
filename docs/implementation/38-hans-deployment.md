@@ -82,13 +82,13 @@ The `hans` service runs the derived deployment image `openchat-hans` (issue
 #97), built from `deploy/hans/Dockerfile`:
 
 ```dockerfile
-ARG HANS_BASE_IMAGE=ghcr.io/all-the-rest/hans:0.21.0-backend@sha256:097ba6b22451e4c65ca85c465ea501be5fb70fdfabc13763fbd4c3938ee6232b
+ARG HANS_BASE_IMAGE=ghcr.io/all-the-rest/hans:0.21.1-backend@sha256:478421b9619f1c553e4fa2cee41557cee1143d2215dc834140a615947cf1c40a
 FROM ${HANS_BASE_IMAGE}
 # … python3 + pip, then the full locked closure with --no-deps --require-hashes …
 ```
 
 - **Base pin.** `compose.hans.yaml` passes
-  `HANS_BASE_IMAGE: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.21.0-backend@sha256:097ba6b22451e4c65ca85c465ea501be5fb70fdfabc13763fbd4c3938ee6232b}` to the
+  `HANS_BASE_IMAGE: ${HANS_IMAGE:-ghcr.io/all-the-rest/hans:0.21.1-backend@sha256:478421b9619f1c553e4fa2cee41557cee1143d2215dc834140a615947cf1c40a}` to the
   build, so `HANS_IMAGE` is only a base-image override (for example a local
   Hans checkout built as `<tag>`), never the service image. The pin is always
   raised to the latest release (owner decision 2026-12-17): review Hans'
@@ -1001,7 +1001,7 @@ no `releases/` tree), check out the release and run compose from there.
    surface (#67); there is no rollback into it. No hand-edited token is needed
    after bootstrap.
 4. **Hans image.** Resolved as the derived `openchat-hans` image over the
-   pinned `ghcr.io/all-the-rest/hans:0.21.0-backend@sha256:097ba6b22451e4c65ca85c465ea501be5fb70fdfabc13763fbd4c3938ee6232b` (see "Hans image" above). The
+   pinned `ghcr.io/all-the-rest/hans:0.21.1-backend@sha256:478421b9619f1c553e4fa2cee41557cee1143d2215dc834140a615947cf1c40a` (see "Hans image" above). The
    base pin is always raised to the latest release deliberately, then the
    adapter pair is re-verified on the host. Raise it in every file that names
    it at once: `compose.hans.yaml`, `deploy/hans/Dockerfile`, docs 37/38,

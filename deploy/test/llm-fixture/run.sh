@@ -5,7 +5,7 @@ root=$(cd "$here/../../.." && pwd)
 kind=${1:?openai or anthropic}
 case "$kind" in openai|anthropic) ;; *) exit 2;; esac
 fixture=ghcr.io/all-the-rest/llm-fixture:v0.1.0@sha256:a5314b970658b90c84c477268ed421920ac2a8ca8ef56c9149a2e5458a3b4b69
-hans=ghcr.io/all-the-rest/hans:0.21.0-backend@sha256:097ba6b22451e4c65ca85c465ea501be5fb70fdfabc13763fbd4c3938ee6232b
+hans=ghcr.io/all-the-rest/hans:0.21.1-backend@sha256:478421b9619f1c553e4fa2cee41557cee1143d2215dc834140a615947cf1c40a
 node_image=node:24-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54
 work=$(mktemp -d)
 export DOCKER_CONFIG="$work/docker"
