@@ -90,12 +90,19 @@
   }
 
   async function activate() {
-    const keys = await caches.keys()
-    await Promise.all(
-      keys
-        .filter((key) => key.startsWith(CACHE_PREFIX) && key !== SHELL_CACHE)
-        .map((key) => caches.delete(key)),
-    )
+    // A forced activation can leave an older page needing its lazy chunks.
+    // Keep immutable assets until an activation with no clients. Storage can
+    // accumulate if there is never such an activation; browser eviction still applies.
+    const clients = await scope.clients.matchAll({ type: "all", includeUncontrolled: true })
+      .catch(() => null)
+    if (clients?.length === 0) {
+      const keys = await caches.keys()
+      await Promise.all(
+        keys
+          .filter((key) => key.startsWith(CACHE_PREFIX) && key !== SHELL_CACHE)
+          .map((key) => caches.delete(key)),
+      )
+    }
     await scope.clients.claim()
   }
 
@@ -135,6 +142,27 @@
     return response
   }
 
+  /** Vite content-addresses generated assets, never API or mutable shell paths. */
+  function isLegacyAsset(url) {
+    return url.search === "" && /^\/assets\/[A-Za-z0-9._-]+-[A-Za-z0-9_-]{8}\.[A-Za-z0-9]+$/.test(url.pathname)
+  }
+
+  async function legacyAsset(request) {
+    // Match the exact asset URL in a previous versioned shell cache only.
+    // Never create another cache, refill an old build or cache a network miss.
+    try {
+      const keys = (await caches.keys()).filter((key) =>
+        /^openchat-shell-[0-9a-f]{12}$/.test(key) && key !== SHELL_CACHE)
+      for (const key of keys) {
+        const response = await caches.match(request, { cacheName: key })
+        if (response && safePrecacheResponse(request, response)) return response
+      }
+    } catch {
+      // Storage can be unavailable or evicted. Fall back to the network.
+    }
+    return fetch(request)
+  }
+
   function handleFetch(event) {
     const request = event.request
     const url = new URL(request.url)
@@ -150,7 +178,9 @@
     }
     if (isCacheable(request, url)) {
       event.respondWith(cacheFirst(request))
+      return
     }
+    if (isLegacyAsset(url)) event.respondWith(legacyAsset(request))
   }
 
   async function activateForRequester(source) {

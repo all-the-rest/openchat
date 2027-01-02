@@ -107,7 +107,7 @@ export function LoginReturnRedirect() {
 
 /**
  * Header mode has no password screen. Reaching /login means the SPA lost its
- * identity; a document reload of `/` re-runs the edge gate instead. Exported
+ * identity; a document reload of the current URL re-runs the edge gate instead. Exported
  * so the shell's "sign in again" affordance can reuse the same view.
  */
 export function HeaderSignInPage() {

@@ -38,8 +38,21 @@ describe("schedule form timings", () => {
       prompt: "Hourly check",
       every: "2 hours",
       timezone: "+02:00",
-      endDate: futureEndDate,
+      endDate: new Date(futureEndDate).toISOString(),
     })
+  })
+
+  it("serializes the selected local one-shot date as an explicit instant", async () => {
+    const user = userEvent.setup()
+    renderPage()
+    await screen.findByTestId("tasks-create-form")
+    await user.type(screen.getByTestId("tasks-create-prompt"), "Reminder fixture")
+    await user.click(screen.getByTestId("tasks-create-mode-at"))
+    const selected = `${new Date().getFullYear() + 1}-01-05T19:00`
+    fireEvent.change(screen.getByTestId("tasks-create-datetime"), { target: { value: selected } })
+    await user.click(screen.getByTestId("tasks-create-submit"))
+    await waitFor(() => expect(screen.getByTestId("tasks-create-notice")).toHaveTextContent(/Schedule created/))
+    expect(activityState.createdBodies[0]).toMatchObject({ ends: { at: new Date(selected).toISOString() } })
   })
 
   it("creates a recurring schedule with an IANA timezone and forwards it to the API", async () => {

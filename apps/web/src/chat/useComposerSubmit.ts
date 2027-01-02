@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useRef, useState, type RefObject } from "react"
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react"
 import { withAttachmentReferences } from "./attachment-ref"
 import type { Attachment } from "./useAttachments"
+import { scopedKey } from "../storage/scope"
 import { getOfflineSnapshot } from "../pwa/offline"
 
 interface ComposerSubmitOptions {
@@ -12,6 +13,7 @@ interface ComposerSubmitOptions {
   clearSent: (sentIDs: ReadonlySet<number>) => void
   onSend: (text: string) => Promise<void> | void
   sessionID?: string
+  draftKey?: string
   uploading: boolean
   hostUnreachable: boolean
   offline: boolean
@@ -52,6 +54,7 @@ export function useComposerSubmit(options: ComposerSubmitOptions) {
     clearSent,
     onSend,
     sessionID,
+    draftKey,
     uploading,
     hostUnreachable,
     offline,
@@ -67,6 +70,17 @@ export function useComposerSubmit(options: ComposerSubmitOptions) {
   const [blockedCommand, setBlockedCommand] = useState<string | null>(null)
   const restoreSendFocus = useRef(false)
   const restoreTextareaFocus = useRef(false)
+  const accountScope = scopedKey("openchat.composer")
+  const generation = useRef(0)
+  useLayoutEffect(() => {
+    generation.current += 1
+    setSending(false)
+    setQueuedSubmit(null)
+    restoreSendFocus.current = false
+    restoreTextareaFocus.current = false
+    return () => { generation.current += 1 }
+  }, [accountScope, draftKey, sessionID])
+
 
   const clearQueuedSubmit = useCallback(() => {
     setQueuedSubmit(null)
@@ -103,9 +117,12 @@ export function useComposerSubmit(options: ComposerSubmitOptions) {
       attachments.filter((item) => item.status === "ready").map((item) => item.id),
     )
     const sendHadFocus = document.activeElement === sendButtonRef.current
+    const started = generation.current
+    const stillCurrent = () => generation.current === started && scopedKey("openchat.composer") === accountScope
     setSending(true)
     try {
       await onSend(withAttachmentReferences(text, sessionID ?? "", storedNames))
+      if (!stillCurrent()) return
       // Sent: draft and chips are consumed; failure keeps both. Only the
       // exact sent text is cleared — a draft typed in flight is newer.
       editState.current = null
@@ -117,13 +134,14 @@ export function useComposerSubmit(options: ComposerSubmitOptions) {
       // (the Enter path's end state), displaced-only.
       if (sendHadFocus) restoreTextareaFocus.current = true
     } catch {
+      if (!stillCurrent()) return
       // Keep the draft so a failed request never loses the prompt. A queued
       // Enter intent (C1) is dropped, never auto-retried: the owner presses
       // Enter again with the preserved draft in view.
       setQueuedSubmit(null)
       if (sendHadFocus) restoreSendFocus.current = true
     } finally {
-      setSending(false)
+      if (stillCurrent()) setSending(false)
     }
   }, [
     hostUnreachable,
@@ -143,6 +161,7 @@ export function useComposerSubmit(options: ComposerSubmitOptions) {
     sendButtonRef,
     textareaRef,
     canSendEmpty,
+    accountScope,
   ])
 
   // C1 settle: a queued Enter intent submits once the POST window closes,

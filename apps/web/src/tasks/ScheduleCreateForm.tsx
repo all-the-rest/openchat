@@ -178,7 +178,7 @@ export function ScheduleCreateForm({ sessions, onChanged, onNotice, onBanner }: 
       mode === "after"
         ? { ends: { after: duration.trim() } }
         : mode === "at"
-          ? { ends: { at } }
+          ? { ends: { at: new Date(at).toISOString() } }
           : mode === "every"
             ? { every: every.trim() }
             : mode === "cron"
@@ -195,7 +195,7 @@ export function ScheduleCreateForm({ sessions, onChanged, onNotice, onBanner }: 
           ? { timezone: timezone.trim() }
           : {}),
         ...((mode === "every" || mode === "cron") && endDate.length > 0
-          ? { endDate }
+          ? { endDate: new Date(endDate).toISOString() }
           : {}),
       })
       setPrompt("")

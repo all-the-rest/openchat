@@ -9001,3 +9001,18 @@ msgstr "This draft is not confirmed saved on this device. Keep this tab open."
 #: src/i18n/messages/pwa.ts
 msgid "offline.draftClearWarning"
 msgstr "The saved draft could not be removed. It may return on reload."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "offline.draftPending"
+msgstr "Local draft. Nothing is sent on reconnect. Check the conversation before sending again."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "offline.draftDiscard"
+msgstr "Discard local draft"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "offline.draftDiscardFailed"
+msgstr "The draft could not be discarded. Your text remains in the editor."
