@@ -62,11 +62,12 @@ export function EventStreamProvider({ children }: { children: ReactNode }) {
       if (disposed) return
       if (recovering) setConnection("connecting")
       const source = new EventSource("/api/events")
+      let active = true
       let opened = false
       let stale = !foreground()
 
       const handle = (message: MessageEvent) => {
-        if (typeof message.data !== "string") return
+        if (!active || typeof message.data !== "string") return
         let parsed: unknown
         try {
           parsed = JSON.parse(message.data)
@@ -77,9 +78,9 @@ export function EventStreamProvider({ children }: { children: ReactNode }) {
         for (const listener of listeners.current) listener(parsed)
       }
 
-      const suspend = () => { stale = true }
+      const suspend = () => { if (active) stale = true }
       const resume = () => {
-        if (!stale || !foreground()) return
+        if (!active || !stale || !foreground()) return
         if (source.readyState === 1 && opened) {
           stale = false
           // The browser may have missed events while suspended despite an open socket.
@@ -92,12 +93,16 @@ export function EventStreamProvider({ children }: { children: ReactNode }) {
       }
       const visibility = () => foreground() ? resume() : suspend()
       const onOpen = () => {
+        if (!active) return
         setConnection("open")
-        if (opened || recovering || stale) setReconnect((count) => count + 1)
+        const needsRecovery = opened || recovering || stale
         opened = true
-        if (foreground()) stale = false
+        if (!foreground()) { stale = true; return }
+        if (needsRecovery) setReconnect((count) => count + 1)
+        stale = false
       }
       const onError = () => {
+        if (!active) return
         setConnection("closed")
         if (source.readyState === 2) stale = true
       }
@@ -110,9 +115,13 @@ export function EventStreamProvider({ children }: { children: ReactNode }) {
       window.addEventListener("offline", suspend)
       window.addEventListener("pagehide", suspend)
       window.addEventListener("pageshow", resume)
+      window.addEventListener("focus", resume)
+      document.addEventListener("freeze", suspend)
+      document.addEventListener("resume", resume)
       document.addEventListener("visibilitychange", visibility)
 
       closeSource = () => {
+        active = false
         source.removeEventListener("open", onOpen)
         source.removeEventListener("error", onError)
         source.removeEventListener("message", typedHandle)
@@ -121,6 +130,9 @@ export function EventStreamProvider({ children }: { children: ReactNode }) {
         window.removeEventListener("offline", suspend)
         window.removeEventListener("pagehide", suspend)
         window.removeEventListener("pageshow", resume)
+        window.removeEventListener("focus", resume)
+        document.removeEventListener("freeze", suspend)
+        document.removeEventListener("resume", resume)
         document.removeEventListener("visibilitychange", visibility)
         source.close()
       }

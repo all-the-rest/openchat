@@ -75,7 +75,7 @@ function ProtectedShell() {
 
   if (auth.status !== "authenticated") {
     // Header mode has no local login: show the gate re-entry view instead of a
-    // password form. The provider also full-reloads `/` once so the edge gate
+    // password form. The provider also full-reloads the current URL once so the edge gate
     // can re-authenticate; this view is the visible fallback while that runs.
     if (auth.authMode === "header") return <HeaderSignInPage />
     return (

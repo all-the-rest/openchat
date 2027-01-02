@@ -45,6 +45,9 @@ export const pwa = {
     message: "Sending is unavailable while offline. Reconnect to start a new prompt.",
   }),
 
+  "offline.draftPending": msg({ id: "offline.draftPending", message: "Local draft. Nothing is sent on reconnect. Check the conversation before sending again." }),
+  "offline.draftDiscard": msg({ id: "offline.draftDiscard", message: "Discard local draft" }),
+  "offline.draftDiscardFailed": msg({ id: "offline.draftDiscardFailed", message: "The draft could not be discarded. Your text remains in the editor." }),
   "offline.draftHint": msg({ id: "offline.draftHint", message: "Edit your local draft while offline. Nothing is sent automatically; send it yourself when connected." }),
   "offline.draftStorageWarning": msg({ id: "offline.draftStorageWarning", message: "This draft is not confirmed saved on this device. Keep this tab open." }),
 

@@ -6,6 +6,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react"
@@ -127,18 +128,21 @@ export function CompletionProvider({ children, initial, catalogue }: CompletionP
   const [agents, setAgents] = useState<AgentInfo[]>(catalogue?.agents ?? [])
   const [loaded, setLoaded] = useState(catalogue !== undefined)
   const [favorites, setFavorites] = useState<ModelFavorite[]>(() => readFavorites())
+  const modelsGeneration = useRef(0)
 
   useEffect(() => {
-    if (catalogue) return
+    const loadGeneration = ++modelsGeneration.current
+    if (catalogue) return () => { modelsGeneration.current += 1 }
     let active = true
     void Promise.allSettled([api.models(), api.agents()]).then(([foundModels, foundAgents]) => {
       if (!active) return
-      if (foundModels.status === "fulfilled") setModels(foundModels.value)
+      if (foundModels.status === "fulfilled" && loadGeneration === modelsGeneration.current) setModels(foundModels.value)
       if (foundAgents.status === "fulfilled") setAgents(foundAgents.value)
       setLoaded(true)
     })
     return () => {
       active = false
+      modelsGeneration.current += 1
     }
   }, [catalogue])
 
@@ -153,7 +157,9 @@ export function CompletionProvider({ children, initial, catalogue }: CompletionP
   }, [])
 
   const refreshModels = useCallback(async () => {
+    const generation = ++modelsGeneration.current
     const response = await api.providerStatus()
+    if (generation !== modelsGeneration.current) throw new Error("Model catalogue refresh superseded")
     setModels(response.models)
     return response.models
   }, [])

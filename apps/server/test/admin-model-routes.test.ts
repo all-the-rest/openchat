@@ -29,6 +29,23 @@ describe("admin default model", () => {
     expect(await saved.json()).toEqual({ modelId: "fake/echo" })
     expect(setAdminDefaultModel).toHaveBeenCalledWith("fake/echo")
   })
+  it("rejects known unconfigured and ambiguous models without setting the host default", async () => {
+    const server = makeServer()
+    const model = (await server.backend.listModels()).find((row) => row.id === "fake/echo")!
+    const listModels = vi.spyOn(server.backend, "listModels")
+    const setAdminDefaultModel = vi.fn(async (modelId: string) => ({ modelId }))
+    Object.assign(server.backend, { setAdminDefaultModel })
+    const admin = await login(server)
+    listModels.mockResolvedValueOnce([{ ...model, configured: false }])
+    const unavailable = await put(server, admin, model.id)
+    expect(unavailable.status).toBe(400)
+    listModels.mockResolvedValueOnce([model, { ...model }])
+    expect((await put(server, admin, model.id)).status).toBe(400)
+    expect(setAdminDefaultModel).not.toHaveBeenCalled()
+    listModels.mockResolvedValueOnce([{ ...model, configured: true }])
+    expect((await put(server, admin, model.id)).status).toBe(200)
+    expect(setAdminDefaultModel).toHaveBeenCalledOnce()
+  })
   it("does not claim management on an unsupported backend", async () => {
     const server = makeServer()
     const admin = await login(server)

@@ -26,6 +26,7 @@ import { clientAddress } from "./middleware"
 import type { MemoryInvalidator } from "./memory-instructions"
 import type { FixedWindowThrottle } from "./throttle"
 import type { createMemoryStore } from "./memory-store"
+import { readOwnedSessionInventory } from "./session-owners"
 
 export interface SessionMemory {
   store: ReturnType<typeof createMemoryStore>
@@ -36,6 +37,7 @@ export interface SessionRouteDeps {
   config: EnvConfig
   backend: ChatBackend
   memory: SessionMemory
+  ownerPrincipal?: string
   /** Drops server-owned turn state once the chat no longer exists. */
   forget?: (sessionID: string) => void
   /**
@@ -57,15 +59,13 @@ export function registerSessionRoutes(app: Hono<AppEnv>, deps: SessionRouteDeps)
 
   app.get("/api/sessions", async (c) => {
     const sessions = await backend.listSessions()
-    // Hans returned exactly this principal's sessions, so this is an
-    // authoritative owner record (a document receipt may resolve it later).
-    for (const session of sessions) deps.noteOwner?.(session.id, c.get("user"))
-    // Sessions created in the Code UI (or by the host) never pass through the
-    // create route below. Listing sessions is the bounded discovery point that
-    // plants the memory index into those sessions; a session that already got
-    // it is skipped, so this stays O(sessions), writes once and reuses the
-    // list the route already paid for.
-    await memory.invalidator.discover(sessions)
+    // Readability includes shares; only authoritative owned rows establish
+    // registry provenance or qualify for the principal's memory discovery.
+    const principal = c.get("user")
+    const owned = await readOwnedSessionInventory(config, backend, principal, deps.ownerPrincipal)
+    const ownedRows = owned ? sessions.filter(session => owned.has(session.id)) : []
+    for (const session of ownedRows) deps.noteOwner?.(session.id, principal)
+    await memory.invalidator.discover(ownedRows)
     return c.json(sessions satisfies SessionInfo[])
   })
 

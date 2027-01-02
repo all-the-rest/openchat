@@ -94,8 +94,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (
         error instanceof ApiError &&
         error.isUnauthorized &&
-        error.code !== undefined &&
-        HEADER_AUTH_RELOAD_CODES.has(error.code)
+        (authModeRef.current === "header" ||
+          (error.code !== undefined && HEADER_AUTH_RELOAD_CODES.has(error.code)))
       ) {
         // Header mode has no local login: send the document through the gate so
         // Authentik can re-authenticate. The marker keeps a dead gate from
@@ -107,9 +107,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         setDisplayName(null)
         setRole(null)
         setStatus("unauthenticated")
-        // Public routes have their own flow: an invite link carries its token
-        // in the fragment and a share link its own bearer, so reloading `/`
-        // here would throw the token away.
+        // Public routes have their own sign-in flow; do not interrupt it.
         if (
           window.location.pathname !== "/accept-invite" &&
           !window.location.pathname.startsWith("/shared/")
@@ -128,10 +126,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return
       }
       if (authModeRef.current === "header") {
-        // The gate owns login, but a dead gate must not leave the app on
-        // "loading": when the one automatic reload already ran, show the
-        // retryable error state instead.
-        if (!reloadForGate()) setStatus("error")
+        // A network or host error is not proof of an authentication denial.
+        setStatus("error")
         return
       }
       // Offline with a remembered name: render the read-only shell so the

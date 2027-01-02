@@ -26,26 +26,38 @@ export function ProjectCapabilityPreset({ view, disabled }: { view: SessionCapab
   // Never create a legacy/unscoped key which a later account could inherit.
   if (auth?.status !== "authenticated" || !auth.user ||
     scopedKey(key) !== `openchat.user:${auth.user}:${key}`) return null
-  return <div key={auth.user}><PresetPanel account={auth.user} view={view} disabled={disabled} /><ServerProjectPreset account={auth.user} view={view} disabled={disabled} /><NamedCapabilityPresets account={auth.user} view={view} disabled={disabled} /></div>
+  return <AccountPresets key={auth.user} account={auth.user} view={view} disabled={disabled} />
 }
 
-function PresetPanel({ account, view, disabled }: { account: string; view: SessionCapabilityView | null; disabled: boolean }) {
-  const t = useT()
+function AccountPresets({ account, view, disabled }: { account: string; view: SessionCapabilityView | null; disabled: boolean }) {
   const [preset, setPreset] = useState<CreateCapabilities | null>(() => {
     try { return readProjectPreset(scopedStorage.getItem(key)) } catch { return null }
   })
   const [failed, setFailed] = useState(false)
-  const heading = useRef<HTMLParagraphElement>(null)
-  const current = view && snapshotProjectPreset(view)
-  const save = (next: CreateCapabilities | null) => {
+  const save = (next: CreateCapabilities | null): boolean => {
     try {
-      if (scopedKey(key) !== `openchat.user:${account}:${key}`) { setFailed(true); return }
+      if (scopedKey(key) !== `openchat.user:${account}:${key}`) { setFailed(true); return false }
       if (next) scopedStorage.setItem(key, JSON.stringify(next))
-      else { scopedStorage.removeItem(key); heading.current?.focus() }
+      else scopedStorage.removeItem(key)
       setPreset(next)
       setFailed(false)
-    } catch { setFailed(true) }
+      return true
+    } catch { setFailed(true); return false }
   }
+  return <div>
+    <PresetPanel view={view} disabled={disabled} preset={preset} failed={failed} save={save} />
+    <ServerProjectPreset account={account} view={view} disabled={disabled} />
+    <NamedCapabilityPresets account={account} view={view} disabled={disabled} onRecall={save} />
+  </div>
+}
+
+function PresetPanel({ view, disabled, preset, failed, save }: {
+  view: SessionCapabilityView | null; disabled: boolean; preset: CreateCapabilities | null; failed: boolean
+  save: (next: CreateCapabilities | null) => boolean
+}) {
+  const t = useT()
+  const heading = useRef<HTMLParagraphElement>(null)
+  const current = view && snapshotProjectPreset(view)
   const visible = view?.supported ? view.catalog.filter(row => preset?.activate.includes(row.metadata.id) || preset?.suppress.includes(row.metadata.id)) ?? [] : []
   // Derived metadata only: omit missing IDs rather than copying stale or
   // currently unavailable capabilities. Existing chat override remains unchanged.
@@ -68,7 +80,7 @@ function PresetPanel({ account, view, disabled }: { account: string; view: Sessi
           <textarea readOnly value={JSON.stringify(preview, null, 2)} className="w-full rounded-row border border-subtle bg-surface px-2 py-1 font-mono text-xs" rows={3} />
         </label>
       </> : null}
-      <button className="btn btn-ghost btn-xs self-start pointer-coarse:min-h-11" type="button" disabled={disabled} onClick={() => save(null)}>{t("capabilities.presetClear")}</button>
+      <button className="btn btn-ghost btn-xs self-start pointer-coarse:min-h-11" type="button" disabled={disabled} onClick={() => { if (save(null)) heading.current?.focus() }}>{t("capabilities.presetClear")}</button>
     </> : null}
     {failed ? <p role="alert" className="text-xs text-error">{t("capabilities.presetFailed")}</p> : null}
   </section>

@@ -62,6 +62,32 @@ describe("foreground event reconciliation", () => {
     expect(status()).toBe("open:1")
   })
 
+  it("coalesces a hidden reconnect and foreground return into one reconciliation", () => {
+    let visible = true
+    vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visible ? "visible" : "hidden")
+    const { source } = mount()
+    act(() => {
+      visible = false
+      document.dispatchEvent(new Event("visibilitychange"))
+      source.fail(0)
+      source.open()
+    })
+    expect(status()).toBe("open:0")
+    act(() => {
+      visible = true
+      document.dispatchEvent(new Event("visibilitychange"))
+      pageEvent("focus")
+      pageEvent("pageshow")
+    })
+    expect(status()).toBe("open:1")
+    act(() => {
+      document.dispatchEvent(new Event("freeze"))
+      document.dispatchEvent(new Event("resume"))
+      pageEvent("focus")
+    })
+    expect(status()).toBe("open:2")
+  })
+
   it("defers hidden/offline notifications and removes listeners on unmount", () => {
     let visible = true, online = true
     vi.spyOn(document, "visibilityState", "get").mockImplementation(() => visible ? "visible" : "hidden")

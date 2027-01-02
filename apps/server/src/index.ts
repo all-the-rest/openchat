@@ -32,7 +32,8 @@ import {
 } from "./principal-migration"
 import { PUSH_DIR_NAME, createPushStore } from "./push-store"
 import { createShareStore } from "./share-store"
-import { SessionOwners } from "./session-owners"
+import { readOwnedSessionInventory, SessionOwners } from "./session-owners"
+import { resolveOwnerPrincipal } from "./owner-stores"
 import { FixedWindowThrottle } from "./throttle"
 
 const config = loadEnv()
@@ -274,8 +275,8 @@ const handleRequest = createNodeRequestHandler({
 // Read-only boot audit: names chat directories without a session and files
 // without metadata. It never deletes, and a host that cannot list sessions
 // (offline at boot) must not block the listen. Hans scopes session reads to
-// the authenticated owner, so every principal is listed in its own identity
-// context; the registry learns who owns what, and the audit runs once over
+// the authenticated reader, so every principal is listed in its identity
+// context; only owned inventory populates the registry. The audit runs over
 // the union (per-principal reports would call every other user's live chat an
 // orphan). A failed listing skips the report rather than misreport.
 const bootPrincipals = usesAccountIdentities(config.AUTH_MODE)
@@ -284,10 +285,11 @@ const bootPrincipals = usesAccountIdentities(config.AUTH_MODE)
 void Promise.allSettled(
   bootPrincipals.map(async (principal) => {
     const sessions = await runWithHansUser(principal, () => backend.listSessions())
+    const owned = await runWithHansUser(principal, () =>
+      readOwnedSessionInventory(config, backend, principal, resolveOwnerPrincipal(accountStore, config.OPENCHAT_USER)))
     for (const session of sessions) {
-      // A request that already touched the chat is authoritative; the boot
-      // listing only fills gaps.
-      if (sessionOwners.owner(session.id) === undefined) {
+      // Only an authoritative inventory fills gaps; shared reads do not.
+      if (owned?.has(session.id) && sessionOwners.owner(session.id) === undefined) {
         sessionOwners.record(session.id, principal)
       }
     }

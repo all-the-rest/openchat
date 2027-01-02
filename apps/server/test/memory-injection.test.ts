@@ -283,9 +283,9 @@ describe("memory discovery beyond the chat route", () => {
     const cookie = await login(server)
     // The Code UI talks to OpenCode directly: the session only ever exists in
     // the backend's list, never in a `POST /api/sessions` of this app.
-    const external = await server.backend.createSession({
+    const external = await runWithHansUser(server.principal, () => server.backend.createSession({
       directory: server.config.WORKSPACE_DIR,
-    })
+    }))
     expect(server.backend.getInstruction(external.id, MEMORY_INDEX_KEY)).toBeUndefined()
 
     const response = await server.app.request("/api/sessions", { headers: { cookie } })
@@ -343,9 +343,9 @@ describe("memory discovery beyond the chat route", () => {
   it("plants a backend-only session once across repeated discovery passes", async () => {
     const server = serverFor(await tempDir())
     const cookie = await login(server)
-    const external = await server.backend.createSession({
+    const external = await runWithHansUser(server.principal, () => server.backend.createSession({
       directory: server.config.WORKSPACE_DIR,
-    })
+    }))
     const put = vi.spyOn(server.backend, "putInstruction")
     await server.app.request("/api/sessions", { headers: { cookie } })
     await server.app.request("/api/sessions", { headers: { cookie } })

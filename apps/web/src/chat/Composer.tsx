@@ -24,6 +24,7 @@ import { useMediaQuery } from "../lib/useMediaQuery"
 import { getOfflineSnapshot, useOffline } from "../pwa/offline"
 import { readDraft, writeDraft } from "./drafts"
 import { useOfflineDraftMode } from "./useOfflineDraftMode"
+import { LocalDraftNotice } from "./LocalDraftNotice"
 
 export interface ComposerProps {
   onSend(text: string): Promise<void> | void
@@ -93,8 +94,8 @@ export function Composer({
   // path. Keep the textarea usable so the draft is not lost.
   const hostUnreachable = useSurfaceOrNull()?.hostReachable === false
   const offline = useOffline()
-  const offlineDraft = useOfflineDraftMode(draftKey, sessionID)
   const [value, setValue] = useState(() => (draftKey ? readDraft(draftKey) : ""))
+  const offlineDraft = useOfflineDraftMode(draftKey, sessionID, offline, value)
   const sendButtonRef = useRef<HTMLButtonElement>(null)
   const textareaRef = useRef<HTMLTextAreaElement>(null)
   const valueRef = useRef(value)
@@ -129,6 +130,7 @@ export function Composer({
     clearSent,
     onSend,
     sessionID,
+    draftKey,
     uploading,
     hostUnreachable,
     offline,
@@ -364,6 +366,16 @@ export function Composer({
             <span role="status"> {value ? t("offline.draftStorageWarning") : t("offline.draftClearWarning")}</span>
           ) : null}
         </p>
+      ) : null}
+      {canEditOffline && !disabled && !sending && value.length > 0 && (offline || offlineDraft.pending) ? (
+        <LocalDraftNotice key={draftKey} text={value} offline={offline}
+          savedLocally={offlineDraft.savedLocally(value)} onDiscard={() => {
+            if (value !== valueRef.current || !offlineDraft.discard(value)) return false
+            valueRef.current = ""
+            setValue("")
+            clearQueuedSubmit()
+            return true
+          }} />
       ) : null}
       {blockedCommand ? (
         <p data-testid="composer-command-hint" className="px-2 pt-1.5 text-xs text-error">

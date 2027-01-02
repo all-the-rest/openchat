@@ -35,7 +35,8 @@ export function registerAdminModelRoutes(app: Hono<AppEnv>, backend: ChatBackend
     if (!modelId) return jsonError(c, 400, "invalid_request", "Invalid model selection")
     try {
       const catalogue = await backend.listModels()
-      if (!catalogue.some((model) => model.id === modelId)) return jsonError(c, 400, "invalid_model", "Model unavailable")
+      const matches = catalogue.filter((model) => model.id === modelId)
+      if (matches.length !== 1 || matches[0]?.configured === false) return jsonError(c, 400, "invalid_model", "Model unavailable")
       const result = await backend.setAdminDefaultModel(modelId)
       if (result.modelId !== modelId) return jsonError(c, 502, "model_default_unavailable", "Host default could not be confirmed")
       return c.json({ modelId: result.modelId })

@@ -18,6 +18,7 @@ export function registerLifecycleRoutes(app: Hono<AppEnv>, deps: RouteDeps, memo
   registerSessionRoutes(app, {
     config: deps.config,
     backend: deps.backend,
+    ownerPrincipal: deps.ownerPrincipal,
     memory: { store: memoryStore, invalidator: memoryInvalidator },
     forget: (id) => {
       deps.fallback?.forget(id)
@@ -29,8 +30,7 @@ export function registerLifecycleRoutes(app: Hono<AppEnv>, deps: RouteDeps, memo
       // Its share links die with it.
       void shareStore.revokeSession(id).catch(() => undefined)
     },
-    // Only a session the backend returned to this principal is recorded; a
-    // request path alone never claims an owner (#99).
+    // Only a newly created or authoritatively owned session is recorded.
     noteOwner: (id, principal) => deps.sessionOwners?.record(id, principal),
     actionThrottle: deps.appsActionThrottle,
   })

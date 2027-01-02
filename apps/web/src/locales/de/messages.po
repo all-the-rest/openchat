@@ -8939,6 +8939,16 @@ msgstr "Benannte Vorlage entfernen"
 
 #. js-lingui-explicit-id
 #: src/i18n/messages/chat.ts
+msgid "capabilities.namedPresetRecall"
+msgstr "Lokale Vorlage durch verfügbare Auswahlen ersetzen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
+msgid "capabilities.namedPresetRecalled"
+msgstr "Lokale Vorlage ersetzt. Chat-Auswahlen bleiben unverändert."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/chat.ts
 msgid "capabilities.serverPresetTitle"
 msgstr "Servergespeicherte Projektvorlage"
 
@@ -8991,3 +9001,23 @@ msgstr "Die Speicherung des Entwurfs auf diesem Gerät konnte nicht bestätigt w
 #: src/i18n/messages/pwa.ts
 msgid "offline.draftClearWarning"
 msgstr "Der gespeicherte Entwurf konnte nicht entfernt werden. Er kann nach dem Neuladen wieder erscheinen."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "offline.draftPending"
+msgstr "Lokaler Entwurf. Beim Wiederverbinden wird nichts gesendet. Prüfe den Chat vor dem erneuten Senden."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "offline.draftDiscard"
+msgstr "Lokalen Entwurf verwerfen"
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/pwa.ts
+msgid "offline.draftDiscardFailed"
+msgstr "Der Entwurf konnte nicht verworfen werden. Dein Text bleibt im Eingabefeld."
+
+#. js-lingui-explicit-id
+#: src/i18n/messages/settings.ts
+msgid "settings.hostDefaultAdminAmbiguous"
+msgstr "Einige Modell-IDs sind nicht eindeutig und können nicht ausgewählt werden."

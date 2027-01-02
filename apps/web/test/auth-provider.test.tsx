@@ -164,8 +164,8 @@ describe("AuthProvider", () => {
     expect(screen.getByTestId("mode")).toHaveTextContent("header")
   })
 
-  it("full-reloads / once on a header denial instead of opening the login form", async () => {
-    const { assign } = stubAssign()
+  it("full-reloads the current URL once on a header denial instead of opening the login form", async () => {
+    const { assign, reload } = stubAssign()
     fetchMock.mockImplementation((url: string) => {
       if (url === "/api/auth/me") {
         return Promise.resolve(
@@ -180,7 +180,8 @@ describe("AuthProvider", () => {
         <Probe />
       </AuthProvider>,
     )
-    await waitFor(() => expect(assign).toHaveBeenCalledWith("/"))
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(1))
+    expect(assign).not.toHaveBeenCalled()
     expect(screen.getByTestId("status")).toHaveTextContent("unauthenticated")
     expect(screen.getByTestId("mode")).toHaveTextContent("header")
 
@@ -192,7 +193,8 @@ describe("AuthProvider", () => {
       </AuthProvider>,
     )
     await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("unauthenticated"))
-    expect(assign).toHaveBeenCalledTimes(1)
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(assign).not.toHaveBeenCalled()
   })
 
   it("navigates to the end-session URL on header-mode sign-out", async () => {
@@ -249,8 +251,8 @@ describe("AuthProvider", () => {
     expect(assign).not.toHaveBeenCalled()
   })
 
-  it("shows a retryable error instead of spinning when the gate reload is spent", async () => {
-    const { assign } = stubAssign()
+  it("keeps known-header network failures retryable without navigation", async () => {
+    const { assign, reload } = stubAssign()
     const user = userEvent.setup()
     let fail = false
     fetchMock.mockImplementation((url: string) => {
@@ -268,13 +270,30 @@ describe("AuthProvider", () => {
     )
     await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("authenticated"))
 
-    // The one automatic reload already ran in this page realm.
-    sessionStorage.setItem("openchat.headerGateReload", "1")
     fail = true
     await user.click(screen.getByRole("button", { name: "retry" }))
 
     // A stuck "loading" would be the trap; an error state is retryable.
     await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("error"))
     expect(assign).not.toHaveBeenCalled()
+    expect(reload).not.toHaveBeenCalled()
   })
+  it("clears account scope on an ordinary 401 in known header mode without deleting the local draft", async () => {
+    const { assign, reload } = stubAssign()
+    const user = userEvent.setup()
+    fetchMock.mockResolvedValueOnce(jsonResponse({ user: "owner@localhost", role: "user", authMode: "header" }))
+    render(<AuthProvider><Probe /></AuthProvider>)
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("authenticated"))
+    localStorage.setItem(scopedKey("openchat.draft.new"), "Draft")
+    fetchMock.mockResolvedValueOnce(jsonResponse({ error: { code: "unauthorized", message: "Authentication required" } }, 401))
+    await user.click(screen.getByRole("button", { name: "retry" }))
+    await waitFor(() => expect(screen.getByTestId("status")).toHaveTextContent("unauthenticated"))
+    expect(screen.getByTestId("mode")).toHaveTextContent("header")
+    expect(screen.getByTestId("user")).toHaveTextContent("anonymous")
+    expect(scopedKey("openchat.draft.new")).toBe("openchat.draft.new")
+    expect(reload).toHaveBeenCalledTimes(1)
+    expect(assign).not.toHaveBeenCalled()
+    expect(localStorage.getItem("openchat.user:owner@localhost:openchat.draft.new")).toBe("Draft")
+  })
+
 })

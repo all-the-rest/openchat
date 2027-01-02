@@ -85,3 +85,39 @@ test("expands the seeded run history and follows a run link", async ({ page }) =
 
   expect(external).toEqual([])
 })
+
+test.describe("browser-local scheduling timestamps", () => {
+  test.use({ timezoneId: "Europe/Vienna" })
+  test("sends winter one-shot and summer recurring end as explicit instants", async ({ page }) => {
+    const external = guardExternalRequests(page)
+    await page.goto("/")
+    await login(page)
+    const sessionID = await startChat(page)
+    await page.getByTestId("nav-tasks").click()
+    const form = page.getByTestId("tasks-create-form")
+    await form.getByTestId("tasks-create-session").selectOption(sessionID)
+    const year = new Date().getUTCFullYear() + 1
+    const isSchedulePost = (request: import("@playwright/test").Request) =>
+      request.method() === "POST" && new URL(request.url()).pathname === `/api/sessions/${encodeURIComponent(sessionID)}/schedules`
+    await form.getByTestId("tasks-create-prompt").fill("Winter reminder fixture")
+    await form.getByTestId("tasks-create-mode-at").click()
+    await form.getByTestId("tasks-create-datetime").fill(`${year}-01-05T19:00`)
+    const winterRequest = page.waitForRequest(isSchedulePost)
+    const winterResponse = page.waitForResponse(response => isSchedulePost(response.request()))
+    await form.getByTestId("tasks-create-submit").click()
+    expect((await winterRequest).postDataJSON()).toMatchObject({ ends: { at: `${year}-01-05T18:00:00.000Z` } })
+    expect((await winterResponse).ok()).toBe(true)
+    await expect(page.getByTestId("tasks-create-notice")).toContainText("Schedule created")
+    await form.getByTestId("tasks-create-prompt").fill("Summer recurring fixture")
+    await form.getByTestId("tasks-create-mode-cron").click()
+    await form.getByTestId("tasks-create-timezone").fill("Europe/Vienna")
+    await form.getByTestId("tasks-create-enddate").fill(`${year}-07-05T19:00`)
+    const summerRequest = page.waitForRequest(isSchedulePost)
+    const summerResponse = page.waitForResponse(response => isSchedulePost(response.request()))
+    await form.getByTestId("tasks-create-submit").click()
+    expect((await summerRequest).postDataJSON()).toMatchObject({ timezone: "Europe/Vienna", endDate: `${year}-07-05T17:00:00.000Z` })
+    expect((await summerResponse).ok()).toBe(true)
+    await expect(page.getByTestId("tasks-create-notice")).toContainText("Schedule created")
+    expect(external).toEqual([])
+  })
+})

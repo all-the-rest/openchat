@@ -1,5 +1,5 @@
 import type { GeneratedOutput } from "@openchat/contracts"
-import { useLayoutEffect, useRef, useState } from "react"
+import { useId, useLayoutEffect, useRef, useState } from "react"
 import { downloadPublishedOutput, publishedOutputPath } from "../api/published-outputs"
 import { formatBytes, saveBlob } from "../artifacts/files"
 import { useAuthOrNull } from "../auth/provider"
@@ -25,10 +25,15 @@ function ScopedOutputCard({ sessionID, output, before }: OutputProps) {
   const [failed, setFailed] = useState(false)
   const [previewFailed, setPreviewFailed] = useState(false)
   const [previewAttempt, setPreviewAttempt] = useState(0)
+  const [textPreview, setTextPreview] = useState<string | null>(null)
+  const [loadingText, setLoadingText] = useState(false)
+  const [textFailed, setTextFailed] = useState(false)
+  const textID = useId()
   const active = useRef<AbortController | null>(null)
   useLayoutEffect(() => () => { active.current?.abort(); active.current = null }, [])
   const image = output.mime === "image/png" || output.mime === "image/jpeg"
-  const kind = image ? t("artifacts.kind.image") : output.mime === "application/pdf" ? t("artifacts.kind.pdf") : t("artifacts.kind.file")
+  const canPreviewText = output.mime === "text/plain" && output.byteLength <= 64 * 1024
+  const kind = image ? t("artifacts.kind.image") : output.mime === "application/pdf" ? t("artifacts.kind.pdf") : output.mime === "text/plain" ? t("artifacts.documentKind.text") : t("artifacts.kind.file")
   const download = async () => {
     if (active.current) return
     const controller = new AbortController()
@@ -46,6 +51,31 @@ function ScopedOutputCard({ sessionID, output, before }: OutputProps) {
       if (active.current === controller) {
         active.current = null
         setDownloading(false)
+      }
+    }
+  }
+  const previewText = async () => {
+    if (!canPreviewText || active.current) return
+    if (textPreview !== null) {
+      setTextPreview(null)
+      return
+    }
+    const controller = new AbortController()
+    active.current = controller
+    setLoadingText(true)
+    setTextFailed(false)
+    try {
+      const blob = await downloadPublishedOutput(sessionID, output.id, before, controller.signal)
+      if (active.current !== controller || controller.signal.aborted) return
+      if (blob.size !== output.byteLength) throw new Error("Published output size mismatch")
+      const decoded = new TextDecoder("utf-8", { fatal: true }).decode(await blob.arrayBuffer())
+      if (active.current === controller && !controller.signal.aborted) setTextPreview(decoded)
+    } catch {
+      if (active.current === controller) setTextFailed(true)
+    } finally {
+      if (active.current === controller) {
+        active.current = null
+        setLoadingText(false)
       }
     }
   }
@@ -69,12 +99,20 @@ function ScopedOutputCard({ sessionID, output, before }: OutputProps) {
           </>
         ) : null}
         {failed ? <ErrorBanner message={t("artifacts.downloadFailed")} onDismiss={() => setFailed(false)} /> : null}
+        {textFailed ? <ErrorBanner message={t("artifacts.errorTitle")} onDismiss={() => setTextFailed(false)} /> : null}
         <div className="card-actions">
           <button type="button" className="btn btn-outline btn-sm pointer-coarse:min-h-11"
-            onClick={() => void download()} disabled={downloading}>
+            onClick={() => void download()} disabled={downloading || loadingText}>
             {downloading ? t("artifacts.downloading") : t("artifacts.download")}
           </button>
+          {canPreviewText ? <button type="button" className="btn btn-sm pointer-coarse:min-h-11"
+            aria-expanded={textPreview !== null} aria-controls={textID}
+            onClick={() => void previewText()} disabled={downloading || loadingText}>
+            {loadingText ? t("artifacts.viewerLoading") : t("document.preview")}
+          </button> : null}
         </div>
+        {canPreviewText ? <pre id={textID} hidden={textPreview === null}
+          className="max-h-96 overflow-auto whitespace-pre-wrap break-all text-sm">{textPreview}</pre> : null}
       </div>
     </section>
   )

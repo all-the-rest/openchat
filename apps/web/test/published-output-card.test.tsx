@@ -30,7 +30,7 @@ const output: GeneratedOutput = {
 
 describe("published output card", () => {
   it("renders authenticated typed output directly with no assistant prose, and not for unfinished calls", async () => {
-    const part: ToolPart = { type: "tool", id: "p1", callID: "c1", name: "publish", status: "success", generatedOutput: output, generatedOutputBefore: "42" }
+    const part: ToolPart = { type: "tool", id: "p1", callID: "c1", name: "code", status: "success", generatedOutput: output, generatedOutputBefore: "42" }
     function view(status: ToolPart["status"]) {
       return <I18nProvider initialLocale="en"><MessagePart part={{ ...part, status }} streaming={false} sessionID="s1" /></I18nProvider>
     }
@@ -46,6 +46,15 @@ describe("published output card", () => {
     expect(mocks.download).toHaveBeenLastCalledWith("s1", output.id, "42", expect.any(AbortSignal))
     rerender(view("error"))
     expect(screen.queryByTestId("published-output-card")).toBeNull()
+  })
+
+  it("does not display publication metadata from an unrelated tool", () => {
+    const part: ToolPart = { type: "tool", id: "p1", callID: "c1", name: "read_file", status: "success",
+      generatedOutput: output, generatedOutputBefore: "42" }
+    render(<I18nProvider initialLocale="en"><MessagePart part={part} streaming={false} sessionID="s1" /></I18nProvider>)
+    expect(screen.getByTestId("tool-card")).toBeTruthy()
+    expect(screen.queryByTestId("published-output-card")).toBeNull()
+    expect(mocks.download).not.toHaveBeenCalled()
   })
 
   it("shows a direct PDF download without loading a preview", async () => {
@@ -108,6 +117,54 @@ describe("published output card", () => {
     await userEvent.click(screen.getByRole("button", { name: "Download" }))
     await waitFor(() => expect(mocks.saveBlob).toHaveBeenCalledOnce())
     expect(mocks.saveBlob).toHaveBeenCalledWith(blob, "report.pdf")
+  })
+
+  it("only previews bounded, explicit plain text as literal text", async () => {
+    const literal = "<script>not executable</script>\nHello"
+    const bytes = new TextEncoder().encode(literal)
+    const plain = { ...output, displayName: "report.txt", mime: "text/plain" as const, byteLength: bytes.byteLength }
+    const blob = Object.assign(new Blob([bytes]), { arrayBuffer: async () => bytes.buffer })
+    mocks.download.mockResolvedValueOnce(blob)
+    const { container } = render(<I18nProvider initialLocale="en">
+      <PublishedOutputCard sessionID="s1" output={plain} before="42" />
+    </I18nProvider>)
+    expect(mocks.download).not.toHaveBeenCalled()
+    const preview = screen.getByRole("button", { name: "Preview" })
+    expect(preview).toHaveAttribute("aria-expanded", "false")
+    await userEvent.click(preview)
+    await waitFor(() => expect(preview).toHaveAttribute("aria-expanded", "true"))
+    expect(container.querySelector("pre")?.textContent).toBe(literal)
+    expect(container.querySelector("script")).toBeNull()
+    expect(mocks.download).toHaveBeenCalledWith("s1", plain.id, "42", expect.any(AbortSignal))
+    expect(mocks.saveBlob).not.toHaveBeenCalled()
+    await userEvent.click(preview)
+    expect(preview).toHaveAttribute("aria-expanded", "false")
+    expect(container.querySelector("pre")).not.toBeVisible()
+  })
+
+  it("does not offer a preview for oversized plain text", () => {
+    const plain = { ...output, displayName: "large.txt", mime: "text/plain" as const, byteLength: 65537 }
+    render(<I18nProvider initialLocale="en"><PublishedOutputCard sessionID="s1" output={plain} /></I18nProvider>)
+    expect(screen.queryByRole("button", { name: "Preview" })).toBeNull()
+    expect(screen.getByRole("button", { name: "Download" })).toBeEnabled()
+    expect(mocks.download).not.toHaveBeenCalled()
+  })
+
+  it("aborts pending text preview across account changes", async () => {
+    const plain = { ...output, displayName: "report.txt", mime: "text/plain" as const }
+    let finish!: (value: Blob) => void
+    mocks.download.mockImplementationOnce(() => new Promise<Blob>((resolve) => { finish = resolve }))
+    const view = () => <I18nProvider initialLocale="en"><PublishedOutputCard sessionID="s1" output={plain} /></I18nProvider>
+    const { container, rerender } = render(view())
+    await userEvent.click(screen.getByRole("button", { name: "Preview" }))
+    const signal = mocks.download.mock.calls[0]![3] as AbortSignal
+    mocks.auth.user = "b"
+    rerender(view())
+    expect(signal.aborted).toBe(true)
+    await act(async () => finish(new Blob(["x".repeat(output.byteLength)])))
+    expect(container.querySelector("pre")).not.toBeVisible()
+    expect(mocks.saveBlob).not.toHaveBeenCalled()
+    expect(screen.getByRole("button", { name: "Preview" })).toBeEnabled()
   })
 
 })

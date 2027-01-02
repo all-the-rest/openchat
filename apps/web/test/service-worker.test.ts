@@ -257,7 +257,8 @@ describe("service worker routing", () => {
   })
 
   it("activate deletes only stale versions and claims clients", async () => {
-    const { api, cacheDelete, claim } = loadWorker()
+    const { api, cacheDelete, claim, clientsMatchAll } = loadWorker()
+    clientsMatchAll.mockResolvedValueOnce([])
     await api.activate()
 
     expect(cacheDelete).toHaveBeenCalledTimes(1)

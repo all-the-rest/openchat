@@ -8,12 +8,16 @@ import { snapshotProjectPreset } from "./projectPresetSnapshot"
 const endpoint = "/api/project-capability-preset/named"
 const scopeKey = "openchat.project-capability-preset.v1"
 
-export function NamedCapabilityPresets({ account, view, disabled }: { account: string; view: SessionCapabilityView | null; disabled: boolean }) {
+export function NamedCapabilityPresets({ account, view, disabled, onRecall }: {
+  account: string; view: SessionCapabilityView | null; disabled: boolean
+  onRecall?: (next: CreateCapabilities) => boolean
+}) {
   const t = useT()
   const [state, setState] = useState<NamedPresetList | null>(null)
   const [name, setName] = useState("")
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<"conflict" | "failed" | null>(null)
+  const [recalled, setRecalled] = useState<{ name: string; ok: boolean } | null>(null)
   const controller = useRef<AbortController | null>(null)
   const heading = useRef<HTMLParagraphElement>(null)
   useEffect(() => () => controller.current?.abort(), [])
@@ -28,6 +32,7 @@ export function NamedCapabilityPresets({ account, view, disabled }: { account: s
     controller.current = abort
     setBusy(true)
     setFailed(null)
+    setRecalled(null)
     try {
       if (choice) {
         await request<unknown>(endpoint, { method: "PUT", signal: abort.signal,
@@ -61,7 +66,7 @@ export function NamedCapabilityPresets({ account, view, disabled }: { account: s
         disabled={disabled || !validName || !current || (state.presets.length >= 8 && !state.presets.some(entry => entry.name === name))}
         onClick={() => current && void update({ name, preset: current })}>{t("capabilities.namedPresetSave")}</button>
       {state.presets.map(entry => {
-        const preview = { version: 1, activate: entry.preset.activate.filter(id => allowed.has(id)), suppress: entry.preset.suppress.filter(id => allowed.has(id)) }
+        const preview = { version: 1 as const, activate: entry.preset.activate.filter(id => allowed.has(id)), suppress: entry.preset.suppress.filter(id => allowed.has(id)) }
         const unavailable = entry.unavailable + entry.preset.activate.length + entry.preset.suppress.length - preview.activate.length - preview.suppress.length
         return <div key={entry.name} role="group" aria-label={entry.name} className="border-t border-subtle py-1">
           <p className="text-xs font-medium">{entry.name}</p>
@@ -69,6 +74,14 @@ export function NamedCapabilityPresets({ account, view, disabled }: { account: s
             <textarea readOnly value={JSON.stringify(preview, null, 2)} className="w-full rounded-row border border-subtle bg-surface px-2 py-1 font-mono text-xs" rows={3} />
           </label> : null}
           {unavailable && view?.supported ? <p className="text-xs">{t("capabilities.serverPresetUnavailable", { count: unavailable })}</p> : null}
+          {onRecall && current ? <button type="button" className="btn btn-ghost btn-xs"
+            disabled={disabled || !scopeMatches()} onClick={() => {
+              if (!scopeMatches()) return
+              setRecalled({ name: entry.name, ok: onRecall(preview) })
+            }}>{t("capabilities.namedPresetRecall")}</button> : null}
+          {recalled?.name === entry.name ? <p role={recalled.ok ? "status" : "alert"} className="text-xs">
+            {t(recalled.ok ? "capabilities.namedPresetRecalled" : "capabilities.presetFailed")}
+          </p> : null}
           <button type="button" className="btn btn-ghost btn-xs" disabled={disabled} onClick={() => void update({ name: entry.name, preset: null })}>{t("capabilities.namedPresetRemove")}</button>
         </div>
       })}

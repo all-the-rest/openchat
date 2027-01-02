@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from "@testing-library/react"
+import { act, render, screen, waitFor } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import type { ComponentProps } from "react"
 import { RouterProvider, createMemoryRouter } from "react-router-dom"
@@ -241,4 +241,21 @@ describe("Landing draft", () => {
     expect(readDraft("ses_new", storage)).toBe("")
     expect(storage.getItem(draftStorageKey("ses_new"))).toBeNull()
   })
+  it("does not clear a different chat draft when an old send settles", async () => {
+    let finish!: () => void
+    const onSend = vi.fn(() => new Promise<void>((resolve) => { finish = resolve }))
+    writeDraft("ses_1", "same draft")
+    writeDraft("ses_2", "same draft")
+    const { rerender, tree } = renderComposer({ onSend })
+    await userEvent.click(screen.getByTestId("send"))
+    expect(onSend).toHaveBeenCalledOnce()
+    rerender(tree({ draftKey: "ses_2", onSend }))
+    await waitFor(() => expect(textarea()).toHaveValue("same draft"))
+    await act(async () => finish())
+    expect(readDraft("ses_1")).toBe("same draft")
+    expect(readDraft("ses_2")).toBe("same draft")
+    expect(textarea()).toHaveValue("same draft")
+    expect(onSend).toHaveBeenCalledOnce()
+  })
+
 })

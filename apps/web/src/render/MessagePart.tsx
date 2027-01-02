@@ -20,7 +20,7 @@ export function MessagePart({ part, streaming, sessionID }: { part: Part; stream
     case "tool":
       return <>
         <ToolCard part={part} />
-        {sessionID && part.status === "success" && part.generatedOutput ? (
+        {sessionID && part.status === "success" && (part.name === "code" || part.name === "document") && part.generatedOutput ? (
           <PublishedOutputCard key={JSON.stringify([sessionID, part.generatedOutput.id, part.generatedOutputBefore])} sessionID={sessionID}
             output={part.generatedOutput} before={part.generatedOutputBefore} />
         ) : null}

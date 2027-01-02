@@ -78,6 +78,28 @@ describe("local project presets", () => {
     expect(screen.queryByText("Release: Activate")).toBeNull()
     expect(save).toBeEnabled()
   })
+  it("recalls only current permitted metadata into the scoped local preference", async () => {
+    setStorageScope("first")
+    transport.request.mockResolvedValueOnce({
+      revision: "00000000-0000-4000-8000-000000000001",
+      presets: [{ name: "Project A", preset: { version: 1, activate: ["skill:release", "skill:revoked"], suppress: [] }, unavailable: 0 }],
+    })
+    const user = userEvent.setup()
+    const { rerender } = render(component())
+    await user.click(screen.getByRole("button", { name: "Inspect named presets" }))
+    const recall = await screen.findByRole("button", { name: "Replace local preset with available choices" })
+    await user.click(recall)
+    expect(localStorage.getItem("openchat.user:first:openchat.project-capability-preset.v1")).toBe(JSON.stringify({version: 1, activate: ["skill:release"], suppress: []}))
+    expect(screen.getByText("Saved choices: 1")).toBeVisible()
+    expect(screen.getByText("Local preset replaced. Chat choices are unchanged.")).toBeVisible()
+    expect(transport.request).toHaveBeenCalledTimes(1)
+    setStorageScope("other")
+    await user.click(recall)
+    expect(localStorage.getItem("openchat.user:other:openchat.project-capability-preset.v1")).toBeNull()
+    identity.user = "other"
+    rerender(component())
+    expect(screen.queryByText("Saved choices: 1")).toBeNull()
+  })
   it("does not render a writer before identity scope is established", () => {
     setStorageScope("other")
     render(component())
