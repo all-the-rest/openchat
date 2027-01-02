@@ -70,20 +70,26 @@ export function ModelsSettings() {
     void load()
   }, [load])
 
-  useEffect(() => {
-    let active = true
+  const hostGeneration = useRef<symbol | null>(null)
+  const loadHostDefault = useCallback(() => {
+    const generation = Symbol()
+    hostGeneration.current = generation
     void api.hostDefaultModel().then(
       (value) => {
-        if (active) setHostDefault(value.model)
+        if (generation === hostGeneration.current) setHostDefault(value.model)
       },
       () => {
-        if (active) setHostDefault("error")
+        if (generation === hostGeneration.current) setHostDefault("error")
       },
     )
-    return () => {
-      active = false
-    }
   }, [])
+
+  useEffect(() => {
+    loadHostDefault()
+    return () => {
+      hostGeneration.current = null
+    }
+  }, [loadHostDefault])
 
   const retry = () => {
     park()
@@ -280,9 +286,10 @@ export function ModelsSettings() {
         </p>
         {canEditHost ? (
           <AdminDefaultModelSettings models={models} onSaved={() => {
+            if (hostGeneration.current === null) return
             void load()
             void completion?.refreshModels().catch(() => undefined)
-            void api.hostDefaultModel().then((value) => setHostDefault(value.model), () => setHostDefault("error"))
+            loadHostDefault()
           }} />
         ) : <p className="mt-1 text-xs text-muted">{t("settings.hostDefaultHint")}</p>}
       </section>

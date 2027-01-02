@@ -2,6 +2,8 @@ import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { runInNewContext } from "node:vm"
+import { gen, property } from "@anomaly/tear/pbt"
+import { propTest } from "@anomaly/tear/pbt/vitest"
 import { describe, expect, it, vi } from "vitest"
 
 const WEB_DIR = dirname(dirname(fileURLToPath(import.meta.url)))
@@ -62,7 +64,7 @@ function fakeRequest(url: string, mode = "no-cors"): Request {
   return { url: new URL(url, ORIGIN).href, method: "GET", mode } as unknown as Request
 }
 
-function loadWorker(online = true): Harness {
+function loadWorker(online = true, existingShell = true): Harness {
   const store = new Map<string, Response>()
   const cache = {
     addAll: async (paths: string[]) => {
@@ -77,7 +79,7 @@ function loadWorker(online = true): Harness {
   const cacheDelete = vi.fn(async (_name: string) => true)
   const caches = {
     open: cachesOpen,
-    keys: async () => ["openchat-shell-dev", "openchat-shell-old", "unrelated"],
+    keys: async () => [...(existingShell ? ["openchat-shell-dev"] : []), "openchat-shell-old", "unrelated"],
     delete: cacheDelete,
   }
   const fetchMock = vi.fn(async (request: Request) => {
@@ -234,6 +236,19 @@ describe("service worker routing", () => {
     expect(store.size).toBe(api.PRECACHE.length)
     expect(skipWaiting).not.toHaveBeenCalled()
   })
+
+  propTest(
+    "failed install deletes only a newly created shell after all writes settle",
+    property(gen.bool(), gen.int({ min: 0, max: 3 }), async (existing, failedIndex) => {
+      const { api, fetchMock, cacheDelete, store } = loadWorker(true, existing)
+      for (let i = 0; i < failedIndex; i++) fetchMock.mockImplementationOnce(fetchMock.getMockImplementation()!)
+      fetchMock.mockRejectedValueOnce(new Error("missing asset"))
+      cacheDelete.mockImplementation(async () => store.clear())
+      await expect(api.install()).rejects.toThrow("Incomplete offline shell")
+      expect(cacheDelete.mock.calls).toEqual(existing ? [] : [[api.SHELL_CACHE]])
+      expect(store.size).toBe(existing ? api.PRECACHE.length - 1 : 0)
+    }).example([false, 0]).example([true, 0]),
+  )
 
   it("does not install an incomplete or mismatched build", async () => {
     const { api, fetchMock, claim, cacheDelete } = loadWorker()

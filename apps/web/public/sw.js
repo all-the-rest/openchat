@@ -67,6 +67,7 @@
   }
 
   async function install() {
+    const existing = (await caches.keys()).includes(SHELL_CACHE)
     const cache = await caches.open(SHELL_CACHE)
     // Activation is only safe with a complete, matching shell. A gated,
     // missing or mismatched asset makes installation fail, leaving the
@@ -80,6 +81,8 @@
       await cache.put(url.href, response)
     }))
     if (results.some((result) => result.status === "rejected")) {
+      // A same-version worker may already be serving this cache.
+      if (!existing) await caches.delete(SHELL_CACHE)
       throw new Error("Incomplete offline shell; update not installed")
     }
     // Deliberately no skipWaiting: the app shows an update notice and only the
