@@ -80,15 +80,16 @@ export async function request<T>(path: string, init: RequestInit = {}): Promise<
  * Raw bytes for a download. The app origin serves them, never the signed
  * artifact host, so no short-lived URL reaches the browser's download history.
  */
-export async function requestBlob(path: string): Promise<Blob> {
+export async function requestBlob(path: string, signal?: AbortSignal): Promise<Blob> {
   let response: Response
   try {
     response = await fetch(path, {
       credentials: "same-origin",
+      signal,
       headers: { accept: "text/html" },
     })
   } catch (error) {
-    reportNetworkFailure()
+    if (!signal?.aborted) reportNetworkFailure()
     throw error
   }
   reportNetworkSuccess()

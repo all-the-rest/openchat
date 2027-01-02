@@ -94,6 +94,9 @@ describe("session attention", () => {
     for (const body of [{ title: "Renamed" }, { pinned: true }, { archived: true }, { archived: false }]) {
       expect((await server.app.request(`/api/sessions/${session.id}`, { method: "PATCH", headers: { cookie: owner, "content-type": "application/json" }, body: JSON.stringify(body) })).status).toBe(200)
       expect(await get()).toEqual(manual)
+      const attention = await server.app.request("/api/session-attention", { headers: { cookie: second } })
+      expect(attention.status).toBe(200)
+      expect((await attention.json()).sessions).toContainEqual({ sessionID: session.id, ...manual })
     }
     expect((await server.app.request(`/api/sessions/${session.id}/prompt`, { method: "POST", headers: { cookie: owner, "content-type": "application/json" }, body: JSON.stringify({ text: "Hello" }) })).status).toBe(200)
     await expect.poll(async () => (await get()).assistantRevision).toBeGreaterThan(0)

@@ -4,6 +4,7 @@ import { api } from "../api/client"
 import { useAuthOrNull } from "../auth/provider"
 import { AdminDefaultModelSettings } from "./AdminDefaultModelSettings"
 import { useCompletionOrNull } from "../chat/completion"
+import { modelProviderLabel } from "../chat/model-provider-label"
 import { useI18n, useT } from "../i18n/provider"
 import { useHeadingFocus, useSettleFocus } from "./useSettleFocus"
 
@@ -47,6 +48,8 @@ export function ModelsSettings() {
   const headingRef = useHeadingFocus()
   const [status, setStatus] = useState<LoadStatus>("loading")
   const [models, setModels] = useState<ModelInfo[]>([])
+  const [query, setQuery] = useState("")
+  const modelsGeneration = useRef<symbol | null>(null)
   const [hostDefault, setHostDefault] = useState<ModelInfo | null | "error" | undefined>(undefined)
   const [announcement, setAnnouncement] = useState("")
   const statusMirror = useRef(status)
@@ -56,18 +59,23 @@ export function ModelsSettings() {
   const { statusProps, park, settle } = useSettleFocus([status, completion?.model])
 
   const load = useCallback(() => {
+    const generation = Symbol()
+    modelsGeneration.current = generation
+    setModels([])
     setStatus("loading")
     return api.models().then(
       (value) => {
+        if (generation !== modelsGeneration.current) return
         setModels(value)
         setStatus("ready")
       },
-      () => setStatus("error"),
+      () => { if (generation === modelsGeneration.current) setStatus("error") },
     )
   }, [])
 
   useEffect(() => {
     void load()
+    return () => { modelsGeneration.current = null }
   }, [load])
 
   const hostGeneration = useRef<symbol | null>(null)
@@ -131,10 +139,12 @@ export function ModelsSettings() {
   }
 
   const providers: { providerID: string; providerName: string; entries: ModelInfo[] }[] = []
+  const needle = query.trim().toLowerCase()
   for (const model of models) {
+    if (needle && ![model.id, model.name, model.providerID, model.providerName].some((field) => field.toLowerCase().includes(needle))) continue
     const group = providers.find((entry) => entry.providerID === model.providerID)
     if (group) group.entries.push(model)
-    else providers.push({ providerID: model.providerID, providerName: model.providerName, entries: [model] })
+    else providers.push({ providerID: model.providerID, providerName: modelProviderLabel(model, models), entries: [model] })
   }
 
   const currentModel = completion?.model
@@ -188,6 +198,11 @@ export function ModelsSettings() {
         <p className="text-sm text-muted">{t("settings.modelsEmpty")}</p>
       ) : (
         <>
+          <label className="flex flex-col gap-1 text-sm">
+            {t("chat.modelSearch")}
+            <input type="search" className="input input-bordered w-full" value={query} onChange={(event) => setQuery(event.target.value)} />
+          </label>
+          {providers.length === 0 ? <p role="status" className="text-sm text-muted">{t("chat.noModels")}</p> : null}
           {providers.map((group) => (
             <section key={group.providerID} aria-label={group.providerName}>
               <h3 className="text-sm font-semibold text-secondary">{group.providerName}</h3>
@@ -285,7 +300,7 @@ export function ModelsSettings() {
                 : hostDefault.name}
         </p>
         {canEditHost ? (
-          <AdminDefaultModelSettings models={models} onSaved={() => {
+          <AdminDefaultModelSettings models={status === "ready" ? models : []} onSaved={() => {
             if (hostGeneration.current === null) return
             void load()
             void completion?.refreshModels().catch(() => undefined)

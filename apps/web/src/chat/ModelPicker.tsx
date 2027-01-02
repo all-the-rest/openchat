@@ -8,6 +8,7 @@ import {
 } from "react"
 import { useT } from "../i18n/provider"
 import { useCompletion } from "./completion"
+import { modelProviderLabel } from "./model-provider-label"
 import { favoriteKey, isStaleFavorite, type ModelFavorite } from "./favorites"
 
 const PANEL =
@@ -158,6 +159,7 @@ export function ModelSelect({
   const filtered = useMemo(
     () => models.filter((entry) =>
       !needle ||
+      entry.id.toLocaleLowerCase().includes(needle) ||
       entry.name.toLocaleLowerCase().includes(needle) ||
       entry.providerName.toLocaleLowerCase().includes(needle) ||
       entry.providerID.toLocaleLowerCase().includes(needle)),
@@ -180,9 +182,9 @@ export function ModelSelect({
       byProvider.set(entry.providerID, list)
     }
     return [...byProvider.entries()].map(([id, entries]) => ({
-      id, name: entries[0]?.providerName ?? id, entries,
+      id, name: entries[0] ? modelProviderLabel(entries[0], models) : id, entries,
     }))
-  }, [filtered])
+  }, [filtered, models])
 
   const choose = (choice: Choice) => {
     setModel(choice.model, choice.variant)

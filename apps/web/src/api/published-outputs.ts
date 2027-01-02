@@ -7,6 +7,6 @@ export function publishedOutputPath(
   return before === undefined ? base : `${base}?${new URLSearchParams({ before })}`
 }
 
-export function downloadPublishedOutput(sessionID: string, outputID: string, before?: string): Promise<Blob> {
-  return requestBlob(publishedOutputPath(sessionID, outputID, "download", before))
+export function downloadPublishedOutput(sessionID: string, outputID: string, before?: string, signal?: AbortSignal): Promise<Blob> {
+  return requestBlob(publishedOutputPath(sessionID, outputID, "download", before), signal)
 }

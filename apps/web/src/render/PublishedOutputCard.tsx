@@ -1,7 +1,8 @@
 import type { GeneratedOutput } from "@openchat/contracts"
-import { useState } from "react"
+import { useLayoutEffect, useRef, useState } from "react"
 import { downloadPublishedOutput, publishedOutputPath } from "../api/published-outputs"
 import { formatBytes, saveBlob } from "../artifacts/files"
+import { useAuthOrNull } from "../auth/provider"
 import { ErrorBanner } from "../components/ErrorBanner"
 import { useI18n, useT } from "../i18n/provider"
 
@@ -9,25 +10,44 @@ function safePublishedName(title: string): string {
   return title.replace(/[\u0000-\u001f\u007f/\\:*?"<>|]/g, " ").replace(/^[\s.]+/, "").replace(/[\s.]+$/, "") || "attachment"
 }
 
-export function PublishedOutputCard({
-  sessionID, output, before,
-}: { sessionID: string; output: GeneratedOutput; before?: string }) {
+type OutputProps = { sessionID: string; output: GeneratedOutput; before?: string }
+
+export function PublishedOutputCard(props: OutputProps) {
+  const auth = useAuthOrNull()
+  const scope = JSON.stringify([auth?.status, auth?.user, props.sessionID, props.output.id, props.output.sha256, props.before])
+  return <ScopedOutputCard key={scope} {...props} />
+}
+
+function ScopedOutputCard({ sessionID, output, before }: OutputProps) {
   const t = useT()
   const { locale } = useI18n()
   const [downloading, setDownloading] = useState(false)
   const [failed, setFailed] = useState(false)
   const [previewFailed, setPreviewFailed] = useState(false)
   const [previewAttempt, setPreviewAttempt] = useState(0)
+  const active = useRef<AbortController | null>(null)
+  useLayoutEffect(() => () => { active.current?.abort(); active.current = null }, [])
   const image = output.mime === "image/png" || output.mime === "image/jpeg"
+  const kind = image ? t("artifacts.kind.image") : output.mime === "application/pdf" ? t("artifacts.kind.pdf") : t("artifacts.kind.file")
   const download = async () => {
-    if (downloading) return
+    if (active.current) return
+    const controller = new AbortController()
+    active.current = controller
     setDownloading(true)
     setFailed(false)
     try {
-      const blob = await downloadPublishedOutput(sessionID, output.id, before)
+      const blob = await downloadPublishedOutput(sessionID, output.id, before, controller.signal)
+      if (active.current !== controller || controller.signal.aborted) return
+      if (blob.size !== output.byteLength) throw new Error("Published output size mismatch")
       saveBlob(blob, safePublishedName(output.displayName))
-    } catch { setFailed(true) }
-    finally { setDownloading(false) }
+    } catch {
+      if (active.current === controller) setFailed(true)
+    } finally {
+      if (active.current === controller) {
+        active.current = null
+        setDownloading(false)
+      }
+    }
   }
   return (
     <section data-testid="published-output-card" className="card card-sm max-w-image-card overflow-hidden rounded-card border border-subtle bg-surface">
@@ -38,12 +58,15 @@ export function PublishedOutputCard({
       ) : null}
       <div className="card-body">
         <h3 className="break-all font-semibold">{output.displayName}</h3>
-        <p className="text-sm text-muted">{formatBytes(output.byteLength, locale)}</p>
+        <p className="text-sm text-muted">{kind} · {formatBytes(output.byteLength, locale)}</p>
         {image && previewFailed ? (
-          <button type="button" className="btn btn-sm pointer-coarse:min-h-11"
-            onClick={() => { setPreviewAttempt((attempt) => attempt + 1); setPreviewFailed(false) }}>
-            {t("artifacts.retry")}
-          </button>
+          <>
+            <p role="status" className="text-sm text-muted">{t("artifacts.errorTitle")}</p>
+            <button type="button" className="btn btn-sm pointer-coarse:min-h-11"
+              onClick={() => { setPreviewAttempt((attempt) => attempt + 1); setPreviewFailed(false) }}>
+              {t("artifacts.retry")}
+            </button>
+          </>
         ) : null}
         {failed ? <ErrorBanner message={t("artifacts.downloadFailed")} onDismiss={() => setFailed(false)} /> : null}
         <div className="card-actions">

@@ -133,12 +133,14 @@ export function SessionSidebar({
   const needle = filter.trim().toLowerCase()
   const matchesTitle = (session: { title: string }) =>
     (session.title || t("session.untitled")).toLowerCase().includes(needle)
-  // While filtering, the flat hit list owns the area: archived chats (already
-  // excluded from the sections above) appear here with their marker, pinned
-  // ones lose their section, and grouping is replaced by recency order.
+  // Title search can find archived chats, but unread-only is an inbox view:
+  // exclude archives even when combining both filters. Pinned chats appear
+  // once in the flat, recency-ordered results regardless of section.
   const searching = needle.length > 0 || filteringUnread
   const searchHits = searching
-    ? ordinary.filter(session => matchesTitle(session) && (!filteringUnread || attention.rows?.get(session.id)?.unread)).sort((left, right) => right.updated - left.updated)
+    ? (filteringUnread ? visibleSessions : ordinary)
+        .filter(session => matchesTitle(session) && (!filteringUnread || attention.rows?.get(session.id)?.unread))
+        .sort((left, right) => right.updated - left.updated)
     : []
 
   const startNewChat = async () => {
